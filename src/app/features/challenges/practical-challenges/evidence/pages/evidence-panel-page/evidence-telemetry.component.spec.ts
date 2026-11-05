@@ -142,8 +142,9 @@ describe('EvidenceTelemetryComponent authorization lifecycle', () => {
     expect(summary).toContain('todo el intento');
     fixture.componentInstance.rangeOpen.set(true);
     fixture.detectChanges();
-    expect(root().querySelectorAll('generic-input input[type="time"]').length).toBe(2);
-    expect(root().querySelector('generic-time-field')).toBeNull();
+    // The time is always 24-hour, whatever the browser language: never the native AM/PM control.
+    expect(root().querySelectorAll('generic-time-field').length).toBe(2);
+    expect(root().querySelector('input[type="time"]')).toBeNull();
     expect(fixture.componentInstance.reviewSignalTone()).toBe('info');
     expect(root().querySelector('input[type="number"]')).toBeNull();
     actor.set('professor-b');

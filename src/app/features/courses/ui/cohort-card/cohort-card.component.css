@@ -89,6 +89,8 @@
 .course-name {
   margin: 0;
   font-size: var(--fs-h2);
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: 700;
 }
 

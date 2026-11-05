@@ -170,18 +170,24 @@
         @for (category of categories(); track category; let index = $index) {
           <div class="prefs-row" role="row">
             <span class="prefs-category" role="rowheader">
-              <span class="category-dot" [attr.data-index]="index % 6" aria-hidden="true"></span>
+              <span class="category-dot" [attr.data-index]="index % 7" aria-hidden="true"></span>
               <span class="category-text">
                 <span class="category-name">
                   {{ categoryLabel(category) }}
-                  <app-notification-mute [category]="category" />
+                  @if (category !== 'CHAT') {
+                    <app-notification-mute [category]="category" />
+                  }
                 </span>
                 <span class="category-hint">{{ categoryHint(category) }}</span>
               </span>
             </span>
             <span class="prefs-cell prefs-always" role="cell">
               <span class="status-dot is-on" aria-hidden="true"></span>
-              {{ 'notifications.personalPreferences.matrix.webAlwaysActive' | t }}
+              @if (category === 'CHAT') {
+                {{ 'notifications.personalPreferences.matrix.webInChat' | t }}
+              } @else {
+                {{ 'notifications.personalPreferences.matrix.webAlwaysActive' | t }}
+              }
             </span>
             <span class="prefs-cell" role="cell">
               <generic-switch

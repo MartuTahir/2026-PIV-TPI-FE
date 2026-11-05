@@ -3,8 +3,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { vi } from 'vitest';
+
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { argentinaDay } from '../../data-access/staff-economy';
 import { StaffEconomyPageComponent } from './staff-economy-page.component';
 
 /** Every figure is unique, so finding it on screen proves which answer it came from. */
@@ -295,9 +298,59 @@ describe('StaffEconomyPageComponent', () => {
     const summary = urls.find(request => request.url.endsWith('/economy/summary'));
     expect(movements?.url).toContain('/courses/c1/');
     // The whole course by default: a screen that opens on this month looks empty when it starts.
+    // It reaches the end of today, the "to" day the bar shows.
+    const tomorrow = new Date(`${argentinaDay(new Date())}T00:00:00Z`);
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
     for (const request of [movements, summary]) {
       expect(request?.params.has('from')).toBe(false);
-      expect(request?.params.has('to')).toBe(false);
+      expect(request?.params.get('to')).toBe(
+        `${tomorrow.toISOString().slice(0, 10)}T00:00:00-03:00`,
+      );
     }
+  });
+
+  describe('default dates', () => {
+    const dateInputs = (): HTMLInputElement[] =>
+      Array.from(host().querySelectorAll<HTMLInputElement>('generic-input input[type="date"]'));
+    const clearButton = (): HTMLButtonElement | null =>
+      host().querySelector<HTMLButtonElement>('generic-empty-state generic-button button');
+    const noMovements = (url: string): object | undefined =>
+      url.endsWith('/economy/movements')
+        ? { ...MOVEMENTS, content: [], totalElements: 0 }
+        : backend(url);
+
+    afterEach(() => vi.useRealTimers());
+
+    it('starts "to" on today in Argentina and leaves "from" empty', async () => {
+      // 22:30 of November 3 in Argentina is already November 4 in UTC.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-11-04T01:30:00Z'));
+      fixture.destroy();
+      fixture = TestBed.createComponent(StaffEconomyPageComponent);
+      fixture.componentRef.setInput('courseId', 'c1');
+      await settle();
+
+      expect(dateInputs().map(input => input.value)).toEqual(['', '2026-11-03']);
+      const movements = http.match(request => request.url.endsWith('/economy/movements'))[0];
+      expect(movements.request.params.has('from')).toBe(false);
+      expect(movements.request.params.get('to')).toBe('2026-11-04T00:00:00-03:00');
+    });
+
+    it('does not count the default days as a filter, and clears back to them', async () => {
+      await answer(noMovements);
+      expect(host().querySelector('generic-empty-state')).not.toBeNull();
+      expect(clearButton()).toBeNull();
+
+      const to = dateInputs()[1];
+      to.value = '2026-10-01';
+      to.dispatchEvent(new Event('input'));
+      await new Promise(resolve => setTimeout(resolve, 350));
+      await answer(noMovements);
+      clearButton()?.click();
+      await settle();
+
+      expect(dateInputs().map(input => input.value)).toEqual(['', argentinaDay(new Date())]);
+      expect(clearButton()).toBeNull();
+    });
   });
 });

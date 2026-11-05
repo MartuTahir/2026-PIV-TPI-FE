@@ -127,7 +127,7 @@
                   }
                   @if (studentNodeState(node) === 'resolved') {
                     <span class="node-actions">
-                      <generic-button variant="ghost" size="sm" (click)="viewAttempts()">
+                      <generic-button variant="ghost" size="sm" (click)="viewAttempts(node)">
                         {{ 'hexWorld.viewAttempts' | t }}
                       </generic-button>
                       @if (isRecovery(node)) {

@@ -373,6 +373,7 @@
       "BACKOFFICE_EXPORT_EXPIRED": "El enlace de la exportación venció. Pedí una nueva descarga.",
       "BACKOFFICE_EXPORT_NOT_READY": "La exportación todavía se está generando. Esperá unos segundos y volvé a intentar.",
       "BACKOFFICE_EXPORT_FAILED": "No se pudo generar la exportación. Pedí una nueva.",
+      "BACKOFFICE_EXPORT_NO_DATA": "No hay datos para exportar con esta selección. Elegí otro curso o ajustá los filtros del reporte.",
       "BACKOFFICE_EXPORT_COURSE_MISMATCH": "El curso de la exportación no coincide con el del reporte. Pedí la exportación de nuevo desde el reporte que está en pantalla.",
       "BACKOFFICE_EXPORT_DEFINITION_NOT_ALLOWED": "Este tipo de reporte no admite una definición propia. Para exportar un reporte del constructor, elegí «Métricas dinámicas».",
       "BACKOFFICE_LLM_NOT_CONFIGURED": "La evaluación con IA todavía no está configurada. Configurá un proveedor de IA e intentá de nuevo.",
@@ -484,6 +485,7 @@
       "THEORY_ITEM_TYPE_DEFERRED": "Este tipo de pregunta no está disponible para esta operación.",
       "THEORY_ITEM_CATEGORY_NAME_TAKEN": "Ya hay una categoría con ese nombre. Elegí otro.",
       "THEORY_ITEM_CATEGORY_LIMIT_EXCEEDED": "Se alcanzó el límite de {{ max }} categorías para esta operación.",
+      "THEORY_ITEM_CATEGORY_TOO_DEEP": "Una subcategoría no puede tener subcategorías: solo hay un nivel.",
       "THEORY_ITEM_RECALCULATION_NOT_CONFIRMED": "Revisá y confirmá el impacto del recálculo antes de guardar.",
       "THEORY_ITEM_COURSE_ARCHIVED": "Este curso está archivado y no admite cambios en sus preguntas.",
       "THEORY_CONTENT_COURSE_COHORT_NOT_MEMBER": "No tenés permiso para completar esta acción en el curso.",
@@ -508,7 +510,34 @@
       "GIT_CREDENTIAL_ACCESS_UPGRADE_FORBIDDEN": "No se puede aumentar el permiso de una credencial ya emitida. Creá una nueva desde el desafío.",
       "GIT_CREDENTIAL_INACTIVE": "La credencial está vencida o revocada y no se puede modificar su permiso.",
       "ROADMAP_NODE_CHALLENGE_NOT_OWNER": "Ese desafío lo creó otro docente: solo podés asignar los tuyos.",
-      "UNAUTHENTICATED": "Tu sesión no es válida o venció. Iniciá sesión de nuevo para continuar."
+      "COURSE_IMPORT_UNREACHABLE": "No hubo respuesta del servidor y la importación se cortó. Reintentá: lo ya creado se conserva.",
+      "COURSE_IMPORT_CREATE_INTERRUPTED": "No se pudo confirmar si el curso se creó. Reintentá para continuar sin duplicarlo.",
+      "COURSE_IMPORT_DOCUMENT_MISSING": "No se encontró el documento guardado de esta importación, así que no se puede retomar. Creá el curso de nuevo desde el archivo JSON.",
+      "COURSE_IMPORT_UNEXPECTED": "Pasó algo inesperado al importar. Reintentá; si vuelve a pasar, avisá al equipo.",
+      "COURSE_IMPORT_STEP_RECORD_FAILED": "No se pudo registrar el avance de un paso. Reintentá para continuar desde ahí.",
+      "COURSE_IMPORT_IDEMPOTENCY_CONFLICT": "Este paso ya se envió con otros datos. Revisá el elemento en el curso antes de reintentar.",
+      "COURSE_IMPORT_STEP_FAILED": "El paso no se pudo completar. Revisá los datos del documento y volvé a intentarlo.",
+      "COURSE_IMPORT_PRACTICAL_INVALID": "El desafío práctico no es válido para esa combinación de lenguaje, frontend o stack. Revisá esos campos en el JSON.",
+      "COURSE_IMPORT_GITHUB_UNRESOLVED": "No se pudo crear el repositorio porque falta su material o su sección. Creá el repositorio desde el curso.",
+      "COURSE_IMPORT_ROADMAP_UNPLACED": "El desafío no quedó ubicado en el roadmap. Ubicalo desde el editor del roadmap del curso.",
+      "COURSE_IMPORT_PRACTICAL_PROVISIONING": "El repositorio del práctico no se pudo generar. Escribí sus tests y su starter en el editor de plantillas.",
+      "COURSE_IMPORT_INVALID": "El documento no es válido para crear el curso. Revisá los datos y volvé a intentar.",
+      "COURSE_IMPORT_FORBIDDEN_FIELD": "El archivo incluye un dato que no se puede enviar, como una credencial. Quitalo y volvé a importar el archivo.",
+      "COURSE_IMPORT_LIMIT_EXCEEDED": "El documento supera uno de los límites permitidos (unidades, secciones, materiales, desafíos o preguntas). Reducilo y volvé a intentar.",
+      "COURSE_IMPORT_INVALID_REF": "Una referencia (ref) tiene un formato no permitido. Usá solo letras, números, guion y guion bajo, hasta 32 caracteres.",
+      "COURSE_IMPORT_DUPLICATE_REF": "Dos elementos del documento usan la misma referencia (ref). Hacé que cada una sea única.",
+      "COURSE_IMPORT_INVALID_URL": "Una URL no es válida. Debe empezar con https:// o http:// y, en repositorios, apuntar a github.com.",
+      "COURSE_IMPORT_NOT_FOUND": "No encontramos esta importación. Puede que se haya eliminado. Creá el curso de nuevo desde el archivo JSON.",
+      "COURSE_IMPORT_FORBIDDEN": "No tenés permiso para continuar esta importación. Pedile a un docente del curso que la retome.",
+      "COURSE_IMPORT_UNKNOWN_STEP": "Un paso de la importación no existe en el documento. Volvé a cargar el JSON y reintentá.",
+      "COURSE_IMPORT_INVALID_STEP_STATUS": "El estado de un paso no es válido. Reintentá la importación.",
+      "COURSE_IMPORT_STEP_SERVER_OWNED": "Este paso lo resuelve el servidor, así que no se puede registrar a mano.",
+      "COURSE_IMPORT_STEPS_INCOMPLETE": "Todavía quedan pasos sin resolver, por eso la importación no se puede cerrar. Reintentá los pasos pendientes.",
+      "COURSE_IMPORT_SUBJECT_NOT_FOUND": "La materia elegida no existe o ya no está disponible. Elegí otra en el selector de materia.",
+      "COURSE_IMPORT_SUBJECT_CREATE_FORBIDDEN": "No tenés permiso para crear materias. Elegí una existente en el selector de materia.",
+      "COURSE_IMPORT_GITHUB_RATE_LIMITED": "GitHub limitó las solicitudes por un momento. Esperá {{ retryAfterSeconds }} segundos y volvé a intentar.",
+      "UNAUTHENTICATED": "Tu sesión no es válida o venció. Iniciá sesión de nuevo para continuar.",
+      "COMMUNITY_EDIT_WINDOW_EXPIRED": "Ya pasaron los {{ minutes }} minutos que tenés para editar lo que publicaste, así que ya no se puede cambiar. Si querés aclarar algo, agregá un comentario."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -643,8 +672,7 @@
       "neon": "Neón",
       "hacker": "Hacker",
       "gold": "Oro Épico",
-      "violet": "Violeta",
-      "crimson": "Carmesí"
+      "violet": "Violeta"
     },
     "helpHint": {
       "trigger": "Ayuda: {{ topic }}",
@@ -790,7 +818,8 @@
         "description": "Consultá los archivos que enviaste y los datos de ejecución disponibles. Este código corresponde a la entrega guardada, no a cambios posteriores del espacio de trabajo."
       },
       "openReview": "Ver devolución",
-      "openTechnical": "Ver tu entrega",
+      "openTechnical": "Ver revisión",
+      "openSubmission": "Ver tu entrega",
       "markNotice": "Hay una marca docente para consultar",
       "markNoticeBody": "Encontrá el fundamento y el estado en Revisión de la entrega. La marca no modifica tu nota.",
       "runScope": "Estos datos describen las pruebas y los recursos de ejecución disponibles; no miden cuánto trabajaste ni demuestran autoría.",
@@ -915,17 +944,6 @@
     "progress": {
       "used": "Intentos usados: {{ count }}.",
       "left": "Intentos restantes: {{ count }}."
-    },
-    "countedAttempt": {
-      "thisOne": "Este es el intento que cuenta",
-      "another": "Para este nodo cuenta otro intento",
-      "score": "Nota que cuenta: {{ score }}.",
-      "open": "Ver el intento que cuenta",
-      "rules": {
-        "BEST": "Cuenta tu mejor intento.",
-        "LAST": "Cuenta tu último intento cerrado.",
-        "FIRST_PASSED": "Cuenta tu primer intento aprobado."
-      }
     },
     "technical": {
       "title": "Feedback técnico",
@@ -2110,7 +2128,7 @@
       "minute": "Minutos",
       "hourHint": "0–23, formato de 24 horas",
       "localTime": "Horario local",
-      "timeHint": "Elegí el horario en tu zona horaria. El formato depende de tu navegador.",
+      "timeHint": "Elegí el horario en tu zona horaria, en formato de 24 horas.",
       "reviewSignals": {
         "priority": {
           "info": "Señales automáticas del intento",
@@ -5202,11 +5220,13 @@
       "edit": "Editar datos",
       "country": "País",
       "countryPlaceholder": "Elegí un país",
+      "countryNoMatch": "Ningún país coincide con lo que escribiste.",
       "province": "Provincia",
       "provincePlaceholder": "Elegí una provincia",
       "city": "Ciudad",
       "timeZone": "Zona horaria",
       "timeZonePlaceholder": "Elegí una zona horaria",
+      "timeZoneNoMatch": "Ninguna zona horaria coincide con lo que escribiste.",
       "timeZones": {
         "argentina": "Argentina",
         "uruguay": "Uruguay",
@@ -5954,6 +5974,7 @@
         "DRAG_AND_DROP_IMAGE": "Arrastra marcadores sobre una imagen."
       },
       "editorProblems": "Antes de seguir, falta:",
+      "closeEditorProblems": "Cerrar este aviso",
       "cancelEdit": "Cancelar",
       "discardEdit": {
         "title": "¿Descartar los cambios de la pregunta?",
@@ -7095,7 +7116,7 @@
       },
       "clearFilters": "Limpiar filtros",
       "stats": {
-        "myBids": "{{ count }} participando",
+        "reservedInBids": "{{ amount }} reservadas en pujas",
         "closingSoon": "{{ count }} cierran pronto"
       },
       "filtersAria": "Filtros de subastas",
@@ -8805,6 +8826,7 @@
         "clear": "Limpiar búsqueda",
         "existing": "Ya tenés un chat",
         "new": "Iniciar chat",
+        "incoming": "Tenés una solicitud",
         "pending": "Pendiente",
         "declined": "Rechazada",
         "count": "Resultados: {{ count }}",
@@ -9330,6 +9352,10 @@
       }
     },
     "attempt": {
+      "resultTabs": {
+        "reward": "Recompensa",
+        "review": "Revisión"
+      },
       "monitoring": {
         "title": "Monitoreo activo",
         "body": "Durante el desafío se registran eventos de la pestaña y de las respuestas para su revisión. No se guarda el texto que pegás desde el portapapeles."
@@ -9909,6 +9935,7 @@
         "focusHint": "Opcional. Hasta {{ max }} caracteres.",
         "materialHint": "Elegí de 1 a {{ max }} documentos. Si no indicás páginas, se usa el documento completo.",
         "sending": "Enviando pedido…",
+        "updateTemplate": "Actualizar el texto para copiar",
         "generate": "Generar preguntas",
         "pages": "{{ count }} páginas",
         "onePage": "1 página",
@@ -10117,6 +10144,7 @@
     "sqlExclusive": "Un ejercicio de solo SQL no lleva otras tecnologías. Desmarcá SQL para elegir otras.",
     "sqlNeedsJava": "La base H2 es de apps Java: marcá Java primero. Para un ejercicio de solo SQL, desmarcá las demás tecnologías.",
     "sqlDescription": "Sola, es un ejercicio de consultas: el alumno escribe SQL sobre las tablas que vos definís y se corrige comparando resultados. Con Java, es la base de datos del proyecto.",
+    "sqlInlineDescription": "Es el lenguaje del archivo que el alumno lee: SQL, sin pasar a «Consulta SQL».",
     "h2Name": "Base H2 en la app",
     "h2Role": "Con Java",
     "h2Description": "Base H2 en memoria dentro de la app Java, cargada con tu schema.sql y data.sql.",
@@ -10202,7 +10230,7 @@
       "functionNotApplicable": "La función de ejecución solo aplica a un desafío de JavaScript solo."
     },
     "blocks": {
-      "STANDS_ALONE": "Se usa solo: no se combina con otra tecnología.",
+      "STANDS_ALONE": "No se combina con la tecnología elegida.",
       "STACK_WITHOUT_DATABASE": "El stack elegido no usa base de datos. Elegí un stack que la incluya o quitá la base del proyecto."
     }
   },
@@ -10613,6 +10641,7 @@
     },
     "alerts": {
       "title": "Alertas y umbrales de monitoreo",
+      "subtitle": "Umbrales que vigilan los indicadores de los cursos y las alertas que dispararon.",
       "loading": "Cargando datos de alertas…",
       "help": {
         "alertsAndThresholds": {
@@ -10708,21 +10737,6 @@
         }
       },
       "createThreshold": "Nuevo umbral",
-      "new": "Nuevo",
-      "newItem": {
-        "title": "Nuevo",
-        "subtitle": "Elige qué quieres crear.",
-        "question": "¿Qué quieres crear?",
-        "close": "Cerrar",
-        "alert": {
-          "title": "Nueva alerta",
-          "description": "Un aviso para alumnos de un curso, sin umbral de por medio."
-        },
-        "threshold": {
-          "title": "Nuevo umbral",
-          "description": "El rango aceptable de un indicador; si se sale, se dispara una alerta."
-        }
-      },
       "thresholdsCaption": "Umbrales de alerta configurados",
       "manual": {
         "create": "Nueva alerta",
@@ -10877,7 +10891,9 @@
       "resultsCaption": "Resultados del reporte",
       "page": {
         "titleBuilder": "Reportes dinámicos",
+        "subtitleBuilder": "Elegí métricas, período y agrupación para armar un reporte y guardarlo.",
         "titleExport": "Exportar reportes",
+        "subtitleExport": "Descargá los reportes de un curso o de toda la organización en un archivo.",
         "loadingMetrics": "Cargando el catálogo de métricas…",
         "metricsError": "No se pudo cargar el catálogo de métricas.",
         "noMetricsTitle": "Sin métricas disponibles",
@@ -10904,7 +10920,19 @@
         "emptyBody": "No hay datos para el período y los filtros elegidos.",
         "allCourses": "Todos los cursos",
         "unnamedCourse": "Curso sin nombre",
-        "unknownChallenge": "Desafío sin identificar"
+        "unknownChallenge": "Desafío sin identificar",
+        "filters": {
+          "bar": "Filtros de los resultados",
+          "searchPlaceholder": "Buscar en las filas del reporte",
+          "clearSearch": "Limpiar búsqueda",
+          "moreLabel": "Filtrar por valores de las métricas",
+          "rangeMin": "{{ metric }}: mínimo",
+          "rangeMax": "{{ metric }}: máximo"
+        },
+        "truncated": {
+          "title": "Se muestran las primeras {{ shown }} filas de {{ total }}",
+          "body": "Acotá el período o agrupá por menos dimensiones para verlas todas. El archivo exportado sí trae todas las filas."
+        }
       },
       "form": {
         "label": "Definición del reporte",
@@ -10920,6 +10948,9 @@
         "groupByLegend": "Agrupar por",
         "riskLegend": "Filtrar por nivel de riesgo",
         "riskHint": "Sin selección se incluyen todos los niveles.",
+        "surveyMetricsHint": "Las métricas de encuesta se calculan por curso, con su encuesta ya cerrada. El período del reporte no se aplica a ellas.",
+        "surveyGroupByHint": "Con métricas de encuesta solo se puede agrupar por curso: cada encuesta pertenece a un curso.",
+        "surveyRiskHint": "Las métricas de encuesta no se pueden filtrar por nivel de riesgo, para que las respuestas no se crucen con subgrupos de alumnos.",
         "errorsTitle": "Revisá la definición del reporte",
         "summary": "Resumen:",
         "saveAsTemplate": "Guardar como plantilla",
@@ -10954,11 +10985,20 @@
           "step1": "Elegís período, métricas (las columnas) y curso; un administrador puede dejarlo en todos los cursos.",
           "step2": "Por defecto, el período va de 7 a 180 días contando inicio y fin, sin fechas futuras, y arranca con los últimos 30. Los días se cuentan en hora de Córdoba.",
           "step3": "Agrupar por divide las filas por semana, desafío, nivel de riesgo o curso. Una plantilla guarda la definición y solo la ve quien la creó."
+        },
+        "surveyMetrics": {
+          "title": "Métricas de encuesta",
+          "step1": "Un curso muestra sus valores solo si su encuesta ya cerró y la respondió al menos el mínimo de personas (regla PAR-18). Si no, la celda queda en «—».",
+          "step2": "El período del reporte no se aplica: se usa la encuesta cerrada de cada curso.",
+          "step3": "Sin agrupar, el total suma solo los cursos que muestran sus valores, no todos los cursos."
         }
       },
       "validation": {
         "noMetrics": "Elegí al menos una métrica.",
         "riskLevelRequired": "La métrica «Distribución de riesgo» necesita agrupar por «Nivel de riesgo».",
+        "surveyRiskDistributionConflict": "«Distribución de riesgo» no se puede combinar con métricas de encuesta: una agrupa por nivel de riesgo y la otra solo por curso.",
+        "surveyGroupingNotAllowed": "Las métricas de encuesta solo se pueden agrupar por «Curso» o dejar sin agrupar.",
+        "surveyRiskFilterNotAllowed": "Las métricas de encuesta no admiten filtrar por nivel de riesgo.",
         "periodMissing": "Completá la fecha de inicio y la de fin del período.",
         "periodReversed": "La fecha de fin no puede ser anterior a la de inicio.",
         "periodFuture": "El período no puede incluir fechas futuras.",
@@ -11127,6 +11167,7 @@
     },
     "kpiDashboard": {
       "title": "KPIs de satisfacción",
+      "subtitle": "Satisfacción y recomendación de los alumnos según las encuestas de cada curso.",
       "period": {
         "from": "Desde",
         "to": "Hasta",
@@ -11417,6 +11458,10 @@
         "enforcementDateBeforeEffectiveFrom": "La fecha límite para aceptar no puede ser anterior a la fecha de publicación.",
         "enforcementDateRequired": "Indicá la fecha límite para aceptar.",
         "enforcementDateOutOfRange": "La fecha límite para aceptar no es válida o está demasiado lejos de la fecha de publicación."
+      },
+      "toasts": {
+        "draftDeleted": "Borrador eliminado.",
+        "scheduleCancelled": "Programación cancelada: la versión volvió a borrador."
       }
     },
     "userCreate": {
@@ -11498,7 +11543,23 @@
         "server": "El servidor no pudo procesar la solicitud. Por favor, reintentá en unos momentos.",
         "generic": "No pudimos cargar los usuarios. Si tu conexión a internet funciona correctamente, reintentá en unos instantes."
       },
-      "rowActionsAria": "Acciones para {{ name }}"
+      "rowActionsAria": "Acciones para {{ name }}",
+      "loading": "Cargando usuarios…",
+      "sort": {
+        "label": "Ordenar por",
+        "options": {
+          "createdAtDesc": "Alta: más recientes primero",
+          "createdAtAsc": "Alta: más antiguas primero",
+          "nameAsc": "Usuario: de la A a la Z",
+          "nameDesc": "Usuario: de la Z a la A",
+          "emailAsc": "Email: de la A a la Z",
+          "emailDesc": "Email: de la Z a la A",
+          "roleAsc": "Rol: de Alumno a Administrador",
+          "roleDesc": "Rol: de Administrador a Alumno",
+          "statusAsc": "Estado: de Activo a Desactivado",
+          "statusDesc": "Estado: de Desactivado a Activo"
+        }
+      }
     },
     "whitelist": {
       "title": "Solicitudes de acceso",
@@ -12805,7 +12866,14 @@
             "searchClear": "Borrar la búsqueda",
             "pageSize": "Filas por página",
             "noMatchesTitle": "Sin resultados",
-            "noMatches": "Ninguna fila del período coincide con «{{ text }}». Probá con el nombre de una fuente, de un evento o de un motivo."
+            "noMatches": "Ninguna fila del período coincide con «{{ text }}». Probá con el nombre de una fuente, de un evento o de un motivo.",
+            "dateFrom": "Desde",
+            "dateTo": "Hasta",
+            "customRangeReplacesPeriod": "Mostrando el rango de fechas elegido en lugar del período general.",
+            "dateRangeProblem": {
+              "inverted": "La fecha de inicio tiene que ser anterior o igual a la de fin.",
+              "tooLong": "El período puede abarcar hasta 31 días."
+            }
           },
           "failures": {
             "filtersLabel": "Filtros de errores",
@@ -12864,6 +12932,7 @@
             "processed": "Guardado correctamente",
             "fieldSource": "Fuente",
             "fieldEventType": "Evento",
+            "fieldChallenge": "Desafío",
             "fieldOccurredAt": "Ocurrió",
             "fieldReceivedAt": "Llegó al Backoffice",
             "trace": "Historial de este evento",
@@ -12895,7 +12964,7 @@
       "sections": {
         "users": "Usuarios",
         "whitelist": "Solicitudes de acceso",
-        "parameters": "Parámetros de cursos",
+        "parameters": "Parámetros",
         "legalTerms": "Términos y Condiciones",
         "providers": "Proveedores LLM",
         "models": "Modelos LLM",
@@ -12921,7 +12990,6 @@
       },
       "screens": {
         "parameterHistory": "Historial de {{ name }}",
-        "goldenSetCases": "Casos de prueba",
         "aiDomain": "{{ name }}",
         "course": "{{ name }}",
         "userCreate": "Nuevo administrador",
@@ -12977,6 +13045,7 @@
           "emptyBody": "No se registran cambios históricos adicionales para {{ key }}.",
           "loadError": "No se pudo cargar el historial del parámetro. Tocá Reintentar; si sigue pasando, recargá la página.",
           "pageTitle": "Historial",
+          "subtitle": "Cada versión del parámetro: el valor, quién lo cambió, cuándo y por qué.",
           "inForce": "Vigente",
           "loadedBy": "Cargó",
           "authorLoading": "Cargando autor…",
@@ -13201,6 +13270,11 @@
             "step1": "En PAR-01 y PAR-02 podés sumar dificultades nuevas además de las de base. Las de base (Fácil, Medio y Difícil) no se pueden eliminar porque los desafíos las usan para calcular el XP; las que sumaste sí, y todas se ordenan solas por el XP que dan.",
             "step2": "Si una nueva da menos XP que alguna de base, se te pide confirmarlo antes de guardar.",
             "step3": "La curva de niveles (PAR-09) puede tener de 1 a 10 niveles. El nivel 1 arranca siempre en 0 XP y no se puede eliminar ni cambiar; el XP de los demás lo definís vos, y al eliminar un nivel los siguientes se renumeran."
+          },
+          "systemCatalog": {
+            "title": "Parámetros de sistema",
+            "step1": "Ajustes internos de la plataforma y de los otros servicios, que ninguna cohorte puede cambiar.",
+            "step2": "Se crean solo desde la plataforma. Cada organización puede tener su propio valor, salvo los marcados como de plataforma."
           }
         },
         "restore": {
@@ -13235,7 +13309,9 @@
         "tabs": {
           "course": "Parámetros globales de cursos",
           "system": "Parámetros de sistema"
-        }
+        },
+        "subtitleCourse": "Reglas de juego de los cursos (vidas, XP, intentos), con su valor compartido y el de tu organización.",
+        "subtitleSystem": "Ajustes internos de la plataforma y de los otros servicios."
       },
       "home": {
         "help": {
@@ -13506,6 +13582,7 @@
         },
         "page": {
           "title": "Auditoría",
+          "subtitle": "Los cambios en la configuración de tu organización: qué cambió, quién y cuándo.",
           "loadErrorTitle": "No se pudo cargar la auditoría",
           "exportPartialTitle": "Exportación parcial",
           "exportErrorTitle": "No se pudo exportar la auditoría",
@@ -14715,87 +14792,9 @@
         "genericMessage": "Hubo un problema al leer el panel del curso. Podés intentar de nuevo."
       }
     },
-    "rubricTemplates": {
-      "title": "Plantillas de rúbrica",
-      "subtitle": "Las rúbricas institucionales de las que parte cada curso. Un curso solo ve las plantillas publicadas.",
-      "link": "Plantillas de rúbrica",
-      "version": "Versión {{ version }}",
-      "nextVersion": "Nueva versión",
-      "edit": "Editar",
-      "noun": "plantillas",
-      "noDelete": "Las versiones publicadas se conservan para auditoría: para cambiar una, sacá una nueva versión.",
-      "loading": "Cargando las plantillas…",
-      "loadError": "No pudimos cargar las plantillas",
-      "loadErrorBody": "Revisá tu conexión y probá de nuevo.",
-      "retry": "Reintentar",
-      "empty": "Todavía no hay plantillas",
-      "emptyBody": "Creá la primera: los cursos van a poder partir de ella cuando la publiques.",
-      "actionsLabel": "Acciones de {{ name }}",
-      "states": {
-        "DRAFT": "Borrador",
-        "PUBLISHED": "Publicada",
-        "SUPERSEDED": "Reemplazada"
-      },
-      "view": {
-        "label": "Ver las plantillas como",
-        "cards": "Tarjetas",
-        "list": "Lista"
-      },
-      "create": {
-        "title": "Nueva plantilla",
-        "summary": "Empieza como borrador con las cinco dimensiones al 20 % cada una, listas para completar.",
-        "name": "Nombre de la plantilla",
-        "hint": "Los docentes lo ven al crear la rúbrica del curso.",
-        "submit": "Crear borrador",
-        "creating": "Creando…",
-        "required": "Poné un nombre para la plantilla.",
-        "duplicate": "Ya existe una plantilla con ese nombre. Elegí otro.",
-        "invalid": "El servidor rechazó la plantilla. Revisá el nombre y los datos, y probá de nuevo."
-      },
-      "errors": {
-        "generic": "No se pudo completar. Probá de nuevo en un rato.",
-        "forbidden": "Solo un administrador puede gestionar las plantillas.",
-        "nextConflict": "Solo una plantilla publicada puede sacar una nueva versión. Recargá la página.",
-        "network": "No pudimos conectar con el servidor. Revisá tu conexión a internet e intentá de nuevo."
-      },
-      "editor": {
-        "back": "Volver a las plantillas",
-        "title": "Plantilla de rúbrica",
-        "intro": "Son cinco criterios fijos: elegí cada uno para escribir qué mira y su peso, y completá sus tres niveles. Los pesos son enteros y suman exactamente 100. Publicar no cambia las rúbricas que los cursos ya crearon.",
-        "levelsTitle": "Niveles del criterio",
-        "levelsIntro": "Qué hace el estudiante en cada nivel y con qué puntaje. El puntaje sube de bajo a alto; el ejemplo es opcional.",
-        "loadError": "No pudimos cargar la plantilla",
-        "readOnlyTitle": "Esta versión no se edita",
-        "readOnly": "Ya está publicada o fue reemplazada. Para cambiarla, sacá una nueva versión.",
-        "staleTitle": "Alguien guardó antes que vos",
-        "staleBody": "El borrador cambió en otro dispositivo. Recargalo para no pisar esos cambios.",
-        "reload": "Recargar",
-        "notDraftTitle": "Ya no es un borrador",
-        "notDraft": "La plantilla se publicó en otro lado. Recargá para ver la versión actual.",
-        "publishErrorTitle": "No se pudo publicar",
-        "publishError": "El borrador quedó guardado, pero la publicación falló. Revisá los campos y probá de nuevo.",
-        "saveErrorTitle": "No se pudo guardar",
-        "save": "Guardar borrador",
-        "saving": "Guardando…",
-        "publish": "Publicar",
-        "publishing": "Publicando…",
-        "creatingNext": "Creando la nueva versión…",
-        "saved": "Borrador guardado.",
-        "published": "Plantilla publicada.",
-        "publishConfirm": {
-          "title": "¿Publicar esta plantilla?",
-          "body": "Una versión publicada no se edita ni se borra. Las rúbricas que los cursos creen desde ahora la usan; las que ya crearon conservan su copia."
-        },
-        "leave": {
-          "title": "¿Salir sin guardar la plantilla?",
-          "message": "Los cambios que no guardaste en el borrador se van a perder.",
-          "stay": "Seguir editando",
-          "confirm": "Salir sin guardar"
-        }
-      }
-    },
     "settings": {
       "title": "Configuración del sistema",
+      "subtitle": "Ajustes generales de la plataforma: idioma, formato regional, límites e integraciones.",
       "load": {
         "loading": "Cargando la configuración…",
         "errorTitle": "No se pudo cargar la configuración",
@@ -15104,86 +15103,6 @@
         }
       },
       "createConfigButton": "Crear configuración"
-    },
-    "goldenSetCases": {
-      "readOnlyPermission": "Tu acceso permite consultar los casos de referencia, pero no crear, editar, eliminar ni publicar versiones.",
-      "title": "Casos de prueba",
-      "subtitle": "Los casos con los que se calibra el evaluador de la plataforma: conversaciones de ejemplo con la nota que les pondría un docente en las cinco dimensiones institucionales. Cada curso puede copiar una versión publicada como base.",
-      "rule": "Se publica con 3 a 5 casos, todos con sus cinco notas. Una versión publicada no se edita: para cambiarla, sacá la siguiente.",
-      "noun": "golden sets",
-      "loading": "Cargando el golden set institucional…",
-      "loadError": "No pudimos cargar el golden set institucional",
-      "loadErrorBody": "Revisá tu conexión y probá de nuevo.",
-      "retry": "Reintentar",
-      "empty": "Todavía no hay un golden set institucional",
-      "emptyBody": "Creá el primero y cargale entre 3 y 5 casos: la calibración institucional lo necesita publicado.",
-      "actionsLabel": "Acciones de {{ name }}",
-      "subtitleOf": "Versión {{ version }} · {{ count }} casos",
-      "nextVersion": "Nueva versión",
-      "edit": "Editar",
-      "deleteDraft": "Eliminar",
-      "view": {
-        "label": "Ver el golden set como",
-        "cards": "Tarjetas",
-        "list": "Lista"
-      },
-      "create": {
-        "title": "Nuevo golden set",
-        "summary": "Empieza como borrador vacío; después le cargás los casos.",
-        "name": "Nombre del golden set",
-        "hint": "Los docentes lo ven al elegir una base para su curso.",
-        "submit": "Crear borrador",
-        "creating": "Creando…",
-        "required": "Poné un nombre para el golden set.",
-        "duplicate": "Ya hay un golden set institucional con ese nombre. Elegí otro."
-      },
-      "delete": {
-        "title": "¿Eliminar el borrador «{{ name }}»?",
-        "body": "Se borran sus casos. Solo se puede borrar un borrador que ninguna calibración usó; no se puede deshacer.",
-        "confirm": "Eliminar",
-        "cancel": "Cancelar"
-      },
-      "errors": {
-        "generic": "No se pudo completar. Probá de nuevo en un rato.",
-        "forbidden": "Solo un administrador puede gestionar el golden set institucional.",
-        "nextConflict": "No se pudo crear la versión siguiente: esta familia ya tiene un borrador abierto o la versión cambió. Recargá y seguí desde el borrador.",
-        "deleteConflict": "No se puede borrar: ya se publicó o alguna calibración lo usó.",
-        "stale": "La versión cambió en otro lado. Recargá para ver su estado."
-      },
-      "version": {
-        "back": "Volver al golden set institucional",
-        "title": "Versión del golden set institucional",
-        "intro": "Conversaciones de ejemplo con la nota de cada dimensión institucional. La calibración institucional compara al modelo candidato contra estas notas.",
-        "loadError": "No pudimos cargar esta versión",
-        "notFound": "Esta versión ya no existe",
-        "notFoundBody": "Puede que la hayan borrado o que el enlace sea viejo. Volvé a la lista del golden set institucional.",
-        "readOnlySuperseded": "Esta versión fue reemplazada por una más nueva y queda solo para consulta.",
-        "published": "Golden set publicado. Las calibraciones institucionales que lo usaban vencieron: volvé a calibrar."
-      },
-      "publish": {
-        "title": "¿Publicar esta versión?",
-        "body": "Una versión publicada no se edita. Las calibraciones institucionales que usaban la versión anterior vencen y hay que volver a calibrar."
-      },
-      "case": {
-        "back": "Volver a la versión",
-        "title": "Caso del golden set institucional",
-        "intro": "Cargá la conversación entre el alumno y el tutor, y la nota de referencia de cada una de las cinco dimensiones institucionales.",
-        "readOnlyBody": "Esta versión ya está publicada. Para cambiar un caso, sacá la versión siguiente.",
-        "leave": {
-          "title": "¿Salir sin guardar el caso?",
-          "message": "La conversación, las notas y sus justificaciones que no guardaste se van a perder.",
-          "stay": "Seguir editando",
-          "confirm": "Salir sin guardar"
-        }
-      },
-      "help": {
-        "institutionalGoldenSet": {
-          "title": "Golden set institucional",
-          "step1": "Son entre 3 y 5 conversaciones de ejemplo con la nota que les pondría un docente en las cinco dimensiones institucionales.",
-          "step2": "La calibración institucional hace calificar esos casos al modelo candidato y compara sus notas con las tuyas; cada curso puede copiar una versión publicada como base.",
-          "step3": "Al publicar una versión nueva, las calibraciones institucionales que usaban la anterior vencen y hay que volver a calibrar."
-        }
-      }
     },
     "riskLevels": {
       "GREEN": "Riesgo bajo",
@@ -16121,7 +16040,8 @@
         "resume": "Registro pendiente"
       },
       "errors": {
-        "loadFailed": "No se pudieron obtener las invitaciones del curso."
+        "loadFailed": "No se pudieron obtener las invitaciones del curso.",
+        "summaryFailed": "No pudimos cargar el resumen de invitaciones. La lista de abajo está al día; probá de nuevo para ver los totales."
       },
       "actions": {
         "sendSuccessTitle": "Invitaciones enviadas",
@@ -16923,6 +16843,225 @@
     }
   },
   "courses": {
+    "import": {
+      "errors": {
+        "INVALID_JSON": "El texto no es un JSON válido. Revisa comas, comillas y llaves.",
+        "DOCUMENT_TOO_LARGE": "El documento supera el tamaño máximo de 512 KB.",
+        "TOO_DEEP": "El documento tiene demasiados niveles de anidamiento.",
+        "UNSUPPORTED_FORMAT": "El formato del documento no es compatible. Usa \"formato\": \"tpi.course-create/v1\".",
+        "DUPLICATE_KEY": "La clave \"{{ key }}\" aparece repetida dentro del mismo objeto. Deja una sola.",
+        "LANGUAGE_CONFLICT": "Dos claves distintas describen el mismo campo en distintos idiomas. Deja solo una.",
+        "UNKNOWN_KEY": "Esta clave no está permitida en esta parte del documento.",
+        "FORBIDDEN_FIELD": "No incluyas credenciales, tokens ni contraseñas en el archivo.",
+        "REQUIRED": "Falta un campo obligatorio.",
+        "INVALID_TYPE": "El valor no tiene el tipo esperado.",
+        "INVALID_ENUM": "El valor \"{{ value }}\" no es una opción válida.",
+        "INVALID_DATE": "La fecha debe tener formato AAAA-MM-DD y existir en el calendario.",
+        "INVALID_TIME": "La hora debe tener formato HH:mm en 24 horas.",
+        "DATE_ORDER": "La fecha u hora está en un orden incorrecto respecto del campo relacionado.",
+        "TOO_LONG": "El texto supera el máximo de {{ max }} caracteres.",
+        "TOO_SHORT": "El texto es demasiado corto; el mínimo es de {{ min }} caracteres.",
+        "INVALID_REF": "La referencia solo admite letras, números, guion y guion bajo (hasta 32 caracteres).",
+        "DUPLICATE_REF": "Otro elemento del documento ya usa esta referencia.",
+        "INVALID_URL": "La URL debe empezar con https:// o http:// y, en repositorios, apuntar a github.com.",
+        "LIMIT_EXCEEDED": "Hay más elementos de los permitidos. El máximo es {{ max }}.",
+        "HTML_NOT_ALLOWED": "No se admite HTML en el texto. Escríbelo como texto plano.",
+        "OUT_OF_RANGE": "El valor está fuera del rango permitido.",
+        "MISSING_QUESTIONS": "El desafío teórico necesita al menos una pregunta.",
+        "MISSING_CORRECT_OPTION": "Marca al menos una opción como correcta.",
+        "INCOMPATIBLE_PRACTICAL_SETUP": "Esta combinación de lenguaje, stack, frontend o persistencia no es compatible. Revisá el campo {{ field }}."
+      },
+      "run": {
+        "aria": "Importación del curso",
+        "close": "Cerrar",
+        "runningTitle": "Creando el curso",
+        "completeTitle": "Curso creado, sin pendientes",
+        "pendingTitle": "Curso creado con pendientes",
+        "incompleteTitle": "Importación incompleta",
+        "interruptedTitle": "La importación se detuvo",
+        "working": "Estamos creando el curso. No cierres esta pantalla.",
+        "creating": "Creando el curso…",
+        "progressLabel": "Avance de la importación",
+        "progressText": "{{ settled }} de {{ total }} pasos resueltos",
+        "interruptedHint": "Lo que ya se creó se conserva. Reintentá para continuar desde ahí sin duplicar nada.",
+        "retry": "Reintentar",
+        "documentError": "No pudimos cargar los archivos pendientes del documento. Igual podés revisar el resto del reporte.",
+        "summaryTitle": "Resumen",
+        "summary": {
+          "line": "{{ label }}: {{ done }} de {{ total }} creados",
+          "kinds": {
+            "challenge": "Desafíos",
+            "roadmap-node": "Nodos del roadmap",
+            "github": "Repositorios de GitHub",
+            "material": "Materiales",
+            "quiz": "Cuestionarios"
+          }
+        },
+        "pending": {
+          "title": "Pendientes",
+          "none": "No queda nada pendiente.",
+          "files": "Archivos por subir",
+          "filesHint": "Subilos desde la sección correspondiente del curso.",
+          "practicals": "Prácticos",
+          "practicalsHint": "Cada práctico necesita sus tests y su starter. Escribilos en el editor de plantillas.",
+          "practicalRepoMissing": "el repositorio no se pudo generar",
+          "github": "Repositorios de GitHub",
+          "roadmap": "Desafíos sin ubicar en el roadmap"
+        },
+        "groups": {
+          "course": "Curso",
+          "github": "Repositorios de GitHub",
+          "roadmap": "Roadmap",
+          "challenges": "Desafíos"
+        },
+        "kinds": {
+          "course": "Curso",
+          "github": "Repositorio",
+          "roadmap-sync": "Sincronización del roadmap",
+          "roadmap-node": "Nodo del roadmap",
+          "challenge": "Desafío",
+          "theory-item": "Pregunta",
+          "theory-content": "Contenido teórico",
+          "practical": "Práctico",
+          "material": "Material",
+          "quiz": "Cuestionario"
+        },
+        "status": {
+          "waiting": "En espera",
+          "running": "En curso",
+          "done": "Creado",
+          "pending": "Pendiente",
+          "blocked": "Bloqueado",
+          "failed": "Falló"
+        },
+        "blockedMessage": "No se creó porque depende de un elemento que falló o quedó pendiente.",
+        "githubRateLimited": "GitHub limitó las solicitudes, así que el repositorio todavía no se creó.",
+        "unknownError": "Pasó algo que no esperábamos. Reintentá o revisá el elemento en el curso.",
+        "detailLabel": "Detalle del servidor",
+        "codeLabel": "Código",
+        "actionLabel": "Qué hacer",
+        "actions": {
+          "githubRateLimited": "GitHub limitó las solicitudes; reintentá en unos minutos. Lo que ya se creó se conserva.",
+          "practical": "Escribí los tests y ajustá el starter en el editor de plantillas, y después reintentá si hace falta.",
+          "github": "Creá el repositorio desde la sección del curso.",
+          "roadmap": "Ubicá el desafío en el roadmap desde el editor del curso.",
+          "blocked": "Se resuelve cuando se cree el elemento del que depende.",
+          "retry": "Reintentá la importación para completar este paso.",
+          "practicalInvalid": "Corregí el lenguaje, el frontend o el stack del práctico en el JSON y volvé a importarlo."
+        },
+        "goToCourse": "Ir al curso",
+        "leaveTitle": "¿Cerrar la importación?",
+        "leaveMessage": "La importación todavía no terminó. Si la cerrás, queda incompleta: podés retomarla después desde el curso con Reintentar.",
+        "leaveConfirm": "Cerrar igual",
+        "leaveCancel": "Seguir acá",
+        "routeLeaveMessage": "Hay una importación en curso. Si salís ahora, queda incompleta y podés retomarla después desde el curso.",
+        "routeLeaveConfirm": "Salir igual"
+      },
+      "banner": {
+        "title": "Importación incompleta",
+        "titleWithCount": "Importación incompleta — faltan {{ count }} pasos",
+        "body": "Quedó a medias al crear el curso. Cualquier docente del curso puede retomarla; lo ya creado se conserva.",
+        "retry": "Reintentar"
+      },
+      "ui": {
+        "drawer": {
+          "title": "Importar curso desde JSON",
+          "subtitle": "Completa el formulario con el contenido del archivo. Nada se crea hasta que confirmes el curso."
+        },
+        "tabs": {
+          "load": "Cargar JSON",
+          "ai": "Con IA"
+        },
+        "load": {
+          "description": "Pega el contenido de un archivo JSON o elige el archivo. Revisalo antes de aplicarlo: aún no se crea nada.",
+          "dropTitle": "Arrastra un archivo JSON aquí",
+          "dropOr": "o",
+          "chooseFile": "Elegir archivo",
+          "pasteLabel": "Contenido JSON del curso",
+          "pastePlaceholder": "Pega aquí el JSON del curso",
+          "review": "Revisar",
+          "unreadableTitle": "No se pudo leer el archivo",
+          "unreadableFile": "El navegador no permitió leer el archivo. Probá de nuevo o pega el contenido.",
+          "rootPath": "Documento completo",
+          "pastedText": "Texto pegado",
+          "apply": "Aplicar al formulario"
+        },
+        "report": {
+          "valid": "El documento es válido",
+          "applyHint": "Al aplicarlo, el formulario se completa con estos datos. Podés revisarlos y ajustarlos antes de crear el curso.",
+          "warnings": "Advertencias",
+          "invalid": "Hay errores que corregir",
+          "errorsList": "Errores encontrados"
+        },
+        "ai": {
+          "description": "Un asistente de IA puede convertir tu programa al formato del curso. Seguí estos pasos:",
+          "stepOne": "Copiá el prompt y pegalo en el asistente, junto con tu programa.",
+          "stepTwo": "Descargá o copiá la plantilla para que el asistente la use como modelo.",
+          "stepThree": "Pegá o cargá aquí el JSON que te devuelva, en la pestaña Cargar JSON.",
+          "copyPrompt": "Copiar prompt para IA",
+          "downloadTemplate": "Descargar plantilla",
+          "copyTemplate": "Copiar plantilla",
+          "fallbackHint": "Si el navegador bloquea la descarga, usá Copiar plantilla.",
+          "copied": "Copiado al portapapeles",
+          "copyFailed": "No se pudo copiar. Seleccioná el texto a mano.",
+          "downloaded": "Descargado",
+          "assetError": "No se pudo obtener el archivo. Probá de nuevo."
+        },
+        "modal": {
+          "importButton": "Importar JSON",
+          "removeImport": "Quitar importación",
+          "filled": "Se completaron {{ count }} campos",
+          "importedFrom": "Importado desde «{{ name }}». Revisá los datos antes de crear el curso.",
+          "review": "Revisá: {{ items }}",
+          "unresolvedProfessors": "docentes sin cuenta en la plataforma (no se asignan): {{ emails }}",
+          "subjectAmbiguousTitle": "Hay varias materias llamadas «{{ name }}»",
+          "subjectAmbiguous": "Elegí una en el selector de materia. Coinciden: {{ candidates }}.",
+          "subjectMissingTitle": "No existe la materia «{{ name }}»",
+          "subjectWillCreate": "Se creará la materia «{{ name }}» junto con el curso. Si elegís una existente en el selector, se usa esa.",
+          "subjectMissingNoPermission": "No tenés permiso para crear materias. Elegí una existente en el selector."
+        },
+        "content": {
+          "description": "Esto es lo que se va a crear. Es de solo lectura: para cambiarlo, editá el JSON y volvé a importarlo.",
+          "validating": "Validando con el servidor…",
+          "validTitle": "Validado con el servidor",
+          "validOk": "El servidor no encontró problemas en el contenido.",
+          "issuesTitle": "El servidor encontró problemas",
+          "issueUnknown": "El servidor rechazó este dato.",
+          "rootPath": "Documento completo",
+          "blocked": "Corregí el JSON y volvé a importarlo antes de crear el curso.",
+          "unavailableTitle": "No se pudo validar con el servidor",
+          "unavailable": "Podés seguir, pero el servidor puede rechazar el curso al crearlo.",
+          "unitsTitle": "Unidades ({{ count }})",
+          "noUnits": "El documento no tiene unidades.",
+          "hiddenUnit": "Unidad oculta para los estudiantes.",
+          "unitSummary": "{{ sections }} secciones · {{ materials }} materiales · {{ challenges }} desafíos",
+          "sections": "Secciones",
+          "visible": "Visible",
+          "hidden": "Oculta",
+          "challenges": "Desafíos",
+          "materialType": {
+            "LINK": "Enlace",
+            "VIDEO_EXTERNAL": "Video externo",
+            "GITHUB_REPO": "Repositorio GitHub"
+          },
+          "quiz": "Cuestionario",
+          "questionCount": "{{ count }} preguntas",
+          "pendingFile": "Archivo pendiente",
+          "challengeKind": {
+            "THEORETICAL": "Teórico",
+            "PRACTICAL": "Práctico"
+          },
+          "difficulty": {
+            "BASIC": "Básica",
+            "MEDIUM": "Media",
+            "ADVANCED": "Avanzada"
+          },
+          "aiTitle": "Asistente IA",
+          "aiOn": "La IA del curso está activada.",
+          "aiOff": "La IA del curso está desactivada."
+        }
+      }
+    },
     "parameters": {
       "title": "Parámetros",
       "subtitle": "Consultá y modificá los parámetros del curso.",
@@ -17365,12 +17504,9 @@
       "alreadyArchived": "El curso ya está archivado.",
       "noPermission": "Solo un Gestor o un profesor con permiso de edición puede archivar.",
       "onlyActive": "Solo se puede archivar un curso activo.",
-      "closeConfirmation": "Cerrar confirmación",
       "earlyTitle": "La cursada todavía no terminó",
       "earlyAck": "Entiendo que la cursada todavía no terminó y quiero archivarla igual",
       "readOnlyAfter": "El curso quedará en solo lectura.",
-      "confirmAria": "Confirmar archivado",
-      "archivingAria": "Archivando curso",
       "archiving": "Archivando...",
       "confirm": "Confirmar archivado",
       "questionNamed": "¿Confirmás que querés archivar «{{ name }}»?",
@@ -17440,9 +17576,9 @@
       "creating": "Creando...",
       "submit": "Crear materia",
       "errors": {
-        "shortNameLength": "El nombre corto puede tener hasta 50 caracteres.",
+        "shortNameLength": "El nombre corto puede tener hasta 10 caracteres.",
         "nameRequired": "El nombre es obligatorio.",
-        "nameLength": "El nombre puede tener hasta 100 caracteres.",
+        "nameLength": "El nombre puede tener hasta 45 caracteres.",
         "shortDescriptionLength": "La descripción corta puede tener hasta 255 caracteres.",
         "longDescriptionLength": "La descripción larga puede tener hasta 4000 caracteres."
       },
@@ -17460,10 +17596,9 @@
         "green": "Verde",
         "yellow": "Amarillo",
         "orange": "Naranja",
-        "coral": "Coral",
         "violet": "Violeta",
         "pink": "Rosa",
-        "gray": "Gris",
+        "purple": "Púrpura",
         "custom": "Personalizado ({{ value }})"
       },
       "modality": {
@@ -17482,11 +17617,12 @@
         "create": "Crear Nuevo Curso"
       },
       "steps": {
-        "cloneBasics": "1. Origen, nombre y herencia",
-        "cloneSchedule": "2. Fechas y confirmación",
-        "basics": "1. Materia y Docentes",
-        "schedule": "2. Período y Modalidad",
-        "enrollment": "3. Cupos y Confirmación"
+        "cloneBasics": "Origen, nombre y herencia",
+        "cloneSchedule": "Fechas y confirmación",
+        "basics": "Materia y Docentes",
+        "schedule": "Período y Modalidad",
+        "enrollment": "Cupos y Confirmación",
+        "content": "Contenido"
       },
       "errorTitle": "Error al procesar el curso",
       "loadErrorTitle": "No pudimos cargar algunas opciones",
@@ -17591,10 +17727,8 @@
       },
       "startTime": "Hora de inicio de clase (opcional)",
       "startTimeHint": "A qué hora empieza cada clase.",
-      "startTimePlaceholder": "Ej. 18:30",
       "endTime": "Hora de fin de clase (opcional)",
       "endTimeHint": "A qué hora termina cada clase.",
-      "endTimePlaceholder": "Ej. 22:30",
       "classroom": "Aula / Espacio o enlace de reunión (opcional)",
       "classroomPlaceholder": "Ej. Aula 304 / https://meet.google.com/xyz",
       "cloneSummaryTitle": "Resumen del curso clonado",
@@ -17761,6 +17895,7 @@
       "myAttempts": "Mis intentos",
       "general": "General",
       "dashboard": "Resumen",
+      "teacherPanel": "Panel docente",
       "chat": "Chat",
       "participants": "Participantes",
       "attendance": "Asistencias",
@@ -17918,18 +18053,6 @@
         "title": "Catálogo de skills",
         "description": "Las skills que puede usar el Evaluador"
       },
-      "calibrationPresets": {
-        "title": "Presets de evaluación",
-        "description": "Rúbricas compartidas para empezar un curso"
-      },
-      "calibrationPacks": {
-        "title": "Packs de rúbrica",
-        "description": "Rúbricas con dimensiones propias del curso"
-      },
-      "calibrationPack": {
-        "title": "Pack de rúbrica",
-        "description": "Dimensiones, Golden Set y publicación del pack"
-      },
       "calibrationShadow": {
         "title": "Corridas shadow",
         "description": "Comparar una rúbrica candidata con la activa"
@@ -17949,6 +18072,10 @@
       "reviewQueue": {
         "title": "Entregas a revisar",
         "description": "Qué entregas de un desafío conviene mirar primero."
+      },
+      "teacherPanel": {
+        "title": "Panel docente",
+        "description": "Los alumnos del curso con su nivel de riesgo, para saber a quién acompañar primero."
       }
     },
     "archiveErrors": {
@@ -18008,7 +18135,6 @@
       "activateModalTitle": "Activar curso",
       "activateModalSubtitle": "Esta acción habilitará el curso y generará su código de invitación.",
       "activateQuestion": "¿Confirmás que querés activar",
-      "activatingAria": "Activando curso",
       "activating": "Activando...",
       "confirmActivation": "Confirmar activación",
       "deleteModalTitle": "Dar de baja curso",
@@ -18202,6 +18328,12 @@
       },
       "reviewFields": "Revisá los campos marcados antes de guardar.",
       "discard": "Descartar cambios",
+      "discardConfirm": {
+        "title": "¿Descartar los cambios?",
+        "message": "Se pierden los cambios que todavía no guardaste en la configuración del curso.",
+        "confirm": "Descartar cambios",
+        "cancel": "Seguir editando"
+      },
       "saveChanges": "Guardar cambios",
       "noChanges": "No hay cambios para guardar.",
       "gitLoadErrorBody": "No sabemos si el curso ya está vinculado. Volvé a intentar en unos segundos."
@@ -18438,8 +18570,7 @@
       "affectsStart": "Afecta a",
       "affectsEnd": "actividad(es) activa(s).",
       "studentsLoseAccess": "Los estudiantes dejarán de ver la sección.",
-      "dataKept": "Se conservan las actividades, el progreso y el historial.",
-      "confirmAria": "Confirmar baja de la sección {{ title }}"
+      "dataKept": "Se conservan las actividades, el progreso y el historial."
     },
     "reorder": {
       "listAria": "Secciones para reordenar",
@@ -18533,6 +18664,12 @@
         "contentForbidden": "No tenés permisos para administrar recursos en esta sección.",
         "contentInvalid": "El recurso no es válido. Revisá sus datos e intentá nuevamente.",
         "contentGeneric": "No se pudo publicar el recurso."
+      },
+      "leave": {
+        "title": "¿Salir sin guardar los cambios?",
+        "message": "Tenés cambios sin guardar en la configuración de la sección. Si salís ahora, se pierden.",
+        "stay": "Seguir editando",
+        "confirm": "Salir sin guardar"
       }
     },
     "sectionForm": {
@@ -18789,7 +18926,6 @@
       },
       "exporting": "Exportando...",
       "export": "Exportar",
-      "sortAria": "Abrir opciones de ordenamiento",
       "sortBy": "Ordenar por",
       "filterAria": "Abrir opciones de filtrado",
       "filter": "Filtrar",
@@ -18859,6 +18995,7 @@
       "confirmReactivate": "Confirmar reactivación",
       "cancelReactivate": "Cancelar",
       "retryReload": "Reintentar",
+      "rosterCut": "Se muestran {{ shown }} de {{ total }} participantes: la lista, la exportación y las acciones masivas no incluyen al resto.",
       "manageCode": "Administrar",
       "customizeCode": "Personalizar código",
       "regenerateCode": "Regenerar código",
@@ -20237,7 +20374,7 @@
         },
         "scoreOutOf": "{{ score }} / {{ max }}",
         "noAttempts": "Todavía no hay intentos.",
-        "previousAttempts": "Intentos anteriores ({{ count }})",
+        "previousAttempts": "Otros intentos ({{ count }})",
         "delivery": "Ver entrega",
         "deliveryNamed": "Ver entrega de {{ attempt }} en {{ challenge }}",
         "correct": "Corregir entrega",
@@ -21128,100 +21265,25 @@
           "PRIVATE": "Privada"
         }
       },
-      "presets": {
-        "link": "Presets compartidos",
-        "title": "Presets de evaluación",
-        "intro": "Rúbricas modulares que publicaron otros docentes, a veces con su Golden Set. Clonar uno crea un pack en borrador en este curso.",
-        "searchLabel": "Buscar presets",
-        "searchPlaceholder": "Título o descripción",
-        "loadError": "No se pudieron cargar los presets.",
-        "empty": "Todavía no hay presets",
-        "noMatch": "Ningún preset coincide con la búsqueda",
-        "emptyBody": "Cuando un docente publique uno, aparece acá.",
-        "meta": "{{ author }} · {{ dimensions }} dimensiones · {{ cases }} casos · {{ date }}",
-        "detail": "Ver detalle",
-        "detailError": "No se pudo cargar el detalle del preset.",
-        "prompt": "Prompt sugerido",
-        "dimensions": "Dimensiones",
-        "cases": "Trae {{ count }} casos de Golden Set.",
-        "clone": "Clonar al curso",
-        "cloning": "Clonando…",
-        "cloned": "Preset clonado",
-        "clonedBody": "Se creó un pack en borrador con su rúbrica.",
-        "clonedWithCases": "Se creó un pack en borrador con su rúbrica y un Golden Set en borrador con sus casos.",
-        "noun": "presets",
-        "nav": "Páginas de presets de",
-        "visibility": {
-          "PUBLIC": "Público",
-          "PRIVATE": "Privado",
-          "COURSE": "Del curso"
-        },
-        "errors": {
-          "forbidden": "No tenés permiso para clonar en este curso.",
-          "notFound": "El preset ya no está disponible."
-        }
-      },
       "packs": {
-        "link": "Packs de rúbrica",
-        "title": "Packs de rúbrica",
-        "intro": "Un pack es una rúbrica con dimensiones propias en lugar de las cinco institucionales. Se publica junto con un Golden Set que puntúe cada dimensión.",
-        "createTitle": "Nuevo pack",
-        "create": "Crear pack",
-        "listTitle": "Packs del curso",
-        "loadError": "No se pudieron cargar los packs del curso.",
-        "empty": "Todavía no hay packs",
-        "emptyBody": "Creá uno o cloná un preset compartido.",
         "version": "versión {{ version }}",
-        "dimensionCount": "{{ count }} dimensiones",
         "edit": "Editar",
         "view": "Ver",
         "reload": "Recargar",
         "editor": {
-          "title": "Pack de rúbrica",
-          "intro": "Cada dimensión necesita nombre, clave, criterio, peso y los tres anclajes (comportamiento, ejemplo y puntaje), también en borrador. Para publicar, los pesos tienen que sumar 100.",
-          "name": "Nombre del pack",
           "dimensions": "Dimensiones",
           "totalWeight": "Pesos: {{ total }} de 100",
-          "noDimensions": "El pack todavía no tiene dimensiones.",
           "untitled": "Dimensión {{ n }}",
           "label": "Nombre",
           "key": "Clave técnica",
-          "keyHint": "Única en el pack. Los casos del Golden Set la usan para puntuar.",
           "addDimension": "Agregar dimensión",
           "removeDimension": "Quitar dimensión",
-          "save": "Guardar borrador",
-          "saving": "Guardando…",
-          "saved": "Borrador guardado",
-          "goldenSet": "Golden Set y publicación",
-          "goldenSetIntro": "Para publicar, cada caso del Golden Set elegido tiene que tener puntaje en todas las dimensiones del pack.",
-          "noGoldenSet": "El curso no tiene un Golden Set publicado con al menos 3 casos.",
-          "publish": "Publicar pack",
-          "publishing": "Publicando…",
-          "published": "Pack publicado",
-          "derive": "Preparar un Golden Set para el pack",
-          "deriving": "Preparando…",
-          "deriveHint": "Preparar copia el Golden Set elegido en un borrador nuevo para completar los puntajes de las dimensiones del pack.",
-          "derived": "Golden Set preparado",
-          "derivedBody": "Completá los puntajes de cada caso y publicalo; después publicá el pack con él.",
-          "removeTitle": "Retirar el pack",
-          "removeIntro": "Se puede retirar mientras todas sus versiones sean borradores sin usar.",
-          "remove": "Retirar pack",
-          "removeBody": "Se retira el pack entero, con todas sus versiones. No se puede deshacer.",
-          "removeConfirm": "Retirar",
-          "removed": "Pack retirado",
-          "example": "Ejemplo",
-          "retiring": "Retirando…"
+          "example": "Ejemplo"
         },
         "errors": {
           "required": "Completá este campo.",
           "duplicateKey": "Otra dimensión ya usa esta clave.",
-          "noDimensions": "Agregá al menos una dimensión para publicar.",
-          "weights": "Los pesos suman {{ total }}: tienen que sumar 100 para publicar.",
-          "invalid": "El servidor rechazó el pack: {{ detail }}",
-          "stale": "El pack cambió en otro dispositivo o ya no es un borrador. Recargalo antes de seguir.",
-          "notPublishable": "El pack ya no es un borrador que se pueda publicar. Recargalo.",
-          "nextConflict": "Solo un pack publicado tiene versión siguiente.",
-          "removeConflict": "No se puede retirar: alguna versión está publicada o ya se usó en una calibración."
+          "weights": "Los pesos suman {{ total }}: tienen que sumar 100 para publicar."
         }
       },
       "shadow": {
@@ -21872,6 +21934,41 @@
       "action": "Revisar y recalcular",
       "dismiss": "Ahora no"
     },
+    "submissions": {
+      "title": "Entregas",
+      "noun": "desafíos",
+      "range": "Mostrando {{ from }}–{{ to }} de {{ total }} desafíos",
+      "description": "Cada desafío del curso con cuántos alumnos entregaron, aprobaron o esperan corrección. Los que tienen correcciones pendientes aparecen primero.",
+      "caption": "Entregas por desafío",
+      "search": "Buscar desafío",
+      "noMatch": "Ningún desafío coincide con la búsqueda",
+      "actions": "Acciones",
+      "tracking": "Ver seguimiento",
+      "columns": {
+        "challenge": "Desafío",
+        "type": "Tipo",
+        "submitted": "Entregaron",
+        "passed": "Aprobados",
+        "pending": "Pendientes de corregir"
+      },
+      "types": {
+        "PRACTICAL": "Práctico",
+        "THEORETICAL": "Teórico",
+        "unknown": "Sin tipo"
+      },
+      "empty": {
+        "title": "Este curso todavía no tiene desafíos",
+        "description": "Cuando el recorrido tenga desafíos, vas a ver sus entregas acá."
+      },
+      "error": {
+        "title": "No se pudieron cargar las entregas",
+        "description": "Probá de nuevo en unos instantes."
+      }
+    },
+    "term": {
+      "first": "{{ year }} · 1.º cuatrimestre",
+      "second": "{{ year }} · 2.º cuatrimestre"
+    },
     "streaks": {
       "groups": {
         "dailyGoal": "Meta diaria",
@@ -21946,37 +22043,6 @@
         "boost": "Aumento de XP actual: {{ percent }} %",
         "dailyNext": "Próximo aumento a los {{ count }} días",
         "challengesNext": "Próximo aumento a los {{ count }} desafíos"
-      }
-    },
-    "submissions": {
-      "title": "Entregas",
-      "noun": "desafíos",
-      "range": "Mostrando {{ from }}–{{ to }} de {{ total }} desafíos",
-      "description": "Cada desafío del curso con cuántos alumnos entregaron, aprobaron o esperan corrección. Los que tienen correcciones pendientes aparecen primero.",
-      "caption": "Entregas por desafío",
-      "search": "Buscar desafío",
-      "noMatch": "Ningún desafío coincide con la búsqueda",
-      "actions": "Acciones",
-      "tracking": "Ver seguimiento",
-      "columns": {
-        "challenge": "Desafío",
-        "type": "Tipo",
-        "submitted": "Entregaron",
-        "passed": "Aprobados",
-        "pending": "Pendientes de corregir"
-      },
-      "types": {
-        "PRACTICAL": "Práctico",
-        "THEORETICAL": "Teórico",
-        "unknown": "Sin tipo"
-      },
-      "empty": {
-        "title": "Este curso todavía no tiene desafíos",
-        "description": "Cuando el recorrido tenga desafíos, vas a ver sus entregas acá."
-      },
-      "error": {
-        "title": "No se pudieron cargar las entregas",
-        "description": "Probá de nuevo en unos instantes."
       }
     }
   },
@@ -22162,6 +22228,7 @@
     "helpLead": "Abrí la ayuda que corresponda a tu caso.",
     "nextStep": "Tu próximo paso",
     "liveBody": "Copiá el comando en tu terminal y ejecutalo para abrir este intento.",
+    "livePendingBody": "Copiá el comando y ejecutalo en tu terminal. El intento y su reloj comienzan cuando el repositorio esté listo y la app de evaluación se conecte.",
     "pairPending": "Generá un código arriba y va a aparecer acá.",
     "pairSteps": {
       "open": "En la app, abrí la opción para vincular un intento.",
@@ -22192,6 +22259,50 @@
       "courses": "Mis cursos",
       "roadmap": "Unidad del roadmap",
       "current": "Desafío práctico"
+    },
+    "motorPending": {
+      "title": "Estamos preparando el intento",
+      "checkingTitle": "Comprobando el intento",
+      "checking": "Estamos comprobando el intento con el servicio de preparación. No se puede pedir un código hasta que responda.",
+      "unavailable": "No pudimos comprobar el intento con el servicio de preparación. Ahora no se puede pedir un código; volvé a intentarlo en unos minutos."
+    },
+    "activation": {
+      "preparing": "Estamos preparando el repositorio. El intento todavía no empezó: el cronómetro académico no está corriendo.",
+      "waitingDesktop": "El repositorio está listo. El intento empieza cuando la app de evaluación se conecte; el cronómetro académico todavía no está corriendo.",
+      "activating": "La app está conectada. Estamos confirmando el inicio; el cronómetro académico arranca cuando el servidor lo confirme.",
+      "active": "El intento ya está iniciado: el cronómetro académico está corriendo."
+    },
+    "aborted": {
+      "title": "No pudimos iniciar el intento",
+      "status": "Intento cancelado por un problema técnico",
+      "notStarted": "El intento no llegó a empezar: no hay tiempo académico consumido.",
+      "startAgain": "Volver al desafío",
+      "recheck": "Volver a comprobar",
+      "reasons": {
+        "PREPARATION_TIMEOUT": "La preparación del repositorio superó el límite de 2 minutos.",
+        "PROVIDER_TERMINAL_FAILURE": "El proveedor de Git rechazó la creación del repositorio.",
+        "ABSOLUTE_DEADLINE_BEFORE_ACTIVATION": "La fecha límite del desafío llegó antes de que el intento pudiera empezar.",
+        "ACTIVATION_REFUSED": "El intento no pudo empezar. Volvé al desafío para intentarlo de nuevo; si habías elegido ítems, revisá que sigan disponibles.",
+        "ACTIVATION_IDENTITY_MISMATCH": "El intento no coincide con tu sesión, así que no se inició.",
+        "DESKTOP_WAIT_LIFETIME_EXPIRED": "Pasó el tiempo máximo de espera para conectar la app.",
+        "generic": "No pudimos completar la preparación del intento por un problema técnico."
+      },
+      "cleanup": {
+        "PENDING": "La limpieza del repositorio del intento está pendiente de confirmación. El resultado se actualizará cuando termine.",
+        "PENDING_RETRY": "La limpieza del repositorio del intento sigue pendiente de confirmación. Volvemos a intentarlo.",
+        "PRESERVED_STUDENT_WORK": "Conservamos el repositorio porque contiene trabajo.",
+        "PRESERVED_OWNERSHIP": "Conservamos el repositorio porque no pudimos comprobar su propiedad.",
+        "CONFIRMED": "La limpieza del repositorio del intento se confirmó.",
+        "PRESERVED": "Conservamos el repositorio por seguridad."
+      },
+      "compensation": {
+        "NOT_REQUIRED": "No hubo recursos reservados que devolver.",
+        "PENDING": "La devolución de los recursos reservados está pendiente de confirmación. El resultado se actualizará cuando el servidor lo confirme.",
+        "CONFIRMED": "La devolución de los recursos reservados quedó confirmada.",
+        "REJECTED": "No pudimos confirmar la devolución de los recursos reservados. Queda pendiente de revisión técnica.",
+        "UNKNOWN": "No pudimos consultar el estado de la devolución de recursos desde este enlace. Volvé a abrir el intento desde Mis intentos.",
+        "CHECKING": "Estamos consultando el estado de la devolución de recursos."
+      }
     }
   },
   "attemptWorkspace": {
@@ -22428,6 +22539,7 @@
     "mcLegend": "Opciones y clave de corrección",
     "howGraded": "Cómo se corrige",
     "weightsRange": "Cada peso tiene que ser un entero de -100 a 100 %",
+    "optionWeight": "Peso de la opción {{ n }}, en %",
     "splitEvenly": "Repartir equitativamente",
     "removeOption": "Eliminar la opción {{ n }}",
     "addOption": "+ Agregar opción",
@@ -23988,8 +24100,8 @@
     "mapView": "Vista de Mapa",
     "mapHint": "Selecciona cualquier nodo para ver sus propiedades y gestionarlo en tiempo real.",
     "summary": "{{ nodes }} nodos · {{ edges }} ramas",
-    "notFound": "Asignatura no encontrada",
-    "notFoundHint": "No encontramos la materia. Puede que haya sido eliminada o que el enlace sea incorrecto. Volvé al listado para elegir otra.",
+    "notFound": "Este curso todavía no tiene un roadmap",
+    "notFoundHint": "Creá el primero desde la sección General.",
     "loading": "Cargando el mapa…",
     "loadError": "No pudimos cargar el mapa",
     "loadErrorHint": "Hubo un problema al cargar el mapa de la materia. Revisá tu conexión y tocá Reintentar.",
@@ -24823,10 +24935,11 @@
     "challengeAuthoringFailed": "No pudimos abrir el editor de desafíos. Conservamos los datos del nodo: intentá de nuevo o elegí un desafío existente.",
     "unitMissing": "Esta sección no es una unidad del roadmap del curso, así que todavía no puede tener desafíos.",
     "createdChallengeMissing": "No se encontró el desafío creado para asignarlo al nodo. Asignalo desde la lista cuando esté listo.",
+    "createdChallengeLookupFailed": "No pudimos leer el desafío creado en este momento. Probá de nuevo en unos instantes o asignalo desde la lista.",
     "courseNotLoaded": "El curso todavía se está cargando. Probá de nuevo en unos segundos.",
     "challengeCreatedOk": "Desafío «{{ name }}» creado con éxito",
     "challengeUpdatedOk": "Desafío «{{ name }}» actualizado con éxito",
-    "removeResourceConfirmTitle": "¿Eliminar este material?",
+    "removeResourceConfirmTitle": "¿Eliminar el material {{ name }}?",
     "removeResourceConfirmLead": "El material se borra del curso: los estudiantes dejan de verlo y no se puede recuperar desde acá.",
     "removeResourceConfirmAria": "Confirmar la eliminación del material {{ name }}",
     "removeResourceConfirm": "Eliminar material",
@@ -24837,6 +24950,7 @@
     "newTab": "en una pestaña nueva",
     "rulesAria": "Reglas del nodo {{ name }}",
     "challengeUnavailable": "Desafío dado de baja",
+    "notAvailable": "No disponible: los alumnos no lo ven",
     "removePendingAria": "{{ name }} todavía no es un nodo: no hay nada que quitar",
     "noNodeYet": "Los alumnos lo ven en la lista, pero no en el mapa hasta que lo conviertas en nodo",
     "resourceOnlyBadge": "Recurso sin nodo",
@@ -24869,7 +24983,13 @@
       "inUnit": "{{ name }} ({{ unit }})",
       "otherUnits": "En otras unidades: {{ list }}"
     },
-    "removeConfirmTitle": "¿Eliminar este nodo?",
+    "turnOff": {
+      "title": "«{{ name }}» es prerrequisito de otros nodos",
+      "lead": "Al apagarlo, los alumnos dejan de verlo y se quita de los prerrequisitos de estos nodos:",
+      "note": "Si lo volvés a encender, tenés que agregarlo de nuevo como prerrequisito.",
+      "confirm": "Apagar y quitar"
+    },
+    "removeConfirmTitle": "¿Eliminar el nodo {{ name }}?",
     "removeConfirmLead": "El nodo se quita del mapa. El material, si lo tiene, queda en el curso y podés volver a agregarlo.",
     "removeConfirmAria": "Confirmar la eliminación del nodo {{ name }}",
     "removeConfirm": "Eliminar nodo",
@@ -25054,6 +25174,7 @@
     "rulesFailed": "No se pudieron guardar las reglas. Revisá las condiciones y los grupos, quitá repeticiones o ciclos y volvé a guardar.",
     "availabilitySaved": "Disponibilidad guardada",
     "availabilityFailed": "No se pudo guardar la disponibilidad. Actualizá el roadmap para comprobar su estado y volvé a cambiarla si hace falta.",
+    "turnOffFailed": "No pudimos quitar el nodo de los prerrequisitos; no se apagó.",
     "itemEffectsSaved": "Ítems permitidos guardados",
     "itemEffectsFailed": "No se pudieron guardar los ítems permitidos",
     "aiSaved": "Uso de IA guardado",
@@ -25527,8 +25648,8 @@
     "emptyAction": "Ir a mis cursos"
   },
   "attemptPreparing": {
-    "statusTitle": "Estamos preparando tu intento",
-    "statusBody": "Esto tarda unos segundos. Quedate en esta página: apenas esté listo, te mostramos el comando para abrir la app.",
+    "statusTitle": "Generando tu código",
+    "statusBody": "Quedate en esta página: el código aparece automáticamente en unos segundos.",
     "commandTitle": "Tu comando para abrir la app",
     "commandBody": "Cuando tu intento esté listo, acá aparece el comando para abrir la app de evaluación en tu computadora.",
     "commandLoading": "Esperando el comando",
@@ -25566,7 +25687,7 @@
       "FAILED": "Repositorio: con error"
     },
     "failedTitle": "No pudimos preparar tu repositorio",
-    "failedBody": "Tu intento no se consumió. Podés empezar de nuevo desde el desafío y no perdés nada.",
+    "failedBody": "Este intento no tiene repositorio. Podés empezar uno nuevo desde el desafío.",
     "failedAction": "Empezar un intento nuevo",
     "failedRecheck": "Volver a comprobar",
     "failedChecking": "Comprobando…"
@@ -25576,6 +25697,11 @@
     "prerequisite_pending": "Te falta completar un nodo previo",
     "content_not_read": "Te falta leer el material obligatorio de la unidad",
     "no_lives": "No tenés vidas disponibles",
+    "no_lives_reserved": "Tenés {{ lives }}, pero {{ reserved }}",
+    "no_lives_reserved_lives_one": "{{ count }} vida",
+    "no_lives_reserved_lives_other": "{{ count }} vidas",
+    "no_lives_reserved_held_one": "{{ count }} está reservada por un intento que espera corrección",
+    "no_lives_reserved_held_other": "{{ count }} están reservadas por intentos que esperan corrección",
     "course_archived": "El curso está archivado",
     "not_enrolled": "No estás inscripto en este curso",
     "group_restricted": "Tu comisión todavía no puede entrar a este desafío",
@@ -25590,10 +25716,10 @@
   },
   "attemptEntry": {
     "title": "¿Entrás con estos ítems?",
-    "message": "Tenés equipados ítems que sirven en este desafío. Si entrás, quedan reservados para el intento y al terminar se gastan según el resultado.",
+    "message": "Tenés equipados ítems que sirven en este desafío. Se reservan recién cuando el intento empieza y se gastan según el resultado. Al empezar revisamos que sigan disponibles; si falta alguno, el intento no empieza y podés elegir otros.",
     "listLabel": "Ítems con los que entrás",
     "count": "×{{ count }}",
-    "note": "El desafío puede aceptar menos ítems: en la pantalla del intento ves con cuáles entraste.",
+    "note": "Al iniciar, el desafío puede aceptar menos ítems: en la pantalla del intento ves con cuáles entraste.",
     "unequipHint": "Si no querés usarlos, desequipalos en tu inventario antes de entrar.",
     "confirm": "Entrar con los ítems",
     "cancel": "Ahora no",
@@ -25604,7 +25730,7 @@
       "note": "El desafío no permite estos ítems: siguen equipados y no se gastan."
     },
     "unknown": {
-      "message": "No pudimos ver tus ítems equipados. Si tenés alguno que sirva en este desafío, se reserva igual al entrar y se gasta según el resultado."
+      "message": "No pudimos ver tus ítems equipados. Si tenés alguno que sirva, se reserva recién cuando el intento empieza; al empezar revisamos que siga disponible."
     },
     "noItems": {
       "title": "¿Entrás al desafío?",
@@ -25849,8 +25975,10 @@
             "required": "Escribí un nombre para la categoría",
             "too_long": "El nombre puede tener hasta 60 caracteres"
           },
-          "name_taken": "Ya tenés una categoría con ese nombre",
-          "limit_reached": "Llegaste al máximo de 100 categorías. Borrá alguna para crear otra.",
+          "name_taken": "Ya hay una categoría con ese nombre en el curso",
+          "limit_reached": "El curso ya tiene 100 categorías. Borrá alguna para crear otra.",
+          "subcategory_limit_reached": "Una categoría puede tener hasta 20 subcategorías.",
+          "too_deep": "Una subcategoría no puede tener subcategorías: solo hay un nivel.",
           "too_many": "Una pregunta puede estar en hasta 20 categorías"
         },
         "category_ids": {
@@ -26183,7 +26311,7 @@
     "categories": {
       "manage": "Categorías",
       "title": "Categorías del banco",
-      "subtitle": "Son solo tuyas. Borrar una no borra sus preguntas.",
+      "subtitle": "Son del curso y las comparten sus docentes. Borrar una no borra sus preguntas.",
       "filterLabel": "Categoría",
       "all": "Todas",
       "none": "Sin categoría",
@@ -26215,6 +26343,7 @@
       "deleteConfirm": {
         "title": "¿Borrar la categoría {{ name }}?",
         "message": "Sus preguntas no se borran ni cambian: las que solo estaban en esta categoría pasan a «Sin categoría». No se puede deshacer.",
+        "messageWithSubs": "También se borran sus {{ n }} subcategorías. Las preguntas no se borran ni cambian: las que solo estaban en estas categorías pasan a «Sin categoría». No se puede deshacer.",
         "confirm": "Borrar categoría"
       },
       "rowAction": "Categorías",
@@ -26236,6 +26365,16 @@
       "noMatch": "Sin resultados para «{{ q }}»",
       "editorTitle": "Categorías",
       "savedNoVersion": "Se guardaron las categorías. La pregunta sigue en la versión {{ number }}.",
+      "readOnly": "Tu rol en este curso es de solo lectura: podés ver las categorías, pero no cambiarlas.",
+      "addSub": "Agregar subcategoría",
+      "addSubAction": "Agregar una subcategoría a {{ name }}",
+      "subLabel": "Nueva subcategoría de {{ name }}",
+      "subHint": "Solo hay un nivel: una subcategoría no tiene otras dentro.",
+      "subLimit": "Llegó al máximo de {{ max }} subcategorías.",
+      "subFilterLabel": "Subcategoría",
+      "allSubs": "Todas las subcategorías",
+      "subPickerLabel": "Subcategorías",
+      "noneSub": "Sin subcategoría",
       "assignFailedDetail": "No se pudieron actualizar las categorías de la pregunta. Revisá la selección e intentá de nuevo.",
       "prevPage": "Categorías anteriores",
       "nextPage": "Más categorías"
@@ -26451,6 +26590,8 @@
       "duration": "Tiempo:",
       "durationFormat": {
         "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",
+        "hm": "{{ hours }} h {{ minutes }} min",
+        "m": "{{ minutes }} min",
         "ms": "{{ minutes }} min {{ seconds }} s",
         "s": "{{ seconds }} s"
       }
@@ -26460,8 +26601,11 @@
       "correcting": "Corrigiendo tu entrega…",
       "settling": "Calculando tus monedas y tus vidas…",
       "coinsLabel": "Monedas ganadas",
+      "coinBoost": "Potenciador de monedas (×{{ multiplier }}): +{{ bonus }} monedas",
       "livesLabel": "Vidas",
       "xpLabel": "XP adquirido",
+      "xpBase": "Por la nota",
+      "xpBreakdown": "De dónde sale tu XP",
       "adjusted": "Ajuste por cambio de nota",
       "coins": {
         "none": "No sumaste monedas en este intento.",
@@ -26512,7 +26656,8 @@
     "columnPoints": "Puntaje",
     "columnScale": "Escala",
     "columnQuestions": "Preguntas",
-    "columnCreated": "Creado"
+    "columnCreated": "Creado",
+    "caption": "Cuestionarios"
   },
   "myQuizzes": {
     "title": "Mis desafíos teóricos",
@@ -27563,7 +27708,8 @@
         "legacy": "Este desafío todavía no tiene composición de componentes (usa el proyecto único original). No se pueden agregar componentes y nada de tu borrador se convierte.",
         "invalid": "El archivo de composición de este desafío es inválido. Corregilo en el editor y guardá antes de agregar componentes.",
         "limit": "Este desafío ya tiene el máximo de componentes.",
-        "provisioning": "El repositorio todavía se está creando. Podrás agregar componentes cuando esté listo."
+        "provisioning": "El repositorio todavía se está creando. Podrás agregar componentes cuando esté listo.",
+        "verificationFailed": "No pudimos verificar el contenido del repositorio, así que todavía no se pueden agregar componentes. Volvé a verificar la plantilla y probá de nuevo."
       },
       "notice": {
         "title": "Agregar componente",
@@ -27858,7 +28004,14 @@
       "tooltip": "Reemplaza los archivos por un desafío de ejemplo preparado",
       "confirmTitle": "¿Reemplazar los archivos por el desafío de ejemplo?",
       "confirmMessage": "Se reemplazará el borrador actual. No se guarda nada hasta que presiones Guardar.",
-      "confirm": "Reemplazar archivos"
+      "confirm": "Reemplazar archivos",
+      "bugFixingReadme": "# Envíos: costo de despacho\n\nProyecto de ejemplo en Java 21, Maven y JUnit 5 para un desafío de **corrección de errores**.\n\n## Qué hace\n\n`ShippingCalculator.shippingCostCents` calcula lo que paga el cliente por el envío. Los importes van en centavos (enteros), así que no hay redondeos.\n\n## Reglas\n\n- El envío estándar cuesta 799 centavos (7,99).\n- Si el total del carrito es de 5000 centavos (50,00) **o más**, el envío estándar es gratis.\n- El servicio express suma siempre 1500 centavos (15,00), también cuando el envío estándar es gratis.\n- Un total negativo no es válido: se rechaza con `IllegalArgumentException`.\n\n## Qué se pide\n\nEl proyecto compila y los tests visibles pasan, pero hay un error que esos tests no detectan. Encontralo y corregilo sin romper el resto del comportamiento. Los tests de la corrección, que no ves, comprueban las reglas de arriba.\n\n## Cómo validar\n\n```\nmvn test\n```\n\nUn fallo de compilación, o un `mvn` que no arranca, es un problema distinto del error que tenés que corregir: revisá tu código antes de seguir.",
+      "refactoringReadme": "# Entradas: tabla de precios\n\nProyecto de ejemplo en Java 21, Maven y JUnit 5 para un desafío de **refactorización**.\n\n## Qué hace\n\n`TicketPricer.priceCents` calcula el precio de una entrada en centavos (enteros) según la edad, si la persona es estudiante, si es fin de semana y si es socia.\n\n## Reglas (el comportamiento actual es correcto)\n\n| Categoría | Quién | Precio base | Recargo de fin de semana |\n| --- | --- | --- | --- |\n| Niñez | menos de 12 años | 600 | 100 |\n| Mayores | 65 años o más | 800 | 100 |\n| Estudiante | de 12 a 64 años, estudiante | 900 | 200 |\n| General | el resto | 1200 | 200 |\n\n- La edad decide antes que el indicador de estudiante.\n- Ser socia o socio descuenta 100 centavos a cualquier entrada.\n- Una edad negativa se rechaza con `IllegalArgumentException`.\n\n## Qué se pide\n\nRefactorizá `TicketPricer` para que el código sea más simple y menos repetitivo **sin cambiar ningún precio**. Los tests que no ves comprueban que el comportamiento se mantiene y la política del desafío mide cuánto mejoró el código.\n\n## Cómo validar\n\n```\nmvn test\n```\n\nUn fallo de compilación, o un `mvn` que no arranca, no es parte del ejercicio: revisá tu código antes de seguir.",
+      "error": "No se pudo cargar el desafío de ejemplo. El borrador no cambió.",
+      "tooltipBugFixing": "Reemplaza los archivos por un ejemplo de corrección de errores: su código inicial tiene un error que un test privado detecta a propósito",
+      "tooltipRefactoring": "Reemplaza los archivos por un ejemplo de refactorización: su código inicial funciona y la política de tests/refactoring.yml mide cuánto mejora",
+      "confirmMessageBugFixing": "Se reemplazará el borrador actual por un ejemplo de corrección de errores, cuyo código inicial falla un test privado a propósito. No se guarda nada hasta que presiones Guardar.",
+      "confirmMessageRefactoring": "Se reemplazará el borrador actual por un ejemplo de refactorización, con su política en tests/refactoring.yml. No se guarda nada hasta que presiones Guardar."
     },
     "create": "Crear",
     "openFiles": "Archivos abiertos",
@@ -27970,7 +28123,14 @@
       "pending": "Pendiente",
       "solved": "Resuelto",
       "score": "Puntaje",
-      "scoreNote": "Informativo: no cuenta para la nota."
+      "scoreNote": "Informativo: no cuenta para la nota.",
+      "pad": "Mover al personaje",
+      "move": {
+        "up": "Mover arriba",
+        "down": "Mover abajo",
+        "left": "Mover a la izquierda",
+        "right": "Mover a la derecha"
+      }
     },
     "gate": {
       "subtitle": "Resolvé el código para poder pisar este bloque.",
@@ -28878,6 +29038,7 @@
       "COURSES": "Cursos",
       "CHAT": "Mensajes",
       "MARKET": "Mercado",
+      "COMMUNITY": "Comunidad",
       "ACCOUNT": "Cuenta",
       "SYSTEM": "Sistema",
       "OTHER": "Otros"
@@ -28894,6 +29055,7 @@
         "ALERTS": "Alertas",
         "CHAT": "Mensajes",
         "MARKET": "Mercado",
+        "COMMUNITY": "Comunidad",
         "SYSTEM": "Sistema"
       },
       "search": "Buscar notificaciones",
@@ -28972,7 +29134,7 @@
       "discordName": "Discord personal",
       "configure": "Configurar",
       "matrixTitle": "Preferencias por categoría",
-      "matrixDescription": "Elegí dónde querés recibir cada tipo de notificación. La campanita web las recibe siempre.",
+      "matrixDescription": "Elegí dónde querés recibir cada tipo de notificación. En la web llegan siempre: los mensajes al botón del chat y el resto a la campanita.",
       "dataProtected": "Tus datos están protegidos",
       "telegramShort": "Telegram",
       "discordShort": "Discord",
@@ -29097,12 +29259,14 @@
         "telegramHeader": "Telegram Personal",
         "discordHeader": "Discord Personal",
         "webAlwaysActive": "Siempre activa",
+        "webInChat": "En el botón del chat",
         "categoryLabels": {
           "GRADES": "Calificaciones",
           "CHALLENGES": "Desafíos",
           "ALERTS": "Alertas",
           "CHAT": "Mensajes",
           "MARKET": "Mercado",
+          "COMMUNITY": "Comunidad",
           "SYSTEM": "Sistema"
         },
         "categoryHints": {
@@ -29111,6 +29275,7 @@
           "ALERTS": "Avisos importantes de tus cursos",
           "CHAT": "Mensajes directos y grupos",
           "MARKET": "Ofertas e intercambio de ítems",
+          "COMMUNITY": "Respuestas, comentarios y moderación de tus publicaciones",
           "SYSTEM": "Rachas, recordatorios y avisos de la plataforma"
         }
       },
@@ -29280,7 +29445,7 @@
         "step2Title": "2. Telegram",
         "step2Desc": "En Configuración de canales, tocá Vincular Telegram y después Abrir en Telegram. En la app, presioná Iniciar antes de que venza el enlace.",
         "step3Title": "3. Elegí qué querés recibir",
-        "step3Desc": "Marcá Calificaciones, Desafíos, Alertas, Mensajes, Mercado o Sistema en cada canal. La campanita de la web los recibe siempre."
+        "step3Desc": "Marcá Calificaciones, Desafíos, Alertas, Mensajes, Mercado, Comunidad o Sistema en cada canal. En la web llegan siempre: los mensajes al botón del chat y el resto a la campanita."
       },
       "alerts": {
         "step1Title": "1. Avisos si el curso se enfría",
@@ -29496,16 +29661,14 @@
       "moreErrorsOne": "Hay 1 error más que el Sandbox no detalló. Corregí estos y se vuelven a revisar solos."
     },
     "totals": {
-      "complete": "{{ p }} / 100 puntos",
-      "missing": "{{ p }} / 100 puntos. Faltan {{ n }} para llegar a 100",
-      "missingOne": "{{ p }} / 100 puntos. Falta 1 para llegar a 100",
-      "over": "{{ p }} / 100 puntos. Sobran {{ n }}: tienen que sumar 100",
-      "overOne": "{{ p }} / 100 puntos. Sobra 1: tienen que sumar 100",
+      "weights": "Pesos: {{ p }}",
+      "weightsHint": "Los pesos son relativos: el Sandbox los normaliza a 100.",
       "tooManyMethods": "Hay más de 500 métodos en total. Quitá métodos de alguna prueba.",
       "tooManyClasses": "Hay más de 500 clases en total. Quitá alguna prueba.",
+      "tooManyTests": "Hay más de 100 pruebas. Quitá las que sobren.",
       "splitEvenly": "Repartir en partes iguales",
-      "splitNoCards": "Agregá al menos una prueba para repartir los puntos.",
-      "splitTooMany": "Máximo 100 pruebas (cada una vale al menos 1 punto)",
+      "splitNoCards": "Agregá al menos una prueba para repartir los pesos.",
+      "splitTooMany": "Máximo 100 pruebas",
       "counts": "{{ tests }} · {{ methods }}",
       "testsOne": "1 prueba",
       "testsMany": "{{ n }} pruebas",
@@ -29543,14 +29706,14 @@
       "unnamed": "Sin nombre",
       "copySuffix": " (copia)",
       "add": "Agregar prueba",
-      "addMaxReached": "Máximo 100 pruebas (cada una vale al menos 1 punto)",
+      "addMaxReached": "Máximo 100 pruebas",
       "addNeedsProfile": "Elegí un perfil de ejecución para agregar pruebas.",
       "empty": "Todavía no hay pruebas. Agregá la primera con \"Agregar prueba\".",
       "unsupportedTitle": "Este grading.yml tiene pruebas que el formulario no puede editar",
       "unsupportedDescription": "Editalo desde el archivo tests/grading.yml; el formulario no lo va a sobrescribir.",
       "header": "Prueba {{ i }} de {{ n }}: {{ name }}",
       "points": "{{ n }} pts",
-      "pointsUnset": "sin puntaje",
+      "pointsUnset": "sin peso",
       "errorCount": "{{ n }} errores",
       "errorCountOne": "1 error",
       "typeUnavailable": "tipo no disponible",
@@ -29565,7 +29728,7 @@
         "name": "Nombre",
         "id": "ID",
         "idHint": "Se genera a partir del nombre; si lo editás, deja de seguirlo.",
-        "points": "Puntos",
+        "points": "Peso",
         "scoring": "Modo de puntaje"
       },
       "scoring": {
@@ -29593,8 +29756,8 @@
       "testNumberSr": "Prueba {{ n }}",
       "untitled": "Sin nombre",
       "noClass": "Sin clase",
-      "pts": "{{ n }} pts",
-      "pt": "1 pt",
+      "weight": "Peso {{ n }}",
+      "percentage": "≈ {{ p }} %",
       "errorsCount": "{{ n }} errores",
       "errorCountOne": "1 error",
       "groupIdentity": "Qué prueba es",
@@ -29643,7 +29806,6 @@
       "blockedErrorsOne": "Este YAML todavía no se puede guardar: 1 prueba tiene errores.",
       "blockedErrorsMany": "Este YAML todavía no se puede guardar: {{ count }} pruebas tienen errores.",
       "noTests": "No hay pruebas. El YAML no tiene suites todavía.",
-      "pointsSum": "Los puntos suman {{ total }}: tienen que sumar exactamente 100 para poder guardar.",
       "review": "Revisar",
       "moreErrors": "…y {{ count }} más",
       "targetChange": "Destino de ejecución: {{ from }} → {{ to }} (no va en el YAML: se asigna en el Sandbox al guardar).",
@@ -29819,8 +29981,7 @@
       "profileAvailableClasses": "Las pruebas con clases que este perfil no tiene quedan marcadas con error.",
       "profileAvailableFiles": "Las pruebas con archivos que este perfil no tiene quedan marcadas con error.",
       "blockedLimits": "Terminá de editar Perfil y límites: aplicá o cancelá los cambios",
-      "blockedEmpty": "Agregá al menos una prueba",
-      "blockedPoints": "Los puntos suman {{ total }}: tienen que sumar 100"
+      "blockedEmpty": "Agregá al menos una prueba"
     },
     "limitOtherTimeout": "Otro tiempo límite",
     "limitOtherMemory": "Otra memoria límite"
@@ -30145,7 +30306,7 @@
         "posts": "Publicaciones",
         "unanswered": "Preguntas sin responder",
         "active": "Participantes activos (7 días)",
-        "median": "Primera respuesta (mediana)",
+        "median": "Primera respuesta",
         "noMedian": "Todavía no hay respuestas",
         "loading": "Cargando la actividad de la comunidad…",
         "error": "No pudimos cargar la actividad de la comunidad."
@@ -30189,6 +30350,8 @@
       },
       "card": {
         "featured": "Destacada",
+        "resolution": "Resolución",
+        "teacherValidated": "Validada por el docente",
         "hidden": "Oculta",
         "tags": "Etiquetas",
         "filterByTag": "Filtrar por la etiqueta {{ tag }}",
@@ -30204,7 +30367,7 @@
         "answersCountOne": "1 respuesta",
         "feature": "Destacar",
         "unfeature": "Quitar destacado",
-        "share": "Compartir",
+        "share": "Copiar enlace",
         "shareCopied": "Copiamos el enlace de la publicación.",
         "shareFailed": "No se pudo copiar el enlace. Copialo desde la barra de direcciones.",
         "images": "Imágenes de la publicación",
@@ -30295,7 +30458,10 @@
     "accessDenied": {
       "title": "No tenés acceso a esta comunidad",
       "description": "Solo los alumnos inscriptos y docentes asignados a esta cohorte pueden participar de la comunidad.",
-      "backToCourses": "Volver a Cursos"
+      "backToCourses": "Volver a Cursos",
+      "moderationTitle": "Esta sección es solo para el equipo de moderación",
+      "moderationDescription": "Podés seguir participando de la comunidad, pero la bandeja de moderación solo la ven quienes moderan esta cohorte.",
+      "backToCommunity": "Volver a la comunidad"
     },
     "errorState": {
       "title": "No pudimos cargar la comunidad",
@@ -30336,6 +30502,10 @@
         "title": "Cómo responder",
         "step1": "Escribí tu respuesta de forma clara y respetuosa.",
         "step2": "Podés incluir explicaciones detalladas y fragmentos de código para ayudar a tus compañeros."
+      },
+      "firstResponse": {
+        "title": "Primera respuesta",
+        "step1": "La mitad de las preguntas recibió su primera respuesta en este tiempo o menos."
       },
       "reports": {
         "title": "Reportes",
@@ -30410,6 +30580,7 @@
           "REOPEN_POST": "Reabrir publicación",
           "LOCK_POST": "Bloquear publicación",
           "UNLOCK_POST": "Desbloquear publicación",
+          "DISMISS_REPORT": "Rechazar reporte",
           "unknown": "Acción desconocida"
         },
         "roles": {
@@ -30586,7 +30757,7 @@
         "conflict": "El estado de la pregunta cambió mientras la mirabas. Se actualizó para que veas cómo quedó.",
         "forbidden": "No tenés permiso para moderar esta pregunta.",
         "readOnly": "La comunidad está archivada: no se puede moderar.",
-        "notFound": "Esa pregunta ya no existe.",
+        "notFound": "Esa pregunta no está disponible.",
         "invalid": "No pudimos aplicar la acción con esos datos. Revisá el motivo y probá de nuevo.",
         "generic": "No pudimos aplicar la acción. Probá de nuevo en un rato."
       },
@@ -30617,7 +30788,7 @@
         "invalid": "La pregunta original no sirve: tiene que ser otra pregunta de la misma cohorte, visible y que no sea duplicada. Elegí otra.",
         "forbidden": "No tenés permiso para marcar duplicadas en esta cohorte.",
         "readOnly": "La comunidad está archivada: no se puede moderar.",
-        "notFound": "Esa pregunta o su original ya no existen.",
+        "notFound": "Esa pregunta o su original no están disponibles.",
         "generic": "No pudimos marcar la pregunta. Probá de nuevo en un rato."
       },
       "notice": "Esta pregunta ya tiene respuesta en:",
@@ -30692,7 +30863,7 @@
         "offline": "No pudimos enviar el reporte: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
         "session": "Tu sesión terminó antes de enviar el reporte. Iniciá sesión otra vez y volvé a reportar.",
         "forbidden": "No podés reportar en esta cohorte porque no sos miembro activo.",
-        "notFound": "Este contenido ya no existe (lo borraron), así que no hace falta reportarlo.",
+        "notFound": "Este contenido no está disponible, así que no se puede reportar.",
         "conflict": "Ya reportaste este contenido",
         "readOnly": "La comunidad está archivada y ya no recibe reportes.",
         "invalid": "Revisá el motivo y la descripción: si elegiste «Otro», contá qué pasa en la descripción.",
@@ -30706,7 +30877,7 @@
         "offline": "No pudimos ocultar el contenido: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
         "session": "Tu sesión terminó antes de ocultar el contenido. Iniciá sesión otra vez para seguir moderando.",
         "forbidden": "Ya no tenés permiso para moderar esta cohorte; puede que tu designación como moderador haya vencido.",
-        "notFound": "Ese contenido ya no existe, así que no hace falta ocultarlo. Actualizá la bandeja.",
+        "notFound": "Ese contenido no está disponible, así que no se puede ocultar. Actualizá la bandeja.",
         "conflict": "Otro moderador ya resolvió este reporte. Actualizá la bandeja para ver cómo quedó.",
         "readOnly": "La comunidad está archivada: no se puede ocultar contenido.",
         "invalid": "No pudimos ocultar el contenido con esos datos. Revisá el motivo y probá de nuevo.",
@@ -30734,7 +30905,7 @@
         "offline": "No pudimos restaurar el contenido: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
         "session": "Tu sesión terminó antes de restaurar el contenido. Iniciá sesión otra vez para seguir moderando.",
         "forbidden": "Ya no tenés permiso para restaurar contenido en esta cohorte; puede que tu designación como moderador haya vencido.",
-        "notFound": "Ese contenido ya no existe, así que no se puede restaurar.",
+        "notFound": "Ese contenido no está disponible, así que no se puede restaurar.",
         "conflict": "Otro moderador ya cambió este contenido. Actualizá para ver cómo quedó.",
         "readOnly": "La comunidad está archivada: no se puede restaurar contenido.",
         "invalid": "No pudimos restaurar el contenido con esos datos. Revisá el motivo y probá de nuevo.",
@@ -30831,8 +31002,7 @@
         "validation": "Revisá los datos del foro e intentá de nuevo.",
         "field": {
           "title": "Revisá el título: tiene que tener entre 1 y 150 caracteres y algún contenido.",
-          "description": "Revisá la descripción: tiene caracteres que no se pueden guardar.",
-          "displayOrder": "Revisá el orden: tiene que ser un número entero igual o mayor a 0."
+          "description": "Revisá la descripción: tiene caracteres que no se pueden guardar."
         },
         "readOnly": "Esta comunidad está archivada y en modo solo lectura: no se pueden crear, editar ni eliminar foros.",
         "forbidden": "No tenés permisos para crear, editar o eliminar foros en esta cohorte.",
@@ -30840,7 +31010,9 @@
         "deleteUnknown": "No pudimos eliminar el foro. Intentá de nuevo.",
         "notFound": "No encontramos el foro o la comunidad. Recargá la página e intentá de nuevo.",
         "unavailable": "El servicio de comunidad no está disponible en este momento. Probá de nuevo en unos minutos.",
-        "unknown": "No pudimos guardar el foro. Intentá de nuevo."
+        "unknown": "No pudimos guardar el foro. Intentá de nuevo.",
+        "limitReached": "Esta cohorte ya tiene el máximo de {{ max }} foros. Archivá o eliminá uno para crear otro.",
+        "reorderFailed": "No se pudo guardar el nuevo orden de los foros y se restauró el anterior. Si el problema continúa, recargá la página: la lista pudo haber cambiado."
       },
       "form": {
         "fields": {
@@ -30850,24 +31022,7 @@
           },
           "description": {
             "label": "Descripción (opcional)"
-          },
-          "displayOrder": {
-            "label": "Orden",
-            "hint": "Se muestran de menor a mayor. Si dos foros tienen el mismo número, van por orden alfabético."
           }
-        },
-        "order": {
-          "decrease": "Bajar el número de orden: el foro pasa antes",
-          "increase": "Subir el número de orden: el foro pasa después"
-        },
-        "preview": {
-          "title": "Así se verá la lista de foros",
-          "position": "Posición {{ position }} de {{ total }}",
-          "thisForum": "Este foro",
-          "archived": "Archivado",
-          "untitled": "Sin título",
-          "moreBefore": "… {{ count }} más antes",
-          "moreAfter": "… {{ count }} más después"
         },
         "summary": {
           "title": "Revisá estos campos para poder guardar"
@@ -30888,9 +31043,6 @@
           "description": {
             "tooLong": "La descripción puede tener hasta {{ max }} caracteres. Acortala para continuar.",
             "invalidCharacter": "La descripción tiene un carácter que no se puede guardar. Borralo y probá de nuevo."
-          },
-          "displayOrder": {
-            "invalid": "Ingresá un número entero, 0 o mayor. Si lo dejás vacío se usa 0."
           }
         }
       },
@@ -30902,6 +31054,7 @@
         "restore": "Restaurar",
         "delete": "Eliminar",
         "readOnlyHint": "La comunidad está archivada: por eso no podés crear ni modificar foros.",
+        "limitHint": "Llegaste al máximo de {{ max }} foros.",
         "createShort": "+ Nuevo foro",
         "editShort": "Editar foro",
         "archiveShort": "Archivar"
@@ -30918,6 +31071,25 @@
         "archived": "Foro «{{ title }}» archivado.",
         "restored": "Foro «{{ title }}» restaurado.",
         "deleted": "Foro «{{ title }}» eliminado."
+      },
+      "reorder": {
+        "start": "Ordenar foros",
+        "upAria": "Subir «{{ title }}»",
+        "downAria": "Bajar «{{ title }}»",
+        "moved": "«{{ title }}» movido a la posición {{ position }} de {{ total }}",
+        "listAria": "Orden de los foros",
+        "handleAria": "Reordenar «{{ title }}», posición {{ position }} de {{ total }}",
+        "grabbed": "Tomado «{{ title }}», posición {{ position }} de {{ total }}. Usá flecha arriba o abajo para moverlo, Espacio o Enter para soltarlo, o Escape para cancelar.",
+        "dropped": "«{{ title }}» soltado en la posición {{ position }} de {{ total }}.",
+        "cancelled": "Reordenamiento cancelado. «{{ title }}» volvió a su posición inicial.",
+        "drawerTitle": "Ordenar foros",
+        "drawerSubtitle": "Arrastrá los foros o usá las flechas. Cada cambio se guarda al momento.",
+        "drawerClose": "Cerrar el panel para ordenar foros"
+      },
+      "list": {
+        "showMore": "Ver {{ count }} foros más",
+        "showOneMore": "Ver 1 foro más",
+        "showLess": "Ver menos"
       },
       "drawer": {
         "createTitle": "Nuevo foro",
@@ -31026,7 +31198,9 @@
         "readOnly": "La comunidad se encuentra en modo solo lectura.",
         "accessDenied": "No tenés permisos para realizar esta acción.",
         "notAuthor": "Solo el autor de la pregunta o un docente pueden aceptar una solución.",
-        "validateFailed": "No se pudo actualizar la validación docente. Intenta de nuevo más tarde."
+        "validateFailed": "No se pudo actualizar la validación docente. Intenta de nuevo más tarde.",
+        "hidden": "Este contenido fue ocultado por moderación y no se puede editar.",
+        "unavailable": "Este contenido ya no está disponible."
       },
       "report": "Reportar",
       "reportSent": "Reporte enviado para moderación.",
@@ -31100,6 +31274,7 @@
         "deleted": "Comentario eliminado",
         "hidden": "Comentario oculto por moderación",
         "delete": "Eliminar comentario",
+        "actionsLabel": "Acciones del comentario",
         "composerLabel": "Tu comentario",
         "placeholder": "Escribí un comentario...",
         "submit": "Comentar",
@@ -31198,6 +31373,8 @@
       "titleCount": "{{ count }}/{{ max }} caracteres",
       "removeTag": "Quitar etiqueta {{ tag }}",
       "maxTagsReached": "Límite de 5 etiquetas alcanzado",
+      "tagTooLong": "Cada etiqueta debe tener entre 1 y 50 caracteres. Acortá el texto o borralo.",
+      "tagPending": "Terminá la etiqueta con una coma o Enter, o borrá el texto, antes de publicar.",
       "tagUsage": "{{ count }} preguntas",
       "tagsCount": "{{ current }}/{{ max }} etiquetas"
     },
@@ -31228,6 +31405,9 @@
       "leaveTitle": "¿Salir sin publicar?",
       "leaveMessage": "Vas a perder el contenido de esta pregunta.",
       "leaveConfirm": "Salir sin publicar",
+      "leaveEditTitle": "¿Salir sin guardar?",
+      "leaveEditMessage": "Vas a perder los cambios de esta publicación.",
+      "leaveEditConfirm": "Salir sin guardar",
       "leaveCancel": "Seguir escribiendo",
       "validation": {
         "summary": "Revisá los campos marcados antes de publicar.",
@@ -31377,15 +31557,66 @@
       "flaggedCount": "{{ count }} en alerta"
     },
     "student": {
+      "hero": {
+        "levelUpTitle": "¡Subiste al nivel {{ level }} en {{ course }}!",
+        "levelUpBody": "Seguí así: cada desafío te acerca al próximo nivel.",
+        "welcomeTitle": "¡Bienvenido, {{ name }}! Te estaba esperando",
+        "welcomeIntro": "Acá vas a recorrer tus cursos, superar desafíos y juntar monedas e insignias.",
+        "welcomeBody": "Todavía no tenés cursos: pedile a tu profesor el enlace de invitación y arrancamos juntos.",
+        "firstTitle": "¡Ya estás en {{ course }}!",
+        "firstBody": "Tu primer desafío te espera. Completalo y ganás tus primeros XP y monedas.",
+        "firstAction": "Empezar",
+        "attemptTitle": "¡Hola, {{ name }}! Te quedó {{ title }} a medias",
+        "attemptBody": "Terminalo y seguís sumando XP en {{ course }}.",
+        "attemptAction": "Continuar",
+        "clearTitle": "¡Vas al día, {{ name }}! Estás a {{ xp }} XP del próximo nivel",
+        "clearBody": "No tenés nada pendiente. Seguí avanzando en {{ course }}.",
+        "clearAction": "Ir al curso"
+      },
+      "tutorial": {
+        "open": "Ver cómo funciona",
+        "step": "Paso {{ step }} de {{ total }}",
+        "skip": "Saltar",
+        "next": "Siguiente",
+        "done": "Listo",
+        "title1": "Cada curso se recorre por secciones",
+        "body1": "Entrás desde Mis cursos y avanzás a tu ritmo. Yo te voy marcando qué sigue.",
+        "title2": "Los desafíos te dan XP",
+        "body2": "Cuando los superás, sumás XP y subís de nivel en ese curso.",
+        "title3": "Monedas e insignias",
+        "body3": "Con las monedas comprás en el Mercado. Las insignias quedan como tus logros.",
+        "title4": "Volvé seguido",
+        "body4": "Si tenés actividad seguida sumás racha. Acá te voy a contar siempre qué sigue."
+      },
+      "remindersTitle": "Para no perderte",
+      "badgesTitle": "Tus últimas insignias",
+      "level": "Nivel {{ level }}",
+      "xpLeft": "Faltan {{ xp }} XP",
+      "reminders": {
+        "survey": "Tenés una encuesta pendiente",
+        "surveyHint": "{{ course }} · Necesaria para seguir avanzando",
+        "auction": "La subasta de {{ name }} termina en {{ hours }} h",
+        "auctionHint": "{{ course }}",
+        "goal": "La meta {{ name }} cierra en {{ hours }} h",
+        "goalHint": "{{ course }}",
+        "attendance": "Tu asistencia está en riesgo",
+        "attendanceHint": "{{ course }} · Revisá tus faltas",
+        "ranking": "Estás {{ position }}.º en el ranking",
+        "rankingHint": "{{ course }}"
+      },
+      "streak": "Racha de {{ days }} días",
+      "streakHint": "Entrá hoy para no perderla",
+      "passed": "Aprobado",
+      "failed": "Desaprobado",
+      "nearLevel": "¡A punto de subir!",
       "subtitle": "Tus cursos, asistencias y resultados recientes en un solo lugar.",
       "activeCourses": "Cursos activos",
       "results": "Resultados recientes",
       "resultsHint": "Entre los últimos intentos",
       "inProgress": "Intentos iniciados",
       "attendanceTitle": "Asistencia por curso",
-      "resultsTitle": "Resultados e intentos",
-      "viewAttempts": "Ver mis intentos",
-      "progressTitle": "Mi progreso",
+      "resultsTitle": "Últimos resultados",
+      "progressTitle": "Tu progreso",
       "progressPending": "Todavía no hay datos de progreso para este curso.",
       "progressMeta": "Nivel {{ level }} · {{ xp }} XP",
       "noCourses": "Todavía no tenés cursos activos.",
@@ -31396,7 +31627,44 @@
       "scoreNote": "Estas son notas de intentos; no representan la calificación final del curso."
     },
     "professor": {
-      "subtitle": "Seguí tus cursos y detectá lo que requiere atención.",
+      "retry": "Reintentar",
+      "welcome": {
+        "title": "Todavía no tenés cursos",
+        "body": "Creá el primero o esperá a que te asignen uno; acá vas a ver cómo viene y qué necesita tu atención.",
+        "create": "Crear curso"
+      },
+      "firstSteps": {
+        "title": "Primeros pasos",
+        "content": "Prepará el contenido",
+        "contentHint": "Sumá secciones y desafíos a tu curso",
+        "contentAction": "Ir al curso",
+        "invite": "Invitá a tus alumnos",
+        "inviteHint": "Compartí el enlace de invitación",
+        "attendance": "Tomá la primera asistencia",
+        "attendanceHint": "Cuando empiecen las clases",
+        "attendanceAction": "Ver asistencia"
+      },
+      "tasks": {
+        "title": "Para atender",
+        "doneBody": "No hay nada para corregir ni responder.",
+        "answers": "Desafíos sin corregir: {{ count }}",
+        "appeals": "Apelaciones: {{ count }}",
+        "requests": "Solicitudes de inscripción: {{ count }}",
+        "answersAction": "Corregir",
+        "appealsAction": "Revisar",
+        "requestsAction": "Ver",
+        "due": "Vence {{ when }}",
+        "overdue": "Venció el {{ date }}",
+        "more": "Y {{ count }} más."
+      },
+      "dashboard": {
+        "title": "Tus cursos",
+        "panel": "Panel docente",
+        "active": "{{ active }} de {{ enrolled }} activos",
+        "noStudents": "Sin alumnos inscriptos",
+        "noActivity": "Sin actividad esta semana",
+        "more": "Y {{ count }} más en Mis cursos"
+      },
       "activeCourses": "Cursos activos",
       "flagged": "Alumnos con alerta",
       "pending": "Solicitudes pendientes",
@@ -31409,7 +31677,30 @@
       "nextSteps": "Accesos docentes",
       "nextStepsHint": "Abrí un curso para revisar la asistencia completa y su planilla de calificaciones.",
       "reviewAttendance": "Ver asistencias",
-      "reviewGrades": "Ver calificaciones"
+      "reviewGrades": "Ver calificaciones",
+      "summary": {
+        "title": "Resumen del día",
+        "youHave": "Tenés",
+        "challengesOne": "1 desafío sin corregir",
+        "challengesOther": "{{ count }} desafíos sin corregir",
+        "firstDue": "el primero vence",
+        "otherPending": "Tenés pendientes en tus cursos.",
+        "clear": "Estás al día en tus {{ count }} cursos.",
+        "active": "Esta semana participaron {{ active }} de {{ enrolled }} alumnos."
+      },
+      "stats": {
+        "challenges": "Desafíos sin corregir",
+        "appeals": "Apelaciones",
+        "requests": "Solicitudes de inscripción",
+        "active": "Alumnos activos esta semana",
+        "firstDue": "el primero vence {{ when }}",
+        "none": "nada pendiente"
+      },
+      "when": {
+        "today": "hoy",
+        "tomorrow": "mañana",
+        "date": "el {{ date }}"
+      }
     },
     "manager": {
       "pendingAccess": "Solicitudes de acceso",
@@ -31547,6 +31838,12 @@
       "startSurvey": "Completar evaluación"
     },
     "respond": {
+      "leave": {
+        "title": "¿Salir sin enviar la encuesta?",
+        "message": "Las respuestas que marcaste todavía no se enviaron. Si salís ahora, se pierden.",
+        "confirm": "Salir sin enviar",
+        "cancel": "Seguir respondiendo"
+      },
       "sectionLabel": "Sección {{ n }}",
       "subtitle": "{{ subject }} • UTN FRC",
       "subtitleFallback": "Universidad Tecnológica Nacional",
@@ -31959,6 +32256,7 @@
           "student": "Alumno",
           "wholeCohort": "Toda la cohorte",
           "studentNotFound": "El alumno del enlace no está en esta cohorte: te mostramos toda la cohorte.",
+          "upcomingStart": "La cohorte empieza el {{ date }}. Hasta entonces no hay clases ni XP del período; la matrícula y el equipo ya se ven.",
           "studentsLoading": "Cargando alumnos…",
           "studentsError": {
             "title": "No pudimos cargar los alumnos",
@@ -31970,13 +32268,13 @@
           },
           "from": "Desde",
           "to": "Hasta",
-          "periodHint": "Hasta 53 semanas, sin pasar de hoy. Cambia la XP semanal y la asistencia del alumno elegido.",
+          "periodHint": "Hasta 366 días, sin pasar de hoy. Cambia la XP, la asistencia y el uso de IA; lo demás es del momento.",
           "outOfRange": "Elegí una fecha hasta hoy.",
           "problem": {
             "incomplete": "Revisá las dos fechas: tienen que estar completas y no pasar de hoy.",
             "inverted": "La fecha de inicio tiene que ser anterior o igual a la de fin.",
             "future": "Elegí fechas hasta hoy.",
-            "tooLong": "El período puede abarcar hasta 53 semanas."
+            "tooLong": "El período puede abarcar hasta 366 días, contando el de inicio y el de fin."
           },
           "stale": {
             "title": "No actualizamos el resumen",
@@ -31986,8 +32284,8 @@
           "viewProgress": "Ver progreso completo",
           "applied": "Mostrando {{ scope }}, del {{ from }} al {{ to }}.",
           "appliedCohort": "toda la cohorte",
-          "cohortOnly": "Matrícula, asistencia de la cohorte y avance son de toda la cohorte: no dependen del período elegido.",
-          "cohortOnlyStudent": "Matrícula, asistencia de la cohorte y avance siguen siendo de toda la cohorte, no de {{ name }}, y no dependen del período elegido."
+          "cohortOnly": "Matrícula, asistencia de la cohorte y avance son de toda la cohorte. Cada bloque aclara qué cifras son del período y cuáles son del momento.",
+          "cohortOnlyStudent": "Matrícula, asistencia de la cohorte y avance siguen siendo de toda la cohorte, no de {{ name }}. Cada bloque aclara qué cifras son del período y cuáles son del momento."
         },
         "studentAttendance": {
           "title": "Asistencia de {{ name }}",
@@ -32011,6 +32309,7 @@
           }
         },
         "updatedAt": "Datos de Cursos al {{ date }}",
+        "currentFigures": "Cifras del momento: no dependen del período.",
         "progress": {
           "title": "Avance y actividad",
           "summary": "Avance promedio: {{ progress }} · Activos en 7 días: {{ active }}",
@@ -32020,6 +32319,9 @@
           "averageXp": "XP promedio",
           "active": "Activos en los últimos 7 días",
           "activeHint": "De {{ total }} alumnos del roadmap. Cuenta actividad de aprendizaje, no conexión.",
+          "xpPeriodHint": "XP neta ganada en el período: las rectificaciones la descuentan.",
+          "periodNote": "XP promedio del {{ from }} al {{ to }}. Avance promedio y activos en 7 días son del momento.",
+          "cumulativeNote": "XP promedio acumulada. Avance promedio y activos en 7 días son del momento.",
           "notAvailable": "No disponible",
           "reason": {
             "noData": "Todavía no hay actividad ni nodos completados en esta cohorte.",
@@ -32044,6 +32346,8 @@
           "updatedAt": "Datos de Comunidad al {{ date }}",
           "posts": "Publicaciones",
           "questionsUnanswered": "Preguntas sin responder",
+          "questionsResolved": "Preguntas resueltas",
+          "questionsResolvedHint": "Con una respuesta aceptada.",
           "answersValidated": "Respuestas validadas por docentes",
           "openReports": "Reportes abiertos",
           "activeParticipants": "Participantes activos (7 días)",
@@ -32054,6 +32358,7 @@
           "reason": {
             "insufficientSample": "Se oculta porque todavía hay pocas respuestas.",
             "noAnswers": "Todavía no hay preguntas respondidas.",
+            "noQuestions": "Todavía no hay preguntas.",
             "unavailable": "El servicio no informó este dato."
           },
           "duration": {
@@ -32147,9 +32452,12 @@
           "classes": "Clases dadas",
           "flagged": "Alumnos marcados por asistencia",
           "flaggedHint": "Llegaron al umbral de ausencias de la cohorte.",
+          "periodNote": "Cuenta solo las clases del {{ from }} al {{ to }}.",
+          "cumulativeNote": "Cuenta todas las clases de la cohorte, sin período.",
           "notAvailable": "No disponible",
           "reason": {
             "noData": "Todavía no se dieron clases.",
+            "noClassesInPeriod": "No hubo clases en el período.",
             "insufficientSample": "Promedio no disponible por la regla de muestra mínima.",
             "unavailable": "El servicio no informó el promedio."
           }
@@ -33125,7 +33433,9 @@
       "aiEvaluatorReason": {
         "theoretical": "En teóricos la IA solo sugiere la corrección de respuestas abiertas.",
         "inlinePractical": "La nota con IA solo está disponible en prácticos de repositorio.",
-        "manual": "Con corrección manual no se usa la nota con IA."
+        "manual": "Con corrección manual no se usa la nota con IA.",
+        "planLoading": "Cargando la configuración del evaluador…",
+        "planUnavailable": "No pudimos cargar la configuración del evaluador. Volvé a abrir la pantalla para reintentar."
       },
       "roundingOption": {
         "HALF_UP": "Mitad hacia arriba",
@@ -33649,6 +33959,7 @@
       },
       "detail": {
         "data": "Datos",
+        "color": "Color",
         "edit": "Editar",
         "save": "Guardar cambios",
         "saving": "Guardando…",
@@ -34139,9 +34450,10 @@
         "search": "Buscar por email"
       },
       "emailTooLong": "Usá hasta 255 caracteres.",
-      "inviteAction": "Invitar cuenta",
+      "inviteAction": "+ Nuevo usuario",
+      "inviteSubmit": "Enviar invitación",
       "inviting": "Enviando invitación…",
-      "inviteTitle": "Invitar cuenta de plataforma",
+      "inviteTitle": "Nuevo usuario",
       "inviteDescription": "Le enviamos un mail a la persona para que se registre y elija su nombre y su contraseña.",
       "inviteError": "No pudimos enviar la invitación. Revisá los datos e intentá de nuevo.",
       "invitedToast": "Invitación enviada a {{email}}.",
@@ -35581,7 +35893,6 @@
       "loading": "Cargando…",
       "close": "Cerrar",
       "cancel": "Cancelar",
-      "back": "Volver",
       "previous": "Atrás",
       "retry": "Reintentar",
       "backToHub": "Volver a Calibración",
@@ -36007,9 +36318,15 @@
       "who": {
         "manual": "Yo, a mano",
         "manualHint": "Escribís cada conversación y su puntaje.",
-        "ai": "IA de la plataforma",
-        "aiHint": "Propone conversaciones a partir de los niveles. Vos las revisás."
+        "platform": "IA de la plataforma",
+        "platformHint": "La IA de la plataforma propone las conversaciones. Vos las revisás.",
+        "external": "Con IA externa",
+        "externalHint": "Copiás un texto en la IA que uses y pegás su respuesta. Vos la revisás."
       },
+      "promptLabel": "Qué casos querés",
+      "statementLabel": "Enunciado del desafío (opcional)",
+      "generate": "Generar casos",
+      "generating": "Generando casos…",
       "notYet": "Todavía no disponible: el servidor aún no guarda casos de prueba nuevos para una rúbrica que ya existe.",
       "defaultName": "Casos de {{ name }} · v{{ version }} · {{ date }}",
       "nameLabel": "Nombre de los casos",
@@ -36416,10 +36733,14 @@
           "java": "Lenguaje del servidor: el alumno programa y los tests lo corrigen.",
           "javascript": "Corre en el servidor (Node) o en el navegador: elegí cómo.",
           "typescript": "JavaScript con tipos, para la interfaz web.",
-          "csharp": "Lenguaje del servidor de .NET; se elige solo.",
+          "csharp": "Lenguaje del servidor de .NET; puede llevar un frontend cuando la plataforma lo publica.",
           "angular": "Interfaz web en TypeScript; necesita un backend que la sirva.",
           "h2": "Base de datos en memoria para una aplicación Java.",
           "sql-query": "Desafío de consulta: se elige solo y pasa la modalidad a «Consulta SQL»."
+        },
+        "inlineTechnologies": {
+          "default": "Lenguaje del archivo que el alumno lee; no se ejecuta.",
+          "sql-query": "Lenguaje del archivo que el alumno lee: SQL, sin pasar a «Consulta SQL»."
         }
       }
     },

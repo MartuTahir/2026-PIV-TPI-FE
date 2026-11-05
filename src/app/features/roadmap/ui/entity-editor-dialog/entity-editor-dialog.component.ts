@@ -12,7 +12,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, map } from 'rxjs';
 
 import {
@@ -53,10 +53,14 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AppDateTimePipe } from '../../../../core/format';
+import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import type { ChallengePreview } from '../../../challenges/types/challenge-preview';
 import {
   CONTENT_FILE_ACCEPT,
+  type CourseContent,
   MAX_CONTENT_FILE_BYTES,
   validateContentFile,
 } from '../../../courses/data-access/course-content.models';
@@ -67,10 +71,14 @@ import {
   HTML_PAGE_MAX_BYTES,
   htmlPageBytes,
   htmlPageFragment,
+  isHtmlPage,
   renderHtmlPage,
   sanitizeHtmlPage,
 } from '../../../courses/data-access/html-page';
-import type { ContentPreview } from '../../../courses/data-access/content-preview';
+import {
+  contentPreviewKindOf,
+  type ContentPreview,
+} from '../../../courses/data-access/content-preview';
 import {
   canonicalYouTubeWatchUrl,
   parseYouTubeUrl,
@@ -354,6 +362,10 @@ type RichContentExit = 'editor' | 'dialog';
 interface PublishedResource {
   readonly id: string;
   readonly title: string;
+  readonly contentType?: 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO';
+  readonly richContentFormat?: RichContentFormat;
+  readonly externalType?: ExternalResourceType;
+  readonly externalUrl?: string;
 }
 
 /** One clearly explained source from which a new reading can get its content. */
@@ -448,6 +460,12 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly initialContentId = input<string | undefined>(undefined);
   /** Published GitHub repository attached to this reading, when its selection can be edited. */
   readonly repositoryContentId = input<string | undefined>(undefined);
+  /** Type and address of the material attached to an existing node, when Courses exposes it. */
+  readonly initialResourceType = input<'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO' | null>(
+    null,
+  );
+  readonly initialResourceUrl = input<string | null>(null);
+  readonly initialResourceFormat = input<RichContentFormat | null>(null);
   /** A saved HTML or Markdown resource opens directly in its source workspace. */
   readonly openRichContentFormat = input<RichContentFormat | null>(null);
   /** Files of the unit the reading node can be linked to, as read from Courses (T-04.3). */
@@ -567,6 +585,7 @@ export class EntityEditorDialogComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly correctorRubricService = inject(AiCorrectorRubricService);
   private readonly document = inject(DOCUMENT);
+  private readonly challenges = inject(ChallengesService);
   private readonly port = inject(RoadmapDataPort, { optional: true });
   private readonly courseContentService = inject(CourseContentService, { optional: true });
   private readonly courseHtmlPageService = inject(CourseHtmlPageService, { optional: true });
@@ -583,6 +602,29 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly url = signal('');
   readonly nodeType = signal<NodeType>('theory');
   readonly challengeId = signal('');
+  /**
+   * Motor preview of the linked challenge: statement, retries, level and time limit (T-37).
+   * Teaching staff may read the preview of any challenge (issue #302). The resource cancels the
+   * previous read when the id changes; while it loads or after a failure the hints read nothing.
+   * error-toast-exempt: the hints are optional detail; without them the field stays empty and the Motor decides.
+   */
+  private readonly previewResource = rxResource({
+    params: () => this.challengeId().trim() || undefined,
+    stream: ({ params }) =>
+      this.challenges.getChallengePreview(params, { context: skipErrorToast() }),
+  });
+  /** What the Motor answers for the linked challenge (T-37): retries, level and time limit. */
+  readonly previewedChallenge = computed<ChallengePreview | null>(() => {
+    const resource = this.previewResource;
+    if (resource.isLoading() || resource.error() || !resource.hasValue()) return null;
+    return resource.value();
+  });
+  /**
+   * Title the Motor answered for the linked challenge (T-51): the selector labelled such a
+   * challenge "not in the catalog" only because nobody had its title at hand.
+   */
+  readonly resolvedChallengeTitle = computed(() => this.previewedChallenge()?.title ?? '');
+  /** Name help under the title field: which name the field shows for each kind of node. */
   readonly titleHint = computed(() => {
     this.i18n.lang();
     if (this.kind() !== 'node') return '';
@@ -747,9 +789,16 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly currentLinkedResource = computed<PublishedResource | null>(() => {
     if (this.isNew() || this.contentId() === NO_MATERIAL) return null;
     const material = this.materials().materials.find(entry => entry.contentId === this.contentId());
+    const externalType = this.initialResourceType();
+    const richContentFormat = this.initialResourceFormat();
+    const externalUrl = this.initialResourceUrl();
     return {
       id: this.contentId(),
       title: material?.title ?? this.title().trim(),
+      ...(externalType ? { contentType: externalType } : {}),
+      ...(richContentFormat ? { richContentFormat } : {}),
+      ...(externalType === 'LINK' || externalType === 'VIDEO_EXTERNAL' ? { externalType } : {}),
+      ...(externalUrl ? { externalUrl } : {}),
     };
   });
 
@@ -1053,7 +1102,11 @@ export class EntityEditorDialogComponent implements OnInit {
     const id = this.challengeId();
     const match = this.challengeCatalog().challenges.find(c => c.challengeId === id);
     if (match?.title?.trim()) return match.title;
-    return id && id === this.initialChallengeId() ? this.initialChallengeTitle().trim() : '';
+    if (id && id === this.initialChallengeId() && this.initialChallengeTitle().trim()) {
+      return this.initialChallengeTitle().trim();
+    }
+    // T-51: the Motor answered the title of a challenge the pool does not list yet.
+    return this.resolvedChallengeTitle().trim();
   });
 
   /** The teacher asked to pick another challenge instead of the one chosen. */
@@ -1140,7 +1193,9 @@ export class EntityEditorDialogComponent implements OnInit {
         value: current,
         label: this.challengeUnavailable()
           ? this.i18n.t('challengePool.currentArchived')
-          : this.initialChallengeTitle().trim() || this.i18n.t('challengePool.currentMissing'),
+          : this.initialChallengeTitle().trim() ||
+            this.resolvedChallengeTitle().trim() ||
+            this.i18n.t('challengePool.currentMissing'),
       });
     }
     return options;
@@ -1533,24 +1588,38 @@ export class EntityEditorDialogComponent implements OnInit {
   }
 
   /**
-   * A resource the teacher can open again to change it: the one the node has, and only when it is
-   * a written page (HTML/Markdown) or an external link/video. An uploaded file is replaced, not
-   * edited, so it offers no pencil.
+   * A resource the teacher can open again to change: files reopen the replacement upload modal,
+   * written pages reopen their source editor, and links/videos reopen the URL form.
    */
   canEditResource(resource: PublishedResource): boolean {
     if (resource.id !== this.contentId()) return false;
-    // An external link/video is rewritten here; a written page reopens its editor. A file has no
-    // in-place edit: it is removed and another one uploaded.
-    return !!this.url().trim() || this.openRichContentFormat() !== null;
+    return (
+      this.canReplaceResource(resource) ||
+      !!resource.externalType ||
+      !!resource.richContentFormat ||
+      !!this.url().trim() ||
+      this.initialResourceFormat() !== null ||
+      this.openRichContentFormat() !== null
+    );
   }
 
   /**
-   * A file the node already has. A file has no in-place edit, so it is replaced: the new upload is
-   * linked and the previous content is removed once it is stored.
+   * A file the node already has. The pencil opens the upload modal; the replacement is linked
+   * before the previous content is removed.
    */
   canReplaceResource(resource: PublishedResource): boolean {
     if (resource.id !== this.contentId()) return false;
-    return !this.url().trim() && this.openRichContentFormat() === null;
+    const contentType = resource.contentType ?? this.initialResourceType();
+    return (
+      contentType !== 'GITHUB_REPO' &&
+      contentType !== 'LINK' &&
+      contentType !== 'VIDEO_EXTERNAL' &&
+      !resource.externalType &&
+      !resource.richContentFormat &&
+      !this.url().trim() &&
+      this.initialResourceFormat() === null &&
+      this.openRichContentFormat() === null
+    );
   }
 
   /** Opens the upload flow to swap the file of the node. */
@@ -1565,18 +1634,33 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Reopens the flow of the chosen resource: the URL form, or the page editor. */
   editResource(resource: PublishedResource): void {
     if (!this.canEditResource(resource)) return;
-    if (this.url().trim()) {
+    if (this.canReplaceResource(resource)) {
+      this.replaceResource(resource);
+      return;
+    }
+    const externalUrl = resource.externalUrl ?? this.initialResourceUrl() ?? this.url();
+    const externalType = resource.externalType ?? this.externalTypeOfInitialResource();
+    if (externalType || externalUrl.trim()) {
       this.autoSwitched = false;
       this.editingResource.set(resource);
-      this.externalResourceType.set('LINK');
+      this.externalResourceType.set(externalType ?? 'LINK');
+      this.externalUrl.set(externalUrl);
       this.externalError.set('');
       this.externalUrlNotice.set(null);
       this.externalModalOpen.set(true);
-      this.onExternalUrlChange(this.url().trim());
+      this.onExternalUrlChange(externalUrl.trim());
       return;
     }
+    const format =
+      resource.richContentFormat ?? this.initialResourceFormat() ?? this.openRichContentFormat();
+    if (!format) return;
     this.editingResource.set(resource);
-    this.openHtmlEditor(this.richContentFormat(), 'edit');
+    this.openHtmlEditor(format, 'edit');
+  }
+
+  private externalTypeOfInitialResource(): ExternalResourceType | null {
+    const type = this.initialResourceType();
+    return type === 'LINK' || type === 'VIDEO_EXTERNAL' ? type : null;
   }
 
   /** Replaces the drawer body with the HTML authoring workspace, preserving the node draft. */
@@ -1779,7 +1863,7 @@ export class EntityEditorDialogComponent implements OnInit {
       next: content => {
         this.contentId.set(content.id);
         this.url.set('');
-        this.recordPublishedResource(content.id, content.title);
+        this.recordPublishedResource(content, targetContentId, this.richContentFormat());
         this.richContentBaseline.set({ ...this.richContentSources() });
         if (replaced && replaced.id !== content.id) {
           const deleteService = this.courseContentService;
@@ -1882,19 +1966,53 @@ export class EntityEditorDialogComponent implements OnInit {
   }
 
   submitExternalResource(): void {
-    // Editing the resource the node already has only rewrites its link; nothing new is published.
-    if (this.editingResource()) {
+    const editingResource = this.editingResource();
+    if (editingResource) {
       const edited = this.externalUrl().trim();
       if (!this.isValidExternalUrl(edited)) {
         this.externalError.set(this.i18n.t('entityEditor.externalResourceError'));
         return;
       }
-      const parsed = parseYouTubeUrl(edited);
-      if (parsed.kind === 'youtube-not-a-video') {
+      const resolution = resolveExternalContent(this.externalResourceType(), edited);
+      if (resolution.kind === 'blocked') {
         this.externalUrlNotice.set({ kind: 'not-a-video' });
         this.externalError.set(this.i18n.t('courses.content.youtube.notAVideoBody'));
         return;
       }
+      if (editingResource.externalType) {
+        const cohortId = this.courseCohortId();
+        const sectionId = normalizeCourseSectionId(this.courseSectionId());
+        const service = this.courseContentService;
+        if (!cohortId || !service || this.uploadingResource()) return;
+        this.uploadingResource.set(true);
+        this.externalError.set('');
+        service
+          .replaceExternal(cohortId, sectionId, editingResource.id, {
+            type: resolution.type,
+            title: this.title().trim() || editingResource.title,
+            url: resolution.url,
+          })
+          .pipe(
+            takeUntilDestroyed(this.destroyRef),
+            finalize(() => this.uploadingResource.set(false)),
+          )
+          .subscribe({
+            next: content => {
+              this.contentId.set(content.id);
+              this.url.set('');
+              this.recordPublishedResource(content, editingResource.id);
+              this.replacingResource.set(null);
+              this.editingResource.set(null);
+              this.externalModalOpen.set(false);
+              this.autoSwitched = false;
+              this.clearMaterialSourceSelection();
+            },
+            error: () => this.externalError.set(this.i18n.t('entityEditor.uploadError')),
+          });
+        return;
+      }
+      // Legacy URL-only nodes do not refer to a Courses content record to replace.
+      const parsed = parseYouTubeUrl(edited);
       this.url.set(
         parsed.kind === 'video' && parsed.needsCanonicalUrl
           ? canonicalYouTubeWatchUrl(parsed)
@@ -1935,7 +2053,7 @@ export class EntityEditorDialogComponent implements OnInit {
           // The published Courses resource is the node's single source of truth. Keeping the raw
           // URL here as well would make the roadmap save two representations of the same resource.
           this.url.set('');
-          this.recordPublishedResource(content.id, content.title);
+          this.recordPublishedResource(content, replaced?.id);
           if (replaced && replaced.id !== content.id) {
             service.deleteContent(replaced.id).subscribe({
               next: () => {
@@ -2032,7 +2150,7 @@ export class EntityEditorDialogComponent implements OnInit {
         next: content => {
           const replaced = this.replacingResource();
           this.contentId.set(content.id);
-          this.recordPublishedResource(content.id, content.title);
+          this.recordPublishedResource(content, replaced?.id);
           // Replacing: the node already points at the new file, so the old one is dropped quietly.
           if (replaced && replaced.id !== content.id) {
             service.deleteContent(replaced.id).subscribe({
@@ -2066,10 +2184,32 @@ export class EntityEditorDialogComponent implements OnInit {
   }
 
   /** Keeps newly published resources visible and manageable until the drawer is saved or closed. */
-  private recordPublishedResource(id: string, title: string): void {
+  private recordPublishedResource(
+    content: CourseContent,
+    previousContentId?: string,
+    richContentFormat?: RichContentFormat,
+  ): void {
+    const resourceFormat =
+      richContentFormat ??
+      (isHtmlPage(content)
+        ? 'html'
+        : contentPreviewKindOf(content) === 'markdown'
+          ? 'markdown'
+          : undefined);
+    const externalType =
+      content.type === 'LINK' || content.type === 'VIDEO_EXTERNAL' ? content.type : undefined;
     this.publishedResources.update(resources => [
-      ...resources.filter(resource => resource.id !== id),
-      { id, title },
+      ...resources.filter(
+        resource => resource.id !== content.id && resource.id !== previousContentId,
+      ),
+      {
+        id: content.id,
+        title: content.title,
+        contentType: content.type,
+        ...(resourceFormat ? { richContentFormat: resourceFormat } : {}),
+        ...(externalType ? { externalType } : {}),
+        ...(content.externalUrl ? { externalUrl: content.externalUrl } : {}),
+      },
     ]);
     this.resourcePublishedNotice.set(true);
     if (this.resourcePublishedNoticeTimer) clearTimeout(this.resourcePublishedNoticeTimer);
@@ -2077,7 +2217,7 @@ export class EntityEditorDialogComponent implements OnInit {
       this.resourcePublishedNotice.set(false);
       this.resourcePublishedNoticeTimer = null;
     }, 3000);
-    this.resourceUploaded.emit(title);
+    this.resourceUploaded.emit(content.title);
   }
 
   askRemovePublishedResource(resource: PublishedResource): void {
@@ -3277,15 +3417,60 @@ export class EntityEditorDialogComponent implements OnInit {
     );
   });
 
+  /** Retries the challenge itself allows: the host's read when it made one, else the preview's. */
+  private motorRetries(): number | null {
+    return this.retriesFromMotor() ?? this.previewedChallenge()?.retries ?? null;
+  }
+
+  /** Level the challenge carries: the pool answers it, the preview covers what the pool omits. */
+  readonly challengeDifficulty = computed<Difficulty | null>(() => {
+    const id = this.challengeId();
+    if (!id) return null;
+    const fromPool = this.challengeCatalog().challenges.find(entry => entry.challengeId === id);
+    const difficulty = fromPool?.difficulty ?? this.previewedChallenge()?.difficulty;
+    return difficulty ?? null;
+  });
+
   /**
    * Retries of the challenge the node has chosen right now, with the precedence the teacher needs:
-   * leaving the node's attempts empty uses the challenge's own. Hidden without a challenge.
+   * leaving the node's attempts empty uses the challenge's own, and a filled field that differs
+   * says it is overriding the challenge (T-37). Hidden without a challenge.
    */
   readonly retriesHint = computed(() => {
     this.i18n.lang();
-    const retries = this.retriesFromMotor();
-    if (!this.isChallengeType() || !this.challengeId() || retries === null) return '';
-    return this.i18n.t('entityEditor.retries', { n: retries });
+    if (!this.isChallengeType() || !this.challengeId()) return '';
+    const challenge = this.motorRetries();
+    if (challenge === null) return '';
+    const typed = this.allowedRetriesField().trim();
+    const value = Number(typed);
+    return typed && Number.isFinite(value) && value !== challenge
+      ? this.i18n.t('entityEditor.challengeValueOverride', { value: String(challenge) })
+      : this.i18n.t('entityEditor.retries', { n: challenge });
+  });
+
+  /** Time limit of the challenge (T-37): what an empty field uses, or the override in force. */
+  readonly timeLimitHint = computed(() => {
+    this.i18n.lang();
+    if (!this.isChallengeType() || !this.challengeId()) return '';
+    const challenge = this.previewedChallenge()?.settings?.timeLimitMinutes;
+    if (challenge === null || challenge === undefined) return '';
+    const typed = this.timeLimitField().trim();
+    const value = Number(typed);
+    return typed && Number.isFinite(value) && value !== challenge
+      ? this.i18n.t('entityEditor.challengeValueOverride', {
+          value: this.i18n.t('entityEditor.minutesValue', { n: challenge }),
+        })
+      : this.i18n.t('entityEditor.timeLimitInherited', { n: challenge });
+  });
+
+  /** XP the difficulty awards, plus the challenge's level when the node departs from it (T-37). */
+  readonly difficultyHint = computed(() => {
+    this.i18n.lang();
+    const xp = this.i18n.t('entityEditor.difficultyXp', { xp: this.difficultyXp() });
+    const challenge = this.challengeDifficulty();
+    if (!challenge || challenge === this.difficulty()) return xp;
+    const level = this.i18n.t('entityEditor.difficulties.' + challenge);
+    return `${xp} · ${this.i18n.t('entityEditor.challengeValueOverride', { value: level })}`;
   });
 
   setLivesPolicy(policy: string): void {

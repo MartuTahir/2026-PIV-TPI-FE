@@ -20,6 +20,9 @@ import {
 } from './report-export.models';
 import { ExportFollowTimeoutError, ReportExportService } from './report-export.service';
 
+/** Code of the backend when a report has no rows to export (422). */
+const NO_DATA_CODE = 'BACKOFFICE_EXPORT_NO_DATA';
+
 /**
  * Exports requested in this session, followed until they end (HU09, 09-T2).
  * The backend has no listing endpoint, so the list lives only while the page
@@ -230,6 +233,10 @@ export class ReportExportTracker {
    */
   private requestMessage(request: ReportExportRequest, error: unknown, hasCourse: boolean): string {
     const status = statusOf(error);
+    // A report with no rows is refused when it is requested, so the person reads why before any file exists.
+    if (error instanceof ApiError && error.code === NO_DATA_CODE) {
+      return backofficeErrorText(error, this.i18n).message;
+    }
     if (needsDefinition(request.exportType) && (status === 400 || status === 422)) {
       return backofficeErrorText(error, this.i18n).message;
     }

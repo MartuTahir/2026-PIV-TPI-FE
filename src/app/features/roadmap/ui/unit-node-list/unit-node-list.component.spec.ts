@@ -91,22 +91,24 @@ describe('UnitNodeListComponent', () => {
     fixtures.get(el)?.detectChanges();
   }
 
-  it('uses the prerequisite action as the compact navigation destination', () => {
+  it('keeps the prerequisite as the action but points the compact arrow at the locked node itself', () => {
     const el = render([pending, locked('target', 'prerequisite_pending')]);
     const fixture = fixtures.get(el)!;
     fixture.componentRef.setInput('compact', true);
     fixture.componentRef.setInput('prerequisiteIds', new Map([['target', [pending.id]]]));
     fixture.detectChanges();
     const row = fixture.componentInstance as unknown as {
-      rows(): { id: string; action?: { targetId: string } }[];
+      rows(): { id: string; action?: { targetId: string }; locate?: { targetId: string } }[];
     };
-    const action = row.rows().find(r => r.id === 'target')?.action;
-    expect(action?.targetId).toBe(pending.id);
+    const target = row.rows().find(r => r.id === 'target');
+    // the prerequisite stays available for the detail
+    expect(target?.action?.targetId).toBe(pending.id);
+    expect(target?.locate?.targetId).toBe('target');
     const picked = vi.fn();
     fixture.componentInstance.picked.subscribe(picked);
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     el.querySelector<HTMLElement>('[data-node-id="target"] .node-go')!.click();
-    expect(picked).toHaveBeenCalledWith(pending.id);
+    expect(picked).toHaveBeenCalledWith('target');
   });
 
   it('shows all compact rows and separates navigation from details', () => {
@@ -122,7 +124,8 @@ describe('UnitNodeListComponent', () => {
     expect(el.querySelectorAll('.compact-node').length).toBe(3);
     expect(el.querySelector('generic-card')).toBeNull();
     expect(el.textContent).not.toContain('Obligatorio');
-    expect(el.querySelector('[data-node-id="n-3"] .node-go')).toBeNull();
+    // a locked node has the arrow too, to see where it is
+    expect(el.querySelector('[data-node-id="n-3"] .node-go')).not.toBeNull();
     el.querySelector<HTMLElement>('[data-node-id="n-2"] .node-go')!.click();
     expect(picked).toEqual(['n-2']);
     el.querySelector<HTMLElement>('[data-node-id="n-3"] .node-details')!.click();

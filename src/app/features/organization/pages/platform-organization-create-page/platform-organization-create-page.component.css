@@ -80,3 +80,9 @@ h2 {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}

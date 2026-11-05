@@ -30,7 +30,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { RegionalFormatService } from '../../../../core/format';
+import { endOfTodayDateTimeValue, RegionalFormatService } from '../../../../core/format';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import {
   BaseTemplate,
@@ -663,8 +663,12 @@ export class GoalFormComponent {
   readonly maxPerStudentStr = signal('');
   readonly fixedAmountStr = signal('');
   readonly onFailure = signal<string>('REFUND');
-  /** Closing time as the `datetime-local` input holds it: the browser's local time. */
-  readonly closesAt = signal('');
+  /**
+   * Closing time as the `datetime-local` input holds it: the browser's local time. It is required,
+   * so a new goal starts closing at the end of today (well inside the two-month limit); the loaded
+   * goal replaces it when editing.
+   */
+  readonly closesAt = signal(endOfTodayDateTimeValue());
 
   // Initial bounds for restricted edit (D12)
   readonly initialMinContribution = computed(

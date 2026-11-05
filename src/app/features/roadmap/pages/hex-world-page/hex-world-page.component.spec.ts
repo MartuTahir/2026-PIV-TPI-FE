@@ -2528,7 +2528,7 @@ describe('PlayComponent', () => {
       expect(goToNode).toHaveBeenCalledWith('u1-a3');
     });
 
-    it('keeps an unseen prerequisite unnamed when a node is still under the fog', async () => {
+    it('names the first node the student can see, never the unseen prerequisite, when a node is under the fog', async () => {
       const fixture = await openSection('u1');
       const info = vi.spyOn(TestBed.inject(ToastService), 'info');
       goToNode.mockReturnValueOnce('fogged');
@@ -2537,7 +2537,9 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
       await settle();
 
-      expect(info).toHaveBeenCalledWith(expect.stringContaining('desafío anterior'));
+      // the requirement right behind the node is locked and has no name for the student (HU-05 CA2):
+      // the toast points at the first node of the chain they can see and do
+      expect(info).toHaveBeenCalledWith(expect.stringContaining('«Introducción de la unidad»'));
       expect(info).not.toHaveBeenCalledWith(expect.stringContaining('Práctica guiada'));
     });
 

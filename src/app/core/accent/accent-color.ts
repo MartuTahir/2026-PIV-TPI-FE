@@ -15,7 +15,6 @@ export const ACCENT_PRESETS: readonly AccentPreset[] = [
   { id: 'hacker', labelKey: 'core.accentPresets.hacker', hex: '#10b981', to: '#047857' },
   { id: 'gold', labelKey: 'core.accentPresets.gold', hex: '#f59e0b', to: '#d97706' },
   { id: 'violet', labelKey: 'core.accentPresets.violet', hex: '#8b5cf6', to: '#6d28d9' },
-  { id: 'crimson', labelKey: 'core.accentPresets.crimson', hex: '#ef4444', to: '#b91c1c' },
 ];
 
 export const DEFAULT_ACCENT = ACCENT_PRESETS[0].hex;
@@ -45,9 +44,27 @@ export function brightness(hex: string): number {
   return (r * 299 + g * 587 + b * 114) / 1000;
 }
 
-/** Text colour that stays readable on top of `hex`. */
+/** WCAG relative luminance, 0 (black) to 1 (white). */
+function luminance(hex: string): number {
+  const [r, g, b] = channels(hex).map(c => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+const LIGHT_TEXT = '#ffffff';
+const DARK_TEXT = '#0f172a';
+
+/**
+ * Text colour that stays readable on top of `hex`: white or dark ink, whichever has the higher
+ * WCAG contrast. A mid green or sky blue takes dark text, where white would read below 3:1.
+ */
 export function contrastOn(hex: string): string {
-  return brightness(hex) >= 145 ? '#0f172a' : '#ffffff';
+  const fill = luminance(hex);
+  const onWhite = 1.05 / (fill + 0.05);
+  const onDark = (fill + 0.05) / (luminance(DARK_TEXT) + 0.05);
+  return onWhite >= onDark ? LIGHT_TEXT : DARK_TEXT;
 }
 
 /** Rail background of the shell: the accent mixed into the theme's dark base. */
@@ -98,4 +115,30 @@ export function hsvToHex({ h, s, v }: Hsv): string {
       )
       .join('')
   );
+}
+
+/** Grays stay as they are: below this saturation there is no hue to keep. */
+const GRAY_SATURATION = 0.15;
+const MAX_SATURATION = 0.8;
+const MIN_VALUE = 0.5;
+const MAX_VALUE = 0.85;
+
+/**
+ * The accent a person picked, kept within a range that sits well with the palette: the same hue,
+ * with the saturation capped and the brightness taken to a middle band, so a neon green or a pure
+ * yellow does not glare and a muddy brown does not go dull. The kit still adjusts the contrast.
+ *
+ * @param hex colour as `#rrggbb`
+ * @returns the moderated colour, or `hex` when it is not a colour or is a gray
+ */
+export function moderateAccent(hex: string): string {
+  const value = normalizeHex(hex);
+  if (!value) return hex;
+  const { h, s, v } = hexToHsv(value);
+  if (s < GRAY_SATURATION) return value;
+  return hsvToHex({
+    h,
+    s: Math.min(s, MAX_SATURATION),
+    v: Math.min(MAX_VALUE, Math.max(MIN_VALUE, v)),
+  });
 }

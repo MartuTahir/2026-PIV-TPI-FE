@@ -94,9 +94,6 @@
         />
 
         <footer class="actions">
-          <a genericButton variant="ghost" [routerLink]="hubLink()">
-            {{ 'calibrationFlow.common.back' | t }}
-          </a>
           <span class="actions-end">
             @if (store.block(); as reason) {
               <span class="blocked" role="status">

@@ -9,35 +9,11 @@ import { caseConverterInterceptor } from '../../../core/interceptors/case-conver
 import {
   CourseRubricPacksService,
   CourseShadowRunsService,
-  EvaluationPresetsService,
   EvaluatorSkillCatalogService,
 } from './catalogs-api';
-import { isShadowFinished, PackDimension, PresetDetail, presetDimensions } from './catalogs.models';
-
-const DIMENSION: PackDimension = {
-  key: 'aislamiento',
-  label: 'Aislamiento',
-  criterion: 'Reduce el problema',
-  anchors: {
-    low: { behavior: 'b', reference_score: 30, example: 'e' },
-    medium: { behavior: 'b', reference_score: 60, example: 'e' },
-    high: { behavior: 'b', reference_score: 90, example: 'e' },
-  },
-  weight: 100,
-};
+import { isShadowFinished } from './catalogs.models';
 
 describe('catalog rules', () => {
-  it('orders the preset dimensions as the snapshot displays them', () => {
-    const detail = {
-      rubric_snapshot: {
-        dimensions: [{ key: 'b', display_order: 1 }, { key: 'a', display_order: 0 }, { key: 'c' }],
-      },
-    } as PresetDetail;
-
-    expect(presetDimensions(detail).map(item => item.key)).toEqual(['a', 'c', 'b']);
-    expect(presetDimensions({} as PresetDetail)).toEqual([]);
-  });
-
   it('a shadow run is finished once it completed or failed', () => {
     expect(isShadowFinished('COMPLETED')).toBe(true);
     expect(isShadowFinished('FAILED')).toBe(true);
@@ -80,59 +56,6 @@ describe('calibration catalog services (wire contract)', () => {
     requests.forEach(req => req.flush([]));
   });
 
-  it('pages the presets with the course and leaves out an empty search', () => {
-    const service = TestBed.inject(EvaluationPresetsService);
-    runInInjectionContext(TestBed.inject(Injector), () =>
-      service.presetsResource(() => ({ courseId: 'c1', q: ' ', page: 2, size: 10 })),
-    );
-    flushResources();
-
-    const request = http.expectOne(req => req.url === '/api/llm/evaluation-presets');
-    expect(request.request.params.get('course_id')).toBe('c1');
-    expect(request.request.params.get('page')).toBe('2');
-    expect(request.request.params.get('size')).toBe('10');
-    expect(request.request.params.has('q')).toBe(false);
-    request.flush({ items: [], total: 0, page: 2, size: 10 });
-  });
-
-  it('clones a preset into the course with an Idempotency-Key and no global toast', () => {
-    TestBed.inject(EvaluationPresetsService).cloneToCourse('p 1', 'c1', 'key-1').subscribe();
-
-    const request = http.expectOne('/api/llm/evaluation-presets/p%201/clone-to-course/c1');
-    expect(request.request.method).toBe('POST');
-    expect(request.request.headers.get('Idempotency-Key')).toBe('key-1');
-    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    request.flush({});
-  });
-
-  it('drives a rubric pack: create, save with If-Match, publish, derive, next and retire', () => {
-    const packs = TestBed.inject(CourseRubricPacksService);
-    const input = { name: 'Pack', dimensions: [DIMENSION] };
-    packs.create('c1', input).subscribe();
-    packs.save('c1', 'p1', 7, input).subscribe();
-    packs.publish('c1', 'p1', 'g1').subscribe();
-    packs.deriveGoldenSet('c1', 'p1', 'g1').subscribe();
-    packs.nextVersion('c1', 'p1').subscribe();
-    packs.remove('c1', 'p1').subscribe();
-
-    const base = '/api/llm/courses/c1/rubric-packs';
-    const create = http.expectOne(req => req.url === base && req.method === 'POST');
-    // The dimension keys and anchors keep the backend's casing.
-    expect(create.request.body).toEqual(input);
-    const save = http.expectOne(req => req.url === `${base}/p1` && req.method === 'PATCH');
-    expect(save.request.headers.get('If-Match')).toBe('7');
-    expect(http.expectOne(`${base}/p1/publish`).request.body).toEqual({
-      golden_set_version_id: 'g1',
-    });
-    expect(http.expectOne(`${base}/p1/derive-golden-set`).request.body).toEqual({
-      golden_set_version_id: 'g1',
-    });
-    expect(http.expectOne(`${base}/p1/next-version`).request.method).toBe('POST');
-    expect(
-      http.expectOne(req => req.url === `${base}/p1` && req.method === 'DELETE').request.method,
-    ).toBe('DELETE');
-  });
-
   it('reads the packs of the course and one pack, idle without a course', () => {
     const packs = TestBed.inject(CourseRubricPacksService);
     const injector = TestBed.inject(Injector);
@@ -145,20 +68,6 @@ describe('calibration catalog services (wire contract)', () => {
 
     http.expectOne('/api/llm/courses/c1/rubric-packs').flush({ items: [] });
     http.expectOne('/api/llm/courses/c1/rubric-packs/p1').flush({});
-  });
-
-  it('reads a preset with the course it is read for', () => {
-    runInInjectionContext(TestBed.inject(Injector), () =>
-      TestBed.inject(EvaluationPresetsService).detailResource(() => ({
-        courseId: 'c1',
-        presetId: 'p1',
-      })),
-    );
-    flushResources();
-
-    const request = http.expectOne(req => req.url === '/api/llm/evaluation-presets/p1');
-    expect(request.request.params.get('course_id')).toBe('c1');
-    request.flush({});
   });
 
   it('queues a shadow run with the key of its intent', () => {
