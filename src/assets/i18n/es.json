@@ -23855,6 +23855,7 @@
     "challengeUnavailable": "Este desafío todavía no está disponible: tu docente no le asignó uno.",
     "towerPassed": "Torre superada ✅",
     "recoverLife": "Recuperar vida",
+    "recoveryAvailability": "Se habilita cuando te quedás sin vidas. Si lo aprobás, recuperás una.",
     "repeat": "Repetir",
     "failedScore": "Desaprobado · nota {{ score }}",
     "nextAttemptRisksLife": "Tu próximo intento arriesga una vida",
