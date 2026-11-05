@@ -131,7 +131,6 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
           <div #sidebarDock class="harbor-sidebar-dock">
             <app-harbor-course-sidebar
               [courses]="courses()"
-              [cohortId]="cohortId() ?? ''"
               [isLoading]="isLoadingCourses()"
               [hasError]="coursesError()"
               [editorHidden]="editorMode()"

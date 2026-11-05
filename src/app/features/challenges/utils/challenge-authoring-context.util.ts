@@ -124,15 +124,24 @@ export interface CreatedChallengeForNode {
   readonly nodeId?: string;
   /** Whether that node becomes visible to students once the challenge is published. */
   readonly publishVisible?: boolean;
+  /**
+   * The content editor saved the challenge right before handing it back; leaving the editor
+   * without saving hands it back without this. The roadmap wizard waiting for it then ends alone.
+   */
+  readonly contentSaved?: boolean;
 }
 
 /**
  * History state that hands the challenge back to the node editor that asked for it, or undefined
  * when the authoring flow was not opened from one.
+ * @param context the authoring context of the flow
+ * @param challengeId the challenge handed back
+ * @param contentSaved whether its content was saved right before leaving the editor
  */
 export function nodeHandBackState(
   context: ChallengeAuthoringContext,
   challengeId: string | undefined,
+  contentSaved = false,
 ): Record<string, CreatedChallengeForNode> | undefined {
   if (!context.nodeUnitId || !context.returnUrl || !challengeId) return undefined;
   return {
@@ -141,6 +150,20 @@ export function nodeHandBackState(
       challengeId,
       ...(context.nodeId ? { nodeId: context.nodeId } : {}),
       ...(context.publishVisible === undefined ? {} : { publishVisible: context.publishVisible }),
+      ...(contentSaved ? { contentSaved: true } : {}),
     },
   };
+}
+
+/**
+ * Whether a history state hands back, with its content saved, the challenge a page waits for.
+ * @param state the history state the page was opened with
+ * @param challengeId the challenge the page waits for
+ * @returns true only for that challenge, saved
+ */
+export function handsBackSavedContent(state: unknown, challengeId: string): boolean {
+  if (typeof state !== 'object' || state === null) return false;
+  const handBack = (state as Record<string, unknown>)[CREATED_CHALLENGE_STATE_KEY] as
+    Partial<CreatedChallengeForNode> | undefined;
+  return handBack?.contentSaved === true && handBack.challengeId === challengeId;
 }

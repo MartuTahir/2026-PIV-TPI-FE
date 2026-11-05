@@ -6,7 +6,12 @@ import { describe, expect, it } from 'vitest';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
-import { MovementItemService, orderReadFailed, toMovementItem } from './movement-item';
+import {
+  MovementItemService,
+  chestOrderRefs,
+  orderReadFailed,
+  toMovementItem,
+} from './movement-item';
 
 describe('toMovementItem', () => {
   it('takes the name of the order and the sprite of its item type', () => {
@@ -106,5 +111,17 @@ describe('MovementItemService', () => {
 
     expect(resource.hasValue()).toBe(false);
     expect(resource.error()).toBeTruthy();
+  });
+});
+
+describe('chestOrderRefs', () => {
+  it('reads an own order without an offer as a chest', () => {
+    expect([
+      ...chestOrderRefs([
+        { orderRef: 'O-1', offerId: null },
+        { orderRef: 'o-2', offerId: 7 },
+        { orderRef: 'o-3' },
+      ]),
+    ]).toEqual(['o-1', 'o-3']);
   });
 });

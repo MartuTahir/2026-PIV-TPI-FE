@@ -3,8 +3,8 @@ import type { ArcadeTone, GenericIconName } from '@2026-p4-fe/ui';
 import type { BackendEquipmentRow } from './accounting-http/backend-accounting.dto';
 import type { ItemArt } from './item-art';
 
-/** Appearances supported by `generic-badge`. */
-export type BadgeAppearance = 'solid' | 'outline';
+/** Appearances supported by `generic-badge` (the kit does not export its own type). */
+export type BadgeAppearance = 'soft' | 'solid' | 'outline';
 
 /**
  * Challenges an item applies to, as Accounting reports it (`applicable_challenge_scope`).
@@ -26,11 +26,11 @@ export interface ItemScopeSection {
 }
 
 /**
- * Item scopes in display order. Prácticos takes the red of the kit item tile marker for
- * practical items (`scope-practice`, `--accent-danger-fill`), so its badge and the marker on
- * each tile match. No other category is red. Teóricos is green (`success`): `primary` and
- * `secondary` change hue with the palette and carry white text in the dark theme, while the
- * success fill stays green with dark text like the red and gold ones. Every `outline` badge is grey.
+ * Item scopes in display order. A scope is a kind of item, not a state, so no scope uses the
+ * state tones `danger` (reads as an error) or `success` (reads as passed). Teóricos is `primary`,
+ * the colour of the kit tile marker for theory items (`scope-theory`); Prácticos is `secondary`.
+ * Exercises-only shares the general gold of its tile marker, `soft` so it does not look like
+ * "Todos". TODO(ui-kit): the kit tile marker for practical items is still `--accent-danger-fill`.
  */
 export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
   {
@@ -43,14 +43,14 @@ export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
   {
     scope: 'PRACTICAL_ONLY',
     labelKey: 'accounting.scopes.PRACTICAL_ONLY.label',
-    tone: 'danger',
+    tone: 'secondary',
     appearance: 'solid',
     descriptionKey: 'accounting.scopes.PRACTICAL_ONLY.description',
   },
   {
     scope: 'THEORETICAL_ONLY',
     labelKey: 'accounting.scopes.THEORETICAL_ONLY.label',
-    tone: 'success',
+    tone: 'primary',
     appearance: 'solid',
     descriptionKey: 'accounting.scopes.THEORETICAL_ONLY.description',
   },
@@ -58,7 +58,7 @@ export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
     scope: 'NO_EXAMS',
     labelKey: 'accounting.scopes.NO_EXAMS.label',
     tone: 'gold',
-    appearance: 'solid',
+    appearance: 'soft',
     descriptionKey: 'accounting.scopes.NO_EXAMS.description',
   },
 ];

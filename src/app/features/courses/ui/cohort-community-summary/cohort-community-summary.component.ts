@@ -11,8 +11,8 @@ import { RouterLink } from '@angular/router';
 
 import { GenericButtonStyle, GenericCallout, GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { injectCurrentUrl } from '../../../../core/layout/navigation/navigation';
 import {
   organizationPathPrefix,
@@ -23,7 +23,7 @@ import { BlockState } from '../../../../core/utils/block-state';
 import { humanDuration } from '../../../../core/utils/human-duration';
 import { CohortCommunityStats } from '../../data-access/cohort-community-stats.models';
 import { DashboardDataStatus } from '../../data-access/cohort-dashboard.models';
-import { formatGeneratedAt } from '../../data-access/cohort-dashboard.view';
+import { formatGeneratedAt, formatPercent } from '../../data-access/cohort-dashboard.view';
 import { CohortSummarySectionComponent } from '../cohort-summary-section/cohort-summary-section.component';
 
 /** Prefix of the texts of this block in the dictionaries. */
@@ -49,9 +49,10 @@ interface CommunityStatText {
 }
 
 /**
- * The community section of the cohort summary: posts, unanswered questions, answers validated by
- * teachers, open reports, active participants and the median time to a first answer, as Community
- * counts them. It starts closed, and its summary line carries the posts and the unanswered
+ * The community section of the cohort summary: posts, unanswered questions, the share of resolved
+ * questions, answers validated by teachers, open reports, active participants and the median time
+ * to a first answer, as Community counts them. None of them follows the period of the tab, and
+ * the section says so. It starts closed, and its summary line carries the posts and the unanswered
  * questions. Presentational: the page decides when to read and in what state the request is. A
  * failed read replaces the section with an error; a community that is not provisioned yet is a
  * neutral notice, not an error. A number Community does not send is explained, never drawn as 0.
@@ -113,10 +114,9 @@ export class CohortCommunitySummaryComponent {
     if (!data || data.status === 'NO_DATA') {
       return [];
     }
-    // Reading the locale makes every text below follow the language.
-    const whole = new Intl.NumberFormat(this.i18n.locale());
+
     const missing = (
-      reason: 'insufficientSample' | 'noAnswers' | 'unavailable',
+      reason: 'insufficientSample' | 'noAnswers' | 'noQuestions' | 'unavailable',
     ): Omit<CommunityStatText, 'key' | 'label'> => ({
       value: this.i18n.t(`${KEYS}.notAvailable`),
       hint: this.i18n.t(`${KEYS}.reason.${reason}`),
@@ -124,7 +124,9 @@ export class CohortCommunitySummaryComponent {
     const count = (key: string, value: number | null): CommunityStatText => ({
       key,
       label: this.i18n.t(`${KEYS}.${key}`),
-      ...(value === null ? missing('unavailable') : { value: whole.format(value), hint: '' }),
+      ...(value === null
+        ? missing('unavailable')
+        : { value: this.regionalFormat.number(value), hint: '' }),
     });
     const duration = humanDuration(data.medianFirstResponseSeconds);
     const median: CommunityStatText = {
@@ -132,14 +134,29 @@ export class CohortCommunitySummaryComponent {
       label: this.i18n.t(`${KEYS}.medianFirstResponse`),
       ...(duration
         ? {
-            value: this.i18n.t(`${KEYS}.duration.${duration.unit}`, { count: duration.count }),
+            value: this.i18n.t(`${KEYS}.duration.${duration.unit}`, {
+              count: this.regionalFormat.number(duration.count),
+            }),
             hint: '',
           }
         : missing(medianReason(data.status))),
     };
+    const rate = data.questionsResolvedPct;
+    // `null` is Community's answer for a cohort without questions; absent, it did not report it.
+    const resolved: CommunityStatText = {
+      key: 'questionsResolved',
+      label: this.i18n.t(`${KEYS}.questionsResolved`),
+      ...(typeof rate === 'number'
+        ? {
+            value: formatPercent(rate, this.i18n.locale()),
+            hint: this.i18n.t(`${KEYS}.questionsResolvedHint`),
+          }
+        : missing(rate === null ? 'noQuestions' : 'unavailable')),
+    };
     return [
       count('posts', data.posts),
       count('questionsUnanswered', data.questionsUnanswered),
+      resolved,
       count('answersValidated', data.answersValidatedByTeacher),
       count('openReports', data.openReports),
       count('activeParticipants', data.activeParticipants7d),

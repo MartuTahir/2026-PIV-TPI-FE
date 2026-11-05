@@ -25,18 +25,19 @@ describe('ExternalGroupsFormComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('renders a spinner only while saving', async () => {
+  it('says it is saving on the button, with no spinner inside it', async () => {
     fixture.componentRef.setInput('saving', false);
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(host().querySelector('generic-spinner')).toBeNull();
+    expect(host().textContent).not.toContain('common.actions.saving');
 
     fixture.componentRef.setInput('saving', true);
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(host().querySelector('generic-spinner')).not.toBeNull();
+    expect(host().textContent).toContain('common.actions.saving');
+    expect(host().querySelector('generic-spinner')).toBeNull();
   });
 
   it('initializes invite and thread fields with provided initial values', async () => {

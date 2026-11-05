@@ -32,6 +32,7 @@ import { provideI18n } from './core/i18n';
 import { provideSystemLanguage } from './core/config/system-settings';
 
 import { adminErrorInterceptor } from './features/admin';
+import { SoberAccentService } from './core/accent/sober-accent.service';
 
 /**
  * Main application configuration.
@@ -71,6 +72,7 @@ export const appConfig: ApplicationConfig = {
       inject(ThemeService);
       inject(AppearanceService);
       inject(AccentService);
+      inject(SoberAccentService);
       inject(VisionService);
       inject(DyslexiaModeService);
       inject(FaviconService);

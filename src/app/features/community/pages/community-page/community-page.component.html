@@ -52,19 +52,6 @@
                   <p class="hero-description">{{ selectedForum()?.description }}</p>
                 }
               </div>
-              @if (selectedForum(); as forum) {
-                <app-community-forum-actions
-                  class="hero-actions"
-                  part="forum"
-                  [canManage]="canManageForums()"
-                  [readOnly]="isReadOnly()"
-                  [forum]="forum"
-                  (editRequested)="openEditForm()"
-                  (archiveRequested)="requestArchive()"
-                  (restoreRequested)="restoreForum()"
-                  (deleteRequested)="requestForumDelete()"
-                />
-              }
             </div>
 
             <app-community-hero-search
@@ -133,14 +120,17 @@
           [accent]="cohortColor()"
           [forums]="forums()"
           [selectedForumId]="selectedForumId()"
+          [manageable]="canWriteForums()"
+          [sortable]="canWriteForums()"
           (forumSelected)="onForumSelected($event)"
+          (forumAction)="onForumAction($event)"
+          (reorderRequested)="openReorder()"
         >
           <app-community-forum-actions
             actions
-            part="create"
             [canManage]="canManageForums()"
             [readOnly]="isReadOnly()"
-            [forum]="selectedForum()"
+            [limitReached]="isForumLimitReached()"
             (createRequested)="openCreateForm()"
           />
         </app-community-forum-selector>
@@ -348,12 +338,31 @@
   @if (isFormOpen()) {
     <app-community-forum-form
       [forum]="editingForum()"
-      [forums]="forums()"
       [isSubmitting]="isSubmitting()"
       [fieldErrors]="fieldErrors()"
       [formError]="formError()"
+      [formErrorParams]="formErrorParams()"
       (submitted)="submitForm($event)"
       (cancelled)="closeForm()"
+    />
+  }
+</generic-drawer>
+
+<!-- Reorder drawer. The list is rendered only while open, so it always starts from the current order. -->
+<generic-drawer
+  [open]="isReorderOpen()"
+  side="right"
+  size="md"
+  [title]="'community.forums.reorder.drawerTitle' | t"
+  [subtitle]="'community.forums.reorder.drawerSubtitle' | t"
+  [closeLabel]="'community.forums.reorder.drawerClose' | t"
+  (closed)="closeReorder()"
+>
+  @if (isReorderOpen()) {
+    <app-community-forum-reorder
+      [forums]="forums()"
+      [busy]="isReordering()"
+      (orderChanged)="onForumsReordered($event)"
     />
   }
 </generic-drawer>

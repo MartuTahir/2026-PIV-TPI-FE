@@ -126,6 +126,7 @@ function directoryPerson(
     sharesCourse: true,
     conversationId,
     requestStatus: null,
+    incomingRequestFolder: null,
   };
 }
 

@@ -1,10 +1,16 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, type ParamMap, Router, convertToParamMap } from '@angular/router';
+import {
+  ActivatedRoute,
+  DefaultUrlSerializer,
+  type ParamMap,
+  Router,
+  convertToParamMap,
+} from '@angular/router';
 
 import { BehaviorSubject, type Observable, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { GenericPagination, GenericTabs } from '@2026-p4-fe/ui';
 
@@ -111,6 +117,8 @@ describe('NotificationsPageComponent', () => {
   let queryParams: BehaviorSubject<ParamMap>;
   let router: {
     url: string;
+    parseUrl: DefaultUrlSerializer['parse'];
+    serializeUrl: DefaultUrlSerializer['serialize'];
     navigate: ReturnType<typeof vi.fn>;
     navigateByUrl: ReturnType<typeof vi.fn>;
   };
@@ -174,8 +182,9 @@ describe('NotificationsPageComponent', () => {
   beforeEach(() => {
     http = new HttpStub();
     router = {
-      // The page reads the active URL to keep the organization prefix on the notification target.
       url: '/notifications',
+      parseUrl: new DefaultUrlSerializer().parse,
+      serializeUrl: new DefaultUrlSerializer().serialize,
       navigate: vi.fn().mockResolvedValue(true),
       navigateByUrl: vi.fn().mockResolvedValue(true),
     };
@@ -183,7 +192,6 @@ describe('NotificationsPageComponent', () => {
     pendingInvitations = [];
     invitationsFailure = undefined;
     invitationsApi = {
-      // Like an Angular resource: reading the value of one that failed throws.
       pending: (): Record<string, () => unknown> => ({
         value: (): ExternalInvitation[] => {
           if (invitationsFailure) throw new Error('The resource is in error');
@@ -434,8 +442,9 @@ describe('NotificationsPageComponent', () => {
     http.fail = true;
     create();
 
-    const error = host().querySelector('app-error-state [role="alert"]');
-    expect(error?.textContent).toContain('No se pudieron cargar las notificaciones.');
+    expect(host().querySelector('app-error-state [role="alert"]')?.textContent).toContain(
+      'No se pudieron cargar las notificaciones.',
+    );
     http.fail = false;
     http.items = [notification('a')];
     fixture.componentInstance.reload();
@@ -455,87 +464,30 @@ describe('NotificationsPageComponent', () => {
     expect(host().querySelector('[role="status"]')?.textContent).toContain('1 resultado');
   });
 
-  describe('invitations tab', () => {
-    const telegram: ExternalInvitation = {
-      course_id: 'course-1',
-      course_name: 'Programación II',
-      channel: 'TELEGRAM',
-      invite_url: 'https://t.me/+curso',
-      invited_at: new Date().toISOString(),
-    };
-    const discord: ExternalInvitation = {
-      ...telegram,
-      channel: 'DISCORD',
-      invite_url: 'https://discord.gg/curso',
-    };
-
+  describe('invitations tab (disabled)', () => {
     function tabIds(): string[] {
       const tabs = fixture.debugElement.query(By.directive(GenericTabs))
         .componentInstance as GenericTabs;
       return tabs.tabs().map(tab => tab.id);
     }
 
-    it('is offered to students with the count of pending invitations, one per group', () => {
-      roles = ['STUDENT'];
-      pendingInvitations = [telegram, discord];
-      create({ tab: 'invitations' });
-
-      const tabs = fixture.debugElement.query(By.directive(GenericTabs))
-        .componentInstance as GenericTabs;
-      expect(tabIds()).toEqual(['history', 'channels', 'invitations']);
-      expect(tabs.tabs()[2].count).toBe(2);
-      expect(host().querySelectorAll('app-invitation-list article').length).toBe(2);
-      expect(host().textContent).toContain('Grupo de Telegram de Programación II');
-      expect(host().textContent).toContain('Servidor de Discord de Programación II');
-    });
-
-    it('shows the load error of the invitations without breaking the tabs', () => {
-      roles = ['STUDENT'];
-      invitationsFailure = new Error('down');
-      create({ tab: 'invitations' });
-
-      const tabs = fixture.debugElement.query(By.directive(GenericTabs))
-        .componentInstance as GenericTabs;
-      expect(tabs.tabs()[2].count).toBeUndefined();
-      expect(host().querySelector('app-invitation-list generic-callout')).not.toBeNull();
-    });
-
-    it('opens the group, records the acceptance and hides that invitation only', () => {
-      roles = ['STUDENT'];
-      pendingInvitations = [telegram, discord];
-      create({ tab: 'invitations' });
-      const open = vi.spyOn(window, 'open').mockReturnValue(null);
-
-      fixture.componentInstance.acceptInvitation(telegram);
-      fixture.detectChanges();
-
-      expect(open).toHaveBeenCalledWith('https://t.me/+curso', '_blank', 'noopener,noreferrer');
-      expect(invitationsApi.accept).toHaveBeenCalledWith('course-1', 'TELEGRAM');
-      expect(host().querySelectorAll('app-invitation-list article').length).toBe(1);
-      expect(invitationsApi.reloads).toBe(1);
-      open.mockRestore();
-    });
-
-    it('declines without opening anything', () => {
-      roles = ['STUDENT'];
-      pendingInvitations = [discord];
-      create({ tab: 'invitations' });
-      const open = vi.spyOn(window, 'open').mockReturnValue(null);
-
-      fixture.componentInstance.declineInvitation(discord);
-      fixture.detectChanges();
-
-      expect(open).not.toHaveBeenCalled();
-      expect(invitationsApi.decline).toHaveBeenCalledWith('course-1', 'DISCORD');
-      expect(host().textContent).toContain('No tenés invitaciones pendientes');
-      open.mockRestore();
-    });
-
-    it('shows the invitation manager to professors', () => {
+    it('is not offered to professors or students, and its URL falls back to history', () => {
       roles = ['PROFESSOR'];
       create({ tab: 'invitations' });
 
-      expect(host().querySelector('app-invitation-manager')).not.toBeNull();
+      expect(tabIds()).toEqual(['history', 'channels']);
+      expect(host().querySelector('app-notification-filters')).not.toBeNull();
+      expect(host().querySelector('app-invitation-manager')).toBeNull();
+      expect(host().querySelector('app-invitation-list')).toBeNull();
+    });
+
+    it('is not offered to students and falls back to history', () => {
+      roles = ['STUDENT'];
+      create({ tab: 'invitations' });
+
+      expect(tabIds()).toEqual(['history', 'channels']);
+      expect(host().querySelector('app-notification-filters')).not.toBeNull();
+      expect(host().querySelector('app-invitation-manager')).toBeNull();
       expect(host().querySelector('app-invitation-list')).toBeNull();
     });
 
@@ -614,6 +566,62 @@ describe('NotificationsPageComponent', () => {
       expect(host().textContent).not.toContain('Aviso chat');
       expect(host().textContent).toContain('Aviso otro');
       expect(router.navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    /** One of each chat notice, as the backend types them, and a notice of another kind. */
+    function chatNoticesAndOther(): UserNotification[] {
+      const room = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+      return [
+        notification('mensaje', {
+          notificationType: 'CHAT_MESSAGE_SENT',
+          targetUrl: `/chat/${room}`,
+        }),
+        notification('mencion', {
+          notificationType: 'CHAT_MENTION',
+          targetUrl: `/chat/courses/${room}`,
+        }),
+        notification('solicitud', {
+          notificationType: 'CHAT_MESSAGE_REQUEST',
+          targetUrl: '/chat/requests',
+        }),
+        notification('invitacion', {
+          notificationType: 'CHAT_GROUP_INVITATION',
+          targetUrl: '/chat/invitations',
+        }),
+        notification('otro', { category: 'MARKET' }),
+      ];
+    }
+
+    // The topbar turns the chat panel on for students and professors only.
+    it.each(['STUDENT', 'PROFESSOR'])(
+      'lists a %s message requests and invitations, but no messages or mentions',
+      () => {
+        http.items = chatNoticesAndOther();
+        create();
+        TestBed.inject(ChatPanelStateService).setAvailable(true);
+        fixture.detectChanges();
+
+        const text = host().textContent ?? '';
+        expect(text).not.toContain('Aviso mensaje');
+        expect(text).not.toContain('Aviso mencion');
+        expect(text).toContain('Aviso solicitud');
+        expect(text).toContain('Aviso invitacion');
+        expect(text).toContain('Aviso otro');
+      },
+    );
+
+    it.each(['ADMIN', 'GESTOR'])('lists a %s, who has no chat panel, no chat notice at all', () => {
+      http.items = chatNoticesAndOther();
+      create();
+      TestBed.inject(ChatPanelStateService).setAvailable(false);
+      fixture.detectChanges();
+
+      const text = host().textContent ?? '';
+      expect(text).not.toContain('Aviso mensaje');
+      expect(text).not.toContain('Aviso mencion');
+      expect(text).not.toContain('Aviso solicitud');
+      expect(text).not.toContain('Aviso invitacion');
+      expect(text).toContain('Aviso otro');
     });
 
     it('marks it read without navigating when there is no target', () => {

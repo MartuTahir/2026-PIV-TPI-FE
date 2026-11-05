@@ -9,8 +9,8 @@ import { ItemCategory } from '../../data-access/item-category.models';
 import { DraftCategoryMenuComponent } from './draft-category-menu.component';
 
 const CATEGORIES: ItemCategory[] = [
-  { id: 1, name: 'Angular', itemCount: 2 },
-  { id: 2, name: 'Scrum', itemCount: 0 },
+  { id: 1, name: 'Angular', itemCount: 2, parentId: null },
+  { id: 2, name: 'Scrum', itemCount: 0, parentId: null },
 ];
 
 describe('DraftCategoryMenuComponent', () => {
@@ -90,6 +90,7 @@ describe('DraftCategoryMenuComponent', () => {
       id: index + 1,
       name: `Categoría ${index + 1}`,
       itemCount: 0,
+      parentId: null,
     }));
     render(
       many.slice(0, 20).map(category => category.id),
@@ -144,5 +145,22 @@ describe('DraftCategoryMenuComponent', () => {
     document.querySelector<HTMLButtonElement>('.panel generic-button button')?.click();
 
     expect(retried).toBe(1);
+  });
+
+  it('lists the subcategories under their parent, indented, and says the parent in the button', () => {
+    render(
+      [3],
+      [
+        { id: 3, name: 'Teoría', itemCount: 1, parentId: 1 },
+        { id: 1, name: 'Java', itemCount: 1, parentId: null },
+        { id: 2, name: 'SQL', itemCount: 0, parentId: null },
+      ],
+    );
+    open();
+
+    expect(boxes().map(box => box.label())).toEqual(['Java', 'Teoría', 'SQL']);
+    const items = document.querySelectorAll('.options li');
+    expect(Array.from(items, item => item.classList.contains('sub'))).toEqual([false, true, false]);
+    expect(host().querySelector('.trigger-text')?.textContent).toContain('Java › Teoría');
   });
 });

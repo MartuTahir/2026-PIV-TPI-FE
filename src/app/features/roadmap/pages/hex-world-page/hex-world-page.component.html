@@ -197,21 +197,23 @@
             {{ 'hexWorld.contentsTitle' | t }}
           </generic-title>
           <!-- To the left, inside the panel: its own scroll clips anything that leaves it. -->
-          <generic-tooltip
-            class="hud-contents-close"
-            position="left"
-            [text]="'hexWorld.hideList' | t"
-          >
-            <button
-              genericIconButton
-              size="sm"
-              type="button"
-              [attr.aria-label]="'hexWorld.hideList' | t"
-              (click)="closeContents()"
+          @if (contentsOpen()) {
+            <generic-tooltip
+              class="hud-contents-close"
+              position="left"
+              [text]="'hexWorld.hideList' | t"
             >
-              <generic-icon name="close" [size]="20" />
-            </button>
-          </generic-tooltip>
+              <button
+                genericIconButton
+                size="sm"
+                type="button"
+                [attr.aria-label]="'hexWorld.hideList' | t"
+                (click)="closeContents()"
+              >
+                <generic-icon name="close" [size]="20" />
+              </button>
+            </generic-tooltip>
+          }
         </div>
         @if (unitProgress(); as progress) {
           @if (progress.total > 0) {
@@ -310,7 +312,9 @@
           }
           @if (unitEntries().length === 0) {
             <p class="hud-text">{{ 'hexWorld.noNodes' | t }}</p>
-          } @else {
+          } @else if (contentsOpen()) {
+            <!-- Only while the panel is open: this content is projected into the popover, so it would
+                 outlive it, and a tooltip under the pointer when it closes would stay on screen. -->
             <app-unit-node-list
               [compact]="true"
               (detailsRequested)="showNodeMenuDetail($event)"
@@ -716,12 +720,16 @@
               variant="primary"
               size="sm"
               class="hud-btn"
-              [disabled]="isChallengeLocked(nearTower()!.moduleId)"
+              [disabled]="
+                isChallengeLocked(nearTower()!.moduleId) || !canOpenWithLives(nearTower()!.moduleId)
+              "
               (click)="openChallenge(nearTower()!)"
             >
               {{ 'hexWorld.repeat' | t }}
             </generic-button>
-            @if (nextAttemptRisksLife(nearTower()!)) {
+            @if (livesRefusalOf(nearTower()!.moduleId); as refusal) {
+              <p class="hud-hint">{{ refusal }}</p>
+            } @else if (nextAttemptRisksLife(nearTower()!)) {
               <p class="hud-hint">{{ 'hexWorld.nextAttemptRisksLife' | t }}</p>
             }
           } @else {
@@ -730,11 +738,16 @@
               variant="primary"
               size="sm"
               class="hud-btn"
-              [disabled]="isChallengeLocked(nearTower()!.moduleId)"
+              [disabled]="
+                isChallengeLocked(nearTower()!.moduleId) || !canOpenWithLives(nearTower()!.moduleId)
+              "
               (click)="openChallenge(nearTower()!)"
             >
               {{ 'hexWorld.challengeBtn' | t }}
             </generic-button>
+            @if (livesRefusalOf(nearTower()!.moduleId); as refusal) {
+              <p class="hud-hint">{{ refusal }}</p>
+            }
           }
         } @else {
           <p class="hud-ok">{{ 'hexWorld.towerPassed' | t }}</p>
@@ -742,15 +755,19 @@
             @if (activity.livesPolicy === 'RECOVERY' && isStudentSession()) {
               <!-- La recuperación no se consume: cada vez que el alumno se queda sin vidas puede
                    volver a jugarla, con otro desafío de los que ya trae el roadmap. -->
-              <generic-button
-                block
-                variant="gold"
-                size="sm"
-                class="hud-btn"
-                (click)="openChallenge(nearTower()!)"
-              >
-                {{ 'hexWorld.recoverLife' | t }}
-              </generic-button>
+              @if (canOpenWithLives(nearTower()!.moduleId)) {
+                <generic-button
+                  block
+                  variant="gold"
+                  size="sm"
+                  class="hud-btn"
+                  (click)="openChallenge(nearTower()!)"
+                >
+                  {{ 'hexWorld.recoverLife' | t }}
+                </generic-button>
+              } @else {
+                <p class="hud-hint">{{ livesRefusalOf(nearTower()!.moduleId) }}</p>
+              }
             }
             @if (
               activity.type === 'practical-challenge' && activity.challengeId && isStudentSession()
@@ -822,6 +839,27 @@
         "
         (talk)="openTalk()"
       />
+    } @else if (nearRewardChest() && isStudentSession()) {
+      <aside class="hud-panel hud-panel-center" aria-live="polite">
+        @if (chestStatus() && chestStatus()!.enabled === false) {
+          <generic-title [level]="2" class="hud-title">{{ 'chestGame.title' | t }}</generic-title>
+          <p class="hud-hint">{{ 'chestGame.disabled' | t }}</p>
+        } @else if (chestStatus() && !chestStatus()!.available) {
+          <generic-title [level]="2" class="hud-title">{{ 'chestGame.title' | t }}</generic-title>
+          <p class="hud-hint">
+            {{ 'chestGame.cooldownActive' | t: { time: formattedCooldownTime() } }}
+          </p>
+        } @else {
+          <generic-title [level]="2" class="hud-title">{{ 'chestGame.prompt' | t }}</generic-title>
+          <p class="hud-hint">
+            {{ 'chestGame.promptHint' | t: { coins: chestStatus()?.rewardCoins ?? 2 } }}
+          </p>
+          <generic-button variant="primary" size="sm" (click)="openRewardChest()">
+            {{ 'chestGame.interact' | t }}
+            <kbd>E</kbd>
+          </generic-button>
+        }
+      </aside>
     } @else if (nearMarket()) {
       <app-market-access mode="enter-shop" (enterShop)="enterShop()" />
     } @else if (nearPortal(); as portal) {
@@ -863,6 +901,14 @@
       </aside>
     }
 
+    @if (chestCourseId(); as courseId) {
+      <app-chest-game
+        [courseId]="courseId"
+        [rewardCoins]="chestStatus()?.rewardCoins ?? 2"
+        (closed)="closeRewardChest()"
+        (won)="celebrateChest()"
+      />
+    }
     @if (inShop()) {
       <app-shop-interior
         [biome]="currentBiome()"

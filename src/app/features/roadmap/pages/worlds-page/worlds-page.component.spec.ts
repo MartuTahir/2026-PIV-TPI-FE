@@ -176,15 +176,19 @@ describe('WorldsComponent (island map)', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
-  it('opens Menú without duplicate inventory with an icon button and closes it with Escape', async () => {
+  it('opens Menú without duplicate inventory with a text button and closes it with Escape', async () => {
     const fixture = await create();
     const root = fixture.nativeElement as HTMLElement;
+    const rankingLink = root.querySelector<HTMLAnchorElement>('.worlds-hud-right a.worlds-action');
+    expect(rankingLink).not.toBeNull();
+    expect(rankingLink?.getAttribute('aria-label')).toBe('Ranking');
+    expect(rankingLink?.querySelector('svg')).not.toBeNull();
     const button = root.querySelector<HTMLButtonElement>(
       '.worlds-hud-right button[aria-label="Menú"]',
     );
     expect(button).not.toBeNull();
-    expect(button?.querySelector('svg')).not.toBeNull();
-    expect(button?.textContent?.trim()).toBe('');
+    expect(button?.querySelector('svg')).toBeNull();
+    expect(button?.textContent?.trim()).toBe('Menú');
     expect(root.querySelector('app-inventory-link')).toBeNull();
     button?.click();
     fixture.detectChanges();

@@ -35,7 +35,7 @@ export class CreditTokenUsageComponent {
   });
   readonly metrics = computed(() => {
     const usage = this.usage();
-    const format = new Intl.NumberFormat(this.i18n.locale());
+    const format = { format: (n: number): string => this.regionalFormat.number(n) };
     return [
       { key: 'input', value: usage.tokensIn, known: usage.knownTokensIn },
       { key: 'output', value: usage.tokensOut, known: usage.knownTokensOut },

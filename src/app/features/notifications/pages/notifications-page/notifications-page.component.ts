@@ -33,12 +33,13 @@ import {
 
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { valueOr } from '../../../../core/http';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
-import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
+import { bellNotices } from '../../data-access/bell-notices';
 import { organizationPathPrefix } from '../../../../core/organization/organization-route.util';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { NotificationNavigatorService } from '../../data-access/notification-navigator.service';
@@ -130,6 +131,7 @@ export class NotificationsPageComponent implements LeaveConfirmable {
   private readonly location = inject(Location);
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly listHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
   private readonly tabsRef = viewChild(GenericTabs);
   /** The channels tab, while it is open: its matrix keeps changes until they are saved. */
@@ -147,10 +149,11 @@ export class NotificationsPageComponent implements LeaveConfirmable {
   protected readonly isProfessor = computed(() => this.tokens.roles().includes('PROFESSOR'));
   protected readonly invitationGuideOpen = signal(false);
   protected readonly isStudent = computed(() => this.tokens.roles().includes('STUDENT'));
-  protected readonly hasInvitations = computed(() => this.isProfessor() || this.isStudent());
+  /** Invitaciones a grupos externos desactivadas para priorizar notificaciones 1:1. */
+  protected readonly hasInvitations = computed(() => false);
 
   /** Pending invitations of a student, for the list and the count on the tab. */
-  readonly invitations = this.invitationsApi.pending(this.isStudent);
+  readonly invitations = this.invitationsApi.pending(this.hasInvitations);
   /** Invitations answered in this visit, hidden at once while the list reloads. */
   private readonly answered = signal<ReadonlySet<string>>(new Set());
   protected readonly pendingInvitations = computed(() =>
@@ -211,15 +214,17 @@ export class NotificationsPageComponent implements LeaveConfirmable {
     this.feed.isLoading() ? null : this.feed.total(),
   );
 
-  /** Chat notices are listed only when this role can open them in the panel. */
-  protected readonly visibleItems = computed(() => {
-    const items = this.feed.items();
-    return this.chatPanel.available() ? items : items.filter(item => !isChatUrl(item.targetUrl));
-  });
+  /**
+   * Chat messages and mentions are on the chat button, never here. Requests and invitations are
+   * listed only when this role can open them in the panel.
+   */
+  protected readonly visibleItems = computed(() =>
+    bellNotices(this.feed.items(), this.chatPanel.available()),
+  );
 
   /** The page of notices split by calendar day, newest first. */
   protected readonly dayGroups = computed(() =>
-    groupByDay(this.visibleItems(), this.now(), this.i18n.locale()),
+    groupByDay(this.visibleItems(), this.now(), this.i18n.locale(), this.format),
   );
 
   constructor() {

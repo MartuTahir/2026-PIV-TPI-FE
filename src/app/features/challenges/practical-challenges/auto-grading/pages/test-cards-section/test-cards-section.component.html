@@ -135,6 +135,14 @@
     </div>
   }
 
+  <!-- Said once, right above the cards it is about; the title row and the header stay where they are. -->
+  @if (treeStatus() !== 'tree' && store.cards().length > 0 && !store.suitesUnsupported()) {
+    <p class="test-cards-section-notice" data-testid="manual-notice">
+      <generic-icon name="alert" [size]="14" />
+      <span>{{ 'autoGrading.testTree.manualNotice' | t }}</span>
+    </p>
+  }
+
   @if (visibleCards().length > 0) {
     <ol class="test-cards-section-list">
       @for (card of visibleCards(); track card.uid) {
@@ -143,6 +151,7 @@
             [card]="card"
             [position]="store.cards().indexOf(card) + 1"
             [total]="store.cards().length"
+            [totalWeight]="totalWeight()"
             [typeLabel]="typeLabels().get(card.typeId) ?? ''"
             [errors]="store.cardErrors()[card.uid] ?? {}"
             [canDuplicate]="store.canAddCard()"

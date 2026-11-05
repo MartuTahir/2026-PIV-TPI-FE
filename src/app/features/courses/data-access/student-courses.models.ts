@@ -71,10 +71,16 @@ export interface StudentCourse {
   readonly id: string;
   /** Display name of the course (the base course name or cohort override). */
   readonly name: string;
+  /** Name of the subject, without the name of the cohort. */
+  readonly subject: string;
   /** Long or short description of the course. */
   readonly description?: string;
   /** Cohort period as a readable date range. */
   readonly period: string;
+  /** ISO start date of the cohort. */
+  readonly startDate: string;
+  /** ISO end date of the cohort. */
+  readonly endDate: string;
   /** In `En curso` when true, in `Historial` when false. */
   readonly active: boolean;
   /** Underlying lifecycle status. */
@@ -198,6 +204,9 @@ export function toStudentCourse(
     id: cohort.id,
     name: displayName,
     description,
+    subject: cohort.courseBaseName,
+    startDate: cohort.startDate,
+    endDate: cohort.endDate,
     period: `${formatDate(cohort.startDate, locale, regionalFormat)} – ${formatDate(cohort.endDate, locale, regionalFormat)}`,
     active: cohort.status === 'ACTIVE',
     status: cohort.status,

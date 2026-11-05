@@ -23,9 +23,11 @@ import {
   GenericSelectOption,
   GenericSpinner,
   GenericTitle,
+  GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nParams, I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../../core/format';
 
 import {
   AI_DOMAINS,
@@ -59,8 +61,9 @@ import {
   rangeProblemField,
   validateRange,
 } from '../../data-access/timeseries-range';
+import { ConsumptionPageHeadComponent } from '../../ui/consumption-page-head/consumption-page-head.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
-import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/estimated-amounts-note.component';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   TimeseriesBar,
   TimeseriesChartComponent,
@@ -86,7 +89,10 @@ const GRANULARITIES: readonly Granularity[] = ['day', 'week', 'month'];
  * Periods per page of the chart. The server sends every period of the range at once (at most 366
  * days), so the slicing is done here.
  */
-export const PERIODS_PER_PAGE = 8;
+export const PERIODS_PER_PAGE = 12;
+
+/** Periods per page of the table: its rows are taller than a column, and it must not scroll. */
+export const TABLE_PERIODS_PER_PAGE = 5;
 
 /** Decimals of the amounts in the chart and the summary: cents, so the column lines up. */
 const SHORT_USD_DIGITS = 2;
@@ -185,9 +191,11 @@ function incompleteReason(
   selector: 'app-ai-consumption-timeseries-page',
   standalone: true,
   imports: [
+    GenericSubtitle,
+    ConsumptionPageHeadComponent,
     AnnouncePaginationDirective,
     ConsumptionStateComponent,
-    EstimatedAmountsNoteComponent,
+    HelpHintComponent,
     GenericButton,
     GenericPagination,
     GenericSegmented,
@@ -206,6 +214,7 @@ function incompleteReason(
 export class AiConsumptionTimeseriesPageComponent {
   private readonly service = inject(AiConsumptionService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
@@ -319,11 +328,14 @@ export class AiConsumptionTimeseriesPageComponent {
 
   /** Number formatters of the active locale, built once per locale instead of on every recount. */
   private readonly formats = computed(() => {
-    const locale = this.locale();
+    // locale tracked via regionalFormat
     return {
-      count: new Intl.NumberFormat(locale),
-      compact: new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }),
-      percent: new Intl.NumberFormat(locale, {
+      count: { format: (n: number): string => this.regionalFormat.number(n) },
+      compact: new Intl.NumberFormat(this.regionalFormat.numberLocale(), {
+        notation: 'compact',
+        maximumFractionDigits: 1,
+      }),
+      percent: new Intl.NumberFormat(this.regionalFormat.numberLocale(), {
         maximumFractionDigits: 1,
         signDisplay: 'exceptZero',
       }),
@@ -425,20 +437,29 @@ export class AiConsumptionTimeseriesPageComponent {
    * arrives, not when they are picked: the previous answer stays on its page (and with its open
    * details) while the new one loads.
    */
-  readonly page = linkedSignal<ConsumptionTimeseries | undefined, number>({
-    source: () => this.shown(),
+  readonly page = linkedSignal<unknown, number>({
+    source: () => [this.shown(), this.view()],
     computation: () => 0,
   });
+
+  /** Periods on a page: the table fits fewer than the chart. */
+  readonly perPage = computed(() =>
+    this.view() === 'table' ? TABLE_PERIODS_PER_PAGE : PERIODS_PER_PAGE,
+  );
+
+  /** The newest period first, in the chart and in the table, so the latest news is what opens. */
+  private readonly newestFirst = computed(() => [...this.points()].reverse());
 
   /** Periods on screen ("Períodos 9 a 12 de 12"), read with the chart heading; `''` with one page. */
   readonly pageRange = computed(() => {
     const total = this.points().length;
-    if (total <= PERIODS_PER_PAGE) {
+    if (total <= this.perPage()) {
       return '';
     }
-    const pages = Math.ceil(total / PERIODS_PER_PAGE);
-    const first = Math.min(this.page(), pages - 1) * PERIODS_PER_PAGE + 1;
-    const last = Math.min(total, first + PERIODS_PER_PAGE - 1);
+    const perPage = this.perPage();
+    const pages = Math.ceil(total / perPage);
+    const first = Math.min(this.page(), pages - 1) * perPage + 1;
+    const last = Math.min(total, first + perPage - 1);
     return this.i18n.t('admin.aiConsumption.timeseries.pageAnnouncement', { first, last, total });
   });
 
@@ -456,10 +477,28 @@ export class AiConsumptionTimeseriesPageComponent {
     },
   });
 
-  protected readonly periodsPerPage = PERIODS_PER_PAGE;
+  /** Title of the info button: the screen's own. */
+  readonly helpTitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('admin.aiConsumption.timeseries.title');
+  });
+
+  /**
+   * What the screen used to say in lines of its own, now behind the info button: what it shows, that
+   * the amounts are estimated, how to read the chart and what each color means.
+   */
+  readonly helpSteps = computed<string[]>(() => {
+    const t = (key: string): string => this.i18n.t(`admin.aiConsumption.${key}`);
+    return [
+      t('timeseries.subtitle'),
+      `${t('estimated.title')}. ${t('estimated.body')}`,
+      t('timeseries.chartNote'),
+      ...this.legendItems().map(item => `${item.label} ${item.description}`),
+    ];
+  });
 
   /** The periods do not fit in one page, so the pager is shown. */
-  readonly hasPages = computed(() => this.points().length > PERIODS_PER_PAGE);
+  readonly hasPages = computed(() => this.points().length > this.perPage());
 
   /**
    * Most expensive period of the whole range, so a bar keeps its length on every page. Read from the
@@ -517,7 +556,7 @@ export class AiConsumptionTimeseriesPageComponent {
     }
     const locale = this.locale();
     const today = this.today();
-    return this.pageOf(response.points).map(point => {
+    return this.pageOf(this.newestFirst()).map(point => {
       const average = averageUsd(point.costUsd, point.calls);
       return {
         point,
@@ -587,11 +626,13 @@ export class AiConsumptionTimeseriesPageComponent {
       this.i18n.t(`admin.aiConsumption.timeseries.detail.${key}`);
     return this.pagePeriods().map(({ point, reason, label, average }) => ({
       key: point.periodStart,
+      shortLabel: label,
       label: reason
         ? `${label} ${this.i18n.t(`admin.aiConsumption.timeseries.suffix.${reason}`)}`
         : label,
       value: toChartValue(point.costUsd),
       amount: formatUsd(point.costUsd, locale, SHORT_USD_DIGITS),
+      state: reason ?? 'closed',
       isIncomplete: reason !== null,
       details: [
         { term: term('periodStart'), value: formatUtcDate(point.periodStart, locale) },
@@ -746,9 +787,10 @@ export class AiConsumptionTimeseriesPageComponent {
   }
 
   private pageOf<T>(items: readonly T[]): T[] {
-    const pages = Math.max(1, Math.ceil(items.length / PERIODS_PER_PAGE));
-    const start = Math.min(this.page(), pages - 1) * PERIODS_PER_PAGE;
-    return items.slice(start, start + PERIODS_PER_PAGE);
+    const perPage = this.perPage();
+    const pages = Math.max(1, Math.ceil(items.length / perPage));
+    const start = Math.min(this.page(), pages - 1) * perPage;
+    return items.slice(start, start + perPage);
   }
 
   private rangeErrorOn(field: 'from' | 'to'): string {
