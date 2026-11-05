@@ -117,6 +117,8 @@ interface TriggerForm {
           [placeholder]="'admin.triggers.form.namePlaceholder' | t"
           [required]="true"
           [value]="form.controls.triggerName.value"
+          [disabled]="form.controls.triggerName.disabled"
+          [hint]="mode() === 'edit' ? ('admin.triggers.form.nameHint' | t) : ''"
           [error]="isFieldInvalid('triggerName') ? ('admin.triggers.form.nameRequired' | t) : ''"
           (valueChange)="onFieldChange('triggerName', $event)"
         />
@@ -150,26 +152,31 @@ interface TriggerForm {
           />
         </div>
 
-        <div class="form-row">
-          <generic-select
-            class="field-status"
-            [label]="'admin.triggers.form.statusLabel' | t"
-            [required]="true"
-            [options]="statusOptions()"
-            [value]="form.controls.status.value"
-            [hint]="trigger()?.systemRequired ? ('admin.triggers.form.statusHintLocked' | t) : ''"
-            (valueChange)="onFieldChange('status', $event)"
-          />
+        <!-- Notifications creates every trigger ACTIVO on IN_APP and never changes the channel:
+             status is only editable after creation, and the channel is shown, not sent. -->
+        @if (mode() === 'edit') {
+          <div class="form-row">
+            <generic-select
+              class="field-status"
+              [label]="'admin.triggers.form.statusLabel' | t"
+              [required]="true"
+              [options]="statusOptions()"
+              [value]="form.controls.status.value"
+              [hint]="trigger()?.systemRequired ? ('admin.triggers.form.statusHintLocked' | t) : ''"
+              (valueChange)="onFieldChange('status', $event)"
+            />
 
-          <generic-select
-            class="field-channel"
-            [label]="'admin.triggers.form.channelLabel' | t"
-            [required]="true"
-            [options]="channelOptions()"
-            [value]="form.controls.channel.value"
-            (valueChange)="onFieldChange('channel', $event)"
-          />
-        </div>
+            <generic-select
+              class="field-channel"
+              [label]="'admin.triggers.form.channelLabel' | t"
+              [options]="channelOptions()"
+              [value]="form.controls.channel.value"
+              [disabled]="true"
+            />
+          </div>
+        } @else {
+          <p class="create-defaults-hint">{{ 'admin.triggers.form.createDefaultsHint' | t }}</p>
+        }
 
         <generic-textarea
           class="field-reason"
@@ -240,6 +247,12 @@ interface TriggerForm {
         gap: var(--space-2);
         margin: 0;
         font-size: var(--fs-small);
+      }
+
+      .create-defaults-hint {
+        margin: 0;
+        font-size: var(--fs-small);
+        color: var(--tpi-text-secondary);
       }
 
       .current-template-label {
@@ -331,12 +344,14 @@ export class TriggerFormModalComponent implements AfterViewInit {
         this.form.controls.triggerId.setValue(currentTrigger.triggerId);
         this.form.controls.triggerId.disable();
         this.form.controls.triggerName.setValue(currentTrigger.triggerName);
+        this.form.controls.triggerName.disable();
         this.form.controls.templateId.setValue(currentTrigger.templateId);
         this.form.controls.status.setValue(currentTrigger.status);
         this.form.controls.channel.setValue(currentTrigger.channel);
         this.form.controls.modificationReason.setValue('');
       } else {
         this.form.controls.triggerId.enable();
+        this.form.controls.triggerName.enable();
       }
     });
   }
@@ -395,9 +410,7 @@ export class TriggerFormModalComponent implements AfterViewInit {
         triggerId: this.form.controls.triggerId.value.trim(),
         triggerName: this.form.controls.triggerName.value.trim(),
         templateId: this.form.controls.templateId.value.trim(),
-        status: this.form.controls.status.value,
-        channel: this.form.controls.channel.value,
-        modificationReason: this.form.controls.modificationReason.value.trim(),
+        reason: this.form.controls.modificationReason.value.trim(),
       };
 
       this.triggerService.createTrigger(payload).subscribe({
@@ -423,11 +436,9 @@ export class TriggerFormModalComponent implements AfterViewInit {
 
       const targetId = current?.triggerId ?? this.form.controls.triggerId.value;
       const payload: UpdateNotificationTriggerRequest = {
-        triggerName: this.form.controls.triggerName.value.trim(),
         templateId: this.form.controls.templateId.value.trim(),
         status: this.form.controls.status.value,
-        channel: this.form.controls.channel.value,
-        modificationReason: this.form.controls.modificationReason.value.trim(),
+        reason: this.form.controls.modificationReason.value.trim(),
       };
 
       this.triggerService.updateTrigger(targetId, payload).subscribe({

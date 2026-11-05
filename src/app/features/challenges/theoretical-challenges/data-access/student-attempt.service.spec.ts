@@ -3,10 +3,9 @@ import { firstValueFrom, of } from 'rxjs';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, type RequestOptions, SKIP_ERROR_TOAST } from '../../../../core/http';
 
 import { StudentAttemptService } from './student-attempt.service';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 describe('StudentAttemptService', () => {
   const get = vi.fn();
@@ -40,9 +39,10 @@ describe('StudentAttemptService', () => {
       await expect(firstValueFrom(attempts.challengeTitle('a-1'))).resolves.toBe(
         'Herencia en Java',
       );
-      expect(get).toHaveBeenCalledWith(
-        '/engine-challenge/attempts/me?page=0&size=48&type=THEORETICAL',
-      );
+      // Only the title: a failure leaves the page untitled, with no toast.
+      const [url, options] = get.mock.calls[0] as [string, RequestOptions];
+      expect(url).toBe('/engine-challenge/attempts/me?page=0&size=48&type=THEORETICAL');
+      expect(options.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 
     it('gives null when the engine does not list the attempt', async () => {

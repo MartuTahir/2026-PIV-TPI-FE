@@ -74,6 +74,11 @@ export class QuizScoreFooterComponent {
   /** Whether each attempt draws its own question order (HU100). */
   readonly randomOrder = input(false);
   readonly randomOrderHint = input('');
+  /**
+   * Question pool: each student gets some of the questions, in their own order. The order switch and
+   * the even split have nothing left to do, so they go away.
+   */
+  readonly drawMode = input(false);
   readonly canSave = input(false);
   /** Why the quiz cannot be saved yet; null when it can. */
   readonly blockedReason = input<string | null>(null);
@@ -98,6 +103,10 @@ export class QuizScoreFooterComponent {
   readonly review = output<void>();
   /** Takes the professor to the question that blocks the save. */
   readonly jump = output<number>();
+  /** Leaves the composer; the leave guard confirms first when the composition has unsaved work. */
+  readonly exit = output<void>();
+  /** Leaves out «Salir»: the page that embeds the composer owns the way out. */
+  readonly exitHidden = input(false);
 
   /** The switch, to name its native input by the random order hint once it is rendered (HU100). */
   private readonly randomOrderSwitch = viewChild('randomOrderSwitch', {

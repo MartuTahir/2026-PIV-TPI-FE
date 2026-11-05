@@ -50,6 +50,24 @@ describe('QuizScoreFooterComponent', () => {
     });
   }
 
+  it('names its leaving action and emits exit when pressed', () => {
+    const button = element.querySelector<HTMLButtonElement>('.exit-button button')!;
+    expect(button.textContent).toContain('Salir');
+
+    let exited = 0;
+    fixture.componentInstance.exit.subscribe(() => exited++);
+    button.click();
+
+    expect(exited).toBe(1);
+  });
+
+  it('hides the leaving action when the page that embeds the composer owns the way out', () => {
+    fixture.componentRef.setInput('exitHidden', true);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.exit-button')).toBeNull();
+  });
+
   it('colours the bar green for a total within the tolerance, as for the exact one', () => {
     set('totalCents', 9999);
     set('fullScore', 10000);
@@ -61,7 +79,7 @@ describe('QuizScoreFooterComponent', () => {
     expect(scoreTone(9999, 10000, true)).toBe('success');
   });
 
-  it('lays the controls out in one row: navigation, random order, score, split, save', () => {
+  it('lays the controls out in one row: exit, navigation, random order, score, split, save', () => {
     const row = element.querySelector('.footer-row')!;
     const order = [...row.children].map(child =>
       child.tagName === 'GENERIC-SEGMENTED'
@@ -70,6 +88,7 @@ describe('QuizScoreFooterComponent', () => {
     );
 
     expect(order).toEqual([
+      'exit-button',
       'navigation',
       'random-order-field',
       'score-meter',
@@ -82,9 +101,8 @@ describe('QuizScoreFooterComponent', () => {
     );
   });
 
-  it('keeps the reserved message line, empty or not', () => {
-    expect(element.querySelector('.footer-message')).not.toBeNull();
-    expect(element.querySelector('.blocked-reason')).toBeNull();
+  it('shows the message line only while there is a message', () => {
+    expect(element.querySelector('.footer-message')).toBeNull();
 
     set('blockedReason', 'Falta una pregunta');
 

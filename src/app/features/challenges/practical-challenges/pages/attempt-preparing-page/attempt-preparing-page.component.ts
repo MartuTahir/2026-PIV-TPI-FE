@@ -72,6 +72,8 @@ import { challengeBriefChips } from '../../ui/launch-hero/launch-hero.component'
           [introStatement]="summary.statement()"
           [statement]="statement()"
           [markdown]="statementIsMarkdown()"
+          [loading]="detailLoading()"
+          [failed]="detailFailed()"
           [statementLoading]="detailLoading()"
           [statementFailed]="detailFailed()"
           [chips]="chips()"
@@ -109,7 +111,9 @@ import { challengeBriefChips } from '../../ui/launch-hero/launch-hero.component'
               <generic-button
                 #retryButton
                 action
-                [variant]="current.gitLinkRequired ? 'secondary' : 'primary'"
+                [variant]="
+                  current.gitLinkRequired || current.retryIsSecondary ? 'secondary' : 'primary'
+                "
                 size="sm"
                 (click)="retry()"
                 data-testid="preparing-retry"
@@ -117,7 +121,19 @@ import { challengeBriefChips } from '../../ui/launch-hero/launch-hero.component'
                 {{ 'attemptPreparing.retry' | t }}
               </generic-button>
             </generic-callout>
+          } @else {
+            @if (current.aiAllowed === false) {
+              <generic-callout tone="info" [title]="'attemptPreparing.aiUnavailableTitle' | t">
+                <p>{{ 'attemptPreparing.aiUnavailableBody' | t }}</p>
+              </generic-callout>
+            }
+            <app-launch-flow state="preparing" />
           }
+          <app-launch-help
+            [troubles]="troubles()"
+            [diagnostics]="diagnostics"
+            [showPairing]="true"
+          />
         </app-launch-wizard>
       } @else {
         <generic-callout tone="danger" [title]="'attemptLaunch.notOpenTitle' | t">

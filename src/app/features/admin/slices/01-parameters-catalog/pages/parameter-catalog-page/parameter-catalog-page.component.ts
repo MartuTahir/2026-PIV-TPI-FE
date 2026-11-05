@@ -36,6 +36,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { valueOr } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { resetOnOrganizationScopeChange } from '../../../../../../core/organization/organization-scope-reset';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
@@ -155,24 +156,60 @@ export class ParameterCatalogPageComponent {
     { id: 'delete', label: 'Eliminar', danger: true },
   ];
 
+  readonly courseRowActions: GenericMenuItem[] = [
+    { id: 'edit', label: 'Editar' },
+    { id: 'history', label: 'Historial' },
+    { id: 'restore', label: 'Restaurar valor compartido' },
+  ];
+
   /**
    * Row menu entries computed per row:
+   * - In course tab: edit, history, restore shared value (no deletion of base course parameters).
+   * - In system tab: edit, history, delete.
    * - read-only sessions see all items disabled.
    * - organization administrators cannot change platform-only parameters.
-   * - deprecated parameters disable edit and delete actions while keeping history accessible.
+   * - deprecated parameters disable edit and delete/restore actions while keeping history accessible.
    */
   rowMenuFor(row: GenericTableRow): GenericMenuItem[] {
     const isReadOnly = this.isReadOnly();
     const isDeprecated = Boolean(row['isDeprecated']);
     const isPlatformOnlyInOrganization = this.organizationMode() && row['scope'] === 'PLATFORM';
-    return this.rowActions.map(item => {
+    const isOrganizationCustom = row['scope'] === 'ORGANIZATION';
+    const hasOrgMode = this.organizationMode();
+
+    if (this.activeTab() === 'system') {
+      return this.rowActions.map(item => {
+        if (isReadOnly) {
+          return { ...item, disabled: true };
+        }
+        if (isPlatformOnlyInOrganization && (item.id === 'edit' || item.id === 'delete')) {
+          return { ...item, disabled: true };
+        }
+        if (isDeprecated && (item.id === 'edit' || item.id === 'delete')) {
+          return { ...item, disabled: true };
+        }
+        return item;
+      });
+    }
+
+    // In course tab: if scope is ORGANIZATION, show delete instead of restore.
+    // For shared parameters, offer restore only if in organization mode (in platform mode there is no override to restore).
+    let baseItems = isOrganizationCustom ? this.rowActions : this.courseRowActions;
+    if (!isOrganizationCustom && !hasOrgMode) {
+      baseItems = baseItems.filter(item => item.id !== 'restore');
+    }
+
+    return baseItems.map(item => {
       if (isReadOnly) {
         return { ...item, disabled: true };
       }
-      if (isPlatformOnlyInOrganization && (item.id === 'edit' || item.id === 'delete')) {
+      if (
+        isPlatformOnlyInOrganization &&
+        (item.id === 'edit' || item.id === 'delete' || item.id === 'restore')
+      ) {
         return { ...item, disabled: true };
       }
-      if (isDeprecated && (item.id === 'edit' || item.id === 'delete')) {
+      if (isDeprecated && (item.id === 'edit' || item.id === 'delete' || item.id === 'restore')) {
         return { ...item, disabled: true };
       }
       return item;
@@ -181,10 +218,10 @@ export class ParameterCatalogPageComponent {
 
   /**
    * The registry the backend returned, without the parameters the system settings screen edits
-   * (PAR-26 and PAR-27): they are shown there, not listed twice.
+   * (PAR-26): they are shown there, not listed twice.
    */
   private readonly registryParameters = computed(() =>
-    (this.parametersResource.value() ?? []).filter(
+    (valueOr(this.parametersResource, undefined) ?? []).filter(
       param => !PARAMETERS_EDITED_IN_SETTINGS.includes(param.key),
     ),
   );
@@ -198,6 +235,10 @@ export class ParameterCatalogPageComponent {
     this.activeTab() === 'system'
       ? this.i18n.t('admin.backoffice.parameters.tabs.system')
       : this.i18n.t('admin.backoffice.parameters.tabs.course'),
+  );
+
+  readonly currentHelpTopic = computed(() =>
+    this.activeTab() === 'system' ? this.help.systemCatalog : this.help.catalog,
   );
 
   readonly tabs = computed<GenericTabItem[]>(() => [
@@ -264,7 +305,8 @@ export class ParameterCatalogPageComponent {
   );
 
   readonly pageSize = signal(PAGE_SIZE);
-  readonly pageSizeOptions = [5, 10, 25, 50];
+  /** The standard page sizes of a list (`list-views`). */
+  readonly pageSizeOptions = [10, 12, 20];
   readonly page = signal(0);
 
   readonly tableRef = viewChild(GenericTable);
@@ -338,7 +380,9 @@ export class ParameterCatalogPageComponent {
     return response?.owner_microservice === this.capabilityOwner() ? (response.rejected ?? []) : [];
   });
   /** Keys already in the registry: the drawer must not offer them again. */
-  readonly registeredKeys = computed(() => (this.parametersResource.value() ?? []).map(p => p.key));
+  readonly registeredKeys = computed(() =>
+    (valueOr(this.parametersResource, undefined) ?? []).map(p => p.key),
+  );
   readonly isCreating = signal(false);
   readonly createError = signal<string | null>(null);
 
@@ -356,6 +400,8 @@ export class ParameterCatalogPageComponent {
     this.capabilityOwner.set('T12_BACKOFFICE');
     this.paramToDelete.set(null);
     this.deleteError.set(null);
+    this.paramToRestore.set(null);
+    this.restoreError.set(null);
     this.selectedParamForEdit.set(null);
     this.historyKey.set(null);
     this.saveError.set('');
@@ -366,6 +412,31 @@ export class ParameterCatalogPageComponent {
   readonly paramToDelete = signal<GlobalParameter | null>(null);
   readonly isDeleting = signal(false);
   readonly deleteError = signal<string | null>(null);
+
+  /** Parameter whose shared value is pending restore confirmation; null keeps the modal closed. */
+  readonly paramToRestore = signal<GlobalParameter | null>(null);
+  readonly isRestoring = signal(false);
+  readonly restoreError = signal<string | null>(null);
+
+  readonly restoreModalTitle = computed(() => {
+    const param = this.paramToRestore();
+    return param
+      ? this.i18n.t('admin.backoffice.parameters.restore.modalTitle', { key: param.key })
+      : '';
+  });
+
+  readonly affectedMicroservicesForRestore = computed<string[]>(() => {
+    const param = this.paramToRestore();
+    if (!param) return [];
+    const rawServices: string[] = [];
+    if (param.ownerMicroservice) {
+      rawServices.push(param.ownerMicroservice);
+    }
+    if (param.consumers && param.consumers.length > 0) {
+      rawServices.push(...param.consumers);
+    }
+    return formatMicroserviceList(rawServices, key => this.i18n.t(key));
+  });
 
   readonly deleteModalTitle = computed(() => {
     const param = this.paramToDelete();
@@ -519,6 +590,9 @@ export class ParameterCatalogPageComponent {
     if (tabId === 'course' || tabId === 'system') {
       this.activeTab.set(tabId);
       this.page.set(0);
+      if (tabId === 'course') {
+        this.statusFilter.set('ACTIVE');
+      }
     }
   }
 
@@ -562,6 +636,8 @@ export class ParameterCatalogPageComponent {
       opened = this.viewHistory(key);
     } else if (action === 'delete') {
       opened = this.openDeleteConfirm(key);
+    } else if (action === 'restore') {
+      opened = this.openRestoreConfirm(key);
     }
     // An action that opened nothing must not leave a stale opener behind.
     if (opened) {
@@ -756,6 +832,65 @@ export class ParameterCatalogPageComponent {
           this.deleteError.set(
             parameterErrorMessage(error, this.i18n, {
               403: 'admin.backoffice.parameters.delete.forbidden',
+            }),
+          );
+        },
+      });
+  }
+
+  openRestoreConfirm(key: string): boolean {
+    if (this.isReadOnly()) {
+      return false;
+    }
+    const param = this.allParameters().find(p => p.key === key);
+    if (
+      !param ||
+      param.status === 'DEPRECATED' ||
+      (this.organizationMode() && param.scope === 'PLATFORM')
+    ) {
+      return false;
+    }
+    this.restoreError.set(null);
+    this.paramToRestore.set(param);
+    return true;
+  }
+
+  cancelRestore(): void {
+    if (this.isRestoring()) {
+      return;
+    }
+    this.paramToRestore.set(null);
+    this.restoreError.set(null);
+  }
+
+  confirmRestore(): void {
+    const param = this.paramToRestore();
+    if (!param || this.isReadOnly() || this.isRestoring()) {
+      return;
+    }
+    this.isRestoring.set(true);
+    this.restoreError.set(null);
+
+    this.mutationService
+      .deleteParameter(param.key)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isRestoring.set(false);
+          this.paramToRestore.set(null);
+          this.toast.success(
+            this.i18n.t('admin.backoffice.parameters.restore.successToast', {
+              key: param.key,
+            }),
+          );
+          this.parametersResource.reload();
+        },
+        error: (error: unknown) => {
+          this.isRestoring.set(false);
+          this.restoreError.set(
+            parameterErrorMessage(error, this.i18n, {
+              403: 'admin.backoffice.parameters.restore.forbidden',
+              409: 'admin.backoffice.parameters.restore.noOverride',
             }),
           );
         },

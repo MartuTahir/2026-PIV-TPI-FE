@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { NO_ERRORS_SCHEMA, signal, type DebugElement } from '@angular/core';
@@ -24,17 +24,22 @@ import { ChallengeAuthoringService } from '../../../challenges/practical-challen
 import {
   provideFakeLanguageCatalog,
   publishingOption,
+  fakeLanguageCatalog,
 } from '../../../challenges/practical-challenges/data-access/language-catalog-testing';
 import { JAVA_LANGUAGE } from '../../../challenges/practical-challenges/data-access/language-registry';
 import { ChallengeType as PracticalChallengeType } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
-import { type WebStackOption } from '../../../challenges/practical-challenges/data-access/technology-selection.models';
+import type {
+  TechnologyOption,
+  WebStackOption,
+} from '../../../challenges/practical-challenges/data-access/technology-selection.models';
 import {
   type FakeTechnologySelectionStore,
   provideFakeTechnologySelection,
 } from '../../../challenges/practical-challenges/data-access/technology-selection-testing';
 import { WebStackCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
+import { TechnologyIconComponent } from '../../../challenges/practical-challenges/ui/technology-icon/technology-icon.component';
 import { WebStackSelectorComponent } from '../../../challenges/practical-challenges/ui/web-stack-selector/web-stack-selector.component';
-import { CHALLENGE_ITEM_EFFECTS } from '../../../challenges/types/challenge-settings';
+import { CHALLENGE_ITEM_EFFECTS, isXpInRange } from '../../../challenges/types/challenge-settings';
 import {
   CREATED_CHALLENGE_STATE_KEY,
   type CreatedChallengeForNode,
@@ -80,39 +85,43 @@ type AddActivity = (
   sectionId: string,
   dto: NewActivity,
   onOk?: (created?: Activity) => void,
-  onError?: () => void,
+  onError?: (error?: unknown) => void,
+  options?: { silent?: boolean },
 ) => void;
 type AddActivityAt = (
   sectionId: string,
   dto: NewActivity,
   position: string,
   onOk?: (created?: Activity) => void,
-  onError?: () => void,
+  onError?: (error?: unknown) => void,
   rule?: RuleGroup,
+  options?: { silent?: boolean },
 ) => void;
 
 class RoadmapStoreStub {
   readonly roadmapStatus = signal<'ready' | 'loading'>('ready');
-  readonly sections = signal([{ id: UNIT_ID, name: 'Unidad 1', activities: [] }]);
+  readonly sections = signal<{ id: string; name: string; activities: Activity[] }[]>([
+    { id: UNIT_ID, name: 'Unidad 1', activities: [] },
+  ]);
   readonly connections = signal([]);
   readonly ensureOpen = vi.fn();
   /** Whether the next node create fails. */
   failNode = false;
+  /** Error handed to the create callbacks when `failNode` is on. */
+  nodeError: unknown = undefined;
   readonly addActivityAfterPrevious = vi.fn<AddActivity>((_unit, _dto, onOk, onError) => {
-    if (this.failNode) onError?.();
+    if (this.failNode) onError?.(this.nodeError);
     else onOk?.({ id: 'node-1' } as Activity);
   });
-  readonly addActivityAt = vi.fn<AddActivityAt>((_unit, _dto, _position, onOk) =>
-    onOk?.({ id: 'node-1' } as Activity),
-  );
-  /** Whether the next availability change fails. */
-  failHide = false;
-  readonly updateAvailability = vi.fn<
-    (nodeId: string, available: boolean, onOk?: () => void, onError?: () => void) => void
-  >((_node, _available, onOk, onError) => {
-    if (this.failHide) onError?.();
-    else onOk?.();
+  readonly addActivityAt = vi.fn<AddActivityAt>((_unit, _dto, _position, onOk, onError) => {
+    if (this.failNode) onError?.(this.nodeError);
+    else onOk?.({ id: 'node-1' } as Activity);
   });
+  readonly reload = vi.fn((onOk?: () => void) => onOk?.());
+  /** Spied to prove the page enables the created node and never turns it off. */
+  readonly updateAvailability = vi.fn(
+    (_nodeId: string, _available: boolean, onOk?: () => void, _onError?: () => void) => onOk?.(),
+  );
   sectionById(id: string): unknown {
     return this.sections().find(section => section.id === id);
   }
@@ -144,6 +153,8 @@ const navigate = vi.fn<Router['navigate']>();
 const navigateByUrl = vi.fn<Router['navigateByUrl']>();
 const ensureFromMotor = vi.fn(() => of({ courseCohortId: COHORT_ID }));
 const provisioningStatus = vi.fn(() => of({ status: 'READY' }));
+const publishChallenge = vi.fn<(id: string, status: string) => Observable<Challenge>>();
+const getChallenge = vi.fn();
 const urls = new DefaultUrlSerializer();
 const success = vi.fn();
 const poolEnable = vi.fn();
@@ -162,6 +173,8 @@ async function createPage(options: { realTemplate?: boolean } = {}): Promise<voi
   navigateByUrl.mockReset().mockResolvedValue(true);
   ensureFromMotor.mockClear();
   provisioningStatus.mockClear();
+  publishChallenge.mockReset().mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
+  getChallenge.mockReset().mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
   success.mockReset();
   sessionStorage.clear();
 
@@ -171,6 +184,7 @@ async function createPage(options: { realTemplate?: boolean } = {}): Promise<voi
     set: realTemplate
       ? {
           imports: [
+            TechnologyIconComponent,
             WebStackSelectorComponent,
             WebStackCatalogNoticeComponent,
             NgTemplateOutlet,
@@ -209,7 +223,14 @@ async function createPage(options: { realTemplate?: boolean } = {}): Promise<voi
         provide: ChallengePoolStore,
         useValue: { catalog: signal(EMPTY_POOL), reload: vi.fn(), enable: poolEnable },
       },
-      { provide: ChallengesService, useValue: { createChallenge } },
+      {
+        provide: ChallengesService,
+        useValue: {
+          createChallenge,
+          updateChallengeStatus: publishChallenge,
+          getChallenge,
+        },
+      },
       { provide: ChallengeAuthoringService, useValue: { ensureFromMotor, provisioningStatus } },
       {
         provide: TeachingOptionsService,
@@ -285,9 +306,70 @@ function reachPracticalContent(): void {
   expect(page.step()).toBe('content');
 }
 
+/** The page as it waits in the session for the practical editor: «Contenido», generated. */
+function handedBackDraft(): string {
+  return JSON.stringify({
+    title: 'Parcial',
+    description: '',
+    type: 'PRACTICAL',
+    difficulty: 'MEDIUM',
+    retries: '0',
+    approvalThreshold: '60',
+    settings: page.form.settings(),
+    practicalType: page.form.practicalType(),
+    aiEvaluator: false,
+    technologies: ['java'],
+    executionFunction: null,
+    iconKey: page.iconKey(),
+    hasWindow: false,
+    availableFrom: page.availableFrom(),
+    availableUntil: page.availableUntil(),
+    isMandatory: true,
+    publishVisible: true,
+    livesMode: 'STANDARD',
+    prerequisiteIds: [],
+    prerequisiteMode: 'AND',
+    lastItemEffects: [],
+    reached: 3,
+    progress: {
+      challenge: { ...CREATED, type: 'PRACTICAL' },
+      practicalReady: true,
+      nodeId: null,
+      contentSaved: false,
+      published: false,
+    },
+  });
+}
+
+/** History state the practical editor returns with; `saved` when its content was saved. */
+function editorHandBack(saved: boolean): void {
+  TestBed.inject(Location).replaceState('/', '', {
+    [CREATED_CHALLENGE_STATE_KEY]: {
+      nodeUnitId: UNIT_ID,
+      challengeId: CREATED.id,
+      ...(saved ? { contentSaved: true } : {}),
+    },
+  });
+}
+
+/** Answers the course read, whose AI switch the page waits for before it saves by itself. */
+async function answerCourse(): Promise<void> {
+  fixture.detectChanges();
+  TestBed.inject(HttpTestingController)
+    .match(request => request.url.endsWith(`/course-cohorts/${COHORT_ID}`))
+    .forEach(request => request.flush({ id: COHORT_ID, aiEnabled: false }));
+  // The resource takes the answer after the current task, as the XP read above does.
+  await settle();
+  fixture.detectChanges();
+  expect(page.aiPermission()).not.toBe('checking');
+}
+
 describe('ChallengeNodeCreatePageComponent', () => {
   beforeEach(async () => {
     await createPage();
+    // Most suites here are about the node, not about publishing: leaving the content optional keeps
+    // their flow short. The publishing suite turns the checkbox back on.
+    page.publishVisible.set(false);
   });
 
   afterEach(() => {
@@ -308,6 +390,16 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.step()).toBe('review');
   }
 
+  it('keeps a Medium challenge to the editor XP range, so 100 XP is out of range', () => {
+    page.form.difficulty.set('MEDIUM');
+
+    const range = page.rulesContext().xpRange;
+
+    expect(range).toEqual({ min: 250, max: 500 });
+    expect(isXpInRange(100, range)).toBe(false);
+    expect(isXpInRange(300, range)).toBe(true);
+  });
+
   it('tells the rules card the XP values could not be read and reads them again on retry', () => {
     const parameters = TestBed.inject(
       AuthoringParametersService,
@@ -320,6 +412,14 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(card.xpUnavailable()).toBe(true);
     card.retryXpParameters();
     expect(parameters.reloads).toBe(1);
+  });
+
+  it('goes back to the unit it was opened from, keeping the roadmap the course page showed', () => {
+    fixture.componentRef.setInput('returnUrl', `${RETURN_URL}?roadmap=roadmap-2`);
+
+    const back = new DefaultUrlSerializer().serialize(page.backLink());
+
+    expect(back).toBe(`${RETURN_URL}?roadmap=roadmap-2`);
   });
 
   it('keeps the teacher on the first step until the challenge has a title', () => {
@@ -369,6 +469,8 @@ describe('ChallengeNodeCreatePageComponent', () => {
     await settle();
 
     expect(createChallenge).toHaveBeenCalledTimes(1);
+    // The practical flow sends its course to the practical service, not to Motor's creation.
+    expect(createChallenge.mock.calls[0][0]).not.toHaveProperty('courseCohortId');
     expect(ensureFromMotor).toHaveBeenCalledTimes(1);
     expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
     const [commands, extras] = navigate.mock.calls[0] ?? [];
@@ -380,42 +482,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
   });
 
   it('opens «Contenido» from its draft when the editor hands the challenge back generated', () => {
-    sessionStorage.setItem(
-      DRAFT_KEY,
-      JSON.stringify({
-        title: 'Parcial',
-        description: '',
-        descriptionMode: 'rich',
-        type: 'PRACTICAL',
-        difficulty: 'MEDIUM',
-        retries: '0',
-        approvalThreshold: '60',
-        settings: page.form.settings(),
-        practicalType: page.form.practicalType(),
-        aiEvaluator: false,
-        technologies: ['java'],
-        executionFunction: null,
-        iconKey: page.iconKey(),
-        hasWindow: false,
-        availableFrom: page.availableFrom(),
-        availableUntil: page.availableUntil(),
-        isMandatory: true,
-        publishVisible: true,
-        livesMode: 'STANDARD',
-        livesAmount: 1,
-        prerequisiteIds: [],
-        prerequisiteMode: 'AND',
-        lastItemEffects: [],
-        reached: 3,
-        progress: {
-          challenge: { ...CREATED, type: 'PRACTICAL' },
-          practicalReady: true,
-          nodeId: null,
-          nodeHidden: false,
-          contentSaved: false,
-        },
-      }),
-    );
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
     fixture.componentRef.setInput('resume', 'content');
 
     page.ngOnInit();
@@ -426,6 +493,65 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(provisioningStatus).toHaveBeenCalledWith(CREATED.id);
     expect(page.practicalGeneration()).toBe('ready');
     expect(page.contentState()).toBe('generated');
+  });
+
+  it('adds the node and lands on the unit when the editor hands the challenge back saved', async () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    editorHandBack(true);
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+    await answerCourse();
+    await settle();
+
+    // As «Siguiente» and «Guardar» on «Revisión»: the node goes into the unit, hidden and linked.
+    expect(page.step()).toBe('review');
+    expect(createChallenge).not.toHaveBeenCalled();
+    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+    expect(store.addActivityAfterPrevious.mock.calls[0][0]).toBe(UNIT_ID);
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, {
+      state: {
+        [CREATED_CHALLENGE_STATE_KEY]: {
+          nodeUnitId: UNIT_ID,
+          challengeId: CREATED.id,
+          nodeId: 'node-1',
+          publishVisible: true,
+        },
+      },
+    });
+    // The hand-back is taken: a reload reopens «Contenido» instead of saving again.
+    const state = TestBed.inject(Location).getState() as Record<string, unknown> | null;
+    expect(state?.[CREATED_CHALLENGE_STATE_KEY]).toBeUndefined();
+  });
+
+  it('only reopens «Contenido» when the editor was left without saving', async () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    editorHandBack(false);
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+    await answerCourse();
+    await settle();
+
+    expect(page.step()).toBe('content');
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('waits on «Contenido» when the saved challenge’s repository is not ready yet', async () => {
+    provisioningStatus.mockReturnValueOnce(of({ status: 'PROVISIONING' }));
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    editorHandBack(true);
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+    await answerCourse();
+    await settle();
+
+    expect(page.practicalGeneration()).toBe('provisioning');
+    expect(page.step()).toBe('content');
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
   });
 
   it('refuses a node name longer than the roadmap accepts', () => {
@@ -446,7 +572,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.steps().find(step => step.id === 'rules')?.locked).toBe(true);
   });
 
-  it('creates the challenge, then its node hidden and linked, then goes back to the course', async () => {
+  it('creates the challenge, then its node linked and not startable, then goes back to the course', async () => {
     fillTheoretical();
     reachReview();
 
@@ -460,9 +586,13 @@ describe('ChallengeNodeCreatePageComponent', () => {
       // One attempt unless the teacher picks retries; the XP of the difficulty, written flat.
       retries: 0,
       settings: { xp: 250, xpSemantics: 'FLAT' },
+      // Motor keeps the course, so the theoretical service binds the quiz to it and not to the request.
+      courseCohortId: COHORT_ID,
     });
-    const [unitId, dto] = store.addActivityAfterPrevious.mock.calls[0];
+    const [unitId, dto, , , options] = store.addActivityAfterPrevious.mock.calls[0];
     expect(unitId).toBe(UNIT_ID);
+    // The page toasts «added» itself when everything is saved: the store must not do it too.
+    expect(options).toEqual({ silent: true });
     expect(dto).toMatchObject({
       name: 'Recursión',
       type: 'theoretical-challenge',
@@ -476,15 +606,10 @@ describe('ChallengeNodeCreatePageComponent', () => {
     // Without the dates switch on, the node is open from its creation: no window is sent.
     expect(dto.availableFrom).toBeUndefined();
     expect(dto.availableUntil).toBeUndefined();
-    // The roadmap creates nodes available whatever the body says: the page hides it right after.
-    expect(store.updateAvailability).toHaveBeenCalledWith(
-      'node-1',
-      false,
-      expect.any(Function),
-      expect.any(Function),
-    );
+    // The node is born not startable in the create itself: nothing turns it off afterwards.
+    expect(store.updateAvailability).not.toHaveBeenCalled();
     // A theoretical challenge has its content in «Contenido»: no other editor opens. The course
-    // gets it back as the content editors hand it, to report it and keep its node hidden.
+    // gets it back as the content editors hand it, to report it and keep its node not startable.
     expect(navigate).not.toHaveBeenCalled();
     expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, {
       state: {
@@ -492,7 +617,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
           nodeUnitId: UNIT_ID,
           challengeId: CREATED.id,
           nodeId: 'node-1',
-          publishVisible: true,
+          publishVisible: false,
         },
       },
     });
@@ -560,17 +685,165 @@ describe('ChallengeNodeCreatePageComponent', () => {
     const call = store.addActivityAt.mock.calls[0];
     expect(call[2]).toBe('__end');
     expect(call[5]?.op).toBe('OR');
+    expect(call[6]).toEqual({ silent: true });
+  });
+
+  it('offers an exam only whole units and subsections, without their challenges', () => {
+    const node = (id: string, blocked = false): object => ({
+      id,
+      kind: 'node',
+      name: id,
+      path: '',
+      blocked,
+    });
+    const unit = (id: string, name: string): object => ({
+      id,
+      kind: 'section',
+      name,
+      path: '',
+      blocked: false,
+    });
+    vi.spyOn(page, 'prerequisiteOptions').mockReturnValue({
+      sections: [
+        {
+          element: unit('unit-1', 'Unidad 1'),
+          nodes: [node('node-a'), node('node-b', true)],
+          sections: [{ element: unit('sub-1', 'Práctica'), nodes: [node('node-c')], sections: [] }],
+        },
+        { element: unit('unit-2', 'Unidad 2'), nodes: [], sections: [] },
+      ],
+      elements: [],
+    } as unknown as ReturnType<typeof page.prerequisiteOptions>);
+
+    const shape = (
+      sections: ReturnType<typeof page.prerequisiteTree>,
+    ): [string, string[], unknown[]][] =>
+      sections.map(section => [
+        section.element.id,
+        section.nodes.map(item => item.id),
+        shape(section.sections),
+      ]);
+
+    expect(shape(page.prerequisiteTree())).toEqual([
+      ['unit-1', ['node-a', 'node-b'], [['sub-1', ['node-c'], []]]],
+      ['unit-2', [], []],
+    ]);
+
+    page.form.settings.update(settings => ({ ...settings, timeLimitMinutes: 45 }));
+    page.setExamMode(true);
+
+    expect(shape(page.prerequisiteTree())).toEqual([
+      ['unit-1', [], [['sub-1', [], []]]],
+      ['unit-2', [], []],
+    ]);
+  });
+
+  it('saves an exam: whole units only, as an EXAM node with its time per attempt', async () => {
+    const options = {
+      sections: [],
+      elements: [
+        { id: 'node-a', kind: 'node', name: 'Recursión', path: '', blocked: false },
+        { id: 'unit-b', kind: 'section', name: 'Unidad 2', path: '', blocked: false },
+      ],
+    };
+    vi.spyOn(page, 'prerequisiteOptions').mockReturnValue(
+      options as unknown as ReturnType<typeof page.prerequisiteOptions>,
+    );
+    fillTheoretical();
+    page.form.settings.update(settings => ({ ...settings, timeLimitMinutes: 45 }));
+    reachReview();
+    page.prerequisiteIds.set(['node-a', 'unit-b']);
+
+    page.setExamMode(true);
+    expect(page.prerequisiteIds()).toEqual(['unit-b']);
+    expect(page.reviewNode().some(item => item.key === 'exam')).toBe(true);
+
+    page.submit();
+    await settle();
+
+    const [, dto, , , , rule] = store.addActivityAt.mock.calls[0];
+    expect(dto).toMatchObject({ type: 'boss', timeLimitMinutes: 45 });
+    expect(rule?.operands).toEqual([{ elementId: 'unit-b', elementType: 'SECTION' }]);
+  });
+
+  it('holds an exam without time per attempt, and offers it only for a new challenge', () => {
+    page.form.settings.update(settings => ({ ...settings, timeLimitMinutes: null }));
+
+    page.setExamMode(true);
+    expect(page.examTimeMissing()).toBe(true);
+    expect(page.courseStepValid()).toBe(false);
+
+    page.setSource('existing');
+    expect(page.examOn()).toBe(false);
+    expect(page.courseStepValid()).toBe(true);
+    page.setExamMode(false);
+    page.setExamMode(true);
+    expect(page.examMode()).toBe(false);
+  });
+
+  /** A course with one unit to wait for, and a theoretical challenge ready to be saved as an exam. */
+  function readyExam(): void {
+    vi.spyOn(page, 'prerequisiteOptions').mockReturnValue({
+      sections: [],
+      elements: [{ id: 'unit-b', kind: 'section', name: 'Unidad 2', path: '', blocked: false }],
+    } as unknown as ReturnType<typeof page.prerequisiteOptions>);
+    fillTheoretical();
+    page.form.settings.update(settings => ({ ...settings, timeLimitMinutes: 45 }));
+  }
+
+  it('saves an exam with the standard lives, even with recovery chosen before (review of #2125)', async () => {
+    readyExam();
+    page.setLivesMode('RECOVERY');
+    reachReview();
+    page.prerequisiteIds.set(['unit-b']);
+
+    page.setExamMode(true);
+    expect(page.livesShown()).toBe('NONE');
+    expect(page.livesPolicy()).toBe('STANDARD');
+
+    page.submit();
+    await settle();
+
+    const [, dto] = store.addActivityAt.mock.calls[0];
+    expect(dto).toMatchObject({ type: 'boss', livesPolicy: 'STANDARD' });
+  });
+
+  it('keeps the standard lives when recovery is chosen with the exam already on', () => {
+    readyExam();
+    page.setExamMode(true);
+
+    page.setLivesMode('RECOVERY');
+    expect(page.livesPolicy()).toBe('STANDARD');
+
+    // Off again, the choice made meanwhile comes back.
+    page.setExamMode(false);
+    expect(page.livesShown()).toBe('RECOVERY');
+    expect(page.livesPolicy()).toBe('RECOVERY');
+  });
+
+  it('asks an exam for at least one whole unit instead of the node before it', () => {
+    readyExam();
+    page.setExamMode(true);
+
+    expect(page.examUnitsMissing()).toBe(true);
+    expect(page.courseStepValid()).toBe(false);
+
+    page.prerequisiteIds.set(['unit-b']);
+    expect(page.examUnitsMissing()).toBe(false);
+    expect(page.courseStepValid()).toBe(true);
   });
 
   it('adds an existing challenge to the course without creating one or opening its content', async () => {
     page.setSource('existing');
     page.existingId.set('existing-1');
+    page.publishVisible.set(true);
     reachReview();
 
     page.submit();
     await settle();
 
     expect(createChallenge).not.toHaveBeenCalled();
+    expect(publishChallenge).not.toHaveBeenCalled();
     expect(store.addActivityAfterPrevious.mock.calls[0][1]).toMatchObject({
       challengeId: 'existing-1',
       available: true,
@@ -579,26 +852,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(navigate).not.toHaveBeenCalled();
     expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
     expect(success).toHaveBeenCalled();
-  });
-
-  it('retries only hiding the node when that failed, never creating anything twice', async () => {
-    fillTheoretical();
-    reachReview();
-    store.failHide = true;
-
-    page.submit();
-    await settle();
-    expect(page.errorMessage()).not.toBe('');
-    expect(navigateByUrl).not.toHaveBeenCalled();
-
-    store.failHide = false;
-    page.submit();
-    await settle();
-
-    expect(createChallenge).toHaveBeenCalledTimes(1);
-    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
-    expect(store.updateAvailability).toHaveBeenCalledTimes(2);
-    expect(navigateByUrl).toHaveBeenCalledTimes(1);
   });
 
   it('shows the engine refusal and creates no node when the challenge is refused', async () => {
@@ -613,12 +866,12 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
   });
 
-  it('offers none to three retries and the XP of each difficulty up to 1000', () => {
+  it('offers none to three retries and the XP of each difficulty within its editor range', () => {
     expect(page.retryChoices()).toEqual([0, 1, 2, 3]);
-    expect(page.timeLimitMax).toBe(599);
+    expect(page.timeLimitMax).toBe(1440);
 
     page.form.difficulty.set('BASIC');
-    expect(page.rulesContext()).toMatchObject({ baseXp: 100, xpRange: { min: 0, max: 1000 } });
+    expect(page.rulesContext()).toMatchObject({ baseXp: 100, xpRange: { min: 0, max: 250 } });
     page.form.difficulty.set('ADVANCED');
     expect(page.rulesContext().baseXp).toBe(500);
   });
@@ -699,7 +952,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(http.match(request => request.method !== 'GET')).toEqual([]);
   });
 
-  it('keeps the challenges and the units of the rule apart, and «none» empties only its select', () => {
+  it('keeps the challenges and the units of the rule apart while they are picked one by one', () => {
     const options = {
       sections: [],
       elements: [
@@ -711,17 +964,15 @@ describe('ChallengeNodeCreatePageComponent', () => {
       options as unknown as ReturnType<typeof page.prerequisiteOptions>,
     );
 
-    expect(page.prerequisiteNodeSelection()).toEqual(['none']);
-    page.pickPrerequisites('node', ['none', 'node-a']);
-    page.pickPrerequisites('section', ['none', 'unit-b']);
+    page.togglePrerequisite('node-a');
+    page.togglePrerequisite('unit-b');
     expect(page.prerequisiteNodeIds()).toEqual(['node-a']);
     expect(page.prerequisiteUnitIds()).toEqual(['unit-b']);
 
-    page.pickPrerequisites('node', ['node-a', 'none']);
+    page.togglePrerequisite('node-a');
 
     expect(page.prerequisiteNodeIds()).toEqual([]);
     expect(page.prerequisiteUnitIds()).toEqual(['unit-b']);
-    expect(page.prerequisiteNodeSelection()).toEqual(['none']);
   });
 
   it('reviews the unlock rule in its own groups: the nodes, then the units, only those chosen', () => {
@@ -796,27 +1047,30 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.courseStepValid()).toBe(false);
   });
 
-  it('saves the lives policy the roadmap keeps and warns past the lives a student holds', () => {
+  it('saves «no life» as the LLM policy, and the other two as they are', () => {
     expect(page.livesPolicy()).toBe('STANDARD');
 
-    page.setLivesAmount('4');
-    expect(page.livesWarning()).toBe(true);
-    page.setLivesAmount('9');
-    expect(page.livesAmount()).toBe(4);
+    page.setLivesMode('NONE');
+    expect(page.livesPolicy()).toBe('LLM');
 
-    // Giving back offers up to three: four comes down, with nothing to warn about.
     page.setLivesMode('RECOVERY');
     expect(page.livesPolicy()).toBe('RECOVERY');
-    expect(page.livesAmount()).toBe(3);
-    expect(page.livesAmountOptions().map(option => option.value)).toEqual(['1', '2', '3']);
-    page.setLivesAmount('4');
-    expect(page.livesAmount()).toBe(3);
-    expect(page.livesWarning()).toBe(false);
 
-    // «No life» has no value in the roadmap yet: the node keeps the standard policy.
-    page.setLivesMode('NONE');
+    page.setLivesMode('STANDARD');
     expect(page.livesPolicy()).toBe('STANDARD');
-    expect(page.livesWarning()).toBe(false);
+  });
+
+  it('reviews the lives with the option chosen, with no amount', () => {
+    const lives = (): string =>
+      String(
+        page.reviewNode().find(item => item.label === 'Vidas' || item.label === 'Lives')?.value ??
+          '',
+      );
+
+    page.setLivesMode('NONE');
+    expect(lives()).toMatch(/no consume|does not use/i);
+    page.setLivesMode('STANDARD');
+    expect(lives()).not.toMatch(/\d/);
   });
 
   it('goes back a step, skipping the rules of an existing challenge', () => {
@@ -828,10 +1082,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
     page.back();
 
     expect(page.step()).toBe('challenge');
-  });
-
-  it('opens the description as rich text', () => {
-    expect(page.form.descriptionMode()).toBe('rich');
   });
 
   /**
@@ -930,6 +1180,146 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.contentState()).toBe('invalid');
   });
 
+  describe('publishing the new challenge', () => {
+    it('requires the content before adding a challenge that will be published', () => {
+      fillTheoretical();
+      page.setPublishVisible(true);
+      page.next();
+      page.next();
+      page.next();
+
+      expect(page.step()).toBe('content');
+      expect(page.mustPublish()).toBe(true);
+      expect(page.contentStepValid()).toBe(false);
+
+      page.next();
+
+      expect(page.step()).toBe('content');
+    });
+
+    it('publishes the challenge before leaving, so its node is enabled with it', async () => {
+      fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+
+      page.submit();
+      await settle();
+
+      expect(publishChallenge).toHaveBeenCalledWith(CREATED.id, 'PUBLISHED');
+      expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, expect.anything());
+    });
+
+    it('keeps the challenge a draft when the teacher unchecks the box', async () => {
+      fillTheoretical();
+      reachReview();
+
+      page.submit();
+      await settle();
+
+      expect(publishChallenge).not.toHaveBeenCalled();
+      expect(store.addActivityAfterPrevious.mock.calls[0][1]).toMatchObject({ available: false });
+      expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, expect.anything());
+    });
+
+    it('shows the refusal and retries the publication without creating anything twice', async () => {
+      fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+      publishChallenge.mockReturnValueOnce(throwError(() => new Error('offline')));
+      getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
+
+      page.submit();
+      await settle();
+
+      expect(page.errorMessage()).not.toBe('');
+      expect(navigateByUrl).not.toHaveBeenCalled();
+      expect(page.saving()).toBe(false);
+
+      page.submit();
+      await settle();
+
+      expect(createChallenge).toHaveBeenCalledTimes(1);
+      expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+      expect(publishChallenge).toHaveBeenCalledTimes(2);
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes on when the challenge was already published by an earlier attempt', async () => {
+      fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+      publishChallenge.mockReturnValue(
+        throwError(() => ({ status: 409, code: 'INVALID_STATE_TRANSITION' })),
+      );
+      getChallenge.mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
+
+      page.submit();
+      await settle();
+
+      expect(publishChallenge).toHaveBeenCalledTimes(1);
+      expect(getChallenge).toHaveBeenCalledWith(CREATED.id, expect.anything());
+      expect(page.errorMessage()).toBe('');
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('reuses the node a previous attempt already created for the same challenge', async () => {
+    fillTheoretical();
+    const existing = {
+      id: 'existing-node',
+      name: 'Recursión',
+      type: 'theoretical-challenge',
+      isMandatory: true,
+      challengeId: CREATED.id,
+      positionX: 0,
+      positionY: 0,
+    } as Activity;
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [existing] }]);
+    reachReview();
+
+    page.submit();
+    await settle();
+
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    expect(store.addActivityAt).not.toHaveBeenCalled();
+    const state = navigateByUrl.mock.calls.at(-1)?.[1]?.state as Record<
+      string,
+      CreatedChallengeForNode
+    >;
+    expect(state[CREATED_CHALLENGE_STATE_KEY]?.nodeId).toBe('existing-node');
+  });
+
+  it('recovers the node after a duplicate-name refusal and goes on with it', async () => {
+    fillTheoretical();
+    const existing = {
+      id: 'existing-node',
+      name: 'Recursión',
+      type: 'theoretical-challenge',
+      isMandatory: true,
+      challengeId: CREATED.id,
+      positionX: 0,
+      positionY: 0,
+    } as Activity;
+    store.failNode = true;
+    store.nodeError = { backendCode: 'ROADMAP_NODE_DUPLICATE_NAME' };
+    store.reload.mockImplementation((onOk?: () => void) => {
+      store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [existing] }]);
+      onOk?.();
+    });
+    reachReview();
+
+    page.submit();
+    await settle();
+
+    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+    expect(store.reload).toHaveBeenCalled();
+    expect(page.errorMessage()).toBe('');
+    expect(navigateByUrl).toHaveBeenCalledTimes(1);
+  });
+
   it('asks before leaving once something was typed', () => {
     expect(page.canLeave('/elsewhere')).toBe(true);
 
@@ -937,6 +1327,132 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     expect(page.canLeave('/elsewhere')).toBe(false);
     expect(page.pendingNavigation()).toEqual({ url: '/elsewhere' });
+  });
+
+  describe('uses_ai of the node (inherits unless the teacher turns the AI on here)', () => {
+    /** Answers the cohort read of the page with the AI permission the course gives. */
+    async function answerCohort(aiEnabled: boolean): Promise<void> {
+      TestBed.tick();
+      TestBed.inject(HttpTestingController)
+        .match(request => request.url.endsWith(`/course-cohorts/${COHORT_ID}`))
+        .forEach(request => request.flush({ id: COHORT_ID, aiEnabled }));
+      await new Promise(resolve => setTimeout(resolve, 0));
+      TestBed.tick();
+      fixture.detectChanges();
+    }
+
+    const sentDto = (): Record<string, unknown> =>
+      store.addActivityAfterPrevious.mock.calls[0][1] as unknown as Record<string, unknown>;
+
+    it('never sends false for an existing challenge, even when its AI is on in the Motor', async () => {
+      await answerCohort(true);
+      page.setSource('existing');
+      page.existingId.set('existing-1');
+      reachReview();
+
+      page.submit();
+      await settle();
+
+      expect('usesAi' in sentDto()).toBe(false);
+    });
+
+    it('sends true for a new challenge with the tutor on', async () => {
+      await answerCohort(true);
+      fillTheoretical();
+      page.form.settings.update(settings => ({ ...settings, llmAllowed: true }));
+      reachReview();
+
+      page.submit();
+      await settle();
+
+      expect(sentDto()['usesAi']).toBe(true);
+    });
+
+    it('sends true for a new challenge with only the evaluator on', async () => {
+      await answerCohort(true);
+      fillTheoretical();
+      page.form.aiEvaluator.set(true);
+      reachReview();
+
+      page.submit();
+      await settle();
+
+      expect(sentDto()['usesAi']).toBe(true);
+    });
+
+    it('inherits when the AI is not chosen, and when the course does not allow it', async () => {
+      await answerCohort(true);
+      fillTheoretical();
+      reachReview();
+      page.submit();
+      await settle();
+      expect('usesAi' in sentDto()).toBe(false);
+    });
+
+    it('does not send true while the course denies the AI', async () => {
+      await answerCohort(false);
+      fillTheoretical();
+      page.form.settings.update(settings => ({ ...settings, llmAllowed: true }));
+      TestBed.tick();
+      reachReview();
+
+      page.submit();
+      await settle();
+
+      expect('usesAi' in sentDto()).toBe(false);
+    });
+
+    it('keeps the chips the teacher turned on while the course is read again', async () => {
+      await answerCohort(true);
+      page.form.settings.update(settings => ({ ...settings, llmAllowed: true }));
+      page.form.aiEvaluator.set(true);
+
+      // Another read of the course (here, a changed cohort) goes through 'checking' again.
+      fixture.componentRef.setInput('cohortId', 'another-cohort');
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(page.aiPermission()).toBe('checking');
+      expect(page.form.settings().llmAllowed).toBe(true);
+      expect(page.form.aiEvaluator()).toBe(true);
+      // The reads of the first cohort were cancelled by the change: drop them, nothing to answer.
+      TestBed.inject(HttpTestingController).match(() => true);
+    });
+
+    it('clears the chips once the course denies the AI', async () => {
+      page.form.settings.update(settings => ({ ...settings, llmAllowed: true }));
+      page.form.aiEvaluator.set(true);
+
+      await answerCohort(false);
+
+      expect(page.form.settings().llmAllowed).toBe(false);
+      expect(page.form.aiEvaluator()).toBe(false);
+    });
+
+    it('hands the practical editor a context that inherits instead of carrying false', async () => {
+      await answerCohort(true);
+      reachPracticalContent();
+      createChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL' }));
+
+      page.generatePractical();
+      await settle();
+
+      const query = navigate.mock.calls[0]?.[1]?.queryParams as Record<string, string>;
+      expect('usesAi' in query).toBe(false);
+    });
+
+    it('hands the practical editor usesAi=true when the tutor was turned on', async () => {
+      await answerCohort(true);
+      reachPracticalContent();
+      page.form.settings.update(settings => ({ ...settings, llmAllowed: true }));
+      createChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL' }));
+
+      page.generatePractical();
+      await settle();
+
+      const query = navigate.mock.calls[0]?.[1]?.queryParams as Record<string, string>;
+      expect(String(query['usesAi'])).toBe('true');
+    });
   });
 
   describe('one challenge identity once something is saved (review of #1985)', () => {
@@ -962,23 +1478,23 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(page.sourceOptions().find(option => option.value === 'existing')?.disabled).toBe(true);
     });
 
-    it('after a failed hide, a source change neither relinks nor duplicates the node', async () => {
+    it('after a failed node, a source change neither relinks nor duplicates the challenge', async () => {
       fillTheoretical();
       reachReview();
-      store.failHide = true;
+      store.failNode = true;
       page.submit();
       await settle();
       expect(page.identityLocked()).toBe(true);
 
       page.setSource('existing');
       page.chooseExisting('existing-1');
-      store.failHide = false;
+      store.failNode = false;
       page.submit();
       await settle();
 
       expect(createChallenge).toHaveBeenCalledTimes(1);
-      expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
-      expect(store.addActivityAfterPrevious.mock.calls[0][1].challengeId).toBe(CREATED.id);
+      expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(2);
+      expect(store.addActivityAfterPrevious.mock.calls[1][1].challengeId).toBe(CREATED.id);
       expect(handedBackChallengeId()).toBe(CREATED.id);
     });
 
@@ -1005,7 +1521,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
       return JSON.stringify({
         title: 'Parcial',
         description: '',
-        descriptionMode: 'rich',
         type: 'PRACTICAL',
         difficulty: 'MEDIUM',
         retries: '0',
@@ -1022,7 +1537,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
         isMandatory: true,
         publishVisible: true,
         livesMode: 'STANDARD',
-        livesAmount: 1,
         prerequisiteIds: [],
         prerequisiteMode: 'AND',
         lastItemEffects: [],
@@ -1031,8 +1545,8 @@ describe('ChallengeNodeCreatePageComponent', () => {
           challenge: { ...CREATED, type: 'PRACTICAL' },
           practicalReady: true,
           nodeId: null,
-          nodeHidden: false,
           contentSaved: false,
+          published: false,
         },
         openedAt,
       });
@@ -1104,6 +1618,8 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
 
   beforeEach(async () => {
     await createPage({ realTemplate: true });
+    // The stack suite drives «Contenido», including leaving it for later: no publication involved.
+    page.publishVisible.set(false);
   });
 
   afterEach(() => {
@@ -1209,5 +1725,166 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
     page.ngOnInit();
 
     expect(selection().chosenStackId()).toBe(SPRING.id);
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»', () => {
+  const JAVA: TechnologyOption = {
+    id: 'java',
+    name: 'Java',
+    language: 'JAVA',
+    framework: null,
+    kind: 'backend',
+    available: true,
+    reason: null,
+    combinations: [],
+  };
+  const SQL: TechnologyOption = {
+    id: 'sql-query',
+    name: 'SQL',
+    language: 'SQL',
+    framework: null,
+    kind: 'neutral',
+    available: true,
+    reason: null,
+    combinations: [],
+  };
+  const H2: TechnologyOption = {
+    id: 'h2',
+    name: 'H2',
+    language: null,
+    framework: null,
+    kind: 'persistence',
+    available: true,
+    reason: null,
+    combinations: [],
+  };
+  const JAVASCRIPT: TechnologyOption = {
+    id: 'javascript',
+    name: 'JavaScript',
+    language: 'JAVASCRIPT',
+    framework: null,
+    kind: 'dual',
+    available: true,
+    reason: null,
+    combinations: [],
+  };
+
+  const selection = (): FakeTechnologySelectionStore =>
+    page.form.selection as unknown as FakeTechnologySelectionStore;
+
+  /** The catalog the backend publishes for the pick: Java, its H2, and SQL. */
+  function publishCatalog(options: readonly TechnologyOption[] = [JAVA, SQL, H2]): void {
+    fakeLanguageCatalog().options.set(options);
+    fixture.detectChanges();
+  }
+
+  function draw(): HTMLElement {
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('draws the function control only on the standalone language that is picked', () => {
+    publishCatalog([JAVA, JAVASCRIPT]);
+    selection().selection.set(['javascript']);
+
+    const picked = draw().querySelectorAll('.cn-tech-row.is-picked generic-segmented');
+    const others = draw().querySelectorAll('.cn-tech-row:not(.is-picked) generic-segmented');
+
+    expect(picked.length).toBe(1);
+    expect(others.length).toBe(0);
+  });
+
+  it('leaves the control out when the pick already fills both halves', () => {
+    publishCatalog([JAVA, JAVASCRIPT]);
+    selection().selection.set(['javascript']);
+    selection().functionBlocks.set(['BACKEND', 'FRONTEND']);
+
+    expect(draw().querySelectorAll('.cn-tech-row generic-segmented').length).toBe(0);
+  });
+
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+    publishCatalog();
+    reachPracticalContent();
+  });
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .forEach(request => request.flush({}));
+  });
+
+  it('draws one brand icon per technology row, the database one for SQL', () => {
+    const root = draw();
+    const rows = root.querySelectorAll('.cn-tech-row');
+
+    expect(rows).toHaveLength(2);
+    expect(root.querySelectorAll('.cn-tech-row app-technology-icon .icon-frame')).toHaveLength(2);
+    // SQL keeps the database symbol of the shared icon component in both modes.
+    expect(root.querySelector('.cn-tech-row app-technology-icon .database-icon')).not.toBeNull();
+  });
+
+  it('draws the SQL row as the H2 database of the project once Java is picked', () => {
+    selection().selection.set(['java']);
+    const [sqlRow] = page.queryRows();
+
+    expect(sqlRow).toMatchObject({
+      value: 'sql-query',
+      toggleId: 'sql-query',
+      kind: 'persistence',
+      label: 'Base H2 en la app',
+      kindLabel: 'Persistencia',
+      picked: false,
+      disabled: false,
+      reason: '',
+    });
+    expect(sqlRow.description).toContain('schema.sql');
+    // The row is drawn as the project database, not as a silent switch.
+    expect(draw().textContent).toContain('Base H2 en memoria dentro de la app Java');
+  });
+
+  it('draws the SQL row as a query exercise on its own', () => {
+    selection().selection.set(['sql-query']);
+    const [sqlRow] = page.queryRows();
+
+    expect(sqlRow).toMatchObject({
+      value: 'sql-query',
+      kind: 'neutral',
+      label: 'Consultas SQL',
+      kindLabel: 'Consulta',
+      picked: true,
+    });
+  });
+
+  it('keeps the other technologies blocked, and says why, while SQL is alone', () => {
+    selection().selection.set(['sql-query']);
+    const java = page.technologyRows().find(row => row.value === 'java');
+
+    expect(java).toMatchObject({ disabled: true, picked: false });
+    expect(java?.reason).toContain('Un ejercicio de solo SQL no lleva otras tecnologías');
+  });
+
+  it('asks for Java first when the SQL row cannot be the database', () => {
+    selection().selection.set(['csharp']);
+    const [sqlRow] = page.queryRows();
+
+    expect(sqlRow).toMatchObject({ disabled: true, kind: 'neutral' });
+    expect(sqlRow.reason).toContain('La base H2 es de apps Java');
+  });
+
+  it('carries the catalog reason when the platform offers no H2', () => {
+    publishCatalog([JAVA, SQL, { ...H2, available: false, reason: 'Falta la plantilla base' }]);
+    selection().selection.set(['java']);
+    const [sqlRow] = page.queryRows();
+
+    expect(sqlRow).toMatchObject({ disabled: true, kind: 'persistence' });
+    expect(sqlRow.reason).toContain('Falta la plantilla base');
+  });
+
+  it('shows the notice when Java took the H2 out with it', () => {
+    selection().h2RemovedWithJava.set(true);
+
+    expect(draw().textContent).toContain('Se desmarcó la base H2 porque requiere Java.');
   });
 });

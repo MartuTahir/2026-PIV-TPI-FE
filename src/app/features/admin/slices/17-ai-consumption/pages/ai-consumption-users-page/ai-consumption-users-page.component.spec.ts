@@ -195,7 +195,7 @@ describe('AiConsumptionUsersPageComponent', () => {
 
     // THEN: the help sits beside the heading, never inside it, and replaces the description and
     // the estimated amounts note
-    const row = host().querySelector('header.page-head .title-row');
+    const row = host().querySelector('app-consumption-page-head .title');
     expect(row?.querySelector('generic-title')?.textContent?.trim()).toBe('Consumo por curso');
     expect(row?.querySelector('app-help-hint')).not.toBeNull();
     expect(row?.querySelector('generic-title app-help-hint')).toBeNull();
@@ -203,10 +203,30 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(host().querySelector('app-estimated-amounts-note')).toBeNull();
   });
 
+  it('help_tabs_eachOneSaysWhatItCountsAndWhatOnlyTheOtherDoes', async () => {
+    // GIVEN: the courses tab
+    await render(answer());
+
+    // THEN: its help is beside the tabs and says that only students count here
+    expect(component.tabHelpTitle()).toBe('Cursos');
+    expect(component.tabHelpSteps()[0]).toContain('alumnos');
+    expect(host().querySelector('.role-tabs app-help-hint')).not.toBeNull();
+
+    // WHEN: the professors tab opens
+    showProfessors();
+
+    // THEN: its help says what a professor row is and why a course may be only here
+    expect(component.tabHelpTitle()).toBe('Profesores');
+    expect(component.tabHelpSteps()[0]).toContain('cada profesor');
+    expect(component.tabHelpSteps()[1]).toContain('en Cursos solo cuentan los alumnos');
+  });
+
   it('help_open_explainsTheScreenAndThatTheAmountsAreEstimated', async () => {
     // GIVEN
     await render(answer());
-    const button = host().querySelector<HTMLButtonElement>('.title-row app-help-hint button')!;
+    const button = host().querySelector<HTMLButtonElement>(
+      'app-consumption-page-head .title app-help-hint button',
+    )!;
 
     // WHEN
     button.click();
@@ -396,7 +416,7 @@ describe('AiConsumptionUsersPageComponent', () => {
       // GIVEN
       await render(answer({ items: students(25) }));
       const header = Array.from(host().querySelectorAll<HTMLButtonElement>('th button')).find(
-        button => button.textContent?.includes('Consumido'),
+        button => button.textContent?.includes('Costo físico estimado'),
       )!;
 
       // WHEN: first click, smallest first

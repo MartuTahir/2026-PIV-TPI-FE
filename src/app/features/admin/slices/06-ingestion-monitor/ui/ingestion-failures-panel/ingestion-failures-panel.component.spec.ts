@@ -467,4 +467,79 @@ describe('IngestionFailuresPanelComponent', () => {
     expect(fixture.componentInstance.rows().length).toBe(1);
     expect(text()).toContain('No se pudo actualizar la lista');
   });
+
+  it('dateRangeFilters_resolveCivilDayBoundariesInPlatformTimezone', async () => {
+    // GIVEN: default platform zone is America/Argentina/Cordoba (UTC-3)
+    await createFixture();
+
+    // WHEN: the admin filters from 2026-10-15 to 2026-10-16
+    fixture.componentInstance.dateFrom.set('2026-10-15');
+    fixture.componentInstance.dateTo.set('2026-10-16');
+    fixture.detectChanges();
+
+    // THEN: 15/10 00:00 in Córdoba is 15/10 03:00 UTC, and exclusive end is 17/10 03:00 UTC
+    expect(windowOf(query())).toEqual({
+      from: '2026-10-15T03:00:00.000Z',
+      to: '2026-10-17T03:00:00.000Z',
+      page: 0,
+    });
+    expect(text()).toContain('Mostrando el rango de fechas elegido en lugar del período general.');
+  });
+
+  it('dateChangeOnLaterPage_resetsPageToZero', async () => {
+    // GIVEN
+    await createFixture();
+    goToPage(2);
+
+    // WHEN
+    fixture.componentInstance.dateFrom.set('2026-10-20');
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.page()).toBe(0);
+    expect(query().page).toBe(0);
+  });
+
+  it('clearFilters_clearsBothCustomDatesAndRestoresPeriodWindow', async () => {
+    // GIVEN
+    await createFixture();
+    fixture.componentInstance.dateFrom.set('2026-10-15');
+    fixture.componentInstance.dateTo.set('2026-10-16');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.hasFilters()).toBe(true);
+
+    // WHEN
+    (fixture.componentInstance as unknown as { clearFilters: () => void }).clearFilters();
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.dateFrom()).toBe('');
+    expect(fixture.componentInstance.dateTo()).toBe('');
+    expect(windowOf(query())).toEqual({ from: FROM, to: TO, page: 0 });
+  });
+
+  it('invalidDateRange_whenInvertedOrExceeding31Days_showsFieldErrorAndKeepsLastValidQuery', async () => {
+    // GIVEN
+    await createFixture();
+
+    // WHEN: inverted range (from > to)
+    fixture.componentInstance.dateFrom.set('2026-10-20');
+    fixture.componentInstance.dateTo.set('2026-10-15');
+    fixture.detectChanges();
+
+    // THEN: error exposed on the `to` field and request window unchanged
+    expect(fixture.componentInstance.dateToError()).toBe(
+      'La fecha de inicio tiene que ser anterior o igual a la de fin.',
+    );
+    expect(windowOf(query())).toEqual({ from: FROM, to: TO, page: 0 });
+
+    // WHEN: range exceeds 31 days (e.g. Oct 1 to Nov 5 = 36 days)
+    fixture.componentInstance.dateFrom.set('2026-10-01');
+    fixture.componentInstance.dateTo.set('2026-11-05');
+    fixture.detectChanges();
+
+    // THEN: error exposed and request window still unchanged
+    expect(fixture.componentInstance.dateToError()).toBe('El período puede abarcar hasta 31 días.');
+    expect(windowOf(query())).toEqual({ from: FROM, to: TO, page: 0 });
+  });
 });

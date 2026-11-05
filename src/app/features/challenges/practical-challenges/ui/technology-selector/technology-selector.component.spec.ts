@@ -168,4 +168,34 @@ describe('TechnologySelectorComponent', () => {
     expect(cards()[2].getAttribute('aria-disabled')).toBe('true');
     expect(host().querySelector('.feedback')?.textContent).toContain('Falta la plantilla base');
   });
+
+  it('keeps a blocked technology visible, disabled and with its reason', () => {
+    const toggles: TechnologyToggle[] = [];
+    fixture.componentInstance.toggled.subscribe(toggle => toggles.push(toggle));
+    fixture.componentRef.setInput('blocked', { java: 'STANDS_ALONE' });
+    fixture.detectChanges();
+
+    cards()[0].focus();
+    fixture.detectChanges();
+    expect(cards()[0].getAttribute('aria-disabled')).toBe('true');
+    expect(cards()[0].classList).toContain('excluded');
+    expect(host().querySelector('.feedback')?.textContent).toContain(
+      'No se combina con la tecnología elegida',
+    );
+    cards()[0].click();
+    expect(toggles).toEqual([]);
+  });
+
+  it('says the chosen stack brings no database when the persistence row is blocked', () => {
+    fixture.componentRef.setInput('selection', ['java']);
+    fixture.componentRef.setInput('blocked', { h2: 'STACK_WITHOUT_DATABASE' });
+    fixture.detectChanges();
+
+    cards()[2].focus();
+    fixture.detectChanges();
+    expect(cards()[2].getAttribute('aria-disabled')).toBe('true');
+    expect(host().querySelector('.feedback')?.textContent).toContain(
+      'El stack elegido no usa base de datos',
+    );
+  });
 });

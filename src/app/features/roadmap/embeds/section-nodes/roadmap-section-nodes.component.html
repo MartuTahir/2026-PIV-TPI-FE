@@ -93,6 +93,12 @@
             } @else if (resource?.kindLabel; as kind) {
               <span class="node-type node-kind">{{ kind }}</span>
             }
+            <!-- A file or link of the section that no node reads yet: not a node, so it says so. -->
+            @if (!node) {
+              <generic-badge class="node-flag" tone="gold" size="sm">
+                {{ 'roadmapNodes.resourceOnlyBadge' | t }}
+              </generic-badge>
+            }
             @if (node && savedConnections().get(node.id); as connections) {
               @if (!node.rule && prerequisiteChips().get(node.id); as dependencies) {
                 <app-prerequisite-chips
@@ -100,6 +106,8 @@
                   [modeKey]="dependencies.modeKey"
                   (chosen)="goToPrerequisite($event)"
                 />
+              } @else if (connections.ruleText) {
+                <generic-badge tone="neutral" size="sm">{{ connections.ruleText }}</generic-badge>
               } @else if (connections.requirements.length) {
                 <generic-badge tone="neutral" size="sm">
                   {{ 'roadmap.sectionNodes.requirements.label' | t }}:
@@ -112,6 +120,11 @@
                 {{ 'roadmapNodes.challengeUnavailable' | t }}
               </generic-badge>
             }
+            @if (node?.available === false && !node?.challengeUnavailable) {
+              <generic-badge class="node-flag" tone="gold" size="sm">
+                {{ 'roadmapNodes.notAvailable' | t }}
+              </generic-badge>
+            }
           </div>
           @if (canWrite()) {
             <span class="node-actions">
@@ -119,10 +132,11 @@
                 <generic-button
                   variant="ghost"
                   size="sm"
+                  [iconOnly]="true"
                   [ariaLabel]="'roadmapNodes.editHtmlAria' | t: { name: titleOf(row) }"
                   (click)="editRichContent(row, resource!.richContentFormat)"
                 >
-                  {{ 'roadmapNodes.editHtml' | t }}
+                  <generic-icon name="edit" [size]="16" />
                 </generic-button>
               }
               @if (node && un && (canMoveUp(row) || canMoveDown(row))) {
@@ -207,6 +221,10 @@
       [isAdmin]="isAdmin()"
       [initialIconKey]="e.iconKey"
       [initialContentId]="e.contentId"
+      [repositoryContentId]="e.repositoryContentId"
+      [initialResourceType]="e.resourceType ?? null"
+      [initialResourceUrl]="e.resourceUrl ?? null"
+      [initialResourceFormat]="e.resourceFormat ?? null"
       [initialDifficulty]="e.difficulty"
       [difficultyOptionsInput]="courseParameters.difficultyOptions()"
       [maxRetries]="courseParameters.maxRetries()"
@@ -217,7 +235,8 @@
       [initialTimeLimitMinutes]="e.timeLimitMinutes"
       [initialItemEffects]="e.allowedItemEffects"
       [itemOffers]="itemOffers()"
-      [initialUsesAi]="e.usesAi ?? false"
+      [initialUsesAi]="e.usesAi ?? null"
+      [initialAiRoles]="e.aiRoles"
       [openRichContentFormat]="e.richContentFormat ?? null"
       [aiEnabled]="aiEnabled()"
       [materials]="store.materialChoicesOf(e.sectionId)"
@@ -251,6 +270,15 @@
       (addHtmlPage)="leaveToAddResource($event, 'html')"
       (materialLinked)="confirmMaterialLinked()"
       (resourceUploaded)="onResourceUploaded()"
+    />
+  }
+
+  @if (pendingTurnOff(); as pending) {
+    <app-turn-off-confirm
+      [name]="pending.name"
+      [requirerNames]="pending.requirerNames"
+      (confirmed)="confirmTurnOff()"
+      (cancelled)="cancelTurnOff()"
     />
   }
 
@@ -346,9 +374,11 @@
     } @else {
       <!-- A simple destructive action gets the kit's two-choice confirmation. -->
       @let removal = removalTexts(row);
+      <!-- The kit asks for the two choices: develop's shape (no openChange handler, so the
+           close before `confirmed` cannot clear the pending row) with the name in the title. -->
       <generic-confirm-modal
         [open]="true"
-        [title]="removal.title | t"
+        [title]="removal.title | t: { name: titleOf(row) }"
         [message]="removal.lead | t"
         [confirmLabel]="removal.confirm | t"
         [cancelLabel]="'courses.common.cancel' | t"

@@ -367,6 +367,37 @@ describe('GitCredentialsPageComponent', () => {
     expect(component.selectedCount()).toBe(0);
   });
 
+  it('opens the history "Hasta" on the end of today, asking for no end until it changes', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 3, 9, 15));
+    render();
+    const component = fixture.componentInstance;
+    const historyRequest = service['activityResource'].mock.calls[0]?.[0] as () =>
+      { from?: string; to?: string } | undefined;
+    component.tab.set('history');
+    fixture.detectChanges();
+    const clearButton = (): Element | null => host.querySelector('.history-filters generic-button');
+
+    expect(component.historyFrom()).toBe('');
+    expect(component.historyTo()).toBe('2026-11-03T23:59');
+    expect(historyRequest()).toBeDefined();
+    expect(historyRequest()?.from).toBeUndefined();
+    expect(historyRequest()?.to).toBeUndefined();
+    // The end it opens with is not a filter: there is nothing to clear.
+    expect(clearButton()).toBeNull();
+
+    component.setHistoryTo('2026-11-02T18:00');
+    fixture.detectChanges();
+    expect(historyRequest()?.to).toBe(new Date('2026-11-02T18:00').toISOString());
+    expect(clearButton()).not.toBeNull();
+
+    component.clearHistoryFilters();
+    fixture.detectChanges();
+    expect(component.historyTo()).toBe('2026-11-03T23:59');
+    expect(historyRequest()?.to).toBeUndefined();
+    expect(clearButton()).toBeNull();
+  });
+
   it('selects only revocable rows on the page and caps the explicit selection at 100', () => {
     const many = Array.from({ length: 120 }, (_, index) =>
       credential({ authorizationId: `auth-${index}`, deviceLabel: `PC ${index}` }),

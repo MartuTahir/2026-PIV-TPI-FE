@@ -240,6 +240,7 @@ export class ChallengeListPageComponent {
 
   readonly versionsResource = this.service.getChallengeVersionsResource(
     () => this.historyTargetId() ?? undefined,
+    inlineErrors(),
   );
   readonly versionsList = computed(() =>
     this.versionsResource.error() ? undefined : this.versionsResource.value(),

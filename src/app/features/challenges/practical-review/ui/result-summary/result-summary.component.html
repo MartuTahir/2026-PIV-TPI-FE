@@ -1,7 +1,8 @@
-<section
+﻿<section
   class="result"
   [class.compact]="compact()"
-  [attr.aria-labelledby]="compact() ? null : verdictId"
+  [class.bar-only]="barOnly()"
+  [attr.aria-labelledby]="compact() || barOnly() ? null : verdictId"
 >
   @if (compact() && criteriaInteractive()) {
     <button
@@ -15,7 +16,7 @@
     ></button>
   }
 
-  @if (!compact()) {
+  @if (!compact() && !barOnly()) {
     <div class="verdict">
       <p class="verdict-text" [id]="verdictId">{{ verdictText() }}</p>
       @if (checks().length > 0) {
@@ -43,97 +44,113 @@
     </div>
   }
 
-  <div class="metrics">
-    <div class="metric">
-      <span class="metric-label">
-        {{ 'practicalReview.resultSummary.result' | t }}
-      </span>
-      @if (resultText(); as result) {
-        <span class="metric-value" [class.pass]="passed()">
-          <span class="big num">{{ displayedResultText() ?? result }}</span>
-          <span class="of num">/ {{ scaleText() }}</span>
+  @if (!barOnly()) {
+    <div class="metrics">
+      <div class="metric">
+        <span class="metric-label">
+          {{ 'practicalReview.resultSummary.result' | t }}
         </span>
-      } @else {
-        <span class="metric-value muted">
-          <span class="mid">{{ 'practicalReview.resultSummary.pending' | t }}</span>
-        </span>
-      }
-    </div>
+        @if (resultText(); as result) {
+          <span class="metric-value" [class.pass]="passed()">
+            <span class="big num">{{ displayedResultText() ?? result }}</span>
+            <span class="of num">/ {{ scaleText() }}</span>
+          </span>
+        } @else {
+          <span class="metric-value muted">
+            <span class="mid">{{ 'practicalReview.resultSummary.pending' | t }}</span>
+          </span>
+        }
+      </div>
 
-    <div class="metric">
-      <span class="metric-label">
-        {{ 'practicalReview.resultSummary.reward' | t }}
-      </span>
-      @if (passed() && experienceText(); as xp) {
-        <span class="metric-value xp">
-          @if (!compact()) {
-            <generic-item-icon class="metric-item-icon" kind="xp" [size]="24" />
-          }
-          <span class="xp-value-copy">
-            <span class="mid num" [style.color]="compact() ? null : xpHighlightColor()">
-              +{{ displayedExperienceText() ?? xp }}
+      <div class="metric">
+        <span class="metric-label">
+          {{ 'practicalReview.resultSummary.reward' | t }}
+        </span>
+        @if (passed() && experienceText(); as xp) {
+          <span class="metric-value xp">
+            @if (!compact()) {
+              <generic-item-icon class="metric-item-icon" kind="xp" [size]="24" />
+            }
+            <span class="xp-value-copy">
+              <span class="mid num" [style.color]="compact() ? null : xpHighlightColor()">
+                +{{ displayedExperienceText() ?? xp }}
+              </span>
+              @if (!compact() && maxExperienceText(); as max) {
+                <span class="of num">/ {{ max }}</span>
+              }
             </span>
-            @if (!compact() && maxExperienceText(); as max) {
+          </span>
+          @if (!compact() && coinsText(); as coins) {
+            <span class="metric-note coin-note" [style.color]="xpHighlightColor()">
+              <generic-item-icon class="metric-item-icon" kind="coin" [size]="24" />
+              {{ coins }}
+            </span>
+          }
+        } @else if (failed()) {
+          <span class="metric-value muted">
+            <span class="mid">{{ 'practicalReview.resultSummary.noExperience' | t }}</span>
+          </span>
+        } @else {
+          <span class="metric-value muted">
+            <span class="mid">—</span>
+            @if (maxExperienceText(); as max) {
               <span class="of num">/ {{ max }}</span>
             }
           </span>
-        </span>
-        @if (!compact() && coinsText(); as coins) {
-          <span class="metric-note coin-note" [style.color]="xpHighlightColor()">
-            <generic-item-icon class="metric-item-icon" kind="coin" [size]="24" />
-            {{ coins }}
-          </span>
+          <span class="metric-note">{{ 'practicalReview.resultSummary.whenDone' | t }}</span>
         }
-      } @else if (failed()) {
-        <span class="metric-value muted">
-          <span class="mid">{{ 'practicalReview.resultSummary.noExperience' | t }}</span>
-        </span>
-      } @else {
-        <span class="metric-value muted">
-          <span class="mid">—</span>
-          @if (maxExperienceText(); as max) {
-            <span class="of num">/ {{ max }}</span>
-          }
-        </span>
-        <span class="metric-note">{{ 'practicalReview.resultSummary.whenDone' | t }}</span>
-      }
-      @if (!compact() && bonusLabels().length > 0) {
-        <ul
-          class="experience-bonuses"
-          [attr.aria-label]="'practicalReview.resultSummary.adjustmentsLabel' | t"
-        >
-          @for (bonus of bonusLabels(); track $index) {
-            <li>{{ bonus }}</li>
-          }
-        </ul>
-      }
-      @if (!compact() && baseExperienceLabel(); as baseLabel) {
-        <span class="metric-note">{{ baseLabel }}</span>
-      }
-      @if (!compact() && xpBoostItem(); as boost) {
-        <div class="xp-boost-item">
-          <generic-item-icon
-            class="metric-item-icon"
-            kind="xp-boost"
-            [tier]="boost.tier"
-            [size]="24"
-          />
-          <div class="xp-boost-copy">
-            <div class="xp-boost-title">
-              <span class="xp-boost-name">
-                {{ 'practicalReview.resultSummary.xpBoostName' | t: boost }}
-              </span>
-              <span class="xp-boost-amount" [style.color]="xpHighlightColor()">
-                {{ displayedBoostXpText() ?? boost.delta }}
-                {{ 'practicalReview.resultSummary.xpUnit' | t }}
-              </span>
+        @if (!compact() && bonusLabels().length > 0) {
+          <ul
+            class="experience-bonuses"
+            [attr.aria-label]="'practicalReview.resultSummary.adjustmentsLabel' | t"
+          >
+            @for (bonus of bonusLabels(); track $index) {
+              <li>{{ bonus }}</li>
+            }
+          </ul>
+        }
+        @if (!compact() && baseExperienceLabel(); as baseLabel) {
+          <span class="metric-note">{{ baseLabel }}</span>
+        }
+        @if (!compact() && xpBoostItem(); as boost) {
+          <div class="xp-boost-item">
+            <generic-item-icon
+              class="metric-item-icon"
+              kind="xp-boost"
+              [tier]="boost.tier"
+              [size]="24"
+            />
+            <div class="xp-boost-copy">
+              <div class="xp-boost-title">
+                <span class="xp-boost-name">
+                  {{ 'practicalReview.resultSummary.xpBoostName' | t: boost }}
+                </span>
+                <span class="xp-boost-amount" [style.color]="xpHighlightColor()">
+                  {{ displayedBoostXpText() ?? boost.delta }}
+                  {{ 'practicalReview.resultSummary.xpUnit' | t }}
+                </span>
+              </div>
             </div>
           </div>
-        </div>
-      }
+        }
+        @if (!compact()) {
+          @for (streak of streakBoosts(); track streak.type) {
+            <div class="xp-boost-item xp-streak-boost">
+              <generic-item-icon class="metric-item-icon" kind="fire" [size]="24" />
+              <div class="xp-boost-copy">
+                <div class="xp-boost-title">
+                  <span class="xp-boost-name">{{ streak.label }}</span>
+                  <span class="xp-boost-amount" [style.color]="xpHighlightColor()">
+                    {{ streak.delta }} {{ 'practicalReview.resultSummary.xpUnit' | t }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          }
+        }
+      </div>
     </div>
-  </div>
-
+  }
   @if (experienceSegments().length > 0 || segments().length > 0) {
     <div class="bar">
       @if (experienceSegments().length > 0) {
@@ -144,14 +161,29 @@
         >
           @if (!compact()) {
             <div class="xp-journey-heading">
-              <span>{{ xpHeader().label }}</span>
-              <strong class="num" [style.color]="xpHighlightColor()">{{ xpHeader().value }}</strong>
+              @if (barOnly()) {
+                <span>{{ 'attemptResult.reward.xpLabel' | t }}</span>
+                <strong class="num">
+                  {{ displayedExperienceText() ?? experienceText() ?? experienceBaseTotalText() }}
+                  @if (maxExperienceText(); as max) {
+                    / {{ max }}
+                  }
+                </strong>
+              } @else {
+                <span>{{ xpHeader().label }}</span>
+                <strong class="num" [style.color]="xpHighlightColor()">
+                  {{ xpHeader().value }}
+                </strong>
+              }
             </div>
           }
           <!-- ui-review: GenericProgress is single-value; this visualization needs colored XP segments linked to evaluations. -->
           <div class="xp-journey-track" role="group" [attr.aria-label]="experienceBarLabel()">
             @for (segment of experienceSegments(); track segment.id) {
-              @if (!compact() && criteriaInteractive() && segment.criterionId; as criterionId) {
+              @if (
+                !compact() && !barOnly() && criteriaInteractive() && segment.criterionId;
+                as criterionId
+              ) {
                 <!-- ui-kit#269: GenericStackedBar does not yet expose interactive segments. -->
                 <button
                   type="button"

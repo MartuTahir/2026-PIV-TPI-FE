@@ -235,7 +235,7 @@ describe('AlertThresholdModalComponent', () => {
       open();
 
       const input = host().querySelector<HTMLInputElement>('app-course-picker input');
-      expect(input?.value).toBe('Toda la plataforma');
+      expect(input?.value).toBe('Todos los cursos');
     });
 
     it('course_pickingOneKeepsItsIdAndShowsTheFormErrors', () => {
@@ -245,6 +245,25 @@ describe('AlertThresholdModalComponent', () => {
       // THEN
       expect(component.courseId()).toBe('c-redes');
       expect(component.showErrors()).toBe(true);
+      expect(component.globalError()).toBeNull();
+    });
+
+    it('noLimitError_isOnlyShownAfterAttemptingSave', () => {
+      // GIVEN
+      component.minValue.set(null);
+      component.maxValue.set(null);
+      component.onCourseIdChange('c-redes');
+
+      // WHEN - before saving
+      expect(component.globalError()).toBeNull();
+
+      // WHEN - after saving attempt
+      component.onSave();
+
+      // THEN
+      expect(component.globalError()).toBe(
+        'Debés especificar al menos un límite (mínimo o máximo).',
+      );
     });
 
     it('course_pickingTheWholePlatformSavesAGlobalThreshold', () => {
@@ -765,6 +784,122 @@ describe('AlertThresholdModalComponent', () => {
     expect(error).toBe(
       'Ya existe un umbral para el indicador "Tasa de reprobación" en el curso "Programación IV".',
     );
+  });
+
+  it('duplicateError_courseWithoutNameInCatalog_fallsBackToGenericDuplicatePickedCourse', () => {
+    // GIVEN
+    const existing: AlertThreshold[] = [
+      {
+        id: 'th-1',
+        indicator: 'FAILURE_RATE',
+        courseId: 'CURS-UNKNOWN',
+        minValue: 0,
+        maxValue: 30,
+        enabled: true,
+        createdAt: '2026-10-07T12:00:00Z',
+        updatedAt: null,
+      },
+    ];
+    fixture.componentRef.setInput('existingThresholds', existing);
+    fixture.componentRef.setInput('initialThreshold', null);
+    fixture.componentRef.setInput('courseNames', new Map());
+    component.indicator.set('FAILURE_RATE');
+    component.courseId.set('curs-unknown');
+    component.minValue.set(5);
+
+    // WHEN
+    const error = component.duplicateError();
+
+    // THEN
+    expect(error).toBe(
+      'Ya existe un umbral para el indicador "Tasa de reprobación" en el curso elegido.',
+    );
+  });
+
+  it('durationError_nonIntegerDuration_returnsInvalidNumber', () => {
+    // GIVEN
+    component.durationMinutes.set(15.5);
+
+    // WHEN
+    const error = component.durationError();
+
+    // THEN
+    expect(error).toBe('Ingresá un número válido.');
+  });
+
+  it('durationError_durationBelow15_returnsDurationMinMultiple', () => {
+    // GIVEN
+    component.durationMinutes.set(10);
+
+    // WHEN
+    const error = component.durationError();
+
+    // THEN
+    expect(error).toBe('La duración debe ser de al menos 15 minutos y múltiplo de 15.');
+  });
+
+  it('durationError_durationNotMultipleOf15_returnsDurationMinMultiple', () => {
+    // GIVEN
+    component.durationMinutes.set(20);
+
+    // WHEN
+    const error = component.durationError();
+
+    // THEN
+    expect(error).toBe('La duración debe ser de al menos 15 minutos y múltiplo de 15.');
+  });
+
+  it('onMinChange_emptyString_clearsMinValueAndKeepsText', () => {
+    // GIVEN
+    component.minValue.set(25);
+    component.minText.set('25');
+
+    // WHEN
+    component.onMinChange('   ');
+
+    // THEN
+    expect(component.minValue()).toBeNull();
+    expect(component.minText()).toBe('   ');
+    expect(component.showErrors()).toBe(true);
+  });
+
+  it('onMaxChange_emptyString_clearsMaxValueAndKeepsText', () => {
+    // GIVEN
+    component.maxValue.set(80);
+    component.maxText.set('80');
+
+    // WHEN
+    component.onMaxChange('   ');
+
+    // THEN
+    expect(component.maxValue()).toBeNull();
+    expect(component.maxText()).toBe('   ');
+    expect(component.showErrors()).toBe(true);
+  });
+
+  it('onDurationChange_emptyString_clearsDurationAndKeepsText', () => {
+    // GIVEN
+    component.durationMinutes.set(30);
+    component.durationText.set('30');
+
+    // WHEN
+    component.onDurationChange('   ');
+
+    // THEN
+    expect(component.durationMinutes()).toBeNull();
+    expect(component.durationText()).toBe('   ');
+    expect(component.showErrors()).toBe(true);
+  });
+
+  it('onIndicatorChange_withUnknownIndicator_doesNotUpdateIndicator', () => {
+    // GIVEN
+    component.indicator.set('FAILURE_RATE');
+
+    // WHEN
+    component.onIndicatorChange('UNKNOWN_INDICATOR_XYZ');
+
+    // THEN
+    expect(component.indicator()).toBe('FAILURE_RATE');
   });
 
   it('showErrors_initiallyFalseOnModalOpen_calloutNotRendered', () => {

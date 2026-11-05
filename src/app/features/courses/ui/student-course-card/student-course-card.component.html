@@ -86,7 +86,7 @@
           variant="ghost"
           size="sm"
           iconOnly
-          [routerLink]="['/ranking', course().id]"
+          [routerLink]="['/courses', course().id, 'ranking']"
           [attr.aria-label]="'courses.card.rankingAria' | t: { name: course().name }"
         >
           <generic-icon name="trophy" [size]="16" />
@@ -121,7 +121,15 @@
           {{ course().name }}
         </h2>
       </div>
+    </header>
 
+    <div class="tile-body">
+      @if (course().stats; as stats) {
+        <app-student-course-hud [stats]="stats" [courseId]="course().id" layout="grid" />
+      }
+    </div>
+
+    <footer class="tile-foot grid-foot">
       <div class="status-badge-container">
         <generic-badge
           [tone]="course().active ? 'success' : 'neutral'"
@@ -144,55 +152,12 @@
           </generic-badge>
         }
       </div>
-    </header>
-
-    <div class="tile-body">
-      <div #slotEl class="course-description-slot">
-        @if (course().description; as desc) {
-          @if (isTruncated()) {
-            <generic-popover
-              [triggerLabel]="'courses.studentCard.fullDescription' | t: { name: course().name }"
-              [panelLabel]="'courses.studentCard.fullDescription' | t: { name: course().name }"
-              placement="top"
-              [width]="300"
-              [open]="popoverOpen()"
-              (openChange)="onOpenChange($event)"
-              (mouseenter)="onTriggerMouseEnter()"
-              (mouseleave)="onTriggerMouseLeave()"
-              (focusin)="onTriggerFocusIn()"
-              (focusout)="onTriggerFocusOut()"
-              (closed)="onPopoverClosed()"
-            >
-              <p popoverTrigger #descEl class="course-description">
-                {{ desc }}
-              </p>
-
-              <div
-                class="course-popover-panel"
-                (mouseenter)="onPanelMouseEnter()"
-                (mouseleave)="onPanelMouseLeave()"
-              >
-                <p class="course-popover-text">{{ desc }}</p>
-              </div>
-            </generic-popover>
-          } @else {
-            <p #descEl class="course-description">{{ desc }}</p>
-          }
-        }
-      </div>
-
-      @if (course().stats; as stats) {
-        <app-student-course-hud [stats]="stats" [courseId]="course().id" layout="grid" />
-      }
-    </div>
-
-    <footer class="tile-foot grid-foot">
       <a
         genericButton
         variant="ghost"
         size="sm"
         iconOnly
-        [routerLink]="['/ranking', course().id]"
+        [routerLink]="['/courses', course().id, 'ranking']"
         [attr.aria-label]="'courses.card.rankingAria' | t: { name: course().name }"
       >
         <generic-icon name="trophy" [size]="16" />

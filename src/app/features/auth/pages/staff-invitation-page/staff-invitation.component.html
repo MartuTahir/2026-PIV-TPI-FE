@@ -27,6 +27,45 @@
       <generic-spinner size="md" [label]="'auth.staffInvitation.loading' | t" />
       <p>{{ 'auth.staffInvitation.loading' | t }}</p>
     </div>
+  } @else if (state() === 'otherSession') {
+    <p class="meta meta-row">
+      <generic-badge tone="primary">
+        {{ 'auth.staffInvitation.registerTitle' | t: { role: roleName() } }}
+      </generic-badge>
+    </p>
+    <generic-callout tone="warning">
+      @if (sessionEmail() && email()) {
+        {{ 'invitation.page.otherSession.prefix' | t }}
+        <strong>{{ sessionEmail() }}</strong>
+        {{ 'invitation.page.otherSession.middle' | t }}
+        <strong>{{ email() }}</strong>
+        {{ 'invitation.page.otherSession.suffix' | t }}
+      } @else {
+        {{ 'invitation.page.otherSession.unknown' | t }}
+      }
+      <generic-button
+        action
+        variant="ghost"
+        size="sm"
+        [disabled]="loggingOut()"
+        (click)="logoutConfirmOpen.set(true)"
+      >
+        {{
+          (loggingOut() ? 'invitation.page.loggingOut' : 'invitation.page.logoutAndContinue') | t
+        }}
+      </generic-button>
+    </generic-callout>
+    <div class="actions actions-center">
+      <generic-button
+        type="button"
+        variant="primary"
+        size="lg"
+        [disabled]="hasOtherSession()"
+        (click)="continueToNextStep()"
+      >
+        {{ 'auth.staffInvitation.continue' | t }}
+      </generic-button>
+    </div>
   } @else if (state() === 'register') {
     <form
       [formGroup]="form"
@@ -288,3 +327,13 @@
     </app-error-state>
   }
 </div>
+
+<generic-confirm-modal
+  [(open)]="logoutConfirmOpen"
+  [title]="'invitation.page.logoutConfirm.title' | t"
+  [message]="'invitation.page.logoutConfirm.text' | t"
+  [confirmLabel]="'invitation.page.logoutAndContinue' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  destructive
+  (confirmed)="logoutAndContinue()"
+/>

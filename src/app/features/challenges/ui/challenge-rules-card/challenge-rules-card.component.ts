@@ -82,7 +82,10 @@ export class ChallengeRulesCardComponent {
 
   readonly settings = model<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
   readonly approvalThreshold = model('60');
-  /** `retries` is stored by the page as a string; the stepper displays attempts. */
+  /**
+   * `retries` is stored by the page as a string: the number of attempts that do not consume a
+   * life. The stepper and the select both show that number, never the paid attempts.
+   */
   readonly retries = model('0');
   readonly context = input<SettingsContext>(EMPTY_SETTINGS_CONTEXT);
   readonly type = input<ChallengeType>('PRACTICAL');
@@ -103,33 +106,15 @@ export class ChallengeRulesCardComponent {
   readonly retryChoices = input<readonly number[] | null>(null);
   /**
    * Most minutes per attempt. A page that sets it shows the time as a switch (off: no limit) and,
-   * on, hours and minutes to combine up to this; without it the minutes stepper stays.
+   * on, hours and minutes typed up to this; without it the minutes stepper stays.
    */
   readonly timeLimitMax = input<number | null>(null);
   /** Minutes the switch gives back when it is turned on again. */
   private lastTimeLimit = 30;
   readonly timeHours = computed(() => Math.floor((this.timeLimit() ?? 0) / 60));
   readonly timeMinutes = computed(() => (this.timeLimit() ?? 0) % 60);
-  readonly timeHourOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    const hours = Math.floor((this.timeLimitMax() ?? 0) / 60);
-    return Array.from({ length: hours + 1 }, (_, count) => ({
-      value: String(count),
-      label: this.i18n.t('challengeCreate.rules.timeHoursOption', { count }),
-    }));
-  });
-  readonly timeMinuteOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return Array.from({ length: 60 }, (_, count) => ({
-      value: String(count),
-      label: this.i18n.t('challengeCreate.rules.timeMinutesOption', { count }),
-    }));
-  });
-  /** The cap in hours and minutes, for the note under the time. */
-  readonly timeMaxParams = computed(() => {
-    const max = this.timeLimitMax() ?? 0;
-    return { hours: Math.floor(max / 60), minutes: max % 60 };
-  });
+  /** Most hours the hours box takes: the whole hours of the maximum. */
+  readonly timeHoursMax = computed(() => Math.floor((this.timeLimitMax() ?? 0) / 60));
   /** Shows the two AI uses as switches, each one on or off, instead of chips in a box. */
   readonly aiSwitches = input(false);
   /** Shows the store-items switch; a page that puts it on top of its item list hides it here. */
@@ -172,9 +157,9 @@ export class ChallengeRulesCardComponent {
         : 'challengeCreate.rules.xpFlatLabel',
     );
   });
-  readonly attempts = computed(() => {
+  readonly retriesNumber = computed(() => {
     const retries = Number(this.retries());
-    return Number.isFinite(retries) ? Math.max(1, retries + 1) : 1;
+    return Number.isFinite(retries) ? Math.max(0, Math.trunc(retries)) : 0;
   });
   readonly timeLimit = computed(() => this.settings().timeLimitMinutes);
   readonly xpHint = computed(() => {
@@ -302,8 +287,9 @@ export class ChallengeRulesCardComponent {
     this.settings.update(current => withXp(current, xp));
   }
 
-  updateAttempts(value: number | null): void {
-    if (value !== null) this.retries.set(String(Math.max(0, Math.trunc(value) - 1)));
+  updateRetries(value: number | null): void {
+    if (value === null) return;
+    this.retries.set(String(Math.max(0, Math.trunc(value))));
   }
 
   /** The retry choices, plus the value already held when it is not one of them (an edit). */
@@ -331,17 +317,22 @@ export class ChallengeRulesCardComponent {
     this.updateTimeLimit(Math.min(this.lastTimeLimit, this.timeLimitMax() ?? Infinity));
   }
 
+  /** Typed hours: an empty box is zero, and more than the maximum is the maximum. */
   setTimeHours(value: string): void {
-    this.setTimeParts(Number(value), this.timeMinutes());
+    const hours = Number(value);
+    if (!Number.isInteger(hours)) return;
+    this.setTimeParts(Math.min(Math.max(hours, 0), this.timeHoursMax()), this.timeMinutes());
   }
 
+  /** Typed minutes: an empty box is zero, and an hour or more is 59. */
   setTimeMinutes(value: string): void {
-    this.setTimeParts(this.timeHours(), Number(value));
+    const minutes = Number(value);
+    if (!Number.isInteger(minutes)) return;
+    this.setTimeParts(this.timeHours(), Math.min(Math.max(minutes, 0), 59));
   }
 
   /** Hours and minutes back into minutes, within the maximum. Zero stays, flagged as an error. */
   private setTimeParts(hours: number, minutes: number): void {
-    if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return;
     this.updateTimeLimit(Math.min(hours * 60 + minutes, this.timeLimitMax() ?? Infinity));
   }
 

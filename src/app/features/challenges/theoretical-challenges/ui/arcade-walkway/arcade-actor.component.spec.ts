@@ -24,4 +24,20 @@ describe('ArcadeActorComponent', () => {
     expect(bubble?.classList.contains('partial')).toBe(true);
     expect(host.querySelector('.sprite')?.getAttribute('style')).toContain('sprite.png');
   });
+
+  it('pauses an offscreen sprite without removing its state or restarting its DOM node', () => {
+    fixture.componentRef.setInput('outcome', 'correct');
+    fixture.componentRef.setInput('outcomeLabel', 'Pregunta 1: correcta');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const sprite = host.querySelector<HTMLElement>('.sprite');
+    fixture.componentRef.setInput('animated', false);
+    fixture.detectChanges();
+    expect(sprite?.style.animationPlayState).toBe('paused');
+    expect(host.querySelector('.bubble')?.getAttribute('aria-label')).toBe('Pregunta 1: correcta');
+    fixture.componentRef.setInput('animated', true);
+    fixture.detectChanges();
+    expect(host.querySelector('.sprite')).toBe(sprite);
+    expect(sprite?.style.animationPlayState).toBe('running');
+  });
 });

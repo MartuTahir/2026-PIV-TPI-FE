@@ -7,6 +7,7 @@ import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { AccountingApiService } from './accounting-http/accounting-api.service';
+import { BackendAccountState } from './accounting-http/backend-accounting.dto';
 import { CourseBalance, CourseRef, UserAccounting } from './accounting.models';
 import { offeredCourses } from './course-http/course-cohort-mapper';
 import { CourseCohortsApiService } from './course-http/course-cohorts-api.service';
@@ -43,6 +44,34 @@ export class AccountingService {
     stream: ({ params: userId }) => this.loadUserAccounting(userId),
   });
 
+  /**
+   * Reads the balances again when they are already known.
+   *
+   * The resource only refetches when the signed-in user changes, so a screen that is mounted again
+   * after playing (the course list, the course overview) would keep the lives it read before. On a
+   * first mount there is nothing to refresh: the resource loads on its own.
+   */
+  refresh(): void {
+    if (this.userAccounting.hasValue() && !this.userAccounting.isLoading()) {
+      this.userAccounting.reload();
+    }
+  }
+
+  /**
+   * Writes one course's fresh `/me` account into the balances, so their readers (the course
+   * header, harbor) follow a screen that reads that account often without a full reload.
+   * Skipped while the balances load: that read brings them all anyway.
+   */
+  applyAccount(courseId: string, account: BackendAccountState): void {
+    if (!this.userAccounting.hasValue() || this.userAccounting.isLoading()) return;
+    this.userAccounting.value.update(current => ({
+      ...current,
+      courses: current.courses.map(course =>
+        course.courseId === courseId ? { ...course, ...balanceOf(account) } : course,
+      ),
+    }));
+  }
+
   private loadUserAccounting(userId: string): Observable<UserAccounting> {
     return this.cohorts.getMyCohorts().pipe(
       map(offeredCourses),
@@ -58,13 +87,7 @@ export class AccountingService {
   /** Balance of one offered course; `null`, leaving the course out, when it fails. */
   private loadBalance({ courseId, courseName }: CourseRef): Observable<CourseBalance | null> {
     return this.api.getMyAccount(courseId).pipe(
-      map(account => ({
-        courseId,
-        courseName,
-        coins: account.availableBalance,
-        lives: account.currentLives,
-        maxLives: account.maxLives,
-      })),
+      map(account => ({ courseId, courseName, ...balanceOf(account) })),
       catchError((error: unknown) => {
         const status = error instanceof HttpErrorResponse ? error.status : undefined;
         this.logger.warn('Accounting account unavailable, course left out', { courseId, status });
@@ -72,4 +95,15 @@ export class AccountingService {
       }),
     );
   }
+}
+
+/** The part of a course balance one `/me` account carries. */
+function balanceOf(account: BackendAccountState): Omit<CourseBalance, 'courseId' | 'courseName'> {
+  return {
+    coins: account.availableBalance,
+    lives: account.currentLives,
+    maxLives: account.maxLives,
+    // Always set, so an account without it never keeps a previous course's stale count.
+    reservedLives: account.reservedLives ?? 0,
+  };
 }

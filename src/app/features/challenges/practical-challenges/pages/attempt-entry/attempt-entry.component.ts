@@ -52,7 +52,11 @@ const ATTEMPT_ID = /^[A-Za-z0-9-]{1,64}$/;
   `,
   template: `
     @if (target() === 'launch') {
-      <app-attempt-launch-page [attemptId]="attemptId()" />
+      <app-attempt-launch-page
+        [attemptId]="attemptId()"
+        [starting]="starting()"
+        [automaticStart]="keepLaunch()"
+      />
     } @else {
       <generic-page-loading [title]="'inlineAttempt.loading' | t" [loading]="true" />
     }
@@ -61,6 +65,8 @@ const ATTEMPT_ID = /^[A-Za-z0-9-]{1,64}$/;
 export class AttemptEntryComponent {
   /** Attempt id from the route. */
   readonly attemptId = input<string>();
+  readonly starting = input(false);
+  readonly keepLaunch = input(false);
 
   private readonly challenges = inject(PracticalChallengesService);
   private readonly router = inject(Router);
@@ -101,11 +107,13 @@ export class AttemptEntryComponent {
       return 'launch';
     }
     if (!this.validId() || this.redirectFailed() || this.attemptResource.error()) return 'launch';
+    if (this.starting() || !this.validId() || this.redirectFailed() || this.attemptResource.error())
+      return 'launch';
     const attempt = this.attempt();
-    if (!attempt) return 'resolving';
+    if (!attempt) return this.keepLaunch() ? 'launch' : 'resolving';
     if (!attempt.practicalChallengeId || this.challengeResource.error()) return 'launch';
     const challenge = this.challenge();
-    if (!challenge) return 'resolving';
+    if (!challenge) return this.keepLaunch() ? 'launch' : 'resolving';
     return challenge.type === ChallengeType.SokobanCodeGates ? 'sokoban' : 'launch';
   });
 

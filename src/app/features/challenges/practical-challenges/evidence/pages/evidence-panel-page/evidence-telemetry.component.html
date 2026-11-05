@@ -58,7 +58,7 @@
           @if (state() !== 'denied' && showRangeControls()) {
             <div class="telemetry-context-range">
               <p class="telemetry-context-label">
-                {{ 'evidencePanel.charts.localRangeTitle' | t: { zone: localTimeZone } }}
+                {{ 'evidencePanel.charts.localRangeTitle' | t: { zone: localTimeZone() } }}
               </p>
               <p class="telemetry-range">{{ rangeLabel() }}</p>
               @if (showReviewSignals()) {
@@ -98,10 +98,9 @@
                       [error]="calendarError(boundary === 'from' ? 'from' : 'to', 'date')"
                     />
                     <div class="range-time">
-                      <generic-input
-                        type="time"
+                      <generic-time-field
                         [required]="true"
-                        [step]="60"
+                        [minuteStep]="1"
                         [label]="'evidencePanel.charts.localTime' | t"
                         [hint]="'evidencePanel.charts.timeHint' | t"
                         [value]="calendarDraft()[boundary === 'from' ? 'from' : 'to'].time"

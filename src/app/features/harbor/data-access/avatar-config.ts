@@ -6,6 +6,8 @@
  *   (never authentication tokens, roles, or session state — compliant with AGENTS.md #10).
  * - `sanitizeModularConfig` normalizes legacy editor payloads into valid current options.
  */
+import { DEFAULT_AVATAR_DANCE, sanitizeAvatarDance, type AvatarDanceId } from './avatar-dances';
+
 export const MODULAR_CONFIG_KEY = 'modular_character_config';
 
 export const VALID_CLASSES = [
@@ -24,6 +26,8 @@ export const VALID_CLASSES = [
 export type CharacterClass = (typeof VALID_CLASSES)[number];
 
 export interface AvatarModularConfig {
+  /** Saved with the global avatar: stable catalog id, shared across the student's courses. */
+  danceId: AvatarDanceId;
   characterClass: string;
   headStyle: string;
   hairStyle: string;
@@ -53,6 +57,7 @@ export type StoredModularConfig = Partial<Record<keyof AvatarModularConfig, unkn
 
 /* ui-review: domain 3D avatar mesh tint colors (in-game character data, not UI theme tokens) */
 const DEFAULTS: AvatarModularConfig = {
+  danceId: DEFAULT_AVATAR_DANCE,
   characterClass: 'Knight',
   headStyle: 'Knight',
   hairStyle: 'default',
@@ -144,6 +149,7 @@ export function sanitizeModularConfig(
   if (c.rightHandItem.includes('spellbook')) c.rightHandItem = 'keyboard_gamer';
   if (c.leftHandItem.includes('spellbook')) c.leftHandItem = 'keyboard_gamer';
 
+  c.danceId = sanitizeAvatarDance(c.danceId);
   c.characterClass = text(c.characterClass, 'Knight');
   return c;
 }

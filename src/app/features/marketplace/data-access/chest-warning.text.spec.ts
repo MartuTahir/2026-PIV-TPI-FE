@@ -1,6 +1,12 @@
 import { englishI18n, portugueseI18n, spanishI18n } from '../../../core/i18n/i18n-testing';
 import { ChestWarning, ChestWarningCode } from './chest.models';
-import { ChestWarningPrize, chestWarningCountText, chestWarningText } from './chest-warning.text';
+import {
+  ChestWarningPrize,
+  chestWarningCount,
+  chestWarningCountText,
+  chestWarningText,
+  chestWarningTexts,
+} from './chest-warning.text';
 
 const PRIZES: readonly ChestWarningPrize[] = [
   { position: 0, name: 'Escudo Básico', rarity: 'COMMON' },
@@ -154,6 +160,89 @@ describe('chestWarningText', () => {
     expect(chestWarningText(w, PRIZES, portugueseI18n())).toBe(
       'Poción de Reanimación nunca sai no sorteio: a raridade Épica tem peso 0.',
     );
+  });
+});
+
+describe('chestWarningTexts', () => {
+  const es = spanishI18n();
+  const LIFE_PRIZES: readonly ChestWarningPrize[] = [
+    { position: 0, name: '1 vida', rarity: 'COMMON' },
+    { position: 1, name: '2 vidas', rarity: 'RARE' },
+    { position: 2, name: '5 vidas', rarity: 'LEGENDARY' },
+  ];
+
+  it('keeps the named text when a single life prize is at the cap', () => {
+    expect(
+      chestWarningTexts(
+        [
+          warning('PRIZE_WORTH_MORE_THAN_CHEST', { prizePosition: 2 }),
+          warning('LIFE_PRIZE_AT_CAP', { prizePosition: 0 }),
+        ],
+        LIFE_PRIZES,
+        es,
+      ),
+    ).toEqual([
+      '5 vidas vale más que el cofre.',
+      'Un alumno que ya tiene el tope de vidas pierde 1 vida si le sale.',
+    ]);
+  });
+
+  it('shows two or more life prizes at the cap as one text, where the first one was', () => {
+    expect(
+      chestWarningTexts(
+        [
+          warning('LIFE_PRIZE_AT_CAP', { prizePosition: 0 }),
+          warning('PRIZE_WORTH_MORE_THAN_CHEST', { prizePosition: 2 }),
+          warning('LIFE_PRIZE_AT_CAP', { prizePosition: 1 }),
+          warning('LIFE_PRIZE_AT_CAP', { prizePosition: 2 }),
+        ],
+        LIFE_PRIZES,
+        es,
+      ),
+    ).toEqual([
+      'Un alumno que ya tiene el tope de vidas no recibe vidas adicionales si le sale.',
+      '5 vidas vale más que el cofre.',
+    ]);
+  });
+
+  it('writes the grouped text in English and Portuguese', () => {
+    const warnings = [
+      warning('LIFE_PRIZE_AT_CAP', { prizePosition: 0 }),
+      warning('LIFE_PRIZE_AT_CAP', { prizePosition: 1 }),
+    ];
+    expect(chestWarningTexts(warnings, LIFE_PRIZES, englishI18n())).toEqual([
+      'A student already at the life cap gets no extra lives if one of them is drawn.',
+    ]);
+    expect(chestWarningTexts(warnings, LIFE_PRIZES, portugueseI18n())).toEqual([
+      'Um aluno que já está no limite de vidas não recebe vidas adicionais se sair um deles.',
+    ]);
+  });
+
+  it('returns nothing for a chest without warnings', () => {
+    expect(chestWarningTexts([], LIFE_PRIZES, es)).toEqual([]);
+  });
+});
+
+describe('chestWarningCount', () => {
+  it('counts every warning when at most one life prize is at the cap', () => {
+    expect(chestWarningCount([])).toBe(0);
+    expect(
+      chestWarningCount([
+        warning('AVERAGE_RETURN_ABOVE_PRICE'),
+        warning('LIFE_PRIZE_AT_CAP', { prizePosition: 0 }),
+      ]),
+    ).toBe(2);
+  });
+
+  it('counts the life prizes at the cap as one, as chestWarningTexts shows them', () => {
+    const warnings = [
+      warning('AVERAGE_RETURN_ABOVE_PRICE'),
+      warning('LIFE_PRIZE_AT_CAP', { prizePosition: 0 }),
+      warning('LIFE_PRIZE_AT_CAP', { prizePosition: 1 }),
+      warning('LIFE_PRIZE_AT_CAP', { prizePosition: 2 }),
+    ];
+    expect(chestWarningCount(warnings)).toBe(2);
+    expect(chestWarningCount(warnings)).toBe(chestWarningTexts(warnings, [], spanishI18n()).length);
   });
 });
 

@@ -4,7 +4,7 @@ import { of, throwError } from 'rxjs';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, type RequestOptions, SKIP_ERROR_TOAST } from '../../../../core/http';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiResponse } from '../../../../core/models';
 
@@ -50,7 +50,10 @@ describe('StudentPetService (HU74, contract with roadmap)', () => {
 
     pets.load('co-1').subscribe();
 
-    expect(get).toHaveBeenCalledWith(coursePetEndpoint('co-1'));
+    // A failure plays the default pet: the read raises no toast.
+    const [url, options] = get.mock.calls[0] as [string, RequestOptions];
+    expect(url).toBe(coursePetEndpoint('co-1'));
+    expect(options.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(coursePetEndpoint('co-1')).toBe('/roadmap/courses/co-1/students/me/pet');
     expect(pets.pet()).toEqual({ kind: 'PENGUIN' });
   });
@@ -61,7 +64,9 @@ describe('StudentPetService (HU74, contract with roadmap)', () => {
 
     pets.load(null).subscribe();
 
-    expect(get).toHaveBeenCalledWith(GLOBAL_PET_ENDPOINT);
+    const [url, options] = get.mock.calls[0] as [string, RequestOptions];
+    expect(url).toBe(GLOBAL_PET_ENDPOINT);
+    expect(options.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(pets.pet()).toEqual({ kind: 'FOX' });
   });
 

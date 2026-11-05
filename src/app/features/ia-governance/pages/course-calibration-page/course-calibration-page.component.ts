@@ -14,6 +14,7 @@ import { RouterLink } from '@angular/router';
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
   GenericSpinner,
@@ -22,6 +23,8 @@ import {
 import { LocalDateTimePipe, LocalDayPipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { valueOr } from '../../../../core/http';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { StatusFamily, statusView } from '../../../../core/ui/status/status-tone';
 import { CourseLookupService } from '../../../admin/data-access/course-lookup.service';
 import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
 import { joinedPersonName } from '../../../chat/data-access/person-name';
@@ -35,11 +38,11 @@ const STATUS_LABELS: Record<CalibrationStatus, string> = {
   APROBADA: 'iaGovernance.calibration.status.APROBADA',
 };
 
-/** Badge tone per calibration status: only an approved calibration reads as safe. */
-const STATUS_TONES: Record<CalibrationStatus, 'red' | 'gold' | 'green'> = {
-  NO_CALIBRADA: 'red',
-  EN_PROCESO: 'gold',
-  APROBADA: 'green',
+/** Status family per calibration status (`status-tone`): only an approved calibration reads as safe. */
+const STATUS_FAMILIES: Record<CalibrationStatus, StatusFamily> = {
+  NO_CALIBRADA: 'failed',
+  EN_PROCESO: 'attention',
+  APROBADA: 'done',
 };
 
 /** i18n key of the label shown for each projected course lifecycle status. */
@@ -70,6 +73,7 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
     RouterLink,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
     GenericSpinner,
@@ -84,14 +88,17 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
           </h1>
           <p class="course-name">{{ courseName() }}</p>
         </div>
-        <generic-button
-          variant="ghost"
-          size="sm"
-          routerLink="/admin/ia-governance/alerts"
-          [attr.aria-label]="'iaGovernance.calibration.seeAllAria' | t"
-        >
-          {{ 'iaGovernance.calibration.seeAll' | t }}
-        </generic-button>
+        @if (canSeeAlerts()) {
+          <a
+            genericButton
+            variant="ghost"
+            size="sm"
+            routerLink="/admin/alerts"
+            [attr.aria-label]="'iaGovernance.calibration.seeAllAria' | t"
+          >
+            {{ 'iaGovernance.calibration.seeAll' | t }}
+          </a>
+        }
       </header>
 
       @if (calibrationResource.isLoading()) {
@@ -100,7 +107,7 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
         </div>
       } @else if (isForbidden()) {
         <div class="state-container" role="alert" aria-live="assertive">
-          <generic-callout tone="red" [title]="'iaGovernance.calibration.restrictedTitle' | t">
+          <generic-callout tone="danger" [title]="'iaGovernance.calibration.restrictedTitle' | t">
             <p>{{ 'iaGovernance.calibration.restrictedText' | t }}</p>
           </generic-callout>
         </div>
@@ -117,7 +124,7 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
         </div>
       } @else if (calibrationResource.error()) {
         <div class="state-container" role="alert" aria-live="assertive">
-          <generic-callout tone="red" [title]="'iaGovernance.calibration.errorTitle' | t">
+          <generic-callout tone="danger" [title]="'iaGovernance.calibration.errorTitle' | t">
             <p>{{ errorMessage() }}</p>
             <div class="callout-actions">
               <generic-button
@@ -139,8 +146,8 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
         >
           <div class="status-row">
             <generic-badge
-              [tone]="statusTone()"
-              appearance="solid"
+              [tone]="statusView().tone"
+              [appearance]="statusView().appearance"
               size="sm"
               [attr.aria-label]="
                 'iaGovernance.calibration.statusAria' | t: { status: statusLabel() }
@@ -305,6 +312,10 @@ export class CourseCalibrationPageComponent {
   private readonly courseLookup = inject(CourseLookupService);
   private readonly userLookup = inject(UserLookupService);
   private readonly i18n = inject(I18nPort);
+  private readonly permissions = inject(PermissionsService);
+
+  /** The alerts screen is admin-only: a teacher following their own alert must not be sent to it. */
+  readonly canSeeAlerts = computed(() => this.permissions.can('manageAlertThresholds'));
 
   /** Locale of the language, for the numbers of the template. */
   protected readonly locale = computed(() => this.i18n.locale());
@@ -378,10 +389,10 @@ export class CourseCalibrationPageComponent {
     return status ? this.i18n.t(STATUS_LABELS[status]) : '';
   });
 
-  /** Badge tone of the calibration status. */
-  readonly statusTone = computed(() => {
+  /** Badge look of the calibration status, from the shared status families. */
+  readonly statusView = computed(() => {
     const status = this.calibration()?.status;
-    return status ? STATUS_TONES[status] : 'neutral';
+    return statusView(status ? STATUS_FAMILIES[status] : 'idle');
   });
 
   /** Label of the projected course lifecycle status, in the language of the app. */

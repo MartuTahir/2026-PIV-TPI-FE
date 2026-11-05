@@ -17,7 +17,7 @@ export interface BankSelection extends QuizPointsEntry {
   drawRule?: number;
 }
 
-/** A question created in this quiz; it reaches the bank when the quiz is saved. */
+/** A unique question created in this quiz: saved with it, never listed in the bank. */
 export interface DraftSelection extends QuizPointsEntry {
   kind: 'draft';
   key: string;
@@ -100,8 +100,10 @@ export interface QuizQuestionRow {
   pointsInput: string;
   pointsError: string;
   locked: boolean;
-  /** Created or edited here: saving it writes to the bank. */
+  /** Question pool: the points are not typed (every question is worth the same), so the field is left out. */
+  pointsHidden?: boolean;
+  /** Question pool: an open question, which the draw cannot hold. */
+  excludedFromDraw?: boolean;
+  /** A bank question edited here: saving writes the edit to the bank as a new version. */
   pendingBankWrite: boolean;
-  /** The arcade cannot show it whole (long text or a code block): the student gets the classic view (D-D, 6.3). */
-  classicOnly: boolean;
 }

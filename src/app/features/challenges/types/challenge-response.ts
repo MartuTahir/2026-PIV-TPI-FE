@@ -4,7 +4,25 @@ export type ChallengeStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type ChallengeType = 'THEORETICAL' | 'PRACTICAL';
 export type ChallengeDifficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
 
+/**
+ * Attempt type the Motor accepts. The server decides it from the Roadmap gate, so this only
+ * types the payload and the values read back.
+ */
 export type AttemptType = 'NORMAL' | 'LIVES' | 'LLM' | 'EXAM';
+
+/**
+ * Motor's derived phase of an async practical attempt (contract revision 1.1). It is nullable:
+ * normal academic closures and old Motors do not send it.
+ */
+export type ProvisioningPhase =
+  | 'PREPARING_WORKSPACE'
+  | 'WAITING_FOR_DESKTOP'
+  | 'ACTIVATING'
+  | 'ACTIVE'
+  | 'COMPENSATION_NOT_REQUIRED'
+  | 'COMPENSATION_PENDING'
+  | 'COMPENSATION_CONFIRMED'
+  | 'COMPENSATION_REJECTED';
 
 export interface StartAttemptRequest {
   courseId: string;
@@ -16,11 +34,31 @@ export interface StartAttemptResponse {
   attemptId: string;
   challengeId: string;
   status: string;
+  /** Null while the attempt is pending; one of the `ProvisioningPhase` values on this revision. */
+  provisioningPhase?: ProvisioningPhase | null;
+  /** Null while pending; the authoritative pair only after activation. */
+  startedAt?: string | null;
+  /** Null while pending and for an unlimited active attempt. */
+  expiresAt?: string | null;
   /**
    * Items Accounting reserved for the attempt, new or resumed (Motor #407); empty when it
-   * reserved none, absent on a Motor that does not send them yet.
+   * reserved none, absent on a Motor that does not send them yet. Preparation reserves nothing.
    */
   reservedItems?: { itemInstanceId: string; itemEffect: string | null }[];
+}
+
+/**
+ * Motor's read of the attempt lifecycle (`GET .../intentos/{attemptId}`). It proves the identity
+ * while Practical has no row yet and is the only truth for the technical compensation of an
+ * aborted attempt. Preparation phase detail still comes from Practical's student session-status,
+ * which proves the live desktop once it answers.
+ */
+export interface AttemptLifecycleResponse {
+  attemptId: string;
+  status: string;
+  provisioningPhase?: ProvisioningPhase | null;
+  startedAt?: string | null;
+  expiresAt?: string | null;
 }
 
 /**
@@ -49,6 +87,13 @@ export interface Challenge {
   /** ISO-8601 instant of the active marketplace publication, or `null`. */
   sharedAt?: string | null;
 }
+
+/**
+ * What the roadmap needs to know about a challenge it just linked to a node: who it is, what
+ * kind, where it stands and how it is called. Read from the list or, when the challenge is not on
+ * its newest page, from its identity and its versions.
+ */
+export type ChallengeLookup = Pick<Challenge, 'id' | 'type' | 'status' | 'title' | 'difficulty'>;
 
 /**
  * Identity and lifecycle view returned by GET /challenges/{id}.
@@ -92,6 +137,8 @@ export interface ChallengeQueryFilters {
 
 /**
  * Payload required to create a new challenge in the engine-challenge microservice.
+ * It carries no due date or opening date: Motor's create body (`ChallengeCreateRequest`) has
+ * neither and drops them. Both are set afterwards with {@link UpdateChallengeRequest}.
  */
 export interface CreateChallengeRequest {
   title: string;
@@ -100,11 +147,17 @@ export interface CreateChallengeRequest {
   difficulty: ChallengeDifficulty;
   retries: number;
   approvalThreshold: number;
-  /** Optional submission deadline (`YYYY-MM-DDTHH:mm`, no zone); null clears it. */
-  dueDate?: string | null;
-  /** Optional opening date (`YYYY-MM-DDTHH:mm`, no zone); before it nobody can start the challenge. */
-  opensAt?: string | null;
   settings?: ChallengeSettings;
+  /**
+   * `false` keeps the challenge as a draft after creation (the Motor publishes it otherwise). Used by
+   * the course import, which never publishes what the teacher has not reviewed.
+   */
+  autoPublish?: boolean;
+  /**
+   * Course cohort that owns a theoretical challenge. Motor stores it at creation, and the theoretical
+   * service binds the first quiz to it instead of trusting the composing professor.
+   */
+  courseCohortId?: string;
 }
 
 /**

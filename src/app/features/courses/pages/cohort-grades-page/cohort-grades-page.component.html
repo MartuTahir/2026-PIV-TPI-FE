@@ -56,8 +56,7 @@
         [challengeId]="challengeFilter()"
         [(viewMode)]="viewMode"
         [canExport]="visibleRows().length > 0"
-        [correctionsLink]="correctionsLink()"
-        [reviewQueueLink]="reviewQueueLink()"
+        [submissionsLink]="submissionsLink()"
         [recalculationLink]="recalculationLink()"
         (challengeChange)="setChallengeFilter($event)"
         (exportRequested)="exportCsv()"
@@ -159,10 +158,22 @@
           [columns]="columns()"
           [cohortId]="cohortId()"
           [canCorrectTheory]="canCorrectTheory()"
+          [canAnnulAttempts]="canAnnulAttempts()"
           [expandedChallengeId]="challengeFilter() || null"
           (retry)="retryBreakdown()"
+          (annulAttempt)="openAnnulAttempt($event)"
         />
       </generic-drawer>
     }
+  }
+
+  @if (annulTarget(); as target) {
+    <app-attempt-annulment-modal
+      [target]="target"
+      [submitting]="annulSaving()"
+      [requestError]="annulError()"
+      (confirmed)="confirmAnnulAttempt($event)"
+      (cancelled)="closeAnnulAttempt()"
+    />
   }
 </section>

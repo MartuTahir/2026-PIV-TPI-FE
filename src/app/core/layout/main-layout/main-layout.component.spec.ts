@@ -197,9 +197,9 @@ describe('MainLayoutComponent', () => {
     expect(links).toEqual(backofficeNavigation(() => true).primary.map(item => item.path));
   });
 
-  it('keeps the rail for roles with more than the home and the courses', () => {
+  it('leaves the rail out for a student and keeps it for the Backoffice', () => {
     create('STUDENT');
-    expect(host.querySelector('app-sidebar')).not.toBeNull();
+    expect(host.querySelector('app-sidebar')).toBeNull();
 
     TestBed.resetTestingModule();
     create('ADMIN');

@@ -20,6 +20,30 @@
   font-size: var(--fs-small);
 }
 
+/* The colour shares the line of the last detail, at the right edge of the card. */
+.card-body.data-body {
+  position: relative;
+}
+
+.color-chip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.color-swatch {
+  flex-shrink: 0;
+  width: var(--space-5);
+  height: var(--space-5);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
 /* Cards share each row's height: the shorter one stretches to the taller one. */
 .cards {
   display: grid;
@@ -100,6 +124,11 @@ h2 {
 .domain-entry .field {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+.color-error {
+  color: var(--tpi-danger);
+  font-size: var(--fs-small);
 }
 
 @media (width <= 48rem) {

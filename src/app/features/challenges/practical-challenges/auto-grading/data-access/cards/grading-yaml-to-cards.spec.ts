@@ -138,13 +138,42 @@ describe('readGradingSuites', () => {
     });
   });
 
+  it('readsDecimalPoints', () => {
+    const text = withSuites(
+      '  - scoring: proportional\n    points: 30.0\n    select:\n      classes: []\n',
+    );
+
+    expect(readGradingSuites(text)).toEqual({
+      unsupported: false,
+      cards: [draft({ points: 30 })],
+    });
+  });
+
+  it('readsWeightsThatDoNotAddUpTo100AndKeepsTheirDecimals', () => {
+    const suite = (points: string): string =>
+      `  - scoring: proportional\n    points: ${points}\n    select:\n      classes: []\n`;
+    const text = withSuites(suite('1') + suite('2.5') + suite('0.01'));
+
+    const result = readGradingSuites(text);
+
+    expect(result.unsupported).toBe(false);
+    expect(result.cards.map(c => c.points)).toEqual([1, 2.5, 0.01]);
+  });
+
+  it('readsLeadingDotDecimalPoints', () => {
+    const text = withSuites(
+      '  - scoring: proportional\n    points: .5\n    select:\n      classes: []\n',
+    );
+
+    expect(readGradingSuites(text)).toEqual({
+      unsupported: false,
+      cards: [draft({ points: 0.5 })],
+    });
+  });
+
   const UNSUPPORTED_CASES: [string, string][] = [
     ['suites is not a list', `${HEADER}suites: nope\n`],
     ['a schemaVersion other than 1', 'schemaVersion: 2\nprofile: java21-junit\nsuites: []\n'],
-    [
-      'points written as a decimal',
-      withSuites('  - scoring: proportional\n    points: 30.0\n    select:\n      classes: []\n'),
-    ],
     [
       'points that are not a valid octal',
       withSuites('  - scoring: proportional\n    points: 08\n    select:\n      classes: []\n'),
@@ -181,10 +210,6 @@ describe('readGradingSuites', () => {
       withSuites(
         '  - scoring: proportional\n    visibility: hidden\n    select:\n      classes: []\n',
       ),
-    ],
-    [
-      'non integer points',
-      withSuites('  - scoring: proportional\n    points: 2.5\n    select:\n      classes: []\n'),
     ],
     [
       'text points',

@@ -1,14 +1,15 @@
 import {
+  afterEveryRender,
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   computed,
+  effect,
+  ElementRef,
   inject,
   input,
   linkedSignal,
   signal,
   viewChild,
-  afterEveryRender,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Observable, catchError, concatMap, from, map, of, tap, toArray } from 'rxjs';
@@ -39,7 +40,12 @@ import {
   CategoryToggle,
   DraftCategoryMenuComponent,
 } from '../../ui/draft-category-menu/draft-category-menu.component';
-import { ItemCategory, MAX_CATEGORIES_PER_ITEM } from '../../data-access/item-category.models';
+import {
+  CATEGORY_READ_ONLY_KEY,
+  ItemCategory,
+  MAX_CATEGORIES_PER_ITEM,
+  isCategoryReadOnly,
+} from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
@@ -74,7 +80,7 @@ import {
   toImportedItem,
 } from '../../data-access/question-import';
 import { parseBackendError } from '../../data-access/theory-bank.models';
-import { errorCodeMessage } from '../../../../../core/http';
+import { errorCodeMessage, skipErrorToast } from '../../../../../core/http';
 import { GENERATOR_COURSE_PARAM, bankUrl } from '../../data-access/course-bank';
 import {
   DraftQuestionAction,
@@ -617,261 +623,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
       }
     </section>
   `,
-  styles: [
-    `
-      /* HU120: a denser review, one step below the body size of the platform. */
-      .review-page {
-        font-size: var(--fs-ui);
-        display: grid;
-        /* One shrinkable column, so a long title wraps instead of widening the page at 320px. */
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--page-gap);
-      }
-
-      .import,
-      .questions {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: 0.75rem;
-      }
-
-      /* The title at the left and the version at the right, level with the subtitle. */
-      .header {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: flex-end;
-        justify-content: space-between;
-        gap: var(--space-2) var(--space-4);
-      }
-
-      .header-text {
-        display: grid;
-        flex: 1 1 20rem;
-        min-width: 0;
-        gap: var(--space-2);
-      }
-
-      /* The help beside its heading, never inside it, and never shrinking under a neighbour. */
-      .heading-with-help {
-        display: flex;
-        flex-shrink: 0;
-        align-items: center;
-        gap: var(--space-1);
-      }
-
-      /* Fixed at the corner, above the content but under dialogs and popups. */
-      .back-to-top {
-        position: fixed;
-        inset-block-end: var(--space-5);
-        inset-inline-end: var(--space-5);
-        z-index: var(--z-sticky);
-      }
-
-      .header:focus {
-        outline: none;
-      }
-
-      /* The selection and its actions on one line, above the list. */
-      .add-to-bank {
-        display: grid;
-        gap: var(--space-3);
-      }
-
-      .type-chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-2);
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .add-head {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: var(--space-1) var(--space-4);
-      }
-
-      .add-title {
-        min-width: 0;
-        margin: 0;
-        font-size: var(--fs-h3);
-        color: var(--tpi-text);
-      }
-
-      .by-type {
-        display: grid;
-        gap: var(--space-2);
-      }
-
-      /* What is added: the type in a column of its own, so the statements line up. */
-      .preview {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-        border: 1px solid var(--tpi-border);
-        border-radius: var(--radius-control);
-        background: var(--tpi-bg);
-      }
-
-      .preview-row {
-        display: grid;
-        grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr) minmax(8rem, 14rem);
-        align-items: center;
-        justify-items: start;
-        gap: var(--space-1) var(--space-3);
-        padding: var(--space-2) var(--space-3);
-        border-block-start: 1px solid var(--tpi-border);
-      }
-
-      /* The name of the category takes its column; the panel it opens is free of the row. */
-      .preview-categories {
-        justify-self: end;
-      }
-
-      /* On a phone the row stacks, with its categories last. */
-      @media (max-width: 40rem) {
-        .preview-row {
-          grid-template-columns: minmax(0, 1fr);
-        }
-
-        .preview-categories {
-          justify-self: start;
-        }
-      }
-
-      .categories-head {
-        display: flex;
-        justify-content: flex-end;
-      }
-
-      .preview-row:first-child {
-        border-block-start: 0;
-      }
-
-      .preview-type {
-        color: var(--tpi-text-secondary);
-      }
-
-      .preview-more {
-        color: var(--tpi-primary);
-      }
-
-      .preview-statement {
-        overflow-wrap: anywhere;
-        color: var(--tpi-text);
-      }
-
-      /* The way out at the left and the step that adds them at the right. */
-      .add-actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--space-2);
-      }
-
-      .showing {
-        margin: var(--space-2) 0 0;
-        text-align: center;
-        color: var(--tpi-text-secondary);
-      }
-
-      .approve-set {
-        display: grid;
-        gap: var(--space-2);
-        text-align: center;
-      }
-
-      .filter-row {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--space-2);
-      }
-
-      .filter-actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--space-2);
-      }
-
-      .selection-bar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--space-2);
-      }
-
-      .selection-count {
-        margin-inline-end: auto;
-        color: var(--tpi-text-secondary);
-      }
-
-      .button-with-help {
-        display: flex;
-        flex-shrink: 0;
-        align-items: center;
-        gap: var(--space-1);
-      }
-
-      .filter-panel {
-        display: grid;
-        gap: var(--space-3);
-      }
-
-      .hint {
-        margin: 0;
-        color: var(--tpi-text-secondary);
-      }
-
-      /* All the cards measure the same; what does not fit scrolls inside the card. */
-      .question-list.cards {
-        grid-template-columns: repeat(auto-fill, minmax(min(23rem, 100%), 1fr));
-        grid-auto-rows: 26rem;
-      }
-
-      .question-list.cards > li {
-        min-width: 0;
-        min-height: 0;
-      }
-
-      .question-list,
-      .summary {
-        display: grid;
-        gap: 0.75rem;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .summary-line {
-        margin: 0;
-      }
-
-      /* The link to the bank and the close button, in the one action cell of the callout. */
-      .notice-actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: flex-end;
-        gap: var(--space-2);
-      }
-
-      .visually-hidden {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-    `,
-  ],
+  styleUrls: ['./draft-review-page.component.css'],
   host: {
     '(window:scroll)': 'onScroll()',
   },
@@ -902,6 +654,11 @@ export class DraftReviewPageComponent {
 
   /** The cohort of the request, from the route. */
   readonly cohortId = input.required<string>();
+
+  /** HU110: the categories are those of the course of the request. */
+  private readonly followCategoryCourse = effect(() =>
+    this.categoryService.useCourse(this.cohortId()),
+  );
   /** The generation request, from the route. */
   readonly requestId = input.required<string>();
 
@@ -1269,7 +1026,8 @@ export class DraftReviewPageComponent {
       error: (error: unknown) => {
         this.categoryBusy.set(false);
         this.categoryError.set(
-          parseBackendError(this.i18n, error).fieldErrors['name'] ??
+          (isCategoryReadOnly(error) ? this.i18n.t(CATEGORY_READ_ONLY_KEY) : undefined) ??
+            parseBackendError(this.i18n, error).fieldErrors['name'] ??
             errorCodeMessage(error, this.i18n) ??
             this.t('theoryBankUi.categories.saveFailed'),
         );
@@ -1513,7 +1271,10 @@ export class DraftReviewPageComponent {
     let done: string;
     switch (action.kind) {
       case 'review':
-        call = this.generator.reviewQuestion(cohortId, requestId, question.id, action.status);
+        // Every action of this page says its failure in actionError.
+        call = this.generator.reviewQuestion(cohortId, requestId, question.id, action.status, {
+          context: skipErrorToast(),
+        });
         done = this.t('theoretical.draftReview.announcements.reviewed', {
           position: question.position,
           status: this.t('theoretical.draftReview.status.' + action.status),
@@ -1576,7 +1337,9 @@ export class DraftReviewPageComponent {
     from(questions)
       .pipe(
         concatMap(question =>
-          this.generator.reviewQuestion(this.cohortId(), this.requestId(), question.id, status),
+          this.generator.reviewQuestion(this.cohortId(), this.requestId(), question.id, status, {
+            context: skipErrorToast(),
+          }),
         ),
       )
       .subscribe({
@@ -1608,6 +1371,7 @@ export class DraftReviewPageComponent {
         this.cohortId(),
         this.requestId(),
         acknowledgeRetiredSources ? { acknowledgeRetiredSources: true } : {},
+        { context: skipErrorToast() },
       )
       .subscribe({
         next: approved => {
@@ -1675,7 +1439,7 @@ export class DraftReviewPageComponent {
             aiCorrection: courseHasAi,
           });
           const result: Observable<ImportResult> = request
-            ? this.importer.importItem(request, courseCohortId).pipe(
+            ? this.importer.importItem(request, courseCohortId, { context: skipErrorToast() }).pipe(
                 map(({ created, outsideCourse, categoriesApplied }): ImportResult => ({
                   position: question.position,
                   outcome: created ? 'created' : 'existing',

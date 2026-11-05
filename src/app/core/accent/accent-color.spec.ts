@@ -10,7 +10,8 @@ describe('accent-color', () => {
   });
 
   it('picks a readable text colour', () => {
-    expect(contrastOn('#0284c7')).toBe('#ffffff');
+    expect(contrastOn('#1d4ed8')).toBe('#ffffff');
+    expect(contrastOn('#25b988')).toBe('#0f172a'); // mid green: white would read 2.6:1
     expect(contrastOn('#f59e0b')).toBe('#0f172a');
   });
 

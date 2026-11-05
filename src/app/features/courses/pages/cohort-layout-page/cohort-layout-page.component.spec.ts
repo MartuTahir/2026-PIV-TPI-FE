@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, NavigationExtras, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
-import { afterEach, beforeEach, vi } from 'vitest';
+import { beforeEach, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -129,7 +129,7 @@ describe('CohortLayoutPageComponent', () => {
 
     expect(fixture.componentInstance.hiddenTabs()).toEqual(['general', 'parameters']);
     expect(can).toHaveBeenCalledWith('readCourseContent');
-    expect(can).toHaveBeenCalledWith('configureCohortParameters');
+    expect(can).toHaveBeenCalledWith('configureCohortStreaks');
   });
 
   it('renders the page loading state when loading and no cohort is present', () => {
@@ -215,77 +215,6 @@ describe('CohortLayoutPageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.hasGitOrganization()).toBe(true);
-  });
-
-  it('passes the course name down to the navigation bar only when sticky', () => {
-    facade.isLoading.set(false);
-    facade.error.set(null);
-    facade.setCohort(mockCohort);
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('app-cohort-professor-nav .nav-course-name')).toBeNull();
-
-    fixture.componentInstance.isNavSticky.set(true);
-    fixture.detectChanges();
-
-    const navName = compiled.querySelector('app-cohort-professor-nav .nav-course-name');
-    expect(navName?.textContent?.trim()).toBe('Base de Datos I');
-  });
-
-  describe('page header inset', () => {
-    const inset = (): string =>
-      (fixture.nativeElement as HTMLElement).style.getPropertyValue('--page-sticky-top');
-    let resized: (() => void)[];
-
-    beforeEach(() => {
-      resized = [];
-      vi.stubGlobal(
-        'ResizeObserver',
-        class {
-          constructor(callback: () => void) {
-            resized.push(callback);
-          }
-          observe = vi.fn();
-          unobserve = vi.fn();
-          disconnect = vi.fn();
-        },
-      );
-      facade.isLoading.set(false);
-      facade.error.set(null);
-      facade.setCohort(mockCohort);
-      fixture.detectChanges();
-    });
-
-    afterEach(() => vi.unstubAllGlobals());
-
-    function stickNav(top: string, height: number): void {
-      const nav = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
-        'app-cohort-professor-nav',
-      )!;
-      nav.style.position = 'sticky';
-      nav.style.top = top;
-      Object.defineProperty(nav, 'offsetHeight', { value: height, configurable: true });
-      resized.forEach(callback => callback());
-    }
-
-    it('publishes where the course tabs end, so an app-page header sticks right below them', () => {
-      stickNav('56px', 48);
-
-      expect(inset()).toBe('104px');
-    });
-
-    it('follows the tabs when their height changes and clears the inset if they stop sticking', () => {
-      stickNav('56px', 48);
-      stickNav('56px', 96);
-      expect(inset()).toBe('152px');
-
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
-        'app-cohort-professor-nav',
-      )!.style.position = 'static';
-      resized.forEach(callback => callback());
-      expect(inset()).toBe('');
-    });
   });
 
   it('explains in text that the access is read-only when the membership cannot write', () => {
@@ -590,6 +519,81 @@ describe('CohortLayoutPageComponent', () => {
         active: true,
       });
       expect(fixture.componentInstance.isAssignModalOpen()).toBe(false);
+    });
+  });
+
+  describe('staff directory for the assignment modal', () => {
+    let coursesService: CoursesService;
+    const directory = [
+      { id: 'p-1', name: 'Ana Uno', role: 'teacher' },
+      { id: 's-1', name: 'Beto Dos', role: 'student' },
+    ];
+
+    beforeEach(() => {
+      coursesService = TestBed.inject(CoursesService);
+      facade.setCohort({ ...mockCohort, professorRole: 'GESTOR' });
+      fixture.detectChanges();
+    });
+
+    it('does not read the directory until the modal is opened', async () => {
+      await fixture.whenStable();
+
+      expect(coursesService.getProfessors).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.candidates()).toEqual([]);
+    });
+
+    it('reads the directory on open and maps it into candidates', async () => {
+      vi.mocked(coursesService.getProfessors).mockReturnValue(of(directory));
+
+      fixture.componentInstance.openAssignModal();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(coursesService.getProfessors).toHaveBeenCalledTimes(1);
+      expect(fixture.componentInstance.candidates()).toEqual([
+        { id: 'p-1', fullName: 'Ana Uno', role: 'teacher' },
+        { id: 's-1', fullName: 'Beto Dos', role: 'student' },
+      ]);
+      expect(fixture.componentInstance.professorsLoadError()).toBe('');
+    });
+
+    it('has no candidates and no error while the directory is loading', () => {
+      vi.mocked(coursesService.getProfessors).mockReturnValue(new Observable());
+
+      fixture.componentInstance.openAssignModal();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.candidates()).toEqual([]);
+      expect(fixture.componentInstance.professorsLoadError()).toBe('');
+    });
+
+    it('shows the load error and no candidates when the directory fails', async () => {
+      vi.mocked(coursesService.getProfessors).mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+
+      fixture.componentInstance.openAssignModal();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(fixture.componentInstance.candidates()).toEqual([]);
+      expect(fixture.componentInstance.professorsLoadError()).not.toBe('');
+    });
+
+    it('reads the directory again every time the modal is reopened', async () => {
+      vi.mocked(coursesService.getProfessors).mockReturnValue(of(directory));
+
+      fixture.componentInstance.openAssignModal();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.componentInstance.closeAssignModal();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.componentInstance.openAssignModal();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(coursesService.getProfessors).toHaveBeenCalledTimes(2);
     });
   });
 });

@@ -6,8 +6,10 @@ import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { elementOf, textOf } from '../../../../../../testing/dom.testing';
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../../../core/services/toast.service';
 import { FillDrawerHeightDirective } from '../../../../../../core/ui/fill-drawer-height/fill-drawer-height.directive';
 import {
   AdminTermsVersion,
@@ -151,7 +153,11 @@ async function createFixture(
   const { service, versionsResource, settingsResource } = fakeAdminTermsService(versions, settings);
   await TestBed.configureTestingModule({
     imports: [LegalTermsPageComponent],
-    providers: [provideFakeI18n(), { provide: AdminTermsService, useValue: service }],
+    providers: [
+      provideFakeI18n(),
+      provideSystemSettingsTesting(),
+      { provide: AdminTermsService, useValue: service },
+    ],
   }).compileComponents();
   const fixture = TestBed.createComponent(LegalTermsPageComponent);
   fixture.detectChanges();
@@ -1769,10 +1775,12 @@ describe('LegalTermsPageComponent', () => {
     const confirmButton = Array.from(modal?.querySelectorAll('button') ?? []).find(
       button => button.textContent?.trim() === 'admin.legalTerms.delete',
     );
+    const success = vi.spyOn(TestBed.inject(ToastService), 'success');
     confirmButton?.click();
     fixture.detectChanges();
 
     expect(service.deleteDraft).toHaveBeenCalledWith('d1');
+    expect(success).toHaveBeenCalledWith('admin.legalTerms.toasts.draftDeleted');
   });
 
   it('cancels a scheduled version after confirming', async () => {
@@ -1784,10 +1792,12 @@ describe('LegalTermsPageComponent', () => {
     const confirmButton = Array.from(modal?.querySelectorAll('button') ?? []).find(
       button => button.textContent?.trim() === 'admin.legalTerms.cancelSchedule',
     );
+    const success = vi.spyOn(TestBed.inject(ToastService), 'success');
     confirmButton?.click();
     fixture.detectChanges();
 
     expect(service.cancel).toHaveBeenCalledWith('s1');
+    expect(success).toHaveBeenCalledWith('admin.legalTerms.toasts.scheduleCancelled');
   });
 
   it('closes the delete and cancel-schedule confirmations when the modal is dismissed', async () => {

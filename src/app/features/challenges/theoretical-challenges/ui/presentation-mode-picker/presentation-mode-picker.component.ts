@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
 import { PresentationMode } from '../../data-access/content-catalog.models';
 import { DEFAULT_WORLD, RoadmapWorld } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
+import { StudentPet } from '../../data-access/student-pet';
 import { TPipe } from '../../../../../core/i18n';
 import { ArcadeWalkwayComponent } from '../arcade-walkway/arcade-walkway.component';
 
@@ -76,6 +77,7 @@ const MODE_OPTIONS: readonly ModeOption[] = [
                 <app-arcade-walkway
                   [questions]="sampleQuestions"
                   [world]="world()"
+                  [pet]="pet()"
                   [interactive]="false"
                 />
               } @else {
@@ -101,123 +103,7 @@ const MODE_OPTIONS: readonly ModeOption[] = [
       </div>
     </fieldset>
   `,
-  styles: [
-    `
-      .mode-picker {
-        display: grid;
-        gap: 0.5rem;
-        margin: 0;
-        padding: 0;
-        border: 0;
-      }
-
-      .visually-hidden {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-
-      .mode-options {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-        gap: 1.5rem;
-      }
-
-      .mode-option {
-        position: relative;
-        display: grid;
-        gap: 0.6rem;
-        padding: 1rem;
-        border: 2px solid var(--tpi-border);
-        border-radius: 0.5rem;
-        background: var(--tpi-surface);
-        cursor: pointer;
-      }
-
-      .mode-option.selected {
-        border-color: var(--tpi-primary);
-        box-shadow: 0 0 0 2px var(--tpi-primary);
-      }
-
-      /* A view the quiz cannot use: still shown, so the student sees why it is not offered. */
-      .mode-option.blocked {
-        cursor: not-allowed;
-        opacity: 0.7;
-      }
-
-      .mode-blocked {
-        color: var(--tpi-text);
-      }
-
-      .mode-option:has(input:focus-visible) {
-        outline: 3px solid var(--tpi-primary);
-        outline-offset: 2px;
-      }
-
-      /* The radio stays in the accessibility tree; the whole card is its label. */
-      .mode-option input {
-        position: absolute;
-        opacity: 0;
-        pointer-events: none;
-      }
-
-      /* 16:9 like the real screen: the preview grows with the card. */
-      .mini-screen {
-        aspect-ratio: 16 / 9;
-        overflow: hidden;
-        border-radius: 0.25rem;
-        background: var(--tpi-bg);
-      }
-
-      /* The real frame at half its size: a picture of the student's screen. */
-      .mini-screen > * {
-        width: 200%;
-        transform: scale(0.5);
-        transform-origin: top left;
-        pointer-events: none;
-      }
-
-      .classic-sample {
-        display: grid;
-        gap: 0.5rem;
-        padding: 0.75rem;
-      }
-
-      .sample-question {
-        display: grid;
-        gap: 0.4rem;
-        padding: 0.6rem;
-        background: var(--tpi-surface);
-        border: 1px solid var(--tpi-border);
-        border-radius: 0.375rem;
-      }
-
-      .sample-question p {
-        margin: 0;
-        font-size: 1.1rem;
-      }
-
-      .sample-choice {
-        padding: 0.35rem 0.6rem;
-        border: 1px solid var(--tpi-border);
-        border-radius: 0.375rem;
-        font-size: 1rem;
-      }
-
-      .mode-label {
-        font-size: 1.35rem;
-        font-weight: 600;
-      }
-
-      .mode-description {
-        font-size: 1rem;
-        color: var(--tpi-text-secondary);
-      }
-    `,
-  ],
+  styleUrls: ['./presentation-mode-picker.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PresentationModePickerComponent {
@@ -227,8 +113,11 @@ export class PresentationModePickerComponent {
   /** The roadmap world of the challenge: the arcade preview is drawn with its scene. */
   readonly world = input<RoadmapWorld>(DEFAULT_WORLD);
 
+  /** The same student pet that plays the attempt, including its chosen color. */
+  readonly pet = input<StudentPet | null>(null);
+
   /**
-   * Why the arcade cannot be chosen for this quiz (its questions are long or have code, D-D), or
+   * Why the arcade cannot be chosen for this quiz (the caller knows a reason), or
    * null when it can. The arcade card then stays visible, disabled, with this reason.
    */
   readonly blockedReason = input<string | null>(null);

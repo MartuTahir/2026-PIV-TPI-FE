@@ -237,6 +237,7 @@
         <generic-disclosure
           [title]="'graphEditor.tree.label' | t"
           [flush]="true"
+          density="compact"
           [(open)]="structureOpen"
         >
           <app-graph-structure-tree
@@ -258,6 +259,7 @@
             class="relation-visibility"
             [title]="'graphEditor.visibility.title' | t"
             [flush]="true"
+            density="compact"
             [(open)]="relationsOpen"
           >
             <div class="relation-visibility-body">
@@ -412,6 +414,7 @@
           [relations]="canvasRelations()"
           [regionLinks]="regionLinks()"
           [selectedId]="selectedRelationKey() || selectedUnitId() ? null : selectedId()"
+          [layoutSelectedId]="selectedId()"
           [selectedRelationKey]="selectedRelationKey()"
           [selectedUnitId]="selectedUnitId()"
           [connectMode]="mode() === 'connect'"
@@ -513,7 +516,6 @@
             [kind]="relation.kind"
             [text]="selectedRelationText()"
             [view]="edgeView()"
-            [inDraft]="requiresInDraft()"
             [label]="edgeLabel()"
             [visible]="edgeVisible()"
             [labelMax]="nameMax"
@@ -526,62 +528,91 @@
             (visibleChange)="edgeVisible.set($event)"
             (save)="saveRelation()"
             (remove)="requestRemoveRelation()"
-            (removeFromRule)="removeRequiresFromDraft()"
-            (undo)="undoRemoveRequires()"
             (editRule)="editRequiresRule()"
           />
         } @else if (selectedUnit(); as unit) {
-          <div class="panel-body">
-            <div class="view-head">
-              <button
-                type="button"
-                genericIconButton
-                size="sm"
-                [attr.aria-label]="'graphEditor.edge.back' | t"
-                (click)="onSelectUnit(unit.id)"
-              >
-                ←
-              </button>
-              <p class="kicker">{{ 'graphEditor.unit.kind' | t }}</p>
-            </div>
-            <h3 id="graph-panel-title" class="panel-title" tabindex="-1">
-              <span aria-hidden="true">{{ unit.icon }}</span>
-              {{ unit.name }}
-            </h3>
-            <p class="panel-meta">
-              {{ unit.biome || ('graphEditor.unit.noBiome' | t) }} ·
-              {{ 'graphEditor.unit.orderShort' | t: { n: unit.order } }} ·
-              {{ 'graphEditor.canvas.nodeCount' | t: { n: unit.nodeCount } }}
-            </p>
+          <div class="panel-body inspector-surface">
             <button
               type="button"
-              genericButton
-              variant="secondary"
+              genericIconButton
               size="sm"
-              [disabled]="!!pickOwner()"
-              (click)="startPickMode()"
+              [attr.aria-label]="'graphEditor.edge.back' | t"
+              (click)="onSelectUnit(unit.id)"
             >
-              {{ 'graphEditor.inspector.pick' | t }}
+              <generic-icon name="arrow-left" aria-hidden="true" />
             </button>
-            @if (pickOwner()) {
-              <p class="hint" role="status">{{ 'graphEditor.inspector.pickInstructions' | t }}</p>
-            }
+            <generic-card [topAccent]="selectedSectionAccent()">
+              <div class="inspector-hero">
+                <span class="inspector-biome" aria-hidden="true">{{ unit.icon }}</span>
+                <div id="graph-panel-title" tabindex="-1">
+                  <generic-title [level]="3" fontFamily="retro">{{ unit.name }}</generic-title>
+                </div>
+                <div class="inspector-chips">
+                  <generic-badge tone="primary">
+                    {{ 'graphEditor.inspector.section' | t }}
+                  </generic-badge>
+                  <generic-badge tone="neutral">
+                    {{ unit.biome || ('graphEditor.unit.noBiome' | t) }}
+                  </generic-badge>
+                  <generic-badge tone="neutral">
+                    {{ 'graphEditor.unit.orderShort' | t: { n: unit.order } }}
+                  </generic-badge>
+                  <generic-badge tone="neutral">
+                    {{ 'graphEditor.canvas.nodeCount' | t: { n: unit.nodeCount } }}
+                  </generic-badge>
+                </div>
+              </div>
+            </generic-card>
+            <div class="inspector-stats">
+              <generic-stat
+                icon="map"
+                [label]="'graphEditor.unit.nodes' | t"
+                [value]="unit.nodeCount"
+              />
+              <generic-stat
+                icon="numeric"
+                [label]="'graphEditor.unit.order' | t"
+                [value]="unit.order"
+              />
+              <generic-stat
+                icon="eye"
+                [label]="'graphEditor.inspector.visibility' | t"
+                [value]="
+                  (selectedSectionDetails()?.visible === false
+                    ? 'graphEditor.inspector.hidden'
+                    : 'graphEditor.inspector.visible'
+                  ) | t
+                "
+              />
+            </div>
             @for (
               list of [inspectorPrerequisites(), inspectorDependents()];
               track $index;
               let index = $index
             ) {
-              <section>
+              <section class="inspector-connections">
                 <h4>
+                  <span aria-hidden="true">{{ index === 0 ? '↑' : '↓' }}</span>
                   {{
                     (index === 0
-                      ? 'graphEditor.inspector.prerequisites'
-                      : 'graphEditor.inspector.dependents'
+                      ? 'graphEditor.connections.sectionNeeds'
+                      : 'graphEditor.connections.unlocks'
                     ) | t
                   }}
                 </h4>
-                @if (!list.length) {
-                  <p class="hint">{{ 'graphEditor.inspector.empty' | t }}</p>
+                @if (index === 0 && selectedSectionDetails()?.rule?.minXp !== undefined) {
+                  <p class="inspector-xp">
+                    {{
+                      'requirementsPicker.xpValue'
+                        | t: { xp: selectedSectionDetails()?.rule?.minXp ?? 0 }
+                    }}
+                  </p>
+                }
+                @if (
+                  !list.length &&
+                  !(index === 0 && selectedSectionDetails()?.rule?.minXp !== undefined)
+                ) {
+                  <p class="hint">{{ 'graphEditor.connections.empty' | t }}</p>
                 } @else {
                   <ul>
                     @for (
@@ -594,235 +625,31 @@
                         ':' +
                         connection.leafId
                     ) {
-                      <li>
-                        {{ connection.name }} ·
-                        {{
-                          ((index === 0 ? connection.leafKind : connection.ownerKind) === 'node'
-                            ? 'graphEditor.inspector.node'
-                            : 'graphEditor.inspector.section'
-                          ) | t
-                        }}
-                        <button
-                          type="button"
-                          genericButton
-                          variant="quiet"
-                          size="sm"
-                          [attr.aria-label]="
-                            'graphEditor.inspector.removeAria' | t: { name: connection.name }
-                          "
-                          (click)="pendingSectionRemoval.set(connection)"
-                        >
-                          {{ 'graphEditor.inspector.remove' | t }}
-                        </button>
-                      </li>
+                      <li>{{ connection.name }}</li>
                     }
                   </ul>
                 }
               </section>
             }
-            <generic-select
-              id="section-biome"
-              [ariaLabel]="'roadmapNodes.biome' | t"
-              [options]="sectionBiomeOptions()"
-              [value]="store.sectionById(unit.id)?.biome ?? 'Forest'"
-              [disabled]="sectionActionBusy()"
-              (valueChange)="changeSectionBiome($event)"
-            />
-            @if (sectionMenus().get(unit.id); as actions) {
-              <div class="section-actions">
-                @for (action of actions; track action.id) {
-                  <button
-                    type="button"
-                    genericButton
-                    variant="secondary"
-                    size="sm"
-                    [disabled]="sectionActionBusy()"
-                    (click)="sectionAction({ id: unit.id, action: action.id })"
-                  >
-                    {{ action.label }}
-                  </button>
-                }
-              </div>
-              @if (renamingSectionId() === unit.id) {
-                <generic-input
-                  id="section-rename"
-                  [label]="'graphEditor.sectionActions.rename' | t"
-                  [value]="sectionNameDraft()"
-                  (valueChange)="sectionNameDraft.set($event)"
-                />
-                <button
-                  type="button"
-                  genericButton
-                  variant="primary"
-                  size="sm"
-                  [disabled]="
-                    sectionActionBusy() ||
-                    sectionNameDraft().trim().length < 3 ||
-                    sectionNameDraft().trim().length > 80
-                  "
-                  (click)="saveSectionName()"
-                >
-                  {{ 'graphEditor.sectionActions.save' | t }}
-                </button>
-                <button
-                  type="button"
-                  genericButton
-                  variant="ghost"
-                  size="sm"
-                  (click)="renamingSectionId.set(null)"
-                >
-                  {{ 'graphEditor.inspector.cancel' | t }}
-                </button>
-              }
-            }
-            @if (!isOwnRoadmap()) {
-              <a
-                genericButton
-                variant="ghost"
-                size="sm"
-                [routerLink]="['/courses', courseCohortId(), 'general']"
-              >
-                {{ 'graphEditor.wizard.openGeneral' | t }}
-              </a>
-            }
-            @if (
-              !selectedSectionManaged() && selectedSectionDepth() > 0 && selectedSectionDepth() < 5
-            ) {
-              @if (zoneFormOpen()) {
-                <generic-input
-                  id="section-zone-name"
-                  [label]="'graphEditor.wizard.zoneName' | t"
-                  [hint]="'graphEditor.wizard.zoneNameHint' | t: { min: 3, max: 80 }"
-                  [value]="zoneName()"
-                  (valueChange)="zoneName.set($event)"
-                />
-                <button
-                  type="button"
-                  genericButton
-                  variant="primary"
-                  size="sm"
-                  [disabled]="
-                    zoneSaving() || zoneName().trim().length < 3 || zoneName().trim().length > 80
-                  "
-                  (click)="createZone()"
-                >
-                  {{ 'graphEditor.wizard.createZone' | t }}
-                </button>
-              } @else {
-                <button
-                  type="button"
-                  genericButton
-                  variant="secondary"
-                  size="sm"
-                  (click)="zoneFormOpen.set(true)"
-                >
-                  {{ 'graphEditor.wizard.newZone' | t }}
-                </button>
-              }
-            }
-            <button
-              type="button"
-              genericButton
-              variant="ghost"
-              size="sm"
-              class="rules-button"
-              (click)="openSectionRules(unit.id)"
-            >
-              {{ 'graphEditor.rule.configure' | t }}
-            </button>
+            <generic-callout tone="info" [live]="false">
+              {{ 'graphEditor.inspector.editHint' | t }}
+            </generic-callout>
           </div>
         } @else if (owner(); as current) {
-          <div class="section-actions">
-            @for (action of nodeMenus().get(current.id) ?? []; track action.id) {
-              <button
-                type="button"
-                genericButton
-                variant="secondary"
-                size="sm"
-                [disabled]="editingNodeSaving() || moveSectionBusy()"
-                (click)="nodeAction({ id: current.id, action: action.id })"
-              >
-                {{ action.label }}
-              </button>
-            }
-          </div>
-          <app-node-inspector
-            [name]="current.name"
-            [prerequisites]="inspectorPrerequisites()"
-            [dependents]="inspectorDependents()"
-            [pickMode]="!!pickOwner()"
-            (pickModeRequested)="startPickMode()"
-            (removeConnectionLeaf)="removeSavedConnection($event)"
-            [typeLabel]="typeLabel(current)"
-            [unitName]="current.unitName"
-            [unlockState]="unlockState()"
-            [tabs]="tabs()"
-            [tab]="tab()"
-            [dataName]="dataName()"
-            [nameError]="nameError()"
-            [nameMax]="nameMax"
-            [dataMandatory]="dataMandatory()"
-            [mandatoryEditable]="mandatoryEditable()"
-            [dataSaving]="dataSaving()"
-            [dataError]="dataError()"
-            [canMoveUp]="canMoveSelectedUp()"
-            [canMoveDown]="canMoveSelectedDown()"
-            (moveUp)="moveSelectedActivity(-1)"
-            (moveDown)="moveSelectedActivity(1)"
-            (connectRequested)="connectSelectedActivity()"
-            [moveSectionOptions]="moveSectionOptions()"
-            [moveSectionValue]="moveSectionTarget()"
-            [moveSectionBusy]="moveSectionBusy()"
-            [moveSectionReason]="moveSectionReason()"
-            [moveSectionBlocked]="!!moveSectionPreflight()"
-            (moveSectionValueChange)="setMoveSection($event)"
-            (moveSectionRequested)="moveSelectedToSection()"
-            [unlockOptions]="unlockOptions()"
-            [unlockChoice]="unlockChoice()"
-            [group]="activeGroupView()"
-            [invalidCount]="invalidLeafIds().length"
-            [groupOptions]="groupOptions()"
-            [matchOptions]="matchOptions()"
-            [invalidXpGroup]="invalidXpGroup()"
-            [requirementRows]="requirementRows()"
-            [visibleRequirementRows]="visibleRequirementRows()"
-            [hiddenRequirementCount]="hiddenRequirementCount()"
-            [showAllRequirements]="showAllRequirements()"
-            [unitRulesLink]="unitRulesLink()"
-            [unitRulesQuery]="unitRulesQuery()"
-            [pickerOpen]="pickerOpen()"
-            [pickerQuery]="pickerQuery()"
-            [unitOptions]="unitOptions()"
-            [unitFilter]="unitFilter()"
-            [pickerResults]="pickerResults()"
-            [pickerTotal]="pickerTotal()"
-            [footerStatus]="footerStatus()"
-            [footerDirty]="footerDirty()"
-            [footerBusy]="footerBusy()"
-            [footerBlocked]="footerBlocked()"
-            [dirtyNames]="dirtyNames()"
-            (tabChange)="setTab($event)"
-            (dataNameChange)="dataName.set($event)"
-            (dataMandatoryChange)="dataMandatory.set($event)"
-            (unlockChoiceChange)="setUnlockChoice($event)"
-            (activeGroupChange)="setActiveGroupValue($event)"
-            (matchChange)="setMatch($event)"
-            (xpChange)="setXp($event.groupId, $event.text)"
-            (removeLeaf)="removeLeaf($event)"
-            (removeGroup)="removeGroup($event)"
-            (openGroup)="setActiveGroup($event)"
-            (showAllRequirementsChange)="showAllRequirements.set($event)"
-            (pickerOpenChange)="setPickerOpen($event)"
-            (pickerQueryChange)="pickerQuery.set($event)"
-            (unitFilterChange)="setUnitFilter($event)"
-            (addRequirement)="addRequirement($event)"
-            (createGroup)="createGroup()"
-            (pickerDone)="closePicker()"
-            (save)="saveCurrent()"
-            (discard)="discardCurrent()"
-          >
-            @if (ownerRelationRows().length > 0) {
+          @if (inspectedActivity(); as activity) {
+            <app-node-inspector
+              (back)="selectedId.set(null)"
+              [name]="current.name"
+              [typeLabel]="typeLabel(current)"
+              [unitName]="current.unitName"
+              [activity]="activity"
+              [order]="inspectedOrder()"
+              [challengeName]="inspectedChallengeName()"
+              [prerequisites]="inspectorPrerequisites()"
+              [dependents]="inspectorDependents()"
+            >
               <app-node-connections
+                [minimumXp]="activity.rule?.minXp"
                 [incoming]="incomingRows()"
                 [outgoing]="outgoingRows()"
                 [open]="connectionsOpen()"
@@ -830,8 +657,8 @@
                 (openChange)="connectionsOpen.set($event)"
                 (openRelation)="selectRelation($event)"
               />
-            }
-          </app-node-inspector>
+            </app-node-inspector>
+          }
         } @else {
           <app-graph-overview-panel
             [kicker]="overviewKicker()"
@@ -944,7 +771,8 @@
     [initialAllowedRetries]="node.allowedRetries"
     [initialTimeLimitMinutes]="node.timeLimitMinutes ?? undefined"
     [initialItemEffects]="node.allowedItemEffects"
-    [initialUsesAi]="node.usesAi ?? false"
+    [initialUsesAi]="node.usesAi ?? null"
+    [initialAiRoles]="node.aiRoles"
     [itemOffers]="itemOffers()"
     [materials]="store.materialChoicesOf(owner()?.unitId ?? '')"
     [courseCohortId]="courseCohortId()"
@@ -971,6 +799,158 @@
   />
 }
 
+@if (pendingTurnOff(); as pending) {
+  <app-turn-off-confirm
+    [name]="pending.name"
+    [requirerNames]="pending.requirerNames"
+    (confirmed)="confirmTurnOff()"
+    (cancelled)="cancelTurnOff()"
+  />
+}
+
+<generic-modal
+  [open]="biomeDialogOpen()"
+  [dismissable]="!sectionActionBusy()"
+  [title]="'graphEditor.dialogs.biome' | t"
+  [closeLabel]="'common.actions.cancel' | t"
+  (openChange)="!$event && closeEditDialog('biome')"
+>
+  <generic-select
+    [ariaLabel]="'roadmapNodes.biome' | t"
+    [options]="sectionBiomeOptions()"
+    [value]="biomeDraft()"
+    [disabled]="sectionActionBusy()"
+    (valueChange)="biomeDraft.set($event)"
+  />
+  <div footer>
+    <generic-button
+      variant="ghost"
+      [disabled]="sectionActionBusy()"
+      (click)="closeEditDialog('biome')"
+    >
+      {{ 'common.actions.cancel' | t }}
+    </generic-button>
+    <generic-button
+      variant="primary"
+      [disabled]="
+        sectionActionBusy() ||
+        biomeDraft() === (store.sectionById(selectedUnitId() ?? '')?.biome ?? 'Forest')
+      "
+      (click)="changeSectionBiome(biomeDraft())"
+    >
+      {{ 'graphEditor.sectionActions.save' | t }}
+    </generic-button>
+  </div>
+</generic-modal>
+
+<generic-modal
+  [open]="!!renamingSectionId()"
+  [dismissable]="!sectionActionBusy()"
+  [title]="'graphEditor.dialogs.rename' | t"
+  [closeLabel]="'common.actions.cancel' | t"
+  (openChange)="!$event && closeEditDialog('rename')"
+>
+  <generic-input
+    [label]="'graphEditor.sectionActions.rename' | t"
+    [hint]="'graphEditor.wizard.zoneNameHint' | t: { min: 3, max: 80 }"
+    [value]="sectionNameDraft()"
+    (valueChange)="sectionNameDraft.set($event)"
+  />
+  <div footer>
+    <generic-button
+      variant="ghost"
+      [disabled]="sectionActionBusy()"
+      (click)="closeEditDialog('rename')"
+    >
+      {{ 'common.actions.cancel' | t }}
+    </generic-button>
+    <!-- ui-review: one primary per modal footer -->
+    <generic-button
+      variant="primary"
+      [disabled]="
+        sectionActionBusy() ||
+        sectionNameDraft().trim().length < 3 ||
+        sectionNameDraft().trim().length > 80
+      "
+      (click)="saveSectionName()"
+    >
+      {{ 'graphEditor.sectionActions.save' | t }}
+    </generic-button>
+  </div>
+</generic-modal>
+
+<generic-modal
+  [open]="zoneFormOpen()"
+  [dismissable]="!zoneSaving()"
+  [title]="'graphEditor.dialogs.newZone' | t"
+  [closeLabel]="'common.actions.cancel' | t"
+  (openChange)="!$event && closeEditDialog('zone')"
+>
+  <generic-input
+    [label]="'graphEditor.wizard.zoneName' | t"
+    [hint]="'graphEditor.wizard.zoneNameHint' | t: { min: 3, max: 80 }"
+    [value]="zoneName()"
+    (valueChange)="zoneName.set($event)"
+  />
+  <div footer>
+    <generic-button variant="ghost" [disabled]="zoneSaving()" (click)="closeEditDialog('zone')">
+      {{ 'common.actions.cancel' | t }}
+    </generic-button>
+    <generic-button
+      variant="primary"
+      [disabled]="
+        zoneSaving() ||
+        creationSaving() ||
+        !!pendingCreated() ||
+        selectedSectionManaged() ||
+        selectedSectionDepth() < 1 ||
+        selectedSectionDepth() >= 5 ||
+        zoneName().trim().length < 3 ||
+        zoneName().trim().length > 80
+      "
+      (click)="createZone()"
+    >
+      {{ 'graphEditor.wizard.createZone' | t }}
+    </generic-button>
+  </div>
+</generic-modal>
+
+<generic-modal
+  [open]="moveDialogOpen()"
+  [dismissable]="!moveSectionBusy()"
+  [title]="'graphEditor.dialogs.moveNode' | t"
+  [closeLabel]="'common.actions.cancel' | t"
+  (openChange)="!$event && closeEditDialog('move')"
+>
+  <generic-select
+    id="move-dialog-select"
+    [label]="'graphEditor.data.moveSection.label' | t"
+    [options]="moveSectionOptions()"
+    [value]="moveSectionTarget()"
+    [disabled]="moveSectionBusy()"
+    (valueChange)="setMoveSection($event)"
+  />
+  @if (moveSectionReason()) {
+    <p role="alert">{{ moveSectionReason() }}</p>
+  }
+  <div footer>
+    <generic-button
+      variant="ghost"
+      [disabled]="moveSectionBusy()"
+      (click)="closeEditDialog('move')"
+    >
+      {{ 'common.actions.cancel' | t }}
+    </generic-button>
+    <generic-button
+      variant="primary"
+      [disabled]="moveSectionBusy() || !!moveSectionPreflight()"
+      (click)="moveSelectedToSection()"
+    >
+      {{ 'graphEditor.data.moveSection.action' | t }}
+    </generic-button>
+  </div>
+</generic-modal>
+
 <generic-confirm-modal
   [destructive]="true"
   [open]="confirmRemoveRelation()"
@@ -992,17 +972,6 @@
   [cancelLabel]="'graphEditor.leave.stay' | t"
   (confirmed)="resolveLeave(true)"
   (cancelled)="resolveLeave(false)"
-/>
-
-<generic-confirm-modal
-  [destructive]="true"
-  [open]="!!pendingSectionRemoval()"
-  [title]="'graphEditor.inspector.remove' | t"
-  [message]="'graphEditor.inspector.confirm' | t: { name: pendingSectionRemoval()?.name ?? '' }"
-  [confirmLabel]="'graphEditor.inspector.remove' | t"
-  [cancelLabel]="'graphEditor.inspector.cancel' | t"
-  (confirmed)="confirmSectionRemoval()"
-  (cancelled)="pendingSectionRemoval.set(null)"
 />
 
 <generic-confirm-modal

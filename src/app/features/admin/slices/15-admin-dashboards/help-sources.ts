@@ -17,6 +17,10 @@ const USER_SERVICE =
 const DASHBOARD_PAGE =
   '2026-PIV-TPI-FE@develop:src/app/features/admin/slices/15-admin-dashboards/pages/admin-dashboards-page/admin-dashboards-page.component.html';
 
+/** Market contract behind the market figures (coins spent, orders, courses with sales). */
+const MARKET_SALES_SUMMARY =
+  'tpi-market@develop:src/main/java/ar/edu/utn/frc/tup/p4/dtos/sales/PlatformSalesSummaryDto.java';
+
 /** Approved by user in design alignment. */
 const OWNER = 'defined by Luciano Paz (Group 06, Architect), 2026-10-26';
 
@@ -31,5 +35,10 @@ export const ADMIN_DASHBOARDS_HELP_SOURCES: Readonly<
   coursesOverview: [`${DASHBOARD_PAGE} (L56-105)`, `${COURSE_CATALOG} (L1-60)`, OWNER],
   usersOverview: [`${DASHBOARD_PAGE} (L108-158)`, `${USER_SERVICE} (L1-80)`, OWNER],
   accountingOverview: [`${DASHBOARD_PAGE} (L161-190)`, `${DASHBOARD_SERVICE} (L80-120)`, OWNER],
-  marketOverview: [`${DASHBOARD_PAGE} (L192-240)`, `${DASHBOARD_SERVICE} (L140-180)`, OWNER],
+  marketOverview: [
+    `${DASHBOARD_PAGE} (L476-569)`,
+    `${DASHBOARD_SERVICE} (L52-102, L274-293)`,
+    `${MARKET_SALES_SUMMARY} (L53-93)`,
+    OWNER,
+  ],
 };

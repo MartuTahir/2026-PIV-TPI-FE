@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -65,20 +66,30 @@ const DESCRIPTION_MAX_LENGTH = 1000;
     GenericSwitch,
     GenericTabs,
     GenericTextarea,
+    NgTemplateOutlet,
     PrerequisitePickerComponent,
     TPipe,
   ],
   template: `
-    <generic-drawer
-      [closeLabel]="'common.actions.close' | t"
-      [open]="true"
-      [title]="modalTitle()"
-      [subtitle]="modalSubtitle()"
-      size="lg"
-      [dismissable]="!submitting()"
-      (closed)="cancelled.emit()"
-    >
-      @if (showPrerequisites()) {
+    @if (presentation() === 'drawer') {
+      <generic-drawer
+        [closeLabel]="'common.actions.close' | t"
+        [open]="true"
+        [title]="modalTitle()"
+        [subtitle]="modalSubtitle()"
+        size="lg"
+        [dismissable]="!submitting()"
+        (closed)="cancelled.emit()"
+      >
+        <ng-container [ngTemplateOutlet]="formBody" />
+      </generic-drawer>
+    } @else {
+      <ng-container [ngTemplateOutlet]="formBody" />
+    }
+
+    <ng-template #formBody>
+      <!-- On a page the steps are drawn beside its title, so the tabs only live in the drawer. -->
+      @if (showPrerequisites() && presentation() === 'drawer') {
         <generic-tabs idPrefix="section-form" [tabs]="tabs()" [(activeId)]="activeTab" />
       }
 
@@ -134,22 +145,24 @@ const DESCRIPTION_MAX_LENGTH = 1000;
             [(checked)]="isVisible"
           />
 
-          <div class="actions">
-            <generic-button
-              type="button"
-              variant="ghost"
-              [disabled]="submitting()"
-              (click)="cancelled.emit()"
-            >
-              {{ 'courses.common.cancel' | t }}
-            </generic-button>
-            <generic-button type="submit" variant="primary" [disabled]="submitting()">
-              {{ submitLabel() }}
-            </generic-button>
-          </div>
+          @if (presentation() === 'drawer') {
+            <div class="actions">
+              <generic-button
+                type="button"
+                variant="ghost"
+                [disabled]="submitting()"
+                (click)="cancelled.emit()"
+              >
+                {{ 'courses.common.cancel' | t }}
+              </generic-button>
+              <generic-button type="submit" variant="primary" [disabled]="submitting()">
+                {{ submitLabel() }}
+              </generic-button>
+            </div>
+          }
         }
       </form>
-    </generic-drawer>
+    </ng-template>
   `,
   styles: `
     /*
@@ -186,6 +199,11 @@ const DESCRIPTION_MAX_LENGTH = 1000;
 })
 export class SectionFormModalComponent {
   readonly mode = input<SectionFormMode>('create');
+  /**
+   * `drawer` is the side sheet with its own tabs and buttons; `inline` leaves the form inside a
+   * page that draws the steps and the buttons itself and drives it through `goToStep` / `submit`.
+   */
+  readonly presentation = input<'drawer' | 'inline'>('drawer');
   readonly entityKind = input<SectionEntityKind>('section');
   /** Existing section to prefill the form when editing. */
   readonly section = input<SectionResponse | null>(null);
@@ -307,8 +325,36 @@ export class SectionFormModalComponent {
     });
   });
 
-  submit(event: SubmitEvent): void {
-    event.preventDefault();
+  /** Position of the step on screen among the tabs. */
+  readonly stepIndex = computed(() => this.tabs().findIndex(tab => tab.id === this.activeTab()));
+  readonly isLastStep = computed(() => this.stepIndex() === this.tabs().length - 1);
+
+  /**
+   * Goes to a step of the form. Going forward asks for what the first step needs (the title), as
+   * the submit does: it shows what is missing and stays.
+   */
+  goToStep(id: string): void {
+    const target = this.tabs().findIndex(tab => tab.id === id);
+    if (target < 0) return;
+    if (target > this.stepIndex()) {
+      this.hasSubmitted.set(true);
+      if (this.titleError() || this.descriptionError()) return;
+    }
+    this.activeTab.set(id as SectionFormTab);
+  }
+
+  next(): void {
+    const next = this.tabs()[this.stepIndex() + 1];
+    if (next) this.goToStep(next.id);
+  }
+
+  previous(): void {
+    const previous = this.tabs()[this.stepIndex() - 1];
+    if (previous) this.goToStep(previous.id);
+  }
+
+  submit(event?: Event): void {
+    event?.preventDefault();
     this.hasSubmitted.set(true);
     if (this.titleError() || this.descriptionError()) return;
 

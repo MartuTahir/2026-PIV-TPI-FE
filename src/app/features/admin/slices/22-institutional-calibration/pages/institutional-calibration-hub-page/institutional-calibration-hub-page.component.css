@@ -1,0 +1,26 @@
+/* The page heading of the backoffice is an h1 and the options title an h2, with the sizes the
+   teacher's hub gives its h2 and h3. */
+h1,
+.options-title {
+  margin: 0;
+}
+
+h1 {
+  font-size: var(--fs-h3);
+}
+
+.options-title {
+  font-size: var(--fs-body);
+}
+
+/* No save bar here, so no room is kept for it. */
+.page {
+  padding-bottom: 0;
+}
+
+.page-links {
+  margin-top: var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}

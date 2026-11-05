@@ -1,4 +1,5 @@
 import { forkJoin, map, of, switchMap, throwError, type Observable } from 'rxjs';
+import { isHiddenFromStudent } from '../../domain/node-visibility';
 
 import { RoadmapDataPort } from './roadmap-data.port';
 import {
@@ -178,7 +179,8 @@ export function unitNodeEntriesOf(
     .filter(isEditableActivity)
     .filter(activity => {
       const nodeProgress = progressById.get(activity.id);
-      return !nodeProgress?.hidden;
+      // Hidden by a restriction, switched off by the teacher or with its challenge archived
+      return !nodeProgress?.hidden && !isHiddenFromStudent(activity);
     })
     .map((activity): UnitNodeEntry => {
       const nodeProgress = progressById.get(activity.id);

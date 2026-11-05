@@ -32,7 +32,8 @@ export class CourseRoadmapsService {
 
   /**
    * Live roadmaps of the course, the primary first. Skips the call while the id is empty.
-   * `quiet` skips the global toast, for a screen that shows the failure itself.
+   * @param options.quiet the caller renders the failure and the missing roadmap itself, so the
+   *   global toast would only repeat it; screens without their own error state keep the toast.
    */
   listResource(
     courseId: () => string,
@@ -121,14 +122,21 @@ export class CourseRoadmapsService {
 
   /** Archives it (soft delete with its units and nodes, no undo; the progress is kept). */
   archive(roadmapId: string): Observable<void> {
-    return this.http
-      .post<void>(`${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/archive`, {})
-      .pipe(
-        map(() => undefined),
-        catchError((error: unknown) =>
-          throwError(() => toRoadmapApiError('archiveRoadmap', error)),
-        ),
-      );
+    return (
+      this.http
+        // Like every mutation here, the roadmaps tab explains a failed archive itself.
+        .post<void>(
+          `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/archive`,
+          {},
+          { context: skipErrorToast() },
+        )
+        .pipe(
+          map(() => undefined),
+          catchError((error: unknown) =>
+            throwError(() => toRoadmapApiError('archiveRoadmap', error)),
+          ),
+        )
+    );
   }
 
   /**

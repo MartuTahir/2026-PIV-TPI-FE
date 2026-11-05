@@ -27,9 +27,11 @@
         </div>
       }
       @default {
-        <generic-callout tone="warning" [live]="false">
-          {{ 'autoGrading.testTree.manualNotice' | t }}
-        </generic-callout>
+        @if (showManualNotice()) {
+          <generic-callout tone="warning" [live]="false">
+            {{ 'autoGrading.testTree.manualNotice' | t }}
+          </generic-callout>
+        }
         <div class="field-with-help">
           <generic-input
             [label]="'autoGrading.testTree.classLabel' | t"

@@ -1,9 +1,15 @@
-import { inject, Injectable, NgZone } from '@angular/core';
+import { inject, Injectable, NgZone, signal } from '@angular/core';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+import { releaseRenderer } from '../../../core/three/release-renderer';
+
 import { AvatarAnimationsService } from './avatar-animations.service';
 import { AvatarModularService, type AvatarBuild } from './avatar-modular.service';
 import { sanitizeModularConfig, type AvatarModularConfig } from './avatar-config';
+import { loadAvatarDance } from './avatar-dance-loader';
+import { AvatarDancePlayback } from './avatar-dance-playback';
+import type { AvatarDanceId } from './avatar-dances';
 import { createCloudSky, type CloudSkyInstance } from './cloud-sky';
 import { createRopeTubeMesh, createRopeCollarMesh } from './rope-material';
 import { LoggerService } from '../../../core/logger/logger.service';
@@ -43,7 +49,7 @@ const blendHexColor = (from: number, to: number, progress: number): number => {
 };
 
 /** Avatar editor section receiving camera focus: head, body, back, hands, pet, or full view. */
-export type HudCategory = 'head' | 'body' | 'back' | 'hands' | 'pet' | 'general';
+export type HudCategory = 'head' | 'body' | 'back' | 'hands' | 'pet' | 'dances' | 'general';
 
 /* ui-review: 3D scene atmosphere, lighting, and material colors (domain 3D data, not UI theme tokens) */
 const ATMOSPHERE_3D = {
@@ -116,6 +122,10 @@ const ATMOSPHERE_3D = {
   providedIn: 'root',
 })
 export class Harbor3dService {
+  readonly danceState = signal<'idle' | 'loading' | 'playing' | 'error'>('idle');
+  readonly danceReducedMotion = signal(false);
+  private playerDance: AvatarDancePlayback | null = null;
+  private danceRequest = 0;
   private canvas!: HTMLCanvasElement;
   private renderer!: THREE.WebGLRenderer;
   private scene!: THREE.Scene;
@@ -227,6 +237,7 @@ export class Harbor3dService {
     this.clock.start();
     try {
       this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      this.danceReducedMotion.set(this.reducedMotion);
     } catch {
       this.reducedMotion = false;
     }
@@ -436,6 +447,7 @@ export class Harbor3dService {
   }
 
   endAvatarEditor(): void {
+    this.stopAvatarDance();
     this.isEditMode = false;
     if (this.canvas) this.canvas.style.cursor = 'default';
     this.updateCameraProjection();
@@ -443,14 +455,17 @@ export class Harbor3dService {
   }
 
   focusCamera(category: HudCategory): void {
+    if (category !== 'dances') this.stopAvatarDance();
     if (category === 'head') {
       this.targetCamPos.set(-3.75, 2.05, 5.45);
       this.targetCamLook.set(-0.95, 1.45, 1.4);
       this.targetCamFov = 42;
-    } else if (category === 'body') {
+    } else if (category === 'body' || category === 'dances') {
       this.targetCamPos.set(-4.35, 1.95, 6.2);
       this.targetCamLook.set(-0.95, 1.15, 1.4);
       this.targetCamFov = 44;
+      if (category === 'dances' && this.playerMesh)
+        this.playerMesh.rotation.y = this.basePlayerRotY;
     } else if (category === 'back') {
       this.targetCamPos.set(-4.35, 1.95, 6.2);
       this.targetCamLook.set(-0.95, 1.15, 1.4);
@@ -480,6 +495,32 @@ export class Harbor3dService {
     if (this.playerMesh) {
       this.playerMesh.rotation.y += delta;
     }
+  }
+
+  async previewDance(id: AvatarDanceId): Promise<void> {
+    if (!this.running || !this.playerMixer || !this.playerDance) return;
+    const reduced =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.danceReducedMotion.set(reduced);
+    if (reduced) return;
+    const request = ++this.danceRequest;
+    const player = this.playerDance;
+    this.danceState.set('loading');
+    try {
+      const clip = await loadAvatarDance(id);
+      if (request !== this.danceRequest || !this.running || player !== this.playerDance) return;
+      this.focusCamera('dances');
+      player.play(clip);
+      this.danceState.set('playing');
+    } catch {
+      if (request === this.danceRequest && this.running) this.danceState.set('error');
+    }
+  }
+
+  stopAvatarDance(): void {
+    this.danceRequest++;
+    this.playerDance?.stop();
+    this.danceState.set('idle');
   }
 
   resetPlayerRotation(): void {
@@ -541,6 +582,8 @@ export class Harbor3dService {
         this.scene.remove(this.groundPet);
         this.groundPet = null;
       }
+      this.stopAvatarDance();
+      this.playerDance = null;
       if (this.playerMixer) {
         this.playerMixer.stopAllAction();
         this.playerMixer = null;
@@ -578,6 +621,10 @@ export class Harbor3dService {
       this.playerMixer = new THREE.AnimationMixer(animTarget);
       const idle = THREE.AnimationClip.findByName(generalAnims, 'Idle_A') ?? generalAnims[0];
       if (idle) this.playerMixer.clipAction(idle).play();
+      this.playerDance = new AvatarDancePlayback(
+        this.playerMixer,
+        idle ? this.playerMixer.clipAction(idle) : null,
+      );
     } catch (err) {
       this.logger.warn('[Harbor3D] Live avatar update failed', err);
     }
@@ -1157,6 +1204,10 @@ export class Harbor3dService {
       this.playerMixer = new THREE.AnimationMixer(animTarget);
       const idle = THREE.AnimationClip.findByName(generalAnims, 'Idle_A') ?? generalAnims[0];
       if (idle) this.playerMixer.clipAction(idle).play();
+      this.playerDance = new AvatarDancePlayback(
+        this.playerMixer,
+        idle ? this.playerMixer.clipAction(idle) : null,
+      );
     } catch (err) {
       this.logger.warn('[Harbor3D] Player fallback', err);
     }
@@ -1569,7 +1620,10 @@ export class Harbor3dService {
     }
 
     // Rig and cosmetics animation
-    if (this.playerMixer) this.playerMixer.update(dt);
+    if (this.playerDance) {
+      this.playerDance.update(dt, !this.reducedMotion);
+      if (!this.playerDance.playing && this.danceState() === 'playing') this.danceState.set('idle');
+    } else if (this.playerMixer) this.playerMixer.update(dt);
     if (this.customAvatarBuild?.tick) this.customAvatarBuild.tick(time, dt);
 
     // Wildlife
@@ -1580,6 +1634,8 @@ export class Harbor3dService {
   };
 
   destroy(): void {
+    this.stopAvatarDance();
+    this.playerDance = null;
     this.running = false;
     if (this.animId) cancelAnimationFrame(this.animId);
 
@@ -1628,6 +1684,6 @@ export class Harbor3dService {
       }
     });
 
-    this.renderer?.dispose();
+    releaseRenderer(this.renderer);
   }
 }

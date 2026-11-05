@@ -1,245 +1,327 @@
-<div class="rk-detail">
-  <header class="rk-detail-head">
-    <span class="rk-detail-avatar">
-      <!-- Profile photo (Users); anonymous rows have none, so the kit shows initials. -->
-      <generic-avatar size="xl" [src]="row().photoUrl ?? undefined" [name]="displayName()" />
-    </span>
-    <div class="rk-detail-who">
-      @if (identified(); as f) {
-        <generic-title class="rk-detail-name" [level]="3">
-          {{ f.name }} {{ f.lastName }}
-        </generic-title>
-        @if (f.fileNumber) {
-          <p class="rk-detail-file">
-            {{ 'ranking.detail.fileNumber' | t: { n: f.fileNumber } }}
-          </p>
-        }
-      } @else {
-        <generic-title class="rk-detail-name" [level]="3">{{ anon().pseudonym }}</generic-title>
-      }
-      <p class="rk-detail-position">
-        {{ 'ranking.detail.position' | t }}
-        <strong class="tabular">{{ pad(row().position) }}</strong>
-        / {{ total() }}
-      </p>
-    </div>
-  </header>
-
-  <div class="rk-detail-grid">
-    @if (order() === 'SCORE') {
-      <generic-stat
-        [label]="'ranking.detail.avgScore' | t"
-        [value]="scoreValue()"
-        [bar]="scoreBar()"
-        [hint]="scoreHint()"
-      />
-    } @else {
-      <!-- Level and XP share one card: the level is the heading of the XP bar. -->
-      <generic-stat
-        [label]="'ranking.detail.levelXp' | t: { level: level() }"
-        [value]="row().xpTotal"
-        [bar]="xpPct()"
-        [hint]="'ranking.detail.xpHint' | t: { pct: xpPct() }"
-      />
-    }
-    <!-- The earned badges are listed below, with their total; the count stays only where that list is not shown. -->
-    @if (!showsBadgeList()) {
-      <generic-stat [label]="'ranking.detail.badges' | t" [value]="row().badges" />
-    }
-    <!-- Coins in gold with the coin of the kit, a stat like its neighbours; a dash when unknown. -->
-    <generic-stat
-      class="rk-detail-coins"
-      [label]="'ranking.detail.coins' | t"
-      [value]="coins() ?? '—'"
-      [tone]="coins() !== null ? 'gold' : 'neutral'"
-      itemKind="coin"
-    />
-    <generic-stat [label]="'ranking.detail.nextPosition' | t" [value]="gapText()" />
-    <!-- Lives with the hearts of the world and the inventory; the number while the maximum of the
-         course is unknown, a dash while the lives themselves are. -->
-    <div class="rk-detail-lives">
-      <span class="rk-detail-lives-label">{{ 'ranking.detail.lives' | t }}</span>
-      @if (livesKnown(); as known) {
-        <span class="rk-detail-hearts">
-          <generic-progress
-            [hearts]="true"
-            [value]="known.lives"
-            [max]="known.max"
-            size="sm"
-            [label]="'ranking.detail.livesOf' | t: { lives: known.lives, max: known.max }"
-          />
-          <strong class="rk-detail-lives-value">{{ known.lives }}/{{ known.max }}</strong>
-        </span>
-      } @else if (row().lives !== null && row().lives !== undefined) {
-        <strong class="rk-detail-lives-value">{{ row().lives }}</strong>
-      } @else {
-        <strong class="rk-detail-lives-value">—</strong>
-      }
-    </div>
-    <!-- The streak is private to the student (HU-73): only their own row shows it, never staff
-         nor another student's row. -->
-    @if (isMe()) {
-      <div class="rk-detail-streak">
-        <span class="rk-detail-streak-label">{{ 'ranking.detail.streak' | t }}</span>
-        <!-- The streak is not a number when it is unknown: while it loads, or when the request
-             fails, say so instead of announcing a false "no streak". -->
-        @if (streak()?.data; as data) {
-          <app-streak [current]="data.current" [max]="data.max" />
-        } @else if (streak()?.loading) {
-          <span class="rk-detail-streak-state">{{ 'ranking.detail.streakLoading' | t }}</span>
-        } @else {
-          <span class="rk-detail-streak-state">{{ 'ranking.detail.streakUnavailable' | t }}</span>
-        }
+@if (cinematic()) {
+  <article class="champion-sheet" tabindex="-1" [attr.aria-label]="displayName()">
+    <header class="champion-identity">
+      <span class="champion-rank" aria-hidden="true">{{ row().position }}</span>
+      <div>
+        <p class="champion-eyebrow">
+          {{ 'ranking.detail.position' | t }} {{ row().position }} / {{ total() }}
+        </p>
+        <generic-title [level]="2">{{ displayName() }}</generic-title>
       </div>
-    }
-  </div>
-
-  @if (identified(); as f) {
-    <!-- Course closing — only with an identified row (the student's own row or staff role) -->
-    <section class="rk-detail-closing" aria-labelledby="rk-detail-closing-title">
-      <!-- The state goes next to the title: a single badge does not need a row of its own. -->
-      <div class="rk-detail-closing-head">
-        <generic-title id="rk-detail-closing-title" [level]="3">
-          {{ 'ranking.detail.closing' | t }}
-        </generic-title>
-        @if (!zonesActive()) {
-          <generic-badge tone="neutral">{{ 'ranking.detail.noZones' | t }}</generic-badge>
-        } @else if (candidate()) {
-          <generic-badge tone="success">{{ 'ranking.detail.candidate' | t }}</generic-badge>
-        } @else if (isAtRisk()) {
-          <generic-badge tone="danger">{{ 'ranking.detail.risk' | t }}</generic-badge>
-        } @else {
-          <generic-badge tone="neutral">{{ 'ranking.detail.regular' | t }}</generic-badge>
-        }
+    </header>
+    <div class="champion-score">
+      <strong>{{ order() === 'SCORE' ? scoreValue() : row().xpTotal }}</strong>
+      <span>
+        {{ (order() === 'SCORE' ? 'ranking.page.col.score' : 'ranking.page.col.xp') | t }}
+      </span>
+      <span class="champion-level">
+        <small>{{ 'ranking.page.col.level' | t }}</small>
+        <strong>{{ level() }}</strong>
+      </span>
+    </div>
+    <section class="champion-achievements" aria-labelledby="champion-badges-title">
+      <div class="champion-section-head">
+        <h3 id="champion-badges-title">{{ 'ranking.detail.badges' | t }}</h3>
+        <strong class="champion-count">{{ row().badges }}</strong>
       </div>
-
-      <!-- What is missing for the promotion, condition by condition (RF-RNK-05). -->
-      @if (checklist(); as c) {
-        <h4 id="rk-detail-checklist-title" class="rk-detail-label">
-          {{ 'ranking.detail.checklist.title' | t }}
-        </h4>
-        <ul class="rk-detail-checklist" aria-labelledby="rk-detail-checklist-title">
-          <li>
-            <span class="rk-detail-check-text">
-              {{ 'ranking.detail.checklist.zone' | t }}
-              @if (c.zone === 'unknown') {
-                <small>{{ 'ranking.detail.checklist.zoneOff' | t }}</small>
-              }
-            </span>
-            <generic-badge size="sm" [tone]="toneOf(c.zone)">
-              {{ stateLabel(c.zone) }}
-            </generic-badge>
-          </li>
-          <li>
-            <span class="rk-detail-check-text">
-              {{ 'ranking.detail.checklist.lostLives' | t }}
-              @if (f.lostLives !== null) {
-                <small>
-                  {{ 'ranking.detail.checklist.lostLivesValue' | t: { n: f.lostLives } }}
-                </small>
-              }
-            </span>
-            <generic-badge size="sm" [tone]="toneOf(c.lostLives)">
-              {{ stateLabel(c.lostLives) }}
-            </generic-badge>
-          </li>
-          <li>
-            <span class="rk-detail-check-text">
-              {{ 'ranking.detail.checklist.mandatory' | t }}
-              <small>
-                @if (
-                  f.mandatoryTotal && f.mandatoryPassed !== null && f.mandatoryPassed !== undefined
-                ) {
-                  {{
-                    'ranking.detail.checklist.mandatoryCount'
-                      | t
-                        : {
-                            passed: f.mandatoryPassed,
-                            total: f.mandatoryTotal,
-                            pct: f.mandatoryPassedPct,
-                          }
-                  }}
-                } @else {
-                  {{ 'ranking.detail.checklist.mandatoryValue' | t: { pct: f.mandatoryPassedPct } }}
-                }
-              </small>
-            </span>
-            <generic-badge size="sm" [tone]="toneOf(c.mandatory)">
-              {{ stateLabel(c.mandatory) }}
-            </generic-badge>
-          </li>
-        </ul>
-      }
-
-      <!-- Badges (HU-22): the kit showcase in read-only mode, with translated chips. Own row, or
-           any row for staff (the backend lets the course professor read every student). -->
-      @if (canSeeBadges()) {
-        @if (noCourse()) {
-          <section class="rk-detail-badges" aria-labelledby="rk-badges-no-course">
-            <span id="rk-badges-no-course" class="rk-detail-label">
-              {{ 'badges.mine.openFromCourse' | t }}
-            </span>
-          </section>
+      @if (canSeeBadges() && !noCourse()) {
+        @if (badgesLoading()) {
+          <p role="status">{{ 'ranking.detail.loadingBadges' | t }}</p>
         } @else if (hasBadgesError()) {
-          <section class="rk-detail-badges" aria-labelledby="rk-badges-earned">
-            <span id="rk-badges-earned" class="rk-detail-label">
-              {{ 'badges.mine.earned' | t }}
-            </span>
-            <generic-empty-state
-              [title]="'badges.mine.errorTitle' | t"
-              [description]="'badges.mine.errorDescription' | t"
-            >
-              <generic-button action variant="secondary" size="sm" (click)="retryBadges()">
-                {{ 'badges.mine.retry' | t }}
-              </generic-button>
-            </generic-empty-state>
-          </section>
-        } @else {
-          <section class="rk-detail-badges" aria-labelledby="rk-badges-earned">
-            <span id="rk-badges-earned" class="rk-detail-label">
-              {{ 'badges.mine.earned' | t }}
-              @if (earnedShowcase().length > 0) {
-                ({{ earnedShowcase().length }})
-              }
-            </span>
-            @if (earnedShowcase().length > 0) {
-              <generic-badge-showcase
-                [badges]="earnedShowcase()"
-                [interactive]="false"
-                [earnedLabel]="'ranking.detail.earned' | t"
-                [lockedLabel]="'ranking.detail.locked' | t"
-                [badgeLabel]="'ranking.detail.badge' | t"
-              />
-            } @else {
-              <generic-empty-state
-                [title]="'badges.mine.emptyTitle' | t"
-                [description]="'badges.mine.emptyDescription' | t"
-              />
-            }
-          </section>
-
-          @if (pendingShowcase().length > 0) {
-            <section class="rk-detail-badges" aria-labelledby="rk-badges-pending">
-              <span id="rk-badges-pending" class="rk-detail-label">
-                {{ 'badges.mine.pending' | t }}
-              </span>
-              <generic-badge-showcase
-                [badges]="pendingShowcase()"
-                [interactive]="false"
-                [earnedLabel]="'ranking.detail.earned' | t"
-                [lockedLabel]="'ranking.detail.locked' | t"
-                [badgeLabel]="'ranking.detail.badge' | t"
-              />
-            </section>
+          <generic-empty-state [title]="'badges.mine.errorTitle' | t">
+            <generic-button action variant="secondary" size="sm" (click)="retryBadges()">
+              {{ 'badges.mine.retry' | t }}
+            </generic-button>
+          </generic-empty-state>
+        } @else if (earnedShowcase().length) {
+          <generic-badge-showcase
+            [badges]="earnedShowcase()"
+            [interactive]="true"
+            (badgeClick)="selectedBadgeId.set($event.id)"
+            [earnedLabel]="'ranking.detail.earned' | t"
+            [lockedLabel]="'ranking.detail.locked' | t"
+            [badgeLabel]="'ranking.detail.badge' | t"
+          />
+          @if (selectedBadge(); as badge) {
+            <div class="champion-badge-description" role="status">
+              <strong>{{ badge.label }}</strong>
+              <p>{{ badge.description }}</p>
+            </div>
           }
+        } @else {
+          <p>{{ 'badges.mine.emptyTitle' | t }}</p>
         }
       } @else {
-        <section class="rk-detail-badges" aria-labelledby="rk-badges-other">
-          <span id="rk-badges-other" class="rk-detail-label">
-            {{ 'badges.mine.otherStudentsUnavailable' | t }}
-          </span>
-        </section>
+        <p class="champion-private">
+          {{ 'ranking.detail.publicBadgeCount' | t }}
+        </p>
       }
     </section>
-  }
-</div>
+    @if (coins() !== null || (row().lives !== null && row().lives !== undefined)) {
+      <dl class="champion-resources">
+        @if (row().lives !== null && row().lives !== undefined) {
+          <div>
+            <dt>{{ 'ranking.detail.lives' | t }}</dt>
+            <dd>{{ row().lives }}</dd>
+          </div>
+        }
+        @if (coins() !== null) {
+          <div>
+            <dt>{{ 'ranking.detail.coins' | t }}</dt>
+            <dd>{{ coins() }}</dd>
+          </div>
+        }
+      </dl>
+    }
+  </article>
+} @else {
+  <div class="rk-detail">
+    <header class="rk-detail-head">
+      <span class="rk-detail-avatar">
+        <!-- Profile photo (Users); anonymous rows have none, so the kit shows initials. -->
+        <generic-avatar size="xl" [src]="row().photoUrl ?? undefined" [name]="displayName()" />
+      </span>
+      <div class="rk-detail-who">
+        @if (identified(); as f) {
+          <generic-title class="rk-detail-name" [level]="3">
+            {{ f.name }} {{ f.lastName }}
+          </generic-title>
+          @if (f.fileNumber) {
+            <p class="rk-detail-file">
+              {{ 'ranking.detail.fileNumber' | t: { n: f.fileNumber } }}
+            </p>
+          }
+        } @else {
+          <generic-title class="rk-detail-name" [level]="3">{{ anon().pseudonym }}</generic-title>
+        }
+        <p class="rk-detail-position">
+          {{ 'ranking.detail.position' | t }}
+          <strong class="tabular">{{ pad(row().position) }}</strong>
+          / {{ total() }}
+        </p>
+      </div>
+    </header>
+
+    <div class="rk-detail-grid">
+      @if (order() === 'SCORE') {
+        <generic-stat
+          [label]="'ranking.detail.avgScore' | t"
+          [value]="scoreValue()"
+          [bar]="scoreBar()"
+          [hint]="scoreHint()"
+        />
+      } @else {
+        <!-- Level and XP share one card: the level is the heading of the XP bar. -->
+        <generic-stat
+          [label]="'ranking.detail.levelXp' | t: { level: level() }"
+          [value]="row().xpTotal"
+          [bar]="xpPct()"
+          [hint]="'ranking.detail.xpHint' | t: { pct: xpPct() }"
+        />
+      }
+      <!-- The earned badges are listed below, with their total; the count stays only where that list is not shown. -->
+      @if (!showsBadgeList()) {
+        <generic-stat [label]="'ranking.detail.badges' | t" [value]="row().badges" />
+      }
+      <!-- Coins in gold with the coin of the kit, a stat like its neighbours; a dash when unknown. -->
+      <generic-stat
+        class="rk-detail-coins"
+        [label]="'ranking.detail.coins' | t"
+        [value]="coins() ?? '—'"
+        [tone]="coins() !== null ? 'gold' : 'neutral'"
+        itemKind="coin"
+      />
+      <generic-stat [label]="'ranking.detail.nextPosition' | t" [value]="gapText()" />
+      <!-- Lives with the hearts of the world and the inventory; the number while the maximum of the
+         course is unknown, a dash while the lives themselves are. -->
+      <div class="rk-detail-lives">
+        <span class="rk-detail-lives-label">{{ 'ranking.detail.lives' | t }}</span>
+        @if (livesKnown(); as known) {
+          <span class="rk-detail-hearts">
+            <generic-progress
+              [hearts]="true"
+              [value]="known.lives"
+              [max]="known.max"
+              size="sm"
+              [label]="'ranking.detail.livesOf' | t: { lives: known.lives, max: known.max }"
+            />
+            <strong class="rk-detail-lives-value">{{ known.lives }}/{{ known.max }}</strong>
+          </span>
+        } @else if (row().lives !== null && row().lives !== undefined) {
+          <strong class="rk-detail-lives-value">{{ row().lives }}</strong>
+        } @else {
+          <strong class="rk-detail-lives-value">—</strong>
+        }
+      </div>
+      <!-- The streak is private to the student (HU-73): only their own row shows it, never staff
+         nor another student's row. -->
+      @if (isMe()) {
+        <div class="rk-detail-streak">
+          <span class="rk-detail-streak-label">{{ 'ranking.detail.streak' | t }}</span>
+          <!-- The streak is not a number when it is unknown: while it loads, or when the request
+             fails, say so instead of announcing a false "no streak". -->
+          @if (streak()?.data; as data) {
+            <app-streak [current]="data.current" [max]="data.max" />
+          } @else if (streak()?.loading) {
+            <span class="rk-detail-streak-state">{{ 'ranking.detail.streakLoading' | t }}</span>
+          } @else {
+            <span class="rk-detail-streak-state">{{ 'ranking.detail.streakUnavailable' | t }}</span>
+          }
+        </div>
+      }
+    </div>
+
+    @if (identified(); as f) {
+      <!-- Course closing — only with an identified row (the student's own row or staff role) -->
+      <section class="rk-detail-closing" aria-labelledby="rk-detail-closing-title">
+        <!-- The state goes next to the title: a single badge does not need a row of its own. -->
+        <div class="rk-detail-closing-head">
+          <generic-title id="rk-detail-closing-title" [level]="3">
+            {{ 'ranking.detail.closing' | t }}
+          </generic-title>
+          @if (!zonesActive()) {
+            <generic-badge tone="neutral">{{ 'ranking.detail.noZones' | t }}</generic-badge>
+          } @else if (candidate()) {
+            <generic-badge tone="success">{{ 'ranking.detail.candidate' | t }}</generic-badge>
+          } @else if (isAtRisk()) {
+            <generic-badge tone="danger">{{ 'ranking.detail.risk' | t }}</generic-badge>
+          } @else {
+            <generic-badge tone="neutral">{{ 'ranking.detail.regular' | t }}</generic-badge>
+          }
+        </div>
+
+        <!-- What is missing for the promotion, condition by condition (RF-RNK-05). -->
+        @if (checklist(); as c) {
+          <h4 id="rk-detail-checklist-title" class="rk-detail-label">
+            {{ 'ranking.detail.checklist.title' | t }}
+          </h4>
+          <ul class="rk-detail-checklist" aria-labelledby="rk-detail-checklist-title">
+            <li>
+              <span class="rk-detail-check-text">
+                {{ 'ranking.detail.checklist.zone' | t }}
+                @if (c.zone === 'unknown') {
+                  <small>{{ 'ranking.detail.checklist.zoneOff' | t }}</small>
+                }
+              </span>
+              <generic-badge size="sm" [tone]="toneOf(c.zone)">
+                {{ stateLabel(c.zone) }}
+              </generic-badge>
+            </li>
+            <li>
+              <span class="rk-detail-check-text">
+                {{ 'ranking.detail.checklist.lostLives' | t }}
+                @if (f.lostLives !== null) {
+                  <small>
+                    {{ 'ranking.detail.checklist.lostLivesValue' | t: { n: f.lostLives } }}
+                  </small>
+                }
+              </span>
+              <generic-badge size="sm" [tone]="toneOf(c.lostLives)">
+                {{ stateLabel(c.lostLives) }}
+              </generic-badge>
+            </li>
+            <li>
+              <span class="rk-detail-check-text">
+                {{ 'ranking.detail.checklist.mandatory' | t }}
+                <small>
+                  @if (
+                    f.mandatoryTotal &&
+                    f.mandatoryPassed !== null &&
+                    f.mandatoryPassed !== undefined
+                  ) {
+                    {{
+                      'ranking.detail.checklist.mandatoryCount'
+                        | t
+                          : {
+                              passed: f.mandatoryPassed,
+                              total: f.mandatoryTotal,
+                              pct: f.mandatoryPassedPct,
+                            }
+                    }}
+                  } @else {
+                    {{
+                      'ranking.detail.checklist.mandatoryValue' | t: { pct: f.mandatoryPassedPct }
+                    }}
+                  }
+                </small>
+              </span>
+              <generic-badge size="sm" [tone]="toneOf(c.mandatory)">
+                {{ stateLabel(c.mandatory) }}
+              </generic-badge>
+            </li>
+          </ul>
+        }
+
+        <!-- Badges (HU-22): the kit showcase in read-only mode, with translated chips. Own row, or
+           any row for staff (the backend lets the course professor read every student). -->
+        @if (canSeeBadges()) {
+          @if (noCourse()) {
+            <section class="rk-detail-badges" aria-labelledby="rk-badges-no-course">
+              <span id="rk-badges-no-course" class="rk-detail-label">
+                {{ 'badges.mine.openFromCourse' | t }}
+              </span>
+            </section>
+          } @else if (hasBadgesError()) {
+            <section class="rk-detail-badges" aria-labelledby="rk-badges-earned">
+              <span id="rk-badges-earned" class="rk-detail-label">
+                {{ 'badges.mine.earned' | t }}
+              </span>
+              <generic-empty-state
+                [title]="'badges.mine.errorTitle' | t"
+                [description]="'badges.mine.errorDescription' | t"
+              >
+                <generic-button action variant="secondary" size="sm" (click)="retryBadges()">
+                  {{ 'badges.mine.retry' | t }}
+                </generic-button>
+              </generic-empty-state>
+            </section>
+          } @else {
+            <section class="rk-detail-badges" aria-labelledby="rk-badges-earned">
+              <span id="rk-badges-earned" class="rk-detail-label">
+                {{ 'badges.mine.earned' | t }}
+                @if (earnedShowcase().length > 0) {
+                  ({{ earnedShowcase().length }})
+                }
+              </span>
+              @if (earnedShowcase().length > 0) {
+                <generic-badge-showcase
+                  [badges]="earnedShowcase()"
+                  [interactive]="false"
+                  [earnedLabel]="'ranking.detail.earned' | t"
+                  [lockedLabel]="'ranking.detail.locked' | t"
+                  [badgeLabel]="'ranking.detail.badge' | t"
+                />
+              } @else {
+                <generic-empty-state
+                  [title]="'badges.mine.emptyTitle' | t"
+                  [description]="'badges.mine.emptyDescription' | t"
+                />
+              }
+            </section>
+
+            @if (pendingShowcase().length > 0) {
+              <section class="rk-detail-badges" aria-labelledby="rk-badges-pending">
+                <span id="rk-badges-pending" class="rk-detail-label">
+                  {{ 'badges.mine.pending' | t }}
+                </span>
+                <generic-badge-showcase
+                  [badges]="pendingShowcase()"
+                  [interactive]="false"
+                  [earnedLabel]="'ranking.detail.earned' | t"
+                  [lockedLabel]="'ranking.detail.locked' | t"
+                  [badgeLabel]="'ranking.detail.badge' | t"
+                />
+              </section>
+            }
+          }
+        } @else {
+          <section class="rk-detail-badges" aria-labelledby="rk-badges-other">
+            <span id="rk-badges-other" class="rk-detail-label">
+              {{ 'badges.mine.otherStudentsUnavailable' | t }}
+            </span>
+          </section>
+        }
+      </section>
+    }
+  </div>
+}

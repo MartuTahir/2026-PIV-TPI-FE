@@ -38,6 +38,10 @@ class CoursesServiceStub {
     return this.cohortByIdResponse;
   }
 
+  getCohortByIdProgressively(id: string): Observable<CourseCohortDetail> {
+    return this.getCohortById(id);
+  }
+
   regenerateCalls = 0;
 
   regenerateInvitationCode(): Observable<CourseCohortResponse> {
@@ -119,6 +123,24 @@ describe('CohortContextFacade', () => {
     expect(facade.isLoaded()).toBe(true);
     expect(facade.isLoading()).toBe(false);
     expect(facade.error()).toBeNull();
+  });
+
+  it('publishes the base cohort before enrichment and ignores stale enrichment', () => {
+    const first = new Subject<CourseCohortDetail>();
+    const second = new Subject<CourseCohortDetail>();
+    coursesService.cohortByIdResponse = first;
+    facade.loadCohort('cohort-100');
+    first.next(mockCohort);
+    expect(facade.cohort()).toEqual(mockCohort);
+    expect(facade.isLoading()).toBe(false);
+
+    coursesService.cohortByIdResponse = second;
+    facade.loadCohort('cohort-200');
+    first.next({ ...mockCohort, courseBaseName: 'Stale' });
+    const next = { ...mockCohort, id: 'cohort-200' };
+    second.next(next);
+    second.next({ ...next, courseBaseName: 'Enriched' });
+    expect(facade.cohort()?.courseBaseName).toBe('Enriched');
   });
 
   it('does not re-request cohort if already loaded with same ID', () => {

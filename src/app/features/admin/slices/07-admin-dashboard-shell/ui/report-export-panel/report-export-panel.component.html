@@ -62,6 +62,7 @@
       <app-course-picker
         [label]="'admin.reportExport.fields.course' | t"
         [allowAll]="!courseRequired()"
+        [allLabel]="platformOnly() ? ('admin.reportExport.wholePlatform' | t) : ''"
         [required]="courseRequired()"
         [disabled]="platformOnly() || definitionRequired()"
         [hint]="

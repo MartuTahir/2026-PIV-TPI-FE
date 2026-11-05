@@ -71,12 +71,22 @@ export function myAttemptAction(
   if (!attempt.type) return null;
   if (attempt.detail.status === 'STARTED' || attempt.detail.status === 'PROVISIONING') {
     const url = `/challenges/${slice}/attempts/${id}`;
-    return attempt.type === 'THEORETICAL' && attempt.courseId
-      ? { url, key: 'myAttempts.continue', queryParams: { courseId: attempt.courseId } }
-      : { url, key: 'myAttempts.continue' };
+    if (attempt.type === 'THEORETICAL') {
+      return attempt.courseId
+        ? { url, key: 'myAttempts.continue', queryParams: { courseId: attempt.courseId } }
+        : { url, key: 'myAttempts.continue' };
+    }
+    // The practical attempt keeps the Engine challenge id in its URL: the launch page needs it
+    // after a reload to read the technical compensation, and it is not the Practical challenge id.
+    return { url, key: 'myAttempts.continue', queryParams: { desafioId: attempt.challengeId } };
   }
   if (attempt.type === 'THEORETICAL' && attempt.detail.status === 'COMPLETED') {
-    return { url: `/challenges/theoretical/attempts/${id}/review`, key: 'myAttempts.review' };
+    // The summary of the attempt; "Ver mis respuestas" goes on from it to the answers. Its course
+    // travels with it: without it, "Volver al curso" has no course to go back to.
+    const url = `/challenges/theoretical/attempts/${id}`;
+    return attempt.courseId
+      ? { url, key: 'myAttempts.review', queryParams: { courseId: attempt.courseId } }
+      : { url, key: 'myAttempts.review' };
   }
   if (attempt.type === 'PRACTICAL' && attempt.detail.status === 'COMPLETED') {
     return {

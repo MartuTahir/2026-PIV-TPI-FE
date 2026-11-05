@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   CohortDashboardFilters,
@@ -90,12 +91,15 @@ describe('CohortDashboardFiltersComponent', () => {
     expect(description).toContain(message);
   });
 
-  it('filters_periodLongerThanFiftyThreeWeeks_isRefusedWithItsReason', () => {
+  it('filters_periodLongerThan366Days_isRefusedWithItsReason', () => {
     // GIVEN / WHEN
-    render({ studentId: '', from: '2025-01-01', to: '2026-10-27' });
+    // 367 days counting both ends: one more than the AI usage answers
+    render({ studentId: '', from: '2025-10-26', to: '2026-10-27' });
 
     // THEN
-    expect(text()).toContain('El período puede abarcar hasta 53 semanas.');
+    expect(text()).toContain(
+      'El período puede abarcar hasta 366 días, contando el de inicio y el de fin.',
+    );
   });
 
   it('filters_dateBeingTyped_waitsUntilTheFieldIsLeftToWarn', () => {
@@ -145,6 +149,31 @@ describe('CohortDashboardFiltersComponent', () => {
     ).not.toBe('alert');
   });
 
+  it('filters_cohortNotStartedYet_saysWhenItStartsQuietly', () => {
+    // GIVEN / WHEN
+    fixture.componentRef.setInput('upcomingStart', '2026-11-10');
+    render();
+
+    // THEN
+    const callout = el().querySelector('generic-callout.upcoming-start');
+    const date = TestBed.inject(RegionalFormatService).date('2026-11-10', 'UTC');
+    expect(callout?.textContent).toContain(`La cohorte empieza el ${date}.`);
+    expect(callout?.textContent).toContain('la matrícula y el equipo ya se ven');
+    expect(
+      callout?.getAttribute('role') ?? callout?.querySelector('[role]')?.getAttribute('role'),
+    ).not.toBe('alert');
+  });
+
+  it('filters_cohortAlreadyStarted_saysNothingAboutItsStart', () => {
+    // GIVEN / WHEN
+    fixture.componentRef.setInput('upcomingStart', null);
+    render();
+
+    // THEN
+    expect(el().querySelector('generic-callout')).toBeNull();
+    expect(text()).not.toContain('La cohorte empieza');
+  });
+
   it('filters_reset_emitsTheDefaultsAndIsOffWhileTheyAreShown', () => {
     // GIVEN
     render({ studentId: 'student-1', from: '2026-09-01', to: '2026-09-30' });
@@ -157,6 +186,25 @@ describe('CohortDashboardFiltersComponent', () => {
     // THEN
     expect(emitted).toEqual([DEFAULTS]);
     render(DEFAULTS);
+    expect(reset().disabled).toBe(true);
+  });
+
+  it('filters_resetWithTheDefaultOfTheCohort_emitsItAndIsOffWhileItIsShown', () => {
+    // GIVEN: the page gives the default of a cohort that ended in July
+    const cohortDefaults = { studentId: '', from: '2026-03-01', to: '2026-07-15' };
+    fixture.componentRef.setInput('defaults', cohortDefaults);
+    render({ studentId: '', from: '2026-09-01', to: '2026-09-30' });
+    const reset = (): HTMLButtonElement =>
+      el().querySelector<HTMLButtonElement>('generic-button.reset button')!;
+
+    // WHEN
+    reset().click();
+
+    // THEN: the twelve weeks are no longer the default, the period of the cohort is
+    expect(emitted).toEqual([cohortDefaults]);
+    render(DEFAULTS);
+    expect(reset().disabled).toBe(false);
+    render(cohortDefaults);
     expect(reset().disabled).toBe(true);
   });
 
@@ -223,6 +271,8 @@ describe('CohortDashboardFiltersComponent', () => {
     // THEN
     const live = el().querySelector('p.applied-status[aria-live="polite"]');
     expect(live?.textContent).toContain('Ada Lovelace');
-    expect(live?.textContent).toContain('1 de septiembre de 2026');
+    expect(live?.textContent).toContain(
+      TestBed.inject(RegionalFormatService).date('2026-09-01', 'UTC'),
+    );
   });
 });

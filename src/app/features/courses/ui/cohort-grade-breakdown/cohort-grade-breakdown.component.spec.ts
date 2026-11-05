@@ -217,6 +217,52 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(host().querySelector('.summary-banner')).not.toBeNull();
   });
 
+  it('offers cancelling only for open attempts and emits the chosen one', () => {
+    const withOpen = structuredClone(breakdown);
+    withOpen.challenges[1].attempts[0] = {
+      ...withOpen.challenges[1].attempts[0],
+      attemptId: 'a-open',
+      status: 'STARTED',
+      score: null,
+      verdict: null,
+      closureReason: null,
+    };
+    withOpen.challenges[1].countedAttemptId = 'a-open';
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('breakdown', withOpen);
+    fixture.componentRef.setInput('columns', [column('c1'), column('c2')]);
+    fixture.componentRef.setInput('canAnnulAttempts', true);
+    fixture.detectChanges();
+
+    const cancel = Array.from(
+      host().querySelectorAll<HTMLButtonElement>('generic-button button'),
+    ).find(button => text(button).includes('Cancelar intento'));
+    const targets: unknown[] = [];
+    fixture.componentInstance.annulAttempt.subscribe(target => targets.push(target));
+    cancel?.click();
+
+    expect(targets).toEqual([
+      {
+        challengeId: 'c1',
+        challengeTitle: 'Loops TP',
+        attemptId: 'a-open',
+        attemptTitle: 'Intento 1',
+      },
+    ]);
+  });
+
+  it('never offers cancellation on a closed attempt', () => {
+    setReady();
+    fixture.componentRef.setInput('canAnnulAttempts', true);
+    fixture.detectChanges();
+
+    expect(
+      Array.from(host().querySelectorAll<HTMLButtonElement>('generic-button button')).some(button =>
+        text(button).includes('Cancelar intento'),
+      ),
+    ).toBe(false);
+  });
+
   it('shows the counted attempt in plain sight and folds the history into one disclosure', () => {
     setReady();
     const loops = card('Loops TP');
@@ -487,7 +533,8 @@ describe('CohortGradeBreakdownComponent', () => {
         breakdown.studentId,
     );
     expect(text(delivery)).toBe('Ver entrega');
-    expect(link?.getAttribute('href')).toBe('/courses/cohort-1/grades/corrections');
+    // Grading starts from the tracking screen of the challenge, in this course.
+    expect(link?.getAttribute('href')).toBe('/challenges/c2/tracking?cohortId=cohort-1');
     expect(text(link)).toBe('Corregir entrega');
     const extra = card('Extra quiz');
     expect(text(extra?.querySelector('.challenge-meta') ?? null)).toContain('Teórico');

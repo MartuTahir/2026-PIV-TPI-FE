@@ -125,6 +125,15 @@ interface StackSource {
           [value]="selectedFunction() ?? undefined"
           (valueChange)="chooseFunction($event)"
         />
+        @if (stackChoices().length > 0) {
+          <app-web-stack-selector
+            size="sm"
+            [stacks]="stackChoices()"
+            [value]="stackId()"
+            [disabled]="busy() || unavailable()"
+            (chosen)="chooseStack($event)"
+          />
+        }
         <generic-select
           [label]="'practicalAuthoringV2.componentAdd.technology.label' | t"
           [options]="technologyOptions()"
@@ -135,14 +144,6 @@ interface StackSource {
           [value]="technologyId() ?? ''"
           (valueChange)="chooseTechnology($event)"
         />
-        @if (stackChoices().length > 0) {
-          <app-web-stack-selector
-            [stacks]="stackChoices()"
-            [value]="stackId()"
-            [disabled]="busy() || unavailable()"
-            (chosen)="chooseStack($event)"
-          />
-        }
         <div class="fields">
           <generic-input
             autocomplete="off"
@@ -273,14 +274,16 @@ export class ComponentAddDialogComponent {
   });
 
   /**
-   * Web stacks the dialog offers: only a backend carries one, and only the stacks of the technology
-   * it is written in, because the stack already names that technology. Each card names the
-   * persistence the stack carries, so there is no second persistence control.
+   * Web stacks the dialog offers: only a backend carries one, and only the stacks of a technology
+   * the platform can create right now. The framework is chosen first because the stack already
+   * names the language; each card names the persistence the stack carries, so there is no second
+   * persistence control.
    */
   protected readonly stackChoices = computed<readonly WebStackOption[]>(() => {
-    const technologyId = this.technologyId();
-    if (!technologyId || this.selectedFunction() !== 'BACKEND') return [];
-    return this.componentAdd.stackOptions().filter(stack => stack.technologyId === technologyId);
+    const fn = this.selectedFunction();
+    if (fn !== 'BACKEND') return [];
+    const offered = new Set(this.candidates(fn).map(technology => technology.id));
+    return this.componentAdd.stackOptions().filter(stack => offered.has(stack.technologyId));
   });
 
   /**
@@ -465,6 +468,11 @@ export class ComponentAddDialogComponent {
 
   protected chooseStack(id: string | null): void {
     if (this.busy()) return;
+    const stack = id === null ? null : this.stackChoices().find(option => option.id === id);
+    if (id !== null && !stack) return;
+    // The stack already names the language it runs, so picking the framework picks the
+    // technology. Clearing the stack leaves the technology where the author left it.
+    if (stack) this.technologyId.set(stack.technologyId);
     this.stackId.set(id);
     this.edited.emit();
   }

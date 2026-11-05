@@ -62,14 +62,6 @@
       </generic-callout>
     }
 
-    @if (runLoadError()) {
-      <generic-callout tone="danger" [title]="'calibrationFlow.history.loadError' | t">
-        <generic-button variant="ghost" size="sm" (click)="retryRun()">
-          {{ 'calibrationFlow.common.retry' | t }}
-        </generic-button>
-      </generic-callout>
-    }
-
     <section class="history" aria-labelledby="history-title">
       <div class="title-row">
         <h3 id="history-title">{{ 'calibrationFlow.history.title' | t }}</h3>
@@ -78,9 +70,9 @@
       @if (firstLoad()) {
         <span class="tpi-sr-only" role="status">{{ 'calibrationFlow.common.loading' | t }}</span>
         <generic-skeleton variant="card" />
-      } @else if (history.error() && !history.value()) {
+      } @else if (groups.error() && !groups.value()) {
         <generic-callout tone="danger" [title]="'calibrationFlow.history.loadError' | t">
-          <generic-button variant="ghost" size="sm" (click)="history.reload()">
+          <generic-button variant="ghost" size="sm" (click)="groups.reload()">
             {{ 'calibrationFlow.common.retry' | t }}
           </generic-button>
         </generic-callout>
@@ -96,7 +88,7 @@
           [columns]="columns()"
           [rows]="rows()"
           [searchable]="false"
-          [selectedRowKey]="detailOpen() ? selectedGroupId() : null"
+          [selectedRowKey]="detailOpen() ? selectedId() : null"
           [caption]="'calibrationFlow.history.caption' | t"
         >
           <ng-template genericTableCell="status" let-row>
@@ -139,14 +131,32 @@
       [canChange]="canChange && canLaunch()"
       [canRelaunch]="canLaunch()"
       [relaunching]="launching()"
+      [canActivate]="canActivate()"
+      [activateNote]="activateNote()"
+      [metricsError]="metricsError()"
+      (retryMetrics)="retryMetrics()"
       (changeRubric)="changeSelected()"
       (relaunch)="relaunchSelected()"
+      (activate)="startActivation()"
+    />
+
+    <app-activation-modal
+      [(open)]="activationOpen"
+      [phase]="activationPhase()"
+      [preview]="activationPreview()"
+      [selected]="activationChoice()"
+      [message]="activationMessage()"
+      (challengeToggle)="toggleChallenge($event)"
+      (confirm)="confirmActivation()"
+      (retry)="startActivation()"
     />
 
     <app-new-cases-modal
       [(open)]="newCasesOpen"
       [rubricName]="rubricName()"
       [available]="newCasesAvailable"
+      [withAi]="true"
+      (begin)="writeCases($event.count, $event.who)"
     />
   } @else {
     <div class="loading" aria-busy="true">
