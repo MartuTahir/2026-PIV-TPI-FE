@@ -25062,6 +25062,7 @@
     "challengeAuthoringFailed": "No pudimos abrir el editor de desafíos. Conservamos los datos del nodo: intentá de nuevo o elegí un desafío existente.",
     "unitMissing": "Esta sección no es una unidad del roadmap del curso, así que todavía no puede tener desafíos.",
     "createdChallengeMissing": "No se encontró el desafío creado para asignarlo al nodo. Asignalo desde la lista cuando esté listo.",
+    "createdChallengeLookupFailed": "No pudimos leer el desafío creado en este momento. Probá de nuevo en unos instantes o asignalo desde la lista.",
     "courseNotLoaded": "El curso todavía se está cargando. Probá de nuevo en unos segundos.",
     "challengeCreatedOk": "Desafío «{{ name }}» creado con éxito",
     "challengeUpdatedOk": "Desafío «{{ name }}» actualizado con éxito",
@@ -25076,6 +25077,7 @@
     "newTab": "en una pestaña nueva",
     "rulesAria": "Reglas del nodo {{ name }}",
     "challengeUnavailable": "Desafío dado de baja",
+    "notAvailable": "No disponible: los alumnos no lo ven",
     "removePendingAria": "{{ name }} todavía no es un nodo: no hay nada que quitar",
     "noNodeYet": "Los alumnos lo ven en la lista, pero no en el mapa hasta que lo conviertas en nodo",
     "resourceOnlyBadge": "Recurso sin nodo",
@@ -25107,6 +25109,12 @@
       "prerequisite": "Requisito",
       "inUnit": "{{ name }} ({{ unit }})",
       "otherUnits": "En otras unidades: {{ list }}"
+    },
+    "turnOff": {
+      "title": "«{{ name }}» es prerrequisito de otros nodos",
+      "lead": "Al apagarlo, los alumnos dejan de verlo y se quita de los prerrequisitos de estos nodos:",
+      "note": "Si lo volvés a encender, tenés que agregarlo de nuevo como prerrequisito.",
+      "confirm": "Apagar y quitar"
     },
     "removeConfirmTitle": "¿Eliminar el nodo {{ name }}?",
     "removeConfirmLead": "El nodo se quita del mapa. El material, si lo tiene, queda en el curso y podés volver a agregarlo.",
@@ -25293,6 +25301,7 @@
     "rulesFailed": "No se pudieron guardar las reglas. Revisá las condiciones y los grupos, quitá repeticiones o ciclos y volvé a guardar.",
     "availabilitySaved": "Disponibilidad guardada",
     "availabilityFailed": "No se pudo guardar la disponibilidad. Actualizá el roadmap para comprobar su estado y volvé a cambiarla si hace falta.",
+    "turnOffFailed": "No pudimos quitar el nodo de los prerrequisitos; no se apagó.",
     "itemEffectsSaved": "Ítems permitidos guardados",
     "itemEffectsFailed": "No se pudieron guardar los ítems permitidos",
     "aiSaved": "Uso de IA guardado",
@@ -30694,6 +30703,7 @@
           "REOPEN_POST": "Reabrir publicación",
           "LOCK_POST": "Bloquear publicación",
           "UNLOCK_POST": "Desbloquear publicación",
+          "DISMISS_REPORT": "Rechazar reporte",
           "unknown": "Acción desconocida"
         },
         "roles": {

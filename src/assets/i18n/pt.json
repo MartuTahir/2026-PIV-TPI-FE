@@ -25062,6 +25062,7 @@
     "challengeAuthoringFailed": "Não conseguimos abrir o editor de desafios. Conservamos os dados do nó: tente novamente ou escolha um desafio existente.",
     "unitMissing": "Esta seção não é uma unidade do roteiro do curso, portanto ainda não pode conter desafios.",
     "createdChallengeMissing": "O desafio criado para atribuir ao nó não foi encontrado. Atribua-o na lista quando estiver pronto.",
+    "createdChallengeLookupFailed": "Não foi possível ler o desafio criado agora. Tente novamente em instantes ou atribua-o na lista.",
     "courseNotLoaded": "O curso ainda está carregando. Tente novamente em alguns segundos.",
     "challengeCreatedOk": "Desafio «{{ name }}» criado com sucesso",
     "challengeUpdatedOk": "Desafio «{{ name }}» atualizado com sucesso",
@@ -25076,6 +25077,7 @@
     "newTab": "em uma nova aba",
     "rulesAria": "Regras do nó {{ name }}",
     "challengeUnavailable": "Desafio desativado",
+    "notAvailable": "Indisponível: os alunos não o veem",
     "removePendingAria": "{{ name }} ainda não é um nó: não há nada para remover",
     "noNodeYet": "Os alunos o veem na lista, mas não no mapa até você convertê-lo em nó",
     "resourceOnlyBadge": "Recurso sem nó",
@@ -25107,6 +25109,12 @@
       "prerequisite": "Requisito",
       "inUnit": "{{ name }} ({{ unit }})",
       "otherUnits": "Em outras unidades: {{ list }}"
+    },
+    "turnOff": {
+      "title": "«{{ name }}» é pré-requisito de outros nós",
+      "lead": "Ao desativá-lo, os alunos deixam de vê-lo e ele é removido dos pré-requisitos destes nós:",
+      "note": "Se você o ativar novamente, terá que adicioná-lo de novo como pré-requisito.",
+      "confirm": "Desativar e remover"
     },
     "removeConfirmTitle": "Excluir o nó {{ name }}?",
     "removeConfirmLead": "O nó é removido do mapa. O material, se tiver, permanece no curso e você pode adicioná-lo novamente.",
@@ -25293,6 +25301,7 @@
     "rulesFailed": "As regras não puderam ser salvas. Revise as condições e grupos, remova repetições ou ciclos e salve novamente.",
     "availabilitySaved": "Disponibilidade salva",
     "availabilityFailed": "A disponibilidade não pôde ser salva. Atualize o roteiro para verificar seu status e altere-o novamente, se necessário.",
+    "turnOffFailed": "Não foi possível remover o nó dos pré-requisitos; ele não foi desativado.",
     "itemEffectsSaved": "Itens permitidos salvos",
     "itemEffectsFailed": "Não foi possível salvar os itens permitidos",
     "aiSaved": "Uso de IA salvo",
@@ -30815,6 +30824,7 @@
           "REOPEN_POST": "Reabrir publicação",
           "LOCK_POST": "Bloquear publicação",
           "UNLOCK_POST": "Desbloquear publicação",
+          "DISMISS_REPORT": "Dispensar denúncia",
           "unknown": "Ação desconhecida"
         },
         "roles": {
