@@ -16105,14 +16105,14 @@
       "label": "Secciones de Economía",
       "home": "Inicio",
       "breadcrumb": "Ruta de Economía",
-      "wallet": "Inventario",
+      "wallet": "Recursos",
       "inventory": "Equipamiento"
     },
     "page": {
       "title": "Economía",
       "walletSubtitle": "Tus vidas, monedas, XP e ítems en cada curso, con el detalle de cada movimiento.",
       "inventorySubtitle": "Tus ítems de cada curso: los disponibles y los equipados para usar en los desafíos.",
-      "wallet": "Inventario",
+      "wallet": "Recursos",
       "inventory": "Equipamiento",
       "loadingCourses": "Cargando tus cursos...",
       "courseWithDates": "{{ name }} · {{ from }} – {{ to }}",
@@ -16121,7 +16121,7 @@
       "noCoursesDescription": "Cuando te matricules en un curso vas a ver acá su economía.",
       "movements": "Movimientos",
       "auctions": "Subastas",
-      "backToWallet": "Volver al inventario",
+      "backToWallet": "Volver a recursos",
       "backToChallenge": "Volver al desafío"
     },
     "recent": {
@@ -16391,6 +16391,7 @@
         }
       },
       "kinds": {
+        "chest": "Cofre de Mercado",
         "gradeCorrection": "Corrección de nota",
         "otherCoins": "Otro movimiento de monedas",
         "otherLives": "Otro movimiento de vidas",
@@ -16418,6 +16419,7 @@
         "otherXp": "Otro movimiento de XP"
       },
       "withItem": "{{ kind }} - {{ item }}",
+      "itemUnits": "{{ item }} ×{{ units }}",
       "itemsErrorTitle": "No pudimos cargar los movimientos de ítems",
       "itemsErrorDescription": "Tus movimientos de monedas y vidas siguen disponibles. Probá de nuevo en unos minutos."
     },
@@ -16476,6 +16478,9 @@
       "empty": "Todavía no compraste ni usaste ítems en este curso.",
       "loading": "Cargando los movimientos de ítems",
       "kinds": {
+        "AUCTION": "Subasta ganada",
+        "GOAL": "Premio de meta colectiva",
+        "CHEST": "Premio de cofre",
         "ACQUIRED": "Compra",
         "REVOKED": "Revocación",
         "RESOLVED": "Uso en desafío",
@@ -16495,11 +16500,6 @@
     "staffEconomy": {
       "title": "Economía del curso",
       "subtitle": "Toda la actividad de monedas, vidas e ítems de la cohorte",
-      "screensLabel": "Pantallas de movimientos",
-      "screens": {
-        "economy": "Economía",
-        "ranking": "Ranking"
-      },
       "period": {
         "month": "Este mes",
         "week": "Esta semana",
@@ -16508,9 +16508,10 @@
       },
       "reload": "Actualizar",
       "filtersLabel": "Filtros de los movimientos",
-      "searchPlaceholder": "Buscar alumno por nombre o legajo…",
+      "searchPlaceholder": "Buscar alumno por nombre…",
       "filterLabel": "Tipo",
       "filter": {
+        "chest": "Cofres",
         "all": "Todos los tipos",
         "coins": "Monedas (todas)",
         "challenge": "Desafíos",
@@ -16526,6 +16527,9 @@
       "loadErrorTitle": "No pudimos cargar los movimientos",
       "unknownStudent": "Alumno",
       "purchaseTitle": "{{ item }} ×{{ units }}",
+      "truncated": "Se muestran solo los {{ count }} movimientos más recientes del período. Elegí un período más corto para ver el resto.",
+      "salesFailed": "No pudimos leer las ventas de Mercado: algunos cofres pueden figurar como compras.",
+      "salesCut": "Hay más ventas en el período de las que se pueden leer: algunos cofres pueden figurar como compras. Elegí un período más corto.",
       "revertedMark": "revertido",
       "tableCaption": "Movimientos del curso",
       "col": {

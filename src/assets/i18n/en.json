@@ -16105,14 +16105,14 @@
       "label": "Economy sections",
       "home": "Home",
       "breadcrumb": "Economy breadcrumb",
-      "wallet": "Inventory",
+      "wallet": "Resources",
       "inventory": "Equipment"
     },
     "page": {
       "title": "Economy",
       "walletSubtitle": "Your lives, coins, XP and items in each course, with the detail of every movement.",
       "inventorySubtitle": "Your items in each course: available and equipped to use in challenges.",
-      "wallet": "Inventory",
+      "wallet": "Resources",
       "inventory": "Equipment",
       "loadingCourses": "Loading your courses...",
       "courseWithDates": "{{ name }} · {{ from }} – {{ to }}",
@@ -16121,7 +16121,7 @@
       "noCoursesDescription": "Once you enroll in a course, its economy shows up here.",
       "movements": "Movements",
       "auctions": "Auctions",
-      "backToWallet": "Back to the inventory",
+      "backToWallet": "Back to resources",
       "backToChallenge": "Back to the challenge"
     },
     "recent": {
@@ -16391,6 +16391,7 @@
         }
       },
       "kinds": {
+        "chest": "Mercado chest",
         "gradeCorrection": "Grade correction",
         "otherCoins": "Other coins movement",
         "otherLives": "Other lives movement",
@@ -16418,6 +16419,7 @@
         "otherXp": "Other XP movement"
       },
       "withItem": "{{ kind }} - {{ item }}",
+      "itemUnits": "{{ item }} ×{{ units }}",
       "itemsErrorTitle": "We could not load your item movements",
       "itemsErrorDescription": "Your coin and life movements are still available. Try again in a few minutes."
     },
@@ -16476,6 +16478,9 @@
       "empty": "You have not bought or used items in this course yet.",
       "loading": "Loading the item movements",
       "kinds": {
+        "AUCTION": "Auction won",
+        "GOAL": "Collective goal reward",
+        "CHEST": "Chest prize",
         "ACQUIRED": "Purchase",
         "REVOKED": "Revocation",
         "RESOLVED": "Used in a challenge",
@@ -16495,11 +16500,6 @@
     "staffEconomy": {
       "title": "Course economy",
       "subtitle": "All the coin, life and item activity of the cohort",
-      "screensLabel": "Movements screens",
-      "screens": {
-        "economy": "Economy",
-        "ranking": "Ranking"
-      },
       "period": {
         "month": "This month",
         "week": "This week",
@@ -16508,9 +16508,10 @@
       },
       "reload": "Refresh",
       "filtersLabel": "Movement filters",
-      "searchPlaceholder": "Search student by name or file number…",
+      "searchPlaceholder": "Search student by name…",
       "filterLabel": "Type",
       "filter": {
+        "chest": "Chests",
         "all": "All types",
         "coins": "Coins (all)",
         "challenge": "Challenges",
@@ -16526,6 +16527,9 @@
       "loadErrorTitle": "We could not load the movements",
       "unknownStudent": "Student",
       "purchaseTitle": "{{ item }} ×{{ units }}",
+      "truncated": "Only the {{ count }} most recent movements of the period are shown. Pick a shorter period to see the rest.",
+      "salesFailed": "We could not read the Mercado sales: some chests may show up as purchases.",
+      "salesCut": "The period has more sales than can be read: some chests may show up as purchases. Pick a shorter period.",
       "revertedMark": "reversed",
       "tableCaption": "Course movements",
       "col": {
