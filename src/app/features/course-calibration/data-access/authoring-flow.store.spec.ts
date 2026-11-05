@@ -28,6 +28,7 @@ const bundle = (keys: string[]): RubricBundle => ({
     },
   })),
   golden_cases: [0, 1, 2].map(() => ({
+    level_hint: 'MEDIUM' as const,
     transcript: [
       { role: 'STUDENT', content: 'Hola' },
       { role: 'TUTOR', content: '¿Qué probaste?' },

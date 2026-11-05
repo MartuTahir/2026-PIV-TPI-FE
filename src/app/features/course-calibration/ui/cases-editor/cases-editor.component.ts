@@ -88,7 +88,7 @@ export class CasesEditorComponent {
 
   /** The teacher chooses the level of the case; an empty value leaves it without one. */
   protected setLevel(value: string): void {
-    const hint = (Object.keys(HINT_ZONE) as string[]).includes(value) ? (value as LevelHint) : null;
+    const hint = Object.keys(HINT_ZONE).includes(value) ? (value as LevelHint) : null;
     this.emit({ ...this.current(), hint });
   }
 

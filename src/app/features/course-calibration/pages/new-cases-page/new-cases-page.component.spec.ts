@@ -31,6 +31,7 @@ const packs = {
 
 const written = (item: CaseDraft): CaseDraft => ({
   ...item,
+  hint: 'MEDIUM',
   messages: item.messages.map(message => ({ ...message, text: 'Hola' })),
   scores: item.scores.map(() => 50),
 });

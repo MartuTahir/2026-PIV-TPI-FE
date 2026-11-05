@@ -104,7 +104,7 @@ function mountFlow(
   api: Record<string, ReturnType<typeof vi.fn>>,
   toast: Partial<Record<'success' | 'info' | 'warning', ReturnType<typeof vi.fn>>>,
   templates: unknown[] = [],
-  mode: 'ai' | 'external' = 'external',
+  mode: 'ai' | 'external' | 'manual' = 'external',
   catalogs?: { packs: ReturnType<typeof resource>; templates: ReturnType<typeof resource> },
   offers: Record<'offer' | 'decide', ReturnType<typeof vi.fn>> = offersApi(),
   base: { from: string; goldenSets: unknown[]; cases: unknown[] } | null = null,
@@ -694,7 +694,7 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
 
   const mount = (goldenSets: unknown[], cases: unknown[]) => {
     const api = {
-      confirm: vi.fn(() =>
+      confirm: vi.fn((..._args: unknown[]) =>
         of({
           rubric_version_id: 'p2',
           golden_set_version_id: 'g2',
@@ -712,6 +712,7 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
       undefined,
       { from: 'p1', goldenSets, cases },
     );
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     return { api, fixture, page: fixture.componentInstance };
   };
 
