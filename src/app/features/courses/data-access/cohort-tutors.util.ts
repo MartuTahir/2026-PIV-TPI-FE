@@ -68,7 +68,8 @@ export function extractTutorsList(
     )
     .map(p => {
       if (typeof p === 'object') {
-        const name = typeof p['name'] === 'string' ? p['name'] : 'Profesor';
+        // No fixed text here: the screens name a nameless professor in the active language.
+        const name = typeof p['name'] === 'string' ? p['name'] : '';
         const email = typeof p['email'] === 'string' ? p['email'] : undefined;
         const role = typeof p['role'] === 'string' ? p['role'] : undefined;
         const id =
@@ -108,7 +109,7 @@ function firstFilled(...values: (string | null | undefined)[]): string | undefin
 /** Maps a professor of the participants endpoint onto a staff entry, without blank fields. */
 export function participantToTutorEntry(participant: CohortParticipant): TutorEntry {
   const composed = `${participant.firstName ?? ''} ${participant.lastName ?? ''}`;
-  const name = firstFilled(participant.fullName, composed, participant.email) ?? 'Profesor';
+  const name = firstFilled(participant.fullName, composed, participant.email) ?? '';
   const id = firstFilled(participant.userId, participant.id);
   return {
     ...(id ? { id } : {}),

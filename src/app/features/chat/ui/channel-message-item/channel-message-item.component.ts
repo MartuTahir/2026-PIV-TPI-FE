@@ -936,7 +936,7 @@ export class ChannelMessageItemComponent {
   readonly heading = computed(() => {
     const name = this.message().authorName?.trim();
     if (name && !isPlaceholderPersonName(name)) return name;
-    if (this.message().from === 'me') return 'Vos';
+    if (this.message().from === 'me') return this.i18n.t('chat.reply.you');
     return '';
   });
 }

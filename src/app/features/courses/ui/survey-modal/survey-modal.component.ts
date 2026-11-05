@@ -70,7 +70,7 @@ import { SurveyProfessorTabsComponent } from '../survey-professor-tabs/survey-pr
       [subtitle]="modalSubtitle()"
       size="lg"
       [dismissable]="canLeave()"
-      [closeLabel]="'common.close' | t"
+      [closeLabel]="'common.actions.close' | t"
       (closed)="onModalClosed()"
     >
       <div class="survey-modal-content">

@@ -7232,7 +7232,8 @@
       "withdrawSuccessTitle": "Oferta retirada",
       "withdrawSuccessDetail": "Seu lance foi retirado e a retenção será liberada.",
       "withdrawErrorTitle": "Erro ao retirar oferta",
-      "withdrawErrorDetail": "A oferta não pôde ser retirada. Tente novamente."
+      "withdrawErrorDetail": "A oferta não pôde ser retirada. Tente novamente.",
+      "bidding": "Enviando a oferta…"
     },
     "orders": {
       "statusLabel": "Estado",
@@ -9126,7 +9127,8 @@
         "history": "Verifique a conexão e tente novamente.",
         "threadTitle": "Não conseguimos abrir a difusão",
         "thread": "Você não poderá enviar até reabri-la ou começar uma nova difusão."
-      }
+      },
+      "searchPlaceholder": "Buscar por nome, sobrenome ou inicial"
     },
     "newGroup": {
       "action": "Novo grupo",
@@ -11276,7 +11278,14 @@
       "addOption": "Adicionar opção",
       "newNumericValueLabel": "Novo valor numérico",
       "newNumericValuePlaceholder": "Insira o novo valor numérico",
-      "newTextValueLabel": "Novo valor de texto"
+      "newTextValueLabel": "Novo valor de texto",
+      "par15": {
+        "monthly": "Mensal",
+        "quarterly": "Trimestral",
+        "halfYearly": "Semestral",
+        "yearly": "Anual",
+        "onModelChange": "Na mudança de modelo"
+      }
     },
     "kpiDashboard": {
       "title": "KPIs de satisfação",
@@ -13166,7 +13175,8 @@
           "nameRequired": "O nome não pode estar vazio.",
           "nameTooLong": "O nome não pode exceder 100 caracteres.",
           "descriptionPlaceholder": "Explica para que serve o parâmetro",
-          "successToast": "O parâmetro {{ key }} foi atualizado com sucesso."
+          "successToast": "O parâmetro {{ key }} foi atualizado com sucesso.",
+          "reasonHint": "Opcional."
         },
         "history": {
           "title": "Histórico de {{ key }}",
@@ -13227,7 +13237,8 @@
             "all": "Todos",
             "inactive": "Inativos",
             "statusLabel": "Estado do parâmetro"
-          }
+          },
+          "historyAction": "Histórico"
         },
         "create": {
           "button": "Criar parâmetro",
@@ -16962,7 +16973,8 @@
             "livesExhausted": "Ficou sem vidas",
             "moderatePerformanceGap": "Desempenho um pouco abaixo do esperado"
           },
-          "summary": "{{ level }} · Fatores: {{ count }}"
+          "summary": "{{ level }} · Fatores: {{ count }}",
+          "otherFactor": "Outro fator de risco"
         }
       },
       "activity": {
@@ -17665,7 +17677,8 @@
         "readOnly": "Professor somente leitura",
         "assigned": "Professor Designado"
       },
-      "rankingAria": "Ver o ranking de {{ name }}"
+      "rankingAria": "Ver o ranking de {{ name }}",
+      "unnamedProfessor": "Professor sem nome"
     },
     "archive": {
       "title": "Arquivar curso",
@@ -17732,7 +17745,8 @@
       "chatAria": "Chat do curso: {{ name }}",
       "chat": "Bate-papo",
       "xp": "XP",
-      "reservedLives": "reservadas: {{ count }}"
+      "reservedLives": "reservadas: {{ count }}",
+      "xpOfLevel": "{{ current }}/{{ total }} XP"
     },
     "modality": {
       "VIRTUAL": "Virtual",
@@ -20479,7 +20493,7 @@
         "practical": "Práticos",
         "theoretical": "Teóricos",
         "modalityCount": "{{ passed }}/{{ total }} aprovados",
-        "modalityPending": "{{ count }} pendente",
+        "modalityPending": "{{ count }} pendentes",
         "noChallengesOfType": "Sem desafios",
         "final": "Nota atual",
         "status": "Estado",
@@ -20488,7 +20502,8 @@
         "viewBreakdown": "Ver detalhamento de {{ name }}",
         "cellLabel": "{{ challenge }}: {{ state }}",
         "cellScoreLabel": "{{ challenge }}: {{ score }}, {{ state }}",
-        "noScore": "Nenhuma nota"
+        "noScore": "Nenhuma nota",
+        "modalityPendingOne": "{{ count }} pendente"
       },
       "cell": {
         "notStarted": "Sem começar",
@@ -32274,7 +32289,15 @@
         "bueno": "Bom",
         "regular": "Normal",
         "malo": "Ruim",
-        "noContesta": "Não sabe / Não responde"
+        "noContesta": "Não sabe / Não responde",
+        "short": {
+          "excelente": "E",
+          "muyBueno": "MB",
+          "bueno": "B",
+          "regular": "R",
+          "malo": "Ru",
+          "noContesta": "N/R"
+        }
       },
       "frequency": {
         "siempre": "Sempre",
@@ -32282,7 +32305,15 @@
         "aVeces": "Às vezes",
         "casiNunca": "Quase nunca",
         "nunca": "Nunca",
-        "noDeseaContestar": "Não deseja responder"
+        "noDeseaContestar": "Não deseja responder",
+        "short": {
+          "siempre": "S",
+          "muchasVeces": "MV",
+          "aVeces": "AV",
+          "casiNunca": "QN",
+          "nunca": "N",
+          "noDeseaContestar": "N/R"
+        }
       },
       "importance": {
         "muyImportante": "Muito importante",

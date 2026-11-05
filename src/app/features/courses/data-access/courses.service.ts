@@ -325,7 +325,11 @@ export class CoursesService {
             .map(u => {
               const fullName = `${u.firstNames ?? ''} ${u.lastNames ?? ''}`.trim();
               const displayName =
-                u.name ?? (fullName.length > 0 ? fullName : undefined) ?? u.email ?? 'Profesor';
+                u.name ??
+                (fullName.length > 0 ? fullName : undefined) ??
+                u.email ??
+                this.i18n?.t('courses.card.unnamedProfessor') ??
+                '';
               return {
                 id: u.id,
                 name: displayName,

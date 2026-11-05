@@ -16,19 +16,20 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { DeleteBlockReason, ParameterValueDraft } from '../../data-access/parameter-value-draft';
 import {
   MAX_LEVEL_CURVE_COUNT,
   MIN_LEVEL_CURVE_COUNT,
 } from '../../data-access/parameter-value.validator';
 
-const PAR_15_OPTIONS: GenericSelectOption[] = [
-  { value: 'mensual', label: 'Mensual' },
-  { value: 'trimestral', label: 'Trimestral' },
-  { value: 'semestral', label: 'Semestral' },
-  { value: 'anual', label: 'Anual' },
-  { value: 'ante_cambio_modelo', label: 'Ante cambio de modelo' },
+/** PAR-15 values; the backend stores the value, the screen shows the key in the active language. */
+const PAR_15_OPTIONS: readonly { value: string; labelKey: string }[] = [
+  { value: 'mensual', labelKey: 'admin.parameterEditor.par15.monthly' },
+  { value: 'trimestral', labelKey: 'admin.parameterEditor.par15.quarterly' },
+  { value: 'semestral', labelKey: 'admin.parameterEditor.par15.halfYearly' },
+  { value: 'anual', labelKey: 'admin.parameterEditor.par15.yearly' },
+  { value: 'ante_cambio_modelo', labelKey: 'admin.parameterEditor.par15.onModelChange' },
 ];
 
 const DELETE_REASON_KEYS: Readonly<Record<DeleteBlockReason, string>> = {
@@ -77,7 +78,7 @@ const DELETE_REASON_KEYS: Readonly<Record<DeleteBlockReason, string>> = {
     } @else if (draft().isPar15()) {
       <generic-select
         [label]="'admin.parameterEditor.frequencyLabel' | t"
-        [options]="par15Options"
+        [options]="par15Options()"
         [disabled]="locked()"
         [value]="draft().stringScalarValue()"
         (valueChange)="draft().setValue($event)"
@@ -297,7 +298,15 @@ export class ParameterValueEditorComponent {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  readonly par15Options = PAR_15_OPTIONS;
+  private readonly i18n = inject(I18nPort);
+
+  readonly par15Options = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return PAR_15_OPTIONS.map(option => ({
+      value: option.value,
+      label: this.i18n.t(option.labelKey),
+    }));
+  });
   readonly minLevelCount = MIN_LEVEL_CURVE_COUNT;
   readonly maxLevelCount = MAX_LEVEL_CURVE_COUNT;
 

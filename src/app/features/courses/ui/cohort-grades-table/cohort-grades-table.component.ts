@@ -302,7 +302,14 @@ export class CohortGradesTableComponent {
         : this.i18n.t('courses.grades.table.modalityCount', { passed, total });
 
     const pendingText =
-      pending > 0 ? this.i18n.t('courses.grades.table.modalityPending', { count: pending }) : null;
+      pending > 0
+        ? this.i18n.t(
+            pending === 1
+              ? 'courses.grades.table.modalityPendingOne'
+              : 'courses.grades.table.modalityPending',
+            { count: pending },
+          )
+        : null;
 
     const spoken = matching.map(({ column, cell }) => {
       const challenge = column.title;

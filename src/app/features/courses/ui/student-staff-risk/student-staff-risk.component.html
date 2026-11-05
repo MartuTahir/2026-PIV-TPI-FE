@@ -41,7 +41,8 @@
                   @if (factor.labelKey; as labelKey) {
                     {{ labelKey | t }}
                   } @else {
-                    {{ factor.code }}
+                    <!-- Never the backend's internal code: an unknown factor reads as such. -->
+                    {{ 'dashboard.studentProgress.staff.risk.otherFactor' | t }}
                   }
                 </li>
               }

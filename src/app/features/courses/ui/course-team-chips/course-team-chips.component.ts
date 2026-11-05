@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 
 import { GenericTooltip } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
-import { professorInitial, professorLabel } from '../../data-access/student-courses.models';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { professorInitial } from '../../data-access/student-courses.models';
 
 /** What a chip needs from a teacher, shared by the student and the staff course cards. */
 export interface TeamChipMember {
@@ -31,6 +31,23 @@ export class CourseTeamChipsComponent {
   /** `sm` for course cards, `md` for the course header. */
   readonly size = input<'sm' | 'md'>('sm');
 
-  protected readonly label = professorLabel;
+  private readonly i18n = inject(I18nPort);
+
+  /** The professor's name or email, or a translated stand-in when the roster has neither. */
+  protected label(prof: TeamChipMember): string {
+    // A blank name or email counts as missing, so the next candidate is used.
+    const filled = [prof.name, prof.email ?? ''].map(text => text.trim()).find(Boolean);
+    return filled ?? this.i18n.t('courses.card.unnamedProfessor');
+  }
+
   protected readonly initial = professorInitial;
+
+  /**
+   * The course role in the active language when it is a role code (`PROFESSOR`); any other text
+   * the cohort settings carry is already the role's name and shows as it is.
+   */
+  protected roleText(role: string): string {
+    const key = `courses.participantRole.${role}`;
+    return this.i18n.has(key) ? this.i18n.t(key) : role;
+  }
 }

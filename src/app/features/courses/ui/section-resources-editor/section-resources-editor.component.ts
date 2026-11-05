@@ -167,9 +167,9 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
               (valueChange)="title.set($event)"
             />
             <generic-input
-              label="URL"
+              [label]="'courses.resourcesEditor.urlLabel' | t"
               type="url"
-              placeholder="https://..."
+              [placeholder]="'courses.resourcesEditor.urlPlaceholder' | t"
               [value]="externalUrl()"
               (valueChange)="onExternalUrlChange($event)"
               (focusout)="onExternalUrlFocusout()"

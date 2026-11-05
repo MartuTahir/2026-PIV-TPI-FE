@@ -168,9 +168,10 @@ export class CohortProfessorHeaderComponent {
     if (members.length === 0) return '';
     const lead = members[0];
     const extra = members.length - 1;
+    const leadName = lead.name || this.i18n.t('courses.card.unnamedProfessor');
     const leadLabel = lead.isCurrentUser
-      ? `${lead.name} ${this.i18n.t('courses.card.you')}`
-      : lead.name;
+      ? `${leadName} ${this.i18n.t('courses.card.you')}`
+      : leadName;
     if (extra <= 0) {
       return this.i18n.t('courses.header.teamSummaryOnly', { lead: leadLabel });
     }

@@ -22,6 +22,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
+  CONTENT_FILE_ACCEPT,
   CONTENT_TITLE_MAX_LENGTH,
   CONTENT_URL_MAX_LENGTH,
   MAX_CONTENT_FILE_BYTES,
@@ -56,6 +57,9 @@ export type AllowedContentType = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SectionContentUploaderComponent {
+  /** The same extensions the upload accepts, so the picker never offers one it then refuses. */
+  protected readonly contentFileAccept = CONTENT_FILE_ACCEPT;
+
   readonly allowedTypes = input<readonly AllowedContentType[]>(['FILE', 'LINK', 'VIDEO_EXTERNAL']);
   readonly publishing = input(false);
   readonly publishError = input<string | null>(null);

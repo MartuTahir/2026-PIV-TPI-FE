@@ -36,6 +36,16 @@ describe('CourseTeamChipsComponent', () => {
     expect(chips[1].textContent).toContain('beto@utn.edu.ar');
   });
 
+  it('translates a role code and keeps a role name as it is', () => {
+    render([
+      { name: 'Ana', role: 'PROFESSOR_READ_ONLY' },
+      { name: 'Beto', role: 'Titular' },
+    ]);
+
+    const roles = [...host.querySelectorAll('.prof-role')].map(el => el.textContent?.trim());
+    expect(roles).toEqual(['(Profesor de solo lectura)', '(Titular)']);
+  });
+
   it('marks the current user', () => {
     render([{ name: 'Ana', isCurrentUser: true }]);
 

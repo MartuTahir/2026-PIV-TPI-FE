@@ -52,15 +52,13 @@
           (valueChange)="setSelectedGroupId($event)"
         />
         <div class="date-grid">
-          <generic-input
-            type="datetime-local"
+          <generic-date-time-field
             [label]="'courses.restrictionEditor.from' | t"
             [value]="toLocalValue(visibleFrom())"
             [disabled]="saving()"
             (valueChange)="setVisibleFrom($event)"
           />
-          <generic-input
-            type="datetime-local"
+          <generic-date-time-field
             [label]="'courses.restrictionEditor.until' | t"
             [value]="toLocalValue(visibleUntil())"
             [disabled]="saving()"

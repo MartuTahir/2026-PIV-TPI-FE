@@ -14,16 +14,33 @@ import { AnswerSubmission, FormQuestion } from '../../data-access/survey.models'
 export interface MatrixOption {
   code: string;
   labelKey: string;
-  shortLabel: string;
+  /** Key of the abbreviation shown in the cell; the full text is the column header. */
+  shortKey: string;
 }
 
 export const UTN_STANDARD_OPTIONS: MatrixOption[] = [
-  { code: 'EXCELENTE', labelKey: 'surveys.scale.utn.excelente', shortLabel: 'E' },
-  { code: 'MUY_BUENO', labelKey: 'surveys.scale.utn.muyBueno', shortLabel: 'MB' },
-  { code: 'BUENO', labelKey: 'surveys.scale.utn.bueno', shortLabel: 'B' },
-  { code: 'REGULAR', labelKey: 'surveys.scale.utn.regular', shortLabel: 'R' },
-  { code: 'MALO', labelKey: 'surveys.scale.utn.malo', shortLabel: 'M' },
-  { code: 'NO_CONTESTA', labelKey: 'surveys.scale.utn.noContesta', shortLabel: 'N/C' },
+  {
+    code: 'EXCELENTE',
+    labelKey: 'surveys.scale.utn.excelente',
+    shortKey: 'surveys.scale.utn.short.excelente',
+  },
+  {
+    code: 'MUY_BUENO',
+    labelKey: 'surveys.scale.utn.muyBueno',
+    shortKey: 'surveys.scale.utn.short.muyBueno',
+  },
+  { code: 'BUENO', labelKey: 'surveys.scale.utn.bueno', shortKey: 'surveys.scale.utn.short.bueno' },
+  {
+    code: 'REGULAR',
+    labelKey: 'surveys.scale.utn.regular',
+    shortKey: 'surveys.scale.utn.short.regular',
+  },
+  { code: 'MALO', labelKey: 'surveys.scale.utn.malo', shortKey: 'surveys.scale.utn.short.malo' },
+  {
+    code: 'NO_CONTESTA',
+    labelKey: 'surveys.scale.utn.noContesta',
+    shortKey: 'surveys.scale.utn.short.noContesta',
+  },
 ];
 
 /**
@@ -67,7 +84,7 @@ export const UTN_STANDARD_OPTIONS: MatrixOption[] = [
                 [attr.aria-pressed]="isSelected(row.questionId, opt.code)"
                 (click)="selectOption(row.questionId, opt.code)"
               >
-                {{ opt.shortLabel }}
+                {{ opt.shortKey | t }}
               </generic-button>
             </div>
           </ng-template>

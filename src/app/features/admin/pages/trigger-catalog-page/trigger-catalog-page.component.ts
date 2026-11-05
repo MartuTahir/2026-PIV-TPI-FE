@@ -243,16 +243,16 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
       }
 
       .page-title {
-        font-size: 1.5rem;
+        font-size: var(--fs-h1);
         font-weight: 700;
         margin: 0;
-        color: var(--tpi-text, #111827);
+        color: var(--tpi-text);
       }
 
       .page-subtitle {
-        font-size: 0.875rem;
+        font-size: var(--fs-small);
         margin: 0.25rem 0 0;
-        color: var(--tpi-text-secondary, #6b7280);
+        color: var(--tpi-text-secondary);
       }
 
       .state-container {
@@ -274,17 +274,17 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 
       .trigger-name {
         font-weight: 600;
-        color: var(--tpi-text, #111827);
+        color: var(--tpi-text);
       }
 
       .channel-label {
         font-weight: 500;
-        color: var(--tpi-text-secondary, #4b5563);
+        color: var(--tpi-text-secondary);
       }
 
       .configurable-label {
-        font-size: 0.8125rem;
-        color: var(--tpi-text-secondary, #6b7280);
+        font-size: var(--fs-small);
+        color: var(--tpi-text-secondary);
       }
 
       .actions-group {

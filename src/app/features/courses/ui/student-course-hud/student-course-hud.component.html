@@ -30,7 +30,12 @@
           <generic-icon name="star" [size]="iconSize()" />
           {{ 'courses.studentCard.level' | t: { level: stats().level ?? '' } }}
         </span>
-        <span class="hud-val xp-val">{{ stats().currentXp }}/{{ stats().levelXp }} XP</span>
+        <span class="hud-val xp-val">
+          {{
+            'courses.studentCard.xpOfLevel'
+              | t: { current: stats().currentXp ?? 0, total: stats().levelXp ?? 0 }
+          }}
+        </span>
       </div>
       <div
         class="xp-progress"

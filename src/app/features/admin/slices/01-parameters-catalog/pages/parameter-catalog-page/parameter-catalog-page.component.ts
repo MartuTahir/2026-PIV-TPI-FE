@@ -175,18 +175,26 @@ export class ParameterCatalogPageComponent {
     ];
   });
 
-  /** Actions of every table row, in the three-dots menu. */
-  readonly rowActions: GenericMenuItem[] = [
-    { id: 'edit', label: 'Editar' },
-    { id: 'history', label: 'Historial' },
-    { id: 'delete', label: 'Eliminar', danger: true },
-  ];
+  /** Actions of every table row, in the three-dots menu, read in the active language. */
+  get rowActions(): GenericMenuItem[] {
+    return [
+      { id: 'edit', label: this.i18n.t('common.actions.edit') },
+      { id: 'history', label: this.i18n.t('admin.backoffice.parameters.catalog.historyAction') },
+      {
+        id: 'delete',
+        label: this.i18n.t('admin.backoffice.parameters.delete.actionLabel'),
+        danger: true,
+      },
+    ];
+  }
 
-  readonly courseRowActions: GenericMenuItem[] = [
-    { id: 'edit', label: 'Editar' },
-    { id: 'history', label: 'Historial' },
-    { id: 'restore', label: 'Restaurar valor compartido' },
-  ];
+  get courseRowActions(): GenericMenuItem[] {
+    return [
+      { id: 'edit', label: this.i18n.t('common.actions.edit') },
+      { id: 'history', label: this.i18n.t('admin.backoffice.parameters.catalog.historyAction') },
+      { id: 'restore', label: this.i18n.t('admin.backoffice.parameters.restore.actionLabel') },
+    ];
+  }
 
   /**
    * Row menu entries computed per row:

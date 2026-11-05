@@ -242,9 +242,11 @@ const MY_ICONS: Record<StudentBidState, GenericIconName> = {
                   (click)="sendBid()"
                 >
                   {{
-                    (myBid()
-                      ? 'marketplace.studentAuctions.raise'
-                      : 'marketplace.studentAuctions.bid'
+                    (isSubmitting()
+                      ? 'marketplace.studentAuctions.bidding'
+                      : myBid()
+                        ? 'marketplace.studentAuctions.raise'
+                        : 'marketplace.studentAuctions.bid'
                     ) | t
                   }}
                 </button>

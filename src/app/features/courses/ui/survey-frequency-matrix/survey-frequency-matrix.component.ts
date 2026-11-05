@@ -14,16 +14,41 @@ import { AnswerSubmission, FormQuestion } from '../../data-access/survey.models'
 export interface FrequencyOption {
   code: string;
   labelKey: string;
-  shortLabel: string;
+  /** Key of the abbreviation shown in the cell; the full text is the column header. */
+  shortKey: string;
 }
 
 export const FREQUENCY_OPTIONS: FrequencyOption[] = [
-  { code: 'SIEMPRE', labelKey: 'surveys.scale.frequency.siempre', shortLabel: 'S' },
-  { code: 'MUCHAS_VECES', labelKey: 'surveys.scale.frequency.muchasVeces', shortLabel: 'MV' },
-  { code: 'A_VECES', labelKey: 'surveys.scale.frequency.aVeces', shortLabel: 'AV' },
-  { code: 'CASI_NUNCA', labelKey: 'surveys.scale.frequency.casiNunca', shortLabel: 'CN' },
-  { code: 'NUNCA', labelKey: 'surveys.scale.frequency.nunca', shortLabel: 'N' },
-  { code: 'NO_CONTESTA', labelKey: 'surveys.scale.frequency.noDeseaContestar', shortLabel: 'N/C' },
+  {
+    code: 'SIEMPRE',
+    labelKey: 'surveys.scale.frequency.siempre',
+    shortKey: 'surveys.scale.frequency.short.siempre',
+  },
+  {
+    code: 'MUCHAS_VECES',
+    labelKey: 'surveys.scale.frequency.muchasVeces',
+    shortKey: 'surveys.scale.frequency.short.muchasVeces',
+  },
+  {
+    code: 'A_VECES',
+    labelKey: 'surveys.scale.frequency.aVeces',
+    shortKey: 'surveys.scale.frequency.short.aVeces',
+  },
+  {
+    code: 'CASI_NUNCA',
+    labelKey: 'surveys.scale.frequency.casiNunca',
+    shortKey: 'surveys.scale.frequency.short.casiNunca',
+  },
+  {
+    code: 'NUNCA',
+    labelKey: 'surveys.scale.frequency.nunca',
+    shortKey: 'surveys.scale.frequency.short.nunca',
+  },
+  {
+    code: 'NO_CONTESTA',
+    labelKey: 'surveys.scale.frequency.noDeseaContestar',
+    shortKey: 'surveys.scale.frequency.short.noDeseaContestar',
+  },
 ];
 
 /**
@@ -66,7 +91,7 @@ export const FREQUENCY_OPTIONS: FrequencyOption[] = [
                 [attr.aria-pressed]="isSelected(row.questionId, opt.code)"
                 (click)="selectOption(row.questionId, opt.code)"
               >
-                {{ opt.shortLabel }}
+                {{ opt.shortKey | t }}
               </generic-button>
             </div>
           </ng-template>

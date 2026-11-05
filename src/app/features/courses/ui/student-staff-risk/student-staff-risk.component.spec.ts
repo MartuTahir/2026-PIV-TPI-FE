@@ -84,14 +84,14 @@ describe('StudentStaffRiskComponent', () => {
     expect(text).toContain('dashboard.studentProgress.staff.risk.trend.unknown');
   });
 
-  it('lists the reasons, and shows the code of one the front does not know', () => {
+  it('lists the reasons, and names one the front does not know without its internal code', () => {
     const items = Array.from(render('ready', risk()).querySelectorAll('li')).map(item =>
       item.textContent?.trim(),
     );
 
     expect(items).toEqual([
       'dashboard.studentProgress.staff.risk.factors.inactivityOver10Days',
-      'SOMETHING_NEW',
+      'dashboard.studentProgress.staff.risk.otherFactor',
     ]);
   });
 

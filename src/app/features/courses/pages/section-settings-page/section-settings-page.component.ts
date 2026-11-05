@@ -118,7 +118,7 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
         </generic-callout>
       }
 
-      <main aria-live="polite">
+      <section aria-live="polite">
         @if (resource.isLoading()) {
           <div class="state-container" aria-busy="true">
             <generic-spinner [label]="'courses.sectionSettings.loading' | t" />
@@ -150,7 +150,7 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
             </generic-callout>
           }
         }
-      </main>
+      </section>
 
       @if (section()) {
         <footer class="restrictions-footer">

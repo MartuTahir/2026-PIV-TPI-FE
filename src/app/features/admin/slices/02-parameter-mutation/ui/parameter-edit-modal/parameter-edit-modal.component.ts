@@ -191,7 +191,7 @@ type PendingDialog =
           <!-- Reason of the change -->
           <generic-textarea
             [label]="'admin.backoffice.parameters.edit.reasonLabel' | t"
-            [hint]="reasonHint"
+            [hint]="'admin.backoffice.parameters.edit.reasonHint' | t"
             [placeholder]="'admin.backoffice.parameters.edit.reasonPlaceholder' | t"
             [rows]="2"
             [error]="reasonError()"
@@ -325,7 +325,6 @@ export class ParameterEditModalComponent {
   readonly draftValue = this.valueDraft.draftValue;
 
   /** Shown under the reason field explaining it is optional. */
-  readonly reasonHint = 'Opcional.';
 
   /** Fields and buttons are locked while saving or while a question is open in the panel. */
   readonly isLocked = computed(() => this.submitting() || this.dialog() !== null);

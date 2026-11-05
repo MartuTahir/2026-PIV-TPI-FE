@@ -7232,7 +7232,8 @@
       "withdrawSuccessTitle": "Bid withdrawn",
       "withdrawSuccessDetail": "Your bid was withdrawn and the hold will be released.",
       "withdrawErrorTitle": "Withdrawal error",
-      "withdrawErrorDetail": "Could not withdraw bid. Try again."
+      "withdrawErrorDetail": "Could not withdraw bid. Try again.",
+      "bidding": "Sending the bid…"
     },
     "orders": {
       "statusLabel": "Status",
@@ -9126,7 +9127,8 @@
         "history": "Check your connection and try again.",
         "threadTitle": "We could not open the broadcast",
         "thread": "You cannot send until you open it again or start a new broadcast."
-      }
+      },
+      "searchPlaceholder": "Search by first name, last name or initial"
     },
     "newGroup": {
       "action": "New group",
@@ -11276,7 +11278,14 @@
       "addOption": "Add option",
       "newNumericValueLabel": "New numeric value",
       "newNumericValuePlaceholder": "Enter the new numeric value",
-      "newTextValueLabel": "New text value"
+      "newTextValueLabel": "New text value",
+      "par15": {
+        "monthly": "Monthly",
+        "quarterly": "Quarterly",
+        "halfYearly": "Every six months",
+        "yearly": "Yearly",
+        "onModelChange": "When the model changes"
+      }
     },
     "kpiDashboard": {
       "title": "Satisfaction KPIs",
@@ -13166,7 +13175,8 @@
           "namePlaceholder": "Descriptive parameter name",
           "nameRequired": "Name cannot be empty.",
           "nameTooLong": "Name cannot exceed 100 characters.",
-          "descriptionPlaceholder": "Explains what the parameter controls"
+          "descriptionPlaceholder": "Explains what the parameter controls",
+          "reasonHint": "Optional."
         },
         "history": {
           "title": "History of {{ key }}",
@@ -13227,7 +13237,8 @@
             "name": "Parameter",
             "value": "Current value",
             "actions": "Actions"
-          }
+          },
+          "historyAction": "History"
         },
         "create": {
           "button": "Create parameter",
@@ -16962,7 +16973,8 @@
             "livesExhausted": "Ran out of lives",
             "moderatePerformanceGap": "Performance somewhat below expected"
           },
-          "summary": "{{ level }} · Factors: {{ count }}"
+          "summary": "{{ level }} · Factors: {{ count }}",
+          "otherFactor": "Another risk factor"
         }
       },
       "activity": {
@@ -17665,7 +17677,8 @@
         "readOnly": "Read-only professor",
         "assigned": "Assigned Professor"
       },
-      "rankingAria": "View the {{ name }} ranking"
+      "rankingAria": "View the {{ name }} ranking",
+      "unnamedProfessor": "Unnamed teacher"
     },
     "archive": {
       "title": "Archive course",
@@ -17732,7 +17745,8 @@
       "chatAria": "Course chat: {{ name }}",
       "chat": "Chat",
       "xp": "XP",
-      "reservedLives": "reserved: {{ count }}"
+      "reservedLives": "reserved: {{ count }}",
+      "xpOfLevel": "{{ current }}/{{ total }} XP"
     },
     "modality": {
       "VIRTUAL": "Virtual",
@@ -20488,7 +20502,8 @@
         "viewBreakdown": "Show the breakdown of {{ name }}",
         "cellLabel": "{{ challenge }}: {{ state }}",
         "cellScoreLabel": "{{ challenge }}: {{ score }}, {{ state }}",
-        "noScore": "No grade"
+        "noScore": "No grade",
+        "modalityPendingOne": "{{ count }} pending"
       },
       "cell": {
         "notStarted": "Not started",
@@ -32142,7 +32157,15 @@
         "bueno": "Good",
         "regular": "Fair",
         "malo": "Poor",
-        "noContesta": "Doesn't know / Prefer not to say"
+        "noContesta": "Doesn't know / Prefer not to say",
+        "short": {
+          "excelente": "E",
+          "muyBueno": "VG",
+          "bueno": "G",
+          "regular": "F",
+          "malo": "P",
+          "noContesta": "N/A"
+        }
       },
       "frequency": {
         "siempre": "Always",
@@ -32150,7 +32173,15 @@
         "aVeces": "Sometimes",
         "casiNunca": "Rarely",
         "nunca": "Never",
-        "noDeseaContestar": "Prefer not to say"
+        "noDeseaContestar": "Prefer not to say",
+        "short": {
+          "siempre": "A",
+          "muchasVeces": "O",
+          "aVeces": "S",
+          "casiNunca": "R",
+          "nunca": "N",
+          "noDeseaContestar": "N/A"
+        }
       },
       "importance": {
         "muyImportante": "Very important",

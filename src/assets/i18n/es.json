@@ -7232,7 +7232,8 @@
       "withdrawSuccessTitle": "Oferta retirada",
       "withdrawSuccessDetail": "Tu oferta fue retirada y la retención será liberada.",
       "withdrawErrorTitle": "Error al retirar oferta",
-      "withdrawErrorDetail": "No se pudo retirar la oferta. Intentá nuevamente."
+      "withdrawErrorDetail": "No se pudo retirar la oferta. Intentá nuevamente.",
+      "bidding": "Enviando la oferta…"
     },
     "orders": {
       "statusLabel": "Estado",
@@ -9126,7 +9127,8 @@
         "history": "Revisá la conexión y probá de nuevo.",
         "threadTitle": "No pudimos abrir la difusión",
         "thread": "No vas a poder enviar hasta que la abras de nuevo o empieces una difusión nueva."
-      }
+      },
+      "searchPlaceholder": "Buscar por nombre, apellido o inicial"
     },
     "newGroup": {
       "action": "Nuevo grupo",
@@ -11276,7 +11278,14 @@
       "addOption": "Agregar opción",
       "newNumericValueLabel": "Nuevo valor numérico",
       "newNumericValuePlaceholder": "Ingresá el nuevo valor numérico",
-      "newTextValueLabel": "Nuevo valor de texto"
+      "newTextValueLabel": "Nuevo valor de texto",
+      "par15": {
+        "monthly": "Mensual",
+        "quarterly": "Trimestral",
+        "halfYearly": "Semestral",
+        "yearly": "Anual",
+        "onModelChange": "Ante cambio de modelo"
+      }
     },
     "kpiDashboard": {
       "title": "KPIs de satisfacción",
@@ -13166,7 +13175,8 @@
           "namePlaceholder": "Nombre descriptivo del parámetro",
           "nameRequired": "El nombre no puede estar vacío.",
           "nameTooLong": "El nombre no puede superar los 100 caracteres.",
-          "descriptionPlaceholder": "Explica para qué sirve el parámetro y su alcance"
+          "descriptionPlaceholder": "Explica para qué sirve el parámetro y su alcance",
+          "reasonHint": "Opcional."
         },
         "history": {
           "title": "Historial de {{ key }}",
@@ -13227,7 +13237,8 @@
             "name": "Parámetro",
             "value": "Valor vigente",
             "actions": "Acciones"
-          }
+          },
+          "historyAction": "Historial"
         },
         "create": {
           "button": "Crear parámetro",
@@ -16962,7 +16973,8 @@
             "livesExhausted": "Se quedó sin vidas",
             "moderatePerformanceGap": "Rendimiento algo por debajo del esperado"
           },
-          "summary": "{{ level }} · Factores: {{ count }}"
+          "summary": "{{ level }} · Factores: {{ count }}",
+          "otherFactor": "Otro factor de riesgo"
         }
       },
       "activity": {
@@ -17632,7 +17644,7 @@
       "teachingTeamLabel": "Equipo docente:",
       "showMoreTeam": "Ver más",
       "showLessTeam": "Ver menos",
-      "you": "(tú)",
+      "you": "(vos)",
       "code": "Código:",
       "copyCodeAria": "Copiar código de invitación: {{ code }}",
       "copied": "¡Copiado!",
@@ -17665,7 +17677,8 @@
         "readOnly": "Profesor de solo lectura",
         "assigned": "Profesor Asignado"
       },
-      "rankingAria": "Ver el ranking de {{ name }}"
+      "rankingAria": "Ver el ranking de {{ name }}",
+      "unnamedProfessor": "Profesor sin nombre"
     },
     "archive": {
       "title": "Archivar curso",
@@ -17732,7 +17745,8 @@
       "chatAria": "Chat del curso: {{ name }}",
       "chat": "Chat",
       "xp": "XP",
-      "reservedLives": "reservadas: {{ count }}"
+      "reservedLives": "reservadas: {{ count }}",
+      "xpOfLevel": "{{ current }}/{{ total }} XP"
     },
     "modality": {
       "VIRTUAL": "Virtual",
@@ -20479,7 +20493,7 @@
         "practical": "Prácticos",
         "theoretical": "Teóricos",
         "modalityCount": "{{ passed }}/{{ total }} aprobados",
-        "modalityPending": "{{ count }} pendiente",
+        "modalityPending": "{{ count }} pendientes",
         "noChallengesOfType": "Sin desafíos",
         "final": "Nota actual",
         "status": "Estado",
@@ -20488,7 +20502,8 @@
         "viewBreakdown": "Ver desglose de {{ name }}",
         "cellLabel": "{{ challenge }}: {{ state }}",
         "cellScoreLabel": "{{ challenge }}: {{ score }}, {{ state }}",
-        "noScore": "Sin nota"
+        "noScore": "Sin nota",
+        "modalityPendingOne": "{{ count }} pendiente"
       },
       "cell": {
         "notStarted": "Sin empezar",
@@ -32142,7 +32157,15 @@
         "bueno": "Bueno",
         "regular": "Regular",
         "malo": "Malo",
-        "noContesta": "No sabe / No contesta"
+        "noContesta": "No sabe / No contesta",
+        "short": {
+          "excelente": "E",
+          "muyBueno": "MB",
+          "bueno": "B",
+          "regular": "R",
+          "malo": "M",
+          "noContesta": "N/C"
+        }
       },
       "frequency": {
         "siempre": "Siempre",
@@ -32150,7 +32173,15 @@
         "aVeces": "A veces",
         "casiNunca": "Casi nunca",
         "nunca": "Nunca",
-        "noDeseaContestar": "No desea contestar"
+        "noDeseaContestar": "No desea contestar",
+        "short": {
+          "siempre": "S",
+          "muchasVeces": "MV",
+          "aVeces": "AV",
+          "casiNunca": "CN",
+          "nunca": "N",
+          "noDeseaContestar": "N/C"
+        }
       },
       "importance": {
         "muyImportante": "Muy importante",
