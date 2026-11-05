@@ -5240,11 +5240,13 @@
       "edit": "Editar dados",
       "country": "País",
       "countryPlaceholder": "Escolha um país",
+      "countryNoMatch": "Nenhum país corresponde ao que você digitou.",
       "province": "Província",
       "provincePlaceholder": "Escolha uma província",
       "city": "Cidade",
       "timeZone": "Fuso horário",
       "timeZonePlaceholder": "Escolha um fuso horário",
+      "timeZoneNoMatch": "Nenhum fuso horário corresponde ao que você digitou.",
       "timeZones": {
         "argentina": "Argentina",
         "uruguay": "Uruguai",
@@ -11531,7 +11533,23 @@
         "server": "O servidor não pôde processar a solicitação. Tente novamente em alguns instantes.",
         "generic": "Não foi possível carregar os usuários. Se sua conexão com a Internet estiver funcionando corretamente, tente novamente em alguns instantes."
       },
-      "rowActionsAria": "Ações para {{ name }}"
+      "rowActionsAria": "Ações para {{ name }}",
+      "loading": "Carregando usuários…",
+      "sort": {
+        "label": "Ordenar por",
+        "options": {
+          "createdAtDesc": "Criação: mais recentes primeiro",
+          "createdAtAsc": "Criação: mais antigas primeiro",
+          "nameAsc": "Usuário: de A a Z",
+          "nameDesc": "Usuário: de Z a A",
+          "emailAsc": "E-mail: de A a Z",
+          "emailDesc": "E-mail: de Z a A",
+          "roleAsc": "Função: de Aluno a Administrador",
+          "roleDesc": "Função: de Administrador a Aluno",
+          "statusAsc": "Estado: de Ativo a Desativado",
+          "statusDesc": "Estado: de Desativado a Ativo"
+        }
+      }
     },
     "whitelist": {
       "title": "Solicitações de acesso",
@@ -17631,12 +17649,9 @@
       "alreadyArchived": "O curso já está arquivado.",
       "noPermission": "Só um Gestor ou um professor com permissão de edição pode arquivar.",
       "onlyActive": "Só é possível arquivar um curso ativo.",
-      "closeConfirmation": "Fechar confirmação",
       "earlyTitle": "O curso ainda não acabou",
       "earlyAck": "Entendo que o curso ainda não terminou e quero arquivá-lo mesmo assim",
       "readOnlyAfter": "O curso ficará em somente leitura.",
-      "confirmAria": "Confirmar arquivado",
-      "archivingAria": "Arquivando curso",
       "archiving": "Arquivando...",
       "confirm": "Confirmar arquivado",
       "questionNamed": "Você confirma que deseja arquivar «{{ name }}»?",
@@ -17706,9 +17721,9 @@
       "creating": "Criando...",
       "submit": "Criar disciplina",
       "errors": {
-        "shortNameLength": "O nome abreviado pode ter até 50 caracteres.",
+        "shortNameLength": "O nome abreviado pode ter até 10 caracteres.",
         "nameRequired": "O nome é obrigatório.",
-        "nameLength": "O nome pode ter até 100 caracteres.",
+        "nameLength": "O nome pode ter até 45 caracteres.",
         "shortDescriptionLength": "A descrição curta pode ter até 255 caracteres.",
         "longDescriptionLength": "A descrição longa pode ter até 4.000 caracteres."
       },
@@ -18025,6 +18040,7 @@
       "myAttempts": "Minhas tentativas",
       "general": "Geral",
       "dashboard": "Resumo",
+      "teacherPanel": "Painel docente",
       "chat": "Bate-papo",
       "participants": "Participantes",
       "attendance": "Presenças",
@@ -18201,6 +18217,10 @@
       "reviewQueue": {
         "title": "Entregas a revisar",
         "description": "Quais entregas de um desafio olhar primeiro."
+      },
+      "teacherPanel": {
+        "title": "Painel docente",
+        "description": "Os alunos do curso com seu nível de risco, para saber quem acompanhar primeiro."
       }
     },
     "archiveErrors": {
@@ -18260,7 +18280,6 @@
       "activateModalTitle": "Ativar curso",
       "activateModalSubtitle": "Esta ação habilitará o curso e gerará seu código de convite.",
       "activateQuestion": "Você confirma que deseja ativar",
-      "activatingAria": "Ativando curso",
       "activating": "Ativando...",
       "confirmActivation": "Confirmar ativação",
       "deleteModalTitle": "Desativar curso",
@@ -18696,8 +18715,7 @@
       "affectsStart": "Afeta",
       "affectsEnd": "atividade(s) ativa(s).",
       "studentsLoseAccess": "Os alunos não verão mais a seção.",
-      "dataKept": "Atividades, progresso e histórico são mantidos.",
-      "confirmAria": "Confirmar a remoção da seção {{ title }}"
+      "dataKept": "Atividades, progresso e histórico são mantidos."
     },
     "reorder": {
       "listAria": "Seções para reordenar",
@@ -19053,7 +19071,6 @@
       },
       "exporting": "Exportando...",
       "export": "Exportar",
-      "sortAria": "Abrir opções de classificação",
       "sortBy": "Classificar por",
       "filterAria": "Abrir opções de filtro",
       "filter": "Filtrar",
@@ -29393,7 +29410,7 @@
       "discordName": "Discord pessoal",
       "configure": "Configurar",
       "matrixTitle": "Preferências por categoria",
-      "matrixDescription": "Escolha onde deseja receber cada tipo de notificação. O sininho da web sempre as recebe.",
+      "matrixDescription": "Escolha onde deseja receber cada tipo de notificação. Na web elas sempre chegam: as mensagens no botão do chat e o resto no sininho.",
       "dataProtected": "Seus dados estão protegidos",
       "telegramShort": "Telegram",
       "discordShort": "Discord",
@@ -29518,6 +29535,7 @@
         "telegramHeader": "Telegram pessoal",
         "discordHeader": "Discord pessoal",
         "webAlwaysActive": "Sempre ativo",
+        "webInChat": "No botão do chat",
         "categoryLabels": {
           "GRADES": "Avaliações",
           "CHALLENGES": "Desafios",
@@ -29703,7 +29721,7 @@
         "step2Title": "2. Telegram",
         "step2Desc": "Em Configuração de canais, toque em Vincular Telegram e depois em Abrir no Telegram. No app, pressione Iniciar antes que o link expire.",
         "step3Title": "3. Escolha o que deseja receber",
-        "step3Desc": "Marque Notas, Desafios, Alertas, Mensagens, Mercado ou Sistema em cada canal. O sininho da web os recebe sempre."
+        "step3Desc": "Marque Notas, Desafios, Alertas, Mensagens, Mercado, Comunidade ou Sistema em cada canal. Na web eles sempre chegam: as mensagens no botão do chat e o resto no sininho."
       },
       "alerts": {
         "step1Title": "1. Avisos se o curso esfriar",
@@ -30608,6 +30626,8 @@
       },
       "card": {
         "featured": "Destacada",
+        "resolution": "Resolução",
+        "teacherValidated": "Validada pelo docente",
         "hidden": "Oculto",
         "tags": "Etiquetas",
         "filterByTag": "Filtrar por tag {{ tag }}",
@@ -31529,6 +31549,7 @@
         "deleted": "Comentário excluído",
         "hidden": "Comentário oculto pela moderação",
         "delete": "Excluir comentário",
+        "actionsLabel": "Ações do comentário",
         "composerLabel": "Seu comentário",
         "placeholder": "Escreva um comentário...",
         "submit": "Comentar",

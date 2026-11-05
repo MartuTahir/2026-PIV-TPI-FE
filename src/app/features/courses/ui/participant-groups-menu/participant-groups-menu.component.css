@@ -1,96 +1,42 @@
-.inline-dropdown-menu {
-  position: fixed;
-  min-width: 200px;
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  border-radius: 6px;
-  box-shadow: 0 10px 25px var(--tpi-overlay);
-  padding: 0.35rem;
-  z-index: 9999;
+:host {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.groups-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+}
+
+.groups-summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.groups-panel {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-}
-
-.dropdown-menu-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: 0.5rem 0.65rem;
-  border-radius: 4px;
-  background: transparent;
-  border: none;
-  color: var(--tpi-text);
-  font-size: var(--fs-small);
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.15s ease;
-  font-weight: 400;
-  height: auto;
-}
-
-.dropdown-menu-item:hover {
-  background: color-mix(in srgb, var(--tpi-text) 8%, transparent);
-}
-
-.multi-group-menu {
-  min-width: 230px;
-  max-height: 280px;
+  gap: var(--space-2);
+  max-height: 17.5rem;
+  margin: 0;
+  padding: 0;
   overflow-y: auto;
+  border: 0;
 }
 
-.menu-header-hint {
-  font-size: var(--fs-micro);
+.groups-legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-size: var(--fs-small);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: var(--tpi-text-secondary);
-  padding: 0.25rem 0.5rem 0.35rem;
-  border-bottom: 1px solid var(--tpi-border);
-  margin-bottom: 0.25rem;
 }
 
-.menu-empty-hint {
-  font-size: var(--fs-micro);
+.groups-empty {
+  margin: 0;
+  font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
-  padding: 0.5rem;
-  font-style: italic;
-  text-align: center;
-}
-
-.checkbox-item {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 0.5rem;
-}
-
-.checkbox-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  width: 100%;
-}
-
-.custom-checkbox-indicator {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  border-radius: 3px;
-  border: 1px solid var(--tpi-border);
-  background: color-mix(in srgb, var(--tpi-text) 5%, transparent);
-  font-size: var(--fs-micro);
-  font-weight: bold;
-  color: var(--on-accent-primary);
-  flex-shrink: 0;
-  transition: all 0.15s ease;
-}
-
-.custom-checkbox-indicator.checked {
-  background: var(--tpi-primary);
-  border-color: var(--tpi-primary);
-  color: var(--on-accent-primary);
 }

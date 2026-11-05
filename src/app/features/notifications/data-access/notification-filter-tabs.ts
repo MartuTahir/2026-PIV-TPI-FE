@@ -1,5 +1,8 @@
-/** The seven tabs of the bell and the history, in the order they are shown. */
-export const NOTIFICATION_FILTER_TABS = [
+/**
+ * The seven groups a notice belongs to, in the order they are shown. A notice takes its short
+ * name, colour and mute switch from its group.
+ */
+const NOTIFICATION_GROUPS = [
   { id: 'GRADES', codes: ['GRADES', 'COURSES'] },
   { id: 'CHALLENGES', codes: ['CHALLENGES'] },
   { id: 'ALERTS', codes: ['ALERTS'] },
@@ -9,14 +12,29 @@ export const NOTIFICATION_FILTER_TABS = [
   { id: 'SYSTEM', codes: ['SYSTEM', 'ACCOUNT', 'OTHER'] },
 ] as const;
 
-export type NotificationFilterTabId = (typeof NOTIFICATION_FILTER_TABS)[number]['id'];
+export type NotificationGroupId = (typeof NOTIFICATION_GROUPS)[number]['id'];
 
-const TAB_BY_CODE = new Map<string, NotificationFilterTabId>(
-  NOTIFICATION_FILTER_TABS.flatMap(tab => tab.codes.map(code => [code, tab.id] as const)),
+/** Mensajes is not a filter: the chat button counts the messages. */
+export type NotificationFilterTabId = Exclude<NotificationGroupId, 'CHAT'>;
+
+type NotificationFilterTab = Extract<
+  (typeof NOTIFICATION_GROUPS)[number],
+  { id: NotificationFilterTabId }
+>;
+
+/**
+ * The six tabs of the bell and the history, in the order they are shown. The message requests and
+ * group invitations left in the bell are only listed without a filter.
+ */
+export const NOTIFICATION_FILTER_TABS: readonly NotificationFilterTab[] =
+  NOTIFICATION_GROUPS.filter((group): group is NotificationFilterTab => group.id !== 'CHAT');
+
+const TAB_BY_CODE = new Map<string, NotificationGroupId>(
+  NOTIFICATION_GROUPS.flatMap(group => group.codes.map(code => [code, group.id] as const)),
 );
 
 /** Codes the API stores in Spanish, beside the English ones the filters send. */
-const CATEGORY_ALIAS: Readonly<Record<string, NotificationFilterTabId>> = {
+const CATEGORY_ALIAS: Readonly<Record<string, NotificationGroupId>> = {
   NOTAS: 'GRADES',
   DESAFIOS: 'CHALLENGES',
   MENSAJES: 'CHAT',
@@ -27,16 +45,14 @@ const CATEGORY_ALIAS: Readonly<Record<string, NotificationFilterTabId>> = {
   SISTEMA: 'SYSTEM',
 };
 
-/** Tab that owns a stored category code. Unknown codes stay under Sistema. */
-export function tabForCategory(code: string | null | undefined): NotificationFilterTabId {
+/** Group that owns a stored category code. Unknown codes stay under Sistema. */
+export function tabForCategory(code: string | null | undefined): NotificationGroupId {
   const key = (code ?? '').toUpperCase().trim();
   return TAB_BY_CODE.get(key) ?? CATEGORY_ALIAS[key] ?? 'SYSTEM';
 }
 
 /** Like {@link tabForCategory} but returns `null` for unknown or absent codes instead of defaulting to `'SYSTEM'`. */
-export function tabForCategoryOrNull(
-  code: string | null | undefined,
-): NotificationFilterTabId | null {
+export function tabForCategoryOrNull(code: string | null | undefined): NotificationGroupId | null {
   const key = (code ?? '').toUpperCase().trim();
   return TAB_BY_CODE.get(key) ?? CATEGORY_ALIAS[key] ?? null;
 }
@@ -46,7 +62,7 @@ export function tabForCategoryOrNull(
  * Calificaciones, Desafíos, Alertas, Mensajes, Mercado, Comunidad, Sistema. The six accent
  * colours of the kit are taken, so Comunidad uses the text colour, which follows the theme.
  */
-const TAB_ACCENT: Readonly<Record<NotificationFilterTabId, string>> = {
+const TAB_ACCENT: Readonly<Record<NotificationGroupId, string>> = {
   GRADES: 'var(--tpi-primary)',
   CHALLENGES: 'var(--accent-secondary)',
   ALERTS: 'var(--tpi-danger)',
@@ -56,8 +72,8 @@ const TAB_ACCENT: Readonly<Record<NotificationFilterTabId, string>> = {
   SYSTEM: 'var(--tpi-text-secondary)',
 };
 
-/** Colour token of one filter tab. */
-export function tabAccent(id: NotificationFilterTabId): string {
+/** Colour token of one group, a filter tab or Mensajes. */
+export function tabAccent(id: NotificationGroupId): string {
   return TAB_ACCENT[id];
 }
 

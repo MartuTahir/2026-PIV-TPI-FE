@@ -887,14 +887,16 @@ describe('LlmProvidersPanelComponent', () => {
   it.each(['detail', 'edit', 'rotate', 'remove'] as const)(
     'navigationClosesTheProviderOverlay: %s',
     action => {
+      // The removal is a confirmation, so it is an alertdialog; the others are dialogs.
+      const overlay = '[role="dialog"], [role="alertdialog"]';
       const host = render();
       panel.onAction(GROQ_CARD, action);
       fixture.detectChanges();
-      expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+      expect(host.querySelector(overlay)).not.toBeNull();
       navigation.next(new NavigationStart(2, '/admin/llm/models'));
       fixture.detectChanges();
       expect(panel.overlay()).toBeNull();
-      expect(host.querySelector('[role="dialog"]')).toBeNull();
+      expect(host.querySelector(overlay)).toBeNull();
     },
   );
 
