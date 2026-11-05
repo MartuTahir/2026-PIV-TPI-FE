@@ -9,9 +9,22 @@ import {
   linkedSignal,
 } from '@angular/core';
 
-import { Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  defer,
+  forkJoin,
+  map,
+  of,
+  retry,
+  switchMap,
+  throwError,
+  timer,
+} from 'rxjs';
 
 import { HttpGenericService, RequestOptions, skipErrorToast } from '../../../core/http';
+import { ApiError } from '../../../core/models/problem-details.model';
+import { generateUuidV4 } from '../../../core/utils/secure-random-uuid';
 import { inlineErrors } from './challenge-error-message';
 import {
   Challenge,
@@ -30,6 +43,44 @@ import {
   UpdateChallengeStatusRequest,
 } from '../types/challenge-response';
 import { ChallengePreview } from '../types/challenge-preview';
+
+/** Answer of the engine to a publication freeze; only the status is read. */
+interface PublicationFreezeResponse {
+  status?: string;
+}
+
+/** Times a freeze that is still being confirmed is asked again before the publication fails. */
+const FREEZE_PENDING_RETRIES = 5;
+
+/** Wait between two asks of a freeze that is still being confirmed. */
+const FREEZE_PENDING_DELAY_MS = 1500;
+
+/**
+ * Problem codes of the freeze route that mean the challenge has nothing to freeze: the switch is off in
+ * this deployment, or the challenge is not practical. Publishing then goes on as before.
+ */
+const FREEZE_NOT_APPLICABLE_CODES: ReadonlySet<string> = new Set([
+  'ENGINE_PUBLICATION_FREEZE_DISABLED',
+  'ENGINE_PUBLICATION_FREEZE_NOT_PRACTICAL',
+]);
+
+/** Raised while the engine has not confirmed a freeze yet, so the ask is repeated. */
+class FreezePendingError extends Error {
+  constructor() {
+    super('The publication freeze is not confirmed yet');
+    this.name = 'FreezePendingError';
+  }
+}
+
+/** Stable `code` member of an engine problem, or an empty string when the error carries none. */
+function problemCodeOf(error: unknown): string {
+  if (error instanceof ApiError) {
+    return error.code ?? '';
+  }
+  const body: unknown = error instanceof HttpErrorResponse ? error.error : null;
+  const code = body && typeof body === 'object' ? (body as Record<string, unknown>)['code'] : null;
+  return typeof code === 'string' ? code : '';
+}
 
 /** Page of the catalogue the lookup by id reads first: the biggest one the endpoint gives. */
 const CATALOG_LOOKUP_SIZE = 100;
@@ -371,8 +422,51 @@ export class ChallengesService {
   }
 
   /**
+   * Freezes the publication of a challenge in the engine, which pins its composition with the practical
+   * service. Calls POST /engine-challenge/challenges/{id}/publication/freeze.
+   *
+   * The engine requires this freeze before a practical challenge can be published whenever its
+   * publication revision switch is on. When the switch is off, or the challenge is not practical, the
+   * route answers a conflict with a code that means "there is nothing to freeze" and the publication
+   * goes on as it always did. A freeze that is still being confirmed (202) is asked again with the
+   * same operation id, a few times, because the engine replays the stored answer for it.
+   *
+   * @param id The challenge UUID.
+   * @returns completes when the challenge can be published; fails with the engine problem otherwise.
+   */
+  freezePublication(id: string): Observable<void> {
+    const operationId = generateUuidV4();
+    return defer(() =>
+      this.httpService.post<PublicationFreezeResponse>(
+        `${this.endpoint}/${id}/publication/freeze`,
+        { operation_id: operationId },
+        { context: inlineErrors() },
+      ),
+    ).pipe(
+      map(answer => {
+        if (answer?.status === 'FROZEN_PENDING') {
+          throw new FreezePendingError();
+        }
+      }),
+      retry({
+        count: FREEZE_PENDING_RETRIES,
+        delay: (error: unknown) =>
+          error instanceof FreezePendingError
+            ? timer(FREEZE_PENDING_DELAY_MS)
+            : throwError(() => error),
+      }),
+      catchError((error: unknown) =>
+        FREEZE_NOT_APPLICABLE_CODES.has(problemCodeOf(error))
+          ? of(undefined)
+          : throwError(() => error),
+      ),
+    );
+  }
+
+  /**
    * Updates the status of a challenge (e.g. ARCHIVED, PUBLISHED, DRAFT).
-   * Calls PATCH /engine-challenge/challenges/{id}/estado.
+   * Calls PATCH /engine-challenge/challenges/{id}/estado. Publishing freezes the publication first
+   * (see {@link freezePublication}).
    *
    * @param id The challenge UUID.
    * @param status The new status (e.g. 'ARCHIVED').
@@ -387,10 +481,15 @@ export class ChallengesService {
   ): Observable<Challenge> {
     const payload: UpdateChallengeStatusRequest = opening ? { status, opening } : { status };
     // Archiving and publishing show their failure inline, so the global toast stays quiet.
-    return this.httpService.patch<Challenge>(`${this.endpoint}/${id}/estado`, payload, {
-      context: inlineErrors(),
-      ...options,
-    });
+    const patch$ = defer(() =>
+      this.httpService.patch<Challenge>(`${this.endpoint}/${id}/estado`, payload, {
+        context: inlineErrors(),
+        ...options,
+      }),
+    );
+    return status === 'PUBLISHED'
+      ? this.freezePublication(id).pipe(switchMap(() => patch$))
+      : patch$;
   }
 
   /**
