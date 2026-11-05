@@ -5240,11 +5240,13 @@
       "edit": "Edit details",
       "country": "Country",
       "countryPlaceholder": "Choose a country",
+      "countryNoMatch": "No country matches what you typed.",
       "province": "Province",
       "provincePlaceholder": "Choose a province",
       "city": "City",
       "timeZone": "Time zone",
       "timeZonePlaceholder": "Choose a time zone",
+      "timeZoneNoMatch": "No time zone matches what you typed.",
       "timeZones": {
         "argentina": "Argentina",
         "uruguay": "Uruguay",
@@ -11531,7 +11533,23 @@
         "server": "The server could not process the request. Please try again in a few moments.",
         "generic": "We could not load the users. If your internet connection works, try again in a few moments."
       },
-      "rowActionsAria": "Actions for {{ name }}"
+      "rowActionsAria": "Actions for {{ name }}",
+      "loading": "Loading users…",
+      "sort": {
+        "label": "Sort by",
+        "options": {
+          "createdAtDesc": "Created: newest first",
+          "createdAtAsc": "Created: oldest first",
+          "nameAsc": "User: A to Z",
+          "nameDesc": "User: Z to A",
+          "emailAsc": "Email: A to Z",
+          "emailDesc": "Email: Z to A",
+          "roleAsc": "Role: Student to Administrator",
+          "roleDesc": "Role: Administrator to Student",
+          "statusAsc": "Status: Active to Deactivated",
+          "statusDesc": "Status: Deactivated to Active"
+        }
+      }
     },
     "whitelist": {
       "title": "Access requests",
@@ -17630,12 +17648,9 @@
       "alreadyArchived": "The course is already archived.",
       "noPermission": "Only a Manager or a professor with edit permission can archive.",
       "onlyActive": "Only an active course can be archived.",
-      "closeConfirmation": "Close confirmation",
       "earlyTitle": "The course hasn't ended yet",
       "earlyAck": "I understand the course hasn't ended yet and I want to archive it anyway",
       "readOnlyAfter": "The course will become read-only.",
-      "confirmAria": "Confirm archive",
-      "archivingAria": "Archiving course",
       "archiving": "Archiving...",
       "confirm": "Confirm archive",
       "questionNamed": "Are you sure you want to archive «{{ name }}»?",
@@ -18259,7 +18274,6 @@
       "activateModalTitle": "Activate course",
       "activateModalSubtitle": "This enables the course and generates its invitation code.",
       "activateQuestion": "Do you confirm you want to activate",
-      "activatingAria": "Activating course",
       "activating": "Activating...",
       "confirmActivation": "Confirm activation",
       "deleteModalTitle": "Remove course",
@@ -18695,8 +18709,7 @@
       "affectsStart": "It affects",
       "affectsEnd": "active activity(ies).",
       "studentsLoseAccess": "Students will no longer see the section.",
-      "dataKept": "Activities, progress and history are kept.",
-      "confirmAria": "Confirm removal of section {{ title }}"
+      "dataKept": "Activities, progress and history are kept."
     },
     "reorder": {
       "listAria": "Sections to reorder",
@@ -19052,7 +19065,6 @@
       },
       "exporting": "Exporting...",
       "export": "Export",
-      "sortAria": "Open sorting options",
       "sortBy": "Sort by",
       "filterAria": "Open filtering options",
       "filter": "Filter",

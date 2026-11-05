@@ -652,6 +652,7 @@ function cohortYear(startDate: string): number {
                       <generic-button
                         type="button"
                         variant="ghost"
+                        destructive
                         size="sm"
                         [disabled]="submitting()"
                         (click)="clearImport()"

@@ -5240,11 +5240,13 @@
       "edit": "Editar datos",
       "country": "País",
       "countryPlaceholder": "Elegí un país",
+      "countryNoMatch": "Ningún país coincide con lo que escribiste.",
       "province": "Provincia",
       "provincePlaceholder": "Elegí una provincia",
       "city": "Ciudad",
       "timeZone": "Zona horaria",
       "timeZonePlaceholder": "Elegí una zona horaria",
+      "timeZoneNoMatch": "Ninguna zona horaria coincide con lo que escribiste.",
       "timeZones": {
         "argentina": "Argentina",
         "uruguay": "Uruguay",
@@ -11531,7 +11533,23 @@
         "server": "El servidor no pudo procesar la solicitud. Por favor, reintentá en unos momentos.",
         "generic": "No pudimos cargar los usuarios. Si tu conexión a internet funciona correctamente, reintentá en unos instantes."
       },
-      "rowActionsAria": "Acciones para {{ name }}"
+      "rowActionsAria": "Acciones para {{ name }}",
+      "loading": "Cargando usuarios…",
+      "sort": {
+        "label": "Ordenar por",
+        "options": {
+          "createdAtDesc": "Alta: más recientes primero",
+          "createdAtAsc": "Alta: más antiguas primero",
+          "nameAsc": "Usuario: de la A a la Z",
+          "nameDesc": "Usuario: de la Z a la A",
+          "emailAsc": "Email: de la A a la Z",
+          "emailDesc": "Email: de la Z a la A",
+          "roleAsc": "Rol: de Alumno a Administrador",
+          "roleDesc": "Rol: de Administrador a Alumno",
+          "statusAsc": "Estado: de Activo a Desactivado",
+          "statusDesc": "Estado: de Desactivado a Activo"
+        }
+      }
     },
     "whitelist": {
       "title": "Solicitudes de acceso",
@@ -17630,12 +17648,9 @@
       "alreadyArchived": "El curso ya está archivado.",
       "noPermission": "Solo un Gestor o un profesor con permiso de edición puede archivar.",
       "onlyActive": "Solo se puede archivar un curso activo.",
-      "closeConfirmation": "Cerrar confirmación",
       "earlyTitle": "La cursada todavía no terminó",
       "earlyAck": "Entiendo que la cursada todavía no terminó y quiero archivarla igual",
       "readOnlyAfter": "El curso quedará en solo lectura.",
-      "confirmAria": "Confirmar archivado",
-      "archivingAria": "Archivando curso",
       "archiving": "Archivando...",
       "confirm": "Confirmar archivado",
       "questionNamed": "¿Confirmás que querés archivar «{{ name }}»?",
@@ -18259,7 +18274,6 @@
       "activateModalTitle": "Activar curso",
       "activateModalSubtitle": "Esta acción habilitará el curso y generará su código de invitación.",
       "activateQuestion": "¿Confirmás que querés activar",
-      "activatingAria": "Activando curso",
       "activating": "Activando...",
       "confirmActivation": "Confirmar activación",
       "deleteModalTitle": "Dar de baja curso",
@@ -18695,8 +18709,7 @@
       "affectsStart": "Afecta a",
       "affectsEnd": "actividad(es) activa(s).",
       "studentsLoseAccess": "Los estudiantes dejarán de ver la sección.",
-      "dataKept": "Se conservan las actividades, el progreso y el historial.",
-      "confirmAria": "Confirmar baja de la sección {{ title }}"
+      "dataKept": "Se conservan las actividades, el progreso y el historial."
     },
     "reorder": {
       "listAria": "Secciones para reordenar",
@@ -19052,7 +19065,6 @@
       },
       "exporting": "Exportando...",
       "export": "Exportar",
-      "sortAria": "Abrir opciones de ordenamiento",
       "sortBy": "Ordenar por",
       "filterAria": "Abrir opciones de filtrado",
       "filter": "Filtrar",
