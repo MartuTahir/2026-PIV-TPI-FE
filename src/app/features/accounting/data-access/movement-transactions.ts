@@ -149,3 +149,37 @@ export function joinTransactions<T>(
     })
     .sort((a, b) => (order.get(a.head) ?? 0) - (order.get(b.head) ?? 0));
 }
+
+/**
+ * Where a part of a transaction goes, the student's and the professor's alike: it heads the row
+ * and orders its amounts. The XP of a challenge first (its title carries the grade), then the
+ * coins (the debit of an order before the coins a chest gave), the lives and the items.
+ */
+const PART_RANK: Readonly<Record<string, number>> = { xp: 0, coins: 1, lives: 3, items: 4 };
+
+/** Rank of a part by its resource and ledger type; lower goes first. */
+export function partRank(resource: string, type?: string | null): number {
+  return (PART_RANK[resource] ?? PART_RANK['items']) + (type === 'CHEST_REWARD_CREDIT' ? 1 : 0);
+}
+
+/**
+ * The parts that move the same thing as one, their amounts added: one purchase of three shields.
+ * `add` answers null when two parts cannot be added up, and they then stay apart.
+ */
+export function mergeParts<T>(
+  parts: readonly T[],
+  same: (a: T, b: T) => boolean,
+  add: (a: T, b: T) => T | null,
+): T[] {
+  const merged: T[] = [];
+  for (const part of parts) {
+    const index = merged.findIndex(other => same(other, part));
+    const sum = index >= 0 ? add(merged[index], part) : null;
+    if (sum === null) {
+      merged.push(part);
+    } else {
+      merged[index] = sum;
+    }
+  }
+  return merged;
+}

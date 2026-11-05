@@ -4,6 +4,8 @@ import {
   RECTIFICATION_GAP_MS,
   isOrderRef,
   joinTransactions,
+  mergeParts,
+  partRank,
   phaseOf,
   transactionRef,
   type Transaction,
@@ -112,5 +114,41 @@ describe('transactionRef', () => {
   it('joins nothing without a phase or a reference', () => {
     expect(transactionRef(phaseOf('INITIAL_CREDIT'), 'a')).toBeNull();
     expect(transactionRef(phaseOf('CHALLENGE_CREDIT'), null)).toBeNull();
+  });
+});
+
+describe('partRank', () => {
+  it('orders the XP, the coins (the debit before a chest prize), the lives and the items', () => {
+    const ranks = [
+      partRank('xp'),
+      partRank('coins', 'DIRECT_PURCHASE_DEBIT'),
+      partRank('coins', 'CHEST_REWARD_CREDIT'),
+      partRank('lives'),
+      partRank('items'),
+    ];
+    expect([...ranks].sort((a, b) => a - b)).toEqual(ranks);
+    expect(new Set(ranks).size).toBe(ranks.length);
+  });
+});
+
+describe('mergeParts', () => {
+  it('adds up the parts of the same thing and keeps apart those it cannot add', () => {
+    const parts = [
+      { id: 'a', amount: 1 as number | null },
+      { id: 'a', amount: 2 as number | null },
+      { id: 'b', amount: 1 as number | null },
+      { id: 'b', amount: null },
+    ];
+    const merged = mergeParts(
+      parts,
+      (x, y) => x.id === y.id,
+      (x, y) =>
+        x.amount === null || y.amount === null ? null : { ...x, amount: x.amount + y.amount },
+    );
+    expect(merged).toEqual([
+      { id: 'a', amount: 3 },
+      { id: 'b', amount: 1 },
+      { id: 'b', amount: null },
+    ]);
   });
 });

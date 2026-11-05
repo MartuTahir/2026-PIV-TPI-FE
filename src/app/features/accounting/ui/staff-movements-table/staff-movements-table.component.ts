@@ -31,6 +31,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   ARGENTINA_TIME_ZONE,
   staffMovementParts,
+  staffPartRank,
   type BackendSale,
   type StaffMovement,
 } from '../../data-access/staff-economy';
@@ -48,13 +49,6 @@ export interface StaffMovementRow extends StaffMovement {
 
 /** Always this pattern, on a 24-hour clock: the handoff fixes it for this screen. */
 const DATE_TIME = 'dd/MM/yyyy HH:mm';
-
-/** Order of the amounts of a transaction: the coins first, then the lives, then the items. */
-const AMOUNT_ORDER: Readonly<Record<StaffMovement['resource'], number>> = {
-  coins: 0,
-  lives: 1,
-  items: 2,
-};
 
 /** Roles a reversal can be asked by; another one leaves the field out. */
 const REQUESTERS: ReadonlySet<string> = new Set(['PROFESSOR', 'ADMIN', 'GESTOR']);
@@ -291,7 +285,8 @@ export class StaffMovementsTableComponent {
    */
   protected parts(movement: StaffMovementRow, inline = false): readonly StaffMovement[] {
     const parts = inline && movement.amounts ? movement.amounts : staffMovementParts(movement);
-    return [...parts].sort((a, b) => AMOUNT_ORDER[a.resource] - AMOUNT_ORDER[b.resource]);
+    // The coins first, then the lives, then the items: the order that heads the row.
+    return [...parts].sort((a, b) => staffPartRank(a) - staffPartRank(b));
   }
 
   /**

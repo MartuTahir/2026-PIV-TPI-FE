@@ -8,7 +8,9 @@ import type { ItemLedgerEntry } from './item-ledger';
 import {
   isOrderRef,
   joinTransactions,
+  mergeParts,
   orderOrigin,
+  partRank,
   phaseOf,
   transactionRef,
   type OrderOrigin,
@@ -521,19 +523,8 @@ export function itemsToWalletMovements(
   }));
 }
 
-/**
- * Which movement heads a transaction: the XP of a challenge (its title carries the grade), then
- * the coins (the debit of an order before the coins a chest gave), the lives and the items.
- */
-const HEAD_RANK: Readonly<Record<MovementResource, number>> = {
-  xp: 0,
-  coins: 1,
-  lives: 3,
-  items: 4,
-};
-
-const headRank = (movement: WalletMovement): number =>
-  HEAD_RANK[movement.resource] + (movement.kind === 'CHEST_REWARD_CREDIT' ? 1 : 0);
+/** Which movement heads a transaction (see `partRank`). */
+const headRank = (movement: WalletMovement): number => partRank(movement.resource, movement.kind);
 
 /**
  * Origin of each Mercado order the coins name (lower case): an auction, a goal or a chest; a
@@ -613,16 +604,7 @@ function sameThing(a: WalletMovement, b: WalletMovement): boolean {
 
 /** Units of the same thing as one leg, with their amounts added: one purchase of three shields. */
 function joinLegs(legs: readonly WalletMovement[]): WalletMovement[] {
-  const joined: WalletMovement[] = [];
-  for (const leg of legs) {
-    const index = joined.findIndex(other => sameThing(other, leg));
-    if (index >= 0) {
-      joined[index] = { ...joined[index], amount: joined[index].amount + leg.amount };
-    } else {
-      joined.push(leg);
-    }
-  }
-  return joined;
+  return mergeParts(legs, sameThing, (a, b) => ({ ...a, amount: a.amount + b.amount }));
 }
 
 /**

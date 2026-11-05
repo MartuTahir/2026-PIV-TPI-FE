@@ -21,7 +21,9 @@ import {
 } from './item-ledger';
 import {
   joinTransactions,
+  mergeParts,
   orderOrigin,
+  partRank,
   phaseOf,
   transactionRef,
   type OrderOrigin,
@@ -305,18 +307,9 @@ export function staffMovementParts(movement: StaffMovement): readonly StaffMovem
   return movement.legs?.length ? [movement, ...movement.legs] : [movement];
 }
 
-/**
- * Which movement heads a transaction: the coins (the debit of an order before the coins a chest
- * gave), then the lives, then the items.
- */
-const HEAD_RANK: Readonly<Record<StaffMovement['resource'], number>> = {
-  coins: 0,
-  lives: 2,
-  items: 3,
-};
-
-const headRank = (movement: StaffMovement): number =>
-  HEAD_RANK[movement.resource] + (movement.movementType === 'CHEST_REWARD_CREDIT' ? 1 : 0);
+/** Which movement heads a transaction (see `partRank`), the same rule the student's list uses. */
+export const staffPartRank = (movement: StaffMovement): number =>
+  partRank(movement.resource, movement.movementType);
 
 /**
  * One row per transaction: a Mercado purchase is the coins debit and the item (or life) it
@@ -328,7 +321,7 @@ export function joinStaffTransactions(movements: readonly StaffMovement[]): Staf
   return joinTransactions(movements, {
     ref: movement =>
       movement.transactionRef ? `${movement.studentId}:${movement.transactionRef}` : null,
-    rank: headRank,
+    rank: staffPartRank,
     time: movement => movement.occurredAt.getTime(),
   }).map(({ head, legs }) => {
     if (!legs.length) return head;
@@ -344,23 +337,18 @@ const addAmounts = (a: number | null, b: number | null): number | null =>
 
 /** Units of the same item, or the same resource, as one leg with their amounts added. */
 function joinStaffLegs(legs: readonly StaffMovement[]): StaffMovement[] {
-  const joined: StaffMovement[] = [];
-  for (const leg of legs) {
-    const index = joined.findIndex(
-      other =>
-        other.resource === leg.resource &&
-        other.movementType === leg.movementType &&
-        other.itemName === leg.itemName &&
-        other.item?.art.kind === leg.item?.art.kind,
-    );
-    const sum = index >= 0 ? addAmounts(joined[index].amount, leg.amount) : null;
-    if (sum !== null) {
-      joined[index] = { ...joined[index], amount: sum };
-    } else {
-      joined.push(leg);
-    }
-  }
-  return joined;
+  return mergeParts(
+    legs,
+    (a, b) =>
+      a.resource === b.resource &&
+      a.movementType === b.movementType &&
+      a.itemName === b.itemName &&
+      a.item?.art.kind === b.item?.art.kind,
+    (a, b) => {
+      const sum = addAmounts(a.amount, b.amount);
+      return sum === null ? null : { ...a, amount: sum };
+    },
+  );
 }
 
 /** A row without its movement entry: the backend broke its own contract, so it is dropped. */
