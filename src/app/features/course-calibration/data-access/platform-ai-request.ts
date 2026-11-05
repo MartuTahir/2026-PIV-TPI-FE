@@ -13,6 +13,7 @@ import {
   readPendingJob,
   savePendingJob,
 } from './pending-job';
+import { hasStaleWeights, joinPrompt, PromptParts, splitPrompt } from './prompt-parts';
 import { authoringErrorCode, blockedUntilOf, RubricAuthoringService } from './rubric-authoring-api';
 import {
   AssistFailureCode,
@@ -71,7 +72,10 @@ export class PlatformAiRequest {
   private input: RequestInput | null = null;
 
   readonly phase = signal<RequestPhase>('closed');
-  readonly prompt = signal('');
+  /** The request in three parts: what the teacher can edit around the locked criteria block. */
+  readonly parts = signal<PromptParts>({ head: '', block: '', tail: '', locked: false });
+  /** The whole request, as it is sent. */
+  readonly prompt = computed(() => joinPrompt(this.parts()));
   readonly attemptsUsed = signal(0);
   readonly missing = signal<{ key: string; reason: string }[]>([]);
   readonly blockedUntil = signal<number | null>(null);
@@ -103,7 +107,7 @@ export class PlatformAiRequest {
         lock: this.api.lock(input.courseId).pipe(catchError(() => of(null))),
       }).pipe(
         tap(({ preview, lock }) => {
-          this.prompt.set(preview.user_prompt);
+          this.parts.set(splitPrompt(preview.user_prompt, input.criteria));
           this.attemptsUsed.set(lock?.attempts_used ?? 0);
           const until = lock?.blocked && lock.blocked_until ? Date.parse(lock.blocked_until) : null;
           this.blockedUntil.set(until);
@@ -114,8 +118,14 @@ export class PlatformAiRequest {
     );
   }
 
-  setPrompt(text: string): void {
-    this.prompt.set(text);
+  /** Edits the text before the criteria block (or all of it when there is no block). */
+  setHead(text: string): void {
+    this.parts.update(parts => ({ ...parts, head: text }));
+  }
+
+  /** Edits the text after the criteria block. */
+  setTail(text: string): void {
+    this.parts.update(parts => ({ ...parts, tail: text }));
   }
 
   /** Back to the editable prompt after "missing", or once the block is over. */
@@ -190,13 +200,18 @@ export class PlatformAiRequest {
       templateId: pending.templateId,
     };
     this.failure.set(null);
-    this.prompt.set(pending.userPrompt);
+    this.parts.set(splitPrompt(pending.userPrompt, pending.criteria));
     this.sentAt.set(pending.startedAt);
     const body: RubricAssistInput = {
       user_prompt: pending.userPrompt,
       dimensions: toDimensionInputs(pending.criteria),
       case_count: pending.caseCount,
     };
+    if (!pending.id && hasStaleWeights(pending.userPrompt, pending.criteria)) {
+      // Not sent yet and its text lost the criteria block: ask for a new one from the criteria.
+      this.open(this.input);
+      return pending;
+    }
     if (pending.kind === 'preflight') {
       this.phase.set('checking');
       this.run(
