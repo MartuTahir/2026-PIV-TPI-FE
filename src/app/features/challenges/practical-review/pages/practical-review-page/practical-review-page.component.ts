@@ -1571,6 +1571,13 @@ export class PracticalReviewPageComponent {
   /** Score after the retry penalty; unavailable (null) when the history does not have it. */
   readonly attemptScore = computed(() => this.entry()?.effectiveScore ?? null);
   readonly originalScore = computed(() => this.entry()?.score ?? this.current()?.score ?? null);
+  readonly penaltyOriginalScore = computed(() => {
+    const effective = this.attemptScore();
+    const original = this.originalScore();
+    return effective !== null && original !== null && effective !== original
+      ? this.regional.number(original, '1.0-2')
+      : null;
+  });
   readonly countedScore = computed(() =>
     this.progress.hasValue() ? (this.progress.value()?.countedScore ?? null) : null,
   );
