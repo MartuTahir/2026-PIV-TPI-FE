@@ -36861,6 +36861,10 @@
           "angular": "Web interface in TypeScript; it needs a backend to serve it.",
           "h2": "In-memory database for a Java application.",
           "sql-query": "A query challenge: picked alone, it moves the modality to «SQL query»."
+        },
+        "inlineTechnologies": {
+          "javascript": "Language of the file the student reads; it is not run.",
+          "sql-query": "Language of the file the student reads: SQL, without moving to «SQL query»."
         }
       }
     },

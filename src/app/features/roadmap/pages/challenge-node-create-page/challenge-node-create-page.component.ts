@@ -951,16 +951,21 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       : row.kind === 'neutral'
         ? this.i18n.t('technologySelector.sqlName')
         : (option?.name ?? row.id);
+    const inline =
+      this.form.selection.singleTechnology() &&
+      !this.form.selection.notStandaloneIds().includes(row.id);
+    // Under an inline modality a language is the one file the student reads: the text of a
+    // language that would otherwise choose how it runs, or move the modality (SQL), says so.
+    const inlineKey = 'challengeNodeCreate.content.practical.inlineTechnologies.' + row.id;
     const descriptionKey = row.persistence
       ? 'technologySelector.h2Description'
-      : 'challengeNodeCreate.content.practical.technologies.' + row.id;
+      : inline && this.i18n.has(inlineKey)
+        ? inlineKey
+        : 'challengeNodeCreate.content.practical.technologies.' + row.id;
     const blockedByModality =
       this.form.selection.notStandaloneIds().includes(row.id) && !row.checked;
     const blocked = this.form.selection.technologyBlocks()[row.toggleId] ?? null;
     const disabled = blockedByModality || blocked != null || row.state !== 'available';
-    const inline =
-      this.form.selection.singleTechnology() &&
-      !this.form.selection.notStandaloneIds().includes(row.id);
     return {
       value: row.id,
       toggleId: row.toggleId,

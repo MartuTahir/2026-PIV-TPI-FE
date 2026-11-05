@@ -36861,6 +36861,10 @@
           "angular": "Interface web em TypeScript; precisa de um backend que a sirva.",
           "h2": "Banco de dados em memória para uma aplicação Java.",
           "sql-query": "Desafio de consulta: escolhido sozinho, muda a modalidade para «Consulta SQL»."
+        },
+        "inlineTechnologies": {
+          "javascript": "Linguagem do arquivo que o aluno lê; não é executado.",
+          "sql-query": "Linguagem do arquivo que o aluno lê: SQL, sem mudar para «Consulta SQL»."
         }
       }
     },
