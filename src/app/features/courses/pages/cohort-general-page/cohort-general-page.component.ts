@@ -497,12 +497,17 @@ function errorCode(error: unknown): string | undefined {
     }
     app-general-section-card {
       scroll-margin-top: var(--shell-header-height);
+      display: block;
+      min-width: 0;
+      max-width: 100%;
     }
 
     /* One flat sheet, as in Moodle: each section brings its divider instead of a card. */
     .section-list {
       display: flex;
       flex-direction: column;
+      min-width: 0;
+      max-width: 100%;
     }
     /* The cards load out of sight while the first loading screen is up. */
     .section-list.waiting {
@@ -511,6 +516,8 @@ function errorCode(error: unknown): string | undefined {
     .section-item {
       border-radius: 9px;
       width: 100%;
+      min-width: 0;
+      max-width: 100%;
     }
     .section-drag-placeholder {
       opacity: 0.25;
