@@ -158,7 +158,7 @@ describe('CommunityFeedComponent', () => {
       const host = render({ canReturnToNews: true });
       const backs = emitted<void>(next => feed.backToNews.subscribe(next));
 
-      const button = host.querySelector<HTMLButtonElement>('.toolbar button');
+      const button = host.querySelector<HTMLButtonElement>('.toolbar .back-to-news');
       expect(button?.textContent?.trim()).toBe('community.feed.backToNews');
       button?.click();
 
