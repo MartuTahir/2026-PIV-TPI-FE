@@ -10,7 +10,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { courseAuthoringScope } from '../../data-access/authoring-scope';
 import { CourseRubricPacksService } from '../../data-access/catalogs-api';
-import { CourseRubricsService } from '../../data-access/course-calibration-api';
+import { CourseGoldenSetsService, CourseRubricsService } from '../../data-access/course-calibration-api';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring-api';
 import {
   RubricBundle,
@@ -78,6 +78,7 @@ function mountFlow(
   templates: unknown[] = [],
   mode: 'ai' | 'external' = 'external',
   catalogs?: { packs: ReturnType<typeof resource>; templates: ReturnType<typeof resource> },
+  base: { from: string; goldenSets: unknown[]; cases: unknown[] } | null = null,
 ): ComponentFixture<AuthoringFlowPageComponent> {
   TestBed.configureTestingModule({
     imports: [AuthoringFlowPageComponent],
@@ -88,7 +89,18 @@ function mountFlow(
       provideRouter([]),
       {
         provide: ActivatedRoute,
-        useValue: { queryParamMap: new BehaviorSubject(convertToParamMap({ mode })) },
+        useValue: {
+          queryParamMap: new BehaviorSubject(
+            convertToParamMap(base ? { mode, from: base.from } : { mode }),
+          ),
+        },
+      },
+      {
+        provide: CourseGoldenSetsService,
+        useValue: {
+          goldenSetsResource: () => resource({ items: base?.goldenSets ?? [] }),
+          detail: vi.fn(() => of({ id: 'g1', cases: base?.cases ?? [] })),
+        },
       },
       { provide: ToastService, useValue: toast },
       {
@@ -501,5 +513,113 @@ describe('AuthoringFlowPageComponent (platform template proposal)', () => {
     page.store.lockName();
     page.pickTemplate('course:p1');
     expect(page.store.block()).toBe('templateUnchanged');
+  });
+});
+
+describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
+  const anchors = {
+    low: { behavior: 'No avanza', example: 'Pide todo', reference_score: 20 },
+    medium: { behavior: 'A medias', example: 'Prueba algo', reference_score: 55 },
+    high: { behavior: 'Avanza solo', example: 'Resuelve', reference_score: 90 },
+  };
+  const packs = resource({
+    items: [
+      {
+        id: 'p1',
+        name: 'Entrega TP1',
+        version: 1,
+        state: 'PUBLISHED',
+        revision: 1,
+        dimensions: [
+          {
+            key: 'claridad',
+            label: 'Claridad',
+            criterion: 'Explica con sus palabras qué hace.',
+            weight: 100,
+            anchors,
+          },
+        ],
+      },
+    ],
+  });
+  const goldenSet = {
+    id: 'g1',
+    state: 'PUBLISHED',
+    version: 1,
+    prepared_for_rubric_version_id: 'p1',
+  };
+  const baseCases = [0, 1, 2].map(order => ({
+    id: 'c' + order,
+    order,
+    transcript: [
+      { role: 'STUDENT', content: 'No me anda.', position: 0 },
+      { role: 'TUTOR', content: '¿Qué probaste?', position: 1 },
+    ],
+    reference_scores: { claridad: 30 },
+    score_justifications: { claridad: 'Confuso' },
+    metadata: { level_hint: 'LOW' },
+  }));
+
+  const mount = (goldenSets: unknown[], cases: unknown[]) => {
+    const api = {
+      confirm: vi.fn(() =>
+        of({
+          rubric_version_id: 'p2',
+          golden_set_version_id: 'g2',
+          calibration_run_id: 'r2',
+          state: 'QUEUED',
+        }),
+      ),
+    };
+    const fixture = mountFlow(
+      api,
+      { success: vi.fn() },
+      [],
+      'manual',
+      { packs, templates: resource({ items: [] }) },
+      { from: 'p1', goldenSets, cases },
+    );
+    return { api, fixture, page: fixture.componentInstance };
+  };
+
+  it('loads the levels and the cases of the base as a draft, ready to start from', () => {
+    const { page } = mount([goldenSet], baseCases);
+    expect(page.ready()).toBe(true);
+    const draft = page.store.draft();
+    expect(draft?.dimensions[0].levels.map(item => item.behavior)).toEqual([
+      'No avanza',
+      'A medias',
+      'Avanza solo',
+    ]);
+    expect(draft?.cases).toHaveLength(3);
+    expect(draft?.cases[0].scores).toEqual([30]);
+    expect(page.store.draftReady()).toBe(true);
+    expect(page.baseCasesMissing()).toBe(false);
+  });
+
+  it('refuses to start while criteria, levels and cases are those of the base', () => {
+    const { api, page } = mount([goldenSet], baseCases);
+    expect(page.store.unchangedFromBase()).toBe(true);
+    page.start();
+    expect(api.confirm).not.toHaveBeenCalled();
+  });
+
+  it('starts once a level changes, without touching the criteria', () => {
+    const { api, page } = mount([goldenSet], baseCases);
+    page.store.updateLevel(0, 0, { behavior: 'Casi no avanza' });
+    expect(page.store.unchangedFromBase()).toBe(false);
+    page.start();
+    expect(api.confirm).toHaveBeenCalledOnce();
+    const body = api.confirm.mock.calls[0][1] as RubricBundleConfirmationInput;
+    expect(body.base_rubric_version_id).toBe('p1');
+  });
+
+  it('keeps the levels and starts with blank cases when the base has no Golden Set', () => {
+    const { api, page } = mount([], []);
+    expect(page.baseCasesMissing()).toBe(true);
+    expect(page.store.draft()?.dimensions[0].levels[0].behavior).toBe('No avanza');
+    expect(page.store.unchangedFromBase()).toBe(false);
+    page.start();
+    expect(api.confirm).not.toHaveBeenCalled();
   });
 });

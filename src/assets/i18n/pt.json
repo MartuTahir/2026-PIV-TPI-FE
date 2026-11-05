@@ -36223,6 +36223,8 @@
       }
     },
     "cases": {
+      "unchangedFromBase": "Ainda é igual à versão da qual você partiu: mude um critério, um nível ou um caso de teste para iniciar a calibração.",
+      "baseMissing": "Não foi possível carregar os casos de teste da versão anterior; escreva os desta versão.",
       "title": "Casos de teste",
       "intro": "Escreva ou corrija a conversa e dê a pontuação que você daria. Toque em um caso ou em uma célula para abri-lo.",
       "summary": "Resumo das pontuações",
@@ -36302,7 +36304,8 @@
       "uncertain": "Não foi possível confirmar se foi salvo. Tente novamente para verificar.",
       "nothingSaved": "Nada foi salvo: você pode tentar de novo.",
       "nameTaken": "Já existe uma rubrica com esse nome no curso. Mude o nome.",
-      "duplicate": "Já existe uma rubrica com estes mesmos critérios e níveis. Mude algo ou use essa."
+      "duplicate": "Já existe uma rubrica com estes mesmos critérios e níveis. Mude algo ou use essa.",
+      "unchanged": "A nova versão é igual à anterior (critérios, níveis e casos). Mude algo para criá-la."
     },
     "leave": {
       "title": "Sair sem terminar?",
