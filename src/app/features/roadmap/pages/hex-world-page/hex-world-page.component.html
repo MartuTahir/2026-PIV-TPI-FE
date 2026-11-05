@@ -197,21 +197,23 @@
             {{ 'hexWorld.contentsTitle' | t }}
           </generic-title>
           <!-- To the left, inside the panel: its own scroll clips anything that leaves it. -->
-          <generic-tooltip
-            class="hud-contents-close"
-            position="left"
-            [text]="'hexWorld.hideList' | t"
-          >
-            <button
-              genericIconButton
-              size="sm"
-              type="button"
-              [attr.aria-label]="'hexWorld.hideList' | t"
-              (click)="closeContents()"
+          @if (contentsOpen()) {
+            <generic-tooltip
+              class="hud-contents-close"
+              position="left"
+              [text]="'hexWorld.hideList' | t"
             >
-              <generic-icon name="close" [size]="20" />
-            </button>
-          </generic-tooltip>
+              <button
+                genericIconButton
+                size="sm"
+                type="button"
+                [attr.aria-label]="'hexWorld.hideList' | t"
+                (click)="closeContents()"
+              >
+                <generic-icon name="close" [size]="20" />
+              </button>
+            </generic-tooltip>
+          }
         </div>
         @if (unitProgress(); as progress) {
           @if (progress.total > 0) {
@@ -310,7 +312,9 @@
           }
           @if (unitEntries().length === 0) {
             <p class="hud-text">{{ 'hexWorld.noNodes' | t }}</p>
-          } @else {
+          } @else if (contentsOpen()) {
+            <!-- Only while the panel is open: this content is projected into the popover, so it would
+                 outlive it, and a tooltip under the pointer when it closes would stay on screen. -->
             <app-unit-node-list
               [compact]="true"
               (detailsRequested)="showNodeMenuDetail($event)"
@@ -656,6 +660,10 @@
           }
         </p>
         <generic-title [level]="2" class="hud-title">{{ nearTower()!.title }}</generic-title>
+        @if (activityOf(nearTower()!.moduleId)?.livesPolicy === 'RECOVERY') {
+          <p class="hud-text">{{ 'roadmapLabels.livesPolicy.RECOVERY' | t }}</p>
+          <p class="hud-hint">{{ 'hexWorld.recoveryAvailability' | t }}</p>
+        }
         @if (towerDisplayState(nearTower()!.moduleId) !== 'passed') {
           @if (!isStudentSession()) {
             @if (previewableChallengeOf(nearTower()!.moduleId); as preview) {
@@ -716,12 +724,18 @@
               variant="primary"
               size="sm"
               class="hud-btn"
-              [disabled]="isChallengeLocked(nearTower()!.moduleId)"
+              [disabled]="
+                isChallengeLocked(nearTower()!.moduleId) ||
+                recoveryChallengeWaitsForNoLives(nearTower()!.moduleId) ||
+                !canOpenWithLives(nearTower()!.moduleId)
+              "
               (click)="openChallenge(nearTower()!)"
             >
               {{ 'hexWorld.repeat' | t }}
             </generic-button>
-            @if (nextAttemptRisksLife(nearTower()!)) {
+            @if (livesRefusalOf(nearTower()!.moduleId); as refusal) {
+              <p class="hud-hint">{{ refusal }}</p>
+            } @else if (nextAttemptRisksLife(nearTower()!)) {
               <p class="hud-hint">{{ 'hexWorld.nextAttemptRisksLife' | t }}</p>
             }
           } @else {
@@ -730,11 +744,23 @@
               variant="primary"
               size="sm"
               class="hud-btn"
-              [disabled]="isChallengeLocked(nearTower()!.moduleId)"
+              [disabled]="
+                isChallengeLocked(nearTower()!.moduleId) ||
+                recoveryChallengeWaitsForNoLives(nearTower()!.moduleId) ||
+                !canOpenWithLives(nearTower()!.moduleId)
+              "
               (click)="openChallenge(nearTower()!)"
             >
-              {{ 'hexWorld.challengeBtn' | t }}
+              {{
+                (activityOf(nearTower()!.moduleId)?.livesPolicy === 'RECOVERY'
+                  ? 'hexWorld.recoverLife'
+                  : 'hexWorld.challengeBtn'
+                ) | t
+              }}
             </generic-button>
+            @if (livesRefusalOf(nearTower()!.moduleId); as refusal) {
+              <p class="hud-hint">{{ refusal }}</p>
+            }
           }
         } @else {
           <p class="hud-ok">{{ 'hexWorld.towerPassed' | t }}</p>
@@ -742,15 +768,19 @@
             @if (activity.livesPolicy === 'RECOVERY' && isStudentSession()) {
               <!-- La recuperación no se consume: cada vez que el alumno se queda sin vidas puede
                    volver a jugarla, con otro desafío de los que ya trae el roadmap. -->
-              <generic-button
-                block
-                variant="gold"
-                size="sm"
-                class="hud-btn"
-                (click)="openChallenge(nearTower()!)"
-              >
-                {{ 'hexWorld.recoverLife' | t }}
-              </generic-button>
+              @if (canOpenWithLives(nearTower()!.moduleId)) {
+                <generic-button
+                  block
+                  variant="gold"
+                  size="sm"
+                  class="hud-btn"
+                  (click)="openChallenge(nearTower()!)"
+                >
+                  {{ 'hexWorld.recoverLife' | t }}
+                </generic-button>
+              } @else {
+                <p class="hud-hint">{{ livesRefusalOf(nearTower()!.moduleId) }}</p>
+              }
             }
             @if (
               activity.type === 'practical-challenge' && activity.challengeId && isStudentSession()
@@ -935,6 +965,7 @@
   [items]="entryItems()"
   [blocked]="entryBlocked()"
   [acceptsItems]="entryConfirmation()?.acceptsItems ?? true"
+  [exact]="entryConfirmation()?.exact ?? false"
   [courseId]="entryConfirmation()?.command?.courseId ?? ''"
   (confirmed)="confirmEntry()"
   (cancelled)="cancelEntry()"

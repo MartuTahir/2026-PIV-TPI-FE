@@ -47,6 +47,12 @@ import {
 /** Page size used to walk the whole cohort roster. */
 const ROSTER_PAGE_SIZE = 100;
 
+/** Scope of a grade read in the body of Motor's POST form (at most 200 ids per list). */
+interface GradebookScopeBody {
+  challengeIds: string[];
+  mandatoryChallengeIds?: string[];
+}
+
 /**
  * Reads of the cohort gradebook. Motor computes the grades; this service only tells it which
  * challenges the cohort has (Roadmap) and joins the result with the roster (Courses).
@@ -178,9 +184,9 @@ export class CohortGradesService {
   }
 
   /**
-   * The scope travels in a POST body: with a few dozen challenges the same ids in the query
-   * string build a URL the Gateway rejects with 414 URI Too Long. The case converter turns these
-   * keys into the snake_case Motor reads (`challenge_ids`, `mandatory_challenge_ids`).
+   * The scope travels in the body of Motor's read-only POST form. In the query string every challenge
+   * adds an id (twice when it is mandatory), so a course with a few dozen challenges built a URL the
+   * Gateway rejects with 414. The case converter turns the keys into snake_case.
    */
   private scopeBody(columns: GradebookColumn[]): GradebookScopeBody {
     const scope = gradebookScope(columns);

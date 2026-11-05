@@ -5,10 +5,12 @@
   [backLabel]="'challengeVariants.recalculation.back' | t"
   [focusTitle]="true"
 >
+  <generic-page-loading
+    [title]="'challengeVariants.recalculation.loading' | t"
+    [level]="2"
+    [loading]="loadState() === 'loading'"
+  />
   @switch (loadState()) {
-    @case ('loading') {
-      <generic-spinner [label]="'challengeVariants.recalculation.loading' | t" />
-    }
     @case ('not-available') {
       <app-error-state
         [title]="'challengeVariants.recalculation.notAvailable.title' | t"
@@ -32,7 +34,10 @@
           </h2>
           @switch (planState()) {
             @case ('loading') {
-              <generic-spinner [label]="'challengeVariants.recalculation.activePlan.loading' | t" />
+              <generic-spinner
+                size="sm"
+                [label]="'challengeVariants.recalculation.activePlan.loading' | t"
+              />
             }
             @case ('error') {
               <generic-callout tone="danger">
@@ -77,7 +82,10 @@
           @if (!hasActivePlan()) {
             <p>{{ 'challengeVariants.recalculation.preview.needsPlan' | t }}</p>
           } @else if (previewState() === 'loading') {
-            <generic-spinner [label]="'challengeVariants.recalculation.preview.loading' | t" />
+            <generic-spinner
+              size="sm"
+              [label]="'challengeVariants.recalculation.preview.loading' | t"
+            />
           } @else if (previewState() === 'error') {
             <generic-callout tone="danger">
               {{ 'challengeVariants.recalculation.preview.loadError' | t }}

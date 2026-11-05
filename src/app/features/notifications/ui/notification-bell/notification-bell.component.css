@@ -216,6 +216,11 @@
   color: var(--tpi-text-secondary);
 }
 
+.bell-loading {
+  display: grid;
+  gap: var(--space-3);
+}
+
 .bell-see-all.tpi-btn,
 .bell-see-all.tpi-btn:hover {
   border: none;

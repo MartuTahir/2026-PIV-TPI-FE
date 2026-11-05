@@ -393,7 +393,7 @@ describe('BackofficeShellComponent', () => {
     it('adds the screen that hangs from the section, with the section as a way back', async () => {
       const { shell } = await openAt('/admin/parameters/PAR-01/history');
 
-      expect(trail(shell)).toBe('Configuración / Parámetros de cursos / Historial de PAR-01');
+      expect(trail(shell)).toBe('Configuración / Parámetros / Historial de PAR-01');
     });
 
     it('keeps the user screens under the Users section', async () => {

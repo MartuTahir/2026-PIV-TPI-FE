@@ -122,7 +122,7 @@ describe('CohortGradesService', () => {
 
     const matrixRequest = http.expectOne(request => request.url === matrixUrl);
     expect(matrixRequest.request.method).toBe('POST');
-    expect(matrixRequest.request.params.keys()).toEqual([]);
+    expect(matrixRequest.request.urlWithParams).toBe(matrixUrl);
     expect(matrixRequest.request.body).toEqual({
       challenge_ids: ['c1', 'c2'],
       mandatory_challenge_ids: ['c1'],
@@ -168,6 +168,49 @@ describe('CohortGradesService', () => {
       ['c1', 'Loops TP'],
     ]);
     expect(result?.matrix?.rows[0]).toMatchObject({ studentId: 'u1', finalScore: 80 });
+  });
+
+  it('keeps the request line short however many challenges the course has', () => {
+    const nodes = Array.from({ length: 120 }, (_, index) => ({
+      id: 'n' + index,
+      name: 'Challenge ' + index,
+      sort_order: index + 1,
+      mandatory: true,
+      challenge_id: '00000000-0000-4000-8000-' + String(index).padStart(12, '0'),
+    }));
+    const largeRoadmap = {
+      ...roadmap,
+      data: { ...roadmap.data, sections: [{ id: 's1', name: 'Unit 1', sort_order: 1, nodes }] },
+    };
+    service.loadGradebook({ cohortId: 'cohort-1' }).subscribe();
+
+    http.expectOne(roadmapUrl).flush(largeRoadmap);
+    participantsPage(0).flush({
+      content: [],
+      page: 0,
+      size: 100,
+      total_elements: 0,
+      total_pages: 1,
+    });
+
+    const matrixRequest = http.expectOne(request => request.url === matrixUrl);
+    expect(matrixRequest.request.method).toBe('POST');
+    // Gateway rejects a request line over 4096 bytes with 414: nothing of the scope goes in the URL.
+    expect(matrixRequest.request.urlWithParams).toBe(matrixUrl);
+    const body = matrixRequest.request.body as {
+      challenge_ids: string[];
+      mandatory_challenge_ids: string[];
+    };
+    expect(body.challenge_ids).toHaveLength(120);
+    expect(body.mandatory_challenge_ids).toHaveLength(120);
+    matrixRequest.flush({
+      course_id: 'cohort-1',
+      calculated_at: null,
+      rule: 'AVERAGE_MANDATORY',
+      approval_threshold: 60,
+      challenges: [],
+      rows: [],
+    });
   });
 
   it('treats a cohort without a roadmap as having nothing to grade and does not ask Motor', () => {

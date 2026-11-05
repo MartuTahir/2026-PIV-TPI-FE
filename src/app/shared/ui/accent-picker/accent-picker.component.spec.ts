@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { ACCENT_PRESETS, DEFAULT_ACCENT } from '../../../core/accent/accent-color';
+import { ACCENT_PRESETS, DEFAULT_ACCENT, moderateAccent } from '../../../core/accent/accent-color';
 import { provideFakeI18n } from '../../../core/i18n/i18n-testing';
 import { AccentPickerComponent } from './accent-picker.component';
 
@@ -56,6 +56,21 @@ describe('AccentPickerComponent', () => {
     expect(pressed.length).toBe(1);
   });
 
+  it('hides the save button when the parent adopts every previewed colour', () => {
+    fixture.componentRef.setInput('showSave', false);
+    fixture.detectChanges();
+
+    expect(buttons().length).toBe(1);
+  });
+
+  it('keeps a half-typed shorthand when the parent echoes the previewed colour back', () => {
+    type('abc');
+    fixture.componentRef.setInput('value', previews[previews.length - 1]);
+    fixture.detectChanges();
+
+    expect(hexInput().value).toBe('#ABC');
+  });
+
   it('follows the saved value', () => {
     fixture.componentRef.setInput('value', '#10b981');
     fixture.detectChanges();
@@ -68,14 +83,14 @@ describe('AccentPickerComponent', () => {
     expect(palettes.length).toBe(ACCENT_PRESETS.length);
     palettes[2].click();
     fixture.detectChanges();
-    expect(previews).toEqual([ACCENT_PRESETS[2].hex]);
+    expect(previews).toEqual([moderateAccent(ACCENT_PRESETS[2].hex)]);
     expect(palettes[2].getAttribute('aria-pressed')).toBe('true');
   });
 
   it('previews a valid HEX and ignores non-hex characters', () => {
     type('#ef4444zz');
     expect(hexInput().value).toBe('#EF4444');
-    expect(previews).toEqual(['#ef4444']);
+    expect(previews).toEqual([moderateAccent('#ef4444')]);
   });
 
   it('flags an incomplete HEX as invalid and does not save it', () => {
@@ -95,7 +110,7 @@ describe('AccentPickerComponent', () => {
     swatch.value = '#10b981';
     swatch.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    expect(previews).toEqual(['#10b981']);
+    expect(previews).toEqual([moderateAccent('#10b981')]);
     expect(hexInput().value).toBe('#10B981');
   });
 
@@ -111,7 +126,7 @@ describe('AccentPickerComponent', () => {
   it('emits the current colour on save and signals reset', () => {
     type('f59e0b');
     saveButton().click();
-    expect(saves).toEqual(['#f59e0b']);
+    expect(saves).toEqual([moderateAccent('#f59e0b')]);
 
     resetButton().click();
     expect(resets).toBe(1);

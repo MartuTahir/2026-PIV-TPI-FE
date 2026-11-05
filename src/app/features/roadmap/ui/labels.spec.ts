@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { spanishI18n } from '../../../core/i18n/i18n-testing';
-import { BIOME_LABEL, materialTypeLabel } from './labels';
+import { BIOME_LABEL, SELECTABLE_BIOMES, materialTypeLabel } from './labels';
 
 const i18n = spanishI18n();
 const label = (biome: keyof typeof BIOME_LABEL): { icon: string; label: string } => ({
@@ -22,6 +22,21 @@ describe('BIOME_LABEL', () => {
   it('provides an icon and human-readable label for Japan', () => {
     expect(BIOME_LABEL.Japan.icon).toBe('⛩️');
     expect(i18n.t(BIOME_LABEL.Japan.label)).toBe('Japón');
+  });
+});
+
+describe('SELECTABLE_BIOMES', () => {
+  it('does not offer Sandstone, which has no world and would be saved as meadow', () => {
+    expect(SELECTABLE_BIOMES).not.toContain('Sandstone');
+    // it can still be named when a stored value carries it
+    expect(BIOME_LABEL.Sandstone).toBeDefined();
+  });
+
+  it('offers every other biome', () => {
+    const others = (Object.keys(BIOME_LABEL) as (keyof typeof BIOME_LABEL)[]).filter(
+      biome => biome !== 'Sandstone',
+    );
+    expect([...SELECTABLE_BIOMES].sort()).toEqual([...others].sort());
   });
 });
 

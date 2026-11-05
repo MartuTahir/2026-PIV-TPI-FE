@@ -17,6 +17,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericDisclosure,
   GenericDrawer,
   GenericDropdown,
@@ -53,6 +54,7 @@ import {
 import { PAGE_SIZE } from '../../../../../../core/pagination';
 import { Role } from '../../../../../../core/models/auth.model';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../../../core/services/toast.service';
 import { AdminTermsService } from '../../data-access/admin-terms.service';
 import { LocalePickerComponent } from '../../ui/locale-picker/locale-picker.component';
 import { TermsAuditComponent } from '../../ui/terms-audit/terms-audit.component';
@@ -267,6 +269,7 @@ function semVerOf(code: string | null | undefined): SemVer {
     GenericButton,
     GenericCallout,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericDisclosure,
     GenericDrawer,
     GenericEmptyState,
@@ -293,6 +296,7 @@ export class LegalTermsPageComponent {
   private readonly format = inject(RegionalFormatService);
   private readonly adminTerms = inject(AdminTermsService);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
 
   protected readonly roles = ROLES;
   protected readonly supportedLangs = SUPPORTED_LANGS;
@@ -1109,6 +1113,7 @@ export class LegalTermsPageComponent {
         this.cancellingSchedule.set(false);
         this.cancelScheduleCandidate.set(null);
         this.versionsResource.reload();
+        this.toast.success(this.i18n.t('admin.legalTerms.toasts.scheduleCancelled'));
       },
       // E.g. a 409 because the version went ACTIVE in the meantime: without this the admin
       // would believe the schedule was cancelled.
@@ -1280,6 +1285,7 @@ export class LegalTermsPageComponent {
         this.deleting.set(false);
         this.deleteCandidate.set(null);
         this.versionsResource.reload();
+        this.toast.success(this.i18n.t('admin.legalTerms.toasts.draftDeleted'));
       },
       error: (error: unknown) => {
         this.deleting.set(false);

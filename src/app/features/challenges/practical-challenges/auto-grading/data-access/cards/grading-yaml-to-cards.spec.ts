@@ -149,6 +149,17 @@ describe('readGradingSuites', () => {
     });
   });
 
+  it('readsWeightsThatDoNotAddUpTo100AndKeepsTheirDecimals', () => {
+    const suite = (points: string): string =>
+      `  - scoring: proportional\n    points: ${points}\n    select:\n      classes: []\n`;
+    const text = withSuites(suite('1') + suite('2.5') + suite('0.01'));
+
+    const result = readGradingSuites(text);
+
+    expect(result.unsupported).toBe(false);
+    expect(result.cards.map(c => c.points)).toEqual([1, 2.5, 0.01]);
+  });
+
   it('readsLeadingDotDecimalPoints', () => {
     const text = withSuites(
       '  - scoring: proportional\n    points: .5\n    select:\n      classes: []\n',

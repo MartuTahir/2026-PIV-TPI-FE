@@ -53,6 +53,25 @@ describe('KeyFundsTableComponent', () => {
     expect(fixture.componentInstance.menuItems()).toEqual([]);
   });
 
+  it('keys_beyondTheFirstPage_areListedOnTheNextOne', () => {
+    const many = Array.from({ length: 12 }, (_, n) => ({
+      ...GROQ_A,
+      credentialId: `k${String(n).padStart(2, '0')}`,
+      displayName: `Key ${String(n).padStart(2, '0')}`,
+    }));
+    const host = render(many);
+
+    expect(host.querySelectorAll('.row:not(.head)').length).toBe(10);
+    expect(host.textContent).not.toContain('Key 11');
+    expect(host.textContent?.replace(/\s+/g, ' ')).toMatch(/Mostrando 1–10 de 12 keys/);
+
+    host.querySelector<HTMLButtonElement>('button[aria-label*="siguiente"]')?.click();
+    fixture.detectChanges();
+
+    expect(host.querySelectorAll('.row:not(.head)').length).toBe(2);
+    expect(host.textContent).toContain('Key 11');
+  });
+
   it('rows_orderedByProviderThenByName', () => {
     render([GROQ_B, ANTHROPIC, GROQ_A]);
 

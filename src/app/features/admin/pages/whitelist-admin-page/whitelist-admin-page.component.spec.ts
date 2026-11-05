@@ -637,6 +637,36 @@ describe('WhitelistAdminPageComponent pagination', () => {
     });
   });
 
+  it('filters the resolved requests by result from the page bar, not from a column filter', () => {
+    loadPage(0);
+    // A page that opens with two resolved requests and nothing pending.
+    fixture.destroy();
+    fixture = TestBed.createComponent(WhitelistAdminPageComponent);
+    compiled = fixture.nativeElement as HTMLElement;
+    http.expectOne(API.whitelistRequests).flush([
+      { id: 'done-1', email: 'approved@example.com', status: 'APPROVED' },
+      { id: 'done-2', email: 'rejected@example.com', status: 'REJECTED' },
+    ]);
+    fixture.detectChanges();
+    loadPage(0);
+    show('Finalizadas');
+
+    expect(compiled.querySelector('generic-table select')).toBeNull();
+    const chips = Array.from(
+      compiled.querySelectorAll<HTMLButtonElement>('generic-filter-chips button'),
+    ).map(item => normalize(item.textContent));
+    expect(chips).toEqual(['Aprobada', 'Rechazada']);
+
+    fixture.debugElement
+      .query(By.css('generic-filter-chips'))
+      .triggerEventHandler('valueChange', ['REJECTED']);
+    fixture.detectChanges();
+
+    const rows = Array.from(compiled.querySelectorAll('tbody tr')).map(row => row.textContent);
+    expect(rows.length).toBe(1);
+    expect(rows[0]).toContain('rejected@example.com');
+  });
+
   it('resets to page zero after approval and keeps the resolved request in Finalizadas', () => {
     loadPage(0);
     show('Habilitados');

@@ -10,7 +10,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { EMPTY, Observable, catchError, finalize, of, switchMap, tap } from 'rxjs';
 
-import { GenericButton, GenericButtonStyle, GenericCard, GenericInput } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCard,
+  GenericInput,
+  GenericSwitch,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
@@ -58,6 +64,7 @@ const DOMAINS_MAX_COUNT = 100;
     GenericButtonStyle,
     GenericCard,
     GenericInput,
+    GenericSwitch,
     HelpHintBesideTitleDirective,
     HelpHintComponent,
     OrganizationLogoPickerComponent,
@@ -94,6 +101,8 @@ export class PlatformOrganizationCreatePageComponent {
   readonly logoError = signal('');
   /** Default accent the picker saved, or `null` to use the theme's own. */
   readonly primaryColor = signal<string | null>(null);
+  /** Students must link a Git provider; on by default, as Users does when the field is omitted. */
+  readonly gitLinkRequired = signal(true);
   readonly initialAdminEmail = signal('');
   readonly allowedDomainDraft = signal('');
   readonly allowedEmailDomains = signal<string[]>([]);
@@ -270,6 +279,10 @@ export class PlatformOrganizationCreatePageComponent {
     if (event.target instanceof HTMLInputElement) event.preventDefault();
   }
 
+  protected updateGitLinkRequired(required: boolean): void {
+    this.gitLinkRequired.set(required);
+  }
+
   protected removePrimaryColor(): void {
     this.primaryColor.set(null);
     this.clearServerFieldError('primaryColor');
@@ -334,6 +347,7 @@ export class PlatformOrganizationCreatePageComponent {
       allowedEmailDomains: this.allowedEmailDomains(),
       ...(this.displayName().trim() && { displayName: this.displayName().trim() }),
       ...(primaryColor && { primaryColor }),
+      ...(!this.gitLinkRequired() && { gitLinkRequired: false }),
     };
 
     this.loading.set(true);

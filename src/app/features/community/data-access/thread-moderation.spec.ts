@@ -168,6 +168,50 @@ describe('ThreadModerationCoordinator', () => {
       );
     });
 
+    it('tells hidden content apart from locked content on a 409', () => {
+      const i18n = mockI18n as unknown as I18nPort;
+      expect(resolveEditError(makeApiError(409, 'conflict'), i18n, true)).toBe(
+        'community.thread.errors.hidden',
+      );
+      expect(resolveEditError(makeApiError(409, 'conflict'), i18n, false)).toBe(
+        'community.thread.errors.locked',
+      );
+    });
+
+    it('maps a 404 on edit to the content-unavailable message', () => {
+      expect(
+        resolveEditError(makeApiError(404, 'not-found'), mockI18n as unknown as I18nPort),
+      ).toBe('community.thread.errors.unavailable');
+    });
+
+    it('shows the text of the backend code before the 409 of a lock', () => {
+      const problem = {
+        ...makeApiError(409, 'edit-window-expired').problem,
+        code: 'COMMUNITY_EDIT_WINDOW_EXPIRED',
+        params: { minutes: 15 },
+      };
+      const i18n = {
+        has: (key: string) => key === 'errors.byCode.COMMUNITY_EDIT_WINDOW_EXPIRED',
+        t: (key: string, params?: Record<string, unknown>) =>
+          `${key}:${String(params?.['minutes'])}`,
+      } as unknown as I18nPort;
+      const error = new ApiError(problem, 'edit-window-expired' as never);
+
+      expect(resolveEditError(error, i18n)).toBe('errors.byCode.COMMUNITY_EDIT_WINDOW_EXPIRED:15');
+      expect(resolveDeleteError(error, i18n)).toBe(
+        'errors.byCode.COMMUNITY_EDIT_WINDOW_EXPIRED:15',
+      );
+    });
+
+    it('passes the hidden state of the answer to the edit error', () => {
+      mockCommunityService.updateAnswer.mockReturnValue(
+        throwError(() => makeApiError(409, 'conflict')),
+      );
+      const onError = vi.fn();
+      coordinator.submitEditAnswer('ans-1', false, vi.fn(), onError, true);
+      expect(onError).toHaveBeenCalledWith('community.thread.errors.hidden');
+    });
+
     it('resolves delete errors', () => {
       expect(
         resolveDeleteError(makeApiError(409, 'conflict'), mockI18n as unknown as I18nPort),

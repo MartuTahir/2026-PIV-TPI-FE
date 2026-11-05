@@ -14,7 +14,11 @@ import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { BlockState } from '../../../../core/utils/block-state';
-import { formatGeneratedAt, formatPercent } from '../../data-access/cohort-dashboard.view';
+import {
+  formatGeneratedAt,
+  formatPercent,
+  formatPeriodDays,
+} from '../../data-access/cohort-dashboard.view';
 import { RoadmapCohortProgress } from '../../data-access/cohort-progress.models';
 import { ProgressMetric, toProgressView } from '../../data-access/cohort-progress.view';
 import { CohortSummarySectionComponent } from '../cohort-summary-section/cohort-summary-section.component';
@@ -34,7 +38,7 @@ interface StatText {
  * line carries the two numbers that matter most. Presentational: the page decides when to read and
  * in what state the request is. A failed read replaces the section with an error, so it is on
  * screen and not behind a closed section. A number Roadmap hides is explained in words and never
- * drawn as 0.
+ * drawn as 0. Only the average XP follows the period of the tab, and the section says so.
  */
 @Component({
   selector: 'app-cohort-progress-summary',
@@ -66,6 +70,7 @@ export class CohortProgressSummaryComponent {
     xp: StatText;
     active: StatText;
     note: string;
+    scope: string;
   } | null>(() => {
     const data = this.progress();
     if (!data) {
@@ -86,11 +91,17 @@ export class CohortProgressSummaryComponent {
         hint: view.blockReason ? '' : this.i18n.t(`${KEYS}.reason.${metric.kind}`),
       };
     };
+    const period = data.period;
     return {
       progress: text(view.averageProgressPercent, value =>
         formatPercent(value, this.regionalFormat.numberLocale()),
       ),
-      xp: text(view.averageXp, value => this.regionalFormat.number(value, '1.0-1')),
+      // With a period the XP is the net one of those days, so a negative value has its reason.
+      xp: text(
+        view.averageXp,
+        value => this.regionalFormat.number(value, '1.0-1'),
+        period ? this.i18n.t(`${KEYS}.xpPeriodHint`) : '',
+      ),
       active: text(
         view.activeLast7Days,
         value => this.regionalFormat.number(value),
@@ -99,6 +110,10 @@ export class CohortProgressSummaryComponent {
         }),
       ),
       note: view.blockReason ? this.i18n.t(`${KEYS}.reason.${view.blockReason}`) : '',
+      // What Roadmap said it applied, not what was asked: only the XP follows the period.
+      scope: period
+        ? this.i18n.t(`${KEYS}.periodNote`, formatPeriodDays(period, this.regionalFormat))
+        : this.i18n.t(`${KEYS}.cumulativeNote`),
     };
   });
 

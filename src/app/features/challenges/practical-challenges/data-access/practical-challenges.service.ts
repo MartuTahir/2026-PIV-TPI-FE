@@ -5,6 +5,7 @@ import { Observable, catchError, map, throwError } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 
+import { AttemptLifecycleResponse } from '../../types/challenge-response';
 import {
   AttemptDetail,
   AttemptOpenContext,
@@ -239,6 +240,35 @@ export class PracticalChallengesService {
     return this.httpService.resource<PracticalChallengeDetail>(() => {
       const id = challengeId();
       return id ? { url: challengeEndpoint(id), context: skipErrorToast() } : undefined;
+    });
+  }
+
+  /**
+   * Motor's lifecycle read of an attempt: the identity truth while Practical has no row yet, and
+   * the only truth for the technical compensation of an aborted attempt. Preparation phase detail
+   * still comes from Practical's session status once it answers. It is quiet: the launch page
+   * shows its own reason and never a toast. Call it from an injection context, like any
+   * `httpResource`.
+   * @param challengeId challenge of the attempt, or undefined while unknown
+   * @param attemptId attempt to read, or undefined to keep the resource idle
+   * @returns the lifecycle resource
+   */
+  attemptLifecycleResource(
+    challengeId: () => string | undefined,
+    attemptId: () => string | undefined,
+  ): HttpResourceRef<AttemptLifecycleResponse | undefined> {
+    return this.httpService.resource<AttemptLifecycleResponse>(() => {
+      const challenge = challengeId();
+      const attempt = attemptId();
+      if (!challenge || !attempt) {
+        return undefined;
+      }
+      return {
+        url:
+          `/engine-challenge/challenges/${encodeURIComponent(challenge)}` +
+          `/intentos/${encodeURIComponent(attempt)}`,
+        context: skipErrorToast(),
+      };
     });
   }
 

@@ -17,6 +17,10 @@
   gap: var(--space-3);
 }
 
+.pagination-row {
+  padding-block: var(--space-4);
+}
+
 .filter-from,
 .filter-to {
   inline-size: 12rem;
