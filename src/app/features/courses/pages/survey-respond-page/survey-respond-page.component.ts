@@ -242,7 +242,8 @@ export class SurveyRespondPageComponent implements LeaveConfirmable {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
 
-  readonly submitting = signal(false);
+  /** A send in flight for the cohort on screen; another cohort opens with its buttons enabled. */
+  readonly submitting = linkedSignal({ source: () => this.cohortId(), computation: () => false });
   /** Whether the leave confirmation is open. */
   readonly leaving = signal(false);
   /** Answers the route guard's pending question; set while the confirmation is open. */
@@ -445,9 +446,12 @@ export class SurveyRespondPageComponent implements LeaveConfirmable {
 
     this.submitting.set(true);
     const answersList = Object.values(this.answers());
+    const cohortId = this.cohortId();
 
-    this.surveysService.submitResponses(this.cohortId(), { answers: answersList }).subscribe({
+    this.surveysService.submitResponses(cohortId, { answers: answersList }).subscribe({
       next: () => {
+        // The student moved to another cohort's survey meanwhile: that one is still to answer.
+        if (this.cohortId() !== cohortId) return;
         this.sent = true;
         this.toast.success(
           this.i18n.t('surveys.respond.successToastTitle'),
@@ -457,6 +461,7 @@ export class SurveyRespondPageComponent implements LeaveConfirmable {
         void this.router.navigate(['/dashboard']);
       },
       error: (err: unknown) => {
+        if (this.cohortId() !== cohortId) return;
         this.submitting.set(false);
         this.toast.error(
           this.i18n.t('surveys.respond.errorToastTitle'),

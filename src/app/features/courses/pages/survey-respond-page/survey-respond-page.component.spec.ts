@@ -4,7 +4,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, type ParamMap, Router, convertToParamMap } from '@angular/router';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
@@ -190,6 +190,29 @@ describe('SurveyRespondPageComponent', () => {
     expect(cohortOf()).toBe('cohort-202');
     expect(component.answers()).toEqual({});
     expect(component.currentStepIndex()).toBe(0);
+  });
+
+  it('opens another cohort with its buttons enabled while a send of the previous one is in flight', () => {
+    const response = new Subject<void>();
+    mockSurveysService.submitResponses.mockReturnValue(response);
+    component.onAnswerSelected({ questionId: 'q-1', selectedOption: 'EXCELENTE' });
+    component.onAnswerSelected({
+      questionId: 'q-2',
+      targetProfessorId: 'p-1',
+      selectedOption: 'MUY_BUENO',
+    });
+    component.submitSurvey();
+    expect(component.submitting()).toBe(true);
+
+    params.next(convertToParamMap({ cohortId: 'cohort-202' }));
+    fixture.detectChanges();
+    expect(component.submitting()).toBe(false);
+
+    // The previous cohort's answer arrives: the student stays on the new survey.
+    response.next();
+    response.complete();
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(mockToast.success).not.toHaveBeenCalled();
   });
 
   it('calculates missing required questions accurately across general and per-professor questions', () => {
