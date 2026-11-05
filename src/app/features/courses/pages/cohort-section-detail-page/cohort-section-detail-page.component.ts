@@ -202,7 +202,7 @@ import {
               }
             </article>
           } @else {
-            <generic-callout tone="gold" [title]="'courses.sectionDetail.unavailableTitle' | t">
+            <generic-callout tone="warning" [title]="'courses.sectionDetail.unavailableTitle' | t">
               <p>{{ 'courses.sectionDetail.unavailableBody' | t }}</p>
             </generic-callout>
           }
@@ -486,10 +486,19 @@ export class CohortSectionDetailPageComponent {
       });
   }
 
+  /** Opens the node creation page for the selected section. */
   openResourceUpload(section: SectionResponse): void {
     void this.router.navigate(
-      ['/courses', section.courseCohortId, 'general', 'sections', section.id, 'settings'],
-      { queryParams: { tab: 'resources' } },
+      [
+        '/courses',
+        section.courseCohortId,
+        'general',
+        'sections',
+        section.id,
+        'content',
+        'new',
+      ],
+      { queryParams: { returnUrl: this.router.url } },
     );
   }
 

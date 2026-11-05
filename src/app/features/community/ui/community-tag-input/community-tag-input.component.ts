@@ -41,6 +41,7 @@ export class CommunityTagInputComponent {
   readonly inputId = `community-tag-input-${this.idSuffix}`;
   readonly labelId = `community-tag-label-${this.idSuffix}`;
   readonly dropdownId = `community-tag-dropdown-${this.idSuffix}`;
+  readonly errorId = `community-tag-error-${this.idSuffix}`;
 
   /** Visual and accessible label for the field. */
   readonly label = input<string>('');
@@ -87,6 +88,21 @@ export class CommunityTagInputComponent {
   readonly isDropdownOpen = signal(false);
   readonly highlightedIndex = signal(-1);
 
+  /** Text typed in the field that has not become a tag yet. */
+  readonly pendingText = this.inputText.asReadonly();
+
+  /** Whether the last tag attempt was rejected for being longer than the limit. */
+  private readonly tooLong = signal(false);
+
+  /** The parent error wins over the field's own too-long message. */
+  readonly displayedError = computed<string | null>(() => {
+    const external = this.error();
+    if (external) return external;
+    if (!this.tooLong()) return null;
+    this.i18n.lang();
+    return this.i18n.t('community.postEditor.tagTooLong');
+  });
+
   readonly isMaxReached = computed(() => this.tags().length >= this.maxTags());
 
   readonly filteredSuggestions = computed(() => {
@@ -127,7 +143,12 @@ export class CommunityTagInputComponent {
   addTag(raw: string): boolean {
     if (this.disabled() || this.isMaxReached()) return false;
     const normalized = normalizeQuestionTag(raw);
-    if (!normalized || [...normalized].length > 50) return false;
+    if (!normalized) return false;
+    if ([...normalized].length > 50) {
+      this.tooLong.set(true);
+      return false;
+    }
+    this.tooLong.set(false);
 
     const current = this.tags();
     const alreadyExists = current.some(tag => normalizeQuestionTag(tag) === normalized);
@@ -166,13 +187,19 @@ export class CommunityTagInputComponent {
   onInput(event: Event): void {
     if (this.disabled() || this.isMaxReached()) return;
     const value = (event.target as HTMLInputElement).value;
+    this.tooLong.set(false);
 
     if (value.includes(',')) {
       const parts = value.split(',');
+      let rejected = '';
       for (let i = 0; i < parts.length - 1; i++) {
         this.addTag(parts[i]);
+        if ([...normalizeQuestionTag(parts[i])].length > 50) rejected = parts[i];
       }
-      const remainder = parts[parts.length - 1];
+      // A too-long part stays in the field (with its message) instead of vanishing.
+      this.tooLong.set(rejected !== '');
+      const last = parts[parts.length - 1];
+      const remainder = last.trim() ? last : rejected;
       this.inputText.set(remainder);
       this.emitQuery(remainder);
       return;

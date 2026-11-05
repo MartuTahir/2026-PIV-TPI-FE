@@ -4,6 +4,7 @@ import {
   REPORT_CONFIG_ERROR_KEYS,
   REPORT_CONFIG_ERROR_MESSAGES,
   validateReportConfig,
+  validateReportPeriod,
 } from './report-config.validation';
 
 const validConfig = (overrides: Partial<ReportConfig> = {}): ReportConfig => ({
@@ -372,5 +373,60 @@ describe('validateReportConfig', () => {
     expect(messages).toContain(
       'El período debe cubrir al menos 7 días, contando el de inicio y el de fin.',
     );
+  });
+});
+
+describe('validateReportPeriod', () => {
+  it('validateReportPeriod_validPeriod_returnsNoErrors', () => {
+    // GIVEN / WHEN
+    const errors = validateReportPeriod('2026-09-01', '2026-09-30', '2026-11-04');
+
+    // THEN
+    expect(errors).toEqual([]);
+  });
+
+  it('validateReportPeriod_missingEnd_returnsOnlyPeriodMissing', () => {
+    // GIVEN / WHEN
+    const errors = validateReportPeriod('2026-09-01', '', '2026-11-04');
+
+    // THEN
+    expect(errors).toEqual(['PERIOD_MISSING']);
+  });
+
+  it('validateReportPeriod_endBeforeStart_returnsPeriodReversed', () => {
+    // GIVEN / WHEN
+    const errors = validateReportPeriod('2026-09-30', '2026-09-01', '2026-11-04');
+
+    // THEN
+    expect(errors).toEqual(['PERIOD_REVERSED']);
+  });
+
+  it('validateReportPeriod_futureEnd_returnsPeriodFuture', () => {
+    // GIVEN / WHEN
+    const errors = validateReportPeriod('2026-10-01', '2026-11-30', '2026-11-04');
+
+    // THEN
+    expect(errors).toEqual(['PERIOD_FUTURE']);
+  });
+
+  it('validateReportPeriod_singleDay_returnsPeriodTooShort', () => {
+    // GIVEN / WHEN
+    const errors = validateReportPeriod('2026-09-01', '2026-09-01', '2026-11-04');
+
+    // THEN
+    expect(errors).toEqual(['PERIOD_TOO_SHORT']);
+  });
+
+  it('validateReportPeriod_samePeriodAsTheConfig_givesTheErrorsOfTheConfigInTheSameOrder', () => {
+    // GIVEN a future, too long period: the config adds the period errors after its own
+    const config = validConfig({ metrics: [], from: '2026-01-01', to: '2026-12-31' });
+
+    // WHEN
+    const ofConfig = validateReportConfig(config, '2026-11-04');
+    const ofPeriod = validateReportPeriod(config.from, config.to, '2026-11-04');
+
+    // THEN
+    expect(ofConfig).toEqual(['NO_METRICS', ...ofPeriod]);
+    expect(ofPeriod).toEqual(['PERIOD_TOO_LONG', 'PERIOD_FUTURE']);
   });
 });

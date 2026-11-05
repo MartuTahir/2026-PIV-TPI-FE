@@ -9,8 +9,15 @@ try {
   // Already initialized
 }
 
-import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CommunityAboutComponent } from './community-about.component';
+
+const STATS = {
+  posts: 12,
+  questionsUnanswered: 3,
+  activeParticipants: 5,
+  medianFirstResponseSeconds: null,
+};
 
 describe('CommunityAboutComponent', () => {
   let fixture: ComponentFixture<CommunityAboutComponent>;
@@ -19,7 +26,7 @@ describe('CommunityAboutComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CommunityAboutComponent],
-      providers: [provideFakeI18n()],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(CommunityAboutComponent);
   });
@@ -60,6 +67,41 @@ describe('CommunityAboutComponent', () => {
 
     expect(values.slice(0, 3)).toEqual(['12', '3', '5']);
     expect(values[3]).toContain('—');
+  });
+
+  describe('first response help', () => {
+    const helpButton = (): HTMLElement | null =>
+      root().querySelector('.stat:last-child app-help-hint button');
+
+    it('does not call the median stat by its statistical name', () => {
+      fixture.componentRef.setInput('stats', { ...STATS, medianFirstResponseSeconds: 300 });
+      fixture.detectChanges();
+      const label = root().querySelector('.stat:last-child .stat-label');
+
+      expect(label?.textContent?.trim()).toBe('Primera respuesta');
+      expect(label?.textContent).not.toContain('mediana');
+    });
+
+    it('shows the help button beside the stat, outside the term and any heading', () => {
+      fixture.componentRef.setInput('stats', { ...STATS, medianFirstResponseSeconds: 300 });
+      fixture.detectChanges();
+      const button = helpButton();
+
+      expect(button).not.toBeNull();
+      expect(button?.getAttribute('aria-label')).toBe('Ayuda: Primera respuesta');
+      expect(button?.closest('h1, h2, h3, h4, h5, h6, dt')).toBeNull();
+    });
+
+    it('keeps the help and the hidden text when there is no median yet', () => {
+      fixture.componentRef.setInput('stats', { ...STATS, medianFirstResponseSeconds: null });
+      fixture.detectChanges();
+
+      expect(helpButton()?.getAttribute('aria-label')).toBe('Ayuda: Primera respuesta');
+      expect(root().querySelector('.stat:last-child .stat-value')?.textContent).toContain('—');
+      expect(root().querySelector('.stat:last-child .visually-hidden')?.textContent).toContain(
+        'Todavía no hay respuestas',
+      );
+    });
   });
 
   it('keeps the rest of the block when the numbers fail', () => {

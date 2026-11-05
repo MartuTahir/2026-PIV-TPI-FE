@@ -27,6 +27,7 @@ describe('NotificationPreferencesService (HU2/29)', () => {
       DESAFIOS: true,
       NOTAS: false,
       SUBASTAS: true,
+      COMUNIDAD: true,
       SISTEMA: true,
     },
     sound_enabled: false,
@@ -57,12 +58,13 @@ describe('NotificationPreferencesService (HU2/29)', () => {
     service = TestBed.inject(NotificationPreferencesService);
   });
 
-  it('initializes with default 5 categories enabled and sound enabled (CA2)', () => {
+  it('initializes with default 6 categories enabled and sound enabled (CA2)', () => {
     expect(service.soundEnabled()).toBe(true);
     expect(service.isCategoryEnabled('MENSAJES')).toBe(true);
     expect(service.isCategoryEnabled('DESAFIOS')).toBe(true);
     expect(service.isCategoryEnabled('NOTAS')).toBe(true);
     expect(service.isCategoryEnabled('SUBASTAS')).toBe(true);
+    expect(service.isCategoryEnabled('COMUNIDAD')).toBe(true);
     expect(service.isCategoryEnabled('SISTEMA')).toBe(true);
   });
 
@@ -88,6 +90,16 @@ describe('NotificationPreferencesService (HU2/29)', () => {
     expect(service.isCategoryEnabled('COURSES')).toBe(false);
     expect(service.isCategoryEnabled('GRADES')).toBe(false);
     expect(service.isCategoryEnabled('ALERTS')).toBe(false);
+  });
+
+  it('reads community notices from COMUNIDAD, not from SISTEMA (issue #379)', () => {
+    service.setCategoryEnabled('SISTEMA', false);
+    expect(service.isCategoryEnabled('SYSTEM')).toBe(false);
+    expect(service.isCategoryEnabled('COMMUNITY')).toBe(true);
+
+    service.setCategoryEnabled('COMUNIDAD', false);
+    expect(service.isCategoryEnabled('COMMUNITY')).toBe(false);
+    expect(service.isCategoryEnabled('community')).toBe(false);
   });
 
   it('optimistically updates sound and notifies sound engine (CA4 / BR-02)', () => {

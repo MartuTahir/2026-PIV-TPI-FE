@@ -106,7 +106,7 @@ const MENU_OPEN = 'open';
 
         @if (isUrgent() && isMobile() && item().targetUrl) {
           <div class="mobile-warning-wrapper">
-            <generic-callout tone="gold" [title]="'notifications.card.desktopTitle' | t">
+            <generic-callout tone="warning" [title]="'notifications.card.desktopTitle' | t">
               <p>{{ 'notifications.card.desktopBody' | t }}</p>
             </generic-callout>
           </div>

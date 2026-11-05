@@ -123,6 +123,8 @@ export class WhitelistAdminPageComponent {
   protected readonly query = signal('');
   /** Roles the enabled list is narrowed to by the backend; empty means every role. */
   protected readonly roles = signal<WhitelistableRole[]>([]);
+  /** Results the resolved requests are narrowed to, in the page bar; empty means every result. */
+  protected readonly results = signal<string[]>([]);
   /** Order the backend sorts the enabled list by; `null` keeps its default (newest first). */
   private readonly entrySort = signal<Pick<WhitelistListQuery, 'sort' | 'direction'> | null>(null);
 
@@ -187,9 +189,20 @@ export class WhitelistAdminPageComponent {
   protected readonly visiblePending = computed(() =>
     this.pending().filter(request => this.matches(request.email)),
   );
-  protected readonly visibleResolved = computed(() =>
-    this.resolved().filter(request => this.matches(request.email)),
-  );
+  protected readonly visibleResolved = computed(() => {
+    const results = this.results();
+    return this.resolved().filter(
+      request =>
+        this.matches(request.email) && (!results.length || results.includes(request.status)),
+    );
+  });
+
+  /** The results present among the resolved requests, as filter chips of the page bar. */
+  protected readonly resultOptions = computed<GenericFilterChipOption[]>(() => {
+    this.i18n.lang();
+    const statuses = [...new Set(this.resolved().map(request => request.status))];
+    return statuses.map(status => ({ value: status, label: this.statusLabel(status) }));
+  });
 
   /**
    * Rows of the enabled view: the backend page, already filtered by the last search. While the
@@ -315,7 +328,7 @@ export class WhitelistAdminPageComponent {
     this.i18n.lang();
     return [
       { key: 'email', header: this.i18n.t('admin.whitelist.columns.email'), sortable: true },
-      { key: 'result', header: this.i18n.t('admin.whitelist.columns.result'), filterable: true },
+      { key: 'result', header: this.i18n.t('admin.whitelist.columns.result') },
       { key: 'detail', header: this.i18n.t('admin.whitelist.columns.detail') },
       { key: 'date', header: this.i18n.t('admin.whitelist.columns.date'), sortable: true },
     ];

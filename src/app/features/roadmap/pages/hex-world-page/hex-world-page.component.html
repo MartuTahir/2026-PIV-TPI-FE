@@ -197,21 +197,23 @@
             {{ 'hexWorld.contentsTitle' | t }}
           </generic-title>
           <!-- To the left, inside the panel: its own scroll clips anything that leaves it. -->
-          <generic-tooltip
-            class="hud-contents-close"
-            position="left"
-            [text]="'hexWorld.hideList' | t"
-          >
-            <button
-              genericIconButton
-              size="sm"
-              type="button"
-              [attr.aria-label]="'hexWorld.hideList' | t"
-              (click)="closeContents()"
+          @if (contentsOpen()) {
+            <generic-tooltip
+              class="hud-contents-close"
+              position="left"
+              [text]="'hexWorld.hideList' | t"
             >
-              <generic-icon name="close" [size]="20" />
-            </button>
-          </generic-tooltip>
+              <button
+                genericIconButton
+                size="sm"
+                type="button"
+                [attr.aria-label]="'hexWorld.hideList' | t"
+                (click)="closeContents()"
+              >
+                <generic-icon name="close" [size]="20" />
+              </button>
+            </generic-tooltip>
+          }
         </div>
         @if (unitProgress(); as progress) {
           @if (progress.total > 0) {
@@ -310,7 +312,9 @@
           }
           @if (unitEntries().length === 0) {
             <p class="hud-text">{{ 'hexWorld.noNodes' | t }}</p>
-          } @else {
+          } @else if (contentsOpen()) {
+            <!-- Only while the panel is open: this content is projected into the popover, so it would
+                 outlive it, and a tooltip under the pointer when it closes would stay on screen. -->
             <app-unit-node-list
               [compact]="true"
               (detailsRequested)="showNodeMenuDetail($event)"

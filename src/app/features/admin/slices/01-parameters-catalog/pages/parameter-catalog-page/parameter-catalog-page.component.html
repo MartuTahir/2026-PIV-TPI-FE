@@ -1,5 +1,8 @@
 <section class="parameter-catalog">
-  <generic-title [level]="1">{{ pageTitle() }}</generic-title>
+  <header class="title-row">
+    <generic-title [level]="1">{{ pageTitle() }}</generic-title>
+    <app-help-hint [topic]="currentHelpTopic()" />
+  </header>
 
   <generic-tabs
     idPrefix="parameters-tabs"
@@ -16,12 +19,14 @@
         [placeholder]="'admin.backoffice.parameters.catalog.search.placeholder' | t"
         [(value)]="searchQuery"
       />
-      <generic-segmented
-        [label]="'admin.backoffice.parameters.catalog.filter.statusLabel' | t"
-        [options]="statusOptions()"
-        [value]="statusFilter()"
-        (valueChange)="setStatusFilter($event)"
-      />
+      @if (activeTab() === 'system') {
+        <generic-segmented
+          [label]="'admin.backoffice.parameters.catalog.filter.statusLabel' | t"
+          [options]="statusOptions()"
+          [value]="statusFilter()"
+          (valueChange)="setStatusFilter($event)"
+        />
+      }
     </div>
 
     <div class="head-actions">
@@ -31,7 +36,6 @@
             + {{ 'admin.backoffice.parameters.create.button' | t }}
           </generic-button>
         }
-        <app-help-hint [topic]="help.catalog" />
       }
 
       @if (exportableRows().length > 0) {
@@ -46,7 +50,7 @@
   </header>
 
   <div class="table-area">
-    @if (parametersResource.isLoading() && !parametersResource.value()) {
+    @if (parametersResource.isLoading() && !parametersResource.hasValue()) {
       <div class="loading-state">
         <generic-spinner size="lg" [label]="'admin.backoffice.parameters.catalog.loading' | t" />
       </div>
@@ -178,6 +182,51 @@
     (retryCapabilities)="retryCapabilities()"
     (cancelled)="closeCreateDrawer()"
   />
+
+  <generic-confirm-modal
+    destructive
+    [open]="paramToRestore() !== null"
+    [closeOnConfirm]="false"
+    [confirmDisabled]="isRestoring()"
+    [cancelDisabled]="isRestoring()"
+    [title]="restoreModalTitle()"
+    [message]="'admin.backoffice.parameters.restore.modalMessage' | t"
+    [confirmLabel]="'admin.backoffice.parameters.restore.confirmButton' | t"
+    [cancelLabel]="'admin.backoffice.parameters.restore.cancelButton' | t"
+    (confirmed)="confirmRestore()"
+    (cancelled)="cancelRestore()"
+  >
+    @if (restoreError(); as err) {
+      <generic-callout tone="danger">
+        <p>{{ err }}</p>
+      </generic-callout>
+    }
+
+    <div class="delete-impact-details">
+      @if (affectedMicroservicesForRestore().length > 0) {
+        <generic-callout
+          tone="warning"
+          [title]="'admin.backoffice.parameters.restore.affectedWarningTitle' | t"
+        >
+          <p>{{ 'admin.backoffice.parameters.restore.affectedWarningBody' | t }}</p>
+          <div class="affected-chips">
+            @for (consumer of affectedMicroservicesForRestore(); track consumer) {
+              <generic-badge tone="secondary" size="sm">
+                {{ consumer }}
+              </generic-badge>
+            }
+          </div>
+          <p class="warning-note">
+            {{ 'admin.backoffice.parameters.restore.affectedWarningNotice' | t }}
+          </p>
+        </generic-callout>
+      } @else {
+        <p class="no-consumers-notice">
+          {{ 'admin.backoffice.parameters.restore.noConsumersNotice' | t }}
+        </p>
+      }
+    </div>
+  </generic-confirm-modal>
 
   <generic-confirm-modal
     destructive

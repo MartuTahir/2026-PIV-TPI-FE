@@ -339,21 +339,20 @@ export function createChallengeDraftForm() {
 
   /**
    * Language and frontend that travel with the practical hand-off. Java without a frontend keeps
-   * the legacy request shape; a Java frontend keeps the optional language position empty.
+   * the legacy request shape; a Java frontend keeps the optional language position empty. Any other
+   * language sends its own language, and the frontend it resolved when the deployment publishes one
+   * for it (C# next to Angular), so the hand-off never drops a choice the author made.
    */
   const creationArguments = (
     modality: PracticalChallengeType,
   ): [language: string | undefined, frontendKind: string | undefined] => {
     const language = fixedLanguageOf(modality) ?? programmingLanguage();
     // Refactoring is a single-project challenge: it never carries a frontend.
-    if (
-      modality === PracticalChallengeType.Refactoring ||
-      language !== String(ProgrammingLanguage.Java)
-    ) {
-      return [language, undefined];
-    }
+    if (modality === PracticalChallengeType.Refactoring) return [language, undefined];
     const frontend = frontendKind();
-    return [undefined, frontend === 'none' ? undefined : frontend];
+    const selected = frontend === 'none' ? undefined : frontend;
+    if (language !== String(ProgrammingLanguage.Java)) return [language, selected];
+    return [undefined, selected];
   };
 
   // The resolved technologies are the source of the language and the frontend; the backend judges

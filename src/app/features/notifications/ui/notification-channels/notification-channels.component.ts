@@ -85,7 +85,7 @@ export class NotificationChannelsComponent {
     () => this.preferences()?.telegram_chat_id_masked ?? null,
   );
 
-  /** The six personal categories, always in the same order. */
+  /** The seven personal categories, always in the same order. */
   readonly categories = computed<readonly NotificationCategory[]>(
     () => ALL_NOTIFICATION_CATEGORIES,
   );

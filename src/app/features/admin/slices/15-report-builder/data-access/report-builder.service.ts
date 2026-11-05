@@ -23,8 +23,13 @@ import {
 /** The report-builder page shows safe local fallbacks for these failures. */
 const quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
 
-/** Pages of one report asked at the same time, so a big report does not flood the backend. */
-const CONCURRENT_PAGES = 4;
+/**
+ * Pages of one report asked at the same time. One at a time: the backend recomputes every row of
+ * the report on each page (2026-P4-BE/tpi-backoffice#364), so asking in parallel would multiply the
+ * load on the database.
+ * TODO(backoffice#364): one call with every row once the backend accepts a bigger page.
+ */
+const CONCURRENT_PAGES = 1;
 
 /**
  * Data access of the dynamic report builder (US-15 phase 2, 15-T8), against

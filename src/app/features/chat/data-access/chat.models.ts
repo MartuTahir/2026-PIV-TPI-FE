@@ -20,6 +20,21 @@ export interface ChatRoom {
   readonly name: string;
 }
 
+/** The largest page of `GET /api/notifications/chat/channels` the backend serves. */
+export const CHAT_ROOMS_PAGE_SIZE = 100;
+
+/**
+ * The rooms of a `GET /api/notifications/chat/channels` answer. The backend answers one page
+ * (`content` plus its counters, 20 rooms unless `size` asks for more, 100 at most); before
+ * tpi-notifications#388 it answered the bare list. Both are read, so the panel keeps naming the
+ * rooms whichever version is deployed. Anything else names no room.
+ */
+export function chatRoomsOf(body: unknown): ChatRoom[] {
+  if (Array.isArray(body)) return body as ChatRoom[];
+  const content = (body as { content?: unknown } | null | undefined)?.content;
+  return Array.isArray(content) ? (content as ChatRoom[]) : [];
+}
+
 /**
  * Room kinds stored by the notifications chat API. `DIRECT` is the global 1:1 chat and
  * `FRIEND_GROUP` a group the students made themselves, bound to no course (HU-06).
@@ -551,6 +566,13 @@ export interface ChatReplyReference {
 /** One stored line from `GET /api/notifications/chat/channels/{channelId}/messages`. */
 export interface ChannelMessage {
   readonly id: string;
+  /**
+   * State of a published line: `PENDING` while a report is in review, `BLOCKED` once it was taken
+   * down. Absent or null for a line that stands; `content` already carries the matching copy.
+   */
+  readonly moderation?: 'PENDING' | 'BLOCKED' | null;
+  /** True when the caller reported this line, so a reload keeps it marked. */
+  readonly reported?: boolean;
   readonly authorId: string;
   readonly authorRole: string;
   readonly content: string;
