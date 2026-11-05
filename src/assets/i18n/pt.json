@@ -16116,14 +16116,14 @@
       "label": "Seções de Economia",
       "home": "Página inicial",
       "breadcrumb": "Rota Econômica",
-      "wallet": "Inventário",
+      "wallet": "Recursos",
       "inventory": "Equipamento"
     },
     "page": {
       "title": "Economia",
       "walletSubtitle": "Suas vidas, moedas, XP e itens em cada curso, com o detalhe de cada movimento.",
       "inventorySubtitle": "Seus itens de cada curso: os disponíveis e os equipados para usar nos desafios.",
-      "wallet": "Inventário",
+      "wallet": "Recursos",
       "inventory": "Equipamento",
       "loadingCourses": "Carregando seus cursos...",
       "courseWithDates": "{{ name }} · {{ from }} – {{ to }}",
@@ -16132,7 +16132,7 @@
       "noCoursesDescription": "Quando você se matricular em um curso, verá aqui a economia dele.",
       "movements": "Movimentos",
       "auctions": "Leilões",
-      "backToWallet": "Retornar ao inventário",
+      "backToWallet": "Voltar aos recursos",
       "backToChallenge": "Voltar ao desafio"
     },
     "recent": {
@@ -16402,6 +16402,7 @@
         }
       },
       "kinds": {
+        "chest": "Baú do Mercado",
         "gradeCorrection": "Correção de nota",
         "otherCoins": "Outro movimento de moeda",
         "otherLives": "Outro movimento de vidas",
@@ -16429,6 +16430,7 @@
         "otherXp": "Outro movimento de XP"
       },
       "withItem": "{{ kind }} - {{ item }}",
+      "itemUnits": "{{ item }} ×{{ units }}",
       "itemsErrorTitle": "Não foi possível carregar as movimentações de itens",
       "itemsErrorDescription": "Suas movimentações de moedas e vidas continuam disponíveis. Tente novamente em alguns minutos."
     },
@@ -16487,6 +16489,9 @@
       "empty": "Você ainda não comprou nem usou itens neste curso.",
       "loading": "Carregando as movimentações de itens",
       "kinds": {
+        "AUCTION": "Leilão vencido",
+        "GOAL": "Prêmio de meta coletiva",
+        "CHEST": "Prêmio de baú",
         "ACQUIRED": "Compra",
         "REVOKED": "Revogação",
         "RESOLVED": "Uso em desafio",
@@ -16506,11 +16511,6 @@
     "staffEconomy": {
       "title": "Economia do curso",
       "subtitle": "Toda a atividade de moedas, vidas e itens da turma",
-      "screensLabel": "Telas de movimentos",
-      "screens": {
-        "economy": "Economia",
-        "ranking": "Ranking"
-      },
       "period": {
         "month": "Este mês",
         "week": "Esta semana",
@@ -16519,9 +16519,10 @@
       },
       "reload": "Atualizar",
       "filtersLabel": "Filtros dos movimentos",
-      "searchPlaceholder": "Buscar aluno por nome ou matrícula…",
+      "searchPlaceholder": "Buscar aluno por nome…",
       "filterLabel": "Tipo",
       "filter": {
+        "chest": "Baús",
         "all": "Todos os tipos",
         "coins": "Moedas (todas)",
         "challenge": "Desafios",
@@ -16537,9 +16538,9 @@
       "loadErrorTitle": "Não foi possível carregar os movimentos",
       "unknownStudent": "Aluno",
       "purchaseTitle": "{{ item }} ×{{ units }}",
-      "revertedMark": "revertido",
       "truncated": "Mostramos apenas as {{ count }} movimentações mais recentes do período. Escolha um período mais curto para ver o resto.",
       "salesFailed": "Não conseguimos ler as vendas do Mercado: alguns baús podem aparecer como compras.",
+      "revertedMark": "revertido",
       "tableCaption": "Movimentos do curso",
       "col": {
         "date": "Data",
