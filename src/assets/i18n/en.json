@@ -30507,6 +30507,7 @@
       },
       "activeTag": "Tag:",
       "clearTag": "Remove",
+      "backToNews": "Back to news",
       "clearTagLabel": "Remove the filter by the tag {{ tag }}",
       "summary": "Showing {{ from }}–{{ to }} of {{ total }} questions",
       "loading": "Loading the questions…",

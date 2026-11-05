@@ -3,6 +3,11 @@
 
 <div class="panel">
   <div class="toolbar">
+    @if (canReturnToNews()) {
+      <button genericButton variant="link" size="sm" type="button" (click)="backToNews.emit()">
+        {{ 'community.feed.backToNews' | t }}
+      </button>
+    }
     @for (tag of query().tags; track tag) {
       <p class="active-tag">
         <span>{{ 'community.feed.activeTag' | t }}</span>

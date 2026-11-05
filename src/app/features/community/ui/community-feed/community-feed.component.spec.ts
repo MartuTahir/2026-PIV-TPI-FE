@@ -154,6 +154,23 @@ describe('CommunityFeedComponent', () => {
       expect(removed).toEqual(['parcial']);
     });
 
+    it('offers «Volver a novedades» only when the full list was opened with «Ver todo»', () => {
+      const host = render({ canReturnToNews: true });
+      const backs = emitted<void>(next => feed.backToNews.subscribe(next));
+
+      const button = host.querySelector<HTMLButtonElement>('.toolbar button');
+      expect(button?.textContent?.trim()).toBe('community.feed.backToNews');
+      button?.click();
+
+      expect(backs).toHaveLength(1);
+    });
+
+    it('has no «Volver a novedades» by default', () => {
+      const host = render();
+
+      expect(host.textContent).not.toContain('community.feed.backToNews');
+    });
+
     it('has no tag filter when none is active', () => {
       expect(render().querySelector('.active-tag')).toBeNull();
     });

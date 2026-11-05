@@ -290,6 +290,8 @@
                 (sortChange)="feed.setTab($event)"
                 (tagSelected)="feed.addTag($event)"
                 (tagRemoved)="feed.removeTag($event)"
+                [canReturnToNews]="feed.browse()"
+                (backToNews)="feed.resetAll()"
                 (clearFilters)="feed.clearFilters()"
                 (pageChange)="feed.setPage($event)"
                 (pageSizeChange)="feed.setPageSize($event)"
