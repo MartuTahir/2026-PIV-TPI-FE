@@ -16905,6 +16905,10 @@
         },
         "title": "Progreso del alumno",
         "titleNamed": "Progreso de {{ name }}",
+        "rosterError": {
+          "title": "No pudimos leer al alumno en el curso",
+          "body": "Por eso puede faltar su nombre y su comisión. Probá de nuevo en unos segundos."
+        },
         "subtitle": "Avance, economía y resultados del alumno en este curso.",
         "group": {
           "title": "Elegí un grupo",

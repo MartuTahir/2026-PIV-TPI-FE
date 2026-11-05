@@ -16905,6 +16905,10 @@
         },
         "title": "Student progress",
         "titleNamed": "{{ name }}'s progress",
+        "rosterError": {
+          "title": "We could not read the student in the course",
+          "body": "That is why their name and commission may be missing. Try again in a few seconds."
+        },
         "subtitle": "The student's progress, economy and results in this course.",
         "group": {
           "title": "Pick a group",
