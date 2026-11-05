@@ -158,6 +158,8 @@ describe('TeacherPanelPageComponent', () => {
   let fixture: ComponentFixture<TeacherPanelPageComponent>;
   let http: HttpTestingController;
   let navigate: ReturnType<typeof vi.fn>;
+  /** The URL the router is on: the platform root, or inside an organization (`/o/:slug`). */
+  let routerUrl: string;
   /** Every account lookup the page sent, in order. */
   let lookups: TestRequest[];
   /** Every read of the freshness of the sources the page sent, in order. */
@@ -171,6 +173,7 @@ describe('TeacherPanelPageComponent', () => {
     // Only the timer of the refresh is faked: requests and rendering keep their real clock.
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     navigate = vi.fn();
+    routerUrl = '/admin/reports/teacher';
     lookups = [];
     freshnessReads = [];
     freshness = [];
@@ -196,7 +199,15 @@ describe('TeacherPanelPageComponent', () => {
           ),
         ),
         provideSystemSettingsTesting(),
-        { provide: Router, useValue: { navigate } },
+        {
+          provide: Router,
+          useValue: {
+            navigate,
+            get url(): string {
+              return routerUrl;
+            },
+          },
+        },
         { provide: BackofficeStatusService, useValue: { alerts: dashboardAlerts } },
         { provide: KpiDashboardService, useValue: { courseKpis: dashboardKpis } },
       ],
@@ -909,6 +920,18 @@ describe('TeacherPanelPageComponent', () => {
 
     // THEN: their panel lives in the course
     expect(navigate).toHaveBeenCalledWith(['/courses', 'CURS-9', 'teacher-panel']);
+  });
+
+  it('should open the tab of the course inside the organization of the URL', () => {
+    // GIVEN: the picker reached as `/o/tup/admin/reports/teacher`
+    routerUrl = '/o/tup/admin/reports/teacher';
+    fixture.componentRef.setInput('pickerOpensCourseTab', true);
+
+    // WHEN
+    fixture.componentInstance.onCourseSelected('CURS-9');
+
+    // THEN: the professor does not leave their organization
+    expect(navigate).toHaveBeenCalledWith(['/o/tup/courses', 'CURS-9', 'teacher-panel']);
   });
 
   it('should not go anywhere when no student is open', async () => {

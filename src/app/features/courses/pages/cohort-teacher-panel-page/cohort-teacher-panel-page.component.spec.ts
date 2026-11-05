@@ -1,6 +1,12 @@
 import { Component, input, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  provideRouter,
+  withComponentInputBinding,
+} from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { BehaviorSubject } from 'rxjs';
 
 import { TeacherPanelPageComponent } from '../../../admin/slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component';
@@ -12,6 +18,7 @@ import { CohortTeacherPanelPageComponent } from './cohort-teacher-panel-page.com
 class TeacherPanelStubComponent {
   readonly courseId = input<string | undefined>(undefined);
   readonly inCourse = input(false);
+  readonly risk = input<string | undefined>(undefined);
 }
 
 describe('CohortTeacherPanelPageComponent', () => {
@@ -67,5 +74,51 @@ describe('CohortTeacherPanelPageComponent', () => {
 
     // THEN
     expect(panel()?.courseId()).toBe('cohort-2');
+  });
+
+  it('cohortTeacherPanel_riskLevelGiven_handsItToThePanel', () => {
+    // GIVEN
+    fixture.componentRef.setInput('risk', 'RED');
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    expect(panel()?.risk()).toBe('RED');
+  });
+});
+
+describe('CohortTeacherPanelPageComponent (routed)', () => {
+  it('cohortTeacherPanel_urlWithRiskLevel_opensThePanelFilteredByIt', async () => {
+    // GIVEN: the tab as the router mounts it, under the layout route of the cohort
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(
+          [
+            {
+              path: 'courses/:cohortId',
+              children: [{ path: 'teacher-panel', component: CohortTeacherPanelPageComponent }],
+            },
+          ],
+          withComponentInputBinding(),
+        ),
+        { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'cohort-1' }) } },
+      ],
+    }).overrideComponent(CohortTeacherPanelPageComponent, {
+      remove: { imports: [TeacherPanelPageComponent] },
+      add: { imports: [TeacherPanelStubComponent] },
+    });
+    const harness = await RouterTestingHarness.create();
+
+    // WHEN: the link of the overview, `?risk=RED`
+    await harness.navigateByUrl('/courses/cohort-1/teacher-panel?risk=RED');
+
+    // THEN: the query reaches the panel inside the tab, not only the tab
+    const debug = harness.fixture.debugElement.query(
+      element => element.componentInstance instanceof TeacherPanelStubComponent,
+    );
+    const stub = debug?.componentInstance as TeacherPanelStubComponent | undefined;
+    expect(stub?.courseId()).toBe('cohort-1');
+    expect(stub?.risk()).toBe('RED');
   });
 });

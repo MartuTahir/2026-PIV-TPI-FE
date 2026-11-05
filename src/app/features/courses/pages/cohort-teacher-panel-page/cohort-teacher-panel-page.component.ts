@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
@@ -20,12 +20,18 @@ import { COHORT_ID_PARAM } from '../../data-access/cohort-membership.guard';
   imports: [TeacherPanelPageComponent],
   template: `
     @if (cohortId(); as id) {
-      <app-teacher-panel-page [courseId]="id" [inCourse]="true" />
+      <app-teacher-panel-page [courseId]="id" [inCourse]="true" [risk]="risk()" />
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortTeacherPanelPageComponent {
+  /**
+   * Risk level the panel opens filtered by (`?risk=RED`). The router binds the query to this
+   * routed component, not to the panel inside it, so it is handed on.
+   */
+  readonly risk = input<string | undefined>(undefined);
+
   private readonly route = inject(ActivatedRoute);
   private readonly facade = inject(CohortContextFacade);
 

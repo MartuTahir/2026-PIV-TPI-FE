@@ -38,6 +38,10 @@ import { RegionalFormatService } from '../../../../../../core/format';
 import { studentProgressLink } from '../../../../../courses/data-access/student-progress-link';
 import { backofficeErrorText } from '../../../08-resilience-error-api';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../../../core/organization/organization-route.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
@@ -784,7 +788,14 @@ export class TeacherPanelPageComponent {
   /** Where the panel of a course lives: the tab of the course, or the Backoffice report. */
   private panelPath(course: string): string {
     const id = encodeURIComponent(course);
-    return this.inCourse() ? `/courses/${id}/teacher-panel` : `/admin/reports/teacher/${id}`;
+    return this.inCourse()
+      ? `${this.coursesPath()}/${id}/teacher-panel`
+      : `/admin/reports/teacher/${id}`;
+  }
+
+  /** `/courses`, inside the organization of the URL (`/o/:slug`) when there is one. */
+  private coursesPath(): string {
+    return scopeOrganizationPath(organizationPathPrefix(this.router.url), '/courses');
   }
 
   /** The freshness the panel came with: the sources it reads from and how late they were. */
@@ -859,7 +870,7 @@ export class TeacherPanelPageComponent {
    */
   onCourseSelected(courseId: string): void {
     if (courseId && this.pickerOpensCourseTab()) {
-      void this.router.navigate(['/courses', courseId, 'teacher-panel']);
+      void this.router.navigate([this.coursesPath(), courseId, 'teacher-panel']);
       return;
     }
     void this.router.navigate(
