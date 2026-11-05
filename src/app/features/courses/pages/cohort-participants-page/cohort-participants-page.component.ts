@@ -319,6 +319,11 @@ export class CohortParticipantsPageComponent {
 
   /** In-flight indicator for reactivation mutation. */
   readonly isSubmittingReactivation = signal<boolean>(false);
+  /** The student and group of a removal that waits for its confirmation, or null. */
+  readonly pendingGroupRemoval = signal<{
+    participant: CohortParticipant;
+    group: CohortGroup;
+  } | null>(null);
 
   /** Whether the user has write/edit permissions. */
   readonly canWrite = this.contextFacade.canWrite;
@@ -1070,6 +1075,29 @@ export class CohortParticipantsPageComponent {
         }
       },
     });
+  }
+
+  /** Adding to a group goes straight; taking someone out of one waits for a confirmation. */
+  requestParticipantGroupChange(event: {
+    participant: CohortParticipant;
+    group: CohortGroup;
+    selected: boolean;
+  }): void {
+    if (event.selected) {
+      this.onToggleParticipantGroup(event);
+      return;
+    }
+    this.pendingGroupRemoval.set({ participant: event.participant, group: event.group });
+  }
+
+  confirmGroupRemoval(): void {
+    const pending = this.pendingGroupRemoval();
+    this.pendingGroupRemoval.set(null);
+    if (pending) this.onToggleParticipantGroup({ ...pending, selected: false });
+  }
+
+  cancelGroupRemoval(): void {
+    this.pendingGroupRemoval.set(null);
   }
 
   onToggleParticipantGroup(event: {

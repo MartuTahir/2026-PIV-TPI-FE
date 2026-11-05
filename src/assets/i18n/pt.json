@@ -19115,6 +19115,11 @@
         "groupRemoved": "Removido do grupo {{ group }}."
       },
       "reactivateTitle": "Reativar o participante",
+      "groupRemoveConfirm": {
+        "title": "Remover do grupo",
+        "body": "{{ name }} deixa de estar em «{{ group }}».",
+        "confirm": "Remover"
+      },
       "reactivateConfirmText": "Tem certeza de que deseja reativar este aluno no curso? Ele voltará a ter acesso ao curso.",
       "reactivateConfirmTextStaff": "Tem certeza de que deseja reativar este docente no curso? Ele voltará a ter acesso à gestão da cursada.",
       "confirmReactivate": "Confirmar reativação",

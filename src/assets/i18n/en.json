@@ -19115,6 +19115,11 @@
         "groupRemoved": "Removed from the group {{ group }}."
       },
       "reactivateTitle": "Reactivate participant",
+      "groupRemoveConfirm": {
+        "title": "Remove from group",
+        "body": "{{ name }} will no longer be in «{{ group }}».",
+        "confirm": "Remove"
+      },
       "reactivateConfirmText": "Are you sure you want to reactivate this student in the course? They will regain access to course activities.",
       "reactivateConfirmTextStaff": "Are you sure you want to reactivate this teacher in the course? They will regain access to managing the course.",
       "confirmReactivate": "Confirm reactivation",
