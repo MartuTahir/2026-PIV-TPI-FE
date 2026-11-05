@@ -232,6 +232,30 @@ describe('PostEditorComponent', () => {
     } satisfies SubmitPostEvent);
   });
 
+  it('submits a valid QUESTION with empty tags when tags are omitted (#2290)', () => {
+    const submitSpy = vi.fn();
+    component.submitted.subscribe(submitSpy);
+
+    component.forumId.set('f-1');
+    component.title.set('¿Cómo implementar recursión en Java?');
+    component.content.set('Tengo una duda con el caso base...');
+    component.tagsInput.set('');
+    fixture.detectChanges();
+
+    expect(component.tagsError()).toBeNull();
+    expect(component.errorsList().length).toBe(0);
+
+    component.onSubmit();
+    expect(submitSpy).toHaveBeenCalledWith({
+      forumId: 'f-1',
+      postType: 'QUESTION',
+      challengeId: null,
+      title: '¿Cómo implementar recursión en Java?',
+      contentMarkdown: 'Tengo una duda con el caso base...',
+      tags: [],
+    } satisfies SubmitPostEvent);
+  });
+
   it('submits a valid CHALLENGE_RESOLUTION with challengeId', () => {
     let emittedEvent: SubmitPostEvent | undefined;
     component.submitted.subscribe(e => (emittedEvent = e));
@@ -868,6 +892,23 @@ describe('PostEditorComponent', () => {
         contentMarkdown: 'Brand new body',
       });
       expect(submitted).not.toHaveBeenCalled();
+    });
+
+    it('emits the PATCH payload with empty tags when clearing all tags (#2290)', () => {
+      const updated = vi.fn();
+      component.updated.subscribe(updated);
+      edit();
+
+      component.onTagsChange([]);
+      fixture.detectChanges();
+      expect(component.tagsError()).toBeNull();
+      expect(component.editDirty()).toBe(true);
+
+      submitForm();
+      expect(updated).toHaveBeenCalledWith({
+        title: 'How does the loader work?',
+        tags: [],
+      });
     });
 
     it('does not submit an invalid edit', () => {

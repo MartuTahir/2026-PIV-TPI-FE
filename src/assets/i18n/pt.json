@@ -31565,7 +31565,7 @@
       "challengeSelectPlaceholder": "Escolha o desafio correspondente",
       "tagsLabel": "Etiquetas",
       "tagsPlaceholder": "java, spring, algoritmos",
-      "tagsHint": "Entre 1 e 5, separados por vírgula.",
+      "tagsHint": "Opcionais. Até 5, separados por vírgula.",
       "submitQuestion": "Publicar pergunta",
       "submitResolution": "Publicar resolução",
       "retryAttachments": "Tentar novamente os anexos",
@@ -31611,8 +31611,8 @@
       "titleHint": "Entre 10 e 255 caracteres. Conte o que você precisa resolver.",
       "bodyLabel": "Pergunta (obrigatória)",
       "bodyHint": "Use Markdown para explicar o problema, o que você tentou e o resultado esperado. Até 30.000 caracteres.",
-      "tagsLabel": "Tags (obrigatórias)",
-      "tagsHint": "Entre 1 e 5, separados por vírgula.",
+      "tagsLabel": "Tags (opcionais)",
+      "tagsHint": "Opcionais. Até 5, separados por vírgula.",
       "selectedTags": "Tags da pergunta",
       "write": "Escrever",
       "preview": "Visualização",
@@ -31638,7 +31638,7 @@
         "summary": "Verifique os campos marcados antes de publicar.",
         "title": "Insira um título entre 10 e 255 caracteres, sem caracteres nulos.",
         "body": "Insira uma pergunta de até 30.000 caracteres, sem caracteres nulos.",
-        "tags": "Insira entre 1 e 5 etiquetas. Cada uma deve ter entre 1 e 50 caracteres válidos.",
+        "tags": "Pode inserir até 5 etiquetas. Cada uma deve ter entre 1 e 50 caracteres válidos.",
         "serverField": "O servidor não aceitou este campo. Revise-o e republice."
       },
       "errors": {

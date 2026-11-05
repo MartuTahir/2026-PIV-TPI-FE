@@ -28,8 +28,8 @@ describe('question editor validation', () => {
     expect(normalizeQuestionTag('\u001cJava\u001d')).toBe('java');
     expect(normalizeQuestionTag('java\u001cspring')).toBe('java\u001cspring');
     expect(validateQuestion({ ...valid, tags: ['😀'.repeat(50)] })).toEqual({});
+    expect(validateQuestion({ ...valid, tags: [] })).toEqual({});
     for (const tags of [
-      [],
       Array.from({ length: 6 }, () => 'java'),
       ['😀'.repeat(51)],
       ['가'.repeat(26)],
