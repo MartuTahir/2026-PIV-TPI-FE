@@ -12995,6 +12995,29 @@
       },
       "parameters": {
         "export": "Exportar",
+        "download": {
+          "inProgress": "Descargando…",
+          "scope": {
+            "course": "parámetros de curso",
+            "system": "parámetros de sistema"
+          },
+          "toast": {
+            "downloaded": {
+              "title": "Parámetros descargados",
+              "body": "Se descargó el archivo de {{ scope }} en {{ format }}"
+            },
+            "downloadFailed": {
+              "title": "Error al descargar",
+              "emptyFile": "El archivo está vacío.",
+              "notFile": "No se pudo generar el archivo.",
+              "requestFailed": "No se pudo descargar el archivo. Probá de nuevo en unos minutos."
+            },
+            "saveFailed": {
+              "title": "Error al guardar",
+              "body": "No se pudo guardar el archivo en el navegador."
+            }
+          }
+        },
         "edit": {
           "title": "Modificar parámetro",
           "close": "Cerrar edición",

@@ -12995,6 +12995,29 @@
       },
       "parameters": {
         "export": "Export",
+        "download": {
+          "inProgress": "Downloading…",
+          "scope": {
+            "course": "course parameters",
+            "system": "system parameters"
+          },
+          "toast": {
+            "downloaded": {
+              "title": "Parameters downloaded",
+              "body": "The {{ scope }} file was downloaded as {{ format }}"
+            },
+            "downloadFailed": {
+              "title": "Download failed",
+              "emptyFile": "The file is empty.",
+              "notFile": "The file could not be generated.",
+              "requestFailed": "The file could not be downloaded. Try again in a few minutes."
+            },
+            "saveFailed": {
+              "title": "Could not save",
+              "body": "The file could not be saved in the browser."
+            }
+          }
+        },
         "edit": {
           "title": "Edit parameter",
           "close": "Close editing",
