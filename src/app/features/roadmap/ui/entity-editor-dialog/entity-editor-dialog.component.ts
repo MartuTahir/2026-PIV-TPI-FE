@@ -1605,6 +1605,13 @@ export class EntityEditorDialogComponent implements OnInit {
       if (this.resourcePublishedNoticeTimer) clearTimeout(this.resourcePublishedNoticeTimer);
     });
     this.destroyRef.onDestroy(() => this.stopChangeWatch());
+    // A profile that does not number attempts has no retry budget: drop the override so it is not
+    // saved, and the hidden field cannot leave a value behind.
+    effect(() => {
+      if (this.retriesEditable()) return;
+      if (this.retriesOrigin() === 'inherit' && !this.allowedRetriesField()) return;
+      untracked(() => this.resetGroup('retries'));
+    });
     // Another professor can save the node or its challenge while this dialog stays open: the
     // watch re-reads both while the tab is visible and starts again whenever the node changes.
     effect(() => {
@@ -3064,7 +3071,7 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly windowGroupTitle = computed(() => {
     this.i18n.lang();
     return this.i18n.t(
-      this.supportsChallengeConfig()
+      this.retriesEditable()
         ? 'entityEditor.overrides.groups.retries'
         : 'entityEditor.overrides.groups.window',
     );
@@ -3072,16 +3079,14 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** One line of the window group while it is closed: the window for a resource, attempts for a challenge. */
   readonly windowGroupSummary = computed(() =>
-    this.supportsChallengeConfig() ? this.summaryOf('retries') : this.windowSummary(),
+    this.retriesEditable() ? this.summaryOf('retries') : this.windowSummary(),
   );
 
   /** Help of the window group, in the terms of the node that shows it. */
   readonly windowGroupHelp = computed(() => {
     this.i18n.lang();
     return this.i18n.t(
-      this.supportsChallengeConfig()
-        ? 'entityEditor.groupHelp.retries'
-        : 'entityEditor.groupHelp.window',
+      this.retriesEditable() ? 'entityEditor.groupHelp.retries' : 'entityEditor.groupHelp.window',
     );
   });
 
@@ -3513,6 +3518,18 @@ export class EntityEditorDialogComponent implements OnInit {
    * The exam is a profile and not a separate switch, so picking it also leaves the node ready to be
    * taken (its preset below).
    */
+  /**
+   * Whether the node numbers its attempts. A free node (no life at stake) and a recovery node are
+   * not numbered — the Motor caps only a normal challenge and an exam — so the retry budget neither
+   * applies nor is asked: the field is hidden and any override is cleared on the way.
+   */
+  readonly retriesEditable = computed(
+    () =>
+      this.supportsChallengeConfig() &&
+      this.challengeProfile() !== 'free' &&
+      this.challengeProfile() !== 'recovery',
+  );
+
   readonly challengeProfile = computed<ChallengeProfile>(() =>
     this.isExam()
       ? 'exam'

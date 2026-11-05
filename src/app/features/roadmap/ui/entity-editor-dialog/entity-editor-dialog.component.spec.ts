@@ -3193,6 +3193,26 @@ describe('EntityEditorDialogComponent — a saved node opens as it was saved', (
     expect(component.livesPolicy()).toBe('LLM');
     expect(component.dirty()).toBe(false);
   });
+
+  it('hides the retry budget on a profile that does not number attempts', async () => {
+    const fixture = await openSaved({ initialLivesPolicy: 'STANDARD', initialAllowedRetries: 3 });
+    const component = fixture.componentInstance;
+
+    expect(component.retriesEditable()).toBe(true);
+    expect(component.retriesOrigin()).toBe('own');
+
+    component.setChallengeProfile('free');
+    fixture.detectChanges();
+    expect(component.retriesEditable()).toBe(false);
+    // The hidden field cannot leave an override behind: the request sends none for this profile.
+    expect(component.retriesOrigin()).toBe('inherit');
+    expect(component.allowedRetriesField()).toBe('');
+
+    component.setChallengeProfile('recovery');
+    fixture.detectChanges();
+    expect(component.retriesEditable()).toBe(false);
+    expect(component.retriesOrigin()).toBe('inherit');
+  });
 });
 
 describe('EntityEditorDialogComponent — the challenge pick is staged', () => {

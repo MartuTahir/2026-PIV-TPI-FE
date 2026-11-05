@@ -19,7 +19,7 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { Router } from '@angular/router';
+import { Router, UrlTree } from '@angular/router';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
@@ -148,10 +148,14 @@ export class ChallengeIntroPageComponent {
     return status !== null && UNAVAILABLE_STATUSES.has(status);
   });
 
-  /** Way back to the page the student came from, keeping its unit and its scroll position. */
-  readonly backLink = computed(() => {
+  /**
+   * Way back to the page the student came from, keeping its unit and its scroll position. The
+   * origin travels as a `UrlTree`: as a plain string, `routerLink` takes the whole address as one
+   * path segment and escapes its `?` and `#`.
+   */
+  readonly backLink = computed<UrlTree | string>(() => {
     const origin = roadmapReturnTarget(this.router, this.router.url, this.returnUrl() ?? null);
-    if (origin) return origin.url;
+    if (origin) return origin.tree;
     const cohort = this.cohortId();
     return cohort ? `/courses/${cohort}/general` : '/courses';
   });

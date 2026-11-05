@@ -471,11 +471,12 @@ export class PracticalAttemptPageComponent {
     return attemptReturnLink(this.router, this.router.url, this.route.snapshot.queryParamMap);
   }
 
-  /** Where the student goes back once the attempt is graded: its origin, or the courses. */
-  get backLink(): readonly string[] | null {
-    const target = this.returnLink?.target;
-    if (target instanceof UrlTree) return [this.router.serializeUrl(target)];
-    return target ?? ['/courses'];
+  /**
+   * Where the student goes back once the attempt is graded: its origin, or the courses. A `UrlTree`
+   * travels as it is: serialized into a command, its query and fragment would be escaped.
+   */
+  get backLink(): UrlTree | readonly string[] {
+    return this.returnLink?.target ?? ['/courses'];
   }
 
   /** Course the attempt was opened from, when the entry point provided it. */

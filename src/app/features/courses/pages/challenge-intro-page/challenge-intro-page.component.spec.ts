@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Router, UrlTree, provideRouter } from '@angular/router';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -252,6 +252,18 @@ describe('ChallengeIntroPageComponent', () => {
 
     it('offers a way back to the course', () => {
       expect(page().backLink()).toBe('/courses/course-1/general');
+    });
+
+    it('returns to the list it came from, with its unit and fragment unescaped', () => {
+      const origin = '/courses/course-1/general?sectionId=unit-1#section-unit-1';
+      fixture.componentRef.setInput('returnUrl', origin);
+      fixture.detectChanges();
+
+      const back = page().backLink();
+
+      // A tree, not a string: as a command, `routerLink` would escape `?` and `#` into the path.
+      expect(back).toBeInstanceOf(UrlTree);
+      expect(TestBed.inject(Router).serializeUrl(back as UrlTree)).toBe(origin);
     });
   });
 

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, UrlTree } from '@angular/router';
 
 import {
   GenericBadge,
@@ -55,7 +55,7 @@ import type { ChallengePreview } from '../../types/challenge-preview';
     <app-page
       [title]="'challengePreview.title' | t"
       [subtitle]="'challengePreview.subtitle' | t"
-      [backLink]="backUrl()"
+      [backLink]="backLink()"
       [backLabel]="backLabelKey() | t"
     >
       <section class="preview-page">
@@ -208,7 +208,10 @@ export class ChallengePreviewPageComponent {
     roadmapReturnTarget(this.router, this.router.url, this.query().get('returnUrl')),
   );
 
-  protected readonly backUrl = computed(() => this.backOrigin()?.url ?? '/courses');
+  /** The origin as a tree: a serialized string would have its query escaped by `routerLink`. */
+  protected readonly backLink = computed<UrlTree | string>(
+    () => this.backOrigin()?.tree ?? '/courses',
+  );
 
   protected readonly backLabelKey = computed(() => {
     switch (this.backOrigin()?.kind) {
