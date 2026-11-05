@@ -20,13 +20,32 @@
         </div>
         <generic-textarea
           [label]="'calibrationFlow.prompt.label' | t"
-          [maxLength]="limits.userPromptMax"
-          [showCount]="true"
-          [rows]="12"
+          [maxLength]="criteriaBlock() ? headMax() : limits.userPromptMax"
+          [showCount]="!criteriaBlock()"
+          [rows]="criteriaBlock() ? 3 : 12"
           [error]="prompt().trim() ? '' : ('calibrationFlow.prompt.empty' | t)"
-          [value]="prompt()"
-          (valueChange)="promptChange.emit($event)"
+          [value]="promptHead()"
+          (valueChange)="headChange.emit($event)"
         />
+        @if (criteriaBlock()) {
+          <div
+            class="criteria"
+            role="group"
+            [attr.aria-label]="'calibrationFlow.prompt.criteriaLabel' | t"
+          >
+            <p class="criteria-title">{{ 'calibrationFlow.prompt.criteriaLabel' | t }}</p>
+            <pre class="criteria-block" data-testid="prompt-criteria">{{ criteriaBlock() }}</pre>
+            <p class="hint">{{ 'calibrationFlow.prompt.criteriaLocked' | t }}</p>
+          </div>
+          <generic-textarea
+            [label]="'calibrationFlow.prompt.labelRest' | t"
+            [maxLength]="tailMax()"
+            [showCount]="true"
+            [rows]="8"
+            [value]="promptTail()"
+            (valueChange)="tailChange.emit($event)"
+          />
+        }
         <p class="hint">
           {{
             'calibrationFlow.prompt.attempts'

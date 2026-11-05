@@ -40,7 +40,14 @@ import { CALIBRATION_HELP } from '../../help-topics';
 })
 export class PromptDialogComponent {
   readonly phase = input.required<RequestPhase>();
+  /** The whole request: only to know whether it is empty. */
   readonly prompt = input('');
+  /** The editable text before the criteria block (all the text when there is no block). */
+  readonly promptHead = input('');
+  /** The criteria with their weights, read only: it is rebuilt from the criteria of the rubric. */
+  readonly criteriaBlock = input('');
+  /** The editable text after the criteria block. */
+  readonly promptTail = input('');
   readonly attemptsUsed = input(0);
   /** What the AI found missing, with the criterion's name already resolved. */
   readonly missing = input<readonly { name: string; reason: string }[]>([]);
@@ -51,7 +58,8 @@ export class PromptDialogComponent {
   readonly failure = input<RequestFailure | null>(null);
   readonly caseCount = input<number>(AUTHORING_LIMITS.defaultCases);
 
-  readonly promptChange = output<string>();
+  readonly headChange = output<string>();
+  readonly tailChange = output<string>();
   readonly send = output<void>();
   readonly closed = output<void>();
   readonly backToEdit = output<void>();
@@ -65,6 +73,13 @@ export class PromptDialogComponent {
   /** The AI is working or its proposal waits for review: the dialog cannot be dismissed. */
   protected readonly held = computed(() =>
     ['checking', 'proposing', 'ready'].includes(this.phase()),
+  );
+  /** The textareas can take what is left of the limit once the other parts are counted. */
+  protected readonly headMax = computed(
+    () => this.limits.userPromptMax - this.criteriaBlock().length - this.promptTail().length - 2,
+  );
+  protected readonly tailMax = computed(
+    () => this.limits.userPromptMax - this.criteriaBlock().length - this.promptHead().length - 2,
   );
   protected readonly titleKey = computed(() => `calibrationFlow.prompt.title.${this.phase()}`);
 
