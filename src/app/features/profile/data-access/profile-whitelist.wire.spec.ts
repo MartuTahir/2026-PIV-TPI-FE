@@ -67,16 +67,22 @@ describe('Whitelist requests (users-service wire contract)', () => {
       .listWhitelistRequests()
       .subscribe(value => (response = value));
 
-    const req = http.expectOne('/api/users/whitelist/requests');
+    const req = http.expectOne(r => r.url === '/api/users/whitelist/requests/paged');
     expect(req.request.method).toBe('GET');
-    req.flush([
-      {
-        id: 'wr-1',
-        email: 'prof@utn.edu.ar',
-        status: 'REJECTED',
-        rejection_reason: 'Missing justification',
-      },
-    ]);
+    req.flush({
+      content: [
+        {
+          id: 'wr-1',
+          email: 'prof@utn.edu.ar',
+          status: 'REJECTED',
+          rejection_reason: 'Missing justification',
+        },
+      ],
+      page: 0,
+      size: 20,
+      total_elements: 1,
+      total_pages: 1,
+    });
 
     expect(response?.[0].rejectionReason).toBe('Missing justification');
     expect(response?.[0]).not.toHaveProperty('rejection_reason');
