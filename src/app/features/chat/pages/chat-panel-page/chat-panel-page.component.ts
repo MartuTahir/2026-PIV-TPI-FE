@@ -678,18 +678,35 @@ export class ChatPanelPageComponent {
   /**
    * Opens the direct conversation of a searched person and switches the panel to it.
    * A person who already has a room of their course opens it directly, without a
-   * round-trip; anybody else gets the first-message form, since a request needs its text.
+   * round-trip; a person whose request waits for the caller's answer opens that request; anybody
+   * else gets the first-message form, since a request needs its text.
    */
   openResult(
-    result: PanelDirectoryPerson & { readonly existingConversationId?: string | null },
+    result: PanelDirectoryPerson & {
+      readonly existingConversationId?: string | null;
+      readonly incomingRequestFolder?: MessageRequestFolder | null;
+    },
     isCurrent: () => boolean = () => true,
   ): void {
     if (this.opening() || !isCurrent()) return;
+    if (result.incomingRequestFolder) {
+      this.openIncomingRequests(result.incomingRequestFolder);
+      return;
+    }
     if (result.existingConversationId != null) {
       this.state.openTarget({ kind: 'direct', conversationId: result.existingConversationId });
       return;
     }
     this.startFirstMessage(result, this.state.courseId());
+  }
+
+  /** Leaves the search for the folder that holds a request, read again so it is on the list. */
+  private openIncomingRequests(folder: MessageRequestFolder): void {
+    this.requests.load();
+    this.requestsFolder.set(folder);
+    this.state.setQuery('');
+    this.selectTab('requests');
+    this.selectExpandedTab('requests');
   }
 
   /** Opens the first-message form for someone the caller has never written to. */
@@ -710,8 +727,8 @@ export class ChatPanelPageComponent {
   }
 
   /**
-   * Sends the request with its first message. On success the form closes and the rooms reload;
-   * a refusal (a block, a request already waiting, a rejected text) stays on the form with the
+   * Sends the request with its first message. On success the form closes and the rooms and requests
+   * reload, since writing to someone who asked first accepts their request; a refusal (a block, a request already waiting, a rejected text) stays on the form with the
    * backend's reason.
    */
   sendFirstMessage(content: string): void {
@@ -734,7 +751,7 @@ export class ChatPanelPageComponent {
         next: () => {
           this.firstMessageTo.set(null);
           this.chat.conversations.reload();
-          this.requests.loadSent();
+          this.requests.load();
           this.toast.success(this.i18n.t('chat.compose.sent', { name: person.name }));
         },
         error: (error: unknown) =>
