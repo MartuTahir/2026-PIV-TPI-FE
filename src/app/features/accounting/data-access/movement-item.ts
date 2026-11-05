@@ -1,11 +1,42 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, ResourceRef, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 
 import type { ItemKind } from '@2026-p4-fe/ui';
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { catchError, map, of } from 'rxjs';
+
 import { itemArt } from './item-art';
+import { readAllPages } from './read-all-pages';
+
+/** One own order of the list (`GET /market/orders`), with the fields read here. */
+interface BackendOrderSummary {
+  orderRef?: string | null;
+  /** Null or missing for a chest: only an order of the store names its offer. */
+  offerId?: number | null;
+}
+
+interface BackendOrdersPage {
+  content: BackendOrderSummary[];
+  page?: { totalPages?: number };
+}
+
+/** Largest page of the own orders. */
+const ORDERS_PAGE_SIZE = 100;
+
+/**
+ * The chest orders of a list of own orders, by reference in lower case. Mercado lists a chest
+ * order without an offer: the summary carries no kind of its own.
+ */
+export function chestOrderRefs(orders: readonly BackendOrderSummary[]): Set<string> {
+  return new Set(
+    orders.flatMap(order =>
+      order.orderRef && (order.offerId ?? null) === null ? [order.orderRef.toLowerCase()] : [],
+    ),
+  );
+}
 
 /** One own Mercado order (`GET /market/orders/{orderRef}`), with the fields read here. */
 export interface BackendMarketOrder {
@@ -48,6 +79,33 @@ export class MovementItemService {
    * undefined skips the call
    * @returns the order resource
    */
+  /**
+   * The own chest orders of a course, so a chest is not read as a plain purchase: Accounting pays
+   * it as one. A failure answers none, and the chests read as purchases, as before.
+   * @param courseId course of the orders; undefined skips the call
+   */
+  chestOrdersResource(
+    courseId: () => string | undefined,
+  ): ResourceRef<ReadonlySet<string> | undefined> {
+    return rxResource({
+      params: courseId,
+      stream: ({ params: id }) =>
+        readAllPages(
+          page =>
+            this.http.get<BackendOrdersPage>('/market/orders', {
+              params: { courseId: id, page, size: ORDERS_PAGE_SIZE },
+              context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+            }),
+          order => order.orderRef ?? '',
+          first => first.page?.totalPages,
+          (first, content) => ({ ...first, content }),
+        ).pipe(
+          map((page): ReadonlySet<string> => chestOrderRefs(page.content)),
+          catchError(() => of<ReadonlySet<string>>(new Set())),
+        ),
+    });
+  }
+
   orderResource(
     orderRef: () => string | undefined,
   ): HttpResourceRef<BackendMarketOrder | undefined> {

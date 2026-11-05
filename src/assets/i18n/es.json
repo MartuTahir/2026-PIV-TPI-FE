@@ -16478,6 +16478,7 @@
         }
       },
       "kinds": {
+        "chest": "Cofre de Mercado",
         "gradeCorrection": "Corrección de nota",
         "otherCoins": "Otro movimiento de monedas",
         "otherLives": "Otro movimiento de vidas",
@@ -16505,6 +16506,7 @@
         "otherXp": "Otro movimiento de XP"
       },
       "withItem": "{{ kind }} - {{ item }}",
+      "itemUnits": "{{ item }} ×{{ units }}",
       "itemsErrorTitle": "No pudimos cargar los movimientos de ítems",
       "itemsErrorDescription": "Tus movimientos de monedas y vidas siguen disponibles. Probá de nuevo en unos minutos."
     },
@@ -16563,6 +16565,9 @@
       "empty": "Todavía no compraste ni usaste ítems en este curso.",
       "loading": "Cargando los movimientos de ítems",
       "kinds": {
+        "AUCTION": "Subasta ganada",
+        "GOAL": "Premio de meta colectiva",
+        "CHEST": "Premio de cofre",
         "ACQUIRED": "Compra",
         "REVOKED": "Revocación",
         "RESOLVED": "Uso en desafío",
@@ -16593,6 +16598,7 @@
         "course": "Toda la cursada",
         "custom": "Personalizado"
       },
+        "chest": "Cofres",
       "reload": "Actualizar",
       "filtersLabel": "Filtros de los movimientos",
       "searchPlaceholder": "Buscar alumno por nombre o legajo…",

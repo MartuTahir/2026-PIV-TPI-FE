@@ -16478,6 +16478,7 @@
         }
       },
       "kinds": {
+        "chest": "Mercado chest",
         "gradeCorrection": "Grade correction",
         "otherCoins": "Other coins movement",
         "otherLives": "Other lives movement",
@@ -16505,6 +16506,7 @@
         "otherXp": "Other XP movement"
       },
       "withItem": "{{ kind }} - {{ item }}",
+      "itemUnits": "{{ item }} ×{{ units }}",
       "itemsErrorTitle": "We could not load your item movements",
       "itemsErrorDescription": "Your coin and life movements are still available. Try again in a few minutes."
     },
@@ -16563,6 +16565,9 @@
       "empty": "You have not bought or used items in this course yet.",
       "loading": "Loading the item movements",
       "kinds": {
+        "AUCTION": "Auction won",
+        "GOAL": "Collective goal reward",
+        "CHEST": "Chest prize",
         "ACQUIRED": "Purchase",
         "REVOKED": "Revocation",
         "RESOLVED": "Used in a challenge",
@@ -16593,6 +16598,7 @@
         "course": "Whole course",
         "custom": "Custom"
       },
+        "chest": "Chests",
       "reload": "Refresh",
       "filtersLabel": "Movement filters",
       "searchPlaceholder": "Search student by name or file number…",
