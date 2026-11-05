@@ -333,7 +333,6 @@ export class CourseCalibrationPageComponent {
     return person || answered ? this.i18n.t('iaGovernance.calibration.unnamedTeacher') : '...';
   }
 
-  /** HTTP status of the failure, when the resource failed with one. */
   /**
    * The failure of the last read. A retry keeps the old error until it settles, so it is hidden
    * while the read runs and never shows under the page loading.
@@ -342,6 +341,7 @@ export class CourseCalibrationPageComponent {
     this.calibrationResource.isLoading() ? undefined : this.calibrationResource.error(),
   );
 
+  /** HTTP status of the failure, when the resource failed with one. */
   private readonly errorStatus = computed(() => httpStatusOf(this.failure()));
 
   /** User-facing message depending on server failure vs connection issue. */
