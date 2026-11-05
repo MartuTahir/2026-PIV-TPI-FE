@@ -27876,7 +27876,8 @@
         "legacy": "Este desafío todavía no tiene composición de componentes (usa el proyecto único original). No se pueden agregar componentes y nada de tu borrador se convierte.",
         "invalid": "El archivo de composición de este desafío es inválido. Corregilo en el editor y guardá antes de agregar componentes.",
         "limit": "Este desafío ya tiene el máximo de componentes.",
-        "provisioning": "El repositorio todavía se está creando. Podrás agregar componentes cuando esté listo."
+        "provisioning": "El repositorio todavía se está creando. Podrás agregar componentes cuando esté listo.",
+        "verificationFailed": "No pudimos verificar el contenido del repositorio, así que todavía no se pueden agregar componentes. Volvé a verificar la plantilla y probá de nuevo."
       },
       "notice": {
         "title": "Agregar componente",

@@ -27876,7 +27876,8 @@
         "legacy": "This challenge has no component composition yet (it uses the original single-project layout). Adding components to it is not available, and nothing in your draft is converted.",
         "invalid": "The composition file of this challenge is invalid. Fix it in the editor and save before adding components.",
         "limit": "This challenge already has the maximum number of components.",
-        "provisioning": "The repository is still being created. Components can be added once it is ready."
+        "provisioning": "The repository is still being created. Components can be added once it is ready.",
+        "verificationFailed": "The repository content could not be verified, so components cannot be added yet. Verify the template again and try once more."
       },
       "notice": {
         "title": "Add component",
