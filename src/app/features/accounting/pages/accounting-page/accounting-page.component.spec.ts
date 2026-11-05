@@ -48,6 +48,11 @@ import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb
 import { todayDateValue } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { LoggerService } from '../../../../core/logger/logger.service';
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import {
+  createSystemSettingsStub,
+  type SystemSettingsStub,
+} from '../../../../core/config/system-settings/system-settings.testing';
 
 interface State {
   loading?: boolean;
@@ -171,6 +176,8 @@ interface Options {
   courses?: CourseAccounting[];
   /** Answer of the equipment save; it succeeds with nothing rejected when unset. */
   equipAnswer?: Observable<BackendEquipSelection>;
+  /** Platform settings the test can change; the real service when unset. */
+  settings?: SystemSettingsStub;
 }
 
 type LogCall = (message: string, data?: unknown) => void;
@@ -310,6 +317,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
         },
       },
       { provide: LoggerService, useValue: logger },
+      ...(options.settings ? [{ provide: SystemSettingsService, useValue: options.settings }] : []),
     ],
   });
   const harness = await RouterTestingHarness.create();
@@ -1551,6 +1559,23 @@ describe('AccountingPageComponent', () => {
       tomorrow.setDate(tomorrow.getDate() + 1);
       expect(asked.coins()?.to).toBe(tomorrow.toISOString());
       expect(notice(host)).toBe('');
+    });
+
+    it('keeps the "to" day the student picked when the platform settings change', async () => {
+      const settings = createSystemSettingsStub();
+      const { harness, host } = await open('/accounting/movements', { settings });
+      pickPeriod(host, 'custom');
+      harness.detectChanges();
+      typeDay(host, 1, '2026-10-01');
+      harness.detectChanges();
+
+      settings.settings.update(current => ({ ...current, timeZone: 'Europe/Madrid' }));
+      harness.detectChanges();
+
+      const to = host.querySelectorAll<HTMLInputElement>(
+        'app-wallet-movements input[type="date"]',
+      )[1];
+      expect(to.value).toBe('2026-10-01');
     });
 
     it('asks both ledgers for the custom range once both days are picked', async () => {

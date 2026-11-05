@@ -9,6 +9,7 @@ import {
   input,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -378,7 +379,8 @@ export class AccountingPageComponent {
   });
   protected readonly rangeTo = linkedSignal<AccountingView, string>({
     source: this.view,
-    computation: () => this.format.todayKey(),
+    // Untracked: the zone is read once, so a change of the settings keeps the day picked.
+    computation: () => untracked(() => this.format.todayKey()),
   });
   /** The course lives in the URL (`?course=`) so wallet and inventory share it and links keep it. */
   private readonly courseParam = toSignal(
