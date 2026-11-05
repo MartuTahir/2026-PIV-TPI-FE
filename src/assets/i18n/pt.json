@@ -30620,6 +30620,8 @@
       },
       "card": {
         "featured": "Destacada",
+        "resolution": "Resolução",
+        "teacherValidated": "Validada pelo docente",
         "hidden": "Oculto",
         "tags": "Etiquetas",
         "filterByTag": "Filtrar por tag {{ tag }}",

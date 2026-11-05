@@ -110,9 +110,17 @@
                   </generic-tooltip>
 
                   <div class="badges-row">
-                    <generic-badge [tone]="statusBadgeTone(displayStatus()!)" size="sm">
-                      {{ 'community.thread.status.' + displayStatus() | t }}
-                    </generic-badge>
+                    @if (isResolution()) {
+                      <generic-badge class="resolution-badge" tone="gold" size="sm">
+                        <generic-icon name="trophy" [size]="12" aria-hidden="true" />
+                        <span>{{ 'community.feed.card.resolution' | t }}</span>
+                      </generic-badge>
+                    }
+                    @if (showStatusBadge()) {
+                      <generic-badge [tone]="statusBadgeTone(displayStatus()!)" size="sm">
+                        {{ 'community.thread.status.' + displayStatus() | t }}
+                      </generic-badge>
+                    }
 
                     @if (p.isFeatured) {
                       <generic-badge tone="gold" size="sm">

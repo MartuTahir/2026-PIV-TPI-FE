@@ -4578,4 +4578,57 @@ describe('ThreadPageComponent', () => {
       expect(communityService.deleteComment).not.toHaveBeenCalled();
     });
   });
+
+  describe('resolution badge in the header', () => {
+    const load = async (post: PostDetail): Promise<void> => {
+      communityService.getPostThread.mockReturnValue(of(post));
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const badgeTexts = (): string[] =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.badges-row generic-badge'),
+      ).map(badge => badge.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+    const resolution = (overrides: Partial<PostDetail> = {}): PostDetail => ({
+      ...mockPost,
+      postType: 'CHALLENGE_RESOLUTION',
+      isFeatured: false,
+      ...overrides,
+    });
+
+    it.each(['OPEN', 'ANSWERED', 'SOLVED'] as const)(
+      'shows «Resolución» and no status badge for a %s resolution',
+      async status => {
+        await load(resolution({ status }));
+
+        expect(badgeTexts()).toEqual(['community.feed.card.resolution']);
+      },
+    );
+
+    it.each([
+      ['CLOSED', 'community.thread.status.CLOSED'],
+      ['LOCKED', 'Cerrada'],
+      ['DUPLICATE', 'Duplicada'],
+      ['HIDDEN', 'community.thread.status.HIDDEN'],
+    ] as const)('keeps the moderation status %s next to «Resolución»', async (status, label) => {
+      await load(resolution({ status }));
+
+      expect(badgeTexts()).toEqual(['community.feed.card.resolution', label]);
+    });
+
+    it('keeps the validated badge of a validated resolution', async () => {
+      await load(resolution({ isTeacherValidated: true }));
+
+      expect(badgeTexts()).toEqual(['community.feed.card.resolution', 'Validada por el docente']);
+    });
+
+    it('leaves the header of a question as it was', async () => {
+      await load({ ...mockPost, isFeatured: true, isTeacherValidated: true, status: 'OPEN' });
+
+      expect(badgeTexts()).toEqual(['Abierta', 'Destacada', 'Validada por el docente']);
+    });
+  });
 });
