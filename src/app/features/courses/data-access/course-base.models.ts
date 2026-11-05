@@ -40,6 +40,17 @@ export interface CourseBaseResponse {
   active?: boolean;
 }
 
+/** Paginated Course Bases for an institution. */
+export interface CourseBasePageResponse {
+  content: CourseBaseResponse[];
+  page: number;
+  size: number;
+  totalElements?: number;
+  totalPages?: number;
+  total_elements?: number;
+  total_pages?: number;
+}
+
 /** Which subjects the management screen shows. */
 export type CourseBaseStatusFilter = 'ACTIVE' | 'INACTIVE' | 'ALL';
 
