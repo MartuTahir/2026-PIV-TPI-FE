@@ -120,7 +120,10 @@ export function extractProblemFieldErrors(error: unknown): readonly ProblemField
  * Clears any server validation errors previously attached by `bindProblemErrors` from an
  * `AbstractControl` and all its child controls (if a `FormGroup` or `FormArray`).
  *
- * Retains any client-side validation errors (e.g. `required`, `email`, `minlength`).
+ * Retains any client-side validation errors (e.g. `required`, `email`, `minlength`), except when a
+ * bound backend code has the same name as one of them: that key goes away with the server ones and
+ * only returns with the control's next `updateValueAndValidity()`. The contract sends
+ * `SCREAMING_SNAKE_CASE` codes, so a validator name only reaches here if a service breaks it.
  */
 export function clearServerErrors(control: AbstractControl): void {
   if (control instanceof FormGroup) {
