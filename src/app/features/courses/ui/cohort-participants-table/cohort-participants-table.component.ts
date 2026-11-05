@@ -43,12 +43,6 @@ import {
 import { ParticipantGroupsMenuComponent } from '../participant-groups-menu/participant-groups-menu.component';
 import { ParticipantRowActionsComponent } from '../participant-row-actions/participant-row-actions.component';
 
-/** Supported columns for sorting in the participants table. */
-export type ParticipantSortKey = 'name' | 'email' | 'role' | 'group' | 'status' | 'lastConnection';
-
-/** Sort direction. */
-export type ParticipantSortDir = 'asc' | 'desc';
-
 /**
  * Presentational table displaying cohort participants (students, professors and gestors), built
  * on `GenericTable`. The page filters, sorts (its "Ordenar por" select is the only sort control)
@@ -152,6 +146,13 @@ export class CohortParticipantsTableComponent {
   /** ID of the participant whose row is currently in edit mode. */
   readonly activeEditId = signal<string | null>(null);
 
+  /** The row the table marks as edited: only while it can still be edited (not inactive or own). */
+  readonly editingRowKey = computed<string | null>(() => {
+    const id = this.activeEditId();
+    const participant = id ? this.participantsById().get(id) : undefined;
+    return participant && this.isRowEditing(participant) ? participant.id : null;
+  });
+
   /** Roles the role select offers: those up to the rank of the current user; labels are i18n keys. */
   readonly assignableRoles = computed<{ value: CohortParticipantRole; label: string }[]>(() => {
     const actorLevel = ROLE_HIERARCHY_LEVEL[this.currentUserRole()?.toUpperCase() ?? ''] ?? -1;
@@ -224,7 +225,11 @@ export class CohortParticipantsTableComponent {
     this.participants().map(participant => ({ id: participant.id })),
   );
 
-  /** One page of rows: the kit never paginates them; `GenericPagination` does it below. */
+  /**
+   * The page size handed to the table: the length of the page it gets, so its own pager never
+   * shows. The page paginates the whole roster with `GenericPagination`; the table must never get
+   * more rows than one page.
+   */
   readonly tablePageSize = computed<number>(() => Math.max(1, this.participants().length));
 
   /** Participant of a table row. */

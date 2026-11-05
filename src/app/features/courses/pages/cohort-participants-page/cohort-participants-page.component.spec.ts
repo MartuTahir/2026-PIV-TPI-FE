@@ -823,8 +823,6 @@ describe('CohortParticipantsPageComponent', () => {
     // "Limpiar filtros" also resets the sort to its default.
     component.clearAllFilters();
     expect(component.sortBy()).toBe('DEFAULT');
-    expect(component.sortKey()).toBeNull();
-    expect(component.sortDir()).toBe('asc');
   });
 
   it('renders the loading skeleton when participantsResource is loading (CA-4)', () => {
@@ -1344,6 +1342,8 @@ describe('CohortParticipantsPageComponent', () => {
       expect(component.statusReasonTouched()).toBe(true);
       expect(coursesService.lastWithdrawn).toBeUndefined();
       expect(component.statusModalParticipant()).not.toBeNull();
+      // The textarea names the missing reason; the error callout stays for failed requests.
+      expect(component.statusModalError()).toBe('');
     });
 
     it('successfully confirms deactivation (dar de baja) calling withdrawEnrollment and updates status with toast', () => {
@@ -1591,49 +1591,6 @@ describe('CohortParticipantsPageComponent', () => {
         selected: true,
       });
       expect(component.combinedParticipants()[0].groups).toEqual([]);
-    });
-
-    it('sorts participants by column when onSortChange is invoked', () => {
-      participantsService.mockData.set({
-        content: [
-          {
-            id: 'p-1',
-            userId: 'u-1',
-            firstName: 'Zulma',
-            lastName: 'Lopez',
-            email: 'zulma@utn.edu.ar',
-            role: 'STUDENT',
-            status: 'ACTIVE',
-          },
-          {
-            id: 'p-2',
-            userId: 'u-2',
-            firstName: 'Ana',
-            lastName: 'Acosta',
-            email: 'ana@utn.edu.ar',
-            role: 'PROFESSOR',
-            status: 'ACTIVE',
-          },
-        ],
-        page: 0,
-        size: 10,
-        pageSize: 10,
-        total: 2,
-        totalElements: 2,
-        totalPages: 1,
-      });
-      fixture.detectChanges();
-
-      expect(component.filteredParticipants()[0].firstName).toBe('Zulma');
-
-      component.onSortChange({ key: 'name', dir: 'asc' });
-      expect(component.filteredParticipants()[0].firstName).toBe('Ana');
-
-      component.onSortChange({ key: 'name', dir: 'desc' });
-      expect(component.filteredParticipants()[0].firstName).toBe('Zulma');
-
-      component.onSortChange({ key: 'email', dir: 'asc' });
-      expect(component.filteredParticipants()[0].email).toBe('ana@utn.edu.ar');
     });
   });
 });

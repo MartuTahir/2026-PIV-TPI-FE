@@ -10,7 +10,7 @@
       rowKey="id"
       [searchable]="false"
       [pageSize]="tablePageSize()"
-      [selectedRowKey]="activeEditId()"
+      [selectedRowKey]="editingRowKey()"
     >
       <ng-template genericTableCell="name" let-row>
         @if (participantOf(row); as participant) {

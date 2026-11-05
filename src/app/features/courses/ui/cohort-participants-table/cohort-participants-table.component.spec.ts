@@ -237,6 +237,26 @@ describe('CohortParticipantsTableComponent', () => {
     expect(element.querySelector('.group-cell app-participant-groups-menu')).not.toBeNull();
   });
 
+  it('drops the edited mark when the edited participant turns inactive', () => {
+    fixture.componentRef.setInput('participants', mockParticipants);
+    fixture.componentRef.setInput('canEdit', true);
+    fixture.detectChanges();
+    editRow(1);
+    expect(bodyRows()[1].getAttribute('aria-current')).not.toBeNull();
+
+    // Withdrawn while its edit was open: it can no longer be edited, so nothing marks it.
+    fixture.componentRef.setInput(
+      'participants',
+      mockParticipants.map((participant, index) =>
+        index === 1 ? { ...participant, status: 'INACTIVE' } : participant,
+      ),
+    );
+    fixture.detectChanges();
+
+    expect(component.editingRowKey()).toBeNull();
+    expect(bodyRows().some(row => row.hasAttribute('aria-current'))).toBe(false);
+  });
+
   it('offers the assignable roles in a select and emits changeRole when one is picked', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
     fixture.componentRef.setInput('currentUserRole', 'GESTOR');
