@@ -8492,6 +8492,7 @@
             "BOOST_COINS": "Boost de monedas"
           },
           "gridLabel": "Ofertas del curso",
+          "keysHint": "Usá las flechas para ir de una oferta a otra, y Enter para agregarla o quitarla del cofre.",
           "noun": "ofertas",
           "add": "Agregar",
           "remove": "Quitar",
@@ -8525,7 +8526,7 @@
           "movedNoDraw": "{{ name }} pasó a {{ rarity }}.",
           "countNone": "Sin premios",
           "dropHint": "Soltá un premio acá",
-          "keysHint": "Usá ← y → para elegir hacia qué rareza moverlo y Enter para moverlo.",
+          "keysHint": "Usá ↑ y ↓ para ir entre los premios de la rareza, y ← y → para moverlo a la rareza de al lado.",
           "probabilityLabel": "Probabilidad:"
         },
         "help": {

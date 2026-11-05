@@ -45,7 +45,11 @@ import {
   ChestRarityWeights,
   formatProbability,
 } from '../../../../data-access/chest.models';
-import { DIGIT_CHAR, MARKET_FIELD_LENGTH } from '../../../../data-access/market-input-limits';
+import {
+  DIGIT_CHAR,
+  MARKET_FIELD_LENGTH,
+  MAX_CHEST_RARITY_WEIGHT,
+} from '../../../../data-access/market-input-limits';
 import { chestRarityLabelKey, chestRarityToken } from '../../../chest-rarity';
 import { CHEST_EDITOR_HELP_TOPICS } from '../../chest-editor-help';
 
@@ -209,22 +213,34 @@ export class ChestStepRaritiesComponent {
   }
 
   /**
-   * Keys on a prize: ← and → go to its arrow buttons (Enter or Space on one moves the prize), and
-   * Esc goes back to the prize. A disabled arrow, at either end, is skipped.
+   * Keys on a prize (#14228): ← and → move it to the rarity beside at once, and the focus stays on
+   * it; ↑ and ↓ go to the prize above or below in the same column and stop at its ends.
    */
-  protected prizeKeydown(event: KeyboardEvent): void {
-    if (this.isFrozen()) return;
+  protected prizeKeydown(event: KeyboardEvent, row: ChestRarityPrizeRow): void {
+    if (this.isFrozen() || event.target !== event.currentTarget) return;
     const prize = event.currentTarget as HTMLElement;
-    if (event.key === 'Escape' && event.target !== prize) {
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
       event.preventDefault();
-      prize.focus();
+      const sibling =
+        event.key === 'ArrowUp' ? prize.previousElementSibling : prize.nextElementSibling;
+      if (sibling instanceof HTMLElement && sibling.matches('.prize')) sibling.focus();
       return;
     }
     const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
     if (!step) return;
     event.preventDefault();
-    const button = prize.querySelector<HTMLButtonElement>(`button[data-move="${step}"]`);
-    if (button && !button.disabled) button.focus();
+    this.step(row, step);
+  }
+
+  /** ↑ and ↓ on a weight add or take 1, within 0 and the largest weight; an empty field counts as 0. */
+  protected weightKeydown(column: ChestRarityColumn, event: KeyboardEvent): void {
+    const step = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : 0;
+    if (!step || this.isFrozen()) return;
+    event.preventDefault();
+    const raw = this.form().rarityWeights[column.weightKey].trim();
+    const current = /^\d+$/.test(raw) ? Number(raw) : 0;
+    const next = Math.min(MAX_CHEST_RARITY_WEIGHT, Math.max(0, current + step));
+    if (String(next) !== raw) this.weightChanged(column, String(next));
   }
 
   /**

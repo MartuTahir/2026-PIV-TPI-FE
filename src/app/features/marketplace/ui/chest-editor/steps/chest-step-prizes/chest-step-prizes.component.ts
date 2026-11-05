@@ -38,6 +38,7 @@ import {
   readPersistedViewMode,
 } from '../../../../../../core/utils/persisted-view-mode.util';
 import { CodeFieldDirective } from '../../../../../../core/ui/code-field/code-field.directive';
+import { ViewToggleKeysDirective } from '../../../../../../core/ui/view-toggle-keys/view-toggle-keys.directive';
 import { ItemType } from '../../../../data-access/catalog-manage.models';
 import { CHEST_COIN_PRIZES_ENABLED } from '../../../../data-access/chest-coin-prizes.flag';
 import {
@@ -84,6 +85,8 @@ const VIEW_STORAGE_KEY = 'tpi.view.marketplace.chestPrizes';
 
 const ITEM_TYPES: readonly ItemType[] = ['LIFE', 'SHIELD', 'BOOST_XP', 'BOOST_COINS'];
 
+let nextKeysHintId = 0;
+
 /** Lower case and without accents, so "Escúdo" finds "escudo". */
 function normalized(text: string): string {
   return text
@@ -120,6 +123,7 @@ function normalized(text: string): string {
     ManageMarketFrameComponent,
     RouterLink,
     TPipe,
+    ViewToggleKeysDirective,
   ],
   templateUrl: './chest-step-prizes.component.html',
   styleUrl: './chest-step-prizes.component.css',
@@ -136,6 +140,8 @@ export class ChestStepPrizesComponent {
   protected readonly coinAmountLength = MARKET_FIELD_LENGTH.chestCoinPrize;
   protected readonly digitChar = DIGIT_CHAR;
   protected readonly help = CHEST_EDITOR_HELP_TOPICS;
+  /** The line that tells a keyboard how to go through the grid, read with each button. */
+  protected readonly keysHintId = `chest-prize-keys-${nextKeysHintId++}`;
 
   readonly form = input.required<ChestEditorFormValue>();
   readonly offers = input<readonly ChestPickerOffer[]>([]);
@@ -235,6 +241,23 @@ export class ChestStepPrizesComponent {
       .map(offer => this.cardOf(offer));
   });
 
+  /** Offer whose button the keyboard was last on in the grid. */
+  protected readonly activeOfferId = signal<number | null>(null);
+
+  /**
+   * The one button of the grid that Tab reaches: the last one the keyboard was on while it is on
+   * the page and enabled, else the first enabled one.
+   */
+  protected readonly tabStopId = computed<number | null>(() => {
+    const enabled = this.cards().filter(card => !card.locked);
+    const active = this.activeOfferId();
+    return (
+      enabled.find(card => card.offer.option.id === active)?.offer.option.id ??
+      enabled[0]?.offer.option.id ??
+      null
+    );
+  });
+
   constructor() {
     // A search or a filter that leaves fewer pages brings the grid back to the last one.
     effect(() => {
@@ -297,6 +320,40 @@ export class ChestStepPrizesComponent {
     );
   }
 
+  /**
+   * Arrow keys in the grid (#14228): ← and → go to the offer before or after, ↑ and ↓ to the one in
+   * the row above or below, Home and End to the first and the last. A disabled offer is skipped,
+   * and at an end the focus stays. Enter and Space are the button's own.
+   */
+  protected gridKeydown(event: KeyboardEvent): void {
+    const from = event.currentTarget as HTMLButtonElement;
+    const buttons = Array.from(
+      from.closest('ul')?.querySelectorAll<HTMLButtonElement>('button[data-offer]') ?? [],
+    );
+    const index = buttons.indexOf(from);
+    const columns = this.viewMode() === 'list' ? 1 : gridColumns(buttons);
+    const moves: Readonly<Record<string, number>> = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowUp: -columns,
+      ArrowDown: columns,
+    };
+    let target: HTMLButtonElement | undefined;
+    if (event.key === 'Home') target = buttons.find(button => !button.disabled);
+    else if (event.key === 'End') target = [...buttons].reverse().find(button => !button.disabled);
+    else if (moves[event.key] !== undefined) {
+      const step = moves[event.key];
+      for (let next = index + step; next >= 0 && next < buttons.length; next += step) {
+        if (!buttons[next].disabled) {
+          target = buttons[next];
+          break;
+        }
+      }
+    } else return;
+    event.preventDefault();
+    target?.focus();
+  }
+
   protected onViewModeChange(mode: ViewMode): void {
     this.viewMode.set(mode);
     persistViewMode(VIEW_STORAGE_KEY, mode);
@@ -320,4 +377,12 @@ export class ChestStepPrizesComponent {
     const locked = count === 0 && (blocked != null || this.full());
     return { offer, count, hint, facts, locked, blocked: blocked != null && !kept };
   }
+}
+
+/** How many offers sit in each row of the grid: those on the same line as the first one. */
+function gridColumns(buttons: readonly HTMLElement[]): number {
+  const cells = buttons.map(button => button.closest('li') ?? button);
+  const top = cells[0]?.getBoundingClientRect().top;
+  const sameRow = cells.filter(cell => cell.getBoundingClientRect().top === top).length;
+  return Math.max(1, sameRow);
 }

@@ -102,7 +102,9 @@
           />
         </ng-container>
         <ng-container toolbar>
+          <!-- TODO(ui-kit#392): the toggle has a Tab stop per option and no arrow keys. -->
           <generic-view-toggle
+            appViewToggleKeys
             size="control"
             [mode]="viewMode()"
             [groupLabel]="'marketplace.chests.editor.prizes.viewToggleGroup' | t"
@@ -124,6 +126,8 @@
             </generic-button>
           </generic-empty-state>
         } @else {
+          <!-- One Tab stop for the grid, on the button of the last offer the keyboard was on; the
+               arrow keys go from offer to offer and Enter adds or takes out the one in focus. -->
           <ul
             class="offer-grid"
             [class.is-list]="viewMode() === 'list'"
@@ -168,12 +172,19 @@
                     <generic-item-icon kind="coin" [size]="16" />
                   </ng-container>
                   <ng-container actions>
-                    <generic-button
+                    <button
+                      genericButton
+                      type="button"
                       size="sm"
                       [variant]="card.count > 0 ? 'secondary' : 'primary'"
                       [disabled]="card.locked"
-                      [ariaLabel]="toggleLabel(card)"
+                      [tabindex]="card.offer.option.id === tabStopId() ? 0 : -1"
+                      [attr.data-offer]="card.offer.option.id"
+                      [attr.aria-label]="toggleLabel(card)"
+                      [attr.aria-describedby]="keysHintId"
                       (click)="toggle(card)"
+                      (focus)="activeOfferId.set(card.offer.option.id)"
+                      (keydown)="gridKeydown($event)"
                     >
                       {{
                         (card.count > 0
@@ -181,12 +192,16 @@
                           : 'marketplace.chests.editor.prizes.add'
                         ) | t
                       }}
-                    </generic-button>
+                    </button>
                   </ng-container>
                 </generic-offer-card>
               </li>
             }
           </ul>
+
+          <p class="tpi-sr-only" [id]="keysHintId">
+            {{ 'marketplace.chests.editor.prizes.keysHint' | t }}
+          </p>
 
           @if (total() > pageSize) {
             <generic-pagination

@@ -143,19 +143,53 @@ describe('ChestStepRaritiesComponent (#14155)', () => {
     expect(prizeRow(1).getAttribute('aria-describedby')).toBeTruthy();
   });
 
-  it('reaches the arrows of a prize with the arrow keys, skips a disabled one, comes back with Esc', () => {
+  it('moves a prize with ← and → at once and keeps the focus on it (#14228)', async () => {
     render(start());
     prizeRow(1).focus();
 
+    // Common is the first rarity: ← has nowhere to go.
+    press(prizeRow(1), 'ArrowLeft');
+    await flush();
+    expect(form.prizes[0].rarity).toBe('COMMON');
+
     press(prizeRow(1), 'ArrowRight');
-    expect(document.activeElement).toBe(moveButton(1, 1));
-
-    // The first rarity: the left arrow is disabled, so the focus stays.
-    press(moveButton(1, 1), 'ArrowLeft');
-    expect(document.activeElement).toBe(moveButton(1, 1));
-
-    press(moveButton(1, 1), 'Escape');
+    await flush();
+    expect(form.prizes[0]).toMatchObject({ rarity: 'RARE', isCustomRarity: true });
     expect(document.activeElement).toBe(prizeRow(1));
+
+    press(prizeRow(1), 'ArrowLeft');
+    await flush();
+    expect(form.prizes[0].rarity).toBe('COMMON');
+  });
+
+  it('goes up and down through the prizes of a column and stops at its ends (#14228)', () => {
+    render(start());
+    prizeRow(1).focus();
+
+    press(prizeRow(1), 'ArrowUp');
+    expect(document.activeElement).toBe(prizeRow(1));
+    press(prizeRow(1), 'ArrowDown');
+    expect(document.activeElement).toBe(prizeRow(2));
+    // Prize 3 is Rare: the column of Common ends at prize 2.
+    press(prizeRow(2), 'ArrowDown');
+    expect(document.activeElement).toBe(prizeRow(2));
+    press(prizeRow(2), 'ArrowUp');
+    expect(document.activeElement).toBe(prizeRow(1));
+  });
+
+  it('adds or takes 1 from a weight with ↑ and ↓, within 0 and 1000 (#14228)', () => {
+    render({ ...start(), rarityWeights: { common: '1000', rare: '0', epic: '', legendary: '3' } });
+    const weight = (index: number): HTMLInputElement =>
+      host().querySelectorAll<HTMLInputElement>('.column-weight input')[index];
+
+    press(weight(0), 'ArrowUp');
+    press(weight(1), 'ArrowDown');
+    expect(form.rarityWeights).toMatchObject({ common: '1000', rare: '0' });
+
+    press(weight(0), 'ArrowDown');
+    press(weight(2), 'ArrowUp');
+    press(weight(3), 'ArrowUp');
+    expect(form.rarityWeights).toEqual({ common: '999', rare: '0', epic: '1', legendary: '4' });
   });
 
   it('shows every prize in one line, with no undo and no mark of its suggestion (#14228)', () => {

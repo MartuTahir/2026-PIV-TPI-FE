@@ -8492,6 +8492,7 @@
             "BOOST_COINS": "Coin boosts"
           },
           "gridLabel": "Course offers",
+          "keysHint": "Use the arrow keys to go from offer to offer, and Enter to add it to the chest or take it out.",
           "noun": "offers",
           "add": "Add",
           "remove": "Remove",
@@ -8525,7 +8526,7 @@
           "movedNoDraw": "{{ name }} moved to {{ rarity }}.",
           "countNone": "No prizes",
           "dropHint": "Drop a prize here",
-          "keysHint": "Use ← and → to choose where to move it, and Enter to move it.",
+          "keysHint": "Use ↑ and ↓ to go through the prizes of the rarity, and ← and → to move it to the rarity beside.",
           "probabilityLabel": "Probability:"
         },
         "help": {

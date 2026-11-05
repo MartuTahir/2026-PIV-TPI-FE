@@ -303,8 +303,8 @@
   gap: var(--space-1);
 }
 
-/* With a mouse, the arrows show over the probability while the pointer is on the prize or one of
-   the arrows has the keyboard, so the name keeps the width of the column. A touch screen always
+/* With a mouse, the arrows show over the probability while the pointer is on the prize or the
+   prize has the keyboard, so the name keeps the width of the column. A touch screen always
    shows them. */
 @media (hover: hover) {
   .prize-actions {
@@ -318,9 +318,10 @@
     opacity: 0;
   }
 
-  /* The focus on the prize itself leaves the probability in view (after a move, for one); the
-     arrows show while one of them has it. */
+  /* The keyboard on the prize shows its arrows too, so it reads that left and right move it; the
+     live region says the new probability after a move. */
   .prize-actions:focus-within,
+  .prize:focus-visible .prize-actions,
   .prize:hover .prize-actions {
     opacity: 1;
   }

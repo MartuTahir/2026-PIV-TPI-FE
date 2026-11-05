@@ -75,6 +75,7 @@
               [disabled]="isFrozen()"
               (valueChange)="weightChanged(column, $event)"
               (focusout)="weightBlurred(column)"
+              (keydown)="weightKeydown(column, $event)"
             />
             <!-- Only the number: 0 % already says the rarity takes no part in the draw. -->
             <span class="column-share tpi-num">
@@ -107,7 +108,8 @@
         (cdkDropListDropped)="dropped($event)"
       >
         @for (row of column.rows; track row.prize.id) {
-          <!-- One Tab stop per prize. The left and right arrow keys reach its move buttons, Enter moves it, Esc comes back. -->
+          <!-- One Tab stop per prize. Up and down go to the prize above or below in the column; left and
+               right move it to the rarity beside, and its arrows show while it has the keyboard. -->
           <li
             class="prize"
             cdkDrag
@@ -118,7 +120,7 @@
             [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
             [class.is-off]="column.cannotBeDrawn"
             [attr.data-prize]="row.prize.id"
-            (keydown)="prizeKeydown($event)"
+            (keydown)="prizeKeydown($event, row)"
           >
             <generic-item-icon
               class="prize-icon"
@@ -138,7 +140,7 @@
               {{ probabilityText(row) }}
             </span>
             @if (!isFrozen()) {
-              <!-- Out of the Tab order: the prize is the stop, and its arrows go with ← and →. -->
+              <!-- Out of the Tab order: the prize is the stop, and the left and right keys do what they do. -->
               <span class="prize-actions">
                 <button
                   genericButton
