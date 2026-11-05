@@ -17,10 +17,3 @@ h1 {
 .page {
   padding-bottom: 0;
 }
-
-.page-links {
-  margin-top: var(--space-4);
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
