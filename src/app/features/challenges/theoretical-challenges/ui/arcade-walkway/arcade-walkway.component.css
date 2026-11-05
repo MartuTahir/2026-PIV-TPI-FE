@@ -1327,3 +1327,13 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Lunar regolith follows the world and meets the existing collision floor. */
+.lunar-ground {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--floor);
+  background: url('/assets/theoretical-challenges/arcade/space/props/lunar-ground-pixel.png') left
+    top / auto 20cqh repeat-x;
+  image-rendering: pixelated;
+}

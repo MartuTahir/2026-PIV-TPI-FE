@@ -60,6 +60,9 @@
     [style.--pit-bottom]="pitArt()?.bottom ?? null"
     [style.--pit-above]="pitArt()?.above ?? null"
   >
+    @if (art().key === 'SPACE') {
+      <div class="lunar-ground" aria-hidden="true"></div>
+    }
     @if (art().key === 'PIRATE_ISLAND') {
       <div
         arcadeTerrain
@@ -96,34 +99,39 @@
         <div
           arcadeTerrain
           class="platform"
+          [class.lunar-platform]="art().key === 'SPACE'"
           [style.left.px]="platform.left"
           [style.width.px]="platform.width"
           [style.height]="'calc(var(--floor) + ' + platform.height + 'cqh)'"
           [style.background-image]="
-            'url(' +
-            scene.platformLeft +
-            '), url(' +
-            scene.platformRight +
-            '), url(' +
-            scene.platformFill +
-            ')'
+            art().key === 'SPACE'
+              ? 'url(/assets/theoretical-challenges/arcade/space/props/lunar-ground-fill.png)'
+              : 'url(' +
+                scene.platformLeft +
+                '), url(' +
+                scene.platformRight +
+                '), url(' +
+                scene.platformFill +
+                ')'
           "
-          [style.background-size]="tileSizes(3)"
+          [style.background-size]="art().key === 'SPACE' ? 'auto 100%' : tileSizes(3)"
           aria-hidden="true"
         >
           <div
             class="platform-top"
-            [style.height]="levelStep() + 'cqh'"
+            [style.height]="art().key === 'SPACE' ? '8.276cqh' : levelStep() + 'cqh'"
             [style.background-image]="
-              'url(' +
-              scene.platformTopLeft +
-              '), url(' +
-              scene.platformTopRight +
-              '), url(' +
-              scene.platformTop +
-              ')'
+              art().key === 'SPACE'
+                ? 'url(/assets/theoretical-challenges/arcade/space/props/lunar-ground-pixel.png)'
+                : 'url(' +
+                  scene.platformTopLeft +
+                  '), url(' +
+                  scene.platformTopRight +
+                  '), url(' +
+                  scene.platformTop +
+                  ')'
             "
-            [style.background-size]="tileSizes(3)"
+            [style.background-size]="art().key === 'SPACE' ? 'auto 20cqh' : tileSizes(3)"
           ></div>
         </div>
       }
@@ -169,6 +177,9 @@
           [class.desert-checkpoint]="art().key === 'DESERT'"
           [class.cemetery-checkpoint]="art().key === 'CEMETERY'"
           [class.zombie-checkpoint]="art().key === 'ZOMBIE'"
+          [class.space-checkpoint]="art().key === 'SPACE'"
+          [space]="art().key === 'SPACE'"
+          [style.--space-flag]="art().key === 'SPACE' ? prop('chestOpen') : null"
           [zombie]="art().key === 'ZOMBIE'"
           [cemetery]="art().key === 'CEMETERY'"
           [gold]="goldPlaying().has(i)"
@@ -177,7 +188,11 @@
           [class.chosen]="desertCheckpointAnswered(i)"
           [style.left.px]="screenLeft(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
           [style.bottom]="screenLift(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
-          [style.background-image]="prop(desertCheckpointAnswered(i) ? 'chestOpen' : 'chestClosed')"
+          [style.background-image]="
+            art().key === 'SPACE'
+              ? null
+              : prop(desertCheckpointAnswered(i) ? 'chestOpen' : 'chestClosed')
+          "
           aria-hidden="true"
         ></div>
       }
@@ -192,6 +207,9 @@
             [class.desert-checkpoint]="art().key === 'DESERT'"
             [class.cemetery-checkpoint]="art().key === 'CEMETERY'"
             [class.zombie-checkpoint]="art().key === 'ZOMBIE'"
+            [class.space-checkpoint]="art().key === 'SPACE'"
+            [space]="art().key === 'SPACE'"
+            [style.--space-flag]="art().key === 'SPACE' ? prop('chestOpen') : null"
             [zombie]="art().key === 'ZOMBIE'"
             [cemetery]="art().key === 'CEMETERY'"
             [class.desert-elevated]="art().key === 'DESERT' && levelOf(spotX(i, k)) > 0"
@@ -212,7 +230,7 @@
                 : null
             "
             [style.background-image]="
-              art().key === 'MEADOW' && skinned()
+              (art().key === 'MEADOW' || art().key === 'SPACE') && skinned()
                 ? null
                 : skinned()
                   ? prop(chestOpen(i, k, spot) ? 'chestOpen' : 'chestClosed')
@@ -262,6 +280,9 @@
               [class.desert-checkpoint]="art().key === 'DESERT'"
               [class.cemetery-checkpoint]="art().key === 'CEMETERY'"
               [class.zombie-checkpoint]="art().key === 'ZOMBIE'"
+              [class.space-checkpoint]="art().key === 'SPACE'"
+              [space]="art().key === 'SPACE'"
+              [style.--space-flag]="art().key === 'SPACE' ? prop('chestOpen') : null"
               [zombie]="art().key === 'ZOMBIE'"
               [cemetery]="art().key === 'CEMETERY'"
               [gold]="goldPlaying().has(i)"
@@ -272,7 +293,9 @@
               [style.left.px]="screenLeft(spotX(i, k), levelOf(spotX(i, k)))"
               [style.bottom]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"
               [style.background-image]="
-                prop(desertCheckpointAnswered(i) ? 'chestOpen' : 'chestClosed')
+                art().key === 'SPACE'
+                  ? null
+                  : prop(desertCheckpointAnswered(i) ? 'chestOpen' : 'chestClosed')
               "
               aria-hidden="true"
             ></div>

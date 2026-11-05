@@ -430,3 +430,107 @@
 :host(.choice-door.skinned.zombie-checkpoint.locked) {
   filter: grayscale(0.8) brightness(0.65);
 }
+
+/* A muted marker becomes a planted flag when the answer is saved. */
+:host(.door.choice-door.skinned.space-checkpoint) {
+  width: calc(var(--px) * 40);
+  height: calc(var(--px) * 56);
+  margin-bottom: 0;
+  filter: grayscale(1) brightness(0.65);
+}
+
+:host(.door.choice-door.skinned.space-checkpoint.chosen),
+:host(.door.choice-door.skinned.space-checkpoint.near) {
+  filter: none;
+}
+
+/* The pole stays planted while only the fabric moves. */
+:host(.door.choice-door.skinned.space-checkpoint)::before,
+:host(.door.choice-door.skinned.space-checkpoint)::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  pointer-events: none;
+  background: var(--space-flag) center bottom / contain no-repeat;
+  image-rendering: pixelated;
+}
+
+:host(.door.choice-door.skinned.space-checkpoint)::before {
+  clip-path: inset(0 80% 0 0);
+}
+
+:host(.door.choice-door.skinned.space-checkpoint)::after {
+  clip-path: inset(0 0 48% 20%);
+  transform-origin: 20% 25%;
+  animation: lunar-flag-wave 2s ease-in-out infinite alternate;
+}
+
+@keyframes lunar-flag-wave {
+  from {
+    transform: scaleX(1);
+  }
+
+  to {
+    transform: scaleX(0.96);
+  }
+}
+
+.lunar-dust {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.dust-particle {
+  position: absolute;
+  bottom: 0;
+  left: 20%;
+  width: calc(var(--px) * 3);
+  height: calc(var(--px) * 3);
+  background: var(--tpi-text-secondary);
+  opacity: 0;
+  animation: lunar-dust-rise 800ms steps(6) forwards;
+}
+
+.dust-particle:nth-child(2) {
+  left: 10%;
+  animation-delay: 60ms;
+}
+
+.dust-particle:nth-child(3) {
+  left: 29%;
+  animation-delay: 100ms;
+}
+
+.dust-particle:nth-child(4) {
+  left: 15%;
+  animation-delay: 140ms;
+}
+
+.dust-particle:nth-child(5) {
+  left: 25%;
+  animation-delay: 180ms;
+}
+
+@keyframes lunar-dust-rise {
+  0% {
+    opacity: 0.8;
+    transform: translateY(0);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(calc(var(--px) * -12));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host(.door.choice-door.skinned.space-checkpoint)::after {
+    animation: none;
+  }
+
+  .lunar-dust {
+    display: none;
+  }
+}

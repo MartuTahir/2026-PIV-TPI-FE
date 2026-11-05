@@ -4,7 +4,15 @@
 @if (gapLabel(); as label) {
   <span class="gap-tag">{{ label }}</span>
 }
-@if (gold() && cemetery()) {
+@if (gold() && space()) {
+  <span class="lunar-dust" aria-hidden="true">
+    <i class="dust-particle"></i>
+    <i class="dust-particle"></i>
+    <i class="dust-particle"></i>
+    <i class="dust-particle"></i>
+    <i class="dust-particle"></i>
+  </span>
+} @else if (gold() && cemetery()) {
   <span class="ghosts" aria-hidden="true">
     <i class="ghost"></i>
     <i class="ghost second"></i>

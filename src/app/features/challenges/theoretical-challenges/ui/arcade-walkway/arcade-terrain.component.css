@@ -56,6 +56,11 @@
   image-rendering: pixelated;
 }
 
+/* Stretch the subsurface to the platform height without horizontal seams. */
+:host(.platform.lunar-platform) {
+  background-repeat: repeat-x;
+}
+
 :host(.ladder) {
   position: absolute;
   transform: translateX(-50%);

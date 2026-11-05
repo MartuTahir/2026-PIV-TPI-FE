@@ -1889,6 +1889,16 @@ describe('ArcadeWalkwayComponent', () => {
       expect(host.querySelectorAll('.door:not(.choice-door)').length).toBe(0);
     });
 
+    it('uses only lunar subsurface beneath the top of elevated space platforms', () => {
+      const host = render('FREE', {}, 'SPACE');
+      const platform = host.querySelector<HTMLElement>('.platform.lunar-platform');
+      const top = platform?.querySelector<HTMLElement>('.platform-top');
+
+      expect(platform?.style.backgroundImage).toContain('lunar-ground-fill.png');
+      expect(platform?.style.backgroundSize).toBe('auto 100%');
+      expect(top?.style.backgroundImage).toContain('lunar-ground-pixel.png');
+    });
+
     it('draws no platform nor ladder, and the wooden exit door, in a scene without heights', () => {
       const host = render();
 
@@ -2096,11 +2106,11 @@ describe('ArcadeWalkwayComponent', () => {
       });
     }
 
-    it('leaves 15% more space before zombie checkpoints', () => {
+    it('leaves 15% more space than the previous zombie checkpoint spacing', () => {
       renderIn(multipleChoice, 'CEMETERY');
       const doorDistance = walkway.spotX(0, 0) - walkway.npcX(0);
       renderIn(multipleChoice, 'ZOMBIE');
-      expect(walkway.spotX(0, 0) - walkway.npcX(0)).toBeCloseTo(doorDistance * 1.15);
+      expect(walkway.spotX(0, 0) - walkway.npcX(0)).toBeCloseTo(doorDistance * 1.15 * 1.15 * 1.15);
 
       const question: StudentQuestion = {
         itemVersionId: 77,
@@ -2114,7 +2124,30 @@ describe('ArcadeWalkwayComponent', () => {
       const scenicDistance = geometry.desertCheckpointX(0) - walkway.npcX(0);
       renderIn(question, 'ZOMBIE');
       geometry = walkway as unknown as { desertCheckpointX: (index: number) => number };
-      expect(geometry.desertCheckpointX(0) - walkway.npcX(0)).toBeCloseTo(scenicDistance * 1.15);
+      expect(geometry.desertCheckpointX(0) - walkway.npcX(0)).toBeCloseTo(
+        scenicDistance * 1.15 * 1.15 * 1.15,
+      );
+    });
+
+    it('shows a lunar flag for space questions and marks it when answered', () => {
+      const pending = renderIn(multipleChoice, 'SPACE');
+      const flag = pending.querySelector<HTMLElement>('.space-checkpoint');
+      expect(flag?.style.getPropertyValue('--space-flag')).toContain('handshake-flag.png');
+      expect(flag?.classList.contains('chosen')).toBe(false);
+      const answered = renderIn(multipleChoice, 'SPACE', { 2: { selectedIndex: 1 } });
+      expect(answered.querySelector('.space-checkpoint')?.classList.contains('chosen')).toBe(true);
+    });
+
+    it('places a lunar flag after an open answer', () => {
+      const question: StudentQuestion = {
+        itemVersionId: 77,
+        statement: 'Explain',
+        type: 'OPEN_ANSWER',
+        points: 0,
+        payload: {},
+      };
+      const host = renderIn(question, 'SPACE');
+      expect(host.querySelector('.space-checkpoint')).not.toBeNull();
     });
 
     it('shows the zombie quarantine checkpoint in pending and answered states', () => {

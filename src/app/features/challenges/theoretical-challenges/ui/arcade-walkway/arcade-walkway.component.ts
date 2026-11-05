@@ -78,6 +78,9 @@ import {
 /** The highest the hint over the player goes, in cqh, so it stays under the question sign. */
 const PROMPT_CEILING = 46;
 
+/** Space before zombie checkpoints, including the latest 15% increase. */
+const ZOMBIE_CHECKPOINT_SPACING = 1.15 * 1.15 * 1.15;
+
 /** How long the "sent" mark of a machine stays on screen, in milliseconds. */
 const SENT_MARK_MS = 1100;
 
@@ -525,7 +528,7 @@ export class ArcadeWalkwayComponent {
   });
 
   protected hasScenicCheckpoint(): boolean {
-    return ['DESERT', 'CEMETERY', 'ZOMBIE'].includes(this.art().key);
+    return ['DESERT', 'CEMETERY', 'ZOMBIE', 'SPACE'].includes(this.art().key);
   }
 
   /** A desert question with no door or ordering altar needs its own visible checkpoint. */
@@ -540,7 +543,7 @@ export class ArcadeWalkwayComponent {
     const spots = this.stations()[index]?.spots ?? [];
     const last = spots.length - 1;
     const clearance = last >= 0 ? spanOfSpot(spots[last]) / 2 + 0.8 : 1;
-    const extraSpace = this.art().key === 'ZOMBIE' ? 1.15 : 1;
+    const extraSpace = this.art().key === 'ZOMBIE' ? ZOMBIE_CHECKPOINT_SPACING : 1;
     return (
       (last >= 0 ? this.spotX(index, last) : this.npcX(index)) +
       this.spotGap() * clearance * extraSpace
@@ -960,13 +963,13 @@ export class ArcadeWalkwayComponent {
         const checkpoint = spots.findIndex(spot => spot.kind === 'door' || spot.kind === 'altar');
         if (checkpoint >= 0) {
           for (let i = checkpoint; i < offsets.length; i++) {
-            offsets[i] += this.spotGap() * 0.15;
+            offsets[i] += this.spotGap() * (ZOMBIE_CHECKPOINT_SPACING - 1);
           }
         }
       }
       if (this.hasScenicCheckpoint() && this.needsDesertCheckpoint(index)) {
         const last = spots.length - 1;
-        const extraSpace = this.art().key === 'ZOMBIE' ? 1.15 : 1;
+        const extraSpace = this.art().key === 'ZOMBIE' ? ZOMBIE_CHECKPOINT_SPACING : 1;
         offsets.push(
           (offsets[last] ?? 0) +
             this.spotGap() * (last >= 0 ? spanOfSpot(spots[last]) / 2 + 0.8 : 1) * extraSpace,

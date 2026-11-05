@@ -30,6 +30,20 @@ describe('ArcadeChoiceDoorComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.door-sign')).toBeNull();
   });
 
+  it('shows lunar dust instead of coins only while a space checkpoint activates', () => {
+    fixture.componentRef.setInput('space', true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.lunar-dust')).toBeNull();
+    fixture.componentRef.setInput('gold', true);
+    fixture.detectChanges();
+    expect(host.querySelectorAll('.dust-particle').length).toBeGreaterThan(0);
+    expect(host.querySelector('.coin')).toBeNull();
+    fixture.componentRef.setInput('gold', false);
+    fixture.detectChanges();
+    expect(host.querySelector('.lunar-dust')).toBeNull();
+  });
+
   it('shows petals instead of coins for the meadow checkpoint activation', () => {
     fixture.componentRef.setInput('gold', true);
     fixture.componentRef.setInput('meadow', true);
