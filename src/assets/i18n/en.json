@@ -32560,6 +32560,28 @@
             "description": "Only administrators and assigned teachers can view them."
           }
         },
+        "surveyComments": {
+          "title": "Survey comments",
+          "anonymity": "They are anonymous: who wrote them is not shown.",
+          "loading": "Loading survey comments...",
+          "listLabel": "Student comments",
+          "loadMore": "Show more comments",
+          "loadingMore": "Loading more comments...",
+          "noMore": "There are no more comments.",
+          "moreError": "We could not load more comments. The ones you see are still available.",
+          "empty": {
+            "title": "No comments to show yet",
+            "description": "Comments are shown once the survey is closed and reaches the minimum number of responses."
+          },
+          "error": {
+            "title": "We could not load the comments",
+            "description": "The courses service did not respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You do not have access to these comments",
+            "description": "Administrators, managers and the teachers assigned to the cohort can view them."
+          }
+        },
         "grades": {
           "title": "Grades and approval",
           "summary": "Approved: {{ approved }} of {{ total }} · To grade: {{ pending }}",
