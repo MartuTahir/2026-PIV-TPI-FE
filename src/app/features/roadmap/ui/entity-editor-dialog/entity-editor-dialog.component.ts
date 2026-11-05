@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, map } from 'rxjs';
+import { finalize, firstValueFrom, map } from 'rxjs';
 
 import {
   GenericBadge,
@@ -56,8 +56,10 @@ import { AppDateTimePipe } from '../../../../core/format';
 import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { ToastService } from '../../../../core/services/toast.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import type { ChallengePreview } from '../../../challenges/types/challenge-preview';
+import type { ChallengeVersion } from '../../../challenges/types/challenge-response';
 import {
   CONTENT_FILE_ACCEPT,
   type CourseContent,
@@ -65,6 +67,7 @@ import {
   validateContentFile,
 } from '../../../courses/data-access/course-content.models';
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
+import { CoursesService } from '../../../courses/data-access/courses.service';
 import { RepositorySelectionPageComponent } from '../../../courses/pages/repository-selection-page/repository-selection-page.component';
 import { CourseHtmlPageService } from '../../../courses/data-access/course-html-page.service';
 import {
@@ -369,6 +372,24 @@ interface PublishedResource {
 }
 
 /** One clearly explained source from which a new reading can get its content. */
+
+/** How often the open dialog asks whether another professor changed the node or its challenge. */
+const CHANGE_WATCH_INTERVAL_MS = 30_000;
+
+/** Longest a change notice stays on the screen: enough to read who changed what. */
+const CHANGE_NOTICE_TIMEOUT_MS = 8_000;
+
+/** Challenge version fields the notice names, as the labels the editor already uses. */
+const CHALLENGE_CHANGE_LABELS: Readonly<Record<string, string>> = {
+  TITLE: 'entityEditor.changes.fields.title',
+  DESCRIPTION: 'entityEditor.changes.fields.description',
+  DIFFICULTY: 'entityEditor.changes.fields.difficulty',
+  RETRIES: 'entityEditor.changes.fields.retries',
+  APPROVAL_THRESHOLD: 'entityEditor.changes.fields.threshold',
+  DUE_DATE: 'entityEditor.changes.fields.dueDate',
+  TIME_LIMIT_MINUTES: 'entityEditor.changes.fields.timeLimit',
+};
+
 @Component({
   selector: 'app-entity-editor-dialog',
   standalone: true,
@@ -581,11 +602,146 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Another challenge was picked (or the type cleared it): the host reads its Motor retries. */
   readonly challengeSelected = output<string>();
 
+  /**
+   * Another professor saved the challenge while this dialog is open: the inherited values the
+   * screen shows are stale, so the host reads them again. Emitted before the notices.
+   */
+  readonly challengeChanged = output<void>();
+
+  /** Challenge version this dialog already knows: a newer one is another professor's save. */
+  private seenChallengeVersion: number | null = null;
+  /** Node and challenge the watch is primed for, so a switch rebaselines instead of warning. */
+  private watchKey = '';
+  private changeTimer: ReturnType<typeof setInterval> | null = null;
+  private professorsByName: Map<string, string> | null = null;
+
+  /**
+   * Asks whether another professor changed the node or its challenge while this dialog is open,
+   * and tells the teacher who changed what. The Motor keeps a version per save of the challenge
+   * and the roadmap an edit log per node, so both answers name the fields and the author.
+   */
+  private startChangeWatch(): void {
+    this.stopChangeWatch();
+    if (typeof document === 'undefined') return;
+    this.changeTimer = setInterval(() => {
+      if (this.document.visibilityState === 'visible') void this.pollChanges();
+    }, CHANGE_WATCH_INTERVAL_MS);
+  }
+
+  private stopChangeWatch(): void {
+    if (this.changeTimer === null) return;
+    clearInterval(this.changeTimer);
+    this.changeTimer = null;
+  }
+
+  private async pollChanges(): Promise<void> {
+    await this.pollChallengeChange();
+  }
+
+  /** A newer challenge version is another save: first read primes, a later one is announced. */
+  private async pollChallengeChange(): Promise<void> {
+    const challengeId = this.challengeId().trim();
+    if (!challengeId) return;
+    try {
+      const versions = await firstValueFrom(
+        this.challenges.getChallengeVersions(challengeId, { context: skipErrorToast() }),
+      );
+      const latest = [...versions].sort((a, b) => b.versionNumber - a.versionNumber)[0];
+      if (!latest) return;
+      if (this.seenChallengeVersion === null) {
+        this.seenChallengeVersion = latest.versionNumber;
+        return;
+      }
+      if (latest.versionNumber <= this.seenChallengeVersion) return;
+      this.seenChallengeVersion = latest.versionNumber;
+      await this.announceChallengeChange(latest);
+    } catch {
+      // The watch is optional: a failed read says nothing and the next tick asks again.
+    }
+  }
+
+  private async announceChallengeChange(version: ChallengeVersion): Promise<void> {
+    const fields = version.changedFields.filter(field => CHALLENGE_CHANGE_LABELS[field]);
+    this.challengeChanged.emit();
+    const teacher = await this.teacherName(version.createdBy);
+    if (!fields.length) {
+      this.notifyChange(this.i18n.t('entityEditor.changes.challengeSettings', { teacher }));
+      return;
+    }
+    this.notifyChange(
+      this.changeNotice(
+        teacher,
+        CHALLENGE_CHANGE_LABELS[fields[0]],
+        this.challengeValueOf(fields[0], version),
+      ),
+    );
+    if (fields.length > 1) {
+      this.notifyChange(
+        this.i18n.t('entityEditor.changes.more', { teacher, count: fields.length - 1 }),
+      );
+    }
+  }
+
+  private changeNotice(teacher: string, labelKey: string, value: string | null): string {
+    const field = this.i18n.t(labelKey);
+    return value === null
+      ? this.i18n.t('entityEditor.changes.fieldOnly', { teacher, field })
+      : this.i18n.t('entityEditor.changes.field', { teacher, field, value });
+  }
+
+  /** New value of a changed challenge field, as the editor shows it; null for long texts. */
+  private challengeValueOf(field: string, version: ChallengeVersion): string | null {
+    switch (field) {
+      case 'DIFFICULTY':
+        return this.difficultyLabel(version.difficulty);
+      case 'RETRIES':
+        return String(version.retries);
+      case 'APPROVAL_THRESHOLD':
+        return String(version.approvalThreshold);
+      case 'DUE_DATE':
+        return version.dueDate
+          ? new Date(version.dueDate).toLocaleDateString(this.i18n.lang())
+          : this.i18n.t('entityEditor.changes.noDate');
+      case 'TIME_LIMIT_MINUTES': {
+        const minutes = version.settings?.timeLimitMinutes ?? null;
+        return minutes === null
+          ? this.i18n.t('entityEditor.changes.noLimit')
+          : this.i18n.t('entityEditor.changes.minutes', { minutes });
+      }
+      default:
+        // Title and description are long: naming the field is the notice.
+        return null;
+    }
+  }
+
+  private notifyChange(message: string): void {
+    this.toast.show('warning', message, undefined, CHANGE_NOTICE_TIMEOUT_MS);
+  }
+
+  /** Name of the professor who saved, from the course staff; «Otro profesor» when unknown. */
+  private async teacherName(userId: string | null): Promise<string> {
+    const unknown = this.i18n.t('entityEditor.changes.unknownTeacher');
+    if (!userId) return unknown;
+    if (!this.professorsByName) {
+      try {
+        const professors = await firstValueFrom(this.courses.getProfessors({ quiet: true }));
+        this.professorsByName = new Map(
+          professors.map(professor => [professor.id.toLowerCase(), professor.name]),
+        );
+      } catch {
+        this.professorsByName = new Map();
+      }
+    }
+    return this.professorsByName.get(userId.toLowerCase()) ?? unknown;
+  }
+
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly correctorRubricService = inject(AiCorrectorRubricService);
   private readonly document = inject(DOCUMENT);
   private readonly challenges = inject(ChallengesService);
+  private readonly courses = inject(CoursesService);
+  private readonly toast = inject(ToastService);
   private readonly port = inject(RoadmapDataPort, { optional: true });
   private readonly courseContentService = inject(CourseContentService, { optional: true });
   private readonly courseHtmlPageService = inject(CourseHtmlPageService, { optional: true });
@@ -1448,6 +1604,33 @@ export class EntityEditorDialogComponent implements OnInit {
     this.destroyRef.onDestroy(() => {
       if (this.resourcePublishedNoticeTimer) clearTimeout(this.resourcePublishedNoticeTimer);
     });
+    this.destroyRef.onDestroy(() => this.stopChangeWatch());
+    // Another professor can save the node or its challenge while this dialog stays open: the
+    // watch re-reads both while the tab is visible and starts again whenever the node changes.
+    effect(() => {
+      const initialized = this.initialized();
+      const nodeId = this.nodeId();
+      const challengeId = this.challengeId().trim();
+      if (!initialized || (!nodeId && !challengeId)) {
+        this.stopChangeWatch();
+        return;
+      }
+      const key = `${nodeId}|${challengeId}`;
+      if (key === this.watchKey) return;
+      this.watchKey = key;
+      this.seenChallengeVersion = null;
+      untracked(() => {
+        void this.pollChanges();
+        this.startChangeWatch();
+      });
+    });
+    const onVisible = (): void => {
+      if (this.document.visibilityState === 'visible') void this.pollChanges();
+    };
+    this.document.addEventListener('visibilitychange', onVisible);
+    this.destroyRef.onDestroy(() =>
+      this.document.removeEventListener('visibilitychange', onVisible),
+    );
     // A tab can disappear while the dialog stays open (a recovery node has no prerequisites):
     // fall back to the first step so the body is never left empty.
     effect(() => {

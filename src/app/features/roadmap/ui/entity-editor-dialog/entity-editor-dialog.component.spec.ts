@@ -4,6 +4,8 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import { CoursesService } from '../../../courses/data-access/courses.service';
 import { describe, expect, it, vi } from 'vitest';
 
 import { GenericDrawer } from '@2026-p4-fe/ui';
@@ -3626,6 +3628,101 @@ describe('EntityEditorDialogComponent (history tab)', () => {
     const fixture = await open(true);
 
     expect(fixture.componentInstance.tabs().map(tab => tab.id)).not.toContain('history');
+  });
+});
+
+describe('EntityEditorDialogComponent — another professor changes the challenge', () => {
+  const AUTHOR = '91acce51-c42a-421f-af24-681d7534c705';
+
+  const version = (versionNumber: number, retries: number) => ({
+    id: `v-${versionNumber}`,
+    versionNumber,
+    title: 'Recursión',
+    description: null,
+    difficulty: 'MEDIUM',
+    mandatory: true,
+    retries,
+    approvalThreshold: 60,
+    changedFields: ['RETRIES'],
+    createdBy: AUTHOR,
+    createdAt: '2026-11-05T10:00:00Z',
+  });
+
+  let versions: ReturnType<typeof vi.fn>;
+  let show: ReturnType<typeof vi.fn>;
+  let professors: { id: string; name: string }[] = [];
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  /** Runs one watch tick, as the interval and the tab becoming visible do. */
+  const poll = (): Promise<void> =>
+    (
+      component as unknown as {
+        pollChanges(): Promise<void>;
+      }
+    ).pollChanges();
+
+  beforeEach(async () => {
+    versions = vi.fn(() => of([version(3, 1)]));
+    show = vi.fn();
+    professors = [{ id: AUTHOR, name: 'Ana' }];
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [
+        provideSpanishI18n(),
+        { provide: ToastService, useValue: { show } },
+        { provide: ChallengesService, useValue: { getChallengeVersions: versions } },
+        { provide: CoursesService, useValue: { getProfessors: () => of(professors) } },
+        { provide: RoadmapDataPort, useValue: { getNodeEditLog: () => of([]) } },
+      ],
+    });
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('nodeId', 'node-1');
+    fixture.componentRef.setInput('initialChallengeId', 'challenge-1');
+    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  it('names the professor, the field and its new value', async () => {
+    // The first read only primes the watch: the dialog already shows that version.
+    await poll();
+    versions.mockReturnValue(of([version(4, 5)]));
+    await poll();
+    await fixture.whenStable();
+
+    expect(show).toHaveBeenCalledWith(
+      'warning',
+      'Ana cambió «Intentos sin consumir vidas» a 5',
+      undefined,
+      8000,
+    );
+  });
+
+  it('says nothing while the challenge does not change', async () => {
+    versions.mockReturnValue(of([version(3, 1)]));
+    await poll();
+    await poll();
+    await fixture.whenStable();
+
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  it('falls back to «Otro profesor» when the author cannot be named', async () => {
+    professors = [];
+    await poll();
+    versions.mockReturnValue(of([version(4, 5)]));
+    await poll();
+    await fixture.whenStable();
+
+    expect(show).toHaveBeenCalledWith(
+      'warning',
+      'Otro profesor cambió «Intentos sin consumir vidas» a 5',
+      undefined,
+      8000,
+    );
   });
 });
 

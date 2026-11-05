@@ -24663,7 +24663,33 @@
     },
     "challengeValueOverride": "Substitui o valor do desafio ({{ value }})",
     "minutesValue": "{{ n }} min",
-    "timeLimitInherited": "Vazio = usa o do desafio ({{ n }} min)"
+    "timeLimitInherited": "Vazio = usa o do desafio ({{ n }} min)",
+    "changes": {
+      "field": "{{ teacher }} mudou «{{ field }}» para {{ value }}",
+      "fieldOnly": "{{ teacher }} mudou «{{ field }}»",
+      "more": "{{ teacher }} mudou mais {{ count }} campos",
+      "challengeSettings": "{{ teacher }} mudou a configuração do desafio",
+      "nodeSettings": "{{ teacher }} mudou a configuração deste nó",
+      "unknownTeacher": "Outro professor",
+      "minutes": "{{ minutes }} min",
+      "noLimit": "sem limite",
+      "noDate": "sem data",
+      "fields": {
+        "title": "Título",
+        "description": "Enunciado",
+        "difficulty": "Dificuldade",
+        "retries": "Tentativas sem consumir vidas",
+        "threshold": "Nota para aprovar",
+        "dueDate": "Data limite",
+        "timeLimit": "Tempo limite",
+        "lives": "Política de vidas",
+        "ai": "Uso de IA",
+        "window": "Disponibilidade",
+        "challenge": "Desafio",
+        "mandatory": "Obrigatoriedade",
+        "available": "Disponibilidade para o aluno"
+      }
+    }
   },
   "courseEditor": {
     "backToCourse": "Voltar ao curso",

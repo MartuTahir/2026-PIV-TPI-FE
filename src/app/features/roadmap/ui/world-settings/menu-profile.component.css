@@ -24,6 +24,9 @@
 .world-menu-profile-balances {
   grid-column: 1;
   display: flex;
+
+  /* Top-aligned: the held-life note is a row of its own and must not move the other stats. */
+  align-items: flex-start;
   gap: var(--space-4);
   font-size: var(--fs-micro);
 }
@@ -34,23 +37,6 @@
   gap: var(--space-1);
   font-size: var(--fs-micro);
   min-width: 0;
-}
-
-/* Lives value and the held-life note share one line: a reservation never adds a row. */
-.world-menu-lives-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-.world-menu-lives-reserved {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--fs-micro);
-  color: var(--tpi-text-secondary);
-  white-space: nowrap;
 }
 
 .world-menu-profile-level {

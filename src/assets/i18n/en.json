@@ -24652,7 +24652,33 @@
     },
     "challengeValueOverride": "Overrides the challenge value ({{ value }})",
     "minutesValue": "{{ n }} min",
-    "timeLimitInherited": "Empty = uses the challenge's own ({{ n }} min)"
+    "timeLimitInherited": "Empty = uses the challenge's own ({{ n }} min)",
+    "changes": {
+      "field": "{{ teacher }} changed «{{ field }}» to {{ value }}",
+      "fieldOnly": "{{ teacher }} changed «{{ field }}»",
+      "more": "{{ teacher }} changed {{ count }} more fields",
+      "challengeSettings": "{{ teacher }} changed the challenge's configuration",
+      "nodeSettings": "{{ teacher }} changed this node's configuration",
+      "unknownTeacher": "Another professor",
+      "minutes": "{{ minutes }} min",
+      "noLimit": "no limit",
+      "noDate": "no date",
+      "fields": {
+        "title": "Title",
+        "description": "Statement",
+        "difficulty": "Difficulty",
+        "retries": "Attempts that spend no lives",
+        "threshold": "Passing grade",
+        "dueDate": "Deadline",
+        "timeLimit": "Time limit",
+        "lives": "Lives policy",
+        "ai": "AI use",
+        "window": "Availability",
+        "challenge": "Challenge",
+        "mandatory": "Obligatoriness",
+        "available": "Availability to the student"
+      }
+    }
   },
   "courseEditor": {
     "backToCourse": "Back to the course",

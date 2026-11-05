@@ -75,25 +75,25 @@ import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.compone
             [max]="account.hasValue() ? account.value().maxLives : 5"
             size="sm"
           />
-          <span class="world-menu-lives-row">
-            <strong>
-              {{
-                account.hasValue()
-                  ? account.value().currentLives + ' / ' + account.value().maxLives
-                  : '—'
-              }}
-            </strong>
-            @if (account.hasValue() && account.value().reservedLives > 0) {
-              <!-- The life is still the student's but an open attempt holds it: the lock and the
-                   text say it, never the colour alone. It shares the value's line so the menu
-                   keeps the same height with and without a reservation. -->
-              <span class="world-menu-lives-reserved">
-                <generic-icon name="lock" [size]="12" />
-                {{ 'worldMenu.livesReserved' | t: { count: account.value().reservedLives } }}
-              </span>
-            }
-          </span>
+          <strong>
+            {{
+              account.hasValue()
+                ? account.value().currentLives + ' / ' + account.value().maxLives
+                : '—'
+            }}
+          </strong>
         </span>
+        @if (account.hasValue() && account.value().reservedLives > 0) {
+          <!-- The life is still the student's but an open attempt holds it: the lock and the text
+               say it, never the colour alone. It is a row of its own; the stats are top-aligned,
+               so it does not move the others. -->
+          <span class="world-menu-profile-stat">
+            <span>
+              <generic-icon name="lock" [size]="16" />
+              {{ 'worldMenu.livesReserved' | t: { count: account.value().reservedLives } }}
+            </span>
+          </span>
+        }
         <span class="world-menu-profile-stat">
           <span>
             <generic-icon name="coin" [size]="16" />

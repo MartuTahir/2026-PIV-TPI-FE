@@ -18,16 +18,16 @@
           size="sm"
         />
         <span class="hud-val">{{ current.lives }}/{{ current.maxLives }}</span>
-        @if (current.reservedLives) {
-          <!-- Una vida retenida por un intento abierto: no se puede jugar, y se dice con texto y
-               candado, no solo con color. Goes on the hearts line, never a row of its own: the
-               panel keeps the same height with and without a reservation. -->
-          <span class="hud-reserved">
-            <generic-icon name="lock" [size]="12" />
-            {{ 'courses.studentCard.reservedLives' | t: { count: current.reservedLives } }}
-          </span>
-        }
       </div>
+      @if (current.reservedLives) {
+        <!-- Una vida retenida por un intento abierto: no se puede jugar, y se dice con texto y
+             candado, no solo con color. Va en su propia línea; el panel alinea sus items arriba,
+             así que una reserva no mueve a los demás. -->
+        <span class="hud-reserved">
+          <generic-icon name="lock" [size]="12" />
+          {{ 'courses.studentCard.reservedLives' | t: { count: current.reservedLives } }}
+        </span>
+      }
     </generic-tooltip>
 
     <generic-tooltip class="hud-item" [text]="'courses.studentCard.coinsTitle' | t">
