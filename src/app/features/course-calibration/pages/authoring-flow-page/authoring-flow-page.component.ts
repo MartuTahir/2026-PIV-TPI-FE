@@ -8,7 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, finalize, interval, Observable, throwError } from 'rxjs';
 
@@ -36,6 +36,8 @@ import {
   criterionKeys,
   toDimensionInputs,
 } from '../../data-access/authoring-criteria';
+import { casesFromGoldenSet, goldenSetPreparedFor } from '../../data-access/base-draft';
+import { CourseGoldenSetsService, QUIET_WIRE } from '../../data-access/course-calibration-api';
 import {
   AUTHORING_STEPS,
   AuthoringFlowStore,
@@ -100,6 +102,7 @@ const CONFIRM_ERRORS: Partial<Record<AuthoringErrorCode, string>> = {
   EVALUATION_AUTHORING_BLOCKED: 'calibrationFlow.confirm.blocked',
   LLM_RUBRIC_NAME_TAKEN: 'calibrationFlow.confirm.nameTaken',
   LLM_RUBRIC_DUPLICATE_CONTENT: 'calibrationFlow.confirm.duplicate',
+  LLM_RUBRIC_VERSION_UNCHANGED: 'calibrationFlow.confirm.unchanged',
   LLM_GOLDEN_SET_NAME_TAKEN: 'calibrationFlow.confirm.nameTaken',
 };
 
@@ -162,10 +165,28 @@ export class AuthoringFlowPageComponent {
   });
 
   private readonly packs = this.scope.rubrics;
+  private readonly goldenSetsApi = inject(CourseGoldenSetsService);
+  /** Golden Sets of the course, to load the cases of the rubric a next version starts from. */
+  private readonly goldenSets = this.scope.platform
+    ? null
+    : this.goldenSetsApi.goldenSetsResource(this.courseId, QUIET_WIRE);
+  /** The cases of the base could not be read: the next version starts with blank ones. */
+  readonly baseCasesMissing = signal(false);
+  private beginning = false;
   /** Platform templates a new course rubric may start from; the admin has none. */
   private readonly templates = this.scope.templates;
   private readonly publishedPacks = computed(() =>
     (this.packs.value()?.items ?? []).filter(item => item.state === 'PUBLISHED'),
+  );
+
+  /** The flow starts from a published rubric and waits for the Golden Sets to find its cases. */
+  private readonly waitingForGoldenSets = computed(
+    () =>
+      AUTHORING_SERVER_SUPPORT.nextVersion &&
+      !!this.query().get('from') &&
+      !!this.goldenSets &&
+      !this.goldenSets.value() &&
+      !this.goldenSets.error(),
   );
 
   readonly catalogError = computed(() => !!this.packs.error() || !!this.templates?.error());
@@ -209,7 +230,9 @@ export class AuthoringFlowPageComponent {
         !this.packs.value() ||
         (this.templates && !this.templates.value()) ||
         this.catalogError() ||
-        untracked(this.ready)
+        this.waitingForGoldenSets() ||
+        untracked(this.ready) ||
+        this.beginning
       ) {
         return;
       }
@@ -238,10 +261,51 @@ export class AuthoringFlowPageComponent {
     const pending =
       this.query().get('resume') && this.mode() === 'ai' ? this.request.resume(courseId) : null;
     if (pending) this.store.restore(pending);
+    if (base && !pending) {
+      this.beginning = true;
+      this.loadBase(courseId, base.id);
+      return;
+    }
+    this.finishBegin(!base && !pending);
+  }
+
+  private finishBegin(offerProposal: boolean): void {
     this.initialSignature = this.snapshot();
     this.ready.set(true);
     // Only a new rubric from scratch is offered the institutional template, and only once.
-    if (!base && !pending && !this.scope.platform) this.loadOffer(courseId);
+    const courseId = this.courseId();
+    if (offerProposal && courseId && !this.scope.platform) this.loadOffer(courseId);
+  }
+
+  /**
+   * A next version starts with the levels and test cases of its base, to change them: the levels
+   * come with the rubric, the cases from the Golden Set it was calibrated with. Without that
+   * Golden Set (or if it cannot be read) the levels are kept and the cases start blank.
+   */
+  private loadBase(courseId: string, baseId: string): void {
+    const start = this.store.base();
+    const levels = start?.levels ?? [];
+    const keys = start?.keys?.every(Boolean)
+      ? start.keys
+      : criterionKeys((start?.criteria ?? []).map(item => item.name));
+    const golden = goldenSetPreparedFor(this.goldenSets?.value()?.items ?? [], baseId);
+    const done = (cases: ReturnType<typeof casesFromGoldenSet> | null): void => {
+      this.store.loadBaseDraft(levels, cases);
+      this.baseCasesMissing.set(!cases?.length);
+      this.beginning = false;
+      this.finishBegin(false);
+    };
+    if (!golden) {
+      done(null);
+      return;
+    }
+    this.goldenSetsApi
+      .detail(courseId, golden.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: detail => done(casesFromGoldenSet(detail.cases, keys)),
+        error: () => done(null),
+      });
   }
 
   // ---- Platform template proposal --------------------------------------------------------
@@ -680,7 +744,7 @@ export class AuthoringFlowPageComponent {
     const courseId = this.courseId();
     const draft = this.store.draft();
     if (!courseId || !draft || !this.store.draftReady() || this.store.problems().length) return;
-    if (this.confirming()) return;
+    if (this.confirming() || this.store.unchangedFromBase()) return;
     this.confirming.set(true);
     this.confirmError.set('');
     const base = this.store.base();
@@ -776,13 +840,13 @@ export class AuthoringFlowPageComponent {
   // ---- Leaving ---------------------------------------------------------------------------
 
   private dirty(): boolean {
-    return !!this.store.draft() || this.snapshot() !== this.initialSignature;
+    return this.store.draftEdited() || this.snapshot() !== this.initialSignature;
   }
 
   /** Leaving in the middle asks first, unless all that is on screen can be resumed from the hub. */
   private losesWork(): boolean {
     if (this.finished || !this.dirty()) return false;
-    return !!this.store.draft() || !!this.pasted() || !this.request.canResumeLater();
+    return this.store.draftEdited() || !!this.pasted() || !this.request.canResumeLater();
   }
 
   canLeave(): boolean | Promise<boolean> {

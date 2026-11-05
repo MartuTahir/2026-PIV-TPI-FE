@@ -36227,6 +36227,8 @@
       }
     },
     "cases": {
+      "unchangedFromBase": "It is still the same as the version you started from: change a criterion, a level or a test case to start the calibration.",
+      "baseMissing": "The test cases of the previous version could not be loaded; write the ones for this version.",
       "title": "Test cases",
       "intro": "Write or fix the conversation and give the score you would give. Tap a case or a cell to open it.",
       "summary": "Score summary",
@@ -36311,7 +36313,8 @@
       "uncertain": "We could not confirm whether it was saved. Retry to check.",
       "nothingSaved": "Nothing was saved: you can retry.",
       "nameTaken": "There is already a rubric with that name in the course. Rename it.",
-      "duplicate": "There is already a rubric with these same criteria and levels. Change something or use that one."
+      "duplicate": "There is already a rubric with these same criteria and levels. Change something or use that one.",
+      "unchanged": "The new version is the same as the previous one (criteria, levels and cases). Change something to create it."
     },
     "leave": {
       "title": "Leave without finishing?",

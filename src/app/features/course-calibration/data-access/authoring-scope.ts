@@ -2,7 +2,7 @@ import { computed, inject, InjectionToken, Provider, Signal } from '@angular/cor
 
 import { SafeResource } from '../../../core/http/safe-resource';
 import { CohortContextFacade } from '../../courses/data-access/cohort-context.facade';
-import { VersionState } from './calibration.models';
+import { RubricAnchors, VersionState } from './calibration.models';
 import { CourseRubricPacksService } from './catalogs-api';
 import { CourseRubricsService, QUIET_WIRE } from './course-calibration-api';
 
@@ -21,6 +21,7 @@ export interface ScopeRubric {
         label: string | null;
         criterion: string | null;
         weight: number | null;
+        anchors?: RubricAnchors | null;
       }[]
     | null;
 }
