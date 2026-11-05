@@ -945,17 +945,6 @@
       "used": "Tentativas usadas: {{ count }}.",
       "left": "Tentativas restantes: {{ count }}."
     },
-    "countedAttempt": {
-      "thisOne": "Esta é a tentativa que conta",
-      "another": "Outra tentativa conta para este nó",
-      "score": "Nota que conta: {{ score }}.",
-      "open": "Ver a tentativa que conta",
-      "rules": {
-        "BEST": "Conta a sua melhor tentativa.",
-        "LAST": "Conta a sua última tentativa fechada.",
-        "FIRST_PASSED": "Conta a sua primeira tentativa aprovada."
-      }
-    },
     "technical": {
       "title": "Feedback técnico",
       "scope": "O que o corretor automático mediu no seu código. É independente da nota acadêmica.",
@@ -15299,7 +15288,6 @@
       }
     },
     "institutionalCalibration": {
-      "relatedLinks": "Acessos relacionados",
       "evaluator": "Avaliador em uso:",
       "noEvaluator": "nenhum ainda",
       "launchIntro": "Escolha um modelo de rubrica, seus casos de teste e o modelo a calibrar. A calibração leva alguns minutos; se for aprovada, esse modelo passa a avaliar a plataforma.",

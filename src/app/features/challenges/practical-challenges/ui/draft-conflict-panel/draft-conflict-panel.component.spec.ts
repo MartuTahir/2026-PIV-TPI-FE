@@ -11,7 +11,7 @@ describe('DraftConflictPanelComponent', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
   const actionButtons = (): HTMLElement[] =>
-    Array.from(host().querySelectorAll('.draft-conflict__actions generic-button'));
+    Array.from(host().querySelectorAll('.draft-conflict-actions generic-button'));
 
   const saved: WorkspaceFileDto[] = [
     { path: 'src/Main.java', content: 'class Main {}' },
@@ -42,6 +42,14 @@ describe('DraftConflictPanelComponent', () => {
     ]);
     expect(host().textContent).toContain('Tenés cambios sin guardar');
     expect(host().textContent).toContain('src/Main.java');
+  });
+
+  it('tags each differing file with the class its stylesheet colours by kind', () => {
+    // The class is interpolated, so a rename on one side only (the css) would silently drop the colour.
+    const item = host().querySelector('.draft-conflict-item');
+
+    expect(item?.classList).toContain('draft-conflict-item-modified');
+    expect(item?.classList).not.toContain('draft-conflict-item--modified');
   });
 
   it('marks discarding the draft as the dangerous action', () => {
