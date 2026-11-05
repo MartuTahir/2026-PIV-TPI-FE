@@ -170,6 +170,15 @@ let nextId = 0;
               </li>
             }
           </ul>
+          @if (items.error()) {
+            <!-- Without the inventory a spent item reads like a reserved one: say so. -->
+            <p class="state-unknown" role="status">
+              {{ 'attemptItems.stateUnknown' | t }}
+              <generic-button variant="ghost" size="sm" (click)="items.reload()">
+                {{ 'attemptItems.retry' | t }}
+              </generic-button>
+            </p>
+          }
         </div>
       </div>
       <generic-confirm-modal

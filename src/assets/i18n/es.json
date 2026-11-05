@@ -25932,6 +25932,8 @@
     "help": "Qué pasa con los ítems del intento",
     "enteredTitle": "Entraste con estos ítems",
     "reservedItem": "Ítem reservado",
+    "stateUnknown": "No pudimos revisar el estado de los ítems.",
+    "retry": "Reintentar",
     "spentNote": "Quedan reservados para este intento y se gastan según el resultado.",
     "notTakenNote": "Los ítems marcados «No se usó todavía» siguen equipados y no se gastan.",
     "hide": "Ocultar los ítems del intento",

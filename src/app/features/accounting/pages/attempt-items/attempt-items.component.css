@@ -119,3 +119,14 @@
     transition: none;
   }
 }
+
+/* The state of the items could not be read: a quiet line under them, with its retry beside it. */
+.state-unknown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}

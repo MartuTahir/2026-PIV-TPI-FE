@@ -25932,6 +25932,8 @@
     "help": "O que acontece com os itens da tentativa",
     "enteredTitle": "Você entrou com estes itens",
     "reservedItem": "Item reservado",
+    "stateUnknown": "Não conseguimos verificar o estado dos itens.",
+    "retry": "Tentar novamente",
     "spentNote": "Ficam reservados para esta tentativa e são gastos conforme o resultado.",
     "notTakenNote": "Os itens marcados «Ainda não usado» continuam equipados e não são gastos.",
     "hide": "Ocultar os itens da tentativa",

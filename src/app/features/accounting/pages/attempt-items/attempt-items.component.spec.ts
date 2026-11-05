@@ -197,6 +197,32 @@ describe('AttemptItemsComponent', () => {
     expect(box()?.querySelector('.items generic-badge')).toBeNull();
   });
 
+  it('says the state of the items could not be read, and reads it again from "Reintentar"', async () => {
+    saveAttemptItems('att-1', {
+      items: [{ id: 'a', name: 'Escudo' }],
+      courseId: 'c-1',
+      challengeId: 'chal-1',
+    });
+    render();
+    toggle()?.click();
+    fixture.detectChanges();
+    expect(box()?.querySelector('.state-unknown')).toBeNull();
+
+    http.expectOne(ITEMS_URL).flush('down', { status: 503, statusText: 'Unavailable' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // A spent item would read like a reserved one: the line says the state is unknown.
+    const notice = box()?.querySelector('.state-unknown');
+    expect(notice?.textContent).toContain('No pudimos revisar el estado de los ítems');
+    notice?.querySelector('button')?.click();
+    fixture.detectChanges();
+    await answer([unit('a', 'Escudo', 'CONSUMED')]);
+
+    expect(box()?.querySelector('.state-unknown')).toBeNull();
+    expect(text()).toContain('Ya se gastó');
+  });
+
   it('shows nothing when Accounting has no entry for the attempt, whatever it reserved', async () => {
     render();
     await answer([unit('a', 'Escudo', 'RESERVED')]);

@@ -25932,6 +25932,8 @@
     "help": "What happens to the items of the attempt",
     "enteredTitle": "You entered with these items",
     "reservedItem": "Reserved item",
+    "stateUnknown": "We could not check the state of the items.",
+    "retry": "Retry",
     "spentNote": "They are reserved for this attempt and spent by its result.",
     "notTakenNote": "Items marked «Not used yet» stay equipped and are not spent.",
     "hide": "Hide the attempt items",
