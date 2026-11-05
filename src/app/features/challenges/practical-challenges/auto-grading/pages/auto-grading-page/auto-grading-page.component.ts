@@ -47,7 +47,6 @@ import {
   patchGradingRetiredIds,
   patchGradingSuites,
 } from '../../data-access/grading-yaml.util';
-import { computeTotals } from '../../data-access/totals/grading-totals';
 import { errorsForTarget } from '../../data-access/validation/field-error-map';
 import {
   ExecutionServerErrorField,
@@ -348,9 +347,6 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     return result;
   });
 
-  /** Total points across cards. */
-  readonly pointsTotal = computed(() => computeTotals(this.store.cards()).points);
-
   /** Execution target diff notice for YAML panel. */
   readonly targetChange = computed<TargetChangeSummary | null>(() => {
     this.i18n.lang();
@@ -406,7 +402,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
   /** Save blocker key and human-readable explanation when saving cannot proceed. */
   readonly saveBlocker = computed<{
-    key: 's1' | 'errors' | 'empty' | 'points' | 'unsupported' | 'profile' | 'store';
+    key: 's1' | 'errors' | 'empty' | 'unsupported' | 'profile' | 'store';
     text: string;
   } | null>(() => {
     this.i18n.lang();
@@ -444,15 +440,6 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       return {
         key: 'empty',
         text: this.i18n.t('autoGrading.saveBar.blockedEmpty'),
-      };
-    }
-    const points = this.pointsTotal();
-    if (points !== 100) {
-      return {
-        key: 'points',
-        text: this.i18n.t('autoGrading.saveBar.blockedPoints', {
-          total: points,
-        }),
       };
     }
     // The store refuses the save on rules the checks above do not see (a test without its class
@@ -702,7 +689,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         const editView = document.querySelector<HTMLElement>('generic-edit-view');
         editView?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
-    } else if (blocker.key === 'points' || blocker.key === 'empty') {
+    } else if (blocker.key === 'empty') {
       if (typeof document !== 'undefined') {
         const section = document.querySelector<HTMLElement>('app-test-cards-section');
         section?.scrollIntoView({ behavior: 'smooth', block: 'center' });

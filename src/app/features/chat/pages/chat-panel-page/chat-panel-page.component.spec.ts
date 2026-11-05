@@ -894,6 +894,34 @@ describe('ChatPanelPageComponent', () => {
     expect(fixture.componentInstance.firstMessageError()).not.toBeNull();
   });
 
+  it('opens the folder of a request the person sent instead of the first-message form', () => {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    state.setQuery('ana');
+
+    const asker: PanelSearchResult = { ...ANA, incomingRequestFolder: 'SPAM' };
+
+    fixture.componentInstance.openResult(asker);
+
+    expect(state.tab()).toBe('requests');
+    expect(fixture.componentInstance.expandedTab()).toBe('requests');
+    expect(fixture.componentInstance.requestsFolder()).toBe('SPAM');
+    expect(state.query()).toBe('');
+    expect(requests.load).toHaveBeenCalled();
+    expect(fixture.componentInstance.firstMessageTo()).toBeNull();
+  });
+
+  it('reads the received requests again after a first message, since it may have accepted one', () => {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    fixture.componentInstance.openResult(ANA);
+    requests.load.mockClear();
+
+    fixture.componentInstance.sendFirstMessage('Hola');
+
+    expect(requests.load).toHaveBeenCalled();
+  });
+
   it('falls back to its own text on the form when a refusal carries no code', () => {
     data.courses.set(COURSES);
     data.status.set('ready');

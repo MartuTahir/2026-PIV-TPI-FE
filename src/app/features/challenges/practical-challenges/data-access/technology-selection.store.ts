@@ -16,8 +16,10 @@ import { LanguageCatalogService } from './language-catalog.service';
 import { ChallengeType } from './practical-challenges.models';
 import {
   CompatibilityInput,
+  STANDALONE_LANGUAGE,
   StackBlockCode,
   TechnologyBlockCode,
+  blockedFunctions,
   stackBlockCode,
   stackImpliedIds,
   technologyBlockCode,
@@ -130,11 +132,28 @@ export class TechnologySelectionStore {
     return id == null ? null : (this.stackOptions().find(option => option.id === id) ?? null);
   });
 
+  /**
+   * Frontend kinds this deployment publishes for the language that stands alone. C# is a standalone
+   * language, but a deployment that pins its frontends offers them like it does for Java; the
+   * catalog says which, and the pick only takes those.
+   */
+  private readonly standaloneFrontends = computed<ReadonlySet<string>>(() => {
+    const standalone = this.catalog
+      .languages()
+      .find(language => language.code === STANDALONE_LANGUAGE);
+    return new Set(
+      (standalone?.availableFrontendKinds ?? [])
+        .filter(kind => kind !== 'none')
+        .map(kind => kind.toUpperCase()),
+    );
+  });
+
   /** What the compatibility rules read: the catalog, the pick and the stack it carries. */
   private readonly compatibility = computed<CompatibilityInput>(() => ({
     options: this.options(),
     selection: this.selection(),
     chosenStack: this.chosenStack(),
+    standaloneFrontends: this.standaloneFrontends(),
   }));
 
   /**
@@ -164,6 +183,32 @@ export class TechnologySelectionStore {
    * completion challenge shows the student one file, so it has no frontend and no persistence.
    */
   readonly singleTechnology = computed(() => isInlineType(this.challengeType()));
+
+  /**
+   * The functions the picked standalone language cannot take, because the half of the composition
+   * it would fill is already taken by another technology. The control disables them, and
+   * {@link chooseFunction} refuses them, so no path can set a function the composition cannot hold.
+   */
+  readonly functionBlocks = computed<readonly ExecutionFunction[]>(() => {
+    const dual = this.options().find(
+      option => option.kind === 'dual' && this.picked().has(option.id),
+    );
+    if (!dual) return [];
+    return blockedFunctions(this.selection(), this.options(), dual.id);
+  });
+
+  /**
+   * Whether the execution function answers the current pick. The resolver only accepts it for a
+   * challenge written in that language alone: next to another technology it is refused, not
+   * ignored, so it is never sent.
+   */
+  private readonly asksExecutionFunction = computed(() => {
+    if (this.singleTechnology()) return false;
+    const selection = this.selection();
+    if (selection.length !== 1) return false;
+    const only = this.options().find(option => option.id === selection[0]);
+    return only?.kind === 'dual';
+  });
 
   private readonly droppedIds = signal<readonly string[]>([]);
   /** Technologies taken out of the pick when the type became one that takes a single language. */
@@ -223,8 +268,7 @@ export class TechnologySelectionStore {
     () => {
       const technologies = this.selection();
       if (technologies.length === 0) return undefined;
-      // A single-language (inline) challenge never runs, so it never sends how JavaScript executes.
-      const answer = this.singleTechnology() ? null : this.answer();
+      const answer = this.asksExecutionFunction() ? this.answer() : null;
       const challengeType = this.challengeType();
       return {
         technologies,
@@ -366,6 +410,9 @@ export class TechnologySelectionStore {
 
   /** Answers the function question of a standalone JavaScript pick. */
   chooseFunction(value: ExecutionFunction): void {
+    // The half it would fill is already taken: the control is disabled, and the store refuses it
+    // too so no other path can set a function the composition cannot hold.
+    if (this.functionBlocks().includes(value)) return;
     this.answer.set(value);
   }
 

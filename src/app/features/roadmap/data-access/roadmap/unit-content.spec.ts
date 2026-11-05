@@ -85,6 +85,29 @@ describe('unit content (HU-05, T-05.4)', () => {
     expect(isUnitLocked(entries)).toBe(true);
   });
 
+  it('leaves out the nodes the teacher switched off or whose challenge was archived', async () => {
+    const section = seed.sections[0];
+    const progress = await firstValueFrom(adapter.getProgress(DEMO_STUDENT_ID, COURSE_SEED_ID));
+    const before = unitNodeEntriesOf(section, progress, []).map(entry => entry.id);
+    const [off, archived, kept] = before;
+    expect(kept).toBeDefined();
+
+    const edited: Section = {
+      ...section,
+      activities: section.activities.map(activity => {
+        if (activity.id === off) return { ...activity, available: false };
+        if (activity.id === archived) return { ...activity, challengeUnavailable: true };
+        return activity;
+      }),
+    };
+    const after = unitNodeEntriesOf(edited, progress, []).map(entry => entry.id);
+
+    expect(after).not.toContain(off);
+    expect(after).not.toContain(archived);
+    expect(after).toContain(kept);
+    expect(after).toHaveLength(before.length - 2);
+  });
+
   it('fails with 404 when the unit is not in the roadmap', async () => {
     const error: unknown = await firstValueFrom(
       loadUnitContent(adapter, COURSE_SEED_ID, 'missing-unit'),

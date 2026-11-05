@@ -24,12 +24,14 @@
       @let concept = left()[$index];
       <li class="pair-row">
         <generic-input
+          [ariaLabel]="'theoryForm.conceptN' | t: { n: $index + 1 }"
           [placeholder]="'theoryForm.conceptN' | t: { n: $index + 1 }"
           [value]="concept"
           (valueChange)="conceptChanged.emit({ index: $index, value: $event })"
         />
         <generic-icon class="pair-arrow" name="arrow-right" [size]="16" />
         <generic-input
+          [ariaLabel]="'theoryForm.answerN' | t: { n: $index + 1 }"
           [placeholder]="'theoryForm.answerN' | t: { n: $index + 1 }"
           [value]="answerOf($index)"
           (valueChange)="answerChanged.emit({ index: $index, value: $event })"
@@ -74,6 +76,7 @@
           @let distractor = distractors()[$index];
           <li class="distractor-row">
             <generic-input
+              [ariaLabel]="'theoryForm.distractorN' | t: { n: $index + 1 }"
               [placeholder]="'theoryForm.distractorN' | t: { n: $index + 1 }"
               [value]="distractor"
               (valueChange)="distractorChanged.emit({ index: $index, value: $event })"

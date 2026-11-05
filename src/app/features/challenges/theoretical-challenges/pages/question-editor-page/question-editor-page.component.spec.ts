@@ -44,14 +44,15 @@ describe('QuestionEditorPageComponent', () => {
 
   /** HU110: the professor's categories and the call that saves those of a question. */
   const CATEGORIES: ItemCategory[] = [
-    { id: 7, name: 'Angular moderno – signals', itemCount: 0 },
-    { id: 8, name: 'Angular moderno – subjects', itemCount: 0 },
+    { id: 7, name: 'Angular moderno – signals', itemCount: 0, parentId: null },
+    { id: 8, name: 'Angular moderno – subjects', itemCount: 0, parentId: null },
   ];
   const assign = vi.fn();
   const reloadCategories = vi.fn();
   const categoryStub = {
     categories: { value: (): ItemCategory[] => CATEGORIES, hasValue: (): boolean => true },
     assign,
+    useCourse: vi.fn(),
     reload: reloadCategories,
   };
 
@@ -1724,7 +1725,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(trigger.destructive()).toBe(true);
     });
 
-    it('keeps the categories row in the flow: heading, counter, chips and penalty, no magic offsets', () => {
+    it('keeps the categories row in the flow: heading, counter, dropdowns and penalty, no magic offsets', () => {
       render();
       chooseType('TRUE_FALSE');
 
@@ -1732,7 +1733,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(trail.parentElement?.tagName.toLowerCase()).toBe('app-theory-item-form');
       expect(trail.querySelector('.picker-head .picker-heading')).not.toBeNull();
       expect(trail.querySelector('.picker-head .picker-count')).not.toBeNull();
-      expect(trail.querySelectorAll('generic-filter-chips button').length).toBeGreaterThan(0);
+      expect(trail.querySelectorAll('app-category-checklist').length).toBeGreaterThan(0);
       // The penalty is its own row in the answer column, not placed beside the categories.
       const penalty = query<HTMLElement>('.item-form-answer .tf-penalty generic-checkbox');
       expect(trail.contains(penalty)).toBe(false);

@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
+import { GenericCallout, GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { SectionResponse } from '../../data-access/section.models';
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../core/i18n';
 
 /**
@@ -12,21 +11,31 @@ import { TPipe } from '../../../../core/i18n';
  * Clearly separated from the show/hide (visibility) action: this is a
  * destructive operation. It informs the number of affected activities and the
  * consequences before confirming. Cancelling performs no changes.
+ *
+ * It waits for the server: confirming keeps it open, and neither button works
+ * while the removal is in flight; the host closes it when the request answers.
  */
 @Component({
   selector: 'app-section-delete-confirm-modal',
   standalone: true,
-  imports: [OverlayFocusDirective, GenericButton, GenericCallout, GenericModal, TPipe],
+  imports: [GenericCallout, GenericConfirmModal, TPipe],
   template: `
-    <generic-modal
-      [closeLabel]="'common.actions.close' | t"
+    <generic-confirm-modal
+      destructive
       [open]="true"
+      [closeOnConfirm]="false"
+      [confirmDisabled]="submitting()"
+      [cancelDisabled]="submitting()"
       [title]="'courses.sectionDelete.title' | t"
-      [subtitle]="section().title"
-      size="sm"
-      [dismissable]="!submitting()"
-      (closed)="cancelled.emit()"
+      [confirmLabel]="
+        (submitting() ? 'courses.settings.deleting' : 'courses.sectionCard.menu.delete') | t
+      "
+      [cancelLabel]="'courses.common.cancel' | t"
+      (confirmed)="confirmed.emit()"
+      (cancelled)="cancelled.emit()"
     >
+      <p class="section-name">{{ section().title }}</p>
+
       @if (error()) {
         <generic-callout tone="danger" [title]="'courses.sectionDelete.errorTitle' | t">
           <p>{{ error() }}</p>
@@ -48,31 +57,17 @@ import { TPipe } from '../../../../core/i18n';
         <li>{{ 'courses.sectionDelete.studentsLoseAccess' | t }}</li>
         <li>{{ 'courses.sectionDelete.dataKept' | t }}</li>
       </ul>
-
-      <div class="modal-actions" footer>
-        <generic-button
-          type="button"
-          variant="ghost"
-          [disabled]="submitting()"
-          (click)="cancelled.emit()"
-        >
-          {{ 'courses.common.cancel' | t }}
-        </generic-button>
-        <generic-button
-          type="button"
-          variant="danger"
-          [disabled]="submitting()"
-          [attr.aria-label]="'courses.sectionDelete.confirmAria' | t: { title: section().title }"
-          (click)="confirmed.emit()"
-        >
-          {{ (submitting() ? 'courses.settings.deleting' : 'courses.sectionCard.menu.delete') | t }}
-        </generic-button>
-      </div>
-    </generic-modal>
+    </generic-confirm-modal>
   `,
   styles: `
+    .section-name {
+      margin: 0;
+      font-weight: 600;
+      color: var(--tpi-text);
+    }
+
     .lead {
-      margin: 0 0 0.75rem;
+      margin: 0;
     }
 
     .consequences {
@@ -80,19 +75,7 @@ import { TPipe } from '../../../../core/i18n';
       padding-left: 1.1rem;
       display: grid;
       gap: 0.35rem;
-      color: var(--text-primary);
-    }
-
-    .modal-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 0.75rem;
-    }
-
-    @media (max-width: 32rem) {
-      .modal-actions {
-        flex-direction: column-reverse;
-      }
+      color: var(--tpi-text);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

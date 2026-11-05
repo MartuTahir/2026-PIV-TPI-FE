@@ -17,7 +17,7 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { AvailableClassInfo } from '../../data-access/cards/class-distribution';
-import { MAX_TEST_CARDS } from '../../data-access/cards/cards.store-slice';
+import { MAX_TESTS } from '../../data-access/totals/grading-totals';
 
 /**
  * Dialog "Una por cada clase del repo" (a modal on purpose: it is the short, single-purpose list
@@ -73,7 +73,7 @@ export class ByClassDialogComponent {
 
   private submitted = false;
 
-  protected readonly room = computed(() => Math.max(0, MAX_TEST_CARDS - this.currentCount()));
+  protected readonly room = computed(() => Math.max(0, MAX_TESTS - this.currentCount()));
   protected readonly count = computed(() => this.pickedClasses().length);
   protected readonly excess = computed(() => Math.max(0, this.count() - this.room()));
 

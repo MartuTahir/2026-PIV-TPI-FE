@@ -17,6 +17,8 @@ import {
   ChannelReadState,
   ChatAudioAttachment,
   ChatPoll,
+  CHAT_ROOMS_PAGE_SIZE,
+  chatRoomsOf,
   CreatePollRequest,
   PinnedMessages,
   SendAudioMessageRequest,
@@ -89,11 +91,17 @@ export class ChatService {
   /**
    * Reactive query for `GET /api/notifications/chat/channels`. It only names the rooms of the
    * panel, which lists them unnamed when it fails, so there is no global toast.
+   * The endpoint is paged: one read asks for the largest page, which covers every room a person
+   * belongs to in practice, and {@link chatRoomsOf} accepts the page and the older bare list.
    */
-  readonly rooms = this.http.resource<ChatRoom[]>(() => ({
-    url: `${CHAT_API}/channels`,
-    context: skipErrorToast(),
-  }));
+  readonly rooms = this.http.resource<ChatRoom[]>(
+    () => ({
+      url: `${CHAT_API}/channels`,
+      params: { size: CHAT_ROOMS_PAGE_SIZE },
+      context: skipErrorToast(),
+    }),
+    { parse: chatRoomsOf },
+  );
 
   /**
    * Rooms the signed-in person may see, including 1:1 chats.

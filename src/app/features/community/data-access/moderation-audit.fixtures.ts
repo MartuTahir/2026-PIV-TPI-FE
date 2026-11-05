@@ -17,7 +17,23 @@ export const MODERATION_AUDIT_BACKEND_PAGE = {
     ['REOPEN_POST', 'PROFESSOR', false],
     ['LOCK_POST', 'PROFESSOR', false],
     ['UNLOCK_POST', 'PROFESSOR', false],
-  ].map(([action, role, delegation], index) => ({
+    [
+      'DISMISS_REPORT',
+      'STUDENT',
+      true,
+      {
+        target_type: 'ANSWER',
+        reason: 'The answer follows the community rules',
+        details: {
+          before: { report_id: '3c8a1f5e-6b2d-4f7a-8e9c-0a1b2c3d4e5f', status: 'PENDING' },
+          after: {
+            status: 'DISMISSED',
+            closed_report_ids: ['3c8a1f5e-6b2d-4f7a-8e9c-0a1b2c3d4e5f'],
+          },
+        },
+      },
+    ],
+  ].map(([action, role, delegation, overrides], index) => ({
     id: `0b4f6a8e-0000-4000-8000-00000000000${index.toString(16)}`,
     moderator_user_id: '5d1c7b52-3a8e-4c1f-9d2a-7f0e6b4c9a11',
     moderator_system_role: role,
@@ -28,8 +44,9 @@ export const MODERATION_AUDIT_BACKEND_PAGE = {
     reason: 'Off-topic question',
     details: { before: { status: 'OPEN' }, after: { status: 'CLOSED' } },
     created_at: '2026-10-25T14:30:00Z',
+    ...(overrides as object | undefined),
   })),
   page: 0,
   size: 20,
-  total: 11,
+  total: 12,
 };

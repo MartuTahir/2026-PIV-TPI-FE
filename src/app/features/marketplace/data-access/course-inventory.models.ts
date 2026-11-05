@@ -8,8 +8,8 @@ import {
 const KNOWN_ITEM_TYPES = new Set(['SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE', 'LOOT_CHEST']);
 
 const STATUS_TONES: Record<BackendItemStatus, InventoryStatusView['tone']> = {
-  AVAILABLE: 'green',
-  EQUIPPED: 'cyan',
+  AVAILABLE: 'success',
+  EQUIPPED: 'primary',
   RESERVED: 'gold',
   CONSUMED: 'neutral',
 };
@@ -17,7 +17,7 @@ const STATUS_TONES: Record<BackendItemStatus, InventoryStatusView['tone']> = {
 /** How an item status is shown: its label and badge tone. */
 export interface InventoryStatusView {
   readonly label: string;
-  readonly tone: 'green' | 'cyan' | 'gold' | 'neutral';
+  readonly tone: 'success' | 'primary' | 'gold' | 'neutral';
 }
 
 /** One owned item of the course inventory, ready to render. */

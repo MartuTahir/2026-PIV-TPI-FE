@@ -18,6 +18,8 @@ export const environment = {
   // Variant pools of a practical challenge: the base editor gets a "variants" tab. Off in production
   // until the pool is validated visually.
   variantsEnabled: true,
+  // Whole course created from one JSON document (course-import). Off in production until released.
+  courseJsonImportEnabled: true,
   // Open comments of a survey on the KPI dashboard (admin/reports/kpis). Off in production until T02
   // sends them in an order that does not tell when each one was written (tpi-course#287).
   surveyCommentsEnabled: true,

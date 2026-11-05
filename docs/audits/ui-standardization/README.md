@@ -4,6 +4,7 @@ Consolidación de las 13 auditorías de `docs/audits/ui-standardization/`.
 
 - **Base:** worktree `wt-ui-audit`, `develop` en el commit `aa5f9614f`, con `@2026-p4-fe/ui` `^0.10.0` (`package.json:38`). La API del kit se verificó en `node_modules/@2026-p4-fe/ui/types/2026-p4-fe-ui.d.ts` 0.10.0, en adelante `d.ts`.
 - **Método:** análisis estático (lectura y grep), sin ejecutar la app ni los tests. Las contradicciones entre informes se resolvieron mirando el código (sección 0.3).
+- **Pantallas retiradas:** `calibration/presets`, `calibration/rubric-packs` y el editor de pack ya no existen en la app (PR #2223 quitó los botones, las rutas y sus textos). Sus filas se retiraron de los planes de esta carpeta; los números agregados de abajo son los de la auditoría, de la fecha indicada.
 - **Issues del kit:** se cruzaron con `gh issue list -R 2026-P4-FE/2026-PIV-TPI-UI-KIT --state all --limit 200` (57 issues, consulta del 2026-10-19). No se publicó nada.
 - Todas las rutas son relativas a la raíz del repo. `F/` abrevia `src/app/features/`.
 
@@ -421,13 +422,13 @@ Las features están ordenadas por cantidad de celdas "fuerte" de la matriz. Cada
 
 | ID    | Tarea                                                                                                                                   | Temas  | Tam. | Prio. | Bloqueo                          |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------- | ------ | ---- | ----- | -------------------------------- |
-| CC-01 | Pasar los 12 `GenericBackLink [href]` a `[link]` (incluye `presets-page.component.html:3`)                                              | 01, 12 | S    | P1    | K15 (`queryParams` para `?tab=`) |
+| CC-01 | Pasar los 12 `GenericBackLink [href]` a `[link]`                                                                                        | 01, 12 | S    | P1    | K15 (`queryParams` para `?tab=`) |
 | CC-02 | Historial: filtrar el estado en el servidor y volver a la página 0 al cambiar (`calibration-history-page.component.ts:37`)              | 03, 06 | S    | P1    | -                                |
 | CC-03 | Unificar el error de carga (`GenericEmptyState`, `danger` y `warning` mezclados) y agregar "Reintentar" en `golden-set-editor-page:142` | 05     | M    | P2    | T-11                             |
 | CC-04 | Texto de estado en 12 skeletons; quitar `aria-*` de `generic-skeleton` (`calibration-runs-tab.component.html:6`); 9 botones             | 04     | M    | P2    | -                                |
 | CC-05 | 5 confirmaciones a `GenericConfirmModal`; importación y revisión de puntaje fuera del modal                                             | 09, 10 | M    | P2    | -                                |
 | CC-06 | Piloto de `app-page`: los `<h2>` pasan a `GenericTitle [level]="2"` y `56rem` a `narrow`                                                | 01     | M    | P3    | T-06                             |
-| CC-07 | `rubric-packs`, `shadow-runs`, `skills` y `presets` a `GenericListItem`; `caption` en 7 tablas                                          | 02     | M    | P3    | K3                               |
+| CC-07 | `shadow-runs` y `skills` a `GenericListItem`; `caption` en las tablas de calibración que no lo tienen                                   | 02     | M    | P3    | K3                               |
 | CC-08 | `[live]="false"` en los 6 callouts de `.feedback`; `DRAFT`/`QUEUED` a `idle`; stepper de la corrida a `GenericProgress`                 | 11, 12 | S    | P3    | T-09                             |
 
 ### 3.5 `roadmap`, `ranking` y `harbor`
