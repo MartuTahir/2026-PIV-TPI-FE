@@ -31388,6 +31388,7 @@
         "deleted": "Comment deleted",
         "hidden": "Comment hidden by moderation",
         "delete": "Delete comment",
+        "actionsLabel": "Comment actions",
         "composerLabel": "Your comment",
         "placeholder": "Write a comment...",
         "submit": "Comment",

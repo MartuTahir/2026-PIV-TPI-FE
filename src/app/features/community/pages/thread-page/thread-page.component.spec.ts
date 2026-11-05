@@ -43,6 +43,7 @@ import { CommunityCohortLoader } from '../../data-access/community-cohort-loader
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { ChallengeResolutionLinkComponent } from '../../ui/challenge-resolution-link/challenge-resolution-link.component';
+import { CommentThreadComponent } from '../../ui/comment-thread/comment-thread.component';
 import { ReportButtonComponent } from '../../ui/report-button/report-button.component';
 import { AGENT_MAX_CHECKS, ThreadPageComponent } from './thread-page.component';
 
@@ -4489,6 +4490,92 @@ describe('ThreadPageComponent', () => {
       const root = await openFailing(new Error('Network error'));
 
       expect(retryButton(root)).toBeDefined();
+    });
+  });
+
+  describe('actions menu of the comments', () => {
+    const comment = (id: string, authorUserId: string, answerId: string | null): PostComment => ({
+      id,
+      postId: 'post-1',
+      answerId,
+      authorUserId,
+      author: { userId: authorUserId, displayName: authorUserId, avatarUrl: null },
+      contentText: `Texto de ${id}`,
+      isHidden: false,
+      isDeleted: false,
+      createdAt: '2026-10-22T10:00:00Z',
+    });
+    const thread: PostDetail = {
+      ...mockPost,
+      comments: [
+        comment('post-mine', 'user-author', null),
+        comment('post-theirs', 'user-other', null),
+      ],
+      answers: [
+        {
+          ...mockPost.answers[0],
+          comments: [comment('answer-theirs', 'user-other', 'answer-1')],
+        },
+      ],
+    };
+
+    const load = async (): Promise<HTMLElement> => {
+      communityService.getPostThread.mockReturnValue(of(thread));
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+    const threads = (): CommentThreadComponent[] =>
+      fixture.debugElement
+        .queryAll(By.directive(CommentThreadComponent))
+        .map(el => el.componentInstance as CommentThreadComponent);
+    const menuOf = (host: HTMLElement, commentId: string): HTMLButtonElement | null =>
+      host.querySelector<HTMLButtonElement>(`#comment-${commentId} generic-dropdown button`);
+
+    it('gives the comments of the question and of an answer their menu', async () => {
+      const host = await load();
+
+      expect(menuOf(host, 'post-mine')).not.toBeNull();
+      expect(menuOf(host, 'post-theirs')).not.toBeNull();
+      expect(menuOf(host, 'answer-theirs')).not.toBeNull();
+      expect(menuOf(host, 'post-theirs')?.getAttribute('aria-label')).toBe(
+        'community.thread.comments.actionsLabel',
+      );
+      expect(host.querySelector('.comment-delete')).toBeNull();
+    });
+
+    it('tells both comment blocks which cohort they report in', async () => {
+      await load();
+
+      expect(threads().map(block => block.cohortId())).toEqual(['c-100', 'c-100']);
+    });
+
+    it('keeps the report buttons of the question and the answers as they were', async () => {
+      await load();
+
+      const visible = fixture.debugElement
+        .queryAll(By.directive(ReportButtonComponent))
+        .map(el => el.componentInstance as ReportButtonComponent)
+        .filter(button => !button.hideTrigger());
+
+      expect(visible.map(button => [button.targetType(), button.targetId()])).toEqual([
+        ['ANSWER', 'answer-1'],
+      ]);
+    });
+
+    it('still opens the delete confirmation from the menu of an own comment', async () => {
+      const host = await load();
+      menuOf(host, 'post-mine')?.click();
+      fixture.detectChanges();
+
+      document.querySelector<HTMLElement>('[role="menuitem"]')?.click();
+      fixture.detectChanges();
+
+      expect(component.confirmingCommentId()).toBe('post-mine');
+      expect(communityService.deleteComment).not.toHaveBeenCalled();
     });
   });
 });

@@ -31520,6 +31520,7 @@
         "deleted": "Comentário excluído",
         "hidden": "Comentário oculto pela moderação",
         "delete": "Excluir comentário",
+        "actionsLabel": "Ações do comentário",
         "composerLabel": "Seu comentário",
         "placeholder": "Escreva um comentário...",
         "submit": "Comentar",
