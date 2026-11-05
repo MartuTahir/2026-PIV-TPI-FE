@@ -174,6 +174,7 @@ interface EvaluatorFailure {
         />
       }
 
+      <!-- rubricPending() mirrors the branches below: a new branch here goes there too. -->
       <generic-page-loading
         [title]="'rubricAuthoring.loading' | t"
         [level]="2"
