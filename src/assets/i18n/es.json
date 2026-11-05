@@ -12999,7 +12999,6 @@
       },
       "screens": {
         "parameterHistory": "Historial de {{ name }}",
-        "goldenSetCases": "Casos de prueba",
         "aiDomain": "{{ name }}",
         "course": "{{ name }}",
         "userCreate": "Nuevo administrador",
@@ -14802,85 +14801,6 @@
         "genericMessage": "Hubo un problema al leer el panel del curso. Podés intentar de nuevo."
       }
     },
-    "rubricTemplates": {
-      "title": "Plantillas de rúbrica",
-      "subtitle": "Las rúbricas institucionales de las que parte cada curso. Un curso solo ve las plantillas publicadas.",
-      "link": "Plantillas de rúbrica",
-      "version": "Versión {{ version }}",
-      "nextVersion": "Nueva versión",
-      "edit": "Editar",
-      "noun": "plantillas",
-      "noDelete": "Las versiones publicadas se conservan para auditoría: para cambiar una, sacá una nueva versión.",
-      "loading": "Cargando las plantillas…",
-      "loadError": "No pudimos cargar las plantillas",
-      "loadErrorBody": "Revisá tu conexión y probá de nuevo.",
-      "retry": "Reintentar",
-      "empty": "Todavía no hay plantillas",
-      "emptyBody": "Creá la primera: los cursos van a poder partir de ella cuando la publiques.",
-      "actionsLabel": "Acciones de {{ name }}",
-      "states": {
-        "DRAFT": "Borrador",
-        "PUBLISHED": "Publicada",
-        "SUPERSEDED": "Reemplazada"
-      },
-      "view": {
-        "label": "Ver las plantillas como",
-        "cards": "Tarjetas",
-        "list": "Lista"
-      },
-      "create": {
-        "title": "Nueva plantilla",
-        "summary": "Empieza como borrador con las cinco dimensiones al 20 % cada una, listas para completar.",
-        "name": "Nombre de la plantilla",
-        "hint": "Los docentes lo ven al crear la rúbrica del curso.",
-        "submit": "Crear borrador",
-        "creating": "Creando…",
-        "required": "Poné un nombre para la plantilla.",
-        "duplicate": "Ya existe una plantilla con ese nombre. Elegí otro.",
-        "invalid": "El servidor rechazó la plantilla. Revisá el nombre y los datos, y probá de nuevo."
-      },
-      "errors": {
-        "generic": "No se pudo completar. Probá de nuevo en un rato.",
-        "forbidden": "Solo un administrador puede gestionar las plantillas.",
-        "nextConflict": "Solo una plantilla publicada puede sacar una nueva versión. Recargá la página.",
-        "network": "No pudimos conectar con el servidor. Revisá tu conexión a internet e intentá de nuevo."
-      },
-      "editor": {
-        "back": "Volver a las plantillas",
-        "title": "Plantilla de rúbrica",
-        "intro": "Son cinco criterios fijos: elegí cada uno para escribir qué mira y su peso, y completá sus tres niveles. Los pesos son enteros y suman exactamente 100. Publicar no cambia las rúbricas que los cursos ya crearon.",
-        "levelsTitle": "Niveles del criterio",
-        "levelsIntro": "Qué hace el estudiante en cada nivel y con qué puntaje. El puntaje sube de bajo a alto; el ejemplo es opcional.",
-        "loadError": "No pudimos cargar la plantilla",
-        "readOnlyTitle": "Esta versión no se edita",
-        "readOnly": "Ya está publicada o fue reemplazada. Para cambiarla, sacá una nueva versión.",
-        "staleTitle": "Alguien guardó antes que vos",
-        "staleBody": "El borrador cambió en otro dispositivo. Recargalo para no pisar esos cambios.",
-        "reload": "Recargar",
-        "notDraftTitle": "Ya no es un borrador",
-        "notDraft": "La plantilla se publicó en otro lado. Recargá para ver la versión actual.",
-        "publishErrorTitle": "No se pudo publicar",
-        "publishError": "El borrador quedó guardado, pero la publicación falló. Revisá los campos y probá de nuevo.",
-        "saveErrorTitle": "No se pudo guardar",
-        "save": "Guardar borrador",
-        "saving": "Guardando…",
-        "publish": "Publicar",
-        "publishing": "Publicando…",
-        "creatingNext": "Creando la nueva versión…",
-        "saved": "Borrador guardado.",
-        "published": "Plantilla publicada.",
-        "publishConfirm": {
-          "title": "¿Publicar esta plantilla?",
-          "body": "Una versión publicada no se edita ni se borra. Las rúbricas que los cursos creen desde ahora la usan; las que ya crearon conservan su copia."
-        },
-        "leave": {
-          "title": "¿Salir sin guardar la plantilla?",
-          "message": "Los cambios que no guardaste en el borrador se van a perder.",
-          "stay": "Seguir editando",
-          "confirm": "Salir sin guardar"
-        }
-      }
-    },
     "settings": {
       "title": "Configuración del sistema",
       "subtitle": "Ajustes generales de la plataforma: idioma, formato regional, límites e integraciones.",
@@ -15192,86 +15112,6 @@
         }
       },
       "createConfigButton": "Crear configuración"
-    },
-    "goldenSetCases": {
-      "readOnlyPermission": "Tu acceso permite consultar los casos de referencia, pero no crear, editar, eliminar ni publicar versiones.",
-      "title": "Casos de prueba",
-      "subtitle": "Los casos con los que se calibra el evaluador de la plataforma: conversaciones de ejemplo con la nota que les pondría un docente en las cinco dimensiones institucionales. Cada curso puede copiar una versión publicada como base.",
-      "rule": "Se publica con 3 a 5 casos, todos con sus cinco notas. Una versión publicada no se edita: para cambiarla, sacá la siguiente.",
-      "noun": "golden sets",
-      "loading": "Cargando el golden set institucional…",
-      "loadError": "No pudimos cargar el golden set institucional",
-      "loadErrorBody": "Revisá tu conexión y probá de nuevo.",
-      "retry": "Reintentar",
-      "empty": "Todavía no hay un golden set institucional",
-      "emptyBody": "Creá el primero y cargale entre 3 y 5 casos: la calibración institucional lo necesita publicado.",
-      "actionsLabel": "Acciones de {{ name }}",
-      "subtitleOf": "Versión {{ version }} · {{ count }} casos",
-      "nextVersion": "Nueva versión",
-      "edit": "Editar",
-      "deleteDraft": "Eliminar",
-      "view": {
-        "label": "Ver el golden set como",
-        "cards": "Tarjetas",
-        "list": "Lista"
-      },
-      "create": {
-        "title": "Nuevo golden set",
-        "summary": "Empieza como borrador vacío; después le cargás los casos.",
-        "name": "Nombre del golden set",
-        "hint": "Los docentes lo ven al elegir una base para su curso.",
-        "submit": "Crear borrador",
-        "creating": "Creando…",
-        "required": "Poné un nombre para el golden set.",
-        "duplicate": "Ya hay un golden set institucional con ese nombre. Elegí otro."
-      },
-      "delete": {
-        "title": "¿Eliminar el borrador «{{ name }}»?",
-        "body": "Se borran sus casos. Solo se puede borrar un borrador que ninguna calibración usó; no se puede deshacer.",
-        "confirm": "Eliminar",
-        "cancel": "Cancelar"
-      },
-      "errors": {
-        "generic": "No se pudo completar. Probá de nuevo en un rato.",
-        "forbidden": "Solo un administrador puede gestionar el golden set institucional.",
-        "nextConflict": "No se pudo crear la versión siguiente: esta familia ya tiene un borrador abierto o la versión cambió. Recargá y seguí desde el borrador.",
-        "deleteConflict": "No se puede borrar: ya se publicó o alguna calibración lo usó.",
-        "stale": "La versión cambió en otro lado. Recargá para ver su estado."
-      },
-      "version": {
-        "back": "Volver al golden set institucional",
-        "title": "Versión del golden set institucional",
-        "intro": "Conversaciones de ejemplo con la nota de cada dimensión institucional. La calibración institucional compara al modelo candidato contra estas notas.",
-        "loadError": "No pudimos cargar esta versión",
-        "notFound": "Esta versión ya no existe",
-        "notFoundBody": "Puede que la hayan borrado o que el enlace sea viejo. Volvé a la lista del golden set institucional.",
-        "readOnlySuperseded": "Esta versión fue reemplazada por una más nueva y queda solo para consulta.",
-        "published": "Golden set publicado. Las calibraciones institucionales que lo usaban vencieron: volvé a calibrar."
-      },
-      "publish": {
-        "title": "¿Publicar esta versión?",
-        "body": "Una versión publicada no se edita. Las calibraciones institucionales que usaban la versión anterior vencen y hay que volver a calibrar."
-      },
-      "case": {
-        "back": "Volver a la versión",
-        "title": "Caso del golden set institucional",
-        "intro": "Cargá la conversación entre el alumno y el tutor, y la nota de referencia de cada una de las cinco dimensiones institucionales.",
-        "readOnlyBody": "Esta versión ya está publicada. Para cambiar un caso, sacá la versión siguiente.",
-        "leave": {
-          "title": "¿Salir sin guardar el caso?",
-          "message": "La conversación, las notas y sus justificaciones que no guardaste se van a perder.",
-          "stay": "Seguir editando",
-          "confirm": "Salir sin guardar"
-        }
-      },
-      "help": {
-        "institutionalGoldenSet": {
-          "title": "Golden set institucional",
-          "step1": "Son entre 3 y 5 conversaciones de ejemplo con la nota que les pondría un docente en las cinco dimensiones institucionales.",
-          "step2": "La calibración institucional hace calificar esos casos al modelo candidato y compara sus notas con las tuyas; cada curso puede copiar una versión publicada como base.",
-          "step3": "Al publicar una versión nueva, las calibraciones institucionales que usaban la anterior vencen y hay que volver a calibrar."
-        }
-      }
     },
     "riskLevels": {
       "GREEN": "Riesgo bajo",
