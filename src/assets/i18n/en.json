@@ -30476,6 +30476,8 @@
       },
       "card": {
         "featured": "Featured",
+        "resolution": "Resolution",
+        "teacherValidated": "Teacher validated",
         "hidden": "Hidden",
         "tags": "Tags",
         "filterByTag": "Filter by the tag {{ tag }}",

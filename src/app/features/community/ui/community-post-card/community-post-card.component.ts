@@ -159,6 +159,9 @@ export class CommunityPostCardComponent {
 
   protected readonly titleId = computed(() => `community-post-${this.card().id}-title`);
 
+  /** A challenge resolution shows its type instead of a state; a question keeps its state badge. */
+  protected readonly isResolution = computed(() => this.card().postType === 'CHALLENGE_RESOLUTION');
+
   protected readonly statusTone = computed(() => STATUS_TONE[this.card().status]);
 
   protected readonly lifecycleStatus = computed(() => this.card().lifecycleStatus ?? null);
