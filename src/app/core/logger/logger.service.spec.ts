@@ -138,6 +138,15 @@ describe('LoggerService', () => {
     expect(data['cause']).toBe('[Circular]');
   });
 
+  it('logs an object that appears twice without a cycle in full both times', () => {
+    const user = { id: 'u1', name: 'Ana' };
+    logger.error('shared', { owner: user, reviewer: user });
+
+    const data = lastEntry(errorLines)['data'] as Record<string, unknown>;
+    expect(data['owner']).toEqual({ id: 'u1', name: 'Ana' });
+    expect(data['reviewer']).toEqual({ id: 'u1', name: 'Ana' });
+  });
+
   it('keeps the own properties of a custom error', () => {
     const error = Object.assign(new Error('boom'), { code: 'E_X', token: 'secret-value' });
     logger.error('failed', error);
