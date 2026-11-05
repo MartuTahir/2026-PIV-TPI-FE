@@ -386,10 +386,60 @@ describe('CohortSettingsFormComponent', () => {
       expect(emitted).toEqual([{ settings: { modality: 'HYBRID' } }]);
     });
 
-    it('offers today as the earliest deadline when enrollment opened earlier', () => {
+    /** The text input of the deadline field, the one the teacher types into and leaves. */
+    function deadlineInput(): HTMLInputElement {
+      component.toggleSection('enrollment', true);
+      fixture.detectChanges();
+      const field = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll('generic-date-field'),
+      ].find(candidate =>
+        candidate.querySelector('label')?.textContent?.includes('Fecha límite de inscripción'),
+      );
+      const input = field?.querySelector<HTMLInputElement>('input.tpi-control');
+      if (!input) throw new Error('deadline input not found');
+      return input;
+    }
+
+    it('does not mark an untouched saved deadline that already passed as out of range', () => {
       render();
+      const input = deadlineInput();
+
+      input.dispatchEvent(new Event('focus'));
+      input.dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+
+      expect(component.enrollmentDeadlineMin()).toBe('2026-03-20');
+      expect(input.getAttribute('aria-invalid')).toBeNull();
+      expect(component.enrollmentDatesError()).toBe('');
+    });
+
+    it('offers today as the earliest deadline once the saved one is changed', () => {
+      render();
+      component.enrollmentDeadline.set('2026-04-10');
 
       expect(component.enrollmentDeadlineMin()).toBe('2026-03-25');
+    });
+
+    it('still refuses another past day typed over a saved deadline that passed', () => {
+      render();
+      component.enrollmentDeadline.set('2026-03-22');
+      const input = deadlineInput();
+
+      input.dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(component.enrollmentDatesError()).toBe(
+        'El cierre de la inscripción no puede ser una fecha que ya pasó.',
+      );
+    });
+
+    it('keeps the enrollment opening as the floor when it is later than today', () => {
+      render();
+      component.enrollmentStartDate.set('2026-04-01');
+      component.enrollmentDeadline.set('2026-04-10');
+
+      expect(component.enrollmentDeadlineMin()).toBe('2026-04-01');
     });
   });
 

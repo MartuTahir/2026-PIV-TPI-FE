@@ -748,11 +748,19 @@ export class CohortSettingsFormComponent {
     );
   });
 
-  /** Earliest day the deadline picker offers: today or the enrollment opening, whichever is later. */
+  /**
+   * Earliest day the deadline picker offers: today or the enrollment opening, whichever is later.
+   * While the deadline is still the saved one and it already passed, the floor goes down to it:
+   * the date field marks any value under its minimum as out of range, and an untouched saved
+   * deadline is valid ({@link deadlineMovedToPast} keeps refusing any other past day).
+   */
   readonly enrollmentDeadlineMin = computed(() => {
     const today = toLocalIsoDate(new Date());
     const start = this.enrollmentStartDate();
-    return start && start > today ? start : today;
+    const floor = start && start > today ? start : today;
+    const saved = this.settings().enrollmentDeadline;
+    const untouched = Boolean(saved) && this.enrollmentDeadline() === saved;
+    return untouched && saved < floor ? saved : floor;
   });
 
   /** Student limit typed by the user: null when empty, NaN when it is not a valid number. */
