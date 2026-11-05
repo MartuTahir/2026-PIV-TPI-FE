@@ -390,6 +390,76 @@ describe('NotificationBellComponent', () => {
     expect(navigated).toEqual([]);
   });
 
+  /** One of each chat notice, as the backend types them. */
+  function chatNotices(): UserNotification[] {
+    const room = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+    return [
+      {
+        ...notification('message'),
+        title: 'Aviso de mensaje',
+        category: 'CHAT',
+        notificationType: 'CHAT_MESSAGE_SENT',
+        targetUrl: `/chat/${room}`,
+      },
+      {
+        ...notification('mention'),
+        title: 'Aviso de mencion',
+        category: 'CHAT',
+        notificationType: 'CHAT_MENTION',
+        targetUrl: `/chat/courses/${room}`,
+      },
+      {
+        ...notification('request'),
+        title: 'Solicitud de mensaje',
+        category: 'CHAT',
+        notificationType: 'CHAT_MESSAGE_REQUEST',
+        targetUrl: '/chat/requests',
+      },
+      {
+        ...notification('invitation'),
+        title: 'Invitacion a un grupo',
+        category: 'CHAT',
+        notificationType: 'CHAT_GROUP_INVITATION',
+        targetUrl: '/chat/invitations',
+      },
+    ];
+  }
+
+  // The topbar turns the chat panel on for students and professors only.
+  it.each(['STUDENT', 'PROFESSOR'])(
+    'shows a %s message requests and invitations, but no messages or mentions',
+    async () => {
+      http.items = [...chatNotices(), notification('other')];
+      await create();
+      TestBed.inject(ChatPanelStateService).setAvailable(true);
+      await clickTrigger();
+
+      const text = panel().textContent ?? '';
+      expect(text).not.toContain('Aviso de mensaje');
+      expect(text).not.toContain('Aviso de mencion');
+      expect(text).toContain('Solicitud de mensaje');
+      expect(text).toContain('Invitacion a un grupo');
+      expect(text).toContain('Nuevo desafio');
+    },
+  );
+
+  it.each(['ADMIN', 'GESTOR'])(
+    'shows a %s, who has no chat panel, no chat notice at all',
+    async () => {
+      http.items = [...chatNotices(), notification('other')];
+      await create();
+      TestBed.inject(ChatPanelStateService).setAvailable(false);
+      await clickTrigger();
+
+      const text = panel().textContent ?? '';
+      expect(text).not.toContain('Aviso de mensaje');
+      expect(text).not.toContain('Aviso de mencion');
+      expect(text).not.toContain('Solicitud de mensaje');
+      expect(text).not.toContain('Invitacion a un grupo');
+      expect(text).toContain('Nuevo desafio');
+    },
+  );
+
   it('follows the target url the backend stored for a market notification', async () => {
     http.items = [marketNotification('market-1')];
     await create();

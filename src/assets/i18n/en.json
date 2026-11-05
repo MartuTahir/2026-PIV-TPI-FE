@@ -29260,7 +29260,7 @@
       "discordName": "Personal Discord",
       "configure": "Configure",
       "matrixTitle": "Preferences by category",
-      "matrixDescription": "Choose where you want to get each kind of notification. The web bell always gets them.",
+      "matrixDescription": "Choose where you want to get each kind of notification. The web always gets them: messages on the chat button and the rest in the bell.",
       "dataProtected": "Your data is protected",
       "telegramShort": "Telegram",
       "discordShort": "Discord",
@@ -29385,6 +29385,7 @@
         "telegramHeader": "Personal Telegram",
         "discordHeader": "Personal Discord",
         "webAlwaysActive": "Always active",
+        "webInChat": "On the chat button",
         "categoryLabels": {
           "GRADES": "Grades",
           "CHALLENGES": "Challenges",
@@ -29570,7 +29571,7 @@
         "step2Title": "2. Telegram",
         "step2Desc": "In Channel settings, tap Link Telegram and then Open in Telegram. In the app, press Start before the link expires.",
         "step3Title": "3. Choose what you want to receive",
-        "step3Desc": "Check Grades, Challenges, Alerts, Messages, Market or System on each channel. The web bell always receives them."
+        "step3Desc": "Check Grades, Challenges, Alerts, Messages, Market, Community or System on each channel. The web always gets them: messages on the chat button and the rest in the bell."
       },
       "alerts": {
         "step1Title": "1. Notices when the course goes quiet",
