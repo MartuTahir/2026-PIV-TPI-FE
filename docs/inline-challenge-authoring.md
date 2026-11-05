@@ -25,6 +25,36 @@ it offers.
 The challenge definition card always asks for the modality, SQL included: an SQL challenge can be
 a query or one of the inline types, so the field is no longer hidden for SQL.
 
+## Picking the technology
+
+An inline challenge shows the student one file in one language, so the technology pick takes a
+single standalone language and none of the rules that keep two technologies apart apply to it
+(`TechnologySelectionStore.singleTechnology()`, true for `BUG_HUNTING` and `CODE_COMPLETION`):
+
+- **One pick, replaced.** The rows are radios in the roadmap «Nuevo desafío» page and cards in
+  «Crear desafío»; picking another language replaces the current one. A framework (Angular) or a
+  persistence (H2) is not a standalone language, so it stays disabled.
+- **No compatibility locks.** `technologyBlocks()` is empty: C# standing alone blocks nothing, and
+  SQL picked first never locks the other languages (the «SQL-only exercise» rule of
+  `technology-pick.ts` and of the card selector does not apply). Next to Java, SQL is still the
+  file's language, never the H2 database of a project.
+- **SQL stays inline.** Picking SQL keeps the inline modality: SQL is the language of the file, not
+  a SQL query challenge. `challenge-draft-form.ts` offers, for a resolved SQL pick, the SQL query
+  plus the inline types the catalog publishes for SQL, and only moves a non-inline modality to the
+  SQL query. That rule waits for the resolver's answer (`state() === 'answered'`), so a modality
+  change being asked again never drops the modality the author just chose.
+- **Never run.** The challenge is not executed, so there is no backend/frontend choice for
+  JavaScript or TypeScript: the function control is hidden, `chooseFunction` refuses a value and the
+  request never sends `execution_function` (Practical's `TechnologySelectionResolver` neither asks
+  for it nor accepts it for these types). Each language reads «Se resuelve en el navegador»
+  (`technologySelector.role.INLINE`) instead of backend/frontend, in the rows, the cards, the
+  composition summary and the «Cómo se ejecuta» summary of the node page. The descriptions of SQL and
+  JavaScript name the file language instead (`challengeNodeCreate.content.practical.inlineTechnologies`,
+  `technologySelector.sqlInlineDescription`).
+
+Every other modality keeps its rules unchanged: SQL picked under algorithms still moves the modality
+to the SQL query and is chosen alone, C# still stands alone and JavaScript still asks how it runs.
+
 ## Source file and answer key
 
 Every key-authored type (inline types and the SQL query, see `isKeyAuthoredType`) opens
@@ -91,4 +121,6 @@ comments, each in an accent of the theme mixed with its text color, see `ui/code
 
 The authoring mock (`mock-server/practical-authoring-api.md`) only ships Java inline demos
 (`demo-bug-hunting`, `demo-code-completion`). Other languages are checked against the real
-practical challenge and engine services running locally.
+practical challenge and engine services running locally. The creation preview mock
+(`mock-server/create-challenge-preview.md`) publishes the inline types for SQL too, so the technology
+pick of an inline challenge can be tried with SQL without the services.
