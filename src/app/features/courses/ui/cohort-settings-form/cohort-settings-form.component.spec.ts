@@ -169,15 +169,15 @@ describe('CohortSettingsFormComponent', () => {
 
   it('blocks a display name longer than the backend limit', () => {
     render();
-    component.displayName.set('x'.repeat(101));
+    component.displayName.set('x'.repeat(51));
 
     submit();
 
-    expect(component.displayNameError()).toBe('Usá como máximo 100 caracteres.');
+    expect(component.displayNameError()).toBe('Usá como máximo 50 caracteres.');
     expect(emitted).toEqual([]);
   });
 
-  it('limits the display name to 100 characters and shows how many are used', () => {
+  it('limits the display name to 50 characters and shows how many are used', () => {
     render();
     const general = (fixture.nativeElement as HTMLElement).querySelector(
       '[data-section="general"]',
@@ -185,10 +185,10 @@ describe('CohortSettingsFormComponent', () => {
     const input = general.querySelector<HTMLInputElement>('generic-input input')!;
     const count = general.querySelector('.name-foot .count')?.textContent ?? '';
 
-    expect(input.maxLength).toBe(100);
+    expect(input.maxLength).toBe(50);
     expect(input.placeholder).toBe('Ej. PROGRAMACION');
-    expect(count).toContain('10/100');
-    expect(count).toContain('10 de 100 caracteres');
+    expect(count).toContain('10/50');
+    expect(count).toContain('10 de 50 caracteres');
   });
 
   it('never emits while read-only or saving', () => {
@@ -718,7 +718,7 @@ describe('CohortSettingsFormComponent', () => {
 
     it('marks every section that holds an error', () => {
       render();
-      component.displayName.set('x'.repeat(101));
+      component.displayName.set('x'.repeat(51));
       component.registrationAlertDays.set('0');
 
       expect([...component.invalidSections()]).toEqual(['general', 'enrollment']);
@@ -726,7 +726,7 @@ describe('CohortSettingsFormComponent', () => {
 
     it('draws the danger zone in its own tone and never marks it', () => {
       render();
-      component.displayName.set('x'.repeat(101));
+      component.displayName.set('x'.repeat(51));
       fixture.detectChanges();
 
       expect(section('danger').classList).toContain('is-danger');
@@ -751,7 +751,7 @@ describe('CohortSettingsFormComponent', () => {
     it('moves from the open section to the one with the error', () => {
       render();
       component.toggleSection('appearance', true);
-      component.displayName.set('x'.repeat(101));
+      component.displayName.set('x'.repeat(51));
 
       submit();
 

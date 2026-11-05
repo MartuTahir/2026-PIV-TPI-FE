@@ -2347,7 +2347,8 @@ describe('AttemptPageComponent', () => {
       );
     const dialogs = (): { confirm: HTMLElement | null; sent: HTMLElement | null } => ({
       confirm: host().querySelector('[role="alertdialog"]'),
-      sent: host().querySelector('.delivery-status'),
+      // The status block stays mounted; only an active delivery shows it in the page.
+      sent: host().querySelector('.delivery-status:not(.delivery-status-idle)'),
     });
 
     const freeView = { ...view, navigation: 'FREE' as const, questions: three };
@@ -2717,6 +2718,8 @@ describe('AttemptPageComponent', () => {
       it('announces the delivery status in a live region, not in a modal', () => {
         service.submit.mockReturnValue(of(graded(80)));
         const page = render();
+        // Mounted before the delivery, so the status that fills in is announced.
+        expect(host().querySelector('.delivery-status-idle generic-page-loading')).not.toBeNull();
 
         page.submit();
         fixture.detectChanges();
@@ -3054,10 +3057,27 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
       fixture.detectChanges();
 
-      const notice = host().querySelector('.bar .notice');
+      const notice = host().querySelector('.bar .notice-text');
       expect(notice?.getAttribute('role')).toBe('alert');
       expect(notice?.textContent).toContain('theoretical.attempt.errors.saveFailed');
       expect(host().querySelector('.attempt-footer')).toBeNull();
+    });
+
+    it('offers «Reintentar» in the bar of the question when the save failed for a passing reason', () => {
+      service.saveDraft.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+      fixture.detectChanges();
+      const calls = service.saveDraft.mock.calls.length;
+
+      const retry = host().querySelector<HTMLElement>('.bar .notice generic-button button');
+      expect(retry?.textContent?.trim()).toBe('common.actions.retry');
+      service.saveDraft.mockReturnValue(of(undefined));
+      retry?.click();
+
+      expect(service.saveDraft.mock.calls.length).toBe(calls + 1);
     });
   });
 

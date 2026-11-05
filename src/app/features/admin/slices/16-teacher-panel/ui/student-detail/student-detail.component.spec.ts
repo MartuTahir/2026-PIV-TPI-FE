@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   GenericBadge,
@@ -109,6 +109,67 @@ describe('TeacherPanelStudentDetailComponent', () => {
     expect(dialog()?.getAttribute('aria-label')).toBe('Ana Pérez');
     expect(dialog()?.getAttribute('aria-modal')).toBe('true');
     expect(text()).toContain('ana@alumnos.frc.utn.edu.ar');
+  });
+
+  describe('profile photo', () => {
+    /** Image loader the test controls: an url containing "expired" fails, any other one loads. */
+    class FakeImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(url: string) {
+        queueMicrotask(() => (url.includes('expired') ? this.onerror?.() : this.onload?.()));
+      }
+    }
+    const photo = (): string | null | undefined =>
+      element().querySelector<HTMLImageElement>('generic-avatar img')?.getAttribute('src');
+    const hasInitials = (): boolean =>
+      element().querySelector('generic-avatar .tpi-initials') !== null;
+    const settle = async (): Promise<void> => {
+      await Promise.resolve();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      vi.stubGlobal('Image', FakeImage);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('should show the initials while the photo is still loading', () => {
+      show(student({ avatarUrl: 'https://storage/ana.png' }));
+
+      expect(photo()).toBeUndefined();
+      expect(hasInitials()).toBe(true);
+    });
+
+    it('should draw the photo once it is known to load', async () => {
+      show(student({ avatarUrl: 'https://storage/ana.png' }));
+
+      await settle();
+
+      expect(photo()).toBe('https://storage/ana.png');
+    });
+
+    it('should keep the initials, never a broken image, when the photo fails to load', async () => {
+      show(student({ avatarUrl: 'https://storage/expired.png' }));
+
+      await settle();
+
+      expect(photo()).toBeUndefined();
+      expect(hasInitials()).toBe(true);
+    });
+
+    it('should show the initials for a student without a photo', async () => {
+      show(student());
+
+      await settle();
+
+      expect(photo()).toBeUndefined();
+      expect(hasInitials()).toBe(true);
+    });
   });
 
   it('should show the legajo and the last activity', () => {
@@ -729,6 +790,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
     expect(fixture.componentInstance.noticeReason()).toBe('');
     expect(fixture.debugElement.query(By.css('.notice-inline-form'))).toBeNull();
   });
+
   it('actionHistory_whenStudentHasActions_rendersTimelineItems', () => {
     // GIVEN
     show(student());

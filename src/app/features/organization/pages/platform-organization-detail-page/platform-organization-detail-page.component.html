@@ -82,7 +82,7 @@
   } @else if (organization.value(); as organizationValue) {
     <div class="cards">
       <generic-card [fill]="true">
-        <section class="card-body" aria-labelledby="data-title">
+        <section class="card-body data-body" aria-labelledby="data-title">
           <h2 id="data-title">{{ 'organization.platform.detail.data' | t }}</h2>
           <dl class="details">
             <div>
@@ -104,6 +104,25 @@
               </div>
             }
           </dl>
+          @if (gitLinkRequired() !== null) {
+            <generic-switch
+              [label]="'admin.settings.fields.gitLinkRequired.label' | t"
+              [checked]="gitLinkRequired() === true"
+              [disabled]="!(editing() && canEditBrand()) || saving()"
+              (checkedChange)="gitLinkRequired.set($event)"
+            />
+          }
+          @if (primaryColor(); as color) {
+            <span class="color-chip">
+              {{ 'organization.platform.detail.color' | t }}
+              <span
+                class="color-swatch"
+                role="img"
+                [attr.aria-label]="color.toUpperCase()"
+                [style.background]="color"
+              ></span>
+            </span>
+          }
         </section>
       </generic-card>
 
@@ -155,6 +174,8 @@
             <h2 id="color-title">{{ 'organization.platform.brand.colorTitle' | t }}</h2>
             <app-accent-picker
               [value]="primaryColor()"
+              [showSave]="false"
+              (previewColor)="updatePrimaryColor($event)"
               (saveColor)="updatePrimaryColor($event)"
               (resetColor)="updatePrimaryColor(null)"
             />

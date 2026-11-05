@@ -18,58 +18,19 @@
   gap: var(--space-1);
 }
 
-/* The chips start at the left under the heading, the «+N» triggers right after them. */
-.picker-chips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  align-items: flex-start;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.picker-chips > generic-filter-chips {
-  display: block;
-  width: fit-content;
-  max-width: 100%;
-}
-
-.picker-pager {
-  display: inline-flex;
-  align-items: center;
-}
-
-/* Looks like one more chip: the trigger of a panel with more categories. */
-.more-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-1) var(--space-3);
-  border: 1px dashed var(--tpi-border);
-  border-radius: var(--tpi-radius-md);
-  color: var(--tpi-text);
-  font-weight: 600;
-}
-
-.chosen-panel {
+/* The two dropdowns side by side while they fit, one under the other when they do not. */
+.picker-fields {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  align-items: start;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-}
-
-.chosen-title {
-  margin: 0;
-  font-weight: 600;
+  min-width: 0;
 }
 
 .picker-heading {
   margin: 0;
   font-size: var(--fs-body);
   font-weight: 600;
-}
-
-.picker-search {
-  flex: 1 1 12rem;
-  min-width: 0;
 }
 
 /* Heading and counter on one line: the counter takes the end of the row. */
@@ -90,18 +51,12 @@
   color: var(--tpi-danger);
 }
 
-.picker-empty,
-.picker-hint {
+.picker-empty {
   color: var(--tpi-text-secondary);
 }
 
 .picker-empty,
-.picker-hint,
 .picker-count {
   margin-block: 0;
   font-size: var(--fs-small);
-}
-
-.picker-hint:empty {
-  display: none;
 }

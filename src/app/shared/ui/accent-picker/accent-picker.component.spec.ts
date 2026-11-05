@@ -56,6 +56,21 @@ describe('AccentPickerComponent', () => {
     expect(pressed.length).toBe(1);
   });
 
+  it('hides the save button when the parent adopts every previewed colour', () => {
+    fixture.componentRef.setInput('showSave', false);
+    fixture.detectChanges();
+
+    expect(buttons().length).toBe(1);
+  });
+
+  it('keeps a half-typed shorthand when the parent echoes the previewed colour back', () => {
+    type('abc');
+    fixture.componentRef.setInput('value', previews[previews.length - 1]);
+    fixture.detectChanges();
+
+    expect(hexInput().value).toBe('#ABC');
+  });
+
   it('follows the saved value', () => {
     fixture.componentRef.setInput('value', '#10b981');
     fixture.detectChanges();

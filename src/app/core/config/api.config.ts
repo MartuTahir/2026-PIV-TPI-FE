@@ -126,6 +126,8 @@ export const API = {
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}`,
   platformOrganizationEmailDomains: (id: string) =>
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/allowed-email-domains`,
+  platformOrganizationGitLinkSettings: (id: string) =>
+    `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/settings/git-link`,
   platformOrganizationBranding: (id: string) =>
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/branding`,
   platformOrganizationLogoUploadUrl: `${API_BASE}/api/users/platform/organizations/logo/upload-url`,

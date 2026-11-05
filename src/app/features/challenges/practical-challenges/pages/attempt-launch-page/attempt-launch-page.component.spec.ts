@@ -37,7 +37,6 @@ import { PracticalChallengesService } from '../../data-access/practical-challeng
 import { AttemptLifecycleResponse } from '../../../types/challenge-response';
 import { ViewportService } from '../../data-access/viewport.service';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
-import { provideChallengeRetestStub } from '../../retest/data-access/challenge-retest.testing';
 import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component';
 import {
   AttemptLaunchPageComponent,
@@ -176,8 +175,10 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     statusResource = new FakeResource<AssessmentSessionStatus>();
     statusResource.answer.set({ session: 'NONE' });
     attemptResource = new FakeResource<AttemptDetail>();
+    attemptResource.id = () => ATTEMPT;
     attemptResource.answer.set(attemptDetail());
     challengeResource = new FakeResource<PracticalChallengeDetail>();
+    challengeResource.id = () => 'challenge-1';
     challengeResource.answer.set(challengeDetail);
     lifecycleResource = new FakeResource<AttemptLifecycleResponse>();
     lifecycleChallengeId = undefined;
@@ -193,7 +194,6 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
             snapshot: { queryParamMap: convertToParamMap({ desafioId: 'engine-challenge' }) },
           },
         },
-        provideChallengeRetestStub(),
         {
           provide: AssessmentPairingService,
           useValue: {
@@ -209,18 +209,6 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
         {
           provide: PracticalChallengesService,
           useValue: {
-            attemptContextResource: (
-              attemptId: () => string | undefined,
-            ): HttpResourceRef<AttemptDetail | undefined> => {
-              attemptResource.id = attemptId;
-              return attemptResource.asRef();
-            },
-            challengeContextResource: (
-              challengeId: () => string | undefined,
-            ): HttpResourceRef<PracticalChallengeDetail | undefined> => {
-              challengeResource.id = challengeId;
-              return challengeResource.asRef();
-            },
             attemptLifecycleResource: (
               challengeId: () => string | undefined,
               attemptId: () => string | undefined,
@@ -246,6 +234,8 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
   function render(attemptId: string | undefined = ATTEMPT): void {
     fixture = TestBed.createComponent(AttemptLaunchPageComponent);
     fixture.componentRef.setInput('attemptId', attemptId);
+    fixture.componentRef.setInput('attemptResource', attemptResource.asRef());
+    fixture.componentRef.setInput('challengeResource', challengeResource.asRef());
     fixture.detectChanges();
   }
 
@@ -904,6 +894,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     it('shows badge skeletons while the attempt that names the challenge loads', () => {
       attemptResource.answer.set(undefined);
       attemptResource.loading.set(true);
+      challengeResource.answer.set(undefined);
       render();
 
       expect(query('[data-testid="chips-loading"]')).not.toBeNull();
@@ -929,27 +920,6 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
 
       expect(query('.brief-chips')).toBeNull();
       expect(query('[data-testid="statement"]')).not.toBeNull();
-    });
-
-    it('reads the attempt and the challenge only for a valid attempt on a computer', () => {
-      render();
-
-      expect(attemptResource.id()).toBe(ATTEMPT);
-      expect(challengeResource.id()).toBe('challenge-1');
-    });
-
-    it('does not ask for the challenge until the attempt names it', () => {
-      attemptResource.answer.set(undefined);
-      attemptResource.loading.set(true);
-      render();
-
-      expect(attemptResource.id()).toBe(ATTEMPT);
-      expect(challengeResource.id()).toBeUndefined();
-
-      attemptResource.loading.set(false);
-      attemptResource.answer.set(attemptDetail({ practicalChallengeId: 'challenge-2' }));
-      fixture.detectChanges();
-      expect(challengeResource.id()).toBe('challenge-2');
     });
 
     it('writes "1 día" in the singular in the deadline sentence', () => {
@@ -2001,6 +1971,8 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       const handoff = TestBed.inject(PracticalLaunchHandoff);
       handoff.begin('challenge-1', { retry: vi.fn(), leave: vi.fn() });
       fixture = TestBed.createComponent(AttemptLaunchPageComponent);
+      fixture.componentRef.setInput('attemptResource', attemptResource.asRef());
+      fixture.componentRef.setInput('challengeResource', challengeResource.asRef());
       fixture.componentRef.setInput('starting', true);
       fixture.componentRef.setInput('automaticStart', true);
       fixture.detectChanges();
@@ -2023,6 +1995,8 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       handoff.finish(ATTEMPT);
       fixture = TestBed.createComponent(AttemptLaunchPageComponent);
       fixture.componentRef.setInput('attemptId', ATTEMPT);
+      fixture.componentRef.setInput('attemptResource', attemptResource.asRef());
+      fixture.componentRef.setInput('challengeResource', challengeResource.asRef());
       fixture.componentRef.setInput('automaticStart', true);
       fixture.detectChanges();
       expect(requestCode).toHaveBeenCalledTimes(1);
@@ -2043,6 +2017,8 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       handoff.begin('challenge-1', { retry, leave: vi.fn() });
       handoff.fail('No se pudo abrir');
       fixture = TestBed.createComponent(AttemptLaunchPageComponent);
+      fixture.componentRef.setInput('attemptResource', attemptResource.asRef());
+      fixture.componentRef.setInput('challengeResource', challengeResource.asRef());
       fixture.componentRef.setInput('starting', true);
       fixture.detectChanges();
       expect(textOf(fixture)).toContain('No se pudo abrir');
@@ -2178,7 +2154,6 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
       expect(textOf(fixture)).toContain('Requiere una computadora');
       expect(statusResource.id()).toBeUndefined();
-      expect(attemptResource.id()).toBeUndefined();
       expect(query(`${H1} generic-skeleton`)).toBeNull();
       vi.advanceTimersByTime(SESSION_STATUS_POLL_MS);
       expect(statusResource.reload).not.toHaveBeenCalled();
@@ -2188,8 +2163,6 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render('../admin');
       expect(textOf(fixture)).toContain('No se pudo abrir el intento');
       expect(statusResource.id()).toBeUndefined();
-      expect(attemptResource.id()).toBeUndefined();
-      expect(challengeResource.id()).toBeUndefined();
     });
   });
   it('announces the first language environment download only for a non-Java challenge', () => {

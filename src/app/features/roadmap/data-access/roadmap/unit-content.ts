@@ -1,4 +1,5 @@
 import { forkJoin, map, of, switchMap, throwError, type Observable } from 'rxjs';
+import { isHiddenFromStudent } from '../../domain/node-visibility';
 
 import { RoadmapDataPort } from './roadmap-data.port';
 import {
@@ -178,7 +179,8 @@ export function unitNodeEntriesOf(
     .filter(isEditableActivity)
     .filter(activity => {
       const nodeProgress = progressById.get(activity.id);
-      return !nodeProgress?.hidden;
+      // Hidden by a restriction, switched off by the teacher or with its challenge archived
+      return !nodeProgress?.hidden && !isHiddenFromStudent(activity);
     })
     .map((activity): UnitNodeEntry => {
       const nodeProgress = progressById.get(activity.id);
@@ -201,6 +203,9 @@ export function unitNodeEntriesOf(
         return {
           ...base,
           status: 'locked',
+          // Recovery nodes are deliberately recognizable before they open: students need to know
+          // where they can get a life back. Other locked nodes keep their title private (HU-05).
+          ...(activity.livesPolicy === 'RECOVERY' ? { title: activity.name } : {}),
           blockReason:
             nodeProgress?.status === 'locked' ? (nodeProgress.blockReason ?? 'unknown') : 'unknown',
           availableAt: nodeProgress?.availableAt,

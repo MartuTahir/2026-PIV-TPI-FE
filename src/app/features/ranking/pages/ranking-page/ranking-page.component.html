@@ -464,6 +464,7 @@
               class="staff-table"
               rowKey="key"
               [caption]="'ranking.page.title' | t"
+              [emptyMessage]="'ranking.page.emptyFiltered.title' | t"
               [columns]="staffColumns()"
               [rows]="tableRows()"
               [searchable]="false"
@@ -522,138 +523,88 @@
               </ng-template>
             </generic-table>
           } @else {
-            <!-- Table view -->
-            <div class="table-wrap">
-              <!-- ui-kit#216: GenericTable needs row tones, full-width separators and external paging. -->
-              <table [attr.aria-label]="'ranking.page.title' | t">
-                <thead>
-                  <!-- A student's ranking only goes by XP: these titles do not sort. -->
-                  <tr>
-                    <th scope="col" class="center"><span class="th-label">#</span></th>
-                    <th scope="col">
-                      <span class="th-label">{{ 'ranking.page.col.student' | t }}</span>
-                    </th>
-                    <th scope="col" class="num">
-                      <span class="th-label">{{ 'ranking.page.col.level' | t }}</span>
-                    </th>
-                    <th scope="col" class="num">
-                      <span class="th-label">{{ 'ranking.page.col.xp' | t }}</span>
-                    </th>
-                    <th scope="col" class="num">
-                      <span class="th-label">{{ 'ranking.page.col.badges' | t }}</span>
-                    </th>
-                    @if (zonesActive()) {
-                      <th scope="col" class="num">
-                        <generic-tooltip
-                          #percentileHeadTip
-                          class="th-tip"
-                          [text]="'ranking.page.metricTooltip.percentile' | t"
-                        >
-                          <span
-                            class="th-label"
-                            tabindex="0"
-                            [attr.aria-describedby]="
-                              percentileHeadTip.visible() ? percentileHeadTip.tooltipId : null
-                            "
-                          >
-                            {{ 'ranking.page.col.percentile' | t }}
-                          </span>
-                        </generic-tooltip>
-                      </th>
-                      <th scope="col" class="center">
-                        <span class="th-label">{{ 'ranking.page.col.state' | t }}</span>
-                      </th>
+            <!--
+              A student's table: the current page, with the cutoffs and the places the list skips as
+              full-width separators. It never pages itself (the pager below does), and its titles do
+              not sort: a student's ranking only goes by XP.
+              TODO(ui-kit#K3): the own row only gets the primary tone when it is in no zone, and
+              loses the bold it had, because a row takes one tone; and a separator can't be hidden
+              from assistive technology, so the skipped-places rule is an empty row for it.
+            -->
+            <generic-table
+              class="student-table"
+              rowKey="key"
+              [caption]="'ranking.page.title' | t"
+              [emptyMessage]="'ranking.page.emptyFiltered.title' | t"
+              [columns]="studentColumns()"
+              [rows]="studentRows()"
+              [searchable]="false"
+              [pageSize]="pageSize"
+              [rowTone]="studentRowTone"
+              [rowToneLabels]="studentRowToneLabels()"
+              [separatorRow]="isStudentSeparatorRow"
+            >
+              <ng-template genericTableSeparator let-row>
+                @if (row['cut']) {
+                  <span class="cut-rule" [class]="'cut-' + row['cut']">
+                    {{ 'ranking.page.cut.' + row['cut'] | t }}
+                  </span>
+                } @else {
+                  <span class="rank-gap" aria-hidden="true"></span>
+                }
+              </ng-template>
+              <ng-template genericTableCell="name" let-row>
+                <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
+                @let line = lineOf(row);
+                <span class="who">
+                  <generic-avatar size="sm" [src]="photoOf(line)" [name]="line.label" />
+                  <span class="who-text">
+                    <!-- Opens the row detail (RF-RNK-07) in the side drawer; anonymous for a
+                       student, except the own. -->
+                    <button
+                      type="button"
+                      genericButton
+                      variant="link"
+                      class="who-open"
+                      [attr.aria-label]="'ranking.detail.open' | t: { name: line.label }"
+                      (click)="openDetail(line)"
+                    >
+                      {{ line.label }}
+                    </button>
+                    @if (line.isMe) {
+                      <generic-badge tone="primary" size="sm">
+                        {{ 'ranking.page.you' | t }}
+                      </generic-badge>
                     }
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of pageRows(); track $index) {
-                    @if (row.gapBefore) {
-                      <tr class="rank-gap" aria-hidden="true">
-                        <td [attr.colspan]="columns()"></td>
-                      </tr>
+                    @if (line.tiebreakKey; as key) {
+                      <span class="tiebreak">{{ key | t }}</span>
                     }
-                    @if (row.cut; as cut) {
-                      <tr class="cut" [class]="'cut-' + cut">
-                        <td [attr.colspan]="columns()">
-                          <span class="cut-rule">{{ 'ranking.page.cut.' + cut | t }}</span>
-                        </td>
-                      </tr>
-                    }
-                    <tr [class.me]="row.line.isMe" [class]="'row-standing-' + row.line.standing">
-                      <td class="center num">{{ row.line.position }}</td>
-                      <td>
-                        <span class="who">
-                          <generic-avatar
-                            size="sm"
-                            [src]="photoOf(row.line)"
-                            [name]="row.line.label"
-                          />
-                          <span class="who-text">
-                            <!-- Opens the row detail (RF-RNK-07) in the side drawer; anonymous for
-                               a student, except the own. -->
-                            <button
-                              type="button"
-                              genericButton
-                              variant="link"
-                              class="who-open"
-                              [attr.aria-label]="
-                                'ranking.detail.open'
-                                  | t
-                                    : {
-                                        name: row.line.label,
-                                      }
-                              "
-                              (click)="openDetail(row.line)"
-                            >
-                              {{ row.line.label }}
-                            </button>
-                            @if (row.line.isMe) {
-                              <generic-badge tone="primary" size="sm">
-                                {{ 'ranking.page.you' | t }}
-                              </generic-badge>
-                            }
-                            @if (row.line.tiebreakKey; as key) {
-                              <span class="tiebreak">{{ key | t }}</span>
-                            }
-                          </span>
-                        </span>
-                      </td>
-                      <td class="num">
-                        {{ row.line.level ?? '—' }}
-                      </td>
-                      <td class="num">
-                        {{ row.line.xp }}
-                      </td>
-                      <td class="num">
-                        {{ row.line.badges }}
-                      </td>
-                      @if (zonesActive()) {
-                        <td class="num">{{ row.line.percentile }}</td>
-                        <td class="center">
-                          @if (row.line.standing === 'promo') {
-                            <generic-badge tone="success" size="sm">
-                              <span aria-hidden="true">★</span>
-                              {{ 'ranking.page.state.promo' | t }}
-                            </generic-badge>
-                          } @else if (row.line.standing === 'risk') {
-                            <generic-badge tone="danger" size="sm">
-                              <span aria-hidden="true">▲</span>
-                              {{ 'ranking.page.state.risk' | t }}
-                            </generic-badge>
-                          } @else {
-                            <generic-badge tone="neutral" size="sm">
-                              <span aria-hidden="true">●</span>
-                              {{ 'ranking.page.state.regular' | t }}
-                            </generic-badge>
-                          }
-                        </td>
-                      }
-                    </tr>
+                  </span>
+                </span>
+              </ng-template>
+              <ng-template genericTableCell="standing" let-row>
+                @switch (lineOf(row).standing) {
+                  @case ('promo') {
+                    <generic-badge tone="success" size="sm">
+                      <span aria-hidden="true">★</span>
+                      {{ 'ranking.page.state.promo' | t }}
+                    </generic-badge>
                   }
-                </tbody>
-              </table>
-            </div>
+                  @case ('risk') {
+                    <generic-badge tone="danger" size="sm">
+                      <span aria-hidden="true">▲</span>
+                      {{ 'ranking.page.state.risk' | t }}
+                    </generic-badge>
+                  }
+                  @default {
+                    <generic-badge tone="neutral" size="sm">
+                      <span aria-hidden="true">●</span>
+                      {{ 'ranking.page.state.regular' | t }}
+                    </generic-badge>
+                  }
+                }
+              </ng-template>
+            </generic-table>
           }
 
           @if (!staff() && filteredLines().length > pageSize) {

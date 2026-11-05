@@ -68,12 +68,14 @@ export function prerequisiteRuleMetOf(
 /**
  * The fog once the backend reported the unit's nodes. A lock that only prevents an attempt does
  * not hide a tower whose prerequisites are met: the student can still inspect it and read nearby
- * content. Other backend locks remain authoritative. A tower with no progress row reads as locked.
+ * content. A prior counted attempt also keeps an enabled tower open after a rule change. Other
+ * backend locks remain authoritative. A tower with no progress row reads as locked.
  */
 export function worldUnlockWithProgress(
   towerIds: readonly string[],
   rows: ReadonlyMap<string, NodeProgress>,
   derived: WorldUnlock,
+  previouslyAttempted: ReadonlySet<string> = new Set(),
 ): WorldUnlock {
   const open = new Set(
     towerIds.filter(id => {
@@ -81,10 +83,9 @@ export function worldUnlockWithProgress(
       const status = row?.status ?? 'locked';
       // A node the student already completed or attempted (failed) stays open: they are inside.
       if (status === 'completed' || status === 'failed') return true;
-      // The backend keeps a node enabled for students already inside when its rule is saved or
-      // grows later, so an enabled tower must also meet its saved rule (as chests and the course
-      // General page already do).
-      if (status === 'enabled') return derived.open.has(id);
+      // An enabled tower follows its saved rule, unless a counted attempt confirms the student
+      // was already inside before that rule changed.
+      if (status === 'enabled') return derived.open.has(id) || previouslyAttempted.has(id);
       return blocksOnlyTheAttempt(row?.blockReason) && derived.open.has(id);
     }),
   );

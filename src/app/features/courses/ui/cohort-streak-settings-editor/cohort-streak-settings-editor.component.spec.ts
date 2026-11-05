@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { GenericInput, GenericSwitch } from '@2026-p4-fe/ui';
+import { GenericCombobox, GenericInput, GenericSwitch } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortStreakSettings } from '../../data-access/course-streaks.models';
 import { streakSettingsFixture } from '../../data-access/course-streaks.testing';
 import { CohortStreakSettingsEditorComponent } from './cohort-streak-settings-editor.component';
@@ -31,17 +32,41 @@ describe('CohortStreakSettingsEditorComponent', () => {
     fixture.detectChanges();
   });
 
-  it('shows the timezone and all three groups with the consequences before saving', () => {
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain(es.t('courses.streaks.settings.futureOnly'));
-    expect(text).toContain(es.t('courses.streaks.settings.lastWrite'));
-    expect(text).toContain(es.t('courses.streaks.settings.boostWarning'));
+  it('explains how changes apply and each of the three groups in paged helps', () => {
+    const topics = fixture.debugElement
+      .queryAll(By.directive(HelpHintComponent))
+      .map(element => (element.componentInstance as HelpHintComponent).topic()?.id);
+    expect(topics).toEqual([
+      'streakChanges',
+      'streakDailyGoal',
+      'streakDailyStreak',
+      'streakChallengeStreak',
+    ]);
     expect(
-      (
-        fixture.debugElement.query(By.directive(GenericInput)).componentInstance as GenericInput
-      ).value(),
-    ).toBe('America/Argentina/Cordoba');
+      fixture.debugElement
+        .queryAll(By.directive(HelpHintComponent))
+        .every(
+          element =>
+            (element.componentInstance as HelpHintComponent).topic()?.stepKeys.length === 3,
+        ),
+    ).toBe(true);
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain(es.t('courses.help.streakChanges.title'));
+    // The consequences live in the help, not in a callout above the fields.
+    expect(text).not.toContain(es.t('courses.help.streakChanges.step1'));
+  });
+
+  it('picks the timezone from a searchable list that holds the saved zone once', () => {
+    const combobox = fixture.debugElement.query(By.directive(GenericCombobox))
+      .componentInstance as GenericCombobox;
+    expect(combobox.value()).toBe('America/Argentina/Cordoba');
+    expect(combobox.searchable()).toBe(true);
+    const saved = combobox.options().filter(option => option.value === 'America/Argentina/Cordoba');
+    expect(saved.length).toBe(1);
     expect(component.dirty()).toBe(false);
+    combobox.value.set('UTC');
+    expect(component.draft().timezone).toBe('UTC');
+    expect(component.dirty()).toBe(true);
   });
 
   it('updates from kit events and emits the complete settings', () => {
@@ -115,6 +140,12 @@ describe('CohortStreakSettingsEditorComponent', () => {
         fixture.debugElement
           .queryAll(By.directive(GenericInput))
           .every(element => (element.componentInstance as GenericInput).disabled()),
+      ).toBe(true);
+      expect(
+        (
+          fixture.debugElement.query(By.directive(GenericCombobox))
+            .componentInstance as GenericCombobox
+        ).disabled(),
       ).toBe(true);
     });
   }

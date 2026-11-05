@@ -132,6 +132,8 @@ export interface GlobalDirectoryPerson {
   readonly conversationId: string | null;
   /** State of the request the caller sent this person; null when the caller sent none. */
   readonly requestStatus: MessageRequestStatus | null;
+  /** Folder of the request this person sent the caller; null when none waits for an answer. */
+  readonly incomingRequestFolder: MessageRequestFolder | null;
 }
 
 /** One page of the global chat directory. */
@@ -566,6 +568,13 @@ export interface ChatReplyReference {
 /** One stored line from `GET /api/notifications/chat/channels/{channelId}/messages`. */
 export interface ChannelMessage {
   readonly id: string;
+  /**
+   * State of a published line: `PENDING` while a report is in review, `BLOCKED` once it was taken
+   * down. Absent or null for a line that stands; `content` already carries the matching copy.
+   */
+  readonly moderation?: 'PENDING' | 'BLOCKED' | null;
+  /** True when the caller reported this line, so a reload keeps it marked. */
+  readonly reported?: boolean;
   readonly authorId: string;
   readonly authorRole: string;
   readonly content: string;

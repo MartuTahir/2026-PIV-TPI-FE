@@ -57,6 +57,18 @@
               [steps]="['organization.platform.initialAdminEmailHint' | t]"
             />
           </div>
+          <div class="switch-row">
+            <generic-switch
+              [label]="'admin.settings.fields.gitLinkRequired.label' | t"
+              [checked]="gitLinkRequired()"
+              [disabled]="loading()"
+              (checkedChange)="updateGitLinkRequired($event)"
+            />
+            <app-help-hint
+              [title]="'admin.settings.fields.gitLinkRequired.label' | t"
+              [steps]="['admin.settings.fields.gitLinkRequired.hint' | t]"
+            />
+          </div>
         </section>
       </generic-card>
 
@@ -100,7 +112,9 @@
           <h2 id="color-title">{{ 'organization.platform.brand.colorTitle' | t }}</h2>
           <app-accent-picker
             [value]="primaryColor()"
+            [showSave]="false"
             (keydown.enter)="keepEnterInPicker($event)"
+            (previewColor)="pickPrimaryColor($event)"
             (saveColor)="pickPrimaryColor($event)"
             (resetColor)="removePrimaryColor()"
           />

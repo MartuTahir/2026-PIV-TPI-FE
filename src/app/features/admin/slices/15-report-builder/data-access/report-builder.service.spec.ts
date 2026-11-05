@@ -22,7 +22,12 @@ import {
   ReportRunRequest,
   ReportTemplate,
 } from '../../../data-access/reports.models';
-import { DEFAULT_PAGE_SIZE, configRunRequest } from './report-builder.models';
+import {
+  DEFAULT_PAGE_SIZE,
+  MAX_LOADED_ROWS,
+  MAX_PAGE_SIZE,
+  configRunRequest,
+} from './report-builder.models';
 import { ReportBuilderService } from './report-builder.service';
 
 const API_RUN = '/api/backoffice/reports/run';
@@ -153,7 +158,7 @@ describe('ReportBuilderService', () => {
         to: '2026-09-30',
       },
       page: 0,
-      size: DEFAULT_PAGE_SIZE,
+      size: MAX_PAGE_SIZE,
     });
 
     // AND the snake_case response is read back in camelCase, keeping the UPPER_SNAKE data keys
@@ -177,14 +182,139 @@ describe('ReportBuilderService', () => {
     initial.flush(SNAKE_RUN_RESPONSE);
 
     // WHEN
-    request.set(configRunRequest(CONFIG, 2));
+    request.set(configRunRequest({ ...CONFIG, metrics: ['FAILURE_RATE'] }));
     TestBed.tick();
 
     // THEN
     const req = httpTesting.expectOne(API_RUN);
     expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    expect((req.request.body as { page: number }).page).toBe(2);
+    expect((req.request.body as { config: { metrics: string[] } }).config.metrics).toEqual([
+      'FAILURE_RATE',
+    ]);
     req.flush(SNAKE_RUN_RESPONSE);
+  });
+
+  describe('runResource with a report bigger than a page', () => {
+    /** A page of the run as the backend sends it: 100 rows named after their position. */
+    const answer = (page: number, total: number): typeof SNAKE_RUN_RESPONSE => {
+      const first = page * MAX_PAGE_SIZE;
+      const count = Math.max(0, Math.min(MAX_PAGE_SIZE, total - first));
+      return {
+        ...SNAKE_RUN_RESPONSE,
+        rows: Array.from({ length: count }, (_, index) => ({
+          dimensions: { COURSE: `row-${first + index}` },
+          values: { WEEKLY_ACTIVITY: first + index },
+        })),
+        page,
+        size: MAX_PAGE_SIZE,
+        total_elements: total,
+      };
+    };
+
+    /** Answers every pending page, last first, and returns the pages in the order they were asked. */
+    const answerAll = async (total: number): Promise<number[]> => {
+      const asked: number[] = [];
+      for (let pending = httpTesting.match(API_RUN); pending.length > 0;) {
+        for (const req of pending.reverse()) {
+          const page = (req.request.body as { page: number }).page;
+          asked.push(page);
+          req.flush(answer(page, total));
+        }
+        // The next pages are asked as soon as a slot frees up, so the app is not stable yet.
+        TestBed.tick();
+        pending = httpTesting.match(API_RUN);
+      }
+      await TestBed.inject(ApplicationRef).whenStable();
+      TestBed.tick();
+      return asked;
+    };
+
+    it('asksTheOtherPagesAndJoinsTheRowsInOrder', async () => {
+      // GIVEN a report of 250 rows
+      const request = signal<ReportRunRequest | undefined>(configRunRequest(CONFIG));
+      const resource = TestBed.runInInjectionContext(() => service.runResource(request));
+      TestBed.tick();
+      httpTesting.expectOne(API_RUN).flush(answer(0, 250));
+      TestBed.tick();
+
+      // WHEN the other two pages answer, the last one first
+      const asked = await answerAll(250);
+
+      // THEN each page is asked once, with the size of the backend, and the rows are in order
+      expect(asked.sort()).toEqual([1, 2]);
+      const rows = resource.value()?.rows ?? [];
+      expect(rows).toHaveLength(250);
+      expect(rows.map(row => row.dimensions.COURSE)).toEqual(
+        Array.from({ length: 250 }, (_, index) => `row-${index}`),
+      );
+      expect(resource.value()?.totalElements).toBe(250);
+    });
+
+    it('asksOnePageAtATime_becauseTheBackendRecomputesTheWholeReportOnEachOne', async () => {
+      // GIVEN a report of 350 rows, that is pages 1, 2 and 3 after the first
+      const request = signal<ReportRunRequest | undefined>(configRunRequest(CONFIG));
+      const resource = TestBed.runInInjectionContext(() => service.runResource(request));
+      TestBed.tick();
+      httpTesting.expectOne(API_RUN).flush(answer(0, 350));
+      TestBed.tick();
+
+      // WHEN each page answers before the next one is asked
+      const inFlight: number[] = [];
+      for (
+        let pending = httpTesting.match(API_RUN);
+        pending.length > 0;
+        pending = httpTesting.match(API_RUN)
+      ) {
+        inFlight.push(pending.length);
+        for (const req of pending) {
+          req.flush(answer((req.request.body as { page: number }).page, 350));
+        }
+        TestBed.tick();
+      }
+      await TestBed.inject(ApplicationRef).whenStable();
+      TestBed.tick();
+
+      // THEN there was never more than one page in flight, and the report is whole
+      expect(inFlight).toEqual([1, 1, 1]);
+      expect(resource.value()?.rows).toHaveLength(350);
+    });
+
+    it('stopsAtTheCapAndKeepsTheTotalOfTheBackend', async () => {
+      // GIVEN a report with far more rows than the builder loads
+      const request = signal<ReportRunRequest | undefined>(configRunRequest(CONFIG));
+      const resource = TestBed.runInInjectionContext(() => service.runResource(request));
+      TestBed.tick();
+      httpTesting.expectOne(API_RUN).flush(answer(0, 5000));
+      TestBed.tick();
+
+      // WHEN
+      const asked = await answerAll(5000);
+
+      // THEN only the pages that fit the cap are asked
+      expect(asked.sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+      expect(resource.value()?.rows).toHaveLength(MAX_LOADED_ROWS);
+      expect(resource.value()?.totalElements).toBe(5000);
+    });
+
+    it('aPageFails_failsTheWholeRun', async () => {
+      // GIVEN
+      const request = signal<ReportRunRequest | undefined>(configRunRequest(CONFIG));
+      const resource = TestBed.runInInjectionContext(() => service.runResource(request));
+      TestBed.tick();
+      httpTesting.expectOne(API_RUN).flush(answer(0, 150));
+      TestBed.tick();
+
+      // WHEN the second page fails
+      httpTesting
+        .expectOne(API_RUN)
+        .flush({ message: 'boom' }, { status: 500, statusText: 'Server Error' });
+      await TestBed.inject(ApplicationRef).whenStable();
+      TestBed.tick();
+
+      // THEN no half report is shown
+      expect(resource.error()).toBeTruthy();
+      expect(resource.hasValue()).toBe(false);
+    });
   });
 
   it('saveTemplate_postsTheTemplateInSnakeCase', () => {

@@ -15,7 +15,8 @@ Traceability: E-02 and E-13 of the Roadmap handoff. No Taiga identifier was supp
 2. **Reglas**: the rules card of the challenge editor and, when items are allowed, the
    item picker. Skipped for an existing challenge: its rules are already set.
 3. **Curso**: availability window, lives, mandatory, visible once published and
-   the prerequisites (none means «after the previous node of the unit»). The window is
+   the prerequisites (none means the node is available from the start, never chained to the
+   previous node of the unit). The window is
    a switch: off (the default) sends no dates, so the node is open from its creation;
    the dates stay on screen, dimmed, while it is off.
 4. **Contenido**: «Armar ahora» or «Más tarde». A theoretical challenge writes its quiz
