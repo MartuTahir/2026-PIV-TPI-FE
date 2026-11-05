@@ -10,6 +10,9 @@ import { snakeToCamel } from '../utils/case-converter.util';
  * NOTE: For newly authored forms or migrated features, use Signal Forms (`form()` + `[formField]`)
  * in accordance with `docs/audits/ui-standardization/08-forms.md`, which manages server validation
  * bindings natively via `submit()`.
+ *
+ * This module only marks controls: the screen owns the message it shows and the quiet request it
+ * makes. See `bindProblemErrors` for both, before the first screen adopts it.
  */
 
 /** Options customizing how backend problem errors are bound to the form controls. */
@@ -235,16 +238,32 @@ export function getServerError(control: AbstractControl): string | null {
 
 /**
  * Binds backend validation errors (422 Unprocessable Entity / ProblemDetails) to the matching
- * form controls of an Angular `AbstractControl` or `FormGroup`.
+ * form controls of a container (`FormGroup` or `FormArray`).
  *
  * For each error matching a control:
  * - Appends `{ [code]: true, server: code, serverErrors: { [code]: true } }` to `control.errors`.
  * - Marks the control as touched (if `markAsTouched` is true).
  *
- * @param form the form or control to bind errors to.
+ * What it deliberately does not do, before the first screen adopts it:
+ * - **It renders no text.** The screen shows the message of each bound code with
+ *   `fieldErrorMessageKey(code)` and keeps the original error for the contract `params`, which are
+ *   not carried into the control: a text with `{{ ... }}` cannot be interpolated from the control
+ *   alone. A screen that shows the failure itself must make the request quiet with
+ *   `{ context: skipErrorToast() }`, because the interceptor toasts a `validation` failure too
+ *   (FORBIDDEN #14 in `AGENTS.md`: the person would read it twice).
+ * - **The mark is temporary.** The bound errors live until the control's value changes (its own
+ *   validators recompute `errors`) or until the next call with `clearPrevious`, so untouched fields
+ *   keep their mark until the next submit while an edited one is clean again.
+ * - **A lone `FormControl` never matches**: `AbstractControl.get()` resolves nothing on it, so the
+ *   function returns `false` without binding. Pass the container that holds the fields.
+ *
+ * @param form the container (`FormGroup`/`FormArray`) whose controls receive the errors.
  * @param error the caught error (can be `ApiError`, `HttpErrorResponse`, or unknown).
  * @param options configuration options (field mappings, clearPrevious, markAsTouched).
- * @returns `true` if at least one field error was successfully bound to a form control; `false` otherwise.
+ * @returns `true` when at least one field error was bound to a control; `false` otherwise. A
+ * backend field no control reports is skipped silently, so a `true` that covers fewer items than
+ * `errors[]` should still go with the general message (`resolveErrorMessage`): otherwise those
+ * problems are never told.
  */
 export function bindProblemErrors(
   form: AbstractControl,
