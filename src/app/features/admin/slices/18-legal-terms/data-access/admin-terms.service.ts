@@ -34,11 +34,15 @@ function toWireBody(body: AdminTermsVersionRequest): Record<string, unknown> {
   return wire;
 }
 
-/** The day after a `YYYY-MM-DD`, as the same text (UTC calendar arithmetic). */
-function nextDay(day: string): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + 1);
-  return date.toISOString().slice(0, 10);
+/**
+ * Midnight that starts a `YYYY-MM-DD` day (moved `addDays` on the calendar) in the browser's local
+ * time, as a UTC instant. The date fields show local days, so the bound has to be the local
+ * midnight: the UTC one is 21:00 of the day before in Argentina, which pulled in the last three
+ * hours of the previous day and dropped the last three hours of the chosen one.
+ */
+function localDayStart(day: string, addDays = 0): string {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(year, month - 1, date + addDays).toISOString();
 }
 
 /** Admin data access for publishing/scheduling terms-of-service versions (DEC-T07). */
@@ -71,8 +75,9 @@ export class AdminTermsService {
       if (filters.version.trim()) params['version'] = filters.version.trim();
       if (filters.user.trim()) params['user'] = filters.user.trim();
       if (filters.role) params['role'] = filters.role;
-      if (filters.from) params['from'] = `${filters.from}T00:00:00Z`;
-      if (filters.to) params['to'] = `${nextDay(filters.to)}T00:00:00Z`;
+      if (filters.from) params['from'] = localDayStart(filters.from);
+      // The last day counts whole: the log is read up to the local start of the next one.
+      if (filters.to) params['to'] = localDayStart(filters.to, 1);
       return { url: API.adminTermsAudit, params, context: quietContext() };
     });
   }

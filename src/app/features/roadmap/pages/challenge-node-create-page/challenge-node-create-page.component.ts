@@ -1072,14 +1072,16 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const offered = this.form.selection
       .questions()
       .find(question => question.id === EXECUTION_FUNCTION_QUESTION)?.options;
-    // Always on screen; it only answers once JavaScript is picked.
+    // Always on screen; it only answers once a standalone language is picked, and a half already
+    // taken by another technology cannot be chosen.
     const javascript = this.technologyRows().some(row => row.kind === 'dual' && row.picked);
+    const blocked = this.form.selection.functionBlocks();
     return (offered?.length ? offered : ['BACKEND', 'FRONTEND'])
       .filter(isExecutionFunction)
       .map(value => ({
         value,
         label: this.i18n.t(`technologySelector.kind.${value.toLowerCase()}`),
-        disabled: !javascript || this.saving() || this.challengeLocked(),
+        disabled: !javascript || blocked.includes(value) || this.saving() || this.challengeLocked(),
       }));
   });
   /** The function chosen, or the backend's own answer while there is none. */
@@ -1087,6 +1089,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     () =>
       this.form.selection.chosenFunction() ?? this.form.selection.result()?.executionFunction ?? '',
   );
+  /**
+   * Whether the function control can be offered at all. Both halves taken means the language fits
+   * nowhere in this composition, so the control would be dead: the row keeps its badge instead.
+   */
+  readonly offersFunctionChoice = computed(() => this.form.selection.functionBlocks().length < 2);
   /**
    * Technologies that answer what the backend asked (the backend a frontend needs), each offered
    * as one short action. Any other question is only explained by the state.
@@ -1863,7 +1870,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * base, while this page offers the course's amount for the difficulty. A default stays flat.
    */
   private requestWithXp(llmAllowed: boolean): CreateChallengeRequest {
-    const request = this.form.createRequest(llmAllowed);
+    const request = this.withTheoreticalCohort(this.form.createRequest(llmAllowed));
     const settings = this.form.settingsToSend(llmAllowed);
     if (settings.xp !== null) return request;
     return {
@@ -1875,6 +1882,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         xpSemantics: 'FLAT',
       },
     };
+  }
+
+  /** A theoretical challenge belongs to this node's course in Motor; practical ones keep their own flow. */
+  private withTheoreticalCohort(request: CreateChallengeRequest): CreateChallengeRequest {
+    return request.type === 'THEORETICAL'
+      ? { ...request, courseCohortId: this.cohortId() }
+      : request;
   }
 
   private preparePractical(): void {

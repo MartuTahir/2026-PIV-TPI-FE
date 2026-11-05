@@ -7,6 +7,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter, type ParamMap } from 
 
 import { Subject } from 'rxjs';
 
+import { todayDateValue } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -184,6 +185,55 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     http.expectNone(() => true);
     expect(page.activityType()).toBe('RESERVATIONS');
     expect(page.context.range().from).toBe('2026-10-01');
+  });
+  it('opens Until on today, which applies no range and no error until Since is typed', async () => {
+    tick();
+    request(DETAIL).flush(student);
+    flushHistory();
+    await settle();
+    const page = fixture.componentInstance;
+    const [from, to] = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+        'input[type="date"]',
+      ),
+    ];
+    expect(from.value).toBe('');
+    expect(to.value).toBe(todayDateValue());
+    /** Answers the reads an apply or a clear makes, none of them narrowed by a range. */
+    const flushUnranged = async (): Promise<void> => {
+      for (const pending of http.match(
+        req => req.url === DETAIL || req.url === BASE + '/history',
+      )) {
+        expect(pending.request.params.has('from')).toBe(false);
+        expect(pending.request.params.has('to')).toBe(false);
+        pending.flush(
+          pending.request.url === DETAIL ? student : { ...history, student_id: student.student_id },
+        );
+      }
+      await settle();
+    };
+    page.applyRange();
+    tick();
+    expect(page.context.rangeError()).toBe(false);
+    expect(page.context.range()).toEqual({});
+    await flushUnranged();
+
+    // Since alone asks for the period up to today.
+    page.context.from.set(todayDateValue());
+    page.applyRange();
+    tick();
+    const usage = request(DETAIL);
+    expect(usage.request.params.get('from')).toBe(todayDateValue());
+    expect(usage.request.params.get('to')).toBe(todayDateValue());
+    usage.flush(student);
+    flushHistory();
+    await settle();
+
+    page.context.clearRange();
+    tick();
+    expect(page.context.from()).toBe('');
+    expect(page.context.to()).toBe(todayDateValue());
+    await flushUnranged();
   });
   it('cancels late data from the previous student and resets history before querying the next', async () => {
     tick();

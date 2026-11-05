@@ -16,6 +16,8 @@ export const environment = {
   chestCoinPrizesEnabled: false,
   // Variant pools of a practical challenge. Off until the pool is validated visually (see environment.ts).
   variantsEnabled: false,
+  // Whole course created from one JSON document (course-import). Off in production until released.
+  courseJsonImportEnabled: false,
   // Open comments of a survey on the KPI dashboard. Off until T02 sends them in an order that does not
   // tell when each one was written (tpi-course#287): the browser would receive newest first.
   surveyCommentsEnabled: false,

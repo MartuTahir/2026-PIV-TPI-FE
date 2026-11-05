@@ -126,7 +126,7 @@ describe('AttemptLifeComponent', () => {
     expect(text()).toContain('Perdiste 1 vida');
   });
 
-  it('says no life was lost once the retries ran out without a deduction for the attempt', async () => {
+  it('does not infer the life outcome when a recent attempt has no confirmed deduction', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     fixture.componentRef.setInput('startedAt', '2026-09-01T10:00:00Z');
     render(true);
@@ -139,7 +139,7 @@ describe('AttemptLifeComponent', () => {
       await livesAnswer([deduction('another-attempt')]);
     }
 
-    expect(text()).toContain('No perdiste vidas');
+    expect(text()).toContain('No pudimos revisar si el intento te costó una vida');
     vi.advanceTimersByTime(60_000);
     http.expectNone(req => req.url === LIVES_URL);
   });

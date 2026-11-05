@@ -375,6 +375,25 @@ export class ChatChannelStateService {
       );
       return [...historical, ...extras];
     });
+
+    this.restoreReportMarks(items);
+  }
+
+  /**
+   * Re-marks the lines the viewer reported before a reload. The server keeps the report, so a
+   * reported line that stands again (the moderation cleared it) gets its reviewed mark and, like
+   * one still in review or taken down, cannot be reported twice.
+   */
+  private restoreReportMarks(items: readonly ChannelMessage[]): void {
+    const reported = items.filter(item => item.reported === true);
+    if (reported.length === 0) {
+      return;
+    }
+    this.reportedMessageIds.update(set => new Set([...set, ...reported.map(item => item.id)]));
+    const cleared = reported.filter(item => !item.moderation).map(item => item.id);
+    if (cleared.length > 0) {
+      this.clearedReportIds.update(set => new Set([...set, ...cleared]));
+    }
   }
 
   /**
@@ -681,19 +700,42 @@ export class ChatChannelStateService {
 
     this.messages.update(list =>
       list.map(msg => {
-        if (msg.id === event.messageId || msg.clientMessageId === event.messageId) {
+        if (msg.id !== event.messageId && msg.clientMessageId !== event.messageId) {
+          return msg;
+        }
+        if (event.moderationStatus === 'PENDING') {
+          // A report put the line in review for the whole room: it stays, with the review copy.
           return {
             ...msg,
-            status: 'BLOCKED',
-            moderationStatus: 'BLOCKED',
-            displayMessage: event.displayMessage,
-            conductBlock: true,
-            blockedAt: event.timestamp,
+            status: 'DELIVERED',
+            moderationStatus: 'PENDING_REVIEW',
+            text: event.displayMessage,
           };
         }
-        return msg;
+        if (event.moderationStatus === 'ALLOWED') {
+          // The verdict cleared the line: its original text comes back.
+          return {
+            ...msg,
+            status: 'DELIVERED',
+            moderationStatus: 'ALLOWED',
+            text: event.displayMessage,
+            conductBlock: false,
+            displayMessage: undefined,
+          };
+        }
+        return {
+          ...msg,
+          status: 'BLOCKED',
+          moderationStatus: 'BLOCKED',
+          displayMessage: event.displayMessage,
+          conductBlock: true,
+          blockedAt: event.timestamp,
+        };
       }),
     );
+    if (event.moderationStatus === 'ALLOWED' && this.reportedMessageIds().has(event.messageId)) {
+      this.markReportCleared(event.messageId);
+    }
     return true;
   }
 
@@ -1100,13 +1142,21 @@ export class ChatChannelStateService {
         : item.kind === 'AUDIO' && item.audio
           ? 'AUDIO'
           : null;
+    // The server already swapped the text for the in-review or removal copy of a moderated line.
+    const taken = item.moderation === 'BLOCKED';
+    const reviewing = item.moderation === 'PENDING';
     return {
       id: item.id,
       clientMessageId: item.id,
       channelId,
       authorId: item.authorId,
       text: item.content,
-      status: 'DELIVERED',
+      status: taken ? 'BLOCKED' : 'DELIVERED',
+      ...(taken
+        ? { moderationStatus: 'BLOCKED' as const, conductBlock: true, displayMessage: item.content }
+        : reviewing
+          ? { moderationStatus: 'PENDING_REVIEW' as const }
+          : {}),
       from: item.authorId === viewerId ? 'me' : 'them',
       createdAt: item.createdAt,
       ...(item.mentions?.length ? { mentions: item.mentions } : {}),

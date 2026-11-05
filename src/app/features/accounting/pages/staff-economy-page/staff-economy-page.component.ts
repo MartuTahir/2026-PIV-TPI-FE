@@ -45,6 +45,7 @@ import {
   ECONOMY_PERIODS,
   MAX_STUDENT_IDS,
   MOVEMENT_FILTER_NAMES,
+  argentinaDay,
   economyWindow,
   matchingStudentIds,
   matchingStudents,
@@ -73,6 +74,12 @@ type MovementsPage = BackendHistoryPage<BackendStaffMovement>;
 const PAGE_SIZE = 10;
 /** Wait after the last keystroke: the search asks the server, and typing a year emits partial dates. */
 const DEBOUNCE_MS = 300;
+
+/**
+ * Last day of the whole course: today in Argentina, the clock of the screen. The "to" field shows
+ * it instead of starting empty, and the window still takes every movement up to now.
+ */
+const courseLastDay = (): string => argentinaDay(new Date());
 
 /**
  * Economy of a course for its teaching staff, read only: every movement of coins, lives and items
@@ -122,7 +129,7 @@ export class StaffEconomyPageComponent {
 
   protected readonly period = signal<EconomyPeriod>('course');
   protected readonly fromDay = signal('');
-  protected readonly toDay = signal('');
+  protected readonly toDay = signal(courseLastDay());
   protected readonly search = signal('');
   protected readonly filter = signal<MovementFilter>('all');
 
@@ -156,12 +163,13 @@ export class StaffEconomyPageComponent {
     this.window() ? '' : this.i18n.t('accounting.movements.range.invalid'),
   );
 
+  /** The days of the whole course (no "from", "to" on today) are the start, not a filter. */
   protected readonly isFiltered = computed(
     () =>
       this.filter() !== 'all' ||
       this.search().trim() !== '' ||
       this.fromDay() !== '' ||
-      this.toDay() !== '',
+      this.toDay() !== courseLastDay(),
   );
 
   // --- Roster ---
@@ -372,7 +380,8 @@ export class StaffEconomyPageComponent {
     if (period === 'custom') return;
     const { from, to } = periodDays(period);
     this.fromDay.set(from);
-    this.toDay.set(to);
+    // The whole course has no "to" of its own: the field shows today, which covers it all.
+    this.toDay.set(period === 'course' ? courseLastDay() : to);
   }
 
   /** Typing a day leaves the preset behind. */
