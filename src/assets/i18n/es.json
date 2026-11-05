@@ -16192,14 +16192,14 @@
       "label": "Secciones de Economía",
       "home": "Inicio",
       "breadcrumb": "Ruta de Economía",
-      "wallet": "Inventario",
+      "wallet": "Recursos",
       "inventory": "Equipamiento"
     },
     "page": {
       "title": "Economía",
       "walletSubtitle": "Tus vidas, monedas, XP e ítems en cada curso, con el detalle de cada movimiento.",
       "inventorySubtitle": "Tus ítems de cada curso: los disponibles y los equipados para usar en los desafíos.",
-      "wallet": "Inventario",
+      "wallet": "Recursos",
       "inventory": "Equipamiento",
       "loadingCourses": "Cargando tus cursos...",
       "courseWithDates": "{{ name }} · {{ from }} – {{ to }}",
@@ -16208,7 +16208,7 @@
       "noCoursesDescription": "Cuando te matricules en un curso vas a ver acá su economía.",
       "movements": "Movimientos",
       "auctions": "Subastas",
-      "backToWallet": "Volver al inventario",
+      "backToWallet": "Volver a recursos",
       "backToChallenge": "Volver al desafío"
     },
     "recent": {
@@ -16593,12 +16593,12 @@
         "course": "Toda la cursada",
         "custom": "Personalizado"
       },
-        "chest": "Cofres",
       "reload": "Actualizar",
       "filtersLabel": "Filtros de los movimientos",
       "searchPlaceholder": "Buscar alumno por nombre…",
       "filterLabel": "Tipo",
       "filter": {
+        "chest": "Cofres",
         "all": "Todos los tipos",
         "coins": "Monedas (todas)",
         "challenge": "Desafíos",
@@ -16609,12 +16609,12 @@
         "items": "Ítems",
         "reversal": "Reversiones"
       },
-      "truncated": "Se muestran solo los {{ count }} movimientos más recientes del período. Elegí un período más corto para ver el resto.",
       "rosterFailed": "No pudimos cargar el padrón: los nombres de los alumnos y la búsqueda no están disponibles.",
       "searchCut": "Hay más de 100 alumnos que coinciden: afiná la búsqueda para verlos a todos.",
       "loadErrorTitle": "No pudimos cargar los movimientos",
       "unknownStudent": "Alumno",
       "purchaseTitle": "{{ item }} ×{{ units }}",
+      "truncated": "Se muestran solo los {{ count }} movimientos más recientes del período. Elegí un período más corto para ver el resto.",
       "revertedMark": "revertido",
       "tableCaption": "Movimientos del curso",
       "col": {

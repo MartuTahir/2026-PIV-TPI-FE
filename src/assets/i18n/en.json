@@ -16192,14 +16192,14 @@
       "label": "Economy sections",
       "home": "Home",
       "breadcrumb": "Economy breadcrumb",
-      "wallet": "Inventory",
+      "wallet": "Resources",
       "inventory": "Equipment"
     },
     "page": {
       "title": "Economy",
       "walletSubtitle": "Your lives, coins, XP and items in each course, with the detail of every movement.",
       "inventorySubtitle": "Your items in each course: available and equipped to use in challenges.",
-      "wallet": "Inventory",
+      "wallet": "Resources",
       "inventory": "Equipment",
       "loadingCourses": "Loading your courses...",
       "courseWithDates": "{{ name }} · {{ from }} – {{ to }}",
@@ -16208,7 +16208,7 @@
       "noCoursesDescription": "Once you enroll in a course, its economy shows up here.",
       "movements": "Movements",
       "auctions": "Auctions",
-      "backToWallet": "Back to the inventory",
+      "backToWallet": "Back to resources",
       "backToChallenge": "Back to the challenge"
     },
     "recent": {
@@ -16593,12 +16593,12 @@
         "course": "Whole course",
         "custom": "Custom"
       },
-        "chest": "Chests",
       "reload": "Refresh",
       "filtersLabel": "Movement filters",
       "searchPlaceholder": "Search student by name…",
       "filterLabel": "Type",
       "filter": {
+        "chest": "Chests",
         "all": "All types",
         "coins": "Coins (all)",
         "challenge": "Challenges",
@@ -16609,12 +16609,12 @@
         "items": "Items",
         "reversal": "Reversals"
       },
-      "truncated": "Only the {{ count }} most recent movements of the period are shown. Pick a shorter period to see the rest.",
       "rosterFailed": "We could not load the roster: student names and the search are not available.",
       "searchCut": "More than 100 students match: narrow the search to see them all.",
       "loadErrorTitle": "We could not load the movements",
       "unknownStudent": "Student",
       "purchaseTitle": "{{ item }} ×{{ units }}",
+      "truncated": "Only the {{ count }} most recent movements of the period are shown. Pick a shorter period to see the rest.",
       "revertedMark": "reversed",
       "tableCaption": "Course movements",
       "col": {
