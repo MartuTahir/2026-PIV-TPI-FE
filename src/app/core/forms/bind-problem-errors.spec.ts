@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { FormControl, FormGroup, Validators } from '@angular/forms';
+import { FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
 import { describe, expect, it } from 'vitest';
 import { ApiError, ProblemDetails } from '../models/problem-details.model';
 import {
@@ -8,6 +8,7 @@ import {
   extractProblemFieldErrors,
   getServerError,
   hasServerError,
+  normalizeFieldPath,
   SERVER_ERROR_CODES_KEY,
   SERVER_ERROR_KEY,
 } from './bind-problem-errors';
@@ -238,6 +239,73 @@ describe('bindProblemErrors', () => {
     expect(form.get('email')?.errors).toBeNull();
     expect(form.get('role')?.hasError('ROLE_ERROR')).toBe(true);
   });
+
+  it('resolves Spring-style bracket index paths and snake_case nested controls', () => {
+    const form = new FormGroup({
+      items: new FormArray([
+        new FormGroup({
+          firstName: new FormControl(''),
+        }),
+      ]),
+    });
+
+    const bound = bindProblemErrors(form, {
+      errors: [{ field: 'items[0].first_name', code: 'TOO_SHORT' }],
+    });
+
+    expect(bound).toBe(true);
+    const itemControl = form.get('items.0.firstName')!;
+    expect(itemControl.hasError('TOO_SHORT')).toBe(true);
+    expect(itemControl.touched).toBe(true);
+  });
+
+  it('resolves direct array indexed controls with bracket notation', () => {
+    const form = new FormGroup({
+      tags: new FormArray([new FormControl('tag1'), new FormControl('tag2')]),
+    });
+
+    const bound = bindProblemErrors(form, {
+      errors: [{ field: 'tags[1]', code: 'TAG_INVALID' }],
+    });
+
+    expect(bound).toBe(true);
+    const tagControl = form.get('tags.1')!;
+    expect(tagControl.hasError('TAG_INVALID')).toBe(true);
+  });
+
+  it('clears server errors inside FormArray controls when clearPrevious is true', () => {
+    const form = new FormGroup({
+      items: new FormArray([new FormControl('first'), new FormControl('second')]),
+    });
+
+    bindProblemErrors(form, {
+      errors: [{ field: 'items.0', code: 'TOO_LONG' }],
+    });
+    expect(hasServerError(form.get('items.0')!)).toBe(true);
+
+    bindProblemErrors(form, {
+      errors: [{ field: 'items.1', code: 'TOO_SHORT' }],
+    });
+
+    expect(hasServerError(form.get('items.0')!)).toBe(false);
+    expect(form.get('items.0')?.errors).toBeNull();
+    expect(hasServerError(form.get('items.1')!)).toBe(true);
+  });
+});
+
+describe('normalizeFieldPath', () => {
+  it('normalizes bracket index notation to dot notation', () => {
+    expect(normalizeFieldPath('items[0].name')).toBe('items.0.name');
+    expect(normalizeFieldPath('matrix[1][2]')).toBe('matrix.1.2');
+    expect(normalizeFieldPath('items[10]')).toBe('items.10');
+    expect(normalizeFieldPath('[0].name')).toBe('0.name');
+  });
+
+  it('keeps dot-delimited and flat field paths untouched', () => {
+    expect(normalizeFieldPath('items.0.name')).toBe('items.0.name');
+    expect(normalizeFieldPath('user_name')).toBe('user_name');
+    expect(normalizeFieldPath('profile.bio')).toBe('profile.bio');
+  });
 });
 
 describe('clearServerErrors', () => {
@@ -283,6 +351,34 @@ describe('clearServerErrors', () => {
     expect(hasServerError(form.get('second')!)).toBe(false);
     expect(form.get('first')?.errors).toBeNull();
     expect(form.get('second')?.errors).toBeNull();
+  });
+
+  it('clears server errors recursively in a FormArray and nested controls', () => {
+    const form = new FormGroup({
+      items: new FormArray([
+        new FormControl(''),
+        new FormGroup({
+          nested: new FormControl(''),
+        }),
+      ]),
+    });
+
+    bindProblemErrors(form, {
+      errors: [
+        { field: 'items.0', code: 'TOO_LONG' },
+        { field: 'items.1.nested', code: 'INVALID_NESTED' },
+      ],
+    });
+
+    expect(hasServerError(form.get('items.0')!)).toBe(true);
+    expect(hasServerError(form.get('items.1.nested')!)).toBe(true);
+
+    clearServerErrors(form);
+
+    expect(hasServerError(form.get('items.0')!)).toBe(false);
+    expect(hasServerError(form.get('items.1.nested')!)).toBe(false);
+    expect(form.get('items.0')?.errors).toBeNull();
+    expect(form.get('items.1.nested')?.errors).toBeNull();
   });
 
   it('does nothing when control has no errors or no server error', () => {

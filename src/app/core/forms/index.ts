@@ -8,6 +8,7 @@ export {
   extractProblemFieldErrors,
   getServerError,
   hasServerError,
+  normalizeFieldPath,
   SERVER_ERROR_CODES_KEY,
   SERVER_ERROR_KEY,
 } from './bind-problem-errors';

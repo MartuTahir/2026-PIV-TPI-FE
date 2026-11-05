@@ -1,7 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { AbstractControl, FormGroup } from '@angular/forms';
+import { AbstractControl, FormArray, FormGroup } from '@angular/forms';
 import { ApiError, ProblemFieldError } from '../models/problem-details.model';
 import { snakeToCamel } from '../utils/case-converter.util';
+
+/**
+ * Utility tailored for Angular Reactive Forms (`FormGroup`, `FormControl`, `FormArray`, `AbstractControl`)
+ * across existing screens.
+ *
+ * NOTE: For newly authored forms or migrated features, use Signal Forms (`form()` + `[formField]`)
+ * in accordance with `docs/audits/ui-standardization/08-forms.md`, which manages server validation
+ * bindings natively via `submit()`.
+ */
 
 /** Options customizing how backend problem errors are bound to the form controls. */
 export interface BindProblemErrorsOptions {
@@ -106,13 +115,17 @@ export function extractProblemFieldErrors(error: unknown): readonly ProblemField
 
 /**
  * Clears any server validation errors previously attached by `bindProblemErrors` from an
- * `AbstractControl` and all its child controls (if a `FormGroup`).
+ * `AbstractControl` and all its child controls (if a `FormGroup` or `FormArray`).
  *
  * Retains any client-side validation errors (e.g. `required`, `email`, `minlength`).
  */
 export function clearServerErrors(control: AbstractControl): void {
   if (control instanceof FormGroup) {
     for (const child of Object.values(control.controls)) {
+      clearServerErrors(child);
+    }
+  } else if (control instanceof FormArray) {
+    for (const child of control.controls) {
       clearServerErrors(child);
     }
   }
@@ -145,11 +158,21 @@ export function clearServerErrors(control: AbstractControl): void {
 }
 
 /**
+ * Normalizes indexed paths (e.g. Spring-style `items[0].name` or `matrix[0][1]`) to dot-separated
+ * paths expected by Angular's `AbstractControl.get()` (e.g. `items.0.name` or `matrix.0.1`).
+ */
+export function normalizeFieldPath(field: string): string {
+  return field.replace(/\[(\d+)\]/g, '.$1').replace(/^\./, '');
+}
+
+/**
  * Resolves the matching control in a `FormGroup` or `AbstractControl` given a backend field name.
  * Checks in order:
- * 1. An explicit mapping in `fieldMap`.
+ * 1. An explicit mapping in `fieldMap` (exact or normalized).
  * 2. The exact field name as received (e.g. `email` or `user_name`).
- * 3. The camelCase transformed name (e.g. `userName` for `user_name`).
+ * 3. The normalized dot-path for bracket notation (e.g. `items.0.name` for `items[0].name`).
+ * 4. The camelCase transformed name (e.g. `userName` for `user_name`).
+ * 5. The camelCase transformed normalized path (e.g. `items.0.userName` for `items[0].user_name`).
  */
 function resolveControl(
   form: AbstractControl,
@@ -161,13 +184,30 @@ function resolveControl(
     if (mapped) return mapped;
   }
 
+  const normalized = normalizeFieldPath(field);
+  if (fieldMap && normalized !== field && normalized in fieldMap) {
+    const mapped = form.get(fieldMap[normalized]);
+    if (mapped) return mapped;
+  }
+
   const exact = form.get(field);
   if (exact) return exact;
+
+  if (normalized !== field) {
+    const normalizedControl = form.get(normalized);
+    if (normalizedControl) return normalizedControl;
+  }
 
   const camel = snakeToCamel(field);
   if (camel !== field) {
     const camelControl = form.get(camel);
     if (camelControl) return camelControl;
+  }
+
+  const camelNormalized = snakeToCamel(normalized);
+  if (camelNormalized !== normalized && camelNormalized !== camel) {
+    const camelNormControl = form.get(camelNormalized);
+    if (camelNormControl) return camelNormControl;
   }
 
   return null;
