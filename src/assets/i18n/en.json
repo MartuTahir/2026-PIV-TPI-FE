@@ -17648,12 +17648,9 @@
       "alreadyArchived": "The course is already archived.",
       "noPermission": "Only a Manager or a professor with edit permission can archive.",
       "onlyActive": "Only an active course can be archived.",
-      "closeConfirmation": "Close confirmation",
       "earlyTitle": "The course hasn't ended yet",
       "earlyAck": "I understand the course hasn't ended yet and I want to archive it anyway",
       "readOnlyAfter": "The course will become read-only.",
-      "confirmAria": "Confirm archive",
-      "archivingAria": "Archiving course",
       "archiving": "Archiving...",
       "confirm": "Confirm archive",
       "questionNamed": "Are you sure you want to archive «{{ name }}»?",
@@ -18277,7 +18274,6 @@
       "activateModalTitle": "Activate course",
       "activateModalSubtitle": "This enables the course and generates its invitation code.",
       "activateQuestion": "Do you confirm you want to activate",
-      "activatingAria": "Activating course",
       "activating": "Activating...",
       "confirmActivation": "Confirm activation",
       "deleteModalTitle": "Remove course",
@@ -18713,8 +18709,7 @@
       "affectsStart": "It affects",
       "affectsEnd": "active activity(ies).",
       "studentsLoseAccess": "Students will no longer see the section.",
-      "dataKept": "Activities, progress and history are kept.",
-      "confirmAria": "Confirm removal of section {{ title }}"
+      "dataKept": "Activities, progress and history are kept."
     },
     "reorder": {
       "listAria": "Sections to reorder",
@@ -19070,7 +19065,6 @@
       },
       "exporting": "Exporting...",
       "export": "Export",
-      "sortAria": "Open sorting options",
       "sortBy": "Sort by",
       "filterAria": "Open filtering options",
       "filter": "Filter",

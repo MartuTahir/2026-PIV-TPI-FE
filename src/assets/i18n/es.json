@@ -17648,12 +17648,9 @@
       "alreadyArchived": "El curso ya está archivado.",
       "noPermission": "Solo un Gestor o un profesor con permiso de edición puede archivar.",
       "onlyActive": "Solo se puede archivar un curso activo.",
-      "closeConfirmation": "Cerrar confirmación",
       "earlyTitle": "La cursada todavía no terminó",
       "earlyAck": "Entiendo que la cursada todavía no terminó y quiero archivarla igual",
       "readOnlyAfter": "El curso quedará en solo lectura.",
-      "confirmAria": "Confirmar archivado",
-      "archivingAria": "Archivando curso",
       "archiving": "Archivando...",
       "confirm": "Confirmar archivado",
       "questionNamed": "¿Confirmás que querés archivar «{{ name }}»?",
@@ -18277,7 +18274,6 @@
       "activateModalTitle": "Activar curso",
       "activateModalSubtitle": "Esta acción habilitará el curso y generará su código de invitación.",
       "activateQuestion": "¿Confirmás que querés activar",
-      "activatingAria": "Activando curso",
       "activating": "Activando...",
       "confirmActivation": "Confirmar activación",
       "deleteModalTitle": "Dar de baja curso",
@@ -18713,8 +18709,7 @@
       "affectsStart": "Afecta a",
       "affectsEnd": "actividad(es) activa(s).",
       "studentsLoseAccess": "Los estudiantes dejarán de ver la sección.",
-      "dataKept": "Se conservan las actividades, el progreso y el historial.",
-      "confirmAria": "Confirmar baja de la sección {{ title }}"
+      "dataKept": "Se conservan las actividades, el progreso y el historial."
     },
     "reorder": {
       "listAria": "Secciones para reordenar",
@@ -19070,7 +19065,6 @@
       },
       "exporting": "Exportando...",
       "export": "Exportar",
-      "sortAria": "Abrir opciones de ordenamiento",
       "sortBy": "Ordenar por",
       "filterAria": "Abrir opciones de filtrado",
       "filter": "Filtrar",
