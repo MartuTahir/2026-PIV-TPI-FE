@@ -45,6 +45,18 @@ export const FLAP_NAME = 'stash-flap';
 /** Name of the point of a model where a stored item drops in, e.g. the top of the backpack. */
 export const MOUTH_NAME = 'stash-mouth';
 
+/**
+ * Name of the part of a model that shows a short text, e.g. the plate on the backpack pocket.
+ * Its `userData` holds a {@link PlateWriter} under {@link PLATE_WRITER}.
+ */
+export const PLATE_NAME = 'text-plate';
+
+/** Key of the {@link PlateWriter} in the `userData` of the plate. */
+export const PLATE_WRITER = 'writeText';
+
+/** Draws a new text on a plate in place, with no new model: an animation running goes on. */
+export type PlateWriter = (text: string) => void;
+
 /** Whether an item goes into the model or comes out of it. */
 export type StashDirection = 'in' | 'out';
 
@@ -98,6 +110,8 @@ export class ItemStage {
   private flap: THREE.Object3D | null = null;
   /** Where the stored item drops in, when the model has such a point. */
   private mouth: THREE.Object3D | null = null;
+  /** Text for the plate of the model, kept for the next model; `null` keeps the model's own. */
+  private plateText: string | null = null;
   /** Glowing gem that stands for the stored item while it drops in; the stage owns it. */
   private readonly drop: THREE.Mesh;
   /** When the running stash animation started, or `null` when none runs. */
@@ -178,6 +192,18 @@ export class ItemStage {
   }
 
   /**
+   * Writes a text on the plate of the model ({@link PLATE_NAME}), now and on every model shown
+   * later. A model with no plate ignores it.
+   * @param text the text, or `null` to leave the plate as the model draws it
+   */
+  setPlateText(text: string | null): void {
+    if (text === this.plateText) return;
+    this.plateText = text;
+    this.writePlate();
+    this.draw();
+  }
+
+  /**
    * Plays the model taking an item in (`'in'`): its flap opens, a glowing gem drops in through
    * the mouth and the model squashes as it lands; or giving one back (`'out'`): the model
    * squeezes, the gem shoots up out of the mouth and vanishes. Does nothing without motion,
@@ -247,6 +273,7 @@ export class ItemStage {
     this.model = object;
     this.flap = object.getObjectByName(FLAP_NAME) ?? null;
     this.mouth = object.getObjectByName(MOUTH_NAME) ?? null;
+    this.writePlate();
     fitModel(object);
     object.traverse(child => {
       if (child instanceof THREE.Mesh) {
@@ -258,6 +285,13 @@ export class ItemStage {
     this.addControls();
     this.play();
     this.draw();
+  }
+
+  /** Writes the kept text on the plate of the model shown, when both are there. */
+  private writePlate(): void {
+    if (this.plateText === null) return;
+    const write: unknown = this.model?.getObjectByName(PLATE_NAME)?.userData[PLATE_WRITER];
+    if (typeof write === 'function') (write as PlateWriter)(this.plateText);
   }
 
   private clearModel(): void {

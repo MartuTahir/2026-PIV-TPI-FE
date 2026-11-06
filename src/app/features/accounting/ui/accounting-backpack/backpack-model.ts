@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 import type { BackpackTone, CourseBackpack } from '../../data-access/accounting.models';
-import { FLAP_NAME, MOUTH_NAME } from '../item-viewer-3d/item-stage';
-import type { StageTheme } from '../item-viewer-3d/item-stage';
+import { FLAP_NAME, MOUTH_NAME, PLATE_NAME, PLATE_WRITER } from '../item-viewer-3d/item-stage';
+import type { PlateWriter, StageTheme } from '../item-viewer-3d/item-stage';
 
 /** UI Kit accent of each backpack tone a course may set. */
 const TONE_TOKENS: Record<BackpackTone, string> = {
@@ -26,8 +26,9 @@ const FLAP_HINGE = new THREE.Vector3(0, 1.3, -0.36);
 
 /**
  * Three.js model of a course backpack, built from geometries: a rounded body in the course
- * color, a flap with a gold clasp, a carry handle, side pockets and a front pocket with the
- * course emblem on a plate. Lit by the stage, so it has real volume and shadows. Every
+ * color, a flap with a gold clasp, a carry handle, side pockets and a front pocket with a
+ * plate. The plate shows the course emblem until the stage writes another text on it
+ * ({@link PLATE_NAME}), e.g. how many items are equipped. Lit by the stage, so it has real volume and shadows. Every
  * geometry, material and texture belongs to the returned group; the stage frees them.
  * @param backpack the course backpack: its tone and its emblem
  * @param theme reads the theme colors and fonts
@@ -121,15 +122,14 @@ export function buildBackpackModel(backpack: CourseBackpack, theme: StageTheme):
   );
   model.add(flap);
 
-  // Emblem plate on the front pocket.
+  // Plate on the front pocket, with a text the stage can rewrite in place.
+  const emblem = emblemPlate(backpack, pack, theme);
   const plate = new THREE.Mesh(
     new THREE.PlaneGeometry(0.64, 0.44),
-    new THREE.MeshStandardMaterial({
-      map: emblemTexture(backpack, pack, theme),
-      roughness: 0.5,
-      transparent: true,
-    }),
+    new THREE.MeshStandardMaterial({ map: emblem.texture, roughness: 0.5, transparent: true }),
   );
+  plate.name = PLATE_NAME;
+  plate.userData[PLATE_WRITER] = emblem.write;
   plate.position.set(0, 0.56, 0.475);
   model.add(plate);
 
@@ -192,21 +192,24 @@ function roundedRect(path: THREE.Path, width: number, height: number, radius: nu
 }
 
 /**
- * Plate of the front pocket: a light rounded plate with a darker frame and the course emblem
- * text, drawn on a canvas. An emblem that is only an icon leaves the plate blank: the kit icons
- * are components, not something a canvas can draw.
+ * Plate of the front pocket: a light rounded plate with a darker frame and a short text, drawn
+ * on a canvas. It starts with the course emblem text; an emblem that is only an icon leaves it
+ * blank, since the kit icons are components, not something a canvas can draw.
+ * @returns the texture and the function that draws another text on it in place
  */
-function emblemTexture(
+function emblemPlate(
   backpack: CourseBackpack,
   pack: THREE.Color,
   theme: StageTheme,
-): THREE.CanvasTexture {
+): { texture: THREE.CanvasTexture; write: PlateWriter } {
   const canvas = document.createElement('canvas');
   canvas.width = PLATE_WIDTH;
   canvas.height = PLATE_HEIGHT;
   const context = canvas.getContext('2d');
-  if (context) {
+  const paint = (text: string | undefined): void => {
+    if (!context) return;
     const frame = 14;
+    context.clearRect(0, 0, PLATE_WIDTH, PLATE_HEIGHT);
     context.fillStyle = `#${pack.clone().multiplyScalar(0.55).getHexString()}`;
     context.beginPath();
     context.roundRect(0, 0, PLATE_WIDTH, PLATE_HEIGHT, 28);
@@ -218,16 +221,21 @@ function emblemTexture(
     context.beginPath();
     context.roundRect(frame, frame, PLATE_WIDTH - frame * 2, PLATE_HEIGHT - frame * 2, 18);
     context.fill();
-    if (backpack.emblemText) {
+    if (text) {
       context.fillStyle = `#${pack.clone().multiplyScalar(0.6).getHexString()}`;
       context.font = `700 96px ${theme.font('--font-display')}`;
       context.textAlign = 'center';
       context.textBaseline = 'middle';
-      context.fillText(backpack.emblemText, PLATE_WIDTH / 2, PLATE_HEIGHT / 2 + 4);
+      context.fillText(text, PLATE_WIDTH / 2, PLATE_HEIGHT / 2 + 4);
     }
-  }
+  };
+  paint(backpack.emblemText);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
-  return texture;
+  const write: PlateWriter = text => {
+    paint(text);
+    texture.needsUpdate = true;
+  };
+  return { texture, write };
 }
