@@ -280,7 +280,12 @@ const STUDENT_REVALIDATION_MS = 45_000;
         <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once.
              Quiet: this page renders the missing roadmap and the failure itself (sheet row 42). -->
         @if (canWrite() && cohortId(); as id) {
-          <app-roadmap-course-status [courseCohortId]="id" [roadmapId]="roadmapId()" />
+          <app-roadmap-course-status
+            [courseCohortId]="id"
+            [roadmapId]="roadmapId()"
+            [renameAvailable]="!isNonPrimaryRoadmap()"
+            (renameSection)="renameShortTitleSection($event)"
+          />
         }
 
         <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
@@ -423,7 +428,7 @@ const STUDENT_REVALIDATION_MS = 45_000;
       <app-section-editor-drawer
         [section]="section"
         [subsections]="descendantsOf(section.id)"
-        (saved)="sectionsResource.reload()"
+        (saved)="onSectionSettingsSaved()"
         (closed)="drawerSection.set(null)"
       />
     }
@@ -1886,6 +1891,34 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
 
   openSectionSettings(section: SectionResponse): void {
     this.drawerSection.set(section);
+  }
+
+  /**
+   * «Renombrar» of a section the sync refused for its short title: it opens that section's
+   * settings, where the title is edited. A section no longer on screen means the list is stale,
+   * so it is read again instead of opening nothing.
+   */
+  renameShortTitleSection(courseSectionId: string): void {
+    if (!this.canWrite()) return;
+    const section = this.allSections().find(candidate => candidate.id === courseSectionId);
+    if (!section) {
+      this.sectionsResource.reload();
+      return;
+    }
+    this.openSectionSettings(section);
+  }
+
+  /**
+   * After the settings of a section are saved the list is read again. While the sync is in error
+   * (a title too short, for one) the save may have fixed it, so the units are synced again too:
+   * the error goes away by itself once every title is long enough.
+   */
+  onSectionSettingsSaved(): void {
+    if (this.roadmapStore.sectionSync().status === 'error') {
+      this.reloadSections();
+      return;
+    }
+    this.sectionsResource.reload();
   }
 
   openSectionDetail(section: SectionResponse): void {
