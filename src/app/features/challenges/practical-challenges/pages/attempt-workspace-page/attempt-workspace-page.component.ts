@@ -77,13 +77,15 @@ const DRAFT_DEBOUNCE_MS = 500;
 /**
  * Delay between evaluation-result polls while the runner has not answered yet.
  */
-const RESULT_POLL_INTERVAL_MS = 3000;
+const RESULT_POLL_DELAYS_MS = [3000, 3000, 5000, 5000, 5000, 10000] as const;
 
 /**
  * Maximum number of evaluation-result polls before the workspace gives up and
- * reports the result as unavailable, instead of retrying forever.
+ * reports the result as unavailable, instead of retrying forever. With the
+ * backoff above, the budget covers about fifteen minutes: a practical
+ * correction can take three minutes or more.
  */
-const RESULT_POLL_MAX_ATTEMPTS = 40;
+const RESULT_POLL_MAX_ATTEMPTS = 90;
 
 /**
  * Container page for HU04: opening a valid practical attempt.
@@ -879,18 +881,27 @@ export class AttemptWorkspacePageComponent {
       if (this.evaluationState() !== 'evaluating') {
         return;
       }
-      const timer = setInterval(() => {
-        if (this.evaluationState() !== 'evaluating') {
-          return;
-        }
-        this.resultPollAttempts += 1;
-        if (this.resultPollAttempts >= RESULT_POLL_MAX_ATTEMPTS) {
-          this.evaluationExhausted.set(true);
-          return;
-        }
-        this.service.reloadResult();
-      }, RESULT_POLL_INTERVAL_MS);
-      onCleanup(() => clearInterval(timer));
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const poll = (): void => {
+        const delay =
+          RESULT_POLL_DELAYS_MS[
+            Math.min(this.resultPollAttempts, RESULT_POLL_DELAYS_MS.length - 1)
+          ];
+        timer = setTimeout(() => {
+          if (this.evaluationState() !== 'evaluating') {
+            return;
+          }
+          this.resultPollAttempts += 1;
+          if (this.resultPollAttempts >= RESULT_POLL_MAX_ATTEMPTS) {
+            this.evaluationExhausted.set(true);
+            return;
+          }
+          this.service.reloadResult();
+          poll();
+        }, delay);
+      };
+      poll();
+      onCleanup(() => clearTimeout(timer));
     });
 
     // A passed practical challenge completes its roadmap node in the backend: tell the roadmap to

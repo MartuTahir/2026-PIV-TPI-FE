@@ -1000,7 +1000,7 @@ describe('AttemptWorkspacePageComponent', () => {
         makeSubmitted(files);
         fixture.detectChanges();
 
-        vi.advanceTimersByTime(3000 * 40);
+        vi.advanceTimersByTime(15 * 60 * 1000);
         fixture.detectChanges();
 
         expect(nativeText()).toContain('No pudimos obtener el resultado');
