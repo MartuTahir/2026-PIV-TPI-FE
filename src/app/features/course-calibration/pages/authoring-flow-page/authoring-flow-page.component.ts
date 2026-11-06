@@ -312,6 +312,7 @@ export class AuthoringFlowPageComponent {
       done(null);
       return;
     }
+    // error-toast-exempt: the base cases are a convenience; without them the levels are kept and the screen says the cases start blank.
     this.goldenSetsApi
       .detail(courseId, golden.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -345,6 +346,7 @@ export class AuthoringFlowPageComponent {
 
   /** Reads the offer and asks the teacher only when it is pending; a failed read asks nothing. */
   private loadOffer(courseId: string): void {
+    // error-toast-exempt: a background read; if it fails nothing is proposed and the flow starts as usual.
     this.offers.offer(courseId).subscribe({
       next: offer => {
         this.offer.set(offer);
