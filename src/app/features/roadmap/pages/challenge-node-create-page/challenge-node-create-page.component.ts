@@ -1442,7 +1442,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       });
     });
     // The pool of existing challenges is read only by screens that ask for it.
-    untracked(() => this.pool.enable());
+    untracked(() => this.pool.enable(true));
     effect(() => {
       if (this.source() === 'new' && this.form.type() === 'PRACTICAL') this.teaching.load();
     });
@@ -1748,7 +1748,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   setSource(value: string): void {
-    if (this.identityLocked()) return;
+    if (
+      this.identityLocked() ||
+      (value !== 'existing' && !this.permissions.can('authorChallenges'))
+    )
+      return;
     const source: ChallengeSource = value === 'existing' ? 'existing' : 'new';
     this.source.set(source);
     // A challenge that will be published cannot leave its content for later.
