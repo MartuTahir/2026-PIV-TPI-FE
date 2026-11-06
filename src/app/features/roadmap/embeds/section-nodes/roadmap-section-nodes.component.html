@@ -283,36 +283,6 @@
     />
   }
 
-  @if (wizardSectionId(); as sectionId) {
-    <app-node-creation-wizard
-      [sections]="store.sections()"
-      [initialSectionId]="sectionId"
-      [connections]="store.connections()"
-      [initialDraft]="wizardDraft()"
-      [canCreateChallenge]="canAuthorChallenges()"
-      [challengeAuthoring]="challengeAuthoring()"
-      (createChallenge)="onWizardCreateChallenge($event)"
-      [challengePool]="challengePoolStore.catalog()"
-      [difficultyOptionsInput]="courseParameters.difficultyOptions()"
-      [maxRetries]="courseParameters.maxRetries()"
-      [defaultExamTimeLimitMinutes]="courseParameters.examTimeLimitMinutes()"
-      [materialsOf]="materialsOf"
-      [aiEnabled]="aiEnabled()"
-      [courseCohortId]="store.courseCohortId() ?? ''"
-      [courseSectionId]="courseSectionId()"
-      [saving]="wizardSaving()"
-      [contentUploading]="contentUploading()"
-      [contentUploadError]="contentUploadError()"
-      [uploadedContent]="uploadedContent()"
-      (contentUploadRequested)="onWizardContentUpload($event)"
-      (cancelled)="closeWizard()"
-      (retryChallengePool)="challengePoolStore.reload()"
-      (retryMaterials)="store.loadMaterials()"
-      (completed)="onWizardSave($event)"
-      (sectionCompleted)="onWizardSectionSave($event)"
-    />
-  }
-
   @if (rulesNodeId(); as nodeId) {
     <app-rules-wizard
       kind="node"

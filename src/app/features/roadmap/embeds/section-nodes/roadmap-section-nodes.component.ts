@@ -18,18 +18,8 @@ import {
   ViewContainerRef,
 } from '@angular/core';
 import { DomPortalOutlet, TemplatePortal } from '@angular/cdk/portal';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
-import {
-  catchError,
-  filter,
-  finalize,
-  map,
-  of,
-  Subject,
-  switchMap,
-  take,
-  type Observable,
-} from 'rxjs';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { catchError, filter, map, of, Subject, switchMap, take, type Observable } from 'rxjs';
 import { Router } from '@angular/router';
 
 import {
@@ -54,12 +44,6 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { withFragment } from '../../../../core/utils/with-fragment';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
-import { contentErrorMessage } from '../../../courses/data-access/course-content-error';
-import type {
-  CourseContent,
-  SectionContentPublishRequest,
-} from '../../../courses/data-access/course-content.models';
-import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import {
   CatalogManageService,
   mapOffer,
@@ -74,11 +58,7 @@ import type { MotorChallengeDefaults } from '../../data-access/challenge-pool/ch
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import { CourseParametersStore } from '../../data-access/course-parameters/course-parameters.store';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
-import {
-  type NodeDraft,
-  type NodeWizardDraft,
-  NodeDraftStorage,
-} from '../../data-access/node-draft/node-draft.storage';
+import { type NodeDraft, NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import {
   ITEM_EFFECTS,
   type Activity,
@@ -142,11 +122,6 @@ import {
   type PrerequisiteChip,
   PrerequisiteChipsComponent,
 } from '../../ui/prerequisite-chips/prerequisite-chips.component';
-import {
-  NodeCreationWizardComponent,
-  type NodeWizardResult,
-  type SectionWizardResult,
-} from '../../ui/node-creation-wizard/node-creation-wizard.component';
 import {
   describeRule,
   type RulesChoice,
@@ -275,7 +250,6 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
   standalone: true,
   imports: [
     EntityEditorDialogComponent,
-    NodeCreationWizardComponent,
     TurnOffConfirmComponent,
     OverlayFocusDirective,
     PrerequisiteChipsComponent,
@@ -472,19 +446,11 @@ export class RoadmapSectionNodesComponent {
         )
       : NO_PREREQUISITE_OPTIONS;
   });
-  readonly wizardSectionId = signal<string | null>(null);
   /** A node is being created from the assistant: a second click must not create it again. */
-  readonly wizardSaving = signal(false);
-  readonly wizardDraft = signal<NodeWizardDraft | null>(null);
   /**
    * «Subir archivo» of the assistant: the file is published in the Courses section with the same
    * service the node editor's upload uses, and the assistant links the published content.
    */
-  readonly contentUploading = signal(false);
-  readonly contentUploadError = signal<string | null>(null);
-  readonly uploadedContent = signal<CourseContent | null>(null);
-  private readonly courseContent = inject(CourseContentService);
-  private readonly destroyRef = inject(DestroyRef);
   /** What the open dialog shows of its node, to notice a change made from another screen. */
   private editingNodeSnapshot: string | null = null;
   /** A reload asked by the tab becoming visible is waiting for the roadmap to land. */
@@ -515,11 +481,7 @@ export class RoadmapSectionNodesComponent {
   /** Whether the node dialog, the assistant, the rules or a removal confirmation are open. */
   readonly dialogOpen = computed(
     () =>
-      !!this.editing() ||
-      !!this.wizardSectionId() ||
-      !!this.rulesNodeId() ||
-      !!this.pendingRemoval() ||
-      this.unitRulesOpen(),
+      !!this.editing() || !!this.rulesNodeId() || !!this.pendingRemoval() || this.unitRulesOpen(),
   );
 
   private readonly dialogs = viewChild.required<TemplateRef<unknown>>('dialogs');
@@ -1611,6 +1573,8 @@ export class RoadmapSectionNodesComponent {
       {
         queryParams: {
           nodeUnitId: unitId,
+          roadmapId: this.store.roadmapId(),
+          group: this.store.selectedGroupId(),
           // Back to the section the teacher was in, not to the top of the course.
           returnUrl: withFragment(this.router.url, `section-${courseSectionId || unitId}`),
         },
@@ -1682,33 +1646,6 @@ export class RoadmapSectionNodesComponent {
         ruleMode: r.ruleMode,
       },
     };
-  }
-
-  /** Leaves the assistant for Motor without converting its draft into a saved node. */
-  onWizardCreateChallenge(wizard: NodeWizardDraft): void {
-    const anchor = this.wizardSectionId();
-    if (!anchor || this.wizardSaving()) return;
-    this.openChallengeAuthoring({
-      unitId: anchor,
-      courseSectionId: this.courseSectionId(),
-      intent: 'challenge',
-      knownIds: [],
-      savedAt: Date.now(),
-      wizard,
-      form: {
-        heading: 'roadmapNodes.newChallengeHeading',
-        title: wizard.name,
-        description: wizard.description,
-        url: '',
-        isMandatory: wizard.isMandatory,
-        nodeType: wizard.nodeType,
-        challengeId: wizard.challengeId,
-        difficulty: wizard.difficulty,
-        livesPolicy: wizard.livesPolicy,
-        usesAi: wizard.usesAi,
-        available: wizard.available,
-      },
-    });
   }
 
   private openChallengeAuthoring(
@@ -1886,13 +1823,12 @@ export class RoadmapSectionNodesComponent {
   private resumeDraft(unitId: string): void {
     // A refresh may recreate a section while the returned editor is still open.
     // Do not consume the only copy, or reset an already mounted form on a store update.
-    if (this.editing() || this.wizardSectionId()) return;
+    if (this.editing()) return;
     const waiting = this.drafts.peek(unitId);
     const draft = waiting?.intent === 'challenge' ? waiting : this.drafts.take(unitId);
     if (!draft) return;
     if (draft.wizard) {
-      this.wizardDraft.set(draft.wizard);
-      this.wizardSectionId.set(unitId);
+      this.drafts.clear();
       return;
     }
     if (draft.intent === 'resource') this.store.loadMaterials();
@@ -2152,22 +2088,6 @@ export class RoadmapSectionNodesComponent {
               : {}),
           });
         }
-        const wizard = this.wizardDraft();
-        if (wizard && this.wizardSectionId() === unitId) {
-          const wizardEdited = waiting ? edited : wizard.challengeId === challenge.id;
-          this.wizardDraft.set({
-            ...wizard,
-            nodeType: type,
-            challengeId: challenge.id,
-            challengeTitle: challenge.title ?? '',
-            name: wizardEdited ? wizard.name : challenge.title.trim().slice(0, 80),
-            difficulty: challenge.difficulty ?? wizard.difficulty,
-            available: challenge.status === 'PUBLISHED' ? wizard.available : false,
-            challengeCreatedNotice: true,
-          });
-          this.challengePoolStore.reload();
-          return;
-        }
         if (!this.editing()) this.newNode(unitId, type, 'roadmapNodes.newChallengeHeading');
         const current = this.editing();
         if (!current) return;
@@ -2203,81 +2123,6 @@ export class RoadmapSectionNodesComponent {
     this.editingNodeSnapshot = null;
     this.pendingNodeCheck.set(false);
     this.resetRetries();
-  }
-
-  /** Opens the node assistant with the unit preselected. */
-  openWizard(sectionId: string): void {
-    this.wizardDraft.set(null);
-    this.wizardSectionId.set(sectionId);
-  }
-
-  /** Closes the assistant without saving. */
-  closeWizard(): void {
-    const unitId = this.wizardSectionId();
-    if (!this.challengeAuthoring() && unitId && this.drafts.peek(unitId)?.intent === 'challenge') {
-      this.drafts.clear();
-    }
-    this.wizardDraft.set(null);
-    this.wizardSectionId.set(null);
-    this.wizardSaving.set(false);
-    this.contentUploadError.set(null);
-    this.uploadedContent.set(null);
-  }
-
-  /**
-   * Publishes the file the assistant asked to upload; once published, the assistant selects it as
-   * the node's material. A failure stays in the assistant, which keeps what was chosen.
-   */
-  onWizardContentUpload(request: SectionContentPublishRequest): void {
-    if (this.contentUploading()) return;
-    const courseCohortId = this.store.courseCohortId();
-    if (!courseCohortId) {
-      this.contentUploadError.set(this.i18n.t('courses.sectionSettings.errors.contentGeneric'));
-      return;
-    }
-    this.contentUploading.set(true);
-    this.contentUploadError.set(null);
-    this.courseContent
-      .publish(courseCohortId, request.draft, request.courseSectionId)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.contentUploading.set(false)),
-      )
-      .subscribe({
-        next: content => {
-          this.uploadedContent.set(content);
-          this.store.loadMaterials();
-        },
-        error: (error: unknown) =>
-          this.contentUploadError.set(contentErrorMessage(error, this.i18n)),
-      });
-  }
-
-  /** Saves the assistant node once, at the chosen position; a second click is ignored. */
-  onWizardSave(result: NodeWizardResult): void {
-    if (this.wizardSaving()) return;
-    this.wizardSaving.set(true);
-    this.store.addActivityAt(
-      result.sectionId,
-      result.node,
-      result.position,
-      () => this.closeWizard(),
-      () => this.wizardSaving.set(false),
-      result.rule,
-    );
-  }
-
-  /** Saves the unit (section) the assistant asked for, then its prerequisites; closes on success. */
-  onWizardSectionSave(result: SectionWizardResult): void {
-    this.store.addSection(result.section, result.position, created => {
-      if (result.ruleIds.length === 0) {
-        this.closeWizard();
-        return;
-      }
-      this.store.updateSectionRules(created.id, result.ruleMode, result.ruleIds, () =>
-        this.closeWizard(),
-      );
-    });
   }
 
   /** Opens the rules assistant with the node preselected. */
