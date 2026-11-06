@@ -5609,6 +5609,27 @@ describe('TemplateAuthoringV2PageComponent', () => {
         );
       });
 
+      it('explains a second HTTP service refused before the first composition, and how to repair it', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+        const { store } = initial({
+          status: 'REJECTED',
+          diagnostics: [{ code: 'STACK_MULTI_SERVICE_UNAVAILABLE', repairable: true }],
+        });
+        fixture.componentInstance.addComponent(intent);
+
+        expect(store.preview).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.draftFiles().map(file => file.path)).toEqual([
+          'Main.java',
+        ]);
+        expect(toast.show).toHaveBeenCalledWith(
+          'warning',
+          expect.any(String),
+          expect.stringContaining('Quitá el segundo servicio'),
+          8000,
+        );
+      });
+
       it('rebases on a stale baseline before the first composition and leaves the dialog open', () => {
         fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
         render([{ path: 'Main.java', content: 'class Main {}' }]);
@@ -5862,6 +5883,78 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.draftFiles().map(file => file.path)).toEqual(['Main.java']);
       expect(fixture.componentInstance.componentAddOpen()).toBe(true);
       expect(fixture.componentInstance.componentAddBusy()).toBe(false);
+    });
+
+    const rejection = (
+      code: string,
+      repairable: boolean,
+    ): { status: 'REJECTED'; diagnostics: unknown[] } => ({
+      status: 'REJECTED',
+      diagnostics: [{ code, field: 'stack_id', repairable }],
+    });
+
+    it('explains an unavailable stack and that it cannot be fixed from the dialog', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      preview(rejection('STACK_UNAVAILABLE', false));
+
+      fixture.componentInstance.addComponent(intent);
+
+      expect(toast.show).toHaveBeenCalledWith(
+        'error',
+        expect.any(String),
+        expect.stringContaining('No se puede corregir desde este diálogo'),
+        8000,
+      );
+    });
+
+    it('tells the author how to repair a second HTTP service, as a warning', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      preview(rejection('STACK_MULTI_SERVICE_UNAVAILABLE', true));
+
+      fixture.componentInstance.addComponent(intent);
+
+      expect(toast.show).toHaveBeenCalledWith(
+        'warning',
+        expect.any(String),
+        expect.stringContaining('Quitá el segundo servicio'),
+        8000,
+      );
+    });
+
+    it('keeps the generic text for an unavailable source it has no message for', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      preview(rejection('TEMPLATE_PIN_MISSING', false));
+
+      fixture.componentInstance.addComponent(intent);
+
+      expect(toast.show).toHaveBeenCalledWith(
+        'error',
+        expect.any(String),
+        expect.stringContaining('Probá con otra o volvé más tarde'),
+        8000,
+      );
+    });
+  });
+
+  describe('publish warnings', () => {
+    it('tells which selected component has no hidden test and does not score, without blocking the save', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      vi.spyOn(fixture.componentInstance.componentAdd, 'warnings').mockReturnValue([
+        { code: 'COMPONENT_NOT_SCORED', componentId: 'web' },
+      ]);
+      render([{ path: 'Main.java', content: 'class Main {}' }], { compositionVersion: 1 });
+
+      fixture.detectChanges();
+
+      const callout = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="composition-warnings-callout"]',
+      );
+      expect(callout?.textContent).toContain('web');
+      expect(callout?.textContent).toContain('no puntúa');
+      expect(fixture.componentInstance.saveBlocked()).toBe(false);
     });
   });
 
