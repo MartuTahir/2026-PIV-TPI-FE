@@ -863,6 +863,8 @@
     "fallbackTitle": "Desafío práctico",
     "back": "Volver a mis intentos",
     "retry": "Reintentar",
+    "previousAttempt": "Intento anterior",
+    "nextAttempt": "Intento siguiente",
     "refresh": "Actualizar resultado",
     "details": {
       "title": "Más detalles",
@@ -902,6 +904,14 @@
       "hidden": {
         "title": "Disponible cuando cierre el desafío",
         "body": "Este desafío muestra las notas y el detalle de la corrección una vez que cierra. Volvé a mirar después del cierre."
+      },
+      "lifePending": {
+        "title": "Confirmando el resultado de tus vidas",
+        "body": "La nota, las correcciones y el resumen se muestran juntos apenas se confirme si este intento descontó vidas."
+      },
+      "lifeUnconfirmed": {
+        "title": "Todavía no pudimos confirmar el resultado de tus vidas",
+        "body": "Para no mostrar información parcial, la devolución completa aparece cuando se confirme el estado de tus vidas. Reintentá en unos instantes."
       }
     },
     "metrics": {
@@ -931,6 +941,7 @@
         "loading": "Cargando",
         "none": "Sin calificar",
         "noCompile": "El código no compiló, así que no hay calidad técnica.",
+        "notScored": "Ninguno de los componentes seleccionados tiene tests ocultos, así que no hay calidad técnica.",
         "error": "Un problema del entorno impidió calcularla.",
         "pending": "La corrección técnica todavía no terminó."
       },
@@ -956,6 +967,8 @@
       "pendingBody": "Todavía no hay calidad técnica ni desglose por dimensión. Si el corrector ya detectó observaciones, aparecen abajo.",
       "noCompile": "El código no compiló",
       "noCompileBody": "Mientras no compile, no se calcula la calidad técnica. Los errores del compilador figuran en los hallazgos.",
+      "notScored": "Los componentes seleccionados no tienen tests ocultos",
+      "notScoredBody": "La entrega se corrigió, pero ninguno de los componentes seleccionados tiene tests ocultos: esta corrida no suma puntos. No es un error de compilación.",
       "error": "No se pudo evaluar por un problema del entorno",
       "errorBody": "No es un error tuyo: el intento no recibió calidad técnica.",
       "evaluatedAt": "Corrección del {{ date }}. Es la corrección más reciente del intento.",
@@ -1063,6 +1076,8 @@
         "title": "Métricas de mantenibilidad",
         "baseline": "Línea base",
         "submitted": "Entregado",
+        "complexityIssueCount": "Hallazgos de complejidad",
+        "styleIssueCount": "Hallazgos de estilo",
         "delta": "Diferencia y umbrales",
         "complexityScore": "Complejidad (0-100)",
         "styleScore": "Estilo (0-100)",
@@ -1184,9 +1199,9 @@
         "pendingOne": "Revisión pendiente · {{ count }} comentario",
         "pendingMany": "Revisión pendiente · {{ count }} comentarios",
         "publish": "Publicar revisión",
-        "publishHint": "Agregá al menos un comentario para publicar la revisión.",
         "publishTitle": "Publicar revisión",
         "publishConfirm": "Se publican {{ count }} comentarios. Después de publicarlos ya no se pueden editar.",
+        "publishConfirmEmpty": "La revisión se publica sin comentarios. Después de publicarla ya no se puede editar.",
         "summaryLabel": "Resumen (opcional)",
         "summaryHint": "Un mensaje general para toda la revisión.",
         "commentLine": "Comentar la línea {{ line }}",
@@ -1195,6 +1210,7 @@
         "editing": "Editar comentario",
         "publishedOn": "Publicado el {{ date }}",
         "reviewer": "Docente",
+        "summaries": "Resumen de la revisión",
         "bodyLabel": "Comentario",
         "suggest": "Sugerir cambio",
         "removeSuggestion": "Quitar sugerencia",
@@ -1215,7 +1231,7 @@
           "forbidden": "No tenés permiso para revisar esta entrega.",
           "notFound": "No encontramos la entrega o el comentario. Recargá la página.",
           "conflictSave": "La entrega no está disponible para comentar.",
-          "conflictPublish": "No hay comentarios para publicar.",
+          "conflictPublish": "La revisión ya no se puede publicar. Recargá la página.",
           "serviceDown": "El servicio de membresías no responde. Probá de nuevo en unos instantes.",
           "failed": "Ocurrió un problema al procesar la revisión. Probá de nuevo.",
           "regrade": {
@@ -1399,6 +1415,17 @@
         "avgTime": "Tiempo de ejecución promedio: {{ value }} ms.",
         "avgRam": "Memoria promedio: {{ value }}.",
         "timeouts": "{{ count }} casos agotaron el tiempo."
+      },
+      "components": {
+        "title": "Componentes",
+        "points": "{{ earned }} de {{ max }} puntos",
+        "state": {
+          "doesNotScore": "No puntúa",
+          "failedCompile": "No compiló",
+          "timedOut": "Agotó el tiempo",
+          "outOfMemory": "Sin memoria",
+          "unknown": "Sin datos"
+        }
       },
       "grader": {
         "automatic": "Automática",
@@ -2372,6 +2399,11 @@
         "factMany": "{{ count }} hechos citados",
         "confirm": "Afirmar",
         "discard": "Descartar",
+        "discardConfirm": {
+          "title": "Descartar marca",
+          "body": "Esta marca sale de la revisión.",
+          "confirm": "Descartar"
+        },
         "viewEvidence": "Ver evidencia"
       },
       "motive": {
@@ -3610,7 +3642,6 @@
     "tableLabel": "Desafíos publicados",
     "unavailable": "No disponible",
     "clone": "Clonar",
-    "cloneSoon": "Clonación próximamente",
     "cloneUnavailable": "Clonar — clonación próximamente",
     "preview": "Vista previa",
     "previewFor": "Vista previa de {{ title }}",
@@ -6476,6 +6507,8 @@
       "toggleAria": "{{ action }} {{ name }}",
       "buyAria": "Comprar {{ name }}",
       "buyAriaLack": "Comprar {{ name }}, {{ verb }} {{ n }} {{ unit }}",
+      "insufficientBalance": "Saldo insuficiente",
+      "blockedAria": "{{ name }}: {{ reason }}",
       "editAria": "Editar {{ name }}",
       "lackOne": "Te falta",
       "lackMany": "Te faltan",
@@ -6486,7 +6519,6 @@
       "stockAvailable": "{{ available }} disponibles",
       "available": "Disponible",
       "discountPercent": "{{ percent }}% OFF",
-      "dealLabel": "Oferta",
       "dealWasTerm": "Precio anterior",
       "dealEndsIn": "Termina en {{ hours }} h",
       "sold": "{{ n }} vendidas",
@@ -6573,6 +6605,7 @@
       "priceHelp": "1 a 999.999 monedas, sin puntos ni comas.",
       "priceMaxReached": "Llegaste al máximo de 999.999 monedas",
       "pricePending": "Precio pendiente",
+      "namePending": "Nombre pendiente",
       "unitsLabel": "Unidades a la venta",
       "noLimit": "Sin límite",
       "optional": "Opcional",
@@ -6613,7 +6646,6 @@
       "publishing": "Publicando…",
       "saveChanges": "Guardar cambios",
       "publish": "Publicar oferta",
-      "unnamed": "Oferta sin nombre",
       "previewStockInvalid": "Stock inválido",
       "allChallenges": "Todos los desafíos",
       "byTime": "Por tiempo",
@@ -7099,6 +7131,28 @@
       "coins": "{{ n }} monedas"
     },
     "dashboard": {
+      "featured": "Destacados del mercado",
+      "carouselRole": "carrusel",
+      "pageTitle": "Tu esfuerzo abre nuevas posibilidades.",
+      "pageSubtitle": "Canjeá tus monedas, sumate a una meta o encontrá tu próxima recompensa.",
+      "pickFeatured": "Elegí un destacado",
+      "featuredEyebrow": "Para tu próxima aventura",
+      "featuredKinds": {
+        "item": "Ítem de la tienda",
+        "goal": "Meta del curso",
+        "auction": "Subasta activa",
+        "chest": "Cofre disponible"
+      },
+      "recommendations": "Elegidos para tu aventura",
+      "previous": "Destacado anterior",
+      "next": "Siguiente destacado",
+      "noFeaturedTitle": "Todavía no hay destacados",
+      "noFeaturedDescription": "Marcá un ítem de la tienda como destacado para que aparezca acá.",
+      "viewStore": "Ver toda la tienda",
+      "goalMiniEyebrow": "Juntos llegamos más lejos",
+      "chestMiniEyebrow": "Un poco de sorpresa",
+      "chestMiniTitle": "¿Qué hay en tu próximo cofre?",
+      "chestMiniDescription": "Conocé los premios y sus probabilidades antes de elegir.",
       "teasers": {
         "auction": "Subasta por cerrar",
         "community": "Meta por completarse",
@@ -7119,18 +7173,6 @@
       "loadFailed": "No pudimos cargar esta sección."
     },
     "studentAuctions": {
-      "minHintShort": "Mínimo: {{ n }} monedas",
-      "minHintShortOne": "Mínimo: 1 moneda",
-      "bidActiveShort": "Total: {{ total }} monedas",
-      "bidActiveShortOne": "Total: 1 moneda",
-      "listColumns": {
-        "item": "Ítem",
-        "status": "Tu estado"
-      },
-      "minHintOne": "Oferta mínima: 1 moneda",
-      "bidActiveOne": "Total a ofertar: 1 moneda",
-      "raiseActiveOne": "Se descontará 1 moneda adicional",
-      "newBidLabel": "Tu nueva oferta",
       "decreaseBid": "Disminuir oferta",
       "increaseBid": "Aumentar oferta",
       "title": "Subastas del curso",
@@ -7167,6 +7209,8 @@
       "noun": "subastas",
       "noResults": "No hay subastas con esos filtros",
       "noResultsHint": "Probá con otra modalidad o mostrá todas las subastas.",
+      "emptyTitle": "Todavía no hay subastas en este curso",
+      "emptyHint": "Cuando el profesor publique una, la vas a ver acá.",
       "loadFailedTitle": "No pudimos cargar las subastas",
       "loadFailedDescription": "Ocurrió un error al consultar las subastas abiertas del curso.",
       "loadBidsFailedTitle": "No pudimos cargar tus pujas",
@@ -7174,25 +7218,19 @@
       "loadBidsPartialTitle": "No pudimos cargar algunas de tus pujas",
       "loadBidsPartialDescription": "Es posible que algunas subastas no muestren tu estado actual.",
       "retry": "Reintentar",
-      "headline": {
-        "VISIBLE": "Oferta actual",
-        "FINAL": "Oferta actual",
-        "BLIND": "Ofertas"
-      },
       "hiddenShort": "Oculta",
-      "closesLabel": "Finaliza en",
-      "closed": "Cerrada",
-      "minutesLeft": "Menos de {{ count }} min",
-      "hoursLeft": "{{ count }} h",
-      "daysLeft": "{{ count }} d",
-      "myBid": "Tu oferta",
-      "my": {
-        "NONE_SHORT": "Sin participar",
-        "NONE": "Todavía no participaste",
-        "LEADING": "Vas ganando",
-        "OUTBID": "Te superaron",
-        "SENT": "Oferta enviada"
+      "closesLabel": "Termina en",
+      "ended": "Subasta finalizada",
+      "statusLabel": "Estado",
+      "elapsedAria": "Transcurrió el {{ pct }} % del tiempo de la subasta",
+      "stages": {
+        "green": "En curso",
+        "yellow": "Avanzada",
+        "red": "Por cerrar",
+        "bordo": "Último tramo",
+        "closed": "Finalizada"
       },
+      "myBid": "Tu oferta",
       "lockedFinal": "Solo pueden ofertar quienes ya hayan participado",
       "finalRule": "Fase final ciega: las ofertas se ocultan hasta el cierre",
       "explain": {
@@ -7200,25 +7238,8 @@
         "BLIND": "No se ve quién va ganando ni cuánto ofertó nadie. Gana la más alta al cierre."
       },
       "amountLabel": "Monto total a ofertar",
-      "bid": "Ofertar",
-      "raise": "Mejorar oferta",
       "withdraw": "Retirar oferta",
       "notEnough": "Saldo insuficiente (disponibles: {{ n }})",
-      "raiseActive": "Se descontarán {{ extra }} monedas adicionales",
-      "bidActive": "Total a ofertar: {{ total }} monedas",
-      "details": {
-        "open": "Ver detalle de la subasta",
-        "lotDescriptionTitle": "Descripción del ítem",
-        "auctionInfoTitle": "Información de la subasta",
-        "bestBidLabel": "Mejor oferta",
-        "baseAmountLabel": "Precio base",
-        "minIncrementLabel": "Incremento mínimo",
-        "closesLabel": "Cierre",
-        "rulesTitle": "Reglas de puja",
-        "mySituationTitle": "Tu participación",
-        "myBidAmount": "{{ n }} monedas"
-      },
-      "minHint": "Oferta mínima: {{ n }} monedas",
       "errorMin": "La oferta mínima permitida es {{ n }}",
       "errorMax": "El monto máximo con tu saldo es {{ n }}",
       "bidPendingTitle": "Oferta enviada",
@@ -7232,7 +7253,91 @@
       "withdrawSuccessTitle": "Oferta retirada",
       "withdrawSuccessDetail": "Tu oferta fue retirada y la retención será liberada.",
       "withdrawErrorTitle": "Error al retirar oferta",
-      "withdrawErrorDetail": "No se pudo retirar la oferta. Intentá nuevamente."
+      "withdrawErrorDetail": "No se pudo retirar la oferta. Intentá nuevamente.",
+      "leadOffer": "Oferta líder",
+      "leader": "Va ganando",
+      "leaderYou": "Vos",
+      "hiddenLeader": "Oculto",
+      "viewRules": "Ver reglas",
+      "viewRulesFor": "Ver reglas de {{ name }}",
+      "viewAuction": "Ver subasta",
+      "viewAuctionFor": "Ver subasta {{ name }}",
+      "countdownSpokenDays": "Faltan {{ days }} días, {{ hours }} horas y {{ minutes }} minutos",
+      "countdownSpokenClock": "Faltan {{ hours }} horas, {{ minutes }} minutos y {{ seconds }} segundos",
+      "legend": {
+        "label": "Etapas de la subasta",
+        "green": "0–50 % del tiempo",
+        "yellow": "50–75 %",
+        "red": "75–90 %",
+        "bordo": "Último 10 %",
+        "closed": "Finalizada"
+      },
+      "rules": {
+        "title": "Reglas · {{ name }}",
+        "mode": "Modalidad",
+        "modes": {
+          "VISIBLE": "Visible · ofertas a la vista",
+          "BLIND": "Ciega · ofertas privadas"
+        },
+        "lot": "Lote",
+        "lotValue": "1 unidad",
+        "base": "Oferta base",
+        "increment": "Incremento mínimo",
+        "closes": "Cierre",
+        "coins": "{{ amount }} monedas",
+        "coinsOne": "{{ amount }} moneda"
+      },
+      "detail": {
+        "back": "Volver a subastas",
+        "notFoundTitle": "Esta subasta no existe",
+        "notFoundDescription": "Ya cerró o no es de este curso. Volvé al listado para ver las subastas abiertas.",
+        "opensCloses": "Abrió el {{ start }} · cierra el {{ end }}",
+        "closesOn": "Cierra el {{ end }}",
+        "closedOn": "Cerró el {{ end }}",
+        "result": {
+          "title": "Resultado",
+          "WINNING": "Ganaste esta subasta con tu puja de {{ amount }} monedas.",
+          "RELEASED": "No ganaste esta subasta: las {{ amount }} monedas de tu puja se liberaron."
+        }
+      },
+      "ranking": {
+        "title": "Ranking de pujas",
+        "blindTitle": "Subasta ciega",
+        "blindText": "Las pujas son privadas: no se muestran los demás participantes, sus montos ni quién va ganando hasta el cierre. Solo ves tu propia puja.",
+        "finalTitle": "Fase final ciega",
+        "banner": {
+          "LEADING": "Vas ganando",
+          "OUTBID": "Te superaron",
+          "position": "Estás en el puesto #{{ position }} de {{ total }}"
+        },
+        "leadingDetail": "Tu puja es la más alta por ahora",
+        "missing": "Te faltan {{ n }} monedas para el primer puesto",
+        "leader": "Puja líder",
+        "yourBid": "Tu puja",
+        "noBid": "Todavía no pujaste en esta subasta.",
+        "place": "Puesto {{ n }}"
+      },
+      "bidPanel": {
+        "title": "Pujar",
+        "closedNotice": "Esta subasta ya cerró.",
+        "blindWarning": "No vas a ver cómo vas hasta el cierre. Si no ganás, tus monedas se reintegran.",
+        "leaderBid": "Puja líder",
+        "available": "Disponible para pujar",
+        "howMuch": "¿Cuánto querés pujar?",
+        "unit": "monedas",
+        "quickLabel": "Montos rápidos",
+        "minimum": "Mínimo · {{ n }}",
+        "plus": "+{{ n }}",
+        "after": "Después de pujar te quedan {{ n }} monedas",
+        "afterOne": "Después de pujar te queda {{ n }} moneda",
+        "accept": "Entiendo que no voy a ver cómo voy hasta el cierre.",
+        "submit": "Pujar {{ n }} monedas",
+        "submitOne": "Pujar {{ n }} moneda",
+        "raiseTo": "Mejorar mi puja a {{ n }} monedas",
+        "raiseOne": "Mejorar mi puja a {{ n }} moneda",
+        "sending": "Puja enviada",
+        "outbid": "Te superaron. Pujá de nuevo para recuperar el primer lugar."
+      }
     },
     "orders": {
       "statusLabel": "Estado",
@@ -7545,6 +7650,7 @@
         },
         "closedAt": "Cerró el {{ date }}",
         "cancelledEarly": "Se canceló antes del cierre",
+        "cancelled": "Se canceló",
         "endedEarly": "Terminó antes del cierre",
         "statusFilterLabel": "Filtrar por estado"
       },
@@ -7678,49 +7784,20 @@
         "closesAt": "Cierra el {{ date }}",
         "closedAt": "Cerró el {{ date }}",
         "cancelledEarly": "Se canceló antes del cierre",
+        "cancelled": "Se canceló",
         "endedEarly": "Terminó antes del cierre",
-        "table": {
-          "title": "Meta",
-          "status": "Estado",
-          "progress": "Progreso",
-          "contributors": "Aportantes",
-          "closesAt": "Cierre",
-          "actions": "Acciones"
-        },
         "card": {
           "compactProgress": "{{ confirmed }} / {{ target }} monedas",
           "remainingCoins": "Faltan {{ amount }} monedas",
-          "rewardLabel": "Recompensa",
-          "rewardFallback": "Recompensa de la meta",
           "myContribution": "Tu aporte: {{ amount }} monedas",
           "myContributionPending": "Tu aporte: {{ amount }} monedas ({{ pending }} en proceso)",
           "viewDetail": "Ver meta",
           "viewDetailFor": "Ver la meta {{ title }}",
-          "moreTags": "Más etiquetas"
+          "shared": "Meta compartida",
+          "ended": "Finalizada",
+          "elapsedAria": "Transcurrió el {{ pct }} % del tiempo de la meta"
         },
         "detail": {
-          "benefitTitle": "Beneficio",
-          "benefitItemNote": "Si se cumple la meta, cada alumno que aportó recibe una unidad de este ítem.",
-          "benefitExternalNote": "Si se cumple la meta, el profesor entrega este beneficio por su cuenta.",
-          "progressTitle": "Progreso",
-          "rulesTitle": "Reglas de aporte",
-          "rules": {
-            "modeFree": "Monto libre: aportás lo que quieras y podés sumar más después.",
-            "modeFixed": "Cuota fija: cada alumno aporta {{ amount }} monedas, una sola vez.",
-            "minContribution": "Tu primer aporte tiene que ser de al menos {{ amount }} monedas.",
-            "maxPerStudent": "Podés aportar hasta {{ amount }} monedas en total.",
-            "lastPaysRemainder": "Si falta menos que tu aporte, pagás solo lo que falta para completar la meta.",
-            "noWithdraw": "Los aportes no se pueden retirar.",
-            "onFailureRefund": "Si la meta no se completa antes del {{ date }}, te devolvemos las monedas.",
-            "onFailureForfeit": "Si la meta no se completa antes del {{ date }}, perdés las monedas que aportaste."
-          },
-          "mineTitle": "Tu aporte",
-          "mine": {
-            "confirmed": "Confirmado",
-            "pending": "En proceso",
-            "allowance": "Podés aportar hasta",
-            "coins": "{{ amount }} monedas"
-          },
           "terminal": {
             "settlingTitle": "La meta llegó al monto",
             "settlingDescription": "Estamos confirmando el cobro de los aportes. En unos minutos se actualiza.",
@@ -7738,6 +7815,27 @@
             "cancelledTitle": "Meta cancelada",
             "cancelledContributor": "El profesor canceló la meta y te devolvimos las monedas que aportaste.",
             "cancelledGeneric": "El profesor canceló la meta. A quienes aportaron se les devolvió todo."
+          },
+          "back": "Volver a metas",
+          "missingToUnlock": "Faltan {{ amount }} monedas para desbloquearla",
+          "facts": {
+            "coins": "{{ amount }} monedas",
+            "benefit": "Beneficio",
+            "benefitValue": {
+              "ITEM": "Quienes aportan",
+              "EXTERNAL": "Todo el curso"
+            },
+            "reward": "Recompensa",
+            "target": "Objetivo",
+            "contribution": "Aporte",
+            "contributionFixed": "{{ amount }} monedas por aporte",
+            "contributionFrom": "Desde {{ amount }} monedas",
+            "contributionFree": "Monto libre",
+            "contributionMax": "hasta {{ amount }} en total",
+            "closes": "Cierre",
+            "onFailure": "Si no se alcanza",
+            "onFailureRefund": "Se devuelven los aportes",
+            "onFailureForfeit": "Se retienen las monedas"
           }
         },
         "contribute": {
@@ -7759,8 +7857,6 @@
             "uncertain": "No sabemos si tu aporte llegó. Reintentá: si ya se había registrado, no se cobra dos veces.",
             "generic": "No pudimos hacer el aporte. Probá de nuevo en unos segundos."
           },
-          "fixed": "Tu aporte es de {{ amount }} monedas.",
-          "fixedRemainder": "Tu aporte es de {{ amount }} monedas (lo que falta).",
           "submit": "Aportar",
           "submitAmount": "Aportar {{ amount }} monedas",
           "submitting": "Aportando...",
@@ -7797,7 +7893,33 @@
             "retry": "Reintentar",
             "refresh": "Actualizar",
             "dismiss": "Cerrar"
-          }
+          },
+          "title": "Aportar",
+          "missingTile": "Falta para la meta",
+          "balanceTile": "Tu saldo",
+          "closedNote": "La meta ya no recibe aportes.",
+          "howMuch": "¿Cuánto querés aportar?",
+          "decrease": "Disminuir aporte",
+          "increase": "Aumentar aporte",
+          "unit": "monedas",
+          "quickLabel": "Montos rápidos",
+          "minimum": "Mínimo · {{ n }}",
+          "rest": "Lo que falta · {{ n }}",
+          "fixedLabel": "Cuota fija por aporte",
+          "fixedRemainderLabel": "Lo que falta de la cuota",
+          "preview": "La meta quedaría en {{ percent }} % y te quedan {{ left }} monedas",
+          "previewGoal": "La meta quedaría en {{ percent }} %",
+          "refundNote": "Si la meta no se alcanza, se te devuelve lo aportado.",
+          "forfeitNote": "Si la meta no se alcanza, perdés las monedas que aportaste."
+        },
+        "people": {
+          "title": "Aportantes",
+          "you": "Vos",
+          "yourContribution": "Tu aporte",
+          "yourPending": "Tu aporte en proceso",
+          "noneYet": "Todavía no aportaste",
+          "banner": "Aportaste {{ amount }} monedas",
+          "bannerPending": "Tu aporte de {{ amount }} monedas está en proceso"
         }
       }
     },
@@ -8258,21 +8380,28 @@
           "actionsTitle": "Acciones",
           "publishAction": "Publicar cofre",
           "deactivateAction": "Desactivar cofre",
-          "deleteAction": "Descartar cofre",
+          "deleteAction": "Descartar borrador",
+          "discardAction": "Descartar borrador",
+          "discardingAction": "Descartando…",
           "editAction": "Editar cofre",
           "publishConfirmTitle": "¿Publicar cofre?",
           "publishConfirmMessage": "El cofre estará disponible para que los estudiantes lo compren en el mercado.",
           "deactivateConfirmTitle": "¿Desactivar cofre?",
           "deactivateConfirmMessage": "Los estudiantes ya no podrán comprar este cofre. Podés reactivarlo más tarde.",
-          "deleteConfirmTitle": "¿Descartar cofre?",
-          "deleteConfirmMessage": "Esta acción no se puede deshacer. El borrador del cofre se eliminará definitivamente.",
+          "deleteConfirmTitle": "¿Descartar el borrador?",
+          "deleteConfirmMessage": "Esta acción eliminará el borrador permanentemente.",
+          "discardConfirmTitle": "¿Descartar el borrador?",
+          "discardConfirmMessage": "Esta acción eliminará el borrador permanentemente.",
           "confirmPublish": "Publicar",
           "confirmDeactivate": "Desactivar",
-          "confirmDelete": "Descartar",
+          "confirmDelete": "Descartar borrador",
+          "confirmDiscard": "Descartar borrador",
+          "keepDraft": "Conservar borrador",
           "cancel": "Cancelar",
           "publishedSuccess": "El cofre se publicó correctamente.",
           "deactivatedSuccess": "El cofre se desactivó correctamente.",
-          "deletedSuccess": "El cofre se descartó correctamente.",
+          "deletedSuccess": "Borrador descartado.",
+          "discardedSuccess": "Borrador descartado.",
           "prizesFrozenNotice": "Los premios y pesos están congelados porque el cofre ya fue publicado.",
           "groups": {
             "prizesLabel": "Premios",
@@ -8450,7 +8579,11 @@
         "confirmedPrizePending": "¡Compra realizada con éxito! Tu premio aparecerá en tu inventario o en tus órdenes de compra.",
         "retryLoadPrize": "Reintentar cargar premio",
         "coinsCreditedSoon": "Las monedas se acreditan en tu saldo en unos segundos.",
-        "coinsCreditLate": "Las monedas todavía no se acreditaron. Revisá tu saldo en unos minutos."
+        "coinsCreditLate": "Las monedas todavía no se acreditaron. Revisá tu saldo en unos minutos.",
+        "openHint": "Al abrirlo recibís una recompensa.",
+        "balanceLine": "Saldo: {{ balance }} monedas",
+        "prizesHint": "Probabilidad de cada premio por apertura.",
+        "prizesNoun": "premios"
       },
       "editor": {
         "titleCreate": "Armar cofre",
@@ -8489,7 +8622,8 @@
           }
         },
         "prizes": {
-          "count": "{{ count }} de {{ max }} premios",
+          "intro": "Elegí los premios",
+          "viewToggleGroup": "Vista de las ofertas",
           "full": "Llegaste al máximo de {{ max }} premios. Quitá uno para agregar otro.",
           "filtersLabel": "Buscar y filtrar ofertas",
           "searchLabel": "Buscar oferta",
@@ -8504,6 +8638,7 @@
             "BOOST_COINS": "Boost de monedas"
           },
           "gridLabel": "Ofertas del curso",
+          "keysHint": "Usá las flechas para ir de una oferta a otra, y Enter para agregarla o quitarla del cofre.",
           "noun": "ofertas",
           "add": "Agregar",
           "remove": "Quitar",
@@ -8521,8 +8656,8 @@
           }
         },
         "rarities": {
-          "description": "Al abrir el cofre se sortea primero una rareza según su peso y después un premio de esa rareza, en partes iguales.",
-          "moveHint": "Mové un premio con las flechas o arrastrándolo.",
+          "intro": "Asigná rarezas y pesos",
+          "shareLabel": "Parte del sorteo:",
           "weightLabel": "Peso",
           "weightAria": "Peso de {{ rarity }}",
           "weightError": "Ingresá un número entero de 0 a {{ max }}.",
@@ -8531,18 +8666,13 @@
           "weightsReset": "Pesos restablecidos a 60, 25, 12 y 3.",
           "resuggestAll": "Volver a lo sugerido",
           "allResuggested": "Todos los premios volvieron a su rareza sugerida.",
-          "suggested": "Sugerida",
-          "picked": "Elegida · sugerida: {{ rarity }}",
-          "pickedNoSuggestion": "Elegida",
-          "resetPrize": "Volver {{ name }} a su rareza sugerida, {{ rarity }}",
           "moveDown": "Bajar {{ name }} a {{ rarity }}",
           "moveUp": "Subir {{ name }} a {{ rarity }}",
           "moved": "{{ name }} pasó a {{ rarity }}: {{ probability }}.",
           "movedNoDraw": "{{ name }} pasó a {{ rarity }}.",
-          "share": "{{ share }} del sorteo",
-          "empty": "Sin premios: este peso no entra en el sorteo",
           "countNone": "Sin premios",
           "dropHint": "Soltá un premio acá",
+          "keysHint": "Usá ↑ y ↓ para ir entre los premios de la rareza, y ← y → para moverlo a la rareza de al lado.",
           "probabilityLabel": "Probabilidad:"
         },
         "help": {
@@ -8550,6 +8680,24 @@
             "title": "Mostrar probabilidades",
             "step1": "Si está activo, los alumnos ven qué porcentaje de chances tienen de sacar cada premio antes de abrir el cofre.",
             "step2": "Si lo desactivás, los alumnos solo verán la lista de premios posibles sin las probabilidades numéricas."
+          },
+          "purchaseLimit": {
+            "title": "Límite por alumno",
+            "step1": "Es la cantidad máxima de este cofre que puede comprar cada alumno en el período que elijas.",
+            "step2": "Por día cuenta desde las 00:00 de hoy, por semana desde el lunes a las 00:00 (hora de Buenos Aires) y por cursada cuenta todas sus compras.",
+            "step3": "Si una compra se cancela, se rechaza o vence, el alumno recupera ese cupo."
+          },
+          "prizes": {
+            "title": "Premios del cofre",
+            "step1": "Son las ofertas del curso que pueden salir al abrir el cofre; podés agregar hasta 100.",
+            "step2": "El cofre guarda una copia de cada oferta: si después la editás o la pausás, el cofre no cambia.",
+            "step3": "Los boosts por tiempo no se pueden dar como premio."
+          },
+          "rarities": {
+            "title": "Rarezas y pesos",
+            "step1": "Al abrir el cofre se sortea primero una rareza según su peso y después un premio de esa rareza, en partes iguales.",
+            "step2": "Cada premio arranca en la rareza sugerida según su valor frente al precio del cofre; podés moverlo con las flechas o arrastrándolo.",
+            "step3": "Una rareza sin premios no entra en el sorteo, aunque tenga peso."
           }
         },
         "preview": {
@@ -8589,7 +8737,6 @@
           "warningsTitle": "Avisos",
           "warningsHint": "No impiden guardar ni publicar el cofre.",
           "noWarnings": "Sin avisos",
-          "publishConfirmMessage": "El cofre va a aparecer en la tienda del curso. Desde ese momento sus premios y pesos quedan fijos.",
           "actions": {
             "saveDraft": "Guardar borrador",
             "saveChanges": "Guardar cambios",
@@ -8716,8 +8863,12 @@
     }
   },
   "chat": {
+    "day": {
+      "today": "Hoy",
+      "yesterday": "Ayer"
+    },
     "receipt": {
-      "typing": "escribiendo…",
+      "typing": "escribiendo",
       "seen": "visto"
     },
     "notes": {
@@ -9893,6 +10044,8 @@
       "failedTitle": "No se pudo crear el cuestionario",
       "back": "Volver al pedido",
       "reviewDraft": "Revisar el borrador",
+      "historyLink": "Ver tus pedidos en el generador",
+      "historyLinkNewTab": "(se abre en otra pestaña)",
       "errors": {
         "nothing": "El generador no dejó ninguna pregunta que se pueda aprobar sola. Revisá el borrador a mano.",
         "importAll": "Ninguna de las preguntas se pudo guardar en el banco del curso. Revisá el borrador e importalas desde ahí."
@@ -11071,8 +11224,9 @@
         "riskHint": "Sin selección se incluyen todos los niveles.",
         "surveyMetricsHint": "Las métricas de encuesta se calculan por curso, con su encuesta ya cerrada. El período del reporte no se aplica a ellas.",
         "outcomeMetricsHint": "Promoción y abandono se calculan por curso, con su cohorte ya archivada. El período del reporte no se aplica a ellas.",
-        "cohortGroupByHint": "Con métricas de encuesta o de promoción y abandono solo se puede agrupar por curso: cada una se calcula sobre la cohorte de un curso.",
-        "cohortRiskHint": "Las métricas de encuesta y las de promoción y abandono no se pueden filtrar por nivel de riesgo, para que no se crucen con subgrupos de alumnos.",
+        "assignmentMetricsHint": "Las entregas tardías se calculan por curso con lo que informa Prácticos y se actualizan cada pocos minutos. El período del reporte no se aplica a ellas.",
+        "cohortGroupByHint": "Con métricas de encuesta, de promoción y abandono o de entregas tardías solo se puede agrupar por curso: cada una se calcula sobre la cohorte de un curso.",
+        "cohortRiskHint": "Las métricas de encuesta, de promoción y abandono y de entregas tardías no se pueden filtrar por nivel de riesgo, para que no se crucen con subgrupos de alumnos.",
         "errorsTitle": "Revisá la definición del reporte",
         "summary": "Resumen:",
         "saveAsTemplate": "Guardar como plantilla",
@@ -11118,9 +11272,9 @@
       "validation": {
         "noMetrics": "Elegí al menos una métrica.",
         "riskLevelRequired": "La métrica «Distribución de riesgo» necesita agrupar por «Nivel de riesgo».",
-        "cohortRiskDistributionConflict": "«Distribución de riesgo» no se puede combinar con métricas de encuesta ni de promoción y abandono: una agrupa por nivel de riesgo y las otras solo por curso.",
-        "cohortGroupingNotAllowed": "Las métricas de encuesta y las de promoción y abandono solo se pueden agrupar por «Curso» o dejar sin agrupar.",
-        "cohortRiskFilterNotAllowed": "Las métricas de encuesta y las de promoción y abandono no admiten filtrar por nivel de riesgo.",
+        "cohortRiskDistributionConflict": "«Distribución de riesgo» no se puede combinar con métricas de encuesta, de promoción y abandono ni de entregas tardías: una agrupa por nivel de riesgo y las otras solo por curso.",
+        "cohortGroupingNotAllowed": "Las métricas de encuesta, de promoción y abandono y de entregas tardías solo se pueden agrupar por «Curso» o dejar sin agrupar.",
+        "cohortRiskFilterNotAllowed": "Las métricas de encuesta, de promoción y abandono y de entregas tardías no admiten filtrar por nivel de riesgo.",
         "periodMissing": "Completá la fecha de inicio y la de fin del período.",
         "periodReversed": "La fecha de fin no puede ser anterior a la de inicio.",
         "periodFuture": "El período no puede incluir fechas futuras.",
@@ -13677,6 +13831,15 @@
         "updatedAt": "Actualizado {{ time }}"
       },
       "audit": {
+        "detail": {
+          "eventInformation": "Información del evento",
+          "changes": "Qué cambió",
+          "changed": "Cambiado",
+          "changeStatus": "Estado del cambio",
+          "added": "Agregado",
+          "removed": "Quitado",
+          "unchanged": "Sin cambios"
+        },
         "errors": {
           "invalidFilter": "Algún filtro de la búsqueda no es válido. Revisá las fechas y los demás filtros, y volvé a buscar.",
           "invalidSession": "Tu sesión no es válida. Volvé a iniciar sesión.",
@@ -13922,7 +14085,6 @@
           "field": "Campo",
           "before": "Antes",
           "after": "Después",
-          "changed": "Cambió",
           "initialValue": "Valor inicial",
           "initialNote": "Registro nuevo: estos son los valores con los que se creó.",
           "noPreviousValue": "Sin valor previo",
@@ -15646,6 +15808,42 @@
     "openCta": "Ir al Mercado"
   },
   "ranking": {
+    "settings": {
+      "saveChanges": "Guardar cambios",
+      "emptyPreview": "No hay alumnos para previsualizar.",
+      "saveFailed": "No se pudo guardar la configuración.",
+      "saved": "Se guardaron los cambios del ranking.",
+      "presentation": "Presentación",
+      "showCutoff": "Mostrar el corte del 10 % superior",
+      "secondaryMetric": "Mostrar XP y nota en la tabla",
+      "showPodium": "Mostrar el podio 3D",
+      "podiumHint": "Disponible en el modo Ranking completo.",
+      "example": "Datos de ejemplo",
+      "position": "Puesto",
+      "student": "Estudiante",
+      "you": "Vos",
+      "open": "Configurar ranking",
+      "back": "Volver al ranking",
+      "title": "Configuración del ranking",
+      "previewHelp": "Elegí un alumno para ver cómo le quedaría el ranking con los ajustes seleccionados.",
+      "previousPosition": "Puesto anterior",
+      "nextPosition": "Puesto siguiente",
+      "options": "Opciones de vista previa",
+      "visibility": "Qué ven los alumnos",
+      "reserved": "Vista compacta",
+      "published": "Vista completa",
+      "promotion": "El P90 marca el 10 % superior. Para ser candidato a promoción también se requieren cero vidas perdidas y todos los obligatorios aprobados.",
+      "preview": "Vista previa del alumno",
+      "ownPosition": "Tu puesto: 47 ·",
+      "cutoff": "Corte del 10 % superior:",
+      "lowerCutoff": "Corte del 10 % inferior:",
+      "scenePreview": "Participantes en el 3D",
+      "reservedPreview": "El alumno ve su puesto y hasta dos compañeros cercanos, con sus puntajes.",
+      "podiumHidden": "Podio 3D oculto.",
+      "publishedPreview": "Se muestra la clasificación completa con los nombres de los alumnos.",
+      "podiumVisible": "Podio 3D disponible.",
+      "order": "Criterio de orden"
+    },
     "groups": {
       "viewLabel": "Ver",
       "students": "Alumnos",
@@ -15792,6 +15990,7 @@
         "stale": "No pudimos actualizar el ranking. Datos guardados: {{ date }} {{ time }}.",
         "staleNoTime": "No pudimos actualizar el ranking. Se muestran datos guardados."
       },
+      "goToMyPosition": "Ir a mi puesto",
       "meTitle": {
         "promo": "Estás entre los candidatos a promoción",
         "regular": "Tu posición en el curso",
@@ -15837,7 +16036,7 @@
       },
       "you": "Vos",
       "noun": "posiciones",
-      "zonesOff": "Este curso tiene menos de 10 inscriptos: todavía no hay zonas de promoción ni de riesgo, el ranking solo ordena por XP.",
+      "zonesOff": "Este curso tiene menos de 10 inscriptos: todavía no hay zonas de promoción ni de riesgo.",
       "howPromo": {
         "summary": "¿Cómo se calcula la promoción?",
         "intro": "Un estudiante es candidato a promoción si cumple las tres condiciones:",
@@ -15845,7 +16044,7 @@
         "lives": "No haber perdido ninguna vida.",
         "mandatory": "Tener aprobados todos los ejercicios obligatorios.",
         "risk": "Quien queda en el 10 % con menos XP (zona P10) y tiene obligatorios pendientes está en riesgo de regularidad.",
-        "min": "Las zonas se activan cuando el curso tiene 10 o más inscriptos. Con menos, el ranking solo ordena por XP."
+        "min": "Las zonas se activan cuando el curso tiene 10 o más inscriptos."
       },
       "gap": {
         "behind": "Te faltan {{ xp }} XP para el puesto {{ position }}",
@@ -16687,6 +16886,15 @@
       "unknownStudent": "Alumno",
       "purchaseTitle": "{{ item }} ×{{ units }}",
       "truncated": "Se muestran solo los {{ count }} movimientos más recientes del período. Elegí un período más corto para ver el resto.",
+      "history": {
+        "open": "Ver todos los movimientos de {{ student }}",
+        "subtitle": "Todos sus movimientos en la cursada",
+        "subtitleWithNumber": "Legajo {{ number }} · todos sus movimientos en la cursada",
+        "count": "Transacciones: {{ count }}",
+        "truncated": "Se muestran solo sus {{ count }} movimientos más recientes.",
+        "emptyTitle": "Todavía no tiene movimientos",
+        "emptyDescription": "Cuando gane o gaste monedas, vidas o ítems en el curso, van a aparecer acá."
+      },
       "salesFailed": "No pudimos leer las ventas de Mercado: algunos cofres pueden figurar como compras.",
       "salesCut": "Hay más ventas en el período de las que se pueden leer: algunos cofres pueden figurar como compras. Elegí un período más corto.",
       "revertedMark": "revertido",
@@ -16944,6 +17152,10 @@
         },
         "title": "Progreso del alumno",
         "titleNamed": "Progreso de {{ name }}",
+        "rosterError": {
+          "title": "No pudimos leer al alumno en el curso",
+          "body": "Por eso puede faltar su nombre y su comisión. Probá de nuevo en unos segundos."
+        },
         "subtitle": "Avance, economía y resultados del alumno en este curso.",
         "group": {
           "title": "Elegí un grupo",
@@ -17014,6 +17226,13 @@
         "UNKNOWN_KEY": "Esta clave no está permitida en esta parte del documento.",
         "FORBIDDEN_FIELD": "No incluyas credenciales, tokens ni contraseñas en el archivo.",
         "REQUIRED": "Falta un campo obligatorio.",
+        "BLANK": "No puede estar vacío ni tener solo espacios.",
+        "TOO_FEW_OPTIONS": "Necesita al menos {{ min }} opciones.",
+        "MULTIPLE_DOCUMENTS": "El texto tiene {{ count }} bloques JSON. Cada archivo crea un solo curso: importá uno por vez.",
+        "INVALID_CHARACTERS": "Contiene caracteres de control o Unicode inválido.",
+        "NAME_TAKEN": "Ya existe una cursada con ese nombre. Cambiá «nombreVisible».",
+        "DUPLICATE_OPTION": "Esta opción repite el texto de la opción {{ duplicateOf }}.",
+        "URL_WITH_CREDENTIALS": "El link no puede incluir usuario ni contraseña.",
         "INVALID_TYPE": "El valor no tiene el tipo esperado.",
         "NOT_INTEGER": "El valor debe ser un número entero, sin decimales.",
         "INVALID_COLOR": "El color debe tener el formato #RRGGBB, por ejemplo #1E88E5.",
@@ -17272,6 +17491,9 @@
       "saveSuccessToast": "El parámetro se actualizó correctamente.",
       "saving": "Guardando...",
       "restore": "Restaurar default",
+      "restoreConfirmTitle": "Restaurar valor por defecto",
+      "restoreConfirmBody": "Se borra el valor propio de este parámetro y el curso vuelve al valor por defecto.",
+      "restoreConfirmAction": "Restaurar",
       "restoreSuccessToast": "Se restauró el valor default del parámetro.",
       "invalidTitle": "Revisá el valor",
       "invalidJson": "El valor debe ser un JSON válido.",
@@ -18130,6 +18352,10 @@
         "coins": "Monedas",
         "attempts": "Intentos",
         "attemptsOf": "{{ used }} de {{ total }}",
+        "extraOne": "1 intento extra",
+        "extraMany": "{{ count }} intentos extra",
+        "extraShortOne": "1 extra",
+        "extraShortMany": "{{ count }} extras",
         "attemptsFact": "Intentos: {{ attempts }}",
         "view": "Ver intentos",
         "viewAttempts": "Ver los intentos de {{ title }}"
@@ -18163,7 +18389,8 @@
         "counter": "Desafío {{ index }} de {{ total }}",
         "previous": "Desafío anterior",
         "next": "Desafío siguiente"
-      }
+      },
+      "refresh": "Actualizar intentos"
     },
     "accessDenied": {
       "title": "Acceso denegado",
@@ -18561,6 +18788,9 @@
       "edit": "Editar",
       "deleteAria": "Eliminar link {{ name }}",
       "delete": "Eliminar",
+      "deleteConfirmTitle": "Eliminar link",
+      "deleteConfirmBody": "Se borra «{{ name }}» de los links del curso.",
+      "deleteConfirmAction": "Eliminar",
       "nameRequired": "Ingresá un nombre para el enlace.",
       "urlRequired": "Ingresá una dirección URL.",
       "descriptionTooLong": "La descripción no puede superar los {{ max }} caracteres."
@@ -19196,6 +19426,11 @@
         "groupRemoved": "Se quitó del grupo {{ group }}."
       },
       "reactivateTitle": "Volver a activar al participante",
+      "groupRemoveConfirm": {
+        "title": "Quitar del grupo",
+        "body": "{{ name }} deja de estar en «{{ group }}».",
+        "confirm": "Quitar"
+      },
       "reactivateConfirmText": "¿Estás seguro de que querés volver a activar a este alumno en el curso? Volverá a tener acceso a la cursada.",
       "reactivateConfirmTextStaff": "¿Estás seguro de que querés volver a activar a este docente en el curso? Volverá a tener acceso a la gestión de la cursada.",
       "confirmReactivate": "Confirmar reactivación",
@@ -19499,6 +19734,9 @@
       "memberCountOne": "1 integrante",
       "addNoCount": "← Añadir",
       "removeNoCount": "Quitar →",
+      "removeConfirmTitle": "Quitar del grupo",
+      "removeConfirmBody": "Las personas elegidas dejan de estar en este grupo.",
+      "removeConfirmAction": "Quitar",
       "inOtherGroup": "Ya en: {{ groups }}",
       "selectAll": "Todos"
     },
@@ -19990,6 +20228,11 @@
         "renewFailedTitle": "El código QR no se está renovando",
         "renewFailedBody": "Seguimos intentando. Mientras tanto, el código en pantalla puede estar vencido: si los estudiantes no pueden registrarse, recargá la página.",
         "closedToast": "Clase cerrada. Los alumnos ya no pueden registrarse con el código.",
+        "closeConfirm": {
+          "title": "Cerrar la clase",
+          "body": "Los alumnos ya no podrán registrar su asistencia.",
+          "confirm": "Cerrar clase"
+        },
         "reopenedToast": "Clase reabierta. El código vuelve a funcionar."
       },
       "scan": {
@@ -21186,6 +21429,7 @@
         "name": "Nombre de la rúbrica",
         "create": "Crear rúbrica",
         "required": "Elegí una plantilla y poné un nombre.",
+        "nameTaken": "Ya hay una rúbrica con ese nombre en el curso. Elegí otro.",
         "noTemplates": "No hay plantillas publicadas. Pedíselas a un administrador.",
         "preview": {
           "open": "Ver la plantilla",
@@ -21226,11 +21470,16 @@
         "baseOption": "{{ name }} · versión {{ version }} · {{ count }} casos",
         "copy": "Copiar",
         "noBase": "La plataforma todavía no publicó un Golden Set.",
+        "baseLoadError": {
+          "title": "No pudimos leer las versiones base",
+          "body": "Probá de nuevo en unos segundos."
+        },
         "emptyTitle": "Empezar uno vacío",
         "emptyIntro": "Cargás vos los casos y las notas.",
         "name": "Nombre del Golden Set",
         "create": "Crear vacío",
         "nameRequired": "Poné un nombre para el Golden Set.",
+        "nameTaken": "Ya hay un Golden Set con ese nombre en el curso. Elegí otro.",
         "duplicate": "El curso ya tiene un Golden Set con ese nombre. Abrilo y creá una versión nueva.",
         "deleting": "Eliminando…"
       },
@@ -21241,6 +21490,10 @@
         "intro": "Todas las corridas del curso, de la más nueva a la más vieja.",
         "refresh": "Actualizar",
         "loadError": "No se pudo cargar el historial de corridas.",
+        "versionsLoadError": {
+          "title": "No pudimos leer algunas versiones",
+          "body": "Por eso algunas columnas no muestran su versión."
+        },
         "emptyTitle": "Todavía no hay corridas",
         "emptyBody": "Cuando inicies una calibración, sus corridas aparecen acá.",
         "filterLabel": "Filtrar corridas por estado",
@@ -21300,6 +21553,13 @@
         "publishDraftLeft": "No se pudo publicar y quedó un borrador (versión {{ version }}) que no se pudo eliminar. Eliminalo desde la pestaña Golden Set y volvé a intentar.",
         "publishUnconfirmed": "No se pudo confirmar si la versión {{ version }} se publicó. Revisá la pestaña Golden Set antes de volver a intentar.",
         "discardPending": "Descartar las {{ count }} correcciones",
+        "discardPendingOne": "Descartar la corrección",
+        "discardConfirm": {
+          "title": "Descartar correcciones",
+          "body": "Se pierden las {{ count }} correcciones pendientes y sus motivos.",
+          "bodyOne": "Se pierde la corrección pendiente y su motivo.",
+          "confirm": "Descartar"
+        },
         "newerVersion": "Este Golden Set ya tiene la versión {{ version }}, más nueva que la que usó esta corrida. Las correcciones se hacen sobre la última versión: calibrá con ella o editala desde la pestaña Golden Set.",
         "newerDraft": "Este Golden Set ya tiene un borrador (versión {{ version }}). Publicalo o eliminalo desde la pestaña Golden Set antes de corregir puntajes desde una corrida.",
         "leave": {
@@ -21503,6 +21763,10 @@
         "startTitle": "Nueva corrida shadow",
         "needsActive": "El curso necesita una calibración activa para comparar.",
         "noCandidate": "El curso todavía no tiene otra rúbrica para probar.",
+        "rubricsLoadError": {
+          "title": "No pudimos leer las rúbricas",
+          "body": "Probá de nuevo en unos segundos."
+        },
         "candidate": "Rúbrica candidata",
         "candidateOption": "{{ name }} · versión {{ version }} · {{ state }}",
         "sourceLabel": "Casos",
@@ -25125,6 +25389,10 @@
     },
     "groupAssignment": {
       "title": "Elegí un roadmap para este grupo",
+      "loadError": {
+        "title": "No pudimos leer los roadmaps del curso",
+        "body": "Probá de nuevo en unos segundos."
+      },
       "description": "Elegí cómo accederá {{ group }} a los roadmaps.",
       "modeLabel": "Acceso al roadmap",
       "share": "Compartir un roadmap existente",
@@ -26022,6 +26290,7 @@
   "attemptRewards": {
     "lives": "Vidas",
     "lifeLost": "Perdiste 1 vida",
+    "lifeLostUnknownAmount": "Perdiste vidas",
     "lifeKept": "No perdiste vidas",
     "lifeLoading": "Revisando si el intento te costó una vida",
     "lifeUnknown": "No pudimos revisar si el intento te costó una vida"
@@ -26899,6 +27168,7 @@
       "unconfirmed": "No pudimos confirmar tus monedas ni tus vidas de este intento. Revisalas en tu economía.",
       "timeoutCoins": "Tus monedas todavía no llegaron. Se suman a tu cuenta apenas se procesen.",
       "unconfirmedCoins": "No pudimos confirmar tus monedas de este intento. Revisalas en tu economía.",
+      "unverified": "Este resultado es final: el intento es anterior al registro de vidas y no informa sus efectos sobre tus vidas.",
       "notConfirmed": "Todavía sin confirmar."
     },
     "manuallyAdjusted": "Nota ajustada por el profesor"
@@ -27523,8 +27793,12 @@
       },
       "prompt": {
         "title": "Prompt de la IA",
+        "navLabel": "Prompt de la IA",
         "pending": "Falta aprobar",
         "approved": "Aprobado",
+        "review": "Revisar prompt",
+        "criteriaTitle": "Criterios que lee la IA",
+        "guidanceNote": "La guía privada de la rúbrica también viaja en el prompt; acá ves las reglas que escribís y los criterios que corrige la IA.",
         "note": "Esto es lo que recibe la IA para corregir. Revisalo: al aprobarlo se aprueba exactamente esta versión.",
         "perItemNote": "Cada criterio se corrige por separado: la IA ve solo el suyo, no los demás. Acá los leés juntos y los aprobás de una vez.",
         "system": "Instrucciones del sistema",
@@ -27981,11 +28255,18 @@
         "unavailable": "Esta tecnología no se puede generar ahora. Probá con otra o volvé más tarde.",
         "legacy": "Este desafío usa el diseño original y todavía no admite componentes. Tu borrador no cambió.",
         "notRepresentable": "El stack de este desafío (por ejemplo SQL o TypeScript independiente) todavía no se puede describir como componentes. Tu borrador no cambió.",
+        "stackUnavailable": "El stack elegido no está disponible en este momento, así que no se puede generar este componente. No se puede corregir desde este diálogo: probá más tarde o elegí otro stack.",
+        "multiServiceUnavailable": "Esta composición ya tiene otro servicio HTTP, y el componente que querés agregar también lo sería. Quitá el segundo servicio o cambiá su función, y volvé a intentar.",
         "initialPathExists": "La primera composición reemplazaría archivos que tu borrador ya tiene con otro contenido. No se cambió nada: renombrá o quitá esos archivos y probá de nuevo.",
         "draftChanged": "Tu borrador cambió mientras se preparaba el componente, así que se descartó la propuesta. No se cambió nada: agregá el componente de nuevo.",
         "generic": "No se pudo agregar el componente. Tu borrador no cambió; revisá los valores y probá de nuevo.",
         "requestFailed": "La solicitud falló. Se conservaron tu borrador y los valores ingresados; probá de nuevo."
       }
+    },
+    "compositionWarnings": {
+      "title": "Hay componentes que no puntúan",
+      "componentNotScored": "El componente “{{ component }}” está seleccionado para evaluación pero no tiene tests ocultos (solo visibles o ninguno), así que no puntúa. Podés guardar igual.",
+      "unknownComponent": "un componente seleccionado"
     },
     "validatingSave": "Validando y guardando…",
     "commitMessageLabel": "Mensaje del commit (obligatorio)",
@@ -28002,7 +28283,11 @@
         "stale": "No se guardó el desafío porque el contenido cambió durante la validación. Revisá los archivos y volvé a guardar para validarlos nuevamente.",
         "misplaced": "No se guardó el desafío porque hay tests fuera de las carpetas admitidas. Revisá las carpetas de tests del lenguaje del desafío y volvé a guardar.",
         "compilationFailed": "No se guardó el desafío porque el código o los tests no compilan. Corregilos y volvé a guardar.",
-        "incomplete": "No se guardó el desafío porque falta contenido obligatorio. Revisá el proyecto, los tests privados y tests/grading.yml antes de volver a guardar."
+        "incomplete": "No se guardó el desafío porque falta contenido obligatorio. Revisá el proyecto, los tests privados y tests/grading.yml antes de volver a guardar.",
+        "suiteSpansComponents": "No se guardó el desafío porque una suite de tests/grading.yml tiene clases en más de un componente. Mové esas clases o dividí la suite en una por componente, y volvé a guardar.",
+        "suiteWithoutComponent": "No se guardó el desafío porque una suite de tests/grading.yml selecciona clases que no están en la carpeta de ningún componente. Movelas a la carpeta de tests ocultos del componente y volvé a guardar.",
+        "suiteInSupportComponent": "No se guardó el desafío porque una suite de tests/grading.yml tiene sus clases en un componente que no está seleccionado para evaluación. Seleccioná ese componente o mové las clases, y volvé a guardar.",
+        "suiteMapUnwritable": "No se guardó el desafío porque no se pudo escribir con seguridad el mapa de suites a componentes en tests/grading.yml. Dejalo como un bloque simple de primer nivel, quitá el que tenga otra forma, y volvé a guardar."
       },
       "errors": {
         "noTests": "La ejecución no devolvió ningún test. Revisá las suites y los selectores de tests/grading.yml y volvé a validar.",
@@ -28088,6 +28373,18 @@
     },
     "refactoringBaseline": {
       "panelTitle": "Validación del código inicial",
+      "reason": {
+        "OMITTED_TESTS": "La suite de tests de regresión omitió o ignoró casos. Revisá que todos los tests se ejecuten.",
+        "TESTS_FAILED": "El código inicial no pasa todos los tests de regresión.",
+        "COMPILATION_FAILED": "El código inicial o sus tests no compilan.",
+        "TIMEOUT": "La ejecución se cortó por tiempo o memoria antes de terminar.",
+        "SANDBOX_FAILURE": "El sandbox no pudo iniciar, ejecutar o calificar la validación.",
+        "METRICS_UNAVAILABLE": "No se pudieron calcular las métricas del código inicial.",
+        "MISSING_TESTS": "El desafío no tiene tests de regresión ocultos para ejecutar.",
+        "INVALID_POLICY": "La política de refactoring (tests/refactoring.yml) falta o no es válida.",
+        "INVALID_TEMPLATE": "El template está incompleto o no se pudo leer.",
+        "OTHER": "La validación no terminó correctamente. Revisá el código inicial y volvé a ejecutarla."
+      },
       "savedStatus": "Validación guardada: {{ status }}",
       "previewStatus": "Borrador: {{ status }}",
       "preview": "Probar el borrador",
@@ -28338,7 +28635,10 @@
     "resizeCopilot": "Redimensionar el copiloto de autoría",
     "exitCourse": "Volver al curso",
     "exitNode": "Volver al nodo",
+    "exitBlockedTitle": "Falta aprobar el prompt",
     "exitBlockedPrompt": "Tenés un prompt de IA pendiente de aprobación. Revisalo y aprobalo para poder salir.",
+    "exitBlockedAction": "Ir al prompt",
+    "exitBlockedOpenBase": "Abrir el desafío base",
     "exitCourseHint": "Cierra la edición y vuelve al curso. Si hay cambios sin guardar, te pregunta antes.",
     "exitNodeHint": "Cierra la edición y vuelve al nodo del roadmap. Si hay cambios sin guardar, te pregunta antes.",
     "exitChallenges": "Volver a la edición",
@@ -28681,6 +28981,9 @@
   },
   "inlineAttempt": {
     "loading": "Cargando el desafío…",
+    "activating": "Preparando tu intento…",
+    "activationSlowTitle": "Tu intento todavía se está preparando",
+    "activationSlowBody": "El tiempo empieza a correr cuando termina la preparación. Esperá unos segundos y volvé a intentar.",
     "loadFailedTitle": "No se pudo cargar el intento",
     "loadFailedBody": "Revisá tu conexión y volvé a intentar.",
     "retry": "Reintentar",
@@ -29408,6 +29711,11 @@
       "linkToChoose": "Vinculá un canal para elegir qué categorías recibe.",
       "unsaved": "Tenés cambios sin guardar",
       "discard": "Descartar",
+      "discardConfirm": {
+        "title": "Descartar cambios",
+        "body": "Se pierden los cambios que no guardaste.",
+        "confirm": "Descartar"
+      },
       "loadError": "No se pudieron cargar tus canales.",
       "leaveConfirm": {
         "title": "¿Salir sin guardar?",
@@ -29949,11 +30257,14 @@
     },
     "testTree": {
       "classLabel": "Clase de test (obligatorio)",
+      "componentHint": "Componente: {{ id }}",
       "classPlaceholder": "Elegí una clase",
       "manualNotice": "La plantilla no tiene clases de test privadas (tests/src/test/java); escribí los nombres a mano.",
       "classManualHint": "Nombre binario, por ejemplo ar.edu.utn.GrafoTest",
+      "classManualHintVitest": "Ruta del archivo desde la carpeta del componente, por ejemplo src/sum.spec.ts",
       "methodsLabel": "Métodos",
       "methodsManualHint": "Separados por coma, por ejemplo testUno, testDos",
+      "methodsManualHintVitest": "Un título por línea, por ejemplo sums two numbers",
       "methodGone": "{{ name }} (ya no está en la clase)",
       "methodsChosen": "{{ n }} de {{ total }} elegidos",
       "errors": {
@@ -29963,7 +30274,8 @@
         "methodsRequired": "Elegí al menos un método",
         "invalidName": "\"{{ name }}\" no es un nombre de método válido.",
         "duplicate": "\"{{ name }}\" está repetido.",
-        "tooMany": "Máximo 100 métodos por prueba."
+        "tooMany": "Máximo 100 métodos por prueba.",
+        "classInvalidVitest": "La ruta del archivo de test no es válida: tiene que ser una ruta relativa a la carpeta del componente y terminar en .test.ts o .spec.ts."
       }
     },
     "cards": {
@@ -32076,6 +32388,7 @@
     "manage": "Gestión",
     "offer": "Oferta",
     "goal": "Meta",
+    "auction": "Subasta",
     "courseBuilder": "Constructor del curso",
     "badge": "Insignia",
     "survey": "Responder encuesta",
@@ -34899,6 +35212,11 @@
     "accept": "Aceptar seleccionados",
     "accepting": "Aceptando…",
     "reject": "Rechazar",
+    "rejectConfirm": {
+      "title": "Rechazar propuesta",
+      "body": "Se registra que rechazaste esta propuesta y no se puede deshacer.",
+      "confirm": "Rechazar"
+    },
     "rejecting": "Rechazando…",
     "noSelection": "Seleccioná al menos un archivo para aceptar.",
     "errorTitle": "No se pudo completar la operación",
@@ -36297,6 +36615,7 @@
       "label": "Nombre de la rúbrica",
       "placeholder": "Por ejemplo: Entrega TP3 · Pilas y colas",
       "hint": "Escribilo y confirmalo con el tilde o con Enter.",
+      "countLabel": "Caracteres usados:",
       "confirm": "Confirmar el nombre",
       "edit": "Editar el nombre",
       "nextVersion": "pasa a v{{ version }}",
@@ -36363,7 +36682,9 @@
       "title": "¿Usás la calibración que propone la administración?",
       "message": "La plataforma propone «{{ name }}», con {{ n }} criterios. Si la aceptás, arrancás con esos criterios y podés usarlos tal cual o cambiarlos. Si no, empezás en blanco. Después podés cambiarla desde «Plantilla».",
       "accept": "Usar la propuesta",
-      "decline": "Empezar en blanco"
+      "decline": "Empezar en blanco",
+      "stale": "La administración publicó otra calibración mientras decidías. Revisá la nueva propuesta.",
+      "notSaved": "No pudimos guardar tu decisión. Seguís con tu elección, pero te volveremos a preguntar."
     },
     "undo": {
       "name": "cambiar el nombre de «{{ name }}»",
@@ -36396,6 +36717,9 @@
       },
       "loading": "Preparando el pedido…",
       "editIntro": "Este es el pedido que se le manda a la IA. Podés ajustarlo. Antes de armar nada, la IA revisa que alcance la información de cada criterio.",
+      "criteriaLabel": "Criterios y pesos de la rúbrica",
+      "criteriaLocked": "Se arma con tus criterios y no se edita acá: para cambiar un peso o un criterio, volvé a Criterios y generá el pedido de nuevo.",
+      "labelRest": "Resto del pedido",
       "label": "Pedido a la IA",
       "empty": "El pedido no puede quedar vacío.",
       "attempts": "Intentos sin información suficiente: {{ used }} de {{ max }}.",
@@ -36494,12 +36818,18 @@
       }
     },
     "cases": {
+      "unchangedFromBase": "Todavía es igual a la versión de la que partís: cambiá algún criterio, nivel o caso de prueba para poder iniciar la calibración.",
+      "baseMissing": "No se pudieron cargar los casos de prueba de la versión anterior; escribí los de esta versión.",
       "title": "Casos de prueba",
       "intro": "Escribí o corregí la conversación y poné el puntaje que vos le darías. Tocá un caso o una celda para abrirlo.",
       "summary": "Resumen de puntajes",
       "summaryHint": "Tocá una celda",
       "caseColumn": "Caso",
       "caseNumber": "Caso {{ n }}",
+      "levelLabel": "Nivel del caso",
+      "levelPlaceholder": "Elegí el nivel",
+      "levelNone": "Sin nivel",
+      "levelMissing": "Elegí qué nivel es este caso: bajo, medio o alto.",
       "missing": "falta",
       "cellLabel": "Caso {{ n }}, {{ criterion }}: {{ score }}",
       "cellMissingLabel": "Caso {{ n }}, {{ criterion }}: falta el puntaje",
@@ -36539,7 +36869,9 @@
       "fewMessages": "la conversación necesita al menos {{ min }} mensajes",
       "rolesMissing": "tiene que haber un mensaje del alumno y uno del tutor",
       "emptyMessage": "hay un mensaje vacío",
+      "messageTooLong": "un mensaje pasa de {{ max }} caracteres",
       "missingScore": "falta el puntaje",
+      "missingLevel": "falta elegir el nivel del caso",
       "required": {
         "behavior": "falta qué hace el alumno",
         "example": "falta el ejemplo",
@@ -36573,7 +36905,8 @@
       "uncertain": "No se pudo confirmar si se guardó. Reintentá para comprobarlo.",
       "nothingSaved": "No se guardó nada: podés reintentar.",
       "nameTaken": "Ya hay una rúbrica con ese nombre en el curso. Cambiale el nombre.",
-      "duplicate": "Ya hay una rúbrica con estos mismos criterios y niveles. Cambiá algo o usá esa."
+      "duplicate": "Ya hay una rúbrica con estos mismos criterios y niveles. Cambiá algo o usá esa.",
+      "unchanged": "La versión nueva es igual a la anterior (criterios, niveles y casos). Cambiá algo para crearla."
     },
     "leave": {
       "title": "¿Salir sin terminar?",
@@ -36610,6 +36943,21 @@
         "CALIBRATION_CHALLENGE_LOCKED": "No se pudo lanzar la calibración. Recargá la página.",
         "CALIBRATION_OVERLAY_CHANGE_UNSUPPORTED": "No se pudo lanzar la calibración. Recargá la página.",
         "CALIBRATION_GOLDEN_SET_INCOMPLETE": "Los casos de prueba no tienen puntaje para todos los criterios de la rúbrica."
+      }
+    },
+    "model": {
+      "label": "Modelo para la calibración",
+      "placeholder": "Elegí un modelo",
+      "hintDefault": "Si no lo cambiás, se usa {{ name }}.",
+      "hintPick": "Elegí con qué modelo se hace la calibración.",
+      "loading": "Buscando los modelos disponibles…",
+      "loadFailed": "No se pudieron leer los modelos disponibles.",
+      "noneTitle": "No hay un modelo para calibrar",
+      "none": "Todavía no hay ningún modelo disponible. El administrador de la plataforma tiene que dejar uno listo.",
+      "needChoice": "Elegí un modelo para poder iniciar la calibración.",
+      "errors": {
+        "unavailable": "No hay un modelo listo para calibrar, o el elegido no está disponible. Elegí otro o avisale al administrador.",
+        "invalid": "El modelo elegido no sirve para calibrar. Elegí otro de la lista."
       }
     },
     "newCases": {
@@ -37220,5 +37568,358 @@
     "saveError": "No se pudo guardar la configuración del cofre. Revisa tu conexión e intenta nuevamente.",
     "loadErrorTitle": "Error al cargar la configuración",
     "loadErrorBody": "No se pudo obtener la configuración actual del cofre."
+  },
+  "helpCenter": {
+    "title": "Centro de ayuda",
+    "question": "¿En qué te podemos ayudar?",
+    "subtitle": "Guías paso a paso, organizadas según lo que necesitás hacer.",
+    "searchLabel": "Buscar en el centro de ayuda",
+    "searchPlaceholder": "Buscá una tarea, por ejemplo: invitar alumnos",
+    "clearSearch": "Borrar búsqueda",
+    "browse": "Explorá las guías",
+    "personalized": "Estas guías corresponden a las funciones habilitadas para tu cuenta.",
+    "tasks": "Tareas para empezar",
+    "results": "Resultados de la búsqueda",
+    "clearFilters": "Mostrar todas las guías",
+    "resultCount": "{{ count }} guías disponibles",
+    "back": "Volver al centro de ayuda",
+    "goal": "Qué vas a lograr:",
+    "tip": "Para tener en cuenta",
+    "noResultsTitle": "No encontramos una guía con esos filtros",
+    "noResultsBody": "Probá otras palabras o mostrá todas las guías.",
+    "noGuidesTitle": "Todavía no hay guías para tus funciones",
+    "noGuidesBody": "El centro de ayuda irá sumando contenido para las funciones habilitadas en tu cuenta.",
+    "unavailableTitle": "Esta guía no está disponible",
+    "unavailableBody": "Puede que el enlace haya cambiado o que la función no esté habilitada para tu cuenta. Volvé al centro de ayuda para ver las guías disponibles.",
+    "preview": {
+      "caption": "Vista de ejemplo con datos ficticios. Los controles de esta vista no se pueden usar.",
+      "courseName": "Programación IV · Curso de ejemplo",
+      "courseDescription": "Contenido y actividades de la cursada.",
+      "studentName": "Estudiante de ejemplo",
+      "sendInvitation": "Enviar invitación",
+      "reportTitle": "Exportar reporte",
+      "format": "Formato del archivo",
+      "download": "Descargar"
+    },
+    "categories": {
+      "courses": {
+        "title": "Cursos y contenido",
+        "description": "Encontrá tus cursos y recorré su contenido."
+      },
+      "students": {
+        "title": "Alumnos",
+        "description": "Compartí el código de invitación de tu curso."
+      },
+      "users": {
+        "title": "Usuarios",
+        "description": "Invitá docentes y personal de la institución."
+      },
+      "roles": {
+        "title": "Roles y acceso",
+        "description": "Revisá el rol de una persona antes de cambiarlo."
+      },
+      "reports": {
+        "title": "Reportes",
+        "description": "Prepará un informe y exportá sus resultados."
+      },
+      "challenges": {
+        "title": "Desafíos",
+        "description": "Creá desafíos y definí su contenido."
+      }
+    },
+    "guides": {
+      "explore-course": {
+        "title": "Cómo recorrer un curso",
+        "goal": "encontrar el curso y ubicar el contenido de la cursada.",
+        "tip": "Si solo tenés acceso de lectura, algunas acciones de edición no estarán disponibles.",
+        "steps": {
+          "0": {
+            "title": "Entrá a Cursos",
+            "body": "Abrí Cursos desde el menú principal. Vas a encontrar los cursos a los que tenés acceso."
+          },
+          "1": {
+            "title": "Elegí el curso",
+            "body": "Buscá el curso por su nombre y abrilo. Revisá su estado para distinguir una cursada activa de una archivada."
+          },
+          "2": {
+            "title": "Recorré el contenido",
+            "body": "Dentro del curso, abrí las secciones y actividades disponibles. Las opciones de cada curso dependen de tu participación y sus permisos."
+          }
+        }
+      },
+      "invite-students": {
+        "title": "Cómo invitar alumnos a un curso",
+        "goal": "encontrar el código que los alumnos pueden usar para sumarse.",
+        "tip": "El código de esta guía es ficticio. Usá siempre el que aparece en tu curso y compartilo solo con quienes deban inscribirse.",
+        "steps": {
+          "0": {
+            "title": "Abrí tu curso",
+            "body": "Desde Cursos, elegí la cursada a la que querés invitar alumnos."
+          },
+          "1": {
+            "title": "Buscá el código de invitación",
+            "body": "Entrá a Participantes. Si tu acceso lo permite, vas a ver el código del curso y la opción para copiarlo."
+          },
+          "2": {
+            "title": "Compartí el código",
+            "body": "Enviá el código a tus alumnos para que se inscriban desde su cuenta. Después podés revisar la lista de participantes."
+          }
+        }
+      },
+      "review-grades": {
+        "title": "Cómo consultar las calificaciones",
+        "goal": "revisar el resultado de un alumno y entender su desglose.",
+        "tip": "Una calificación pendiente de corrección todavía puede cambiar. Revisá el estado antes de interpretar el resultado.",
+        "steps": {
+          "0": {
+            "title": "Elegí la cursada",
+            "body": "Entrá a Cursos y abrí el curso que querés revisar."
+          },
+          "1": {
+            "title": "Abrí Calificaciones",
+            "body": "Entrá a Calificaciones y buscá al alumno. Podés acotar la información con los filtros disponibles."
+          },
+          "2": {
+            "title": "Consultá el desglose",
+            "body": "Usá Ver desglose para revisar el detalle del resultado. Si hay correcciones pendientes, revisalas antes de dar la nota por definitiva."
+          }
+        }
+      },
+      "invite-user": {
+        "title": "Cómo invitar un usuario",
+        "goal": "enviar una invitación para que una persona complete su acceso.",
+        "tip": "Verificá el correo y el rol antes de enviar la invitación. Las opciones disponibles dependen de tus privilegios.",
+        "steps": {
+          "0": {
+            "title": "Abrí Usuarios",
+            "body": "Entrá al Backoffice y abrí Usuarios."
+          },
+          "1": {
+            "title": "Completá la invitación",
+            "body": "Abrí la opción para crear un usuario. Elegí el rol e ingresá su correo institucional."
+          },
+          "2": {
+            "title": "Enviá la invitación",
+            "body": "Revisá los datos y confirmá el envío. La persona deberá seguir las instrucciones del correo para completar su acceso."
+          }
+        }
+      },
+      "change-role": {
+        "title": "Cómo cambiar el rol de un usuario",
+        "goal": "actualizar el rol de una persona dentro de las opciones que podés asignar.",
+        "tip": "Cambiar un rol modifica el acceso de la persona. No todas las cuentas pueden modificar los mismos usuarios ni asignar los mismos roles.",
+        "steps": {
+          "0": {
+            "title": "Encontrá al usuario",
+            "body": "En el Backoffice, abrí Usuarios y buscá a la persona que querés modificar."
+          },
+          "1": {
+            "title": "Revisá su rol",
+            "body": "Abrí la acción para cambiar el rol y elegí una de las opciones habilitadas para tu cuenta."
+          },
+          "2": {
+            "title": "Guardá el cambio",
+            "body": "Revisá la selección y guardá. Este flujo cambia el rol; las asignaciones de permisos de la cuenta se administran por separado."
+          }
+        }
+      },
+      "export-report": {
+        "title": "Cómo exportar un reporte",
+        "goal": "preparar un informe y descargar sus resultados.",
+        "tip": "Revisá el alcance y los filtros antes de exportar. Compartí el archivo solo con las personas que deban acceder a esa información.",
+        "steps": {
+          "0": {
+            "title": "Abrí el constructor de reportes",
+            "body": "En el Backoffice, entrá al constructor de reportes y prepará el informe que necesitás."
+          },
+          "1": {
+            "title": "Elegí la exportación",
+            "body": "Abrí la pestaña de exportación. Revisá la configuración y elegí uno de los formatos disponibles."
+          },
+          "2": {
+            "title": "Descargá el archivo",
+            "body": "Iniciá la exportación y esperá su resultado. Si la pantalla informa un problema, corregí los datos indicados antes de reintentar."
+          }
+        }
+      },
+      "create-challenge": {
+        "title": "Cómo crear un desafío para una sección",
+        "goal": "crear un desafío teórico o práctico, preparar su contenido e incorporarlo al recorrido del curso.",
+        "tip": "La publicación se hace desde el roadmap. Antes de publicarlo, confirmá que el desafío esté incorporado a la sección y que el contenido esté guardado. Para crear o guardar un práctico necesitás una comisión disponible, vincular GitHub y completar tu usuario y correo de autor en el perfil. Si falla la preparación del contenido después de crear el desafío, usá Continuar al contenido para reintentar en vez de crear otro.",
+        "steps": {
+          "0": {
+            "title": "Entrá al curso y elegí la sección",
+            "body": "Desde Cursos, abrí el curso y entrá en General. Buscá la sección donde querés incluir la actividad y seleccioná Añadir a sección → Desafío → Crear uno nuevo."
+          },
+          "1": {
+            "title": "Completá los datos generales",
+            "body": "Poné un título que identifique el objetivo del desafío. La descripción es opcional y permite dar contexto. Elegí la dificultad, que define el nivel y se relaciona con la experiencia que recibe el alumno. Marcá si es Obligatorio para que cuente en la unidad o Optativo si es una actividad complementaria. Si el título vino de la sección, confirmá que sea claro para el alumno."
+          },
+          "2": {
+            "title": "Configurá las reglas comunes",
+            "body": "Estas opciones se aplican a los dos tipos de desafío. Revisalas antes de continuar; algunas pueden variar según el curso."
+          },
+          "3": {
+            "title": "Elegí el tipo de desafío",
+            "body": "Elegí Teórico o Práctico para ver las instrucciones correspondientes."
+          },
+          "4": {
+            "title": "Guardá, incorporá y publicá",
+            "body": "Guardá el contenido y corregí las validaciones que queden pendientes. Volvé a la actividad de la sección, comprobá los datos y prerrequisitos y guardala. Después, desde el roadmap del curso, publicá el desafío. Si definiste una fecha de apertura futura, revisala antes de confirmar."
+          }
+        },
+        "theoretical": {
+          "title": "Teórico",
+          "summary": "Prepará un cuestionario con preguntas y puntajes.",
+          "body": "Guardá la definición y continuá al cuestionario. Creá preguntas nuevas o agregalas desde el banco; elegí el tipo, redactá el enunciado, definí respuestas u opciones, marcá la respuesta esperada, asigná puntos y guardá. Podés usar opción múltiple, verdadero o falso, respuesta corta o numérica, respuesta abierta, relacionar, ordenar o completar espacios, según lo que ofrezca el editor. En preguntas abiertas, explicá qué esperás en una buena respuesta y cómo evaluarla. Si el curso lo permite, la IA puede sugerir una nota según el criterio que escribas; la decisión de corrección sigue siendo docente. Revisá el orden y el puntaje total antes de volver a la sección.",
+          "steps": {
+            "0": {
+              "title": "Abrí el editor del cuestionario",
+              "body": "Guardá la definición general y elegí continuar al contenido. Se abre el editor donde vas a armar las preguntas."
+            },
+            "1": {
+              "title": "Agregá una pregunta",
+              "body": "Elegí Nueva pregunta para crearla desde cero. También podés abrir el banco, buscar una pregunta existente y agregarla. Revisá que el enunciado y la respuesta correspondan a esta actividad. Podés elegir entre las siguientes opciones:"
+            },
+            "2": {
+              "title": "Asigná puntos",
+              "body": "Indicá el puntaje de la pregunta y guardala. Usá valores coherentes con la dificultad y la importancia de esa pregunta dentro del cuestionario. Para respuestas abiertas, definí qué debe incluir una buena respuesta y el criterio para corregirla."
+            },
+            "3": {
+              "title": "Revisá el cuestionario completo",
+              "body": "Agregá las preguntas necesarias y ordenalas para que tengan una progresión clara. Comprobá las respuestas esperadas y el puntaje total frente a la nota para aprobar. Guardá antes de volver a la sección."
+            }
+          },
+          "options": {
+            "0": {
+              "label": "Opción múltiple",
+              "description": "El alumno elige entre alternativas; marcá la respuesta correcta."
+            },
+            "1": {
+              "label": "Verdadero o falso",
+              "description": "El alumno evalúa una afirmación; indicá si es verdadera o falsa."
+            },
+            "2": {
+              "label": "Respuesta corta",
+              "description": "El alumno escribe una respuesta breve que se compara con la esperada."
+            },
+            "3": {
+              "label": "Respuesta numérica",
+              "description": "El alumno responde con un número; configurá la tolerancia si corresponde."
+            },
+            "4": {
+              "label": "Respuesta abierta",
+              "description": "El alumno desarrolla una explicación que requiere criterios de corrección."
+            },
+            "5": {
+              "label": "Relacionar",
+              "description": "El alumno une elementos para formar los pares correctos."
+            },
+            "6": {
+              "label": "Ordenar",
+              "description": "El alumno acomoda los elementos en la secuencia esperada."
+            },
+            "7": {
+              "label": "Completar espacios",
+              "description": "El alumno completa las partes faltantes de un texto."
+            }
+          }
+        },
+        "practical": {
+          "title": "Práctico",
+          "summary": "Elegí una modalidad y prepará la consigna, los archivos y la evaluación.",
+          "body": "Elegí el lenguaje, las tecnologías y una modalidad disponible. Algoritmos con pruebas automáticas evalúa la solución con pruebas; Corrección de errores parte de código con un bug que las pruebas deben detectar; Refactorización parte de código funcional que debe mejorarse sin cambiar su comportamiento; SQL requiere datos preparados para que el servidor ejecute y corrija la consulta. En el editor, describí el problema, el resultado esperado y las restricciones; prepará archivos o código inicial cuando corresponda. Las pruebas visibles orientan al alumno y las privadas comprueban casos que no ve. Revisá la rúbrica y la distribución de puntos si aparecen. En corrección de errores, al menos una prueba debe detectar el bug inicial; en refactorización, el código inicial debe funcionar. En SQL, cargá los datos necesarios. Tutor o evaluador con IA solo aparecen según modalidad y permisos del curso. Probar el borrador ejecuta una vista previa sin guardar ni habilitar intentos. Guardá también los archivos y los cambios de rúbrica antes de salir.",
+          "steps": {
+            "0": {
+              "title": "Elegí el lenguaje y la tecnología",
+              "body": "Seleccioná las opciones disponibles para el curso. Definen el entorno donde se prepara y resuelve el ejercicio. Si la combinación que necesitás no aparece, probá con otra opción disponible."
+            },
+            "1": {
+              "title": "Elegí el tipo de desafío",
+              "body": "Elegí la modalidad que corresponda al objetivo del ejercicio. Las opciones disponibles dependen del lenguaje y la tecnología seleccionados:"
+            },
+            "2": {
+              "title": "Redactá la consigna",
+              "body": "Explicá el contexto, qué debe implementar, corregir o mejorar el alumno y qué resultado esperás. Indicá las restricciones y agregá ejemplos de entrada y salida si ayudan. No reveles en la consigna los casos que quieras reservar para las pruebas privadas."
+            },
+            "3": {
+              "title": "Prepará el código inicial y los archivos",
+              "body": "En las modalidades que usan un espacio de trabajo, armá la plantilla desde el explorador. Podés crear archivos y carpetas o cargar un ejemplo. Guardá los cambios: un borrador local del navegador no queda guardado en el desafío."
+            },
+            "4": {
+              "title": "Configurá las pruebas",
+              "body": "Las pruebas visibles ayudan al alumno a comprobar su avance. Las pruebas privadas evalúan casos que no se muestran. Revisá que cubran los comportamientos importantes y que la configuración de calificación las asocie con el puntaje esperado."
+            },
+            "5": {
+              "title": "Revisá la rúbrica, la corrección y la IA",
+              "body": "Si hay rúbrica, indicá los criterios y cómo se distribuyen los puntos. Según el curso y la modalidad, las pruebas pueden poner la nota final, proponerla para revisión o acompañar una corrección docente. El tutor de IA puede ayudar durante el intento y el evaluador sugerir una nota cuando estén habilitados."
+            },
+            "6": {
+              "title": "Probá y guardá el contenido",
+              "body": "Usá Probar el borrador para ejecutar una vista previa del código, las pruebas y la configuración. La vista previa no guarda los cambios ni habilita intentos. Corregí las validaciones y guardá los archivos y la rúbrica antes de salir."
+            }
+          },
+          "options": {
+            "0": {
+              "label": "Algoritmos con pruebas automáticas",
+              "description": "El alumno implementa una solución que se evalúa con pruebas."
+            },
+            "1": {
+              "label": "Corrección de errores",
+              "description": "El alumno repara un bug del código inicial. Al menos una prueba debe detectarlo."
+            },
+            "2": {
+              "label": "Refactorización",
+              "description": "El alumno mejora código que ya funciona sin cambiar su comportamiento."
+            },
+            "3": {
+              "label": "SQL",
+              "description": "El alumno escribe consultas sobre los datos que preparaste para el ejercicio."
+            }
+          }
+        },
+        "sharedRules": {
+          "steps": {
+            "0": {
+              "title": "Nota para aprobar",
+              "body": "Puntaje mínimo necesario para superar el desafío."
+            },
+            "1": {
+              "title": "Intentos y reintentos",
+              "body": "Cantidad de entregas permitidas. Cero reintentos equivale a una sola oportunidad."
+            },
+            "2": {
+              "title": "Tiempo por intento",
+              "body": "Duración máxima desde que el alumno empieza. Podés dejarlo sin límite."
+            },
+            "3": {
+              "title": "Al terminar el tiempo",
+              "body": "Elegí si se entrega lo realizado, se cierra sin entregar o se permite continuar como tardío."
+            },
+            "4": {
+              "title": "Apertura y cierre",
+              "body": "Definen desde cuándo se puede empezar y hasta cuándo completar la actividad."
+            },
+            "5": {
+              "title": "Recompensas",
+              "body": "Monedas y experiencia (XP) que recibe el alumno al completar el desafío."
+            },
+            "6": {
+              "title": "Ítems",
+              "body": "Elegí si se pueden usar los ítems disponibles durante el intento."
+            },
+            "7": {
+              "title": "Inteligencia artificial",
+              "body": "Revisá qué funciones de IA permite el curso para esta modalidad."
+            }
+          }
+        },
+        "typeSelector": {
+          "label": "Elegí el tipo de desafío",
+          "previous": "Desafío anterior",
+          "next": "Desafío siguiente"
+        }
+      }
+    }
   }
 }

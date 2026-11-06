@@ -48,6 +48,41 @@ export interface StudentAuctionItem {
 }
 
 /**
+ * `GET .../auctions/{auctionId}/detail` for an enrolled student, closed auctions included: the list
+ * item plus the closing `result` (reserved by tpi-market, always null for now).
+ */
+export interface StudentAuctionDetail extends StudentAuctionItem {
+  readonly result?: Readonly<Record<string, unknown>> | null;
+}
+
+/** One row of the ranking of an auction. */
+export interface AuctionRankingEntry {
+  /** Place of the row; ties share it (1, 1, 3). `null` in the private view of the caller's own row. */
+  readonly position: number | null;
+  readonly displayName?: string | null;
+  readonly amount: number;
+  readonly placedAt: string;
+  readonly isMe: boolean;
+}
+
+/**
+ * `GET .../auctions/{auctionId}/ranking`: what a student may know of the bids. A visible auction
+ * outside its final phase lists up to 100 rows (`totalBidders` counts all). A blind one, or a visible
+ * one in its final blind phase, only has the caller's own row, and `totalBidders`, `myPosition` and
+ * `missingToLead` are `null`.
+ */
+export interface AuctionRanking {
+  readonly mode: AuctionMode;
+  readonly totalBidders: number | null;
+  readonly myPosition: number | null;
+  readonly myAmount: number | null;
+  readonly myPlacedAt: string | null;
+  /** Coins the caller still needs to take the lead; `null` when leading or not bidding. */
+  readonly missingToLead: number | null;
+  readonly entries: readonly AuctionRankingEntry[];
+}
+
+/**
  * Body of `POST /api/market/courses/{courseId}/auctions/{auctionId}/bids`.
  */
 export interface AuctionBidRequest {

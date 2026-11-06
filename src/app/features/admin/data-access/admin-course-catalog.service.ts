@@ -28,6 +28,7 @@ import type {
 /** Told once when the catalog cannot be read (its requests skip the global toast). */
 const LOAD_ERROR_KEY = 'admin.courseCatalog.loadError';
 const LOAD_ERROR_MESSAGE =
+  // i18n-exempt: fallback while the dictionary loads (admin.courseCatalog.loadError)
   'No se pudieron cargar los cursos. Revisá tu conexión y recargá la página.';
 
 /** Cohorts asked per page: more than anyone runs at once, so most catalogs fit in one request. */

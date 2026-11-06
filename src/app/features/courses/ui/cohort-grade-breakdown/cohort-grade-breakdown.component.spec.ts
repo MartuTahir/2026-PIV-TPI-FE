@@ -325,7 +325,9 @@ describe('CohortGradeBreakdownComponent', () => {
       Resultado: 'Desaprobado',
       Duración: '20 min',
     });
-    expect(text(loops?.querySelector('.challenge-attempts'))).toBe('2 de 2 intentos');
+    expect(text(loops?.querySelector('.challenge-attempts'))).toBe(
+      '2 de 2 intentos · 1 intento extra',
+    );
     expect(text(loops?.querySelector('.challenge-flags'))).toContain('+100 XP');
     expect(text(loops?.querySelector('.challenge-flags'))).toContain('+50 monedas');
     expect(text(history[0].querySelector('.attempt-facts'))).not.toContain('·');

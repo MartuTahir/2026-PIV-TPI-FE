@@ -166,12 +166,12 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
   }
 
   function cards(): NodeListOf<HTMLElement> {
-    return element().querySelectorAll<HTMLElement>('app-shop-offer-card');
+    return element().querySelectorAll<HTMLElement>('app-shop-card, app-shop-offer-card');
   }
 
   function names(): string[] {
     return Array.from(cards()).map(
-      card => card.querySelector('.tpi-offer-name, h3')?.textContent?.trim() ?? '',
+      card => card.querySelector('.item-name, .tpi-offer-name, h3')?.textContent?.trim() ?? '',
     );
   }
 
@@ -274,7 +274,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('app-course-market-header')).toBeNull();
       expect(element().querySelector('.showcase-heading a')).toBeNull();
       expect(cards().length).toBe(6);
-      element().querySelector<HTMLButtonElement>('app-shop-offer-card button')!.click();
+      element().querySelector<HTMLButtonElement>('app-shop-card button')!.click();
       fixture.detectChanges();
       expect(component.selectedOffer()?.id).toBe(OFFER.id);
       expect(component.isConfirmOpen()).toBe(true);
@@ -295,7 +295,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('generic-pagination')).toBeNull();
       expect(element().querySelector('.showcase-heading a')).toBeNull();
       expect(element().querySelector('.offers')?.getAttribute('data-view')).toBe('cards');
-      expect(element().querySelectorAll('.is-compact').length).toBe(6);
+      expect(element().querySelectorAll('app-shop-card .shop-card').length).toBe(6);
       expect(names()).toEqual([
         'Oferta 1',
         'Oferta 2',
@@ -320,7 +320,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.componentRef.setInput('showcase', true);
       fixture.detectChanges();
 
-      cards()[1].querySelector<HTMLButtonElement>('.tpi-offer-name button.open-buy')?.click();
+      cards()[1].click();
       fixture.detectChanges();
 
       expect(fixture.componentInstance.isConfirmOpen()).toBe(true);
@@ -381,12 +381,14 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('.hero-art')).toBeNull();
     });
 
-    it('draws the store as compact cards', () => {
+    it('draws the store as shop cards', () => {
       mockValue.set([OFFER]);
       fixture.detectChanges();
 
-      expect(element().querySelector('app-shop-offer-card .is-compact')).not.toBeNull();
+      expect(element().querySelector('app-shop-card .shop-card')).not.toBeNull();
+      expect(element().querySelector('app-shop-offer-card')).toBeNull();
       expect(element().querySelector('generic-offer-card')).toBeNull();
+      expect(element().querySelector('.tpi-offer-art')).toBeNull();
       expect(element().querySelector('app-catalog-offer')).toBeNull();
     });
 
@@ -422,7 +424,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(names()).toEqual(['Vida épica']);
     });
 
-    it('also finds an offer by its description or its effect', () => {
+    it('also finds an offer by its description, not by its effect', () => {
       mockValue.set([
         { ...OFFER, id: 1, name: 'Uno', description: 'Protege tus prácticos' },
         {
@@ -439,7 +441,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(names()).toEqual(['Uno']);
 
       search('multiplica la xp');
-      expect(names()).toEqual(['Dos']);
+      expect(names()).toEqual([]);
     });
   });
 
@@ -622,19 +624,18 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(labels).toEqual(['Comprar Escudo protector', 'Comprar Vida épica']);
     });
 
-    it('opens the purchase from the name of a buyable offer and links a sold-out one to its detail', () => {
+    it('opens the purchase from a click anywhere on a buyable card and ignores a sold-out one', () => {
       mockValue.set([OFFER, { ...OFFER, id: 2, name: 'Vida épica', availableStock: 0 }]);
       fixture.detectChanges();
 
       const [buyable, soldOut] = Array.from(cards());
-      const name = buyable.querySelector<HTMLButtonElement>('.tpi-offer-name button.open-buy');
-      expect(name?.textContent?.trim()).toBe('Escudo protector');
-      expect(buyable.querySelector('.tpi-offer-name a')).toBeNull();
-      // Sold out: the name still leads to the detail page, named by the visible offer name.
-      const link = soldOut.querySelector('.tpi-offer-name a');
-      expect(link?.getAttribute('href')).toBe('/courses/COURSE_PROG4_2026/market/offers/2');
-      expect(link?.textContent?.trim()).toBe('Vida épica');
-      expect(link?.hasAttribute('aria-label')).toBe(false);
+      soldOut.querySelector<HTMLElement>('.name')?.click();
+      fixture.detectChanges();
+      expect(component.selectedOffer()).toBeNull();
+
+      buyable.querySelector<HTMLElement>('.name')?.click();
+      fixture.detectChanges();
+      expect(component.selectedOffer()).toBe(OFFER);
     });
 
     it('offers a disabled "Agotada" for a sold-out offer', () => {
@@ -661,7 +662,8 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       coins(300);
 
       expect(element().textContent).toContain('Te faltan 50 monedas');
-      expect(buttonText('Comprar')?.disabled).toBe(true);
+      expect(buttonText('Saldo insuficiente')?.disabled).toBe(true);
+      expect(buttonText('Comprar')).toBeUndefined();
     });
 
     it('lets buy when the balance reaches the price', () => {
@@ -695,7 +697,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(component.purchaseViewFor(OFFER).disabled).toBe(true);
     });
 
-    it('shows the stock line only when the stock is limited', () => {
+    it('always shows the stock line, saying so when the stock is unlimited', () => {
       mockValue.set([
         { ...OFFER, name: 'Limitada' },
         { ...OFFER, id: 2, name: 'Sin tope', limitedStock: false, availableStock: undefined },
@@ -703,9 +705,8 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
 
       const [limited, unlimited] = Array.from(cards());
-      expect(limited.querySelector('.card-notes')?.textContent).toContain('4 disponibles');
-      expect(unlimited.querySelector('.card-notes .info')).toBeNull();
-      expect(element().textContent).not.toContain('Stock ilimitado');
+      expect(limited.querySelector('.notes')?.textContent).toContain('4 disponibles');
+      expect(unlimited.querySelector('.notes p')?.textContent).toContain('Stock ilimitado');
     });
 
     it('shows no closed notice while the course is open', () => {
@@ -730,13 +731,14 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       mockValue.set([OFFER]);
       fixture.detectChanges();
       expect(element().querySelector('.offers')?.getAttribute('data-view')).toBe('cards');
-      expect(element().querySelector('app-shop-offer-card .is-compact')).not.toBeNull();
+      expect(element().querySelector('app-shop-card .shop-card')).not.toBeNull();
+      expect(element().querySelector('app-shop-offer-card')).toBeNull();
 
       element().querySelectorAll<HTMLButtonElement>('generic-view-toggle button')[1]?.click();
       fixture.detectChanges();
 
       expect(element().querySelector('.offers')?.getAttribute('data-view')).toBe('list');
-      expect(element().querySelector('app-shop-offer-card .is-compact')).toBeNull();
+      expect(element().querySelector('app-shop-card')).toBeNull();
       expect(element().querySelector('app-shop-offer-card .is-row')).not.toBeNull();
     });
 
@@ -830,7 +832,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(asked()).toEqual({
         itemType: undefined,
         q: '',
-        sort: undefined,
+        sort: 'featured',
         affordableUpTo: undefined,
         page: 0,
         size: 10,
@@ -860,7 +862,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(sortOf('priceAsc')).toBe('price_asc');
       expect(sortOf('priceDesc')).toBe('price_desc');
       expect(sortOf('name')).toBe('name');
-      expect(sortOf('featured')).toBeUndefined();
+      expect(sortOf('featured')).toBe('featured');
     });
 
     it('sends no ceiling while the balance is unknown, and a ceiling of zero coins', () => {
@@ -1035,7 +1037,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     });
 
     it('shows only the showcase offers that fit at full size, never zooming the cards out', () => {
-      // A 1366x768 laptop: (760 + 12) / (352 + 12) = 2 columns and (400 + 12) / (224 + 12) = 1 row.
+      // A 1366x768 laptop: (760 + 12) / (256 + 12) = 2 columns and (400 + 12) / (224 + 12) = 1 row.
       renderIn({ width: 760, height: 400 }, false, true);
 
       expect(cards().length).toBe(2);
@@ -1045,6 +1047,51 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(style).not.toContain('--card-scale');
       expect(element().querySelector('generic-pagination')).toBeNull();
       expect(element().querySelector('.showcase-heading a')).toBeNull();
+    });
+
+    it('fits three columns by width from 800px, where the cards stack their footer', () => {
+      // (800 + 12) / (256 + 12) = 3 columns; each card is 258px, under 20rem, so it stacks and the
+      // two rows (2 x 272 + 12) fit the 900px area.
+      renderIn({ width: 800, height: 900 }, false, true);
+
+      expect(cards().length).toBe(6);
+      const style = element().querySelector('.offers')?.getAttribute('style') ?? '';
+      expect(style).toContain('--cols: 3');
+      expect(style).toContain('--rows: 2');
+    });
+
+    it('keeps one row when two fit at the wide height but not with the stacked card', () => {
+      // 520px: two rows of 224 fit ((520 + 12) / 236 = 2), two stacked rows of 272 do not (532 / 284 = 1).
+      renderIn({ width: 800, height: 520 }, false, true);
+
+      expect(cards().length).toBe(3);
+      expect(element().querySelector('.offers')?.getAttribute('style') ?? '').toContain(
+        '--rows: 1',
+      );
+    });
+
+    it('keeps two rows at the same height when the cards are wide enough not to stack', () => {
+      // 2 columns of 374px (over 20rem): the card keeps its short height.
+      renderIn({ width: 760, height: 520 }, false, true);
+
+      expect(cards().length).toBe(4);
+    });
+
+    it('sizes the showcase cards in rem, so a larger root font fits fewer columns', () => {
+      const root = document.documentElement;
+      const previous = root.style.fontSize;
+      root.style.fontSize = '20px';
+      try {
+        // At 20px a rem is 20px: 800px is 40rem, and (40 + 0.75) / (16 + 0.75) = 2 columns. At 16px
+        // the same area fits three.
+        renderIn({ width: 800, height: 900 }, false, true);
+
+        expect(element().querySelector('.offers')?.getAttribute('style') ?? '').toContain(
+          '--cols: 2',
+        );
+      } finally {
+        root.style.fontSize = previous;
+      }
     });
 
     it('keeps at least one showcase offer when the area is shorter than a card', () => {
@@ -1550,9 +1597,9 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
   });
 
   function card(name: string): HTMLElement {
-    const match = Array.from(host.querySelectorAll<HTMLElement>('app-shop-offer-card')).find(
-      element => element.textContent?.includes(name),
-    );
+    const match = Array.from(
+      host.querySelectorAll<HTMLElement>('app-shop-card, app-shop-offer-card'),
+    ).find(element => element.textContent?.includes(name));
     if (!match) {
       throw new Error(`Offer card "${name}" not found`);
     }

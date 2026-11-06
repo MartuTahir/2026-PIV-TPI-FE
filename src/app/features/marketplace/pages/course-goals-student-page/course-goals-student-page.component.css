@@ -126,15 +126,31 @@
 
 .loading-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+@media (width <= 1200px) {
+  .goals-grid,
+  .loading-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .goals-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-auto-rows: 1fr;
-  gap: var(--space-4);
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.goals-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -143,25 +159,6 @@
 .goal-item {
   display: grid;
   min-width: 0;
-}
-
-/* The kit tooltip is inline by default; the title needs the width of its cell. The bubble
-   inherits overflow-wrap: a title without spaces breaks inside it instead of running out of it. */
-.title-tip {
-  display: block;
-  overflow-wrap: anywhere;
-}
-
-/* Long titles stop at two lines in the table; the full text stays in the tooltip and the detail.
-   On a phone the column keeps a readable width and the table scrolls sideways instead. */
-.table-title {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  min-inline-size: 12rem;
-  overflow-wrap: anywhere;
 }
 
 .results:focus {
@@ -222,12 +219,6 @@
     margin-top: auto;
     padding-top: var(--space-2);
   }
-
-  /* Cards use two columns, beside the filters as in the shop. */
-  .goals-grid,
-  .loading-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 /* Where the market scrolls, as in the shop: the filters go above the results. */
@@ -246,8 +237,9 @@
   }
 }
 
-@media (width <= 600px) {
-  .goals-grid {
+@media (width <= 700px) {
+  .goals-grid,
+  .loading-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

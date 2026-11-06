@@ -1366,6 +1366,17 @@ describe('TheoryBankPageComponent', () => {
       expect(pageText()).toContain('Escribí al menos 2 letras para buscar.');
     });
 
+    it('puts "Nueva pregunta" first, then "Importar/Exportar" and "Categorías"', () => {
+      render();
+      const actions = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          '.tab-header-actions > *',
+        ),
+      ).map(action => action.textContent?.trim());
+
+      expect(actions).toEqual(['Nueva pregunta', 'Importar/Exportar', 'Categorías']);
+    });
+
     it('opens the categories as a dialog', () => {
       render();
       const button = Array.from(
@@ -1376,6 +1387,17 @@ describe('TheoryBankPageComponent', () => {
 
       expect(button?.getAttribute('aria-haspopup')).toBe('dialog');
       expect(button?.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('sorts before the category filter', () => {
+      render();
+      const filters = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          '.bank-filters > .bank-filter',
+        ),
+      ).map(filter => filter.querySelector('label')?.textContent?.trim());
+
+      expect(filters).toEqual(['Tipo de pregunta', 'Ordenar por', 'Categoría']);
     });
 
     it('has no tab bar of the theory challenges on top: the breadcrumb places it', () => {

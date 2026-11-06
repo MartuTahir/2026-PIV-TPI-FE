@@ -1082,7 +1082,15 @@ export class ComposeQuizPageComponent {
       ? poolShareCents(this.fullScore(), this.drawAmount()) * this.drawAmount()
       : this.selected().reduce((sum, selection) => sum + toCents(selection.pointsInput), 0),
   );
-  readonly totalLabel = computed(() => formatCents(this.totalCents(), this.i18n.locale()));
+  /**
+   * What the footer shows as the sum. Within the tolerance it reads as the full score ("100,00"),
+   * not as the cent or two the rounding leaves (33,33 x 3): the backend normalises the grade.
+   */
+  readonly totalLabel = computed(() =>
+    this.sumWithinTolerance()
+      ? this.fullScoreLabel()
+      : formatCents(this.totalCents(), this.i18n.locale()),
+  );
   /** Whether the points add up to the full score within the tolerance the backend accepts. */
   readonly sumWithinTolerance = computed(() =>
     isWithinSumTolerance(
