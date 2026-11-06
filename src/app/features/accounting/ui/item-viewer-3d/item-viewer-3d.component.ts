@@ -92,14 +92,17 @@ export class ItemViewer3dComponent {
       untracked(() => this.show(url, model));
     });
 
-    effect(() => {
-      const text = this.plateText();
-      untracked(() => this.stage?.setPlateText(text));
-    });
-
+    // One effect for both, in this order: an item stored and the count it changes come in the
+    // same change, and the stage holds the new count until the item is in.
+    let lastMove: StashMove | null = null;
     effect(() => {
       const move = this.stashMove();
-      if (move) untracked(() => this.stage?.stash(move.direction));
+      const text = this.plateText();
+      untracked(() => {
+        if (move && move !== lastMove) this.stage?.stash(move.direction);
+        lastMove = move;
+        this.stage?.setPlateText(text);
+      });
     });
   }
 

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 
-import { TextPlate } from '../item-viewer-3d/item-stage';
-import type { StageTheme } from '../item-viewer-3d/item-stage';
+import { findTextPlate } from '../item-viewer-3d/item-stage';
+import type { StageTheme, TextPlate } from '../item-viewer-3d/item-stage';
 import { buildBackpackModel } from './backpack-model';
 
 /** A theme that counts how often the font is read: each read touches the page. */
@@ -33,10 +33,7 @@ function recordTexts(): string[] {
 }
 
 function plateOf(model: THREE.Object3D): TextPlate {
-  let plate: TextPlate | null = null;
-  model.traverse(child => {
-    if (child instanceof TextPlate) plate = child;
-  });
+  const plate = findTextPlate(model);
   if (!plate) throw new Error('the backpack has no text plate');
   return plate;
 }
@@ -82,6 +79,15 @@ describe('buildBackpackModel', () => {
     plate.writeText(null);
 
     expect(texts).toEqual(['PR', '3', 'PR']);
+  });
+
+  it('keeps the plate writable in a copy of the model', () => {
+    const texts = recordTexts();
+    const copy = buildBackpackModel({ emblemText: 'PR' }, countingTheme().theme).clone();
+
+    plateOf(copy).writeText('5');
+
+    expect(texts).toEqual(['PR', '5']);
   });
 
   it('uploads nothing where the canvas cannot draw', () => {

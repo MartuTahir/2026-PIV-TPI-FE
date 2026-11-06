@@ -214,7 +214,8 @@ function emblemPlate(
     .lerp(new THREE.Color(1, 1, 1), 0.6)
     .getHexString()}`;
   const textColor = `#${pack.clone().multiplyScalar(0.6).getHexString()}`;
-  const font = `700 96px ${theme.font('--font-display')}`;
+  // The same font as the 2D backpack, so the text looks alike whether WebGL loaded or not.
+  const font = `700 96px ${theme.font('--font-retro')}`;
   const paint = (canvasContext: CanvasRenderingContext2D, text: string | null): void => {
     const frame = 14;
     canvasContext.clearRect(0, 0, PLATE_WIDTH, PLATE_HEIGHT);

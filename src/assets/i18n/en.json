@@ -16375,6 +16375,7 @@
     "inventory": {
       "uses": "{{ left }} of {{ max }} uses",
       "backpackOf": "{{ course }} backpack",
+      "backpackPicture": "{{ backpack }}: {{ used }}",
       "search": "Search an item",
       "noAvailable": "You have no available items in this course.",
       "emptySlot": "No items equipped in {{ scope }}",

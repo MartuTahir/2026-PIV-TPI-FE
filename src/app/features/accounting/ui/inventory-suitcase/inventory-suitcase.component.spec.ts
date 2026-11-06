@@ -81,6 +81,8 @@ describe('InventorySuitcaseComponent', () => {
       host.querySelector('app-accounting-backpack .emblem')?.textContent?.trim() ?? '';
     expect(viewer.plateText()).toBe('1');
     expect(picture()).toBe('1');
+    // A screen reader hears the count too: the picture is named with it.
+    expect(viewer.label()).toBe('Maleta de Angular: 1 de 2 espacios usados');
 
     fixture.componentRef.setInput('used', 3);
     fixture.detectChanges();

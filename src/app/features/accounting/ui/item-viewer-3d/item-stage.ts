@@ -56,13 +56,36 @@ export type PlateWriter = (text: string | null) => void;
  * finds it by its class and writes on it with {@link TextPlate.writeText}.
  */
 export class TextPlate extends THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
+  /** Draws a text on this plate; a copy shares it, as it shares the material it draws on. */
+  writeText: PlateWriter;
+
   constructor(
-    geometry: THREE.BufferGeometry,
-    material: THREE.Material,
-    readonly writeText: PlateWriter,
+    geometry?: THREE.BufferGeometry,
+    material?: THREE.Material,
+    writeText: PlateWriter = () => undefined,
   ) {
     super(geometry, material);
+    this.writeText = writeText;
   }
+
+  /** `clone()` builds with no writer and then copies: the writer is copied too. */
+  override copy(source: this, recursive?: boolean): this {
+    super.copy(source, recursive);
+    this.writeText = source.writeText;
+    return this;
+  }
+}
+
+/**
+ * The first text plate of a model, or `null` when it has none.
+ * @param object the model to look in
+ */
+export function findTextPlate(object: THREE.Object3D): TextPlate | null {
+  let plate: TextPlate | null = null;
+  object.traverse(child => {
+    if (!plate && child instanceof TextPlate) plate = child;
+  });
+  return plate;
 }
 
 /** Whether an item goes into the model or comes out of it. */
@@ -120,6 +143,8 @@ export class ItemStage {
   private mouth: THREE.Object3D | null = null;
   /** Plate of the model shown, when it has one. */
   private plate: TextPlate | null = null;
+  /** A text came while an item was moving: it is written when the item is in, or out. */
+  private platePending = false;
   /** Text for the plate, kept for the next model; `null` keeps the model's own. */
   private plateText: string | null = null;
   /** Glowing gem that stands for the stored item while it drops in; the stage owns it. */
@@ -209,7 +234,13 @@ export class ItemStage {
   setPlateText(text: string | null): void {
     if (text === this.plateText) return;
     this.plateText = text;
-    this.plate?.writeText(text);
+    if (!this.plate) return;
+    // The count changes when the item is in the backpack, or out of it, not while it moves.
+    if (this.stashStart !== null) {
+      this.platePending = true;
+      return;
+    }
+    this.plate.writeText(text);
     this.draw();
   }
 
@@ -283,7 +314,7 @@ export class ItemStage {
     this.model = object;
     this.flap = object.getObjectByName(FLAP_NAME) ?? null;
     this.mouth = object.getObjectByName(MOUTH_NAME) ?? null;
-    this.plate = findPlate(object);
+    this.plate = findTextPlate(object);
     // A new model starts with its own text: only a text set before is written on it.
     if (this.plateText !== null) this.plate?.writeText(this.plateText);
     fitModel(object);
@@ -309,6 +340,7 @@ export class ItemStage {
     this.flap = null;
     this.mouth = null;
     this.plate = null;
+    this.platePending = false;
     this.stashStart = null;
     this.pivot.scale.set(1, 1, 1);
     this.controls?.removeEventListener('change', this.draw);
@@ -347,6 +379,8 @@ export class ItemStage {
       this.flap?.rotation.set(0, 0, 0);
       this.pivot.scale.set(1, 1, 1);
       this.drop.removeFromParent();
+      if (this.platePending) this.plate?.writeText(this.plateText);
+      this.platePending = false;
       return;
     }
     const pose = this.stashDirection === 'in' ? stashInPose(t) : stashOutPose(t);
@@ -560,13 +594,4 @@ function disposeObject(root: THREE.Object3D): void {
       material.dispose();
     }
   });
-}
-
-/** The first text plate of a model, or `null` when it has none. */
-function findPlate(object: THREE.Object3D): TextPlate | null {
-  let plate: TextPlate | null = null;
-  object.traverse(child => {
-    if (!plate && child instanceof TextPlate) plate = child;
-  });
-  return plate;
 }
