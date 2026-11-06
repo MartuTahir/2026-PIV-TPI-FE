@@ -28,3 +28,15 @@
 .node-status-badge {
   margin-left: auto;
 }
+
+.node-detail-availability {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--tpi-text-secondary);
+  text-align: left;
+}

@@ -124,6 +124,7 @@ import {
   type NodeCountedAttempt,
 } from '../../../challenges/data-access/node-feedback.service';
 import { AttemptItemRecapComponent } from '../../../challenges/ui/attempt-item-recap/attempt-item-recap.component';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
@@ -185,6 +186,8 @@ import {
   type OutOfLivesNotice,
 } from '../../data-access/lives/lives-notice.service';
 import {
+  availabilityWindowStateOf,
+  effectiveAvailabilityWindowOf,
   isUnitLocked,
   loadUnitContent,
   unitNodeEntriesOf,
@@ -299,6 +302,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     recoveryNodeOf(this.store.sections(), this.activeUnitId()),
   );
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
   private readonly logger = inject(LoggerService);
   private store = inject(RoadmapStore);
   protected readonly progressFailed = this.store.progressFailed;
@@ -977,10 +981,76 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         status: 'enabled' as const,
         isMandatory: activity.isMandatory,
         title: activity.name,
+        ...effectiveAvailabilityWindowOf(section, activity),
       }));
     }
     return unitNodeEntriesOf(section, this.store.progress(), this.unitNodes());
   });
+  /** Short availability notice shown on the 3D content card and its detail eye. */
+  protected readonly contentAvailabilityNotice = computed(
+    (): { label: string; icon: 'calendar' | 'clock' | 'alert' } | undefined => {
+      const nodeId = this.detailNodeId();
+      const entry = this.unitEntries().find(candidate => candidate.id === nodeId);
+      if (!entry) return undefined;
+      this.i18n.lang();
+      const state = availabilityWindowStateOf(entry);
+      const dateTime = (value: string): string => this.regional.dateTime(value);
+      if (state === 'scheduled' && entry.availableFrom) {
+        return {
+          label: this.i18n.t('unitNodeList.availability.availableFrom', {
+            dateTime: dateTime(entry.availableFrom),
+          }),
+          icon: 'calendar',
+        };
+      }
+      if (!entry.availableUntil) return undefined;
+      const params = { dateTime: dateTime(entry.availableUntil) };
+      switch (state) {
+        case 'expired':
+          return { label: this.i18n.t('unitNodeList.availability.expired', params), icon: 'clock' };
+        case 'last-hours':
+          return {
+            label: this.i18n.t('unitNodeList.availability.lastHours', params),
+            icon: 'alert',
+          };
+        case 'expires-soon':
+          return {
+            label: this.i18n.t('unitNodeList.availability.expiresSoon', params),
+            icon: 'clock',
+          };
+        default:
+          return {
+            label: this.i18n.t('unitNodeList.availability.availableUntil', params),
+            icon: 'calendar',
+          };
+      }
+    },
+  );
+  /** Exact reason and instant for a date-locked content node; other locks keep the generic copy. */
+  protected readonly contentAvailabilityCopy = computed(
+    (): { title: string; body: string } | undefined => {
+      const nodeId = this.detailNodeId();
+      const entry = this.unitEntries().find(candidate => candidate.id === nodeId);
+      if (!entry) return undefined;
+      this.i18n.lang();
+      const state = availabilityWindowStateOf(entry);
+      if (state === 'scheduled' && entry.availableFrom) {
+        const dateTime = this.regional.dateTime(entry.availableFrom);
+        return {
+          title: this.i18n.t('unitNodeList.availability.scheduledTitle'),
+          body: this.i18n.t('unitNodeList.availability.scheduledBody', { dateTime }),
+        };
+      }
+      if (state === 'expired' && entry.availableUntil) {
+        const dateTime = this.regional.dateTime(entry.availableUntil);
+        return {
+          title: this.i18n.t('unitNodeList.availability.expiredTitle'),
+          body: this.i18n.t('unitNodeList.availability.expiredBody', { dateTime }),
+        };
+      }
+      return undefined;
+    },
+  );
   /** Node prerequisites supplied to the list for older Gate responses without a `missing` tree. */
   protected readonly prerequisiteIdsByNode = computed(() => {
     const connections = this.worldConnections();

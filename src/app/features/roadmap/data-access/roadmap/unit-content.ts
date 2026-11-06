@@ -10,6 +10,7 @@ import {
 } from './roadmap.models';
 import { blocksOnlyTheAttempt } from '../../domain/unlock-rules';
 import type {
+  Activity,
   LivesPolicy,
   NodeBlockReason,
   NodeDetail,
@@ -128,9 +129,73 @@ export interface UnitNodeEntry {
   blockReason?: NodeBlockReason;
   /** When status is locked due to date_restricted: formatted unlock timestamp / ISO date (T-49.12). */
   availableAt?: string;
+  /** Effective opening bound: the later one between the unit and this node. */
+  availableFrom?: string;
+  /** Effective closing bound: the earlier one between the unit and this node. */
+  availableUntil?: string;
   /** The full rule, when supplied by the roadmap, and the missing requirements from progress. */
   rule?: RuleGroup;
   missing?: MissingRule;
+}
+
+export type AvailabilityWindowState =
+  'scheduled' | 'open' | 'expires-soon' | 'last-hours' | 'expired';
+
+const LAST_HOURS_MS = 24 * 60 * 60 * 1000;
+const EXPIRES_SOON_MS = 72 * 60 * 60 * 1000;
+
+/** A valid ISO instant in milliseconds, or undefined for absent/malformed legacy values. */
+function instantOf(value: string | undefined): number | undefined {
+  if (!value) return undefined;
+  const instant = Date.parse(value);
+  return Number.isNaN(instant) ? undefined : instant;
+}
+
+/** Later valid opening bound of the unit and node. */
+function effectiveOpeningBound(section: Section, activity: Activity): string | undefined {
+  const bounds = [section.availableFrom, activity.availableFrom].flatMap(value => {
+    const instant = instantOf(value);
+    return value && instant !== undefined ? [{ value, instant }] : [];
+  });
+  return bounds.sort((left, right) => right.instant - left.instant)[0]?.value;
+}
+
+/** Earlier valid closing bound of the unit and node. */
+function effectiveClosingBound(section: Section, activity: Activity): string | undefined {
+  const bounds = [section.availableUntil, activity.availableUntil].flatMap(value => {
+    const instant = instantOf(value);
+    return value && instant !== undefined ? [{ value, instant }] : [];
+  });
+  return bounds.sort((left, right) => left.instant - right.instant)[0]?.value;
+}
+
+/** Effective window after applying both the unit and node bounds. */
+export function effectiveAvailabilityWindowOf(
+  section: Section,
+  activity: Activity,
+): Pick<UnitNodeEntry, 'availableFrom' | 'availableUntil'> {
+  const availableFrom = effectiveOpeningBound(section, activity);
+  const availableUntil = effectiveClosingBound(section, activity);
+  return {
+    ...(availableFrom ? { availableFrom } : {}),
+    ...(availableUntil ? { availableUntil } : {}),
+  };
+}
+
+/** Student-facing phase of an effective availability window. */
+export function availabilityWindowStateOf(
+  window: Pick<UnitNodeEntry, 'availableFrom' | 'availableUntil'>,
+  now = Date.now(),
+): AvailabilityWindowState | undefined {
+  const opensAt = instantOf(window.availableFrom);
+  const closesAt = instantOf(window.availableUntil);
+  if (opensAt !== undefined && now < opensAt) return 'scheduled';
+  if (closesAt === undefined) return opensAt === undefined ? undefined : 'open';
+  if (now >= closesAt) return 'expired';
+  const remaining = closesAt - now;
+  if (remaining <= LAST_HOURS_MS) return 'last-hours';
+  if (remaining <= EXPIRES_SOON_MS) return 'expires-soon';
+  return 'open';
 }
 
 /**
@@ -190,6 +255,7 @@ export function unitNodeEntriesOf(
         type: activity.type,
         isMandatory: activity.isMandatory,
         livesPolicy: activity.livesPolicy,
+        ...effectiveAvailabilityWindowOf(section, activity),
       };
       // What the student already completed is never locked again: the detail may still say so while
       // it reloads, and one stale node must not hide a way into the unit.

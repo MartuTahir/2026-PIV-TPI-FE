@@ -582,7 +582,13 @@
               {{ nodeDetailErrorMessage() }}
             </generic-callout>
           } @else if (currentNodeDetail()) {
-            <app-node-detail [detail]="currentNodeDetail()!" />
+            <app-node-detail
+              [detail]="currentNodeDetail()!"
+              [availabilityLabel]="contentAvailabilityNotice()?.label"
+              [availabilityIcon]="contentAvailabilityNotice()?.icon ?? 'calendar'"
+              [lockedTitle]="contentAvailabilityCopy()?.title"
+              [lockedBody]="contentAvailabilityCopy()?.body"
+            />
             @if (unlockedNodeDetail(); as d) {
               <!-- One action per card: the material opens from the reading panel (T-33.4). -->
               <generic-button

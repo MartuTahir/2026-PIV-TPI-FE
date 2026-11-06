@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { GenericBadge, GenericCallout } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericCallout, GenericIcon } from '@2026-p4-fe/ui';
+import type { GenericIconName } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import type { NodeDetail, UnlockedNodeDetail } from '../../data-access/roadmap/roadmap.models';
@@ -14,7 +15,7 @@ import type { NodeDetail, UnlockedNodeDetail } from '../../data-access/roadmap/r
 @Component({
   selector: 'app-node-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericBadge, GenericCallout, TPipe],
+  imports: [GenericBadge, GenericCallout, GenericIcon, TPipe],
   styleUrl: './node-detail.component.css',
   template: `
     @if (unlocked(); as d) {
@@ -32,16 +33,26 @@ import type { NodeDetail, UnlockedNodeDetail } from '../../data-access/roadmap/r
             {{ (d.readByMe ? 'studentNodeStatus.read' : 'studentNodeStatus.pendingReading') | t }}
           </generic-badge>
         </div>
+        @if (availabilityLabel()) {
+          <p class="node-detail-availability">
+            <generic-icon [name]="availabilityIcon()" [size]="14" />
+            {{ availabilityLabel() }}
+          </p>
+        }
       </section>
     } @else {
-      <generic-callout tone="warning" [title]="'nodeDetail.lockedTitle' | t">
-        {{ 'nodeDetail.lockedBody' | t }}
+      <generic-callout tone="warning" [title]="lockedTitle() || ('nodeDetail.lockedTitle' | t)">
+        {{ lockedBody() || ('nodeDetail.lockedBody' | t) }}
       </generic-callout>
     }
   `,
 })
 export class NodeDetailComponent {
   readonly detail = input.required<NodeDetail>();
+  readonly availabilityLabel = input<string>();
+  readonly availabilityIcon = input<GenericIconName>('calendar');
+  readonly lockedTitle = input<string>();
+  readonly lockedBody = input<string>();
 
   protected readonly unlocked = computed((): UnlockedNodeDetail | undefined => {
     const detail = this.detail();

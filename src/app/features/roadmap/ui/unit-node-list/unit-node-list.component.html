@@ -23,7 +23,19 @@
           />
           <span class="visually-hidden">{{ row.statusLabel }}</span>
         </generic-tooltip>
-        <span class="compact-node-name">{{ row.title }}</span>
+        <span class="compact-node-copy">
+          <span class="compact-node-name">{{ row.title }}</span>
+          @if (row.availability; as availability) {
+            <span
+              class="node-availability compact-node-availability"
+              [class.node-availability-warning]="availability.tone === 'gold'"
+              [class.node-availability-danger]="availability.tone === 'danger'"
+            >
+              <generic-icon [name]="availability.icon" [size]="12" />
+              {{ availability.label }}
+            </span>
+          }
+        </span>
         @if (row.isExam) {
           <span class="exam-cloud" role="img" [attr.aria-label]="'roadmapLabels.nodeType.boss' | t">
             <app-exam-cloud aria-hidden="true" />
@@ -173,6 +185,16 @@
               }
               @if (row.meta) {
                 <p class="node-meta">{{ row.meta }}</p>
+              }
+              @if (row.availability; as availability) {
+                <p
+                  class="node-availability"
+                  [class.node-availability-warning]="availability.tone === 'gold'"
+                  [class.node-availability-danger]="availability.tone === 'danger'"
+                >
+                  <generic-icon [name]="availability.icon" [size]="14" />
+                  {{ availability.label }}
+                </p>
               }
               @if (row.locked) {
                 @if (row.reason) {

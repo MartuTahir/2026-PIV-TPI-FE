@@ -37,6 +37,12 @@ import type { NodeRow } from './unit-node-list.component';
           @if (node.detailMeta || node.meta) {
             <p>{{ node.detailMeta || node.meta }}</p>
           }
+          @if (node.availability; as availability) {
+            <generic-badge [tone]="availability.tone">
+              <generic-icon [name]="availability.icon" [size]="14" />
+              {{ availability.label }}
+            </generic-badge>
+          }
           @if (node.next) {
             <p>{{ 'unitNodeList.next' | t }}</p>
           }
