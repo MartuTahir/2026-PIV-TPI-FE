@@ -77,10 +77,18 @@ export class AccountingService {
       map(offeredCourses),
       switchMap(courses =>
         courses.length === 0
-          ? of<(CourseBalance | null)[]>([])
-          : forkJoin(courses.map(course => this.loadBalance(course))),
+          ? of<UserAccounting>({ userId, courses: [], failedCourseIds: [] })
+          : forkJoin(courses.map(course => this.loadBalance(course))).pipe(
+              map(balances => ({
+                userId,
+                courses: balances.filter(b => b !== null),
+                // The answers keep the order of the courses asked.
+                failedCourseIds: courses
+                  .filter((_, index) => balances[index] === null)
+                  .map(course => course.courseId),
+              })),
+            ),
       ),
-      map(balances => ({ userId, courses: balances.filter(b => b !== null) })),
     );
   }
 

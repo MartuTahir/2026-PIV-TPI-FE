@@ -12,15 +12,15 @@ import {
   AuctionCloseRequest,
   AuctionDetail,
   AuctionDraftSort,
-  AuctionDraftStatus,
   AuctionLaunchRequest,
-  AuctionListItem,
+  AuctionListPage,
+  AuctionMode,
   AuctionOpenRequest,
-  AuctionPage,
   AuctionPatchRequest,
   AuctionResponse,
   AuctionScheduleRequest,
 } from './auction-manage.models';
+import { AuctionStatusGroup } from './auction-manage-view';
 
 /** Paging of a staff auction list; every part is optional and read reactively. */
 export interface AuctionPageQuery {
@@ -28,9 +28,11 @@ export interface AuctionPageQuery {
   readonly size?: () => number;
 }
 
-/** Paging plus the filters of `GET /drafts`. */
-export interface AuctionDraftQuery extends AuctionPageQuery {
-  readonly status?: () => AuctionDraftStatus | undefined;
+/** Paging plus the filters of `GET /auctions/manage`; an unset filter is left off the wire. */
+export interface AuctionManageQuery extends AuctionPageQuery {
+  readonly status?: () => AuctionStatusGroup | undefined;
+  readonly mode?: () => AuctionMode | undefined;
+  readonly q?: () => string;
   readonly sort?: () => AuctionDraftSort | undefined;
 }
 
@@ -52,45 +54,28 @@ function pageParams(query: AuctionPageQuery): Record<string, string> {
 export class AuctionManageService {
   private readonly http = inject(HttpGenericService);
 
-  /** `GET /auctions`: open auctions ordered by nearest close, with the best bid for staff. */
-  openAuctions(courseId: () => string | undefined): HttpResourceRef<AuctionListItem[] | undefined> {
-    return this.http.resource<AuctionListItem[]>(() => {
-      const id = courseId();
-      return id ? { url: API.marketAuctions(id), context: quiet() } : undefined;
-    });
-  }
-
-  /** `GET /auctions/drafts`: drafts and scheduled auctions, paged. */
-  drafts(
+  /**
+   * `GET /auctions/manage`: every auction of the course (open, scheduled, drafts, ended and
+   * cancelled) filtered, ordered and paged by the server; an open one carries its best bid.
+   */
+  manageList(
     courseId: () => string | undefined,
-    query: AuctionDraftQuery = {},
-  ): HttpResourceRef<AuctionPage | undefined> {
-    return this.http.resource<AuctionPage>(() => {
+    query: AuctionManageQuery = {},
+  ): HttpResourceRef<AuctionListPage | undefined> {
+    return this.http.resource<AuctionListPage>(() => {
       const id = courseId();
       if (!id) return undefined;
       const params = pageParams(query);
-      const sort = query.sort?.();
-      if (sort) params['sort'] = sort;
-      const status = query.status?.();
-      if (status) params['status'] = status;
-      return { url: API.marketAuctionDrafts(id), params, context: quiet() };
-    });
-  }
-
-  /**
-   * Ended and cancelled auctions of the course, paged like `/drafts`.
-   * TODO(backend): GET /api/market/courses/{courseId}/auctions/history not in tpi-market swagger
-   * yet; the list screen shows its own notice while it answers 404.
-   */
-  history(
-    courseId: () => string | undefined,
-    query: AuctionPageQuery = {},
-  ): HttpResourceRef<AuctionPage | undefined> {
-    return this.http.resource<AuctionPage>(() => {
-      const id = courseId();
-      return id
-        ? { url: API.marketAuctionHistory(id), params: pageParams(query), context: quiet() }
-        : undefined;
+      const filters: Record<string, string | undefined> = {
+        status: query.status?.(),
+        mode: query.mode?.(),
+        q: query.q?.().trim(),
+        sort: query.sort?.(),
+      };
+      for (const [key, value] of Object.entries(filters)) {
+        if (value) params[key] = value;
+      }
+      return { url: API.marketAuctionManage(id), params, context: quiet() };
     });
   }
 

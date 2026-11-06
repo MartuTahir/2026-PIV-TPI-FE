@@ -5,28 +5,43 @@
   container-type: inline-size;
 }
 
+app-market-item-card {
+  height: 100%;
+}
+
+/* The list row, a plain kit card. */
 .card {
   position: relative;
   height: 100%;
   overflow-wrap: anywhere;
 }
 
-/* The name of a buyable offer opens the purchase; its hit area covers the whole card, so a click
-   anywhere on the item opens it. The other controls stay above that area. */
-.open-buy::after {
+/* A buyable offer opens its purchase from this transparent button, which covers the whole card (the
+   cards shell and the list row are both positioned), so a click anywhere on the item opens it. The
+   buy button and the other controls sit above it (z-index). It has no text: the name stays plain
+   text in the heading. */
+.open-buy {
   position: absolute;
   inset: 0;
-  content: '';
+  z-index: 1;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  text-decoration: none;
 }
 
+/* Keyboard focus rings the whole card, outside it in the cards view. */
+.open-buy:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+app-market-item-card.is-buyable,
 .card:has(.open-buy) {
   cursor: pointer;
-}
-
-/* The whole card is the target, so hovering it must not underline the name like a text link. */
-.open-buy,
-.open-buy:hover {
-  text-decoration: none;
 }
 
 .card:has(.open-buy):hover {
@@ -34,7 +49,7 @@
 }
 
 .tpi-offer-cta,
-.tpi-offer-name a {
+.cta {
   position: relative;
   z-index: 1;
 }
@@ -65,20 +80,9 @@
   margin: 0;
 }
 
-/* The name as a link to the detail page keeps the heading's type: the kit link is semibold, which
-   would fake-bold the pixel font. */
-.tpi-offer-name a,
-.tpi-offer-name button {
-  padding: 0;
-  font-weight: inherit;
-  text-align: start;
-}
-
-/* The compact name is clamped with overflow: hidden, which would clip an outer focus ring: draw it
-   inside the link instead. */
-.tpi-offer-name a:focus-visible,
-.tpi-offer-name button:focus-visible {
-  outline-offset: calc(-1 * var(--focus-ring-width));
+/* The name is a plain heading, buyable or not. */
+.tpi-offer-name {
+  color: var(--text-primary);
 }
 
 /* Secondary to the name: the effect is supporting text. */
@@ -86,29 +90,11 @@
   color: var(--text-secondary);
 }
 
-.art {
-  position: relative;
-}
-
-/* Discount label on the corner of the object. */
-.art-deal {
-  position: absolute;
-  top: var(--space-2);
-  left: var(--space-2);
-}
-
-/* Price, info line and action sit at the bottom, so they line up across a row of cards. */
-.bottom {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin-top: auto;
-}
-
 .prices {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
+  align-items: center;
   margin: 0;
 }
 
@@ -121,41 +107,72 @@
 }
 
 .was {
-  color: var(--text-secondary);
   font-size: var(--fs-ui);
+  color: var(--text-secondary);
 }
 
 .info {
   display: inline-flex;
-  align-items: center;
   gap: var(--space-1);
-  color: var(--text-secondary);
-  font-size: var(--fs-small);
-}
-
-/* A close deadline is urgent: full colour and weight, not a whisper. */
-.ends {
-  color: var(--urgent);
-  font-size: var(--fs-ui);
-  font-weight: 700;
-}
-
-.tpi-offer-cta {
   align-items: center;
-  margin-top: var(--space-1);
-}
-
-.lack {
-  min-height: 1lh;
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
 }
 
 .lack b {
   color: var(--urgent);
 }
 
-/* Fixed list tracks isolate long names and amounts from neighbouring columns. The action track is
-   fixed too, wide enough for the longest blocked label ("Max lives reached"), so every row keeps
-   its columns and buttons aligned whatever the button says. */
+.expiry generic-icon {
+  flex: none;
+}
+
+/* Cards view: notes, price and action inside the shared item card. */
+.card-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+}
+
+.card-notes .lack,
+.card-notes .ends {
+  flex-basis: 100%;
+  font-size: var(--fs-small);
+  color: var(--urgent);
+}
+
+/* A close deadline is urgent: full colour and weight, not a whisper. */
+.card-notes .ends {
+  font-weight: 700;
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.cta {
+  display: flex;
+  min-width: 6rem;
+}
+
+.cta generic-button {
+  flex: 1 1 auto;
+}
+
+@container (width < 20rem) {
+  .cta {
+    flex: 1 1 100%;
+  }
+}
+
+/* List row: fixed tracks isolate long names and amounts from neighbouring columns. The action
+   track is fixed too, wide enough for the longest blocked label ("Max lives reached"), so every row
+   keeps its columns and buttons aligned whatever the button says. */
 .is-row.tpi-offer-card {
   --offer-art-size: 40px;
   --row-action-width: 11.5rem;
@@ -167,10 +184,15 @@
   box-shadow: none;
 }
 
-.is-row:hover,
-.is-row:focus-within {
-  border-color: var(--border-highlight);
+/* The row clips its content (overflow: hidden), so its focus ring is drawn inside. */
+.is-row .open-buy:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.is-row:has(.open-buy):hover,
+.is-row:has(.open-buy):focus-within {
   background: var(--bg-surface-alt);
+  border-color: var(--border-highlight);
 }
 
 .is-row .art {
@@ -196,7 +218,6 @@
 }
 
 .is-row .tpi-offer-name,
-.is-row .tpi-offer-name a,
 .is-row .tpi-offer-effect {
   display: block;
   overflow: hidden;
@@ -211,11 +232,11 @@
 .row-status {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  align-content: center;
-  gap: var(--space-2);
   grid-column: 2;
   grid-row: 1 / 4;
+  gap: var(--space-2);
+  align-content: center;
+  align-items: center;
   min-width: 0;
 }
 
@@ -237,10 +258,10 @@
 }
 
 .is-row .prices {
-  grid-row: 1 / 3;
   flex-flow: row-reverse wrap;
-  justify-content: flex-end;
+  grid-row: 1 / 3;
   align-self: stretch;
+  justify-content: flex-end;
 }
 
 .is-row .expiry {
@@ -251,8 +272,8 @@
 .is-row .tpi-offer-cta {
   grid-column: 4;
   grid-row: 1 / 4;
-  margin: 0;
   padding: 0;
+  margin: 0;
 }
 
 .is-row .tpi-offer-cta generic-button {
@@ -309,144 +330,5 @@
   .is-row .tpi-offer-cta {
     grid-column: 2;
     grid-row: 5 / 7;
-  }
-}
-
-/* A narrow art strip: the object reads at 48px and leaves the width to the name and the price. */
-.is-compact.tpi-offer-card {
-  --offer-art-size: 48px;
-
-  grid-template-columns: 5rem minmax(0, 1fr);
-}
-
-.is-compact .type {
-  align-self: flex-start;
-}
-
-.is-compact .tpi-offer-body {
-  gap: var(--space-2);
-  padding: var(--space-3);
-}
-
-.is-compact .tpi-offer-name,
-.is-compact .tpi-offer-effect {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  white-space: normal;
-  flex-shrink: 0;
-}
-
-/* A plain heading, not a coloured link: the name reads as the title of the item. Two lines of
-   body type instead of the large pixel font, which made long names hard to scan. */
-.is-compact .tpi-offer-name {
-  min-height: 2lh;
-  font-family: var(--font-ui);
-  font-size: var(--fs-ui);
-  font-weight: 700;
-  line-height: 1.35;
-}
-
-.is-compact .tpi-offer-effect {
-  font-size: var(--fs-small);
-}
-
-.is-compact .tpi-offer-name a,
-.is-compact .tpi-offer-name button {
-  display: inline;
-  color: var(--text-primary);
-  text-decoration: none;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.is-compact:hover .tpi-offer-name a,
-.is-compact:hover .tpi-offer-name button,
-.is-compact .tpi-offer-name a:focus-visible,
-.is-compact .tpi-offer-name button:focus-visible {
-  color: var(--accent-primary);
-  text-decoration: underline;
-}
-
-.card-notes {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-}
-
-.card-notes .info {
-  margin: 0;
-}
-
-.card-notes .lack-short,
-.card-notes .ends {
-  flex-basis: 100%;
-  color: var(--urgent);
-  font-size: var(--fs-small);
-}
-
-.is-compact .bottom {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
-  gap: var(--space-2);
-  align-items: center;
-  padding-top: var(--space-2);
-  border-top: var(--border-width) solid var(--border-subtle);
-}
-
-.is-compact .prices {
-  grid-column: 1 / -1;
-  flex-wrap: wrap;
-}
-
-.is-compact .tpi-offer-price {
-  color: var(--accent-gold);
-  font-size: var(--fs-h2);
-}
-
-.is-compact .expiry {
-  grid-row: 2;
-  grid-column: 1;
-  margin: 0;
-  align-items: start;
-}
-
-.expiry generic-icon {
-  flex: none;
-}
-
-.is-compact .tpi-offer-cta {
-  grid-row: 2;
-  grid-column: 2;
-  justify-self: end;
-  margin: 0;
-  padding: 0;
-  min-width: 6rem;
-}
-
-.is-compact .tpi-offer-cta generic-button {
-  width: 100%;
-}
-
-@container (width < 20rem) {
-  .is-compact.tpi-offer-card {
-    --offer-art-size: 40px;
-
-    grid-template-columns: 4rem minmax(0, 1fr);
-  }
-
-  .is-compact .tpi-offer-body {
-    padding: var(--space-2);
-  }
-
-  .is-compact .bottom {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .is-compact .tpi-offer-cta {
-    grid-row: 3;
-    grid-column: 1;
   }
 }

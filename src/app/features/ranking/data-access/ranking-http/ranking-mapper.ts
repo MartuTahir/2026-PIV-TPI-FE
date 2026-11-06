@@ -147,15 +147,18 @@ export function toRankingView(
   }
   // In the student view the only identified row is the caller's own one: `toRow` enforces it.
   const own: SelfProfile = { ...self, id: view.me?.studentId ?? self.id };
+  const mapRow = (row: BackendRankingRow): RankingRow | RankingAnonRow =>
+    view.visibility && row.studentId ? toIdentified(row, row.studentId, own) : toRow(row, own);
   return {
     role: 'STUDENT',
+    visibility: view.visibility,
     me: view.me ? toIdentified(view.me, own.id ?? '', own) : null,
     top3: view.top3.map(toAnonymous),
     bottom3: view.bottom3.map(toAnonymous),
     cutoffs: view.cutoffs
       ? { p90: toAnonymous(view.cutoffs.p90), p10: toAnonymous(view.cutoffs.p10) }
       : null,
-    list: view.list.map(row => toRow(row, own)),
+    list: view.list.map(mapRow),
     totalEnrolled: view.totalEnrolled,
     dataStatus: view.dataStatus,
     generatedAt: view.generatedAt,

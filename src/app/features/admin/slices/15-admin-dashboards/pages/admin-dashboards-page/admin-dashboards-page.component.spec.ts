@@ -647,7 +647,7 @@ describe('AdminDashboardsPageComponent', () => {
       });
       fixture.detectChanges();
 
-      const values = Array.from(host().querySelectorAll('.kpi-value')).map(el =>
+      const values = Array.from(host().querySelectorAll('.kpi-card .tpi-v')).map(el =>
         el.textContent?.trim(),
       );
       const unavailable = i18n.t('admin.dashboards.unavailable');
@@ -664,7 +664,7 @@ describe('AdminDashboardsPageComponent', () => {
       fixture.detectChanges();
 
       const unavailable = i18n.t('admin.dashboards.unavailable');
-      const values = Array.from(host().querySelectorAll('.kpi-value')).map(el =>
+      const values = Array.from(host().querySelectorAll('.kpi-card .tpi-v')).map(el =>
         el.textContent?.trim(),
       );
       // total coins, coins earned, coins spent, coins reserved, avg coins, total lives, lives lost, cohorts, students without lives
@@ -706,7 +706,7 @@ describe('AdminDashboardsPageComponent', () => {
 
       const unavailable = i18n.t('admin.dashboards.unavailable');
       const values = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll('.kpi-value'),
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.kpi-card .tpi-v'),
       ).map(el => el.textContent?.trim());
       // total users, active users, active 30d, active 7d, active 24h, students, professors, gestors, admins, two-factor
       expect(values).toEqual([
@@ -729,7 +729,7 @@ describe('AdminDashboardsPageComponent', () => {
       fixture.detectChanges();
 
       const values = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll('.kpi-value'),
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.kpi-card .tpi-v'),
       ).map(el => el.textContent?.trim());
       expect(values.at(-1)).toBe('60%');
     });

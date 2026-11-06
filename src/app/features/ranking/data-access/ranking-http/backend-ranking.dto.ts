@@ -64,6 +64,7 @@ interface BackendDataState {
 
 export interface BackendStudentRankingView extends BackendDataState {
   role: 'STUDENT';
+  visibility?: 'COMPACT' | 'FULL';
   /** Own row. The backend answers 403 to a student who is not enrolled; null is tolerated anyway. */
   me: BackendRankingRow | null;
   top3: BackendRankingRow[];

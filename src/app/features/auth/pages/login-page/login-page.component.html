@@ -1,6 +1,4 @@
-<app-auth-card-head titleId="login-title" [title]="'auth.login.title' | t">
-  {{ 'auth.login.subtitle' | t }}
-</app-auth-card-head>
+<app-auth-card-head titleId="login-title" [title]="'auth.login.title' | t" />
 
 @if (banner(); as reasonKey) {
   <generic-callout tone="warning">{{ reasonKey | t }}</generic-callout>

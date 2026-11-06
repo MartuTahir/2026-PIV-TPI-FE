@@ -9,6 +9,7 @@ import {
   TeacherPanelResponse,
 } from '../../../data-access/reports.models';
 import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
+import { foldText } from '../../../../../core/utils/fold-text';
 
 /** Endpoint of the teacher panel of one course (HU12); the id goes encoded into the path. */
 export const teacherPanelEndpoint = (courseId: string): string =>
@@ -37,12 +38,19 @@ export type TeacherPanel = Omit<TeacherPanelResponse, 'freshness'> & {
 /** Who a student is, as users-service (T01) knows them. The panel only carries an id. */
 export interface StudentIdentity {
   name: string;
+  /** First names of the account, when users-service gave them apart from the last names. */
+  firstNames?: string;
+  /** Last names of the account, when users-service gave them apart from the first names. */
+  lastNames?: string;
   /** Null when users-service does not show the email of that account to the caller. */
   email: string | null;
   legajo: string | null;
   /** Photo of the account, when users-service has one. */
   avatarUrl?: string;
 }
+
+/** A name part without surrounding spaces; a profile that came without it counts as empty. */
+const trimmedName = (part: string | undefined): string => (part ?? '').trim();
 
 /**
  * Indexes the accounts looked up, as the panel names them. The key is always the id that was asked
@@ -57,6 +65,8 @@ export function toIdentityMap(
   for (const [requestedId, user] of users) {
     identities.set(requestedId, {
       name: `${user.firstNames} ${user.lastNames}`.trim(),
+      firstNames: trimmedName(user.firstNames),
+      lastNames: trimmedName(user.lastNames),
       email: user.email,
       legajo: user.legajo ?? null,
       ...(user.avatarUrl ? { avatarUrl: user.avatarUrl } : {}),
@@ -82,12 +92,19 @@ export const RISK_LEVELS_BY_SEVERITY: readonly RiskLevel[] = ['RED', 'YELLOW', '
 
 /** Spanish text of every risk factor the backend classifier emits (AcademicRiskClassifier). */
 export const RISK_FACTOR_LABELS: Readonly<Record<string, string>> = {
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   INACTIVITY_GT_10_DAYS: 'Más de 10 días sin actividad',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   INACTIVITY_5_TO_10_DAYS: 'Entre 5 y 10 días sin actividad',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   FAILURE_RATE_GT_60: 'Más del 60 % de desafíos reprobados',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   FAILURE_RATE_40_TO_60: 'Entre 40 % y 60 % de desafíos reprobados',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   APPROVAL_RATE_GE_70: 'Aprobación del 70 % o más',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   INSUFFICIENT_SAMPLE: 'Menos de 3 desafíos evaluados',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   LIVES_EXHAUSTED: 'Se quedó sin vidas',
   MODERATE_PERFORMANCE_GAP: 'Rendimiento algo por debajo del esperado',
 };
@@ -157,13 +174,6 @@ export function mergeLiveFreshness(
   return own.map(stats => liveByTeam.get(stats.sourceTeam) ?? stats);
 }
 
-/** Lowercase and without accents, so "María" and "maria" are the same thing to a search. */
-const forSearch = (text: string): string =>
-  text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-
 /**
  * Students whose name matches what the teacher typed. Every word typed has to be in the name, in
  * any order and without caring for case or accents ("rojo ros" finds "Rosa Rojo"). A student whose
@@ -175,7 +185,7 @@ export function filterByName<T extends StudentActivitySummary>(
   identities: ReadonlyMap<string, StudentIdentity>,
   search: string,
 ): T[] {
-  const words = forSearch(search)
+  const words = foldText(search)
     .split(/\s+/)
     .filter(word => word !== '');
   if (words.length === 0) {
@@ -186,14 +196,19 @@ export function filterByName<T extends StudentActivitySummary>(
     if (!name) {
       return false;
     }
-    const haystack = forSearch(name);
+    const haystack = foldText(name);
     return words.every(word => haystack.includes(word));
   });
 }
 
-/** Position of a level from the most severe; a student without risk goes after all of them. */
-const severityOf = (level: RiskLevel | null): number =>
-  level ? RISK_LEVELS_BY_SEVERITY.indexOf(level) : RISK_LEVELS_BY_SEVERITY.length;
+/**
+ * Position of a level from the most severe (0 is the worst). A student without risk, or with a level
+ * this screen does not know, goes after all of them.
+ */
+export const severityOf = (level: RiskLevel | null): number => {
+  const position: number = level ? RISK_LEVELS_BY_SEVERITY.indexOf(level) : -1;
+  return position < 0 ? RISK_LEVELS_BY_SEVERITY.length : position;
+};
 
 /**
  * Instant of the last activity as a number. Someone who never acted, or whose instant cannot be
@@ -243,9 +258,12 @@ export function riskTrendOf(student: StudentActivitySummary): RiskTrend {
 
 /** Text of a risk trend, always spelled out so it never relies on an arrow or a color. */
 export const RISK_TREND_LABELS: Readonly<Record<RiskTrend, string>> = {
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   WORSENED: 'Empeoró',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   IMPROVED: 'Mejoró',
   SAME: 'Sin cambios',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   UNKNOWN: 'Primera medición',
 };
 

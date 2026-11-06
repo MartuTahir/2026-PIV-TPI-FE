@@ -184,7 +184,7 @@ export class AiQuizDialogComponent {
   readonly reviewDraft = output<string>();
 
   /** The "Tus pedidos" tab of the generator of this course, where every request can be followed. */
-  protected readonly historyUrl = computed(() => `${generatorUrl(this.cohortId())}&tab=history`);
+  protected readonly historyUrl = computed(() => generatorUrl(this.cohortId(), 'history'));
 
   /** The material is read only while the dialog is open. */
   protected readonly material = this.generator.materialResource(() =>

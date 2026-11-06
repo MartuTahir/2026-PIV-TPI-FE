@@ -47,6 +47,7 @@ import {
 } from '../../data-access/grading-plan-draft';
 import { planIssueText } from '../../data-access/grading-plan-issue-text';
 import { planFromPreset } from '../../data-access/grading-plan-presets';
+import { PlanItem } from '../../data-access/plan-items';
 import {
   GradingPlanTemplate,
   planTemplateIdOf,
@@ -106,6 +107,9 @@ interface SummaryLine {
 /** Pause after the last edit before the draft prompts are asked for again. */
 const DRAFT_PROMPT_DEBOUNCE_MS = 600;
 
+/** Sidebar key of the single plan prompt; the row exists only while the plan has AI criteria. */
+const PROMPT_KEY = 'prompt';
+
 /**
  * Container of the rubric tab when the hybrid grading plan is on. One plan holds the items the
  * system checks and the ones the AI grades, with absolute weights that add up to exactly 100.
@@ -162,6 +166,7 @@ export class GradingPlanTabComponent {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly nav = viewChild(PlanNavComponent);
+  private readonly promptPanel = viewChild(GradingPlanPromptComponent);
 
   /** The professor's own templates of this language, offered next to the built-in levels. */
   readonly templates = inject(GradingPlanTemplatesStore);
@@ -197,6 +202,8 @@ export class GradingPlanTabComponent {
   /** Item whose prompt approval is in flight. */
   readonly approving = signal<string | null>(null);
   readonly selectedKey = signal<string | null>(null);
+  /** The teacher asked for the prompt before the plan loaded: open it as soon as the draft arrives. */
+  private readonly promptFocusPending = signal(false);
   readonly navCollapsed = signal(false);
   readonly addOpen = signal(false);
   readonly presetKey = signal(CUSTOM_PRESET_KEY);
@@ -274,7 +281,29 @@ export class GradingPlanTabComponent {
     return draft ? planNavItems(draft, this.issues()) : { systemItems: [], aiItems: [] };
   });
   readonly systemItems = computed(() => this.groups().systemItems);
-  readonly aiItems = computed(() => this.groups().aiItems);
+  /**
+   * The AI group: the one plan prompt first, when the plan actually has AI criteria, and then the
+   * criteria themselves. Selecting the prompt opens its single document; a plan without AI items
+   * has no prompt row at all.
+   */
+  readonly aiItems = computed<readonly PlanItem[]>(() => {
+    const criteria = this.groups().aiItems;
+    if (this.reviewItems().length === 0) return criteria;
+    this.i18n.lang();
+    return [
+      {
+        key: PROMPT_KEY,
+        family: 'ai',
+        label: this.i18n.t('rubricAuthoring.gradingPlan.prompt.navLabel'),
+        literal: true,
+        share: null,
+        applicable: true,
+        hasIssues: this.promptPending() || this.showDraftPreview(),
+        tone: 0,
+      },
+      ...criteria,
+    ];
+  });
   readonly activeKey = computed(() => {
     const keys = [...this.systemItems(), ...this.aiItems()].map(item => item.key);
     const picked = this.selectedKey();
@@ -540,6 +569,15 @@ export class GradingPlanTabComponent {
       const challengeId = this.challengeId();
       untracked(() => this.loadPrompts(challengeId, stored));
     });
+    // A focus requested before the plan arrived waits for the draft, then opens the prompt.
+    effect(() => {
+      if (!this.promptFocusPending()) return;
+      if (this.reviewItems().length === 0) return;
+      untracked(() => {
+        this.promptFocusPending.set(false);
+        this.openPromptReview();
+      });
+    });
   }
 
   /** Saves from outside the tab (the page header) down the same path. */
@@ -658,6 +696,28 @@ export class GradingPlanTabComponent {
   // Editing.
   selectItem(key: string): void {
     this.selectedKey.set(key);
+  }
+
+  /**
+   * Opens the single plan prompt and brings its panel into view. Used by the blocked exit and by
+   * the waiting callout, so the teacher lands exactly where the approval happens.
+   */
+  focusPromptReview(): void {
+    if (this.reviewItems().length === 0) {
+      // The plan is still loading (for example, the rubric tab was never opened): remember the
+      // request and let the effect open it when the draft has its AI criteria.
+      this.promptFocusPending.set(true);
+      return;
+    }
+    this.promptFocusPending.set(false);
+    this.openPromptReview();
+  }
+
+  /** Selects the prompt, leaves the plan in the editing view and reveals the panel. */
+  private openPromptReview(): void {
+    this.selectedKey.set(PROMPT_KEY);
+    this.activeView.set('edit');
+    afterNextRender(() => this.promptPanel()?.revealNow(), { injector: this.injector });
   }
 
   changeItem(index: number, change: PlanItemChange): void {
@@ -924,8 +984,13 @@ export class GradingPlanTabComponent {
       this.stored()?.candidate?.document.items.some(item => item.source === 'NON_DETERMINISTIC') ??
       false,
   );
-  /** The prompt panel: the saved prompt to approve, or the draft while it is being written. */
-  readonly showPromptPanel = computed(() => this.showReview() || this.showDraftPreview());
+  /**
+   * The prompt panel: the saved prompt to approve, or the draft while it is being written. It is
+   * shown only when its own sidebar row is selected, so a deterministic item never displays it.
+   */
+  readonly showPromptPanel = computed(
+    () => this.activeKey() === PROMPT_KEY && (this.showReview() || this.showDraftPreview()),
+  );
 
   /** An edit of the base rules of the prompt, made in the prompt itself. */
   changePromptInstructions(text: string | null): void {
@@ -943,6 +1008,16 @@ export class GradingPlanTabComponent {
   /** The weight of each AI item in the plan, which the review shows instead of its own 100 %. */
   readonly reviewWeights = computed<ReadonlyMap<string, number>>(
     () => new Map(this.reviewItems().map(item => [item.itemId, item.weight])),
+  );
+
+  /** The AI criteria of the plan, so a draft preview also shows what the model will grade. */
+  readonly promptCriteria = computed(() =>
+    this.reviewItems().map(item => ({
+      itemId: item.itemId,
+      label: item.configuration.label || item.itemId,
+      description: item.configuration.description,
+      weight: item.weight,
+    })),
   );
 
   // Live preview of the prompts of the plan being edited, before anything is saved.
@@ -985,7 +1060,7 @@ export class GradingPlanTabComponent {
     this.loadPrompts(this.challengeId(), this.stored());
   }
 
-  /** Approves the prompts the teacher read, one after the other, and reads the plan once. */
+  /** Approves the plan prompt once: the backend approves every pending criterion in one transaction. */
   approvePrompts(entries: readonly PlanPromptEntry[]): void {
     if (this.approving() !== null || entries.length === 0) return;
     if (!this.showReview()) {
@@ -994,8 +1069,46 @@ export class GradingPlanTabComponent {
       return;
     }
     const challengeId = this.challengeId();
+    const planVersionId = entries[0].planVersionId;
     this.approving.set(entries[0].itemId);
-    // Lazy, so a failure stops the chain before the next prompt is sent.
+    this.service.approveAllPrompts(challengeId, planVersionId).subscribe({
+      next: state => {
+        this.applyReadState(state);
+        this.toast.success(this.i18n.t('rubricAuthoring.gradingPlan.prompt.approvedToast'));
+      },
+      error: (error: unknown) => {
+        // A frontend deployed before the backend does not know the one-call endpoint: approve the
+        // same entries with the per-item contract instead of leaving the teacher stuck.
+        if (this.unknownOneCallEndpoint(error)) {
+          this.approveOneByOne(entries);
+          return;
+        }
+        this.finishApprovalFailure(challengeId);
+      },
+    });
+  }
+
+  /**
+   * The backend answered that the one-call route does not exist (an older deployment), not that
+   * the challenge or the plan is missing. The backend names an unknown route with
+   * `ROUTE_NOT_FOUND`; a real 404 carries `PRACTICAL_CHALLENGE_NOT_FOUND` or another code.
+   */
+  private unknownOneCallEndpoint(error: unknown): boolean {
+    if (!(error instanceof GradingPlanWriteError)) return false;
+    if (error.status === 405) return true;
+    if (error.status !== 404) return false;
+    const marker = (error.code ?? error.type ?? '')
+      .split('/')
+      .pop()
+      ?.toUpperCase()
+      .replaceAll('-', '_');
+    return marker === 'ROUTE_NOT_FOUND';
+  }
+
+  /** Compatibility path for an older backend: approves each prompt with its exact identity and hash. */
+  private approveOneByOne(entries: readonly PlanPromptEntry[]): void {
+    const challengeId = this.challengeId();
+    this.approving.set(entries[0].itemId);
     concat(
       ...entries.map(entry =>
         defer(() =>
@@ -1012,18 +1125,16 @@ export class GradingPlanTabComponent {
           this.applyReadState(state);
           this.toast.success(this.i18n.t('rubricAuthoring.gradingPlan.prompt.approvedToast'));
         },
-        error: () => {
-          this.approving.set(null);
-          this.toast.error(this.i18n.t('rubricAuthoring.gradingPlan.prompt.approveError'));
-          // The prompt that failed may have changed under the hash that was sent: read the prompts
-          // again, never retry the same one.
-          this.loadPrompts(challengeId, this.stored());
-          // Earlier prompts of the chain may already be approved, so the plan is read again too.
-          if (entries.length > 1) {
-            this.service.read(challengeId).subscribe({ next: state => this.applyReadState(state) });
-          }
-        },
+        error: () => this.finishApprovalFailure(challengeId),
       });
+  }
+
+  /** Reports a failed approval and reads the prompts and the plan again, never retrying the same answer. */
+  private finishApprovalFailure(challengeId: string): void {
+    this.approving.set(null);
+    this.toast.error(this.i18n.t('rubricAuthoring.gradingPlan.prompt.approveError'));
+    this.loadPrompts(challengeId, this.stored());
+    this.service.read(challengeId).subscribe({ next: state => this.applyReadState(state) });
   }
 
   /** The saved plan was read again: take it, but keep the edits made meanwhile. */

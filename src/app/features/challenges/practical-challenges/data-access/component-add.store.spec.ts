@@ -155,6 +155,19 @@ describe('ComponentAddStore', () => {
     expect(store.stackOptions().map(stack => stack.id)).toEqual(['java-spring-boot-h2']);
   });
 
+  it('reads the publish warnings of the composition with the component each one is about', async () => {
+    store.open(ID, 1);
+    await settle();
+    http.expectOne(CAPABILITIES).flush({ max_components: 4, capabilities: [] });
+    http.expectOne(`${CHALLENGE}/composition`).flush({
+      status: 'PRESENT',
+      warnings: [{ code: 'COMPONENT_NOT_SCORED', component_id: 'web', message: 'server text' }],
+    });
+    await settle();
+
+    expect(store.warnings()).toEqual([{ code: 'COMPONENT_NOT_SCORED', componentId: 'web' }]);
+  });
+
   it('posts the chosen stack and the example endpoints in snake_case', async () => {
     await open('PRESENT', 1);
     store
