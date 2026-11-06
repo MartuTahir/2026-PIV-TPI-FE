@@ -13,7 +13,6 @@ import {
   of,
   reduce,
   switchMap,
-  takeWhile,
 } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
@@ -156,7 +155,6 @@ export class ChallengePoolCountService {
         if (state.last || !state.hasMore) return of();
         return this.fetchCohortPage(cohortId, state.nextPage);
       }),
-      takeWhile(state => state.valid, false),
       map(state => {
         if (!state.valid) {
           throw new Error(`Invalid response for cohort ${cohortId}`);

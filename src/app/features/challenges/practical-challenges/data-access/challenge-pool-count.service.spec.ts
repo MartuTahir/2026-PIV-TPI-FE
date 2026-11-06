@@ -274,6 +274,27 @@ describe('ChallengePoolCountService', () => {
     expect(counts.variantCounts()).toEqual(new Map([['valid-1', 2]]));
   });
 
+  it('drops all data when a valid page 0 is followed by a malformed page 1 (200 response)', () => {
+    answer = (cohort, page): Observable<PracticalChallengeSummaryResponse> => {
+      if (cohort === 'cohort-malformed-p1') {
+        if (page === 0) {
+          return of(pageResponse([summary('p0-item', 4)], 0, false));
+        }
+        return of({
+          content: 'malformed-not-an-array',
+          last: true,
+        } as unknown as PracticalChallengeSummaryPage);
+      }
+      return of(pageResponse([summary('healthy-item', 2)], 0, true));
+    };
+
+    const counts = service();
+    counts.select(['cohort-malformed-p1', 'cohort-healthy']);
+
+    expect(counts.variantCounts()).toEqual(new Map([['healthy-item', 2]]));
+    expect(counts.variantCounts().get('p0-item')).toBeUndefined();
+  });
+
   it('drops the counts of a cohort that is no longer selected', () => {
     answer = (cohort): Observable<PracticalChallengeSummaryResponse> =>
       of(
