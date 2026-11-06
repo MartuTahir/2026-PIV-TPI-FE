@@ -9,10 +9,13 @@ import {
   signal,
 } from '@angular/core';
 
+import { RouterLink } from '@angular/router';
+
 import { Subscription } from 'rxjs';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericChatMessage,
   GenericConfirmModal,
@@ -103,6 +106,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 90;
   imports: [
     OverlayFocusDirective,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericConfirmModal,
     GenericEmptyState,
@@ -116,6 +120,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 90;
     DraftConflictPanelComponent,
     EvaluationResultPanelComponent,
     ResolutionSpaceComponent,
+    RouterLink,
     TPipe,
     WorkspaceDiffViewerComponent,
   ],
@@ -220,13 +225,37 @@ const RESULT_POLL_MAX_ATTEMPTS = 90;
                 />
 
                 @if (isSubmitted() && !evaluationError()) {
-                  <app-evaluation-result-panel
-                    [state]="evaluationState()"
-                    [status]="evaluationStatus()"
-                    [verdict]="evaluationVerdict()"
-                    [quality]="evaluationQuality()"
-                    [feedback]="evaluationFeedback()"
-                  />
+                  <section class="submission-card" aria-labelledby="submission-card-title">
+                    <header class="submission-card-header">
+                      <h2 id="submission-card-title">
+                        {{ 'attemptWorkspace.receiptTitle' | t }}
+                      </h2>
+                      <p>{{ 'attemptWorkspace.receiptBody' | t }}</p>
+                    </header>
+                    <app-evaluation-result-panel
+                      [state]="evaluationState()"
+                      [status]="evaluationStatus()"
+                      [verdict]="evaluationVerdict()"
+                      [quality]="evaluationQuality()"
+                      [feedback]="evaluationFeedback()"
+                    />
+                    @if (evaluationState() === 'evaluated') {
+                      <a
+                        genericButton
+                        variant="secondary"
+                        size="sm"
+                        [routerLink]="[
+                          '/challenges',
+                          'practical',
+                          'attempts',
+                          attemptData.id,
+                          'review',
+                        ]"
+                      >
+                        {{ 'attemptWorkspace.reviewDetail' | t }}
+                      </a>
+                    }
+                  </section>
                 }
 
                 @if (evaluationError(); as message) {

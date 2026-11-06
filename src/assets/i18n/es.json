@@ -22675,6 +22675,9 @@
     "submitFailedFallback": "No se pudo entregar. Revisá tu conexión e intentá de nuevo.",
     "actionSubmit": "entregar",
     "evaluationStartFailed": "La entrega quedó registrada, pero no se pudo iniciar la evaluación. Reintentá en unos minutos.",
+    "receiptTitle": "Entrega recibida",
+    "receiptBody": "Tu trabajo quedó congelado. La corrección puede tardar unos minutos; podés cerrar esta pantalla.",
+    "reviewDetail": "Ver la corrección completa",
     "pending": {
       "reset": {
         "title": "¿Restablecer los archivos originales?",
@@ -22805,7 +22808,13 @@
       "noCompile": "Tu entrega tiene errores de compilación.",
       "error": "No pudimos completar la evaluación. Quedó pendiente de revisión.",
       "passed": "Tu entrega pasó las pruebas automáticas del desafío.",
-      "notPassed": "Tu entrega no pasó las pruebas automáticas del desafío."
+      "notPassed": "Tu entrega no pasó las pruebas automáticas del desafío.",
+      "waitingBody": "La corrección corre en segundo plano. No hace falta que esperes en esta pantalla.",
+      "waitingHint": "Suele tardar unos minutos. Si cerrás, el resultado queda guardado y lo vas a ver al volver.",
+      "stageReceived": "Entrega recibida",
+      "stageRunning": "Ejecutando pruebas",
+      "stageResult": "Publicando el resultado",
+      "reviewHint": "Podés ver el detalle por criterio en la corrección completa."
     },
     "draftConflict": {
       "title": "Tenés cambios sin guardar",

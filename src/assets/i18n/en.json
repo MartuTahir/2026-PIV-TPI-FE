@@ -22675,6 +22675,9 @@
     "submitFailedFallback": "Could not submit. Check your connection and try again.",
     "actionSubmit": "submit",
     "evaluationStartFailed": "The submission was recorded, but the evaluation could not be started. Try again in a few minutes.",
+    "receiptTitle": "Submission received",
+    "receiptBody": "Your work is frozen. The correction can take a few minutes; you can close this screen.",
+    "reviewDetail": "See the full correction",
     "pending": {
       "reset": {
         "title": "Restore the original files?",
@@ -22805,7 +22808,13 @@
       "noCompile": "Your submission has compilation errors.",
       "error": "We could not complete the evaluation. It is pending review.",
       "passed": "Your submission passed the challenge's automated tests.",
-      "notPassed": "Your submission did not pass the challenge's automated tests."
+      "notPassed": "Your submission did not pass the challenge's automated tests.",
+      "waitingBody": "The correction runs in the background. You do not need to wait on this screen.",
+      "waitingHint": "It usually takes a few minutes. If you close it, the result is kept and you will see it when you come back.",
+      "stageReceived": "Submission received",
+      "stageRunning": "Running the tests",
+      "stageResult": "Publishing the result",
+      "reviewHint": "You can see the detail per criterion in the full correction."
     },
     "draftConflict": {
       "title": "You have unsaved changes",
