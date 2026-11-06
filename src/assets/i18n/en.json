@@ -9778,6 +9778,8 @@
       "failedTitle": "The quiz could not be created",
       "back": "Back to the request",
       "reviewDraft": "Review the draft",
+      "historyLink": "See your requests in the generator",
+      "historyLinkNewTab": "(opens in a new tab)",
       "errors": {
         "nothing": "The generator left no question that can be approved automatically. Review the draft by hand.",
         "importAll": "None of the questions could be saved in the course bank. Review the draft and import them from there."
