@@ -289,7 +289,7 @@ describe('AdminAuditTableComponent', () => {
       .columns()
       .filter(column => column.sortable)
       .map(column => column.key);
-    expect(sortable).toEqual(['occurredAt']);
+    expect(sortable).toEqual(['occurredAt', 'resource']);
   });
 
   it('template_computedColumns_renderNoSortButton', () => {
@@ -299,13 +299,14 @@ describe('AdminAuditTableComponent', () => {
     // WHEN
     fixture.detectChanges();
 
-    // THEN: only the date header sorts; the others are plain headers
+    // THEN: only the date and the record headers sort; the others are plain headers
     const headers = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('thead th'),
     );
     const sortableHeaders = headers.filter(th => th.querySelector('button') !== null);
-    expect(sortableHeaders.length).toBe(1);
+    expect(sortableHeaders.length).toBe(2);
     expect(sortableHeaders[0].textContent).toContain('Fecha y hora');
+    expect(sortableHeaders[1].textContent).toContain(component.columns()[3].header);
   });
 
   it('cardsView_showsOneCardPerEntryWithItsDetailButton', () => {
@@ -337,10 +338,17 @@ describe('AdminAuditTableComponent', () => {
     // WHEN
     table.triggerEventHandler('sortChange', { key: 'resourceKey', direction: 'asc' });
     table.triggerEventHandler('sortChange', { key: 'occurredAt', direction: 'desc' });
+    table.triggerEventHandler('sortChange', { key: 'resource', direction: 'asc' });
+    table.triggerEventHandler('sortChange', { key: 'resource', direction: 'desc' });
     table.triggerEventHandler('sortChange', { key: 'actor', direction: 'asc' });
 
     // THEN: a column the backend cannot order asks nothing
-    expect(requested).toEqual(['entity_key,asc', 'occurred_at,desc']);
+    expect(requested).toEqual([
+      'entity_key,asc',
+      'occurred_at,desc',
+      'entity_name,asc',
+      'entity_name,desc',
+    ]);
   });
 
   it('template_anyEntry_leavesTheTraceOutOfTheGrid', () => {

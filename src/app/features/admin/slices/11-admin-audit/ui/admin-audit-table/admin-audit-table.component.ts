@@ -212,12 +212,13 @@ export class AdminAuditTableComponent {
     const header = (column: string): string => this.i18n.t(`${TABLE_KEYS}.columns.${column}`);
     return [
       // Only the columns the backend can order (AUDIT_SORT_FIELDS) sort, so a header always orders
-      // the whole history. The person, the event, the name and the change are computed on screen:
-      // sorting them would order only the page on screen (TODO(ui-kit#K2): sort on the server).
+      // the whole history. The person, the event and the change are computed on screen: sorting
+      // them would order only the page on screen (TODO(ui-kit#K2): sort on the server). The
+      // record name is what the backend stores (`entity_name`), so it sorts there.
       { key: 'occurredAt', header: header('occurredAt'), sortable: true },
       { key: 'actor', header: header('user') },
       { key: 'action', header: header('event') },
-      { key: 'resource', header: header('resource') },
+      { key: 'resource', header: header('resource'), sortable: true },
       // The change has its own column, so the name stays readable at a glance.
       { key: 'change', header: header('change'), width: '12rem' },
       // Pinned to the end: on a narrow screen the table scrolls and the detail stays in reach.

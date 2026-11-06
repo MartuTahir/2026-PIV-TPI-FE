@@ -120,6 +120,7 @@ export interface AuditQuery {
 export const AUDIT_SORT_FIELDS: Readonly<Record<string, string>> = {
   occurredAt: 'occurred_at',
   resourceKey: 'entity_key',
+  resource: 'entity_name',
 };
 
 /**
