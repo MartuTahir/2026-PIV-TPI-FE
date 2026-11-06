@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 
-import { Observable, catchError, concatMap, forkJoin, from, map, of, toArray } from 'rxjs';
+import { Observable, concatMap, forkJoin, from, map, of, toArray } from 'rxjs';
 
 import { skipErrorToast } from '../../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
@@ -11,6 +11,7 @@ import type {
   BackendRoadmapResponse,
 } from '../roadmap-http/backend-roadmap.dto';
 import { backendRoadmapToRoadmap } from '../roadmap-http/roadmap-mapper';
+import { activitiesOf } from '../roadmap/roadmap.models';
 
 /** Same prefix as `HttpRoadmapAdapter`: the gateway routes `/api/roadmap/**` without rewriting. */
 const ROADMAP_API_PREFIX = '/roadmap';
@@ -36,7 +37,7 @@ export class ContentRelinkService {
       concatMap(paths =>
         forkJoin(
           paths.map(path =>
-            // The HTML page editor, its only reader, says a failed replacement itself (saveError).
+            // Content replacement callers render the failure themselves; keep discovery quiet.
             this.http
               .get<ApiResponse<BackendRoadmapResponse>>(path, { context: skipErrorToast() })
               .pipe(map(response => backendRoadmapToRoadmap(courseCohortId, response.data))),
@@ -45,11 +46,9 @@ export class ContentRelinkService {
       ),
       map(roadmaps =>
         roadmaps.flatMap(roadmap =>
-          roadmap.sections.flatMap(section =>
-            section.activities
-              .filter(activity => activity.contentId === contentId)
-              .map(activity => ({ nodeId: activity.id, name: activity.name })),
-          ),
+          activitiesOf(roadmap.sections)
+            .filter(activity => activity.contentId === contentId)
+            .map(activity => ({ nodeId: activity.id, name: activity.name })),
         ),
       ),
     );
@@ -77,10 +76,11 @@ export class ContentRelinkService {
     );
   }
 
-  /** Every roadmap of the course; the course route alone when they cannot be listed. */
+  /** Every roadmap of the course; an incomplete discovery must fail before any relink. */
   private roadmapPaths(courseCohortId: string): Observable<string[]> {
     const course = `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseCohortId)}`;
-    // A failure falls back to the course roadmap alone (catchError below): no toast.
+    // The caller may delete the old content after relinking. A failed list cannot prove
+    // that only the primary roadmap references it, so preserve the error for the caller.
     return this.http
       .get<ApiResponse<CourseRoadmap[]> | null>(`${course}/roadmaps`, { context: skipErrorToast() })
       .pipe(
@@ -93,7 +93,6 @@ export class ContentRelinkService {
               )
             : [course],
         ),
-        catchError(() => of([course])),
       );
   }
 }
