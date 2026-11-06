@@ -9931,6 +9931,8 @@
       "failedTitle": "No se pudo crear el cuestionario",
       "back": "Volver al pedido",
       "reviewDraft": "Revisar el borrador",
+      "historyLink": "Ver tus pedidos en el generador",
+      "historyLinkNewTab": "(se abre en otra pestaña)",
       "errors": {
         "nothing": "El generador no dejó ninguna pregunta que se pueda aprobar sola. Revisá el borrador a mano.",
         "importAll": "Ninguna de las preguntas se pudo guardar en el banco del curso. Revisá el borrador e importalas desde ahí."

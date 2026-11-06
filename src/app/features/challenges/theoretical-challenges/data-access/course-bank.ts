@@ -77,12 +77,19 @@ export const GENERATOR_COURSE_PARAM = 'course';
  * Where the AI generator of a course is (HU120): it has no course picker, so the course always
  * travels in the URL.
  * @param cohortId the course; without it, the generator says to open it from a course
+ * @param tab the tab to open, `history` for the professor's requests; the request form otherwise
  * @returns the URL of the generator
  */
-export const generatorUrl = (cohortId: string | null | undefined): string =>
-  cohortId
-    ? `/challenges/theoretical/generator?${GENERATOR_COURSE_PARAM}=${encodeURIComponent(cohortId)}`
+export const generatorUrl = (cohortId: string | null | undefined, tab?: 'history'): string => {
+  // Each parameter on its own, so the query is well formed with or without the course.
+  const params = [
+    ...(cohortId ? [`${GENERATOR_COURSE_PARAM}=${encodeURIComponent(cohortId)}`] : []),
+    ...(tab ? [`tab=${tab}`] : []),
+  ];
+  return params.length
+    ? `/challenges/theoretical/generator?${params.join('&')}`
     : '/challenges/theoretical/generator';
+};
 
 /**
  * Where a new question is created. Only inside a course: the backend creates no

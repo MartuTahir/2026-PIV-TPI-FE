@@ -9931,6 +9931,8 @@
       "failedTitle": "Não foi possível criar o questionário",
       "back": "Voltar ao pedido",
       "reviewDraft": "Revisar o rascunho",
+      "historyLink": "Ver seus pedidos no gerador",
+      "historyLinkNewTab": "(abre em outra aba)",
       "errors": {
         "nothing": "O gerador não deixou nenhuma pergunta que possa ser aprovada automaticamente. Revise o rascunho manualmente.",
         "importAll": "Nenhuma das perguntas pôde ser salva no banco do curso. Revise o rascunho e importe-as a partir de lá."
