@@ -206,7 +206,7 @@
                   size="md"
                   type="button"
                   [disabled]="busy()"
-                  (click)="reject.emit()"
+                  (click)="rejectConfirmOpen.set(true)"
                 >
                   {{
                     (deciding()
@@ -282,3 +282,16 @@
     </section>
   }
 </div>
+
+@if (rejectConfirmOpen()) {
+  <generic-confirm-modal
+    [open]="true"
+    [title]="'practicalAuthoringCopilot.rejectConfirm.title' | t"
+    [message]="'practicalAuthoringCopilot.rejectConfirm.body' | t"
+    [confirmLabel]="'practicalAuthoringCopilot.rejectConfirm.confirm' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    [destructive]="true"
+    (confirmed)="confirmReject()"
+    (cancelled)="rejectConfirmOpen.set(false)"
+  />
+}

@@ -2,6 +2,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { GenericIcon } from '@2026-p4-fe/ui';
+
 import { environment } from '../../../../environments/environment';
 import { TPipe } from '../../i18n';
 import { isPlatformRoute, scopeOrganizationPath } from '../../organization/organization-route.util';
@@ -21,7 +23,7 @@ import { OrganizationBrandComponent } from '../organization-brand/organization-b
 @Component({
   selector: 'app-sidebar',
   standalone: true,
-  imports: [NgTemplateOutlet, OrganizationBrandComponent, RouterLink, TPipe],
+  imports: [NgTemplateOutlet, OrganizationBrandComponent, RouterLink, TPipe, GenericIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nav class="sidebar" [attr.aria-label]="'navbar.mainNav' | t">
@@ -60,7 +62,7 @@ import { OrganizationBrandComponent } from '../organization-brand/organization-b
         }
       </ul>
 
-      @if (navigation().secondary.length) {
+      @if (navigation().secondary.length || !isPlatform()) {
         <ul class="group secondary" role="list" [attr.aria-label]="'navbar.secondaryNav' | t">
           @for (item of navigation().secondary; track item.path) {
             <li>
@@ -68,6 +70,19 @@ import { OrganizationBrandComponent } from '../organization-brand/organization-b
                 [ngTemplateOutlet]="railItem"
                 [ngTemplateOutletContext]="{ $implicit: item }"
               />
+            </li>
+          }
+          @if (!isPlatform()) {
+            <li>
+              <a
+                class="tpi-rail-item"
+                [routerLink]="scopePath('/help')"
+                [attr.aria-current]="isActive(helpItem) ? 'page' : null"
+                [attr.data-tooltip]="'helpCenter.title' | t"
+                [attr.aria-label]="'helpCenter.title' | t"
+              >
+                <generic-icon name="quiz" [size]="24" />
+              </a>
             </li>
           }
         </ul>
@@ -97,6 +112,11 @@ export class SidebarComponent {
   readonly routePrefix = input('');
 
   private readonly url = injectCurrentUrl();
+  protected readonly helpItem: NavItem = {
+    path: '/help',
+    labelKey: 'helpCenter.title',
+    icon: 'book',
+  };
   protected readonly isPlatform = computed(() => isPlatformRoute(this.url()));
 
   protected isActive(item: NavItem): boolean {

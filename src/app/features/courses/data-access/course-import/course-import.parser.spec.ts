@@ -520,6 +520,51 @@ describe('parseCourseImport', () => {
     expect(result.errors).toEqual([]);
     expect(result.ok).toBe(true);
   });
+
+  it('refuses two fenced blocks with MULTIPLE_DOCUMENTS and their count, applying nothing', () => {
+    const block = '```json\n' + JSON.stringify(EN, null, 2) + '\n```';
+    const result = parseCourseImport(`${block}\n\nY el segundo:\n${block}`);
+    expect(result.ok).toBe(false);
+    expect(result.document).toBeNull();
+    expect(result.errors).toEqual([{ path: '', code: 'MULTIPLE_DOCUMENTS', params: { count: 2 } }]);
+  });
+
+  it('counts every fenced block of the text', () => {
+    const block = '```json\n' + JSON.stringify(EN, null, 2) + '\n```';
+    const result = parseCourseImport([block, block, block].join('\n'));
+    expect(result.errors).toEqual([{ path: '', code: 'MULTIPLE_DOCUMENTS', params: { count: 3 } }]);
+  });
+
+  it('keeps a Markdown code sample inside a string, in plain JSON and in a fenced block', () => {
+    const withCode = {
+      ...EN,
+      subject: { ...EN.subject, shortDescription: 'Ejemplo:\n```java\nint x = 1;\n```\nFin.' },
+    };
+    const json = JSON.stringify(withCode, null, 2);
+    const plain = parseCourseImport(json);
+    expect(plain.errors).toEqual([]);
+    expect(plain.ok).toBe(true);
+    const fenced = parseCourseImport('Aqui va:\n```json\n' + json + '\n```\nListo.');
+    expect(fenced.errors).toEqual([]);
+    expect(fenced.ok).toBe(true);
+  });
+
+  it('refuses an array with two course documents, with their count', () => {
+    const result = parseCourseImport(JSON.stringify([EN, EN]));
+    expect(result.ok).toBe(false);
+    expect(result.errors).toEqual([{ path: '', code: 'MULTIPLE_DOCUMENTS', params: { count: 2 } }]);
+  });
+
+  it('keeps the generic type error for an array with one course document or none', () => {
+    expect(parseCourseImport(JSON.stringify([EN]))).toMatchObject({
+      ok: false,
+      errors: [{ path: '', code: 'INVALID_TYPE' }],
+    });
+    expect(parseCourseImport(JSON.stringify([{ name: 'x' }, { name: 'y' }]))).toMatchObject({
+      ok: false,
+      errors: [{ path: '', code: 'INVALID_TYPE' }],
+    });
+  });
 });
 
 describe('stripCourseImportFence', () => {

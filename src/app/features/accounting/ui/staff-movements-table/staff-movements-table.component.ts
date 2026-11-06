@@ -84,9 +84,18 @@ export class StaffMovementsTableComponent {
   readonly movements = input.required<readonly StaffMovementRow[]>();
   /** Challenge title by attempt id in lower case; a missing one leaves the field out. */
   readonly challengeTitles = input<ReadonlyMap<string, string>>(new Map());
+  /**
+   * False when every row is of one student, as in the list of a student: the column of the student
+   * and the button to see all of their movements are left out.
+   */
+  readonly showStudent = input(true);
+  /** Prefix of the ids of the rows, so two tables on one page never share an id. */
+  readonly idPrefix = input('');
 
   /** The movement whose detail just opened, or null when it closed. */
   readonly opened = output<StaffMovementRow | null>();
+  /** Asks for every movement of the student of a row, from the button of its detail. */
+  readonly studentPicked = output<StaffMovementRow>();
 
   private readonly movementIds = computed(() =>
     this.movements()
@@ -119,7 +128,7 @@ export class StaffMovementsTableComponent {
     const header = (key: string): string => this.i18n.t(`accounting.staffEconomy.col.${key}`);
     return [
       { key: 'date', header: header('date') },
-      { key: 'student', header: header('student') },
+      ...(this.showStudent() ? [{ key: 'student', header: header('student') }] : []),
       { key: 'type', header: header('type') },
       { key: 'detail', header: header('detail') },
       { key: 'amount', header: header('amount'), align: 'right' },
@@ -142,10 +151,8 @@ export class StaffMovementsTableComponent {
     const old = (key: string): string => this.i18n.t(`accounting.movements.detail.${key}`);
     const col = (key: string): string => this.i18n.t(`accounting.staffEconomy.col.${key}`);
     // The row cuts them to one line: here they read whole.
-    const items: GenericDataItem[] = [
-      { label: col('detail'), value: m.title, wide: true },
-      { label: col('student'), value: this.studentText(m) },
-    ];
+    const items: GenericDataItem[] = [{ label: col('detail'), value: m.title, wide: true }];
+    if (this.showStudent()) items.push({ label: col('student'), value: this.studentText(m) });
     const challenge = m.attemptId && this.challengeTitles().get(m.attemptId.toLowerCase());
     if (challenge) items.push({ label: label('challenge'), value: challenge });
     if (m.outcome) {
@@ -232,7 +239,7 @@ export class StaffMovementsTableComponent {
     afterNextRender(
       () => {
         const button = this.host.nativeElement.querySelector<HTMLElement>(
-          `[id="more-${target.id}"]`,
+          `[id="${this.idPrefix()}more-${target.id}"]`,
         );
         button?.scrollIntoView({ block: 'center' });
         button?.focus({ preventScroll: true });

@@ -28,6 +28,10 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format/regional-format.service';
+import { chatMessageDays, indexOfDayOnTop } from '../../data-access/chat-message-days.logic';
+import { ChatDaySeparatorComponent } from '../chat-day-separator/chat-day-separator.component';
+import { ChatTypingIndicatorComponent } from '../chat-typing-indicator/chat-typing-indicator.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { stripUnsupportedEmoji } from '../../data-access/chat-emoji.logic';
 import {
@@ -132,6 +136,8 @@ let nextMentionListId = 0;
     ChatEmojiPickerComponent,
     GenericSpinner,
     ChannelMessageItemComponent,
+    ChatDaySeparatorComponent,
+    ChatTypingIndicatorComponent,
     ChatReplyBarComponent,
     ChatMuteToggleComponent,
     ChatAudioRecorderComponent,
@@ -145,9 +151,7 @@ let nextMentionListId = 0;
       <header class="channel__header">
         <div class="channel__heading">
           <h2 class="channel__title">{{ channelName() }}</h2>
-          @if (peerTyping()) {
-            <span class="channel__typing" role="status">{{ 'chat.receipt.typing' | t }}</span>
-          }
+          <app-chat-typing-indicator [active]="peerTyping()" />
           <app-presence-online-count [count]="onlineCount()" />
         </div>
         @if (status() !== 'ACTIVE') {
@@ -155,26 +159,34 @@ let nextMentionListId = 0;
             {{ statusKey() | t }}
           </generic-badge>
         }
-        @if (!readOnly()) {
-          <button
-            genericIconButton
-            size="sm"
-            type="button"
-            class="channel__clear"
-            [attr.aria-label]="'chat.clear.action' | t"
-            [attr.title]="'chat.clear.action' | t"
-            [disabled]="clearBusy()"
-            (click)="clearRequested.emit()"
-          >
-            <generic-icon name="trash" [size]="18" />
-          </button>
-        }
-        <app-chat-mute-toggle
-          class="channel__mute"
-          [muted]="muted()"
-          [busy]="muteBusy()"
-          (mutedChange)="mutedChange.emit($event)"
-        />
+        <div class="channel__controls">
+          @if (dayOnTop(); as day) {
+            <app-chat-day-separator
+              class="channel__current-day"
+              [label]="day.labelKey ? (day.labelKey | t) : day.date"
+            />
+          }
+          @if (!readOnly()) {
+            <button
+              genericIconButton
+              size="sm"
+              type="button"
+              class="channel__clear"
+              [attr.aria-label]="'chat.clear.action' | t"
+              [attr.title]="'chat.clear.action' | t"
+              [disabled]="clearBusy()"
+              (click)="clearRequested.emit()"
+            >
+              <generic-icon name="trash" [size]="18" />
+            </button>
+          }
+          <app-chat-mute-toggle
+            class="channel__mute"
+            [muted]="muted()"
+            [busy]="muteBusy()"
+            (mutedChange)="mutedChange.emit($event)"
+          />
+        </div>
       </header>
 
       @if (pinned().length > 0) {
@@ -288,6 +300,7 @@ let nextMentionListId = 0;
           aria-live="polite"
           aria-relevant="additions"
           [attr.aria-busy]="isLoading()"
+          (scroll)="syncDayOnTop()"
         >
           @if (messages().length === 0) {
             <generic-empty-state
@@ -295,19 +308,26 @@ let nextMentionListId = 0;
               [description]="'chat.courseChannel.emptyDescription' | t"
             />
           } @else {
-            @for (message of messages(); track message.id) {
-              <app-channel-message-item
-                [attr.data-message-id]="message.id"
-                [message]="message"
-                [seen]="message.id === seenId()"
-                [pinnable]="!readOnly()"
-                (reply)="reply.emit(message)"
-                (report)="report.emit(message)"
-                (pinToggle)="pinToggle.emit({ messageId: message.id, pin: $event })"
-                (vote)="emitVote(message, $event)"
-                (closePoll)="emitClosePoll(message)"
-                (loadAudio)="emitLoadAudio(message)"
-              />
+            @for (day of messageDays(); track day.key) {
+              <div class="channel__day">
+                @if (day.day) {
+                  <app-chat-day-separator [label]="day.labelKey ? (day.labelKey | t) : day.date" />
+                }
+                @for (message of day.messages; track message.id) {
+                  <app-channel-message-item
+                    [attr.data-message-id]="message.id"
+                    [message]="message"
+                    [seen]="message.id === seenId()"
+                    [pinnable]="!readOnly()"
+                    (reply)="reply.emit(message)"
+                    (report)="report.emit(message)"
+                    (pinToggle)="pinToggle.emit({ messageId: message.id, pin: $event })"
+                    (vote)="emitVote(message, $event)"
+                    (closePoll)="emitClosePoll(message)"
+                    (loadAudio)="emitLoadAudio(message)"
+                  />
+                }
+              </div>
             }
           }
         </div>
@@ -501,21 +521,28 @@ let nextMentionListId = 0;
       min-width: 0;
     }
 
-    /* The clear and mute controls sit at the end of the header, after the title and the state. The
-       clear control is hidden in a read-only room, so the mute control keeps the push on its own. */
-    .channel__clear,
-    .channel__mute {
-      margin-inline-start: auto;
+    /* The clear and mute controls sit together at the end of the header, after the title and the
+       state, whichever of them the room shows. The day takes the free space at the start. */
+    .channel__controls {
+      display: flex;
+      flex: 1 1 auto;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.75rem;
     }
 
-    .channel__clear + .channel__mute {
-      margin-inline-start: 0;
+    .channel__current-day {
+      margin-inline-end: auto;
     }
 
-    .channel__typing {
-      color: var(--tpi-success);
-      font-size: var(--fs-small);
-      font-style: italic;
+    /* In the dropdown the name is hidden: it may not keep a gap of the header, so the day starts at
+       the edge of the feed. */
+    :host-context(.panel-conversation) .channel__heading {
+      display: contents;
+    }
+
+    :host-context(.panel-conversation) app-chat-typing-indicator {
+      --chat-typing-closed-margin: -0.75rem;
     }
 
     .channel__title {
@@ -673,6 +700,12 @@ let nextMentionListId = 0;
     .channel__pin-remove:disabled {
       cursor: default;
       opacity: 0.5;
+    }
+
+    .channel__day {
+      display: grid;
+      gap: 0.75rem;
+      min-width: 0;
     }
 
     .channel__feed {
@@ -886,6 +919,17 @@ export class CourseChannelViewComponent {
    */
   readonly onlineCount = input<ChannelPresenceCount>(PRESENCE_COUNT_UNAVAILABLE);
   readonly messages = input.required<readonly CourseChannelMessage[]>();
+  private readonly regional = inject(RegionalFormatService);
+  /** The feed split by the day each message was sent. */
+  protected readonly messageDays = computed(() => chatMessageDays(this.messages(), this.regional));
+
+  private readonly dayOnTopIndex = signal(0);
+
+  /** The day being read, named in the header; `null` when its messages carry no date. */
+  protected readonly dayOnTop = computed(() => {
+    const day = this.messageDays()[this.dayOnTopIndex()];
+    return day?.day ? day : null;
+  });
   readonly readOnly = input(false);
   readonly sending = input(false);
   readonly isLoading = input(false);
@@ -1048,6 +1092,18 @@ export class CourseChannelViewComponent {
     computation: () => 0,
   });
 
+  protected syncDayOnTop(): void {
+    const feed = this.feed()?.nativeElement;
+    if (feed === undefined) {
+      return;
+    }
+    const tops = Array.from(
+      feed.querySelectorAll('.channel__day'),
+      day => day.getBoundingClientRect().top,
+    );
+    this.dayOnTopIndex.set(indexOfDayOnTop(tops, feed.getBoundingClientRect().top));
+  }
+
   private readonly composer = viewChild<ElementRef<HTMLElement>>('composer');
   private readonly feed = viewChild<ElementRef<HTMLElement>>('feed');
   private readonly injector = inject(Injector);
@@ -1153,6 +1209,14 @@ export class CourseChannelViewComponent {
         },
         { injector: this.injector },
       );
+    });
+
+    // New messages move the days without any scroll, so the header follows them too.
+    effect(() => {
+      this.messageDays();
+      if (this.feed() !== undefined) {
+        afterNextRender(() => this.syncDayOnTop(), { injector: this.injector });
+      }
     });
 
     // A poll or a voice note that went out closes its tool; a failure keeps it open with the error.

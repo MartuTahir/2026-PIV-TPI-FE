@@ -18,7 +18,7 @@ export type LevelHint = 'LOW' | 'MEDIUM' | 'HIGH';
 export const AUTHORING_LIMITS = {
   minCriteria: 1,
   maxCriteria: 10,
-  rubricNameMax: 160,
+  rubricNameMax: 30,
   criterionNameMax: 120,
   descriptionMax: 1000,
   descriptionMin: 15,
@@ -29,7 +29,7 @@ export const AUTHORING_LIMITS = {
   levelTextMax: 1000,
   minMessages: 2,
   maxMessages: 12,
-  messageMax: 2000,
+  messageMax: 300,
   justificationMax: 2000,
   pastedMax: 100_000,
   lockAttempts: 3,
@@ -161,6 +161,8 @@ export interface RubricBundleConfirmationInput {
   bundle: RubricBundle;
   /** A published rubric of the course: the confirmation saves its next version. */
   base_rubric_version_id?: string;
+  /** The model the calibration runs with (a course candidate); the server's default without it. */
+  deployment_id?: string;
 }
 
 /** `GoldenCasesBundle`: only the test cases of a published rubric (no dimensions). */
@@ -196,6 +198,8 @@ export interface GoldenSetConfirmationInput {
   origin: AuthoringOrigin;
   name: string;
   golden_cases: RubricBundle['golden_cases'];
+  /** The model the calibration runs with (a course candidate); the server's default without it. */
+  deployment_id?: string;
 }
 
 /** `GoldenSetConfirmation`. */
@@ -225,6 +229,7 @@ export const AUTHORING_ERROR_CODES = [
   'RUBRIC_BUNDLE_SCHEMA_UNSUPPORTED',
   'LLM_RUBRIC_NAME_TAKEN',
   'LLM_RUBRIC_DUPLICATE_CONTENT',
+  'LLM_RUBRIC_VERSION_UNCHANGED',
   'LLM_GOLDEN_SET_NAME_TAKEN',
 ] as const;
 export type AuthoringErrorCode = (typeof AUTHORING_ERROR_CODES)[number];

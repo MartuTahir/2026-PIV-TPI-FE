@@ -52,10 +52,13 @@ export const challengeRubricDocumentEndpoint = (challengeId: string): string =>
 
 /**
  * Endpoint of the dry run that validates a rubric document without saving it.
+ * @param challengeId challenge whose type decides the catalog, absent for the legacy dry run
  * @returns the rubric validation endpoint
  */
-export const rubricValidateEndpoint = (): string =>
-  `${PRACTICAL_CHALLENGE_API_PATH}/evaluation-rubric/validate`;
+export const rubricValidateEndpoint = (challengeId?: string): string =>
+  `${PRACTICAL_CHALLENGE_API_PATH}/evaluation-rubric/validate${
+    challengeId ? `?challenge_id=${encodeURIComponent(challengeId)}` : ''
+  }`;
 
 /**
  * Endpoint of the closed catalog of configurable criteria.
@@ -143,9 +146,10 @@ export class RubricAuthoringService {
    * @returns the normalized rubric, its effective weights and the warnings
    */
   validate(document: RubricDocument): Observable<RubricValidationResponse> {
-    const operation = `POST ${rubricValidateEndpoint()}`;
+    const path = rubricValidateEndpoint(this.challengeId());
+    const operation = `POST ${path}`;
     return this.httpService
-      .post<RubricValidationResponse>(rubricValidateEndpoint(), document, {
+      .post<RubricValidationResponse>(path, document, {
         context: this.quiet(),
       })
       .pipe(

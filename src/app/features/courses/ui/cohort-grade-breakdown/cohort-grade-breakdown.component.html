@@ -311,6 +311,7 @@
 
               @if (challenge.previousAttempts.length) {
                 <generic-disclosure
+                  [open]="challenge.id === expandedChallengeId()"
                   flush
                   [title]="
                     'courses.grades.breakdown.previousAttempts'
