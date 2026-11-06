@@ -11002,6 +11002,13 @@
     "reportBuilder": {
       "rowsNoun": "linhas",
       "resultsCaption": "Resultados do relatório",
+      "download": {
+        "label": "Baixar o relatório",
+        "action": "Baixar relatório",
+        "hint": "O arquivo traz todas as linhas do relatório, sem a busca nem os filtros da tabela.",
+        "generatingStatus": "Estamos gerando o arquivo. Ele é baixado sozinho quando estiver pronto.",
+        "savedStatus": "Pronto, o arquivo foi baixado."
+      },
       "page": {
         "titleBuilder": "Relatórios dinâmicos",
         "subtitleBuilder": "Escolha métricas, período e agrupamento para montar um relatório e salvá-lo.",
@@ -11062,8 +11069,9 @@
         "riskLegend": "Filtrar por nível de risco",
         "riskHint": "Sem seleção, todos os níveis são incluídos.",
         "surveyMetricsHint": "As métricas de pesquisa são calculadas por curso, com a pesquisa já encerrada. O período do relatório não se aplica a elas.",
-        "surveyGroupByHint": "Com métricas de pesquisa só é possível agrupar por curso: cada pesquisa pertence a um curso.",
-        "surveyRiskHint": "As métricas de pesquisa não podem ser filtradas por nível de risco, para que as respostas não sejam cruzadas com subgrupos de alunos.",
+        "outcomeMetricsHint": "Promoção e abandono são calculados por curso, com a coorte já arquivada. O período do relatório não se aplica a eles.",
+        "cohortGroupByHint": "Com métricas de pesquisa, promoção ou abandono só é possível agrupar por curso: cada uma é calculada sobre a coorte de um curso.",
+        "cohortRiskHint": "As métricas de pesquisa, promoção e abandono não podem ser filtradas por nível de risco, para que não sejam cruzadas com subgrupos de alunos.",
         "errorsTitle": "Revise a definição do relatório",
         "summary": "Resumo:",
         "saveAsTemplate": "Salvar como modelo",
@@ -11109,9 +11117,9 @@
       "validation": {
         "noMetrics": "Escolha pelo menos uma métrica.",
         "riskLevelRequired": "A métrica «Distribuição de risco» precisa agrupar por «Nível de risco».",
-        "surveyRiskDistributionConflict": "«Distribuição de risco» não pode ser combinada com métricas de pesquisa: uma agrupa por nível de risco e a outra só por curso.",
-        "surveyGroupingNotAllowed": "As métricas de pesquisa só podem ser agrupadas por «Curso» ou ficar sem agrupamento.",
-        "surveyRiskFilterNotAllowed": "As métricas de pesquisa não aceitam filtro por nível de risco.",
+        "cohortRiskDistributionConflict": "«Distribuição de risco» não pode ser combinada com métricas de pesquisa, promoção ou abandono: uma agrupa por nível de risco e as outras só por curso.",
+        "cohortGroupingNotAllowed": "As métricas de pesquisa, promoção e abandono só podem ser agrupadas por «Curso» ou ficar sem agrupamento.",
+        "cohortRiskFilterNotAllowed": "As métricas de pesquisa, promoção e abandono não aceitam filtro por nível de risco.",
         "periodMissing": "Preencha a data de início e a de término do período.",
         "periodReversed": "A data de término não pode ser anterior à data de início.",
         "periodFuture": "O período não pode incluir datas futuras.",
@@ -11190,6 +11198,15 @@
         "course": "Curso",
         "format": "Formato"
       },
+      "filters": {
+        "bar": "Filtros das exportações",
+        "searchPlaceholder": "Buscar por relatório, curso ou formato",
+        "clearSearch": "Limpar busca",
+        "status": "Status",
+        "from": "Criado de",
+        "to": "Criado até",
+        "moreLabel": "Filtrar por data de criação"
+      },
       "types": {
         "cohortSummary": "Resumo do curso",
         "teacherPanel": "Painel docente",
@@ -11227,6 +11244,7 @@
       },
       "jobs": {
         "label": "Exportações desta sessão",
+        "noun": "exportações",
         "availableUntil": "Disponível até",
         "download": "Baixar",
         "downloading": "Baixando…",
