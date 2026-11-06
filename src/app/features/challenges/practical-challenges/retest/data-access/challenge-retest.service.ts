@@ -12,6 +12,7 @@ import {
   CreateRetestRequest,
   GradeReview,
   RetestBatch,
+  RetestBatchesResponse,
   RetestCandidatesResponse,
 } from './challenge-retest.models';
 
@@ -63,6 +64,17 @@ export class ChallengeRetestService {
       `${retestEndpoint(challengeId)}/retest-candidates`,
       { context: this.ownErrors() },
     );
+  }
+
+  /**
+   * Lists the batches of the challenge, the newest first, with their headers only.
+   * @param challengeId challenge identifier
+   * @returns the batches, without their attempts
+   */
+  batches(challengeId: string): Observable<RetestBatchesResponse> {
+    return this.httpService.get<RetestBatchesResponse>(retestBatchesEndpoint(challengeId), {
+      context: this.ownErrors(),
+    });
   }
 
   /**

@@ -76,6 +76,11 @@ export interface RetestCandidatesResponse {
   readonly candidates: readonly RetestCandidate[];
 }
 
+/** Answer of the list of batches: their headers, newest first, without attempts. */
+export interface RetestBatchesResponse {
+  readonly batches: readonly RetestBatch[];
+}
+
 /** Body that asks for a batch. Without `attemptIds` the batch takes every eligible outdated attempt. */
 export interface CreateRetestRequest {
   readonly attemptIds?: readonly string[];

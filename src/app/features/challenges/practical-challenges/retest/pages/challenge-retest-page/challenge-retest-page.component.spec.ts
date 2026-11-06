@@ -1,8 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import {
+  ActivatedRoute,
+  ParamMap,
+  Router,
+  convertToParamMap,
+  provideRouter,
+} from '@angular/router';
 
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -98,6 +104,7 @@ describe('ChallengeRetestPageComponent', () => {
   let page: PageInternals;
   let service: {
     candidates: ReturnType<typeof vi.fn>;
+    batches: ReturnType<typeof vi.fn>;
     request: ReturnType<typeof vi.fn>;
     batch: ReturnType<typeof vi.fn>;
     authorizeAi: ReturnType<typeof vi.fn>;
@@ -105,6 +112,19 @@ describe('ChallengeRetestPageComponent', () => {
     gradeReview: ReturnType<typeof vi.fn>;
   };
   let toast: { success: ReturnType<typeof vi.fn> };
+  let queryParams: BehaviorSubject<ParamMap>;
+  let route: {
+    snapshot: { queryParamMap: ParamMap };
+    queryParamMap: BehaviorSubject<ParamMap>;
+    parent: null;
+  };
+  let router: Router;
+
+  function setQuery(params: Record<string, string>): void {
+    const map = convertToParamMap(params);
+    route.snapshot.queryParamMap = map;
+    queryParams.next(map);
+  }
 
   function create(): void {
     fixture = TestBed.createComponent(ChallengeRetestPageComponent);
@@ -116,6 +136,13 @@ describe('ChallengeRetestPageComponent', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     toast = { success: vi.fn() };
+    const initialQuery = convertToParamMap({});
+    queryParams = new BehaviorSubject(initialQuery);
+    route = {
+      snapshot: { queryParamMap: initialQuery },
+      queryParamMap: queryParams,
+      parent: null,
+    };
     service = {
       candidates: vi.fn(() =>
         of({
@@ -131,6 +158,7 @@ describe('ChallengeRetestPageComponent', () => {
           ],
         }),
       ),
+      batches: vi.fn(() => of({ batches: [] })),
       request: vi.fn(() => of(batch({ summary: null }))),
       batch: vi.fn(() => of(batch())),
       authorizeAi: vi.fn(() => of(batch())),
@@ -140,15 +168,19 @@ describe('ChallengeRetestPageComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        { provide: ActivatedRoute, useValue: route },
         provideSpanishI18n(),
         { provide: ChallengeRetestService, useValue: service },
         { provide: ToastService, useValue: toast },
       ],
     });
+    router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
   });
 
   afterEach(() => {
     fixture?.destroy();
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -315,5 +347,60 @@ describe('ChallengeRetestPageComponent', () => {
 
     expect(page.failure()).toBe('challengeRetest.confirm.failed');
     expect(page.batch()?.batchId).toBe('batch-1');
+  });
+
+  it('opens the batch named in the URL and watches it', () => {
+    setQuery({ batch: 'batch-1' });
+
+    create();
+
+    expect(service.batch).toHaveBeenCalledWith(CHALLENGE, 'batch-1');
+    expect(page.batch()?.batchId).toBe('batch-1');
+  });
+
+  it('recovers the newest open batch when the URL names none', () => {
+    service.batches.mockReturnValue(
+      of({
+        batches: [
+          batch({ batchId: 'batch-2' }),
+          batch({ batchId: 'batch-1', confirmedAt: '2026-10-30T13:00:00Z' }),
+        ],
+      }),
+    );
+    service.batch.mockImplementation((_challenge: string, id: string) =>
+      of(batch({ batchId: id })),
+    );
+
+    create();
+
+    expect(service.batches).toHaveBeenCalledWith(CHALLENGE);
+    expect(service.batch).toHaveBeenCalledWith(CHALLENGE, 'batch-2');
+    expect(page.batch()?.batchId).toBe('batch-2');
+  });
+
+  it('does not reopen a batch that was already confirmed', () => {
+    service.batches.mockReturnValue(
+      of({ batches: [batch({ confirmedAt: '2026-10-30T13:00:00Z' })] }),
+    );
+
+    create();
+
+    expect(service.batch).not.toHaveBeenCalled();
+    expect(page.batch()).toBeNull();
+  });
+
+  it('keeps the batch in the URL after asking for it', () => {
+    create();
+    page.reason.set('Fixed case 3');
+
+    page.request();
+
+    expect(router.navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({
+        queryParams: { batch: 'batch-1' },
+        queryParamsHandling: 'merge',
+      }),
+    );
   });
 });
