@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideFakeI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideFakeI18n, provideSpanishI18n } from '../../i18n/i18n-testing';
 import { ImageCropDialogComponent } from './image-crop-dialog.component';
 
 interface TestSignal<T> {
