@@ -52,7 +52,7 @@ export function casesFromGoldenSet(
           .sort((a, b) => a.position - b.position)
           .map(message => ({ role: message.role, text: message.content })),
         scores: keys.map(key =>
-          typeof item.reference_scores?.[key] === 'number' ? item.reference_scores[key]! : null,
+          typeof item.reference_scores?.[key] === 'number' ? item.reference_scores[key] : null,
         ),
         justifications: keys.map(key => item.score_justifications?.[key] ?? ''),
       };
