@@ -277,9 +277,13 @@ export class StaffMovementsTableComponent {
       : movement.student;
   }
 
-  /** Coins of the student right after the transaction; null when it moved no coins. */
-  protected balanceOf(movement: StaffMovementRow): number | null {
-    return coinsBalanceAfter(movement);
+  /**
+   * Coins of the student right after the transaction, formatted; null when it moved no coins. A
+   * balance of 0 reads "0", so the template can tell it from null.
+   */
+  protected balanceOf(movement: StaffMovementRow): string | null {
+    const balance = coinsBalanceAfter(movement);
+    return balance === null ? null : this.number(balance);
   }
 
   protected signed(value: number): string {
@@ -320,7 +324,7 @@ export class StaffMovementsTableComponent {
     return this.i18n.t(`accounting.movements.units.${name}${one ? 'One' : 'Other'}`);
   }
 
-  protected number(value: number): string {
+  private number(value: number): string {
     return new Intl.NumberFormat(this.i18n.locale()).format(value);
   }
 
