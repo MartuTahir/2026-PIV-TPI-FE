@@ -15,7 +15,12 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { AuditEntry } from '../../data-access/admin-audit.models';
 import { auditReasonLabel } from '../../data-access/audit-diff.labels';
-import { changeSummary, hasChange } from '../../data-access/audit-diff.view';
+import {
+  changeSummary,
+  hasChange,
+  isCreation,
+  isPlainObject,
+} from '../../data-access/audit-diff.view';
 import { resourceKeyOf } from '../../data-access/audit-entry.view';
 import { eventLabelKey, eventTone } from '../../data-access/audit-event-types';
 import { ADMIN_AUDIT_HELP_TOPICS } from '../../help-topics';
@@ -50,7 +55,7 @@ const DIFF_KEYS = 'admin.backoffice.audit.diff';
     <generic-drawer
       [open]="entry() !== null"
       side="right"
-      size="xl"
+      [size]="drawerSize()"
       [title]="heading()"
       [subtitle]="subtitle()"
       [closeLabel]="'admin.backoffice.audit.diff.close' | t"
@@ -58,7 +63,7 @@ const DIFF_KEYS = 'admin.backoffice.audit.diff';
     >
       @if (entry(); as current) {
         <div class="event-summary">
-          <generic-card padding="md" outlineColor="primary">
+          <generic-card padding="sm" outlineColor="primary">
             <div class="summary-layout">
               <span class="summary-icon" aria-hidden="true">
                 <generic-icon
@@ -81,8 +86,8 @@ const DIFF_KEYS = 'admin.backoffice.audit.diff';
               {{ 'admin.backoffice.audit.detail.eventInformation' | t }}
             </generic-title>
           </div>
-          <generic-card padding="md">
-            <generic-data-list class="context" [items]="context()" [columns]="1" />
+          <generic-card padding="sm">
+            <generic-data-list class="context" [items]="context()" [columns]="3" />
           </generic-card>
           @if (namedByCurrentName()) {
             <!-- The backend sends today's name, not necessarily its historical name. -->
@@ -90,20 +95,22 @@ const DIFF_KEYS = 'admin.backoffice.audit.diff';
           }
         </section>
         @if (showsChange()) {
-          <!-- The kit draws the drawer title, so the help sits beside this heading instead. -->
-          <!-- TODO(ui-kit): GenericPopover leaves the focus on the "i" when it is the first overlay
+          <section class="comparison" aria-labelledby="parameter-audit-change-heading">
+            <!-- The kit draws the drawer title, so the help sits beside this heading instead. -->
+            <!-- TODO(ui-kit): GenericPopover leaves the focus on the "i" when it is the first overlay
                of the page; with the keyboard (Tab to the "i", Enter) the focus does go in. -->
-          <div class="title-row">
-            <generic-title [level]="3">
-              {{ 'admin.backoffice.audit.detail.changes' | t }}
-            </generic-title>
-            <app-help-hint [topic]="help.beforeAfter" />
-          </div>
-          <app-audit-diff
-            [oldValue]="current.oldValue"
-            [newValue]="current.newValue"
-            [subject]="heading()"
-          />
+            <div class="title-row">
+              <generic-title id="parameter-audit-change-heading" [level]="3">
+                {{ 'admin.backoffice.audit.detail.changes' | t }}
+              </generic-title>
+              <app-help-hint [topic]="help.beforeAfter" />
+            </div>
+            <app-audit-diff
+              [oldValue]="current.oldValue"
+              [newValue]="current.newValue"
+              [subject]="heading()"
+            />
+          </section>
         } @else {
           <p class="no-detail">{{ 'admin.backoffice.audit.diff.noDetail' | t }}</p>
         }
@@ -131,6 +138,16 @@ export class AuditChangeDrawerComponent {
 
   /** Emitted when the ADMIN closes the drawer (button, `Esc` or backdrop). */
   readonly closed = output<void>();
+
+  /** Creations and plain values stay compact; object comparisons get more reading room. */
+  readonly drawerSize = computed<'md' | 'lg'>(() => {
+    const entry = this.entry();
+    return entry &&
+      !isCreation(entry) &&
+      (isPlainObject(entry.oldValue) || isPlainObject(entry.newValue))
+      ? 'lg'
+      : 'md';
+  });
 
   readonly event = computed(() => {
     this.i18n.lang();
@@ -204,6 +221,7 @@ export class AuditChangeDrawerComponent {
       {
         label: this.i18n.t(`${DIFF_KEYS}.reason`),
         value: this.reason() ?? this.i18n.t(`${DIFF_KEYS}.noReason`),
+        wide: true,
       },
     ];
   });

@@ -59,7 +59,7 @@ const USERS_KEYS = 'admin.backoffice.audit.users';
     <generic-drawer
       [open]="entry() !== null"
       side="right"
-      size="xl"
+      [size]="drawerSize()"
       [title]="title()"
       [subtitle]="kind()"
       [closeLabel]="'admin.backoffice.audit.users.detail.close' | t"
@@ -67,7 +67,7 @@ const USERS_KEYS = 'admin.backoffice.audit.users';
     >
       @if (entry()) {
         <div class="event-summary">
-          <generic-card padding="md" outlineColor="primary">
+          <generic-card padding="sm" outlineColor="primary">
             <div class="summary-layout">
               <span class="summary-icon" aria-hidden="true">
                 <generic-icon [name]="eventIcon()" [size]="28" />
@@ -85,8 +85,8 @@ const USERS_KEYS = 'admin.backoffice.audit.users';
               {{ 'admin.backoffice.audit.detail.eventInformation' | t }}
             </generic-title>
           </div>
-          <generic-card padding="md">
-            <generic-data-list class="context" [items]="context()" [columns]="1" />
+          <generic-card padding="sm">
+            <generic-data-list class="context" [items]="context()" [columns]="3" />
           </generic-card>
         </section>
         @switch (comparison().state) {
@@ -104,14 +104,18 @@ const USERS_KEYS = 'admin.backoffice.audit.users';
             <p class="note">{{ 'admin.backoffice.audit.users.detail.unchanged' | t }}</p>
           }
           @case ('ready') {
-            <div class="section-heading">
-              <generic-title [level]="3">{{ comparison().heading }}</generic-title>
-            </div>
-            <app-audit-diff
-              [oldValue]="comparison().oldValue"
-              [newValue]="comparison().newValue"
-              [subject]="title()"
-            />
+            <section class="comparison" aria-labelledby="users-audit-change-heading">
+              <div class="section-heading">
+                <generic-title id="users-audit-change-heading" [level]="3">
+                  {{ comparison().heading }}
+                </generic-title>
+              </div>
+              <app-audit-diff
+                [oldValue]="comparison().oldValue"
+                [newValue]="comparison().newValue"
+                [subject]="title()"
+              />
+            </section>
           }
         }
       }
@@ -138,6 +142,11 @@ export class UsersAuditDrawerComponent {
 
   /** Emitted when the ADMIN closes the drawer (button, `Esc` or backdrop). */
   readonly closed = output<void>();
+
+  /** Reserve comparison space before its previous state arrives, without a width jump on load. */
+  readonly drawerSize = computed<'md' | 'lg'>(() =>
+    (this.entry()?.changedFields?.length ?? 0) > 0 ? 'lg' : 'md',
+  );
 
   readonly event = computed(() => {
     this.i18n.lang();

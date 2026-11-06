@@ -53,6 +53,18 @@ describe('AuditDiffComponent (S3-15)', () => {
     expect(element.querySelectorAll('tbody td')[2].querySelector('generic-badge')).toBeNull();
   });
 
+  it('columnWidths_keepBeforeAndAfterBalancedAndCreationLabelsCloserToValues', () => {
+    render({ role: 'STUDENT' }, { role: 'PROFESSOR' });
+    expect(fixture.componentInstance.columns().map(column => column.width)).toEqual([
+      '28%',
+      '24%',
+      '24%',
+      '24%',
+    ]);
+    render(null, { role: 'STUDENT' });
+    expect(fixture.componentInstance.columns().map(column => column.width)).toEqual(['40%', '60%']);
+  });
+
   it('objectChange_comparesKeyByKeyWithTheReadableNameOfEachKey', () => {
     // GIVEN
     const before = { initialLives: 3, maxLives: 3 };

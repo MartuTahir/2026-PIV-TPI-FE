@@ -1,5 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GenericDataList, GenericDrawer } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AuditEntry } from '../../data-access/admin-audit.models';
@@ -57,6 +60,27 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     expect(page.textContent).toContain('Intentos por desafío');
     expect(page.textContent).toContain('Motivo');
     expect(page.textContent).toContain('Ajuste de la cátedra');
+  });
+
+  it('plainValues_useTheCompactKitDrawerAndAdaptiveMetadata', () => {
+    render(CHANGE);
+    const drawer = fixture.debugElement.query(By.directive(GenericDrawer))
+      .componentInstance as GenericDrawer;
+    const context = fixture.debugElement.query(By.directive(GenericDataList))
+      .componentInstance as GenericDataList;
+    expect(drawer.size()).toBe('md');
+    expect(context.columns()).toBe(3);
+    expect(context.items().at(-1)?.wide).toBe(true);
+    expect(document.body.querySelector('.comparison .title-row')).not.toBeNull();
+  });
+
+  it('objectComparison_getsRoomForFourColumnsButCreationStaysCompact', () => {
+    const drawer = (): GenericDrawer =>
+      fixture.debugElement.query(By.directive(GenericDrawer)).componentInstance as GenericDrawer;
+    render({ ...CHANGE, oldValue: { value: 3 }, newValue: { value: 5 } });
+    expect(drawer().size()).toBe('lg');
+    render({ ...CHANGE, oldValue: null, newValue: { value: 5 } });
+    expect(drawer().size()).toBe('md');
   });
 
   it('eventContext_separatesTheSummaryFromTheEventAndComparisonSections', () => {

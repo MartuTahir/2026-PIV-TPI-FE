@@ -100,16 +100,26 @@ export class AuditDiffComponent {
 
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
-    const field = { key: 'field', header: this.i18n.t(`${DIFF_KEYS}.field`) };
+    const field = {
+      key: 'field',
+      header: this.i18n.t(`${DIFF_KEYS}.field`),
+      width: this.isCreation() ? '40%' : '28%',
+    };
     if (this.isCreation()) {
-      const initial = { key: 'after', header: this.i18n.t(`${DIFF_KEYS}.initialValue`) };
+      const initial = {
+        key: 'after',
+        header: this.i18n.t(`${DIFF_KEYS}.initialValue`),
+        width: '60%',
+      };
       return this.hasFields() ? [field, initial] : [initial];
     }
-    const before = { key: 'before', header: this.i18n.t(`${DIFF_KEYS}.before`) };
-    const after = { key: 'after', header: this.i18n.t(`${DIFF_KEYS}.after`) };
+    const valueWidth = this.hasFields() ? '24%' : '32%';
+    const before = { key: 'before', header: this.i18n.t(`${DIFF_KEYS}.before`), width: valueWidth };
+    const after = { key: 'after', header: this.i18n.t(`${DIFF_KEYS}.after`), width: valueWidth };
     const status = {
       key: 'changeStatus',
       header: this.i18n.t('admin.backoffice.audit.detail.changeStatus'),
+      width: this.hasFields() ? '24%' : '36%',
     };
     return this.hasFields() ? [field, before, after, status] : [before, after, status];
   });
