@@ -153,6 +153,10 @@ import {
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
 import type { SectionResource } from './section-resource';
+import {
+  ContentReplaceDialogComponent,
+  replaceActionOf,
+} from './content-replace-dialog/content-replace-dialog.component';
 import { DragAutoScrollService } from './drag-auto-scroll.service';
 
 interface Editing extends Pick<
@@ -274,6 +278,7 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
   selector: 'app-roadmap-section-nodes',
   standalone: true,
   imports: [
+    ContentReplaceDialogComponent,
     EntityEditorDialogComponent,
     NodeCreationWizardComponent,
     TurnOffConfirmComponent,
@@ -512,6 +517,9 @@ export class RoadmapSectionNodesComponent {
   /** Row (a node or a material without node) whose removal is waiting for the confirmation. */
   readonly pendingRemoval = signal<NodeRow | null>(null);
 
+  /** Material getting a new version (a file, a link or a video), or null while none is. */
+  readonly replacingResource = signal<SectionResource | null>(null);
+
   /** Whether the node dialog, the assistant, the rules or a removal confirmation are open. */
   readonly dialogOpen = computed(
     () =>
@@ -536,7 +544,8 @@ export class RoadmapSectionNodesComponent {
 
   constructor() {
     effect(() => {
-      const open = this.dialogOpen();
+      // Replacing a material draws its dialog in the same layer, but offers no challenges.
+      const open = this.dialogOpen() || !!this.replacingResource();
       untracked(() => this.attachDialogs(open));
     });
     // The pool is only read when a dialog that offers challenges opens: mounting the unit must not
@@ -849,16 +858,28 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * «Editar nodo» and «Eliminar» of each row's ⋮ menu. Editing needs the unit in the roadmap, like
-   * removing a node; a material not linked yet can always be removed.
+   * «Editar nodo», «Reemplazar archivo» or «Editar enlace o video», and «Eliminar» of each row's ⋮
+   * menu. Editing needs the unit in the roadmap, like removing a node; a material not linked yet can
+   * always be replaced or removed. Replacing keeps the material's id, so its node stays linked.
    */
   readonly rowMenus = computed(() => {
     this.i18n.lang();
     const inRoadmap = !!this.unit();
     const menus = new Map<string, GenericMenuItem[]>();
     for (const row of this.rows()) {
+      const replace = replaceActionOf(row.resource);
       menus.set(this.rowKey(row), [
         { id: 'edit', label: this.i18n.t('roadmapNodes.editNode'), disabled: !inRoadmap },
+        ...(replace
+          ? [
+              {
+                id: 'replace',
+                label: this.i18n.t(
+                  replace === 'file' ? 'roadmapNodes.replaceFile' : 'roadmapNodes.editLink',
+                ),
+              },
+            ]
+          : []),
         {
           id: 'delete',
           label: this.i18n.t('common.actions.delete'),
@@ -872,7 +893,14 @@ export class RoadmapSectionNodesComponent {
 
   onRowMenuPick(item: GenericMenuItem, row: NodeRow): void {
     if (item.id === 'edit') this.edit(row);
+    else if (item.id === 'replace' && row.resource) this.replacingResource.set(row.resource);
     else if (item.id === 'delete') this.removeRow(row);
+  }
+
+  /** A new version is available: the page reads its materials again to show it. */
+  onResourceReplaced(): void {
+    this.replacingResource.set(null);
+    this.resourceUploaded.emit();
   }
 
   /**

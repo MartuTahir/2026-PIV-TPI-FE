@@ -1,18 +1,32 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  concat,
+  defer,
+  filter,
+  forkJoin,
+  ignoreElements,
+  map,
+  of,
+  switchMap,
+  throwError,
+} from 'rxjs';
 
 import { HttpGenericService, putFileToPresignedUrl } from '../../../core/http';
 import { ContentRelinkService } from '../../roadmap/data-access/content-relink/content-relink.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
 import {
+  ContentReplaceProgress,
   CourseContent,
   CourseContentCreated,
   CourseContentDownload,
   CourseContentDraft,
   CreateCourseContentRequest,
+  ReplaceCourseContentRequest,
   mimeTypeFor,
 } from './course-content.models';
 import { RepositoryFile, RepositoryFolder } from './repository-browser.models';
@@ -29,6 +43,7 @@ const QUIET = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
  * - GET    /course/course-sections/{courseSectionId}/contents
  * - POST   /course/course-cohorts/{courseCohortId}/contents
  * - POST   /course/course-contents/{courseContentId}/confirm
+ * - POST   /course/course-contents/{courseContentId}/replace
  * - GET    /course/course-contents/{courseContentId}/download-url
  * - DELETE /course/course-contents/{courseContentId}
  * - GET    /course/course-contents/{courseContentId}/repository/tree[?path=]
@@ -217,21 +232,111 @@ export class CourseContentService {
   }
 
   /**
-   * Publishes a replacement file, moves every reading node that used the previous content to it,
-   * and removes the previous file. If relinking fails, the new file is discarded and the original
-   * content remains linked.
+   * Asks for a new version of a published file, link or external video, keeping its id, so the
+   * roadmap nodes that read it and its position stay as they are. A link or a video is replaced at
+   * once; a file answers with where to upload the new bytes and keeps the previous version
+   * available until {@link confirm}. The dialogs that replace show the failure themselves.
+   *
+   * @param courseContentId Identifier of the content to replace.
+   * @param payload The new file's metadata, or the new address.
    */
-  replaceFile(
-    courseCohortId: string,
-    courseSectionId: string | undefined,
-    previousContentId: string,
-    draft: CourseContentDraft,
-  ): Observable<CourseContent> {
-    return this.replaceLinkedContent(courseCohortId, courseSectionId, previousContentId, draft);
+  replace(
+    courseContentId: string,
+    payload: ReplaceCourseContentRequest,
+  ): Observable<CourseContentCreated> {
+    return this.httpService.post<CourseContentCreated, ReplaceCourseContentRequest>(
+      `/course/course-contents/${courseContentId}/replace`,
+      payload,
+      { context: QUIET() },
+    );
   }
 
-  /** Replaces a published external link or video and moves its roadmap readers to the new URL. */
+  /**
+   * Replaces the file of a published content in three steps (ask for the URL, PUT the bytes,
+   * confirm), telling where it is at each one. Until the confirmation the students keep reading
+   * the previous version; a failed upload leaves that version untouched.
+   *
+   * @param courseContentId Identifier of the FILE content.
+   * @param file The new file.
+   * @param title New title; omitted to keep the current one.
+   */
+  replaceFileWithProgress(
+    courseContentId: string,
+    file: File,
+    title?: string,
+  ): Observable<ContentReplaceProgress> {
+    const contentType = mimeTypeFor(file.name);
+    if (!contentType) {
+      return throwError(() => new Error('A file with an accepted type is required.'));
+    }
+    const request = this.replace(courseContentId, {
+      fileName: file.name,
+      contentType,
+      size: file.size,
+      ...(title ? { title } : {}),
+    }).pipe(
+      switchMap(created => {
+        const upload = created.upload;
+        if (!upload) {
+          return throwError(() => new Error('The backend did not return an upload URL.'));
+        }
+        // Each step starts only once the previous one succeeded: a failed upload never confirms.
+        return concat(
+          of<ContentReplaceProgress>({ stage: 'uploading' }),
+          defer(() => this.uploadBytes(upload.uploadUrl, file, upload.contentType)).pipe(
+            ignoreElements(),
+          ),
+          of<ContentReplaceProgress>({ stage: 'confirming' }),
+          defer(() => this.confirm(courseContentId)).pipe(
+            map((content): ContentReplaceProgress => ({ stage: 'done', content })),
+          ),
+        );
+      }),
+    );
+    return concat(of<ContentReplaceProgress>({ stage: 'preparing' }), request);
+  }
+
+  /**
+   * Replaces the file of a published content and emits it once confirmed, with its new version.
+   *
+   * @param courseContentId Identifier of the FILE content.
+   * @param file The new file.
+   * @param title New title; omitted to keep the current one.
+   */
+  replaceFile(courseContentId: string, file: File, title?: string): Observable<CourseContent> {
+    return this.replaceFileWithProgress(courseContentId, file, title).pipe(
+      filter(
+        (event): event is Extract<ContentReplaceProgress, { stage: 'done' }> =>
+          event.stage === 'done',
+      ),
+      map(event => event.content),
+    );
+  }
+
+  /**
+   * Replaces the address of a published link or external video, which is available at once.
+   *
+   * @param courseContentId Identifier of the LINK or VIDEO_EXTERNAL content.
+   * @param externalUrl The new address.
+   * @param title New title; omitted to keep the current one.
+   */
   replaceExternal(
+    courseContentId: string,
+    externalUrl: string,
+    title?: string,
+  ): Observable<CourseContent> {
+    return this.replace(courseContentId, { externalUrl, ...(title ? { title } : {}) }).pipe(
+      map(created => created.content),
+    );
+  }
+
+  /**
+   * Publishes a content of another type in place of a previous one (a link that becomes a file),
+   * which the replace endpoint cannot do: it moves every reading node that used the previous
+   * content to the new one and removes the previous one. If relinking fails, the new content is
+   * discarded and the original stays linked. A replacement of the same type uses {@link replace}.
+   */
+  republishAs(
     courseCohortId: string,
     courseSectionId: string | undefined,
     previousContentId: string,

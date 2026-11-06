@@ -22510,6 +22510,32 @@
         "dailyNext": "Próximo aumento aos {{ count }} dias",
         "challengesNext": "Próximo aumento aos {{ count }} desafios"
       }
+    },
+    "contentReplace": {
+      "fileTitle": "Substituir “{{ name }}”",
+      "fileSubtitle": "Envie a nova versão. Até terminar, os alunos continuam vendo a anterior, e o nó do roadmap não muda.",
+      "selectFile": "Escolher arquivo",
+      "selectedFile": "Arquivo escolhido: {{ name }}",
+      "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown ou imagens (PNG, JPG, WEBP), até {{ maxMb }} MB.",
+      "linkTitle": "Editar “{{ name }}”",
+      "linkSubtitle": "Altere o endereço. Ele é atualizado na hora e o nó do roadmap continua usando este recurso.",
+      "urlLabel": "Endereço do link",
+      "videoLabel": "Endereço do vídeo",
+      "progressAria": "Progresso da substituição",
+      "stagePreparing": "Preparando o envio (passo 1 de 3)…",
+      "stageUploading": "Enviando o arquivo (passo 2 de 3)…",
+      "stageConfirming": "Verificando o arquivo (passo 3 de 3)…",
+      "replace": "Substituir",
+      "replacing": "Substituindo…",
+      "save": "Salvar",
+      "saving": "Salvando…",
+      "errorTitle": "Não foi possível substituir",
+      "fileError": "Não foi possível substituir o arquivo. A versão anterior continua disponível; tente novamente.",
+      "linkError": "Não foi possível salvar o endereço. Confira e tente novamente.",
+      "fileDone": "Arquivo atualizado",
+      "fileDoneDetail": "“{{ name }}” já mostra a nova versão.",
+      "linkDone": "Endereço atualizado",
+      "linkDoneDetail": "“{{ name }}” já aponta para o novo endereço."
     }
   },
   "attemptLaunch": {
@@ -25508,7 +25534,9 @@
     "editHtml": "Editar código",
     "editHtmlAria": "Editar o código HTML de «{{ name }}»",
     "linkedChallengeReady": "«{{ name }}» está pronto na seção.",
-    "linkedChallengeDraft": "«{{ name }}» ficou como rascunho: seu nó fica indisponível até você publicá-lo."
+    "linkedChallengeDraft": "«{{ name }}» ficou como rascunho: seu nó fica indisponível até você publicá-lo.",
+    "replaceFile": "Substituir arquivo",
+    "editLink": "Editar link ou vídeo"
   },
   "islandCard": {
     "zoneOf": "Zona {{ name }}",

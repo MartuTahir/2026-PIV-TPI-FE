@@ -1,6 +1,6 @@
 import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { Observable, firstValueFrom, of, throwError } from 'rxjs';
+import { Observable, firstValueFrom, of, throwError, toArray } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
@@ -346,6 +346,76 @@ describe('CourseContentService', () => {
 
       expect(error).toBeInstanceOf(Error);
       expect(fetchCalls.length).toBe(0);
+    });
+  });
+
+  describe('replacing a content with a new version (same id)', () => {
+    it('replaces a file in three steps and reports each one', async () => {
+      const file = new File(['v2'], 'apunte-v2.pdf');
+      http.confirmResponse = of(content({ status: 'READY', fileName: 'apunte-v2.pdf' }));
+
+      const events = await firstValueFrom(
+        service.replaceFileWithProgress('k1', file, 'Apunte').pipe(toArray()),
+      );
+
+      expect(events.map(event => event.stage)).toEqual([
+        'preparing',
+        'uploading',
+        'confirming',
+        'done',
+      ]);
+      expect(http.posts[0].endpoint).toBe('/course/course-contents/k1/replace');
+      expect(http.posts[0].body).toEqual({
+        fileName: 'apunte-v2.pdf',
+        contentType: 'application/pdf',
+        size: file.size,
+        title: 'Apunte',
+      });
+      expect(http.posts[0].options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(fetchCalls[0].init.method).toBe('PUT');
+      expect(fetchCalls[0].init.body).toBe(file);
+      expect(http.posts[1].endpoint).toBe('/course/course-contents/k1/confirm');
+      const last = events[events.length - 1];
+      expect(last.stage === 'done' && last.content.fileName).toBe('apunte-v2.pdf');
+    });
+
+    it('emits only the confirmed content through replaceFile, keeping the title when omitted', async () => {
+      const result = await firstValueFrom(service.replaceFile('k1', new File(['x'], 'a.pdf')));
+
+      expect('title' in (http.posts[0].body as object)).toBe(false);
+      expect(result.status).toBe('READY');
+    });
+
+    it('neither confirms nor deletes anything when the upload fails: the old version stays', async () => {
+      fetchResponse = { ok: false, status: 403 };
+
+      const error = await failureOf(service.replaceFile('k1', new File(['x'], 'a.pdf')));
+
+      expect((error as Error).message).toContain('403');
+      expect(http.posts.some(post => post.endpoint.endsWith('/confirm'))).toBe(false);
+      expect(http.deletes).toEqual([]);
+    });
+
+    it('does not call the backend for a replacement file whose type is not accepted', async () => {
+      const error = await failureOf(service.replaceFile('k1', new File(['x'], 'virus.exe')));
+
+      expect(error).toBeInstanceOf(Error);
+      expect(http.posts.length).toBe(0);
+    });
+
+    it('replaces a link or a video at once, without the storage or a confirmation', async () => {
+      http.createResponse = of({
+        content: content({ type: 'LINK', externalUrl: 'https://example.com/v2', status: 'READY' }),
+        upload: null,
+      });
+
+      const result = await firstValueFrom(service.replaceExternal('k1', 'https://example.com/v2'));
+
+      expect(http.posts.length).toBe(1);
+      expect(http.posts[0].endpoint).toBe('/course/course-contents/k1/replace');
+      expect(http.posts[0].body).toEqual({ externalUrl: 'https://example.com/v2' });
+      expect(fetchCalls.length).toBe(0);
+      expect(result.externalUrl).toBe('https://example.com/v2');
     });
   });
 

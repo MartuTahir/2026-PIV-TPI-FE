@@ -22510,6 +22510,32 @@
         "dailyNext": "Próximo aumento a los {{ count }} días",
         "challengesNext": "Próximo aumento a los {{ count }} desafíos"
       }
+    },
+    "contentReplace": {
+      "fileTitle": "Reemplazar «{{ name }}»",
+      "fileSubtitle": "Subí la nueva versión. Hasta que termine, los alumnos siguen viendo la anterior, y el nodo del roadmap no cambia.",
+      "selectFile": "Elegir archivo",
+      "selectedFile": "Archivo elegido: {{ name }}",
+      "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown o imágenes (PNG, JPG, WEBP), hasta {{ maxMb }} MB.",
+      "linkTitle": "Editar «{{ name }}»",
+      "linkSubtitle": "Cambiá la dirección. Se actualiza al instante y el nodo del roadmap sigue usando este recurso.",
+      "urlLabel": "Dirección del enlace",
+      "videoLabel": "Dirección del video",
+      "progressAria": "Avance del reemplazo",
+      "stagePreparing": "Preparando la subida (paso 1 de 3)…",
+      "stageUploading": "Subiendo el archivo (paso 2 de 3)…",
+      "stageConfirming": "Verificando el archivo (paso 3 de 3)…",
+      "replace": "Reemplazar",
+      "replacing": "Reemplazando…",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "errorTitle": "No se pudo reemplazar",
+      "fileError": "No se pudo reemplazar el archivo. La versión anterior sigue disponible; probá de nuevo.",
+      "linkError": "No se pudo guardar la dirección. Revisala y probá de nuevo.",
+      "fileDone": "Archivo actualizado",
+      "fileDoneDetail": "«{{ name }}» ya muestra la nueva versión.",
+      "linkDone": "Dirección actualizada",
+      "linkDoneDetail": "«{{ name }}» ya apunta a la nueva dirección."
     }
   },
   "attemptLaunch": {
@@ -25508,7 +25534,9 @@
     "editHtml": "Editar código",
     "editHtmlAria": "Editar el código HTML de «{{ name }}»",
     "linkedChallengeReady": "«{{ name }}» está listo en la sección.",
-    "linkedChallengeDraft": "«{{ name }}» quedó en borrador: su nodo queda no disponible hasta que lo publiques."
+    "linkedChallengeDraft": "«{{ name }}» quedó en borrador: su nodo queda no disponible hasta que lo publiques.",
+    "replaceFile": "Reemplazar archivo",
+    "editLink": "Editar enlace o video"
   },
   "islandCard": {
     "review": "Repasar isla",

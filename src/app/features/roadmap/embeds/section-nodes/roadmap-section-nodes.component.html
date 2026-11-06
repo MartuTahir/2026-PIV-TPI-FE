@@ -389,4 +389,12 @@
       />
     }
   }
+
+  @if (replacingResource(); as resource) {
+    <app-content-replace-dialog
+      [resource]="resource"
+      (replaced)="onResourceReplaced()"
+      (closed)="replacingResource.set(null)"
+    />
+  }
 </ng-template>

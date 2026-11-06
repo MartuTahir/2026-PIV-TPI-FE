@@ -22510,6 +22510,32 @@
         "dailyNext": "Next increase at {{ count }} days",
         "challengesNext": "Next increase at {{ count }} challenges"
       }
+    },
+    "contentReplace": {
+      "fileTitle": "Replace “{{ name }}”",
+      "fileSubtitle": "Upload the new version. Until it finishes, students keep seeing the previous one, and the roadmap node does not change.",
+      "selectFile": "Choose file",
+      "selectedFile": "Chosen file: {{ name }}",
+      "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown or images (PNG, JPG, WEBP), up to {{ maxMb }} MB.",
+      "linkTitle": "Edit “{{ name }}”",
+      "linkSubtitle": "Change the address. It is updated at once and the roadmap node keeps using this resource.",
+      "urlLabel": "Link address",
+      "videoLabel": "Video address",
+      "progressAria": "Replacement progress",
+      "stagePreparing": "Preparing the upload (step 1 of 3)…",
+      "stageUploading": "Uploading the file (step 2 of 3)…",
+      "stageConfirming": "Checking the file (step 3 of 3)…",
+      "replace": "Replace",
+      "replacing": "Replacing…",
+      "save": "Save",
+      "saving": "Saving…",
+      "errorTitle": "Could not replace it",
+      "fileError": "The file could not be replaced. The previous version is still available; try again.",
+      "linkError": "The address could not be saved. Check it and try again.",
+      "fileDone": "File updated",
+      "fileDoneDetail": "“{{ name }}” now shows the new version.",
+      "linkDone": "Address updated",
+      "linkDoneDetail": "“{{ name }}” now points to the new address."
     }
   },
   "attemptLaunch": {
@@ -25508,7 +25534,9 @@
     "editHtml": "Edit code",
     "editHtmlAria": "Edit the HTML code of «{{ name }}»",
     "linkedChallengeReady": "«{{ name }}» is ready in the section.",
-    "linkedChallengeDraft": "«{{ name }}» is a draft: its node stays unavailable until you publish it."
+    "linkedChallengeDraft": "«{{ name }}» is a draft: its node stays unavailable until you publish it.",
+    "replaceFile": "Replace file",
+    "editLink": "Edit link or video"
   },
   "islandCard": {
     "review": "Review island",

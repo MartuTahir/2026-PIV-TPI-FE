@@ -109,6 +109,29 @@ export interface SectionContentPublishRequest {
   courseSectionId: string;
 }
 
+/**
+ * Body of `POST /course-contents/{id}/replace`: a new version of a published content, under the
+ * same id. A file sends `fileName`, `contentType` and `size`; a link or an external video sends
+ * `externalUrl`. `title` is optional and keeps the current one when omitted.
+ */
+export interface ReplaceCourseContentRequest {
+  title?: string;
+  externalUrl?: string;
+  /** Only for an external video. */
+  transcriptUrl?: string;
+  fileName?: string;
+  contentType?: string;
+  size?: number;
+}
+
+/**
+ * Where a file replacement is: asking for the upload URL, sending the bytes, or confirming them.
+ * The last event carries the content with its new version.
+ */
+export type ContentReplaceProgress =
+  | { readonly stage: 'preparing' | 'uploading' | 'confirming' }
+  | { readonly stage: 'done'; readonly content: CourseContent };
+
 /** Largest file the backend accepts, in bytes. */
 export const MAX_CONTENT_FILE_BYTES = 20 * 1024 * 1024;
 

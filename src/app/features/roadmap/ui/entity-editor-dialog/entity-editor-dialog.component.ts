@@ -1848,6 +1848,15 @@ export class EntityEditorDialogComponent implements OnInit {
     this.openHtmlEditor(format, 'edit');
   }
 
+  /** Whether a resource is a link or an external video, and which, when the dialog knows it. */
+  private externalTypeOf(resource: PublishedResource): ExternalResourceType | null {
+    if (resource.externalType) return resource.externalType;
+    if (resource.contentType === 'LINK' || resource.contentType === 'VIDEO_EXTERNAL') {
+      return resource.contentType;
+    }
+    return resource.id === this.contentId() ? this.externalTypeOfInitialResource() : null;
+  }
+
   private externalTypeOfInitialResource(): ExternalResourceType | null {
     const type = this.initialResourceType();
     return type === 'LINK' || type === 'VIDEO_EXTERNAL' ? type : null;
@@ -2030,11 +2039,12 @@ export class EntityEditorDialogComponent implements OnInit {
     const publication =
       this.richContentFormat() === 'markdown'
         ? targetContentId
-          ? contentService!.replaceFile(cohortId, sectionId, targetContentId, {
-              type: 'FILE',
+          ? // A new version of the same content: the id, and every node that reads it, stay.
+            contentService!.replaceFile(
+              targetContentId,
+              new File([source], `${title}.md`, { type: 'text/markdown' }),
               title,
-              file: new File([source], `${title}.md`, { type: 'text/markdown' }),
-            })
+            )
           : contentService!.publish(
               cohortId,
               {
@@ -2173,15 +2183,22 @@ export class EntityEditorDialogComponent implements OnInit {
         const cohortId = this.courseCohortId();
         const sectionId = normalizeCourseSectionId(this.courseSectionId());
         const service = this.courseContentService;
-        if (!cohortId || !service || this.uploadingResource()) return;
+        // Same type: a new version under the same id. A link that became a video (or the other
+        // way round) is another content, published in its place, which needs the cohort.
+        const inPlace = this.externalTypeOf(editingResource) === resolution.type;
+        if ((!inPlace && !cohortId) || !service || this.uploadingResource()) return;
         this.uploadingResource.set(true);
         this.externalError.set('');
-        service
-          .replaceExternal(cohortId, sectionId, editingResource.id, {
-            type: resolution.type,
-            title: this.title().trim() || editingResource.title,
-            url: resolution.url,
-          })
+        const title = this.title().trim() || editingResource.title;
+        const replacement =
+          !inPlace && cohortId
+            ? service.republishAs(cohortId, sectionId, editingResource.id, {
+                type: resolution.type,
+                title,
+                url: resolution.url,
+              })
+            : service.replaceExternal(editingResource.id, resolution.url, title);
+        replacement
           .pipe(
             takeUntilDestroyed(this.destroyRef),
             finalize(() => this.uploadingResource.set(false)),
@@ -2233,35 +2250,40 @@ export class EntityEditorDialogComponent implements OnInit {
 
     this.uploadingResource.set(true);
     this.externalError.set('');
-    service
-      .publish(cohortId, { type: resolution.type, title, url: resolution.url }, sectionId)
-      .pipe(finalize(() => this.uploadingResource.set(false)))
-      .subscribe({
-        next: content => {
-          const replaced = this.replacingResource();
-          this.contentId.set(content.id);
-          // The published Courses resource is the node's single source of truth. Keeping the raw
-          // URL here as well would make the roadmap save two representations of the same resource.
-          this.url.set('');
-          this.recordPublishedResource(content, replaced?.id);
-          if (replaced && replaced.id !== content.id) {
-            service.deleteContent(replaced.id).subscribe({
-              next: () => {
-                this.publishedResources.update(list =>
-                  list.filter(item => item.id !== replaced.id),
-                );
-                this.resourceUploaded.emit(content.title);
-              },
-              error: () => undefined,
-            });
-          }
-          this.replacingResource.set(null);
-          this.externalModalOpen.set(false);
-          this.autoSwitched = false;
-          this.clearMaterialSourceSelection();
-        },
-        error: () => this.externalError.set(this.i18n.t('entityEditor.uploadError')),
-      });
+    const replacing = this.replacingResource();
+    // Replacing with the same type keeps the content id; otherwise a new one is published.
+    const publication =
+      replacing && this.externalTypeOf(replacing) === resolution.type
+        ? service.replaceExternal(replacing.id, resolution.url, title || undefined)
+        : service.publish(
+            cohortId,
+            { type: resolution.type, title, url: resolution.url },
+            sectionId,
+          );
+    publication.pipe(finalize(() => this.uploadingResource.set(false))).subscribe({
+      next: content => {
+        const replaced = this.replacingResource();
+        this.contentId.set(content.id);
+        // The published Courses resource is the node's single source of truth. Keeping the raw
+        // URL here as well would make the roadmap save two representations of the same resource.
+        this.url.set('');
+        this.recordPublishedResource(content, replaced?.id);
+        if (replaced && replaced.id !== content.id) {
+          service.deleteContent(replaced.id).subscribe({
+            next: () => {
+              this.publishedResources.update(list => list.filter(item => item.id !== replaced.id));
+              this.resourceUploaded.emit(content.title);
+            },
+            error: () => undefined,
+          });
+        }
+        this.replacingResource.set(null);
+        this.externalModalOpen.set(false);
+        this.autoSwitched = false;
+        this.clearMaterialSourceSelection();
+      },
+      error: () => this.externalError.set(this.i18n.t('entityEditor.uploadError')),
+    });
   }
 
   /** Keeps the notice, the modal title and the visible source card in sync with the address. */
@@ -2333,34 +2355,37 @@ export class EntityEditorDialogComponent implements OnInit {
 
     this.uploadingResource.set(true);
     this.uploadError.set('');
-    service
-      .publish(cohortId, { type: 'FILE', title: this.title().trim() || file.name, file }, sectionId)
-      .pipe(finalize(() => this.uploadingResource.set(false)))
-      .subscribe({
-        next: content => {
-          const replaced = this.replacingResource();
-          this.contentId.set(content.id);
-          this.recordPublishedResource(content, replaced?.id);
-          // Replacing: the node already points at the new file, so the old one is dropped quietly.
-          if (replaced && replaced.id !== content.id) {
-            service.deleteContent(replaced.id).subscribe({
-              next: () => {
-                this.publishedResources.update(list =>
-                  list.filter(item => item.id !== replaced.id),
-                );
-                this.resourceUploaded.emit(content.title);
-              },
-              error: () => undefined,
-            });
-          }
-          this.replacingResource.set(null);
-          // The success callback runs before `finalize` clears the busy flag, so close directly.
-          this.uploadModalOpen.set(false);
-          this.selectedUploadFiles.set([]);
-          this.clearMaterialSourceSelection();
-        },
-        error: () => this.uploadError.set(this.i18n.t('entityEditor.uploadError')),
-      });
+    const replacing = this.replacingResource();
+    const title = this.title().trim() || file.name;
+    // A file over a file is a new version under the same id; the previous one stays readable
+    // until the new one is confirmed. Anything else is published as a new content.
+    const publication =
+      replacing && this.canReplaceResource(replacing)
+        ? service.replaceFile(replacing.id, file, title)
+        : service.publish(cohortId, { type: 'FILE', title, file }, sectionId);
+    publication.pipe(finalize(() => this.uploadingResource.set(false))).subscribe({
+      next: content => {
+        const replaced = this.replacingResource();
+        this.contentId.set(content.id);
+        this.recordPublishedResource(content, replaced?.id);
+        // Replacing: the node already points at the new file, so the old one is dropped quietly.
+        if (replaced && replaced.id !== content.id) {
+          service.deleteContent(replaced.id).subscribe({
+            next: () => {
+              this.publishedResources.update(list => list.filter(item => item.id !== replaced.id));
+              this.resourceUploaded.emit(content.title);
+            },
+            error: () => undefined,
+          });
+        }
+        this.replacingResource.set(null);
+        // The success callback runs before `finalize` clears the busy flag, so close directly.
+        this.uploadModalOpen.set(false);
+        this.selectedUploadFiles.set([]);
+        this.clearMaterialSourceSelection();
+      },
+      error: () => this.uploadError.set(this.i18n.t('entityEditor.uploadError')),
+    });
   }
 
   /** A typed node title wins; otherwise the chosen file gives the reading a useful default name. */

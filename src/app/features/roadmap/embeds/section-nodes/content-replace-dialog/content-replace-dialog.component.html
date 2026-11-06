@@ -1,0 +1,91 @@
+@let current = resource();
+@if (mode() === 'file') {
+  <generic-modal
+    [open]="true"
+    [title]="'courses.contentReplace.fileTitle' | t: { name: current.title }"
+    [subtitle]="'courses.contentReplace.fileSubtitle' | t"
+    [closeLabel]="'courses.common.close' | t"
+    [dismissable]="!busy()"
+    (closed)="close()"
+  >
+    <div class="replace-body" [attr.aria-busy]="busy()">
+      @if (error()) {
+        <generic-callout tone="danger" [title]="'courses.contentReplace.errorTitle' | t">
+          {{ error() }}
+        </generic-callout>
+      }
+      <div class="replace-picker">
+        <generic-import-button
+          variant="secondary"
+          [label]="'courses.contentReplace.selectFile' | t"
+          [accept]="fileAccept"
+          [multiple]="false"
+          [disabled]="busy()"
+          (filesSelected)="selectFile($event)"
+        />
+        @if (file(); as chosen) {
+          <p class="replace-file-name">
+            {{ 'courses.contentReplace.selectedFile' | t: { name: chosen.name } }}
+          </p>
+        }
+      </div>
+      <p class="replace-hint">{{ 'courses.contentReplace.fileHint' | t: { maxMb: maxMb } }}</p>
+      @if (stage()) {
+        <generic-progress
+          [value]="step()"
+          [max]="3"
+          [ariaLabel]="'courses.contentReplace.progressAria' | t"
+          [valueText]="stageLabel()"
+        />
+      }
+      <!-- Each step is announced, so a screen reader knows the upload is still moving. -->
+      <p class="replace-status" role="status" aria-live="polite">{{ stageLabel() }}</p>
+    </div>
+    <div class="modal-actions" footer>
+      <generic-button variant="ghost" [disabled]="busy()" (click)="close()">
+        {{ 'courses.common.cancel' | t }}
+      </generic-button>
+      <generic-button variant="primary" [disabled]="!file() || busy()" (click)="replaceFile()">
+        {{ (busy() ? 'courses.contentReplace.replacing' : 'courses.contentReplace.replace') | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
+} @else {
+  <generic-modal
+    [open]="true"
+    [title]="'courses.contentReplace.linkTitle' | t: { name: current.title }"
+    [subtitle]="'courses.contentReplace.linkSubtitle' | t"
+    [closeLabel]="'courses.common.close' | t"
+    [dismissable]="!busy()"
+    (closed)="close()"
+  >
+    <div class="replace-body">
+      @if (error()) {
+        <generic-callout tone="danger" [title]="'courses.contentReplace.errorTitle' | t">
+          {{ error() }}
+        </generic-callout>
+      }
+      <generic-input
+        type="url"
+        autocomplete="url"
+        [label]="
+          (isVideo() ? 'courses.contentReplace.videoLabel' : 'courses.contentReplace.urlLabel') | t
+        "
+        [required]="true"
+        [maxlength]="urlMaxLength"
+        [disabled]="busy()"
+        [error]="urlError()"
+        [value]="url()"
+        (valueChange)="onUrlChange($event)"
+      />
+    </div>
+    <div class="modal-actions" footer>
+      <generic-button variant="ghost" [disabled]="busy()" (click)="close()">
+        {{ 'courses.common.cancel' | t }}
+      </generic-button>
+      <generic-button variant="primary" [disabled]="!urlChanged() || busy()" (click)="saveLink()">
+        {{ (busy() ? 'courses.contentReplace.saving' : 'courses.contentReplace.save') | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
+}

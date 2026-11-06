@@ -192,6 +192,26 @@ Las unidades (secciones) son de Cursos, y sus nodos se editan donde vive la secc
   unidad» cambia solo el bioma (el nombre y el orden son de Cursos). Los diálogos se dibujan en un contenedor
   propio al final del `body`, fuera del contexto de apilado de la tarjeta.
 
+### Reemplazar un material (tpi-course #300)
+
+El menú ⋮ de cada fila con material ofrece «Reemplazar archivo» (un archivo común) o «Editar enlace o
+video» (un link o un video externo). Los repositorios de GitHub se actualizan con su refresh, y las páginas
+HTML/Markdown se editan en el editor del nodo, así que no lo muestran (`replaceActionOf`).
+
+- **Mismo id**: `ContentReplaceDialogComponent` (`embeds/section-nodes/content-replace-dialog`) llama a
+  `POST /api/course/course-contents/{id}/replace`. El material conserva su `course_content_id`, así que los
+  nodos que lo leen y su lugar en el roadmap no cambian, y el back suma una versión (`material_version`).
+- **Archivo**: tres pasos con barra de avance y anuncio `role="status"`: pedir la URL firmada, `PUT` directo al
+  storage y `POST .../confirm` (`CourseContentService.replaceFileWithProgress`). Hasta el confirm los alumnos
+  siguen viendo la versión anterior, y si la subida falla no se borra nada. Mismo tope (20 MB) y tipos que al
+  publicar (`validateContentFile`).
+- **Link o video**: un solo `POST .../replace` con `external_url`; la dirección cambia al instante.
+- **Editor del nodo**: el lápiz del recurso usa el mismo endpoint cuando el tipo no cambia (archivo por
+  archivo, link por link, video por video, Markdown). Si cambia (un link que pasa a ser archivo), publica uno
+  nuevo y re-enlaza los nodos (`CourseContentService.republishAs`), porque `/replace` no cambia el tipo.
+- **Errores**: los muestra el propio diálogo (`GenericCallout`), no el toast global. El éxito es un toast y la
+  página vuelve a leer los materiales (`resourceUploaded`).
+
 ### Reglas de unidad (HU-58, T-58.3)
 
 «Reglas de la unidad» (menú ⋮ de la sección) abre `RulesWizardComponent` en modo `unit`: qué unidades tiene que
