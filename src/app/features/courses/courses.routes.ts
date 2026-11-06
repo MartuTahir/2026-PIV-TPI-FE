@@ -312,11 +312,12 @@ export const COURSES_ROUTES: Routes = [
       // The teacher panel of the cohort (HU12), moved from the Backoffice into the course of the
       // professor. The route asks the teaching membership of the cohort (manager, professor or
       // read-only professor, the same staff roles the Backoffice accepts from T02) and the panel
-      // code; the Backoffice checks the T02 membership again on every read.
+      // of the course staff (PROFESSOR or GESTOR, never an ADMIN visiting the course); the
+      // Backoffice checks the T02 membership again on every read.
       {
         path: 'teacher-panel',
         title: titleOf('courses.routes.teacherPanel.title'),
-        canMatch: [permissionGuard('viewTeacherPanel')],
+        canMatch: [permissionGuard('viewCourseTeacherPanel')],
         canActivate: [cohortProfessorGuard],
         providers: [BackofficeStatusService],
         loadComponent: () =>

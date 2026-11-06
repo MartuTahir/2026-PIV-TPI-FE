@@ -302,8 +302,8 @@ export class CohortLayoutPageComponent {
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
   readonly canViewDashboard = this.facade.canViewDashboard;
-  /** The teacher panel tab: the panel code; the route also asks the teaching membership. */
-  readonly canViewTeacherPanel = computed(() => this.permissions.can('viewTeacherPanel'));
+  /** The teacher panel tab: course staff holding the panel code; the route asks the membership. */
+  readonly canViewTeacherPanel = computed(() => this.permissions.can('viewCourseTeacherPanel'));
   readonly isStudent = this.facade.isStudent;
   /**
    * The read-only notice follows the role, not `canWrite()`: that one is also false while the

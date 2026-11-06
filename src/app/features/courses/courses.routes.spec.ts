@@ -340,6 +340,43 @@ describe('COURSES_ROUTES', () => {
     expect((result as UrlTree).toString()).toBe('/dashboard');
   });
 
+  it('opens the teacher panel tab to the staff of the course, never to an ADMIN visiting it', () => {
+    const route = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'teacher-panel',
+    );
+    expect(route?.canActivate).toEqual([cohortProfessorGuard]);
+
+    for (const [role, granted, expected] of [
+      ['PROFESSOR', ['backoffice.reports.read'], true],
+      ['GESTOR', ['backoffice.reports.read'], true],
+      // The GESTOR pack without the code: the Backoffice would answer 403, so no tab.
+      ['GESTOR', [], false],
+      ['ADMIN', ['backoffice.reports.read'], false],
+    ] as const) {
+      const tokenStore = fakeTokenStore();
+      tokenStore.role.set(role);
+      tokenStore.authenticated.set(true);
+      const grants = new Set<string>(granted);
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          { provide: TokenStoreService, useValue: tokenStore },
+          {
+            provide: UserCapabilitiesService,
+            useValue: {
+              state: signal<CapabilityLoadState>('ready'),
+              has: (permission: string): boolean => grants.has(permission),
+              ensureLoaded: (): Observable<CapabilityLoadState> => of('ready'),
+            },
+          },
+        ],
+      });
+
+      expect(runCanMatchGuard(route?.canMatch?.[0]) === true).toBe(expected);
+      TestBed.resetTestingModule();
+    }
+  });
+
   for (const path of ['grades/corrections', 'grades/appeals']) {
     it(`opens ${path} with the theoretical correction code its backend asks for, not the engine one`, () => {
       const route = (routeAt(':cohortId').children ?? []).find(child => child.path === path);

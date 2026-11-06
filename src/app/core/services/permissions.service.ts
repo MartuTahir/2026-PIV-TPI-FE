@@ -268,13 +268,22 @@ const RULES = {
   /** The AI-governance console; the permission snapshot determines who currently receives alerts. */
   viewIaGovernanceAlerts: ['PROFESSOR', 'ADMIN'],
   /**
-   * The teacher panel of one course: Backoffice `GET /reports/courses/{id}/teacher` is
-   * `@RequirePermission(backoffice.reports.read, legacyRoles = {ADMIN, PROFESSOR})`, and the
-   * catalogue gives that code to the ADMIN and PROFESSOR packs. The front only opens the door: the
-   * Backoffice asks T02 whether the PROFESSOR teaches that course (403 when not) and its row-level
-   * security keeps the rest out. A GESTOR is left out, as in the endpoint's legacy roles.
+   * The teacher panel of one course in the Backoffice paths (`/admin/reports/teacher`): Backoffice
+   * `GET /reports/courses/{id}/teacher` is `@RequirePermission(backoffice.reports.read,
+   * legacyRoles = {ADMIN, PROFESSOR, GESTOR})`. The front only opens the door: the Backoffice asks
+   * T02 whether the caller is staff of that course (403 when not) and its row-level security keeps
+   * the rest out. The role table keeps develop's ADMIN and PROFESSOR; with the snapshot ready, any
+   * pack holding the code reads it.
    */
   viewTeacherPanel: ['ADMIN', 'PROFESSOR'],
+  /**
+   * The teacher panel as a tab of the course (`courses/:cohortId/teacher-panel`): the same endpoint
+   * and code as `viewTeacherPanel`, offered to the staff of the course. The route also asks the
+   * teaching membership of the cohort, and the Backoffice asks T02 again on every read. An ADMIN
+   * keeps the panel inside the Backoffice and is left out of the tab (`NOT_FOR_ADMIN_ROLE`): it
+   * enters any course of its organization as a read-only professor and holds the code too.
+   */
+  viewCourseTeacherPanel: ['PROFESSOR', 'GESTOR'],
   /**
    * The teacher panel of every course of the organization together (Backoffice
    * `GET /reports/platform/teacher`, `backoffice.org-reports.read`, legacy role ADMIN). A PROFESSOR
@@ -501,6 +510,13 @@ const ADMIN_WHEN_LEGACY_ROLES: readonly Capability[] = [
   'manageInstitutionalGoldenSet',
 ];
 
+/**
+ * Capabilities closed to an account carrying the ADMIN role, whatever its codes: the screen is for
+ * the staff of a course, and an ADMIN reaches the same data from the Backoffice. A role-less account
+ * is decided by the permission snapshot, as everywhere else.
+ */
+const NOT_FOR_ADMIN_ROLE: readonly Capability[] = ['viewCourseTeacherPanel'];
+
 /** Write capabilities with no role fallback: they need the permission snapshot to be ready. */
 const WRITE_NEEDS_SNAPSHOT: readonly Capability[] = ['manageInstitutionalGoldenSet'];
 
@@ -551,6 +567,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageOrganizationEmailDomains: ['backoffice.settings.write'],
   viewIaGovernanceAlerts: ['notifications.ia-governance.read'],
   viewTeacherPanel: ['backoffice.reports.read'],
+  viewCourseTeacherPanel: ['backoffice.reports.read'],
   viewPlatformTeacherPanel: ['backoffice.org-reports.read'],
   readCohortCommunityStats: ['community.audit.read'],
   readCohortRiskSummary: ['backoffice.reports.read'],
@@ -686,6 +703,9 @@ export class PermissionsService {
       this.tokenStore.hasAnyRole(ASSIGNABLE_ROLES) &&
       !this.tokenStore.hasAnyRole(['ADMIN'])
     ) {
+      return false;
+    }
+    if (NOT_FOR_ADMIN_ROLE.includes(capability) && this.tokenStore.hasAnyRole(['ADMIN'])) {
       return false;
     }
     // Writes fail closed: until the snapshot is ready the role table would offer them to a

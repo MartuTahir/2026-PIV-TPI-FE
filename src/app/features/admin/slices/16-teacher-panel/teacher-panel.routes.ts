@@ -49,7 +49,8 @@ export const TEACHER_PANEL_ROUTES: Routes = [
       },
       {
         // No guard here: Angular runs a redirect before any guard and rejects both together
-        // (NG04014). The tab it leads to asks for `viewTeacherPanel` and the teaching membership.
+        // (NG04014). The tab it leads to asks for `viewCourseTeacherPanel` and the teaching
+        // membership.
         path: ':courseId',
         redirectTo: courseTabRedirect,
       },

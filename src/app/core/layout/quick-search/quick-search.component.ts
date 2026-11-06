@@ -153,7 +153,7 @@ export class QuickSearchComponent {
     const canWrite = hasCohortWriteRole(null, cohort, role);
     const allowed: Partial<Record<string, boolean>> = {
       dashboard: canWrite || canViewCohortDashboard(null, role),
-      'teacher-panel': this.permissions.can('viewTeacherPanel'),
+      'teacher-panel': this.permissions.can('viewCourseTeacherPanel'),
       attendance: this.permissions.can('readCourseAttendance'),
       integrity: this.permissions.can('viewAttemptEvidence'),
       market: canWrite,

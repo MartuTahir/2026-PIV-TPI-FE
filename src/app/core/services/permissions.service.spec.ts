@@ -3,6 +3,7 @@ import { computed, signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { Role } from '../models/auth.model';
 import { meWithRole } from '../../testing/me-with-role.testing';
+import { fakeTokenStore } from '../../testing/route-guard.testing';
 import { ALL_CAPABILITIES, Capability, PermissionsService } from './permissions.service';
 import { TokenStoreService } from './token-store.service';
 import { CapabilityLoadState, UserCapabilitiesService } from './user-capabilities.service';
@@ -93,6 +94,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewCourseAttempts',
     'configureAutoGrading',
     'viewTeacherPanel',
+    'viewCourseTeacherPanel',
     'openTeacherPanel',
     'pickTeacherPanelCourse',
     'readCohortById',
@@ -137,6 +139,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'createSubject',
     'listOwnCohorts',
     'pickTeacherPanelCourse',
+    'viewCourseTeacherPanel',
     'readCohortById',
     'viewAlerts',
     'viewUserStats',
@@ -574,10 +577,13 @@ describe('PermissionsService · resource-level rules', () => {
     ).toBe(true);
     TestBed.resetTestingModule();
     expect(permissionsFor('ADMIN', 'ready').can('viewTeacherPanel')).toBe(false);
-    TestBed.resetTestingModule();
-    expect(
-      permissionsFor('GESTOR', 'ready', ['backoffice.reports.read']).can('viewTeacherPanel'),
-    ).toBe(true);
+  });
+
+  it('opens the teacher panel to a GESTOR pack holding the reports code (BO-006)', () => {
+    const gestor = permissionsFor('GESTOR', 'ready', ['backoffice.reports.read']);
+
+    expect(gestor.can('viewTeacherPanel')).toBe(true);
+    expect(gestor.can('viewCourseTeacherPanel')).toBe(true);
   });
 
   it('uses the ready snapshot for AI-governance access, even when the role fallback allows it', () => {
@@ -1213,6 +1219,88 @@ function permissionsOverSnapshot(
   TestBed.inject(TokenStoreService).setFromMe({ ...meWithRole(role), organizationId });
   return { permissions: TestBed.inject(PermissionsService), state, granted };
 }
+
+describe('PermissionsService · teacher panel tab of the course', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const COURSE_CODE = 'backoffice.reports.read';
+
+  it('opens the tab to the PROFESSOR and the GESTOR that hold the course report code', () => {
+    expect(permissionsFor('PROFESSOR', 'ready', [COURSE_CODE]).can('viewCourseTeacherPanel')).toBe(
+      true,
+    );
+    TestBed.resetTestingModule();
+    expect(permissionsFor('GESTOR', 'ready', [COURSE_CODE]).can('viewCourseTeacherPanel')).toBe(
+      true,
+    );
+  });
+
+  it('keeps the tab away from an ADMIN with the code, who keeps the panel in the Backoffice', () => {
+    const admin = permissionsFor('ADMIN', 'ready', [COURSE_CODE]);
+
+    expect(admin.can('viewCourseTeacherPanel')).toBe(false);
+    expect(admin.can('viewTeacherPanel')).toBe(true);
+  });
+
+  it('keeps the tab closed to a ready snapshot without the code, as the Backoffice answers 403', () => {
+    for (const role of ['PROFESSOR', 'GESTOR'] as const) {
+      expect(
+        permissionsFor(role, 'ready', ['backoffice.alerts.read']).can('viewCourseTeacherPanel'),
+      ).toBe(false);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('keeps the tab closed to a STUDENT pack, which never holds the course report code', () => {
+    expect(
+      permissionsFor('STUDENT', 'ready', ['course.surveys.read']).can('viewCourseTeacherPanel'),
+    ).toBe(false);
+  });
+
+  it('falls back to the course staff roles while the snapshot is loading or failed', () => {
+    for (const state of ['loading', 'error'] as const) {
+      for (const [role, expected] of [
+        ['PROFESSOR', true],
+        ['GESTOR', true],
+        ['ADMIN', false],
+        ['STUDENT', false],
+      ] as const) {
+        expect(permissionsFor(role, state).can('viewCourseTeacherPanel')).toBe(expected);
+        TestBed.resetTestingModule();
+      }
+    }
+  });
+
+  it('decides a role-less account by the snapshot alone, like the rest of the policy', () => {
+    const tokenStore = fakeTokenStore();
+    tokenStore.authenticated.set(true);
+    const grants = new Set<string>([COURSE_CODE]);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: TokenStoreService, useValue: tokenStore },
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            state: signal<CapabilityLoadState>('ready'),
+            has: (permission: string): boolean => grants.has(permission),
+          },
+        },
+      ],
+    });
+    const permissions = TestBed.inject(PermissionsService);
+
+    expect(permissions.can('viewCourseTeacherPanel')).toBe(true);
+    grants.clear();
+    expect(permissions.can('viewCourseTeacherPanel')).toBe(false);
+  });
+
+  it('keeps the tab closed to a platform session, which has no organization to report on', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', [COURSE_CODE], null).can('viewCourseTeacherPanel'),
+    ).toBe(false);
+  });
+});
 
 describe('PermissionsService · teacher panel entry', () => {
   afterEach(() => TestBed.resetTestingModule());
