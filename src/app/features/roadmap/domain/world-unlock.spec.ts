@@ -215,6 +215,28 @@ describe('previously reached unlocks', () => {
     expect([...result.open]).toEqual(['t1']);
   });
 
+  it('keeps a previously attempted tower open when Roadmap enables it after a rule change', () => {
+    const result = worldUnlockWithProgress(
+      ['t1'],
+      new Map<string, NodeProgress>([['t1', { nodeId: 't1', status: 'enabled' }]]),
+      { open: new Set<string>(), frontier: 't1' },
+      new Set(['t1']),
+    );
+    expect([...result.open]).toEqual(['t1']);
+  });
+
+  it('does not override a Roadmap lock with a Motor attempt', () => {
+    const result = worldUnlockWithProgress(
+      ['t1'],
+      new Map<string, NodeProgress>([
+        ['t1', { nodeId: 't1', status: 'locked', blockReason: 'prerequisite_pending' }],
+      ]),
+      { open: new Set<string>(), frontier: 't1' },
+      new Set(['t1']),
+    );
+    expect(result.open.has('t1')).toBe(false);
+  });
+
   it('fogs an enabled node whose saved rule is not met, like the General page does', () => {
     const rows = new Map<string, NodeProgress>([['t1', { nodeId: 't1', status: 'enabled' }]]);
     const result = worldUnlockWithProgress(['t1'], rows, {

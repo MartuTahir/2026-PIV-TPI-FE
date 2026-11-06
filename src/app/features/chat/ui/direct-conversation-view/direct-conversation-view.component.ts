@@ -155,8 +155,9 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
         </div>
       </header>
 
-      @if (isLoading()) {
-        <generic-spinner [label]="'chat.teacherDirect.loadingConversation' | t" />
+      <!-- The spinner only stands in for an empty feed: a reload keeps the messages, busy. -->
+      @if (isLoading() && messages().length === 0) {
+        <generic-spinner size="sm" [label]="'chat.teacherDirect.loadingConversation' | t" />
       } @else if (loadError(); as message) {
         <generic-callout tone="danger" [title]="'chat.teacherDirect.errorTitle' | t">
           <p>{{ message }}</p>
@@ -171,6 +172,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
           role="log"
           aria-live="polite"
           aria-relevant="additions"
+          [attr.aria-busy]="isLoading()"
         >
           @if (messages().length === 0) {
             <generic-empty-state
@@ -183,7 +185,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
                 [message]="message"
                 [institutional]="institutional()"
                 [seen]="message.id === seenId()"
-                [reportable]="false"
+                [reportable]="reportable()"
                 (reply)="reply.emit(message)"
                 (report)="report.emit(message)"
                 (loadAudio)="message.audio && loadAudio.emit(message.audio.attachmentId)"
@@ -597,6 +599,8 @@ export class DirectConversationViewComponent {
   readonly unblockRequested = output<void>();
   /** Whether this room is a friend group (HU-06): it offers inviting more people and leaving. */
   readonly friendGroup = input(false);
+  /** Whether the room accepts reports: only the student-teacher room, not the other directs. */
+  readonly reportable = input(false);
   /** The person asked to invite more people to the friend group. */
   readonly inviteRequested = output<void>();
   /** The person asked to leave the friend group. */

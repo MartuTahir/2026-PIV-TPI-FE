@@ -5,7 +5,8 @@ import { TestBed } from '@angular/core/testing';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { fakeLanguageCatalog, provideFakeLanguageCatalog } from './language-catalog-testing';
-import { TechnologyOption } from './technology-selection.models';
+import { JAVA_LANGUAGE } from './language-registry';
+import { TechnologyOption, toChallengeComposition } from './technology-selection.models';
 import { TechnologySelectionStore } from './technology-selection.store';
 
 const URL = '/api/practical-challenge/technology-catalog/composition';
@@ -605,6 +606,64 @@ describe('TechnologySelectionStore', () => {
       expect(store.notStandaloneForType(java)).toBe(false);
     });
 
+    it('replaces SQL with another language instead of locking the pick', async () => {
+      store.challengeType.set('BUG_HUNTING');
+      store.toggle('sql-query', true);
+      store.toggle('java', true);
+      await settle();
+
+      expect(store.selection()).toEqual(['java']);
+      expect(store.challengeType()).toBe('BUG_HUNTING');
+      store.toggle('sql-query', true);
+      store.toggle('javascript', true);
+      await settle();
+
+      expect(store.selection()).toEqual(['javascript']);
+      http.match(URL);
+    });
+
+    it('picks SQL as the file language after Java, never as its H2 database', async () => {
+      store.challengeType.set('CODE_COMPLETION');
+      store.toggle('java', true);
+      store.toggle('sql-query', true);
+      await settle();
+
+      expect(store.selection()).toEqual(['sql-query']);
+      http.match(URL);
+    });
+
+    it('never blocks one language with another: the pick holds a single one', () => {
+      fakeLanguageCatalog().options.set([...LANGUAGES, option('csharp', { language: 'CSHARP' })]);
+      store.challengeType.set('BUG_HUNTING');
+      store.toggle('csharp', true);
+
+      expect(Object.values(store.technologyBlocks()).every(code => code === null)).toBe(true);
+      store.toggle('sql-query', true);
+      expect(Object.values(store.technologyBlocks()).every(code => code === null)).toBe(true);
+      http.match(URL);
+    });
+
+    it('never asks how JavaScript executes: the challenge is never run', async () => {
+      store.challengeType.set('BUG_HUNTING');
+      store.toggle('javascript', true);
+      await settle();
+      http.expectOne(URL).flush(
+        resolved(['javascript'], {
+          language: 'JAVASCRIPT',
+          execution_function: 'BACKEND',
+          questions: [
+            { id: 'execution_function', selection: ['javascript'], options: ['BACKEND'] },
+          ],
+        }),
+      );
+      await settle();
+
+      expect(store.asksFunction()).toBe(false);
+      expect(store.functionBlocks()).toEqual([]);
+      store.chooseFunction('FRONTEND');
+      expect(store.chosenFunction()).toBeNull();
+    });
+
     it('leaves the other types combinable', async () => {
       store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
       store.toggle('java', true);
@@ -936,6 +995,22 @@ describe('TechnologySelectionStore', () => {
       await settlePick();
     });
 
+    it('lets the frontend join C# once the catalog publishes frontends for it', async () => {
+      fakeLanguageCatalog().languages.set([
+        {
+          ...JAVA_LANGUAGE,
+          code: 'CSHARP',
+          name: 'C#',
+          availableFrontendKinds: ['none', 'angular'],
+        },
+      ]);
+      store.toggle('csharp', true);
+
+      expect(store.technologyBlocks()['angular']).toBeNull();
+      expect(store.technologyBlocks()['java']).toBe('STANDS_ALONE');
+      await settlePick();
+    });
+
     it('blocks a stack without a database when the project already picked one', async () => {
       await readStacks();
       store.toggle('java', true);
@@ -944,6 +1019,66 @@ describe('TechnologySelectionStore', () => {
 
       expect(store.stackBlocks()['spring-boot']).toBe('PERSISTENCE_CONFLICT');
       expect(store.stackBlocks()['spring-boot-jpa-h2']).toBeNull();
+    });
+
+    describe('the database a stack carries', () => {
+      const ANSWER = { language: 'JAVA', frontend_kind: 'ANGULAR' };
+
+      const sentTechnologies = (body: unknown): unknown =>
+        (body as { technologies: unknown }).technologies;
+
+      async function pickWithStack(stackId: string | null): Promise<void> {
+        await readStacks();
+        store.toggle('java', true);
+        store.toggle('angular', true);
+        if (stackId) store.chooseStack(stackId);
+        await settle();
+      }
+
+      it('leaves the database out of the request of a stack that carries it, and resolves', async () => {
+        await pickWithStack('spring-boot-jpa-h2');
+
+        const request = http.expectOne(URL);
+        expect(sentTechnologies(request.request.body)).toEqual(['java', 'angular']);
+        request.flush(resolved(['java', 'angular'], ANSWER));
+        await settle();
+
+        expect(store.resolved()).toBe(true);
+      });
+
+      it('still shows the database as part of the stack and sends the stack at creation', async () => {
+        await pickWithStack('spring-boot-jpa-h2');
+        http.expectOne(URL).flush(resolved(['java', 'angular'], ANSWER));
+        await settle();
+
+        expect(store.selection()).toEqual(['java', 'h2', 'angular']);
+        expect(store.resolved()).toBe(true);
+        expect(store.technologyBlocks()['h2']).toBeNull();
+        const composition = toChallengeComposition(store.result()!, store.chosenStackId());
+        expect(composition.technologies).toEqual(['java', 'angular']);
+        expect(composition.stackId).toBe('spring-boot-jpa-h2');
+      });
+
+      it('keeps blocking the database row of a stack that carries none', async () => {
+        await pickWithStack('spring-boot');
+        http.match(URL);
+
+        expect(store.technologyBlocks()['h2']).toBe('STACK_WITHOUT_DATABASE');
+      });
+
+      it('keeps sending the database when no stack carries it', async () => {
+        await pickWithStack(null);
+        http.match(URL);
+        store.toggle('h2', true);
+        await settle();
+
+        const request = http.expectOne(URL);
+        expect(sentTechnologies(request.request.body)).toEqual(['java', 'h2', 'angular']);
+        request.flush({ ...resolved(['java', 'h2', 'angular'], ANSWER), status: 'UNSUPPORTED' });
+        await settle();
+
+        expect(store.resolved()).toBe(false);
+      });
     });
   });
 

@@ -202,6 +202,19 @@ describe('InstitutionalLaunchPageComponent', () => {
     expect(page.launchError()).toContain('ya no están publicados');
   });
 
+  it('lets the admin pick how many runs show per page and goes back to the first page', () => {
+    const history = Array.from({ length: 12 }, (_, index) => run(`r${index + 1}`, 'PASSED'));
+    render(history);
+
+    page.page.set(2);
+    expect(page.rows()).toHaveLength(2);
+    page.pageSize.set(10);
+    expect(page.page()).toBe(0);
+    expect(page.rows()).toHaveLength(10);
+    page.pageSize.set(20);
+    expect(page.rows()).toHaveLength(12);
+  });
+
   it('pages the history by five and opens a run with its error per criterion', () => {
     const history = Array.from({ length: 7 }, (_, index) =>
       run(`r${index + 1}`, 'PASSED', { mae_final: 2.4 }),

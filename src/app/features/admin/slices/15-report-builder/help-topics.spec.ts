@@ -32,7 +32,7 @@ describe('REPORT_BUILDER_HELP_TOPICS', () => {
     const topicKeys = Object.keys(REPORT_BUILDER_HELP_TOPICS).sort();
 
     // THEN
-    expect(topicKeys).toEqual(['reportBuilder']);
+    expect(topicKeys).toEqual(['reportBuilder', 'surveyMetrics']);
   });
 
   for (const topic of topics) {

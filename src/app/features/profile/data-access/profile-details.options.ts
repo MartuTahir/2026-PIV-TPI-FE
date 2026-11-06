@@ -1,4 +1,4 @@
-import { GenericSelectOption } from '@2026-p4-fe/ui';
+import { GenericComboboxOption, GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../core/i18n';
 import { countryName } from '../../../core/utils/profile-place.util';
@@ -267,7 +267,7 @@ export function countryLabel(code: string, locale = 'es-AR'): string {
 }
 
 /** Country options named and sorted in the given locale (Spanish by default). */
-export function countryOptions(locale = 'es-AR'): GenericSelectOption[] {
+export function countryOptions(locale = 'es-AR'): GenericComboboxOption[] {
   return COUNTRY_CODES.map(code => ({ value: code, label: countryName(code, locale) })).sort(
     (a, b) => a.label.localeCompare(b.label, locale),
   );
@@ -381,7 +381,7 @@ const OFFERED_TIME_ZONES: readonly { readonly zone: string; readonly key: string
   { zone: 'Pacific/Auckland', key: 'newZealand' },
 ];
 
-/** The zones the profile offers, in the order the select lists them. */
+/** The zones the profile offers, in the order the combobox lists them. */
 export const PROFILE_TIME_ZONES: readonly string[] = OFFERED_TIME_ZONES.map(entry => entry.zone);
 
 const TIME_ZONE_NAME_KEYS: Readonly<Record<string, string>> = Object.fromEntries(
@@ -483,7 +483,7 @@ export function timeZoneOptions(
   current: string | null,
   i18n: I18nPort,
   at: Date = new Date(),
-): GenericSelectOption[] {
+): GenericComboboxOption[] {
   let zones: readonly string[] = PROFILE_TIME_ZONES;
   if (current && !zones.includes(current)) {
     const equivalent = offeredEquivalent(current);

@@ -42,6 +42,7 @@ import type {
 } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import { AccountingPageComponent } from './accounting-page.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { todayDateValue } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { LoggerService } from '../../../../core/logger/logger.service';
 
@@ -591,10 +592,10 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('.notice')).toBeNull();
     });
 
-    it('keeps the course in the Inventario and Equipamiento tabs of the nav', async () => {
+    it('keeps the course in the Recursos and Equipamiento tabs of the nav', async () => {
       const { host } = await open(`/accounting?course=${second.courseId}`);
 
-      expect(link(host, 'Inventario')?.getAttribute('href')).toContain(`course=${second.courseId}`);
+      expect(link(host, 'Recursos')?.getAttribute('href')).toContain(`course=${second.courseId}`);
       expect(link(host, 'Equipamiento')?.getAttribute('href')).toContain(
         `course=${second.courseId}`,
       );
@@ -776,8 +777,19 @@ describe('AccountingPageComponent', () => {
       const { host } = await open(`/accounting/movements?course=${first.courseId}&scope=auctions`);
       const back = host.querySelector<HTMLAnchorElement>('app-back-link a');
 
-      expect(back?.textContent).toContain('Volver al inventario');
+      expect(back?.textContent).toContain('Volver a recursos');
       expect(back?.getAttribute('href')).toBe(`/accounting?course=${first.courseId}`);
+    });
+
+    it('shows every amount of a challenge in the latest movements, not only its XP', async () => {
+      const { host } = await open('/accounting', {
+        coins: movementsPage([{ ...coin('c1'), sourceReferenceId: 'a-1' }], 1),
+        xp: [xpRow('a-1', { recordedAt: '2026-10-07T10:00:05' })],
+      });
+      const [, latest] = Array.from(host.querySelectorAll('generic-section-card'));
+      const rows = latest.querySelectorAll('.recent-row');
+      expect(rows.length).toBe(1);
+      expect(rows[0].querySelectorAll('.recent-amount app-resource-amount').length).toBe(2);
     });
 
     it('lists only the five latest movements and auctions in the wallet', async () => {
@@ -793,7 +805,9 @@ describe('AccountingPageComponent', () => {
 
       expect(latest.querySelectorAll('.recent-row').length).toBe(5);
       expect(auctions.querySelectorAll('.recent-row').length).toBe(2);
-      expect(auctions.querySelectorAll('.recent-row generic-item-icon').length).toBe(2);
+      expect(auctions.querySelectorAll('.recent-row .ico generic-item-icon').length).toBe(2);
+      // The amount carries the coin instead of the word "monedas".
+      expect(auctions.querySelectorAll('.recent-amount generic-item-icon').length).toBe(2);
       // The backend description is free text that may carry ids: the row is named by its kind.
       expect(auctions.textContent).toContain('Subasta ganada en Mercado');
       expect(auctions.textContent).not.toContain('Espada');
@@ -1422,6 +1436,26 @@ describe('AccountingPageComponent', () => {
     };
     const notice = (host: HTMLElement): string =>
       host.querySelector('app-wallet-movements .notice')?.textContent ?? '';
+
+    it('opens the custom range with "to" on today, so only "from" is left to pick', async () => {
+      const { asked, harness, host } = await open('/accounting/movements');
+
+      pickPeriod(host, 'custom');
+      harness.detectChanges();
+      const days = Array.from(
+        host.querySelectorAll<HTMLInputElement>('app-wallet-movements input[type="date"]'),
+      ).map(input => input.value);
+      expect(days).toEqual(['', todayDateValue()]);
+      expect(asked.coins()).toBeUndefined();
+
+      typeDay(host, 0, todayDateValue());
+      harness.detectChanges();
+      const tomorrow = new Date();
+      tomorrow.setHours(0, 0, 0, 0);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      expect(asked.coins()?.to).toBe(tomorrow.toISOString());
+      expect(notice(host)).toBe('');
+    });
 
     it('asks both ledgers for the custom range once both days are picked', async () => {
       const { asked, harness, host } = await open('/accounting/movements');

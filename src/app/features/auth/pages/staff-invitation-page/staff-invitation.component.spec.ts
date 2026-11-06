@@ -2,6 +2,7 @@ import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { Location } from '@angular/common';
 import { ChangeDetectorRef, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -145,6 +146,7 @@ describe('StaffInvitationComponent', () => {
 
   afterEach(() => {
     fixture?.destroy();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -407,7 +409,8 @@ describe('StaffInvitationComponent', () => {
     expect(warning()).toBeTruthy();
   });
 
-  it('submits registration, verifies OTP, and offers a button to the portal', () => {
+  it('submits registration, verifies OTP, shows the creating spinner and then opens the login', () => {
+    vi.useFakeTimers();
     create();
     continueFromLink();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
@@ -445,16 +448,37 @@ describe('StaffInvitationComponent', () => {
     fixture.detectChanges();
     expect(api.verifyOtp).toHaveBeenCalledWith('private-token', '123456');
     expect(adoptSession).toHaveBeenCalledWith({ expiresIn: 600 });
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('Creando tu cuenta');
+    expect(host.querySelector('generic-spinner')).not.toBeNull();
+    expect(host.textContent).not.toContain('Ir al portal');
     expect(navigate).not.toHaveBeenCalled();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ir al portal');
 
-    const button = (fixture.nativeElement as HTMLElement).querySelector('generic-button');
-    button?.dispatchEvent(new Event('click'));
-    fixture.detectChanges();
-    expect(navigate).toHaveBeenCalledWith('/o/tup/dashboard');
+    vi.advanceTimersByTime(2000);
+
+    expect(navigate).toHaveBeenCalledWith('/o/tup/login');
+    vi.useRealTimers();
   });
 
-  it('names the platform instead of an organization role and ends on the platform portal', () => {
+  it('verifies the code by itself as soon as its last digit is typed', () => {
+    create();
+    const component = fixture.componentInstance as unknown as {
+      state: { set(value: string): void };
+    };
+    component.state.set('otp');
+    fixture.detectChanges();
+    const field = fixture.debugElement.query(By.css('generic-otp-input'));
+
+    field.triggerEventHandler('valueChange', '12345');
+    expect(api.verifyOtp).not.toHaveBeenCalled();
+
+    field.triggerEventHandler('valueChange', '123456');
+    expect(api.verifyOtp).toHaveBeenCalledTimes(1);
+    expect(api.verifyOtp).toHaveBeenCalledWith('private-token', '123456');
+  });
+
+  it('names the platform instead of an organization role and ends on the platform login', () => {
+    vi.useFakeTimers();
     create(undefined, undefined, undefined, '/platform/staff-invitation');
     api.peek.mockReturnValue(
       of({
@@ -472,8 +496,21 @@ describe('StaffInvitationComponent', () => {
     expect(host.textContent).not.toContain('Administrador');
 
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-    (fixture.componentInstance as unknown as { goToPortal(): void }).goToPortal();
-    expect(navigate).toHaveBeenCalledWith('/platform');
+    const component = fixture.componentInstance as unknown as {
+      state: { set(value: string): void };
+      otpForm: { controls: { code: { setValue(value: string): void } } };
+      verifyOtp(): void;
+    };
+    component.state.set('otp');
+    component.otpForm.controls.code.setValue('123456');
+    component.verifyOtp();
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Creando tu cuenta');
+
+    vi.advanceTimersByTime(2000);
+
+    expect(navigate).toHaveBeenCalledWith('/platform/login');
+    vi.useRealTimers();
   });
 
   it('resends only with the invitation token and uses a generic response', () => {
@@ -687,7 +724,7 @@ describe('StaffInvitationComponent', () => {
 
     expect(api.verifyOtp).toHaveBeenCalledTimes(2);
     expect(adoptSession).toHaveBeenCalledWith({ expiresIn: 600 });
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ir al portal');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Creando tu cuenta');
   });
 
   it.each([
@@ -723,7 +760,7 @@ describe('StaffInvitationComponent', () => {
 
       expect(api.verifyOtp).toHaveBeenLastCalledWith('private-token', '654321');
       expect(adoptSession).toHaveBeenCalledWith({ expiresIn: 600 });
-      expect(host.textContent).toContain('Ir al portal');
+      expect(host.textContent).toContain('Creando tu cuenta');
     },
   );
 
@@ -749,8 +786,10 @@ describe('StaffInvitationComponent', () => {
     },
   );
 
-  it('offers sign-in when verification succeeded but adopting its session fails', () => {
+  it('goes on to the login when verification succeeded but adopting its session fails', () => {
+    vi.useFakeTimers();
     create();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const component = fixture.componentInstance as unknown as {
       state: { set(value: string): void };
       otpForm: { controls: { code: { setValue(value: string): void } } };
@@ -764,9 +803,13 @@ describe('StaffInvitationComponent', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
 
-    expect(host.querySelector('a[href="/o/tup/login"]')).not.toBeNull();
-    expect(host.textContent).toContain('Iniciá sesión con tu correo para continuar');
+    expect(host.textContent).toContain('Creando tu cuenta');
     expect(host.textContent).not.toContain('no es válido o venció');
+
+    vi.advanceTimersByTime(2000);
+
+    expect(navigate).toHaveBeenCalledWith('/o/tup/login');
+    vi.useRealTimers();
   });
 
   describe('session of another account in this browser', () => {
@@ -874,8 +917,9 @@ describe('StaffInvitationComponent', () => {
     });
   });
 
-  describe('sign-in link after the code', () => {
+  describe('login after the code', () => {
     function verifyAnswering(nextStep: 'sign_in' | 'login'): void {
+      vi.useFakeTimers();
       api.verifyOtp.mockReturnValue(of({ nextStep }));
       const component = fixture.componentInstance as unknown as {
         state: { set(value: string): void };
@@ -889,15 +933,20 @@ describe('StaffInvitationComponent', () => {
     }
 
     it.each(['sign_in', 'login'] as const)(
-      'stays in the organization of the link when the server answers %s',
+      'goes to the login of the organization of the link when the server answers %s',
       nextStep => {
         create(undefined, undefined, undefined, '/o/codh/staff-invitation');
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
 
         verifyAnswering(nextStep);
 
-        const host = fixture.nativeElement as HTMLElement;
-        expect(host.querySelector('a[href="/o/codh/login"]')).not.toBeNull();
-        expect(host.querySelector('a[href="/login"]')).toBeNull();
+        expect((fixture.nativeElement as HTMLElement).textContent).toContain('Creando tu cuenta');
+        expect(navigate).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(2000);
+
+        expect(navigate).toHaveBeenCalledWith('/o/codh/login');
+        expect(navigate).not.toHaveBeenCalledWith('/login');
       },
     );
 
@@ -915,14 +964,14 @@ describe('StaffInvitationComponent', () => {
       expect(host.querySelector('a[href="/login"]')).toBeNull();
     });
 
-    it('stays on the platform login for a platform invitation', () => {
+    it('goes to the platform login for a platform invitation', () => {
       create(undefined, undefined, undefined, '/platform/staff-invitation');
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
 
       verifyAnswering('sign_in');
+      vi.advanceTimersByTime(2000);
 
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('a[href="/platform/login"]'),
-      ).not.toBeNull();
+      expect(navigate).toHaveBeenCalledWith('/platform/login');
     });
   });
 

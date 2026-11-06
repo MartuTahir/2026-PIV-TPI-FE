@@ -23,6 +23,16 @@
         </span>
       }
     </p>
+  } @else if (summaryFailed() && !error()) {
+    <!-- Partial failure: the list below loaded, only the totals did not. -->
+    <generic-callout tone="danger">
+      <p>{{ 'cohort.invitations.errors.summaryFailed' | t }}</p>
+      <div class="retry-action">
+        <generic-button variant="ghost" size="sm" (click)="reload()">
+          {{ 'cohort.invitations.retry' | t }}
+        </generic-button>
+      </div>
+    </generic-callout>
   }
 
   <!-- Same toolbar as Participantes: search, filters, then the actions. -->

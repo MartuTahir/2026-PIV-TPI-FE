@@ -35,6 +35,12 @@ export const PROFESSOR_COURSE_TABS: readonly NavTab[] = [
   GENERAL_TAB,
   { id: 'dashboard', label: 'courses.nav.dashboard', path: 'dashboard', icon: 'home' },
   {
+    id: 'teacher-panel',
+    label: 'courses.nav.teacherPanel',
+    path: 'teacher-panel',
+    icon: 'trending-up',
+  },
+  {
     id: 'participants',
     label: 'courses.nav.participants',
     path: 'participants',
@@ -262,6 +268,8 @@ export class CohortProfessorNavComponent {
   readonly isArchived = input<boolean>(false);
   /** Whether the user can read the summary tab; off until the layout knows the membership. */
   readonly canViewDashboard = input<boolean>(false);
+  /** Whether the user holds the code of the teacher panel; off hides its tab. */
+  readonly canViewTeacherPanel = input<boolean>(false);
   /** The student's AI credits: only listed in a course with AI enabled (see navTabs). */
   private readonly myAiCreditsTab: NavTab = {
     id: 'my-ai-credits',
@@ -284,6 +292,7 @@ export class CohortProfessorNavComponent {
       tab =>
         !hidden.includes(tab.id) &&
         (tab.id !== 'dashboard' || this.canViewDashboard()) &&
+        (tab.id !== 'teacher-panel' || this.canViewTeacherPanel()) &&
         (tab.id !== 'market' || (this.canWrite() && !this.isArchived())),
     );
   });

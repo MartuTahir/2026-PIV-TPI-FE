@@ -2,42 +2,10 @@
   <generic-button variant="primary" size="sm" (click)="create.emit()">
     {{ 'myQuiz.bank.createQuestion' | t }}
   </generic-button>
-  <generic-button
-    variant="secondary"
-    size="sm"
-    [attr.aria-expanded]="categoryFormOpen()"
-    (click)="categoryFormOpen.set(!categoryFormOpen())"
-  >
+  <generic-button variant="secondary" size="sm" (click)="manageCategories.emit()">
     {{ 'myQuiz.bank.createCategory' | t }}
   </generic-button>
 </div>
-
-@if (categoryFormOpen()) {
-  <form class="category-form" (submit)="$event.preventDefault(); submitCategory()">
-    <generic-input
-      [label]="'theoryBankUi.categories.newLabel' | t"
-      [placeholder]="'theoryBankUi.categories.newPlaceholder' | t"
-      [hint]="'theoryBankUi.categories.nameHint' | t: { max: nameMax }"
-      [maxlength]="nameMax"
-      [error]="categoryError()"
-      [disabled]="categoryBusy()"
-      [(value)]="categoryName"
-    />
-    <div class="category-actions">
-      <generic-button variant="quiet" size="sm" (click)="categoryFormOpen.set(false)">
-        {{ 'theoryBankUi.categories.cancel' | t }}
-      </generic-button>
-      <generic-button
-        variant="primary"
-        size="sm"
-        [type]="'submit'"
-        [disabled]="categoryBusy() || !categoryName().trim()"
-      >
-        {{ 'theoryBankUi.categories.add' | t }}
-      </generic-button>
-    </div>
-  </form>
-}
 
 @if (creating() > 0) {
   <p class="creating" role="status">
@@ -68,6 +36,14 @@
     [value]="categoryValue()"
     (valueChange)="categoryChange.emit($event)"
   />
+  @if (subcategoryOptions().length > 0) {
+    <generic-select
+      [label]="'theoryBankUi.categories.subFilterLabel' | t"
+      [options]="subcategoryOptions()"
+      [value]="subcategoryValue()"
+      (valueChange)="subcategoryChange.emit($event)"
+    />
+  }
 </div>
 
 <div
@@ -157,7 +133,7 @@
           @if (row.previewOpen) {
             <div class="row-preview" [id]="'bank-preview-' + row.summary.itemVersionId">
               @if (row.previewLoading) {
-                <generic-spinner [label]="'myQuiz.preview.loading' | t" />
+                <generic-spinner size="sm" [label]="'myQuiz.preview.loading' | t" />
               } @else if (row.previewError) {
                 <generic-callout tone="danger" [title]="'myQuiz.preview.error' | t" />
               } @else if (row.preview; as item) {

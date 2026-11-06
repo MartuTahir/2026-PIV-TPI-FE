@@ -1,5 +1,6 @@
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,7 +13,10 @@ try {
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import type { PresenceStatus } from '../../data-access/presence.models';
-import { CourseChannelMessage } from '../channel-message-item/channel-message-item.component';
+import {
+  ChannelMessageItemComponent,
+  CourseChannelMessage,
+} from '../channel-message-item/channel-message-item.component';
 import { DirectConversationViewComponent } from './direct-conversation-view.component';
 
 describe('DirectConversationViewComponent', () => {
@@ -96,6 +100,25 @@ describe('DirectConversationViewComponent', () => {
 
     expect(reported).toHaveBeenCalledWith(teacherMessage);
   });
+
+  it('hides the report action of its messages unless the room accepts reports', () => {
+    fixture.detectChanges();
+
+    expect(messageItem().reportable()).toBe(false);
+    expect(messageItem().canReport()).toBe(false);
+  });
+
+  it('lets its messages be reported when the room accepts reports', () => {
+    fixture.componentRef.setInput('reportable', true);
+    fixture.detectChanges();
+
+    expect(messageItem().reportable()).toBe(true);
+  });
+
+  function messageItem(): ChannelMessageItemComponent {
+    return fixture.debugElement.query(By.directive(ChannelMessageItemComponent))
+      .componentInstance as ChannelMessageItemComponent;
+  }
 
   it('shows the peer name and the institutional badge on each teacher message', () => {
     fixture.componentRef.setInput('title', 'Ana Paz');

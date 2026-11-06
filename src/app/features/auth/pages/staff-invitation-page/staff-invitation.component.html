@@ -262,7 +262,7 @@
         [label]="'auth.staffInvitation.otp.code' | t"
         [value]="otpForm.controls.code.value"
         [disabled]="busy()"
-        (valueChange)="otpForm.controls.code.setValue($event)"
+        (valueChange)="updateOtp($event)"
       />
       <div class="otp-actions">
         <button
@@ -306,6 +306,12 @@
         </a>
       </p>
     }
+  } @else if (state() === 'finishing') {
+    <div class="loading" role="status">
+      <!-- ui-review: the account has just been created; a short, timed wait before the login opens, not the load of a page. -->
+      <generic-spinner size="md" [label]="'auth.staffInvitation.creating.label' | t" />
+      <p>{{ 'auth.staffInvitation.creating.label' | t }}</p>
+    </div>
   } @else if (state() === 'signIn') {
     <div class="actions actions-center">
       <a genericButton variant="primary" size="lg" [routerLink]="loginUrl()">

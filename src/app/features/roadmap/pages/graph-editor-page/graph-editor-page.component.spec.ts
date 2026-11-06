@@ -218,6 +218,11 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
           materialChoicesOf: vi.fn(() => ({ status: 'unmatched', materials: [] })),
           saveRules,
           saveUnitRules,
+          requirersOf: vi.fn((nodeId: string) =>
+            nodeId === 'A' ? [sections[2].activities[0]] : [],
+          ),
+          turnOff: vi.fn(),
+          updateAvailability: vi.fn(),
           sectionById: (id: string): Section | undefined =>
             sectionsSignal().find(section => section.id === id),
           addRelation,
@@ -789,6 +794,52 @@ describe('graph connection requests', () => {
 
 describe('GraphEditorPageComponent roadmap context', () => {
   afterEach(() => TestBed.resetTestingModule());
+
+  it('asks about dependent nodes before saving an unavailable node and resumes only on confirm', () => {
+    const { page, view, editActivity } = mount({});
+    const store = TestBed.inject(RoadmapStore);
+    const turnOff = vi.spyOn(store, 'turnOff');
+    editActivity.mockImplementation((...args: unknown[]) => (args[3] as () => void)());
+    page.editingNodeId.set('A');
+    const result = {
+      title: 'Introducción',
+      description: '',
+      nodeType: 'theoretical-challenge' as const,
+      available: false,
+    };
+
+    page.saveNodeEdit(result);
+    view.detectChanges();
+    expect(page.pendingTurnOff()?.requirerNames).toEqual(['Entrega final']);
+    expect(
+      (view.nativeElement as HTMLElement).querySelector('app-turn-off-confirm'),
+    ).not.toBeNull();
+    expect(editActivity).not.toHaveBeenCalled();
+    page.cancelTurnOff();
+    expect(turnOff).not.toHaveBeenCalled();
+
+    page.saveNodeEdit(result);
+    page.confirmTurnOff();
+    expect(turnOff).toHaveBeenCalledWith('A', expect.any(Function), expect.any(Function), {
+      silent: true,
+      inlineError: true,
+    });
+  });
+
+  it('skips the confirmation when no node requires the one being turned off', () => {
+    const { page, editActivity } = mount({});
+    page.editingNodeId.set('D');
+
+    page.saveNodeEdit({
+      title: 'Lectura extra',
+      description: '',
+      nodeType: 'theory',
+      available: false,
+    });
+
+    expect(page.pendingTurnOff()).toBeNull();
+    expect(editActivity).toHaveBeenCalledOnce();
+  });
 
   it('offers node rule editing in the menu and navigates with a node owner', () => {
     const { page } = mount();
