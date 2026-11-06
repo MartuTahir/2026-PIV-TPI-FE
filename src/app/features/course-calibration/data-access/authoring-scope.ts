@@ -93,8 +93,6 @@ export function courseAuthoringScope(): Provider {
           reload: () => void models.reload(),
           // The course sends the choice with the confirmation.
           apply: modelId => of({ deployment_id: modelId }),
-          undo: () => 'none',
-          commit: () => undefined,
         },
       };
     },

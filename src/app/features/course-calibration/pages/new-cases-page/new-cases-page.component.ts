@@ -371,7 +371,6 @@ export class NewCasesPageComponent {
       )
       .subscribe({
         next: confirmation => {
-          this.models.commit();
           this.toast.success(this.i18n.t('calibrationFlow.confirm.started'));
           void this.router.navigate(this.launchLink(), {
             queryParams: { rubric: rubric.id, run: confirmation.calibration_run_id },
@@ -381,11 +380,6 @@ export class NewCasesPageComponent {
           if (selecting) {
             this.error.set(this.i18n.t('calibrationFlow.model.errors.selectFailed'));
             return;
-          }
-          // Refused for sure (4xx): nothing was created, so a model selected for it is put back.
-          const status = failureAnswer(failure)?.status ?? 0;
-          if (status >= 400 && status < 500 && status !== 408 && this.models.undo() === 'kept') {
-            this.toast.warning(this.i18n.t('calibrationFlow.model.errors.keptSelected'));
           }
           const code = authoringErrorCode(failure);
           if (code === 'LLM_IDEMPOTENCY_KEY_REUSED') this.lastSent = null;

@@ -917,7 +917,6 @@ describe('AuthoringFlowPageComponent (model for the calibration)', () => {
   });
 
   describe('for the platform', () => {
-    const undo = vi.fn();
     const platformScope = (apply: ReturnType<typeof vi.fn>): AuthoringScope => ({
       id: signal('platform').asReadonly(),
       platform: true,
@@ -931,25 +930,7 @@ describe('AuthoringFlowPageComponent (model for the calibration)', () => {
         failed: signal(false),
         reload: vi.fn(),
         apply: apply as unknown as CalibrationModelChoice['apply'],
-        undo,
-        commit: vi.fn(),
       },
-    });
-
-    it('puts the previous model back when the server refuses the confirmation', () => {
-      undo.mockClear();
-      const { page } = mount(twoModels, platformScope(vi.fn(() => of({}))));
-      api['confirm'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 422 })));
-      page.start();
-      expect(undo).toHaveBeenCalledOnce();
-    });
-
-    it('keeps the model when the confirmation may have been saved', () => {
-      undo.mockClear();
-      const { page } = mount(twoModels, platformScope(vi.fn(() => of({}))));
-      api['confirm'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
-      page.start();
-      expect(undo).not.toHaveBeenCalled();
     });
 
     it('selects the model first and then confirms', () => {

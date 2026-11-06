@@ -801,7 +801,6 @@ export class AuthoringFlowPageComponent {
       )
       .subscribe({
         next: confirmation => {
-          this.models.commit();
           this.pendingConfirmation = null;
           this.confirmUncertain.set(false);
           this.finished = true;
@@ -859,10 +858,6 @@ export class AuthoringFlowPageComponent {
     this.pendingConfirmation = null;
     this.confirmUncertain.set(false);
     this.store.confirmKey.set(crypto.randomUUID());
-    // Refused for sure: nothing was created, so a model selected for it is put back.
-    if (this.models.undo() === 'kept') {
-      this.toast.warning(this.i18n.t('calibrationFlow.model.errors.keptSelected'));
-    }
     const code = authoringErrorCode(failure);
     const modelKey = modelFailureKey(failure);
     if (modelKey) {

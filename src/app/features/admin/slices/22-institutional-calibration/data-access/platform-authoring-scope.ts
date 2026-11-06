@@ -44,9 +44,6 @@ export function platformCalibrationModels(): CalibrationModelChoice {
       target.reload();
     },
     apply: modelId => of({ deployment_id: modelId }),
-    // The model travels in the confirmation: nothing is selected beforehand, so nothing to undo.
-    commit: () => undefined,
-    undo: () => 'none',
   };
 }
 

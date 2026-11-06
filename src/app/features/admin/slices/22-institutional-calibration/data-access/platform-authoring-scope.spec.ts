@@ -75,11 +75,4 @@ describe('platformCalibrationModels', () => {
     expect(selectForCalibration).not.toHaveBeenCalled();
     expect(reloadTarget).not.toHaveBeenCalled();
   });
-
-  it('has nothing to undo or commit: the global target is never changed from here', () => {
-    const { choice, selectForCalibration } = mount({ id: 'd1' });
-    choice.commit();
-    expect(choice.undo()).toBe('none');
-    expect(selectForCalibration).not.toHaveBeenCalled();
-  });
 });
