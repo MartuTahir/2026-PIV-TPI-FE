@@ -10,7 +10,14 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericImportButton, GenericSelect } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericIcon,
+  GenericImportButton,
+  GenericModal,
+  GenericSelect,
+} from '@2026-p4-fe/ui';
 import type { GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -42,7 +49,9 @@ import {
   imports: [
     GenericButton,
     GenericCallout,
+    GenericIcon,
     GenericImportButton,
+    GenericModal,
     GenericSelect,
     OverlayFocusDirective,
     TPipe,
@@ -95,8 +104,8 @@ export class HelpManualUploadModalComponent {
   }
 
   /** Elegir audiencia: se revalida el archivo ya elegido contra la nueva audiencia. */
-  onAudienceChange(audience: HelpManualAudience): void {
-    this.selectedAudience.set(audience);
+  onAudienceChange(audience: string): void {
+    this.selectedAudience.set(audience as HelpManualAudience);
   }
 
   /** Arrastrar sobre la zona de soltar. */
