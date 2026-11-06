@@ -16,7 +16,7 @@
 
 /* Urgency by the share of the auction time already gone: it tints the card, the badge and the bar. */
 :host([data-stage='yellow']) {
-  --sem: var(--accent-gold);
+  --sem: var(--stage-yellow);
 }
 
 :host([data-stage='red']) {

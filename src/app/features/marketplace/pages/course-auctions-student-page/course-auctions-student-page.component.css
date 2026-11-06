@@ -160,7 +160,7 @@
 }
 
 .legend-item[data-stage='yellow'] {
-  --sem: var(--accent-gold);
+  --sem: var(--stage-yellow);
 }
 
 .legend-item[data-stage='red'] {

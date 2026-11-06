@@ -42,7 +42,7 @@
 }
 
 .detail[data-stage='yellow'] {
-  --sem: var(--accent-gold);
+  --sem: var(--stage-yellow);
 }
 
 .detail[data-stage='red'] {

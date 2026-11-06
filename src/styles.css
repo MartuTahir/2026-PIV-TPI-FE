@@ -70,6 +70,10 @@ h6 {
 
   /* Course and section colors (ui-kit categories) lean towards the text: deeper on light. */
   --category-mix: var(--text-primary);
+
+  /* Middle stage of an auction or goal. The kit's light gold is navy, so it cannot read as the
+     yellow between green and red; the kit's fixed amber can. */
+  --stage-yellow: var(--arcade-palette-amber);
 }
 
 :root[data-theme='dark'] {
@@ -78,6 +82,9 @@ h6 {
 
   /* On dark they lean towards the surface instead, so they glow less. */
   --category-mix: var(--bg-surface);
+
+  /* The kit's dark gold is already yellow. */
+  --stage-yellow: var(--accent-gold);
 }
 
 /* App-level aliases the ui-kit does not ship, built on its real tokens so they

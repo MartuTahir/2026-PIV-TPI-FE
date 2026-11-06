@@ -5,7 +5,7 @@
 }
 
 :host([data-stage='yellow']) {
-  --sem: var(--accent-gold);
+  --sem: var(--stage-yellow);
 }
 
 :host([data-stage='red']) {
