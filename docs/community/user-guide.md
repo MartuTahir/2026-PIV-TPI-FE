@@ -78,8 +78,6 @@ Al ingresar a `/courses/{cohortId}/community`, encontrás la vista principal org
    - **Etiquetas populares**: Acceso rápido a las tecnologías y conceptos más consultados.
 3. **Feed de Publicaciones**: Tarjetas de contenido con puntuación, autor, tiempo relativo, badges de estado, resumen y etiquetas.
 
-![Navegación general, feed y filtros de la comunidad](img/01-navegacion-feed-y-filtros.png)
-
 ---
 
 ### 1.2 Búsqueda y Filtrado Avanzado
@@ -109,8 +107,6 @@ El editor te solicitará:
 2. **Foro de destino**: Seleccioná el foro temático adecuado a tu consulta.
 3. **Título descriptivo**: Debe tener entre 10 y 255 caracteres, expresando con claridad el problema puntual.
 4. **Cuerpo en Markdown**: Explicá el contexto, comportamiento esperado y error obtenido. Disponés de barra de formato con negrita, cursiva, bloques de código, listas, enlaces y citas, además de la pestaña **Previsualizar** para validar la visualización antes de enviar.
-
-![Editor de publicaciones con markdown y zona de adjuntos](img/02-creacion-pregunta-y-adjuntos.png)
 
 ---
 
@@ -143,8 +139,6 @@ Podés enriquecer tu consulta adjuntando evidencia y código fuente:
 
 - **Responder**: Redactá tu solución en la sección _"Sumate a la conversación"_ al pie del hilo. Podés adjuntar archivos complementarios y formatear bloques de código.
 - **Comentar**: Para aclaraciones breves sobre una pregunta o una respuesta específica, utilizá el botón **Comentar** en lugar de generar una respuesta completa. Esto mantiene el hilo organizado jerárquicamente.
-
-![Hilo de discusión con interacciones, agente y respuestas](img/03-hilo-interacciones-y-agente.png)
 
 ---
 
@@ -204,8 +198,6 @@ Si detectás contenido que incumple las pautas de convivencia, spam o preguntas 
    - **Otro**: Motivos particulares (requiere justificación en el campo de texto).
 3. Hacé clic en **`Enviar reporte`**. El contenido pasará a revisión inmediata del equipo de moderación.
 
-![Modal de reporte de contenido](img/04-modal-reporte-contenido.png)
-
 > [!NOTE]
 > El sistema no permite enviar reportes duplicados: si ya reportaste un elemento, verás el aviso _"Ya reportaste este contenido. Está en revisión"_.
 
@@ -220,8 +212,6 @@ Los estudiantes designados como moderadores y los docentes cuentan con herramien
 - En la barra lateral izquierda, bajo la lista de foros, los moderadores visualizan la sección **Gestión de la Comunidad**.
 - Si existen reportes sin resolver, se muestra un badge numérico rojo (ej. `3`).
 - El acceso directo conduce a `/courses/{cohortId}/community/moderation`.
-
-![Bandeja de moderación con cola de reportes](img/05-moderacion-cola-de-reportes.png)
 
 ---
 
@@ -283,8 +273,6 @@ La pestaña **Auditoría** brinda transparencia total y previene abusos de poder
   - **Motivo registrado**: Justificación obligatoria ingresada al momento de la acción.
 - Filtros por tipo de acción, por moderador individual y buscador textual.
 
-![Historial inmutable de auditoría de moderación](img/06-moderacion-auditoria-e-historial.png)
-
 ---
 
 ## 3. Rol Docente (Profesor / Gestor Académico)
@@ -325,8 +313,6 @@ Para fomentar la participación y el liderazgo estudiantil, los profesores puede
    - **Fecha de vencimiento (opcional)**: Fecha límite en la que cesará automáticamente el rol (o sin vencimiento para todo el cursado).
    - **Motivo de la designación**: Justificación pedagógica de la asignación.
 4. **Revocación de permisos**: Si un moderador delegado no cumple con las pautas o deja de colaborar, el docente puede hacer clic en **`Revocar`**, debiendo especificar un motivo obligatorio que quedará registrado permanentemente en la auditoría.
-
-![Panel de gestión y asignación de moderadores por el docente](img/07-gestion-de-moderadores-docente.png)
 
 ---
 
