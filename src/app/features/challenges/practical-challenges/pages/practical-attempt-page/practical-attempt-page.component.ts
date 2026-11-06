@@ -33,6 +33,7 @@ import {
   InlineAnswer,
   InlineAttemptView,
   InlineResult,
+  isInlineType,
   toInlineResult,
 } from '../../data-access/inline-attempt.models';
 import { InlineAttemptService } from '../../data-access/inline-attempt.service';
@@ -74,6 +75,14 @@ export const ACTIVATION_RETRY_DEFAULT_MS = 3000;
 export const ACTIVATION_RETRY_MAX_MS = 10000;
 /** Automatic reads of a pending attempt (about two minutes) before offering a manual retry. */
 export const MAX_ACTIVATION_POLLS = 40;
+
+/** Wait between two reads of a browser attempt that Practical has not registered yet (404). */
+export const BROWSER_ATTEMPT_POLL_MS = 2000;
+/**
+ * Reads of a browser attempt Practical has not registered yet (about one minute) before handing
+ * the page to the attempt entry, which reads the Motor and explains a technical end.
+ */
+export const MAX_BROWSER_ATTEMPT_POLLS = 30;
 
 /** Where the autosave of the answer stands. */
 type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict' | 'closed';
@@ -124,12 +133,16 @@ const activationRetryMs = (error: unknown): number => {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-page-loading
-      [title]="(activating() ? 'inlineAttempt.activating' : 'inlineAttempt.loading') | t"
+      [title]="
+        (activating() || openingInBrowser() ? 'inlineAttempt.activating' : 'inlineAttempt.loading')
+          | t
+      "
       [loading]="
         !launchJourney() &&
         ((!attemptDetail() && !attemptResource.error()) ||
           (!notInline() && viewResource.isLoading() && !view()) ||
-          activationWaiting())
+          activationWaiting() ||
+          browserWaiting())
       "
     />
     <tpi-grade-review-notice [attemptId]="realAttemptId()" />
@@ -152,7 +165,7 @@ const activationRetryMs = (error: unknown): number => {
       </generic-callout>
     } @else if (
       launchJourney() ||
-      attemptMissing() ||
+      (attemptMissing() && !browserWaiting()) ||
       notInline() ||
       (attemptDetail() && !inlineMode() && !modeUnknown())
     ) {
@@ -250,12 +263,18 @@ export class PracticalAttemptPageComponent {
   readonly starting = computed(() => this.placeholder() && this.handoff.progress() !== null);
   readonly realAttemptId = computed(() => (this.placeholder() ? undefined : this.attemptId()));
   private readonly beganPending = signal(false);
+  /**
+   * Whether the opening keeps the desktop launch view. A challenge solved in the browser never
+   * shows it while it opens: the page shows its own loading instead, and the launch view only
+   * comes back for a failed opening, which it knows how to explain and retry.
+   */
   readonly launchJourney = computed(
     () =>
       (this.placeholder() || this.beganPending()) &&
       !this.inlineMode() &&
       !this.view() &&
-      !this.sqlUnsupported(),
+      !this.sqlUnsupported() &&
+      !this.openingInBrowser(),
   );
 
   private readonly api = inject(InlineAttemptService);
@@ -314,6 +333,54 @@ export class PracticalAttemptPageComponent {
     const value = this.attemptResource.hasValue() ? this.attemptResource.value() : undefined;
     return value?.id === this.attemptId() ? value : undefined;
   });
+
+  /**
+   * Challenge being opened, as the opening names it: the one the preparing screen follows, or
+   * the `desafioId` of the route (the Engine id, which is also the id of the base challenge row).
+   */
+  private readonly openingChallengeId = computed(
+    () =>
+      this.handoff.progress()?.challengeId ??
+      this.route.snapshot.queryParamMap.get('desafioId') ??
+      undefined,
+  );
+
+  /**
+   * The challenge read only while the attempt does not say yet how it is solved: its type tells
+   * a browser challenge apart before the Motor answers or Practical registers the attempt.
+   */
+  readonly openingChallengeResource = this.challenges.challengeContextResource(() =>
+    this.attemptDetail()?.resolutionMode ? undefined : this.openingChallengeId(),
+  );
+
+  /**
+   * Whether the challenge being opened is solved in the browser (bug hunting, code completion)
+   * and its opening has not failed. An SQL query can be answered in the browser or in the desktop
+   * app, so it keeps the launch view until the attempt says which.
+   */
+  readonly openingInBrowser = computed(() => {
+    const resource = this.openingChallengeResource;
+    const challenge = resource.hasValue() ? resource.value() : undefined;
+    return isInlineType(challenge?.type) && this.handoff.progress()?.phase !== 'failed';
+  });
+
+  /** Reads of a browser attempt Practical has not registered yet. */
+  private readonly browserAttemptPolls = linkedSignal(() => {
+    this.attemptId();
+    return 0;
+  });
+
+  /**
+   * Whether the page keeps its loading while Practical registers a browser attempt the Motor
+   * already created (404). Once the reads run out, the attempt entry takes over: it reads the
+   * Motor and explains a technical end.
+   */
+  readonly browserWaiting = computed(
+    () =>
+      this.openingInBrowser() &&
+      this.attemptMissing() &&
+      this.browserAttemptPolls() < MAX_BROWSER_ATTEMPT_POLLS,
+  );
 
   /** Whether the attempt is solved in the browser. */
   readonly inlineMode = computed(
@@ -537,6 +604,18 @@ export class PracticalAttemptPageComponent {
       }, wait);
       onCleanup(() => clearTimeout(timer));
     });
+    // With the asynchronous opening, Practical registers the attempt a few seconds after the
+    // Motor answers: read it again until it appears, as the launch view does for the desktop.
+    effect(onCleanup => {
+      if (!this.browserWaiting() || this.attemptResource.isLoading()) return;
+      const id = this.attemptId();
+      const timer = setTimeout(() => {
+        if (this.attemptId() !== id) return;
+        this.browserAttemptPolls.update(count => count + 1);
+        this.attemptResource.reload();
+      }, BROWSER_ATTEMPT_POLL_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
   }
 
   /**
@@ -613,6 +692,7 @@ export class PracticalAttemptPageComponent {
   /** Retries the attempt and inline reads after a failure. */
   reload(): void {
     this.activationPolls.set(0);
+    this.browserAttemptPolls.set(0);
     this.attemptResource.reload();
     this.viewResource.reload();
   }
