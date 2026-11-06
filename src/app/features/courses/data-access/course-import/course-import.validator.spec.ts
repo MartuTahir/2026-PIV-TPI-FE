@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { validateCourseImport } from './course-import.validator';
 import {
   COURSE_IMPORT_LIMITS,
+  COURSE_IMPORT_TEXT_LIMITS,
   CourseImportDocument,
   CourseImportIssue,
 } from './course-import.schema';
@@ -279,12 +280,13 @@ describe('validateCourseImport', () => {
     });
 
     it('refuses a display name longer than the cohort limit', () => {
-      const issues = change('cohort.displayName', 'x'.repeat(101));
+      const max = COURSE_IMPORT_TEXT_LIMITS.cohortDisplayName;
+      const issues = change('cohort.displayName', 'x'.repeat(max + 1));
       expect(issues).toEqual([
         expect.objectContaining({
           path: 'cohort.displayName',
           code: 'TOO_LONG',
-          params: { max: 100 },
+          params: { max },
         }),
       ]);
     });

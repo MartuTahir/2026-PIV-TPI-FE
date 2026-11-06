@@ -11,34 +11,22 @@ p {
   margin: 0;
 }
 
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .title {
   font-weight: 600;
   color: var(--tpi-text);
 }
 
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-/* The preview takes the free width; the actions keep their size on the right. */
-app-organization-brand-preview {
-  flex: 1 1 16rem;
-  min-width: 0;
-}
-
+/* Pushed to the right edge, with the main action ("Reemplazar") last, at the far right. */
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-3);
-  margin-inline-start: auto;
-}
-
-.hint {
-  color: var(--tpi-text-secondary);
 }

@@ -3353,17 +3353,11 @@
     "xpValue": "hasta {{ value }} XP",
     "createdAt": "Creado",
     "closeDetails": "Cerrar detalles",
-    "details": "Más información",
     "detailsTab": "Detalles",
     "sidePanelSection": "Sección del panel",
     "sidePanelAria": "Detalles del desafío",
-    "viewDetails": "Ver detalle",
-    "detailsNamed": "Ver información de {{ title }}",
-    "openChallenge": "Abrir desafío",
-    "loadContentNamed": "Cargar contenido de {{ title }}",
     "shared": "En el catálogo compartido",
     "share": "Compartir con otros profesores",
-    "shareNamed": "Compartir {{ title }} con otros profesores",
     "unshare": "Dejar de compartir",
     "unshareNamed": "Dejar de compartir {{ title }}",
     "sharing": {
@@ -3433,9 +3427,7 @@
       "unavailable": "No pudimos publicar el desafío. Vuelve a intentarlo en unos momentos."
     },
     "edit": "Editar",
-    "editNamed": "Editar {{ title }}",
     "history": "Historial",
-    "historyNamed": "Ver historial de {{ title }}",
     "viewAttempts": "Ver intentos",
     "tracking": {
       "title": "Seguimiento de intentos",
@@ -3486,10 +3478,8 @@
     "advanced": "Más filtros",
     "allDifficulties": "Todas las dificultades",
     "mandatoryOnly": "Solo obligatorios",
-    "editFullPage": "Agrandar",
     "noun": "desafíos",
     "rangeSummary": "Mostrando {{ from }}–{{ to }} de {{ total }} desafíos",
-    "openFull": "Abrir completo",
     "pagination": "Paginación de",
     "previous": "Página anterior",
     "next": "Página siguiente",
@@ -3498,7 +3488,6 @@
     "showing": "Mostrando",
     "of": "de",
     "minutesValue": "{{ count }} min",
-    "studentAttempts": "Ver intentos por alumno",
     "saveError": "No pudimos guardar los cambios del desafío. Revisa los datos ingresados y vuelve a intentarlo.",
     "restoreWarning": "No pudimos actualizar la ubicación del desafío en el catálogo. Actualiza la página para encontrarlo.",
     "errors": {
@@ -4384,6 +4373,7 @@
     "activate": {
       "title": "Activar cuenta",
       "success": "Tu cuenta fue activada. Ya podés iniciar sesión.",
+      "redirecting": "Te llevamos al inicio de sesión…",
       "login": "Iniciar sesión",
       "requestLink": "Pedir un nuevo enlace",
       "prompt": "Presioná el botón para activar tu cuenta. Por seguridad, no la activamos automáticamente al abrir el enlace.",
@@ -4533,7 +4523,7 @@
       },
       "back": "Volver",
       "skip": "Omitir por ahora",
-      "finish": "Finalizar",
+      "next": "Siguiente",
       "photoTitle": "Sumá tu foto de perfil",
       "photoPick": "Elegí una foto de tu dispositivo",
       "changePhoto": "Cambiar foto",
@@ -4556,6 +4546,9 @@
       "uploadingPhoto": "Subiendo…",
       "removePhoto": "Quitar",
       "photoHint": "JPG, PNG o WebP, hasta 5 MB.",
+      "noPhotoNotice": "Si seguís sin foto, creamos tu cuenta igual. Podés agregarla después desde tu perfil.",
+      "namesLimitReached": "El máximo es {{ max }} caracteres.",
+      "newCodeNotice": "Si cambiás o quitás la foto, te enviamos un código nuevo al continuar.",
       "invalidPhotoType": "Elegí una imagen JPG, PNG o WebP.",
       "photoTooLarge": "La imagen no puede pesar más de 5 MB.",
       "photoUploadFailed": "No pudimos subir la foto. Probá de nuevo.",
@@ -4570,17 +4563,23 @@
       "continue": "Continuar",
       "existingAccount": "¿Ya tenés una cuenta?",
       "signIn": "Iniciá sesión normalmente",
+      "creating": {
+        "title": "Creando tu cuenta",
+        "label": "Estamos creando tu cuenta. En un momento te llevamos al inicio de sesión."
+      },
       "accountCreated": "Tu cuenta se creó, iniciá sesión",
       "errors": {
         "title": "No se pudo validar la invitación",
         "invalid": "El enlace de invitación no es válido o venció. Pedile una nueva invitación a quien te la envió.",
         "firstNames": "Ingresá tu nombre.",
         "lastNames": "Ingresá tu apellido.",
+        "namesTooLong": "Usá hasta {{ max }} caracteres.",
         "password": "Usá al menos 12 caracteres con mayúscula, minúscula y número.",
         "confirmPassword": "Repetí la contraseña.",
         "passwordMismatch": "Las contraseñas no coinciden.",
         "acceptTerms": "Tenés que aceptar los términos.",
         "termsUnavailable": "No pudimos cargar los términos vigentes. Recargá la página.",
+        "photoUpdateFailed": "No pudimos actualizar la foto. Probá de nuevo o volvé para ingresar el código que ya recibiste.",
         "validation": "Revisá los datos ingresados.",
         "unavailable": "No pudimos completar este paso por un problema de conexión o del servidor. Probá de nuevo en unos minutos.",
         "verificationUncertain": "No pudimos confirmar si se completó la verificación. Probá iniciar sesión con el correo de la invitación y tu contraseña."
@@ -4874,6 +4873,7 @@
       "title": "Solicitar lista blanca",
       "lead": "Pedí que se habilite un email para que un profesor pueda registrarse.",
       "emailLabel": "Email a habilitar",
+      "reasonCount": "{used} de {max} caracteres",
       "reasonLabel": "Motivo",
       "reasonPlaceholder": "ej. designación de cátedra",
       "sending": "Enviando…",
@@ -4882,7 +4882,7 @@
       "sentTitle": "Solicitud enviada",
       "errorTitle": "No se pudo enviar la solicitud",
       "errors": {
-        "validation": "Revisá el email ingresado.",
+        "validation": "Revisá los datos ingresados: el email y el motivo (máximo 500 caracteres).",
         "accessDenied": "No tenés permisos para enviar esta solicitud.",
         "duplicate": "Ya hay una solicitud pendiente para ese correo.",
         "alreadyRegistered": "Ese correo ya está registrado.",
@@ -4890,7 +4890,8 @@
         "institutional": "El correo tiene que ser institucional.",
         "generic": "No pudimos enviar la solicitud de habilitación. Probá de nuevo; si el problema sigue, contactá a un administrador.",
         "emailInvalid": "Ingresá un email válido.",
-        "reasonRequired": "Contanos para qué se habilita este email."
+        "reasonRequired": "Contanos para qué se habilita este email.",
+        "reasonTooLong": "El motivo no puede superar los 500 caracteres."
       }
     },
     "admin": {
@@ -6040,7 +6041,6 @@
         }
       },
       "splitEvenlyTitle": "Divide el 100 en partes iguales entre todas las preguntas y libera los puntajes que habías fijado.",
-      "splitEvenlyHelp": "¿Qué hace «Repartir equitativamente»?",
       "automaticHint": "Puntaje automático: se reparte solo. Tocá para fijarlo",
       "fixedHint": "Puntaje fijo. Tocá para devolverlo al reparto automático",
       "steps": {
@@ -6321,6 +6321,37 @@
       "edit": "Editar",
       "blockedTitle": "Todavía no se puede guardar",
       "modes": {}
+    },
+    "help": {
+      "quizComposer": {
+        "title": "Armado del cuestionario",
+        "step1": "Es la evaluación teórica asociada al desafío de este nodo.",
+        "step2": "Podés sumar preguntas existentes del banco, redactar preguntas nuevas o generarlas con IA.",
+        "step3": "Cada pregunta tiene su puntaje y el total debe sumar exactamente 100 puntos para poder guardar."
+      },
+      "quizBankPicker": {
+        "title": "Banco de preguntas",
+        "step1": "Es el repositorio de preguntas teóricas reutilizables de la materia.",
+        "step2": "Podés filtrar por tipo (múltiple opción, V/F, abierta) y categoría temática.",
+        "step3": "Marcá las casillas de varias preguntas para agregarlas juntas al cuestionario."
+      },
+      "quizNavigationMode": {
+        "title": "Navegación entre preguntas",
+        "step1": "Define cómo recorre el estudiante las preguntas durante su intento.",
+        "step2": "En modo Libre, puede avanzar, retroceder y cambiar respuestas antes de entregar.",
+        "step3": "En modo Secuencial, cada respuesta queda fija al avanzar y no se puede volver atrás."
+      },
+      "quizRandomOrder": {
+        "title": "Orden aleatorio",
+        "step1": "Determina si la secuencia de preguntas cambia para cada alumno.",
+        "step2": "Activado, cada intento genera y guarda un orden propio y aleatorio.",
+        "step3": "Desactivado, todos los alumnos ven las preguntas en el mismo orden en que las cargaste."
+      },
+      "quizSplitPoints": {
+        "title": "Repartir puntos",
+        "step1": "Divide automáticamente los 100 puntos totales en partes iguales entre las preguntas del cuestionario.",
+        "step2": "Libera los puntajes que hayas fijado manualmente y ajusta decimales para completar el total."
+      }
     }
   },
   "marketplace": {
@@ -7980,6 +8011,7 @@
         },
         "detail": {
           "titleFallback": "Detalle de subasta",
+          "cohortFailed": "Sin eso no sabemos si podés editar, cerrar o cancelar la subasta acá.",
           "lot": "Lote",
           "winning": "Oferta ganadora",
           "best": "Mejor oferta",
@@ -8597,6 +8629,90 @@
             "saveChanges": "Guardaste los cambios de «{{ name }}»."
           }
         }
+      }
+    },
+    "help": {
+      "reservedCoins": {
+        "title": "Monedas reservadas",
+        "step1": "Las monedas reservadas son fondos que quedan retenidos de forma temporal.",
+        "step2": "Se bloquean mientras tenés una compra en proceso o una oferta abierta en una subasta.",
+        "step3": "Vuelven a estar disponibles automáticamente si la compra falla o si alguien supera tu oferta."
+      },
+      "auctions": {
+        "title": "Subastas del curso",
+        "step1": "Ofertá monedas por ítems exclusivos antes de que cierre el tiempo.",
+        "step2": "Cada puja retiene tus monedas temporalmente hasta que termine o te superen.",
+        "step3": "Quien tenga la mayor oferta al cierre del reloj se lleva el ítem."
+      },
+      "communityGoals": {
+        "title": "Metas del curso",
+        "step1": "Juntá monedas con tu curso para desbloquear un beneficio compartido.",
+        "step2": "Cada alumno decide libremente si aporta y cuánto antes de la fecha límite.",
+        "step3": "Al alcanzar el monto total requerido, se desbloquea la recompensa para toda la comisión."
+      },
+      "chests": {
+        "title": "Cofres de recompensas",
+        "step1": "Abrí cofres del curso para obtener artículos y recompensas exclusivas.",
+        "step2": "Al abrirlos, girás una ruleta con distintas probabilidades según la rareza del ítem.",
+        "step3": "Los objetos obtenidos se guardan directamente en tu inventario para equiparlos."
+      },
+      "manageOffers": {
+        "title": "Publicar ofertas en la tienda",
+        "step1": "Configurá el precio en monedas y el stock disponible para los estudiantes de la comisión.",
+        "step2": "Podés definir límites de compra por alumno y períodos de reposición automática.",
+        "step3": "Al publicarla, la oferta aparecerá inmediatamente disponible en la tienda del curso."
+      },
+      "manageAuctions": {
+        "title": "Crear subastas de curso",
+        "step1": "Elegí el ítem del catálogo a subastar y fijá el precio base para la primera puja.",
+        "step2": "Establecé la fecha y hora de cierre; cada puja retiene las monedas del estudiante.",
+        "step3": "Al cumplirse el plazo, el mejor postor recibe el objeto automáticamente."
+      },
+      "manageGoals": {
+        "title": "Crear metas comunitarias",
+        "step1": "Fijá el objetivo total en monedas y la recompensa que desbloqueará toda la comisión.",
+        "step2": "Elegí si los aportes son libres o con montos fijos por estudiante hasta la fecha límite.",
+        "step3": "Si se alcanza la meta a tiempo, el beneficio se otorga a todos los alumnos del curso."
+      },
+      "offerPick": {
+        "title": "Elegí qué vas a vender",
+        "step1": "Cada tipo trae su mecánica. Después podés ajustar nombre, precio y efecto."
+      },
+      "offerGeneral": {
+        "title": "Cómo la ven tus alumnos",
+        "step1": "El nombre y la descripción aparecen tal cual en la tienda."
+      },
+      "offerPricing": {
+        "title": "Precio y disponibilidad",
+        "step1": "Definí el precio en monedas y el stock o tiempo límite de la oferta."
+      },
+      "offerDuration": {
+        "title": "Duración de la publicación",
+        "step1": "Opcional. Si lo dejás en blanco, la publicación dura hasta el fin de la cohorte."
+      },
+      "auctionType": {
+        "title": "Elegí qué vas a subastar",
+        "step1": "El lote sale de una plantilla base activa. Las vidas no se subastan."
+      },
+      "auctionInfo": {
+        "title": "Información y mecánica",
+        "step1": "Nombre, descripción y efecto del lote. Lo que cambies vale solo para esta subasta."
+      },
+      "auctionRules": {
+        "title": "Cómo se puja",
+        "step1": "La modalidad define qué ven los alumnos mientras la subasta está abierta."
+      },
+      "auctionLaunch": {
+        "title": "Cuándo se abre",
+        "step1": "Podés dejarla como borrador, programar la apertura o abrirla ahora."
+      },
+      "goalInfo": {
+        "title": "Información de la meta",
+        "step1": "Definí el título, descripción y la cantidad de monedas necesarias para completarla."
+      },
+      "goalBenefit": {
+        "title": "Tipo de beneficio",
+        "step1": "Elegí si la meta otorga un beneficio libre, ítems de la tienda o un comodín para todos."
       }
     }
   },
@@ -12726,7 +12842,6 @@
           }
         },
         "monitor": {
-          "pageDescription": "Muestra si los eventos que envían los demás sistemas de la plataforma llegan y se guardan bien, qué falló y qué hacer.",
           "close": "Cerrar",
           "updatedAt": "Actualizado a las {{ time }}",
           "overviewStale": "No se pudo actualizar. Los datos son de las {{ time }}.",
@@ -14757,8 +14872,7 @@
         "platformDetail": "Los alumnos de todos los cursos. Un alumno inscripto en dos cursos aparece una vez por curso."
       },
       "courseForm": {
-        "course": "Curso",
-        "pickedHint": "El panel se abre al elegir el curso."
+        "course": "Curso"
       },
       "summary": {
         "label": "Resumen del curso",
@@ -15905,6 +16019,7 @@
       "firstNamesRequired": "Ingresá tu nombre.",
       "lastNames": "Apellidos",
       "lastNamesRequired": "Ingresá tu apellido.",
+      "namesTooLong": "Usá hasta {{ max }} caracteres.",
       "studentNumber": "Legajo",
       "studentNumberRequired": "Ingresá tu legajo.",
       "password": "Contraseña",
@@ -15917,6 +16032,8 @@
       "uploadingPhoto": "Subiendo…",
       "removePhoto": "Quitar",
       "photoHint": "JPG, PNG o WebP, hasta 5 MB.",
+      "noPhotoNotice": "Si seguís sin foto, creamos tu cuenta igual. Podés agregarla después desde tu perfil.",
+      "namesLimitReached": "El máximo es {{ max }} caracteres.",
       "invalidPhotoType": "Elegí una imagen JPG, PNG o WebP.",
       "photoTooLarge": "La imagen no puede pesar más de 5 MB.",
       "photoUploadFailed": "No pudimos subir la foto. Probá de nuevo.",
@@ -16345,6 +16462,7 @@
         "item": "Ítem adquirido",
         "itemFallback": "Ítem del Mercado",
         "itemLoading": "Cargando el ítem adquirido",
+        "itemFailed": "No pudimos leer el ítem",
         "movedItem": "Ítem",
         "usesLeft": "Usos restantes"
       },
@@ -16788,10 +16906,6 @@
         "position": "Puesto",
         "percentile": "Percentil",
         "ofTotal": "{{ position }} de {{ total }}"
-      },
-      "agenda": {
-        "title": "Próximos desafíos",
-        "soon": "Muy pronto vas a poder ver acá tus fechas límite y entregas."
       },
       "staff": {
         "routeTitle": "Progreso del alumno",
@@ -17515,6 +17629,7 @@
       "roadmap": "Modo Aventura",
       "roadmapAria": "Abrir {{ name }} en Modo Aventura (Roadmap 3D)",
       "readOnly": "Solo lectura",
+      "clone": "Clonar",
       "periodAria": "Período de cursada",
       "period": "Período",
       "duration": "Duración: {{ value }}",
@@ -17583,6 +17698,7 @@
       }
     },
     "studentCard": {
+      "balanceUnavailable": "Saldo no disponible",
       "fullDescription": "Descripción completa: {{ name }}",
       "currentCohort": "Estás acá",
       "inProgress": "En curso",
@@ -17850,7 +17966,8 @@
         "dateFormat": "Escribí la fecha como dd/mm/aaaa, por ejemplo 15/03/2027.",
         "maxStudents": "El cupo debe ser un número entero mayor a 0.",
         "deadlineBeforeOpen": "El cierre de la inscripción no puede ser anterior a su apertura.",
-        "deadlineAfterEnd": "La inscripción tiene que cerrar antes de que termine la cursada."
+        "deadlineAfterEnd": "La inscripción tiene que cerrar antes de que termine la cursada.",
+        "deadlineInPast": "El cierre de la inscripción no puede ser una fecha que ya pasó."
       },
       "courseNameHint": "Si lo dejás vacío, se usa {{ name }}.",
       "longDescription": "Descripción larga (opcional)",
@@ -19255,6 +19372,10 @@
       "emptyTitle": "Todavía no hay grupos",
       "emptyBody": "Creá el primer grupo para comenzar a organizar a los estudiantes.",
       "createFirst": "Crear primer grupo",
+      "draft": {
+        "title": "El curso está en borrador",
+        "body": "Vas a poder crear grupos cuando actives el curso desde Configuración."
+      },
       "listAria": "Grupos del curso",
       "active": "Grupo activo",
       "selected": "Seleccionado",
@@ -21888,7 +22009,7 @@
       },
       "feedback": {
         "createdTitle": "Materia creada",
-        "created": "La materia «{{ name }}» ya se puede usar para crear cursos.",
+        "created": "La materia {{ name }} ya se puede usar para crear cursos.",
         "updatedTitle": "Materia actualizada",
         "updated": "Los cambios de «{{ name }}» quedaron guardados.",
         "deactivatedTitle": "Materia dada de baja",
@@ -24750,6 +24871,10 @@
     "loadErrorBody": "Los nodos de cada sección no se pueden mostrar ni editar hasta leerlo. Revisá tu conexión y tocá Reintentar.",
     "syncErrorTitle": "No se actualizaron las unidades desde Materias",
     "retry": "Reintentar",
+    "shortTitlesLabel": "Secciones a renombrar",
+    "shortTitleItem": "«{{ title }}» · posición {{ position }}",
+    "renameSection": "Renombrar",
+    "renameSectionAria": "Renombrar la sección «{{ title }}»",
     "retiredTitle": "Unidades dadas de baja en Materias",
     "retiredBody": "Ya no se ven en el recorrido, junto con sus nodos. Los alumnos conservan el progreso que tenían en ellas, y si la unidad se reactiva en Materias vuelve con sus nodos.",
     "nodeOne": "1 nodo",
@@ -24987,6 +25112,13 @@
         "assignment": "Se asignó el roadmap nuevo al grupo",
         "sharedRoadmaps": "Se restringieron los roadmaps compartidos"
       }
+    },
+    "help": {
+      "multiple": {
+        "title": "Permitir varios roadmaps",
+        "step1": "Para crear otro roadmap, activá «Permitir varios roadmaps».",
+        "step2": "Apagarlo no borra los que ya existen: solo impide crear otros."
+      }
     }
   },
   "courseBuilder": {
@@ -25205,6 +25337,8 @@
     "syncDown": "Los contenidos del curso no responden en este momento, así que las unidades quedaron como estaban. Intentá de nuevo más tarde.",
     "syncInconsistent": "Las secciones de este curso tienen datos inconsistentes, así que no se pudieron actualizar las unidades. Reintentar no lo resuelve: pedile a quien administra el curso que revise las secciones.",
     "syncRejected": "No se pudo procesar la sincronización de las unidades. Reintentar no lo resuelve: si el problema continúa, contactá a soporte.",
+    "syncTitleTooShortOne": "La sección «{{ title }}» (posición {{ position }}) tiene un título de menos de {{ min }} caracteres, así que ninguna unidad se pudo actualizar. Renombrala con al menos {{ min }} caracteres y se sincroniza sola.",
+    "syncTitleTooShortMany": "{{ count }} secciones tienen un título de menos de {{ min }} caracteres, así que ninguna unidad se pudo actualizar. Renombralas con al menos {{ min }} caracteres y se sincronizan solas.",
     "syncFailed": "No pudimos sincronizar las unidades con las secciones del curso. Reintentá en unos minutos.",
     "progressFailed": "No pudimos guardar tu progreso. Revisá tu conexión e intentá de nuevo.",
     "progressLoadFailed": "No pudimos cargar tu progreso. Revisá tu conexión y tocá Reintentar.",
@@ -25608,6 +25742,20 @@
       "rootAll": "Debe completar TODAS:",
       "rootAny": "Debe completar CUALQUIERA DE:",
       "apply": "Aplicar regla"
+    },
+    "help": {
+      "requirements": {
+        "title": "Prerrequisitos de desbloqueo",
+        "step1": "Los prerrequisitos son los nodos o unidades previas que el alumno debe completar antes de acceder a este contenido.",
+        "step2": "Podés marcar elementos del mapa y definir si se exigen todos juntos o por caminos alternativos.",
+        "step3": "Si no asignás ningún requisito, el contenido queda desbloqueado automáticamente desde el inicio."
+      },
+      "combine": {
+        "title": "Combinar condiciones",
+        "step1": "Te permite armar estructuras lógicas avanzadas agrupando requisitos con operadores «Y» u «O».",
+        "step2": "Es útil para crear bifurcaciones, por ejemplo exigir: Unidad 1 Y (Unidad 2 O Unidad 3).",
+        "step3": "Cada grupo creado puede incluir su propio requisito de nivel o experiencia mínima (XP)."
+      }
     }
   },
   "inventoryRm": {
@@ -29158,7 +29306,8 @@
       "description": "Cuando haya avisos nuevos, van a aparecer acá.",
       "filteredTitle": "Ninguna notificación coincide",
       "filteredDescription": "Probá con otros filtros o borralos para ver todo.",
-      "unreadOnly": "No tienen notificaciones sin leer"
+      "unreadOnly": "No tienen notificaciones sin leer",
+      "clearFilters": "Limpiar filtros"
     },
     "errors": {
       "load": "No se pudieron cargar las notificaciones.",
@@ -29785,6 +29934,11 @@
       "sectionTitle": "Pruebas",
       "defaultName": "Prueba {{ n }}",
       "unnamed": "Sin nombre",
+      "removeConfirm": {
+        "title": "¿Eliminar la prueba «{{ name }}»?",
+        "message": "La prueba se quita del conjunto. Después podés deshacerlo mientras no edites otra cosa.",
+        "confirm": "Eliminar"
+      },
       "copySuffix": " (copia)",
       "add": "Agregar prueba",
       "addMaxReached": "Máximo 100 pruebas",
@@ -33947,7 +34101,7 @@
         "logoReady": "El logo está listo; se aplica al crear la organización.",
         "logoRemoved": "El logo se quitó.",
         "logoSavedHint": "El logo se guarda al instante: Cancelar no lo revierte.",
-        "title": "Marca en el login",
+        "title": "Marca",
         "displayNameTooLong": "El nombre para mostrar puede tener hasta 160 caracteres.",
         "previewLabel": "Vista previa de la marca",
         "saveError": "No pudimos guardar la marca. Revisá los datos e intentá de nuevo.",
@@ -33985,6 +34139,7 @@
       "createSuccessTitle": "Organización creada",
       "initialAdmin": "Email de la primera persona administradora",
       "allowedDomainsEmpty": "Lista vacía: se aceptan emails de cualquier dominio.",
+      "allowedDomainsUnavailable": "No pudimos cargar los dominios permitidos. Recargá la página para intentar de nuevo.",
       "createErrorTitle": "No pudimos crear la organización",
       "allowedDomainsLabel": "Dominios de email permitidos",
       "nameTooLong": "El nombre puede tener hasta 160 caracteres.",
@@ -34053,6 +34208,8 @@
       "createConflict": "Ese identificador o email ya está en uso. Revisá los datos e intentá con otros.",
       "firstPage": "Volver a la primera página",
       "slugInvalid": "El identificador debe tener entre 3 y 40 caracteres: minúsculas, números y guiones, sin empezar con guion.",
+      "slugTaken": "Ya existe una organización con ese identificador (URL). Elegí otro.",
+      "nameTaken": "Ya existe una organización con ese nombre. Elegí otro.",
       "detailErrorTitle": "No pudimos cargar los detalles",
       "table": {
         "organization": "Organización",
@@ -34256,6 +34413,9 @@
       },
       "packUpdated": "Se actualizaron los permisos del pack.",
       "resetPackAction": "Restaurar permisos de fábrica",
+      "resetPackTitle": "¿Restaurar los permisos de fábrica de {{ name }}?",
+      "resetPackDescription": "Se pierden los cambios que hiciste en este pack y vuelve a los permisos originales. Esta acción no se puede deshacer.",
+      "resettingPack": "Restaurando…",
       "packReset": "El pack volvió a los permisos de fábrica.",
       "permissionPlaceholder": "Elegí un permiso",
       "settingDefault": "Guardando…",
@@ -34565,6 +34725,7 @@
       "packsError": "No pudimos cargar los permisos para elegir. Reintentá antes de invitar.",
       "invitations": {
         "title": "Invitaciones pendientes",
+        "sent": "Enviada:",
         "expires": "Vence:",
         "resend": "Reenviar",
         "resendAria": "Reenviar la invitación a {{email}}",

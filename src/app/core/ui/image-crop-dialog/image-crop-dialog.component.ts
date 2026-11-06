@@ -13,10 +13,10 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericDrawer } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { TPipe } from '../../../../core/i18n';
+import { OverlayFocusDirective } from '../../a11y/overlay-focus.directive';
+import { TPipe } from '../../i18n';
 
 /** Width over height of the banner. The profile banner is rendered with the same ratio. */
 export const BANNER_ASPECT_RATIO = 6;
@@ -55,12 +55,11 @@ const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 @Component({
   selector: 'app-image-crop-dialog',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericDrawer, OverlayFocusDirective, TPipe],
+  imports: [GenericButton, GenericCallout, GenericModal, OverlayFocusDirective, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <generic-drawer
-      side="right"
-      size="xl"
+    <generic-modal
+      size="md"
       [open]="true"
       [title]="keyPrefix() + '.adjust.title' | t"
       [subtitle]="keyPrefix() + '.adjust.subtitle' | t"
@@ -152,7 +151,7 @@ const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
           {{ keyPrefix() + (busy() ? '.adjust.applying' : '.adjust.apply') | t }}
         </generic-button>
       </div>
-    </generic-drawer>
+    </generic-modal>
   `,
   styleUrl: './image-crop-dialog.component.css',
 })
