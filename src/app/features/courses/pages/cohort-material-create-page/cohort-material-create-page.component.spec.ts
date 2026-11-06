@@ -65,6 +65,9 @@ describe('CohortMaterialCreatePageComponent', () => {
     component.publishFile(new File(['content'], 'syllabus.pdf', { type: 'application/pdf' }));
 
     fixture.destroy();
+    // The upload is a chain (create, send the bytes, confirm): leaving must not cut it off, or the
+    // material stays created and never confirmed.
+    expect(upload.observed).toBe(true);
     upload.next({ id: 'content-1' });
     upload.complete();
 

@@ -7,7 +7,6 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 
 import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
@@ -54,6 +53,12 @@ export class CohortMaterialCreatePageComponent {
   readonly nodeDraft = input(false, { transform: booleanAttribute });
   readonly uploading = signal(false);
   readonly requestError = signal('');
+  /** The person left the page; an upload still running finishes without navigating. */
+  private left = false;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => (this.left = true));
+  }
 
   publishFile(file: File): void {
     this.publish({ type: 'FILE', title: file.name, file });
@@ -106,9 +111,14 @@ export class CohortMaterialCreatePageComponent {
     const publication = sectionId
       ? this.contentService.publish(cohortId, draft, sectionId)
       : this.contentService.publish(cohortId, draft);
-    publication.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.goBack(),
+    // The upload is a chain (create, send the bytes, confirm). It is not tied to the page: cutting
+    // it off when the person leaves would leave the material created and never confirmed.
+    publication.subscribe({
+      next: () => {
+        if (!this.left) this.goBack();
+      },
       error: (error: unknown) => {
+        if (this.left) return;
         this.uploading.set(false);
         this.requestError.set(contentErrorMessage(error, this.i18n));
       },
