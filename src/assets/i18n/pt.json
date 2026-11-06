@@ -16653,8 +16653,8 @@
       "seeMore": "Ver todas as movimentações de itens"
     },
     "staffEconomy": {
-      "title": "Economia do curso",
-      "subtitle": "Toda a atividade de moedas, vidas e itens da turma",
+      "title": "Coins e movimentos",
+      "subtitle": "Consulte cada movimento registrado de coins, vidas e itens do curso.",
       "period": {
         "month": "Este mês",
         "week": "Esta semana",
@@ -16687,12 +16687,23 @@
       "salesCut": "O período tem mais vendas do que é possível ler: alguns baús podem aparecer como compras. Escolha um período mais curto.",
       "revertedMark": "revertido",
       "tableCaption": "Movimentos do curso",
+      "legajo": "Matrícula {{ number }}",
+      "balanceNone": "Sem saldo de coins",
+      "totals": {
+        "movements": "Movimentos",
+        "earned": "Creditados",
+        "spent": "Utilizados",
+        "net": "Líquido",
+        "failed": "Não conseguimos carregar os totais."
+      },
       "col": {
         "date": "Data",
         "student": "Aluno",
         "type": "Tipo",
         "detail": "Detalhe",
-        "amount": "Valor"
+        "amount": "Valor",
+        "movement": "Movimento",
+        "balance": "Saldo"
       },
       "chip": {
         "challenge": "Desafio",

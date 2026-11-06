@@ -16653,8 +16653,8 @@
       "seeMore": "See all item movements"
     },
     "staffEconomy": {
-      "title": "Course economy",
-      "subtitle": "All the coin, life and item activity of the cohort",
+      "title": "Coins and movements",
+      "subtitle": "Review every recorded coins, lives and items movement of the course.",
       "period": {
         "month": "This month",
         "week": "This week",
@@ -16687,12 +16687,23 @@
       "salesCut": "The period has more sales than can be read: some chests may show up as purchases. Pick a shorter period.",
       "revertedMark": "reversed",
       "tableCaption": "Course movements",
+      "legajo": "ID {{ number }}",
+      "balanceNone": "No coins balance",
+      "totals": {
+        "movements": "Movements",
+        "earned": "Credited",
+        "spent": "Used",
+        "net": "Net",
+        "failed": "We could not load the totals."
+      },
       "col": {
         "date": "Date",
         "student": "Student",
         "type": "Type",
         "detail": "Detail",
-        "amount": "Amount"
+        "amount": "Amount",
+        "movement": "Movement",
+        "balance": "Balance"
       },
       "chip": {
         "challenge": "Challenge",
