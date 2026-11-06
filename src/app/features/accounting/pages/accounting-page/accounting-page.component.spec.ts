@@ -44,6 +44,7 @@ import { AccountingPageComponent } from './accounting-page.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { todayDateValue } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
 
 interface State {
@@ -166,6 +167,8 @@ interface Options {
   courses?: CourseAccounting[];
   /** Answer of the equipment save; it succeeds with nothing rejected when unset. */
   equipAnswer?: Observable<BackendEquipSelection>;
+  /** Given names of the signed-in user; there is no user when unset. */
+  firstName?: string;
 }
 
 type LogCall = (message: string, data?: unknown) => void;
@@ -302,6 +305,12 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
         },
       },
       { provide: LoggerService, useValue: logger },
+      {
+        provide: AuthService,
+        useValue: {
+          currentUser: signal(options.firstName ? { firstName: options.firstName } : null),
+        },
+      },
     ],
   });
   const harness = await RouterTestingHarness.create();
@@ -721,16 +730,15 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('app-economy-inventory')).toBeNull();
     });
 
-    it('keeps coins, reserved coins, lives and XP on top, then auctions with equipment and the movements', async () => {
+    it('keeps the coins card and the lives and XP on top, then auctions with equipment and the movements', async () => {
       const { host } = await open('/accounting');
       const stats = Array.from(host.querySelectorAll('app-economy-stats'));
       const grid = host.querySelector('.wallet')!;
 
-      // One row of stats, the four cells together: the XP is not a card below any more.
+      // The coins and the reserved ones have their own card; the strip keeps lives and XP.
+      expect(host.querySelector('app-student-wallet-hero')).not.toBeNull();
       expect(stats.length).toBe(1);
       expect(Array.from(stats[0].querySelectorAll('.res')).map(cell => cell.classList[1])).toEqual([
-        'coins',
-        'reserved',
         'lives',
         'xp',
       ]);
@@ -740,6 +748,68 @@ describe('AccountingPageComponent', () => {
         'app-wallet-inventory-panel',
         'generic-section-card',
       ]);
+    });
+
+    describe('the greeting and the coins card of the wallet', () => {
+      const title = (host: HTMLElement): string =>
+        (host.querySelector('generic-title')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+      it('greets the user by the first name', async () => {
+        const { host } = await open('/accounting', { firstName: 'Valentina Del Valle' });
+
+        expect(title(host)).toBe('Hola, Valentina');
+        expect(host.textContent).toContain('Revisá tus monedas, vidas y movimientos');
+      });
+
+      it('keeps the plain title when there is no name to greet', async () => {
+        const { host } = await open('/accounting');
+
+        expect(title(host)).toBe('Recursos');
+      });
+
+      it('keeps the title of the equipment, with no greeting', async () => {
+        const { host } = await open('/accounting/inventory', { firstName: 'Valentina' });
+
+        expect(title(host)).toBe('Equipamiento');
+      });
+
+      it('gives the card the course, the coins and the reserved ones', async () => {
+        const { host } = await open('/accounting');
+        const hero = host.querySelector('app-student-wallet-hero')!;
+        const [course] = COURSES_FIXTURE;
+
+        expect(hero.textContent).toContain(course.courseName);
+        expect(hero.textContent).toContain('450');
+        expect(hero.querySelector('.reserved-num')?.textContent).toContain('120');
+        expect(host.querySelector('app-economy-stats')?.textContent).not.toContain(
+          'Monedas disponibles',
+        );
+      });
+
+      it('opens the movements filtered by coins from the card', async () => {
+        const { harness } = await open(`/accounting?course=${COURSES_FIXTURE[0].courseId}`);
+
+        harness.fixture.debugElement
+          .query(By.css('app-student-wallet-hero'))
+          .triggerEventHandler('seeMovements', undefined);
+        await harness.fixture.whenStable();
+
+        const url = TestBed.inject(Router).url;
+        expect(url).toContain('/accounting/movements');
+        expect(url).toContain('resource=coins');
+      });
+
+      it('does not draw the card in the full list of movements', async () => {
+        const { host } = await open('/accounting/movements');
+
+        expect(host.querySelector('app-student-wallet-hero')).toBeNull();
+      });
+
+      it('does not draw the card in the equipment', async () => {
+        const { host } = await open('/accounting/inventory');
+
+        expect(host.querySelector('app-student-wallet-hero')).toBeNull();
+      });
     });
 
     it('shows the full list of movements at /accounting/movements', async () => {

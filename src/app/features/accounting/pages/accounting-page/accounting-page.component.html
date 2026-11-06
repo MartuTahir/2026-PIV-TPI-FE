@@ -18,8 +18,12 @@
                   | t
               }}
             </span>
+          } @else if (isInventory()) {
+            {{ 'accounting.page.inventory' | t }}
+          } @else if (firstName(); as name) {
+            {{ 'accounting.page.greeting' | t: { name } }}
           } @else {
-            {{ (isInventory() ? 'accounting.page.inventory' : 'accounting.page.wallet') | t }}
+            {{ 'accounting.page.wallet' | t }}
           }
         </generic-title>
         <!-- Drawn in every view, unseen and out of reach outside the movements, so the slot is
@@ -101,8 +105,15 @@
           (itemsRetry)="itemMovements.reload()"
         />
       } @else {
-        <!-- Lives, coins and XP together: the three filter the movements below. -->
-        <app-economy-stats [course]="loaded" (filter)="filterBy($event)" />
+        <!-- The coins have a card of their own; the strip under it keeps the lives and the XP,
+             which filter the movements below. -->
+        <app-student-wallet-hero
+          [courseName]="loaded.courseName"
+          [coins]="loaded.coins"
+          [reservedCoins]="loaded.reservedCoins"
+          (seeMovements)="filterBy('coins')"
+        />
+        <app-economy-stats [course]="loaded" parts="secondary" (filter)="filterBy($event)" />
         <!-- Latest auctions beside the equipment, and the latest movements under them. -->
         <div class="wallet" (focusin)="endMoreBelow()">
           <ng-template
