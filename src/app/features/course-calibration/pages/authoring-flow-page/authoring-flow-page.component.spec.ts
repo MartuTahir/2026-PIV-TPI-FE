@@ -645,9 +645,13 @@ describe('AuthoringFlowPageComponent (platform template proposal)', () => {
     page.acceptProposal();
     expect(offers.decide).toHaveBeenCalledOnce();
     expect(page.deciding()).toBe(true);
+    // The dialog waits for the answer, so the accepted template is not lost.
+    expect(page.proposalOpen()).toBe(true);
     answer.next(offerOf('ACCEPTED'));
     answer.complete();
     expect(page.deciding()).toBe(false);
+    expect(page.proposalOpen()).toBe(false);
+    expect(page.store.templateId()).toBe('platform:t1');
   });
 
   it('starts blank and asks nothing when the offer cannot be read', () => {

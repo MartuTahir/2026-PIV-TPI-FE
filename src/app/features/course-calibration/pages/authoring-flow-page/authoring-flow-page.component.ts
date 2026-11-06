@@ -359,8 +359,11 @@ export class AuthoringFlowPageComponent {
   /** Saves that the course uses the proposal, then loads it to use as it is or to change it. */
   acceptProposal(): void {
     const proposal = this.proposal();
-    this.proposalOpen.set(false);
-    if (!proposal) return;
+    // The dialog stays open, its buttons disabled, until the decision is saved.
+    if (!proposal) {
+      this.proposalOpen.set(false);
+      return;
+    }
     this.decide('ACCEPTED', proposal.id, () => {
       this.pickTemplate(PLATFORM_TEMPLATE + proposal.id);
       this.initialSignature = this.snapshot();
@@ -369,6 +372,8 @@ export class AuthoringFlowPageComponent {
 
   /** Saves that the course declines the proposal: the flow starts blank and it is not asked again. */
   declineProposal(): void {
+    // A decision on its way is not overridden: the dialog closes when it is saved.
+    if (this.deciding()) return;
     const proposal = this.proposal();
     this.proposalOpen.set(false);
     if (proposal) this.decide('REJECTED', proposal.id, () => undefined);
@@ -388,10 +393,13 @@ export class AuthoringFlowPageComponent {
       .pipe(finalize(() => this.deciding.set(false)))
       .subscribe({
         next: offer => {
+          this.proposalOpen.set(false);
           this.offer.set(offer);
           apply();
         },
         error: (failure: unknown) => {
+          // Closed first: a stale offer is read again and may ask about the new template.
+          this.proposalOpen.set(false);
           if (isStaleOffer(failure)) {
             this.toast.info(this.i18n.t('calibrationFlow.proposal.stale'));
             this.loadOffer(courseId);

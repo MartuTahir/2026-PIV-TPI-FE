@@ -320,6 +320,9 @@
     "
     [confirmLabel]="'calibrationFlow.proposal.accept' | t"
     [cancelLabel]="'calibrationFlow.proposal.decline' | t"
+    [closeOnConfirm]="false"
+    [confirmDisabled]="deciding()"
+    [cancelDisabled]="deciding()"
     (confirmed)="acceptProposal()"
     (cancelled)="declineProposal()"
   />
