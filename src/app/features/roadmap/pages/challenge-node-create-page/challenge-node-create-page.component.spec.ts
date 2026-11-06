@@ -456,6 +456,35 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(page.form.difficulty()).toBe('MEDIUM');
   });
 
+  it('shows item effects only in Rules for the linked challenge', () => {
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('app-allowed-items-picker').length,
+    ).toBe(1);
+    expect(page.source()).toBe('new');
+  });
+
+  it('preserves a saved node item override while editing its own challenge', async () => {
+    const overriddenNode = {
+      ...node,
+      allowedItemEffects: ['HEAL'] as Activity['allowedItemEffects'],
+    };
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [overriddenNode] }]);
+    page.submit();
+    await settle();
+    expect(store.saveNodeEdit.mock.calls[0][3]).toMatchObject({ allowedItemEffects: ['HEAL'] });
+  });
+
+  it('shows item effects only in Course for an existing linked challenge', () => {
+    page.setSource('existing');
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('app-allowed-items-picker').length,
+    ).toBe(1);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-challenge-rules-card'),
+    ).toBeNull();
+  });
+
   it('sends the edited title in the challenge update', async () => {
     page.form.title.set('Updated challenge');
     page.submit();

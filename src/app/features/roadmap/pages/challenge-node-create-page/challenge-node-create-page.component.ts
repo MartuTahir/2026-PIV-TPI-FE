@@ -790,7 +790,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** The rules card validates its own fields; the page only needs to know whether it may go on. */
   private readonly rulesCard = viewChild(ChallengeRulesCardComponent);
   readonly rulesStepValid = computed(
-    () => this.form.rulesValid() && !this.rulesCard()?.hasErrors() && !this.itemsMissing(),
+    () =>
+      this.form.rulesValid() &&
+      !this.rulesCard()?.hasErrors() &&
+      (this.source() !== 'new' || !this.itemsMissing()),
   );
   /** The Motor refuses items allowed without any effect: at least one has to be chosen. */
   readonly itemsMissing = computed(() => {

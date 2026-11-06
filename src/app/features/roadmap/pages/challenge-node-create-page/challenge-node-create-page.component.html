@@ -242,77 +242,79 @@
                   {{ 'challengeNodeCreate.errors.contentFailed' | t }}
                 </generic-callout>
               }
-              <!-- The store items on the left, switched on or off on top; the rules on the right. -->
-              <div class="cn-grid cn-grid-items">
-                <!-- Off keeps the list in place, dimmed and inert: the step does not change size. -->
-                <generic-section-card
-                  [title]="'entityEditor.allowedItems' | t"
-                  [description]="
-                    (form.settings().itemsAllowed
-                      ? 'entityEditor.allowedItemsHint'
-                      : 'challengeNodeCreate.items.offHint'
-                    ) | t
-                  "
-                  [headingLevel]="3"
-                  fill
-                  stack
-                >
-                  <!-- Once the challenge is created its items are the Motor's: they stay, out of reach. -->
-                  <div
-                    class="cn-stack cn-fill"
-                    [attr.inert]="challengeLocked() && !nodeId() ? '' : null"
+              <!-- A teacher's challenge owns its item rules; linked challenges only get node overrides. -->
+              @if (source() === 'new') {
+                <div class="cn-grid cn-grid-items">
+                  <!-- Off keeps the list in place, dimmed and inert: the step does not change size. -->
+                  <generic-section-card
+                    [title]="'entityEditor.allowedItems' | t"
+                    [description]="
+                      (form.settings().itemsAllowed
+                        ? 'entityEditor.allowedItemsHint'
+                        : 'challengeNodeCreate.items.offHint'
+                      ) | t
+                    "
+                    [headingLevel]="3"
+                    fill
+                    stack
                   >
-                    <div class="create-page cn-cards cn-source">
-                      <generic-segmented
-                        class="type-seg"
-                        [label]="'challengeCreate.rules.itemsLabel' | t"
-                        [options]="itemsOptions()"
-                        [value]="form.settings().itemsAllowed ? 'on' : 'off'"
-                        (valueChange)="setItemsAllowed($event)"
+                    <!-- Once the challenge is created its items are the Motor's: they stay, out of reach. -->
+                    <div
+                      class="cn-stack cn-fill"
+                      [attr.inert]="challengeLocked() && !nodeId() ? '' : null"
+                    >
+                      <div class="create-page cn-cards cn-source">
+                        <generic-segmented
+                          class="type-seg"
+                          [label]="'challengeCreate.rules.itemsLabel' | t"
+                          [options]="itemsOptions()"
+                          [value]="form.settings().itemsAllowed ? 'on' : 'off'"
+                          (valueChange)="setItemsAllowed($event)"
+                        />
+                      </div>
+                      <app-allowed-items-picker
+                        [class.is-off]="!form.settings().itemsAllowed"
+                        [attr.inert]="form.settings().itemsAllowed ? null : ''"
+                        [fill]="true"
+                        [showEffect]="false"
+                        [templates]="itemTemplates()"
+                        [offers]="itemOffers()"
+                        [selected]="itemEffects()"
+                        (selectedChange)="setItemEffects($event)"
+                      />
+                      @if (itemsMissing()) {
+                        <generic-callout tone="danger" density="compact" [live]="false">
+                          <p>{{ 'challengeNodeCreate.items.effectsRequired' | t }}</p>
+                        </generic-callout>
+                      }
+                    </div>
+                  </generic-section-card>
+                  <div class="create-page cn-cards">
+                    <div class="board">
+                      <app-challenge-rules-card
+                        [(settings)]="form.settings"
+                        [(approvalThreshold)]="form.approvalThreshold"
+                        [(retries)]="form.retries"
+                        [retryChoices]="retryChoices()"
+                        [timeLimitMax]="timeLimitMax"
+                        [itemsField]="false"
+                        [aiSwitches]="true"
+                        [type]="form.type()"
+                        [disabled]="saving() || (challengeLocked() && !nodeId())"
+                        [validationErrors]="{
+                          approvalThreshold: form.approvalThresholdError(),
+                          retries: form.retriesError(),
+                        }"
+                        [aiPermission]="aiPermission()"
+                        [aiHidden]="aiHidden()"
+                        [(aiEvaluator)]="form.aiEvaluator"
+                        [evaluatorAvailable]="evaluatorAvailable()"
+                        [evaluatorReason]="evaluatorReason()"
                       />
                     </div>
-                    <app-allowed-items-picker
-                      [class.is-off]="!form.settings().itemsAllowed"
-                      [attr.inert]="form.settings().itemsAllowed ? null : ''"
-                      [fill]="true"
-                      [showEffect]="false"
-                      [templates]="itemTemplates()"
-                      [offers]="itemOffers()"
-                      [selected]="itemEffects()"
-                      (selectedChange)="setItemEffects($event)"
-                    />
-                    @if (itemsMissing()) {
-                      <generic-callout tone="danger" density="compact" [live]="false">
-                        <p>{{ 'challengeNodeCreate.items.effectsRequired' | t }}</p>
-                      </generic-callout>
-                    }
-                  </div>
-                </generic-section-card>
-                <div class="create-page cn-cards">
-                  <div class="board">
-                    <app-challenge-rules-card
-                      [(settings)]="form.settings"
-                      [(approvalThreshold)]="form.approvalThreshold"
-                      [(retries)]="form.retries"
-                      [retryChoices]="retryChoices()"
-                      [timeLimitMax]="timeLimitMax"
-                      [itemsField]="false"
-                      [aiSwitches]="true"
-                      [type]="form.type()"
-                      [disabled]="saving() || (challengeLocked() && !nodeId())"
-                      [validationErrors]="{
-                        approvalThreshold: form.approvalThresholdError(),
-                        retries: form.retriesError(),
-                      }"
-                      [aiPermission]="aiPermission()"
-                      [aiHidden]="aiHidden()"
-                      [(aiEvaluator)]="form.aiEvaluator"
-                      [evaluatorAvailable]="evaluatorAvailable()"
-                      [evaluatorReason]="evaluatorReason()"
-                    />
                   </div>
                 </div>
-              </div>
+              }
             }
 
             @case ('course') {
@@ -418,12 +420,14 @@
                           </generic-button>
                         }
                       </div>
-                      <app-allowed-items-picker
-                        [templates]="itemTemplates()"
-                        [offers]="itemOffers()"
-                        [selected]="nodeEffects()"
-                        (selectedChange)="nodeEffects.set($event)"
-                      />
+                      @if (source() === 'existing') {
+                        <app-allowed-items-picker
+                          [templates]="itemTemplates()"
+                          [offers]="itemOffers()"
+                          [selected]="nodeEffects()"
+                          (selectedChange)="nodeEffects.set($event)"
+                        />
+                      }
                     }
                     <generic-checkbox
                       [label]="'entityEditor.challengeMandatory' | t"
