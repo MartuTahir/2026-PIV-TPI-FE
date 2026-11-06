@@ -1,7 +1,9 @@
 # Roadmap selection and local preference regressions
 
-Scope: existing Roadmap helpers on develop `20f3a8d3a`. All additions are tests/documentation
-inside `features/roadmap`; shared infrastructure and other groups' modules are unchanged.
+Scope: the initial helper tests started on develop `20f3a8d3a`; the published audit batch was
+integrated onto `85c4c482b1`. The batch includes production fixes, tests and documentation in
+`features/roadmap` and the Roadmap-owned sibling `features/ranking`. Shared infrastructure
+and other groups' modules were unchanged in the initial published head `03deccb8b`.
 
 | Helper                    | Added regression cases                                                                                                                | Ownership/limits                                                                      |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -13,29 +15,35 @@ There are 16 new regression cases across three spec files. Tests distinguish a m
 spec from missing behavior coverage; these helpers were selected after reading their code
 and searching existing specs, rather than by filename alone.
 
-## Content replacement safety
+## Content reference discovery
 
-`ContentRelinkService` must discover references in every listed roadmap, including nested
-subsections, before returning a complete list. Its consumers can delete the previous Courses
-content after relinking, so an error while listing roadmaps must propagate rather than silently
-falling back to the primary roadmap. A successful empty list retains the existing course-route
-fallback; this change does not invent an older-API alias or another source of truth.
+The retained production change uses the existing activitiesOf traversal to include nested
+subsection references in listed roadmaps. PATCH operations remain serial and the actual
+case-converter interceptor verifies content_id on the wire.
 
-The implementation uses the existing `activitiesOf` traversal and keeps PATCH operations serial.
-Eight additional HTTP regressions cover failed listing (403/404/503/transport), nested references
-in multiple roadmaps, failed individual reads, serial writes and an empty write list. The actual
-case-converter interceptor verifies `content_id` on the wire. Courses consumers remain unchanged.
+Review of published head 03deccb8b identified a regression: propagating a list failure can
+leave a newly published HTML version behind because the existing Courses consumer publishes
+before discovery and does not compensate discovery errors. That behavior change is withdrawn.
+The existing primary-route fallback on list errors is retained; it does not guarantee complete
+cross-roadmap discovery. Individual roadmap-read errors can still leave a published version
+behind in Courses. That pre-existing compensation problem is deferred; Courses is unchanged.
 
-These eight cases plus the 16 helper cases make 24 new frontend cases. The user ran all 24
-successfully in four suites on 2026-11-06, with check:fast and frontend verify also passing.
-The validation run is `roadmap-quality-ce723f05687e46f39176df3d1f728570`, on base `20f3a8d3a`.
+Nine service cases cover HTTP/transport fallback, failure of the fallback itself, nested
+references across multiple maps, individual read failure, serial writes and empty writes.
+A separate Roadmap-owned integration case uses the real HTML replacement consumer to check
+that a failed list followed by a successful primary read retains its existing successful flow.
+It does not claim to solve cleanup when the primary read also fails.
+
+The earlier 24-case run on base 20f3a8d3a is historical evidence only. The revised discovery
+and integration tests require a new run; prior publication results do not certify this revision.
 
 ## Session view isolation
 
-`RoadmapRoleService` is root-scoped. An explicit teacher preview previously took precedence
-over the current session role, so demoting/clearing the session could leave the teacher view
-selected. The computed view now requires the current session to remain eligible for the
-existing staff view. Backend permission enforcement remains unchanged.
+`RoadmapRoleService` is root-scoped. Its test-only `enterAs` override previously took precedence
+over the current session role, so a test preview could survive demoting/clearing that session.
+No production caller currently selects this override: there is no browser control to exercise
+it. The guard is defensive hardening of that API, not a demonstrated production authorization
+or view-switching incident. Backend permission enforcement remains unchanged.
 
 Eight additional cases cover existing teacher/admin/gestor mapping, student refusal, staff
 preview switching, session demotion and clearing. They passed within the 32 tests in five suites
@@ -44,9 +52,9 @@ of run `roadmap-quality-13fbd17ca1294fb49a9440218e8dad5d`, with frontend control
 ## Late layout conflict recovery
 
 The layout store uses a generation to separate editors/maps. A save that receives a late 412
-must check that generation before starting conflict recovery; otherwise it can request the
-newly selected roadmap or start another request after editor destruction. The new guard
-rejects that stale recovery before reading; current-editor merge/retry behavior is unchanged.
+now checks that generation before its recovery GET. The old implementation already rejected
+the stale save after that GET, so this guard removes an unnecessary late read; it does not
+newly prevent a stale write. Current-editor merge/retry behavior is unchanged.
 
 Two new cases exercise a late conflict after configure switches maps and after the editor is
 destroyed. The expanded suite passed all 17 tests in run

@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 
-import { Observable, concatMap, forkJoin, from, map, of, toArray } from 'rxjs';
+import { Observable, catchError, concatMap, forkJoin, from, map, of, toArray } from 'rxjs';
 
 import { skipErrorToast } from '../../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
@@ -24,14 +24,14 @@ export interface LinkedNode {
 
 /**
  * Moves the reading nodes of a course from one Courses content to another, for a material that
- * is replaced by a new upload (an edited HTML page): every roadmap of the course is read, not only
- * the one the page shows, so no node is left pointing at the old content.
+ * is replaced by a new upload (an edited HTML page). Listed roadmaps include nested subsections;
+ * a list failure retains the existing primary-route fallback until caller cleanup is revised.
  */
 @Injectable({ providedIn: 'root' })
 export class ContentRelinkService {
   private readonly http = inject(HttpGenericService);
 
-  /** Reading nodes of every roadmap of the course that link this content. */
+  /** Readers in the listed roadmaps, or in the existing primary-route fallback, including subsections. */
   nodesLinking(courseCohortId: string, contentId: string): Observable<LinkedNode[]> {
     return this.roadmapPaths(courseCohortId).pipe(
       concatMap(paths =>
@@ -76,11 +76,11 @@ export class ContentRelinkService {
     );
   }
 
-  /** Every roadmap of the course; an incomplete discovery must fail before any relink. */
+  /** Every roadmap of the course, retaining the existing primary-route fallback on list failure. */
   private roadmapPaths(courseCohortId: string): Observable<string[]> {
     const course = `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseCohortId)}`;
-    // The caller may delete the old content after relinking. A failed list cannot prove
-    // that only the primary roadmap references it, so preserve the error for the caller.
+    // Preserve the existing caller contract: HTML replacement publishes before discovery
+    // and does not compensate a discovery error. Changing that requires a separate Courses fix.
     return this.http
       .get<ApiResponse<CourseRoadmap[]> | null>(`${course}/roadmaps`, { context: skipErrorToast() })
       .pipe(
@@ -93,6 +93,7 @@ export class ContentRelinkService {
               )
             : [course],
         ),
+        catchError(() => of([course])),
       );
   }
 }

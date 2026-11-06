@@ -47,7 +47,7 @@ describe('ContentRelinkService', () => {
   afterEach(() => http.verify());
 
   it.each([403, 404, 503])(
-    'fails discovery on HTTP %s instead of reading only the primary',
+    'preserves the existing primary-route fallback when listing fails with HTTP %s',
     status => {
       const next = vi.fn();
       const error = vi.fn();
@@ -57,18 +57,34 @@ describe('ContentRelinkService', () => {
         .expectOne('/api/roadmap/courses/course/roadmaps')
         .flush({}, { status, statusText: 'Failed' });
 
-      expect(error).toHaveBeenCalledOnce();
-      expect(next).not.toHaveBeenCalled();
-      http.expectNone('/api/roadmap/courses/course');
+      http.expectOne('/api/roadmap/courses/course').flush(envelope(roadmap([])));
+      expect(error).not.toHaveBeenCalled();
+      expect(next).toHaveBeenCalledWith([]);
     },
   );
 
-  it('propagates a transport failure before any primary-only fallback', () => {
+  it('preserves the primary-route fallback when listing fails in transport', () => {
+    const next = vi.fn();
     const error = vi.fn();
-    service.nodesLinking('course', 'old').subscribe({ error });
+    service.nodesLinking('course', 'old').subscribe({ next, error });
     http.expectOne('/api/roadmap/courses/course/roadmaps').error(new ProgressEvent('error'));
-    expect(error).toHaveBeenCalledOnce();
-    http.expectNone('/api/roadmap/courses/course');
+    http.expectOne('/api/roadmap/courses/course').flush(envelope(roadmap([])));
+    expect(error).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledWith([]);
+  });
+
+  it('keeps the existing error path when reading the primary fallback also fails', () => {
+    const next = vi.fn();
+    const error = vi.fn();
+    service.nodesLinking('course', 'old').subscribe({ next, error });
+    http
+      .expectOne('/api/roadmap/courses/course/roadmaps')
+      .flush({}, { status: 503, statusText: 'Unavailable' });
+    http
+      .expectOne('/api/roadmap/courses/course')
+      .flush({}, { status: 503, statusText: 'Unavailable' });
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(next).not.toHaveBeenCalled();
   });
 
   it('waits for every listed roadmap and includes nodes in nested subsections', () => {
@@ -119,7 +135,7 @@ describe('ContentRelinkService', () => {
       .expectOne('/api/roadmap/roadmaps/second')
       .flush({}, { status: 503, statusText: 'Unavailable' });
     expect(next).not.toHaveBeenCalled();
-    expect(error).toHaveBeenCalledOnce();
+    expect(error).toHaveBeenCalledTimes(1);
   });
 
   it('keeps relinks sequential and writes content_id on the wire', () => {
