@@ -841,6 +841,73 @@ describe('AdminAuditPageComponent', () => {
     expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv']);
   });
 
+  it('setSort_descendingHeader_asksTheBackendInDescendingOrder', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 45, nextOffset: AUDIT_PAGE_SIZE } });
+
+    // WHEN
+    fixture.componentInstance.setSort('entity_name,desc');
+
+    // THEN
+    expect(capturedQuery?.()?.sort).toBe('entity_name,desc');
+  });
+
+  it('setSort_whileTheNewWindowLoads_keepsTheTableMountedInsteadOfTheSkeleton', async () => {
+    // GIVEN a table on screen
+    const state: FakeResourceState<AuditPage> = {
+      value: { items: [entry], total: 45, nextOffset: AUDIT_PAGE_SIZE },
+    };
+    await createFixture(state);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const table = element().querySelector('app-admin-audit-table');
+    expect(table).not.toBeNull();
+
+    // WHEN a header sort reaches the backend: the resource drops its value while it loads
+    state.isLoading = true;
+    resource.setValue(undefined as unknown as AuditPage);
+    fixture.componentInstance.setSort('entity_key,asc');
+    fixture.detectChanges();
+
+    // THEN the same table stays (its sorted header with it), not the skeleton
+    expect(element().querySelector('app-admin-audit-table')).toBe(table);
+    expect(element().querySelector('.table-card[aria-busy="true"]')).toBeNull();
+  });
+
+  it('applyFilters_whileTheNewRecordsLoad_dropsTheOldOnesForTheSkeleton', async () => {
+    // GIVEN a table on screen
+    const state: FakeResourceState<AuditPage> = {
+      value: { items: [entry], total: 45, nextOffset: AUDIT_PAGE_SIZE },
+    };
+    await createFixture(state);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element().querySelector('app-admin-audit-table')).not.toBeNull();
+
+    // WHEN other filters are applied and their records are on their way
+    state.isLoading = true;
+    resource.setValue(undefined as unknown as AuditPage);
+    fixture.componentInstance.applyFilters({ ...EMPTY_AUDIT_FILTERS, q: 'umbral' });
+    fixture.detectChanges();
+
+    // THEN the records of the old filter never sit under the new one
+    expect(element().querySelector('app-admin-audit-table')).toBeNull();
+    expect(element().querySelector('.table-card[aria-busy="true"]')).not.toBeNull();
+  });
+
+  it('exportFormats_withACustomSort_leavesOutThePdfThatAlwaysListsTheNewestFirst', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    const before = fixture.componentInstance.exportFormats();
+
+    // WHEN a header orders the history
+    fixture.componentInstance.setSort('entity_key,asc');
+
+    // THEN only the exports that follow the order stay on offer
+    expect(before).toEqual(['json', 'csv', 'pdf']);
+    expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv']);
+  });
+
   it('setPageSize_valueOutsideTheOptions_isIgnored', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 120, nextOffset: 10 } });

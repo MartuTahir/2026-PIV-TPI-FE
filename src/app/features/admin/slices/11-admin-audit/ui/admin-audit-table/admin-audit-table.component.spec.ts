@@ -337,6 +337,8 @@ describe('AdminAuditTableComponent', () => {
 
     // WHEN
     table.triggerEventHandler('sortChange', { key: 'resourceKey', direction: 'asc' });
+    table.triggerEventHandler('sortChange', { key: 'resourceKey', direction: 'desc' });
+    table.triggerEventHandler('sortChange', { key: 'occurredAt', direction: 'asc' });
     table.triggerEventHandler('sortChange', { key: 'occurredAt', direction: 'desc' });
     table.triggerEventHandler('sortChange', { key: 'resource', direction: 'asc' });
     table.triggerEventHandler('sortChange', { key: 'resource', direction: 'desc' });
@@ -345,6 +347,8 @@ describe('AdminAuditTableComponent', () => {
     // THEN: a column the backend cannot order asks nothing
     expect(requested).toEqual([
       'entity_key,asc',
+      'entity_key,desc',
+      'occurred_at,asc',
       'occurred_at,desc',
       'entity_name,asc',
       'entity_name,desc',

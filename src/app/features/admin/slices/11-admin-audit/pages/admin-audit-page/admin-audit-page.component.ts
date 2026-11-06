@@ -75,6 +75,13 @@ import { UsersAuditPanelComponent } from '../users-audit-panel/users-audit-panel
 /** The audit sources the screen shows, one tab each. */
 export type AuditTab = 'parameters' | 'users';
 
+/** What the records on screen belong to: another one of these drops them, a sort or window does not. */
+interface AuditDataScope {
+  readonly scope: number;
+  readonly filters: AuditFilters;
+  readonly pageSize: number | undefined;
+}
+
 /** Shown when the export stopped at the cap: the file does not hold every match. */
 
 /** How long a CSV export waits for the names of its accounts before going on with the ones it has. */
@@ -251,20 +258,41 @@ export class AdminAuditPageComponent {
     computation: () => undefined,
   });
 
-  /** The PDF is a Backoffice report that does not take the free text, so it is offered without it. */
+  /**
+   * The PDF is a Backoffice report that takes neither the free text nor an order (it always lists
+   * the newest first), so it is offered only without them: CSV and JSON follow the order on screen.
+   */
   readonly exportFormats = computed<AuditExportFormat[]>(() =>
-    (this.appliedFilters()?.q ?? '') === '' ? ['json', 'csv', 'pdf'] : ['json', 'csv'],
+    (this.appliedFilters()?.q ?? '') === '' && this.sort() === undefined
+      ? ['json', 'csv', 'pdf']
+      : ['json', 'csv'],
   );
 
   readonly auditResource = this.service.auditResource(() => this.query());
 
+  /** What the records on screen belong to: the filters and the page size, not the order or window. */
+  private readonly dataScope = computed<AuditDataScope | undefined>(
+    () => {
+      const query = this.query();
+      return query
+        ? { scope: this.scope(), filters: query.filters, pageSize: query.pageSize }
+        : undefined;
+    },
+    {
+      equal: (a, b) =>
+        a?.scope === b?.scope && a?.filters === b?.filters && a?.pageSize === b?.pageSize,
+    },
+  );
+
   /**
    * The last page read for the query on screen. A failed refresh leaves the resource in error,
    * where it holds no value; this keeps the records already read so the failure can show inline
-   * above them. A new query drops it: the records of another filter never sit under this one.
+   * above them. Other filters (or another page size or session) drop it: the records of another
+   * filter never sit under this one. A header sort or a page does not: the resource loses its value
+   * while the new window loads, and showing nothing would rebuild the table and its sorted header.
    */
-  private readonly lastPage = linkedSignal<AuditQuery | undefined, AuditPage | undefined>({
-    source: () => this.query(),
+  private readonly lastPage = linkedSignal<AuditDataScope | undefined, AuditPage | undefined>({
+    source: this.dataScope,
     computation: () => undefined,
   });
 
