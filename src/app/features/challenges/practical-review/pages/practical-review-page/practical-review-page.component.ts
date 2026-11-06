@@ -14,7 +14,7 @@ import { HttpContext } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { Observable, catchError, of, switchMap } from 'rxjs';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
@@ -664,6 +664,20 @@ export class PracticalReviewPageComponent {
   readonly progress = this.service.progress(() =>
     this.isTeacher ? this.teacherScope() : this.scope(),
   );
+  private readonly router = inject(Router);
+  readonly attemptNavigation = computed(() => {
+    const attempts = this.list()?.attempts ?? [];
+    const index = attempts.findIndex(item => item.attemptId === this.attemptId());
+    const url = this.router.url.split('?')[0];
+    const link = (id: string | undefined): string | null =>
+      id && this.attemptId()
+        ? url.replace(encodeURIComponent(this.attemptId()!), encodeURIComponent(id))
+        : null;
+    return {
+      previous: index > 0 ? link(attempts[index - 1]?.attemptId) : null,
+      next: index >= 0 ? link(attempts[index + 1]?.attemptId) : null,
+    };
+  });
   readonly entry = computed(
     () => this.list()?.attempts.find(item => item.attemptId === this.attemptId()) ?? null,
   );

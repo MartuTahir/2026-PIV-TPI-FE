@@ -61,6 +61,7 @@ import {
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { CohortGradesService } from '../../../../courses/data-access/cohort-grades.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { AttemptReturnLink, attemptReturnLink } from '../../../data-access/attempt-roadmap-link';
 import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
@@ -498,8 +499,34 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             [backLabel]="'theoretical.attempt.review.backToAttempts' | t"
           >
             <app-help-hint titleAside [topic]="reviewHelp" />
-            <div actions>
-              <ng-container [ngTemplateOutlet]="modeControl" />
+            <div actions class="attempt-navigation">
+              <button
+                genericButton
+                variant="quiet"
+                size="sm"
+                iconOnly
+                type="button"
+                [disabled]="!attemptNavigation().previous"
+                [attr.aria-label]="'practicalReview.previousAttempt' | t"
+                (click)="goToAttempt(attemptNavigation().previous)"
+              >
+                <generic-icon class="attempt-previous-icon" name="chevron" [size]="16" label="" />
+              </button>
+              <span>
+                {{ 'practicalReview.header.attempt' | t: { number: attemptNavigation().number } }}
+              </span>
+              <button
+                genericButton
+                variant="quiet"
+                size="sm"
+                iconOnly
+                type="button"
+                [disabled]="!attemptNavigation().next"
+                [attr.aria-label]="'practicalReview.nextAttempt' | t"
+                (click)="goToAttempt(attemptNavigation().next)"
+              >
+                <generic-icon name="chevron" [size]="16" label="" />
+              </button>
             </div>
             <generic-button actions variant="quiet" size="sm" (click)="refreshResult()">
               {{ 'practicalReview.refresh' | t }}
@@ -1089,6 +1116,16 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         justify-content: flex-end;
       }
 
+      .attempt-navigation {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+      }
+
+      .attempt-previous-icon {
+        transform: rotate(180deg);
+      }
+
       .visually-hidden {
         position: absolute;
         width: 1px;
@@ -1601,6 +1638,34 @@ export class AttemptPageComponent {
     this.route.queryParamMap.pipe(map(query => query.get('courseId'))),
     { requireSync: true },
   );
+
+  // error-toast-exempt: navigation is optional when the course history is unavailable.
+  private readonly attemptHistory = inject(CohortGradesService).ownBreakdown(
+    () => this.courseCohortId() ?? undefined,
+  );
+  protected readonly attemptNavigation = computed(() => {
+    const history = this.attemptHistory.hasValue() ? this.attemptHistory.value() : null;
+    const reward = this.reward();
+    const attempts =
+      history?.challenges.find(challenge => challenge.challengeId === this.view()?.challengeId)
+        ?.attempts ?? [];
+    const ordered = [...attempts].sort((a, b) => (a.attemptNumber ?? 0) - (b.attemptNumber ?? 0));
+    const index = ordered.findIndex(attempt => attempt.attemptId === this.attemptId());
+    return {
+      previous: index > 0 ? ordered[index - 1].attemptId : null,
+      next: index >= 0 ? (ordered[index + 1]?.attemptId ?? null) : null,
+      number:
+        ordered[index]?.attemptNumber ??
+        (reward && 'facts' in reward ? reward.facts?.attemptNumber : null) ??
+        '—',
+    };
+  });
+  protected goToAttempt(id: string | null): void {
+    if (id)
+      void this.router.navigate(['/challenges/theoretical/attempts', id], {
+        queryParamsHandling: 'preserve',
+      });
+  }
 
   /** The course the attempt belongs to: where a finished attempt goes back to. */
   protected readonly courseLink = computed(() => {

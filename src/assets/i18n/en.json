@@ -863,6 +863,8 @@
     "fallbackTitle": "Practical challenge",
     "back": "Back to my attempts",
     "retry": "Try again",
+    "previousAttempt": "Previous attempt",
+    "nextAttempt": "Next attempt",
     "refresh": "Refresh result",
     "details": {
       "title": "More details",
@@ -18126,6 +18128,10 @@
         "coins": "Coins",
         "attempts": "Attempts",
         "attemptsOf": "{{ used }} of {{ total }}",
+        "extraOne": "1 extra attempt",
+        "extraMany": "{{ count }} extra attempts",
+        "extraShortOne": "1 extra",
+        "extraShortMany": "{{ count }} extra",
         "attemptsFact": "Attempts: {{ attempts }}",
         "view": "View attempts",
         "viewAttempts": "View the attempts of {{ title }}"
@@ -18159,7 +18165,8 @@
         "counter": "Challenge {{ index }} of {{ total }}",
         "previous": "Previous challenge",
         "next": "Next challenge"
-      }
+      },
+      "refresh": "Refresh attempts"
     },
     "accessDenied": {
       "title": "Access denied",

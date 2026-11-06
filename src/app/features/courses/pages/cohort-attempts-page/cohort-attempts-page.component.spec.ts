@@ -105,6 +105,41 @@ describe('CohortAttemptsPageComponent', () => {
     expect(page.filtered()).toHaveLength(1);
   });
 
+  it('closes the filters without clearing their selection', () => {
+    const page = fixture.componentInstance;
+    page.setStateFilter('passed');
+    page.filtersOpen.set(true);
+    fixture.detectChanges();
+    const close = [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+      button => button.textContent?.trim() === 'Cerrar',
+    );
+    expect(close).toBeTruthy();
+    close?.click();
+    fixture.detectChanges();
+    expect(page.filtersOpen()).toBe(false);
+    expect(page.stateFilter()).toBe('passed');
+  });
+
+  it('orders attempted challenges by their latest attempt before paginating', () => {
+    const original = value();
+    const older = challenge('older');
+    const newer = challenge('newer');
+    older.attempts[0].startedAt = '2026-10-01T10:00:00Z';
+    newer.attempts[0].startedAt = '2026-10-10T10:00:00Z';
+    older.attempts.push({
+      ...older.attempts[0],
+      attemptId: 'latest',
+      startedAt: '2026-11-01T10:00:00Z',
+    });
+    value.set({ ...original, challenges: [challenge('empty', false), newer, older] });
+
+    expect(fixture.componentInstance.pageRows().map(item => item.challengeId)).toEqual([
+      'older',
+      'newer',
+    ]);
+    value.set(original);
+  });
+
   it('restores the challenge page when returning from feedback', () => {
     fixture.componentRef.setInput('challengeId', '9');
     fixture.detectChanges();

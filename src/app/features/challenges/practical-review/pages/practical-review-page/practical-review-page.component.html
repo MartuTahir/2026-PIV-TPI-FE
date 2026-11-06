@@ -27,6 +27,28 @@
         @if (late()) {
           <generic-badge tone="gold">{{ 'practicalReview.header.late' | t }}</generic-badge>
         }
+        @if (attemptNavigation().previous; as previous) {
+          <a
+            genericButton
+            variant="quiet"
+            size="sm"
+            [routerLink]="previous"
+            queryParamsHandling="preserve"
+          >
+            {{ 'practicalReview.previousAttempt' | t }}
+          </a>
+        }
+        @if (attemptNavigation().next; as next) {
+          <a
+            genericButton
+            variant="quiet"
+            size="sm"
+            [routerLink]="next"
+            queryParamsHandling="preserve"
+          >
+            {{ 'practicalReview.nextAttempt' | t }}
+          </a>
+        }
         <generic-button variant="quiet" size="sm" (click)="reloadResult()">
           {{ 'practicalReview.refresh' | t }}
         </generic-button>

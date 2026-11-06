@@ -18,11 +18,12 @@ import {
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
+  GenericItemIcon,
+  GenericPopover,
+  GenericSelect,
   GenericPagination,
   GenericSearchField,
-  GenericSelect,
   GenericSelectOption,
-  GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -50,6 +51,15 @@ const ALL = 'ALL';
 const STATE_FILTERS: GradeCellState[] = ['passed', 'failed', 'pendingCorrection', 'inProgress'];
 const TYPE_FILTERS = ['THEORETICAL', 'PRACTICAL'] as const;
 
+/** Start time identifies when an attempt was made, independently of later grading. */
+function latestAttemptTime(challenge: CourseGradeChallenge): number {
+  return challenge.attempts.reduce((latest, attempt) => {
+    const date = attempt.startedAt ?? attempt.submittedAt ?? attempt.completedAt;
+    const time = date ? Date.parse(date) : NaN;
+    return Number.isFinite(time) ? Math.max(latest, time) : latest;
+  }, 0);
+}
+
 /**
  * Course-scoped own history laid out like the professor gradebook: one row per challenge with
  * its counted score, rewards and attempts, and a drawer with only that challenge's attempts.
@@ -65,22 +75,18 @@ const TYPE_FILTERS = ['THEORETICAL', 'PRACTICAL'] as const;
     GenericDrawer,
     GenericEmptyState,
     GenericIcon,
+    GenericItemIcon,
+    GenericPopover,
+    GenericSelect,
     GenericPagination,
     GenericSearchField,
-    GenericSelect,
-    GenericTitle,
     GenericViewToggle,
     CohortGradeBreakdownComponent,
     StudentAttemptsTableComponent,
     TPipe,
   ],
   template: `
-    <section aria-labelledby="course-attempts-heading">
-      <generic-title #heading id="course-attempts-heading" [level]="1" tabindex="-1">
-        {{ 'courses.nav.myAttempts' | t }}
-      </generic-title>
-      <p>{{ 'courses.attempts.description' | t }}</p>
-
+    <section #heading tabindex="-1" [attr.aria-label]="'courses.nav.myAttempts' | t">
       @if (state() === 'ready' && data(); as grade) {
         <dl class="course-summary">
           <div class="fact">
@@ -95,6 +101,7 @@ const TYPE_FILTERS = ['THEORETICAL', 'PRACTICAL'] as const;
               [class.passed]="grade.status === 'APPROVED'"
               [class.failed]="grade.status === 'FAILED'"
             >
+              <generic-icon name="star" [size]="20" label="" />
               {{ finalLabel() ?? ('courses.grades.cellShort.notStarted' | t) }}
             </dd>
           </div>
@@ -106,17 +113,25 @@ const TYPE_FILTERS = ['THEORETICAL', 'PRACTICAL'] as const;
                   {{ 'courses.grades.status.' + grade.status | t }}
                 </generic-badge>
               } @else {
-                <span class="status-text">{{ 'courses.grades.status.' + grade.status | t }}</span>
+                <generic-badge tone="primary" size="sm">
+                  {{ 'courses.grades.status.' + grade.status | t }}
+                </generic-badge>
               }
             </dd>
           </div>
           <div class="fact">
             <dt>{{ 'courses.attempts.summary.xp' | t }}</dt>
-            <dd class="reward" data-total="xp">{{ totals().xp }}</dd>
+            <dd class="reward" data-total="xp">
+              <generic-item-icon kind="xp" [size]="24" />
+              {{ totals().xp }}
+            </dd>
           </div>
           <div class="fact">
             <dt>{{ 'courses.attempts.summary.coins' | t }}</dt>
-            <dd class="reward" data-total="coins">{{ totals().coins }}</dd>
+            <dd class="reward" data-total="coins">
+              <generic-item-icon kind="coin" [size]="24" />
+              {{ totals().coins }}
+            </dd>
           </div>
         </dl>
       }
@@ -129,23 +144,49 @@ const TYPE_FILTERS = ['THEORETICAL', 'PRACTICAL'] as const;
           [value]="search()"
           (valueChange)="setSearch($event)"
         />
-        <generic-select
-          class="filter"
-          data-filter="state"
-          [label]="'courses.attempts.filters.state' | t"
-          [options]="stateOptions()"
-          [value]="stateFilter()"
-          (valueChange)="setStateFilter($event)"
-        />
-        <generic-select
-          class="filter"
-          data-filter="type"
-          [label]="'courses.attempts.filters.type' | t"
-          [options]="typeOptions()"
-          [value]="typeFilter()"
-          (valueChange)="setTypeFilter($event)"
-        />
+        <generic-popover
+          [triggerLabel]="'common.filters.regionLabel' | t"
+          [panelLabel]="'common.filters.regionLabel' | t"
+          alignment="end"
+          [(open)]="filtersOpen"
+        >
+          <span popoverTrigger class="filter-trigger">
+            <generic-icon name="filter" [size]="18" label="" />
+          </span>
+          <div class="filters-panel">
+            <generic-select
+              [label]="'courses.attempts.filters.state' | t"
+              [options]="stateOptions()"
+              [value]="stateFilter()"
+              (valueChange)="setStateFilter($event)"
+            />
+            <generic-select
+              [label]="'courses.attempts.filters.type' | t"
+              [options]="typeOptions()"
+              [value]="typeFilter()"
+              (valueChange)="setTypeFilter($event)"
+            />
+            <div class="filters-actions">
+              <generic-button variant="secondary" size="sm" (click)="clearAttemptFilters()">
+                {{ 'common.filters.clearSelection' | t }}
+              </generic-button>
+              <generic-button variant="secondary" size="sm" (click)="filtersOpen.set(false)">
+                {{ 'common.actions.close' | t }}
+              </generic-button>
+            </div>
+          </div>
+        </generic-popover>
+        <generic-button
+          class="refresh-attempts"
+          variant="quiet"
+          size="md"
+          [disabled]="history.isLoading()"
+          (click)="history.reload()"
+        >
+          {{ 'courses.attempts.refresh' | t }}
+        </generic-button>
         <generic-view-toggle
+          size="control"
           [mode]="mode()"
           (modeChange)="setMode($event)"
           [groupLabel]="'myAttempts.view.label' | t"
@@ -155,11 +196,6 @@ const TYPE_FILTERS = ['THEORETICAL', 'PRACTICAL'] as const;
           [listTitle]="'myAttempts.view.list' | t"
         />
       </div>
-      <p role="status" aria-live="polite">
-        @if (state() === 'ready') {
-          {{ 'courses.attempts.count' | t: { count: filtered().length } }}
-        }
-      </p>
 
       @switch (state()) {
         @case ('loading') {
@@ -284,6 +320,7 @@ export class CohortAttemptsPageComponent {
   readonly history = inject(CohortGradesService).ownBreakdown(this.cohortId);
   readonly data = computed(() => (this.history.hasValue() ? (this.history.value() ?? null) : null));
   readonly search = signal('');
+  readonly filtersOpen = signal(false);
   readonly stateFilter = signal<string>(ALL);
   readonly typeFilter = signal<string>(ALL);
   readonly mode = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'list'));
@@ -314,7 +351,9 @@ export class CohortAttemptsPageComponent {
 
   /** Challenges the student has attempted, before any search or filter: the list the page lists. */
   readonly attempted = computed(() =>
-    (this.data()?.challenges ?? []).filter(challenge => challenge.attempts.length > 0),
+    (this.data()?.challenges ?? [])
+      .filter(challenge => challenge.attempts.length > 0)
+      .sort((a, b) => latestAttemptTime(b) - latestAttemptTime(a)),
   );
 
   /**
@@ -394,6 +433,11 @@ export class CohortAttemptsPageComponent {
       })),
     ];
   });
+
+  clearAttemptFilters(): void {
+    this.setStateFilter(ALL);
+    this.setTypeFilter(ALL);
+  }
 
   private readonly heading = viewChild.required<unknown, ElementRef<HTMLElement>>('heading', {
     read: ElementRef,

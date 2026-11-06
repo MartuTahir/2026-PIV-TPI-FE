@@ -3442,7 +3442,7 @@ describe('AttemptPageComponent', () => {
     });
 
     [false, true].forEach(blocked => {
-      it(`switches a submitted attempt without stored mode (storage blocked: ${blocked})`, () => {
+      it(`hides the mode switch on a submitted classic result (storage blocked: ${blocked})`, () => {
         if (blocked) {
           vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
             throw new DOMException('denied');
@@ -3462,14 +3462,8 @@ describe('AttemptPageComponent', () => {
           }),
         );
         const page = render(false);
-        expect(modeSwitch()).not.toBeNull();
+        expect(modeSwitch()).toBeNull();
         expect(page.arcade()).toBe(false);
-        toggleMode();
-        expect(page.arcade()).toBe(true);
-        toggleMode();
-        expect(page.arcade()).toBe(false);
-        toggleMode();
-        expect(page.arcade()).toBe(true);
       });
     });
 
