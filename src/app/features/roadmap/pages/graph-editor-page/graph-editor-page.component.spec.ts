@@ -961,7 +961,7 @@ describe('GraphEditorPageComponent creation entry points', () => {
     page.onCreateChosen({ kind: 'section', sectionId: '' });
     view.detectChanges();
     expect(
-      (view.nativeElement as HTMLElement).querySelector('app-node-creation-wizard'),
+      (view.nativeElement as HTMLElement).querySelector('app-section-create-form'),
     ).toBeTruthy();
     const section = { name: 'New section', xpThreshold: 0 };
     page.saveCreatedSection({ section, position: '__end', ruleIds: [], ruleMode: 'AND' });

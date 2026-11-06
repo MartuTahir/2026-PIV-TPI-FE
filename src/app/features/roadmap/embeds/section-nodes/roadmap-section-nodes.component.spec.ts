@@ -14,17 +14,9 @@ import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { RequestOptions } from '../../../../core/http';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import type { ChallengeLookup } from '../../../challenges/types/challenge-response';
-import type {
-  CourseContent,
-  CourseContentDraft,
-} from '../../../courses/data-access/course-content.models';
-import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
-import {
-  type NodeWizardDraft,
-  NodeDraftStorage,
-} from '../../data-access/node-draft/node-draft.storage';
+import { NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import {
@@ -38,7 +30,6 @@ import { isEditableActivity } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { EntityEditorDialogComponent } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import { NODE_TYPE_LABEL } from '../../ui/labels';
-import { NodeCreationWizardComponent } from '../../ui/node-creation-wizard/node-creation-wizard.component';
 import { provideRoadmapEditorTesting } from '../roadmap-editor.testing';
 import { RoadmapUnitSettingsComponent } from '../unit-settings/roadmap-unit-settings.component';
 import { RoadmapSectionNodesComponent } from './roadmap-section-nodes.component';
@@ -1115,101 +1106,6 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const second = router.parseUrl(first.queryParams['returnUrl'] as string);
     expect(second.queryParams['id']).toBe(dependents[1].id);
     expect(second.queryParams['returnUrl']).toBe(here);
-  });
-
-  it('opens the node assistant with the unit preselected, and saves its node', () => {
-    const { fixture, section } = unitWhere(() => true);
-    const component = fixture.componentInstance;
-    const before = section.activities.length;
-
-    component.openWizard(section.id);
-    fixture.detectChanges();
-    expect(component.wizardSectionId()).toBe(section.id);
-    expect(document.body.textContent).toContain('Asistente de nodo');
-
-    component.onWizardSave({
-      sectionId: section.id,
-      node: {
-        name: 'Lectura del asistente',
-        type: 'theory',
-        isMandatory: true,
-        allowedRetries: 1,
-      },
-      position: '__end',
-    });
-    fixture.detectChanges();
-
-    const saved = store().sectionById(section.id)?.activities;
-    expect(saved?.length).toBe(before + 1);
-    expect(saved?.at(-1)?.name).toBe('Lectura del asistente');
-    expect(component.wizardSectionId()).toBeNull();
-  });
-
-  describe('«Subir archivo» of the node assistant (audit 2026-10-27, theme 05)', () => {
-    const DRAFT: CourseContentDraft = {
-      type: 'FILE',
-      title: 'Guía.pdf',
-      file: new File(['x'], 'Guía.pdf', { type: 'application/pdf' }),
-    };
-
-    function publishing(answer: Observable<CourseContent>): MockInstance {
-      return vi.spyOn(TestBed.inject(CourseContentService), 'publish').mockReturnValue(answer);
-    }
-
-    it('publishes the file in the Courses section and hands the assistant what was published', () => {
-      const { fixture, section } = unitWhere(() => true);
-      const component = fixture.componentInstance;
-      const published = { id: 'content-9', title: 'Guía.pdf' } as CourseContent;
-      const publish = publishing(of(published));
-      component.openWizard(section.id);
-      fixture.detectChanges();
-      const wizard = fixture.debugElement.query(By.directive(NodeCreationWizardComponent))
-        .componentInstance as NodeCreationWizardComponent;
-
-      // Through the assistant's own output: the embed listens to it.
-      wizard.contentUploadRequested.emit({
-        draft: DRAFT,
-        courseSectionId: 'course-section-1',
-      });
-      fixture.detectChanges();
-
-      expect(publish).toHaveBeenCalledWith(store().courseCohortId(), DRAFT, 'course-section-1');
-      expect(component.uploadedContent()).toEqual(published);
-      expect(component.contentUploading()).toBe(false);
-      expect(wizard.uploadedContent()).toEqual(published);
-    });
-
-    it('keeps a failed upload in the assistant, with its error', () => {
-      const { fixture, section } = unitWhere(() => true);
-      const component = fixture.componentInstance;
-      publishing(throwError(() => ({ status: 503 })));
-      component.openWizard(section.id);
-      fixture.detectChanges();
-
-      component.onWizardContentUpload({ draft: DRAFT, courseSectionId: 'course-section-1' });
-
-      expect(component.contentUploadError()).toBeTruthy();
-      expect(component.uploadedContent()).toBeNull();
-      expect(component.wizardSectionId()).toBe(section.id);
-    });
-  });
-
-  it('saves the assistant node only once when the action fires twice', () => {
-    const { fixture, section } = unitWhere(() => true);
-    const component = fixture.componentInstance;
-    const add = vi.spyOn(store(), 'addActivityAt').mockImplementation(() => undefined);
-    const node = {
-      name: 'Nodo único',
-      type: 'theory',
-      isMandatory: true,
-      allowedRetries: 1,
-    } as const;
-
-    component.onWizardSave({ sectionId: section.id, node, position: '__end' });
-    component.onWizardSave({ sectionId: section.id, node, position: '__end' });
-
-    expect(add).toHaveBeenCalledTimes(1);
-    expect(component.wizardSaving()).toBe(true);
   });
 
   it('reorders a node by dragging it before another one', () => {
@@ -2800,89 +2696,6 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(draft?.nodeId).toBe('existing-node');
     expect(draft?.form).toMatchObject(form);
     settle(true);
-    await fixture.whenStable();
-  });
-
-  function assistantDraft(sectionId: string): NodeWizardDraft {
-    return {
-      sectionId,
-      nodeType: 'theoretical-challenge',
-      position: '__start',
-      name: 'Prueba',
-      description: 'Texto del nodo',
-      contentId: '',
-      challengeId: '',
-      difficulty: 'MEDIUM',
-      isMandatory: false,
-      livesPolicy: 'RECOVERY',
-      usesAi: true,
-      available: true,
-      availableFromField: '2026-10-24T10:00',
-      availableUntilField: '',
-      allowedRetriesField: '0',
-      timeLimitField: '30',
-      ruleIds: ['previous'],
-      ruleMode: 'OR',
-    };
-  }
-
-  it('returns to the assistant with the new draft challenge and never creates a node automatically', () => {
-    const section = store().sections()[0];
-    const wizard = assistantDraft(section.id);
-    vi.spyOn(TestBed.inject(ChallengesService), 'getOwnChallenges').mockReturnValue(
-      of(challengePage('DRAFT', 'PRACTICAL')) as unknown as ReturnType<
-        ChallengesService['getOwnChallenges']
-      >,
-    );
-    TestBed.inject(NodeDraftStorage).save({
-      unitId: section.id,
-      courseSectionId: '',
-      intent: 'challenge',
-      knownIds: [],
-      savedAt: Date.now(),
-      wizard,
-      form: {
-        heading: 'roadmapNodes.newChallengeHeading',
-        title: wizard.name,
-        description: wizard.description,
-        url: '',
-        isMandatory: false,
-        nodeType: wizard.nodeType,
-      },
-    });
-    TestBed.inject(Location).replaceState('/courses/x', '', {
-      createdChallengeForNode: { nodeUnitId: section.id, challengeId: 'motor-new-1' },
-    });
-    const add = vi.spyOn(store(), 'addActivityAt');
-    const fixture = mount(section.name);
-    expect(add).not.toHaveBeenCalled();
-    expect(fixture.componentInstance.editing()).toBeNull();
-    expect(fixture.componentInstance.wizardDraft()).toMatchObject({
-      ...wizard,
-      name: 'Bucles',
-      nodeType: 'practical-challenge',
-      challengeId: 'motor-new-1',
-      difficulty: 'BASIC',
-      available: false,
-      challengeCreatedNotice: true,
-    });
-    expect(TestBed.inject(NodeDraftStorage).peek(section.id)?.wizard?.name).toBe('Bucles');
-    expect(TestBed.inject(NodeDraftStorage).peek(section.id)?.form.title).toBe('Bucles');
-  });
-
-  it('preserves the assistant target unit while using its host as the return anchor', async () => {
-    asProfessor();
-    const section = store().sections()[0];
-    const fixture = mount(section.name);
-    const component = fixture.componentInstance;
-    component.openWizard(section.id);
-    const wizard = assistantDraft('another-unit');
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    component.onWizardCreateChallenge(wizard);
-    const saved = TestBed.inject(NodeDraftStorage).take(section.id);
-    expect(saved?.wizard?.sectionId).toBe('another-unit');
-    expect(saved?.unitId).toBe(section.id);
-    expect(navigate.mock.calls[0]?.[1]?.queryParams).toMatchObject({ title: 'Prueba' });
     await fixture.whenStable();
   });
 
