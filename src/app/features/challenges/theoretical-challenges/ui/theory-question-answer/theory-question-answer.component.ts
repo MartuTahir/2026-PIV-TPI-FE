@@ -145,7 +145,7 @@ import {
                 [correctOptionId]="correctChoice()"
                 (valueChange)="chooseOption($event)"
               />
-              @if (canClearChoice()) {
+              @if (canClearChoice() && !toggleSelected()) {
                 <generic-button variant="ghost" size="sm" (click)="clearChoice()">
                   {{ 'theoryQuestion.clearAnswer' | t }}
                 </generic-button>
@@ -175,7 +175,7 @@ import {
                 [value]="trueFalseValue()"
                 (valueChange)="chooseTrueFalse($event)"
               />
-              @if (canClearChoice()) {
+              @if (canClearChoice() && !toggleSelected()) {
                 <generic-button variant="ghost" size="sm" (click)="clearChoice()">
                   {{ 'theoryQuestion.clearAnswer' | t }}
                 </generic-button>
@@ -385,6 +385,11 @@ import {
       }
     </generic-card>
   `,
+  host: {
+    '(pointerdown)': 'rememberPressed($event)',
+    '(click)': 'clearRepeated($event)',
+    '(keydown)': 'clearSelectedWithKeyboard($event)',
+  },
   styleUrls: ['./theory-question-answer.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -412,6 +417,9 @@ export class TheoryQuestionAnswerComponent {
 
   /** True once the attempt was submitted: the answer can no longer change. */
   readonly disabled = input(false);
+
+  /** Let the selected radio be cleared in place, without a separate clear action. */
+  readonly toggleSelected = input(false);
 
   /** The answer, in the shape the backend corrector reads; undefined until answered. */
   readonly response = model<unknown>();
@@ -733,6 +741,15 @@ export class TheoryQuestionAnswerComponent {
     }
     this.pressedPicked = null;
     // Stops the label from clicking the radio again, which would pick it back.
+    event.preventDefault();
+    this.response.set(undefined);
+  }
+
+  /** Clears the selected radio with Space, without affecting arrow-key navigation. */
+  protected clearSelectedWithKeyboard(event: KeyboardEvent): void {
+    if (!this.toggleSelected() || event.key !== ' ' || event.repeat) return;
+    const radio = this.radioOf(event);
+    if (!radio?.checked) return;
     event.preventDefault();
     this.response.set(undefined);
   }

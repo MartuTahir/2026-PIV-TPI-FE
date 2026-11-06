@@ -268,7 +268,27 @@ export interface MaterialChoices {
  * course cannot.
  */
 export type SectionSyncState =
-  { status: 'idle' | 'syncing' } | { status: 'error'; message: string; retryable: boolean };
+  | { status: 'idle' | 'syncing' }
+  | {
+      status: 'error';
+      message: string;
+      retryable: boolean;
+      /**
+       * Courses sections whose title is too short for a unit: the whole sync was refused until
+       * they are renamed, so the editor lists them with a way to rename each one.
+       */
+      shortTitles?: ShortTitleSection[];
+    };
+
+/**
+ * A Courses section the sync refused because its title is shorter than the roadmap accepts for a
+ * unit (`ROADMAP_COURSES_SECTION_TITLE_TOO_SHORT`). `position` counts from 1, as Materias shows it.
+ */
+export interface ShortTitleSection {
+  courseSectionId: string;
+  title: string;
+  position: number;
+}
 
 /**
  * Unit a sync with Courses took out of the roadmap while it still had nodes (HU-37, T-37.3): its

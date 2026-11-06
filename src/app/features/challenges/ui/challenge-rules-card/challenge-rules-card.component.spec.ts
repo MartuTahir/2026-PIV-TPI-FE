@@ -206,6 +206,26 @@ describe('ChallengeRulesCardComponent', () => {
     });
   });
 
+  it('says how the approval threshold approves, strict by default and inclusive when the setting is on', () => {
+    const root = fixture.nativeElement as HTMLElement;
+
+    // Strict is the engine default (threshold_inclusive=false): a60 exact does not approve.
+    expect(component.thresholdHint()).toContain('Aprueba con más de 60');
+    expect(root.querySelector(`#${component.thresholdHintId}`)?.textContent?.trim()).toBe(
+      component.thresholdHint(),
+    );
+    expect(
+      root
+        .querySelector(`[aria-describedby~="${component.thresholdHintId}"]`)
+        ?.tagName.toLowerCase(),
+    ).toBe('input');
+
+    fixture.componentRef.setInput('settings', settings({ thresholdInclusive: true }));
+    fixture.detectChanges();
+
+    expect(component.thresholdHint()).toContain('Aprueba con 60 o más');
+  });
+
   it('locks theoretical grading at automatic', () => {
     fixture.componentRef.setInput('type', 'THEORETICAL');
     component.updateGradingMode('MANUAL');

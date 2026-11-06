@@ -16,6 +16,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericIcon,
   GenericItemIcon,
@@ -120,6 +121,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
     ErrorStateComponent,
     GenericButton,
     GenericButtonStyle,
+    GenericConfirmModal,
     GenericCallout,
     GenericEmptyState,
     GenericIcon,
@@ -303,6 +305,18 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
           </app-manage-market-frame>
         }
       </section>
+
+      @if (pauseCandidate(); as offer) {
+        <generic-confirm-modal
+          [open]="true"
+          [title]="'marketplace.manage.pauseConfirm.title' | t: { name: offer.customName }"
+          [message]="'marketplace.manage.pauseConfirm.message' | t"
+          [confirmLabel]="'marketplace.manage.pauseConfirm.confirm' | t"
+          [cancelLabel]="'marketplace.manage.cancel' | t"
+          (confirmed)="confirmPause()"
+          (cancelled)="dismissPause()"
+        />
+      }
     }
   `,
   styleUrl: './catalog-manage-page.component.css',
@@ -553,8 +567,39 @@ export class CatalogManagePageComponent {
     void this.router.navigate(this.link(this.courseId(), 'edit', offerId));
   }
 
-  /** Pauses or activates an offer in place, then reloads the catalog and says what happened. */
+  /** The offer waiting for the pause confirmation, with the name the dialog shows. */
+  readonly pauseCandidate = signal<{ id: number; customName: string } | null>(null);
+
+  /**
+   * Activating restores the offer right away; pausing takes it out of the students' view,
+   * so it asks for confirmation first (sheet row 70).
+   */
   toggleOffer(offerId: number): void {
+    const offer = this.offers().find(candidate => candidate.id === offerId);
+    if (!offer || this.readOnly() || this.toggling().has(offerId)) {
+      return;
+    }
+    if (offer.active) {
+      this.pauseCandidate.set({ id: offer.id, customName: offer.customName });
+      return;
+    }
+    this.applyToggle(offerId);
+  }
+
+  confirmPause(): void {
+    const offer = this.pauseCandidate();
+    this.pauseCandidate.set(null);
+    if (offer) {
+      this.applyToggle(offer.id);
+    }
+  }
+
+  dismissPause(): void {
+    this.pauseCandidate.set(null);
+  }
+
+  /** Pauses or activates an offer in place, then reloads the catalog and says what happened. */
+  private applyToggle(offerId: number): void {
     const offer = this.offers().find(candidate => candidate.id === offerId);
     if (!offer || this.readOnly() || this.toggling().has(offerId)) {
       return;

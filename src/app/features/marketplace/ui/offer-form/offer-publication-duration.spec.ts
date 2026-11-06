@@ -328,6 +328,24 @@ describe('offer publication duration', () => {
       expect(host().textContent).toContain(component.durationNotice());
     });
   }
+  for (const [unit, value, kind] of [
+    ['days', '-', 'keydown'],
+    ['days', 'abc', 'paste'],
+    ['days', '999999', 'input'],
+    ['hours', '25', 'input'],
+    ['minutes', '61', 'input'],
+  ]) {
+    it(`rejects the ${unit} value ${value} of the error sheet, keeping the previous one`, () => {
+      const previous = field(unit).value;
+      const event = insert(unit, value, kind);
+      if (kind !== 'input') expect(event.defaultPrevented).toBe(true);
+      expect(field(unit).value).toBe(previous);
+      expect(
+        host().querySelector('[data-duration-notice][aria-live="polite"]')?.textContent?.trim(),
+      ).not.toBe('');
+    });
+  }
+
   it('allows selection replacement, navigation and deletion', () => {
     expect(insert('hours', '2', 'keydown').defaultPrevented).toBe(false);
     expect(insert('hours', 'ArrowLeft', 'keydown').defaultPrevented).toBe(false);

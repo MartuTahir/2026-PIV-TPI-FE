@@ -136,7 +136,10 @@ describe('CohortAttemptsCardsComponent', () => {
   it('links the contextual action to the attempt with the course in the query', () => {
     const link = cards()[0].querySelector<HTMLAnchorElement>('a');
     expect(text(link)).toBe('Continuar');
-    expect(link?.getAttribute('href')).toBe('/challenges/practical/attempts/a1?courseId=course-1');
+    // A practical attempt keeps its challenge id in the link: the launch page reads it on reload.
+    expect(link?.getAttribute('href')).toBe(
+      '/challenges/practical/attempts/a1?desafioId=c1&courseId=course-1',
+    );
     expect(text(cards()[1].querySelector('a'))).toBe('Revisar respuestas');
   });
 });
