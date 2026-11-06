@@ -1,0 +1,54 @@
+import { AgentCitation } from '../../../shared/agent/agent.models';
+
+/** Longest question the agent accepts, in characters. */
+export const AGENT_CHAT_MAX_LENGTH = 2000;
+
+/** What the agent answered with: the course material, a course topic, small talk or off topic. */
+export type AgentChatKind = 'material' | 'course_topic' | 'small_talk' | 'off_topic';
+
+/** One message of a student's private chat with the course agent. */
+export interface AgentChatMessage {
+  readonly id: string;
+  readonly role: 'student' | 'agent';
+  readonly text: string;
+  /** `null` on the student's own messages. */
+  readonly kind: AgentChatKind | null;
+  /** Only filled when `kind` is `material`. */
+  readonly citations: readonly AgentCitation[];
+  readonly createdAt: string;
+}
+
+/** `GET /llm/courses/{cohortId}/agent/chat`. */
+export interface AgentChat {
+  /** `false` when the teacher turned it off, the course has no AI or the chat is off. */
+  readonly available: boolean;
+  /** Questions the student has left today. */
+  readonly remainingQuestions: number;
+  /** Last 50 messages, oldest first. */
+  readonly messages: readonly AgentChatMessage[];
+}
+
+/** `POST /llm/courses/{cohortId}/agent/chat/messages` answer. */
+export interface AgentChatTurn {
+  readonly question: AgentChatMessage;
+  readonly reply: AgentChatMessage;
+}
+
+/**
+ * Course pages that show the agent chat, relative to `/courses/:cohortId/`. It is an inclusion
+ * list: a new tab does not show the widget until it is added here.
+ */
+const MATERIAL_PAGES: readonly RegExp[] = [
+  /^general$/,
+  /^general\/pages\/[^/]+$/,
+  /^files\/[^/]+$/,
+  /^repositories\/[^/]+(?:\/file)?$/,
+  /^sections\/[^/]+$/,
+];
+
+/** Whether the agent chat shows at a router URL: only on the course material pages. */
+export function agentChatVisibleAt(url: string): boolean {
+  const path = url.split(/[?#]/, 1)[0].replace(/\/+$/, '');
+  const match = /^\/courses\/[^/]+\/(.+)$/.exec(path);
+  return match !== null && MATERIAL_PAGES.some(page => page.test(match[1]));
+}
