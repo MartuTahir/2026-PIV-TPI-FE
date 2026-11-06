@@ -30,7 +30,6 @@ describe('PromptDialogComponent', () => {
     fixture = TestBed.createComponent(PromptDialogComponent);
     show({
       phase: 'edit',
-      prompt: 'Armá una rúbrica',
       promptHead: 'Armá una rúbrica',
       attemptsUsed: 1,
     });
@@ -49,7 +48,6 @@ describe('PromptDialogComponent', () => {
 
   it('shows the criteria block read only between two editable texts', () => {
     show({
-      prompt: 'Intro\n- Claridad (clave claridad, peso 60 %)\nCierre',
       promptHead: 'Intro',
       criteriaBlock: '- Claridad (clave claridad, peso 60 %)',
       promptTail: 'Cierre',
@@ -70,6 +68,16 @@ describe('PromptDialogComponent', () => {
     tail.dispatchEvent(new Event('input'));
     expect(heads).toEqual(['Intro nueva']);
     expect(tails).toEqual(['Cierre nuevo']);
+  });
+
+  it('does not send the criteria block alone: the teacher has to write something', () => {
+    show({
+      promptHead: ' ',
+      criteriaBlock: '- Claridad (clave claridad, peso 60 %)',
+      promptTail: '',
+    });
+    const enviar = fixture.debugElement.queryAll(By.directive(GenericButton)).at(-1)!;
+    expect((enviar.nativeElement as HTMLElement).querySelector('button')!.disabled).toBe(true);
   });
 
   it('keeps one editable text when the prompt has no criteria block', () => {
