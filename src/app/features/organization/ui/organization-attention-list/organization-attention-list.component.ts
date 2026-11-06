@@ -25,9 +25,6 @@ import {
   organizationLogoSrc,
 } from '../../data-access/platform-organizations.models';
 
-/** Keeps heading ids unique if the list is ever rendered twice on one page. */
-let nextInstance = 0;
-
 /** Platform home review list: organizations grouped by what needs a look, each with its next step. */
 @Component({
   selector: 'app-organization-attention-list',
@@ -53,7 +50,6 @@ export class OrganizationAttentionListComponent {
   readonly busyId = input<string | null>(null);
   readonly reactivate = output<PlatformOrganization>();
 
-  protected readonly idPrefix = `attention-${nextInstance++}`;
   protected readonly brandName = organizationBrandName;
   protected readonly logoSrc = organizationLogoSrc;
   private readonly disclosure = viewChild.required<GenericDisclosure>('disclosure');

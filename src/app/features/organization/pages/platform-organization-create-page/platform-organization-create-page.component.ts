@@ -106,7 +106,6 @@ export class PlatformOrganizationCreatePageComponent {
   readonly logoError = signal('');
   /** Default accent the picker saved, or `null` to use the theme's own. */
   readonly primaryColor = signal<string | null>(null);
-  /** Students must link a Git provider; on by default, as Users does when the field is omitted. */
   /** Off by default: a new organization does not force a Git provider link until it is asked to. */
   readonly gitLinkRequired = signal(false);
   readonly initialAdminEmail = signal('');

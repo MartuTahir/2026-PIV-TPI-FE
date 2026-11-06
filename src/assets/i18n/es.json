@@ -33979,6 +33979,7 @@
       "createSuccessTitle": "Organización creada",
       "initialAdmin": "Email de la primera persona administradora",
       "allowedDomainsEmpty": "Lista vacía: se aceptan emails de cualquier dominio.",
+      "allowedDomainsUnavailable": "No pudimos cargar los dominios permitidos. Recargá la página para intentar de nuevo.",
       "createErrorTitle": "No pudimos crear la organización",
       "allowedDomainsLabel": "Dominios de email permitidos",
       "nameTooLong": "El nombre puede tener hasta 160 caracteres.",

@@ -204,7 +204,11 @@
               [steps]="['organization.platform.allowedDomainsDescription' | t]"
             />
           </div>
-          @if (allowedEmailDomains().length > 0) {
+          @if (organizationValue.allowedEmailDomains === undefined) {
+            <p class="meta" role="status">
+              {{ 'organization.platform.allowedDomainsUnavailable' | t }}
+            </p>
+          } @else if (allowedEmailDomains().length > 0) {
             <app-allowed-domain-list
               [domains]="allowedEmailDomains()"
               [listLabel]="'organization.platform.allowedDomainsLabel' | t"

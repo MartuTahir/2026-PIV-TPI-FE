@@ -190,6 +190,28 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     expect(section?.querySelector('app-allowed-domain-list generic-button')).toBeNull();
   });
 
+  it('says the domains could not be loaded when the answer carries none, instead of "no restriction"', () => {
+    resource.value.set(
+      Object.fromEntries(
+        Object.entries(activeOrganization).filter(([key]) => key !== 'allowedEmailDomains'),
+      ) as unknown as PlatformOrganization,
+    );
+    fixture.detectChanges();
+
+    const section = root().querySelector('[aria-labelledby="allowed-domains-title"]');
+    expect(section?.textContent).toContain('No pudimos cargar los dominios permitidos');
+    expect(section?.textContent).not.toContain('Lista vacía');
+  });
+
+  it('still says a real empty list means any domain is accepted', () => {
+    resource.value.set({ ...activeOrganization, allowedEmailDomains: [] });
+    fixture.detectChanges();
+
+    const section = root().querySelector('[aria-labelledby="allowed-domains-title"]');
+    expect(section?.textContent).toContain('Lista vacía');
+    expect(section?.textContent).not.toContain('No pudimos cargar');
+  });
+
   it('does not ask Users to replace the domains when the organization is saved', () => {
     domainPermission.set(true);
     fixture.detectChanges();

@@ -70,6 +70,8 @@ describe('ActivatePageComponent', () => {
       expect(host.querySelector('generic-spinner')).not.toBeNull();
       expect(host.textContent).toContain('Te llevamos al inicio de sesión');
       expect(host.querySelector('generic-button')).toBeNull();
+      // A link stays as a way out in case the automatic redirect does not happen.
+      expect(host.querySelector('a[href$="/login"]')?.textContent?.trim()).toBe('Iniciar sesión');
       expect(navigate).not.toHaveBeenCalled();
 
       vi.advanceTimersByTime(2000);
