@@ -5,9 +5,13 @@ import { AgentNote } from './community.models';
  * the notes it already wrote stay on screen with their sources.
  */
 
-/** Visible notes (not marked hidden). */
+/**
+ * Visible notes: not marked hidden, and not still pending. Nothing reads a pending note again now
+ * that the forums do not offer the agent, so it would say "preparing" until the page reloads; a
+ * finished one shows up on the next load.
+ */
 export function visibleAgentNotes(notes: readonly AgentNote[] | undefined): AgentNote[] {
-  return (notes ?? []).filter(note => !note.isHidden);
+  return (notes ?? []).filter(note => !note.isHidden && note.status !== 'PENDING');
 }
 
 /** Visible notes that answer the post itself or its comments. */

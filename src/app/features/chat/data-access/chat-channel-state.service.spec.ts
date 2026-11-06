@@ -988,6 +988,18 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(service.latestBlockedFeedback()).toBeNull();
     });
 
+    it('still handles a blocked message that carries another event type', () => {
+      const blocked = vi.spyOn(service, 'handleBlockedFeedback');
+      const feedback = {
+        eventType: 'MESSAGE_BLOCKED',
+        deliveryStatus: 'BLOCKED',
+        clientMessageId: 'local-1',
+      };
+      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, feedback);
+
+      expect(blocked).toHaveBeenCalledWith(feedback);
+    });
+
     it('marks the agent lines of the history', () => {
       service.seedDelivered(
         [

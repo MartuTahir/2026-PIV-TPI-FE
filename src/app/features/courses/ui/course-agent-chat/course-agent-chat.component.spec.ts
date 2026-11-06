@@ -105,9 +105,11 @@ describe('CourseAgentChatComponent', () => {
   it('opens the history with the questions left and focuses the composer', async () => {
     const launcher = host.querySelector<HTMLButtonElement>('.agent-chat-launcher');
     expect(launcher?.getAttribute('aria-expanded')).toBe('false');
+    expect(launcher?.hasAttribute('aria-controls')).toBe(false);
     await open();
 
     expect(launcher?.getAttribute('aria-expanded')).toBe('true');
+    expect(host.querySelector(`#${launcher?.getAttribute('aria-controls')}`)).not.toBeNull();
     expect(host.querySelectorAll('.agent-chat-message')).toHaveLength(3);
     expect(host.querySelector('[role="log"]')?.getAttribute('aria-live')).toBe('polite');
     expect(host.textContent).toContain('Te quedan 3 preguntas hoy');

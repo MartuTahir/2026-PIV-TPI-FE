@@ -130,7 +130,7 @@
       variant="primary"
       class="agent-chat-launcher"
       [attr.aria-expanded]="state.open()"
-      [attr.aria-controls]="panelId"
+      [attr.aria-controls]="state.open() ? panelId : null"
       (click)="toggle()"
     >
       <generic-icon name="bot" aria-hidden="true" />

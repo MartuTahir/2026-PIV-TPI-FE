@@ -29,6 +29,9 @@ import { ChatSoundService } from './chat-sound.service';
 import { ChatStompService } from './chat-stomp.service';
 import { ChatService, READ_STATE_PAGE_SIZE } from './chat.service';
 
+/** Private feedback of the old @agente mentions, which the channel no longer offers. */
+const OLD_AGENT_EVENTS: ReadonlySet<unknown> = new Set(['AGENT_PENDING', 'AGENT_UNAVAILABLE']);
+
 /** Identifier the server gives a stored message; a local one cannot be answered yet. */
 const SERVER_MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -375,7 +378,7 @@ export class ChatChannelStateService {
 
   /** Dispatches the private feedback: a message of the viewer was blocked. */
   handleFeedback(feedback: MessageBlockedFeedback): void {
-    if (!feedback || 'eventType' in feedback) {
+    if (!feedback || OLD_AGENT_EVENTS.has((feedback as { eventType?: unknown }).eventType)) {
       // The queue may still carry the old @agente states: the channel no longer offers it.
       return;
     }
