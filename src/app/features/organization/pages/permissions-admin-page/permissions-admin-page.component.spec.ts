@@ -85,14 +85,16 @@ const nameTakenMessage = 'Ya existe un pack con ese nombre.';
 const createPack = vi.fn();
 const setPackDefault = vi.fn();
 const updatePackPermissions = vi.fn();
+const resetPackPermissions = vi.fn();
 
 function setup(
   scope: 'organization' | 'platform',
   packs: readonly PermissionPack[] = [customPack],
   held: readonly string[] = ['users.courses.read', 'users.courses.write'],
+  view: 'packs' | 'editor' = 'packs',
 ): ComponentFixture<PermissionsAdminPageComponent> {
   const paramMap = convertToParamMap({ slug: 'uba' });
-  const queryParamMap = convertToParamMap({});
+  const queryParamMap = convertToParamMap(view === 'editor' ? { view } : {});
   TestBed.configureTestingModule({
     imports: [PermissionsAdminPageComponent],
     providers: [
@@ -124,6 +126,7 @@ function setup(
           createPack,
           setPackDefault,
           updatePackPermissions,
+          resetPackPermissions,
         },
       },
     ],
@@ -149,6 +152,10 @@ interface Editor {
   togglePermission: (change: { code: string; checked: boolean }) => void;
   toggleMany: (change: { codes: readonly string[]; checked: boolean }) => void;
   savePack: () => void;
+  editorItems: () => readonly { code: string }[];
+  requestResetFactoryPack: () => void;
+  resetFactoryPack: () => void;
+  resetConfirmationOpen: () => boolean;
 }
 
 function editor(fixture: ComponentFixture<PermissionsAdminPageComponent>): Editor {
@@ -162,6 +169,7 @@ describe('PermissionsAdminPageComponent', () => {
     createPack.mockReset().mockReturnValue(of({ ...customPack, id: 'new-pack' }));
     setPackDefault.mockReset().mockReturnValue(of(null));
     updatePackPermissions.mockReset().mockReturnValue(of(undefined));
+    resetPackPermissions.mockReset().mockReturnValue(of(undefined));
   });
 
   it('opens on the table of packs of the organization', () => {
@@ -264,6 +272,116 @@ describe('PermissionsAdminPageComponent', () => {
     editor(fixture).togglePermission({ code: 'users.courses.write', checked: true });
 
     expect([...editor(fixture).selectedCodes()]).toEqual([]);
+  });
+
+  it('offers in the editor only the permissions the account holds', () => {
+    const fixture = setup('organization', [customPack], ['users.courses.read'], 'editor');
+    const form = editor(fixture);
+
+    form.startEdit(customPack);
+    fixture.detectChanges();
+
+    expect(form.editorItems().map(item => item.code)).toEqual(['users.courses.read']);
+    const browser = (fixture.nativeElement as HTMLElement).querySelector('app-permission-browser');
+    expect(browser?.textContent).toContain('Ver cursos');
+    expect(browser?.textContent).not.toContain('Editar cursos');
+  });
+
+  it('says nothing about the permissions it hides: no disabled rows and no notice', () => {
+    const fixture = setup('organization', [customPack], ['users.courses.read'], 'editor');
+
+    editor(fixture).startEdit(customPack);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('app-permission-browser')).not.toBeNull();
+    expect(root.textContent).not.toContain('Los permisos bloqueados');
+    expect(root.querySelectorAll('app-permission-browser generic-checkbox[disabled]')).toHaveLength(
+      0,
+    );
+  });
+
+  it('keeps the hidden permissions a pack already has when it is saved', () => {
+    const pack = { ...customPack, permissions: ['users.courses.read', 'users.courses.write'] };
+    const fixture = setup('organization', [pack], ['users.courses.read']);
+    const form = editor(fixture);
+
+    form.startEdit(pack);
+    form.togglePermission({ code: 'users.courses.read', checked: false });
+    form.togglePermission({ code: 'users.courses.read', checked: true });
+    form.savePack();
+
+    expect(updatePackPermissions).toHaveBeenCalledWith('organization', 'org-pack', [
+      'users.courses.write',
+      'users.courses.read',
+    ]);
+  });
+
+  it('creates a pack only with permissions the account holds', () => {
+    const fixture = setup('organization', [customPack], ['users.courses.read']);
+    const form = editor(fixture);
+
+    expect(form.editorItems().map(item => item.code)).toEqual(['users.courses.read']);
+    form.packNameInput.set('Nuevo pack');
+    form.toggleMany({ codes: ['users.courses.read', 'users.courses.write'], checked: true });
+    form.savePack();
+
+    expect(createPack).toHaveBeenCalledWith(
+      'organization',
+      expect.objectContaining({ permissions: ['users.courses.read'] }),
+    );
+  });
+
+  describe('restoring the factory permissions of a pack', () => {
+    const customized: PermissionPack = { ...studentPack, customized: true };
+
+    it('asks first and sends nothing until it is confirmed', () => {
+      const fixture = setup('organization', [customized]);
+      const form = editor(fixture);
+      form.startEdit(customized);
+
+      form.requestResetFactoryPack();
+
+      expect(form.resetConfirmationOpen()).toBe(true);
+      expect(resetPackPermissions).not.toHaveBeenCalled();
+    });
+
+    it('restores the pack once confirmed and closes the question', () => {
+      const fixture = setup('organization', [customized]);
+      const form = editor(fixture);
+      form.startEdit(customized);
+      form.requestResetFactoryPack();
+
+      form.resetFactoryPack();
+
+      expect(resetPackPermissions).toHaveBeenCalledWith('student');
+      expect(form.resetConfirmationOpen()).toBe(false);
+      expect(toast.success).toHaveBeenCalledOnce();
+    });
+
+    it('closes the question and stays on the pack when the restore fails', () => {
+      resetPackPermissions.mockReturnValueOnce(throwError(() => new Error('boom')));
+      const fixture = setup('organization', [customized]);
+      const form = editor(fixture);
+      form.startEdit(customized);
+      form.requestResetFactoryPack();
+
+      form.resetFactoryPack();
+
+      expect(form.resetConfirmationOpen()).toBe(false);
+      expect(form.editingPackId()).toBe('student');
+      expect(toast.error).toHaveBeenCalledOnce();
+    });
+
+    it('does not ask for a pack that is not a factory pack', () => {
+      const fixture = setup('organization', [customPack]);
+      const form = editor(fixture);
+      form.startEdit(customPack);
+
+      form.requestResetFactoryPack();
+
+      expect(form.resetConfirmationOpen()).toBe(false);
+    });
   });
 
   it('reads the packs through the service, which is quiet since every reader shows the failure', () => {

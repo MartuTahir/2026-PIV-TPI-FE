@@ -337,6 +337,8 @@ export interface MotorAttemptResult {
   requiredMinimumsMet?: boolean | null;
   /** Original rubric breakdown of the correction, 0-100; empty when absent or hidden. */
   criteria?: MotorAttemptCriterion[] | null;
+  /** Revision of the academic result when reported directly on the result payload. */
+  resultRevision?: number | null;
   /** Revision of a rectified result; null when it was never rectified. */
   rectification?: MotorRectification | null;
   /** Items Accounting reserved for the attempt, with their effect; absent on older backends. */

@@ -9,7 +9,6 @@
         </generic-title>
         <app-help-hint [topic]="help.teacherPanel" />
       </div>
-      <p class="context">{{ 'admin.teacherPanel.page.context' | t }}</p>
     </div>
     <!-- Without freshness (or without sources to measure it from) there is nothing true to show. -->
     @if (panel() && hasFreshness()) {
@@ -121,7 +120,9 @@
       />
     } @else {
       <div class="toolbar">
-        <p class="order-note">{{ 'admin.teacherPanel.page.orderNote' | t }}</p>
+        @if (!sortedByHeader()) {
+          <p class="order-note">{{ 'admin.teacherPanel.page.orderNote' | t }}</p>
+        }
         <div class="filters">
           <generic-input
             class="search"
@@ -178,6 +179,8 @@
 
       @if (searchNote(); as note) {
         <p class="search-note">{{ note }}</p>
+      } @else if (sortNote(); as note) {
+        <p class="search-note">{{ note }}</p>
       } @else if (searchTooShort()) {
         <!-- Only on the page: the polite region does not speak at every key. -->
         <p class="search-note">{{ 'admin.teacherPanel.page.searchTooShort' | t }}</p>
@@ -211,12 +214,18 @@
           [rows]="tableRows()"
           [actions]="actions()"
           actionsMode="menu"
-          actionsLabelKey="student"
+          actionsLabelKey="studentText"
           [pageSize]="pageSize"
           [searchable]="false"
           [caption]="'admin.teacherPanel.tableCaption' | t"
           (actionClick)="onTableAction($event)"
+          (sortChange)="onSortChange($event)"
         >
+          <!-- These cells hold what their column sorts by; the words shown live in `<key>Text`. -->
+          <ng-template genericTableCell="legajo" let-row>{{ row['legajoText'] }}</ng-template>
+
+          <ng-template genericTableCell="student" let-row>{{ row['studentText'] }}</ng-template>
+
           <ng-template genericTableCell="challenges" let-row>
             @if (studentRow(row); as student) {
               <div class="table-challenges-cell">
@@ -233,7 +242,7 @@
                 />
               </div>
             } @else {
-              {{ row['challenges'] }}
+              {{ row['challengesText'] }}
             }
           </ng-template>
 
@@ -243,7 +252,7 @@
                 {{ student.riskWords }}
               </generic-badge>
             } @else {
-              {{ row['status'] }}
+              {{ row['statusText'] }}
             }
           </ng-template>
 
@@ -272,7 +281,7 @@
                 }
               </div>
             } @else {
-              {{ row['gamification'] }}
+              {{ row['gamificationText'] }}
             }
           </ng-template>
         </generic-table>

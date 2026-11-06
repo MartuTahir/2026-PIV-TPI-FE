@@ -87,6 +87,7 @@ import {
 } from '../../../../core/utils/persisted-view-mode.util';
 import { debouncedText } from '../../utils/debounced-text.util';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { foldText } from '../../../../core/utils/fold-text';
 
 /** Rows per catalog page by presentation: the platform standard is 10 in list, 12 in cards. */
 const CATALOG_PAGE_SIZES: Record<ViewMode, number> = { list: 10, cards: 12 };
@@ -956,9 +957,9 @@ export class ChallengeListPageComponent {
     if (this.itemsResource.error()) return [];
     const response = this.itemsResource.value() ?? this.snapshot();
     const challenges = response?.content ?? [];
-    const search = normalizeChallengeTitle(this.appliedSearch());
+    const search = foldText(this.appliedSearch());
     return search
-      ? challenges.filter(challenge => normalizeChallengeTitle(challenge.title).includes(search))
+      ? challenges.filter(challenge => foldText(challenge.title).includes(search))
       : challenges;
   });
 
@@ -1124,14 +1125,6 @@ export interface SharingFeedback {
   tone: 'success' | 'danger';
   key: string;
   title: string;
-}
-
-/** Normalizes title text so searches ignore letter case and accents. */
-function normalizeChallengeTitle(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
 }
 
 /** A 409 names why the engine refused the publication; an unknown cause keeps the general text. */
