@@ -37409,5 +37409,358 @@
     "saveError": "Não foi possível salvar a configuração do baú. Verifique sua conexão e tente novamente.",
     "loadErrorTitle": "Erro ao carregar configuração",
     "loadErrorBody": "Não foi possível obter a configuração atual do baú."
+  },
+  "helpCenter": {
+    "title": "Central de ajuda",
+    "question": "Como podemos ajudar?",
+    "subtitle": "Guias passo a passo, organizados de acordo com o que você precisa fazer.",
+    "searchLabel": "Buscar na central de ajuda",
+    "searchPlaceholder": "Busque uma tarefa, por exemplo: convidar alunos",
+    "clearSearch": "Limpar busca",
+    "browse": "Explore os guias",
+    "personalized": "Estes guias correspondem às funções habilitadas para sua conta.",
+    "tasks": "Tarefas para começar",
+    "results": "Resultados da busca",
+    "clearFilters": "Mostrar todos os guias",
+    "resultCount": "{{ count }} guias disponíveis",
+    "back": "Voltar à central de ajuda",
+    "goal": "O que você vai conseguir:",
+    "tip": "Lembre-se",
+    "noResultsTitle": "Nenhum guia corresponde a esses filtros",
+    "noResultsBody": "Tente outras palavras ou mostre todos os guias.",
+    "noGuidesTitle": "Ainda não há guias para suas funções",
+    "noGuidesBody": "A central de ajuda adicionará conteúdo para as funções habilitadas em sua conta.",
+    "unavailableTitle": "Este guia não está disponível",
+    "unavailableBody": "O link pode ter mudado ou a função pode não estar habilitada para sua conta. Volte à central de ajuda para ver os guias disponíveis.",
+    "preview": {
+      "caption": "Visualização de exemplo com dados fictícios. Os controles desta visualização não podem ser usados.",
+      "courseName": "Programação IV · Curso de exemplo",
+      "courseDescription": "Conteúdo e atividades do curso.",
+      "studentName": "Estudante de exemplo",
+      "sendInvitation": "Enviar convite",
+      "reportTitle": "Exportar relatório",
+      "format": "Formato do arquivo",
+      "download": "Baixar"
+    },
+    "categories": {
+      "courses": {
+        "title": "Cursos e conteúdo",
+        "description": "Encontre seus cursos e explore o conteúdo."
+      },
+      "students": {
+        "title": "Alunos",
+        "description": "Compartilhe o código de convite do seu curso."
+      },
+      "users": {
+        "title": "Usuários",
+        "description": "Convide professores e funcionários para a instituição."
+      },
+      "roles": {
+        "title": "Papéis e acesso",
+        "description": "Revise o papel de uma pessoa antes de alterá-lo."
+      },
+      "reports": {
+        "title": "Relatórios",
+        "description": "Prepare um relatório e exporte seus resultados."
+      },
+      "challenges": {
+        "title": "Desafios",
+        "description": "Crie desafios e defina seu conteúdo."
+      }
+    },
+    "guides": {
+      "explore-course": {
+        "title": "Como explorar um curso",
+        "goal": "encontrar o curso e localizar o conteúdo.",
+        "tip": "Se você tiver acesso somente de leitura, algumas ações de edição não estarão disponíveis.",
+        "steps": {
+          "0": {
+            "title": "Acesse Cursos",
+            "body": "Abra Cursos no menu principal. Você encontrará os cursos aos quais tem acesso."
+          },
+          "1": {
+            "title": "Escolha o curso",
+            "body": "Busque o curso pelo nome e abra-o. Verifique seu estado para distinguir um curso ativo de um arquivado."
+          },
+          "2": {
+            "title": "Explore o conteúdo",
+            "body": "Abra as seções e atividades disponíveis no curso. As opções dependem de sua participação e de suas permissões."
+          }
+        }
+      },
+      "invite-students": {
+        "title": "Como convidar alunos para um curso",
+        "goal": "encontrar o código que os alunos podem usar para se inscrever.",
+        "tip": "O código deste guia é fictício. Use sempre o código do seu curso e compartilhe-o apenas com quem deve se inscrever.",
+        "steps": {
+          "0": {
+            "title": "Abra seu curso",
+            "body": "Em Cursos, escolha o curso para o qual deseja convidar alunos."
+          },
+          "1": {
+            "title": "Encontre o código de convite",
+            "body": "Acesse Participantes. Se seu acesso permitir, você verá o código do curso e a opção para copiá-lo."
+          },
+          "2": {
+            "title": "Compartilhe o código",
+            "body": "Envie o código aos alunos para que se inscrevam usando suas contas. Depois, você poderá revisar a lista de participantes."
+          }
+        }
+      },
+      "review-grades": {
+        "title": "Como consultar as notas",
+        "goal": "revisar o resultado de um aluno e entender seus detalhes.",
+        "tip": "Uma nota com correção pendente ainda pode mudar. Verifique o estado antes de interpretar o resultado.",
+        "steps": {
+          "0": {
+            "title": "Escolha o curso",
+            "body": "Acesse Cursos e abra o curso que deseja revisar."
+          },
+          "1": {
+            "title": "Abra Notas",
+            "body": "Acesse Notas e busque o aluno. Use os filtros disponíveis para restringir as informações."
+          },
+          "2": {
+            "title": "Consulte os detalhes",
+            "body": "Use Ver detalhes para revisar o resultado. Se houver correções pendentes, revise-as antes de considerar a nota definitiva."
+          }
+        }
+      },
+      "invite-user": {
+        "title": "Como convidar um usuário",
+        "goal": "enviar um convite para que uma pessoa complete seu acesso.",
+        "tip": "Confira o e-mail e o papel antes de enviar o convite. As opções disponíveis dependem dos seus privilégios.",
+        "steps": {
+          "0": {
+            "title": "Abra Usuários",
+            "body": "Entre no Backoffice e abra Usuários."
+          },
+          "1": {
+            "title": "Preencha o convite",
+            "body": "Abra a opção para criar um usuário. Escolha o papel e informe seu e-mail institucional."
+          },
+          "2": {
+            "title": "Envie o convite",
+            "body": "Revise os dados e confirme o envio. A pessoa deverá seguir as instruções do e-mail para completar seu acesso."
+          }
+        }
+      },
+      "change-role": {
+        "title": "Como alterar o papel de um usuário",
+        "goal": "atualizar o papel de uma pessoa usando as opções que você pode atribuir.",
+        "tip": "Alterar um papel modifica o acesso da pessoa. Nem todas as contas podem modificar os mesmos usuários ou atribuir os mesmos papéis.",
+        "steps": {
+          "0": {
+            "title": "Encontre o usuário",
+            "body": "No Backoffice, abra Usuários e busque a pessoa que deseja modificar."
+          },
+          "1": {
+            "title": "Revise o papel",
+            "body": "Abra a ação para alterar o papel e escolha uma das opções habilitadas para sua conta."
+          },
+          "2": {
+            "title": "Salve a alteração",
+            "body": "Revise a seleção e salve. Este fluxo altera o papel; as permissões da conta são administradas separadamente."
+          }
+        }
+      },
+      "export-report": {
+        "title": "Como exportar um relatório",
+        "goal": "preparar um relatório e baixar seus resultados.",
+        "tip": "Revise o escopo e os filtros antes de exportar. Compartilhe o arquivo apenas com as pessoas que devem acessar essas informações.",
+        "steps": {
+          "0": {
+            "title": "Abra o construtor de relatórios",
+            "body": "No Backoffice, entre no construtor de relatórios e prepare o relatório de que precisa."
+          },
+          "1": {
+            "title": "Escolha a exportação",
+            "body": "Abra a aba de exportação. Revise a configuração e escolha um dos formatos disponíveis."
+          },
+          "2": {
+            "title": "Baixe o arquivo",
+            "body": "Inicie a exportação e aguarde o resultado. Se a tela informar um problema, corrija os dados indicados antes de tentar novamente."
+          }
+        }
+      },
+      "create-challenge": {
+        "title": "Como criar um desafio para uma seção",
+        "goal": "criar um desafio teórico ou prático, preparar seu conteúdo e incorporá-lo ao percurso do curso.",
+        "tip": "Publique pelo roadmap. Antes de publicar, confirme que o desafio foi incorporado à seção e que o conteúdo foi salvo. Para criar ou salvar um desafio prático, é necessário ter uma turma disponível, vincular o GitHub e preencher o usuário e o e-mail de autor no perfil. Se a preparação do conteúdo falhar após a criação, use Continuar para o conteúdo para tentar novamente em vez de criar outro desafio.",
+        "steps": {
+          "0": {
+            "title": "Acesse o curso e escolha a seção",
+            "body": "Em Cursos, abra o curso e acesse Geral. Encontre a seção da atividade e selecione Adicionar à seção → Desafio → Criar novo."
+          },
+          "1": {
+            "title": "Preencha os dados gerais",
+            "body": "Informe um título que identifique o objetivo do desafio. A descrição opcional permite dar contexto. Escolha a dificuldade, que define o nível e se relaciona com a experiência recebida pelo aluno. Marque Obrigatório para contar na unidade ou Opcional para uma atividade complementar. Se o título veio da seção, confirme que ele está claro para o aluno."
+          },
+          "2": {
+            "title": "Configure as regras comuns",
+            "body": "Essas opções se aplicam aos dois tipos de desafio. Revise-as antes de continuar; algumas podem variar conforme o curso."
+          },
+          "3": {
+            "title": "Escolha o tipo de desafio",
+            "body": "Escolha Teórico ou Prático para ver as instruções correspondentes."
+          },
+          "4": {
+            "title": "Salve, incorpore e publique",
+            "body": "Salve o conteúdo e corrija as validações pendentes. Volte à atividade da seção, confira os dados e pré-requisitos e salve. Depois, publique o desafio no roadmap do curso. Se definiu uma data futura de abertura, confira-a antes de confirmar."
+          }
+        },
+        "theoretical": {
+          "title": "Teórico",
+          "summary": "Prepare um questionário com perguntas e pontuações.",
+          "body": "Salve a definição e continue para o questionário. Crie perguntas ou adicione-as do banco; escolha o tipo, escreva o enunciado, defina respostas ou opções, marque a resposta esperada, atribua pontos e salve. Conforme o editor, você pode usar múltipla escolha, verdadeiro ou falso, resposta curta ou numérica, resposta aberta, associação, ordenação ou completar lacunas. Em respostas abertas, explique o que espera de uma boa resposta e como avaliá-la. Se o curso permitir, a IA pode sugerir uma nota conforme seus critérios; a decisão de correção continua sendo docente. Revise a ordem e a pontuação total antes de voltar à seção.",
+          "steps": {
+            "0": {
+              "title": "Abra o editor do questionário",
+              "body": "Salve a definição geral e escolha continuar para o conteúdo. O editor de perguntas será aberto."
+            },
+            "1": {
+              "title": "Adicione uma pergunta",
+              "body": "Escolha Nova pergunta para criá-la do zero. Também é possível abrir o banco, buscar uma pergunta existente e adicioná-la. Confira se o enunciado e a resposta correspondem à atividade. Você pode escolher entre as seguintes opções:"
+            },
+            "2": {
+              "title": "Atribua pontos",
+              "body": "Informe a pontuação da pergunta e salve. Use valores coerentes com a dificuldade e a importância da pergunta no questionário. Para respostas abertas, defina o que uma boa resposta deve incluir e o critério de correção."
+            },
+            "3": {
+              "title": "Revise o questionário completo",
+              "body": "Adicione as perguntas necessárias e ordene-as para criar uma progressão clara. Confira as respostas esperadas e a pontuação total em relação à nota para aprovação. Salve antes de voltar à seção."
+            }
+          },
+          "options": {
+            "0": {
+              "label": "Múltipla escolha",
+              "description": "O aluno escolhe entre alternativas; marque a resposta correta."
+            },
+            "1": {
+              "label": "Verdadeiro ou falso",
+              "description": "O aluno avalia uma afirmação; indique se é verdadeira ou falsa."
+            },
+            "2": {
+              "label": "Resposta curta",
+              "description": "O aluno escreve uma resposta breve comparada com a esperada."
+            },
+            "3": {
+              "label": "Resposta numérica",
+              "description": "O aluno responde com um número; configure a tolerância quando necessário."
+            },
+            "4": {
+              "label": "Resposta aberta",
+              "description": "O aluno desenvolve uma explicação que requer critérios de correção."
+            },
+            "5": {
+              "label": "Associar",
+              "description": "O aluno relaciona elementos para formar os pares corretos."
+            },
+            "6": {
+              "label": "Ordenar",
+              "description": "O aluno organiza os elementos na sequência esperada."
+            },
+            "7": {
+              "label": "Completar lacunas",
+              "description": "O aluno completa as partes faltantes de um texto."
+            }
+          }
+        },
+        "practical": {
+          "title": "Prático",
+          "summary": "Escolha uma modalidade e prepare o enunciado, os arquivos e a avaliação.",
+          "body": "Escolha a linguagem, as tecnologias e uma modalidade disponível. Algoritmos com testes automáticos avalia a solução com testes; Correção de erros parte de código com um erro que os testes devem detectar; Refatoração parte de código funcional a ser melhorado sem alterar seu comportamento; SQL requer dados preparados para que o servidor execute e corrija a consulta. No editor, descreva o problema, o resultado esperado e as restrições; prepare arquivos ou código inicial quando necessário. Testes visíveis orientam o aluno e testes privados verificam casos ocultos. Revise a rubrica e a distribuição de pontos, se disponíveis. Em correção de erros, ao menos um teste deve detectar o erro inicial; em refatoração, o código inicial deve funcionar. Em SQL, carregue os dados necessários. Tutor ou avaliador com IA dependem da modalidade e das permissões do curso. Testar rascunho executa uma prévia sem salvar nem habilitar tentativas. Salve também os arquivos e alterações da rubrica antes de sair.",
+          "steps": {
+            "0": {
+              "title": "Escolha a linguagem e a tecnologia",
+              "body": "Selecione as opções disponíveis para o curso. Elas definem o ambiente onde o exercício é preparado e resolvido. Se a combinação necessária não aparecer, tente outra opção disponível."
+            },
+            "1": {
+              "title": "Escolha o tipo de desafio",
+              "body": "Escolha a modalidade adequada ao objetivo do exercício. As opções disponíveis dependem da linguagem e da tecnologia selecionadas:"
+            },
+            "2": {
+              "title": "Escreva o enunciado",
+              "body": "Explique o contexto, o que o aluno deve implementar, corrigir ou melhorar e o resultado esperado. Informe as restrições e acrescente exemplos de entrada e saída quando ajudarem. Não revele casos reservados para os testes privados."
+            },
+            "3": {
+              "title": "Prepare o código inicial e os arquivos",
+              "body": "Nas modalidades com espaço de trabalho, monte o modelo pelo explorador. Você pode criar arquivos e pastas ou carregar um exemplo. Salve as alterações: um rascunho local do navegador não é salvo no desafio."
+            },
+            "4": {
+              "title": "Configure os testes",
+              "body": "Os testes visíveis ajudam o aluno a acompanhar o progresso. Os testes privados avaliam casos ocultos. Confira se cobrem os comportamentos importantes e se a configuração de notas os associa à pontuação esperada."
+            },
+            "5": {
+              "title": "Revise a rubrica, a correção e a IA",
+              "body": "Se houver rubrica, informe os critérios e a distribuição dos pontos. Conforme o curso e a modalidade, os testes podem atribuir a nota final, sugeri-la para revisão ou apoiar a correção docente. O tutor de IA pode ajudar durante a tentativa e o avaliador sugerir uma nota quando habilitados."
+            },
+            "6": {
+              "title": "Teste e salve o conteúdo",
+              "body": "Use Testar rascunho para visualizar o código, os testes e a configuração. A prévia não salva alterações nem habilita tentativas. Corrija as validações e salve os arquivos e a rubrica antes de sair."
+            }
+          },
+          "options": {
+            "0": {
+              "label": "Algoritmos com testes automáticos",
+              "description": "O aluno implementa uma solução avaliada por testes."
+            },
+            "1": {
+              "label": "Correção de erros",
+              "description": "O aluno corrige um erro no código inicial. Pelo menos um teste deve detectá-lo."
+            },
+            "2": {
+              "label": "Refatoração",
+              "description": "O aluno melhora código que já funciona sem alterar seu comportamento."
+            },
+            "3": {
+              "label": "SQL",
+              "description": "O aluno escreve consultas sobre os dados preparados para o exercício."
+            }
+          }
+        },
+        "sharedRules": {
+          "steps": {
+            "0": {
+              "title": "Nota para aprovação",
+              "body": "Pontuação mínima necessária para passar no desafio."
+            },
+            "1": {
+              "title": "Tentativas e novas tentativas",
+              "body": "Quantidade de entregas permitidas. Zero novas tentativas equivale a uma oportunidade."
+            },
+            "2": {
+              "title": "Tempo por tentativa",
+              "body": "Duração máxima a partir do início pelo aluno. Pode ficar sem limite."
+            },
+            "3": {
+              "title": "Ao terminar o tempo",
+              "body": "Escolha se o trabalho é entregue, se a tentativa fecha sem entrega ou se é possível continuar com atraso."
+            },
+            "4": {
+              "title": "Abertura e encerramento",
+              "body": "Definem quando a atividade pode começar e até quando deve ser concluída."
+            },
+            "5": {
+              "title": "Recompensas",
+              "body": "Moedas e experiência (XP) recebidas ao concluir o desafio."
+            },
+            "6": {
+              "title": "Itens",
+              "body": "Escolha se os itens disponíveis podem ser usados durante a tentativa."
+            },
+            "7": {
+              "title": "Inteligência artificial",
+              "body": "Confira quais funções de IA o curso permite para esta modalidade."
+            }
+          }
+        },
+        "typeSelector": {
+          "label": "Escolha o tipo de desafio",
+          "previous": "Desafio anterior",
+          "next": "Próximo desafio"
+        }
+      }
+    }
   }
 }
