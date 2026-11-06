@@ -319,4 +319,31 @@ describe('readGradingSuites', () => {
       cards: [],
     });
   });
+
+  it('reads the suites of a file whose suite_to_component map the server wrote', () => {
+    const text = `${HEADER}suites:
+  - id: web-tests
+    points: 30
+    scoring: proportional
+    select:
+      classes:
+        - src/sum.spec.ts
+      methods:
+        - sums two numbers
+suite_to_component:
+  web-tests: web
+`;
+    const read = readGradingSuites(text);
+
+    expect(read.unsupported).toBe(false);
+    expect(read.cards).toEqual([
+      draft({
+        typeId: 'methods',
+        id: 'web-tests',
+        points: 30,
+        className: 'src/sum.spec.ts',
+        methods: ['sums two numbers'],
+      }),
+    ]);
+  });
 });

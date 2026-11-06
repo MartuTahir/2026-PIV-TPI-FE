@@ -41,6 +41,18 @@ describe('ChestStepDataComponent', () => {
     expect(helpBtn).not.toBeNull();
   });
 
+  it('explains the purchase limit with a help beside its switch (#14228)', () => {
+    fixture.componentRef.setInput('form', emptyChestEditorForm());
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const helps = Array.from(host.querySelectorAll<HTMLButtonElement>('app-help-hint button')).map(
+      button => button.getAttribute('aria-label'),
+    );
+    expect(helps).toEqual(['Ayuda: Mostrar probabilidades', 'Ayuda: Límite por alumno']);
+    expect(host.querySelector('.limit-header .switch-row app-help-hint')).not.toBeNull();
+  });
+
   it('renders frozen notice when isFrozen is true', () => {
     fixture.componentRef.setInput('form', emptyChestEditorForm());
     fixture.componentRef.setInput('isFrozen', true);

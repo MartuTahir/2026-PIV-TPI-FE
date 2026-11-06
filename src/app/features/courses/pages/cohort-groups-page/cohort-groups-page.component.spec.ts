@@ -152,6 +152,76 @@ describe('CohortGroupsPageComponent', () => {
     );
   });
 
+  it('drops the applied search too when another group is selected', () => {
+    vi.useFakeTimers();
+    try {
+      component.setSearch('ada');
+      vi.advanceTimersByTime(300);
+      expect(component.appliedSearch()).toBe('ada');
+
+      component.selectGroup('group-2');
+
+      expect(component.search()).toBe('');
+      expect(component.appliedSearch()).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not apply a pending search to the group selected after typing', () => {
+    vi.useFakeTimers();
+    try {
+      component.setSearch('ada');
+      component.selectGroup('group-2');
+
+      vi.advanceTimersByTime(500);
+
+      expect(component.appliedSearch()).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('writes nothing when the move of students from another commission is cancelled', () => {
+    serviceMock.listStudents.mockReturnValue({
+      value: () => ({
+        content: [
+          {
+            id: 'p-new',
+            fullName: 'Ada Nueva',
+            email: 'ada@x.com',
+            status: 'VALIDATED',
+            groups: [],
+          },
+          {
+            id: 'p-moved',
+            fullName: 'Grace Movida',
+            email: 'grace@x.com',
+            status: 'VALIDATED',
+            groups: [beta],
+          },
+        ],
+        totalElements: 2,
+        totalPages: 1,
+      }),
+      hasValue: () => true,
+      isLoading: () => false,
+      error: () => null,
+      reload: vi.fn(),
+    });
+    fixture = TestBed.createComponent(CohortGroupsPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    component.addParticipants(['p-new', 'p-moved']);
+    expect(component.moveConfirmOpen()).toBe(true);
+    expect(serviceMock.addStudentToGroup).not.toHaveBeenCalled();
+
+    component.cancelPendingMove();
+
+    expect(serviceMock.addStudentToGroup).not.toHaveBeenCalled();
+  });
+
   it('keeps the selected group when the groups reload and it still exists', () => {
     component.selectGroup('group-2');
     fixture.detectChanges();
@@ -449,18 +519,13 @@ describe('CohortGroupsPageComponent', () => {
       expect(toast.success).toHaveBeenCalledWith('Se actualizaron 2 estudiantes de Grupo Alfa.');
     });
 
-    it('still adds the students without a group when the move is cancelled', () => {
+    it('writes nothing when the move is cancelled, not even the students without a group', () => {
       component.addParticipants(['enrollment-ada', 'enrollment-grace']);
 
       component.cancelPendingMove();
 
       expect(serviceMock.moveStudentToGroup).not.toHaveBeenCalled();
-      expect(serviceMock.addStudentToGroup).toHaveBeenCalledTimes(1);
-      expect(serviceMock.addStudentToGroup).toHaveBeenCalledWith(
-        'cohort-1',
-        'enrollment-grace',
-        'group-1',
-      );
+      expect(serviceMock.addStudentToGroup).not.toHaveBeenCalled();
     });
 
     it('does nothing when the only student asked for is cancelled', () => {

@@ -31,10 +31,16 @@ type Obj = Record<string, unknown>;
 /** Containers (objects and arrays) may nest twice the object depth limit; more is refused. */
 const MAX_CONTAINER_DEPTH = COURSE_IMPORT_LIMITS.maxDepth * 2;
 
-/** A Markdown code block, the way an AI assistant wraps JSON; the first one in the text wins. */
-const FENCE_BLOCK = /```(?:json)?[ \t]*\r?\n?([\s\S]*?)```/i;
+/**
+ * A Markdown code block, the way an AI assistant wraps JSON. Both fences must open a line: a fence
+ * inside a JSON string never does (JSON strings hold no raw line breaks), so a statement with a
+ * Markdown code sample does not end the block early. Group 1 is the opening fence, group 2 the body.
+ */
+const FENCE_BLOCK = /((?:^|\n)[ \t]*```(?:json)?[ \t]*\r?\n)([\s\S]*?)\r?\n[ \t]*```/i;
 const FENCE_OPEN = /^```(?:json)?\s*/i;
 const FENCE_CLOSE = /\s*```$/;
+/** Same block pattern, global, to count the blocks of a text. */
+const FENCE_BLOCK_ALL = new RegExp(FENCE_BLOCK.source, 'gi');
 
 /** The JSON inside the pasted text, and where it starts in that text (for line and column). */
 interface CourseImportSource {
@@ -49,10 +55,12 @@ interface CourseImportSource {
 function sourceOf(text: string): CourseImportSource {
   const leading = text.length - text.trimStart().length;
   const trimmed = text.trim();
+  // Plain JSON is taken as is, whatever Markdown its strings hold.
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) return { text: trimmed, offset: leading };
   const block = FENCE_BLOCK.exec(trimmed);
   if (block) {
-    const body = block[1] ?? '';
-    const bodyStart = block.index + block[0].length - 3 - body.length;
+    const body = block[2] ?? '';
+    const bodyStart = block.index + (block[1] ?? '').length;
     const lead = body.length - body.trimStart().length;
     return { text: body.trim(), offset: leading + bodyStart + lead };
   }
@@ -66,6 +74,11 @@ function sourceOf(text: string): CourseImportSource {
 /** Removes a Markdown code fence an AI assistant may have wrapped the JSON in. */
 export function stripCourseImportFence(text: string): string {
   return sourceOf(text).text;
+}
+
+/** Number of fenced blocks in the text; a fence inside a JSON string is not one (see FENCE_BLOCK). */
+function countFencedBlocks(text: string): number {
+  return [...text.matchAll(FENCE_BLOCK_ALL)].length;
 }
 
 /** 1-based line and column of a character index of the text. */
@@ -103,6 +116,9 @@ export function parseCourseImport(text: string): CourseImportParseResult {
   if (new TextEncoder().encode(text).length > COURSE_IMPORT_LIMITS.maxBytes) {
     return failure([{ path: '', code: 'DOCUMENT_TOO_LARGE' }]);
   }
+  // Each block is one course: two of them would silently drop the second, so nothing is applied.
+  const blocks = countFencedBlocks(text);
+  if (blocks > 1) return failure([issue('', 'MULTIPLE_DOCUMENTS', { count: blocks })]);
   const { text: source, offset } = sourceOf(text);
 
   // JSON.parse keeps the last of two equal keys without a word, so the source is scanned first.
@@ -118,6 +134,7 @@ export function parseCourseImport(text: string): CourseImportParseResult {
     const message = error instanceof Error ? error.message : '';
     return failure([invalidJson(text, message, offset)]);
   }
+  if (Array.isArray(raw)) return failure([arrayRootIssue(raw)]);
   if (!isPlainObject(raw)) return failure([{ path: '', code: 'INVALID_TYPE' }]);
 
   const walk = walkDocument(raw);
@@ -155,6 +172,20 @@ function issue(
 
 function failure(errors: readonly CourseImportIssue[]): CourseImportParseResult {
   return { ok: false, document: null, errors, warnings: [] };
+}
+
+/**
+ * Issue for a root that is an array. Two or more course documents in the array are a multiple
+ * documents problem, counted; anything else is the generic type error of a root that is not an object.
+ */
+function arrayRootIssue(items: readonly unknown[]): CourseImportIssue {
+  const documents = items.filter(
+    item =>
+      isPlainObject(item) && Object.keys(item).some(key => courseImportKeyOf(key) === 'format'),
+  ).length;
+  return documents >= 2
+    ? issue('', 'MULTIPLE_DOCUMENTS', { count: documents })
+    : { path: '', code: 'INVALID_TYPE' };
 }
 
 interface DuplicateKey {

@@ -55,8 +55,8 @@ export const DESERT_SCENE: SceneArt = {
   props: {
     // One art pixel is 2 background pixels of the 250 px desert, as the desert's own grain: 100 / 250 × 2.
     pixel: 0.8,
-    chestClosed: `${ART}/pyramids/props/chest-closed.png`,
-    chestOpen: `${ART}/pyramids/props/chest-open.png`,
+    chestClosed: `${ART}/pyramids/props/obelisk-pending.png`,
+    chestOpen: `${ART}/pyramids/props/obelisk-answered.png`,
     plank: `${ART}/pyramids/props/plank.png`,
     bottle: `${ART}/pyramids/props/bottle.png`,
     anchor: `${ART}/pyramids/props/anchor.png`,
@@ -68,12 +68,12 @@ export const DESERT_SCENE: SceneArt = {
     pattern: [0, 1, 2, 1, 0],
     // A level is one 32 px tile: 32 × 100 / 250 × 2.
     levelStep: 25.6,
-    platformTop: `${ART}/pyramids/props/platform-top.png`,
-    platformFill: `${ART}/pyramids/props/platform-fill.png`,
-    platformTopLeft: `${ART}/pyramids/props/platform-top-left.png`,
-    platformTopRight: `${ART}/pyramids/props/platform-top-right.png`,
-    platformLeft: `${ART}/pyramids/props/platform-left.png`,
-    platformRight: `${ART}/pyramids/props/platform-right.png`,
+    platformTop: `${ART}/pyramids/props/sand-platform-top.png`,
+    platformFill: `${ART}/pyramids/props/sand-platform-fill.png`,
+    platformTopLeft: `${ART}/pyramids/props/sand-platform-top.png`,
+    platformTopRight: `${ART}/pyramids/props/sand-platform-top.png`,
+    platformLeft: `${ART}/pyramids/props/sand-platform-fill.png`,
+    platformRight: `${ART}/pyramids/props/sand-platform-fill.png`,
     ladder: `${ART}/pyramids/props/ladder.png`,
     ladderWidth: 14,
     // The quicksand: the sand of the desert in a pit, swirling, over a dark sand going down.

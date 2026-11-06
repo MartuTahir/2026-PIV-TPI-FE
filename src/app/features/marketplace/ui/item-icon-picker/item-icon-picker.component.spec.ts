@@ -116,6 +116,13 @@ describe('ItemIconPickerComponent', () => {
     expect(labels(1, b => b.tabIndex === 0)).toEqual(['Azul']);
   });
 
+  it('puts the keyboard on the picked shape when it opens, so the arrows work at once (#14228)', async () => {
+    await openPanel();
+    await settle();
+
+    expect(document.activeElement).toBe(options(0)[1]);
+  });
+
   it('draws one kind per shape and lines up six columns when the kit has a kind for each', async () => {
     fixture.componentRef.setInput('kind', 'chest');
     fixture.componentRef.setInput('shapeKinds', CHEST_ICON_KINDS);

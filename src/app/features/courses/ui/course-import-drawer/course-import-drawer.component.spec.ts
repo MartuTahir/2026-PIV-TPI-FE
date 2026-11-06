@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { I18nPort } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseImportAssetsService } from '../../data-access/course-import/course-import-assets.service';
 import { CourseImportDrawerComponent } from './course-import-drawer.component';
@@ -130,6 +131,45 @@ describe('CourseImportDrawerComponent', () => {
     component.review();
 
     expect(component.result()?.ok).toBe(true);
+  });
+
+  it('keeps the picked file name while the review is of the file text', async () => {
+    setup();
+    const file = new File([JSON.stringify(VALID_DOCUMENT)], 'curso.json', {
+      type: 'application/json',
+    });
+
+    await component.onFilesSelected([file]);
+    component.review();
+
+    expect(component.fileName()).toBe('curso.json');
+  });
+
+  it('shows the pasted-text label when the text was edited after picking the file', async () => {
+    setup();
+    const pastedText = TestBed.inject(I18nPort).t('courses.import.ui.load.pastedText');
+    const file = new File([JSON.stringify(VALID_DOCUMENT)], 'curso.json', {
+      type: 'application/json',
+    });
+
+    await component.onFilesSelected([file]);
+    component.onJsonChange(JSON.stringify({ ...VALID_DOCUMENT, format: 'otro' }));
+    component.review();
+
+    expect(component.fileName()).toBe(pastedText);
+    expect(component.result()?.ok).toBe(false);
+  });
+
+  it('clears the file name when the textarea is cleared', async () => {
+    setup();
+    const file = new File([JSON.stringify(VALID_DOCUMENT)], 'curso.json', {
+      type: 'application/json',
+    });
+
+    await component.onFilesSelected([file]);
+    component.onJsonChange('');
+
+    expect(component.fileName()).toBe('');
   });
 
   it('copies the prompt with the clipboard', async () => {

@@ -112,14 +112,14 @@ describe('toCatalogOfferView', () => {
     ).toBe('7 de 10 disponibles');
   });
 
-  it('lists stock and sold units without an item expiry fact', () => {
+  it('exposes stock and sold units without an item expiry', () => {
     const view = toCatalogOfferView(
       i18n,
       offer({ totalStock: 5, availableStock: 5, unitsSold: 0 }),
       'ACTIVE',
     );
     expect(view.sold).toBe('0 vendidas');
-    expect(view.facts).toEqual([{ text: '5 de 5 disponibles', urgent: false }, '0 vendidas']);
+    expect(view.stock).toEqual({ text: '5 de 5 disponibles', urgent: false });
     expect(view.publicationExpiry).toBeNull();
   });
 
