@@ -225,7 +225,21 @@
   border-radius: var(--radius-card);
   padding: var(--space-4) var(--space-5);
   box-sizing: border-box;
-  transition: border-color 0.15s ease-in-out;
+  transition:
+    border-color 0.15s ease-in-out,
+    background-color 0.6s ease-out;
+}
+
+/* The answer a link points at (from the moderation tray), highlighted for a moment */
+.answer-card.is-revealed {
+  background: var(--accent-primary-fill);
+  border-color: var(--border-highlight);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answer-card {
+    transition: none;
+  }
 }
 
 .answer-layout {

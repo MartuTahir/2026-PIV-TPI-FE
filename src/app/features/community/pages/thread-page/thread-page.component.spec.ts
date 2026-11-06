@@ -44,7 +44,11 @@ import { ChallengeResolutionLinkComponent } from '../../ui/challenge-resolution-
 import { CommentThreadComponent } from '../../ui/comment-thread/comment-thread.component';
 import { CommunityMarkdownComponent } from '../../ui/community-markdown/community-markdown.component';
 import { ReportButtonComponent } from '../../ui/report-button/report-button.component';
-import { ThreadPageComponent } from './thread-page.component';
+import {
+  REVEALED_CLASS,
+  REVEALED_HIGHLIGHT_MS,
+  ThreadPageComponent,
+} from './thread-page.component';
 
 describe('ThreadPageComponent', () => {
   let component: ThreadPageComponent;
@@ -740,6 +744,59 @@ describe('ThreadPageComponent', () => {
         await settle();
 
         expect(scrollIntoView).not.toHaveBeenCalled();
+        expect(
+          (fixture.nativeElement as HTMLElement).querySelector(`.${REVEALED_CLASS}`),
+        ).toBeNull();
+      });
+
+      describe('highlight of the revealed content', () => {
+        beforeEach(() => {
+          // Real time still flows, so the renders settle; the highlight timer can be jumped.
+          vi.useFakeTimers({ shouldAdvanceTime: true });
+        });
+
+        afterEach(() => {
+          vi.useRealTimers();
+        });
+
+        it('highlights the answer for a moment', async () => {
+          fragment$.next('answer-answer-1');
+
+          const host = await render();
+          await settle();
+          const answer = host.querySelector('#answer-answer-1');
+
+          expect(answer?.classList).toContain(REVEALED_CLASS);
+          vi.advanceTimersByTime(REVEALED_HIGHLIGHT_MS);
+          expect(answer?.classList).not.toContain(REVEALED_CLASS);
+        });
+
+        it('highlights the comment for a moment', async () => {
+          fragment$.next('comment-comment-1');
+
+          const host = await render({
+            ...mockPost,
+            answers: [{ ...mockPost.answers[0], comments: [comment] }],
+          });
+          await settle();
+          const target = host.querySelector('#comment-comment-1');
+
+          expect(target?.classList).toContain(REVEALED_CLASS);
+          expect(host.querySelector('#answer-answer-1')?.classList).not.toContain(REVEALED_CLASS);
+          vi.advanceTimersByTime(REVEALED_HIGHLIGHT_MS);
+          expect(target?.classList).not.toContain(REVEALED_CLASS);
+        });
+
+        it('drops the highlight when the thread is left', async () => {
+          fragment$.next('answer-answer-1');
+
+          const host = await render();
+          await settle();
+          const answer = host.querySelector('#answer-answer-1');
+          fixture.destroy();
+
+          expect(answer?.classList).not.toContain(REVEALED_CLASS);
+        });
       });
     });
 

@@ -122,6 +122,12 @@ const STATUS_AFTER_ACTION: Partial<Record<PostModerationPanelAction, PostStatus>
   LOCK: 'LOCKED',
 };
 
+/** Class that highlights the answer or comment a link of the thread points at. */
+export const REVEALED_CLASS = 'is-revealed';
+
+/** How long that highlight lasts before it fades out, in milliseconds. */
+export const REVEALED_HIGHLIGHT_MS = 1000;
+
 /**
  * Container page displaying a complete community question thread,
  * its answers with accepted solution marking, and an answer submission form.
@@ -1126,6 +1132,7 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
       this.moderation.reset();
       this.reactions.reset();
       this.attachments.reset();
+      this.clearHighlight();
     });
     // Warns before the tab is closed or reloaded with unsaved work. In-app navigation is covered
     // by the leave guard; the browser shows its own text for this event.
@@ -1155,10 +1162,14 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
    */
   private readonly pendingReveal = signal<string | null>(null);
 
+  /** Element marked with {@link REVEALED_CLASS} and the timer that takes the mark away. */
+  private revealed: { element: HTMLElement; timer: ReturnType<typeof setTimeout> } | null = null;
+
   /**
-   * Scrolls to the element with that id and gives it the focus, so a screen reader reads it. It
-   * may sit in a page of answers that is not loaded yet: then the next page is read and the
-   * search starts again when it arrives. If it is nowhere, the thread stays at the top.
+   * Scrolls to the element with that id, gives it the focus, so a screen reader reads it, and
+   * highlights it for a moment, so the eye finds it among the rest of the thread. It may sit in a
+   * page of answers that is not loaded yet: then the next page is read and the search starts again
+   * when it arrives. If it is nowhere, the thread stays at the top.
    */
   private revealFragment(id: string): void {
     afterNextRender(
@@ -1167,6 +1178,7 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
         if (element) {
           element.scrollIntoView?.({ block: 'center' });
           element.focus({ preventScroll: true });
+          this.highlight(element);
           this.pendingReveal.set(null);
         } else if (this.hasMoreAnswers()) {
           if (!this.isLoadingMore()) this.onLoadMoreAnswers();
@@ -1176,6 +1188,25 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
       },
       { injector: this.injector },
     );
+  }
+
+  /**
+   * Marks the revealed answer or comment with {@link REVEALED_CLASS} for
+   * {@link REVEALED_HIGHLIGHT_MS}; the styles of the thread and of the comments fade it out when
+   * the mark goes away. A new reveal moves the mark, and leaving the thread drops it.
+   */
+  private highlight(element: HTMLElement): void {
+    this.clearHighlight();
+    element.classList.add(REVEALED_CLASS);
+    const timer = setTimeout(() => this.clearHighlight(), REVEALED_HIGHLIGHT_MS);
+    this.revealed = { element, timer };
+  }
+
+  private clearHighlight(): void {
+    if (!this.revealed) return;
+    clearTimeout(this.revealed.timer);
+    this.revealed.element.classList.remove(REVEALED_CLASS);
+    this.revealed = null;
   }
 
   /** Whether the user can post answers to this thread. */

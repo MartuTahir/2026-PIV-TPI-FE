@@ -24,6 +24,23 @@
   gap: var(--space-1);
   padding-block: var(--space-1);
   min-width: 0;
+  border-radius: var(--radius-control);
+  transition:
+    background-color 0.6s ease-out,
+    box-shadow 0.6s ease-out;
+}
+
+/* The comment a link points at (from the moderation tray), highlighted for a moment. The shadow
+   widens the tint past the text without moving it. */
+.comment.is-revealed {
+  background: var(--accent-primary-fill);
+  box-shadow: 0 0 0 var(--space-1) var(--accent-primary-fill);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comment {
+    transition: none;
+  }
 }
 
 .comment-head {
