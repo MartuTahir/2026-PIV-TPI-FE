@@ -92,6 +92,11 @@ describe('CohortAttemptsPageComponent', () => {
       rule: current.rule,
       approvalThreshold: current.approvalThreshold,
       calculatedAt: current.calculatedAt,
+      challengesTotal: current.challenges.length,
+      challengesPassed: 0,
+      mandatoryTotal: 0,
+      mandatoryPassed: 0,
+      pendingCorrection: 0,
       xp,
       coins,
     };
@@ -453,6 +458,11 @@ describe('CohortAttemptsPageComponent', () => {
         rule: 'AVERAGE_ALL',
         approvalThreshold: 60,
         calculatedAt: null,
+        challengesTotal: 12,
+        challengesPassed: 7,
+        mandatoryTotal: 8,
+        mandatoryPassed: 5,
+        pendingCorrection: 1,
         xp: 1500,
         coins: 450,
       };

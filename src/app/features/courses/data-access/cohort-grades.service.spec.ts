@@ -103,6 +103,11 @@ describe('CohortGradesService', () => {
       rule: 'BEST',
       approval_threshold: 60,
       calculated_at: null,
+      challenges_total: 12,
+      challenges_passed: 7,
+      mandatory_total: 8,
+      mandatory_passed: 5,
+      pending_correction: 1,
       xp: 1200,
       coins: 340,
     },
@@ -130,6 +135,13 @@ describe('CohortGradesService', () => {
       request.flush(historyPage);
       await TestBed.inject(ApplicationRef).whenStable();
       expect(resource.value()?.summary.finalScore).toBe(75);
+      expect(resource.value()?.summary).toMatchObject({
+        challengesTotal: 12,
+        challengesPassed: 7,
+        mandatoryTotal: 8,
+        mandatoryPassed: 5,
+        pendingCorrection: 1,
+      });
       expect(resource.value()?.pagination.totalPages).toBe(0);
       resource.destroy();
     });

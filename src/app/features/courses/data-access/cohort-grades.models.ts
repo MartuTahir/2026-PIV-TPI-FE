@@ -155,6 +155,11 @@ export interface AttemptHistoryQuery {
  * fields of `CourseGradeBreakdown` plus the earned XP and coins.
  */
 export interface AttemptHistorySummary extends Omit<CourseGradeBreakdown, 'challenges'> {
+  challengesTotal: number;
+  challengesPassed: number;
+  mandatoryTotal: number;
+  mandatoryPassed: number;
+  pendingCorrection: number;
   xp: number;
   coins: number;
 }
