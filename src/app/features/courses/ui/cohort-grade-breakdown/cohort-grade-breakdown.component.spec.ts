@@ -188,6 +188,32 @@ describe('CohortGradeBreakdownComponent', () => {
     fixture.detectChanges();
   };
 
+  it('shows the first passed student attempt even when a newer attempt counts', () => {
+    const history = structuredClone(breakdown);
+    history.challenges[1].countedAttemptId = 'a2';
+    history.challenges[1].attempts = history.challenges[1].attempts.slice(0, 2);
+    history.challenges[1].attempts[0].verdict = 'PASSED';
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('breakdown', history);
+    fixture.detectChanges();
+
+    const titles = attemptRows().map(row => text(row.querySelector('.attempt-title')));
+    expect(titles[0]).toContain('Intento 1');
+  });
+
+  it('shows the newest attempt when none has passed', () => {
+    const history = structuredClone(breakdown);
+    history.challenges[1].attempts = history.challenges[1].attempts.slice(0, 2);
+    history.challenges[1].attempts[1].verdict = 'FAILED';
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('breakdown', history);
+    fixture.detectChanges();
+
+    expect(text(attemptRows()[0].querySelector('.attempt-title'))).toContain('Intento 2');
+  });
+
   it('shows the outcome, the policy and one card per challenge in gradebook order', () => {
     setReady();
 
@@ -278,7 +304,7 @@ describe('CohortGradeBreakdownComponent', () => {
 
     expect(isDisclosureOpen(loops?.querySelector('generic-disclosure'))).toBe(false);
     expect(text(loops?.querySelector('generic-disclosure') ?? null)).toContain(
-      'Intentos anteriores (2)',
+      'Otros intentos (2)',
     );
 
     const history = Array.from(
@@ -299,7 +325,9 @@ describe('CohortGradeBreakdownComponent', () => {
       Resultado: 'Desaprobado',
       Duración: '20 min',
     });
-    expect(text(loops?.querySelector('.challenge-attempts'))).toBe('2 de 2 intentos');
+    expect(text(loops?.querySelector('.challenge-attempts'))).toBe(
+      '2 de 2 intentos · 1 intento extra',
+    );
     expect(text(loops?.querySelector('.challenge-flags'))).toContain('+100 XP');
     expect(text(loops?.querySelector('.challenge-flags'))).toContain('+50 monedas');
     expect(text(history[0].querySelector('.attempt-facts'))).not.toContain('·');

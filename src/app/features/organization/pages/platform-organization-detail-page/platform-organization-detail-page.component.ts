@@ -27,7 +27,6 @@ import {
 
 import { LocalDateTimePipe } from '../../../../core/format/local-date.pipes';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../core/layout/page/page.component';
@@ -76,7 +75,6 @@ const DOMAINS_MAX_COUNT = 100;
     GenericConfirmModal,
     GenericSkeleton,
     GenericSwitch,
-    HelpHintBesideTitleDirective,
     HelpHintComponent,
     LocalDateTimePipe,
     OrganizationBrandPreviewComponent,

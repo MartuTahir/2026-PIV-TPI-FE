@@ -448,38 +448,26 @@
   </generic-drawer>
 }
 
-<!-- Notifying every user is asked in a modal over the drawer, like the other confirmations. -->
+<!-- Notifying every user is asked in a modal over the drawer, like the other confirmations. It
+     reaches every user and cannot be taken back, so it is destructive: the focus starts on «Volver».
+     Each of these confirmations waits for the server: confirming keeps it open, and it cannot be
+     cancelled, until the request answers. -->
 @if (scheduleConfirmPending()) {
-  <generic-modal
+  <generic-confirm-modal
+    destructive
     [open]="true"
-    size="sm"
+    [closeOnConfirm]="false"
+    [confirmDisabled]="scheduling()"
+    [cancelDisabled]="scheduling()"
     [title]="'admin.legalTerms.scheduleConfirmTitle' | t"
-    [dismissable]="!scheduling()"
-    (closed)="cancelScheduleConfirm()"
-  >
-    <p>{{ 'admin.legalTerms.scheduleConfirmText' | t }}</p>
-    <div footer class="actions">
-      <generic-button
-        variant="ghost"
-        size="sm"
-        [disabled]="scheduling()"
-        (click)="cancelScheduleConfirm()"
-      >
-        {{ 'admin.legalTerms.back' | t }}
-      </generic-button>
-      <generic-button
-        variant="primary"
-        size="sm"
-        [disabled]="scheduling()"
-        (click)="confirmScheduleNotify()"
-      >
-        {{
-          (scheduling() ? 'admin.legalTerms.scheduling' : 'admin.legalTerms.scheduleConfirmAction')
-            | t
-        }}
-      </generic-button>
-    </div>
-  </generic-modal>
+    [message]="'admin.legalTerms.scheduleConfirmText' | t"
+    [confirmLabel]="
+      (scheduling() ? 'admin.legalTerms.scheduling' : 'admin.legalTerms.scheduleConfirmAction') | t
+    "
+    [cancelLabel]="'admin.legalTerms.back' | t"
+    (confirmed)="confirmScheduleNotify()"
+    (cancelled)="cancelScheduleConfirm()"
+  />
 }
 
 <!-- The change summary of the draft being scheduled: a small modal over the drawer, easy to leave. -->
@@ -503,72 +491,49 @@
   }
 }
 
-@if (deleteCandidate(); as candidate) {
-  <generic-modal
+@if (deleteCandidate()) {
+  <generic-confirm-modal
+    destructive
     [open]="true"
+    [closeOnConfirm]="false"
+    [confirmDisabled]="deleting()"
+    [cancelDisabled]="deleting()"
     [title]="'admin.legalTerms.deleteConfirmTitle' | t"
-    size="sm"
-    [dismissable]="!deleting()"
-    (closed)="cancelDelete()"
+    [message]="'admin.legalTerms.deleteConfirmText' | t"
+    [confirmLabel]="(deleting() ? 'admin.legalTerms.deleting' : 'admin.legalTerms.delete') | t"
+    [cancelLabel]="'admin.legalTerms.cancel' | t"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
   >
-    <p>{{ 'admin.legalTerms.deleteConfirmText' | t }}</p>
     @if (deleteError()) {
       <generic-callout tone="danger">{{ deleteError() }}</generic-callout>
     }
-    <div footer class="actions">
-      <generic-button
-        variant="ghost"
-        size="sm"
-        cdkFocusInitial
-        [disabled]="deleting()"
-        (click)="cancelDelete()"
-      >
-        {{ 'admin.legalTerms.cancel' | t }}
-      </generic-button>
-      <generic-button variant="danger" size="sm" [disabled]="deleting()" (click)="confirmDelete()">
-        {{ (deleting() ? 'admin.legalTerms.deleting' : 'admin.legalTerms.delete') | t }}
-      </generic-button>
-    </div>
-  </generic-modal>
+  </generic-confirm-modal>
 }
 
-@if (cancelScheduleCandidate(); as candidate) {
-  <generic-modal
+@if (cancelScheduleCandidate()) {
+  <generic-confirm-modal
+    destructive
     [open]="true"
+    [closeOnConfirm]="false"
+    [confirmDisabled]="cancellingSchedule()"
+    [cancelDisabled]="cancellingSchedule()"
     [title]="'admin.legalTerms.cancelScheduleConfirmTitle' | t"
-    size="sm"
-    [dismissable]="!cancellingSchedule()"
-    (closed)="cancelCancelSchedule()"
+    [message]="'admin.legalTerms.cancelScheduleConfirmText' | t"
+    [confirmLabel]="
+      (cancellingSchedule()
+        ? 'admin.legalTerms.cancellingSchedule'
+        : 'admin.legalTerms.cancelSchedule'
+      ) | t
+    "
+    [cancelLabel]="'admin.legalTerms.cancel' | t"
+    (confirmed)="confirmCancelSchedule()"
+    (cancelled)="cancelCancelSchedule()"
   >
-    <p>{{ 'admin.legalTerms.cancelScheduleConfirmText' | t }}</p>
     @if (cancelScheduleError()) {
       <generic-callout tone="danger">{{ cancelScheduleError() }}</generic-callout>
     }
-    <div footer class="actions">
-      <generic-button
-        variant="ghost"
-        size="sm"
-        cdkFocusInitial
-        [disabled]="cancellingSchedule()"
-        (click)="cancelCancelSchedule()"
-      >
-        {{ 'admin.legalTerms.cancel' | t }}
-      </generic-button>
-      <generic-button
-        variant="danger"
-        size="sm"
-        [disabled]="cancellingSchedule()"
-        (click)="confirmCancelSchedule()"
-      >
-        {{
-          (cancellingSchedule()
-            ? 'admin.legalTerms.cancellingSchedule'
-            : 'admin.legalTerms.cancelSchedule'
-          ) | t
-        }}
-      </generic-button>
-    </div>
-  </generic-modal>
+  </generic-confirm-modal>
 }
 
 @if (readingVersion(); as version) {

@@ -170,6 +170,12 @@
         <dd>{{ current.eventType }}</dd>
         <dt>{{ 'admin.backoffice.ingestion.monitor.history.colScope' | t }}</dt>
         <dd>{{ current.scope }}</dd>
+        @if (current.challengeId !== '') {
+          <dt>{{ 'admin.backoffice.ingestion.monitor.history.fieldChallenge' | t }}</dt>
+          <dd>
+            <code>{{ current.challengeId }}</code>
+          </dd>
+        }
         <dt>{{ 'admin.backoffice.ingestion.monitor.history.fieldOccurredAt' | t }}</dt>
         <dd>{{ current.occurredAt }}</dd>
         <dt>{{ 'admin.backoffice.ingestion.monitor.history.fieldReceivedAt' | t }}</dt>

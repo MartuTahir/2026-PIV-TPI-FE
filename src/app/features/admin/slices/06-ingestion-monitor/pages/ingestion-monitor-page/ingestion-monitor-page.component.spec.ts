@@ -361,4 +361,57 @@ describe('IngestionMonitorPageComponent', () => {
     // THEN
     expect(fakes.overview.reloadCalls).toBe(1);
   });
+
+  it('dateRangeFilters_resolveCustomWindowForOverviewAndClearOnPresetChange', async () => {
+    // GIVEN
+    await createFixture({ period: '24h' });
+
+    // WHEN
+    fixture.componentInstance.dateFrom.set('2026-10-15');
+    fixture.componentInstance.dateTo.set('2026-10-16');
+    fixture.detectChanges();
+
+    // THEN
+    expect(fakes.overviewFrom[0]()).toBe('2026-10-15T03:00:00.000Z');
+    expect(fakes.overviewTo[0]()).toBe('2026-10-17T03:00:00.000Z');
+    expect(text()).toContain('Mostrando el rango de fechas elegido en lugar del período general.');
+
+    // WHEN selecting a preset again
+    (fixture.componentInstance as unknown as { setPeriod: (val: string) => void }).setPeriod('7d');
+    fixture.detectChanges();
+
+    // THEN custom dates are cleared
+    expect(fixture.componentInstance.dateFrom()).toBe('');
+    expect(fixture.componentInstance.dateTo()).toBe('');
+    expect(fakes.overviewTo[0]()).toBeUndefined();
+  });
+
+  it('summaryCards_renderSemanticTonesWithoutHintDescriptions', async () => {
+    // GIVEN
+    await createFixture();
+
+    // WHEN
+    fakes.overview.set({
+      value: overview([
+        sourceOverview({
+          sourceTeam: 'T03',
+          status: 'FAILING',
+          eventsProcessed: 120,
+          failures: 4,
+          openFailures: 2,
+          recoveredFailures: 2,
+        }),
+      ]),
+    });
+    fixture.detectChanges();
+
+    // THEN
+    const statHints = (fixture.nativeElement as HTMLElement).querySelectorAll('.tpi-sub');
+    expect(statHints.length).toBe(0);
+    const statValues = (fixture.nativeElement as HTMLElement).querySelectorAll('.tpi-v');
+    expect(statValues.length).toBe(5);
+    expect(statValues[0].classList.contains('tone-danger')).toBe(true);
+    expect(statValues[1].classList.contains('tone-primary')).toBe(true);
+    expect(statValues[2].classList.contains('tone-danger')).toBe(true);
+  });
 });

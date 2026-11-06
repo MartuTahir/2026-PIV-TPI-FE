@@ -2146,7 +2146,8 @@ describe('QuestionEditorPageComponent', () => {
   });
   describe('open answer (HU13)', () => {
     const INSTRUCTIONS = 'Ej.: «Explicalo con un ejemplo propio»';
-    const RUBRIC = 'Qué vas a mirar al corregir. El alumno no la ve.';
+    const RUBRIC =
+      'Una respuesta correcta y completa. Se usa para sugerir la corrección cuando no corrige la IA; el alumno no la ve.';
 
     const OPEN_ITEM: TheoryItem = {
       ...EXISTING_ITEM,

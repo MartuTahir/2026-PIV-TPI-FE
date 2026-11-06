@@ -494,6 +494,38 @@ describe('AlertsPageComponent', () => {
     expect(component.tabs()[1].count).toBe(1);
   });
 
+  it('alertsPage_header_saysWhatTheScreenIsForUnderTheTitle', () => {
+    // GIVEN / WHEN: the page as it opens
+    const header = (fixture.nativeElement as HTMLElement).querySelector('.page-head .page-title');
+
+    // THEN: title with its help, and one line of subtitle under them
+    expect(header?.querySelector('.title-row app-help-hint')).not.toBeNull();
+    expect(header?.querySelector('generic-subtitle')?.textContent?.trim()).toBe(
+      'Umbrales que vigilan los indicadores de los cursos y las alertas que dispararon.',
+    );
+  });
+
+  it('alertsPage_linkAsksTheAlertsTab_opensTheListOfAlertsInsteadOfTheThresholds', () => {
+    // GIVEN: an ADMIN, whose page opens on the thresholds
+    expect(component.activeTab()).toBe('thresholds');
+
+    // WHEN: the overview links here with ?tab=alerts
+    fixture.componentRef.setInput('tab', 'alerts');
+    fixture.detectChanges();
+
+    // THEN: the open alerts the overview counted are on screen
+    expect(component.activeTab()).toBe('alerts');
+  });
+
+  it('alertsPage_linkAsksAnUnknownTab_keepsTheDefaultTab', () => {
+    // GIVEN / WHEN
+    fixture.componentRef.setInput('tab', 'nope');
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.activeTab()).toBe('thresholds');
+  });
+
   it('renders threshold table by default', () => {
     expect(component.activeTab()).toBe('thresholds');
     const table = (fixture.nativeElement as HTMLElement).querySelector('app-alert-threshold-table');

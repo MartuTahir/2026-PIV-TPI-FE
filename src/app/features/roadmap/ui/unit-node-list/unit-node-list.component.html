@@ -12,7 +12,13 @@
       >
         <generic-tooltip [text]="row.statusLabel">
           <generic-icon
-            [name]="row.group === 'locked' ? 'lock' : row.group === 'done' ? 'check' : row.typeIcon"
+            [name]="
+              row.group === 'locked' && row.typeIcon !== 'heart'
+                ? 'lock'
+                : row.group === 'done'
+                  ? 'check'
+                  : row.typeIcon
+            "
             [size]="16"
           />
           <span class="visually-hidden">{{ row.statusLabel }}</span>

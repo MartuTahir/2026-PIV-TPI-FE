@@ -33,7 +33,20 @@
               {{ card().forumTitle }}
             </generic-badge>
           }
-          <generic-badge [tone]="statusTone()" size="sm">{{ statusKey() | t }}</generic-badge>
+          @if (isResolution()) {
+            <generic-badge class="resolution-badge" tone="gold" size="sm">
+              <generic-icon name="trophy" [size]="12" aria-hidden="true" />
+              <span>{{ 'community.feed.card.resolution' | t }}</span>
+            </generic-badge>
+            @if (card().isTeacherValidated) {
+              <generic-badge class="teacher-validated" tone="primary" size="sm">
+                <generic-icon name="medal" [size]="12" aria-hidden="true" />
+                <span>{{ 'community.feed.card.teacherValidated' | t }}</span>
+              </generic-badge>
+            }
+          } @else {
+            <generic-badge [tone]="statusTone()" size="sm">{{ statusKey() | t }}</generic-badge>
+          }
           @if (lifecycleStatus()) {
             <generic-badge
               class="lifecycle-status"

@@ -11,8 +11,7 @@
   "src/app/features/challenges/theoretical-challenges/pages/compose-quiz-page/compose-quiz-page.component.ts": 1,
   "src/app/features/challenges/theoretical-challenges/ui/open-answer-criteria-library/open-answer-criteria-library.component.ts": 1,
   "src/app/features/chat/data-access/chat-channel-state.service.ts": 2,
-  "src/app/features/chat/data-access/chat-group-invitations.service.ts": 1,
-  "src/app/features/chat/data-access/chat-message-requests.service.ts": 2,
+  "src/app/features/chat/data-access/chat-message-requests.service.ts": 1,
   "src/app/features/chat/data-access/chat-sound.service.ts": 1,
   "src/app/features/chat/data-access/presence.service.ts": 1,
   "src/app/features/chat/ui/resolved-person-name/resolved-person-name.component.ts": 1,
@@ -21,7 +20,6 @@
   "src/app/features/courses/ui/edited-challenge-notice/edited-challenge-notice.component.ts": 1,
   "src/app/features/notifications/data-access/notification-mute.service.ts": 1,
   "src/app/features/notifications/ui/external-groups-panel/external-groups-panel.component.ts": 1,
-  "src/app/features/notifications/ui/notification-channels/notification-channels.component.ts": 1,
   "src/app/features/onboarding/pages/git-link-callback-page/git-link-callback-page.component.ts": 1,
   "src/app/features/onboarding/pages/github-link-page/github-link-page.component.ts": 1
 }

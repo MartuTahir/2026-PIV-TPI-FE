@@ -102,9 +102,6 @@
           </generic-card>
 
           <h2 class="section-title">{{ 'organization.permissions.view.permissionsTitle' | t }}</h2>
-          @if (hasLockedPermissions()) {
-            <p class="note">{{ 'organization.permissions.view.lockedNote' | t }}</p>
-          }
 
           <app-permission-browser
             [items]="editorItems()"
@@ -134,7 +131,7 @@
               <generic-button
                 variant="secondary"
                 [disabled]="savingPack()"
-                (click)="resetFactoryPack()"
+                (click)="requestResetFactoryPack()"
               >
                 {{ 'organization.permissions.resetPackAction' | t }}
               </generic-button>
@@ -229,6 +226,7 @@
         [rows]="packRows()"
         [searchable]="false"
         [pageSize]="8"
+        [pageSizeOptions]="[10, 12, 20]"
         [rowKey]="'packId'"
         [emptyMessage]="'organization.permissions.view.emptyTable' | t"
         [caption]="'organization.permissions.packTableCaption' | t"
@@ -325,6 +323,24 @@
         </div>
       }
     </generic-drawer>
+  }
+
+  @if (resetConfirmationOpen()) {
+    <generic-confirm-modal
+      [(open)]="resetConfirmationOpen"
+      [title]="resetTitle()"
+      [message]="'organization.permissions.resetPackDescription' | t"
+      [confirmLabel]="
+        (savingPack()
+          ? 'organization.permissions.resettingPack'
+          : 'organization.permissions.resetPackAction'
+        ) | t
+      "
+      [cancelLabel]="'common.actions.cancel' | t"
+      [destructive]="true"
+      [closeOnConfirm]="false"
+      (confirmed)="resetFactoryPack()"
+    />
   }
 
   @if (deleteConfirmationOpen()) {

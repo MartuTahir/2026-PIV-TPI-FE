@@ -34,6 +34,7 @@ import {
   GenericProgress,
   GenericSegmented,
   GenericSegmentedOption,
+  GenericSkeleton,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 import { foldText } from '../../../../../core/utils/fold-text';
@@ -194,6 +195,7 @@ interface GroupDeadline {
     GenericSearchField,
     GenericProgress,
     GenericSegmented,
+    GenericSkeleton,
     GenericSpinner,
     IntegrityFlagsBadgeComponent,
     CorrectionGradeFormComponent,
@@ -229,8 +231,17 @@ interface GroupDeadline {
         </div>
       }
 
+      <p class="tpi-sr-only" role="status">
+        @if (pending.isLoading() && !pending.value()) {
+          {{ 'manualCorrection.searching' | t }}
+        }
+      </p>
       @if (pending.isLoading() && !pending.value()) {
-        <generic-spinner [label]="'manualCorrection.searching' | t" />
+        <div class="queue-loading" aria-busy="true">
+          @for (placeholder of [0, 1, 2]; track placeholder) {
+            <generic-skeleton variant="card" />
+          }
+        </div>
       } @else if (pending.error()) {
         <generic-empty-state
           role="status"
@@ -817,7 +828,7 @@ interface GroupDeadline {
           (closed)="closeHistory()"
         >
           @if (historyLoading()) {
-            <generic-spinner [label]="'manualCorrection.historyLoading' | t" />
+            <generic-spinner size="sm" [label]="'manualCorrection.historyLoading' | t" />
           } @else if (historyError()) {
             <generic-callout tone="danger" [title]="'manualCorrection.historyErrorTitle' | t">
               <p>{{ 'manualCorrection.historyLoadError' | t }}</p>
@@ -883,6 +894,11 @@ interface GroupDeadline {
     `
       :host {
         display: block;
+      }
+
+      .queue-loading {
+        display: grid;
+        gap: var(--space-3);
       }
 
       /* Grading one challenge: no fixed height and no inner scroll, the page scroll does it. */

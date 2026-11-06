@@ -279,13 +279,18 @@ describe('ChallengeAuthoringService', () => {
       );
     });
 
-    it('is read only for a bug-fixing challenge, without the error toast of a 404', () => {
+    it('is not read for a challenge that is not a bug-fixing one', () => {
       const service = TestBed.inject(ChallengeAuthoringService);
       service.select('challenge-1');
       challengePresent = true;
 
       expect(resourceCallbacks[3]()).toBeUndefined();
+    });
 
+    it('is read for a bug-fixing challenge, without the error toast of a 404', () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      challengePresent = true;
       challengeType = ChallengeType.BugFixing;
       const request = resourceCallbacks[3]();
       if (!request || typeof request === 'string') {
@@ -1004,6 +1009,54 @@ describe('ChallengeAuthoringService', () => {
           commitMessage: 'Fix the starter',
         });
         expect(post.mock.calls[1][2]?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      } finally {
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+      }
+    });
+
+    it('polls the refactoring validation endpoint for a refactoring save', async () => {
+      vi.useFakeTimers();
+      try {
+        const service = TestBed.inject(ChallengeAuthoringService);
+        service.select('challenge-1');
+        challengePresent = true;
+        challengeType = ChallengeType.Refactoring;
+        vi.spyOn(httpStub, 'post')
+          .mockReturnValueOnce(of({ operationId: 'save-1', validationId: 'execution-1' }))
+          .mockReturnValueOnce(of({ commitSha: 'new-commit', branch: 'main', timestamp: 't' }));
+        const get = vi.spyOn(httpStub, 'get').mockReturnValue(of({ status: 'READY' }));
+
+        service.syncTemplate([{ path: 'Main.java', content: 'draft' }], [], 'Save').subscribe();
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(get.mock.calls[0][0]).toBe(
+          '/practical-challenge/challenges/challenge-1/refactoring-baseline/previews/execution-1',
+        );
+      } finally {
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+      }
+    });
+
+    it('keeps the bug-fixing validation endpoint for a bug-fixing save', async () => {
+      vi.useFakeTimers();
+      try {
+        const service = TestBed.inject(ChallengeAuthoringService);
+        service.select('challenge-1');
+        challengePresent = true;
+        challengeType = ChallengeType.BugFixing;
+        vi.spyOn(httpStub, 'post')
+          .mockReturnValueOnce(of({ operationId: 'save-1', validationId: 'execution-1' }))
+          .mockReturnValueOnce(of({ commitSha: 'new-commit', branch: 'main', timestamp: 't' }));
+        const get = vi.spyOn(httpStub, 'get').mockReturnValue(of({ status: 'READY' }));
+
+        service.syncTemplate([{ path: 'Main.java', content: 'draft' }], [], 'Save').subscribe();
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(get.mock.calls[0][0]).toBe(
+          '/practical-challenge/challenges/challenge-1/bug-fix-baseline/previews/execution-1',
+        );
       } finally {
         vi.restoreAllMocks();
         vi.useRealTimers();

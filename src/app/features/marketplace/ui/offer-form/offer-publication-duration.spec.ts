@@ -105,7 +105,7 @@ describe('offer publication duration', () => {
     const content = preview?.querySelector('.preview-content');
     expect(heading?.querySelector('h2')?.textContent).toContain('Vista previa local del ítem');
     expect(content?.querySelector('h2')).toBeNull();
-    expect(content?.querySelector('generic-offer-card')).not.toBeNull();
+    expect(content?.querySelector('app-market-item-card')).not.toBeNull();
     expect(heading?.nextElementSibling).toBe(content);
     expect(form && getComputedStyle(form).gridRow).toBe('1');
     expect(preview && getComputedStyle(preview).gridRow).toBe('1');
@@ -145,7 +145,7 @@ describe('offer publication duration', () => {
   it('renders protected stock below the preview in the right column and outside pricing', () => {
     load({ ...OFFER, unitsSold: 2 });
     const aside = host().querySelector('app-offer-preview aside');
-    const card = aside?.querySelector('generic-offer-card');
+    const card = aside?.querySelector('app-market-item-card');
     const callout = aside?.querySelector('generic-callout');
     expect(card).toBeTruthy();
     expect(callout?.textContent).toContain('Stock mínimo protegido');
@@ -328,6 +328,24 @@ describe('offer publication duration', () => {
       expect(host().textContent).toContain(component.durationNotice());
     });
   }
+  for (const [unit, value, kind] of [
+    ['days', '-', 'keydown'],
+    ['days', 'abc', 'paste'],
+    ['days', '999999', 'input'],
+    ['hours', '25', 'input'],
+    ['minutes', '61', 'input'],
+  ]) {
+    it(`rejects the ${unit} value ${value} of the error sheet, keeping the previous one`, () => {
+      const previous = field(unit).value;
+      const event = insert(unit, value, kind);
+      if (kind !== 'input') expect(event.defaultPrevented).toBe(true);
+      expect(field(unit).value).toBe(previous);
+      expect(
+        host().querySelector('[data-duration-notice][aria-live="polite"]')?.textContent?.trim(),
+      ).not.toBe('');
+    });
+  }
+
   it('allows selection replacement, navigation and deletion', () => {
     expect(insert('hours', '2', 'keydown').defaultPrevented).toBe(false);
     expect(insert('hours', 'ArrowLeft', 'keydown').defaultPrevented).toBe(false);

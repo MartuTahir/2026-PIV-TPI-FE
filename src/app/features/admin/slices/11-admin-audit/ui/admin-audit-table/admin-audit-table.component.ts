@@ -3,7 +3,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import {
   GenericBadge,
   GenericButtonStyle,
+  GenericDropdown,
   GenericEmptyState,
+  GenericMenuItem,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -75,6 +77,7 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
   standalone: true,
   imports: [
     GenericBadge,
+    GenericDropdown,
     GenericButtonStyle,
     GenericEmptyState,
     GenericTable,
@@ -156,22 +159,19 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
         <ng-template genericTableCell="change" let-row>
           <span class="change">{{ row.change }}</span>
         </ng-template>
+        <!-- TODO(ui-kit#K3): GenericDropdown keeps the independent end pin; the built-in row menu cannot. -->
         <ng-template genericTableCell="actions" let-row>
-          <!-- Every row opens its detail, where the trace lives; a row with a change says so. -->
           <div class="table-actions">
-            <button
-              genericButton
-              type="button"
-              variant="link"
+            <generic-dropdown
+              iconOnly
+              iconOnlyTouchTarget
+              variant="ghost"
               size="sm"
-              class="view-change"
-              [attr.aria-label]="
-                'admin.backoffice.audit.table.viewDetailOf' | t: { name: row.resource }
-              "
-              (click)="openChange(row.eventId, $event)"
-            >
-              {{ 'admin.backoffice.audit.table.viewDetail' | t }}
-            </button>
+              align="right"
+              [label]="('admin.backoffice.audit.table.columns.actions' | t) + ': ' + row.resource"
+              [items]="actions()"
+              (itemSelect)="onTableAction(row.eventId, $event)"
+            />
           </div>
         </ng-template>
       </generic-table>
@@ -207,21 +207,38 @@ export class AdminAuditTableComponent {
     }
   }
 
+  // The administrator explicitly requested the menu even for this single action.
+  readonly actions = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        id: 'view-detail',
+        label: this.i18n.t('admin.backoffice.audit.table.viewDetail'),
+      },
+    ];
+  });
+
+  protected onTableAction(id: string, action: GenericMenuItem): void {
+    if (action.id === 'view-detail') {
+      this.openChange(id);
+    }
+  }
+
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (column: string): string => this.i18n.t(`${TABLE_KEYS}.columns.${column}`);
     return [
-      // Every column sorts. The ones the backend can order (AUDIT_SORT_FIELDS) ask it, so the whole
-      // history is ordered; the person, the event, the name and the change are computed on screen,
-      // so the table orders only the page on screen for them.
+      // Only the columns the backend can order (AUDIT_SORT_FIELDS) sort, so a header always orders
+      // the whole history. The person, the event, the name and the change are computed on screen:
+      // sorting them would order only the page on screen (TODO(ui-kit#K2): sort on the server).
       { key: 'occurredAt', header: header('occurredAt'), sortable: true },
-      { key: 'actor', header: header('user'), sortable: true },
-      { key: 'action', header: header('event'), sortable: true },
-      { key: 'resource', header: header('resource'), sortable: true },
+      { key: 'actor', header: header('user') },
+      { key: 'action', header: header('event') },
+      { key: 'resource', header: header('resource') },
       // The change has its own column, so the name stays readable at a glance.
-      { key: 'change', header: header('change'), width: '12rem', sortable: true },
-      // Pinned to the end: on a narrow screen the table scrolls and the detail stays in reach.
-      { key: 'actions', header: header('actions'), align: 'right', sticky: 'end', width: '8rem' },
+      { key: 'change', header: header('change'), width: '12rem' },
+      // The detail menu remains reachable while the table scrolls horizontally.
+      { key: 'actions', header: header('actions'), align: 'right', sticky: 'end', width: '5rem' },
     ];
   });
 

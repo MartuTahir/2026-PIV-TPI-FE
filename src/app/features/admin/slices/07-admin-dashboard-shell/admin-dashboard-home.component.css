@@ -108,20 +108,22 @@ h3 {
   min-width: 0;
 }
 
-/* Same reason as the band: the freshness card is optional, so the satisfaction card takes the
-   whole row when it is alone instead of half of it. */
+/* Satisfaction and freshness side by side only when each card has room for its rows: in the narrow
+   right column of the two-column layout they stack, and a lone card (freshness is optional) takes
+   the whole row instead of half of it. */
 .pair {
   display: grid;
   flex: 1 1 auto;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   gap: var(--space-4);
 }
 
-/* The lower pair fills the space under the risk card; the left stack shares it between its panels. */
+/* The lower pair fills the space under the risk card; the left stack shares it between its panels.
+   Each card is a container, so its rows follow the width of the card, not the one of the screen. */
 .pair > generic-card {
   display: block;
   height: 100%;
+  container-type: inline-size;
 }
 
 .left-stack > generic-card:last-child {
@@ -452,6 +454,19 @@ h3 {
   color: var(--tpi-text-secondary);
 }
 
+/* In a narrow card the source and its reading share the first line and the bar takes the whole
+   second one, instead of squeezing the three into one line. */
+@container (width < 22rem) {
+  .fresh-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .fresh-row > generic-progress {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+
 .late {
   display: inline-flex;
   align-items: center;
@@ -507,12 +522,8 @@ h3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .pair {
-    grid-auto-flow: row;
-  }
-
-  .grid,
-  .pair {
+  /* The pair follows the width it gets (see `.pair`): side by side on a tablet, stacked on a phone. */
+  .grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

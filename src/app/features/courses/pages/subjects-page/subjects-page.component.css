@@ -5,10 +5,12 @@
 .content {
   display: grid;
   gap: var(--page-gap);
+  min-width: 0;
 }
 
 .content p {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Search grows; the filter keeps its size and wraps below on narrow screens. */

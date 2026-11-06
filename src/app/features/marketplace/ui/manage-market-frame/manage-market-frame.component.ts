@@ -1,11 +1,15 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
+  Injector,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -45,6 +49,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
             placement="bottom"
             alignment="end"
             [width]="320"
+            (opened)="focusFirstFilter()"
           >
             <span popoverTrigger class="filters-trigger">
               <generic-icon name="sliders" [size]="14" label="" />
@@ -54,7 +59,12 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
               }
             </span>
 
-            <div class="filters-panel" role="group" [attr.aria-label]="filtersLabel()">
+            <div
+              #filtersPanel
+              class="filters-panel"
+              role="group"
+              [attr.aria-label]="filtersLabel()"
+            >
               <ng-content select="[filters]" />
               <div class="filters-actions">
                 <generic-button
@@ -85,6 +95,8 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 })
 export class ManageMarketFrameComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
+  private readonly filtersPanel = viewChild<ElementRef<HTMLElement>>('filtersPanel');
 
   /** Accessible name of the filters popover (translated by the caller). */
   readonly filtersLabel = input.required<string>();
@@ -106,4 +118,22 @@ export class ManageMarketFrameComponent {
       ? this.i18n.t('marketplace.professor.nav.filtersActive', { count })
       : this.i18n.t('marketplace.professor.nav.filters');
   });
+
+  /**
+   * The kit focuses the panel when it opens; the keyboard goes on to the first filter instead (the
+   * picked option of a radio group), so the arrow keys work at once (#14228).
+   */
+  protected focusFirstFilter(): void {
+    afterNextRender(
+      () => {
+        const panel = this.filtersPanel()?.nativeElement;
+        const radio = panel?.querySelector<HTMLInputElement>('input[type="radio"]:checked');
+        const first = panel?.querySelector<HTMLElement>(
+          'input:not(:disabled), select:not(:disabled), button:not(:disabled)',
+        );
+        (radio ?? first)?.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
+  }
 }

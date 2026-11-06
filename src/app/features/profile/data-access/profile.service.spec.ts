@@ -1,11 +1,11 @@
 import { TestBed } from '@angular/core/testing';
-import { Observable, of } from 'rxjs';
+import { firstValueFrom, Observable, of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { PublicProfile } from '../../../core/models/auth.model';
-import { ProfileService } from './profile.service';
+import { ProfileService, StudentEnrollmentPageResponse } from './profile.service';
 import { NotificationPreferencesService } from './notification-preferences.service';
 
 class HttpGenericServiceStub {
@@ -74,6 +74,54 @@ describe('ProfileService', () => {
 
     expect(httpService.getEndpoint).toBe('/course/enrollments/me');
     expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('flattens all pages when myEnrollments returns multiple pages', async () => {
+    const page0: StudentEnrollmentPageResponse = {
+      content: [
+        {
+          enrollmentId: 'e-1',
+          cohortId: 'c-1',
+          courseBaseName: 'Base 1',
+          cohortStatus: 'ACTIVE',
+          startDate: '2026-01-01',
+          endDate: '2026-12-31',
+        },
+      ],
+      page: 0,
+      size: 100,
+      totalElements: 2,
+      totalPages: 2,
+    };
+    const page1: StudentEnrollmentPageResponse = {
+      content: [
+        {
+          enrollmentId: 'e-2',
+          cohortId: 'c-2',
+          courseBaseName: 'Base 2',
+          cohortStatus: 'ACTIVE',
+          startDate: '2026-01-01',
+          endDate: '2026-12-31',
+        },
+      ],
+      page: 1,
+      size: 100,
+      totalElements: 2,
+      totalPages: 2,
+    };
+
+    let callCount = 0;
+    httpService.get = vi.fn().mockImplementation((endpoint: string, options?: RequestOptions) => {
+      httpService.getEndpoint = endpoint;
+      httpService.getOptions = options;
+      callCount++;
+      return of(callCount === 1 ? page0 : page1);
+    });
+
+    const enrollments = await firstValueFrom(service.myEnrollments());
+    expect(enrollments.length).toBe(2);
+    expect(enrollments[0].enrollmentId).toBe('e-1');
+    expect(enrollments[1].enrollmentId).toBe('e-2');
   });
 
   it('reads the extended profile as a resource on /me/profile-details without a bypass', () => {

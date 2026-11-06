@@ -11,7 +11,7 @@ import {
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
-import { catchError, of } from 'rxjs';
+import { catchError, forkJoin, map, of } from 'rxjs';
 
 import {
   AppearanceService,
@@ -31,6 +31,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { MascotComponent, MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
+import {
+  AttemptLifeOutcomeService,
+  LIST_LIFE_OUTCOME_OPTIONS,
+} from '../../../challenges/data-access/attempt-life-outcome.service';
 import { MyAttempt, myAttemptAction } from '../../../challenges/data-access/my-attempts.models';
 import { CourseStudentStatsService } from '../../../courses/data-access/course-student-stats.service';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
@@ -99,6 +103,7 @@ export class StudentHomeComponent {
   private readonly statsService = inject(CourseStudentStatsService);
   private readonly stats = this.statsService.statsByCourse;
   private readonly attemptsService = inject(MyAttemptsService);
+  private readonly lifeOutcomes = inject(AttemptLifeOutcomeService);
 
   private readonly storage = inject(OrganizationScopedStorageService);
   private readonly appearance = inject(AppearanceService);
@@ -134,11 +139,36 @@ export class StudentHomeComponent {
         .map(source => (source.hasValue() ? source.value().data[0] : undefined))
         .find(Boolean) ?? null,
   );
-  protected readonly results = computed(() =>
-    (this.attempts.hasValue() ? this.attempts.value().data : [])
-      .filter(attempt => attempt.detail.status === 'COMPLETED' && attempt.detail.score !== null)
-      .slice(0, 3),
+  private readonly resultCandidates = computed(() =>
+    (this.attempts.hasValue() ? this.attempts.value().data : []).filter(
+      attempt => attempt.detail.status === 'COMPLETED' && attempt.detail.score !== null,
+    ),
   );
+  private readonly confirmedResults = rxResource({
+    params: () => this.resultCandidates(),
+    stream: ({ params }) =>
+      params.length
+        ? forkJoin(
+            params.map(attempt =>
+              this.lifeOutcomes
+                .resolve(attempt.detail.attemptId, LIST_LIFE_OUTCOME_OPTIONS)
+                .pipe(
+                  map(outcome => (outcome.kind === 'confirmed' ? attempt.detail.attemptId : null)),
+                ),
+            ),
+          )
+        : of([]),
+  });
+  protected readonly results = computed(() => {
+    const confirmed = this.confirmedResults.isLoading()
+      ? []
+      : this.confirmedResults.hasValue()
+        ? this.confirmedResults.value()
+        : [];
+    return this.resultCandidates()
+      .filter(attempt => confirmed.includes(attempt.detail.attemptId))
+      .slice(0, 3);
+  });
   /** Where each result opens: its own review, so a row never lands in another course. */
   protected readonly actionOf = myAttemptAction;
 

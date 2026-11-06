@@ -22,7 +22,12 @@ export interface AttentionItem {
   /** Verb phrase of the link. */
   action: string;
   route: string;
+  /** Query of the link: an alert opens the alerts tab, not the thresholds the page opens on. */
+  queryParams?: Record<string, string>;
 }
+
+/** Query that opens the alerts screen on its list of alerts (`AlertsPageComponent.tab`). */
+export const ALERTS_TAB_QUERY: Readonly<Record<string, string>> = { tab: 'alerts' };
 
 export interface AttentionInput {
   alerts: readonly Alert[];
@@ -33,6 +38,11 @@ export interface AttentionInput {
   riskCourseId: string | null;
   /** Readable name of a course id; "unnamed course" when omitted, never the id itself. */
   courseName?: (courseId: string) => string;
+  /**
+   * Keeps a route inside the organization URL namespace (`/o/:org/...`) the overview is in; as is
+   * when omitted. Without it, a link from an organization would land outside of it.
+   */
+  scope?: (path: string) => string;
 }
 
 export interface AttentionQueue {
@@ -73,6 +83,22 @@ function ago(minutes: number, t: Translate): string {
 /** Position of a kind among the ones with the same severity: alerts, then risk, then sources. */
 const KIND_ORDER: Record<AttentionKind, number> = { alert: 0, risk: 1, stale: 2 };
 
+/**
+ * Whether a source from the freshness endpoint has real ingestion data (events or failures) rather
+ * than being an uninitialized or idle catalog entry that has never published any events.
+ *
+ * @param source per-source ingestion counters and freshness.
+ * @returns true when the source has reported activity or failures.
+ */
+export function hasSourceActivity(source: SourceIngestionStats): boolean {
+  return (
+    source.minutesSinceLastEvent !== null ||
+    source.lastEventAt !== null ||
+    source.eventsProcessed > 0 ||
+    source.deadLettered > 0
+  );
+}
+
 interface Ranked {
   item: AttentionItem;
   /** Larger means older or longer without events, which is more urgent inside a kind. */
@@ -96,6 +122,7 @@ export function buildAttentionItems(
 ): AttentionQueue {
   const ranked: Ranked[] = [];
   const courseName = input.courseName ?? ((): string => t('admin.courseCatalog.unnamed'));
+  const scope = input.scope ?? ((path: string): string => path);
 
   for (const alert of input.alerts) {
     const elapsed = Math.max(0, (now - Date.parse(alert.triggeredAt)) / 60_000);
@@ -114,7 +141,8 @@ export function buildAttentionItems(
           ? t(`${KEYS}.alert.detailCourse`, { course: courseName(alert.courseId), value, when })
           : t(`${KEYS}.alert.detailPlatform`, { value, when }),
         action: t(`${KEYS}.alert.action`),
-        route: '/admin/alerts',
+        route: scope('/admin/alerts'),
+        queryParams: { ...ALERTS_TAB_QUERY },
       },
     });
   }
@@ -136,14 +164,18 @@ export function buildAttentionItems(
           ? t(`${KEYS}.risk.detail`, { course: courseName(input.riskCourseId) })
           : t(`${KEYS}.risk.detailPlatform`),
         action: t(`${KEYS}.risk.action`),
-        route: input.riskCourseId
-          ? `/admin/reports/teacher/${encodeURIComponent(input.riskCourseId)}`
-          : '/admin/reports/teacher',
+        route: scope(
+          input.riskCourseId
+            ? `/admin/reports/teacher/${encodeURIComponent(input.riskCourseId)}`
+            : '/admin/reports/teacher',
+        ),
       },
     });
   }
 
-  for (const source of input.sources.filter(candidate => candidate.stale)) {
+  for (const source of input.sources.filter(
+    candidate => candidate.stale && hasSourceActivity(candidate),
+  )) {
     const silent = source.minutesSinceLastEvent;
     ranked.push({
       age: silent ?? Number.MAX_SAFE_INTEGER,
@@ -160,7 +192,11 @@ export function buildAttentionItems(
                 threshold: source.thresholdMinutes,
               }),
         action: t(`${KEYS}.stale.action`),
-        route: '/admin/ingestion',
+        route: scope('/admin/ingestion'),
+        queryParams:
+          source.deadLettered > 0
+            ? { view: 'errors', source: source.sourceTeam }
+            : { source: source.sourceTeam },
       },
     });
   }

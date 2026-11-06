@@ -15,7 +15,7 @@ import {
   GenericCard,
   GenericConfirmModal,
   GenericEmptyState,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -60,7 +60,7 @@ interface ChoiceCopy {
     GenericCard,
     GenericConfirmModal,
     GenericEmptyState,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTitle,
     TheoryNavComponent,
     TPipe,

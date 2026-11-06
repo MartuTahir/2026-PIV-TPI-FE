@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, Mock, vi } from 'vitest';
 
@@ -16,6 +17,7 @@ import { InstitutionalGoldenSetsService } from '../../../12-golden-set-cases/dat
 import { CalibrationProfileService } from '../../../12-golden-set-profile/data-access/calibration-profile.service';
 import { CalibrationRunsService } from '../../../13-golden-set-runs/data-access/calibration-runs.service';
 import { RubricTemplatesService } from '../../../21-rubric-templates/data-access/rubric-templates.service';
+import { NewCasesModalComponent } from '../../../../../course-calibration/ui/new-cases-modal/new-cases-modal.component';
 import { InstitutionalLaunchPageComponent } from './institutional-launch-page.component';
 
 const TEMPLATES = [
@@ -166,11 +168,26 @@ describe('InstitutionalLaunchPageComponent', () => {
     expect(actions.length).toBeGreaterThan(0);
     expect(actions.every(button => button.disabled)).toBe(true);
     page.launch();
-    page.writeCases(3);
+    page.writeCases(3, 'manual');
     page.relaunchSelected();
 
     expect(calls).toEqual([]);
     expect(page.relaunchOpen()).toBe(false);
+  });
+
+  it('opens the new cases by hand, with the platform AI or with another AI, like a course', () => {
+    render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    page.writeCases(4, 'platform');
+    expect(navigate).toHaveBeenCalledWith(['/admin/llm/golden-set', 'new-cases'], {
+      queryParams: { rubric: page.rubricId(), count: 4, who: 'platform' },
+    });
+  });
+
+  it('offers the AI authors in the new cases dialog', () => {
+    render();
+    const modal = fixture.debugElement.query(By.directive(NewCasesModalComponent));
+    expect((modal.componentInstance as NewCasesModalComponent).withAi()).toBe(true);
   });
 
   it('warns that the profile and the model were already saved when a later step fails', () => {
@@ -200,6 +217,19 @@ describe('InstitutionalLaunchPageComponent', () => {
     page.launch();
 
     expect(page.launchError()).toContain('ya no están publicados');
+  });
+
+  it('lets the admin pick how many runs show per page and goes back to the first page', () => {
+    const history = Array.from({ length: 12 }, (_, index) => run(`r${index + 1}`, 'PASSED'));
+    render(history);
+
+    page.page.set(2);
+    expect(page.rows()).toHaveLength(2);
+    page.pageSize.set(10);
+    expect(page.page()).toBe(0);
+    expect(page.rows()).toHaveLength(10);
+    page.pageSize.set(20);
+    expect(page.rows()).toHaveLength(12);
   });
 
   it('pages the history by five and opens a run with its error per criterion', () => {
