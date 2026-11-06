@@ -30,6 +30,7 @@ import {
   type GenericDataItem,
   GenericDateTimeField,
   GenericIcon,
+  GenericInput,
   type GenericIconName,
   GenericIconPicker,
   type GenericIconPickerOption,
@@ -146,6 +147,10 @@ import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-p
 import type { ChallengePoolItem } from '../../data-access/challenge-pool/challenge-pool.models';
 import {
   ICON_KEYS,
+  AI_ROLES,
+  ITEM_EFFECTS,
+  type AiRole,
+  type RuleNode,
   isEditableActivity,
   withSubsections,
   FALLBACK_XP_BY_DIFFICULTY,
@@ -163,8 +168,26 @@ import {
   prerequisiteOptionsOf,
   type PrerequisiteSection,
 } from '../../domain/prerequisite-options';
+import {
+  addDraftLeaf,
+  removeDraftLeaf,
+  draftFromRule,
+  draftToRule,
+  draftLeafIds,
+  groupMarkedOperands,
+  lastGroupId,
+  dissolveDraftGroup,
+  setDraftOp,
+  type RequirementDraft,
+  type RequirementRef,
+} from '../../domain/requirement-picker';
+import {
+  RequirementsRulePanelComponent,
+  requirementOperandRows,
+  ruleOperandRowId,
+} from '../../ui/requirements-rule-panel/requirements-rule-panel.component';
 import { savedNodeRuleOf } from '../../domain/graph-editor-projection';
-import { ruleGroup, ruleLeaf, ruleLeavesTyped } from '../../domain/rule-tree';
+import { isRuleGroup, ruleGroup, ruleLeaf, ruleLeavesTyped } from '../../domain/rule-tree';
 import {
   AllowedItemsPickerComponent,
   KIND_OF_TYPE,
@@ -359,6 +382,8 @@ const NOTHING_SAVED: Progress = {
     GenericDataList,
     GenericDateTimeField,
     GenericIcon,
+    GenericInput,
+    GenericInput,
     GenericIconPicker,
     GenericIconPickerPreview,
     GenericPageLoading,
@@ -380,6 +405,7 @@ const NOTHING_SAVED: Progress = {
     LanguageCatalogNoticeComponent,
     PageComponent,
     PrerequisiteFinderComponent,
+    RequirementsRulePanelComponent,
     NgTemplateOutlet,
     SearchableSelectComponent,
     TPipe,
@@ -766,6 +792,34 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly hasWindow = signal(false);
   readonly availableFrom = signal(this.openedAt());
   readonly availableUntil = signal(dateTimeFieldValue(new Date(), 7));
+  readonly nodeRetries = signal('');
+  readonly nodeTimeLimit = signal('');
+  readonly nodeAi = signal('inherit');
+  readonly nodeAiRoles = signal<AiRole[] | undefined>(undefined);
+  readonly nodeEffects = signal<ItemEffect[]>([...ITEM_EFFECTS]);
+  readonly aiRoleChoices = computed(() => {
+    this.i18n.lang();
+    return AI_ROLES.map(value => ({
+      value,
+      label: this.i18n.t(`entityEditor.ai.roles.${value}.label`),
+      description: this.i18n.t(`entityEditor.ai.roles.${value}.description`),
+    }));
+  });
+  readonly nodeAiOptions = computed(() => {
+    this.i18n.lang();
+    return [
+      { value: 'inherit', label: this.i18n.t('entityEditor.overrides.inheritedValue') },
+      { value: 'on', label: this.i18n.t('common.yes') },
+      { value: 'off', label: this.i18n.t('common.no') },
+    ];
+  });
+  readonly countError = computed(() =>
+    [this.nodeRetries(), this.nodeTimeLimit()].some(
+      value => value !== '' && (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))),
+    )
+      ? this.i18n.t('entityEditor.countInvalid')
+      : '',
+  );
   readonly isMandatory = signal(true);
   readonly publishVisible = signal(true);
   readonly livesMode = signal<LivesMode>('STANDARD');
@@ -792,6 +846,32 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   readonly livesShown = computed<LivesMode>(() => (this.examOn() ? 'NONE' : this.livesMode()));
   readonly prerequisiteIds = signal<readonly string[]>([]);
+  readonly ruleDraft = signal<RequirementDraft>({ op: 'AND', minXpText: '', operands: [] });
+  readonly ruleMarked = signal<string[]>([]);
+  readonly ruleRows = computed(() =>
+    requirementOperandRows(
+      this.ruleDraft(),
+      id => this.prerequisiteById().get(id)?.name ?? id,
+      n => this.i18n.t('requirementsPicker.groupLabel', { n }),
+      id => (this.prerequisiteById().get(id)?.kind === 'section' ? 'unit' : 'node'),
+    ),
+  );
+  readonly ruleTree = computed(() => {
+    const sections = new Set(
+      this.prerequisiteOptions()
+        .elements.filter(item => item.kind === 'section')
+        .map(item => item.id),
+    );
+    const typed = (node: RuleNode): RuleNode =>
+      isRuleGroup(node)
+        ? { ...node, operands: node.operands.map(typed) }
+        : sections.has(node.elementId)
+          ? { ...node, elementType: 'SECTION' }
+          : node;
+    return typed(
+      draftToRule(this.ruleDraft()),
+    ) as import('../../data-access/roadmap/roadmap.models').RuleGroup;
+  });
   readonly prerequisiteMode = signal<PrerequisiteMode>('AND');
   /**
    * The node is an exam (roadmap `EXAM`): it waits only for whole units, takes no lives and the
@@ -887,6 +967,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   });
   readonly courseStepValid = computed(
     () =>
+      !this.countError() &&
       !this.windowError() &&
       !this.fromError() &&
       !this.examTimeMissing() &&
@@ -1513,6 +1594,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.form.type.set(node.type === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL');
         this.iconKey.set(node.iconKey ?? ICON_KEYS[0]);
         this.isMandatory.set(node.isMandatory);
+        this.nodeRetries.set(node.allowedRetries === undefined ? '' : String(node.allowedRetries));
+        this.nodeTimeLimit.set(node.timeLimitMinutes == null ? '' : String(node.timeLimitMinutes));
+        this.nodeAi.set(node.usesAi == null ? 'inherit' : node.usesAi ? 'on' : 'off');
+        this.nodeAiRoles.set(node.aiRoles ? [...node.aiRoles] : undefined);
+        this.nodeEffects.set([...(node.allowedItemEffects ?? ITEM_EFFECTS)]);
         this.publishVisible.set(node.available ?? true);
         this.livesMode.set(
           node.livesPolicy === 'RECOVERY'
@@ -1527,6 +1613,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         if (node.availableUntil)
           this.availableUntil.set(dateTimeFieldValue(new Date(node.availableUntil)));
         const rule = savedNodeRuleOf(node, this.store.connections());
+        this.ruleDraft.set(
+          draftFromRule(rule, new Set(this.prerequisiteOptions().elements.map(item => item.id)))
+            .draft,
+        );
         this.prerequisiteMode.set(rule.op);
         this.prerequisiteIds.set(ruleLeavesTyped(rule, 'node').map(leaf => leaf.id));
       });
@@ -1858,7 +1948,48 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.form.settings.update(settings => ({ ...settings, allowedItemEffects: aliases }));
   }
 
+  toggleAiRole(role: AiRole): void {
+    this.nodeAiRoles.update(roles =>
+      (roles ?? []).includes(role)
+        ? (roles ?? []).filter(item => item !== role)
+        : [...(roles ?? []), role],
+    );
+  }
+
+  markRuleOperand(id: string): void {
+    this.ruleMarked.update(marked =>
+      marked.includes(id) ? marked.filter(item => item !== id) : [...marked, id],
+    );
+  }
+  groupRuleOperands(op: PrerequisiteMode): void {
+    const refs = this.ruleDraft().operands.flatMap<RequirementRef>(operand =>
+      !this.ruleMarked().includes(ruleOperandRowId(operand))
+        ? []
+        : operand.kind === 'leaf'
+          ? [{ kind: 'leaf', itemId: operand.itemId }]
+          : [{ kind: 'group', groupId: operand.id }],
+    );
+    this.ruleDraft.update(draft => groupMarkedOperands(draft, refs, op, lastGroupId(draft) + 1));
+    this.ruleMarked.set([]);
+  }
+  removeRuleOperand(id: string): void {
+    const operand = this.ruleDraft().operands.find(item => ruleOperandRowId(item) === id);
+    this.ruleDraft.update(draft =>
+      operand?.kind === 'group'
+        ? dissolveDraftGroup(draft, operand.id)
+        : removeDraftLeaf(draft, id),
+    );
+    this.prerequisiteIds.set(draftLeafIds(this.ruleDraft()));
+    this.ruleMarked.set([]);
+  }
   togglePrerequisite(id: string): void {
+    if (this.nodeId()) {
+      this.ruleDraft.update(draft =>
+        draftLeafIds(draft).includes(id) ? removeDraftLeaf(draft, id) : addDraftLeaf(draft, id),
+      );
+      this.prerequisiteIds.set(draftLeafIds(this.ruleDraft()));
+      return;
+    }
     this.prerequisiteIds.update(ids =>
       ids.includes(id) ? ids.filter(existing => existing !== id) : [...ids, id],
     );
@@ -1934,6 +2065,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   setPrerequisiteMode(value: string): void {
     this.prerequisiteMode.set(value === 'OR' ? 'OR' : 'AND');
+    if (this.nodeId())
+      this.ruleDraft.update(draft => setDraftOp(draft, 0, this.prerequisiteMode()));
   }
 
   /** An exam waits only for whole units: turning it on drops the challenges already chosen. */

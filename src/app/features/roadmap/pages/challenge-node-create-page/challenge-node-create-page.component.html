@@ -364,6 +364,44 @@
                         (valueChange)="setLivesMode($event)"
                       />
                     </div>
+                    @if (nodeId()) {
+                      <generic-input
+                        type="number"
+                        inputmode="numeric"
+                        [label]="'entityEditor.allowedRetries' | t"
+                        [error]="countError()"
+                        [(value)]="nodeRetries"
+                      />
+                      <generic-input
+                        type="number"
+                        inputmode="numeric"
+                        [label]="'entityEditor.timeLimitMinutes' | t"
+                        [error]="countError()"
+                        [(value)]="nodeTimeLimit"
+                      />
+                      <generic-select
+                        [label]="'entityEditor.usesAi' | t"
+                        [options]="nodeAiOptions()"
+                        [value]="nodeAi()"
+                        (valueChange)="nodeAi.set($event)"
+                      />
+                      <div role="group" [attr.aria-label]="'entityEditor.ai.rolesLabel' | t">
+                        @for (role of aiRoleChoices(); track role.value) {
+                          <generic-checkbox
+                            [label]="role.label"
+                            [description]="role.description"
+                            [checked]="nodeAiRoles()?.includes(role.value) ?? false"
+                            (checkedChange)="toggleAiRole(role.value)"
+                          />
+                        }
+                      </div>
+                      <app-allowed-items-picker
+                        [templates]="itemTemplates()"
+                        [offers]="itemOffers()"
+                        [selected]="nodeEffects()"
+                        (selectedChange)="nodeEffects.set($event)"
+                      />
+                    }
                     <generic-checkbox
                       [label]="'entityEditor.challengeMandatory' | t"
                       [description]="'entityEditor.challengeMandatoryHint' | t"
@@ -400,6 +438,18 @@
                       [selected]="prerequisiteIds()"
                       (toggled)="togglePrerequisite($event)"
                     />
+                    @if (nodeId()) {
+                      <app-requirements-rule-panel
+                        [rows]="ruleRows()"
+                        [marked]="ruleMarked()"
+                        [mode]="ruleDraft().op"
+                        [editing]="true"
+                        (mark)="markRuleOperand($event)"
+                        (group)="groupRuleOperands($event)"
+                        (remove)="removeRuleOperand($event)"
+                        (modeChange)="setPrerequisiteMode($event)"
+                      />
+                    }
                     <!-- What the student finishes first: the rule as it will be saved. -->
                     <div
                       class="cn-rule"
