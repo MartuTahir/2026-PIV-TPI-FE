@@ -483,6 +483,27 @@ describe('CohortAiCreditsPageComponent', () => {
     await fixture.whenStable();
     expect(choose).not.toHaveBeenCalled();
   });
+  it('chooses the student once the administration is editable again after the navigation', async () => {
+    fixture.destroy();
+    snapshot.queryParamMap = convertToParamMap({ student: student.student_id });
+    let navigated!: (done: boolean) => void;
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockReturnValue(
+      new Promise<boolean>(resolve => (navigated = resolve)),
+    );
+    fixture = TestBed.createComponent(CohortAiCreditsPageComponent);
+    canWrite.set(true);
+    await load();
+    canWrite.set(false);
+    await settle();
+    navigated(true);
+    await settle();
+    canWrite.set(true);
+    await settle();
+    const administration = fixture.debugElement.query(
+      By.directive(CourseCreditAdministrationComponent),
+    ).componentInstance as CourseCreditAdministrationComponent;
+    expect(administration.recipients()).toEqual([student.student_id]);
+  });
   it('flags nobody without a credit account in a course without credit limits', async () => {
     tick();
     request(BASE).flush(summary);

@@ -395,7 +395,12 @@ export class CohortAiCreditsPageComponent {
             this.logger.error('Could not clear the student parameter from the URL', error);
           })
           .then(() => {
-            if (!this.destroyed) administration.choose(requested);
+            if (this.destroyed) return;
+            // The administration may have been recreated while navigating: use the live one.
+            const live = this.administration();
+            if (live?.editable()) live.choose(requested);
+            // Not editable right now: ask again so the effect chooses the student once it is.
+            else this.requestedStudent.set(requested);
           });
       });
     });
