@@ -4874,6 +4874,7 @@
       "title": "Request whitelist access",
       "lead": "Ask for an email to be enabled so a teacher can sign up.",
       "emailLabel": "Email to enable",
+      "reasonCount": "{used} of {max} characters",
       "reasonLabel": "Reason",
       "reasonPlaceholder": "e.g. course assignment",
       "sending": "Sending…",
@@ -4882,7 +4883,7 @@
       "sentTitle": "Request sent",
       "errorTitle": "The request could not be sent",
       "errors": {
-        "validation": "Check the email address you entered.",
+        "validation": "Check the data you entered: the email and the reason (500 characters max).",
         "accessDenied": "You don't have permission to send this request.",
         "duplicate": "There is already a pending request for that email.",
         "alreadyRegistered": "That email is already registered.",
@@ -4890,7 +4891,8 @@
         "institutional": "The email has to be an institutional address.",
         "generic": "We could not send the access request. Try again; if the problem continues, contact an administrator.",
         "emailInvalid": "Enter a valid email.",
-        "reasonRequired": "Tell us why this email is being enabled."
+        "reasonRequired": "Tell us why this email is being enabled.",
+        "reasonTooLong": "The reason cannot exceed 500 characters."
       }
     },
     "admin": {

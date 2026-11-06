@@ -4874,6 +4874,7 @@
       "title": "Solicitar lista de permissões",
       "lead": "Peça que seja habilitado um e-mail para que um professor possa se cadastrar.",
       "emailLabel": "E-mail para ativar",
+      "reasonCount": "{used} de {max} caracteres",
       "reasonLabel": "Motivo",
       "reasonPlaceholder": "ex. designação da equipe docente",
       "sending": "Enviando…",
@@ -4882,7 +4883,7 @@
       "sentTitle": "Solicitação enviada",
       "errorTitle": "Não foi possível enviar a solicitação",
       "errors": {
-        "validation": "Revise o e-mail digitado.",
+        "validation": "Revise os dados informados: o e-mail e o motivo (máximo de 500 caracteres).",
         "accessDenied": "Você não tem permissão para enviar esta solicitação.",
         "duplicate": "Já existe uma solicitação pendente para esse e-mail.",
         "alreadyRegistered": "Esse e-mail já está cadastrado.",
@@ -4890,7 +4891,8 @@
         "institutional": "O email tem que ser institucional.",
         "generic": "Não foi possível enviar a solicitação de autorização. Tente novamente; Se o problema persistir, entre em contato com um administrador.",
         "emailInvalid": "Insira um e-mail válido.",
-        "reasonRequired": "Conte-nos para que este e-mail é habilitado."
+        "reasonRequired": "Conte-nos para que este e-mail é habilitado.",
+        "reasonTooLong": "O motivo não pode ultrapassar 500 caracteres."
       }
     },
     "admin": {
