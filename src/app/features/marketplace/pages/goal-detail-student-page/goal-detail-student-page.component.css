@@ -1,72 +1,26 @@
 :host {
   display: block;
-  padding: var(--space-5);
-  box-sizing: border-box;
   min-width: 0;
+  box-sizing: border-box;
 }
 
 :host-context(main.content) {
   padding: 0;
 }
 
-/* minmax(0, 1fr): a long word in the title or the benefit never makes the page wider. */
 .detail-page {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: var(--space-4);
   padding-block: var(--space-4);
 }
 
-/*
- * Goal and rules on the left, progress and the student's part on the right: fits the screen.
- * The right card keeps its width and the left one takes all the space the page has left.
- */
-.detail-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) min(31.5rem, 40%);
-  gap: var(--space-4);
+.back {
+  align-self: flex-start;
 }
 
-/* Stacked only where the market scrolls (MARKET_FIXED_VIEWPORT_QUERY): on its desktop viewport the
-   two cards stay side by side, the only layout that fits the screen. */
-@media (width <= 900px), (height <= 600px) {
-  .detail-columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.head-block {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.page-title {
-  margin: 0;
-  color: var(--tpi-text);
-  font-family: var(--font-retro);
-  font-size: var(--fs-h1-px);
-  line-height: 1.55;
-  letter-spacing: 0.02em;
-  overflow-wrap: anywhere;
-}
-
-:host-context([data-appearance='sober']) .page-title {
-  font-size: var(--fs-h1);
-  line-height: 1.15;
-}
-
-.page-title.is-long {
-  font-size: var(--fs-h2-px);
-  text-wrap: balance;
-}
-
-:host-context([data-appearance='sober']) .page-title.is-long {
-  font-size: var(--fs-h2);
-}
-
-/* Inside the card the title sits between the badges and the description. */
-.card-title {
-  margin-top: var(--space-3);
+.back-icon {
+  transform: rotate(180deg);
 }
 
 .loading {
@@ -74,143 +28,171 @@
   gap: var(--space-4);
 }
 
-.summary-card,
-.side-card {
-  display: block;
-}
+/* Progress and clock above, contributors and the contribution below; stacked on a narrow screen. */
+.detail {
+  --sem: var(--good);
 
-.badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
-}
-
-.description,
-.reward-name,
-.benefit-title,
-.reward-description {
-  overflow-wrap: anywhere;
-}
-
-.description {
-  margin: var(--space-3) 0 0;
-  color: var(--tpi-text-secondary);
-  line-height: 1.5;
-}
-
-.block {
   display: grid;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--tpi-border);
+  grid-template-columns: minmax(0, 1fr) minmax(17.5rem, 22.5rem);
+  grid-template-areas:
+    'info clock'
+    'people contribute';
+  align-items: start;
+  gap: var(--space-4);
 }
 
-/* The first section heads its card: no divider above it. */
-.side-card .block:first-child {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
+.detail[data-stage='yellow'] {
+  --sem: var(--accent-gold);
 }
 
-.section-title {
-  margin: 0;
-  font-size: var(--fs-ui);
-  font-weight: 600;
-  color: var(--tpi-text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+.detail[data-stage='red'] {
+  --sem: var(--urgent);
 }
 
-.reward-item {
+.detail[data-stage='bordo'] {
+  --sem: color-mix(in srgb, var(--urgent) 58%, black);
+}
+
+.detail[data-stage='closed'] {
+  --sem: var(--text-muted);
+}
+
+.info-card {
+  grid-area: info;
+  align-self: stretch;
+}
+
+.clock-card {
+  grid-area: clock;
+  align-self: stretch;
+}
+
+.clock-card app-auction-time {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
 }
 
-.reward-info {
-  display: grid;
-  gap: var(--space-1);
+.people-card {
+  grid-area: people;
+}
+
+.contribute-card {
+  grid-area: contribute;
+}
+
+.info-card,
+.clock-card,
+.people-card,
+.contribute-card {
   min-width: 0;
 }
 
-.reward-name,
-.benefit-title {
-  margin: 0;
-  font-weight: 600;
-  color: var(--tpi-text);
+.info-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
-.reward-meta {
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
-.reward-description,
-.note {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  line-height: 1.5;
-}
-
-.note {
-  font-size: var(--fs-small);
-}
-
-.progress-head,
-.progress-meta {
+.progress-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2);
 }
 
-.amounts,
-.meta {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+.percent {
+  color: var(--text-primary);
+  font-size: var(--fs-title-3);
 }
 
 .amounts {
-  font-weight: 600;
-  color: var(--tpi-text);
-}
-
-.percent {
-  font-weight: 600;
-  color: var(--tpi-text);
-}
-
-.progress-meta {
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
-.rules {
-  display: grid;
+  display: inline-flex;
+  align-items: center;
   gap: var(--space-1);
-  margin: 0;
-  padding-inline-start: var(--space-5);
-  color: var(--tpi-text);
-  line-height: 1.5;
+  color: var(--text-primary);
+  font-size: var(--fs-small);
+  font-weight: 600;
 }
 
-.mine-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+.remaining {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+}
+
+.span {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+  line-height: 1.35;
+}
+
+.contribute {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
 }
 
-/* Desktop market viewport, as in the showcase, the shop and the orders: the shell stops scrolling
-   and the page takes what its header leaves; the fit directive zooms it into that room. Past the
-   smallest zoom it scrolls inside instead of cutting anything off. */
-@media (width > 900px) and (height > 600px) {
-  :host {
-    flex: 1;
-    min-height: 0;
-    overflow: hidden auto;
+.eyebrow {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+/* Small filled tiles: the label over the amount with its coin beside it. */
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-alt);
+}
+
+.tile dt {
+  color: var(--text-secondary);
+  font-size: var(--fs-micro);
+  line-height: 1.25;
+}
+
+.tile dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.note {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+  line-height: 1.35;
+}
+
+@media (width <= 900px) {
+  .detail {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'clock'
+      'info'
+      'contribute'
+      'people';
   }
 }

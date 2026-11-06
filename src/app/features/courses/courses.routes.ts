@@ -755,6 +755,14 @@ export const COURSES_ROUTES: Routes = [
               ),
           },
           {
+            path: 'auctions/:auctionId',
+            title: titleOf('breadcrumb.auction'),
+            loadComponent: () =>
+              import('../marketplace/pages/auction-detail-student-page/auction-detail-student-page.component').then(
+                m => m.AuctionDetailStudentPageComponent,
+              ),
+          },
+          {
             path: 'goals',
             loadComponent: () =>
               import('../marketplace/pages/course-goals-student-page/course-goals-student-page.component').then(

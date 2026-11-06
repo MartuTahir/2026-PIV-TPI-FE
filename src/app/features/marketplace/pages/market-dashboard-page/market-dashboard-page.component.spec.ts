@@ -29,6 +29,10 @@ import { MarketDashboardPageComponent } from './market-dashboard-page.component'
 class CatalogStub {
   readonly courseId = input<string>();
   readonly showcase = input(false);
+  readonly showcaseLimit = input<number | null>(null);
+  readonly showHeading = input(true);
+  readonly emptyTitle = input('');
+  readonly emptyDescription = input('');
   readonly resourcesChanged = output<void>();
 }
 

@@ -276,6 +276,17 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* Shop cards: as many 17rem columns as fit, every card the height of the tallest in its row. The
+   cards are taller than the fixed pager layout assumes, so the area scrolls instead of clipping. */
+.shop:not(.is-showcase) .offers.shop-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  align-items: stretch;
+}
+
+.shop:not(.is-showcase) .offers-area:has(.shop-cards) {
+  overflow-y: auto;
+}
+
 @media (width <= 900px), (height <= 600px) {
   .toolbar {
     flex-wrap: wrap;

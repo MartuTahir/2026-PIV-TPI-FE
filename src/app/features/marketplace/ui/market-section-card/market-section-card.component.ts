@@ -37,6 +37,7 @@ let nextId = 0;
 /** A real item of the section that the card highlights instead of its general description. */
 export interface MarketFeaturedItem {
   readonly name: string;
+  readonly description?: string;
   /** Sprite of the item; it takes the place of the section icon. */
   readonly icon: {
     readonly kind: ItemKind;

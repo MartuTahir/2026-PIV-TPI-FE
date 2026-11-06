@@ -1,4 +1,8 @@
 :host {
+  /* The card paints its own border from the stage colour; the content keeps the neutral one. */
+  --auction-border-base: var(--border-subtle);
+  --sem: var(--good);
+
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -10,11 +14,30 @@
   height: auto;
 }
 
+/* Urgency by the share of the auction time already gone: it tints the card, the badge and the bar. */
+:host([data-stage='yellow']) {
+  --sem: var(--accent-gold);
+}
+
+:host([data-stage='red']) {
+  --sem: var(--urgent);
+}
+
+:host([data-stage='bordo']) {
+  --sem: color-mix(in srgb, var(--urgent) 58%, black);
+}
+
+:host([data-stage='closed']) {
+  --sem: var(--text-muted);
+}
+
 generic-card.auction-card {
   display: flex;
   flex: 1;
   flex-direction: column;
   height: 100%;
+
+  --border-subtle: color-mix(in srgb, var(--sem) 70%, var(--auction-border-base));
 }
 
 generic-card.auction-card.is-row {
@@ -22,29 +45,36 @@ generic-card.auction-card.is-row {
   height: auto;
 }
 
-.auction {
-  --offer: var(--accent-primary-fill);
+/* A closed auction goes grey; the text keeps its full contrast, only the art fades. */
+:host([data-stage='closed']) generic-card.auction-card {
+  filter: grayscale(1);
+}
 
+:host(:hover:not(:has(.is-row))) generic-card.auction-card {
+  --shadow-card: 0 10px 24px -12px color-mix(in srgb, var(--sem) 70%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :host {
+    transition: transform var(--duration-base, 0.15s) var(--ease-out, ease);
+  }
+
+  :host(:hover:not(:has(.is-row))) {
+    transform: translateY(-3px);
+  }
+}
+
+.auction {
+  --border-subtle: var(--auction-border-base);
+
+  cursor: pointer;
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-3);
   height: 100%;
+  background: color-mix(in srgb, var(--sem) 7%, transparent);
 }
 
-.tone-secondary {
-  --offer: var(--accent-secondary-fill);
-}
-
-.tone-gold {
-  --offer: var(--accent-gold-fill);
-}
-
-.tone-danger {
-  --offer: var(--accent-danger-fill);
-}
-
-/* Typography reset */
 p,
 dl,
 dt,
@@ -54,38 +84,35 @@ h3 {
   padding: 0;
 }
 
-/* 1. Item header */
+/* Art band: the item over a tint of the stage colour. */
 .art {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  min-height: 4.5rem;
-  height: auto;
-  padding: var(--space-3) var(--space-4);
+  align-items: center;
+  justify-content: center;
+  height: 7.5rem;
   border-bottom: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
-  background: color-mix(in srgb, var(--offer) 12%, var(--bg-surface-alt));
-  box-sizing: border-box;
+  background: color-mix(in srgb, var(--sem) 16%, var(--bg-surface-alt));
 }
 
-.art-frame {
-  display: grid;
-  flex: none;
-  width: 5rem;
-  height: 5rem;
-  place-items: center;
-  border: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-card);
-  background: var(--bg-surface-alt);
+:host([data-stage='closed']) .art generic-item-icon {
+  opacity: 0.6;
 }
 
-.title {
+.body {
   display: flex;
   flex: 1;
   flex-direction: column;
-  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  box-sizing: border-box;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
-  min-width: 0;
 }
 
 .mode {
@@ -98,243 +125,173 @@ h3 {
   gap: var(--space-1);
 }
 
-h3 {
-  width: 100%;
-  min-width: 0;
+.name {
+  display: -webkit-box;
+  min-height: 2.7em;
+  overflow: hidden;
   color: var(--text-primary);
-  font-family: var(--font-ui);
-  font-size: var(--fs-h3);
+  font-family: var(--font-display);
+  font-size: var(--fs-title-3);
   font-weight: 700;
-  line-height: 1.25;
-}
-
-.title-link {
-  display: -webkit-box;
-  width: 100%;
-  max-width: 100%;
-  padding: 0;
-  overflow: hidden;
-  color: var(--text-primary);
-  font: inherit;
-  text-align: start;
-  text-decoration: none;
-  white-space: normal;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow-wrap: anywhere;
-}
-
-.title-link:hover,
-.title-link:focus-visible {
-  color: var(--accent-primary);
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
-}
-
-.title-link:focus-visible {
-  outline-offset: calc(-1 * var(--focus-ring-width));
-}
-
-.muted {
-  color: var(--text-secondary);
-  font-size: var(--fs-small);
-  line-height: 1.2;
-}
-
-.effect {
-  display: -webkit-box;
-  overflow: hidden;
-  white-space: normal;
   line-height: 1.35;
+  overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
-/* 2. Card body: pinned to the bottom, so a longer header in one card of the row never misaligns
-   the sections, and the header takes no more room than its content needs. */
-.body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4) var(--space-4);
-  box-sizing: border-box;
-}
-
-/* 2.1 Figures */
-.figures {
+.facts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding-top: var(--space-3);
-  border-top: var(--border-width) solid var(--border-subtle);
-}
-
-.figure-box {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.figure-box + .figure-box {
-  padding-left: var(--space-4);
-  border-left: var(--border-width) solid var(--border-subtle);
-}
-
-.figure-box dt {
-  color: var(--text-secondary);
-  font-size: var(--fs-small);
-  line-height: 1.2;
-  overflow-wrap: break-word;
-}
-
-.big,
-.time {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
   gap: var(--space-2);
-  color: var(--text-primary);
-  font-size: var(--fs-h2);
-  font-weight: 700;
-  line-height: 1.2;
+  margin: 0 0 auto;
 }
 
-.time.urgent {
-  color: var(--urgent);
-}
-
-.time.last {
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--urgent) 18%, transparent);
-}
-
-/* 2.2 Student state strip */
-.state {
-  --state: var(--text-secondary);
-
+.facts div {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
-  min-height: 2.5rem;
-  padding: var(--space-1) var(--space-3);
-  border: var(--border-width) solid color-mix(in srgb, var(--state) 35%, transparent);
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--state) 12%, var(--bg-surface-alt));
-  font-size: var(--fs-small);
-  line-height: 1.2;
-  box-sizing: border-box;
+  gap: var(--space-2);
 }
 
-.state-label {
+.facts dt {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+.facts dd {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  color: var(--state);
+  gap: var(--space-1);
+  color: var(--text-primary);
   font-weight: 700;
 }
 
-.my-amount {
+.amount {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  font-size: var(--fs-small);
 }
 
-.my-amount b {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--accent-gold);
+.hidden {
+  color: var(--text-muted);
+  font-style: italic;
+  font-weight: 400;
 }
 
-.tone-state-success {
-  --state: var(--accent-success);
+.actions {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2);
 }
 
-.tone-state-warning {
-  --state: var(--tpi-warning);
+.actions > * {
+  width: 100%;
 }
 
-.tone-state-primary {
-  --state: var(--accent-primary);
-}
-
-.gold {
-  color: var(--accent-gold);
-}
-
-.muted-big {
-  color: var(--text-secondary);
-  font-size: var(--fs-body);
-}
-
-.urgent {
-  color: var(--urgent);
-}
-
-.final-notice {
-  font-size: var(--fs-small);
-  color: var(--urgent);
-  line-height: 1.25;
-  margin: 0;
-  overflow-wrap: break-word;
-}
-
-/* 2.3 New bid */
-.action {
+/* Rules modal. */
+.rules-modal {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
-  border-top: var(--border-width) solid var(--border-subtle);
-  box-sizing: border-box;
+  gap: var(--space-3);
 }
 
-.bid-label {
+.rules-desc {
   color: var(--text-secondary);
   font-size: var(--fs-small);
-  line-height: 1.2;
+  line-height: 1.35;
 }
 
-.stepper {
+.rules-footer {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
+  justify-content: flex-end;
 }
 
-.amount-field {
+/* Three stacked rows on the left (badges, name, facts) beside the art; time and actions span them. */
+.auction.is-row {
+  display: grid;
+  grid-template-rows: auto auto auto;
+  grid-template-columns: 6rem minmax(0, 1fr) minmax(16rem, 24rem) auto;
+  align-content: center;
+  column-gap: var(--space-4);
+  height: auto;
+}
+
+.is-row .art {
+  grid-row: 1 / -1;
+  grid-column: 1;
+  align-self: stretch;
+  height: auto;
+  min-height: 5.5rem;
+  border-right: var(--border-width) solid var(--border-subtle);
+  border-bottom: 0;
+}
+
+.is-row .body {
   display: contents;
 }
 
-.stepper generic-input {
-  flex: none;
+.is-row .badges,
+.is-row .name,
+.is-row .facts {
+  grid-column: 2;
 }
 
-.min-hint {
-  color: var(--text-secondary);
-  font-size: var(--fs-small);
-  line-height: 1.2;
-  text-align: center;
+.is-row .badges {
+  justify-content: flex-start;
+  padding-top: var(--space-3);
 }
 
-.btn-group {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-  gap: var(--space-2);
-  width: 100%;
+.is-row .name {
+  min-height: 0;
+  margin-top: var(--space-1);
+  -webkit-line-clamp: 1;
 }
 
-.btn-group.is-single {
+.is-row .time {
+  grid-row: 1 / -1;
+  grid-column: 3;
+  align-self: center;
+  margin-block: var(--space-3);
+}
+
+/* Facts read as one line, each label right next to its value, as in the prototype. */
+.is-row .facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-1) 0 0;
+  padding-bottom: var(--space-3);
+}
+
+.is-row .facts div {
+  justify-content: flex-start;
+}
+
+.is-row .actions {
+  grid-row: 1 / -1;
+  grid-column: 4;
+  align-self: center;
   grid-template-columns: 1fr;
+  padding-right: var(--space-4);
 }
 
-.btn-group button {
-  width: 100%;
-  min-width: 0;
+@media (width <= 760px) {
+  .auction.is-row {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+
+  .is-row .time,
+  .is-row .actions {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    margin-inline: var(--space-4);
+    padding-inline: 0;
+  }
+
+  .is-row .actions {
+    padding-bottom: var(--space-3);
+  }
+
+  .is-row .art {
+    grid-row: 1 / span 3;
+  }
 }

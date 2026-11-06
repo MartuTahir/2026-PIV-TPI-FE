@@ -13,6 +13,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
 import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view';
+import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d.component';
 
 /**
  * Offer of the student's shop. The compact card (cards view) is a dense tile: a wide art column,
@@ -30,6 +31,7 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
     GenericButtonStyle,
     GenericIcon,
     GenericItemIcon,
+    ItemIcon3dComponent,
     TPipe,
   ],
   template: `
@@ -39,14 +41,23 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
       [class.is-row]="view() === 'list'"
       [class.is-compact]="isCompact()"
     >
-      <!-- Full-height category art keeps the original pixel sprite. -->
+      <!-- Full-height category art: the turning 3D item, like the professor's catalog. -->
       <div class="tpi-offer-art art">
-        <generic-item-icon
-          [kind]="offer().kind"
-          [tier]="offer().tier"
-          [variant]="offer().variant"
-          [size]="view() === 'list' ? 40 : isCompact() ? 48 : 44"
-        />
+        @if (art3d) {
+          <app-item-icon-3d
+            [kind]="offer().kind"
+            [tier]="offer().tier"
+            [variant]="offer().variant"
+            [size]="view() === 'list' ? 40 : isCompact() ? 48 : 44"
+          />
+        } @else {
+          <generic-item-icon
+            [kind]="offer().kind"
+            [tier]="offer().tier"
+            [variant]="offer().variant"
+            [size]="view() === 'list' ? 40 : isCompact() ? 48 : 44"
+          />
+        }
         @if (discount() && view() !== 'list') {
           <generic-badge class="art-deal" size="md" tone="danger">-{{ percent() }}%</generic-badge>
         }
@@ -277,6 +288,8 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
 })
 export class ShopOfferCardComponent {
   private readonly i18n = inject(I18nPort);
+  /** Whether the art is the turning 3D item or the kit's sprite (see item-icon-3d.component.ts). */
+  protected readonly art3d = MARKET_ART_3D;
   private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly offer = input.required<CatalogOfferView>();

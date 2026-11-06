@@ -2,7 +2,6 @@
   display: block;
 }
 
-/* The page's own width decides the layout, so the shop never gets columns too narrow for a card. */
 .showcase {
   display: flex;
   flex-direction: column;
@@ -15,89 +14,203 @@
   min-width: 0;
 }
 
-/* Phones and short windows (the page scrolls). Narrow: the shop on top, the three sections below
-   it, side by side while they fit. */
-.dashboard {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  gap: var(--space-3);
+.hero-carousel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-bottom: var(--space-5);
 }
 
-.dashboard > * {
+.hero {
+  --glow: var(--accent-primary-fill, var(--tpi-primary));
+
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  min-height: 16.25rem;
+  overflow: hidden;
+  border: var(--border-width) solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-ink-on-light, var(--tpi-primary));
+  color: var(--tpi-surface);
+}
+
+.hero[data-kind='goal'] {
+  --glow: var(--good);
+}
+
+.hero[data-kind='chest'] {
+  --glow: var(--accent-gold);
+}
+
+.hero[data-kind='auction'] {
+  --glow: var(--urgent);
+}
+
+.hero-copy {
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-5);
+}
+
+.hero-eyebrow {
+  color: var(--tpi-surface);
+  opacity: 0.82;
+}
+
+.pulse {
+  display: inline-block;
+  width: var(--space-1);
+  height: var(--space-1);
+  margin-right: var(--space-1);
+  border-radius: 50%;
+  background: var(--tpi-success);
+  vertical-align: middle;
+}
+
+.hero h2 {
+  max-width: 24rem;
+  margin: 0;
+  color: var(--tpi-surface);
+  font-family: var(--font-display);
+  font-size: var(--fs-title-1);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.hero p {
+  max-width: 30rem;
+  margin: 0;
+  color: var(--tpi-surface);
+}
+
+.hero-price {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--fs-title-2);
+  font-weight: 700;
+}
+
+.hero-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(100%, 24rem);
+  color: var(--tpi-surface);
+}
+
+.hero-media {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  overflow: hidden;
+  background: radial-gradient(
+    circle at 50% 55%,
+    color-mix(in srgb, var(--glow) 45%, transparent),
+    transparent 62%
+  );
+}
+
+.hero-arrows {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-2);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--tpi-surface);
+}
+
+.hero-arrows generic-button {
+  color: var(--tpi-surface);
+}
+
+.hero-count {
+  font-size: var(--fs-small);
+  opacity: 0.85;
+}
+
+.hero-picker {
+  display: block;
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 var(--space-2);
+}
+
+.section-title generic-page-header {
   min-width: 0;
 }
 
-.shop-widget {
-  display: block;
-  grid-column: 1 / -1;
-}
-
-.shop-widget app-catalog-page {
-  display: block;
-}
-
-/* The management entry replaces the shop in the same slot, centred in it. */
-.manage-widget {
+.mini-grid {
   display: grid;
-  place-items: center;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-3);
 }
 
-/* Wide enough for two offer columns beside the sections: the shop on the left, the sections in a
-   column on the right (67rem = two 22rem offer cards, the card padding and the side column). */
-@container (width >= 67rem) {
-  .dashboard {
-    grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
-    grid-template-rows: repeat(3, auto);
+.mini-grid generic-card {
+  display: block;
+  height: 100%;
+}
+
+.mini {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  height: 100%;
+}
+
+.mini h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-title-3);
+  line-height: 1.4;
+}
+
+.mini p {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.mini generic-progress {
+  width: 100%;
+}
+
+.mini a {
+  margin-top: auto;
+  padding-top: var(--space-2);
+}
+
+@media (width <= 48rem) {
+  .hero {
+    grid-template-columns: 1.2fr 0.8fr;
+    min-height: 13.75rem;
   }
 
-  .shop-widget {
-    grid-column: 1;
-    grid-row: span 3;
+  .hero-copy {
+    padding: var(--space-3);
   }
-}
 
-/* Desktop: a fixed screen that never scrolls, at any size. The shop shows the offers that fit its
-   area at full size (the catalog measures it), and each section gets a third of the height of a
-   narrow side column, scrolling inside when its text does not fit. Positioned so the visually
-   hidden texts (absolute) stay inside it instead of stretching the window into a scrollbar. On a
-   tall screen (a big monitor or a zoomed-out browser) the dashboard stops at 41rem, the heading
-   plus two 17rem rows of offers, so the cards keep their size and the space left stays below. */
-:host-context(.market-fixed-viewport) {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
+  .hero-media generic-item-icon,
+  .hero-media generic-icon {
+    max-width: 100%;
+  }
 
-:host-context(.market-fixed-viewport) .showcase {
-  gap: var(--space-3);
-  height: 100%;
-  min-height: 0;
-}
-
-:host-context(.market-fixed-viewport) .dashboard {
-  flex: 1;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
-  grid-template-rows: repeat(3, minmax(0, 1fr));
-  min-height: 0;
-  max-height: 41rem;
-}
-
-:host-context(.market-fixed-viewport) .shop-widget {
-  display: grid;
-  grid-column: 1;
-  grid-row: span 3;
-  grid-template-rows: minmax(0, 1fr);
-  height: 100%;
-}
-
-:host-context(.market-fixed-viewport) .shop-widget app-catalog-page {
-  height: 100%;
-}
-
-/* Without the shop slot (no shopping and no management) the teasers share the width evenly. */
-.dashboard.no-shop,
-:host-context(.market-fixed-viewport) .dashboard.no-shop {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  grid-template-rows: none;
+  .mini-grid {
+    grid-template-columns: 1fr;
+  }
 }

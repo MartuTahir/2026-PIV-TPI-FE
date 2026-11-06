@@ -6446,6 +6446,8 @@
       "toggleAria": "{{ action }} {{ name }}",
       "buyAria": "Comprar {{ name }}",
       "buyAriaLack": "Comprar {{ name }}, {{ verb }} {{ n }} {{ unit }}",
+      "insufficientBalance": "Saldo insuficiente",
+      "blockedAria": "{{ name }}: {{ reason }}",
       "editAria": "Editar {{ name }}",
       "lackOne": "Te falta",
       "lackMany": "Te faltan",
@@ -7069,6 +7071,28 @@
       "coins": "{{ n }} monedas"
     },
     "dashboard": {
+      "featured": "Destacados del mercado",
+      "carouselRole": "carrusel",
+      "pageTitle": "Tu esfuerzo abre nuevas posibilidades.",
+      "pageSubtitle": "Canjeá tus monedas, sumate a una meta o encontrá tu próxima recompensa.",
+      "pickFeatured": "Elegí un destacado",
+      "featuredEyebrow": "Para tu próxima aventura",
+      "featuredKinds": {
+        "item": "Ítem de la tienda",
+        "goal": "Meta del curso",
+        "auction": "Subasta activa",
+        "chest": "Cofre disponible"
+      },
+      "recommendations": "Elegidos para tu aventura",
+      "previous": "Destacado anterior",
+      "next": "Siguiente destacado",
+      "noFeaturedTitle": "Todavía no hay destacados",
+      "noFeaturedDescription": "Marcá un ítem de la tienda como destacado para que aparezca acá.",
+      "viewStore": "Ver toda la tienda",
+      "goalMiniEyebrow": "Juntos llegamos más lejos",
+      "chestMiniEyebrow": "Un poco de sorpresa",
+      "chestMiniTitle": "¿Qué hay en tu próximo cofre?",
+      "chestMiniDescription": "Conocé los premios y sus probabilidades antes de elegir.",
       "teasers": {
         "auction": "Subasta por cerrar",
         "community": "Meta por completarse",
@@ -7089,18 +7113,6 @@
       "loadFailed": "No pudimos cargar esta sección."
     },
     "studentAuctions": {
-      "minHintShort": "Mínimo: {{ n }} monedas",
-      "minHintShortOne": "Mínimo: 1 moneda",
-      "bidActiveShort": "Total: {{ total }} monedas",
-      "bidActiveShortOne": "Total: 1 moneda",
-      "listColumns": {
-        "item": "Ítem",
-        "status": "Tu estado"
-      },
-      "minHintOne": "Oferta mínima: 1 moneda",
-      "bidActiveOne": "Total a ofertar: 1 moneda",
-      "raiseActiveOne": "Se descontará 1 moneda adicional",
-      "newBidLabel": "Tu nueva oferta",
       "decreaseBid": "Disminuir oferta",
       "increaseBid": "Aumentar oferta",
       "title": "Subastas del curso",
@@ -7144,25 +7156,19 @@
       "loadBidsPartialTitle": "No pudimos cargar algunas de tus pujas",
       "loadBidsPartialDescription": "Es posible que algunas subastas no muestren tu estado actual.",
       "retry": "Reintentar",
-      "headline": {
-        "VISIBLE": "Oferta actual",
-        "FINAL": "Oferta actual",
-        "BLIND": "Ofertas"
-      },
       "hiddenShort": "Oculta",
-      "closesLabel": "Finaliza en",
-      "closed": "Cerrada",
-      "minutesLeft": "Menos de {{ count }} min",
-      "hoursLeft": "{{ count }} h",
-      "daysLeft": "{{ count }} d",
-      "myBid": "Tu oferta",
-      "my": {
-        "NONE_SHORT": "Sin participar",
-        "NONE": "Todavía no participaste",
-        "LEADING": "Vas ganando",
-        "OUTBID": "Te superaron",
-        "SENT": "Oferta enviada"
+      "closesLabel": "Termina en",
+      "ended": "Subasta finalizada",
+      "statusLabel": "Estado",
+      "elapsedAria": "Transcurrió el {{ pct }} % del tiempo de la subasta",
+      "stages": {
+        "green": "En curso",
+        "yellow": "Avanzada",
+        "red": "Por cerrar",
+        "bordo": "Último tramo",
+        "closed": "Finalizada"
       },
+      "myBid": "Tu oferta",
       "lockedFinal": "Solo pueden ofertar quienes ya hayan participado",
       "finalRule": "Fase final ciega: las ofertas se ocultan hasta el cierre",
       "explain": {
@@ -7170,25 +7176,8 @@
         "BLIND": "No se ve quién va ganando ni cuánto ofertó nadie. Gana la más alta al cierre."
       },
       "amountLabel": "Monto total a ofertar",
-      "bid": "Ofertar",
-      "raise": "Mejorar oferta",
       "withdraw": "Retirar oferta",
       "notEnough": "Saldo insuficiente (disponibles: {{ n }})",
-      "raiseActive": "Se descontarán {{ extra }} monedas adicionales",
-      "bidActive": "Total a ofertar: {{ total }} monedas",
-      "details": {
-        "open": "Ver detalle de la subasta",
-        "lotDescriptionTitle": "Descripción del ítem",
-        "auctionInfoTitle": "Información de la subasta",
-        "bestBidLabel": "Mejor oferta",
-        "baseAmountLabel": "Precio base",
-        "minIncrementLabel": "Incremento mínimo",
-        "closesLabel": "Cierre",
-        "rulesTitle": "Reglas de puja",
-        "mySituationTitle": "Tu participación",
-        "myBidAmount": "{{ n }} monedas"
-      },
-      "minHint": "Oferta mínima: {{ n }} monedas",
       "errorMin": "La oferta mínima permitida es {{ n }}",
       "errorMax": "El monto máximo con tu saldo es {{ n }}",
       "bidPendingTitle": "Oferta enviada",
@@ -7202,7 +7191,91 @@
       "withdrawSuccessTitle": "Oferta retirada",
       "withdrawSuccessDetail": "Tu oferta fue retirada y la retención será liberada.",
       "withdrawErrorTitle": "Error al retirar oferta",
-      "withdrawErrorDetail": "No se pudo retirar la oferta. Intentá nuevamente."
+      "withdrawErrorDetail": "No se pudo retirar la oferta. Intentá nuevamente.",
+      "leadOffer": "Oferta líder",
+      "leader": "Va ganando",
+      "leaderYou": "Vos",
+      "hiddenLeader": "Oculto",
+      "viewRules": "Ver reglas",
+      "viewRulesFor": "Ver reglas de {{ name }}",
+      "viewAuction": "Ver subasta",
+      "viewAuctionFor": "Ver subasta {{ name }}",
+      "countdownSpokenDays": "Faltan {{ days }} días, {{ hours }} horas y {{ minutes }} minutos",
+      "countdownSpokenClock": "Faltan {{ hours }} horas, {{ minutes }} minutos y {{ seconds }} segundos",
+      "legend": {
+        "label": "Etapas de la subasta",
+        "green": "0–50 % del tiempo",
+        "yellow": "50–75 %",
+        "red": "75–90 %",
+        "bordo": "Último 10 %",
+        "closed": "Finalizada"
+      },
+      "rules": {
+        "title": "Reglas · {{ name }}",
+        "mode": "Modalidad",
+        "modes": {
+          "VISIBLE": "Visible · ofertas a la vista",
+          "BLIND": "Ciega · ofertas privadas"
+        },
+        "lot": "Lote",
+        "lotValue": "1 unidad",
+        "base": "Oferta base",
+        "increment": "Incremento mínimo",
+        "closes": "Cierre",
+        "coins": "{{ amount }} monedas",
+        "coinsOne": "{{ amount }} moneda"
+      },
+      "detail": {
+        "back": "Volver a subastas",
+        "notFoundTitle": "Esta subasta no existe",
+        "notFoundDescription": "Ya cerró o no es de este curso. Volvé al listado para ver las subastas abiertas.",
+        "opensCloses": "Abrió el {{ start }} · cierra el {{ end }}",
+        "closesOn": "Cierra el {{ end }}",
+        "closedOn": "Cerró el {{ end }}",
+        "result": {
+          "title": "Resultado",
+          "WINNING": "Ganaste esta subasta con tu puja de {{ amount }} monedas.",
+          "RELEASED": "No ganaste esta subasta: las {{ amount }} monedas de tu puja se liberaron."
+        }
+      },
+      "ranking": {
+        "title": "Ranking de pujas",
+        "blindTitle": "Subasta ciega",
+        "blindText": "Las pujas son privadas: no se muestran los demás participantes, sus montos ni quién va ganando hasta el cierre. Solo ves tu propia puja.",
+        "finalTitle": "Fase final ciega",
+        "banner": {
+          "LEADING": "Vas ganando",
+          "OUTBID": "Te superaron",
+          "position": "Estás en el puesto #{{ position }} de {{ total }}"
+        },
+        "leadingDetail": "Tu puja es la más alta por ahora",
+        "missing": "Te faltan {{ n }} monedas para el primer puesto",
+        "leader": "Puja líder",
+        "yourBid": "Tu puja",
+        "noBid": "Todavía no pujaste en esta subasta.",
+        "place": "Puesto {{ n }}"
+      },
+      "bidPanel": {
+        "title": "Pujar",
+        "closedNotice": "Esta subasta ya cerró.",
+        "blindWarning": "No vas a ver cómo vas hasta el cierre. Si no ganás, tus monedas se reintegran.",
+        "leaderBid": "Puja líder",
+        "available": "Disponible para pujar",
+        "howMuch": "¿Cuánto querés pujar?",
+        "unit": "monedas",
+        "quickLabel": "Montos rápidos",
+        "minimum": "Mínimo · {{ n }}",
+        "plus": "+{{ n }}",
+        "after": "Después de pujar te quedan {{ n }} monedas",
+        "afterOne": "Después de pujar te queda {{ n }} moneda",
+        "accept": "Entiendo que no voy a ver cómo voy hasta el cierre.",
+        "submit": "Pujar {{ n }} monedas",
+        "submitOne": "Pujar {{ n }} moneda",
+        "raiseTo": "Mejorar mi puja a {{ n }} monedas",
+        "raiseOne": "Mejorar mi puja a {{ n }} moneda",
+        "sending": "Puja enviada",
+        "outbid": "Te superaron. Pujá de nuevo para recuperar el primer lugar."
+      }
     },
     "orders": {
       "statusLabel": "Estado",
@@ -7649,48 +7722,18 @@
         "closedAt": "Cerró el {{ date }}",
         "cancelledEarly": "Se canceló antes del cierre",
         "endedEarly": "Terminó antes del cierre",
-        "table": {
-          "title": "Meta",
-          "status": "Estado",
-          "progress": "Progreso",
-          "contributors": "Aportantes",
-          "closesAt": "Cierre",
-          "actions": "Acciones"
-        },
         "card": {
           "compactProgress": "{{ confirmed }} / {{ target }} monedas",
           "remainingCoins": "Faltan {{ amount }} monedas",
-          "rewardLabel": "Recompensa",
-          "rewardFallback": "Recompensa de la meta",
           "myContribution": "Tu aporte: {{ amount }} monedas",
           "myContributionPending": "Tu aporte: {{ amount }} monedas ({{ pending }} en proceso)",
           "viewDetail": "Ver meta",
           "viewDetailFor": "Ver la meta {{ title }}",
-          "moreTags": "Más etiquetas"
+          "shared": "Meta compartida",
+          "ended": "Finalizada",
+          "elapsedAria": "Transcurrió el {{ pct }} % del tiempo de la meta"
         },
         "detail": {
-          "benefitTitle": "Beneficio",
-          "benefitItemNote": "Si se cumple la meta, cada alumno que aportó recibe una unidad de este ítem.",
-          "benefitExternalNote": "Si se cumple la meta, el profesor entrega este beneficio por su cuenta.",
-          "progressTitle": "Progreso",
-          "rulesTitle": "Reglas de aporte",
-          "rules": {
-            "modeFree": "Monto libre: aportás lo que quieras y podés sumar más después.",
-            "modeFixed": "Cuota fija: cada alumno aporta {{ amount }} monedas, una sola vez.",
-            "minContribution": "Tu primer aporte tiene que ser de al menos {{ amount }} monedas.",
-            "maxPerStudent": "Podés aportar hasta {{ amount }} monedas en total.",
-            "lastPaysRemainder": "Si falta menos que tu aporte, pagás solo lo que falta para completar la meta.",
-            "noWithdraw": "Los aportes no se pueden retirar.",
-            "onFailureRefund": "Si la meta no se completa antes del {{ date }}, te devolvemos las monedas.",
-            "onFailureForfeit": "Si la meta no se completa antes del {{ date }}, perdés las monedas que aportaste."
-          },
-          "mineTitle": "Tu aporte",
-          "mine": {
-            "confirmed": "Confirmado",
-            "pending": "En proceso",
-            "allowance": "Podés aportar hasta",
-            "coins": "{{ amount }} monedas"
-          },
           "terminal": {
             "settlingTitle": "La meta llegó al monto",
             "settlingDescription": "Estamos confirmando el cobro de los aportes. En unos minutos se actualiza.",
@@ -7708,6 +7751,27 @@
             "cancelledTitle": "Meta cancelada",
             "cancelledContributor": "El profesor canceló la meta y te devolvimos las monedas que aportaste.",
             "cancelledGeneric": "El profesor canceló la meta. A quienes aportaron se les devolvió todo."
+          },
+          "back": "Volver a metas",
+          "missingToUnlock": "Faltan {{ amount }} monedas para desbloquearla",
+          "facts": {
+            "coins": "{{ amount }} monedas",
+            "benefit": "Beneficio",
+            "benefitValue": {
+              "ITEM": "Quienes aportan",
+              "EXTERNAL": "Todo el curso"
+            },
+            "reward": "Recompensa",
+            "target": "Objetivo",
+            "contribution": "Aporte",
+            "contributionFixed": "{{ amount }} monedas por aporte",
+            "contributionFrom": "Desde {{ amount }} monedas",
+            "contributionFree": "Monto libre",
+            "contributionMax": "hasta {{ amount }} en total",
+            "closes": "Cierre",
+            "onFailure": "Si no se alcanza",
+            "onFailureRefund": "Se devuelven los aportes",
+            "onFailureForfeit": "Se retienen las monedas"
           }
         },
         "contribute": {
@@ -7729,8 +7793,6 @@
             "uncertain": "No sabemos si tu aporte llegó. Reintentá: si ya se había registrado, no se cobra dos veces.",
             "generic": "No pudimos hacer el aporte. Probá de nuevo en unos segundos."
           },
-          "fixed": "Tu aporte es de {{ amount }} monedas.",
-          "fixedRemainder": "Tu aporte es de {{ amount }} monedas (lo que falta).",
           "submit": "Aportar",
           "submitAmount": "Aportar {{ amount }} monedas",
           "submitting": "Aportando...",
@@ -7767,7 +7829,33 @@
             "retry": "Reintentar",
             "refresh": "Actualizar",
             "dismiss": "Cerrar"
-          }
+          },
+          "title": "Aportar",
+          "missingTile": "Falta para la meta",
+          "balanceTile": "Tu saldo",
+          "closedNote": "La meta ya no recibe aportes.",
+          "howMuch": "¿Cuánto querés aportar?",
+          "decrease": "Disminuir aporte",
+          "increase": "Aumentar aporte",
+          "unit": "monedas",
+          "quickLabel": "Montos rápidos",
+          "minimum": "Mínimo · {{ n }}",
+          "rest": "Lo que falta · {{ n }}",
+          "fixedLabel": "Cuota fija por aporte",
+          "fixedRemainderLabel": "Lo que falta de la cuota",
+          "preview": "La meta quedaría en {{ percent }} % y te quedan {{ left }} monedas",
+          "previewGoal": "La meta quedaría en {{ percent }} %",
+          "refundNote": "Si la meta no se alcanza, se te devuelve lo aportado.",
+          "forfeitNote": "Si la meta no se alcanza, perdés las monedas que aportaste."
+        },
+        "people": {
+          "title": "Aportantes",
+          "you": "Vos",
+          "yourContribution": "Tu aporte",
+          "yourPending": "Tu aporte en proceso",
+          "noneYet": "Todavía no aportaste",
+          "banner": "Aportaste {{ amount }} monedas",
+          "bannerPending": "Tu aporte de {{ amount }} monedas está en proceso"
         }
       }
     },
@@ -8419,7 +8507,11 @@
         "confirmedPrizePending": "¡Compra realizada con éxito! Tu premio aparecerá en tu inventario o en tus órdenes de compra.",
         "retryLoadPrize": "Reintentar cargar premio",
         "coinsCreditedSoon": "Las monedas se acreditan en tu saldo en unos segundos.",
-        "coinsCreditLate": "Las monedas todavía no se acreditaron. Revisá tu saldo en unos minutos."
+        "coinsCreditLate": "Las monedas todavía no se acreditaron. Revisá tu saldo en unos minutos.",
+        "openHint": "Al abrirlo recibís una recompensa.",
+        "balanceLine": "Saldo: {{ balance }} monedas",
+        "prizesHint": "Probabilidad de cada premio por apertura.",
+        "prizesNoun": "premios"
       },
       "editor": {
         "titleCreate": "Armar cofre",
@@ -31885,6 +31977,7 @@
     "manage": "Gestión",
     "offer": "Oferta",
     "goal": "Meta",
+    "auction": "Subasta",
     "courseBuilder": "Constructor del curso",
     "badge": "Insignia",
     "survey": "Responder encuesta",

@@ -166,7 +166,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
   }
 
   function cards(): NodeListOf<HTMLElement> {
-    return element().querySelectorAll<HTMLElement>('app-shop-offer-card');
+    return element().querySelectorAll<HTMLElement>('app-shop-card, app-shop-offer-card');
   }
 
   function names(): string[] {
@@ -381,11 +381,12 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('.hero-art')).toBeNull();
     });
 
-    it('draws the store as compact cards', () => {
+    it('draws the store as shop cards', () => {
       mockValue.set([OFFER]);
       fixture.detectChanges();
 
-      expect(element().querySelector('app-shop-offer-card .is-compact')).not.toBeNull();
+      expect(element().querySelector('app-shop-card .shop-card')).not.toBeNull();
+      expect(element().querySelector('app-shop-offer-card')).toBeNull();
       expect(element().querySelector('generic-offer-card')).toBeNull();
       expect(element().querySelector('app-catalog-offer')).toBeNull();
     });
@@ -622,19 +623,18 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(labels).toEqual(['Comprar Escudo protector', 'Comprar Vida épica']);
     });
 
-    it('opens the purchase from the name of a buyable offer and links a sold-out one to its detail', () => {
+    it('opens the purchase from a click anywhere on a buyable card and ignores a sold-out one', () => {
       mockValue.set([OFFER, { ...OFFER, id: 2, name: 'Vida épica', availableStock: 0 }]);
       fixture.detectChanges();
 
       const [buyable, soldOut] = Array.from(cards());
-      const name = buyable.querySelector<HTMLButtonElement>('.tpi-offer-name button.open-buy');
-      expect(name?.textContent?.trim()).toBe('Escudo protector');
-      expect(buyable.querySelector('.tpi-offer-name a')).toBeNull();
-      // Sold out: the name still leads to the detail page, named by the visible offer name.
-      const link = soldOut.querySelector('.tpi-offer-name a');
-      expect(link?.getAttribute('href')).toBe('/courses/COURSE_PROG4_2026/market/offers/2');
-      expect(link?.textContent?.trim()).toBe('Vida épica');
-      expect(link?.hasAttribute('aria-label')).toBe(false);
+      soldOut.querySelector<HTMLElement>('.name')?.click();
+      fixture.detectChanges();
+      expect(component.selectedOffer()).toBeNull();
+
+      buyable.querySelector<HTMLElement>('.name')?.click();
+      fixture.detectChanges();
+      expect(component.selectedOffer()).toBe(OFFER);
     });
 
     it('offers a disabled "Agotada" for a sold-out offer', () => {
@@ -661,7 +661,8 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       coins(300);
 
       expect(element().textContent).toContain('Te faltan 50 monedas');
-      expect(buttonText('Comprar')?.disabled).toBe(true);
+      expect(buttonText('Saldo insuficiente')?.disabled).toBe(true);
+      expect(buttonText('Comprar')).toBeUndefined();
     });
 
     it('lets buy when the balance reaches the price', () => {
@@ -703,8 +704,8 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
 
       const [limited, unlimited] = Array.from(cards());
-      expect(limited.querySelector('.card-notes')?.textContent).toContain('4 disponibles');
-      expect(unlimited.querySelector('.card-notes .info')).toBeNull();
+      expect(limited.querySelector('.notes')?.textContent).toContain('4 disponibles');
+      expect(unlimited.querySelector('.notes p')).toBeNull();
       expect(element().textContent).not.toContain('Stock ilimitado');
     });
 
@@ -730,13 +731,14 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       mockValue.set([OFFER]);
       fixture.detectChanges();
       expect(element().querySelector('.offers')?.getAttribute('data-view')).toBe('cards');
-      expect(element().querySelector('app-shop-offer-card .is-compact')).not.toBeNull();
+      expect(element().querySelector('app-shop-card .shop-card')).not.toBeNull();
+      expect(element().querySelector('app-shop-offer-card')).toBeNull();
 
       element().querySelectorAll<HTMLButtonElement>('generic-view-toggle button')[1]?.click();
       fixture.detectChanges();
 
       expect(element().querySelector('.offers')?.getAttribute('data-view')).toBe('list');
-      expect(element().querySelector('app-shop-offer-card .is-compact')).toBeNull();
+      expect(element().querySelector('app-shop-card')).toBeNull();
       expect(element().querySelector('app-shop-offer-card .is-row')).not.toBeNull();
     });
 
@@ -1550,9 +1552,9 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
   });
 
   function card(name: string): HTMLElement {
-    const match = Array.from(host.querySelectorAll<HTMLElement>('app-shop-offer-card')).find(
-      element => element.textContent?.includes(name),
-    );
+    const match = Array.from(
+      host.querySelectorAll<HTMLElement>('app-shop-card, app-shop-offer-card'),
+    ).find(element => element.textContent?.includes(name));
     if (!match) {
       throw new Error(`Offer card "${name}" not found`);
     }

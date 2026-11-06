@@ -4,6 +4,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
   AuctionBidResponse,
@@ -72,6 +73,91 @@ describe('CourseAuctionsStudentService', () => {
     expect(value?.[0].id).toBe(AUCTION_ID);
     expect(value?.[0].mode).toBe('VISIBLE');
     expect(value?.[0].bestBid).toBe(50);
+  });
+
+  it('reads one auction, closed ones included, from its detail route', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.detail(
+        () => COURSE_ID,
+        () => AUCTION_ID,
+      ),
+    );
+    TestBed.tick();
+
+    const req = http.expectOne(`${BASE_URL}/${AUCTION_ID}/detail`);
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      id: AUCTION_ID,
+      status: 'CLOSED',
+      mode: 'VISIBLE',
+      ends_at: '2026-10-25T12:00:00',
+      best_bid: 90,
+      in_final_phase: false,
+      result: null,
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()?.status).toBe('CLOSED');
+    expect(resource.value()?.bestBid).toBe(90);
+  });
+
+  it('reads the ranking in camelCase, with the own row of a private auction at no position', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.ranking(
+        () => COURSE_ID,
+        () => AUCTION_ID,
+      ),
+    );
+    TestBed.tick();
+
+    const req = http.expectOne(`${BASE_URL}/${AUCTION_ID}/ranking`);
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      mode: 'BLIND',
+      total_bidders: null,
+      my_position: null,
+      my_amount: 300,
+      my_placed_at: '2026-10-30T14:05:12',
+      missing_to_lead: null,
+      entries: [
+        {
+          position: null,
+          display_name: 'Ana P.',
+          amount: 300,
+          placed_at: '2026-10-30T14:05:12',
+          is_me: true,
+        },
+      ],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    const ranking = resource.value();
+    expect(ranking?.totalBidders).toBeNull();
+    expect(ranking?.myAmount).toBe(300);
+    expect(ranking?.entries[0]).toEqual({
+      position: null,
+      displayName: 'Ana P.',
+      amount: 300,
+      placedAt: '2026-10-30T14:05:12',
+      isMe: true,
+    });
+  });
+
+  it('asks for the ranking quietly: a failed read leaves the resource in error without a toast', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.ranking(
+        () => COURSE_ID,
+        () => AUCTION_ID,
+      ),
+    );
+    TestBed.tick();
+
+    const req = http.expectOne(`${BASE_URL}/${AUCTION_ID}/ranking`);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush({ message: 'Not found' }, { status: 404, statusText: 'Not Found' });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.error()).toBeTruthy();
   });
 
   it('does not query auctions while courseId is undefined', () => {

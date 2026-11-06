@@ -197,6 +197,7 @@ generic-title[tabindex='-1'] {
      change), not when their data refreshes. They only scale down, so no list gets a scrollbar. */
   :is(
     app-shop-offer-card,
+    app-shop-card,
     app-student-auction-card,
     .goal-item,
     app-chest-card,
@@ -208,6 +209,7 @@ generic-title[tabindex='-1'] {
 
   :is(
     app-shop-offer-card,
+    app-shop-card,
     app-student-auction-card,
     .goal-item,
     app-chest-card,
@@ -219,6 +221,7 @@ generic-title[tabindex='-1'] {
 
   :is(
     app-shop-offer-card,
+    app-shop-card,
     app-student-auction-card,
     .goal-item,
     app-chest-card,
@@ -230,6 +233,7 @@ generic-title[tabindex='-1'] {
 
   :is(
     app-shop-offer-card,
+    app-shop-card,
     app-student-auction-card,
     .goal-item,
     app-chest-card,
@@ -241,6 +245,7 @@ generic-title[tabindex='-1'] {
 
   :is(
     app-shop-offer-card,
+    app-shop-card,
     app-student-auction-card,
     .goal-item,
     app-chest-card,
@@ -252,6 +257,7 @@ generic-title[tabindex='-1'] {
 
   :is(
     app-shop-offer-card,
+    app-shop-card,
     app-student-auction-card,
     .goal-item,
     app-chest-card,
