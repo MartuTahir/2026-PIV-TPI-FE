@@ -14,6 +14,8 @@ import { OrganizationDomainsPageComponent } from './organization-domains-page.co
 
 describe('OrganizationDomainsPageComponent', () => {
   let fixture: ComponentFixture<OrganizationDomainsPageComponent>;
+  /** How many times the page asked for the policy while it was being opened. */
+  let readsOnOpen = 0;
   const resource = {
     value: signal<{ organizationId: string; allowedEmailDomains: readonly string[] } | undefined>(
       undefined,
@@ -67,6 +69,9 @@ describe('OrganizationDomainsPageComponent', () => {
       ],
     });
     fixture = TestBed.createComponent(OrganizationDomainsPageComponent);
+    // Opening the page reads the policy again; later counts only see what the tests do.
+    readsOnOpen = resource.reload.mock.calls.length;
+    resource.reload.mockClear();
   });
 
   function root(): HTMLElement {
@@ -93,6 +98,10 @@ describe('OrganizationDomainsPageComponent', () => {
     control?.dispatchEvent(new Event('click', { bubbles: true }));
     fixture.detectChanges();
   }
+
+  it('reads the policy again every time the tab opens, so a failed first read does not stay', () => {
+    expect(readsOnOpen).toBe(1);
+  });
 
   it('keeps the domain policy read-only without the settings write grant (backoffice.settings.write)', () => {
     resource.value.set({ organizationId: 'org-1', allowedEmailDomains: ['frc.utn.edu.ar'] });

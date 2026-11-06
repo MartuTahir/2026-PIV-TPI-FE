@@ -82,7 +82,7 @@ describe('QuizScoreFooterComponent', () => {
   it('lays the controls out in one row: exit, navigation, random order, score, split, save', () => {
     const row = element.querySelector('.footer-row')!;
     const order = [...row.children].map(child =>
-      child.tagName === 'GENERIC-SEGMENTED'
+      child.tagName === 'GENERIC-SEGMENTED' || child.classList.contains('footer-control-with-help')
         ? 'navigation'
         : child.className.split(' ').find(name => name !== 'ng-star-inserted'),
     );
@@ -96,9 +96,8 @@ describe('QuizScoreFooterComponent', () => {
       'save-button',
     ]);
     expect(element.querySelector('generic-badge')).toBeNull();
-    expect(element.querySelector('.random-order-field')?.getAttribute('title')).toBe(
-      'Cada intento ve su propio orden',
-    );
+    // The hint is read by the switch and by the (i), so no native title repeats it on hover.
+    expect(element.querySelector('.random-order-field')?.hasAttribute('title')).toBe(false);
   });
 
   it('shows the message line only while there is a message', () => {
