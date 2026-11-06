@@ -1731,6 +1731,26 @@ describe('PracticalReviewPageComponent', () => {
       expect(fixture.componentInstance.reviewBusy()).toBe(false);
     });
 
+    it('keeps re-grading the round with suggestions after a newer round without any', async () => {
+      const gradeOnly = { ...round(null), review_id: 'r2', comments: [] };
+      await openTeacherCode(
+        [gradeOnly, round('return total;')],
+        [regradeBody('COMPLETED', { quality: 80 })],
+      );
+
+      expect(fixture.componentInstance.regradeRound()?.reviewId).toBe('r1');
+      expect(fixture.componentInstance.regradeOffered()).toBe(true);
+      expect(fixture.componentInstance.latestRegrade()?.status).toBe('COMPLETED');
+
+      fixture.componentInstance.requestRegrade();
+      const post = http.expectOne(REGRADES);
+      expect(post.request.body).toEqual({ code_review_id: 'r1' });
+      post.flush(regradeBody('PENDING'), { status: 202, statusText: 'Accepted' });
+      await tick();
+      http.expectOne(REGRADES).flush({ regrades: [regradeBody('PENDING')] });
+      await tick();
+    });
+
     it('shows only the re-correction of the last published round', async () => {
       await openTeacherCode(
         [round('return total;')],
