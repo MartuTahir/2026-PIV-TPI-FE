@@ -1,0 +1,253 @@
+import { signal, type WritableSignal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Observable, of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
+import { HelpManual, HelpManualAudience } from '../../data-access/help-manuals.models';
+import { HelpManualsService } from '../../data-access/help-manuals.service';
+import { HelpManualsPageComponent } from './help-manuals-page.component';
+
+const sampleManual = (
+  audience: HelpManualAudience,
+  overrides: Partial<HelpManual> = {},
+): HelpManual => ({
+  id: `manual-${audience}`,
+  audience,
+  version: 'v1',
+  status: 'ACTIVE',
+  file: { name: 'manual-ayuda.pdf', size: 2_400_000 },
+  failureReason: null,
+  ...overrides,
+});
+
+const noneManual = (audience: HelpManualAudience): HelpManual => ({
+  id: `manual-${audience}`,
+  audience,
+  version: 'v1',
+  status: 'ACTIVE',
+  file: null,
+  failureReason: null,
+});
+
+const indexingManual = (audience: HelpManualAudience): HelpManual => ({
+  id: `manual-${audience}`,
+  audience,
+  version: 'v1',
+  status: 'INDEXING',
+  file: { name: 'manual-ayuda.pdf', size: 2_400_000 },
+  failureReason: null,
+});
+
+interface ManualsResource {
+  value: WritableSignal<HelpManual[] | undefined>;
+  error: WritableSignal<unknown>;
+  hasValue: WritableSignal<boolean>;
+  isLoading: WritableSignal<boolean>;
+  reload: ReturnType<typeof vi.fn>;
+}
+
+const resource: ManualsResource = {
+  value: signal<HelpManual[] | undefined>([]),
+  error: signal<unknown>(null),
+  hasValue: signal(true),
+  isLoading: signal(false),
+  reload: vi.fn(),
+};
+
+const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
+
+interface Internals {
+  uploadOpen: WritableSignal<boolean>;
+  uploadAudience: WritableSignal<HelpManualAudience>;
+  uploadError: WritableSignal<string | null>;
+  uploading: WritableSignal<boolean>;
+  retireOpen: WritableSignal<boolean>;
+  retireTarget: WritableSignal<HelpManual | null>;
+  previewOpen: WritableSignal<boolean>;
+  retry: () => void;
+  onUploadRequested: (request: { file: File; audience: HelpManualAudience }) => void;
+  openUpload: (manual: HelpManual | null) => void;
+  retire: (manual: HelpManual) => void;
+  menuItems: (row: {
+    audience: HelpManualAudience;
+    indexing: boolean;
+  }) => { id: string; label: string; danger?: boolean; disabled?: boolean }[];
+  runMenu: (row: { audience: HelpManualAudience }, item: { id: string }) => void;
+  manualsResource: ManualsResource;
+}
+
+describe('HelpManualsPageComponent', () => {
+  let fixture: ComponentFixture<HelpManualsPageComponent>;
+
+  beforeEach(() => {
+    resource.value.set([]);
+    resource.error.set(null);
+    resource.hasValue.set(true);
+    resource.isLoading.set(false);
+    resource.reload.mockClear();
+    toast.success.mockClear();
+    toast.error.mockClear();
+    TestBed.configureTestingModule({
+      imports: [HelpManualsPageComponent],
+      providers: [
+        provideSpanishI18n(),
+        { provide: ToastService, useValue: toast },
+        {
+          provide: HelpManualsService,
+          useValue: {
+            manuals: vi.fn(() => resource),
+            upload: vi.fn((): Observable<HelpManual> => of(undefined as unknown as HelpManual)),
+            retire: vi.fn((): Observable<void> => of(undefined)),
+          },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(HelpManualsPageComponent);
+    fixture.detectChanges();
+  });
+
+  function root(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function internals(): Internals {
+    return fixture.componentInstance as unknown as Internals;
+  }
+
+  function manualsValue(manuals: HelpManual[]): void {
+    resource.value.set(manuals);
+    fixture.detectChanges();
+  }
+
+  it('renderiza una fila fija por audiencia, siempre en el mismo orden', () => {
+    manualsValue([sampleManual('STUDENT'), sampleManual('PROFESSOR')]);
+    const text = root().textContent ?? '';
+    expect(text.indexOf('Alumnos')).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf('Docentes')).toBeGreaterThan(text.indexOf('Alumnos'));
+    expect(text.indexOf('Gestores')).toBeGreaterThan(text.indexOf('Docentes'));
+    expect(text.indexOf('Administradores')).toBeGreaterThan(text.indexOf('Gestores'));
+  });
+
+  it('muestra versión, archivo y badge Activo cuando hay un manual activo', () => {
+    manualsValue([sampleManual('STUDENT')]);
+    expect(root().textContent).toContain('v1');
+    expect(root().textContent).toContain('Activo');
+    expect(root().textContent).toContain('manual-ayuda.pdf');
+    expect(root().textContent).toContain('2.3 MB');
+  });
+
+  it('muestra guion y sin archivo cuando la audiencia no tiene manual', () => {
+    manualsValue([]);
+    expect(root().textContent).toContain('Sin manual');
+    expect(root().textContent).toContain('—');
+    expect(root().textContent).toContain('Sin archivo cargado');
+  });
+
+  it('deshabilita la vista previa cuando la fila no tiene archivo', () => {
+    manualsValue([noneManual('STUDENT')]);
+    const buttons = Array.from(root().querySelectorAll('generic-button'));
+    const preview = buttons.find(button => button.textContent?.includes('Vista previa'));
+    expect(preview).not.toBeNull();
+    expect(preview!.querySelector('button')?.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('muestra Indexando cuando hay una carga en curso', () => {
+    manualsValue([indexingManual('STUDENT')]);
+    expect(root().textContent).toContain('Indexando…');
+  });
+
+  it('ofrece subir nueva versión y retirar solo cuando hay manual', () => {
+    manualsValue([sampleManual('PROFESSOR')]);
+    const instance = internals();
+    const without: { audience: HelpManualAudience; indexing: boolean } = {
+      audience: 'STUDENT',
+      indexing: false,
+    };
+    const withManual: { audience: HelpManualAudience; indexing: boolean } = {
+      audience: 'PROFESSOR',
+      indexing: false,
+    };
+    expect(instance.menuItems(without).map(item => item.id)).toEqual(['uploadVersion']);
+    const items = instance.menuItems(withManual);
+    expect(items.map(item => item.id)).toEqual(['uploadVersion', 'retire']);
+    expect(items.find(item => item.id === 'retire')?.danger).toBe(true);
+  });
+
+  it('abre el diálogo de subida con la audiencia de la fila preseleccionada y se cierra', () => {
+    const instance = internals();
+    instance.openUpload(sampleManual('GESTOR'));
+    fixture.detectChanges();
+    expect(instance.uploadOpen()).toBe(true);
+    expect(instance.uploadAudience()).toBe('GESTOR');
+    expect(root().textContent).toContain('Subir nueva versión');
+    instance.uploadOpen.set(false);
+    fixture.detectChanges();
+    expect(root().textContent).not.toContain('Subir nueva versión');
+  });
+
+  it('abre el diálogo de retiro con el aviso de que el chat se queda sin manual', () => {
+    const instance = internals();
+    instance.retire(sampleManual('ADMIN'));
+    fixture.detectChanges();
+    expect(instance.retireOpen()).toBe(true);
+    expect(root().textContent).toContain('¿Retirar el manual de Administradores?');
+    expect(root().textContent).toContain('se queda sin manual');
+    instance.retireOpen.set(false);
+    fixture.detectChanges();
+    expect(root().textContent).not.toContain('¿Retirar el manual de Administradores?');
+  });
+
+  it('muestra el estado de error de la lista y reintenta al hacer clic', () => {
+    resource.error.set(new HttpErrorResponse({ status: 403, error: { code: 'FORBIDDEN' } }));
+    fixture.detectChanges();
+    expect(root().textContent).toContain('No se pudieron cargar los manuales');
+    const instance = internals();
+    instance.retry();
+    expect(resource.reload).toHaveBeenCalled();
+  });
+
+  it('muestra el estado de carga mientras lee la lista', () => {
+    resource.hasValue.set(false);
+    resource.error.set(null);
+    fixture.detectChanges();
+    expect(root().querySelector('generic-skeleton')).not.toBeNull();
+  });
+
+  it('al subir con éxito: cierra el diálogo, tosta y recarga la lista', () => {
+    const instance = internals();
+    const file = new File(['%PDF-1.4 fake'], 'manual.pdf', { type: 'application/pdf' });
+    instance.openUpload(sampleManual('PROFESSOR'));
+    fixture.detectChanges();
+    instance.onUploadRequested({ file, audience: 'PROFESSOR' });
+    fixture.detectChanges();
+    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Docentes'));
+    expect(resource.reload).toHaveBeenCalled();
+    expect(instance.uploadOpen()).toBe(false);
+  });
+
+  it('si falla la subida, mantiene el diálogo abierto y muestra el error mapeado', () => {
+    const instance = internals();
+    const file = new File(['%PDF-1.4 fake'], 'manual.pdf', { type: 'application/pdf' });
+    const service = TestBed.inject(HelpManualsService);
+    service.upload = vi.fn((): Observable<HelpManual> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { code: 'UPLOAD_IN_PROGRESS', params: {} },
+          }),
+      ),
+    );
+    instance.openUpload(sampleManual('STUDENT'));
+    fixture.detectChanges();
+    instance.onUploadRequested({ file, audience: 'STUDENT' });
+    fixture.detectChanges();
+    expect(instance.uploadOpen()).toBe(true);
+    expect(instance.uploading()).toBe(false);
+    expect(root().textContent).toContain('Ya hay una carga en curso para esta audiencia');
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+});
