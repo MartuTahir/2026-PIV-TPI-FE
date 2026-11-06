@@ -1,18 +1,24 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { GenericButton, GenericStatusIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
 /**
- * Help next to a title of the attendance screens. It is the shared `app-help-hint` (the kit has
- * no help button of its own), so it looks, opens and announces like every other help of the app.
+ * One-line hint next to a title of the attendance screens: hovering or focusing its button shows
+ * the text, as `standards.md` §10 asks for a one-line hint (`app-help-hint` is for defining a
+ * concept). The trigger is the kit's quiet icon button with the info icon, the same one the
+ * criteria of the grading plan use.
  */
 @Component({
   selector: 'app-attendance-help',
   standalone: true,
-  imports: [HelpHintComponent],
+  imports: [GenericButton, GenericStatusIcon, GenericTooltip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-help-hint [title]="label()" [steps]="steps()" [buttonLabel]="label()" />
+    <generic-tooltip [text]="text()" position="right">
+      <generic-button variant="quiet" size="sm" [iconOnly]="true" [ariaLabel]="label()">
+        <generic-status-icon tone="info" [size]="16" />
+      </generic-button>
+    </generic-tooltip>
   `,
   styles: `
     :host {
@@ -21,10 +27,8 @@ import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.co
   `,
 })
 export class AttendanceHelpComponent {
-  /** What the help explains. */
+  /** What the hint says. */
   readonly text = input.required<string>();
   /** Accessible name of the button, for example "Ayuda sobre la tabla". */
   readonly label = input.required<string>();
-
-  protected readonly steps = computed(() => [this.text()]);
 }
