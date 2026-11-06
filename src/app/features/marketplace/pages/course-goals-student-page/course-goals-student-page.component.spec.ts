@@ -192,12 +192,17 @@ describe('CourseGoalsStudentPageComponent', () => {
     expect(native().textContent).toContain('Cargando las metas...');
   });
 
-  it('shows the error with a retry button', () => {
+  it('shows the error as an error state with a retry button inside it', () => {
     error.set(new Error('boom'));
     fixture.detectChanges();
 
+    const state = native().querySelector('app-error-state');
+    expect(state?.querySelector('[role="alert"]')).not.toBeNull();
     expect(native().textContent).toContain('No pudimos cargar las metas');
-    native().querySelector<HTMLButtonElement>('generic-callout generic-button button')?.click();
+    expect(native().querySelector('generic-callout')).toBeNull();
+    Array.from(state?.querySelectorAll<HTMLButtonElement>('button') ?? [])
+      .find(button => button.textContent?.includes('Reintentar'))
+      ?.click();
     expect(reload).toHaveBeenCalled();
   });
 

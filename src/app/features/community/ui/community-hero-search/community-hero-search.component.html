@@ -4,7 +4,6 @@
   <div class="search-bar">
     <generic-search-field
       class="search-field"
-      size="lg"
       [(value)]="searchText"
       [label]="'community.feed.search.label' | t"
       [placeholder]="'community.feed.search.placeholder' | t"
@@ -41,9 +40,10 @@
                 <li>
                   <button
                     genericButton
-                    variant="quiet"
+                    [variant]="isPressed(item.name) ? 'secondary' : 'quiet'"
                     size="sm"
                     type="button"
+                    [class.is-selected]="isPressed(item.name)"
                     [attr.aria-label]="
                       'community.hero.search.suggestions.tagAria' | t: { tag: item.name }
                     "
@@ -51,7 +51,10 @@
                     [disabled]="tagLimitReached() && !isPressed(item.name)"
                     (click)="tagSelected.emit(item.name)"
                   >
-                    #{{ item.name }}
+                    @if (isPressed(item.name)) {
+                      <generic-icon name="check" [size]="12" aria-hidden="true" />
+                    }
+                    <span>#{{ item.name }}</span>
                   </button>
                 </li>
               }
@@ -75,7 +78,7 @@
                     [attr.aria-label]="'community.hero.search.suggestions.recentAria' | t: { term }"
                     (click)="searchPicked.emit(term)"
                   >
-                    <generic-icon name="clock" [size]="14" />
+                    <generic-icon name="clock" [size]="12" aria-hidden="true" />
                     <span>{{ term }}</span>
                   </button>
                 </li>
@@ -117,7 +120,7 @@
               (click)="removeFilter(filter)"
             >
               <span>{{ chipLabel(filter) }}</span>
-              <generic-icon name="close" [size]="14" />
+              <generic-icon name="close" [size]="12" aria-hidden="true" />
             </button>
           </li>
         }
