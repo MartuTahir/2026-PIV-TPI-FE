@@ -196,6 +196,11 @@ function violationParams(
   languages: Readonly<Record<string, CourseImportKeyLanguage>>,
 ): Record<string, string | number> {
   const params = scalarParams(violation.params);
+  // The backend numbers the duplicate option from 0 (`duplicate_of`); the text numbers it from 1.
+  const duplicateOf = params['duplicate_of'];
+  if (violation.code === 'COURSE_IMPORT_DUPLICATE_OPTION' && typeof duplicateOf === 'number') {
+    return { ...params, duplicateOf: duplicateOf + 1 };
+  }
   const field = params['field'];
   if (typeof field !== 'string') return params;
   const cut = violation.path.lastIndexOf('.');
