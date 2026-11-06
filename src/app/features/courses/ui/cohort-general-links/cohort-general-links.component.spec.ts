@@ -126,6 +126,36 @@ describe('CohortGeneralLinksComponent', () => {
       expect(dialog()).toBeNull();
     });
 
+    it('deletes the link the dialog names even if the list changed while it was open', () => {
+      const second = {
+        id: 'link-2',
+        name: 'Drive',
+        description: '',
+        url: 'https://drive.google.com',
+      };
+      const inserted = {
+        id: 'link-3',
+        name: 'Meet',
+        description: '',
+        url: 'https://meet.google.com',
+      };
+      fixture.componentRef.setInput('links', [...mockLinks, second]);
+      fixture.detectChanges();
+
+      host().querySelectorAll<HTMLElement>('.btn-delete-link')[1].click();
+      fixture.detectChanges();
+      expect(dialog()!.textContent).toContain('Drive');
+
+      // A link arrives at the top while the question is open: the index of "Drive" moves.
+      fixture.componentRef.setInput('links', [inserted, ...mockLinks, second]);
+      fixture.detectChanges();
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      fixture.detectChanges();
+
+      expect(emitted).toEqual([[inserted, ...mockLinks]]);
+    });
+
     it('keeps the link when the deletion is cancelled', () => {
       fixture.componentRef.setInput('links', mockLinks);
       fixture.detectChanges();

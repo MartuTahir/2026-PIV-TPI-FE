@@ -40,12 +40,10 @@ export class CohortGeneralLinksComponent {
 
   protected readonly isFormOpen = signal<boolean>(false);
   protected readonly editingIndex = signal<number | null>(null);
-  /** The link waiting for its delete confirmation, or null. */
-  protected readonly deletingIndex = signal<number | null>(null);
+  /** The link waiting for its delete confirmation, or null. Kept by itself, not by position. */
+  protected readonly deletingLink = signal<CourseGeneralLink | null>(null);
   protected readonly deleteConfirmOpen = signal<boolean>(false);
-  protected readonly deletingName = computed(() =>
-    this.deletingIndex() === null ? '' : (this.links()[this.deletingIndex()!]?.name ?? ''),
-  );
+  protected readonly deletingName = computed(() => this.deletingLink()?.name ?? '');
 
   protected readonly formName = signal<string>('');
   protected readonly formDescription = signal<string>('');
@@ -135,15 +133,19 @@ export class CohortGeneralLinksComponent {
   }
 
   askDeleteLink(index: number): void {
-    if (this.disabled() || !this.links()[index]) return;
-    this.deletingIndex.set(index);
+    const link = this.links()[index];
+    if (this.disabled() || !link) return;
+    this.deletingLink.set(link);
     this.deleteConfirmOpen.set(true);
   }
 
   confirmDeleteLink(): void {
-    const index = this.deletingIndex();
-    this.deletingIndex.set(null);
-    if (index !== null) this.deleteLink(index);
+    const link = this.deletingLink();
+    this.deletingLink.set(null);
+    if (!link) return;
+    // The list may have changed while the question was open: look the position up now.
+    const index = this.links().findIndex(item => item.id === link.id);
+    if (index >= 0) this.deleteLink(index);
   }
 
   deleteLink(index: number): void {
