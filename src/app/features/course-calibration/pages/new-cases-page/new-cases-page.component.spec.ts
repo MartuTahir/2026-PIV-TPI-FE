@@ -15,7 +15,6 @@ import {
   courseAuthoringScope,
 } from '../../data-access/authoring-scope';
 import {
-  CalibrationModelChoice,
   CalibrationModelsService,
   CourseCalibrationModels,
 } from '../../data-access/calibration-models';
@@ -331,8 +330,6 @@ describe('NewCasesPageComponent', () => {
 
 describe('NewCasesPageComponent (platform)', () => {
   let api: Record<string, ReturnType<typeof vi.fn>>;
-  let apply: ReturnType<typeof vi.fn>;
-  let order: string[];
 
   const bundle = {
     schema_version: 1 as const,
@@ -347,7 +344,7 @@ describe('NewCasesPageComponent (platform)', () => {
     })),
   };
 
-  const scope = (): AuthoringScope => ({
+  const scope = (listFailed = false): AuthoringScope => ({
     id: signal('platform').asReadonly(),
     platform: true,
     rubrics: {
@@ -359,24 +356,22 @@ describe('NewCasesPageComponent (platform)', () => {
     templates: null,
     hubLink: signal(['/admin/institutional-calibration']).asReadonly(),
     models: {
-      options: signal([
-        { id: 'd1', label: 'anthropic · claude-a' },
-        { id: 'd2', label: 'openai · gpt-b' },
-      ]),
-      defaultId: signal('d1'),
+      options: signal(
+        listFailed
+          ? []
+          : [
+              { id: 'd1', label: 'anthropic · claude-a' },
+              { id: 'd2', label: 'openai · gpt-b' },
+            ],
+      ),
+      defaultId: signal(listFailed ? '' : 'd1'),
       loading: signal(false),
-      failed: signal(false),
+      failed: signal(listFailed),
       reload: vi.fn(),
-      apply: apply as unknown as CalibrationModelChoice['apply'],
     },
   });
 
-  function setup(who: string): NewCasesPageComponent {
-    order = [];
-    apply = vi.fn((_id: string) => {
-      order.push('select');
-      return of({});
-    });
+  function setup(who: string, listFailed = false): NewCasesPageComponent {
     api = {
       previewCasesPrompt: vi.fn(() =>
         of({ user_prompt: 'Prompt', template_version: 'v1', case_count: 3 }),
@@ -389,15 +384,14 @@ describe('NewCasesPageComponent (platform)', () => {
       casesProposal: vi.fn(() =>
         of({ id: 'j1', status: 'COMPLETED', attempts: 1, result: bundle }),
       ),
-      confirmCases: vi.fn(() => {
-        order.push('confirm');
-        return of({ golden_set_version_id: 'g9', calibration_run_id: 'r9', state: 'QUEUED' });
-      }),
+      confirmCases: vi.fn(() =>
+        of({ golden_set_version_id: 'g9', calibration_run_id: 'r9', state: 'QUEUED' }),
+      ),
     };
     TestBed.configureTestingModule({
       imports: [NewCasesPageComponent],
       providers: [
-        { provide: AUTHORING_SCOPE, useValue: scope() },
+        { provide: AUTHORING_SCOPE, useValue: scope(listFailed) },
         provideSpanishI18n(),
         provideRouter([]),
         {
@@ -435,7 +429,7 @@ describe('NewCasesPageComponent (platform)', () => {
     expect(api['casesExternalTemplate']).toHaveBeenCalledWith('platform', 'p1', 'Prompt', 3);
   });
 
-  it('selects the model first and then saves the cases', () => {
+  it('sends the chosen model as deployment_id when it saves the cases', () => {
     const page = setup('manual');
     page.cases.update(list =>
       list.map(item => ({
@@ -447,13 +441,12 @@ describe('NewCasesPageComponent (platform)', () => {
     );
     page.modelId.set('d2');
     page.save();
-    expect(apply).toHaveBeenCalledWith('d2');
-    expect(order).toEqual(['select', 'confirm']);
+    expect(api['confirmCases']).toHaveBeenCalledOnce();
+    expect(api['confirmCases'].mock.calls[0][2]).toMatchObject({ deployment_id: 'd2' });
   });
 
-  it('does not save the cases when the model could not be selected', () => {
-    const page = setup('manual');
-    apply.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+  it('saves the cases without deployment_id when the list of models could not be read', () => {
+    const page = setup('manual', true);
     page.cases.update(list =>
       list.map(item => ({
         ...item,
@@ -463,8 +456,7 @@ describe('NewCasesPageComponent (platform)', () => {
       })),
     );
     page.save();
-    expect(api['confirmCases']).not.toHaveBeenCalled();
-    expect(page.error()).toContain('No se pudo dejar elegido el modelo');
+    expect(api['confirmCases'].mock.calls[0][2]).not.toHaveProperty('deployment_id');
   });
 });
 

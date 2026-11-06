@@ -1,5 +1,4 @@
 import { inject, Injectable, Signal } from '@angular/core';
-import { Observable } from 'rxjs';
 
 import { HttpGenericService, SafeResource, safeResource } from '../../../core/http';
 import { failureAnswer } from './calibration.models';
@@ -35,13 +34,6 @@ export interface CalibrationModelChoice {
   readonly loading: Signal<boolean>;
   readonly failed: Signal<boolean>;
   reload(): void;
-  /**
-   * Applies the choice before the calibration is confirmed.
-   *
-   * @param id the chosen model
-   * @returns the part of the confirmation body that carries the choice
-   */
-  apply(id: string): Observable<{ deployment_id?: string }>;
 }
 
 /**

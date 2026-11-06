@@ -1,5 +1,4 @@
 import { computed, inject, Provider, signal } from '@angular/core';
-import { of } from 'rxjs';
 
 import {
   AUTHORING_SCOPE,
@@ -43,7 +42,6 @@ export function platformCalibrationModels(): CalibrationModelChoice {
       candidates.reload();
       target.reload();
     },
-    apply: modelId => of(modelId ? { deployment_id: modelId } : {}),
   };
 }
 

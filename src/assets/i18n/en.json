@@ -36637,8 +36637,7 @@
       "needChoice": "Choose a model to be able to start the calibration.",
       "errors": {
         "unavailable": "There is no model ready to calibrate, or the chosen one is not available. Choose another or tell the administrator.",
-        "invalid": "The chosen model cannot be used to calibrate. Choose another one from the list.",
-        "selectFailed": "The model for the calibration could not be set. Nothing was started."
+        "invalid": "The chosen model cannot be used to calibrate. Choose another one from the list."
       }
     },
     "newCases": {

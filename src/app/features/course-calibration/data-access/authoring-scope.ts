@@ -1,5 +1,4 @@
 import { computed, inject, InjectionToken, Provider, Signal } from '@angular/core';
-import { of } from 'rxjs';
 
 import { SafeResource } from '../../../core/http/safe-resource';
 import { CohortContextFacade } from '../../courses/data-access/cohort-context.facade';
@@ -91,8 +90,6 @@ export function courseAuthoringScope(): Provider {
           loading: models.isLoading,
           failed: computed(() => !!models.error()),
           reload: () => void models.reload(),
-          // The course sends the choice with the confirmation.
-          apply: modelId => of(modelId ? { deployment_id: modelId } : {}),
         },
       };
     },
