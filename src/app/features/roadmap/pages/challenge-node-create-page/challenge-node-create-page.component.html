@@ -1,5 +1,5 @@
 <app-page
-  [title]="(nodeId() ? 'courseBuilder.editNodeHeading' : 'challengeNodeCreate.title') | t"
+  [title]="(nodeId() ? 'challengeNodeCreate.editTitle' : 'challengeNodeCreate.title') | t"
   [backLink]="backLink()"
   [backLabel]="'challengeNodeCreate.backToCourse' | t"
 >
@@ -150,7 +150,7 @@
                         [(difficulty)]="form.difficulty"
                         [hidePracticalFields]="true"
                         [disabled]="saving() || (challengeLocked() && !nodeId())"
-                        [isTypeLocked]="challengeLocked()"
+                        [isTypeLocked]="!!nodeId() || challengeLocked()"
                         [titleError]="titleError()"
                         [descriptionError]="form.descriptionError()"
                         [typeError]="form.typeError()"

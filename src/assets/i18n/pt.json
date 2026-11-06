@@ -36621,6 +36621,7 @@
   },
   "challengeNodeCreate": {
     "title": "Novo desafio",
+    "editTitle": "Editar desafio",
     "backToCourse": "Conteúdo do curso",
     "loading": "Carregando a seção…",
     "readOnlyTitle": "Somente leitura",
@@ -36637,6 +36638,7 @@
     "source": {
       "label": "Origem do desafio",
       "new": "Novo",
+      "linked": "Vinculado",
       "existing": "Existente",
       "lockedHint": "Este desafio já foi salvo para o nó. Para adicionar outro, volte ao conteúdo do curso e comece um novo."
     },

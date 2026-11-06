@@ -554,12 +554,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.i18n.lang();
     const locked = this.identityLocked();
     const choices: readonly ChallengeSource[] =
-      !this.nodeId() && this.permissions.can('authorChallenges')
+      this.nodeId() || this.permissions.can('authorChallenges')
         ? ['new', 'existing']
         : ['existing'];
     return choices.map(value => ({
       value,
-      label: this.i18n.t('challengeNodeCreate.source.' + value),
+      label: this.i18n.t(
+        'challengeNodeCreate.source.' + (this.nodeId() && value === 'new' ? 'linked' : value),
+      ),
       // Once something is saved, the other source would describe a different challenge.
       disabled: locked && value !== this.source(),
     }));
@@ -622,6 +624,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private editSnapshot = '';
   private challengeSnapshot(): string {
     return JSON.stringify({
+      title: this.form.title(),
+      description: this.form.description(),
+      difficulty: this.form.difficulty(),
       retries: this.form.retries(),
       approval: this.form.approvalThreshold(),
       settings: this.form.settings(),
@@ -1655,7 +1660,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       if (!node || !this.nodeId() || this.hydratedNodeId === node.id) return;
       untracked(() => {
         this.hydratedNodeId = node.id;
-        this.source.set('existing');
+        this.source.set(this.stepStart() === 'challenge' ? 'existing' : 'new');
         this.existingId.set(node.challengeId ?? '');
         this.form.type.set(node.type === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL');
         this.iconKey.set(node.iconKey ?? ICON_KEYS[0]);
@@ -2131,10 +2136,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   setSource(value: string): void {
     if (
       this.identityLocked() ||
-      (value !== 'existing' && (!!this.nodeId() || !this.permissions.can('authorChallenges')))
+      (value !== 'existing' && !this.nodeId() && !this.permissions.can('authorChallenges'))
     )
       return;
     const source: ChallengeSource = value === 'existing' ? 'existing' : 'new';
+    if (source === 'new' && this.nodeId()) this.existingId.set(this.node()?.challengeId ?? '');
     this.source.set(source);
     // A challenge that will be published cannot leave its content for later.
     if (source === 'new' && this.publishVisible()) this.contentTiming.set('now');
@@ -2348,9 +2354,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       .updateChallenge(
         id,
         {
-          title: version.title,
-          description: version.description ?? '',
-          difficulty: version.difficulty,
+          title: this.form.title(),
+          description: this.form.description(),
+          difficulty: this.form.difficulty(),
           retries: Number(this.form.retries()),
           approvalThreshold: Number(this.form.approvalThreshold()),
           dueDate: version.dueDate ?? null,

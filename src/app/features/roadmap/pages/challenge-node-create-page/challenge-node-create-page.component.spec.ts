@@ -437,12 +437,31 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
   };
 
   beforeEach(async () => {
-    await createPage();
+    await createPage({ realTemplate: true });
     store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [node] }]);
     fixture.componentRef.setInput('nodeId', node.id);
     fixture.detectChanges();
     await settle();
     fixture.detectChanges();
+  });
+
+  it('shows the linked challenge definition pre-filled and locks its type', () => {
+    const card = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-challenge-definition-card',
+    );
+    expect(card).not.toBeNull();
+    expect(page.source()).toBe('new');
+    expect(page.form.title()).toBe(CREATED.title);
+    expect(page.form.description()).toBe('');
+    expect(page.form.difficulty()).toBe('MEDIUM');
+  });
+
+  it('sends the edited title in the challenge update', async () => {
+    page.form.title.set('Updated challenge');
+    page.submit();
+    await settle();
+    expect(updateChallenge).toHaveBeenCalledOnce();
+    expect(updateChallenge.mock.calls[0][1].title).toBe('Updated challenge');
   });
 
   it('unlocks every step and returns to the first invalid one on save', () => {
@@ -501,6 +520,39 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     page.confirmTurnOff();
     await settle();
     expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent — change challenge', () => {
+  it('opens the existing challenge picker', async () => {
+    await createPage({ realTemplate: true });
+    store.sections.set([
+      {
+        id: UNIT_ID,
+        name: 'Unidad 1',
+        activities: [
+          {
+            id: 'node-change',
+            name: 'Original',
+            type: 'theoretical-challenge',
+            challengeId: CREATED.id,
+            isMandatory: true,
+            positionX: 0,
+            positionY: 0,
+          },
+        ],
+      },
+    ]);
+    fixture.componentRef.setInput('stepStart', 'challenge');
+    fixture.componentRef.setInput('nodeId', 'node-change');
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    expect(page.step()).toBe('challenge');
+    expect(page.source()).toBe('existing');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-searchable-select'),
+    ).not.toBeNull();
   });
 });
 

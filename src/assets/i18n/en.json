@@ -36621,6 +36621,7 @@
   },
   "challengeNodeCreate": {
     "title": "New challenge",
+    "editTitle": "Edit challenge",
     "backToCourse": "Course content",
     "loading": "Loading the section…",
     "readOnlyTitle": "Read only",
@@ -36637,6 +36638,7 @@
     "source": {
       "label": "Challenge source",
       "new": "New",
+      "linked": "Linked",
       "existing": "Existing",
       "lockedHint": "This challenge is already saved for the node. To add another one, go back to the course content and start a new one."
     },
