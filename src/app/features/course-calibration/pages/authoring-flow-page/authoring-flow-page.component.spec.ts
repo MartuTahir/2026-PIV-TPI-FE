@@ -117,6 +117,9 @@ const twoModels: CourseCalibrationModels = {
   ],
 };
 
+/** The course id functions the page handed to the Golden Sets read, one per mounted page. */
+const goldenSetCourseIds: (() => string | undefined)[] = [];
+
 /** Mounts the flow with another AI or the platform AI; `templates` are the published templates. */
 function mountFlow(
   api: Record<string, ReturnType<typeof vi.fn>>,
@@ -148,7 +151,10 @@ function mountFlow(
       {
         provide: CourseGoldenSetsService,
         useValue: {
-          goldenSetsResource: () => resource({ items: base?.goldenSets ?? [] }),
+          goldenSetsResource: (courseId: () => string | undefined) => {
+            goldenSetCourseIds.push(courseId);
+            return resource({ items: base?.goldenSets ?? [] });
+          },
           detail: vi.fn(() => of({ id: 'g1', cases: base?.cases ?? [] })),
         },
       },
@@ -781,6 +787,18 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
     expect(api.confirm).toHaveBeenCalledOnce();
     const body = api.confirm.mock.calls[0][1] as RubricBundleConfirmationInput;
     expect(body.base_rubric_version_id).toBe('p1');
+  });
+
+  it('reads the Golden Sets of the course only when the flow starts from a base', () => {
+    goldenSetCourseIds.length = 0;
+    mount([goldenSet], baseCases);
+    expect(goldenSetCourseIds.at(-1)?.()).toBeTruthy();
+  });
+
+  it('does not read the Golden Sets when the flow does not start from a base', () => {
+    goldenSetCourseIds.length = 0;
+    mountFlow({}, {}, [], 'manual');
+    expect(goldenSetCourseIds.at(-1)?.()).toBeUndefined();
   });
 
   it('keeps the levels and starts with blank cases when the base has no Golden Set', () => {

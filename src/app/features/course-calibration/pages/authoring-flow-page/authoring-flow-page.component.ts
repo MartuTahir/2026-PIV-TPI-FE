@@ -170,10 +170,13 @@ export class AuthoringFlowPageComponent {
 
   private readonly packs = this.scope.rubrics;
   private readonly goldenSetsApi = inject(CourseGoldenSetsService);
-  /** Golden Sets of the course, to load the cases of the rubric a next version starts from. */
+  /** Golden Sets of the course, read only when a next version starts from a base (`from`). */
   private readonly goldenSets = this.scope.platform
     ? null
-    : this.goldenSetsApi.goldenSetsResource(this.courseId, QUIET_WIRE);
+    : this.goldenSetsApi.goldenSetsResource(
+        () => (this.query().get('from') ? this.courseId() : undefined),
+        QUIET_WIRE,
+      );
   /** The cases of the base could not be read: the next version starts with blank ones. */
   readonly baseCasesMissing = signal(false);
   private beginning = false;
