@@ -37,8 +37,8 @@ export function platformCalibrationModels(): CalibrationModelChoice {
   /** The target before the last change, to put it back when the confirmation is refused. */
   let previous: string | null = null;
   /**
-   * The target as this screen last set it, ahead of the reread of the server's one; null to trust
-   * that reread.
+   * The target as this screen last set it. It stands for the server's one only while that is being
+   * read again; once read, the server's target rules (another admin may have changed it).
    */
   let selected: string | null = null;
   /** The revert on its way: a new choice waits for it, so both selections arrive in order. */
@@ -58,7 +58,8 @@ export function platformCalibrationModels(): CalibrationModelChoice {
     apply: modelId =>
       (undoing ?? of(null)).pipe(
         switchMap(() => {
-          const before = selected ?? targetId();
+          // What this screen set counts only while the server's target is being read again.
+          const before = selected !== null && target.isLoading() ? selected : targetId();
           // Already the target: a change still waiting for its confirmation is kept to undo.
           if (modelId === before) return of({});
           return runs.selectForCalibration(modelId).pipe(

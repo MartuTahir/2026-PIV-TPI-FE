@@ -18,8 +18,12 @@ function mount(target: unknown): {
   choice: CalibrationModelChoice;
   selectForCalibration: ReturnType<typeof vi.fn>;
   reloadTarget: ReturnType<typeof vi.fn>;
+  targetValue: ReturnType<typeof signal<unknown>>;
+  targetLoading: ReturnType<typeof signal<boolean>>;
 } {
   const reloadTarget = vi.fn();
+  const targetValue = signal<unknown>(target);
+  const targetLoading = signal(false);
   const selectForCalibration = vi.fn(() => of({}));
   const runs = {
     selectForCalibration,
@@ -32,8 +36,8 @@ function mount(target: unknown): {
     }),
     calibrationTargetResource: () => ({
       hasValue: () => true,
-      value: signal(target),
-      isLoading: signal(false),
+      value: targetValue,
+      isLoading: targetLoading,
       error: signal(undefined),
       reload: reloadTarget,
     }),
@@ -45,6 +49,8 @@ function mount(target: unknown): {
     choice: TestBed.runInInjectionContext(() => platformCalibrationModels()),
     selectForCalibration,
     reloadTarget,
+    targetValue,
+    targetLoading,
   };
 }
 
@@ -114,6 +120,21 @@ describe('platformCalibrationModels', () => {
     selectForCalibration.mockClear();
     expect(choice.undo()).toBe('none');
     expect(selectForCalibration).not.toHaveBeenCalled();
+  });
+
+  it('trusts what it set only while the target is read again, then the server rules', async () => {
+    const { choice, selectForCalibration, targetValue, targetLoading } = mount({ id: 'd1' });
+    targetLoading.set(true);
+    await firstValueFrom(choice.apply('d2'));
+    selectForCalibration.mockClear();
+    // Still reading: d2 is the target, nothing to select.
+    await firstValueFrom(choice.apply('d2'));
+    expect(selectForCalibration).not.toHaveBeenCalled();
+    // Read again: another admin had set d1, so d2 is selected again.
+    targetValue.set({ id: 'd1' });
+    targetLoading.set(false);
+    await firstValueFrom(choice.apply('d2'));
+    expect(selectForCalibration).toHaveBeenCalledWith('d2');
   });
 
   it('has nothing to undo when the model already was the target', async () => {
