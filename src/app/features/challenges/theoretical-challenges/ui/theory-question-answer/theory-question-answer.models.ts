@@ -145,7 +145,8 @@ export const matchedRight = (response: unknown, left: string): string => {
 };
 
 /**
- * Sets the right element of one left element, keeping the other pairs.
+ * Sets the right element of one left element, keeping the other pairs. A right element goes with
+ * one left element only: choosing it again takes it from the one that had it.
  * @param response the saved response
  * @param left     the left element
  * @param right    the chosen right element; '' removes the pair
@@ -154,7 +155,7 @@ export const matchedRight = (response: unknown, left: string): string => {
 export const withPair = (response: unknown, left: string, right: string): MatchingResponse => {
   const pairs = responseField(response, 'pairs');
   const others = (Array.isArray(pairs) ? (pairs as MatchingPair[]) : []).filter(
-    pair => pair.left !== left,
+    pair => pair.left !== left && (right === '' || pair.right !== right),
   );
   return { pairs: right === '' ? others : [...others, { left, right }] };
 };

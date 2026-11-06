@@ -83,6 +83,13 @@ describe('theory-question-answer models', () => {
     expect(response).toEqual({ pairs: [{ left: 'Java', right: 'GraalVM' }] });
   });
 
+  it('moves a right element to the left one that picks it, never pairing it twice', () => {
+    let response: unknown = withPair(undefined, 'Java', 'JVM');
+    response = withPair(response, 'C#', 'JVM');
+    expect(response).toEqual({ pairs: [{ left: 'C#', right: 'JVM' }] });
+    expect(matchedRight(response, 'Java')).toBe('');
+  });
+
   it('fills unchosen gaps with -1, the index the corrector never matches', () => {
     expect(withGap(undefined, 3, 1, 2)).toEqual({ selectedIndexes: [-1, 2, -1] });
     expect(withGap({ selectedIndexes: [0, 2, -1] }, 3, 2, 1)).toEqual({
