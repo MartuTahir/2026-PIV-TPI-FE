@@ -17,6 +17,7 @@ import {
   GenericTextarea,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { Biome } from '../../data-access/roadmap/biomes';
 import type {
@@ -44,6 +45,7 @@ export interface SectionCreateResult {
     GenericInput,
     GenericSelect,
     GenericTextarea,
+    OverlayFocusDirective,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

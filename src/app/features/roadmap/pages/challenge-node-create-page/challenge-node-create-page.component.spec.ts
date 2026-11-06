@@ -13,6 +13,7 @@ import { RegionalFormatService } from '../../../../core/format';
 import { TPipe } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { provideFakeAuthoringParameters } from '../../../challenges/data-access/authoring-parameters.testing';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
@@ -101,6 +102,7 @@ class RoadmapStoreStub {
   ]);
   readonly connections = signal([]);
   readonly ensureOpen = vi.fn();
+  readonly open = vi.fn();
   /** Whether the next node create fails. */
   failNode = false;
   /** Error handed to the create callbacks when `failNode` is on. */
@@ -160,7 +162,9 @@ const poolEnable = vi.fn();
  * so a suite can assert what «Contenido» actually renders; by default the template is stripped
  * because the suites below drive the page's logic through its signals.
  */
-async function createPage(options: { realTemplate?: boolean } = {}): Promise<void> {
+async function createPage(
+  options: { realTemplate?: boolean; canAuthor?: boolean; query?: boolean } = {},
+): Promise<void> {
   const realTemplate = options.realTemplate ?? false;
   store = new RoadmapStoreStub();
   createChallenge = vi.fn(() => of(CREATED));
@@ -214,6 +218,7 @@ async function createPage(options: { realTemplate?: boolean } = {}): Promise<voi
       }),
       provideFakeAuthoringParameters(),
       provideSpanishI18n(),
+      { provide: PermissionsService, useValue: { can: (): boolean => options.canAuthor ?? true } },
       { provide: RoadmapStore, useValue: store },
       {
         provide: ChallengePoolStore,
@@ -284,6 +289,12 @@ async function createPage(options: { realTemplate?: boolean } = {}): Promise<voi
   fixture.componentRef.setInput('sectionId', SECTION_ID);
   fixture.componentRef.setInput('nodeUnitId', UNIT_ID);
   fixture.componentRef.setInput('returnUrl', RETURN_URL);
+  if (options.query) {
+    fixture.componentRef.setInput('roadmapId', 'roadmap-1');
+    fixture.componentRef.setInput('type', 'PRACTICAL');
+    fixture.componentRef.setInput('prerequisiteId', 'node-a');
+    fixture.componentRef.setInput('prerequisiteKind', 'node');
+  }
   fixture.detectChanges();
   page = fixture.componentInstance;
 }
@@ -359,6 +370,23 @@ async function answerCourse(): Promise<void> {
   fixture.detectChanges();
   expect(page.aiPermission()).not.toBe('checking');
 }
+
+describe('ChallengeNodeCreatePageComponent — route context and authoring permission', () => {
+  it('offers only existing challenges without authoring permission', async () => {
+    await createPage({ canAuthor: false });
+    expect(page.source()).toBe('existing');
+    expect(page.sourceOptions().map(option => option.value)).toEqual(['existing']);
+    page.setSource('new');
+    expect(page.source()).toBe('existing');
+  });
+
+  it('applies the roadmap, challenge type and prerequisite from the route', async () => {
+    await createPage({ query: true });
+    expect(store.open).toHaveBeenCalledWith(COHORT_ID, 'roadmap-1');
+    expect(page.form.type()).toBe('PRACTICAL');
+    expect(page.prerequisiteIds()).toEqual(['node-a']);
+  });
+});
 
 describe('ChallengeNodeCreatePageComponent', () => {
   beforeEach(async () => {
@@ -824,7 +852,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     });
     expect(store.updateAvailability).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
-    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+    expect(navigateByUrl).toHaveBeenCalledWith(urls.parse(RETURN_URL));
     expect(success).toHaveBeenCalled();
   });
 

@@ -361,7 +361,12 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(navigate).toHaveBeenCalledWith(
       ['/courses', store().courseCohortId(), 'general', 'challenge', 'new'],
       {
-        queryParams: { nodeUnitId: section.id, returnUrl: `${router.url}#section-${section.id}` },
+        queryParams: {
+          nodeUnitId: section.id,
+          returnUrl: `${router.url}#section-${section.id}`,
+          group: null,
+          roadmapId: null,
+        },
       },
     );
   });
