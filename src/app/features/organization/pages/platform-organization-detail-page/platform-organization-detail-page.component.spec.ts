@@ -6,6 +6,8 @@ import { signal } from '@angular/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Observable, Subject, of, throwError } from 'rxjs';
 
+import { GenericInput } from '@2026-p4-fe/ui';
+
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -176,23 +178,29 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     expect(root().textContent).toContain('Editar');
   });
 
-  it('edits the allowed domains and saves them together', () => {
+  it('shows the allowed domains read-only, even while editing: no entry field, no remove buttons', () => {
     domainPermission.set(true);
     fixture.detectChanges();
     internals().startEdit();
-    fixture.componentInstance.allowedDomainDraft.set('Example.edu');
-    internals().addAllowedDomain();
-    internals().removeAllowedDomain('example.com');
+    fixture.detectChanges();
+
+    const section = root().querySelector('[aria-labelledby="allowed-domains-title"]');
+    expect(section?.textContent).toContain('example.com');
+    expect(section?.querySelector('generic-input')).toBeNull();
+    expect(section?.querySelector('app-allowed-domain-list generic-button')).toBeNull();
+  });
+
+  it('does not ask Users to replace the domains when the organization is saved', () => {
+    domainPermission.set(true);
+    fixture.detectChanges();
+    internals().startEdit();
     fixture.detectChanges();
     internals().save();
     fixture.detectChanges();
 
     expect(
       TestBed.inject(PlatformOrganizationsService).updateAllowedEmailDomains,
-    ).toHaveBeenCalledWith('org-1', { allowedEmailDomains: ['example.edu'] });
-    expect(toast.success).toHaveBeenCalledOnce();
-    expect(resource.reload).toHaveBeenCalled();
-    expect(fixture.componentInstance.editing()).toBe(false);
+    ).not.toHaveBeenCalled();
   });
 
   it('discards the changes when the edit is cancelled', () => {
@@ -643,13 +651,44 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     expect(resource.set).not.toHaveBeenCalled();
   });
 
-  it('tells the person the logo is saved right away while editing', () => {
+  it('tells the person the logo is saved right away through the help of the logo, not a loose line', () => {
     brandPermission.set(true);
     fixture.detectChanges();
     internals().startEdit();
     fixture.detectChanges();
 
-    expect(root().textContent).toContain('El logo se guarda al instante');
+    expect(picker().savedNote()).toBe('organization.platform.brand.logoSavedHint');
+    expect(root().querySelector('.logo-saved-hint')).toBeNull();
+  });
+
+  it('names the brand card "Marca", with its help beside the title', () => {
+    const title = root().querySelector('#brand-title');
+
+    expect(title?.textContent?.trim()).toBe('Marca');
+    expect(title?.closest('.title-row')?.querySelector('app-help-hint')).not.toBeNull();
+  });
+
+  it('keeps the display name field without a visible label while editing', () => {
+    brandPermission.set(true);
+    fixture.detectChanges();
+    internals().startEdit();
+    fixture.detectChanges();
+
+    const field = fixture.debugElement
+      .queryAll(By.directive(GenericInput))
+      .map(element => element.componentInstance as GenericInput)
+      .find(input => input.name() === 'displayName');
+    expect(field?.labelHidden()).toBe(true);
+    expect(field?.placeholder()).toBe('Nombre para mostrar en el login');
+  });
+
+  it('puts the Git link switch and the colour on one line of the data card', () => {
+    resource.value.set({ ...activeOrganization, primaryColor: '#10b981' });
+    fixture.detectChanges();
+
+    const row = root().querySelector('.settings-row');
+    expect(row?.querySelector('generic-switch')).not.toBeNull();
+    expect(row?.querySelector('.color-chip')).not.toBeNull();
   });
 
   it('removes the logo and shows the organization without it', () => {

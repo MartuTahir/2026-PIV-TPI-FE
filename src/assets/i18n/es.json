@@ -4373,6 +4373,7 @@
     "activate": {
       "title": "Activar cuenta",
       "success": "Tu cuenta fue activada. Ya podés iniciar sesión.",
+      "redirecting": "Te llevamos al inicio de sesión…",
       "login": "Iniciar sesión",
       "requestLink": "Pedir un nuevo enlace",
       "prompt": "Presioná el botón para activar tu cuenta. Por seguridad, no la activamos automáticamente al abrir el enlace.",
@@ -4559,6 +4560,10 @@
       "continue": "Continuar",
       "existingAccount": "¿Ya tenés una cuenta?",
       "signIn": "Iniciá sesión normalmente",
+      "creating": {
+        "title": "Creando tu cuenta",
+        "label": "Estamos creando tu cuenta. En un momento te llevamos al inicio de sesión."
+      },
       "accountCreated": "Tu cuenta se creó, iniciá sesión",
       "errors": {
         "title": "No se pudo validar la invitación",
@@ -33936,7 +33941,7 @@
         "logoReady": "El logo está listo; se aplica al crear la organización.",
         "logoRemoved": "El logo se quitó.",
         "logoSavedHint": "El logo se guarda al instante: Cancelar no lo revierte.",
-        "title": "Marca en el login",
+        "title": "Marca",
         "displayNameTooLong": "El nombre para mostrar puede tener hasta 160 caracteres.",
         "previewLabel": "Vista previa de la marca",
         "saveError": "No pudimos guardar la marca. Revisá los datos e intentá de nuevo.",
@@ -34042,6 +34047,8 @@
       "createConflict": "Ese identificador o email ya está en uso. Revisá los datos e intentá con otros.",
       "firstPage": "Volver a la primera página",
       "slugInvalid": "El identificador debe tener entre 3 y 40 caracteres: minúsculas, números y guiones, sin empezar con guion.",
+      "slugTaken": "Ya existe una organización con ese identificador (URL). Elegí otro.",
+      "nameTaken": "Ya existe una organización con ese nombre. Elegí otro.",
       "detailErrorTitle": "No pudimos cargar los detalles",
       "table": {
         "organization": "Organización",
@@ -34245,6 +34252,9 @@
       },
       "packUpdated": "Se actualizaron los permisos del pack.",
       "resetPackAction": "Restaurar permisos de fábrica",
+      "resetPackTitle": "¿Restaurar los permisos de fábrica de {{ name }}?",
+      "resetPackDescription": "Se pierden los cambios que hiciste en este pack y vuelve a los permisos originales. Esta acción no se puede deshacer.",
+      "resettingPack": "Restaurando…",
       "packReset": "El pack volvió a los permisos de fábrica.",
       "permissionPlaceholder": "Elegí un permiso",
       "settingDefault": "Guardando…",
@@ -34554,6 +34564,7 @@
       "packsError": "No pudimos cargar los permisos para elegir. Reintentá antes de invitar.",
       "invitations": {
         "title": "Invitaciones pendientes",
+        "sent": "Enviada:",
         "expires": "Vence:",
         "resend": "Reenviar",
         "resendAria": "Reenviar la invitación a {{email}}",

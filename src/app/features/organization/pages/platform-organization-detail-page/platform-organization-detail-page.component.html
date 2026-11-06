@@ -104,36 +104,49 @@
               </div>
             }
           </dl>
-          @if (gitLinkRequired() !== null) {
-            <generic-switch
-              [label]="'admin.settings.fields.gitLinkRequired.label' | t"
-              [checked]="gitLinkRequired() === true"
-              [disabled]="!(editing() && canEditBrand()) || saving()"
-              (checkedChange)="gitLinkRequired.set($event)"
-            />
-          }
-          @if (primaryColor(); as color) {
-            <span class="color-chip">
-              {{ 'organization.platform.detail.color' | t }}
-              <span
-                class="color-swatch"
-                role="img"
-                [attr.aria-label]="color.toUpperCase()"
-                [style.background]="color"
-              ></span>
-            </span>
-          }
+          <div class="settings-row">
+            @if (gitLinkRequired() !== null) {
+              <generic-switch
+                [label]="'admin.settings.fields.gitLinkRequired.label' | t"
+                [checked]="gitLinkRequired() === true"
+                [disabled]="!(editing() && canEditBrand()) || saving()"
+                (checkedChange)="gitLinkRequired.set($event)"
+              />
+            }
+            @if (primaryColor(); as color) {
+              <span class="color-chip">
+                {{ 'organization.platform.detail.color' | t }}
+                <span
+                  class="color-swatch"
+                  role="img"
+                  [attr.aria-label]="color.toUpperCase()"
+                  [style.background]="color"
+                ></span>
+              </span>
+            }
+          </div>
         </section>
       </generic-card>
 
       <generic-card [fill]="true">
         <section class="card-body" aria-labelledby="brand-title">
-          <h2 id="brand-title">{{ 'organization.platform.brand.title' | t }}</h2>
+          <div class="title-row">
+            <h2 id="brand-title">{{ 'organization.platform.brand.title' | t }}</h2>
+            <app-help-hint
+              [title]="'organization.platform.brand.title' | t"
+              [steps]="[
+                'organization.platform.brand.description' | t,
+                'organization.platform.brand.displayNameHint' | t,
+              ]"
+            />
+          </div>
           @if (editing() && canEditBrand()) {
             <div class="field">
               <generic-input
                 name="displayName"
                 [label]="'organization.platform.brand.displayName' | t"
+                [labelHidden]="true"
+                [placeholder]="'organization.platform.brand.displayName' | t"
                 [disabled]="saving()"
                 [value]="displayName()"
                 (valueChange)="updateDisplayName($event)"
@@ -142,12 +155,6 @@
                 "
                 (focusout)="touch('displayName')"
               />
-              <app-help-hint
-                class="hint"
-                appHelpHintBesideTitle="label"
-                [title]="'organization.platform.brand.displayName' | t"
-                [steps]="['organization.platform.brand.displayNameHint' | t]"
-              />
             </div>
             <app-organization-logo-picker
               [name]="previewName()"
@@ -155,10 +162,10 @@
               [uploading]="logoUploading()"
               [disabled]="saving() || logoRemoving() || mutationLoading()"
               [error]="logoError()"
+              savedNote="organization.platform.brand.logoSavedHint"
               (fileSelected)="uploadLogo($event)"
               (removed)="removeLogo()"
             />
-            <p class="logo-saved-hint">{{ 'organization.platform.brand.logoSavedHint' | t }}</p>
           } @else {
             <app-organization-brand-preview
               [name]="organizationValue.displayName || organizationValue.name"
@@ -197,48 +204,10 @@
               [steps]="['organization.platform.allowedDomainsDescription' | t]"
             />
           </div>
-          @if (editing() && canManageDomains()) {
-            <div class="domain-entry">
-              <div class="field">
-                <generic-input
-                  name="allowedEmailDomain"
-                  [label]="'organization.platform.allowedDomainEntryLabel' | t"
-                  [placeholder]="'organization.platform.allowedDomainsPlaceholder' | t"
-                  [value]="allowedDomainDraft()"
-                  (valueChange)="updateAllowedDomainDraft($event)"
-                  (keydown.enter)="addAllowedDomain($event)"
-                  [error]="
-                    shows('allowedEmailDomain') && domainEntryError()
-                      ? (domainEntryError() | t)
-                      : ''
-                  "
-                  (focusout)="touch('allowedEmailDomain')"
-                  [disabled]="saving()"
-                />
-                <app-help-hint
-                  class="hint"
-                  appHelpHintBesideTitle="label"
-                  [title]="'organization.platform.allowedDomainEntryLabel' | t"
-                  [steps]="['organization.platform.allowedDomainsHint' | t]"
-                />
-              </div>
-              <generic-button
-                type="button"
-                variant="secondary"
-                [disabled]="saving() || !allowedDomainDraft().trim()"
-                (click)="addAllowedDomain()"
-              >
-                {{ 'organization.platform.allowedDomainsAdd' | t }}
-              </generic-button>
-            </div>
-          }
           @if (allowedEmailDomains().length > 0) {
             <app-allowed-domain-list
               [domains]="allowedEmailDomains()"
               [listLabel]="'organization.platform.allowedDomainsLabel' | t"
-              [editable]="editing() && canManageDomains()"
-              [disabled]="saving()"
-              (removed)="removeAllowedDomain($event)"
             />
           } @else {
             <p class="meta">{{ 'organization.platform.allowedDomainsEmpty' | t }}</p>

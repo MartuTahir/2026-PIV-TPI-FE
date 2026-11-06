@@ -5,9 +5,10 @@
         <div class="notice-icon">🎉</div>
         <p>{{ 'auth.activate.success' | t }}</p>
       </div>
-      <generic-button variant="primary" size="lg" class="submit" (click)="goLogin()">
-        {{ 'auth.activate.login' | t }}
-      </generic-button>
+      <div class="notice" role="status">
+        <generic-spinner size="md" [label]="'auth.activate.redirecting' | t" />
+        <p>{{ 'auth.activate.redirecting' | t }}</p>
+      </div>
     }
     @case ('error') {
       <div class="notice">

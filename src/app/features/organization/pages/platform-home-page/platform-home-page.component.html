@@ -1,4 +1,4 @@
-<app-page [title]="'organization.platform.title' | t" [subtitle]="summary()">
+<app-page [title]="'organization.platform.title' | t">
   @if (!canRead()) {
     <generic-empty-state
       [title]="'organization.platform.readDeniedTitle' | t"
@@ -96,6 +96,7 @@
         [rows]="rows()"
         [searchable]="false"
         [pageSize]="pageSize"
+        [pageSizeOptions]="[10, 25, 50]"
         [rowKey]="'id'"
         [emptyMessage]="'organization.platform.emptyTitle' | t"
         [caption]="'organization.platform.listLabel' | t"
