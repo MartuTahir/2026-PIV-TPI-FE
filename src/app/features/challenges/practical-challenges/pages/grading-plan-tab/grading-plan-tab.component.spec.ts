@@ -24,6 +24,12 @@ import { TEST_PRESET } from '../../data-access/rubric-document-testing';
 import { GradingPlanTabComponent } from './grading-plan-tab.component';
 
 describe('GradingPlanTabComponent', () => {
+  beforeAll(() => {
+    if (!HTMLElement.prototype.scrollIntoView) {
+      HTMLElement.prototype.scrollIntoView = () => undefined;
+    }
+  });
+
   const resource = (initial?: unknown) => {
     const current = signal(initial);
     return {
@@ -150,6 +156,7 @@ describe('GradingPlanTabComponent', () => {
       read: vi.fn(() => of(empty)),
       prompts: vi.fn(() => of([entry])),
       approvePrompt: vi.fn(() => of(undefined)),
+      approveAllPrompts: vi.fn(() => of(empty)),
     };
     TestBed.configureTestingModule({
       providers: [
@@ -536,7 +543,11 @@ describe('GradingPlanTabComponent', () => {
         .issuesOfItem(1)
         .map(issue => issue.field),
     ).toEqual(['minimum']);
-    expect(tab().aiItems()[0].hasIssues).toBe(true);
+    expect(
+      tab()
+        .aiItems()
+        .find(entry => entry.key === 'item:names')?.hasIssues,
+    ).toBe(true);
     expect(tab().systemItems()[0].hasIssues).toBe(false);
     // The summary callout and the marked field say it: no toast repeats them.
     expect(toast.error).not.toHaveBeenCalled();
@@ -570,7 +581,7 @@ describe('GradingPlanTabComponent', () => {
     expect(tab().saveFailureInline()).toBe(true);
   });
 
-  it('loads the prompts of a candidate that waits and approves one, then reads the plan again', () => {
+  it('loads the prompts of a candidate that waits and approves the plan prompt once', () => {
     const waiting = stateOf(documentOf([item('correctness', 60), ai('names', 40)]), {
       active: null,
       pendingPromptItemIds: ['names'],
@@ -582,23 +593,18 @@ describe('GradingPlanTabComponent', () => {
     expect(tab().reviewEntries()).toEqual([entry]);
     expect(tab().reviewWeights().get('names')).toBe(40);
 
-    service['read'].mockReturnValue(
+    service['approveAllPrompts'].mockReturnValue(
       of(stateOf(documentOf([item('correctness', 60), ai('names', 40)]))),
     );
     tab().approvePrompts([entry]);
 
-    expect(service['approvePrompt']).toHaveBeenCalledWith(
-      'challenge-1',
-      'v-1',
-      'names',
-      entry.prompt,
-    );
-    expect(service['read']).toHaveBeenCalledWith('challenge-1');
+    expect(service['approveAllPrompts']).toHaveBeenCalledWith('challenge-1', 'v-1');
+    expect(service['approvePrompt']).not.toHaveBeenCalled();
     expect(stateResource.set).toHaveBeenCalled();
     expect(tab().approving()).toBeNull();
   });
 
-  it('reviews the prompts of all the AI items together and approves the pending ones in order', () => {
+  it('reviews the prompts of all the AI items together and approves them in one call', () => {
     const other: PlanPromptEntry = {
       ...entry,
       itemId: 'tone',
@@ -624,14 +630,12 @@ describe('GradingPlanTabComponent', () => {
         .map(value => value.itemId),
     ).toEqual(['names', 'style', 'tone']);
 
-    service['read'].mockReturnValue(of(stateOf(documentOf([ai('names', 30)]))));
+    service['approveAllPrompts'].mockReturnValue(of(stateOf(documentOf([ai('names', 30)]))));
     tab().approvePrompts([entry, other]);
 
-    expect(service['approvePrompt'].mock.calls).toEqual([
-      ['challenge-1', 'v-1', 'names', entry.prompt],
-      ['challenge-1', 'v-1', 'tone', other.prompt],
-    ]);
-    expect(service['read']).toHaveBeenCalledTimes(1);
+    expect(service['approveAllPrompts']).toHaveBeenCalledTimes(1);
+    expect(service['approveAllPrompts']).toHaveBeenCalledWith('challenge-1', 'v-1');
+    expect(service['approvePrompt']).not.toHaveBeenCalled();
     expect(tab().approving()).toBeNull();
   });
 
@@ -657,7 +661,7 @@ describe('GradingPlanTabComponent', () => {
     expect(tab().showReview()).toBe(false);
   });
 
-  it('stops at the first prompt that fails and reads the plan again', () => {
+  it('reports a failed prompt approval and reads the plan again', () => {
     const other: PlanPromptEntry = { ...entry, itemId: 'tone' };
     service['prompts'].mockReturnValue(of([entry, other]));
     render(
@@ -666,18 +670,75 @@ describe('GradingPlanTabComponent', () => {
         pendingPromptItemIds: ['names', 'tone'],
       }),
     );
-    service['approvePrompt'].mockReturnValue(failing(new GradingPlanWriteError(400, 'stale')));
-    service['read'].mockClear();
+    service['approveAllPrompts'].mockReturnValue(failing(new GradingPlanWriteError(400, 'stale')));
 
     tab().approvePrompts([entry, other]);
 
-    expect(service['approvePrompt']).toHaveBeenCalledTimes(1);
+    expect(service['approveAllPrompts']).toHaveBeenCalledTimes(1);
     expect(toast.error).toHaveBeenCalled();
     expect(service['read']).toHaveBeenCalledWith('challenge-1');
     expect(tab().approving()).toBeNull();
   });
 
-  it('reads the prompts again when an approval fails, so a stale hash is not retried', () => {
+  it('falls back to per-item approval when the backend does not know the one-call endpoint', () => {
+    const other: PlanPromptEntry = { ...entry, itemId: 'tone', planVersionId: 'v-1' };
+    service['prompts'].mockReturnValue(of([entry, other]));
+    render(
+      stateOf(documentOf([ai('names', 60), ai('tone', 40)]), {
+        active: null,
+        pendingPromptItemIds: ['names', 'tone'],
+      }),
+    );
+    service['approveAllPrompts'].mockReturnValue(
+      failing(
+        new GradingPlanWriteError(404, 'missing', {
+          code: 'ROUTE_NOT_FOUND',
+          type: undefined,
+          title: undefined,
+          detail: undefined,
+          retryAfter: undefined,
+        }),
+      ),
+    );
+    service['approvePrompt'].mockReturnValue(of(undefined));
+    service['read'].mockReturnValue(of(stateOf(documentOf([ai('names', 60), ai('tone', 40)]))));
+
+    tab().approvePrompts([entry, other]);
+
+    expect(service['approvePrompt']).toHaveBeenCalledTimes(2);
+    expect(toast.success).toHaveBeenCalled();
+    expect(tab().approving()).toBeNull();
+  });
+
+  it('does not fall back when a 404 names a missing challenge', () => {
+    const other: PlanPromptEntry = { ...entry, itemId: 'tone', planVersionId: 'v-1' };
+    service['prompts'].mockReturnValue(of([entry, other]));
+    render(
+      stateOf(documentOf([ai('names', 60), ai('tone', 40)]), {
+        active: null,
+        pendingPromptItemIds: ['names', 'tone'],
+      }),
+    );
+    service['approveAllPrompts'].mockReturnValue(
+      failing(
+        new GradingPlanWriteError(404, 'missing', {
+          code: 'PRACTICAL_CHALLENGE_NOT_FOUND',
+          type: undefined,
+          title: undefined,
+          detail: undefined,
+          retryAfter: undefined,
+        }),
+      ),
+    );
+
+    tab().approvePrompts([entry, other]);
+
+    expect(service['approvePrompt']).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalled();
+    expect(tab().approving()).toBeNull();
+  });
+
+  it('reads the prompts again when the one-call approval fails, so a stale hash is not retried', () => {
     render(
       stateOf(documentOf([item('correctness', 60), ai('names', 40)]), {
         active: null,
@@ -685,7 +746,7 @@ describe('GradingPlanTabComponent', () => {
       }),
     );
     service['prompts'].mockClear();
-    service['approvePrompt'].mockReturnValue(failing(new GradingPlanWriteError(400, 'stale')));
+    service['approveAllPrompts'].mockReturnValue(failing(new GradingPlanWriteError(400, 'stale')));
 
     tab().approvePrompts([entry]);
 
@@ -702,7 +763,7 @@ describe('GradingPlanTabComponent', () => {
     tab().changeThreshold('75');
     const refreshed = stateOf(documentOf([item('correctness', 60), ai('names', 40)]));
     const readResponse = new Subject<GradingPlanState>();
-    service['read'].mockReturnValue(readResponse.asObservable());
+    service['approveAllPrompts'].mockReturnValue(readResponse.asObservable());
 
     tab().approvePrompts([entry]);
     readResponse.next(refreshed);
@@ -791,6 +852,71 @@ describe('GradingPlanTabComponent', () => {
 
       expect(service['save']).toHaveBeenCalledTimes(1);
       expect(service['approvePrompt']).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the single plan prompt', () => {
+    const withPrompt = (): GradingPlanState =>
+      stateOf(documentOf([item('correctness', 60), ai('names', 40)]), {
+        active: null,
+        pendingPromptItemIds: ['names'],
+      });
+
+    it('lists the prompt row in the AI group and hides the panel while a system item is selected', () => {
+      render(withPrompt());
+
+      expect(tab().aiItems()[0].key).toBe('prompt');
+      expect(tab().systemItems().length).toBe(1);
+      expect(tab().showPromptPanel()).toBe(false);
+
+      tab().selectItem('prompt');
+      fixture.detectChanges();
+      expect(tab().showPromptPanel()).toBe(true);
+
+      tab().selectItem('item:correctness');
+      fixture.detectChanges();
+      expect(tab().showPromptPanel()).toBe(false);
+    });
+
+    it('has no prompt row or panel when the plan has no AI criteria', () => {
+      render(stateOf(documentOf([item('correctness', 100)])));
+
+      expect(tab().aiItems()).toEqual([]);
+      expect(tab().showPromptPanel()).toBe(false);
+    });
+
+    it('opens and reveals the prompt when the blocked exit sends the teacher to it', () => {
+      render(withPrompt());
+      expect(tab().showPromptPanel()).toBe(false);
+
+      tab().focusPromptReview();
+      fixture.detectChanges();
+
+      expect(tab().selectedKey()).toBe('prompt');
+      expect(tab().showPromptPanel()).toBe(true);
+    });
+
+    it('leaves the plan in the editing view when it opens the prompt', () => {
+      render(withPrompt());
+      tab().activeView.set('simulate');
+
+      tab().focusPromptReview();
+      fixture.detectChanges();
+
+      expect(tab().activeView()).toBe('edit');
+      expect(tab().showPromptPanel()).toBe(true);
+    });
+
+    it('waits for the plan to load before opening the prompt from a fresh page', () => {
+      render(empty);
+      tab().focusPromptReview();
+      expect(tab().showPromptPanel()).toBe(false);
+
+      stateResource.set(withPrompt());
+      fixture.detectChanges();
+
+      expect(tab().selectedKey()).toBe('prompt');
+      expect(tab().showPromptPanel()).toBe(true);
     });
   });
 
