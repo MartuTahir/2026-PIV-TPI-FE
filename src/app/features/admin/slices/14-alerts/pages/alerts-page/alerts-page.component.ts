@@ -385,6 +385,14 @@ export class AlertsPageComponent {
         this.lastManualPage.set(this.manualAlertsResource.value());
       }
     });
+    // A failed read holds nothing: the next load (a retry, the poll, a sort reset) must not bring
+    // back the page read before the failure as if it were the current one.
+    effect(() => {
+      if (this.alertsResource.error()) this.lastAlertsRead.set(undefined);
+    });
+    effect(() => {
+      if (this.manualAlertsResource.error()) this.lastManualPage.set(undefined);
+    });
     effect(() => {
       if (this.manualAlertsResource.hasValue()) {
         const last = Math.max(0, Math.ceil(this.manualTotal() / 10) - 1);

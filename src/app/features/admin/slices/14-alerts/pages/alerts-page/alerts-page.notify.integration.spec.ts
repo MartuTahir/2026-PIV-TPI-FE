@@ -784,6 +784,59 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
       await settle();
     });
 
+    it('alertsRead_failedThenReadAgain_neverBringsBackTheRowsBeforeTheFailure', async () => {
+      // GIVEN the alerts on screen and a refresh that fails
+      await openAlertsTab();
+      expect(cards().length).toBeGreaterThan(0);
+      fixture.componentInstance.refreshVisible();
+      pump();
+      httpTesting
+        .expectOne(req => isAlertsPage(req))
+        .flush('boom', {
+          status: 500,
+          statusText: 'Server Error',
+        });
+      httpTesting.match(req => req.url.endsWith('/summary')).forEach(req => req.flush({}));
+      await settle();
+
+      // WHEN the next read (a retry, the poll or a reset) is on its way
+      fixture.componentInstance.refreshVisible();
+      pump();
+
+      // THEN the page read before the failure does not pass for the current one
+      const again = httpTesting.expectOne(req => isAlertsPage(req));
+      expect(cards().length).toBe(0);
+      again.flush(pagePayload(WIRE_ALERTS));
+      httpTesting.match(req => req.url.endsWith('/summary')).forEach(req => req.flush({}));
+      await settle();
+      expect(cards().length).toBeGreaterThan(0);
+    });
+
+    it('manualRead_failedThenReadAgain_neverBringsBackTheRowsBeforeTheFailure', async () => {
+      // GIVEN the manual alerts on screen and a sorted read that fails
+      await openManualTab();
+      expect(root().textContent).toContain('Aviso uno');
+      fixture.componentInstance.setManualSort('title,asc');
+      pump();
+      httpTesting
+        .expectOne(req => isManualPage(req) && queryParam(req, 'sort') === 'title,asc')
+        .flush('boom', { status: 500, statusText: 'Server Error' });
+      await settle();
+
+      // WHEN the admin retries: the order starts over and the new query is on its way
+      fixture.componentInstance.retryManualAlerts();
+      pump();
+
+      // THEN the rows before the failure are not shown as current
+      const again = httpTesting.expectOne(
+        req => isManualPage(req) && queryParam(req, 'sort') === null,
+      );
+      expect(root().textContent).not.toContain('Aviso uno');
+      again.flush(pagePayload([wireManualAlert('ma-1', 'Aviso uno')]));
+      await settle();
+      expect(root().textContent).toContain('Aviso uno');
+    });
+
     it('alertsTab_leftAndReopened_neverShowsTheOldRowsWhileTheNewReadLoads', async () => {
       // GIVEN the alerts on screen
       await openAlertsTab();
