@@ -22,13 +22,14 @@ import {
 } from '../../data-access/course-goals-manage.models';
 import { goalDeadlineState, goalOverTargetPercent } from '../../data-access/goal-deadline';
 import {
-  GOAL_STATUS_TONE,
+  GOAL_STATUS_FAMILY,
   goalActionsFor,
   goalClosingDate,
 } from '../../data-access/goal-manage-display';
 import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
+import { statusView } from '../../../../core/ui/status/status-tone';
 
 /** Art of the benefit a goal grants: the summary carries no item image, only its kind. */
 export const GOAL_BENEFIT_ART: Record<GoalBenefitType, { kind: ItemKind; tone: Tone }> = {
@@ -69,7 +70,11 @@ const INACTIVE_STATUSES: ReadonlySet<GoalStatus> = new Set<GoalStatus>(['CANCELL
 
       <div class="main">
         <div class="meta">
-          <generic-badge size="sm" appearance="soft" [tone]="statusTone()">
+          <!-- The state reads first by its icon, not by a solid fill: the chips beside it are soft too. -->
+          <generic-badge size="sm" [appearance]="status().appearance" [tone]="status().tone">
+            @if (status().icon; as icon) {
+              <generic-icon [name]="icon" [size]="14" />
+            }
             {{ 'marketplace.goals.manage.status.' + goal().status | t }}
           </generic-badge>
           @switch (deadlineState()) {
@@ -239,7 +244,8 @@ export class GoalRowComponent {
 
   protected readonly art = computed(() => GOAL_BENEFIT_ART[this.goal().benefitType]);
   protected readonly toneClass = computed(() => `tone-${this.art().tone}`);
-  protected readonly statusTone = computed(() => GOAL_STATUS_TONE[this.goal().status]);
+  /** Tone, appearance and icon of the status badge, from its shared family. */
+  protected readonly status = computed(() => statusView(GOAL_STATUS_FAMILY[this.goal().status]));
   protected readonly inactive = computed(() => INACTIVE_STATUSES.has(this.goal().status));
   protected readonly deadlineState = computed(() => goalDeadlineState(this.goal(), this.now()));
   protected readonly overTargetPercent = computed(() => goalOverTargetPercent(this.goal()));

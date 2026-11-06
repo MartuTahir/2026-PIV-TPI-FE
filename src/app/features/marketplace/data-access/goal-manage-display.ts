@@ -1,5 +1,6 @@
 import { I18nPort } from '../../../core/i18n';
 import type { RegionalFormatService } from '../../../core/format';
+import type { StatusFamily } from '../../../core/ui/status/status-tone';
 import { GoalStatus } from './course-goals-manage.models';
 import { parseMarketDateTime } from './offer-publication';
 
@@ -15,6 +16,21 @@ export const GOAL_STATUS_TONE: Record<
   FORFEITING: 'gold',
   FAILED: 'danger',
   CANCELLED: 'neutral',
+};
+
+/**
+ * Shared status family of each goal lifecycle status (`core/ui/status/status-tone.ts`): the row
+ * draws its badge from it, with the icon that tells the state apart from the chips beside it. Its
+ * tones are the ones of {@link GOAL_STATUS_TONE}.
+ */
+export const GOAL_STATUS_FAMILY: Readonly<Record<GoalStatus, StatusFamily>> = {
+  DRAFT: 'idle',
+  OPEN: 'running',
+  SETTLING: 'attention',
+  FUNDED: 'done',
+  FORFEITING: 'attention',
+  FAILED: 'failed',
+  CANCELLED: 'idle',
 };
 
 /** An action on a managed goal; each name is its key under `marketplace.goals.manage.actions`. */

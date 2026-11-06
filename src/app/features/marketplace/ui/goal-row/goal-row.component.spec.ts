@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 
 import { describe, expect, it } from 'vitest';
 
-import { GenericBadge } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericIcon } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -73,6 +73,31 @@ describe('GoalRowComponent', () => {
       .map(badge => badge.componentInstance as GenericBadge);
     expect(chips.map(chip => chip.appearance())).toEqual(['soft', 'soft', 'outline', 'outline']);
     expect(chips.every(chip => chip.size() === 'sm')).toBe(true);
+  });
+
+  it.each([
+    ['OPEN', 'clock'],
+    ['FUNDED', 'check'],
+    ['FAILED', 'close'],
+    ['SETTLING', 'alert'],
+  ] as const)(
+    'leads with the icon of the %s status family, so the state reads first',
+    async (status, icon) => {
+      await render({ status });
+
+      const first = fixture.debugElement.query(By.directive(GenericBadge));
+      const glyph = first.query(By.directive(GenericIcon))?.componentInstance as
+        GenericIcon | undefined;
+      expect(glyph?.name()).toBe(icon);
+    },
+  );
+
+  it('draws a draft with the idle family: outline and no icon', async () => {
+    await render({ status: 'DRAFT' });
+
+    const first = fixture.debugElement.query(By.directive(GenericBadge));
+    expect((first.componentInstance as GenericBadge).appearance()).toBe('outline');
+    expect(first.query(By.directive(GenericIcon))).toBeNull();
   });
 
   // The goal statuses dimmed are local to the row, so a failed and a funded goal are covered too.
