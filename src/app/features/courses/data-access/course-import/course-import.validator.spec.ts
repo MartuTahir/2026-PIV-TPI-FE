@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { validateCourseImport } from './course-import.validator';
+import { containsHtml, validateCourseImport } from './course-import.validator';
 import {
   COURSE_IMPORT_LIMITS,
   COURSE_IMPORT_TEXT_LIMITS,
@@ -209,8 +209,8 @@ describe('validateCourseImport', () => {
       expectIssue(change('cohort', undefined), 'cohort', 'REQUIRED');
     });
 
-    it('requires units', () => {
-      expectIssue(change('units', undefined), 'units', 'REQUIRED');
+    it('treats a missing units key as an empty list: a course with no units is valid', () => {
+      expect(change('units', undefined).filter(issue => issue.path === 'units')).toEqual([]);
     });
 
     it('refuses a value of the wrong type', () => {
@@ -276,7 +276,17 @@ describe('validateCourseImport', () => {
     });
 
     it('refuses a student limit that is not an integer', () => {
-      expectIssue(change('cohort.maxStudents', 2.5), 'cohort.maxStudents', 'OUT_OF_RANGE');
+      expectIssue(change('cohort.maxStudents', 2.5), 'cohort.maxStudents', 'NOT_INTEGER');
+    });
+
+    it('gives the bounds of an out of range student limit', () => {
+      expect(change('cohort.maxStudents', 0)).toEqual([
+        expect.objectContaining({
+          path: 'cohort.maxStudents',
+          code: 'OUT_OF_RANGE',
+          params: { min: 1, max: COURSE_IMPORT_TEXT_LIMITS.maxStudents },
+        }),
+      ]);
     });
 
     it('refuses a display name longer than the cohort limit', () => {
@@ -292,15 +302,183 @@ describe('validateCourseImport', () => {
     });
 
     it('refuses a color that is not #RRGGBB', () => {
-      expectIssue(change('cohort.color', 'azul'), 'cohort.color', 'INVALID_TYPE');
+      expectIssue(change('cohort.color', 'azul'), 'cohort.color', 'INVALID_COLOR');
     });
 
     it('refuses a professor who is not an email address', () => {
       expectIssue(
         change('cohort.professors[0]', 'docente'),
         'cohort.professors[0]',
-        'INVALID_TYPE',
+        'INVALID_EMAIL',
       );
+    });
+  });
+
+  describe('rules the backend also checks', () => {
+    const DAY = 86_400_000;
+
+    it('refuses a cohort start before today and accepts one on today', () => {
+      const doc = JSON.parse(JSON.stringify(VALID)) as Record<string, unknown>;
+      (doc['cohort'] as Record<string, unknown>)['startDate'] = '2027-03-01';
+      const today = Date.UTC(2027, 2, 1);
+
+      const onToday = validateCourseImport(
+        doc as unknown as CourseImportDocument,
+        undefined,
+        today,
+      );
+      expect(onToday.filter(issue => issue.path === 'cohort.startDate')).toEqual([]);
+
+      const later = validateCourseImport(
+        doc as unknown as CourseImportDocument,
+        undefined,
+        today + DAY,
+      );
+      expectIssue(later, 'cohort.startDate', 'DATE_IN_PAST');
+      expect(later.filter(issue => issue.code === 'DATE_ORDER')).toEqual([]);
+    });
+
+    it('takes today in Cordoba, not in the zone of the browser', () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        // 02:30 UTC on 1 March is still 23:30 on 28 February in Cordoba (UTC-3).
+        vi.setSystemTime(new Date('2027-03-01T02:30:00Z'));
+        const startingOn = (startDate: string): CourseImportIssue[] =>
+          change('cohort.startDate', startDate).filter(issue => issue.path === 'cohort.startDate');
+        expect(startingOn('2027-02-28')).toEqual([]);
+        expectIssue(startingOn('2027-02-27'), 'cohort.startDate', 'DATE_IN_PAST');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('refuses an enrollment deadline after the end date', () => {
+      expectIssue(
+        change('cohort.enrollmentDeadline', '2027-08-01'),
+        'cohort.enrollmentDeadline',
+        'DATE_ORDER',
+      );
+    });
+
+    it('names the related field in a DATE_ORDER issue, in the keys of the document', () => {
+      expect(change('cohort.endDate', '2027-03-01')).toEqual([
+        expect.objectContaining({
+          path: 'cohort.endDate',
+          code: 'DATE_ORDER',
+          params: { field: 'cohort.startDate' },
+        }),
+      ]);
+      expect(change('cohort.endTime', '19:00')).toEqual([
+        expect.objectContaining({
+          path: 'cohort.endTime',
+          code: 'DATE_ORDER',
+          params: { field: 'cohort.startTime' },
+        }),
+      ]);
+      expect(change('cohort.enrollmentStartDate', '2027-03-01')).toEqual([
+        expect.objectContaining({
+          path: 'cohort.enrollmentDeadline',
+          code: 'DATE_ORDER',
+          params: { field: 'cohort.enrollmentStartDate' },
+        }),
+      ]);
+      expect(change('cohort.enrollmentDeadline', '2027-08-01')).toEqual([
+        expect.objectContaining({
+          path: 'cohort.enrollmentDeadline',
+          code: 'DATE_ORDER',
+          params: { field: 'cohort.endDate' },
+        }),
+      ]);
+    });
+
+    it('gives the start-before-today issue no related field', () => {
+      const doc = JSON.parse(JSON.stringify(VALID)) as Record<string, unknown>;
+      (doc['cohort'] as Record<string, unknown>)['startDate'] = '2020-01-01';
+      const issues = validateCourseImport(doc as unknown as CourseImportDocument);
+      expect(issues).toEqual([
+        expect.objectContaining({ path: 'cohort.startDate', code: 'DATE_IN_PAST' }),
+      ]);
+      expect(issues[0].params).toBeUndefined();
+    });
+
+    it('refuses more than ten options, with the maximum as its param', () => {
+      const options = Array.from({ length: 11 }, (_, i) => ({ text: `Op ${i}`, correct: i === 0 }));
+      expect(change(`units[0].sections[0].quizzes[0].questions[0].options`, options)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            path: `units[0].sections[0].quizzes[0].questions[0].options`,
+            code: 'LIMIT_EXCEEDED',
+            params: { max: 10 },
+          }),
+        ]),
+      );
+    });
+
+    it('limits a quiz question text to 1000 characters', () => {
+      expect(change(`units[0].sections[0].quizzes[0].questions[0].text`, 'x'.repeat(1000))).toEqual(
+        [],
+      );
+      expectIssue(
+        change(`units[0].sections[0].quizzes[0].questions[0].text`, 'x'.repeat(1001)),
+        `units[0].sections[0].quizzes[0].questions[0].text`,
+        'TOO_LONG',
+      );
+    });
+
+    it('limits an option text to 500 characters', () => {
+      const options = [
+        { text: 'x'.repeat(500), correct: true },
+        { text: 'B', correct: false },
+      ];
+      expect(change(`units[0].sections[0].quizzes[0].questions[0].options`, options)).toEqual([]);
+      options[0] = { text: 'x'.repeat(501), correct: true };
+      expectIssue(
+        change(`units[0].sections[0].quizzes[0].questions[0].options`, options),
+        `units[0].sections[0].quizzes[0].questions[0].options[0].text`,
+        'TOO_LONG',
+      );
+    });
+
+    it('limits a theoretical question statement to 1000 and keeps the 20000 of a practical statement', () => {
+      expectIssue(
+        change('units[0].challenges[0].questions[0].statement', 'x'.repeat(1001)),
+        'units[0].challenges[0].questions[0].statement',
+        'TOO_LONG',
+      );
+      expect(withPracticalFields({ statement: 'x'.repeat(1500) })).toEqual(
+        expect.not.arrayContaining([
+          expect.objectContaining({ path: 'units[0].challenges[1].statement' }),
+        ]),
+      );
+    });
+  });
+
+  describe('HTML detection', () => {
+    it.each([
+      'List<Object> y Optional<Button> en Java',
+      'Map<A> y Pair<I>',
+      'List<Input>',
+      'Map<K, V>',
+      'a < b',
+      'List<String>',
+    ])('accepts generic syntax as plain text: %s', text => {
+      expect(containsHtml(text)).toBe(false);
+    });
+
+    it.each([
+      '<script>x</script>',
+      'texto <b>x</b>',
+      'texto<b>x</b>',
+      'x<script>alert(1)</script>',
+      'a<img src=x onerror=1>',
+      'x<br/>',
+      '<A HREF=x>',
+      '<!-- x -->',
+      '<!doctype html>',
+      '</div>',
+      'List<object>',
+    ])('refuses HTML: %s', text => {
+      expect(containsHtml(text)).toBe(true);
     });
   });
 
@@ -420,6 +598,25 @@ describe('validateCourseImport', () => {
       );
     });
 
+    it('refuses a URL with a space in it', () => {
+      expectIssue(
+        change('units[0].sections[0].materials[0].url', 'https://exa mple.com'),
+        'units[0].sections[0].materials[0].url',
+        'INVALID_URL',
+      );
+    });
+
+    it('refuses a URL longer than 2048 characters and accepts one at the limit', () => {
+      const base = 'https://example.com/';
+      const atLimit = base + 'a'.repeat(2048 - base.length);
+      expect(change('units[0].sections[0].materials[0].url', atLimit)).toEqual([]);
+      expectIssue(
+        change('units[0].sections[0].materials[0].url', atLimit + 'a'),
+        'units[0].sections[0].materials[0].url',
+        'INVALID_URL',
+      );
+    });
+
     it('refuses a GitHub repository that does not point to github.com', () => {
       expectIssue(
         change('units[0].sections[0].materials[2].url', 'https://gitlab.com/org/repo'),
@@ -523,6 +720,22 @@ describe('validateCourseImport', () => {
         change('units[0].challenges[0].retries', -1),
         'units[0].challenges[0].retries',
         'OUT_OF_RANGE',
+      );
+    });
+
+    it('refuses an approval threshold that is not an integer', () => {
+      expectIssue(
+        change('units[0].challenges[0].approvalThreshold', 70.5),
+        'units[0].challenges[0].approvalThreshold',
+        'NOT_INTEGER',
+      );
+    });
+
+    it('refuses an approval threshold sent as text', () => {
+      expectIssue(
+        change('units[0].challenges[0].approvalThreshold', '70'),
+        'units[0].challenges[0].approvalThreshold',
+        'INVALID_TYPE',
       );
     });
 
