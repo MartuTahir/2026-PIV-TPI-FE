@@ -4373,6 +4373,7 @@
     "activate": {
       "title": "Activar cuenta",
       "success": "Tu cuenta fue activada. Ya podés iniciar sesión.",
+      "redirecting": "Te llevamos al inicio de sesión…",
       "login": "Iniciar sesión",
       "requestLink": "Pedir un nuevo enlace",
       "prompt": "Presioná el botón para activar tu cuenta. Por seguridad, no la activamos automáticamente al abrir el enlace.",
@@ -4559,6 +4560,10 @@
       "continue": "Continuar",
       "existingAccount": "¿Ya tenés una cuenta?",
       "signIn": "Iniciá sesión normalmente",
+      "creating": {
+        "title": "Creando tu cuenta",
+        "label": "Estamos creando tu cuenta. En un momento te llevamos al inicio de sesión."
+      },
       "accountCreated": "Tu cuenta se creó, iniciá sesión",
       "errors": {
         "title": "No se pudo validar la invitación",
@@ -4863,6 +4868,7 @@
       "title": "Solicitar lista blanca",
       "lead": "Pedí que se habilite un email para que un profesor pueda registrarse.",
       "emailLabel": "Email a habilitar",
+      "reasonCount": "{used} de {max} caracteres",
       "reasonLabel": "Motivo",
       "reasonPlaceholder": "ej. designación de cátedra",
       "sending": "Enviando…",
@@ -4871,7 +4877,7 @@
       "sentTitle": "Solicitud enviada",
       "errorTitle": "No se pudo enviar la solicitud",
       "errors": {
-        "validation": "Revisá el email ingresado.",
+        "validation": "Revisá los datos ingresados: el email y el motivo (máximo 500 caracteres).",
         "accessDenied": "No tenés permisos para enviar esta solicitud.",
         "duplicate": "Ya hay una solicitud pendiente para ese correo.",
         "alreadyRegistered": "Ese correo ya está registrado.",
@@ -4879,7 +4885,8 @@
         "institutional": "El correo tiene que ser institucional.",
         "generic": "No pudimos enviar la solicitud de habilitación. Probá de nuevo; si el problema sigue, contactá a un administrador.",
         "emailInvalid": "Ingresá un email válido.",
-        "reasonRequired": "Contanos para qué se habilita este email."
+        "reasonRequired": "Contanos para qué se habilita este email.",
+        "reasonTooLong": "El motivo no puede superar los 500 caracteres."
       }
     },
     "admin": {
@@ -17854,7 +17861,8 @@
         "dateFormat": "Escribí la fecha como dd/mm/aaaa, por ejemplo 15/03/2027.",
         "maxStudents": "El cupo debe ser un número entero mayor a 0.",
         "deadlineBeforeOpen": "El cierre de la inscripción no puede ser anterior a su apertura.",
-        "deadlineAfterEnd": "La inscripción tiene que cerrar antes de que termine la cursada."
+        "deadlineAfterEnd": "La inscripción tiene que cerrar antes de que termine la cursada.",
+        "deadlineInPast": "El cierre de la inscripción no puede ser una fecha que ya pasó."
       },
       "courseNameHint": "Si lo dejás vacío, se usa {{ name }}.",
       "longDescription": "Descripción larga (opcional)",
@@ -19259,6 +19267,10 @@
       "emptyTitle": "Todavía no hay grupos",
       "emptyBody": "Creá el primer grupo para comenzar a organizar a los estudiantes.",
       "createFirst": "Crear primer grupo",
+      "draft": {
+        "title": "El curso está en borrador",
+        "body": "Vas a poder crear grupos cuando actives el curso desde Configuración."
+      },
       "listAria": "Grupos del curso",
       "active": "Grupo activo",
       "selected": "Seleccionado",
@@ -21892,7 +21904,7 @@
       },
       "feedback": {
         "createdTitle": "Materia creada",
-        "created": "La materia «{{ name }}» ya se puede usar para crear cursos.",
+        "created": "La materia {{ name }} ya se puede usar para crear cursos.",
         "updatedTitle": "Materia actualizada",
         "updated": "Los cambios de «{{ name }}» quedaron guardados.",
         "deactivatedTitle": "Materia dada de baja",
@@ -24754,6 +24766,10 @@
     "loadErrorBody": "Los nodos de cada sección no se pueden mostrar ni editar hasta leerlo. Revisá tu conexión y tocá Reintentar.",
     "syncErrorTitle": "No se actualizaron las unidades desde Materias",
     "retry": "Reintentar",
+    "shortTitlesLabel": "Secciones a renombrar",
+    "shortTitleItem": "«{{ title }}» · posición {{ position }}",
+    "renameSection": "Renombrar",
+    "renameSectionAria": "Renombrar la sección «{{ title }}»",
     "retiredTitle": "Unidades dadas de baja en Materias",
     "retiredBody": "Ya no se ven en el recorrido, junto con sus nodos. Los alumnos conservan el progreso que tenían en ellas, y si la unidad se reactiva en Materias vuelve con sus nodos.",
     "nodeOne": "1 nodo",
@@ -25209,6 +25225,8 @@
     "syncDown": "Los contenidos del curso no responden en este momento, así que las unidades quedaron como estaban. Intentá de nuevo más tarde.",
     "syncInconsistent": "Las secciones de este curso tienen datos inconsistentes, así que no se pudieron actualizar las unidades. Reintentar no lo resuelve: pedile a quien administra el curso que revise las secciones.",
     "syncRejected": "No se pudo procesar la sincronización de las unidades. Reintentar no lo resuelve: si el problema continúa, contactá a soporte.",
+    "syncTitleTooShortOne": "La sección «{{ title }}» (posición {{ position }}) tiene un título de menos de {{ min }} caracteres, así que ninguna unidad se pudo actualizar. Renombrala con al menos {{ min }} caracteres y se sincroniza sola.",
+    "syncTitleTooShortMany": "{{ count }} secciones tienen un título de menos de {{ min }} caracteres, así que ninguna unidad se pudo actualizar. Renombralas con al menos {{ min }} caracteres y se sincronizan solas.",
     "syncFailed": "No pudimos sincronizar las unidades con las secciones del curso. Reintentá en unos minutos.",
     "progressFailed": "No pudimos guardar tu progreso. Revisá tu conexión e intentá de nuevo.",
     "progressLoadFailed": "No pudimos cargar tu progreso. Revisá tu conexión y tocá Reintentar.",
@@ -33951,7 +33969,7 @@
         "logoReady": "El logo está listo; se aplica al crear la organización.",
         "logoRemoved": "El logo se quitó.",
         "logoSavedHint": "El logo se guarda al instante: Cancelar no lo revierte.",
-        "title": "Marca en el login",
+        "title": "Marca",
         "displayNameTooLong": "El nombre para mostrar puede tener hasta 160 caracteres.",
         "previewLabel": "Vista previa de la marca",
         "saveError": "No pudimos guardar la marca. Revisá los datos e intentá de nuevo.",
@@ -33989,6 +34007,7 @@
       "createSuccessTitle": "Organización creada",
       "initialAdmin": "Email de la primera persona administradora",
       "allowedDomainsEmpty": "Lista vacía: se aceptan emails de cualquier dominio.",
+      "allowedDomainsUnavailable": "No pudimos cargar los dominios permitidos. Recargá la página para intentar de nuevo.",
       "createErrorTitle": "No pudimos crear la organización",
       "allowedDomainsLabel": "Dominios de email permitidos",
       "nameTooLong": "El nombre puede tener hasta 160 caracteres.",
@@ -34057,6 +34076,8 @@
       "createConflict": "Ese identificador o email ya está en uso. Revisá los datos e intentá con otros.",
       "firstPage": "Volver a la primera página",
       "slugInvalid": "El identificador debe tener entre 3 y 40 caracteres: minúsculas, números y guiones, sin empezar con guion.",
+      "slugTaken": "Ya existe una organización con ese identificador (URL). Elegí otro.",
+      "nameTaken": "Ya existe una organización con ese nombre. Elegí otro.",
       "detailErrorTitle": "No pudimos cargar los detalles",
       "table": {
         "organization": "Organización",
@@ -34260,6 +34281,9 @@
       },
       "packUpdated": "Se actualizaron los permisos del pack.",
       "resetPackAction": "Restaurar permisos de fábrica",
+      "resetPackTitle": "¿Restaurar los permisos de fábrica de {{ name }}?",
+      "resetPackDescription": "Se pierden los cambios que hiciste en este pack y vuelve a los permisos originales. Esta acción no se puede deshacer.",
+      "resettingPack": "Restaurando…",
       "packReset": "El pack volvió a los permisos de fábrica.",
       "permissionPlaceholder": "Elegí un permiso",
       "settingDefault": "Guardando…",
@@ -34569,6 +34593,7 @@
       "packsError": "No pudimos cargar los permisos para elegir. Reintentá antes de invitar.",
       "invitations": {
         "title": "Invitaciones pendientes",
+        "sent": "Enviada:",
         "expires": "Vence:",
         "resend": "Reenviar",
         "resendAria": "Reenviar la invitación a {{email}}",

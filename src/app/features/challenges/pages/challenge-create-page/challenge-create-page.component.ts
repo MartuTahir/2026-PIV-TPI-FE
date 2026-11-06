@@ -47,7 +47,6 @@ import {
   WriteHttpError,
 } from '../../practical-challenges/data-access/write-http-error';
 import { TechnologySelectionStore } from '../../practical-challenges/data-access/technology-selection.store';
-import type { ChallengeComposition } from '../../practical-challenges/data-access/technology-selection.models';
 import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { TeachingOptionsService } from '../../data-access/teaching-options.service';
 import { TeachingDestination } from '../../data-access/teaching-options.models';
@@ -218,18 +217,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       !this.createdDestination() &&
       this.teaching.options().cohorts.length > 1,
   );
-  /** The composition the backend resolved, sent back at creation; undefined while unresolved. */
-  readonly composition = computed<ChallengeComposition | undefined>(() => {
-    const answer = this.selection.result();
-    return this.selection.resolved() && answer
-      ? {
-          technologies: answer.selection,
-          compositionVersion: answer.compositionVersion,
-          executionFunction: answer.executionFunction,
-          persistenceKind: answer.persistenceKind,
-        }
-      : undefined;
-  });
   readonly practicalConfigurationValid = computed(
     () => !!this.practicalDestination() && this.form.practicalChoiceValid(),
   );
@@ -915,19 +902,21 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     return Boolean(this.settings().llmAllowed);
   }
 
-  /**
-   * Submits the creation form to the backend service.
-   */
   /** Enter on a single-line field submits, the way every other form of the app answers it. */
   submitOnEnter(event: Event): void {
     const target = event.target;
     // Text inputs only: the description and every editor keep Enter as a newline.
     if (!(target instanceof HTMLInputElement) || target.type !== 'text') return;
+    // Enter that closes an IME composition confirms the composition; it never submits.
+    if (event instanceof KeyboardEvent && event.isComposing) return;
     if (this.importExportOpen()) return;
     event.preventDefault();
     this.onSubmit();
   }
 
+  /**
+   * Submits the creation form to the backend service.
+   */
   onSubmit(): void {
     if (this.submitting() || this.isReadOnly() || this.loadingFailed()) return;
     const created = this.createdChallenge();

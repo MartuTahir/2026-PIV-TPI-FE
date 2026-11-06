@@ -259,8 +259,8 @@
   }
 }
 
-/* The feedback slot above the catalog keeps its room for a one-line message: a callout
-   appearing must not push the table down (the success one is already a toast elsewhere). */
-.sharing-feedback {
+/* The feedback slot reserves its one-line room only while it holds a message: the successes
+   travel as toasts, so the common case pays no empty band above the catalog. */
+.sharing-feedback:has(generic-callout) {
   min-height: 2.75rem;
 }
