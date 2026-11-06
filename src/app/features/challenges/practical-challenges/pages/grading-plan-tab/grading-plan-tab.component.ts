@@ -15,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { Subscription } from 'rxjs';
+import { Subscription, concat, defer, switchMap, toArray } from 'rxjs';
 
 import {
   GenericBadge,
@@ -1053,14 +1053,53 @@ export class GradingPlanTabComponent {
         this.applyReadState(state);
         this.toast.success(this.i18n.t('rubricAuthoring.gradingPlan.prompt.approvedToast'));
       },
-      error: () => {
-        this.approving.set(null);
-        this.toast.error(this.i18n.t('rubricAuthoring.gradingPlan.prompt.approveError'));
-        // The prompt may have changed under the content that was read: never retry the same answer.
-        this.loadPrompts(challengeId, this.stored());
-        this.service.read(challengeId).subscribe({ next: state => this.applyReadState(state) });
+      error: (error: unknown) => {
+        // A frontend deployed before the backend does not know the one-call endpoint: approve the
+        // same entries with the per-item contract instead of leaving the teacher stuck.
+        if (this.unknownOneCallEndpoint(error)) {
+          this.approveOneByOne(entries);
+          return;
+        }
+        this.finishApprovalFailure(challengeId);
       },
     });
+  }
+
+  /** The backend answered that the one-call route does not exist (an older deployment). */
+  private unknownOneCallEndpoint(error: unknown): boolean {
+    return error instanceof GradingPlanWriteError && (error.status === 404 || error.status === 405);
+  }
+
+  /** Compatibility path for an older backend: approves each prompt with its exact identity and hash. */
+  private approveOneByOne(entries: readonly PlanPromptEntry[]): void {
+    const challengeId = this.challengeId();
+    this.approving.set(entries[0].itemId);
+    concat(
+      ...entries.map(entry =>
+        defer(() =>
+          this.service.approvePrompt(challengeId, entry.planVersionId, entry.itemId, entry.prompt),
+        ),
+      ),
+    )
+      .pipe(
+        toArray(),
+        switchMap(() => this.service.read(challengeId)),
+      )
+      .subscribe({
+        next: state => {
+          this.applyReadState(state);
+          this.toast.success(this.i18n.t('rubricAuthoring.gradingPlan.prompt.approvedToast'));
+        },
+        error: () => this.finishApprovalFailure(challengeId),
+      });
+  }
+
+  /** Reports a failed approval and reads the prompts and the plan again, never retrying the same answer. */
+  private finishApprovalFailure(challengeId: string): void {
+    this.approving.set(null);
+    this.toast.error(this.i18n.t('rubricAuthoring.gradingPlan.prompt.approveError'));
+    this.loadPrompts(challengeId, this.stored());
+    this.service.read(challengeId).subscribe({ next: state => this.applyReadState(state) });
   }
 
   /** The saved plan was read again: take it, but keep the edits made meanwhile. */

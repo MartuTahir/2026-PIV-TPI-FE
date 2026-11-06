@@ -657,6 +657,28 @@ describe('GradingPlanTabComponent', () => {
     expect(tab().approving()).toBeNull();
   });
 
+  it('falls back to per-item approval when the backend does not know the one-call endpoint', () => {
+    const other: PlanPromptEntry = { ...entry, itemId: 'tone', planVersionId: 'v-1' };
+    service['prompts'].mockReturnValue(of([entry, other]));
+    render(
+      stateOf(documentOf([ai('names', 60), ai('tone', 40)]), {
+        active: null,
+        pendingPromptItemIds: ['names', 'tone'],
+      }),
+    );
+    service['approveAllPrompts'].mockReturnValue(
+      failing(new GradingPlanWriteError(404, 'missing')),
+    );
+    service['approvePrompt'].mockReturnValue(of(undefined));
+    service['read'].mockReturnValue(of(stateOf(documentOf([ai('names', 60), ai('tone', 40)]))));
+
+    tab().approvePrompts([entry, other]);
+
+    expect(service['approvePrompt']).toHaveBeenCalledTimes(2);
+    expect(toast.success).toHaveBeenCalled();
+    expect(tab().approving()).toBeNull();
+  });
+
   it('reads the prompts again when the one-call approval fails, so a stale hash is not retried', () => {
     render(
       stateOf(documentOf([item('correctness', 60), ai('names', 40)]), {
