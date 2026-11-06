@@ -43,9 +43,6 @@ function mapTransportFailure(error: unknown): AttemptLifeOutcomeState {
   if (status === 501) {
     return { kind: 'unavailable', reason: 'unimplemented', retryable: true };
   }
-  if (status === 409 || status === 422) {
-    return { kind: 'rejected', reason: 'invalid-payload', retryable: true };
-  }
   return { kind: 'error', statusCode: status, retryable: true };
 }
 

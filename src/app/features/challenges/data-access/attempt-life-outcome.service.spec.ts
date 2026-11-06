@@ -96,6 +96,22 @@ describe('parseAttemptLifeOutcome', () => {
     }
   });
 
+  it('accepts the camelCase shape the case-converter interceptor delivers as well as the wire snake_case', () => {
+    const camel = parseAttemptLifeOutcome({
+      attemptId: 'att-1',
+      status: 'CONFIRMED_LOSS',
+      lifeDelta: -1,
+      resultRevision: 3,
+    });
+    const snake = parseAttemptLifeOutcome({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_LOSS',
+      life_delta: -1,
+      result_revision: 3,
+    });
+    expect(camel).toEqual(snake);
+  });
+
   it('shows UNVERIFIED (historical closure) as a final result with no lives data', () => {
     expect(parseAttemptLifeOutcome({ attempt_id: 'att-1', status: 'UNVERIFIED' })).toMatchObject({
       kind: 'confirmed',
@@ -309,5 +325,11 @@ describe('AttemptLifeOutcomeService', () => {
       statusCode: 503,
       retryable: true,
     });
+
+    const conflictPromise = firstValueFrom(service.resolve('att-409', { retryDelaysMs: [0] }));
+    httpMock
+      .expectOne('/api/engine-challenge/attempts/att-409/life-outcome')
+      .flush('Conflict', { status: 409, statusText: 'Conflict' });
+    expect(await conflictPromise).toEqual({ kind: 'error', statusCode: 409, retryable: true });
   });
 });

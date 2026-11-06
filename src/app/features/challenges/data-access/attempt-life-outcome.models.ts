@@ -1,6 +1,10 @@
 export type MotorLifeOutcomeStatus =
   'PENDING' | 'CONFIRMED_NO_LOSS' | 'CONFIRMED_LOSS' | 'UNVERIFIED';
 
+/**
+ * Motor sends snake_case, but the case-converter interceptor hands the service camelCase, so both
+ * spellings reach the parser (camelCase in the app, snake_case in raw payloads and unit specs).
+ */
 export interface AttemptLifeOutcomeDto {
   readonly attemptId?: string;
   readonly attempt_id?: string;
@@ -48,7 +52,7 @@ export interface RejectedAttemptLifeOutcome {
   readonly kind: 'rejected';
   readonly reason:
     'invalid-payload' | 'unknown-status' | 'contradictory-delta' | 'attempt-mismatch';
-  readonly retryable: boolean;
+  readonly retryable: false;
 }
 
 export interface UnavailableAttemptLifeOutcome {
