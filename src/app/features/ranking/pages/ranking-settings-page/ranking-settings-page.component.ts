@@ -30,7 +30,7 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
-import { HttpGenericService } from '../../../../core/http/http-generic.service';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { RankingDataPort } from '../../data-access/ranking-data.port';
@@ -96,7 +96,9 @@ export class RankingSettingsPageComponent {
   protected readonly stored = rxResource({
     params: this.endpoint,
     stream: ({ params }) =>
-      this.http.get<ApiResponse<Settings>>(params).pipe(map(response => response.data)),
+      this.http
+        .get<ApiResponse<Settings>>(params, { context: skipErrorToast() })
+        .pipe(map(response => response.data)),
   });
   private readonly draft = linkedSignal(() =>
     this.stored.hasValue() ? this.stored.value() : undefined,
@@ -130,6 +132,7 @@ export class RankingSettingsPageComponent {
         .post<ApiResponse<BackendStudentRankingView>>(
           `${params.endpoint}/preview/${encodeURIComponent(params.student)}`,
           params.settings,
+          { context: skipErrorToast() },
         )
         .pipe(map(response => response.data)),
   });
@@ -250,7 +253,7 @@ export class RankingSettingsPageComponent {
     this.saving.set(true);
     this.saveFailed.set(false);
     this.http
-      .put<ApiResponse<Settings>>(endpoint, draft)
+      .put<ApiResponse<Settings>>(endpoint, draft, { context: skipErrorToast() })
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.saving.set(false)),
