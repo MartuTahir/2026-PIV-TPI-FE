@@ -16698,6 +16698,15 @@
       "unknownStudent": "Alumno",
       "purchaseTitle": "{{ item }} ×{{ units }}",
       "truncated": "Se muestran solo los {{ count }} movimientos más recientes del período. Elegí un período más corto para ver el resto.",
+      "history": {
+        "open": "Ver todos los movimientos de {{ student }}",
+        "subtitle": "Todos sus movimientos en la cursada",
+        "subtitleWithNumber": "Legajo {{ number }} · todos sus movimientos en la cursada",
+        "count": "Transacciones: {{ count }}",
+        "truncated": "Se muestran solo sus {{ count }} movimientos más recientes.",
+        "emptyTitle": "Todavía no tiene movimientos",
+        "emptyDescription": "Cuando gane o gaste monedas, vidas o ítems en el curso, van a aparecer acá."
+      },
       "salesFailed": "No pudimos leer las ventas de Mercado: algunos cofres pueden figurar como compras.",
       "salesCut": "Hay más ventas en el período de las que se pueden leer: algunos cofres pueden figurar como compras. Elegí un período más corto.",
       "revertedMark": "revertido",

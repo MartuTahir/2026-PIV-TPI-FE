@@ -16698,6 +16698,15 @@
       "unknownStudent": "Aluno",
       "purchaseTitle": "{{ item }} ×{{ units }}",
       "truncated": "Mostramos apenas as {{ count }} movimentações mais recentes do período. Escolha um período mais curto para ver o resto.",
+      "history": {
+        "open": "Ver todas as movimentações de {{ student }}",
+        "subtitle": "Todas as suas movimentações no curso",
+        "subtitleWithNumber": "Matrícula {{ number }} · todas as suas movimentações no curso",
+        "count": "Transações: {{ count }}",
+        "truncated": "Mostramos apenas as suas {{ count }} movimentações mais recentes.",
+        "emptyTitle": "Ainda não há movimentações",
+        "emptyDescription": "Quando ganhar ou gastar moedas, vidas ou itens no curso, elas vão aparecer aqui."
+      },
       "salesFailed": "Não conseguimos ler as vendas do Mercado: alguns baús podem aparecer como compras.",
       "salesCut": "O período tem mais vendas do que é possível ler: alguns baús podem aparecer como compras. Escolha um período mais curto.",
       "revertedMark": "revertido",
