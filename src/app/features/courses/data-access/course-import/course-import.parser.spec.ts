@@ -486,6 +486,40 @@ describe('parseCourseImport', () => {
     expect(result.ok).toBe(false);
     expect(result.errors).toEqual([{ path: '', code: 'TOO_DEEP' }]);
   });
+
+  it('names a missing key with its path, in the language the document is written in', () => {
+    const es = rename(EN, ES_KEYS) as Dict;
+    const cohort = { ...(es['cursada'] as Dict) };
+    delete cohort['fechaInicio'];
+    const result = parseObject({ ...es, cursada: cohort });
+    expect(result.errors).toEqual([
+      expect.objectContaining({ path: 'cursada.fechaInicio', code: 'REQUIRED' }),
+    ]);
+  });
+
+  it('names a missing key with its English name when the document is in English', () => {
+    const cohort = { ...EN.cohort } as Dict;
+    delete cohort['startDate'];
+    const result = parseObject({ ...EN, cohort });
+    expect(result.errors).toEqual([
+      expect.objectContaining({ path: 'cohort.startDate', code: 'REQUIRED' }),
+    ]);
+  });
+
+  it('gives the line and column of invalid JSON when the engine reports a position', () => {
+    const result = parseCourseImport('{\n  "format": "x",\n}');
+    expect(result.errors).toEqual([
+      expect.objectContaining({ code: 'INVALID_JSON_AT', params: { line: 3, column: 1 } }),
+    ]);
+  });
+
+  it('takes the fenced JSON out of the prose an AI assistant writes around it', () => {
+    const text =
+      'Aqui tenes el curso:\n```json\n' + JSON.stringify(EN, null, 2) + '\n```\nSaludos.';
+    const result = parseCourseImport(text);
+    expect(result.errors).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
 });
 
 describe('stripCourseImportFence', () => {
