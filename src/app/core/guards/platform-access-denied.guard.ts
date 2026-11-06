@@ -18,6 +18,7 @@ function destinationCapability(path: string): Capability | null {
   }
   if (path === '/platform/accounts') return 'readPlatformAccounts';
   if (path === '/platform/legal/terms') return 'manageTerms';
+  if (path === '/platform/help-manuals') return 'manageHelpManuals';
   return null;
 }
 

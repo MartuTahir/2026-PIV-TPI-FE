@@ -88,6 +88,14 @@ describe('platformAccessDeniedGuard', () => {
     expect(router.serializeUrl(result as UrlTree)).toBe('/platform/legal/terms');
   });
 
+  it('returns to the help manuals screen once the fresh snapshot grants it', async () => {
+    const router = configure();
+    granted.add('manageHelpManuals');
+    const result = await check('/platform/access-denied?returnUrl=%2Fplatform%2Fhelp-manuals');
+
+    expect(router.serializeUrl(result as UrlTree)).toBe('/platform/help-manuals');
+  });
+
   it('keeps explaining a page asked for by name, even when another destination is open', async () => {
     configure();
     granted.add('manageTerms');
