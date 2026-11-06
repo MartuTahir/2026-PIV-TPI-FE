@@ -179,6 +179,8 @@ export class PracticalAuthoringPanelComponent {
 
   confirmReject(): void {
     this.rejectConfirmOpen.set(false);
+    // A decision may have started while the question was open: look again before emitting.
+    if (this.busy()) return;
     this.reject.emit();
   }
 

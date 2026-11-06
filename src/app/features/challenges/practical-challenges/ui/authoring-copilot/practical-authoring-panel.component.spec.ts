@@ -386,6 +386,25 @@ describe('PracticalAuthoringPanelComponent', () => {
       expect(fixture.componentInstance.proposal()).toBe(PROPOSAL);
     });
 
+    it('emits nothing when a decision started meanwhile and the confirmation is accepted late', () => {
+      setup('ready', { proposal: PROPOSAL });
+      let rejected = 0;
+      fixture.componentInstance.reject.subscribe(() => (rejected += 1));
+
+      control('copilot-reject').click();
+      fixture.detectChanges();
+      expect(dialog()).not.toBeNull();
+
+      // The accept (or another decision) went out while the question was open.
+      fixture.componentRef.setInput('phase', 'deciding');
+      fixture.detectChanges();
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      fixture.detectChanges();
+
+      expect(rejected).toBe(0);
+    });
+
     it('keeps the proposal and registers nothing when the rejection is cancelled', () => {
       setup('ready', { proposal: PROPOSAL });
       let rejected = 0;
