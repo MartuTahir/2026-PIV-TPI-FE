@@ -124,13 +124,11 @@ describe('CourseAgentChatComponent', () => {
     expect(document.activeElement).toBe(host.querySelector('.agent-chat-log'));
   });
 
-  it('names the questions left on the launcher for screen readers', () => {
+  it('names the launcher by its action and the questions left for screen readers', () => {
     const launcher = host.querySelector('.agent-chat-launcher');
 
+    expect(launcher?.getAttribute('aria-label')).toBe('Preguntale al agente');
     expect(launcher?.textContent).toContain('Te quedan 3 preguntas hoy');
-    expect(launcher?.querySelector('.agent-chat-launcher-count')?.getAttribute('aria-hidden')).toBe(
-      'true',
-    );
   });
 
   it('shows agent answers without their inline source references', async () => {

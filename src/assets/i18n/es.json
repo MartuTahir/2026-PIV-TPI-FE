@@ -30403,9 +30403,11 @@
     },
     "chat": {
       "widget": {
+        "launcher": "Chat del agente",
+        "usage": "Uso diario",
         "open": "Preguntale al agente",
         "close": "Cerrar el chat del agente",
-        "title": "Agente del curso",
+        "title": "Agente",
         "placeholder": "Tu pregunta",
         "send": "Enviar",
         "thinking": "Pensando…",

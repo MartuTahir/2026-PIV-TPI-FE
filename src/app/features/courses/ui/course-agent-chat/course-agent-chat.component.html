@@ -4,16 +4,13 @@
       <aside class="agent-chat-panel" [id]="panelId" [attr.aria-labelledby]="titleId">
         <header class="agent-chat-header">
           <h2 class="agent-chat-title" [id]="titleId">{{ 'agent.chat.widget.title' | t }}</h2>
-          <generic-badge tone="neutral" size="sm">
-            {{ 'agent.chat.widget.remaining' | t: { count: state.remaining() } }}
-          </generic-badge>
           <button
             genericIconButton
             type="button"
             size="sm"
             class="agent-chat-close"
             [attr.aria-label]="'agent.chat.widget.close' | t"
-            (click)="close()"
+            (click)="close($event)"
           >
             <generic-icon name="close" aria-hidden="true" />
           </button>
@@ -30,7 +27,7 @@
               </span>
               <p class="agent-chat-text">{{ message.text }}</p>
               @if (message.kind === 'material' && message.citations.length > 0) {
-                <app-agent-sources [citations]="message.citations" />
+                <app-agent-sources [citations]="message.citations" [openOnHover]="false" />
               }
             </li>
           } @empty {
@@ -79,6 +76,9 @@
           @case ('blocked') {
             <generic-callout tone="warning" density="compact">
               {{ 'agent.chat.widget.blocked' | t }}
+              @if (state.failureDetail(); as detail) {
+                <span class="agent-chat-failure-detail">{{ detail }}</span>
+              }
             </generic-callout>
           }
           @case ('failed') {
@@ -103,7 +103,7 @@
         <div class="agent-chat-composer">
           <generic-textarea
             class="agent-chat-input"
-            [label]="'agent.chat.widget.placeholder' | t"
+            [placeholder]="'agent.chat.widget.placeholder' | t"
             [rows]="2"
             [maxLength]="maxLength"
             [showCount]="true"
@@ -112,33 +112,40 @@
             (valueChange)="state.setDraft($event)"
             (keydown)="onComposerKeydown($event)"
           />
-          <generic-button
-            variant="primary"
-            size="sm"
-            [disabled]="!state.canSend()"
-            (click)="send()"
-          >
-            {{ 'agent.chat.widget.send' | t }}
-          </generic-button>
         </div>
+
+        <p class="agent-chat-usage">
+          <generic-tooltip
+            [text]="'agent.chat.widget.remaining' | t: { count: state.remaining() }"
+            position="top"
+          >
+            <!-- Focusable for the keyboard only: a mouse press must not leave focus (and the tooltip) on it. -->
+            <span class="agent-chat-usage-label" tabindex="0" (mousedown)="$event.preventDefault()">
+              {{ 'agent.chat.widget.usage' | t }}
+            </span>
+          </generic-tooltip>
+        </p>
       </aside>
     }
 
-    <button
-      genericButton
-      type="button"
-      variant="primary"
-      class="agent-chat-launcher"
-      [attr.aria-expanded]="state.open()"
-      [attr.aria-controls]="state.open() ? panelId : null"
-      (click)="toggle()"
-    >
-      <generic-icon name="bot" aria-hidden="true" />
-      {{ (state.open() ? 'agent.chat.widget.close' : 'agent.chat.widget.open') | t }}
-      <span class="agent-chat-launcher-count" aria-hidden="true">({{ state.remaining() }})</span>
-      <span class="visually-hidden">
-        {{ 'agent.chat.widget.remaining' | t: { count: state.remaining() } }}
-      </span>
-    </button>
+    <generic-tooltip [text]="'agent.chat.widget.launcher' | t" position="left">
+      <button
+        genericButton
+        type="button"
+        variant="primary"
+        class="agent-chat-launcher"
+        [attr.aria-label]="
+          (state.open() ? 'agent.chat.widget.close' : 'agent.chat.widget.open') | t
+        "
+        [attr.aria-expanded]="state.open()"
+        [attr.aria-controls]="state.open() ? panelId : null"
+        (click)="toggle($event)"
+      >
+        <generic-icon name="bot" aria-hidden="true" />
+        <span class="visually-hidden">
+          {{ 'agent.chat.widget.remaining' | t: { count: state.remaining() } }}
+        </span>
+      </button>
+    </generic-tooltip>
   </div>
 }

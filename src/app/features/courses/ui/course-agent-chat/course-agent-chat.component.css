@@ -1,8 +1,8 @@
 /* Floating, non-modal: the student keeps reading the material next to it. */
 .agent-chat {
   position: fixed;
-  inset-block-end: var(--space-4);
-  inset-inline-end: var(--space-4);
+  inset-block-end: var(--space-2);
+  inset-inline-end: var(--space-2);
   z-index: var(--z-popup);
   display: flex;
   flex-direction: column;
@@ -14,7 +14,7 @@
 /* Next to the global chat side panel, never under it. */
 @media (width > 68rem) {
   :host-context(.shell:has([data-shell-panel='right'])) .agent-chat {
-    inset-inline-end: calc(var(--shell-side-panel-width) + var(--space-4));
+    inset-inline-end: calc(var(--shell-side-panel-width) + var(--space-2));
   }
 }
 
@@ -22,7 +22,7 @@
 @media (width <= 820px) {
   .agent-chat {
     inset-block-end: calc(
-      var(--shell-bottom-nav-height) + var(--space-3) + env(safe-area-inset-bottom, 0px)
+      var(--shell-bottom-nav-height) + var(--space-2) + env(safe-area-inset-bottom, 0px)
     );
   }
 }
@@ -104,15 +104,31 @@
 .agent-chat-composer {
   display: flex;
   align-items: flex-end;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .agent-chat-input {
   flex: 1;
+  min-inline-size: 0;
+
+  /* Softer corners than the kit's 4px control radius, without turning it into a pill. */
+  --radius-control: 0.625rem;
 }
 
-.agent-chat-launcher-count {
-  font-variant-numeric: tabular-nums;
+/* Round icon-only bubble; its name comes from the aria-label and the hover tooltip. */
+.agent-chat-launcher {
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  min-inline-size: 3.5rem;
+  padding: 0;
+
+  /* The kit sizes the glyph itself with --tpi-icon-glyph (12px inside a button), not the box. */
+  --tpi-icon-box: 2.25rem;
+  --tpi-icon-glyph: 1.625rem;
+
+  border-radius: 50%;
+  justify-content: center;
+  box-shadow: var(--shadow-card);
 }
 
 .visually-hidden {
@@ -128,4 +144,28 @@
   .agent-chat-log {
     scroll-behavior: auto;
   }
+}
+
+.agent-chat-failure-detail {
+  display: block;
+  margin-block-start: var(--space-1);
+}
+
+.agent-chat-usage {
+  /* Sits on the textarea's counter row, at its left, instead of in a row of its own. */
+  align-self: flex-start;
+  margin: calc(-1 * var(--space-2) - 1.25rem) 0 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  line-height: 1.25rem;
+}
+
+.agent-chat-usage-label {
+  cursor: help;
+  border-radius: var(--radius-control);
+}
+
+.agent-chat-usage-label:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
 }

@@ -16,7 +16,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
@@ -24,9 +23,10 @@ import {
   GenericIcon,
   GenericIconButton,
   GenericTextarea,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
-import { errorStatus } from '../../../../core/http/user-error-message';
+import { errorDetail, errorStatus } from '../../../../core/http/user-error-message';
 import { TPipe } from '../../../../core/i18n';
 import { stripInlineCitations } from '../../../../shared/agent/agent.models';
 import { AgentSourcesComponent } from '../../../../shared/ui/agent-sources/agent-sources.component';
@@ -47,7 +47,6 @@ let nextId = 0;
   host: { '(keydown.escape)': 'close()' },
   imports: [
     RouterLink,
-    GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -55,6 +54,7 @@ let nextId = 0;
     GenericIcon,
     GenericIconButton,
     GenericTextarea,
+    GenericTooltip,
     TPipe,
     AgentSourcesComponent,
   ],
@@ -110,8 +110,8 @@ export class CourseAgentChatComponent {
       ),
   );
 
-  toggle(): void {
-    if (this.state.open()) this.close();
+  toggle(event?: MouseEvent): void {
+    if (this.state.open()) this.close(event);
     else this.openPanel();
   }
 
@@ -126,9 +126,17 @@ export class CourseAgentChatComponent {
     );
   }
 
-  close(): void {
+  /**
+   * Closes the panel. By keyboard the focus goes back to the launcher; after a pointer click it
+   * does not: the launcher's tooltip also opens on focus, so it would pop up on its own.
+   */
+  close(event?: MouseEvent): void {
     if (!this.state.open()) return;
     this.state.open.set(false);
+    if (event && event.detail > 0) {
+      this.query<HTMLElement>('.agent-chat-launcher')?.blur();
+      return;
+    }
     afterNextRender(() => this.query<HTMLElement>('.agent-chat-launcher')?.focus(), {
       injector: this.injector,
     });
@@ -156,7 +164,7 @@ export class CourseAgentChatComponent {
         },
         error: (error: unknown) => {
           const failure = agentChatFailure(error);
-          this.state.fail(failure);
+          this.state.fail(failure, errorDetail(error));
           if (failure === 'forbidden') this.forbidden.set(true);
           // A 409 may mean the turn was being saved: the history then brings it back.
           if (failure === 'unavailable' || errorStatus(error) === 409) this.chat.reload();

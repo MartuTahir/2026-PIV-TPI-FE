@@ -30403,9 +30403,11 @@
     },
     "chat": {
       "widget": {
+        "launcher": "Agent chat",
+        "usage": "Daily usage",
         "open": "Ask the agent",
         "close": "Close the agent chat",
-        "title": "Course agent",
+        "title": "Agent",
         "placeholder": "Your question",
         "send": "Send",
         "thinking": "Thinking…",
