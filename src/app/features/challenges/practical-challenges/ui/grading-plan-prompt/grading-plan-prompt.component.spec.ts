@@ -75,7 +75,12 @@ describe('GradingPlanPromptComponent', () => {
   });
 
   it('shows the rules as they came, without a note, when there is no translation of them', () => {
-    render(entry({ systemInstructions: 'Rules this screen has no translation of.' }));
+    render(
+      entry({
+        systemInstructions: 'Rules this screen has no translation of.',
+        editableInstructions: 'Rules this screen has no translation of.',
+      }),
+    );
 
     expect(fixture.componentInstance.translated()).toBe(false);
     expect(text()).toContain('Rules this screen has no translation of.');
@@ -117,10 +122,12 @@ describe('GradingPlanPromptComponent', () => {
       fixture.detectChanges();
 
       const shown = text();
+      expect(shown).toContain('# Reglas de la plataforma');
       expect(shown).toContain('1. **Nombres** (Peso 60 %): Nombres ok.');
       expect(shown).toContain('2. **Tono** (Peso 40 %): Tono ok.');
-      expect(shown.split('# Reglas de la plataforma').length).toBe(2);
-      expect(shown.split('## Tone').length).toBe(2);
+      // The private guidance still travels in the prompt, but the approval view does not show it.
+      expect(shown).not.toContain('## Tone');
+      expect(shown).not.toContain('Be kind.');
       expect(shown).toContain('Cada criterio se corrige por separado');
     });
 
@@ -172,7 +179,46 @@ describe('GradingPlanPromptComponent', () => {
       fixture.detectChanges();
     };
 
-    it('keeps the whole prompt in one document and locks what the system completes', () => {
+    it('opens the saved editable rules instead of the full system prompt', () => {
+      const saved: PlanPromptEntry = {
+        ...entry(),
+        prompt: {
+          ...entry().prompt,
+          systemInstructions: POLICY_ORIGINAL.base,
+          editableInstructions: 'SAVED TEACHER RULES',
+          defaultInstructions: POLICY_ORIGINAL.editable,
+        },
+      };
+      TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+      fixture = TestBed.createComponent(GradingPlanPromptComponent);
+      fixture.componentRef.setInput('entries', [saved]);
+      fixture.componentRef.setInput('draft', false);
+      fixture.detectChanges();
+
+      expect(root().querySelector('.frame .rules')?.textContent).toContain('SAVED TEACHER RULES');
+      expect(root().textContent).not.toContain('Use supplied sandbox aggregates');
+      button('prompt-edit').click();
+      fixture.detectChanges();
+      expect(root().querySelector<HTMLTextAreaElement>('.frame textarea')?.value).toBe(
+        'SAVED TEACHER RULES',
+      );
+    });
+
+    it('sends the rules normalized the way the backend stores them', () => {
+      renderOne(true);
+      const sent: (string | null)[] = [];
+      fixture.componentInstance.instructionsChange.subscribe(value => sent.push(value));
+      button('prompt-edit').click();
+      fixture.detectChanges();
+      const editor = root().querySelector<HTMLTextAreaElement>('.frame textarea')!;
+
+      editor.value = '  MY OWN RULES\r\nSecond line  ';
+      editor.dispatchEvent(new Event('input'));
+
+      expect(sent).toEqual(['MY OWN RULES\nSecond line']);
+    });
+
+    it('shows the criteria the AI reads and states that private guidance travels too', () => {
       renderOne(false);
 
       expect(root().querySelectorAll('.frame').length).toBe(1);
@@ -180,8 +226,9 @@ describe('GradingPlanPromptComponent', () => {
         '# Reglas de la plataforma',
       );
       const locked = root().querySelector('.frame .locked')?.textContent ?? '';
-      expect(locked).toContain('no se puede editar');
+      expect(locked).toContain('Criterios que lee la IA');
       expect(locked).toContain('1. **Funcionalidad**');
+      expect(locked).toContain('La guía privada');
       expect(locked).not.toContain('# Formato de la respuesta');
       expect(locked).not.toContain('# Reglas de la plataforma');
       expect(root().querySelector('.frame textarea')).toBeNull();
@@ -240,6 +287,19 @@ describe('GradingPlanPromptComponent', () => {
       expect(root().querySelector<HTMLTextAreaElement>('.frame textarea')?.value).toBe(
         'PLATFORM RULES',
       );
+    });
+
+    it('shows the draft criteria while the prompt is still being written', () => {
+      renderOne(true);
+      fixture.componentRef.setInput('criteria', [
+        { itemId: 'names', label: 'Nombres', description: 'Claros.', weight: 60 },
+      ]);
+      fixture.detectChanges();
+
+      const locked = root().querySelector('.frame .locked')?.textContent ?? '';
+      expect(locked).toContain('Criterios que lee la IA');
+      expect(locked).toContain('1. **Nombres** (Peso 60 %): Claros.');
+      expect(locked).toContain('La guía privada');
     });
 
     it('offers to approve a draft at once, without asking to save first, and hides the locked part', () => {
