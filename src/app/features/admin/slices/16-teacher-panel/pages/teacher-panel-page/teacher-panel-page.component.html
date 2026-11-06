@@ -120,7 +120,9 @@
       />
     } @else {
       <div class="toolbar">
-        <p class="order-note">{{ 'admin.teacherPanel.page.orderNote' | t }}</p>
+        @if (!sortedByHeader()) {
+          <p class="order-note">{{ 'admin.teacherPanel.page.orderNote' | t }}</p>
+        }
         <div class="filters">
           <generic-input
             class="search"
@@ -176,6 +178,8 @@
       }
 
       @if (searchNote(); as note) {
+        <p class="search-note">{{ note }}</p>
+      } @else if (sortNote(); as note) {
         <p class="search-note">{{ note }}</p>
       } @else if (searchTooShort()) {
         <!-- Only on the page: the polite region does not speak at every key. -->

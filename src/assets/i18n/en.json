@@ -14840,6 +14840,8 @@
         "loadingNames": "Loading the students’ names.",
         "searchMissingOne": "The search does not include 1 student whose name could not be read.",
         "searchMissingMany": "The search does not include {{ count }} students whose names could not be read.",
+        "sortMissingOne": "1 student without account data is sorted as if they had no name, email or file ID.",
+        "sortMissingMany": "{{ count }} students without account data are sorted as if they had no name, email or file ID.",
         "loadingPanel": "Loading the course panel.",
         "statusRefreshFailed": "The panel could not be refreshed. The latest data is shown.",
         "statusLoaded": "Panel loaded. Showing {{ shown }} of {{ total }} students.",

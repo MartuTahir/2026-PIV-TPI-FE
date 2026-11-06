@@ -627,6 +627,12 @@ export class TeacherPanelPageComponent {
     return ids.some(id => failed.has(id)) && !ids.some(id => users.has(id));
   });
 
+  /** How many students of the course have no account data (not found, or not read). */
+  private readonly studentsWithoutAccount = computed(() => {
+    const identities = this.identities();
+    return this.students().filter(student => !identities.has(student.studentId)).length;
+  });
+
   /** True while a search waits for the names of the students, which it needs to match them. */
   readonly searchPending = computed(() => this.searching() && this.userLookup.pending());
 
@@ -643,8 +649,7 @@ export class TeacherPanelPageComponent {
     if (this.userLookup.pending()) {
       return this.i18n.t('admin.teacherPanel.page.loadingNames');
     }
-    const identities = this.identities();
-    const missing = this.students().filter(student => !identities.has(student.studentId)).length;
+    const missing: number = this.studentsWithoutAccount();
     if (missing === 0) {
       return '';
     }
@@ -669,8 +674,29 @@ export class TeacherPanelPageComponent {
     untracked(() => this.table()?.go(1));
   });
 
-  /** Column the table is sorted by, or null while it keeps the urgency order. */
-  private readonly sortedColumn = signal<string | null>(null);
+  /**
+   * Column the table is sorted by, or null while it keeps the urgency order. The sort lives in the
+   * kit table, so it is forgotten with it: another course (or the platform) starts without one, and
+   * so does a table that went away and came back (see `forgetTheSortWithTheTable`).
+   */
+  private readonly sortedColumn = linkedSignal<string | undefined, string | null>({
+    source: () => this.scope(),
+    computation: () => null,
+  });
+
+  /** True once a header was clicked: the list is no longer in the urgency order of the note. */
+  readonly sortedByHeader = computed(() => this.sortedColumn() !== null);
+
+  /**
+   * The table is replaced by an empty state (a search or a filter that matches nobody) or by the
+   * loading skeleton, and its own sort is destroyed with it. When it comes back it is in the urgency
+   * order, so the page must not keep believing in a sort that no longer exists.
+   */
+  private readonly forgetTheSortWithTheTable = effect(() => {
+    if (this.table() === undefined) {
+      untracked(() => this.sortedColumn.set(null));
+    }
+  });
 
   /**
    * Sorting by a header orders the whole list, so the sorted page restarts at the first one instead
@@ -681,17 +707,44 @@ export class TeacherPanelPageComponent {
     this.table()?.go(1);
   }
 
+  /** True while the list is sorted by a column that comes from users-service, not from the panel. */
+  private readonly sortedByIdentity = computed(() => {
+    const column = this.sortedColumn();
+    return column === 'student' || column === 'email' || column === 'legajo';
+  });
+
   /**
-   * The name and the legajo come from users-service, which is asked only for the page on screen. A
-   * list sorted by either one needs them for every student, or the students without a name yet
-   * would be placed as if they had none. Same lookup as the search; ones already asked for are
-   * skipped.
+   * The name, the email and the legajo come from users-service, which is asked only for the page on
+   * screen. A list sorted by any of them needs them for every student, or the students without an
+   * account yet would be placed as if they had none. Same lookup as the search; ones already asked
+   * for are skipped.
    */
   private readonly lookUpEveryStudentWhenSortingByIdentity = effect(() => {
-    const column = this.sortedColumn();
-    if (column === 'student' || column === 'legajo') {
+    if (this.sortedByIdentity()) {
       this.userLookup.request(this.students().map(student => student.studentId));
     }
+  });
+
+  /**
+   * What the sort cannot do right now, in words: the accounts are still arriving, or some students
+   * have none to sort by (users-service did not know them or could not be read) and are placed as if
+   * they had no data. Empty unless the list is sorted by name, email or legajo.
+   */
+  readonly sortNote = computed(() => {
+    this.i18n.lang();
+    if (!this.sortedByIdentity()) {
+      return '';
+    }
+    if (this.userLookup.pending()) {
+      return this.i18n.t('admin.teacherPanel.page.loadingNames');
+    }
+    const missing: number = this.studentsWithoutAccount();
+    if (missing === 0) {
+      return '';
+    }
+    return missing === 1
+      ? this.i18n.t('admin.teacherPanel.page.sortMissingOne')
+      : this.i18n.t('admin.teacherPanel.page.sortMissingMany', { count: missing });
   });
 
   /**

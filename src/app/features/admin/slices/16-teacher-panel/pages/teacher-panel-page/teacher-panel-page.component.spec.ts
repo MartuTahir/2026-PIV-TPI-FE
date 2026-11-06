@@ -1260,6 +1260,160 @@ describe('TeacherPanelPageComponent', () => {
       // THEN
       expect(lookups.length).toBe(10);
     });
+
+    /** One account per student of `manyStudents`, so every lookup is answered. */
+    const everyAccount: AdminUser[] = ids.map(id => account(id, 'Gabriela', id));
+
+    const orderNote = (): string | null =>
+      element().querySelector('.order-note')?.textContent?.trim() ?? null;
+
+    const sortNote = (): string =>
+      element().querySelector('.search-note')?.textContent?.trim() ?? '';
+
+    const sortedHeader = (): string | null =>
+      element().querySelector('generic-table thead th[aria-sort]')?.textContent?.trim() ?? null;
+
+    /** Types into the real input of the kit, as the user does. */
+    function typeInSearch(text: string): void {
+      const input = element().querySelector<HTMLInputElement>('generic-input input[type="search"]');
+      if (!input) {
+        throw new Error('The search field was not rendered');
+      }
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    it('should tell the urgency order only while no header has been clicked', async () => {
+      // GIVEN
+      openCourse();
+      await answer(panel());
+      expect(orderNote()).toContain('Ordenados por urgencia');
+
+      // WHEN
+      clickHeader('Intentos');
+      await settle();
+
+      // THEN: the list is no longer in that order, so the note is gone
+      expect(orderNote()).toBeNull();
+    });
+
+    it('should forget the sort when the course changes, and look up nothing for the new one', async () => {
+      // GIVEN: sorted by the name, which looked up every student of the first course
+      openCourse();
+      await answer(manyStudents(), everyAccount);
+      clickHeader('Alumno');
+      await settle(everyAccount);
+      expect(sortedHeader()).toBe('Alumno');
+      expect(lookups.length).toBe(25);
+      lookups = [];
+
+      // WHEN: another course arrives with its own students
+      const otherIds = ids.map(id => id.replace('green', 'blue'));
+      openCourse('CURS-2');
+      http.expectOne(PANEL_2_URL).flush(
+        panel({
+          courseId: 'CURS-2',
+          students: otherIds.map(studentId =>
+            student({ courseId: 'CURS-2', studentId, riskLevel: 'GREEN' }),
+          ),
+          riskDistribution: { GREEN: 25 },
+        }),
+      );
+      await settle();
+
+      // THEN: only the page on screen is looked up, there is no sort and no note about one
+      expect(lookups.length).toBe(10);
+      expect(sortedHeader()).toBeNull();
+      expect(sortNote()).toBe('');
+      expect(orderNote()).toContain('Ordenados por urgencia');
+    });
+
+    it('should forget the sort when a search that matches nobody takes the table away', async () => {
+      // GIVEN: sorted by the name
+      openCourse();
+      await answer(panel());
+      clickHeader('Alumno');
+      await settle();
+      expect(sortedHeader()).toBe('Alumno');
+
+      // WHEN: nobody matches, and then the search is cleared
+      typeInSearch('zzz');
+      await settle();
+      expect(element().querySelector('generic-table')).toBeNull();
+      typeInSearch('');
+      await settle();
+
+      // THEN: the table is back in the urgency order and the page says so
+      expect(element().querySelector('generic-table')).not.toBeNull();
+      expect(sortedHeader()).toBeNull();
+      expect(orderNote()).toContain('Ordenados por urgencia');
+    });
+
+    it('should say the names are loading while it sorts by the name, and stop when they arrive', async () => {
+      // GIVEN: 25 students of whom only the first page has been looked up
+      openCourse();
+      await answer(manyStudents(), everyAccount);
+
+      // WHEN: sorting by the name sends the other fifteen lookups
+      clickHeader('Alumno');
+      fixture.detectChanges();
+
+      // THEN
+      expect(sortNote()).toBe('Cargando los nombres de los alumnos.');
+
+      // AND WHEN: they arrive
+      await settle(everyAccount);
+
+      // THEN
+      expect(sortNote()).toBe('');
+    });
+
+    it('should say how many students are sorted without account data', async () => {
+      // GIVEN: users-service does not know five of the 25 students
+      const known = everyAccount.slice(0, 20);
+      openCourse();
+      await answer(manyStudents(), known);
+
+      // WHEN
+      clickHeader('Alumno');
+      await settle(known);
+
+      // THEN
+      expect(sortNote()).toBe(
+        '5 alumnos sin datos de cuenta se ordenan como si no tuvieran nombre, correo ni legajo.',
+      );
+    });
+
+    it('should say it in the singular when a single student has no account data', async () => {
+      // GIVEN
+      const known = everyAccount.filter(user => user.id !== 'green-24');
+      openCourse();
+      await answer(manyStudents(), known);
+
+      // WHEN
+      clickHeader('Alumno');
+      await settle(known);
+
+      // THEN
+      expect(sortNote()).toBe(
+        '1 alumno sin datos de cuenta se ordena como si no tuviera nombre, correo ni legajo.',
+      );
+    });
+
+    it('should not talk about accounts when it sorts by a column of the panel', async () => {
+      // GIVEN: five students without account data
+      const known = everyAccount.slice(0, 20);
+      openCourse();
+      await answer(manyStudents(), known);
+
+      // WHEN
+      clickHeader('Intentos');
+      await settle(known);
+
+      // THEN
+      expect(sortNote()).toBe('');
+    });
   });
 
   describe('accounts of the page on screen', () => {
