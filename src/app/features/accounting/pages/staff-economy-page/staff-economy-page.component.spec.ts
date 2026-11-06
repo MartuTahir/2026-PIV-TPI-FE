@@ -63,6 +63,8 @@ describe('StaffEconomyPageComponent', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const cards = (): string =>
     host().querySelector('app-staff-economy-summary')?.textContent?.replace(/\s+/g, ' ') ?? '';
+  const totals = (): HTMLElement | null => host().querySelector('app-staff-economy-totals');
+  const totalsText = (): string => totals()?.textContent?.replace(/\s+/g, ' ') ?? '';
 
   /** Lets the page render and ask. Not `whenStable`: these specs leave requests open on purpose. */
   async function settle(): Promise<void> {
@@ -129,6 +131,8 @@ describe('StaffEconomyPageComponent', () => {
     await settle();
     expect(cards()).not.toMatch(/\d/);
     expect(cards()).toContain('—');
+    expect(totalsText()).not.toMatch(/\d/);
+    expect(totalsText()).toContain('—');
     expect(host().querySelector('app-staff-movements-table')).toBeNull();
   });
 
@@ -254,6 +258,29 @@ describe('StaffEconomyPageComponent', () => {
       await search('nadie');
       expect(host().querySelector('generic-empty-state')).not.toBeNull();
     });
+  });
+
+  it('shows the totals of the period from the summary, and the transactions listed', async () => {
+    await answer(backend);
+    const figures = Array.from(totals()?.querySelectorAll('li') ?? []).map(li =>
+      li.textContent?.replace(/\s+/g, ' ').trim().split(' ').pop(),
+    );
+    // One transaction; 112 credited, 113 used: a net of −1.
+    expect(figures).toEqual(['1', '+112', '−113', '−1']);
+  });
+
+  it('tells a failed summary in the totals bar and retries it', async () => {
+    await settle();
+    for (const request of http.match(r => r.url.endsWith('/economy/summary'))) {
+      request.flush({}, { status: 503, statusText: 'Unavailable' });
+    }
+    await settle();
+    expect(totals()?.querySelector('generic-callout')).not.toBeNull();
+    expect(totals()?.querySelector('.totals')).toBeNull();
+
+    totals()?.querySelector<HTMLButtonElement>('generic-callout generic-button button')?.click();
+    await settle();
+    expect(http.match(r => r.url.endsWith('/economy/summary')).length).toBe(1);
   });
 
   it('takes the coins of the catalog from the sales of Mercado, never from units by price', async () => {
