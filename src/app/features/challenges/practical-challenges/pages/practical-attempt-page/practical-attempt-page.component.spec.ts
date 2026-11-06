@@ -27,7 +27,11 @@ import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component'
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
 
 import {
+  ACTIVATION_PENDING_CODE,
+  ACTIVATION_RETRY_DEFAULT_MS,
+  ACTIVATION_RETRY_MAX_MS,
   AUTOSAVE_DELAY_MS,
+  MAX_ACTIVATION_POLLS,
   MAX_RESULT_POLLS,
   RESULT_POLL_INTERVAL_MS,
   PracticalAttemptPageComponent,
@@ -227,6 +231,98 @@ describe('PracticalAttemptPageComponent', () => {
     await settle();
 
     expect(textOf(fixture)).toContain('launch page');
+  });
+
+  describe('an attempt the Motor opened asynchronously', () => {
+    /** Practical's answer while the Motor has not activated the attempt yet. */
+    const flushActivationPending = (): void => {
+      http.expectOne(`${BASE}/inline`).flush(
+        {
+          type: 'https://tpi.utn.frc/errors/workspace-activation-pending',
+          status: 409,
+          title: 'Activation pending',
+          code: ACTIVATION_PENDING_CODE,
+          params: { retry_after_seconds: 3 },
+        },
+        { status: 409, statusText: 'Conflict', headers: { 'Retry-After': '3' } },
+      );
+    };
+
+    it('keeps the loading while the Motor activates it, then opens it with its deadline', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      fixture.detectChanges();
+      http.expectOne(BASE).flush(attemptDetail());
+      await settle();
+      flushActivationPending();
+      await settle();
+
+      expect(textOf(fixture)).toContain('Preparando tu intento');
+      expect(textOf(fixture)).not.toContain('No se pudo cargar el intento');
+      expect(toast.error).not.toHaveBeenCalled();
+      http.expectNone(`${BASE}/inline`);
+
+      vi.advanceTimersByTime(ACTIVATION_RETRY_DEFAULT_MS);
+      await settle();
+      flushActivationPending();
+      await settle();
+      expect(textOf(fixture)).toContain('Preparando tu intento');
+
+      vi.advanceTimersByTime(ACTIVATION_RETRY_DEFAULT_MS);
+      await settle();
+      http
+        .expectOne(`${BASE}/inline`)
+        .flush(bugHunting({ deadline: new Date(Date.now() + 5_400_000).toISOString() }));
+      await settle();
+
+      expect(textOf(fixture)).toContain('La suma no incluye el último elemento.');
+      expect(textOf(fixture)).not.toContain('Preparando tu intento');
+      expect(fixture.componentInstance.view()?.deadline).not.toBeNull();
+    });
+
+    it('offers a manual retry when the activation outlasts the automatic reads', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      fixture.detectChanges();
+      http.expectOne(BASE).flush(attemptDetail());
+      await settle();
+      flushActivationPending();
+      await settle();
+      for (let read = 0; read < MAX_ACTIVATION_POLLS; read++) {
+        vi.advanceTimersByTime(ACTIVATION_RETRY_DEFAULT_MS);
+        await settle();
+        flushActivationPending();
+        await settle();
+      }
+
+      expect(textOf(fixture)).toContain('Tu intento todavía se está preparando');
+      expect(textOf(fixture)).not.toContain('No se pudo cargar el intento');
+      vi.advanceTimersByTime(ACTIVATION_RETRY_MAX_MS);
+      await settle();
+      http.expectNone(`${BASE}/inline`);
+
+      buttonWithText('Reintentar').click();
+      await settle();
+      http.expectOne(BASE).flush(attemptDetail());
+      await settle();
+      http.expectOne(`${BASE}/inline`).flush(bugHunting());
+      await settle();
+      expect(textOf(fixture)).toContain('La suma no incluye el último elemento.');
+    });
+
+    it('still shows a real failure of the inline read as an error', async () => {
+      fixture.detectChanges();
+      http.expectOne(BASE).flush(attemptDetail());
+      await settle();
+      http
+        .expectOne(`${BASE}/inline`)
+        .flush(
+          { type: 'https://tpi.utn.frc/errors/internal', status: 500, code: 'PRACTICAL_INTERNAL' },
+          { status: 500, statusText: 'Server Error' },
+        );
+      await settle();
+
+      expect(textOf(fixture)).toContain('No se pudo cargar el intento');
+      expect(textOf(fixture)).not.toContain('Preparando tu intento');
+    });
   });
 
   it('opens the SQL workspace for an SQL attempt, which reads its own result', async () => {

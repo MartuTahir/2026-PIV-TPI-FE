@@ -63,6 +63,18 @@ export const RESULT_POLL_INTERVAL_MS = 2000;
 /** Maximum automatic retries after the initial result read. */
 export const MAX_RESULT_POLLS = 15;
 
+/**
+ * Code Practical answers (409) while the Motor has not activated an attempt it opened
+ * asynchronously: the attempt exists, but its clock is not running and it cannot be read yet.
+ */
+export const ACTIVATION_PENDING_CODE = 'PRACTICAL_ACTIVATION_PENDING';
+/** Wait before reading again a pending attempt whose answer gives no `Retry-After`. */
+export const ACTIVATION_RETRY_DEFAULT_MS = 3000;
+/** Longest wait between two reads of a pending attempt, whatever the server asks. */
+export const ACTIVATION_RETRY_MAX_MS = 10000;
+/** Automatic reads of a pending attempt (about two minutes) before offering a manual retry. */
+export const MAX_ACTIVATION_POLLS = 40;
+
 /** Where the autosave of the answer stands. */
 type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict' | 'closed';
 
@@ -74,6 +86,18 @@ type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict' 
  */
 const problemSlug = (error: unknown): string | undefined =>
   writeHttpFailure(error)?.details.type?.split('/').pop();
+
+/**
+ * Wait before reading again an attempt that is pending its activation: the `Retry-After` the
+ * server asked for, bounded, or the default when it asked for none.
+ * @param error the rejection of the read
+ * @returns the wait in milliseconds
+ */
+const activationRetryMs = (error: unknown): number => {
+  const seconds = Number(writeHttpFailure(error)?.details.retryAfter);
+  if (!Number.isFinite(seconds) || seconds <= 0) return ACTIVATION_RETRY_DEFAULT_MS;
+  return Math.min(seconds * 1000, ACTIVATION_RETRY_MAX_MS);
+};
 
 /**
  * Entry page of a practical attempt (`/challenges/practical/attempts/:attemptId`).
@@ -100,11 +124,12 @@ const problemSlug = (error: unknown): string | undefined =>
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-page-loading
-      [title]="'inlineAttempt.loading' | t"
+      [title]="(activating() ? 'inlineAttempt.activating' : 'inlineAttempt.loading') | t"
       [loading]="
         !launchJourney() &&
         ((!attemptDetail() && !attemptResource.error()) ||
-          (!notInline() && viewResource.isLoading() && !view()))
+          (!notInline() && viewResource.isLoading() && !view()) ||
+          activationWaiting())
       "
     />
     <tpi-grade-review-notice [attemptId]="realAttemptId()" />
@@ -141,7 +166,15 @@ const problemSlug = (error: unknown): string | undefined =>
       <generic-callout tone="info" [title]="'sqlAttempt.unsupportedTitle' | t">
         <p>{{ 'sqlAttempt.unsupportedBody' | t }}</p>
       </generic-callout>
-    } @else if (viewResource.error()) {
+    } @else if (activationSlow()) {
+      <generic-callout tone="warning" [title]="'inlineAttempt.activationSlowTitle' | t">
+        <p>{{ 'inlineAttempt.activationSlowBody' | t }}</p>
+        <generic-button variant="ghost" size="sm" (click)="reload()">
+          {{ 'inlineAttempt.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (viewResource.error() && !activationWaiting()) {
+      <!-- Never while the Motor activates the attempt: the loading above stays meanwhile. -->
       <generic-callout tone="danger" [title]="'inlineAttempt.loadFailedTitle' | t">
         <p>{{ 'inlineAttempt.loadFailedBody' | t }}</p>
         <generic-button variant="ghost" size="sm" (click)="reload()">
@@ -323,6 +356,36 @@ export class PracticalAttemptPageComponent {
     return error !== undefined && isSqlUnsupported(error);
   });
 
+  /**
+   * Whether Practical answered that the attempt waits for its activation: the Motor opened it
+   * asynchronously and has not started its clock yet, so it cannot be read for a few seconds.
+   */
+  readonly activationPending = computed(() => {
+    const error = this.viewResource.error();
+    return error !== undefined && writeHttpFailure(error)?.details.code === ACTIVATION_PENDING_CODE;
+  });
+
+  /** Automatic reads made while the attempt waits for its activation. */
+  private readonly activationPolls = linkedSignal(() => {
+    this.attemptId();
+    return 0;
+  });
+
+  /** Whether the page keeps reading the pending attempt on its own, showing the loading. */
+  readonly activationWaiting = computed(
+    () => this.activationPending() && this.activationPolls() < MAX_ACTIVATION_POLLS,
+  );
+
+  /** Whether the activation took longer than the automatic reads: the student retries by hand. */
+  readonly activationSlow = computed(
+    () => this.activationPending() && this.activationPolls() >= MAX_ACTIVATION_POLLS,
+  );
+
+  /** Whether the loading belongs to the activation, also while one of its reads is running. */
+  readonly activating = computed(
+    () => this.activationPending() || (this.activationPolls() > 0 && !this.view()),
+  );
+
   /** The answer being edited; reset when the attempt is read again. */
   readonly answer = linkedSignal<InlineAnswer>(() => this.view()?.answer ?? EMPTY_ANSWER);
 
@@ -461,6 +524,19 @@ export class PracticalAttemptPageComponent {
       }, RESULT_POLL_INTERVAL_MS);
       onCleanup(() => clearTimeout(timer));
     });
+    // The Motor activates an asynchronous opening a few seconds after answering it: read the
+    // attempt again after the wait Practical asked for, until it can be read or the reads run out.
+    effect(onCleanup => {
+      if (!this.activationWaiting() || this.viewResource.isLoading()) return;
+      const id = this.attemptId();
+      const wait = activationRetryMs(untracked(() => this.viewResource.error()));
+      const timer = setTimeout(() => {
+        if (this.attemptId() !== id) return;
+        this.activationPolls.update(count => count + 1);
+        this.viewResource.reload();
+      }, wait);
+      onCleanup(() => clearTimeout(timer));
+    });
   }
 
   /**
@@ -536,6 +612,7 @@ export class PracticalAttemptPageComponent {
 
   /** Retries the attempt and inline reads after a failure. */
   reload(): void {
+    this.activationPolls.set(0);
     this.attemptResource.reload();
     this.viewResource.reload();
   }
