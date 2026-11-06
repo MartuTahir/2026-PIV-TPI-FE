@@ -863,6 +863,8 @@
     "fallbackTitle": "Desafío práctico",
     "back": "Volver a mis intentos",
     "retry": "Reintentar",
+    "previousAttempt": "Intento anterior",
+    "nextAttempt": "Intento siguiente",
     "refresh": "Actualizar resultado",
     "details": {
       "title": "Más detalles",
@@ -18164,6 +18166,10 @@
         "coins": "Monedas",
         "attempts": "Intentos",
         "attemptsOf": "{{ used }} de {{ total }}",
+        "extraOne": "1 intento extra",
+        "extraMany": "{{ count }} intentos extra",
+        "extraShortOne": "1 extra",
+        "extraShortMany": "{{ count }} extras",
         "attemptsFact": "Intentos: {{ attempts }}",
         "view": "Ver intentos",
         "viewAttempts": "Ver los intentos de {{ title }}"
@@ -18197,7 +18203,8 @@
         "counter": "Desafío {{ index }} de {{ total }}",
         "previous": "Desafío anterior",
         "next": "Desafío siguiente"
-      }
+      },
+      "refresh": "Actualizar intentos"
     },
     "accessDenied": {
       "title": "Acceso denegado",
