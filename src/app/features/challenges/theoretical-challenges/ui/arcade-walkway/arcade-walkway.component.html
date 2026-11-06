@@ -38,6 +38,9 @@
     <div
       class="layer"
       [class.panning]="panning()"
+      [class.lava-floor-layer]="
+        art().key === 'LAVA' && layer.image.endsWith('/lava/background/layer-3.png')
+      "
       [style.background-image]="'url(' + layer.image + ')'"
       [style.width.px]="layer.width"
       [style.left.px]="layer.left"
@@ -62,6 +65,10 @@
   >
     @if (art().key === 'SPACE') {
       <div class="lunar-ground" aria-hidden="true"></div>
+    }
+    @if (art().key === 'LAVA') {
+      <div class="lava-ground" [style.width.px]="doorX()" aria-hidden="true"></div>
+      <div class="lava-finale-sea" [style.left.px]="doorX()" aria-hidden="true"></div>
     }
     @if (art().key === 'PIRATE_ISLAND') {
       <div
@@ -202,6 +209,15 @@
           [style.bottom]="screenLift(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
           aria-hidden="true"
         ></div>
+      } @else if (art().key === 'LAVA' && needsDesertCheckpoint(i)) {
+        <div
+          arcadeLavaCheckpoint
+          class="lava-checkpoint"
+          [active]="desertCheckpointAnswered(i)"
+          [style.left.px]="screenLeft(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
+          [style.bottom]="screenLift(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
+          aria-hidden="true"
+        ></div>
       } @else if (art().key === 'SNOW' && needsDesertCheckpoint(i)) {
         <div
           arcadeSnowCheckpoint
@@ -332,7 +348,8 @@
             art().key !== 'PIRATE_ISLAND' &&
             art().key !== 'JAPAN' &&
             art().key !== 'CYBERPUNK' &&
-            art().key !== 'SNOW'
+            art().key !== 'SNOW' &&
+            art().key !== 'LAVA'
           ) {
             <div
               arcadeChoiceDoor

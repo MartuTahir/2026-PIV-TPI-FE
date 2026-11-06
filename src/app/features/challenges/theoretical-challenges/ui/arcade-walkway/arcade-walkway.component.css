@@ -1342,6 +1342,36 @@
   image-rendering: pixelated;
 }
 
+.lava-ground {
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  bottom: 0;
+  height: var(--floor);
+  background-image:
+    url('/assets/theoretical-challenges/arcade/lava/props/platform-top.png'),
+    url('/assets/theoretical-challenges/arcade/lava/props/platform-fill.png');
+  background-position: left top;
+  background-repeat: repeat-x, repeat;
+  background-size: auto 26.7cqh;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.lava-floor-layer {
+  visibility: hidden;
+}
+
+.lava-finale-sea {
+  position: absolute;
+  z-index: -2;
+  inset: 0 0 0 auto;
+  background: url('/assets/theoretical-challenges/arcade/lava/background/layer-3.png') left bottom /
+    auto 100% repeat-x;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
 .japan-checkpoint {
   position: absolute;
   width: 38cqh;
@@ -1365,5 +1395,13 @@
   width: 31cqh;
   height: 38cqh;
   transform: translate(-50%, 0.8cqh);
+  pointer-events: none;
+}
+
+.lava-checkpoint {
+  position: absolute;
+  width: 46cqh;
+  height: 35cqh;
+  transform: translate(-50%, 7.6cqh);
   pointer-events: none;
 }

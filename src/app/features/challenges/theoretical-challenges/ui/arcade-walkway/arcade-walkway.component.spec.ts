@@ -2047,7 +2047,7 @@ describe('ArcadeWalkwayComponent', () => {
       expect(replay.answerStops(0)).toContain(replay.desertCheckpointX(0));
     });
 
-    for (const scene of ['JAPAN', 'CYBERPUNK', 'SNOW'] as const) {
+    for (const scene of ['JAPAN', 'CYBERPUNK', 'SNOW', 'LAVA'] as const) {
       it(`walks directly to the ${scene} checkpoint without stopping at the hidden choice`, () => {
         renderIn(multipleChoice, scene, { 2: { selectedIndex: 1 } });
         const replay = walkway as unknown as {
@@ -2057,6 +2057,40 @@ describe('ArcadeWalkwayComponent', () => {
         expect(replay.answerStops(0)).toEqual([replay.desertCheckpointX(0)]);
       });
     }
+
+    it('places a lava volcano after choice and ordering mechanics without a chest', () => {
+      for (const question of [multipleChoice, ordering]) {
+        const host = renderIn(question, 'LAVA');
+        expect(host.querySelectorAll('.lava-checkpoint').length).toBe(1);
+        expect(host.querySelector('.lava-checkpoint .active')).toBeNull();
+        expect(host.querySelector('.choice-door')).toBeNull();
+        const geometry = walkway as unknown as { desertCheckpointX: (index: number) => number };
+        const last = walkway.stations()[0]!.spots.length - 1;
+        expect(geometry.desertCheckpointX(0)).toBeGreaterThan(walkway.spotX(0, last));
+      }
+    });
+
+    it('draws the lava base ground with rock while retaining the existing terrain', () => {
+      const host = renderIn(multipleChoice, 'LAVA');
+      fixture.componentRef.setInput('questions', [multipleChoice, ordering]);
+      fixture.detectChanges();
+      const ground = host.querySelector<HTMLElement>('.lava-ground');
+      expect(ground).not.toBeNull();
+      expect(ground?.style.width).toBe(`${walkway.doorX()}px`);
+      expect(host.querySelector('.lava-floor-layer')).not.toBeNull();
+      expect(host.querySelector<HTMLElement>('.lava-finale-sea')?.style.left).toBe(
+        `${walkway.doorX()}px`,
+      );
+      expect(walkway.terrain().segments.some(segment => segment.level > 0)).toBe(true);
+      expect(host.querySelector('.ladder')).not.toBeNull();
+      expect(renderIn(multipleChoice, 'SNOW').querySelector('.lava-ground')).toBeNull();
+    });
+
+    it('restores a previously answered lava checkpoint without replaying its eruption', () => {
+      const host = renderIn(multipleChoice, 'LAVA', { 2: { selectedIndex: 1 } });
+      expect(host.querySelector('.lava-checkpoint .active')).not.toBeNull();
+      expect(host.querySelector('.lava-checkpoint .activating')).toBeNull();
+    });
 
     it('places a snow lantern after choice and ordering mechanics, without a chest', () => {
       for (const question of [multipleChoice, ordering]) {

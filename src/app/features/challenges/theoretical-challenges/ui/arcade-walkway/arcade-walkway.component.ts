@@ -127,6 +127,7 @@ import { ArcadeChoiceDoorComponent } from './arcade-choice-door.component';
 import { ArcadeCyberpunkCheckpointComponent } from './arcade-cyberpunk-checkpoint.component';
 import { ArcadeJapanCheckpointComponent } from './arcade-japan-checkpoint.component';
 import { ArcadeSnowCheckpointComponent } from './arcade-snow-checkpoint.component';
+import { ArcadeLavaCheckpointComponent } from './arcade-lava-checkpoint.component';
 import { ArcadeDeskComponent } from './arcade-desk.component';
 import {
   ArcadeQuestionSignComponent,
@@ -408,6 +409,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     ArcadeCyberpunkCheckpointComponent,
     ArcadeJapanCheckpointComponent,
     ArcadeSnowCheckpointComponent,
+    ArcadeLavaCheckpointComponent,
     ArcadeDeskComponent,
     ArcadeQuestionSignComponent,
     IntegrityCaptureDirective,
@@ -546,6 +548,7 @@ export class ArcadeWalkwayComponent {
       'JAPAN',
       'CYBERPUNK',
       'SNOW',
+      'LAVA',
     ].includes(this.art().key);
   }
 
@@ -558,7 +561,7 @@ export class ArcadeWalkwayComponent {
   }
 
   protected hasIndependentCheckpoint(): boolean {
-    return ['JAPAN', 'CYBERPUNK', 'SNOW'].includes(this.art().key);
+    return ['JAPAN', 'CYBERPUNK', 'SNOW', 'LAVA'].includes(this.art().key);
   }
 
   /** Place the visual checkpoint after the question's last existing object. */
@@ -3030,7 +3033,7 @@ export class ArcadeWalkwayComponent {
     this.stopWalking();
     this.choiceIndex.set(index);
     // The chest spills its gold as it opens, not when the answer is confirmed.
-    if (this.art().key !== 'CEMETERY' && this.art().key !== 'SNOW') this.spillGold(index);
+    if (this.art().key !== 'CEMETERY' && !this.hasIndependentCheckpoint()) this.spillGold(index);
   }
 
   /** Confirma la opción por la misma ruta de guardado de las puertas anteriores. */
