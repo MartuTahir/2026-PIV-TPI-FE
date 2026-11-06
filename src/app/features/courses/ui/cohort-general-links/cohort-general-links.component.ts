@@ -12,8 +12,11 @@ import { GenericButton, GenericConfirmModal, GenericIcon, GenericInput } from '@
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
+import { CONTENT_TITLE_MAX_LENGTH } from '../../data-access/course-content.models';
 import { CourseGeneralLink } from '../../data-access/cohort-settings.models';
 
+/** Maximum character length allowed for a general link's name. */
+export const MAX_LINK_NAME_LENGTH = CONTENT_TITLE_MAX_LENGTH;
 /** Maximum character length allowed for a general link's description. */
 export const MAX_LINK_DESCRIPTION_LENGTH = 150;
 
@@ -32,6 +35,7 @@ export const MAX_LINK_DESCRIPTION_LENGTH = 150;
 export class CohortGeneralLinksComponent {
   private readonly i18n = inject(I18nPort);
 
+  readonly maxNameLength = MAX_LINK_NAME_LENGTH;
   readonly maxDescriptionLength = MAX_LINK_DESCRIPTION_LENGTH;
   readonly links = input<CourseGeneralLink[]>([]);
   readonly disabled = input<boolean>(false);
@@ -94,7 +98,13 @@ export class CohortGeneralLinksComponent {
     const description = this.formDescription().trim();
     let url = this.formUrl().trim();
 
-    this.nameError.set(name ? '' : this.i18n.t('courses.links.nameRequired'));
+    this.nameError.set(
+      !name
+        ? this.i18n.t('courses.links.nameRequired')
+        : name.length > MAX_LINK_NAME_LENGTH
+          ? this.i18n.t('courses.links.nameTooLong', { max: MAX_LINK_NAME_LENGTH })
+          : '',
+    );
     this.descriptionError.set(
       description.length > MAX_LINK_DESCRIPTION_LENGTH
         ? this.i18n.t('courses.links.descriptionTooLong', { max: MAX_LINK_DESCRIPTION_LENGTH })

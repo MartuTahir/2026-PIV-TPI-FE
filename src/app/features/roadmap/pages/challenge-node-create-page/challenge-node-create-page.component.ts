@@ -159,6 +159,7 @@ import {
   type PrerequisiteSection,
 } from '../../domain/prerequisite-options';
 import { ruleGroup, ruleLeaf } from '../../domain/rule-tree';
+import { NODE_DESCRIPTION_MAX_LENGTH } from '../../domain/node-limits';
 import {
   AllowedItemsPickerComponent,
   KIND_OF_TYPE,
@@ -280,9 +281,6 @@ type ChallengeSource = 'new' | 'existing';
 /** Node names the roadmap accepts (`GraphValidation`). */
 const NODE_NAME_MIN_LENGTH = 2;
 const NODE_NAME_MAX_LENGTH = 80;
-/** The roadmap keeps a node description to 2000 characters. */
-const NODE_DESCRIPTION_MAX_LENGTH = 2000;
-
 /** Retries a course challenge offers at most; the engine's PAR-13 can lower it. */
 const MAX_RETRY_CHOICE = 3;
 /** Most time per attempt a course challenge allows: 24 h (the engine accepts more). */

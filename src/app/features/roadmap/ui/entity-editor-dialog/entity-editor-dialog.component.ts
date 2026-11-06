@@ -144,6 +144,7 @@ import {
   type RequirementRef,
 } from '../../domain/requirement-picker';
 import { isRuleGroup, needsRuleTree, ruleLeavesTyped } from '../../domain/rule-tree';
+import { NODE_DESCRIPTION_MAX_LENGTH } from '../../domain/node-limits';
 import {
   NO_PREREQUISITE_OPTIONS,
   optionIdsOf,
@@ -2590,6 +2591,7 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly canSave = computed(() => {
     if (this.challengeAuthoring() || this.uploadingResource()) return false;
     if (!this.title().trim() || this.titleError()) return false;
+    if (this.descriptionError()) return false;
     if (this.windowError() || this.retriesError() || this.timeLimitError()) return false;
     if (this.kind() !== 'node') return true;
     if (this.supportsChallengeConfig()) return !!this.challengeId();
@@ -2634,6 +2636,19 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly nameMaxLength = computed(() =>
     this.kind() === 'section' || this.kind() === 'node' ? NAME_MAX_LENGTH : undefined,
   );
+
+  /** Reading and challenge node descriptions share the roadmap's 2000-character limit. */
+  readonly descriptionMaxLength = computed(() =>
+    this.kind() === 'node' ? NODE_DESCRIPTION_MAX_LENGTH : undefined,
+  );
+
+  /** Keeps legacy node descriptions above the limit from being saved without correction. */
+  readonly descriptionError = computed(() => {
+    if (this.kind() !== 'node' || this.description().length <= NODE_DESCRIPTION_MAX_LENGTH)
+      return '';
+    this.i18n.lang();
+    return this.i18n.t('entityEditor.descriptionTooLong', { max: NODE_DESCRIPTION_MAX_LENGTH });
+  });
 
   /**
    * The backend accepts unit names of 3 to 80 characters and node names of 2 to 80
@@ -2714,6 +2729,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.i18n.lang();
     if (!this.title().trim()) return this.i18n.t('entityEditor.titleRequired');
     if (this.titleError()) return this.titleError();
+    if (this.descriptionError()) return this.descriptionError();
     if (this.kind() !== 'node') return '';
     if (this.materialError()) return this.materialError();
     if (this.windowError()) return this.windowError();
