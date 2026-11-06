@@ -1,4 +1,4 @@
-<main class="review" [attr.aria-busy]="view() === 'loading'">
+<main class="review" [attr.aria-busy]="view() === 'loading' || view() === 'lifePending'">
   <p class="visually-hidden" role="status">{{ announcement() }}</p>
 
   <header class="head">
@@ -101,10 +101,10 @@
             }
           }
           @case ('review') {
-            @if (!isTeacher) {
-              <ng-container [ngTemplateOutlet]="reviewMarkContent" />
-            }
             @if (view() === 'ready') {
+              @if (!isTeacher) {
+                <ng-container [ngTemplateOutlet]="reviewMarkContent" />
+              }
               <ng-container [ngTemplateOutlet]="evaluationContent" />
               @if (showGradingFeedback()) {
                 <app-grading-feedback
@@ -172,6 +172,31 @@
             "
           />
         }
+        @if (view() === 'lifePending' && tab.id !== 'telemetry') {
+          <section
+            role="status"
+            aria-live="polite"
+            [attr.aria-label]="'practicalReview.states.lifePending.title' | t"
+          >
+            <generic-empty-state
+              [title]="'practicalReview.states.lifePending.title' | t"
+              [description]="'practicalReview.states.lifePending.body' | t"
+            />
+          </section>
+        }
+        @if (view() === 'lifeUnconfirmed' && tab.id !== 'telemetry') {
+          <generic-empty-state
+            role="status"
+            [title]="'practicalReview.states.lifeUnconfirmed.title' | t"
+            [description]="'practicalReview.states.lifeUnconfirmed.body' | t"
+          >
+            @if (canRetryLife()) {
+              <generic-button action variant="secondary" (click)="retryLifeOutcome()">
+                {{ 'practicalReview.retry' | t }}
+              </generic-button>
+            }
+          </generic-empty-state>
+        }
       </section>
     }
   }
@@ -224,6 +249,8 @@
     }
     @case ('notCorrected') {}
     @case ('hidden') {}
+    @case ('lifePending') {}
+    @case ('lifeUnconfirmed') {}
     @case ('ready') {}
   }
   <ng-template #scoreSummary>
@@ -302,10 +329,12 @@
                 [summary]="true"
                 [courseId]="current()?.courseId ?? null"
                 [attemptId]="id"
-                [ready]="gate() === 'visible'"
+                [ready]="view() === 'ready'"
                 [startedAt]="current()?.startedAt ?? null"
                 [completedAt]="current()?.completedAt ?? null"
                 [approved]="current()?.verdict === 'PASSED'"
+                [expectedRevision]="expectedResultRevision()"
+                [lifeOutcome]="lifeOutcomeState()"
               />
             }
 

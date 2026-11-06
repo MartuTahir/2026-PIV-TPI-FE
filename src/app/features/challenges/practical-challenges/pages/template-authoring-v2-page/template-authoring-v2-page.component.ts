@@ -549,17 +549,59 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               }
               <div class="save-block">
                 <div class="action-group action-group-save" data-testid="action-group-save">
-                  <generic-tooltip position="bottom" [text]="exitBlockedHint() ?? exitHint()">
-                    <generic-button
+                  @if (exitBlocked()) {
+                    <!-- The exit is held by the pending prompt: explain it and offer the way out. -->
+                    <div
+                      class="exit-blocked"
                       data-testid="exit-without-saving"
-                      variant="ghost"
-                      size="md"
-                      [disabled]="headerSaving() || exitBlocked()"
-                      (click)="cancelHeader()"
+                      (mouseenter)="exitHelpOpen.set(true)"
+                      (focusin)="exitHelpOpen.set(true)"
                     >
-                      {{ exitLabel() }}
-                    </generic-button>
-                  </generic-tooltip>
+                      <generic-popover
+                        [triggerLabel]="
+                          exitLabel() + ' · ' + ('practicalAuthoringV2.exitBlockedPrompt' | t)
+                        "
+                        [panelLabel]="'practicalAuthoringV2.exitBlockedTitle' | t"
+                        placement="bottom"
+                        alignment="end"
+                        [width]="360"
+                        [(open)]="exitHelpOpen"
+                      >
+                        <span popoverTrigger class="exit-trigger exit-trigger-blocked">
+                          {{ exitLabel() }}
+                        </span>
+                        <div class="exit-help">
+                          <p>{{ 'practicalAuthoringV2.exitBlockedPrompt' | t }}</p>
+                          @if (evaluationEditable()) {
+                            <generic-button
+                              variant="primary"
+                              size="sm"
+                              data-testid="exit-go-to-prompt"
+                              (click)="goToPromptApproval()"
+                            >
+                              {{ 'practicalAuthoringV2.exitBlockedAction' | t }}
+                            </generic-button>
+                          } @else if (baseEditorLink(); as link) {
+                            <a genericButton variant="secondary" size="sm" [routerLink]="link">
+                              {{ 'practicalAuthoringV2.exitBlockedOpenBase' | t }}
+                            </a>
+                          }
+                        </div>
+                      </generic-popover>
+                    </div>
+                  } @else {
+                    <generic-tooltip position="bottom" [text]="exitHint()">
+                      <generic-button
+                        data-testid="exit-without-saving"
+                        variant="ghost"
+                        size="md"
+                        [disabled]="headerSaving()"
+                        (click)="cancelHeader()"
+                      >
+                        {{ exitLabel() }}
+                      </generic-button>
+                    </generic-tooltip>
+                  }
                   @if (canOpenCloneDrawer()) {
                     <generic-button
                       data-testid="open-git-local-clone"
@@ -1556,10 +1598,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.planState.isLoading()) return true;
     return (this.planState.value()?.pendingPromptItemIds.length ?? 0) > 0;
   });
-  readonly exitBlockedHint = computed(() => {
-    this.i18n.lang();
-    return this.exitBlocked() ? this.i18n.t('practicalAuthoringV2.exitBlockedPrompt') : null;
-  });
+  /** The blocked exit explains itself in a small panel with the action that unblocks it. */
+  readonly exitHelpOpen = signal(false);
   readonly exitHint = computed(() => {
     this.i18n.lang();
     const context = this.authoringContext();
@@ -4265,7 +4305,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * rubric changes ask first, and nothing is discarded until the confirmation is accepted.
    */
   cancelHeader(): void {
-    if (this.headerSaving() || this.exitBlocked()) return;
+    if (this.headerSaving()) return;
+    if (this.exitBlocked()) {
+      // Held by the pending prompt: the button explains why instead of leaving.
+      this.exitHelpOpen.set(true);
+      return;
+    }
     if (!this.headerDirty()) {
       this.leaveToBackTarget();
       return;
@@ -4273,6 +4318,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const files = this.isDirty();
     const rubric = this.rubricDirty();
     this.discardTarget.set(files && rubric ? 'both' : rubric ? 'rubric' : 'files');
+  }
+
+  /**
+   * Sends the teacher straight to the single plan prompt and reveals it: opens the rubric tab when
+   * it is not mounted yet, then focuses the prompt row and its panel.
+   */
+  goToPromptApproval(): void {
+    this.exitHelpOpen.set(false);
+    if (!this.evaluationEditable()) return;
+    this.selectTab('rubric');
+    afterNextRender(() => this.rubricTab()?.focusPromptReview(), { injector: this.injector });
   }
 
   /** Discards what the confirmation named and then leaves through the contextual destination. */

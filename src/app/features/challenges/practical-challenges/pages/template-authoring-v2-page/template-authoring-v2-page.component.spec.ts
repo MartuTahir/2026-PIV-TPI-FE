@@ -130,6 +130,10 @@ import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.c
 @Component({ selector: 'app-test-cards-section', template: '' })
 class TestCardsSectionStubComponent {
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+  readonly language = input<{
+    readonly javaTestSelectors: boolean;
+    readonly gradingProfile: string | null;
+  } | null>(null);
 }
 
 /** What the page's own read of the saved grading plan answers; each test sets it before the page exists. */
@@ -5026,6 +5030,23 @@ describe('TemplateAuthoringV2PageComponent', () => {
       page.cancelHeader();
       expect(navigate).not.toHaveBeenCalled();
       expect(page.canLeave('/challenges')).toBe(false);
+    });
+
+    it('offers the prompt action from the blocked exit and opens the rubric tab', async () => {
+      const page = open(planState({ value: () => ({ pendingPromptItemIds: ['design'] }) }));
+      page.exitHelpOpen.set(true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const action =
+        document.querySelector<HTMLButtonElement>('[data-testid="exit-go-to-prompt"] button') ??
+        document.querySelector<HTMLElement>('[data-testid="exit-go-to-prompt"]');
+      expect(action).not.toBeNull();
+
+      const goToPrompt = vi.spyOn(page, 'goToPromptApproval').mockImplementation(() => undefined);
+      action?.click();
+
+      expect(goToPrompt).toHaveBeenCalledTimes(1);
     });
 
     it('holds the exit while the saved plan is still being read', () => {

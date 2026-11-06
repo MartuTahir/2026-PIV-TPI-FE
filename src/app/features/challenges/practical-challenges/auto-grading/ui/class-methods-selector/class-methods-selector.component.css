@@ -118,6 +118,12 @@
   color: var(--tpi-danger);
 }
 
+.class-methods-selector-component {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
 .class-methods-selector-hint {
   margin: 0;
   font-size: var(--fs-small);

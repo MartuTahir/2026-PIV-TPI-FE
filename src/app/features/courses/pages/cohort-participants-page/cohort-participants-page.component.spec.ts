@@ -1205,6 +1205,68 @@ describe('CohortParticipantsPageComponent', () => {
     expect(toastService.lastMessage).toContain('Se quitó del grupo Grupo Alpha');
   });
 
+  describe('picking a group of a participant from the table menu', () => {
+    const dialog = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-confirm-modal [role="alertdialog"]',
+      );
+
+    it('adds to the group at once, without asking', () => {
+      const student = component.combinedParticipants()[0];
+      const beta = cohortGroupsService.groupsData()[1];
+
+      component.requestParticipantGroupChange({
+        participant: student,
+        group: beta,
+        selected: true,
+      });
+
+      expect(dialog()).toBeNull();
+      expect(cohortGroupsService.lastAdded?.cohortGroupId).toBe(beta.id);
+    });
+
+    it('asks before taking the student out of a group, and removes only on confirm', () => {
+      const student = component.combinedParticipants()[0];
+      const alpha = cohortGroupsService.groupsData()[0];
+
+      component.requestParticipantGroupChange({
+        participant: student,
+        group: alpha,
+        selected: false,
+      });
+      fixture.detectChanges();
+
+      expect(dialog()).not.toBeNull();
+      expect(dialog()!.textContent).toContain('Quitar del grupo');
+      expect(dialog()!.textContent).toContain(alpha.name);
+      expect(cohortGroupsService.lastRemoved).toBeFalsy();
+
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      fixture.detectChanges();
+
+      expect(cohortGroupsService.lastRemoved?.cohortGroupId).toBe(alpha.id);
+      expect(dialog()).toBeNull();
+    });
+
+    it('keeps the student in the group when the removal is cancelled', () => {
+      const student = component.combinedParticipants()[0];
+      const alpha = cohortGroupsService.groupsData()[0];
+
+      component.requestParticipantGroupChange({
+        participant: student,
+        group: alpha,
+        selected: false,
+      });
+      fixture.detectChanges();
+      dialog()!.querySelector<HTMLButtonElement>('button')!.click();
+      fixture.detectChanges();
+
+      expect(cohortGroupsService.lastRemoved).toBeFalsy();
+      expect(dialog()).toBeNull();
+    });
+  });
+
   it('does not add a student to a group they already belong to', () => {
     const student1 = component.combinedParticipants()[0]; // already in Grupo Alpha (g-1)
     const addSpy = vi.spyOn(cohortGroupsService, 'addStudentToGroup');
