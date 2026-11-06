@@ -26,6 +26,7 @@ import {
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import type {
   CourseCreditQuery,
   ProfessorCreditSummary,
@@ -123,6 +124,7 @@ export class CohortAiCreditsPageComponent {
    */
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly logger = inject(LoggerService);
   private readonly requestedStudent = signal(
     this.route.snapshot?.queryParamMap?.get('student') ?? null,
   );
@@ -385,7 +387,10 @@ export class CohortAiCreditsPageComponent {
             queryParamsHandling: 'merge',
             replaceUrl: true,
           })
-          .finally(() => administration.choose(requested));
+          .catch((error: unknown) => {
+            this.logger.error('Could not clear the student parameter from the URL', error);
+          })
+          .then(() => administration.choose(requested));
       });
     });
     loadAllCourseCreditStudents(this.cursor, () => this.studentsCurrent());
