@@ -11002,6 +11002,13 @@
     "reportBuilder": {
       "rowsNoun": "filas",
       "resultsCaption": "Resultados del reporte",
+      "download": {
+        "label": "Descargar el reporte",
+        "action": "Descargar reporte",
+        "hint": "El archivo trae todas las filas del reporte, sin la búsqueda ni los filtros de la tabla.",
+        "generatingStatus": "Estamos generando el archivo. Se descarga solo cuando esté listo.",
+        "savedStatus": "Listo, se descargó el archivo."
+      },
       "page": {
         "titleBuilder": "Reportes dinámicos",
         "subtitleBuilder": "Elegí métricas, período y agrupación para armar un reporte y guardarlo.",
@@ -11062,8 +11069,9 @@
         "riskLegend": "Filtrar por nivel de riesgo",
         "riskHint": "Sin selección se incluyen todos los niveles.",
         "surveyMetricsHint": "Las métricas de encuesta se calculan por curso, con su encuesta ya cerrada. El período del reporte no se aplica a ellas.",
-        "surveyGroupByHint": "Con métricas de encuesta solo se puede agrupar por curso: cada encuesta pertenece a un curso.",
-        "surveyRiskHint": "Las métricas de encuesta no se pueden filtrar por nivel de riesgo, para que las respuestas no se crucen con subgrupos de alumnos.",
+        "outcomeMetricsHint": "Promoción y abandono se calculan por curso, con su cohorte ya archivada. El período del reporte no se aplica a ellas.",
+        "cohortGroupByHint": "Con métricas de encuesta o de promoción y abandono solo se puede agrupar por curso: cada una se calcula sobre la cohorte de un curso.",
+        "cohortRiskHint": "Las métricas de encuesta y las de promoción y abandono no se pueden filtrar por nivel de riesgo, para que no se crucen con subgrupos de alumnos.",
         "errorsTitle": "Revisá la definición del reporte",
         "summary": "Resumen:",
         "saveAsTemplate": "Guardar como plantilla",
@@ -11109,9 +11117,9 @@
       "validation": {
         "noMetrics": "Elegí al menos una métrica.",
         "riskLevelRequired": "La métrica «Distribución de riesgo» necesita agrupar por «Nivel de riesgo».",
-        "surveyRiskDistributionConflict": "«Distribución de riesgo» no se puede combinar con métricas de encuesta: una agrupa por nivel de riesgo y la otra solo por curso.",
-        "surveyGroupingNotAllowed": "Las métricas de encuesta solo se pueden agrupar por «Curso» o dejar sin agrupar.",
-        "surveyRiskFilterNotAllowed": "Las métricas de encuesta no admiten filtrar por nivel de riesgo.",
+        "cohortRiskDistributionConflict": "«Distribución de riesgo» no se puede combinar con métricas de encuesta ni de promoción y abandono: una agrupa por nivel de riesgo y las otras solo por curso.",
+        "cohortGroupingNotAllowed": "Las métricas de encuesta y las de promoción y abandono solo se pueden agrupar por «Curso» o dejar sin agrupar.",
+        "cohortRiskFilterNotAllowed": "Las métricas de encuesta y las de promoción y abandono no admiten filtrar por nivel de riesgo.",
         "periodMissing": "Completá la fecha de inicio y la de fin del período.",
         "periodReversed": "La fecha de fin no puede ser anterior a la de inicio.",
         "periodFuture": "El período no puede incluir fechas futuras.",
@@ -11190,6 +11198,15 @@
         "course": "Curso",
         "format": "Formato"
       },
+      "filters": {
+        "bar": "Filtros de las exportaciones",
+        "searchPlaceholder": "Buscar por reporte, curso o formato",
+        "clearSearch": "Limpiar búsqueda",
+        "status": "Estado",
+        "from": "Creado desde",
+        "to": "Creado hasta",
+        "moreLabel": "Filtrar por fecha de creación"
+      },
       "types": {
         "cohortSummary": "Resumen de curso",
         "teacherPanel": "Panel docente",
@@ -11227,6 +11244,7 @@
       },
       "jobs": {
         "label": "Exports de esta sesión",
+        "noun": "exportaciones",
         "availableUntil": "Disponible hasta el",
         "download": "Descargar",
         "downloading": "Descargando…",
@@ -14763,6 +14781,7 @@
       "columns": {
         "legajo": "Legajo",
         "student": "Alumno",
+        "email": "Email",
         "challenges": "Intentos",
         "status": "Estado académico",
         "gamification": "Gamificación",
@@ -14839,6 +14858,8 @@
         "loadingNames": "Cargando los nombres de los alumnos.",
         "searchMissingOne": "La búsqueda no incluye a 1 alumno cuyo nombre no se pudo leer.",
         "searchMissingMany": "La búsqueda no incluye a {{ count }} alumnos cuyos nombres no se pudieron leer.",
+        "sortMissingOne": "1 alumno sin datos de cuenta se ordena como si no tuviera nombre, correo ni legajo.",
+        "sortMissingMany": "{{ count }} alumnos sin datos de cuenta se ordenan como si no tuvieran nombre, correo ni legajo.",
         "loadingPanel": "Cargando el panel del curso.",
         "statusRefreshFailed": "No se pudo actualizar el panel. Se muestran los últimos datos.",
         "statusLoaded": "Panel cargado. Mostrando {{ shown }} de {{ total }} alumnos.",
@@ -30637,6 +30658,7 @@
       },
       "activeTag": "Etiqueta:",
       "clearTag": "Quitar",
+      "backToNews": "Volver a novedades",
       "clearTagLabel": "Quitar el filtro por la etiqueta {{ tag }}",
       "summary": "Mostrando {{ from }}–{{ to }} de {{ total }} preguntas",
       "loading": "Cargando las preguntas…",
@@ -32991,7 +33013,7 @@
     "unknown": "Sin datos",
     "unknownHint": "No hay evidencia suficiente; no significa cero.",
     "exactAmount": "Detalle exacto: {{ value }} créditos",
-    "asOf": "Saldo consultado: {{ date }} UTC",
+    "asOf": "Saldo consultado: {{ date }}",
     "disabled": {
       "title": "Este curso no tiene IA habilitada",
       "description": "Podés seguir usando las demás secciones del curso."
@@ -33082,7 +33104,7 @@
       "emptyPage": "Esta página está vacía, pero hay una continuación disponible. Usá Ver más.",
       "empty": "Todavía no hay registros en esta vista.",
       "loaded": "Registros cargados: {{ count }}.",
-      "asOf": "Última página consultada: {{ date }} UTC. Las páginas pueden reflejar momentos distintos.",
+      "asOf": "Última página consultada: {{ date }}. Las páginas pueden reflejar momentos distintos.",
       "more": "Ver más",
       "late": "Evidencia posterior"
     },
@@ -33096,7 +33118,7 @@
       "title": "Detalle de la reserva",
       "description": "La reserva no se suma al consumo.",
       "unknownRelease": "El importe liberado no está registrado de forma completa. No se reconstruye ni se interpreta como cero.",
-      "closed": "Cierre registrado: {{ date }} UTC."
+      "closed": "Cierre registrado: {{ date }}."
     },
     "reservationStates": {
       "OPEN": "Abierta",
