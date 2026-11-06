@@ -62,6 +62,20 @@ function routeAt(path: string): Route {
 }
 
 describe('COURSES_ROUTES', () => {
+  it('registers both section and roadmap node edit pages with creation guards', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    for (const kind of ['content', 'challenge']) {
+      for (const prefix of ['general', 'general/sections/:sectionId']) {
+        const edit = children.find(route => route.path === `${prefix}/${kind}/:nodeId/edit`);
+        const create = children.find(route => route.path === `${prefix}/${kind}/new`);
+        expect(edit?.loadComponent).toBeDefined();
+        expect(edit?.canMatch?.length).toBe(create?.canMatch?.length);
+        expect(edit?.canActivate).toEqual(create?.canActivate);
+        expect(edit?.canDeactivate).toEqual([unsavedChangesGuard]);
+      }
+    }
+  });
+
   it('resolves membership on the cohort route and guards professor subroutes', () => {
     expect(routeAt(':cohortId').canActivate).toEqual([cohortMembershipGuard, pendingSurveyGuard]);
     expect(routeAt(':cohortId').canActivateChild).toEqual([pendingSurveyGuard]);

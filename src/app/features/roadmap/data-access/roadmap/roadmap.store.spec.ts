@@ -92,6 +92,74 @@ describe('RoadmapStore', () => {
     localStorage.clear();
   });
 
+  describe('saveNodeEdit', () => {
+    it('chains node, availability, rules, effects and AI in order', () => {
+      const order: string[] = [];
+      const current: Activity = {
+        id: 'node',
+        name: 'Original',
+        positionX: 0,
+        positionY: 0,
+        type: 'practical-challenge',
+        isMandatory: true,
+        available: true,
+      };
+      const dto: NewActivity = { name: 'Edited', type: 'practical-challenge', isMandatory: true };
+      vi.spyOn(store, 'editActivity').mockImplementation((_unit, _id, _dto, ok) => {
+        order.push('node');
+        ok?.();
+      });
+      vi.spyOn(store, 'turnOff').mockImplementation((_id, ok) => {
+        order.push('availability');
+        ok?.();
+      });
+      vi.spyOn(store, 'saveRules').mockImplementation((_id, _rules, ok) => {
+        order.push('rules');
+        ok?.();
+      });
+      vi.spyOn(store, 'updateItemEffects').mockImplementation((_id, _effects, ok) => {
+        order.push('effects');
+        ok?.();
+      });
+      vi.spyOn(store, 'updateAiUsage').mockImplementation((_id, _value, ok) => {
+        order.push('ai');
+        ok?.();
+      });
+      store.saveNodeEdit(
+        'unit',
+        current,
+        dto,
+        { available: false, ruleIds: ['prerequisite'], allowedItemEffects: [], usesAi: true },
+        () => order.push('done'),
+        vi.fn(),
+      );
+      expect(order).toEqual(['node', 'availability', 'rules', 'effects', 'ai', 'done']);
+    });
+
+    it('does not save rules for a recovery node', () => {
+      const current: Activity = {
+        id: 'node',
+        name: 'Original',
+        positionX: 0,
+        positionY: 0,
+        type: 'practical-challenge',
+        isMandatory: true,
+      };
+      const dto: NewActivity = {
+        name: 'Edited',
+        type: 'practical-challenge',
+        isMandatory: true,
+        livesPolicy: 'RECOVERY',
+      };
+      const rules = vi.spyOn(store, 'saveRules');
+      vi.spyOn(store, 'editActivity').mockImplementation((_unit, _id, _dto, ok) => ok?.());
+      const done = vi.fn();
+      store.saveNodeEdit('unit', current, dto, { ruleIds: ['prerequisite'] }, done, vi.fn());
+      expect(rules).not.toHaveBeenCalled();
+      expect(done).toHaveBeenCalledOnce();
+    });
+  });
+
   it('starts with courseCohortId as null, and mutations do not call the port when no course is open', () => {
     expect(store.courseCohortId()).toBeNull();
 

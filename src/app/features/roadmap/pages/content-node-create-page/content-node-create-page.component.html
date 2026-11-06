@@ -185,7 +185,7 @@
   <generic-confirm-modal
     destructive
     [open]="true"
-    [title]="'roadmapNodes.turnOff.title' | t: { name: node()?.name }"
+    [title]="'roadmapNodes.turnOff.title' | t: { name: node()?.name ?? '' }"
     [message]="'roadmapNodes.turnOff.lead' | t"
     [confirmLabel]="'roadmapNodes.turnOff.confirm' | t"
     [cancelLabel]="'common.actions.cancel' | t"
