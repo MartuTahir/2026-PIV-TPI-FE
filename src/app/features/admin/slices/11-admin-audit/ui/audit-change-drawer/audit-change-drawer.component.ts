@@ -117,7 +117,7 @@ const DIFF_KEYS = 'admin.backoffice.audit.diff';
       }
     </generic-drawer>
   `,
-  styleUrl: './audit-change-drawer.component.css',
+  styleUrl: '../audit-detail.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuditChangeDrawerComponent {
@@ -139,7 +139,10 @@ export class AuditChangeDrawerComponent {
   /** Emitted when the ADMIN closes the drawer (button, `Esc` or backdrop). */
   readonly closed = output<void>();
 
-  /** Creations and plain values stay compact; object comparisons get more reading room. */
+  /**
+   * Same criterion as the users drawer: the shape of the data. Creations and plain values stay
+   * compact; an object compared with a previous state gets the room for its four columns.
+   */
   readonly drawerSize = computed<'md' | 'lg'>(() => {
     const entry = this.entry();
     return entry &&

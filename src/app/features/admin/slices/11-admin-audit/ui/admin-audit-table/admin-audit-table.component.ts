@@ -159,7 +159,7 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
         <ng-template genericTableCell="change" let-row>
           <span class="change">{{ row.change }}</span>
         </ng-template>
-        <!-- ui-review: GenericDropdown preserves the independent end pin; the built-in menu cannot. -->
+        <!-- TODO(ui-kit#K3): GenericDropdown keeps the independent end pin; the built-in row menu cannot. -->
         <ng-template genericTableCell="actions" let-row>
           <div class="table-actions">
             <generic-dropdown
@@ -207,7 +207,7 @@ export class AdminAuditTableComponent {
     }
   }
 
-  // ui-review: The administrator explicitly requested the menu even for this single action.
+  // The administrator explicitly requested the menu even for this single action.
   readonly actions = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
     return [

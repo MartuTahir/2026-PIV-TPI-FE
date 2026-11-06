@@ -92,6 +92,8 @@ describe('UsersAuditDrawerComponent', () => {
     const context = fixture.debugElement.query(By.directive(GenericDataList))
       .componentInstance as GenericDataList;
     expect(context.columns()).toBe(3);
+    // The columns laid out, which would shrink if an item ever became `wide`.
+    expect(context.layoutColumns()).toBe(3);
     render({ ...ROLE_CHANGE, changedFields: null }, 'loaded', null);
     expect(drawer().size()).toBe('md');
   });

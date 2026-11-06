@@ -121,7 +121,7 @@ const USERS_KEYS = 'admin.backoffice.audit.users';
       }
     </generic-drawer>
   `,
-  styleUrl: './users-audit-drawer.component.css',
+  styleUrl: '../audit-detail.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class UsersAuditDrawerComponent {
@@ -143,7 +143,12 @@ export class UsersAuditDrawerComponent {
   /** Emitted when the ADMIN closes the drawer (button, `Esc` or backdrop). */
   readonly closed = output<void>();
 
-  /** Reserve comparison space before its previous state arrives, without a width jump on load. */
+  /**
+   * Same criterion as the parameter drawer, the shape of the data: a user entry always compares
+   * an object, so it is wide whenever it changes fields (never for a creation, whose
+   * changedFields is null). It is read from the entry because the previous state is not here yet,
+   * and deciding on it later would make the drawer jump in width.
+   */
   readonly drawerSize = computed<'md' | 'lg'>(() =>
     (this.entry()?.changedFields?.length ?? 0) > 0 ? 'lg' : 'md',
   );
