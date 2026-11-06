@@ -30,7 +30,7 @@ import { ChallengeDescriptionComponent } from '../../../challenges/ui/challenge-
 import {
   AttemptNodeType,
   OpenAttemptCommand,
-  attemptKindOf,
+  nextAttemptRisksLife,
 } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
@@ -179,6 +179,25 @@ export class ChallengeIntroPageComponent {
     return override ?? this.data()?.retries ?? null;
   });
 
+  /**
+   * Attempts the series still counts, following the Motor's `1 + retries` budget: the attempt
+   * number reaches that value and every later one risks a life. Null when the challenge sets no
+   * limit. The node override wins over the challenge gradebook, which counts the challenge and not
+   * the node: with an override the per-node count is not available here, so a challenge shared by
+   * several nodes can warn early or late. It only feeds the warning; the gate and the Motor decide.
+   */
+  readonly attemptsLeft = computed<number | null>(() => {
+    const retries = this.effectiveRetries();
+    if (retries === null) return null;
+    if (countOrNull(this.nodeAllowedRetries()) !== null) {
+      return Math.max(0, retries + 1 - this.attemptsUsed());
+    }
+    const reported = this.ownChallenge()?.attemptsLeft;
+    return reported !== null && reported !== undefined
+      ? Math.max(0, reported)
+      : Math.max(0, retries + 1 - this.attemptsUsed());
+  });
+
   /** Whether an attempt of this challenge is still running, so the button resumes it. */
   readonly running = computed(
     () =>
@@ -186,13 +205,12 @@ export class ChallengeIntroPageComponent {
   );
 
   /**
-   * No attempt left. The Motor caps a series at `1 + retries` for both a normal challenge and an
-   * exam, so both stop offering the attempt once the budget is spent. A recovery or LLM node is
-   * not numbered and never exhausts.
+   * No attempt left. Only an exam exhausts: it never puts a life at stake, so the Motor keeps the
+   * hard `1 + retries` limit. A normal challenge keeps opening after the budget and pays with a
+   * life until the gate reports no free lives; a recovery or LLM node is never numbered.
    */
   readonly exhausted = computed(() => {
-    const kind = attemptKindOf(this.livesPolicyKind(), this.isExam());
-    if (kind !== 'NORMAL' && kind !== 'EXAM') return false;
+    if (!this.isExam()) return false;
     const retries = this.effectiveRetries();
     // Without the history the screen cannot tell; the Motor still refuses an attempt too many.
     if (!this.historyReady() || this.running() || retries === null) return false;
@@ -206,6 +224,17 @@ export class ChallengeIntroPageComponent {
     // Without attemptsLeft, the series keeps one attempt per retry plus the first one.
     return this.attemptsUsed() >= retries + 1;
   });
+
+  /**
+   * Whether the next attempt spends a life. A normal challenge with no free attempts left still
+   * opens: the Motor charges one life on the failure, and the gate refuses only at zero free lives.
+   */
+  readonly risksLife = computed(
+    () =>
+      !this.isExam() &&
+      !this.running() &&
+      nextAttemptRisksLife(this.attemptsLeft(), this.livesPolicyKind()),
+  );
 
   /** Whether the node is an exam (boss): the attempt opens as an exam, without lives at stake. */
   readonly isExam = computed(() => this.nodeType() === 'boss');

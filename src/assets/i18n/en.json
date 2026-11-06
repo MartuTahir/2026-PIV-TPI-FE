@@ -21802,6 +21802,7 @@
       "start": "Start challenge",
       "resume": "Resume attempt",
       "exhausted": "You have used every attempt of this challenge.",
+      "risksLife": "Your next attempt risks a life.",
       "openFromMap": "Open the challenge from the course map to start it.",
       "errorTitle": "We could not load the challenge",
       "errorDescription": "Try again in a few seconds.",

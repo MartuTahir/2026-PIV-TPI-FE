@@ -2,7 +2,10 @@
 
 Status: the frontend part is implemented; `reserved_lives` and `free_lives` in `/progress` and the
 pool rule come with the roadmap backend PR
-[#406](https://github.com/2026-P4-BE/tpi-roadmap/pull/406) (open). Last update: November 2, 2026.
+[#406](https://github.com/2026-P4-BE/tpi-roadmap/pull/406) (open). §2 depends on the Motor restoring
+the uncapped retry rule of issue
+[#449](https://github.com/2026-P4-BE/tpi-engine-challenge/issues/449): this frontend change only
+takes effect once that Motor PR is deployed. Last update: November 5, 2026.
 
 ## 1. "It says I have no lives and the counter shows one"
 
@@ -69,24 +72,28 @@ An attempt the student never submitted is out of scope: that is the challenge's 
 3. **Abandoning an attempt** has no student action either side: a practical attempt left open still
    holds its life until its own deadline.
 
-## 2. `allowed_retries` is the hard limit of the series (implemented in the Motor)
+## 2. `allowed_retries` counts the attempts that do not consume a life
 
-`retries` used to be only the threshold from which an attempt puts a life at stake: with `0` retries
-every attempt paid a life and the student could keep playing until the lives ran out (one node
-reported `attempts_used: 3` with `allowed_retries: 0`). The Motor now refuses the attempt past the
-budget (`attempts-exhausted`), so `N` retries mean `N+1` attempts, and only the last one stakes a
-life:
+`retries` is the number of attempts that do **not** put a life at stake. From the attempt
+`retries + 1` on, every `NORMAL` attempt stakes a life and loses it only when it fails. The Motor
+does not cap the series there: the real limit is the free lives the gate reports
+(`current_lives - reserved_lives`). This is the Motor rule pending on issue
+[#449](https://github.com/2026-P4-BE/tpi-engine-challenge/issues/449); until it ships, the Motor
+still answers `attempts-exhausted` after the budget.
 
-| retries | attempts | lives that node can cost |
-| ------- | -------- | ------------------------ |
-| 0       | 1        | 1                        |
-| 1       | 2        | 1                        |
-| 2       | 3        | 1                        |
+| retries | attempts without a life | attempts that stake a life               |
+| ------- | ----------------------- | ---------------------------------------- |
+| 0       | 0                       | every one, until there are no free lives |
+| 1       | 1                       | from the 2nd, until no free lives        |
+| 2       | 2                       | from the 3rd, until no free lives        |
+
+An `EXAM` node keeps the hard `1 + retries` limit and never stakes a life (`attempts-exhausted` is
+reserved for it). A `RECOVERY` or `LLM` node is not numbered and never exhausts.
 
 The budget still comes from the node override, the version and the cohort ceiling, frozen by the
 first attempt of the series. An attempt the professor annuls stops counting: the student gets that
-attempt back, and the introduction shows «Ya usaste todos los intentos» only when the budget is
-really spent.
+attempt back. The introduction never blocks a normal challenge for having spent its free attempts:
+it warns that the next one risks a life and lets the gate decide, which blocks only at `no_lives`.
 
 ## 3. Challenge pool: only your own challenges
 

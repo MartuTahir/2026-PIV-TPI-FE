@@ -5,10 +5,14 @@ import { By } from '@angular/platform-browser';
 import { Router, UrlTree, provideRouter } from '@angular/router';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BehaviorSubject } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
-import { OpenAttemptCommand } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
+import {
+  ChallengeEligibility,
+  OpenAttemptCommand,
+} from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import {
   ChallengeAttemptService,
   type EntryConfirmation,
@@ -98,6 +102,12 @@ describe('ChallengeIntroPageComponent', () => {
     entryConfirmation.set(null);
     checkingEntry.set(false);
   });
+  /** Gate answer the page reads when it opens; a test pushes a refusal through the same stream. */
+  let gateAnswer: BehaviorSubject<ChallengeEligibility>;
+  const eligibilityOf = vi.fn(() => gateAnswer.asObservable());
+  const gateRefusalText = vi.fn((reason: string | null) =>
+    reason === 'no_lives' ? 'No te quedan vidas libres.' : 'No podés entrar a este desafío.',
+  );
   /** The service asks the question for the command the page sent. */
   const askFor = (command: OpenAttemptCommand, items: EntryItem[] | null): void => {
     checkingEntry.set(false);
@@ -143,6 +153,15 @@ describe('ChallengeIntroPageComponent', () => {
     checkingEntry.set(false);
     confirmEntry.mockClear();
     cancelEntry.mockClear();
+    gateAnswer = new BehaviorSubject<ChallengeEligibility>({
+      eligible: true,
+      reason: null,
+      challengeId: 'challenge-1',
+      attemptType: 'NORMAL',
+      aiAllowed: true,
+    });
+    eligibilityOf.mockClear();
+    gateRefusalText.mockClear();
     await TestBed.configureTestingModule({
       imports: [ChallengeIntroPageComponent],
       providers: [
@@ -185,6 +204,8 @@ describe('ChallengeIntroPageComponent', () => {
             entryConfirmationBlocked: computed(() => entryConfirmation()?.blocked ?? []),
             confirmEntry,
             cancelEntry,
+            eligibilityOf,
+            gateRefusalText,
           },
         },
         { provide: LivesNoticeService, useValue: { markAttemptOpened } },
@@ -463,12 +484,43 @@ describe('ChallengeIntroPageComponent', () => {
       expect(startButton().disabled).toBe(false);
     });
 
-    it('blocks a normal challenge when every attempt is used, like the Motor now does', () => {
+    it('keeps a normal challenge open when the free attempts are spent, warning the next one risks a life', () => {
       setHistory([own({ attemptsLeft: 0 }, ['FAILED', 'FAILED', 'FAILED'])]);
-      expect(page().exhausted()).toBe(true);
-      expect(startButton().disabled).toBe(true);
+
+      expect(page().exhausted()).toBe(false);
+      expect(page().risksLife()).toBe(true);
+      expect(startButton().disabled).toBe(false);
       expect(root().textContent).toContain('Intentos que no consumen vidas');
+      expect(root().textContent).toContain('Tu próximo intento arriesga una vida');
       expect(fact('attempts')).toBe('0');
+      startButton().click();
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it('uses the node attempt override to decide the life risk', () => {
+      fixture.componentRef.setInput('nodeAllowedRetries', '1');
+      fixture.detectChanges();
+      setHistory([own({ attemptsLeft: 5 }, ['FAILED'])]);
+
+      expect(page().attemptsLeft()).toBe(1);
+      expect(page().risksLife()).toBe(true);
+      expect(startButton().disabled).toBe(false);
+    });
+
+    it('blocks a normal challenge only when the gate reports no free lives', async () => {
+      gateAnswer.next({
+        eligible: false,
+        reason: 'no_lives',
+        challengeId: 'challenge-1',
+        attemptType: 'NORMAL',
+        aiAllowed: false,
+      });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      setHistory([own({ attemptsLeft: 0 }, ['FAILED', 'FAILED', 'FAILED'])]);
+
+      expect(page().gateRefusal()).toBe('No te quedan vidas libres.');
+      expect(startButton().disabled).toBe(true);
       startButton().click();
       expect(open).not.toHaveBeenCalled();
     });
@@ -479,6 +531,7 @@ describe('ChallengeIntroPageComponent', () => {
       setHistory([own({ attemptsLeft: 0 }, ['FAILED', 'FAILED', 'FAILED'])]);
 
       expect(page().exhausted()).toBe(false);
+      expect(page().risksLife()).toBe(false);
       expect(startButton().disabled).toBe(false);
     });
 
@@ -487,6 +540,7 @@ describe('ChallengeIntroPageComponent', () => {
       fixture.detectChanges();
       setHistory([own({ attemptsLeft: 0 }, ['FAILED', 'FAILED', 'FAILED', 'FAILED'])]);
       expect(page().exhausted()).toBe(true);
+      expect(page().risksLife()).toBe(false);
       expect(startButton().disabled).toBe(true);
       expect(root().textContent).toContain('Ya usaste todos los intentos');
       startButton().click();
@@ -516,11 +570,13 @@ describe('ChallengeIntroPageComponent', () => {
       setIntro({ retries: null });
       setHistory([own({}, ['FAILED', 'FAILED', 'FAILED', 'FAILED'])]);
       expect(page().exhausted()).toBe(false);
+      expect(page().risksLife()).toBe(false);
     });
 
     it('lets a running attempt resume even with no attempts left', () => {
       setHistory([own({ attemptsLeft: 0 }, ['FAILED', 'FAILED', 'STARTED'])]);
       expect(page().exhausted()).toBe(false);
+      expect(page().risksLife()).toBe(false);
       expect(startButton().disabled).toBe(false);
     });
 
@@ -530,6 +586,16 @@ describe('ChallengeIntroPageComponent', () => {
       expect(page().canStart()).toBe(false);
       expect(startButton().disabled).toBe(true);
       expect(root().textContent).toContain('Abrí el desafío desde el mapa');
+    });
+
+    it('says to open from the map instead of warning about a life when the route misses the node', () => {
+      setIntro({ retries: 0 });
+      fixture.componentRef.setInput('nodeId', undefined);
+      fixture.detectChanges();
+
+      expect(page().risksLife()).toBe(true);
+      expect(root().textContent).toContain('Abrí el desafío desde el mapa');
+      expect(root().textContent).not.toContain('Tu próximo intento arriesga una vida');
     });
 
     it('cannot start with a node type it does not know', () => {

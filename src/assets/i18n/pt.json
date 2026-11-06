@@ -21802,6 +21802,7 @@
       "start": "Começar desafio",
       "resume": "Continuar tentativa",
       "exhausted": "Você já usou todas as tentativas deste desafio.",
+      "risksLife": "Sua próxima tentativa arrisca uma vida.",
       "openFromMap": "Abra o desafio pelo mapa do curso para começá-lo.",
       "errorTitle": "Não conseguimos carregar o desafio",
       "errorDescription": "Tente novamente em alguns segundos.",
