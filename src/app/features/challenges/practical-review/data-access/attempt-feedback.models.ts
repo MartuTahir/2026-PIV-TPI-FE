@@ -45,11 +45,28 @@ export interface FeedbackItem {
 
 /**
  * Outcome of one test suite of the run. `approved` is absent when the suite only shows its score,
- * and `earned`/`max` when the run reported no amounts.
+ * and `earned`/`max` when the run reported no amounts. `componentId` names the component the suite
+ * belongs to; absent on runs graded before a challenge had several components.
  */
 export interface SuiteOutcome {
   id: string;
   approved?: boolean | null;
+  earned?: number | string | null;
+  max?: number | string | null;
+  componentId?: string | null;
+}
+
+/**
+ * Outcome of one component of a multi-component run. `compilationStatus` is `OK`, `FAILED` or
+ * `NO_HIDDEN_TESTS`, and absent when the component never got to compile (a timeout, or no memory).
+ * `status` is the engine state of the component; both stay plain strings so a new value never
+ * breaks the screen.
+ */
+export interface ComponentOutcome {
+  componentId: string;
+  status?: string | null;
+  compilationStatus?: string | null;
+  compilationReason?: string | null;
   earned?: number | string | null;
   max?: number | string | null;
 }
@@ -65,6 +82,8 @@ export interface DimensionEvidence {
   avgRamKb?: number | string | null;
   timedOutCount?: number | null;
   suites?: SuiteOutcome[] | null;
+  /** Components of the challenge, with their own status and points; absent on single-component runs. */
+  components?: ComponentOutcome[] | null;
 }
 
 export interface DimensionResult {

@@ -931,6 +931,7 @@
         "loading": "Loading",
         "none": "Not graded",
         "noCompile": "The code did not compile, so there is no technical quality.",
+        "notScored": "None of the selected components has hidden tests, so there is no technical quality.",
         "error": "An environment problem prevented it from being computed.",
         "pending": "The technical correction has not finished yet."
       },
@@ -956,6 +957,8 @@
       "pendingBody": "There is no technical quality or per-dimension breakdown yet. Any observations the grader already found appear below.",
       "noCompile": "The code did not compile",
       "noCompileBody": "While it does not compile, technical quality is not computed. Compiler errors are listed in the findings.",
+      "notScored": "The selected components have no hidden tests",
+      "notScoredBody": "The submission was graded, but none of the selected components has hidden tests: this run does not score. It is not a compilation error.",
       "error": "It could not be evaluated because of an environment problem",
       "errorBody": "This is not your mistake: the attempt received no technical quality.",
       "evaluatedAt": "Correction of {{ date }}. It is the most recent correction of the attempt.",
@@ -1399,6 +1402,17 @@
         "avgTime": "Average execution time: {{ value }} ms.",
         "avgRam": "Average memory: {{ value }}.",
         "timeouts": "{{ count }} cases ran out of time."
+      },
+      "components": {
+        "title": "Components",
+        "points": "{{ earned }} of {{ max }} points",
+        "state": {
+          "doesNotScore": "Does not score",
+          "failedCompile": "Did not compile",
+          "timedOut": "Timed out",
+          "outOfMemory": "Out of memory",
+          "unknown": "No data"
+        }
       },
       "grader": {
         "automatic": "Automatic",
