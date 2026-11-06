@@ -101,6 +101,7 @@ import type {
 } from '../../../challenges/types/challenge-response';
 import {
   CHALLENGE_ITEM_EFFECTS,
+  resolveChallengeSettings,
   type ChallengeSettings,
 } from '../../../challenges/types/challenge-settings';
 import {
@@ -433,6 +434,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** Route `:sectionId`: the Courses section; absent for a unit that exists only in its roadmap. */
   readonly sectionId = input<string>();
   readonly nodeId = input<string>();
+  readonly stepStart = input<string>();
   /** Query `nodeUnitId`: the roadmap unit the node goes into. */
   readonly nodeUnitId = input<string>();
   readonly roadmapId = input<string>();
@@ -494,13 +496,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     return STEPS.map((id, index) => ({
       id,
       label: this.i18n.t('challengeNodeCreate.steps.' + id),
-      locked: index > this.reached() || this.skipped(id),
+      locked: !this.nodeId() && (index > this.reached() || this.skipped(id)),
     }));
   });
   /** The step the page asks for a value it still lacks; null when every step is valid. */
   private readonly firstInvalidStep = computed<ChallengeNodeStep | null>(() => {
     if (!this.challengeStepValid()) return 'challenge';
-    if (this.source() === 'new' && !this.rulesStepValid()) return 'rules';
+    if ((!!this.nodeId() || this.source() === 'new') && !this.rulesStepValid()) return 'rules';
     if (!this.courseStepValid()) return 'course';
     if (!this.contentStepValid()) return 'content';
     return null;
@@ -522,6 +524,44 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     }));
   });
   readonly existingId = signal('');
+  private readonly editCatalog = this.challenges.getChallengeResource(
+    () => (this.nodeId() ? this.existingId() || undefined : undefined),
+    new HttpContext().set(SKIP_ERROR_TOAST, true),
+  );
+  private readonly editVersions = this.challenges.getChallengeVersionsResource(
+    () => (this.nodeId() ? this.existingId() || undefined : undefined),
+    new HttpContext().set(SKIP_ERROR_TOAST, true),
+  );
+  private readonly editOpening = this.challenges.getChallengeOpeningResource(() =>
+    this.nodeId() ? this.existingId() || undefined : undefined,
+  );
+  readonly editChallengeLoading = computed(
+    () =>
+      !!this.nodeId() &&
+      (!!this.editCatalog.isLoading() ||
+        !!this.editVersions.isLoading() ||
+        !!this.editOpening.isLoading()),
+  );
+  readonly editChallengeFailed = computed(
+    () =>
+      !!this.nodeId() &&
+      (!!this.editCatalog.error() || !!this.editVersions.error() || !!this.editOpening.error()),
+  );
+  private readonly loadedChallengeId = signal('');
+  private readonly loadedVersion = computed(() => {
+    const catalog = this.editCatalog.value();
+    return (this.editVersions.value() ?? []).find(
+      version => version.versionNumber === catalog?.currentVersion,
+    );
+  });
+  private editSnapshot = '';
+  private challengeSnapshot(): string {
+    return JSON.stringify({
+      retries: this.form.retries(),
+      approval: this.form.approvalThreshold(),
+      settings: this.form.settings(),
+    });
+  }
   /** The wizard fills what the window leaves, so its bar sits at the same height on every step. */
   private readonly wizard = viewChild<ElementRef<HTMLElement>>('wizard');
   readonly wizardHeight = elementFitHeight(() => this.wizard());
@@ -876,7 +916,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * (hidden outside «Contenido»), so its questions survive going back and forth.
    */
   readonly composesQuiz = computed(
-    () => this.source() === 'new' && this.form.type() !== 'PRACTICAL',
+    () => (!!this.nodeId() || this.source() === 'new') && this.form.type() !== 'PRACTICAL',
   );
   private readonly composer = viewChild(ComposeQuizPageComponent);
   /** Questions of the quiz, and its points out of the full score, for the review. */
@@ -900,7 +940,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * be generated first: otherwise «Más tarde» leaves it for later.
    */
   readonly contentStepValid = computed(() => {
-    if (this.source() === 'existing') return true;
+    if (this.source() === 'existing' && !this.nodeId()) return true;
+    if (this.nodeId() && this.form.type() === 'PRACTICAL') return true;
     if (this.mustPublish()) return this.contentReady();
     return this.contentState() !== 'invalid' && this.contentState() !== 'notGenerated';
   });
@@ -1422,6 +1463,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (this.errorMessage() && (this.progress().challenge || this.progress().nodeId)) {
       return 'common.actions.retry';
     }
+    if (this.nodeId()) return 'entityEditor.save';
     if (this.source() === 'existing') return 'challengeNodeCreate.actions.addToCourse';
     return 'challengeNodeCreate.actions.save';
   });
@@ -1487,6 +1529,32 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         const rule = savedNodeRuleOf(node, this.store.connections());
         this.prerequisiteMode.set(rule.op);
         this.prerequisiteIds.set(ruleLeavesTyped(rule, 'node').map(leaf => leaf.id));
+      });
+    });
+    effect(() => {
+      const id = this.existingId();
+      const catalog = this.editCatalog.value();
+      const version = this.loadedVersion();
+      if (
+        !this.nodeId() ||
+        !id ||
+        this.loadedChallengeId() === id ||
+        catalog?.id !== id ||
+        !version ||
+        this.editOpening.isLoading() ||
+        this.editChallengeFailed()
+      )
+        return;
+      untracked(() => {
+        this.form.title.set(version.title);
+        this.form.description.set(version.description ?? '');
+        this.form.type.set(catalog.type);
+        this.form.difficulty.set(version.difficulty);
+        this.form.retries.set(String(version.retries));
+        this.form.approvalThreshold.set(String(version.approvalThreshold));
+        this.form.settings.set(resolveChallengeSettings(version.settings));
+        this.editSnapshot = this.challengeSnapshot();
+        this.loadedChallengeId.set(id);
       });
     });
     // The pool of existing challenges is read only by screens that ask for it.
@@ -1559,6 +1627,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (type === 'PRACTICAL' || type === 'THEORETICAL') this.form.type.set(type);
     const prerequisiteId = this.prerequisiteId();
     if (prerequisiteId) this.prerequisiteIds.set([prerequisiteId]);
+    if (this.nodeId() && this.stepStart() === 'challenge') this.step.set('challenge');
     if (this.resume() !== RESUME_CONTENT) return;
     const draft = this.readDraft();
     if (!draft) return;
@@ -1827,7 +1896,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   /** A step this challenge does not go through: an existing one skips its rules and content. */
   private skipped(step: ChallengeNodeStep): boolean {
-    return this.source() === 'existing' && EXISTING_SKIPS.includes(step);
+    return !this.nodeId() && this.source() === 'existing' && EXISTING_SKIPS.includes(step);
   }
 
   /** A radio picked for a single-language modality: the selection replaces the pick with it. */
@@ -1886,7 +1955,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** Jumps to a step the stepper offers (reached and not locked). */
   goTo(index: number): void {
     const target = STEPS[index];
-    if (!target || index > this.reached()) return;
+    if (!target || (!this.nodeId() && index > this.reached())) return;
     this.show(target);
   }
 
@@ -1911,6 +1980,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   submit(): void {
     if (this.saving()) return;
+    if (
+      this.nodeId() &&
+      (this.editChallengeLoading() ||
+        this.editChallengeFailed() ||
+        this.loadedChallengeId() !== this.existingId())
+    ) {
+      this.errorMessage.set(this.i18n.t('challengeNodeCreate.errors.contentFailed'));
+      return;
+    }
     const invalid = this.firstInvalidStep();
     if (invalid) {
       this.show(invalid);

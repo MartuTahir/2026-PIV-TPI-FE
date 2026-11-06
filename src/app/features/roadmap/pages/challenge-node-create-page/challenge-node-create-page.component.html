@@ -149,7 +149,7 @@
                         [(type)]="form.type"
                         [(difficulty)]="form.difficulty"
                         [hidePracticalFields]="true"
-                        [disabled]="saving() || challengeLocked()"
+                        [disabled]="saving() || (challengeLocked() && !nodeId())"
                         [isTypeLocked]="challengeLocked()"
                         [titleError]="titleError()"
                         [descriptionError]="form.descriptionError()"
@@ -226,6 +226,14 @@
             }
 
             @case ('rules') {
+              @if (editChallengeLoading()) {
+                <generic-spinner [label]="'challengeNodeCreate.loading' | t" />
+              }
+              @if (editChallengeFailed()) {
+                <generic-callout tone="danger">
+                  {{ 'challengeNodeCreate.errors.contentFailed' | t }}
+                </generic-callout>
+              }
               <!-- The store items on the left, switched on or off on top; the rules on the right. -->
               <div class="cn-grid cn-grid-items">
                 <!-- Off keeps the list in place, dimmed and inert: the step does not change size. -->
@@ -242,7 +250,10 @@
                   stack
                 >
                   <!-- Once the challenge is created its items are the Motor's: they stay, out of reach. -->
-                  <div class="cn-stack cn-fill" [attr.inert]="challengeLocked() ? '' : null">
+                  <div
+                    class="cn-stack cn-fill"
+                    [attr.inert]="challengeLocked() && !nodeId() ? '' : null"
+                  >
                     <div class="create-page cn-cards cn-source">
                       <generic-segmented
                         class="type-seg"
@@ -280,7 +291,7 @@
                       [itemsField]="false"
                       [aiSwitches]="true"
                       [type]="form.type()"
-                      [disabled]="saving() || challengeLocked()"
+                      [disabled]="saving() || (challengeLocked() && !nodeId())"
                       [validationErrors]="{
                         approvalThreshold: form.approvalThresholdError(),
                         retries: form.retriesError(),
@@ -505,7 +516,7 @@
                     <!-- Once generated, the modality and technologies are the challenge's own. -->
                     <div
                       class="create-page cn-cards cn-practical-setup"
-                      [attr.inert]="challengeLocked() ? '' : null"
+                      [attr.inert]="challengeLocked() && !nodeId() ? '' : null"
                     >
                       <div class="field cn-modality-field">
                         <div class="lbl">
@@ -524,7 +535,7 @@
                             [value]="form.practicalType()"
                             (valueChange)="form.practicalType.set($event)"
                             [options]="practicalTypeOptions()"
-                            [disabled]="saving() || challengeLocked()"
+                            [disabled]="saving() || (challengeLocked() && !nodeId())"
                             [required]="true"
                           />
                           @if (modalityHint()) {
@@ -627,7 +638,7 @@
                             [stacks]="form.selection.stackOptions()"
                             [value]="form.selection.chosenStackId()"
                             [reasons]="form.selection.stackBlocks()"
-                            [disabled]="saving() || challengeLocked()"
+                            [disabled]="saving() || (challengeLocked() && !nodeId())"
                             (chosen)="form.selection.chooseStack($event)"
                           />
                         }
@@ -1030,6 +1041,8 @@
             >
               <app-compose-quiz-page
                 [embedded]="true"
+                [challengeId]="nodeId() ? existingId() : undefined"
+                [edit]="nodeId() ? '1' : undefined"
                 [hostCourseCohortId]="cohortId()"
                 (saved)="onContentSaved()"
                 (saveFailed)="onContentFailed()"
@@ -1054,7 +1067,7 @@
             {{ 'common.actions.cancel' | t }}
           </generic-button>
           <!-- ui-review: one primary per step; the last step's primary saves instead of advancing -->
-          @if (step() === 'review') {
+          @if (step() === 'review' || nodeId()) {
             <generic-button variant="primary" [disabled]="saving()" (click)="submit()">
               {{ submitLabelKey() | t }}
             </generic-button>
