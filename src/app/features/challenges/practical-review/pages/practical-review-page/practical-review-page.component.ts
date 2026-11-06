@@ -21,12 +21,16 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericCard,
+  GenericItemIcon,
+  GenericIcon,
   GenericCodeBlock,
   GenericEmptyState,
   GenericSectionCard,
   GenericSkeleton,
-  GenericSubtitle,
+  GenericSpinner,
   GenericTitle,
+  GenericSubtitle,
   GenericTabs,
   type GenericTabItem,
 } from '@2026-p4-fe/ui';
@@ -43,9 +47,20 @@ import { CoursesService } from '../../../../courses/data-access/courses.service'
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { AccountingApiService } from '../../../../accounting/data-access/accounting-http/accounting-api.service';
+import { itemArt } from '../../../../accounting/data-access/item-art';
 import { AttemptLifeComponent } from '../../../../accounting/pages/attempt-life/attempt-life.component';
 
+import {
+  AttemptLifeOutcomeState,
+  canRetryLifeOutcome,
+} from '../../../data-access/attempt-life-outcome.models';
+import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
+import { consumedItemsFromLedger } from '../../../data-access/consumed-item-ledger';
+import { ITEM_RECAP_KINDS } from '../../../data-access/node-feedback.service';
+import { durationParts } from '../../../theoretical-challenges/data-access/attempt-summary';
 import { ChallengeVariant } from '../../../practical-challenges/data-access/challenge-variants.models';
 import { variantLabel } from '../../../practical-challenges/data-access/challenge-variants.rules';
 import { variantsEndpoint } from '../../../practical-challenges/data-access/challenge-variants.service';
@@ -113,7 +128,6 @@ import {
 } from '../../ui/grading-feedback/grading-feedback.component';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
-import { CountedAttemptCardComponent } from '../../ui/counted-attempt-card/counted-attempt-card.component';
 import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
 import { ResultSummaryComponent } from '../../ui/result-summary/result-summary.component';
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
@@ -136,7 +150,15 @@ import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.
 const REGRADE_POLL_MS = 5000;
 
 /** What the screen shows as a whole, decided by Motor's answer before anything from Practical. */
-export type ReviewView = 'unavailable' | 'loading' | 'error' | 'notCorrected' | 'hidden' | 'ready';
+export type ReviewView =
+  | 'unavailable'
+  | 'loading'
+  | 'error'
+  | 'notCorrected'
+  | 'hidden'
+  | 'lifePending'
+  | 'lifeUnconfirmed'
+  | 'ready';
 
 /** Route ids are opaque tokens; anything else is treated as "not available". */
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -237,15 +259,18 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericCard,
+    GenericItemIcon,
+    GenericIcon,
     GenericCodeBlock,
     GenericEmptyState,
     GenericSectionCard,
     GenericSkeleton,
-    GenericSubtitle,
+    GenericSpinner,
     GenericTitle,
+    GenericSubtitle,
     HelpHintComponent,
     AiEvaluationComponent,
-    CountedAttemptCardComponent,
     ResultBreakdownComponent,
     ResultSummaryComponent,
     FindingsListComponent,
@@ -280,6 +305,8 @@ export class PracticalReviewPageComponent {
   private readonly courses = inject(CoursesService);
   readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
+  private readonly session = inject(TokenStoreService);
+  private readonly lifeOutcomeService = inject(AttemptLifeOutcomeService);
 
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
@@ -388,6 +415,7 @@ export class PracticalReviewPageComponent {
     return this.current()?.submittedAt ? TEACHER_PANELS : TEACHER_PANELS_WITHOUT_DELIVERY;
   });
   readonly hasDelivery = computed(() => this.panels().some(panel => panel.id === 'technical'));
+  readonly hasReview = computed(() => this.panels().some(panel => panel.id === 'review'));
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     return this.panels().map(panel => ({ id: panel.id, label: this.i18n.t(panel.titleKey) }));
@@ -655,7 +683,9 @@ export class PracticalReviewPageComponent {
   );
 
   // ---- Motor: the attempt that counts for the roadmap node of this attempt ----
-  // A teacher reads the reviewed student's counted attempt; `students/me` would be the teacher's own.
+  // `students/me` is the signed-in student. Whoever reviews someone else's attempt must name the
+  // owner from Motor's result: a teacher route always does, and the student route does too when a
+  // dual-role account opens an attempt that is not its own instead of repeating a refused read.
   private readonly countedRef = computed(() => {
     const current = this.current();
     if (!current?.courseId || !current.nodeId) return undefined;
@@ -664,8 +694,10 @@ export class PracticalReviewPageComponent {
       nodeId: current.nodeId,
       challengeId: current.challengeId,
     };
-    if (!this.isTeacher) return ref;
-    return current.studentId ? { ...ref, studentId: current.studentId } : undefined;
+    const studentId = current.studentId;
+    if (this.isTeacher) return studentId ? { ...ref, studentId } : undefined;
+    const viewerId = this.session.userId();
+    return viewerId && studentId && viewerId !== studentId ? { ...ref, studentId } : ref;
   });
   readonly countedAttempt = this.service.countedAttempt(this.countedRef);
   readonly counted = computed(() =>
@@ -675,6 +707,54 @@ export class PracticalReviewPageComponent {
     ),
   );
 
+  private readonly lifeOutcomeReloadNonce = signal(0);
+  readonly expectedResultRevision = computed(
+    () => this.current()?.rectification?.resultRevision ?? this.current()?.resultRevision ?? null,
+  );
+  private readonly lifeOutcomeTarget = computed(() => {
+    const attemptId = this.attemptId();
+    if (this.isTeacher || !attemptId || this.gate() !== 'visible') {
+      return undefined;
+    }
+    return {
+      attemptId,
+      expectedRevision: this.expectedResultRevision(),
+      nonce: this.lifeOutcomeReloadNonce(),
+    };
+  });
+  readonly lifeOutcomeResource = rxResource<
+    AttemptLifeOutcomeState | null,
+    | {
+        readonly attemptId: string;
+        readonly expectedRevision: number | null;
+        readonly nonce: number;
+      }
+    | undefined
+  >({
+    params: () => this.lifeOutcomeTarget(),
+    stream: ({ params }) =>
+      params
+        ? this.lifeOutcomeService.resolve(params.attemptId, {
+            expectedRevision: params.expectedRevision,
+          })
+        : of(null),
+  });
+  readonly lifeOutcomeState = computed<AttemptLifeOutcomeState | null>(() => {
+    const target = this.lifeOutcomeTarget();
+    if (!target) return null;
+    if (this.lifeOutcomeResource.error()) {
+      return { kind: 'error', statusCode: null, retryable: true };
+    }
+    if (!this.lifeOutcomeResource.hasValue()) return null;
+    const value = this.lifeOutcomeResource.value();
+    if (!value) return null;
+    if ('attemptId' in value && value.attemptId && value.attemptId !== target.attemptId) {
+      return null;
+    }
+    return value;
+  });
+  readonly canRetryLife = computed(() => canRetryLifeOutcome(this.lifeOutcomeState()));
+
   readonly view = computed<ReviewView>(() => {
     if (!this.attemptId()) return 'unavailable';
     if (this.review.error()) {
@@ -682,8 +762,14 @@ export class PracticalReviewPageComponent {
     }
     if (!this.current()) return 'loading';
     switch (this.gate()) {
-      case 'visible':
-        return 'ready';
+      case 'visible': {
+        if (this.isTeacher) return 'ready';
+        if (this.lifeOutcomeResource.isLoading()) return 'lifePending';
+        const outcome = this.lifeOutcomeState();
+        if (!outcome || outcome.kind === 'pending') return 'lifePending';
+        if (outcome.kind === 'confirmed') return 'ready';
+        return 'lifeUnconfirmed';
+      }
       case 'hidden':
         return 'hidden';
       default:
@@ -1431,7 +1517,86 @@ export class PracticalReviewPageComponent {
     else this.studentReviews.reload();
     this.reloadCorrection();
   }
+  private readonly accountingApi = inject(AccountingApiService);
+  private readonly itemMovements = this.accountingApi.myItemsMovementsResource(() => {
+    const result = this.current();
+    return !this.isTeacher &&
+      result?.courseId &&
+      (result.reservedItems?.length || result.consumedItemIds?.length)
+      ? { courseId: result.courseId, size: 100 }
+      : undefined;
+  });
+  private readonly summaryInventory = this.accountingApi.myItemsResource(() => {
+    const result = this.current();
+    return !this.isTeacher && (result?.reservedItems?.length || result?.consumedItemIds?.length)
+      ? (result?.courseId ?? undefined)
+      : undefined;
+  });
+  readonly consumedItems = computed(() => {
+    const result = this.current();
+    if (result?.consumedItemIds == null) return null;
+    if (result.reservedItems?.length === 0 && result.consumedItemIds.length === 0) return [];
+    if (this.isTeacher || !this.itemMovements.hasValue()) return null;
+    const ledger = this.itemMovements.value();
+    if (!ledger || ledger.content.length < ledger.totalElements) return null;
+    const movements = consumedItemsFromLedger(ledger.content, result.attemptId);
+    if (movements.length === 0) return null;
+    const inventory = this.summaryInventory.hasValue()
+      ? (this.summaryInventory.value()?.items ?? [])
+      : [];
+    return movements.map(movement => {
+      const id = movement.itemInstanceId;
+      const reserved = result.reservedItems?.find(item => item.itemInstanceId === id);
+      const owned = inventory.find(item => item.itemInstanceId === id);
+      const effect = reserved?.itemEffect ?? owned?.itemEffect ?? null;
+      const art = owned
+        ? itemArt(owned.itemType, owned.maxCharges, {
+            shape: owned.iconShape,
+            variant: owned.iconVariant,
+          })
+        : itemArt(movement.itemType, movement.maxCharges);
+      return {
+        id,
+        art,
+        name: owned?.itemName ?? movement.itemName ?? null,
+        nameKey:
+          effect && Object.hasOwn(ITEM_RECAP_KINDS, effect)
+            ? 'challengeItemRecap.itemNames.' + effect
+            : 'challengeItemRecap.itemUsed',
+      };
+    });
+  });
+  readonly summaryDuration = computed(() => {
+    this.i18n.lang();
+    const parts = durationParts(this.current()?.resolutionDurationSeconds);
+    if (!parts) return null;
+    const kind = parts.hours > 0 ? 'hms' : parts.minutes > 0 ? 'ms' : 's';
+    return this.i18n.t('attemptResult.attempt.durationFormat.' + kind, { ...parts });
+  });
+  readonly summaryLimit = computed(() => {
+    this.i18n.lang();
+    const minutes = this.current()?.timeLimitMinutes;
+    if (typeof minutes !== 'number' || !Number.isFinite(minutes) || minutes <= 0) return null;
+    const rounded = Math.ceil(minutes);
+    return this.i18n.t(
+      rounded >= 60
+        ? 'attemptResult.attempt.durationFormat.hm'
+        : 'attemptResult.attempt.durationFormat.m',
+      { hours: Math.floor(rounded / 60), minutes: rounded % 60 },
+    );
+  });
   readonly coins = computed(() => toNumber(this.current()?.coins));
+  readonly coinBoost = computed(() => {
+    const modifier = this.current()?.experienceBreakdown?.modifiers.find(
+      item => item.type === 'ITEM_COINS_BOOST',
+    );
+    return modifier?.type === 'ITEM_COINS_BOOST'
+      ? {
+          multiplier: this.regional.number(modifier.multiplier, '1.0-2'),
+          bonus: this.regional.number(modifier.bonusCoins, '1.0-2'),
+        }
+      : null;
+  });
   readonly maxScore = computed(() => toNumber(this.current()?.maxScore));
   readonly telemetry = computed(() => {
     const data = this.correctionData();
@@ -1476,6 +1641,13 @@ export class PracticalReviewPageComponent {
   /** Score after the retry penalty; unavailable (null) when the history does not have it. */
   readonly attemptScore = computed(() => this.entry()?.effectiveScore ?? null);
   readonly originalScore = computed(() => this.entry()?.score ?? this.current()?.score ?? null);
+  readonly penaltyOriginalScore = computed(() => {
+    const effective = this.attemptScore();
+    const original = this.originalScore();
+    return effective !== null && original !== null && effective !== original
+      ? this.regional.number(original, '1.0-2')
+      : null;
+  });
   readonly countedScore = computed(() =>
     this.progress.hasValue() ? (this.progress.value()?.countedScore ?? null) : null,
   );
@@ -1539,6 +1711,8 @@ export class PracticalReviewPageComponent {
       error: 'practicalReview.states.error.title',
       notCorrected: 'practicalReview.states.notCorrected.title',
       hidden: 'practicalReview.states.hidden.title',
+      lifePending: 'practicalReview.states.lifePending.title',
+      lifeUnconfirmed: 'practicalReview.states.lifeUnconfirmed.title',
       ready: 'practicalReview.states.ready',
     }[this.view()];
     return this.i18n.t(key);
@@ -1560,8 +1734,13 @@ export class PracticalReviewPageComponent {
     inject(BreadcrumbService).bindParentCrumb(() => this.parentCrumb());
   }
 
+  retryLifeOutcome(): void {
+    this.lifeOutcomeReloadNonce.update(value => value + 1);
+  }
+
   reloadResult(): void {
     this.service.clearCache();
+    this.retryLifeOutcome();
     this.review.reload();
     this.attempts.reload();
     this.teacherAttempts.reload();

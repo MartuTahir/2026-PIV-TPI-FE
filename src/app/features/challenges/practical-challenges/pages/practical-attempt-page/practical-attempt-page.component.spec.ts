@@ -41,6 +41,7 @@ class EntryStub {
   readonly starting = input(false);
   readonly keepLaunch = input(false);
   readonly attemptId = input<string>();
+  readonly attemptResource = input<unknown>();
 }
 
 @Component({ selector: 'app-sql-attempt', template: 'sql workspace' })
@@ -457,6 +458,14 @@ describe('PracticalAttemptPageComponent', () => {
 
       expect(textOf(fixture)).toContain('No se pudo cargar el intento');
       expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it('stops the page loading once the attempt read fails', async () => {
+      fixture.detectChanges();
+      http.expectOne(BASE).flush(failure, failed);
+      await settle();
+
+      expect(textOf(fixture)).not.toContain('Cargando el desafío…');
     });
 
     it('opens the launch entry when Practical does not expose the attempt yet', async () => {

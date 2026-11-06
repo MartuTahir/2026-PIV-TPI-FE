@@ -318,6 +318,8 @@ export interface MotorAttemptResult {
   requiredMinimumsMet?: boolean | null;
   /** Original rubric breakdown of the correction, 0-100; empty when absent or hidden. */
   criteria?: MotorAttemptCriterion[] | null;
+  /** Revision of the academic result when reported directly on the result payload. */
+  resultRevision?: number | null;
   /** Revision of a rectified result; null when it was never rectified. */
   rectification?: MotorRectification | null;
   /** Items Accounting reserved for the attempt, with their effect; absent on older backends. */
@@ -331,6 +333,8 @@ export interface MotorReservedItem {
   itemInstanceId: string;
   /** Effect of the item, e.g. `ABSORB_FAILURE`; null when Motor does not know it. */
   itemEffect: string | null;
+  /** Factor frozen by Accounting at reservation; null for historical items and non-reward effects. */
+  multiplier?: number | null;
 }
 
 /** Authoritative XP award ledger returned by Motor with a completed attempt review. */
@@ -364,6 +368,13 @@ export type ExperienceModifier =
   | { type: 'AI_ADJUSTMENT'; aiUsageScore: number; bonusXp: number }
   | { type: 'CAP'; bonusXp: number }
   | { type: 'ITEM_XP_BOOST'; effect: string; multiplier: number; bonusXp: number }
+  | {
+      type: 'ITEM_COINS_BOOST';
+      effect: string;
+      multiplier: number;
+      bonusXp: number;
+      bonusCoins: number;
+    }
   | StreakBoostModifier
   | StreakBonusModifier;
 
@@ -470,8 +481,9 @@ export const NODE_ATTEMPT_STATES = [
 ] as const;
 
 /**
- * `GET /engine-challenge/courses/{courseId}/students/me/nodes/{nodeId}/challenges/{challengeId}/counted-attempt`
- * of Motor: which attempt counts for the node, by the challenge rule, and the attempts left.
+ * `GET /engine-challenge/courses/{courseId}/students/{studentId}/nodes/{nodeId}/challenges/{challengeId}/counted-attempt`
+ * of Motor (`students/me` for the signed-in student): which attempt counts for the node, by the
+ * challenge rule, and the attempts left.
  */
 export interface NodeCountedAttempt {
   state: string;
@@ -489,7 +501,7 @@ export interface CountedAttemptRef {
   courseId: string;
   nodeId: string;
   challengeId: string;
-  /** The reviewed student, for a teacher review; absent reads the caller's own (`students/me`). */
+  /** The reviewed student, when the caller is not its owner; absent reads the caller's own. */
   studentId?: string;
 }
 

@@ -1,10 +1,13 @@
 <section class="admin-audit-page">
   <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-  <header class="title-row">
-    <generic-title [level]="1">{{ 'admin.backoffice.audit.page.title' | t }}</generic-title>
-    @if (!platformScope()) {
-      <app-help-hint [topic]="help.overview" />
-    }
+  <header class="page-title">
+    <div class="title-row">
+      <generic-title [level]="1">{{ 'admin.backoffice.audit.page.title' | t }}</generic-title>
+      @if (!platformScope()) {
+        <app-help-hint [topic]="help.overview" />
+      }
+    </div>
+    <generic-subtitle>{{ 'admin.backoffice.audit.page.subtitle' | t }}</generic-subtitle>
   </header>
 
   <!-- A platform session has no organization to read: nothing below is mounted, so nothing is asked. -->

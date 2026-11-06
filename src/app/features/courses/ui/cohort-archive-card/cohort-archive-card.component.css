@@ -61,16 +61,6 @@
   margin: 0.25rem 0;
 }
 
-.modal-callout {
-  display: block;
-  margin-bottom: 1rem;
-}
-
-.early-ack {
-  display: block;
-  margin: 0.75rem 0 0.25rem;
-}
-
 .status-badge-inline {
   display: inline-flex;
 }

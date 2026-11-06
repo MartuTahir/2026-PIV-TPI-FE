@@ -5,6 +5,9 @@ import type { THEORY_HELP_TOPICS, TypeWithHelp } from './help-topics';
 const OWNER = 'defined by Guzmán Facundo (G04), 2026-10-22';
 
 /** The helps of the draft review (HU120), approved by their owner. */
+/** The helps of the quiz composer (help hint PR): the owner of the PR approved them. */
+const COMPOSER_OWNER = 'defined by Julieta Abadin Arce, 2026-11-01';
+
 const DRAFT_OWNER = 'defined by Claribel Medina (G04), 2026-10-24';
 
 /**
@@ -34,6 +37,26 @@ export const THEORY_HELP_SOURCES: Readonly<Record<keyof typeof THEORY_HELP_TOPIC
     DRAFT_OWNER,
   ],
   // An imported question is not duplicated: the bank answers 200 for an origin it already has (HU84).
+  quizComposer: [
+    '2026-PIV-TPI-FE@c76330797:src/app/features/challenges/theoretical-challenges/pages/compose-quiz-page/compose-quiz-page.component.ts',
+    COMPOSER_OWNER,
+  ],
+  quizBankPicker: [
+    '2026-PIV-TPI-FE@c76330797:src/app/features/challenges/theoretical-challenges/ui/quiz-composer/quiz-bank-panel.component.html',
+    COMPOSER_OWNER,
+  ],
+  quizNavigationMode: [
+    '2026-PIV-TPI-FE@c76330797:src/assets/i18n/es.json (myQuiz.mode.navigationFreeHint, navigationForwardHint)',
+    COMPOSER_OWNER,
+  ],
+  quizRandomOrder: [
+    '2026-PIV-TPI-FE@c76330797:src/assets/i18n/es.json (myQuiz.mode.randomOrderOnHint, randomOrderOffHint)',
+    COMPOSER_OWNER,
+  ],
+  quizSplitPoints: [
+    '2026-PIV-TPI-FE@c76330797:src/assets/i18n/es.json (myQuiz.composer.splitEvenlyTitle)',
+    COMPOSER_OWNER,
+  ],
   draftImport: [
     '2026-PIV-TPI-FE@ddd1bd956:src/app/features/challenges/theoretical-challenges/data-access/question-import.ts',
     '2026-PIV-TPI-FE@ddd1bd956:src/assets/i18n/es.json (theoretical.draftReview.importHint)',

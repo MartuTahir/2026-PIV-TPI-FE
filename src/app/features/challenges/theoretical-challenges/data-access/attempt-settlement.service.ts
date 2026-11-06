@@ -34,7 +34,10 @@ import {
 } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { readAllPages } from '../../../accounting/data-access/read-all-pages';
-import { MotorAttemptResult } from '../../practical-review/data-access/attempt-feedback.models';
+import {
+  MotorAttemptResult,
+  MotorExperienceBreakdown,
+} from '../../practical-review/data-access/attempt-feedback.models';
 import {
   SETTLEMENT_READ_TIMEOUT_MS,
   SETTLEMENT_WINDOW_MS,
@@ -155,6 +158,11 @@ export interface AttemptSettlementSettled extends AttemptSettlementDetails {
   lives: number;
   /** Experience Motor awarded; absent while Motor does not report it. */
   xp?: number;
+  /**
+   * Where that experience comes from, as Motor breaks it down; absent while the score is hidden or
+   * on an attempt closed before Motor kept the breakdown.
+   */
+  experienceBreakdown?: MotorExperienceBreakdown | null;
   /** Whether an entry is a reversal from a grade change ("Ajuste por cambio de nota"). */
   adjusted: boolean;
   /** Whether Motor's verdict is PASSED; unknown counts as not passed, for the coins. */
@@ -185,9 +193,12 @@ export interface AttemptSettlementTimeout {
   verdict?: AttemptVerdict;
   /**
    * `unconfirmed`: Accounting answered that the account's ledgers do not exist (404), so waiting
-   * would not help and nothing can be confirmed. Absent: the movements were only late.
+   * would not help and nothing can be confirmed.
+   * `unverified`: the result is final but the attempt predates lives tracking (Motor reports its
+   * life outcome as `UNVERIFIED`), so no lives effect exists to report and nothing arrives by
+   * waiting. Absent: the movements were only late.
    */
-  reason?: 'unconfirmed';
+  reason?: 'unconfirmed' | 'unverified';
   /**
    * What is known even so, so the summary marks only the missing values. Absent when the wait
    * ended before Motor finished the correction: then nothing past the facts is known.
@@ -197,6 +208,8 @@ export interface AttemptSettlementTimeout {
   maxLives?: number | null;
   /** Experience Motor awarded once the correction was done; absent when Motor did not say yet. */
   xp?: number;
+  /** Coins the ledgers already confirmed for the attempt; absent when they are still unknown. */
+  coins?: number;
 }
 
 /** The final answer of the settlement. */
@@ -743,6 +756,7 @@ export class AttemptSettlementService {
       coins: movements.coins,
       lives: movements.lives,
       xp,
+      experienceBreakdown: motor.experienceBreakdown,
       adjusted: movements.adjusted,
       passed: verdict === 'passed',
       verdict,

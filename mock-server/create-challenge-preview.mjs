@@ -80,7 +80,18 @@ const TECHNOLOGIES = [
     ['ALGORITHMS_WITH_AUTOMATIC_TESTS', 'BUG_HUNTING', 'CODE_COMPLETION'],
     true,
   ),
-  language('sql-query', 'SQL', 'SQL', 'h2', [], ['sql'], 'query.sql', ['SQL_QUERY'], true),
+  // As Practical publishes it: a query, and the inline types where SQL is the file's language.
+  language(
+    'sql-query',
+    'SQL',
+    'SQL',
+    'h2',
+    [],
+    ['sql'],
+    'query.sql',
+    ['SQL_QUERY', 'BUG_HUNTING', 'CODE_COMPLETION'],
+    true,
+  ),
   language(
     'javascript',
     'JAVASCRIPT',

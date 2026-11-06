@@ -120,6 +120,38 @@ describe('GoalFormComponent', () => {
     expect(component.hasContributions()).toBe(false);
   });
 
+  it('starts a new goal closing at the end of today, accepted by the validation', () => {
+    expect(component.closesAt()).toBe('2026-10-18T23:59');
+
+    component.submitCreate(true);
+
+    expect(component.fieldError('closesAt')).toBe('');
+  });
+
+  it('keeps the closing time of the loaded goal instead of the new-goal default', () => {
+    fixture.componentRef.setInput('initialGoal', {
+      goalId: 11,
+      title: 'Meta guardada',
+      status: 'DRAFT',
+      benefitType: 'EXTERNAL',
+      externalBenefit: { title: 'Puntos extra' },
+      contributionMode: 'FREE',
+      onFailure: 'REFUND',
+      targetAmount: 500,
+      confirmedAmount: 0,
+      committedAmount: 0,
+      progressPercent: 0,
+      contributorsCount: 0,
+      closesAt: '2026-12-01T23:59:59',
+      remainingSeconds: 3600,
+      hasContributions: false,
+    } satisfies GoalProfessorView);
+    fixture.detectChanges();
+
+    expect(component.closesAt()).toBe(toLocalDateTimeInput('2026-12-01T23:59:59'));
+    expect(component.isDirty()).toBe(false);
+  });
+
   it('is clean when created and dirty once a field changes', () => {
     expect(component.isDirty()).toBe(false);
 
@@ -505,6 +537,20 @@ describe('GoalFormComponent', () => {
     function root(): HTMLElement {
       return fixture.nativeElement as HTMLElement;
     }
+
+    it('names each group that has a help button by its title alone, not by the button', () => {
+      const groups = Array.from(root().querySelectorAll('fieldset')).filter(group =>
+        group.querySelector('legend app-help-hint'),
+      );
+      expect(groups.length).toBeGreaterThan(0);
+      for (const group of groups) {
+        const id = group.getAttribute('aria-labelledby');
+        const title = id ? group.ownerDocument.getElementById(id) : null;
+        expect(title?.textContent?.trim()).toBeTruthy();
+        expect(title?.textContent).not.toContain('Ayuda');
+        expect(group.querySelector('legend')?.contains(title)).toBe(true);
+      }
+    });
 
     function inputLabelled(label: string): HTMLInputElement {
       if (label === 'Fecha y hora de cierre') {

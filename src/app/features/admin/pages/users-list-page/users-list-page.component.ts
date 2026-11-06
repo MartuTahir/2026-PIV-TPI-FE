@@ -27,7 +27,13 @@ import {
   GenericMenuItem,
   GenericPagination,
   GenericSearchField,
+  GenericSelect,
+  GenericSelectOption,
   GenericSkeleton,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
   GenericTitle,
   Tone,
 } from '@2026-p4-fe/ui';
@@ -75,6 +81,25 @@ const DEFAULT_DIR: Record<SortKey, SortDir> = {
   role: 'asc',
   status: 'asc',
 };
+
+/** Every order the "Ordenar por" select offers, each column in both directions, default first. */
+const SORT_OPTIONS: readonly { key: SortKey; dir: SortDir; label: string }[] = [
+  { key: 'createdAt', dir: 'desc', label: 'admin.usersList.sort.options.createdAtDesc' },
+  { key: 'createdAt', dir: 'asc', label: 'admin.usersList.sort.options.createdAtAsc' },
+  { key: 'name', dir: 'asc', label: 'admin.usersList.sort.options.nameAsc' },
+  { key: 'name', dir: 'desc', label: 'admin.usersList.sort.options.nameDesc' },
+  { key: 'email', dir: 'asc', label: 'admin.usersList.sort.options.emailAsc' },
+  { key: 'email', dir: 'desc', label: 'admin.usersList.sort.options.emailDesc' },
+  { key: 'role', dir: 'asc', label: 'admin.usersList.sort.options.roleAsc' },
+  { key: 'role', dir: 'desc', label: 'admin.usersList.sort.options.roleDesc' },
+  { key: 'status', dir: 'asc', label: 'admin.usersList.sort.options.statusAsc' },
+  { key: 'status', dir: 'desc', label: 'admin.usersList.sort.options.statusDesc' },
+];
+
+/** Value of a sort option in the select: the column and the direction (`createdAt:desc`). */
+function sortOptionValue(key: SortKey, dir: SortDir): string {
+  return `${key}:${dir}`;
+}
 
 /** Canonical filter order makes the ascending sort match the options a user sees. */
 const ROLE_RANK: Record<Role, number> = { STUDENT: 0, PROFESSOR: 1, GESTOR: 2, ADMIN: 3 };
@@ -135,10 +160,11 @@ function statusValues(raw: string | undefined): string[] {
 }
 
 /**
- * Users directory of the Backoffice. Lists every platform account with its role and status,
- * lets the ADMIN filter by role and status (multi-select) and sort by user, email, creation
- * date, role or status. Pagination is fixed at 10 rows: the pager shows up once there are more
- * and lets the ADMIN flip pages but not change how many rows it shows.
+ * Users directory of the Backoffice. Lists every platform account with its role and status in a
+ * `GenericTable`, lets the ADMIN filter by role and status (multi-select) and sort by user, email,
+ * creation date, role or status from the "Ordenar por" select. Pagination is fixed at 10 rows:
+ * the pager shows up once there are more and lets the ADMIN flip pages but not change how many
+ * rows it shows.
  */
 @Component({
   selector: 'app-users-list-page',
@@ -161,7 +187,10 @@ function statusValues(raw: string | undefined): string[] {
     GenericFilterChips,
     GenericPagination,
     GenericSearchField,
+    GenericSelect,
     GenericSkeleton,
+    GenericTable,
+    GenericTableCell,
     GenericTitle,
     TPipe,
   ],
@@ -274,6 +303,34 @@ export class UsersListPageComponent {
     return dir === 'asc' || dir === 'desc' ? dir : DEFAULT_DIR[this.sortKey()];
   });
 
+  protected readonly sortOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return SORT_OPTIONS.map(option => ({
+      value: sortOptionValue(option.key, option.dir),
+      label: this.i18n.t(option.label),
+    }));
+  });
+
+  /** The order in effect, so the select always says how the list is sorted. */
+  protected readonly sortValue = computed(() => sortOptionValue(this.sortKey(), this.sortDir()));
+
+  /**
+   * Columns of the table. None is `sortable`: the table only gets the page on screen, so its own
+   * sort would order those rows alone; the order comes from the select and covers every account.
+   */
+  protected readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const header = (column: string): string => this.i18n.t(`admin.usersList.columns.${column}`);
+    return [
+      { key: 'name', header: header('user') },
+      { key: 'email', header: header('email'), priority: 'secondary' },
+      { key: 'role', header: header('role'), priority: 'secondary', width: '1%' },
+      { key: 'status', header: header('status'), width: '1%' },
+      { key: 'createdAt', header: header('createdAt'), priority: 'secondary', width: '1%' },
+      { key: 'actions', header: header('actions'), align: 'right', width: '1%' },
+    ];
+  });
+
   protected readonly filtered = computed<AdminUser[]>(() => {
     const list = this.users.value() ?? [];
     const q = this.searchText().trim().toLowerCase();
@@ -348,11 +405,24 @@ export class UsersListPageComponent {
     return this.sorted().slice(start, start + DEFAULT_PAGE_SIZE);
   });
 
+  /** The page on screen as table rows; the cells render the account itself, found by its id. */
+  /**
+   * Rows of the current page. Every cell renders from its template through `userOf`, so a row only
+   * carries the id (and the email, the one cell read straight from the row).
+   */
+  protected readonly tableRows = computed<GenericTableRow[]>(() =>
+    this.pageRows().map(user => ({ id: user.id, email: user.email })),
+  );
+
+  private readonly usersById = computed(
+    () => new Map(this.pageRows().map(user => [user.id, user])),
+  );
+
   /** Which photo urls load: an expired or unreachable one leaves the initials instead of a broken image. */
   private readonly photos = new PhotoLoadState();
 
-  /** The pagination only shows up when the results do not fit in one page. */
-  protected readonly showPager = computed(() => this.filtered().length > DEFAULT_PAGE_SIZE);
+  /** The pagination, with its "x of y" summary, shows whenever there are results. */
+  protected readonly showPager = computed(() => this.filtered().length > 0);
 
   constructor() {
     this.destroyRef.onDestroy(() => this.cancelPendingSearch());
@@ -371,6 +441,11 @@ export class UsersListPageComponent {
       if (!this.users.hasValue()) return;
       for (const user of this.pageRows()) this.photos.preload(user.avatarUrl);
     });
+  }
+
+  /** The account a table row stands for. */
+  protected userOf(row: GenericTableRow): AdminUser {
+    return this.usersById().get(String(row['id']))!;
   }
 
   /** The photo of an account once it loads, or nothing (the initials) while it loads or if it fails. */
@@ -401,17 +476,13 @@ export class UsersListPageComponent {
     return items;
   }
 
-  protected ariaSort(key: SortKey): 'ascending' | 'descending' | null {
-    if (this.sortKey() !== key) return null;
-    return this.sortDir() === 'asc' ? 'ascending' : 'descending';
-  }
-
-  protected toggleSort(key: SortKey): void {
-    const dir =
-      this.sortKey() === key ? (this.sortDir() === 'asc' ? 'desc' : 'asc') : DEFAULT_DIR[key];
+  /** Writes the picked order to the URL (defaults omitted) and returns to the first page. */
+  protected setSort(value: string): void {
+    const option = SORT_OPTIONS.find(entry => sortOptionValue(entry.key, entry.dir) === value);
+    if (!option || value === this.sortValue()) return;
     this.updateParams({
-      sort: key === DEFAULT_SORT ? null : key,
-      dir: dir === DEFAULT_DIR[key] ? null : dir,
+      sort: option.key === DEFAULT_SORT ? null : option.key,
+      dir: option.dir === DEFAULT_DIR[option.key] ? null : option.dir,
       page: null,
     });
   }
@@ -496,9 +567,7 @@ export class UsersListPageComponent {
     afterNextRender(
       () =>
         this.host.nativeElement
-          .querySelector<HTMLElement>(
-            `tr[data-user-id="${CSS.escape(id)}"] generic-dropdown button`,
-          )
+          .querySelector<HTMLElement>(`generic-dropdown[data-user-id="${CSS.escape(id)}"] button`)
           ?.focus(),
       { injector: this.injector },
     );

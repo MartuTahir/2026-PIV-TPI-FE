@@ -194,6 +194,23 @@ function headerLabels(el: HTMLElement): string[] {
   return [...el.querySelectorAll('thead th')].map(headerLabel);
 }
 
+/** Data rows of the table: neither a cutoff mark nor the rule of the places a list skips. */
+const DATA_ROWS = 'tbody tr:not(.tpi-table-separator-row)';
+
+/** Text of a cell without the hidden marker the kit table puts before a toned row ("Vos: "). */
+function cellText(cell: Element | null | undefined): string {
+  const copy = cell?.cloneNode(true) as Element | undefined;
+  copy?.querySelectorAll('.tpi-sr-only').forEach(marker => marker.remove());
+  return copy?.textContent?.trim() ?? '';
+}
+
+/** Whether a row of the student table is the student's own: it carries the "Vos" badge. */
+function isOwnRow(tr: Element | null | undefined): boolean {
+  return [...(tr?.querySelectorAll('generic-badge') ?? [])].some(
+    badge => badge.textContent?.trim() === 'Vos',
+  );
+}
+
 describe('RankingPageComponent', () => {
   it('shows staff names, the cutoff marks and the status of each row', () => {
     const rows = Array.from({ length: 10 }, (_, i) =>
@@ -427,9 +444,7 @@ describe('RankingPageComponent', () => {
           anon(30),
         ],
       });
-      const places = [
-        ...el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule)) td:first-child'),
-      ].map(td => td.textContent?.trim());
+      const places = [...el.querySelectorAll(`${DATA_ROWS} td:first-child`)].map(cellText);
       expect(places).toContain('28');
       expect(places).toContain('30');
       expect(el.querySelector('tr:has(td:first-child)')?.parentElement?.textContent).toContain(
@@ -455,8 +470,13 @@ describe('RankingPageComponent', () => {
       const studentHeader = [...el.querySelectorAll('thead th')][1];
       expect(studentHeader.textContent?.trim()).toBe('Estudiante');
       expect(studentHeader.querySelector('button')).toBeNull();
-      // Their ranking only goes by XP: no column sorts it another way.
-      expect(el.querySelectorAll('thead button')).toHaveLength(0);
+      // Their ranking only goes by XP: no column sorts it another way. The only button in the
+      // headers is the help of the percentile.
+      expect(el.querySelectorAll('thead [aria-sort], thead .tpi-sortable-th')).toHaveLength(0);
+      const headerButtons = [...el.querySelectorAll('thead button')];
+      expect(
+        headerButtons.every(button => button.closest('th')?.textContent?.includes('Percentil')),
+      ).toBe(true);
     });
 
     it('names each anonymous row with a different programming name', () => {
@@ -478,13 +498,75 @@ describe('RankingPageComponent', () => {
       // Three rows tied on position 3, as the backend sends a shared position.
       const tied = (): RankingAnonRow => anon(3, { xpTotal: 0, tiebreak: 'shared' });
       const el = student({ me, list: [me, anon(2, { xpTotal: 300 }), tied(), tied(), tied()] });
-      const others = [...el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule)):not(.me)')];
+      const others = [...el.querySelectorAll(DATA_ROWS)].filter(tr => !isOwnRow(tr));
 
       expect(others).toHaveLength(4);
       // Named by their place in the list (2..5), so each tied row has a name of its own.
       const aliases = [2, 3, 4, 5].map(place => anonymousAlias('c-1', place, 'es')!);
       expect(new Set(aliases).size).toBe(4);
       others.forEach((r, i) => expect(r.textContent).toContain(aliases[i]));
+    });
+
+    it('renders each of two tied rows past the first places as itself in a partial list', () => {
+      const me = row(2);
+      // A partial list: two rows tied on place 28, which the course order gives the same place.
+      const tied = (): RankingAnonRow => anon(28, { xpTotal: 0, tiebreak: 'shared' });
+      const el = student({
+        me,
+        totalEnrolled: 30,
+        list: [anon(1), me, anon(3), tied(), tied(), anon(30)],
+      });
+      const rows = [...el.querySelectorAll(DATA_ROWS)];
+      const texts = rows.map(tr => tr.textContent?.replace(/\s+/g, ' ').trim());
+
+      expect(rows).toHaveLength(6);
+      // Each row shows its own line, not the last one sharing its place twice.
+      expect(new Set(texts).size).toBe(6);
+    });
+
+    it('draws the list in the kit table, named by a caption, with no pager of its own', () => {
+      const me = row(2);
+      const el = student({ me, list: [anon(1), me, anon(3)] });
+      const table = el.querySelector('generic-table.student-table');
+
+      expect(table?.querySelector('caption')?.textContent?.trim()).toBe('Ranking');
+      expect(el.querySelectorAll('table')).toHaveLength(1);
+      // The page's own pager does the paging, so the table never shows a second one.
+      expect(table?.querySelector('generic-pagination')).toBeNull();
+      expect(table?.querySelectorAll(DATA_ROWS)).toHaveLength(3);
+    });
+
+    it('tones the candidates, the rows at risk and the own row, with a hidden word for each', () => {
+      const me = row(15);
+      const el = student({
+        me,
+        totalEnrolled: 30,
+        list: [anon(1), me, anon(28, { mandatoryPassedPct: 70 })],
+      });
+      const rows = [...el.querySelectorAll(DATA_ROWS)];
+      const marker = (tr: Element): string =>
+        tr.querySelector('td:first-child .tpi-sr-only')?.textContent?.trim() ?? '';
+
+      expect(rows.map(tr => tr.getAttribute('data-row-tone'))).toEqual([
+        'success',
+        'primary',
+        'danger',
+      ]);
+      // The tint is never the only signal: the first cell names it for screen readers.
+      expect(rows.map(marker)).toEqual(['Candidato:', 'Vos:', 'Riesgo:']);
+      expect(rows.map(tr => cellText(tr.querySelector('td')))).toEqual(['1', '15', '28']);
+    });
+
+    it('leaves a row in no zone untoned, and marks the places skipped with a dashed rule', () => {
+      const me = row(2);
+      const el = student({ me, totalEnrolled: 30, list: [anon(1), me, anon(15)] });
+      const rows = [...el.querySelectorAll(DATA_ROWS)];
+
+      expect(rows[2].hasAttribute('data-row-tone')).toBe(false);
+      expect(rows[2].querySelector('.tpi-sr-only')).toBeNull();
+      // Between the 2nd and the 15th the list skips places: a rule, drawn only for the eye.
+      const rule = el.querySelector('tbody tr.tpi-table-separator-row .rank-gap');
+      expect(rule?.getAttribute('aria-hidden')).toBe('true');
     });
 
     it('lets a student open any detail, the others anonymous (RF-RNK-07)', () => {
@@ -507,11 +589,9 @@ describe('RankingPageComponent', () => {
       const me = row(50);
       list[49] = me;
       const el = student({ me, list, totalEnrolled: 100 });
-      const places = [
-        ...el.querySelectorAll(
-          'tbody tr:not(.cut):not(:has(.cut-rule)):not(.rank-gap) td:first-child',
-        ),
-      ].map(td => Number(td.textContent?.trim()));
+      const places = [...el.querySelectorAll(`${DATA_ROWS} td:first-child`)].map(td =>
+        Number(cellText(td)),
+      );
 
       // 1, 2, 3, the P90 cutoff (10th), the own place, the P10 cutoff (91st) and the last three.
       expect(places).toEqual([1, 2, 3, 10, 50, 91, 98, 99, 100]);
@@ -1078,7 +1158,7 @@ describe('RankingPageComponent', () => {
     expect(bodyRows[0].querySelector('.tiebreak')?.textContent).toContain(
       'Desempate por ejercicios',
     );
-    expect(bodyRows[1].classList.contains('me')).toBe(true);
+    expect(isOwnRow(bodyRows[1])).toBe(true);
     expect(bodyRows[1].querySelector('.tiebreak')?.textContent).toContain(
       'Desempate por ejercicios',
     );
@@ -1414,8 +1494,8 @@ describe('RankingPageComponent', () => {
     const fixture = TestBed.createComponent(RankingPageComponent);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const shown = [...el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule))')].map(tr =>
-      tr.classList.contains('rank-gap') ? '…' : tr.querySelector('td')?.textContent?.trim(),
+    const shown = [...el.querySelectorAll('tbody tr:not(:has(.cut-rule))')].map(tr =>
+      tr.querySelector('.rank-gap') ? '…' : cellText(tr.querySelector('td')),
     );
 
     expect(shown).toEqual(['1', '2', '3', '…', '8', '…', '13', '14', '15']);
@@ -2302,8 +2382,8 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
         expect(el.querySelector('app-ranking-order-selector')).toBeNull();
         // By XP the student is first, and the table and the own card say so.
         expect(el.querySelector('.me-pos')?.textContent).toContain('1');
-        const first = el.querySelector('tbody tr:not(.cut):not(:has(.cut-rule))');
-        expect(first?.classList.contains('me')).toBe(true);
+        const first = el.querySelector(DATA_ROWS);
+        expect(isOwnRow(first)).toBe(true);
       });
     });
   });

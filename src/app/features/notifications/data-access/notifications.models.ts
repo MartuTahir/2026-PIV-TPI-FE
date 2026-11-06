@@ -65,7 +65,7 @@ export function isRetentionAlert(notification: UserNotificationItem): boolean {
 
 /**
  * Returns the appropriate visual arcade tone for a notification.
- * Urgent retention alerts receive 'red' or 'gold', while regular items are 'neutral'.
+ * Urgent retention alerts receive 'danger' or 'gold', while regular items are 'neutral'.
  *
  * @param notification notification item to evaluate.
  * @returns ArcadeTone appropriate for badges and visual callouts.
@@ -90,7 +90,7 @@ export function getAlertTone(notification: UserNotificationItem): ArcadeTone {
     type.includes('5Y') ||
     type.includes('EXPIR')
   ) {
-    return 'red';
+    return 'danger';
   }
 
   const text = `${notification.title ?? ''} ${notification.body ?? ''}`.toLowerCase();
@@ -105,7 +105,7 @@ export function getAlertTone(notification: UserNotificationItem): ArcadeTone {
     return 'gold';
   }
 
-  // If final 5-year expiration, use red (maximum urgency)
+  // If final 5-year expiration, use danger (maximum urgency)
   if (
     text.includes('vencimiento') ||
     text.includes('5 años') ||
@@ -114,7 +114,7 @@ export function getAlertTone(notification: UserNotificationItem): ArcadeTone {
     text.includes('5y') ||
     text.includes('expiration')
   ) {
-    return 'red';
+    return 'danger';
   }
   return 'gold';
 }

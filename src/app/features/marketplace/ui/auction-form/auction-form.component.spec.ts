@@ -83,7 +83,7 @@ describe('AuctionFormComponent', () => {
     expect(steps.join(' | ')).toContain('Tipo de ítem');
     expect(steps.join(' | ')).toContain('Apertura');
     expect(text()).toContain('Elegí qué vas a subastar');
-    expect(text()).toContain('Las vidas no se subastan');
+    expect(elementOf(fixture).querySelector('app-help-hint')).not.toBeNull();
   });
 
   it('cancels from the first step and asks for a template before moving on', () => {
@@ -186,5 +186,18 @@ describe('AuctionFormComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(focusedStep()).toBe('Elegí qué vas a subastar');
+  });
+  it('names each group that has a help button by its title alone, not by the button', () => {
+    const groups = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('fieldset'),
+    ).filter(group => group.querySelector('legend app-help-hint'));
+    expect(groups.length).toBeGreaterThan(0);
+    for (const group of groups) {
+      const id = group.getAttribute('aria-labelledby');
+      const title = id ? group.ownerDocument.getElementById(id) : null;
+      expect(title?.textContent?.trim()).toBeTruthy();
+      expect(title?.textContent).not.toContain('Ayuda');
+      expect(group.querySelector('legend')?.contains(title)).toBe(true);
+    }
   });
 });

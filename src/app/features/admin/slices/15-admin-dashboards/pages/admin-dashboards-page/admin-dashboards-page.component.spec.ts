@@ -9,9 +9,12 @@ import {
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GenericChart } from '@2026-p4-fe/ui';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -22,7 +25,18 @@ try {
 import { API } from '../../../../../../core/config/api.config';
 import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
-import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
+import {
+  PERIOD_TOO_LONG_KEY,
+  PERIOD_TOO_SHORT_KEY,
+  defaultPeriodStartIsoDate,
+  todayIsoDate,
+} from '../../../../utils/date-range.util';
+import {
+  DEFAULT_SYSTEM_SETTINGS,
+  SystemSettings,
+  SystemSettingsService,
+} from '../../../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { AdminDashboardsPageComponent } from './admin-dashboards-page.component';
 import { AdminDashboardsService } from '../../data-access/admin-dashboards.service';
 import { HttpAdminAccountingSource } from '../../data-access/http-admin-accounting-source.service';
@@ -51,6 +65,7 @@ describe('AdminDashboardsPageComponent', () => {
   let fixture: ComponentFixture<AdminDashboardsPageComponent>;
   let i18n: I18nPort;
   let catalogStateSignal: ReturnType<typeof signal<'idle' | 'loading' | 'ready' | 'error'>>;
+  let settingsSignal: WritableSignal<SystemSettings>;
 
   // A fresh fake per test: a test that makes a read fail must not leak into the next one.
   const createFakeDashboardsService = (): FakeDashboardsService => ({
@@ -121,6 +136,8 @@ describe('AdminDashboardsPageComponent', () => {
   beforeEach(async () => {
     TestBed.resetTestingModule();
     catalogStateSignal = signal<'idle' | 'loading' | 'ready' | 'error'>('ready');
+    const systemSettingsStub = createSystemSettingsStub();
+    settingsSignal = systemSettingsStub.settings;
     fakeDashboardsService = createFakeDashboardsService();
     fakeDashboardsService.courseCatalogState = catalogStateSignal;
     fakeDashboardsService.hasAccountingSource = true;
@@ -136,6 +153,10 @@ describe('AdminDashboardsPageComponent', () => {
           useValue: { snapshot: { queryParamMap: { get: (): null => null } } },
         },
         { provide: AdminDashboardsService, useValue: fakeDashboardsService },
+        {
+          provide: SystemSettingsService,
+          useValue: systemSettingsStub,
+        },
       ],
     }).compileComponents();
 
@@ -218,11 +239,22 @@ describe('AdminDashboardsPageComponent', () => {
     expect(component.selectedTab()).toBe('market');
   });
 
-  it('defaults date filter to one week (from 7 days ago to today)', (): void => {
-    expect(component.fromDate()).toBe(weekAgoIsoDate());
+  it('defaults date filter to the configured SYS-05 default reporting period (30 days)', (): void => {
+    expect(component.fromDate()).toBe(defaultPeriodStartIsoDate());
     expect(component.toDate()).toBe(todayIsoDate());
     expect(component.hasCustomFilter()).toBe(false);
     expect(component.dateRangeError()).toBeNull();
+  });
+
+  it('updates default fromDate reactively without reload when SYS-05 defaultDays changes', (): void => {
+    settingsSignal.set({
+      ...DEFAULT_SYSTEM_SETTINGS,
+      reportLimits: { minDays: 7, defaultDays: 14, maxDays: 180 },
+    });
+    fixture.detectChanges();
+
+    expect(component.fromDate()).toBe(defaultPeriodStartIsoDate(new Date(), 14));
+    expect(component.hasCustomFilter()).toBe(false);
   });
 
   it('renders the filter toolbar with from and to date inputs', (): void => {
@@ -251,13 +283,86 @@ describe('AdminDashboardsPageComponent', () => {
     expect(component.dateRangeError()).toBe(i18n.t('admin.dashboards.filters.future'));
   });
 
-  it('allows resetting dates back to one week default', (): void => {
+  it('blocks dashboard queries and shows error when range is shorter than SYS-05 minDays', (): void => {
+    const courseSpy = vi.spyOn(fakeDashboardsService, 'getCourseMetrics');
+    courseSpy.mockClear();
+
+    component.setFromDate('2026-10-01');
+    component.setToDate('2026-10-06');
+    fixture.detectChanges();
+
+    expect(component.dateRangeError()).toBe(i18n.t(PERIOD_TOO_SHORT_KEY, { min: 7 }));
+    expect(courseSpy).not.toHaveBeenCalled();
+  });
+
+  it('blocks dashboard queries and shows error when range exceeds SYS-05 maxDays', (): void => {
+    const courseSpy = vi.spyOn(fakeDashboardsService, 'getCourseMetrics');
+    courseSpy.mockClear();
+
+    component.setFromDate('2026-01-01');
+    component.setToDate('2026-10-01');
+    fixture.detectChanges();
+
+    expect(component.dateRangeError()).toBe(i18n.t(PERIOD_TOO_LONG_KEY, { max: 180 }));
+    expect(courseSpy).not.toHaveBeenCalled();
+  });
+
+  it('accepts a range equal to SYS-05 maxDays (180 days)', (): void => {
+    component.setFromDate('2026-01-01');
+    component.setToDate('2026-06-29');
+    fixture.detectChanges();
+
+    expect(component.dateRangeError()).toBeNull();
+  });
+
+  it('re-evaluates minDays and maxDays live without reload when SYS-05 limits change', (): void => {
+    component.setFromDate('2026-10-01');
+    component.setToDate('2026-10-10');
+    fixture.detectChanges();
+    expect(component.dateRangeError()).toBeNull();
+
+    settingsSignal.set({
+      ...DEFAULT_SYSTEM_SETTINGS,
+      reportLimits: { minDays: 15, defaultDays: 30, maxDays: 180 },
+    });
+    fixture.detectChanges();
+
+    expect(component.dateRangeError()).toBe(i18n.t(PERIOD_TOO_SHORT_KEY, { min: 15 }));
+  });
+
+  it('preserves both fromDate and toDate when only toDate is edited and SYS-05 defaultDays changes, and re-links after resetFilters', (): void => {
+    const initialFrom = component.fromDate();
+    component.setToDate('2026-10-15');
+
+    settingsSignal.set({
+      ...DEFAULT_SYSTEM_SETTINGS,
+      reportLimits: { minDays: 7, defaultDays: 14, maxDays: 180 },
+    });
+    fixture.detectChanges();
+
+    expect(component.fromDate()).toBe(initialFrom);
+    expect(component.toDate()).toBe('2026-10-15');
+
+    component.resetFilters();
+    expect(component.fromDate()).toBe(defaultPeriodStartIsoDate(new Date(), 14));
+    expect(component.toDate()).toBe(todayIsoDate());
+
+    settingsSignal.set({
+      ...DEFAULT_SYSTEM_SETTINGS,
+      reportLimits: { minDays: 7, defaultDays: 21, maxDays: 180 },
+    });
+    fixture.detectChanges();
+
+    expect(component.fromDate()).toBe(defaultPeriodStartIsoDate(new Date(), 21));
+  });
+
+  it('allows resetting dates back to the configured default period', (): void => {
     component.setFromDate('2026-09-01');
     component.setToDate('2026-09-10');
     expect(component.hasCustomFilter()).toBe(true);
 
     component.resetDates();
-    expect(component.fromDate()).toBe(weekAgoIsoDate());
+    expect(component.fromDate()).toBe(defaultPeriodStartIsoDate());
     expect(component.toDate()).toBe(todayIsoDate());
     expect(component.hasCustomFilter()).toBe(false);
   });
@@ -663,6 +768,25 @@ describe('AdminDashboardsPageComponent', () => {
       expect(component.adminsCount()).toBe(4);
     });
 
+    it('userSignupsChart_startsAsALineWithAValueAxisAndTheBarePeriodAsLabel', () => {
+      // GIVEN the default metrics, with the signups of one period
+      // WHEN the users tab is shown
+      component.onTabSelected('users');
+      fixture.detectChanges();
+
+      // THEN the signups are the only chart that starts as a line, with the axis that shows the
+      // count (the kit draws no value labels on a line) and the period alone as the label
+      const line = fixture.debugElement
+        .queryAll(By.directive(GenericChart))
+        .map(chart => chart.componentInstance as GenericChart)
+        .find(chart => chart.type() === 'line');
+      expect(line?.valueAxis()).toBe(true);
+      expect(line?.data()).toEqual([{ label: '2026-10', value: 17 }]);
+      // Its accessible name describes the signups, not the roles chart that shares the tab
+      expect(line?.caption()).toBe(i18n.t('admin.dashboards.users.signupsCaption'));
+      expect(line?.caption()).not.toBe(i18n.t('admin.dashboards.users.caption'));
+    });
+
     it('userActivityWindowChartPoints_populatesOnlyPositiveValues', () => {
       // GIVEN
       fakeDashboardsService.getUserMetrics = (): Observable<UserMetricsData> =>
@@ -788,7 +912,7 @@ describe('AdminDashboardsPageComponent', () => {
       component.resetDates();
 
       // THEN
-      expect(component.fromDate()).toBe(weekAgoIsoDate());
+      expect(component.fromDate()).toBe(defaultPeriodStartIsoDate());
       expect(component.toDate()).toBe(todayIsoDate());
       expect(component.selectedCourseId()).toBe('');
     });

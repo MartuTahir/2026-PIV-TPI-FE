@@ -146,6 +146,11 @@ export class CommunityPostCardComponent {
     () => this.canFeature() && this.card().postType === 'QUESTION',
   );
 
+  /** Key of the star's accessible name; the tooltip reads the same one (WCAG 2.5.3). */
+  protected readonly featureKey = computed(() =>
+    this.card().isFeatured ? 'community.feed.card.unfeature' : 'community.feed.card.feature',
+  );
+
   protected readonly menuItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
     const viewer = this.viewer();
@@ -153,6 +158,9 @@ export class CommunityPostCardComponent {
   });
 
   protected readonly titleId = computed(() => `community-post-${this.card().id}-title`);
+
+  /** A challenge resolution shows its type instead of a state; a question keeps its state badge. */
+  protected readonly isResolution = computed(() => this.card().postType === 'CHALLENGE_RESOLUTION');
 
   protected readonly statusTone = computed(() => STATUS_TONE[this.card().status]);
 

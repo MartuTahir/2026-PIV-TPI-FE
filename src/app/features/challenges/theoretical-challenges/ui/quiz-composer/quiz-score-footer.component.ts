@@ -11,15 +11,15 @@ import {
 
 import {
   GenericButton,
-  GenericButtonStyle,
   GenericProgress,
   GenericSegmented,
   GenericSelectOption,
   GenericSwitch,
-  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { THEORY_HELP_TOPICS } from '../../help-topics';
 
 export type ScoreTone = 'success' | 'danger' | 'gold';
 
@@ -46,18 +46,18 @@ export function scoreTone(
   selector: 'app-quiz-score-footer',
   imports: [
     GenericButton,
-    GenericButtonStyle,
     GenericProgress,
     GenericSegmented,
     GenericSwitch,
-    GenericTooltip,
     TPipe,
+    HelpHintComponent,
   ],
   templateUrl: './quiz-score-footer.component.html',
   styleUrl: './quiz-score-footer.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuizScoreFooterComponent {
+  protected readonly helpTopics = THEORY_HELP_TOPICS;
   /** The sum of the points, in cents of the scale. */
   readonly totalCents = input.required<number>();
   /** The full score, in cents of the scale. */
@@ -70,7 +70,6 @@ export class QuizScoreFooterComponent {
   readonly canSplit = input(false);
   readonly navigationOptions = input.required<GenericSelectOption[]>();
   readonly navigation = input.required<string>();
-  readonly navigationHint = input('');
   /** Whether each attempt draws its own question order (HU100). */
   readonly randomOrder = input(false);
   readonly randomOrderHint = input('');
@@ -103,6 +102,10 @@ export class QuizScoreFooterComponent {
   readonly review = output<void>();
   /** Takes the professor to the question that blocks the save. */
   readonly jump = output<number>();
+  /** Leaves the composer; the leave guard confirms first when the composition has unsaved work. */
+  readonly exit = output<void>();
+  /** Leaves out «Salir»: the page that embeds the composer owns the way out. */
+  readonly exitHidden = input(false);
 
   /** The switch, to name its native input by the random order hint once it is rendered (HU100). */
   private readonly randomOrderSwitch = viewChild('randomOrderSwitch', {

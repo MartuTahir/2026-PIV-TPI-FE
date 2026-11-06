@@ -162,6 +162,64 @@ describe('CohortCardComponent', () => {
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
+    it('offers to clone the course to someone who can create courses, without opening it', () => {
+      const cloned: CourseCohortItem[] = [];
+      const opened: CourseCohortItem[] = [];
+      component.cloneCohort.subscribe(cohort => cloned.push(cohort));
+      component.viewCohort.subscribe(cohort => opened.push(cohort));
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.componentRef.setInput('canClone', true);
+      fixture.detectChanges();
+
+      const clone = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button')).find(
+        button => button.textContent?.includes('Clonar'),
+      );
+      expect(clone).toBeDefined();
+      clone?.click();
+
+      expect(cloned).toEqual([mockCohortActive]);
+      expect(opened).toEqual([]);
+    });
+
+    it('offers to clone in the list view too, without opening the course', () => {
+      const cloned: CourseCohortItem[] = [];
+      const opened: CourseCohortItem[] = [];
+      component.cloneCohort.subscribe(cohort => cloned.push(cohort));
+      component.viewCohort.subscribe(cohort => opened.push(cohort));
+      fixture.componentRef.setInput('view', 'list');
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.componentRef.setInput('canClone', true);
+      fixture.detectChanges();
+
+      const clone = Array.from(compiled.querySelectorAll<HTMLButtonElement>('button')).find(
+        button => button.textContent?.includes('Clonar'),
+      );
+      expect(clone).toBeDefined();
+      clone?.click();
+
+      expect(cloned).toEqual([mockCohortActive]);
+      expect(opened).toEqual([]);
+    });
+
+    it('does not offer to clone in the list view to someone who cannot create courses', () => {
+      fixture.componentRef.setInput('view', 'list');
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.detectChanges();
+
+      expect(compiled.textContent).not.toContain('Clonar');
+    });
+
+    it('does not offer to clone when the person cannot create courses or only reads the course', () => {
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.detectChanges();
+      expect(compiled.textContent).not.toContain('Clonar');
+
+      fixture.componentRef.setInput('canClone', true);
+      fixture.componentRef.setInput('cohort', mockCohortDraft);
+      fixture.detectChanges();
+      expect(compiled.textContent).not.toContain('Clonar');
+    });
+
     it('shows solo lectura indicator for PROFESSOR_READ_ONLY role', () => {
       fixture.componentRef.setInput('cohort', mockCohortDraft);
       fixture.detectChanges();

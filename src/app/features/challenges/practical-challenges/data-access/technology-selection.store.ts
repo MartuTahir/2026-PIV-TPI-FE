@@ -16,10 +16,13 @@ import { LanguageCatalogService } from './language-catalog.service';
 import { ChallengeType } from './practical-challenges.models';
 import {
   CompatibilityInput,
+  STANDALONE_LANGUAGE,
   StackBlockCode,
   TechnologyBlockCode,
+  blockedFunctions,
   stackBlockCode,
   stackImpliedIds,
+  stackPersistenceId,
   technologyBlockCode,
 } from './selection-compatibility';
 import {
@@ -130,11 +133,28 @@ export class TechnologySelectionStore {
     return id == null ? null : (this.stackOptions().find(option => option.id === id) ?? null);
   });
 
+  /**
+   * Frontend kinds this deployment publishes for the language that stands alone. C# is a standalone
+   * language, but a deployment that pins its frontends offers them like it does for Java; the
+   * catalog says which, and the pick only takes those.
+   */
+  private readonly standaloneFrontends = computed<ReadonlySet<string>>(() => {
+    const standalone = this.catalog
+      .languages()
+      .find(language => language.code === STANDALONE_LANGUAGE);
+    return new Set(
+      (standalone?.availableFrontendKinds ?? [])
+        .filter(kind => kind !== 'none')
+        .map(kind => kind.toUpperCase()),
+    );
+  });
+
   /** What the compatibility rules read: the catalog, the pick and the stack it carries. */
   private readonly compatibility = computed<CompatibilityInput>(() => ({
     options: this.options(),
     selection: this.selection(),
     chosenStack: this.chosenStack(),
+    standaloneFrontends: this.standaloneFrontends(),
   }));
 
   /**
@@ -151,11 +171,16 @@ export class TechnologySelectionStore {
   /**
    * Why each technology cannot be added to the current selection, or null when it can. The pick
    * made first wins: a row that contradicts it stays, disabled, with its reason.
+   *
+   * A type that takes a single language never blocks one language with another: ticking one
+   * replaces the pick, so two technologies never meet and the rules that keep them apart (C#
+   * standing alone, SQL chosen alone) have nothing to protect.
    */
   readonly technologyBlocks = computed<Readonly<Record<string, TechnologyBlockCode | null>>>(() => {
+    const single = this.singleTechnology();
     const input = this.compatibility();
     return Object.fromEntries(
-      this.options().map(option => [option.id, technologyBlockCode(option, input)]),
+      this.options().map(option => [option.id, single ? null : technologyBlockCode(option, input)]),
     );
   });
 
@@ -164,6 +189,33 @@ export class TechnologySelectionStore {
    * completion challenge shows the student one file, so it has no frontend and no persistence.
    */
   readonly singleTechnology = computed(() => isInlineType(this.challengeType()));
+
+  /**
+   * The functions the picked standalone language cannot take, because the half of the composition
+   * it would fill is already taken by another technology. The control disables them, and
+   * {@link chooseFunction} refuses them, so no path can set a function the composition cannot hold.
+   */
+  readonly functionBlocks = computed<readonly ExecutionFunction[]>(() => {
+    if (this.singleTechnology()) return [];
+    const dual = this.options().find(
+      option => option.kind === 'dual' && this.picked().has(option.id),
+    );
+    if (!dual) return [];
+    return blockedFunctions(this.selection(), this.options(), dual.id);
+  });
+
+  /**
+   * Whether the execution function answers the current pick. The resolver only accepts it for a
+   * challenge written in that language alone: next to another technology it is refused, not
+   * ignored, so it is never sent.
+   */
+  private readonly asksExecutionFunction = computed(() => {
+    if (this.singleTechnology()) return false;
+    const selection = this.selection();
+    if (selection.length !== 1) return false;
+    const only = this.options().find(option => option.id === selection[0]);
+    return only?.kind === 'dual';
+  });
 
   private readonly droppedIds = signal<readonly string[]>([]);
   /** Technologies taken out of the pick when the type became one that takes a single language. */
@@ -219,12 +271,21 @@ export class TechnologySelectionStore {
     });
   }
 
+  /**
+   * What the resolver is asked about: the pick without the database a chosen stack carries. The
+   * stack names that database, so the resolver judges the stack's technologies and the screen
+   * still shows the database as part of the pick. A database picked with no such stack stays.
+   */
+  private readonly requested = computed<readonly string[]>(() => {
+    const carried = stackPersistenceId(this.chosenStack(), this.options());
+    return this.selection().filter(id => id !== carried);
+  });
+
   private readonly request = computed<SelectionRequest | undefined>(
     () => {
-      const technologies = this.selection();
+      const technologies = this.requested();
       if (technologies.length === 0) return undefined;
-      // A single-language (inline) challenge never runs, so it never sends how JavaScript executes.
-      const answer = this.singleTechnology() ? null : this.answer();
+      const answer = this.asksExecutionFunction() ? this.answer() : null;
       const challengeType = this.challengeType();
       return {
         technologies,
@@ -269,12 +330,12 @@ export class TechnologySelectionStore {
       result.compositionVersion != null &&
       result.questions.length === 0 &&
       this.catalog.ready() &&
-      this.selection().length > 0 &&
-      this.selection().every(id => {
+      this.requested().length > 0 &&
+      this.requested().every(id => {
         const option = this.options().find(entry => entry.id === id);
         return option != null && this.disabledReason(option) === null;
       }) &&
-      result.selection.join() === this.selection().join()
+      result.selection.join() === this.requested().join()
     );
   });
 
@@ -284,11 +345,15 @@ export class TechnologySelectionStore {
    */
   readonly questions = computed<readonly SelectionQuestion[]>(() => this.result()?.questions ?? []);
 
-  /** The function picker stays while the backend asked for it or resolved with one. */
+  /**
+   * The function picker stays while the backend asked for it or resolved with one. A type that
+   * takes a single language is never run, so how its language would execute does not apply.
+   */
   readonly asksFunction = computed(
     () =>
-      this.questions().some(question => question.id === EXECUTION_FUNCTION_QUESTION) ||
-      (this.state() === 'answered' && this.result()?.executionFunction != null),
+      !this.singleTechnology() &&
+      (this.questions().some(question => question.id === EXECUTION_FUNCTION_QUESTION) ||
+        (this.state() === 'answered' && this.result()?.executionFunction != null)),
   );
 
   /**
@@ -317,7 +382,9 @@ export class TechnologySelectionStore {
     const sql = this.options().find(entry => entry.kind === 'neutral');
     const h2 = this.options().find(entry => entry.kind === 'persistence');
     const hasJava = this.options().some(entry => entry.language === 'JAVA' && next.has(entry.id));
-    if (checked && sql && next.has(sql.id) && id !== sql.id) return;
+    // A SQL-alone exercise takes no other technology, except under a type that takes a single
+    // language: there SQL is just the language of the file, and the next tick replaces it.
+    if (checked && sql && next.has(sql.id) && id !== sql.id && !this.singleTechnology()) return;
     if (checked && option?.kind === 'neutral' && !this.singleTechnology() && next.size > 0) {
       if (!hasJava || !h2 || this.disabledReason(h2) !== null) return;
       id = h2.id;
@@ -366,6 +433,10 @@ export class TechnologySelectionStore {
 
   /** Answers the function question of a standalone JavaScript pick. */
   chooseFunction(value: ExecutionFunction): void {
+    // A single-language type is never run, so it takes no function. Otherwise, the half it would
+    // fill is already taken: the control is disabled, and the store refuses it too so no other path
+    // can set a function the composition cannot hold.
+    if (this.singleTechnology() || this.functionBlocks().includes(value)) return;
     this.answer.set(value);
   }
 

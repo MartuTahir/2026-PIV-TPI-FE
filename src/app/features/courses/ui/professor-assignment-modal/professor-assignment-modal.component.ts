@@ -17,6 +17,8 @@ import {
   GenericCallout,
   GenericCheckbox,
   GenericDrawer,
+  GenericFilterChipOption,
+  GenericFilterChips,
   GenericRadioGroup,
   GenericRadioOption,
   GenericTable,
@@ -55,6 +57,7 @@ const MANAGER_ROLE = 'GESTOR' as const;
     GenericCallout,
     GenericCheckbox,
     GenericDrawer,
+    GenericFilterChips,
     GenericRadioGroup,
     GenericTable,
     GenericTableCell,
@@ -76,12 +79,23 @@ const MANAGER_ROLE = 'GESTOR' as const;
             <p>{{ loadError() }}</p>
           </generic-callout>
         }
+        <!-- The role filter sits over the table (page bar), not as a column filter of the table. -->
+        @if (candidateRoleOptions().length > 1) {
+          <generic-filter-chips
+            [label]="'courses.professorAssignment.columns.rol' | t"
+            [multiple]="true"
+            [options]="candidateRoleOptions()"
+            [value]="roleFilter()"
+            (valueChange)="roleFilter.set($event)"
+          />
+        }
         <generic-table
+          [caption]="'courses.professorAssignment.title' | t"
           [columns]="candidateColumns()"
           [rows]="candidateRows()"
           [searchable]="true"
           [searchPlaceholder]="'courses.professorAssignment.searchPlaceholder' | t"
-          [pageSize]="6"
+          [pageSize]="10"
           [emptyMessage]="'courses.professorAssignment.empty' | t"
           (rowClick)="onCandidateRowClick($event)"
         >
@@ -245,11 +259,22 @@ export class ProfessorAssignmentModalComponent {
     return [
       { key: 'select', header: '', width: '48px' },
       { key: 'nombre', header: header('nombre'), sortable: true },
-      { key: 'rol', header: header('rol'), sortable: true, filterable: true },
+      { key: 'rol', header: header('rol'), sortable: true },
       { key: 'estado', header: header('estado'), sortable: true },
     ];
   });
   readonly selectedUserIds = signal<Set<string>>(new Set());
+  /** Candidate roles the list is narrowed to; empty lists every candidate. */
+  readonly roleFilter = signal<string[]>([]);
+  /** The roles present among the candidates, as filter chips over the table. */
+  readonly candidateRoleOptions = computed<GenericFilterChipOption[]>(() => {
+    this.i18n.lang();
+    const roles = [...new Set(this.candidates().map(candidate => candidate.role))];
+    return roles.map(role => ({
+      value: role,
+      label: this.i18n.t(`courses.professorAssignment.candidateRoles.${role}`),
+    }));
+  });
 
   constructor() {
     // The drawer may not fit the table and the buttons: bring a failed assignment into view.
@@ -272,7 +297,9 @@ export class ProfessorAssignmentModalComponent {
   readonly candidateRows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     const assigned = new Set(this.assignedIds());
+    const roles = this.roleFilter();
     return this.candidates()
+      .filter(candidate => !roles.length || roles.includes(candidate.role))
       .map(candidate => ({
         id: candidate.id,
         nombre: candidate.fullName,

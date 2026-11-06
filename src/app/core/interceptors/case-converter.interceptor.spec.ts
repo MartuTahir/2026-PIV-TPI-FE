@@ -87,6 +87,23 @@ describe('caseConverterInterceptor', () => {
     await write;
   });
 
+  it('keeps the course import ref keys of section_ids and material_ids untouched', async () => {
+    const read = firstValueFrom(http.get('/api/courses/imports/import-1'));
+    controller.expectOne('/api/courses/imports/import-1').flush({
+      import_id: 'import-1',
+      section_ids: { a_b: '1', aB: '2' },
+      material_ids: { m_1: '3' },
+    });
+    const response = (await read) as {
+      importId: string;
+      sectionIds: Record<string, string>;
+      materialIds: Record<string, string>;
+    };
+    expect(response.importId).toBe('import-1');
+    expect(response.sectionIds).toEqual({ a_b: '1', aB: '2' });
+    expect(response.materialIds).toEqual({ m_1: '3' });
+  });
+
   it('bypasses the conversion for a request that sets SKIP_CASE_CONVERSION', () => {
     const context = new HttpContext().set(SKIP_CASE_CONVERSION, true);
     http

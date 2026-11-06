@@ -24,14 +24,20 @@ function textOf(dictionary: unknown, key: string): string {
 
 describe('<FEATURE>_HELP_TOPICS', () => {
   const topics = Object.values(<FEATURE>_HELP_TOPICS);
+  /** Every key a topic uses, including the optional short text for staff. */
+  const keysOf = (topic: (typeof topics)[number]): readonly string[] => [
+    topic.titleKey,
+    ...topic.stepKeys,
+    ...(topic.staffKey ? [topic.staffKey] : []),
+  ];
 
   it('has a help for exactly the concepts the person approved', () => {
     expect(Object.keys(<FEATURE>_HELP_TOPICS).sort()).toEqual(['<topicA>', '<topicB>']);
   });
 
   for (const topic of topics) {
-    it(`has the title and each step of "${topic.id}" written in Spanish and in English`, () => {
-      const keys = [topic.titleKey, ...topic.stepKeys];
+    it(`has every text of "${topic.id}" written in Spanish and in English`, () => {
+      const keys = keysOf(topic);
       expect(keys.filter(key => textOf(es, key) === '')).toEqual([]);
       expect(keys.filter(key => textOf(en, key) === '')).toEqual([]);
     });
@@ -51,7 +57,7 @@ describe('<FEATURE>_HELP_TOPICS', () => {
   });
 
   it('does not repeat the id or the keys of another topic', () => {
-    const keys = topics.flatMap(topic => [topic.titleKey, ...topic.stepKeys]);
+    const keys = topics.flatMap(keysOf);
     expect(new Set(topics.map(topic => topic.id)).size).toBe(topics.length);
     expect(new Set(keys).size).toBe(keys.length);
   });

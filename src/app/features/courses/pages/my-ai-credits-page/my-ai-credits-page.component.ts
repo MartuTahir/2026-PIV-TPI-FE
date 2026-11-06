@@ -106,13 +106,17 @@ export class MyAiCreditsPageComponent {
 
   /**
    * A course that does not limit by credits and an account never opened has nothing to count: its
-   * zeros would only suggest the student cannot use AI, so the notice stands alone.
+   * zeros would only suggest the student cannot use AI, so the notice stands alone. Credits the
+   * teachers already gave count even then: the account opens on first use, not on allocation.
    */
   readonly showBalance = computed(() => {
-    const availability = this.data()?.availability;
+    const mine = this.data();
+    if (!mine) return false;
+    const { availability, balance } = mine;
     return (
-      !!availability &&
-      !(availability.status === 'NOT_ENFORCED' && availability.initializationStatus !== 'READY')
+      !(availability.status === 'NOT_ENFORCED' && availability.initializationStatus !== 'READY') ||
+      hasCreditValue(balance.allocated.exactCredits) ||
+      hasCreditValue(balance.consumed.exactCredits)
     );
   });
   /** "Checked on each request" is a technical detail; every other status is worth a notice. */
@@ -267,6 +271,7 @@ export class MyAiCreditsPageComponent {
   /**
    * Takes one day of the range. The range applies once both days are there, or clears once both
    * are empty; half a range waits without an error, so typing the first day is not a mistake.
+   * Until opens on today, so typing Since is enough; without Since, Until on today is no range.
    *
    * Focus never moves here, unlike the professor's explicit "Apply": the range applies as the
    * student types, and each digit of a year already makes a date ("0002-10-25"). Moving focus to
@@ -278,7 +283,7 @@ export class MyAiCreditsPageComponent {
     (field === 'from' ? this.context.from : this.context.to).set(value);
     this.context.rangeError.set(false);
     clearTimeout(this.rangeTimer);
-    if (!this.context.from() === !this.context.to())
+    if (!this.context.halfRange())
       this.rangeTimer = setTimeout(() => this.context.applyRange(), RANGE_APPLY_DELAY_MS);
   }
 

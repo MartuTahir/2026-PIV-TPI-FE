@@ -47,6 +47,7 @@ import {
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { OfferEditorHeadComponent } from '../../ui/offer-editor-head/offer-editor-head.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
@@ -84,6 +85,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             ) | t
           "
           [subtitle]="subtitle()"
+          [helpTopic]="helpTopics.manageAuctions"
           [backLink]="sectionLink()"
           [backLabel]="'marketplace.professor.auctions.backToSection' | t"
         />
@@ -181,6 +183,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuctionFormPageComponent implements LeaveConfirmable {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
   private readonly service = inject(AuctionManageService);

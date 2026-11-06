@@ -10,7 +10,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { EMPTY, Observable, catchError, finalize, of, switchMap, tap } from 'rxjs';
 
-import { GenericButton, GenericButtonStyle, GenericCard, GenericInput } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCard,
+  GenericInput,
+  GenericSwitch,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
@@ -43,6 +49,11 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Same rule as `PlatformOrganizationCreateRequest.slug` in Users: lowercase, 3 to 40 characters. */
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{2,39}$/;
 const NAME_MAX_LENGTH = 160;
+
+/** Name as the backend compares it: ignoring case, accents and extra spaces. */
+function comparableName(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
 const EMAIL_MAX_LENGTH = 255;
 /** Users accepts at most 100 allowed domains. */
 const DOMAINS_MAX_COUNT = 100;
@@ -58,6 +69,7 @@ const DOMAINS_MAX_COUNT = 100;
     GenericButtonStyle,
     GenericCard,
     GenericInput,
+    GenericSwitch,
     HelpHintBesideTitleDirective,
     HelpHintComponent,
     OrganizationLogoPickerComponent,
@@ -94,6 +106,8 @@ export class PlatformOrganizationCreatePageComponent {
   readonly logoError = signal('');
   /** Default accent the picker saved, or `null` to use the theme's own. */
   readonly primaryColor = signal<string | null>(null);
+  /** Off by default: a new organization does not force a Git provider link until it is asked to. */
+  readonly gitLinkRequired = signal(false);
   readonly initialAdminEmail = signal('');
   readonly allowedDomainDraft = signal('');
   readonly allowedEmailDomains = signal<string[]>([]);
@@ -103,16 +117,34 @@ export class PlatformOrganizationCreatePageComponent {
   readonly serverFieldErrors = signal<readonly PlatformOrganizationFieldError[]>([]);
 
   protected readonly normalizedSlug = computed(() => this.slug().trim().toLowerCase());
+  /** The organizations that already exist, to flag a repeated name or slug while typing. */
+  private readonly existingOrganizations = this.organizations.all(() => true);
+  private readonly existingItems = computed(() =>
+    this.existingOrganizations.hasValue() ? this.existingOrganizations.value().items : [],
+  );
+  protected readonly slugTaken = computed(() => {
+    const slug = this.normalizedSlug();
+    return !!slug && this.existingItems().some(organization => organization.slug === slug);
+  });
+  protected readonly nameTaken = computed(() => {
+    const name = comparableName(this.name());
+    return (
+      !!name &&
+      this.existingItems().some(organization => comparableName(organization.name) === name)
+    );
+  });
   protected readonly slugErrorText = computed(() => {
     const slug = this.normalizedSlug();
     if (!slug) return 'organization.platform.required';
     if (slug && !SLUG_PATTERN.test(slug)) return 'organization.platform.slugInvalid';
+    if (this.slugTaken()) return 'organization.platform.slugTaken';
     return this.serverFieldErrorKey('slug');
   });
   protected readonly nameErrorText = computed(() => {
     const name = this.name().trim();
     if (!name) return 'organization.platform.required';
     if (name.length > NAME_MAX_LENGTH) return 'organization.platform.nameTooLong';
+    if (this.nameTaken()) return 'organization.platform.nameTaken';
     return this.serverFieldErrorKey('name');
   });
   protected readonly displayNameErrorText = computed(() => {
@@ -184,6 +216,8 @@ export class PlatformOrganizationCreatePageComponent {
   protected readonly isValid = computed(
     () =>
       SLUG_PATTERN.test(this.normalizedSlug()) &&
+      !this.slugTaken() &&
+      !this.nameTaken() &&
       this.name().trim().length > 0 &&
       this.name().trim().length <= NAME_MAX_LENGTH &&
       !this.displayNameErrorText() &&
@@ -270,6 +304,10 @@ export class PlatformOrganizationCreatePageComponent {
     if (event.target instanceof HTMLInputElement) event.preventDefault();
   }
 
+  protected updateGitLinkRequired(required: boolean): void {
+    this.gitLinkRequired.set(required);
+  }
+
   protected removePrimaryColor(): void {
     this.primaryColor.set(null);
     this.clearServerFieldError('primaryColor');
@@ -334,6 +372,8 @@ export class PlatformOrganizationCreatePageComponent {
       allowedEmailDomains: this.allowedEmailDomains(),
       ...(this.displayName().trim() && { displayName: this.displayName().trim() }),
       ...(primaryColor && { primaryColor }),
+      // Always sent: the backend default is on, so leaving it out would not mean off.
+      gitLinkRequired: this.gitLinkRequired(),
     };
 
     this.loading.set(true);
@@ -395,10 +435,12 @@ export class PlatformOrganizationCreatePageComponent {
     if (!item) return '';
     switch (field) {
       case 'slug':
+        if (item.code === 'taken') return 'organization.platform.slugTaken';
         return item.code === 'required'
           ? 'organization.platform.required'
           : 'organization.platform.slugInvalid';
       case 'name':
+        if (item.code === 'taken') return 'organization.platform.nameTaken';
         return item.code === 'required'
           ? 'organization.platform.required'
           : 'organization.platform.nameTooLong';
@@ -424,7 +466,9 @@ export class PlatformOrganizationCreatePageComponent {
           ? 'organization.platform.createValidation'
           : 'organization.platform.createError';
       case 'conflict':
-        return 'organization.platform.createConflict';
+        return this.serverFieldErrors().length > 0
+          ? 'organization.platform.createValidation'
+          : 'organization.platform.createConflict';
       case 'forbidden':
         return 'organization.platform.forbiddenDescription';
       case 'notFound':

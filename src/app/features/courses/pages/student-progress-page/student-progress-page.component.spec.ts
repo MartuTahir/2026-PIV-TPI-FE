@@ -4,7 +4,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
+import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attempt-life-outcome.service';
+import type { AttemptLifeOutcomeState } from '../../../challenges/data-access/attempt-life-outcome.models';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -165,6 +167,7 @@ describe('StudentProgressPageComponent', () => {
   let attendanceSpy: ReturnType<typeof vi.fn>;
   let getRanking: ReturnType<typeof vi.fn>;
   let xpResource: RequestMock<StudentXpTimeline>;
+  let resolveLifeOutcome: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     streakResource = requestMock(streakProgressFixture());
@@ -186,6 +189,9 @@ describe('StudentProgressPageComponent', () => {
     attendanceSpy = vi.fn(() => attendanceResource);
     getRanking = vi.fn(() => of(ranking));
     xpResource = requestMock(xpTimeline);
+    resolveLifeOutcome = vi.fn((id: string) =>
+      of({ kind: 'confirmed', attemptId: id } as AttemptLifeOutcomeState),
+    );
 
     await TestBed.configureTestingModule({
       imports: [StudentProgressPageComponent],
@@ -223,6 +229,7 @@ describe('StudentProgressPageComponent', () => {
           provide: CohortGradesService,
           useValue: { ownBreakdown: gradeSpy },
         },
+        { provide: AttemptLifeOutcomeService, useValue: { resolve: resolveLifeOutcome } },
         { provide: AttendanceService, useValue: { myHistory: attendanceSpy } },
         { provide: RankingDataPort, useValue: { getRanking } },
       ],
@@ -535,6 +542,59 @@ describe('StudentProgressPageComponent', () => {
       // THEN
       expect(fixture.componentInstance.xpTimeline()).toBeUndefined();
       expect(fixture.componentInstance.weekXp()).toBeNull();
+    });
+  });
+
+  describe('safeGrade', () => {
+    const gradedChallenge = {
+      challengeId: 'c-1',
+      title: 'Quiz',
+      contentType: 'THEORETICAL',
+      mandatory: true,
+      weight: 1,
+      approvalThreshold: 60,
+      bestScore: 80,
+      countedScore: 80,
+      countedAttemptId: 'attempt-1',
+      verdict: 'PASSED',
+      status: 'COMPLETED',
+      attemptsUsed: 1,
+      attemptsLeft: 1,
+      pendingCorrection: false,
+      attempts: [],
+    } as CourseGradeBreakdown['challenges'][number];
+
+    it('safeGrade_whenTheLifeOutcomeIsNotConfirmed_withholdsTheScoreAndTheFinalGrade', async () => {
+      gradeResource.set({ ...grade, challenges: [gradedChallenge] });
+      resolveLifeOutcome.mockReturnValue(of({ kind: 'pending', attemptId: 'attempt-1' }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const safe = fixture.componentInstance.safeGrade();
+      expect(safe?.finalScore).toBeNull();
+      expect(safe?.challenges[0].countedScore).toBeNull();
+      expect(safe?.challenges[0].verdict).toBeNull();
+      expect(safe?.challenges[0].pendingCorrection).toBe(true);
+    });
+
+    it('safeGrade_whenTheLifeOutcomeIsConfirmed_keepsTheScore', async () => {
+      gradeResource.set({ ...grade, challenges: [gradedChallenge] });
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const safe = fixture.componentInstance.safeGrade();
+      expect(resolveLifeOutcome).toHaveBeenCalledWith('attempt-1', { retryDelaysMs: [] });
+      expect(safe?.finalScore).toBe(75);
+      expect(safe?.challenges[0].countedScore).toBe(80);
+    });
+
+    it('safeGrade_whileTheConfirmationIsLoading_withholdsTheScore', () => {
+      gradeResource.set({ ...grade, challenges: [gradedChallenge] });
+      resolveLifeOutcome.mockReturnValue(NEVER);
+
+      const safe = fixture.componentInstance.safeGrade();
+      expect(safe?.finalScore).toBeNull();
+      expect(safe?.challenges[0].countedScore).toBeNull();
     });
   });
 
