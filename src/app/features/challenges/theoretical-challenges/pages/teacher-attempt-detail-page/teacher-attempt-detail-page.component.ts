@@ -66,7 +66,7 @@ import {
   toScaleCents,
   toStoredCents,
 } from '../../data-access/grade-scale';
-import { typedCents } from '../../data-access/grade-input';
+import { hasTooManyDecimals, typedCents } from '../../data-access/grade-input';
 
 /** A field error the page shows next to the field it names (`points`, `grade` or `reason`). */
 export interface FieldError {
@@ -1005,6 +1005,13 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
         };
         continue;
       }
+      if (hasTooManyDecimals(text)) {
+        errors[question.itemVersionId] = {
+          field: 'points',
+          message: this.i18n.t('manualCorrection.validation.gradeDecimals'),
+        };
+        continue;
+      }
       const points = toStoredCents(cents, scale) / 100;
       edits[String(question.itemVersionId)] = points;
       const before = question.pointsObtained === null ? null : centsOn100(question.pointsObtained);
@@ -1031,6 +1038,13 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
         error: this.i18n.t('teacherAttempt.errors.totalRange', {
           max: formatCents(maxCents, this.i18n.locale()),
         }),
+      };
+    }
+    if (hasTooManyDecimals(text)) {
+      return {
+        value: null,
+        scaleValue: null,
+        error: this.i18n.t('manualCorrection.validation.gradeDecimals'),
       };
     }
     return {
