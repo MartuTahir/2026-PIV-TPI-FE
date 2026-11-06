@@ -1,6 +1,7 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { Location } from '@angular/common';
 import { ChangeDetectorRef, signal, WritableSignal } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -12,6 +13,7 @@ import { TermsOfServiceDocument } from '../../../../core/models/auth.model';
 import { ApiError, ErrorTypeSlug } from '../../../../core/models/problem-details.model';
 import { StaffInvitationService } from '../../data-access/staff-invitation.service';
 import { TermsService } from '../../data-access/terms.service';
+import { InvitationPhotoComponent } from '../../ui/invitation-photo/invitation-photo.component';
 import { StaffInvitationComponent } from './staff-invitation.component';
 
 const CURRENT_TERMS: TermsOfServiceDocument = {
@@ -72,6 +74,28 @@ function stubTermsService(
 }
 
 describe('StaffInvitationComponent', () => {
+  // The crop dialog of the photo screen measures its frame; jsdom has no ResizeObserver.
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(): void {
+          // The frame width is not needed by these specs.
+        }
+        unobserve(): void {
+          // Nothing was observed.
+        }
+        disconnect(): void {
+          // Nothing was observed.
+        }
+      },
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   let fixture: ComponentFixture<StaffInvitationComponent>;
   let location: { path: ReturnType<typeof vi.fn>; replaceState: ReturnType<typeof vi.fn> };
   let adoptSession: ReturnType<typeof vi.fn>;
@@ -154,11 +178,20 @@ describe('StaffInvitationComponent', () => {
     );
   }
 
-  function selectPhoto(file: File): void {
-    const component = fixture.componentInstance as unknown as {
-      onPhotoSelected(files: File[]): void;
+  /** The shared picker of the photo screen, which checks the file and opens the crop. */
+  function photoPicker(): { onSelected(files: File[]): void; cancel(): void } {
+    return fixture.debugElement.query(By.directive(InvitationPhotoComponent)).componentInstance as {
+      onSelected(files: File[]): void;
+      cancel(): void;
     };
-    component.onPhotoSelected([file]);
+  }
+
+  function selectPhoto(file: File): void {
+    (
+      fixture.componentInstance as unknown as { registerPhase: { set(v: string): void } }
+    ).registerPhase.set('photo');
+    fixture.detectChanges();
+    photoPicker().onSelected([file]);
     fixture.detectChanges();
   }
 
@@ -365,7 +398,7 @@ describe('StaffInvitationComponent', () => {
     ).registerPhase.set('photo');
     selectPhoto(new File(['x'], 'ana.png', { type: 'image/png' }));
 
-    (fixture.componentInstance as unknown as { cancelPhotoAdjust(): void }).cancelPhotoAdjust();
+    photoPicker().cancel();
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
@@ -1106,6 +1139,10 @@ describe('StaffInvitationComponent', () => {
       submitRegistration(): void;
       backToPhoto(): void;
       applyPhoto(file: File): void;
+      backFromPhoto(): void;
+      avatarKey(): string | null;
+      message(): string;
+      otpForm: { controls: { code: { value: string; setValue(v: string): void } } };
       state(): string;
       registerPhase(): string;
     }
@@ -1136,6 +1173,49 @@ describe('StaffInvitationComponent', () => {
       expect(component.registerPhase()).toBe('photo');
     });
 
+    it('keeps the code screen reachable when registering again fails', () => {
+      const component = registerWithoutPhoto();
+      component.backToPhoto();
+      component.applyPhoto(new File(['x'], 'ana.png', { type: 'image/png' }));
+      api.register.mockReturnValueOnce(throwError(() => new Error('gone')));
+
+      component.submitRegistration();
+
+      // Not the "invalid invitation" screen: the photo screen explains and offers the way back.
+      expect(component.state()).toBe('register');
+      expect(component.message()).toContain('No pudimos actualizar la foto');
+
+      component.backFromPhoto();
+      expect(component.state()).toBe('otp');
+      expect(component.avatarKey()).toBeNull();
+      expect(api.register).toHaveBeenCalledTimes(2);
+    });
+
+    it('clears what was typed for the old code once it registers again', () => {
+      const component = registerWithoutPhoto();
+      component.otpForm.controls.code.setValue('123456');
+      component.backToPhoto();
+      component.applyPhoto(new File(['x'], 'ana.png', { type: 'image/png' }));
+
+      component.submitRegistration();
+
+      expect(api.register).toHaveBeenCalledTimes(2);
+      expect(component.otpForm.controls.code.value).toBe('');
+    });
+
+    it('compares everything the registration sends, not only the photo', () => {
+      const component = registerWithoutPhoto();
+      component.backToPhoto();
+      (component as unknown as { form: { enable(): void } }).form.enable();
+      (component as unknown as { form: { patchValue(v: unknown): void } }).form.patchValue({
+        firstNames: 'Anita',
+      });
+
+      component.submitRegistration();
+
+      expect(api.register).toHaveBeenCalledTimes(2);
+    });
+
     it('keeps the same code when the photo did not change', () => {
       const component = registerWithoutPhoto();
       component.backToPhoto();
@@ -1146,15 +1226,15 @@ describe('StaffInvitationComponent', () => {
       expect(api.register).toHaveBeenCalledTimes(1);
     });
 
-    it('registers again with the new photo when it changed, and warns about the new code', () => {
+    it('registers again with the new photo when it changed, warning about the new code beforehand', () => {
       const component = registerWithoutPhoto();
       component.backToPhoto();
       fixture.detectChanges();
-      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('código nuevo');
+      // Said before the click: skipping or removing the photo also asks for another code.
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('código nuevo');
 
       component.applyPhoto(new File(['x'], 'ana.png', { type: 'image/png' }));
       fixture.detectChanges();
-      expect((fixture.nativeElement as HTMLElement).textContent).toContain('código nuevo');
 
       component.submitRegistration();
 

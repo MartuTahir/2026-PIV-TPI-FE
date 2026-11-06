@@ -12,17 +12,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 
-import {
-  GenericAvatar,
-  GenericBadge,
-  GenericButton,
-  GenericImportButton,
-  GenericInput,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericInput } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
-import { ImageCropDialogComponent } from '../../../../core/ui/image-crop-dialog/image-crop-dialog.component';
 import {
   LEGAJO_MAX_LENGTH,
   NAMES_MAX_LENGTH,
@@ -34,6 +27,7 @@ import { InvitationService } from '../../data-access/invitation.service';
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
 import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
 import { AuthSteps } from '../../ui/auth-steps/auth-steps';
+import { InvitationPhotoComponent } from '../../ui/invitation-photo/invitation-photo.component';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
 import { TermsAcceptanceComponent } from '../../ui/terms-acceptance/terms-acceptance.component';
 
@@ -50,9 +44,6 @@ type RegisterPhase = 'data' | 'photo';
 
 /** How long the mascot stays startled after a mistake. */
 const OOPS_MS = 600;
-
-const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 
 function passwordsMatch(group: {
   value: { password: string; confirmPassword: string };
@@ -76,12 +67,10 @@ function passwordsMatch(group: {
     ReactiveFormsModule,
     AuthCardHead,
     AuthSteps,
-    GenericAvatar,
     GenericBadge,
     GenericButton,
-    GenericImportButton,
     GenericInput,
-    ImageCropDialogComponent,
+    InvitationPhotoComponent,
     TPipe,
     PasswordStrength,
     TermsAcceptanceComponent,
@@ -128,8 +117,6 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
   protected readonly uploadingPhoto = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly photoError = signal<string | null>(null);
-  /** The picked image waiting to be adjusted in the crop dialog. */
-  protected readonly photoDraft = signal<File | null>(null);
   /** Upload failure shown inside the crop dialog, which stays open to retry. */
   protected readonly photoUploadError = signal<string | null>(null);
   protected readonly photoPreview = signal<string | null>(null);
@@ -204,27 +191,6 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
     this.submit();
   }
 
-  /** Client-side checks are UX only; users-service is the authority. */
-  onPhotoSelected(files: File[]): void {
-    const file = files[0];
-    if (!file || this.uploadingPhoto()) return;
-
-    if (!AVATAR_TYPES.includes(file.type)) {
-      this.photoError.set(this.i18n.t('invitation.register.invalidPhotoType'));
-      this.startled();
-      return;
-    }
-    if (file.size > AVATAR_MAX_BYTES) {
-      this.photoError.set(this.i18n.t('invitation.register.photoTooLarge'));
-      this.startled();
-      return;
-    }
-
-    this.photoError.set(null);
-    this.photoUploadError.set(null);
-    this.photoDraft.set(file);
-  }
-
   /** Uploads the photo the person adjusted in the crop dialog. */
   applyPhoto(file: File): void {
     if (this.uploadingPhoto()) return;
@@ -234,6 +200,7 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.photoError.set(null);
     this.photoUploadError.set(null);
     this.uploadingPhoto.set(true);
     this.invitationService
@@ -246,7 +213,6 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
           this.avatarKey.set(key);
           this.photoPreview.set(URL.createObjectURL(file));
           this.uploadingPhoto.set(false);
-          this.photoDraft.set(null);
           this.stage?.react('happy', OOPS_MS * 2);
         },
         error: () => {
@@ -257,20 +223,18 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
       });
   }
 
-  cancelPhotoAdjust(): void {
-    if (this.uploadingPhoto()) return;
-    this.photoDraft.set(null);
-    this.photoUploadError.set(null);
-  }
-
   removePhoto(): void {
     const preview = this.photoPreview();
     if (preview) URL.revokeObjectURL(preview);
     this.photoPreview.set(null);
     this.avatarKey.set(null);
     this.photoError.set(null);
-    this.photoDraft.set(null);
     this.photoUploadError.set(null);
+  }
+
+  /** A picked file the picker refused: the mascot reacts, the picker shows why. */
+  photoRejected(): void {
+    this.startled();
   }
 
   submit(): void {

@@ -4558,7 +4558,7 @@
       "photoHint": "JPG, PNG, or WebP, up to 5 MB.",
       "noPhotoNotice": "If you continue without a photo, we still create your account. You can add one later from your profile.",
       "namesLimitReached": "The maximum is {{ max }} characters.",
-      "newCodeNotice": "If you change the photo, we send you a new code when you continue.",
+      "newCodeNotice": "If you change or remove the photo, we send you a new code when you continue.",
       "invalidPhotoType": "Choose a JPG, PNG, or WebP image.",
       "photoTooLarge": "The image cannot be larger than 5 MB.",
       "photoUploadFailed": "We couldn't upload the photo. Please try again.",
@@ -4585,6 +4585,7 @@
         "passwordMismatch": "The passwords do not match.",
         "acceptTerms": "You must accept the terms.",
         "termsUnavailable": "We couldn't load the current terms. Reload the page.",
+        "photoUpdateFailed": "We could not update the photo. Try again or go back to enter the code you already received.",
         "validation": "Check the details you entered.",
         "unavailable": "We couldn't complete this step because of a connection or server problem. Try again in a few minutes.",
         "verificationUncertain": "We couldn't confirm whether verification completed. Try signing in with the invitation email and your password."

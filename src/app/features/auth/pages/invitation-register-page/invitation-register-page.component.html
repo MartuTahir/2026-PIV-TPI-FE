@@ -136,60 +136,19 @@
       {{ 'auth.staffInvitation.continue' | t }}
     </generic-button>
   } @else {
-    <div class="photo">
-      <generic-avatar
-        [name]="form.controls.firstNames.value + ' ' + form.controls.lastNames.value"
-        [src]="photoPreview() ?? undefined"
-        size="lg"
-        ring="primary"
-      />
-      <p class="photo-pick">{{ 'auth.invitationFlow.photoPick' | t }}</p>
-      <p class="hint">{{ 'invitation.register.photoHint' | t }}</p>
-      <div class="photo-actions">
-        <generic-import-button
-          accept="image/jpeg,image/png,image/webp"
-          variant="ghost"
-          [disabled]="uploadingPhoto()"
-          [label]="
-            (uploadingPhoto()
-              ? 'invitation.register.uploadingPhoto'
-              : avatarKey()
-                ? 'auth.invitationFlow.changePhoto'
-                : 'invitation.register.choosePhoto'
-            ) | t
-          "
-          (filesSelected)="onPhotoSelected($event)"
-        />
-        @if (avatarKey()) {
-          <generic-button type="button" variant="ghost" (click)="removePhoto()">
-            {{ 'invitation.register.removePhoto' | t }}
-          </generic-button>
-        }
-      </div>
-      @if (!avatarKey()) {
-        <p class="hint">{{ 'invitation.register.noPhotoNotice' | t }}</p>
-      }
-    </div>
+    <app-invitation-photo
+      keyPrefix="invitation.register"
+      [name]="form.controls.firstNames.value + ' ' + form.controls.lastNames.value"
+      [preview]="photoPreview()"
+      [hasPhoto]="!!avatarKey()"
+      [uploading]="uploadingPhoto()"
+      [uploadError]="photoUploadError()"
+      [error]="photoError()"
+      (photoApplied)="applyPhoto($event)"
+      (photoRemoved)="removePhoto()"
+      (photoRejected)="photoRejected()"
+    />
 
-    @if (photoDraft(); as draft) {
-      <app-image-crop-dialog
-        [source]="draft"
-        [aspectRatio]="1"
-        [outputWidth]="512"
-        [maxFrameWidth]="300"
-        [round]="true"
-        fileName="avatar.jpg"
-        keyPrefix="profile.photo"
-        [uploading]="uploadingPhoto()"
-        [uploadError]="photoUploadError()"
-        (applied)="applyPhoto($event)"
-        (cancelled)="cancelPhotoAdjust()"
-      />
-    }
-
-    @if (photoError()) {
-      <div class="alert alert-danger" role="alert">{{ photoError() }}</div>
-    }
     @if (errorMessage()) {
       <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
     }

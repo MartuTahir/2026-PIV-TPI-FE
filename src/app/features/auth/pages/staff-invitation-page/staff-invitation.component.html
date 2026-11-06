@@ -185,66 +185,29 @@
           </a>
         </p>
       } @else {
-        <div class="photo">
-          <generic-avatar
-            [name]="form.controls.firstNames.value + ' ' + form.controls.lastNames.value"
-            [src]="photoPreview() ?? undefined"
-            size="lg"
-            ring="primary"
-          />
-          <p class="photo-pick">{{ 'auth.invitationFlow.photoPick' | t }}</p>
-          <p class="hint">{{ 'auth.staffInvitation.photoHint' | t }}</p>
-          <div class="photo-actions">
-            <generic-import-button
-              accept="image/jpeg,image/png,image/webp"
-              variant="ghost"
-              [disabled]="uploadingPhoto()"
-              [label]="
-                (uploadingPhoto()
-                  ? 'auth.staffInvitation.uploadingPhoto'
-                  : avatarKey()
-                    ? 'auth.invitationFlow.changePhoto'
-                    : 'auth.staffInvitation.choosePhoto'
-                ) | t
-              "
-              (filesSelected)="onPhotoSelected($event)"
-            />
-            @if (avatarKey()) {
-              <generic-button type="button" variant="ghost" (click)="removePhoto()">
-                {{ 'auth.staffInvitation.removePhoto' | t }}
-              </generic-button>
-            }
-          </div>
-          @if (!avatarKey()) {
-            <p class="hint">{{ 'auth.staffInvitation.noPhotoNotice' | t }}</p>
-          }
-          @if (photoChangedSinceRegistration()) {
+        <app-invitation-photo
+          keyPrefix="auth.staffInvitation"
+          [name]="form.controls.firstNames.value + ' ' + form.controls.lastNames.value"
+          [preview]="photoPreview()"
+          [hasPhoto]="!!avatarKey()"
+          [uploading]="uploadingPhoto()"
+          [uploadError]="photoUploadError()"
+          [error]="photoError()"
+          (photoApplied)="applyPhoto($event)"
+          (photoRemoved)="removePhoto()"
+          (photoRejected)="photoRejected()"
+        >
+          @if (registered()) {
             <p class="hint">{{ 'auth.staffInvitation.newCodeNotice' | t }}</p>
           }
-        </div>
-
-        @if (photoDraft(); as draft) {
-          <app-image-crop-dialog
-            [source]="draft"
-            [aspectRatio]="1"
-            [outputWidth]="512"
-            [maxFrameWidth]="300"
-            [round]="true"
-            fileName="avatar.jpg"
-            keyPrefix="profile.photo"
-            [uploading]="uploadingPhoto()"
-            [uploadError]="photoUploadError()"
-            (applied)="applyPhoto($event)"
-            (cancelled)="cancelPhotoAdjust()"
-          />
-        }
+        </app-invitation-photo>
 
         @if (message()) {
           <generic-callout tone="danger">{{ message() }}</generic-callout>
         }
 
         <div class="actions">
-          <generic-button type="button" variant="ghost" size="lg" (click)="backToData()">
+          <generic-button type="button" variant="ghost" size="lg" (click)="backFromPhoto()">
             {{ 'auth.invitationFlow.back' | t }}
           </generic-button>
           <div class="actions-end">
@@ -267,10 +230,6 @@
             </generic-button>
           </div>
         </div>
-      }
-
-      @if (photoError()) {
-        <generic-callout tone="danger">{{ photoError() }}</generic-callout>
       }
     </form>
   } @else if (state() === 'otp') {

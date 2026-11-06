@@ -1,6 +1,7 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormGroup } from '@angular/forms';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 
 import { Observable, of, throwError } from 'rxjs';
@@ -18,6 +19,7 @@ import {
 } from '../../data-access/invitation.models';
 import { InvitationService } from '../../data-access/invitation.service';
 import { TermsService } from '../../data-access/terms.service';
+import { InvitationPhotoComponent } from '../../ui/invitation-photo/invitation-photo.component';
 import { InvitationRegisterPageComponent } from './invitation-register-page.component';
 
 class InvitationServiceStub {
@@ -83,6 +85,28 @@ function duplicateLegajoError(): ApiError {
 }
 
 describe('InvitationRegisterPageComponent', () => {
+  // The crop dialog of the photo screen measures its frame; jsdom has no ResizeObserver.
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(): void {
+          // The frame width is not needed by these specs.
+        }
+        unobserve(): void {
+          // Nothing was observed.
+        }
+        disconnect(): void {
+          // Nothing was observed.
+        }
+      },
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   let service: InvitationServiceStub;
 
   beforeEach(() => {
@@ -156,6 +180,15 @@ describe('InvitationRegisterPageComponent', () => {
       'photo',
     );
     fixture.detectChanges();
+  }
+
+  /** The shared picker of the photo screen, which checks the file and opens the crop. */
+  function photoPicker(fixture: ComponentFixture<InvitationRegisterPageComponent>): {
+    onSelected(files: File[]): void;
+  } {
+    return fixture.debugElement.query(By.directive(InvitationPhotoComponent)).componentInstance as {
+      onSelected(files: File[]): void;
+    };
   }
 
   function submitButton(host: HTMLElement): HTMLButtonElement | undefined {
@@ -258,12 +291,9 @@ describe('InvitationRegisterPageComponent', () => {
 
   it('rejects a picture that is not JPG, PNG or WebP', () => {
     const { fixture, host } = setup();
-    const handler = fixture.componentInstance as unknown as {
-      onPhotoSelected(files: File[]): void;
-    };
 
     showPhoto(fixture);
-    handler.onPhotoSelected([new File(['x'], 'doc.pdf', { type: 'application/pdf' })]);
+    photoPicker(fixture).onSelected([new File(['x'], 'doc.pdf', { type: 'application/pdf' })]);
     fixture.detectChanges();
 
     expect(service.uploadCalls).toBe(0);
@@ -272,14 +302,11 @@ describe('InvitationRegisterPageComponent', () => {
 
   it('rejects a picture heavier than 5 MB', () => {
     const { fixture, host } = setup();
-    const handler = fixture.componentInstance as unknown as {
-      onPhotoSelected(files: File[]): void;
-    };
     const bigFile = new File(['x'], 'big.png', { type: 'image/png' });
     Object.defineProperty(bigFile, 'size', { value: 6 * 1024 * 1024 });
 
     showPhoto(fixture);
-    handler.onPhotoSelected([bigFile]);
+    photoPicker(fixture).onSelected([bigFile]);
     fixture.detectChanges();
 
     expect(service.uploadCalls).toBe(0);
@@ -309,13 +336,10 @@ describe('InvitationRegisterPageComponent', () => {
 
   it('uploads a valid picture and sends its storage key on registration', () => {
     const { fixture, host, form } = setup();
-    const handler = fixture.componentInstance as unknown as {
-      onPhotoSelected(files: File[]): void;
-    };
 
     showPhoto(fixture);
     const file = new File(['x'], 'ana.png', { type: 'image/png' });
-    handler.onPhotoSelected([file]);
+    photoPicker(fixture).onSelected([file]);
     fixture.detectChanges();
 
     // The picture is adjusted first: nothing is uploaded until the crop is confirmed.

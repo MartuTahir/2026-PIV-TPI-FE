@@ -14,13 +14,11 @@ import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
-  GenericAvatar,
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
-  GenericImportButton,
   GenericInput,
   GenericOtpInput,
   GenericSpinner,
@@ -36,12 +34,12 @@ import {
 import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
-import { ImageCropDialogComponent } from '../../../../core/ui/image-crop-dialog/image-crop-dialog.component';
 import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
 import { VERIFICATION_CODE_LENGTH } from '../../../../core/utils/verification-code';
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
 import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
 import { AuthSteps, InvitationStep } from '../../ui/auth-steps/auth-steps';
+import { InvitationPhotoComponent } from '../../ui/invitation-photo/invitation-photo.component';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { NAMES_MAX_LENGTH, passwordFitsLimit } from '../../data-access/account-field-limits';
@@ -65,8 +63,6 @@ const OOPS_MS = 600;
 /** How long the mascot celebrates an activated account. */
 const HAPPY_MS = 1600;
 
-const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 /** Error types of a photo the server refused at registration: the image, or its missing upload. */
 const PHOTO_REJECTIONS = ['invalid-avatar', 'avatar-not-uploaded'];
 
@@ -101,17 +97,15 @@ function isTransientFailure(error: unknown): boolean {
     AuthCardHead,
     AuthSteps,
     ErrorStateComponent,
-    ImageCropDialogComponent,
     ReactiveFormsModule,
     RouterLink,
-    GenericAvatar,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericConfirmModal,
-    GenericImportButton,
     GenericInput,
+    InvitationPhotoComponent,
     GenericOtpInput,
     GenericSpinner,
     TPipe,
@@ -157,8 +151,11 @@ export class StaffInvitationComponent {
   protected readonly registerPhase = signal<RegisterPhase>('data');
   /** The account exists and its code was sent: going back only reviews, it never registers again. */
   protected readonly registered = signal(false);
-  /** Photo key the staged registration was sent with: changing it needs another registration. */
+  /** What the staged registration went with: a different photo needs another registration. */
+  private registeredSnapshot: string | null = null;
   private readonly registeredAvatarKey = signal<string | null>(null);
+  /** Object URL of the photo the staged registration went with, kept to restore it. */
+  private registeredPhotoPreview: string | null = null;
   protected readonly codeLength = VERIFICATION_CODE_LENGTH;
   protected readonly namesMaxLength = NAMES_MAX_LENGTH;
   /** A lost verification response may arrive after the account was already activated. */
@@ -190,8 +187,6 @@ export class StaffInvitationComponent {
 
   protected readonly uploadingPhoto = signal(false);
   protected readonly photoError = signal<string | null>(null);
-  /** The picked image waiting to be adjusted in the crop dialog. */
-  protected readonly photoDraft = signal<File | null>(null);
   /** Upload failure shown inside the crop dialog, which stays open to retry. */
   protected readonly photoUploadError = signal<string | null>(null);
   protected readonly photoPreview = signal<string | null>(null);
@@ -314,6 +309,9 @@ export class StaffInvitationComponent {
     this.destroyRef.onDestroy(() => {
       const preview = this.photoPreview();
       if (preview) URL.revokeObjectURL(preview);
+      if (this.registeredPhotoPreview && this.registeredPhotoPreview !== preview) {
+        URL.revokeObjectURL(this.registeredPhotoPreview);
+      }
     });
     if (!this.token) this.showInvalid();
   }
@@ -363,10 +361,40 @@ export class StaffInvitationComponent {
     });
   }
 
-  /** The photo screen has a different photo than the registration went with. */
-  protected readonly photoChangedSinceRegistration = computed(
-    () => this.registered() && this.avatarKey() !== this.registeredAvatarKey(),
-  );
+  /** Everything the registration sends, except the passwords: it is what going back may change. */
+  private registrationSnapshot(): string {
+    const {
+      password: _password,
+      passwordConfirmation: _passwordConfirmation,
+      ...details
+    } = this.form.getRawValue();
+    return JSON.stringify({ ...details, avatarKey: this.avatarKey() });
+  }
+
+  /**
+   * "Back" on the photo screen. Before the registration it returns to the details. After it, the
+   * details are locked: it drops the unsent photo change and returns to the code, still valid.
+   */
+  protected backFromPhoto(): void {
+    if (this.busy()) return;
+    if (!this.registered()) {
+      this.backToData();
+      return;
+    }
+    const current = this.photoPreview();
+    this.photoPreview.set(this.registeredPhotoPreview);
+    this.revokePreview(current);
+    this.avatarKey.set(this.registeredAvatarKey());
+    this.photoError.set(null);
+    this.photoUploadError.set(null);
+    this.message.set('');
+    this.go(() => this.state.set('otp'));
+  }
+
+  /** Releases a photo preview, except the one the staged registration may come back to. */
+  private revokePreview(url: string | null): void {
+    if (url && url !== this.registeredPhotoPreview) URL.revokeObjectURL(url);
+  }
 
   /** Registers without a photo. */
   protected skipPhoto(): void {
@@ -374,30 +402,10 @@ export class StaffInvitationComponent {
     this.submitRegistration();
   }
 
-  /** Client-side checks are UX only; users-service is the authority. */
-  protected onPhotoSelected(files: File[]): void {
-    const file = files[0];
-    if (!file || this.uploadingPhoto()) return;
-
-    if (!AVATAR_TYPES.includes(file.type)) {
-      this.photoError.set(this.i18n.t('auth.staffInvitation.invalidPhotoType'));
-      this.startled();
-      return;
-    }
-    if (file.size > AVATAR_MAX_BYTES) {
-      this.photoError.set(this.i18n.t('auth.staffInvitation.photoTooLarge'));
-      this.startled();
-      return;
-    }
-
-    this.photoError.set(null);
-    this.photoUploadError.set(null);
-    this.photoDraft.set(file);
-  }
-
   /** Uploads the photo the person adjusted in the crop dialog. */
   protected applyPhoto(file: File): void {
     if (this.uploadingPhoto()) return;
+    this.photoError.set(null);
     this.photoUploadError.set(null);
     this.uploadingPhoto.set(true);
     this.invitationService
@@ -405,12 +413,10 @@ export class StaffInvitationComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: key => {
-          const previous = this.photoPreview();
-          if (previous) URL.revokeObjectURL(previous);
+          this.revokePreview(this.photoPreview());
           this.avatarKey.set(key);
           this.photoPreview.set(URL.createObjectURL(file));
           this.uploadingPhoto.set(false);
-          this.photoDraft.set(null);
           this.stage?.react('happy', OOPS_MS * 2);
         },
         error: () => {
@@ -420,20 +426,17 @@ export class StaffInvitationComponent {
       });
   }
 
-  protected cancelPhotoAdjust(): void {
-    if (this.uploadingPhoto()) return;
-    this.photoDraft.set(null);
-    this.photoUploadError.set(null);
-  }
-
   protected removePhoto(): void {
-    const preview = this.photoPreview();
-    if (preview) URL.revokeObjectURL(preview);
+    this.revokePreview(this.photoPreview());
     this.photoPreview.set(null);
     this.avatarKey.set(null);
     this.photoError.set(null);
-    this.photoDraft.set(null);
     this.photoUploadError.set(null);
+  }
+
+  /** A picked file the picker refused: the mascot reacts, the picker shows why. */
+  protected photoRejected(): void {
+    this.startled();
   }
 
   /** Peek only after a click, so a mail scanner cannot spend the rate limit. */
@@ -478,7 +481,7 @@ export class StaffInvitationComponent {
   }
 
   protected submitRegistration(): void {
-    if (this.registered() && !this.photoChangedSinceRegistration()) {
+    if (this.registered() && this.registrationSnapshot() === this.registeredSnapshot) {
       // Same data and photo as the code that was sent: it stays valid.
       this.go(() => this.state.set('otp'));
       return;
@@ -503,6 +506,7 @@ export class StaffInvitationComponent {
     this.message.set('');
     const { firstNames, lastNames, password, passwordConfirmation } = this.form.getRawValue();
     const avatarKey = this.avatarKey();
+    const snapshot = this.registrationSnapshot();
     this.invitationService
       .register({
         token: this.token,
@@ -516,8 +520,18 @@ export class StaffInvitationComponent {
       .subscribe({
         next: () => {
           this.busy.set(false);
+          const previousPreview = this.registeredPhotoPreview;
           this.registered.set(true);
+          this.registeredSnapshot = snapshot;
           this.registeredAvatarKey.set(avatarKey);
+          this.registeredPhotoPreview = this.photoPreview();
+          if (previousPreview && previousPreview !== this.registeredPhotoPreview) {
+            URL.revokeObjectURL(previousPreview);
+          }
+          // A new registration means a new code: nothing typed for the old one may be sent.
+          this.otpForm.reset();
+          this.resendFailed.set(false);
+          this.verificationUncertain.set(false);
           this.form.disable();
           this.go(() => this.state.set('otp'));
         },
@@ -538,6 +552,12 @@ export class StaffInvitationComponent {
           }
           if (error instanceof ApiError && error.slug === 'validation') {
             this.message.set(this.i18n.t('auth.staffInvitation.errors.validation'));
+            this.startled();
+            return;
+          }
+          if (this.registered()) {
+            // The code that was sent is still waiting: a failed update must not lose its screen.
+            this.message.set(this.i18n.t('auth.staffInvitation.errors.photoUpdateFailed'));
             this.startled();
             return;
           }
