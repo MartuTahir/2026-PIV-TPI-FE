@@ -17,15 +17,22 @@
     }
   </ng-template>
 
-  <!-- Every cell is one line, cut with an ellipsis: all rows have the same height. The detail
-       repeats the student and the title whole. -->
+  <!-- Every line is cut with an ellipsis, and no cell grows past the two lines of the amounts:
+       all rows have the same height. The detail repeats the student and the title whole. -->
   <ng-template genericTableCell="student" let-row>
     @if (movement(row); as m) {
-      <span class="line student">
-        {{ m.student }}
-        @if (m.studentNumber) {
-          <span class="file-number">({{ m.studentNumber }})</span>
-        }
+      <span class="who">
+        <!-- Decorative: the name is right beside it, and the avatar would read it again. -->
+        <generic-avatar aria-hidden="true" size="sm" [name]="m.student" />
+        <span class="who-text">
+          <span class="line student">{{ m.student }}</span>
+          <!-- Only when the roster has it: Cursos may leave it empty, and nothing fills it in. -->
+          @if (m.studentNumber) {
+            <span class="line file-number">
+              {{ 'accounting.staffEconomy.legajo' | t: { number: m.studentNumber } }}
+            </span>
+          }
+        </span>
       </span>
     }
   </ng-template>

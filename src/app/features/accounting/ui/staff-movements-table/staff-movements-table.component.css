@@ -18,6 +18,17 @@
   white-space: nowrap;
 }
 
+.who {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.who-text {
+  display: grid;
+  min-width: 0;
+}
+
 .student {
   max-width: 14rem;
 }

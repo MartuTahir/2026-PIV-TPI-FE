@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 
 import {
+  GenericAvatar,
   GenericBadge,
   GenericButtonStyle,
   GenericDataList,
@@ -62,6 +63,7 @@ const REQUESTERS: ReadonlySet<string> = new Set(['PROFESSOR', 'ADMIN', 'GESTOR']
   selector: 'app-staff-movements-table',
   imports: [
     NgTemplateOutlet,
+    GenericAvatar,
     GenericBadge,
     GenericButtonStyle,
     GenericDataList,

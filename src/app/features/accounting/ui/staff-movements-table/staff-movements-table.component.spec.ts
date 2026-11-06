@@ -46,7 +46,7 @@ describe('StaffMovementsTableComponent', () => {
   async function render(movements: StaffMovementRow[]): Promise<HTMLElement> {
     await TestBed.configureTestingModule({
       imports: [StaffMovementsTableComponent],
-      providers: [provideFakeI18n()],
+      providers: [provideFakeI18n({ 'accounting.staffEconomy.legajo': 'Legajo {{ number }}' })],
     }).compileComponents();
     fixture = TestBed.createComponent(StaffMovementsTableComponent);
     fixture.componentRef.setInput('movements', movements);
@@ -67,10 +67,23 @@ describe('StaffMovementsTableComponent', () => {
     const host = await render(rows([coins('c1', {})]));
     const text = host.textContent ?? '';
     expect(text).toContain('Pérez, J.');
-    expect(text).toContain('(45678)');
+    expect(text).toContain('Legajo 45678');
     expect(text).toContain('+150');
     expect(host.querySelectorAll('tbody button').length).toBe(1);
     expect(moreButtons(host)[0].getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('puts a decorative avatar beside the name, and the legajo under it only when there is one', async () => {
+    const [withNumber] = rows([coins('c1', {})]);
+    const host = await render([withNumber, { ...withNumber, id: 'row-2', studentNumber: null }]);
+    const cells = Array.from(host.querySelectorAll('.who'));
+    expect(cells.length).toBe(2);
+    for (const cell of cells) {
+      expect(cell.querySelector('generic-avatar')?.getAttribute('aria-hidden')).toBe('true');
+      expect(cell.querySelector('.student')?.textContent?.trim()).toBe('Pérez, J.');
+    }
+    expect(cells[0].querySelector('.file-number')?.textContent?.trim()).toBe('Legajo 45678');
+    expect(cells[1].querySelector('.file-number')).toBeNull();
   });
 
   it('stacks the amounts of a row in two lines, the coins on top, whatever came first', async () => {

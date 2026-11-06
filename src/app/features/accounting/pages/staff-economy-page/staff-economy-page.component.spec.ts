@@ -118,7 +118,7 @@ describe('StaffEconomyPageComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        provideFakeI18n(),
+        provideFakeI18n({ 'accounting.staffEconomy.legajo': 'Legajo {{ number }}' }),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
       ],
     }).compileComponents();
@@ -299,7 +299,7 @@ describe('StaffEconomyPageComponent', () => {
     await answer(backend);
     const table = host().querySelector('app-staff-movements-table');
     expect(table?.textContent).toContain('Ana Real');
-    expect(table?.textContent).toContain('45678');
+    expect(table?.textContent).toContain('Legajo 45678');
     expect(table?.textContent).toContain('151');
 
     host().querySelector<HTMLButtonElement>('button.more')?.click();
