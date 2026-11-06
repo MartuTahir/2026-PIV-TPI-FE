@@ -464,6 +464,25 @@ describe('CohortAiCreditsPageComponent', () => {
     expect(logged).toHaveBeenCalled();
     expect(administration.recipients()).toEqual([student.student_id]);
   });
+  it('does not choose the student when the page is gone before the navigation ends', async () => {
+    fixture.destroy();
+    snapshot.queryParamMap = convertToParamMap({ student: student.student_id });
+    let navigated!: (done: boolean) => void;
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockReturnValue(
+      new Promise<boolean>(resolve => (navigated = resolve)),
+    );
+    fixture = TestBed.createComponent(CohortAiCreditsPageComponent);
+    canWrite.set(true);
+    await load();
+    const administration = fixture.debugElement.query(
+      By.directive(CourseCreditAdministrationComponent),
+    ).componentInstance as CourseCreditAdministrationComponent;
+    const choose = vi.spyOn(administration, 'choose');
+    fixture.destroy();
+    navigated(true);
+    await fixture.whenStable();
+    expect(choose).not.toHaveBeenCalled();
+  });
   it('flags nobody without a credit account in a course without credit limits', async () => {
     tick();
     request(BASE).flush(summary);

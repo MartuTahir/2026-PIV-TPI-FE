@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   signal,
@@ -125,6 +126,8 @@ export class CohortAiCreditsPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly logger = inject(LoggerService);
+  private destroyed = false;
+  private readonly destroyRef = inject(DestroyRef);
   private readonly requestedStudent = signal(
     this.route.snapshot?.queryParamMap?.get('student') ?? null,
   );
@@ -341,6 +344,7 @@ export class CohortAiCreditsPageComponent {
     return ['students', studentId];
   }
   constructor() {
+    this.destroyRef.onDestroy(() => (this.destroyed = true));
     maintainCourseCreditPage(
       this.search,
       this.page,
@@ -390,7 +394,9 @@ export class CohortAiCreditsPageComponent {
           .catch((error: unknown) => {
             this.logger.error('Could not clear the student parameter from the URL', error);
           })
-          .then(() => administration.choose(requested));
+          .then(() => {
+            if (!this.destroyed) administration.choose(requested);
+          });
       });
     });
     loadAllCourseCreditStudents(this.cursor, () => this.studentsCurrent());
