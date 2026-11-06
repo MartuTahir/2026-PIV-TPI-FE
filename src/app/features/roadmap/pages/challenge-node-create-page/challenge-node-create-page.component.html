@@ -1,5 +1,5 @@
 <app-page
-  [title]="'challengeNodeCreate.title' | t"
+  [title]="(nodeId() ? 'courseBuilder.editNodeHeading' : 'challengeNodeCreate.title') | t"
   [backLink]="backLink()"
   [backLabel]="'challengeNodeCreate.backToCourse' | t"
 >
@@ -51,6 +51,12 @@
       <generic-callout tone="info" [title]="'challengeNodeCreate.readOnlyTitle' | t">
         <p>{{ 'challengeNodeCreate.readOnly' | t }}</p>
       </generic-callout>
+    } @else if (nodeMissing()) {
+      <app-error-state [description]="'challengeNodeCreate.errors.unitMissing' | t">
+        <generic-button stateAction variant="ghost" (click)="cancel()">
+          {{ 'challengeNodeCreate.backToCourse' | t }}
+        </generic-button>
+      </app-error-state>
     } @else if (unitMissing()) {
       <generic-callout tone="danger" [title]="'challengeNodeCreate.errors.unitMissingTitle' | t">
         <p>{{ 'challengeNodeCreate.errors.unitMissing' | t }}</p>

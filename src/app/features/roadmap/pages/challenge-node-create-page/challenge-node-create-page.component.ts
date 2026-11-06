@@ -59,6 +59,7 @@ import { RegionalFormatService } from '../../../../core/format';
 import { HttpGenericService } from '../../../../core/http';
 import { I18nPort, type I18nParams, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -144,6 +145,8 @@ import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-p
 import type { ChallengePoolItem } from '../../data-access/challenge-pool/challenge-pool.models';
 import {
   ICON_KEYS,
+  isEditableActivity,
+  withSubsections,
   FALLBACK_XP_BY_DIFFICULTY,
   type Activity,
   type IconKey,
@@ -156,9 +159,11 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { PrerequisiteFinderComponent } from '../../ui/prerequisite-finder/prerequisite-finder.component';
 import {
   prerequisiteOptionsForNewNode,
+  prerequisiteOptionsOf,
   type PrerequisiteSection,
 } from '../../domain/prerequisite-options';
-import { ruleGroup, ruleLeaf } from '../../domain/rule-tree';
+import { savedNodeRuleOf } from '../../domain/graph-editor-projection';
+import { ruleGroup, ruleLeaf, ruleLeavesTyped } from '../../domain/rule-tree';
 import {
   AllowedItemsPickerComponent,
   KIND_OF_TYPE,
@@ -341,6 +346,7 @@ const NOTHING_SAVED: Progress = {
   standalone: true,
   imports: [
     AllowedItemsPickerComponent,
+    ErrorStateComponent,
     ChallengeDefinitionCardComponent,
     ChallengeRulesCardComponent,
     ComposeQuizPageComponent,
@@ -426,6 +432,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly cohortId = input.required<string>();
   /** Route `:sectionId`: the Courses section; absent for a unit that exists only in its roadmap. */
   readonly sectionId = input<string>();
+  readonly nodeId = input<string>();
   /** Query `nodeUnitId`: the roadmap unit the node goes into. */
   readonly nodeUnitId = input<string>();
   readonly roadmapId = input<string>();
@@ -443,13 +450,22 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   // ---- Context.
   readonly unit = computed(() => {
+    const nodeId = this.nodeId();
+    if (nodeId)
+      return withSubsections(this.store.sections()).find(unit =>
+        unit.activities.some(node => node.id === nodeId),
+      );
     const id = this.nodeUnitId();
     return id ? this.store.sectionById(id) : undefined;
   });
   readonly loading = computed(
     () => this.store.roadmapStatus() !== 'ready' && this.store.roadmapStatus() !== 'error',
   );
-  readonly unitMissing = computed(() => !this.loading() && !this.unit());
+  readonly node = computed(() => this.unit()?.activities.find(node => node.id === this.nodeId()));
+  readonly nodeMissing = computed(
+    () => !!this.nodeId() && !this.loading() && (!this.node() || !isEditableActivity(this.node()!)),
+  );
+  readonly unitMissing = computed(() => !this.loading() && !this.unit() && !this.nodeId());
   readonly canWrite = computed(
     () =>
       this.facade.canWrite() ||
@@ -767,11 +783,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     ];
   });
   readonly prerequisiteOptions = computed(() =>
-    prerequisiteOptionsForNewNode(
-      this.store.sections(),
-      this.store.connections(),
-      this.nodeUnitId() ?? '',
-    ),
+    this.nodeId()
+      ? prerequisiteOptionsOf(this.store.sections(), this.store.connections(), this.nodeId()!)
+      : prerequisiteOptionsForNewNode(
+          this.store.sections(),
+          this.store.connections(),
+          this.nodeUnitId() ?? '',
+        ),
   );
   private readonly prerequisiteById = computed(
     () => new Map(this.prerequisiteOptions().elements.map(element => [element.id, element])),
@@ -1428,6 +1446,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       !!this.existingId(),
   );
 
+  private hydratedNodeId: string | null = null;
+
   constructor() {
     // A challenge added to a course starts with one attempt: retries are a choice, not a default.
     this.form.retries.set('0');
@@ -1439,6 +1459,34 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         if (roadmapId) this.store.open(cohortId, roadmapId);
         else this.store.ensureOpen(cohortId);
         if (group) this.store.selectGroup(group);
+      });
+    });
+    effect(() => {
+      const node = this.node();
+      if (!node || !this.nodeId() || this.hydratedNodeId === node.id) return;
+      untracked(() => {
+        this.hydratedNodeId = node.id;
+        this.source.set('existing');
+        this.existingId.set(node.challengeId ?? '');
+        this.form.type.set(node.type === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL');
+        this.iconKey.set(node.iconKey ?? ICON_KEYS[0]);
+        this.isMandatory.set(node.isMandatory);
+        this.publishVisible.set(node.available ?? true);
+        this.livesMode.set(
+          node.livesPolicy === 'RECOVERY'
+            ? 'RECOVERY'
+            : node.livesPolicy === 'LLM'
+              ? 'NONE'
+              : 'STANDARD',
+        );
+        this.hasWindow.set(!!node.availableFrom || !!node.availableUntil);
+        if (node.availableFrom)
+          this.availableFrom.set(dateTimeFieldValue(new Date(node.availableFrom)));
+        if (node.availableUntil)
+          this.availableUntil.set(dateTimeFieldValue(new Date(node.availableUntil)));
+        const rule = savedNodeRuleOf(node, this.store.connections());
+        this.prerequisiteMode.set(rule.op);
+        this.prerequisiteIds.set(ruleLeavesTyped(rule, 'node').map(leaf => leaf.id));
       });
     });
     // The pool of existing challenges is read only by screens that ask for it.

@@ -212,6 +212,18 @@ export const COURSES_ROUTES: Routes = [
       },
       // «Añadir a la sección → Desafío»: the challenge and its node set once, the content last.
       {
+        path: 'general/sections/:sectionId/challenge/:nodeId/edit',
+        title: titleOf('challengeNodeCreate.title'),
+        canMatch: [permissionGuard('editRoadmap')],
+        canActivate: [roadmapCreationGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/challenge-node-create-page/challenge-node-create-page.component').then(
+            m => m.ChallengeNodeCreatePageComponent,
+          ),
+      },
+      {
         path: 'general/sections/:sectionId/challenge/new',
         title: titleOf('challengeNodeCreate.title'),
         canMatch: [permissionGuard('editRoadmap')],
@@ -224,6 +236,18 @@ export const COURSES_ROUTES: Routes = [
           ),
       },
       // The same page for a unit that exists only in its roadmap.
+      {
+        path: 'general/challenge/:nodeId/edit',
+        title: titleOf('challengeNodeCreate.title'),
+        canMatch: [permissionGuard('editRoadmap')],
+        canActivate: [roadmapCreationGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/challenge-node-create-page/challenge-node-create-page.component').then(
+            m => m.ChallengeNodeCreatePageComponent,
+          ),
+      },
       {
         path: 'general/challenge/new',
         title: titleOf('challengeNodeCreate.title'),
