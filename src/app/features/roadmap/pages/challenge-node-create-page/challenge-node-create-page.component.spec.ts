@@ -58,6 +58,7 @@ import {
   ITEM_EFFECTS,
   type Activity,
   type NewActivity,
+  type ItemEffect,
   type RuleGroup,
 } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
@@ -471,12 +472,13 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(page.source()).toBe('new');
   });
 
-  it('preserves a saved node item override while editing its own challenge', async () => {
+  it('preserves a saved node item override while editing its own challenge without resending it', async () => {
     page.submit();
     await settle();
-    expect(store.saveNodeEdit.mock.calls[0][3]).toMatchObject({
-      allowedItemEffects: [ITEM_EFFECTS[0]],
-    });
+    expect(
+      (store.saveNodeEdit.mock.calls[0][3] as { allowedItemEffects?: ItemEffect[] })
+        .allowedItemEffects,
+    ).toBeUndefined();
   });
 
   it('shows item effects only in Course for an existing linked challenge', () => {
@@ -489,6 +491,54 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-challenge-rules-card'),
     ).toBeNull();
+  });
+
+  it('prefills null as active without an override, an empty list as inactive, and a list as selected', () => {
+    expect(page.nodeEffects()).toEqual([ITEM_EFFECTS[0]]);
+    const nullNode = { ...node, id: 'node-null', allowedItemEffects: null };
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [nullNode] }]);
+    fixture.componentRef.setInput('nodeId', nullNode.id);
+    fixture.detectChanges();
+    expect(page.nodeEffects()).toEqual([...ITEM_EFFECTS]);
+    expect(page.nodeEffectsTouched()).toBe(false);
+    const emptyNode = { ...node, id: 'node-empty', allowedItemEffects: [] };
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [emptyNode] }]);
+    fixture.componentRef.setInput('nodeId', emptyNode.id);
+    fixture.detectChanges();
+    expect(page.nodeEffects()).toEqual([]);
+    expect(page.nodeEffectsTouched()).toBe(false);
+  });
+
+  it('sends an empty list when items are turned off for this node', async () => {
+    page.setSource('existing');
+    page.setNodeItemsAllowed('off');
+    page.submit();
+    await settle();
+    expect(
+      (store.saveNodeEdit.mock.calls[0][3] as { allowedItemEffects?: ItemEffect[] })
+        .allowedItemEffects,
+    ).toEqual([]);
+  });
+
+  it('sends only the selected effects when a subset is active for this node', async () => {
+    page.setSource('existing');
+    page.setNodeItemEffects([ITEM_EFFECTS[1]]);
+    page.submit();
+    await settle();
+    expect(
+      (store.saveNodeEdit.mock.calls[0][3] as { allowedItemEffects?: ItemEffect[] })
+        .allowedItemEffects,
+    ).toEqual([ITEM_EFFECTS[1]]);
+  });
+
+  it('does not change item effects when the node card is untouched', async () => {
+    page.setSource('existing');
+    page.submit();
+    await settle();
+    expect(
+      (store.saveNodeEdit.mock.calls[0][3] as { allowedItemEffects?: ItemEffect[] })
+        .allowedItemEffects,
+    ).toBeUndefined();
   });
 
   it('changes the node type and challenge together when linking an existing challenge', async () => {
@@ -1123,11 +1173,24 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(store.addActivityAfterPrevious.mock.calls[0][1]).toMatchObject({
       challengeId: 'existing-1',
       available: true,
+      allowedItemEffects: null,
     });
     expect(store.updateAvailability).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
     expect(navigateByUrl).toHaveBeenCalledWith(urls.parse(`${RETURN_URL}?select=node-1`));
     expect(success).toHaveBeenCalled();
+  });
+
+  it('sends the selected subset for a newly linked challenge', async () => {
+    page.setSource('existing');
+    page.existingId.set('existing-1');
+    page.setNodeItemEffects([ITEM_EFFECTS[0]]);
+    reachReview();
+    page.submit();
+    await settle();
+    expect(store.addActivityAfterPrevious.mock.calls[0][1].allowedItemEffects).toEqual([
+      ITEM_EFFECTS[0],
+    ]);
   });
 
   it('shows the engine refusal and creates no node when the challenge is refused', async () => {

@@ -186,7 +186,7 @@ export interface Activity {
   available?: boolean;
   // Effects of the items the challenge lets the student use. Absent means no override (the Motor
   // decides with the challenge's own settings); an empty list means none.
-  allowedItemEffects?: ItemEffect[];
+  allowedItemEffects?: ItemEffect[] | null;
   // The Motor archived its challenge (T-32.1, HU-01 CA8): the backend turned the node off and the
   // teacher has to pick another challenge and turn it on again (T-32.2). Absent means false.
   challengeUnavailable?: boolean;
@@ -380,7 +380,7 @@ export interface CourseOverview extends CourseSummary {
 /** Creation/edition of an activity from the teacher's editor (Phase 2). */
 export interface NewActivity {
   /** Item effects are persisted after creation through their dedicated endpoint. */
-  allowedItemEffects?: ItemEffect[];
+  allowedItemEffects?: ItemEffect[] | null;
   /** Assistants of the node; null gives the challenge's own back, [] allows none. */
   aiRoles?: AiRole[] | null;
   name: string;

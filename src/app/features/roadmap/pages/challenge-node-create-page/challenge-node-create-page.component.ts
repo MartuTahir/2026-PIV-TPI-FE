@@ -878,6 +878,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly nodeAi = signal('inherit');
   readonly nodeAiRoles = signal<AiRole[] | undefined>(undefined);
   readonly nodeEffects = signal<ItemEffect[]>([...ITEM_EFFECTS]);
+  readonly nodeEffectsTouched = signal(false);
   readonly aiRoleChoices = computed(() => {
     this.i18n.lang();
     return AI_ROLES.map(value => ({
@@ -1690,6 +1691,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.nodeAi.set(node.usesAi == null ? 'inherit' : node.usesAi ? 'on' : 'off');
         this.nodeAiRoles.set(node.aiRoles ? [...node.aiRoles] : undefined);
         this.nodeEffects.set([...(node.allowedItemEffects ?? ITEM_EFFECTS)]);
+        this.nodeEffectsTouched.set(false);
         this.publishVisible.set(node.available ?? true);
         this.livesMode.set(
           node.livesPolicy === 'RECOVERY'
@@ -1760,6 +1762,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.nodeAi.set(form.usesAi == null ? 'inherit' : form.usesAi ? 'on' : 'off');
         this.nodeAiRoles.set(form.aiRoles ?? undefined);
         this.nodeEffects.set([...(form.allowedItemEffects ?? ITEM_EFFECTS)]);
+        this.nodeEffectsTouched.set(false);
         this.nodeDifficulty.set(form.difficulty ?? '');
         this.publishVisible.set(form.available ?? true);
         this.livesMode.set(
@@ -2105,6 +2108,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.form.settings.update(settings => ({ ...settings, allowedItemEffects: aliases }));
   }
 
+  setNodeItemEffects(effects: ItemEffect[]): void {
+    this.nodeEffects.set(effects);
+    this.nodeEffectsTouched.set(true);
+  }
+
+  setNodeItemsAllowed(value: string): void {
+    if (value === 'off') this.setNodeItemEffects([]);
+    else if (this.nodeEffects().length === 0) this.setNodeItemEffects([...ITEM_EFFECTS]);
+    else this.nodeEffectsTouched.set(true);
+  }
+
   toggleAiRole(role: AiRole): void {
     this.nodeAiRoles.update(roles =>
       (roles ?? []).includes(role)
@@ -2345,7 +2359,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       timeLimitMinutes: this.nodeTimeLimit() === '' ? null : Number(this.nodeTimeLimit()),
       usesAi: this.nodeAi() === 'inherit' ? null : this.nodeAi() === 'on',
       aiRoles: this.nodeAiRoles(),
-      allowedItemEffects: this.nodeEffects(),
+      allowedItemEffects: this.nodeEffectsTouched() ? this.nodeEffects() : undefined,
       ruleIds: [...this.prerequisiteIds()],
       ruleMode: this.ruleDraft().op,
       rule: this.ruleTree(),
@@ -2758,6 +2772,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
             aiRoles: this.nodeAiRoles(),
             usesAi: this.nodeAi() === 'inherit' ? undefined : this.nodeAi() === 'on',
           }
+        : {}),
+      ...(this.source() === 'existing'
+        ? { allowedItemEffects: this.nodeEffectsTouched() ? this.nodeEffects() : null }
         : {}),
       challengeId: existing?.challengeId ?? challenge?.id,
       livesPolicy: this.livesPolicy(),

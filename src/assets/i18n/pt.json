@@ -37005,6 +37005,7 @@
     "items": {
       "on": "Ativos",
       "off": "Inativos",
+      "nodeHint": "Esta seleção se aplica somente a este nó; ela não altera as configurações do desafio.",
       "offHint": "Neste desafio os alunos não podem usar itens da loja.",
       "effectsRequired": "Escolha pelo menos um item ou desative o uso de itens."
     },

@@ -1043,14 +1043,14 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   override updateItemEffects(
     courseCohortId: string,
     nodeId: string,
-    effects: readonly ItemEffect[],
+    effects: readonly ItemEffect[] | null,
   ): Observable<Activity> {
     void courseCohortId;
     // The case converter turns this key into `allowed_item_effects` on the wire.
     return this.http
       .patch<ApiResponse<BackendNodeResponse>>(
         `${ROADMAP_API_PREFIX}/nodes/${nodeId}/allowed-item-effects`,
-        { allowedItemEffects: [...effects] },
+        { allowedItemEffects: effects === null ? null : [...effects] },
         quietRequest(),
       )
       .pipe(

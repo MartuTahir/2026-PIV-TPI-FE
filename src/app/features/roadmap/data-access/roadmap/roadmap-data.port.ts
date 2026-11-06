@@ -207,7 +207,7 @@ export abstract class RoadmapDataPort {
   abstract updateItemEffects(
     courseCohortId: string,
     nodeId: string,
-    effects: readonly ItemEffect[],
+    effects: readonly ItemEffect[] | null,
   ): Observable<Activity>;
 
   /**

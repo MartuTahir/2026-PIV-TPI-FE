@@ -37005,6 +37005,7 @@
     "items": {
       "on": "On",
       "off": "Off",
+      "nodeHint": "This selection applies only to this node; it does not change the challenge settings.",
       "offHint": "Students cannot use store items in this challenge.",
       "effectsRequired": "Choose at least one item, or turn item use off."
     },

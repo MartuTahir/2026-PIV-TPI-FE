@@ -431,14 +431,37 @@
                           </generic-button>
                         }
                       </div>
-                      @if (source() === 'existing') {
-                        <app-allowed-items-picker
-                          [templates]="itemTemplates()"
-                          [offers]="itemOffers()"
-                          [selected]="nodeEffects()"
-                          (selectedChange)="nodeEffects.set($event)"
-                        />
-                      }
+                    }
+                    @if (source() === 'existing') {
+                      <generic-section-card
+                        [title]="'entityEditor.allowedItems' | t"
+                        [description]="'challengeNodeCreate.items.nodeHint' | t"
+                        [headingLevel]="3"
+                        fill
+                        stack
+                      >
+                        <div class="cn-stack cn-fill">
+                          <div class="create-page cn-cards cn-source">
+                            <generic-segmented
+                              class="type-seg"
+                              [label]="'challengeCreate.rules.itemsLabel' | t"
+                              [options]="itemsOptions()"
+                              [value]="nodeEffects().length === 0 ? 'off' : 'on'"
+                              (valueChange)="setNodeItemsAllowed($event)"
+                            />
+                          </div>
+                          <app-allowed-items-picker
+                            [class.is-off]="nodeEffects().length === 0"
+                            [attr.inert]="nodeEffects().length === 0 ? '' : null"
+                            [fill]="true"
+                            [showEffect]="false"
+                            [templates]="itemTemplates()"
+                            [offers]="itemOffers()"
+                            [selected]="nodeEffects()"
+                            (selectedChange)="setNodeItemEffects($event)"
+                          />
+                        </div>
+                      </generic-section-card>
                     }
                     <generic-checkbox
                       [label]="'entityEditor.challengeMandatory' | t"

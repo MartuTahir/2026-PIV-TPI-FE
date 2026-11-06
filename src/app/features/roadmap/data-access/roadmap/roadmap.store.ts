@@ -1354,7 +1354,7 @@ export class RoadmapStore {
           }
           // An empty list is sent too: it means "no item", while leaving the field out means no
           // override, which the Motor reads as every item allowed.
-          if (dto.allowedItemEffects !== undefined) {
+          if (dto.allowedItemEffects !== undefined && dto.allowedItemEffects !== null) {
             rules.push(
               this.port.updateItemEffects(courseCohortId, created.id, dto.allowedItemEffects).pipe(
                 catchError((err: unknown) => {
@@ -1426,7 +1426,7 @@ export class RoadmapStore {
     changes: {
       available?: boolean;
       usesAi?: boolean | null;
-      allowedItemEffects?: ItemEffect[];
+      allowedItemEffects?: ItemEffect[] | null;
       ruleIds?: string[];
       ruleMode?: PrerequisiteMode;
       rule?: RuleGroup;
@@ -1449,8 +1449,11 @@ export class RoadmapStore {
       const effects = changes.allowedItemEffects;
       const previous = current.allowedItemEffects ?? ITEM_EFFECTS;
       if (
-        !effects ||
-        (effects.length === previous.length && effects.every(effect => previous.includes(effect)))
+        effects === undefined ||
+        (effects === null && current.allowedItemEffects == null) ||
+        (effects !== null &&
+          effects.length === previous.length &&
+          effects.every(effect => previous.includes(effect)))
       )
         saveAi();
       else this.updateItemEffects(id, effects, saveAi, onError);
@@ -2311,7 +2314,7 @@ export class RoadmapStore {
   /** Effects of the items the node allows; empty means none. */
   updateItemEffects(
     nodeId: string,
-    effects: readonly ItemEffect[],
+    effects: readonly ItemEffect[] | null,
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
   ): void {
