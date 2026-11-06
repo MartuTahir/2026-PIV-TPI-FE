@@ -32,7 +32,7 @@ const BALANCE = 'admin.aiConsumption.summary.balance';
         </generic-title>
         <app-help-hint [topic]="help.providersBalance" />
       </div>
-      <p class="hint">{{ balanceKey + '.hint' | t }}</p>
+
       @if (undeclaredMessage(); as message) {
         <p class="undeclared">{{ message }}</p>
       }
