@@ -3354,17 +3354,11 @@
     "xpFlatValue": "{{ value }} XP",
     "createdAt": "Criado",
     "closeDetails": "Fechar detalhes",
-    "details": "Mais informações",
     "detailsTab": "Detalhes",
     "sidePanelSection": "Seção do painel",
     "sidePanelAria": "Detalhes do desafio",
-    "viewDetails": "Ver detalhes",
-    "detailsNamed": "Ver informações de {{ title }}",
-    "openChallenge": "Abrir desafio",
-    "loadContentNamed": "Carregar conteúdo de {{ title }}",
     "shared": "No catálogo compartilhado",
     "share": "Compartilhar com outros professores",
-    "shareNamed": "Compartilhar {{ title }} com outros professores",
     "unshare": "Deixar de compartilhar",
     "unshareNamed": "Deixar de compartilhar {{ title }}",
     "sharing": {
@@ -3434,9 +3428,7 @@
       "unavailable": "Não foi possível publicar o desafio. Por favor, tente novamente em alguns instantes."
     },
     "edit": "Editar",
-    "editNamed": "Editar {{ title }}",
     "history": "Histórico",
-    "historyNamed": "Ver histórico de {{ title }}",
     "viewAttempts": "Ver tentativas",
     "tracking": {
       "title": "Acompanhamento de tentativas",
@@ -3487,10 +3479,8 @@
     "advanced": "Mais filtros",
     "allDifficulties": "Todas as dificuldades",
     "mandatoryOnly": "Somente obrigatórios",
-    "editFullPage": "Ampliar",
     "noun": "desafios",
     "rangeSummary": "Mostrando {{ from }}–{{ to }} de {{ total }} desafios",
-    "openFull": "Abrir completamente",
     "pagination": "Paginação",
     "previous": "Página anterior",
     "next": "Próxima página",
@@ -3499,7 +3489,6 @@
     "showing": "Mostrando",
     "of": "de",
     "minutesValue": "{{ count }} min",
-    "studentAttempts": "Ver tentativas por aluno",
     "saveError": "Não foi possível salvar as alterações do desafio. Revise os dados inseridos e tente novamente.",
     "restoreWarning": "Não foi possível atualizar o local do desafio no catálogo. Atualize a página para encontrá-lo.",
     "errors": {
@@ -4874,6 +4863,7 @@
       "title": "Solicitar lista de permissões",
       "lead": "Peça que seja habilitado um e-mail para que um professor possa se cadastrar.",
       "emailLabel": "E-mail para ativar",
+      "reasonCount": "{used} de {max} caracteres",
       "reasonLabel": "Motivo",
       "reasonPlaceholder": "ex. designação da equipe docente",
       "sending": "Enviando…",
@@ -4882,7 +4872,7 @@
       "sentTitle": "Solicitação enviada",
       "errorTitle": "Não foi possível enviar a solicitação",
       "errors": {
-        "validation": "Revise o e-mail digitado.",
+        "validation": "Revise os dados informados: o e-mail e o motivo (máximo de 500 caracteres).",
         "accessDenied": "Você não tem permissão para enviar esta solicitação.",
         "duplicate": "Já existe uma solicitação pendente para esse e-mail.",
         "alreadyRegistered": "Esse e-mail já está cadastrado.",
@@ -4890,7 +4880,8 @@
         "institutional": "O email tem que ser institucional.",
         "generic": "Não foi possível enviar a solicitação de autorização. Tente novamente; Se o problema persistir, entre em contato com um administrador.",
         "emailInvalid": "Insira um e-mail válido.",
-        "reasonRequired": "Conte-nos para que este e-mail é habilitado."
+        "reasonRequired": "Conte-nos para que este e-mail é habilitado.",
+        "reasonTooLong": "O motivo não pode ultrapassar 500 caracteres."
       }
     },
     "admin": {
@@ -17850,7 +17841,8 @@
         "dateFormat": "Escreva a data como dd/mm/aaaa, por exemplo 15/03/2027.",
         "maxStudents": "O limite de vagas deve ser um número inteiro maior que 0.",
         "deadlineBeforeOpen": "O fim da inscrição não pode ser anterior à abertura.",
-        "deadlineAfterEnd": "A inscrição precisa fechar antes de o curso terminar."
+        "deadlineAfterEnd": "A inscrição precisa fechar antes de o curso terminar.",
+        "deadlineInPast": "O fim da inscrição não pode ser uma data que já passou."
       },
       "courseNameHint": "Se você deixar vazio, {{ name }} será usado.",
       "longDescription": "Descrição longa (opcional)",
@@ -19255,6 +19247,10 @@
       "emptyTitle": "Ainda não há grupos",
       "emptyBody": "Crie o primeiro grupo para começar a organizar os alunos.",
       "createFirst": "Crie o primeiro grupo",
+      "draft": {
+        "title": "O curso está em rascunho",
+        "body": "Você vai poder criar grupos quando ativar o curso em Configurações."
+      },
       "listAria": "Grupos do curso",
       "active": "Grupo ativo",
       "selected": "Selecionado",
@@ -21888,7 +21884,7 @@
       },
       "feedback": {
         "createdTitle": "Disciplina criada",
-        "created": "“{{ name }}” já pode ser usada para criar cursos.",
+        "created": "{{ name }} já pode ser usada para criar cursos.",
         "updatedTitle": "Disciplina atualizada",
         "updated": "As alterações de “{{ name }}” foram salvas.",
         "deactivatedTitle": "Disciplina desativada",
@@ -24750,6 +24746,10 @@
     "loadErrorBody": "Os nós de cada seção não podem ser exibidos nem editados até que ele seja lido. Verifique sua conexão e toque em Tentar novamente.",
     "syncErrorTitle": "As unidades não foram atualizadas a partir de Disciplinas",
     "retry": "Tentar novamente",
+    "shortTitlesLabel": "Seções para renomear",
+    "shortTitleItem": "«{{ title }}» · posição {{ position }}",
+    "renameSection": "Renomear",
+    "renameSectionAria": "Renomear a seção «{{ title }}»",
     "retiredTitle": "Unidades desativadas em Disciplinas",
     "retiredBody": "Deixam de aparecer no percurso, junto com seus nós. Os alunos mantêm o progresso que tinham nelas, e se a unidade for reativada em Disciplinas, volta com seus nós.",
     "nodeOne": "1 nó",
@@ -25205,6 +25205,8 @@
     "syncDown": "Os conteúdos do curso não respondem neste momento, então as unidades ficaram como estavam. Tente de novo mais tarde.",
     "syncInconsistent": "As seções deste curso têm dados inconsistentes, então não foi possível atualizar as unidades. Tentar de novo não resolve: peça a quem administra o curso que revise as seções.",
     "syncRejected": "A sincronização das unidades não pôde ser processada. Tentar novamente não resolve: se o problema persistir, entre em contato com o suporte.",
+    "syncTitleTooShortOne": "A seção «{{ title }}» (posição {{ position }}) tem um título com menos de {{ min }} caracteres, então nenhuma unidade pôde ser atualizada. Renomeie-a com pelo menos {{ min }} caracteres e ela sincroniza sozinha.",
+    "syncTitleTooShortMany": "{{ count }} seções têm um título com menos de {{ min }} caracteres, então nenhuma unidade pôde ser atualizada. Renomeie-as com pelo menos {{ min }} caracteres e elas sincronizam sozinhas.",
     "syncFailed": "Não foi possível sincronizar as unidades com as seções do curso. Tente novamente em alguns minutos.",
     "progressFailed": "Não foi possível salvar seu progresso. Verifique sua conexão e tente novamente.",
     "progressLoadFailed": "Não conseguimos carregar seu progresso. Verifique sua conexão e toque em Tentar de novo.",

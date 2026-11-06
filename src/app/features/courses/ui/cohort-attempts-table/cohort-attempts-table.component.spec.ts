@@ -134,7 +134,8 @@ describe('CohortAttemptsTableComponent', () => {
     const continueLink = firstRow.querySelector<HTMLAnchorElement>('a');
     expect(text(continueLink)).toBe('Continuar');
     expect(continueLink?.getAttribute('href')).toBe(
-      '/challenges/practical/attempts/a1?courseId=course-1',
+      // A practical attempt keeps its challenge id in the link: the launch page reads it on reload.
+      '/challenges/practical/attempts/a1?desafioId=c1&courseId=course-1',
     );
 
     const reviewLink = secondRow.querySelector<HTMLAnchorElement>('a');
