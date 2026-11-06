@@ -225,7 +225,10 @@ export class AuthoringFlowPageComponent {
   readonly confirmUncertain = signal(false);
   readonly confirmationLocked = computed(() => this.confirming() || this.confirmUncertain());
   private pendingConfirmation: RubricBundleConfirmationInput | null = null;
-  /** The model of the last attempt: the server replays a repeated key, whatever the model sent. */
+  /**
+   * The model of the last attempt. A retry after a lost answer sends it again: the server refuses a
+   * repeated key with another model.
+   */
   private lastModelSent: string | null = null;
 
   /** The model the calibration runs with: the scope's default until the teacher picks another. */
@@ -799,11 +802,15 @@ export class AuthoringFlowPageComponent {
       bundle: bundleFromDraft(this.store.criteria(), draft),
     };
     this.pendingConfirmation = body;
-    const model = this.modelReady() ? this.modelId() : '';
-    // Another model is another request: the same key would give back the run of the first one.
-    if (this.lastModelSent !== null && this.lastModelSent !== model) {
-      this.store.confirmKey.set(crypto.randomUUID());
-    }
+    // After a lost answer the run may exist: repeat the same key with the same model (none if the
+    // first try had none), so the server replays it instead of refusing or starting a second one.
+    // A definite failure already rotated the key, so a new model needs nothing else here.
+    const model =
+      this.confirmUncertain() && this.lastModelSent !== null
+        ? this.lastModelSent
+        : this.modelReady()
+          ? this.modelId()
+          : '';
     this.lastModelSent = model;
     this.confirmRequest(
       courseId,

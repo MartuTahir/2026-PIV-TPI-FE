@@ -168,6 +168,16 @@ describe('NewCasesPageComponent', () => {
     expect(key(0)).not.toBe(key(1));
   });
 
+  it('retries a save without answer with its key and its model, even if the model changed', () => {
+    confirmCases.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
+    page.save();
+    const first = (confirmCases.mock.calls[0][2] as { deployment_id?: string }).deployment_id;
+    page.modelId.set(first === 'd1' ? 'd2' : 'd1');
+    page.save();
+    expect(confirmCases.mock.calls[1][2]).toMatchObject({ deployment_id: first });
+    expect(key(1)).toBe(key(0));
+  });
+
   it('explains a taken name and lets the teacher fix it', () => {
     confirmCases.mockReturnValueOnce(
       throwError(
@@ -213,8 +223,8 @@ describe('NewCasesPageComponent', () => {
       expect(body().deployment_id).toBe('d2');
     });
 
-    it('takes a new key when only the model changes', () => {
-      confirmCases.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    it('takes a new key when only the model changes after a definite refusal', () => {
+      confirmCases.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 422 })));
       page.save();
       page.modelId.set('d2');
       page.save();

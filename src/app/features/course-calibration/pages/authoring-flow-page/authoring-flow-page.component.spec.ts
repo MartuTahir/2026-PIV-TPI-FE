@@ -906,19 +906,26 @@ describe('AuthoringFlowPageComponent (model for the calibration)', () => {
     );
   });
 
-  it('uses a new key when another model is chosen after an attempt without answer', () => {
+  type ConfirmCall = [string, { deployment_id?: string }, string];
+
+  it('retries an attempt without answer with its key and its model, even if the model changed', () => {
     const { page } = mount(twoModels);
     api['confirm'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
     page.start();
     page.modelId.set('d2');
-    api['confirm'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
     page.start();
-    const [first, second] = api['confirm'].mock.calls as [
-      string,
-      { deployment_id?: string },
-      string,
-    ][];
-    expect(first[1].deployment_id).toBe('d1');
+    const [first, second] = api['confirm'].mock.calls as ConfirmCall[];
+    expect(second[1].deployment_id).toBe('d1');
+    expect(second[2]).toBe(first[2]);
+  });
+
+  it('uses the new model and a new key after a definite refusal', () => {
+    const { page } = mount(twoModels);
+    api['confirm'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 422 })));
+    page.start();
+    page.modelId.set('d2');
+    page.start();
+    const [first, second] = api['confirm'].mock.calls as ConfirmCall[];
     expect(second[1].deployment_id).toBe('d2');
     expect(second[2]).not.toBe(first[2]);
   });

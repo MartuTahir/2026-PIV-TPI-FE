@@ -173,7 +173,8 @@ export class NewCasesPageComponent {
    * a retry after a lost answer starts one run; other content takes a new one, because the server
    * refuses a key that comes back with something else.
    */
-  private lastSent: { content: string; key: string } | null = null;
+  private lastSent: { content: string; model: string; key: string; uncertain: boolean } | null =
+    null;
   private lastProposal: { content: string; key: string } | null = null;
 
   readonly launchLink = computed(() => [...this.scope.hubLink(), 'launch']);
@@ -357,14 +358,24 @@ export class NewCasesPageComponent {
       name: this.name().trim(),
       golden_cases: goldenCases,
     };
-    const model = this.modelReady() ? this.modelId() : '';
-    const content = JSON.stringify([rubric.id, body, model]);
-    if (this.lastSent?.content !== content) {
-      this.lastSent = { content, key: crypto.randomUUID() };
-    }
+    const content = JSON.stringify([rubric.id, body]);
+    const last = this.lastSent;
+    // After a lost answer the run may exist: the same content repeats the same key and model (none
+    // if the first try had none), because the server refuses a repeated key with another model.
+    const model =
+      last?.uncertain && last.content === content
+        ? last.model
+        : this.modelReady()
+          ? this.modelId()
+          : '';
+    const sent =
+      last?.content === content && last.model === model
+        ? last
+        : { content, model, key: crypto.randomUUID(), uncertain: false };
+    this.lastSent = sent;
     this.saving.set(true);
     this.error.set('');
-    const key = this.lastSent.key;
+    const key = sent.key;
     this.api
       .confirmCases(
         courseId,
@@ -382,6 +393,8 @@ export class NewCasesPageComponent {
         },
         error: (failure: unknown) => {
           const code = authoringErrorCode(failure);
+          const status = failureAnswer(failure)?.status;
+          sent.uncertain = status === undefined || status === 0 || status === 408 || status >= 500;
           if (code === 'LLM_IDEMPOTENCY_KEY_REUSED') this.lastSent = null;
           const modelKey = modelFailureKey(failure);
           if (modelKey) this.models.reload();
