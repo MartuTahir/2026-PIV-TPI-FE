@@ -117,7 +117,7 @@
         }
         <generic-button
           variant="primary"
-          [disabled]="!!missing() || !name().trim() || saving() || !modelReady()"
+          [disabled]="!!missing() || !name().trim() || saving() || modelBlocked()"
           (click)="save()"
         >
           {{

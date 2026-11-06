@@ -889,6 +889,23 @@ describe('AuthoringFlowPageComponent (model for the calibration)', () => {
     );
   });
 
+  it('uses a new key when another model is chosen after an attempt without answer', () => {
+    const { page } = mount(twoModels);
+    api['confirm'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
+    page.start();
+    page.modelId.set('d2');
+    api['confirm'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
+    page.start();
+    const [first, second] = api['confirm'].mock.calls as [
+      string,
+      { deployment_id?: string },
+      string,
+    ][];
+    expect(first[1].deployment_id).toBe('d1');
+    expect(second[1].deployment_id).toBe('d2');
+    expect(second[2]).not.toBe(first[2]);
+  });
+
   it.each([
     [
       'there is no model chosen',
@@ -931,6 +948,23 @@ describe('AuthoringFlowPageComponent (model for the calibration)', () => {
         reload: vi.fn(),
         apply: apply as unknown as CalibrationModelChoice['apply'],
       },
+    });
+
+    it('still starts, without a model, when the list of models could not be read', () => {
+      const scope = platformScope(vi.fn());
+      const { page } = mount(twoModels, {
+        ...scope,
+        models: {
+          ...scope.models,
+          options: signal([]),
+          defaultId: signal(''),
+          failed: signal(true),
+          apply: (id: string) => of(id ? { deployment_id: id } : {}),
+        },
+      });
+      page.start();
+      expect(api['confirm']).toHaveBeenCalledOnce();
+      expect(api['confirm'].mock.calls[0][1]).not.toHaveProperty('deployment_id');
     });
 
     it('selects the model first and then confirms', () => {

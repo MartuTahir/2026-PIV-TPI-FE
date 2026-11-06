@@ -43,7 +43,7 @@ export function platformCalibrationModels(): CalibrationModelChoice {
       candidates.reload();
       target.reload();
     },
-    apply: modelId => of({ deployment_id: modelId }),
+    apply: modelId => of(modelId ? { deployment_id: modelId } : {}),
   };
 }
 

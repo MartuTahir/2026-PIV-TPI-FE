@@ -140,6 +140,11 @@ export class NewCasesPageComponent {
   );
   /** There are models, but none is chosen: the reason the start is disabled. */
   readonly modelPending = computed(() => !this.modelReady() && this.models.options().length > 0);
+  /**
+   * No model can be sent. A read that failed does not block: without `deployment_id` the server uses
+   * its default model, so the teacher is not stopped by a transient failure of an optional list.
+   */
+  readonly modelBlocked = computed(() => !this.modelReady() && !this.models.failed());
 
   // ---- With AI: ask for the cases first, then review them in the editor -------------------
 
@@ -336,7 +341,7 @@ export class NewCasesPageComponent {
     const courseId = this.courseId();
     const rubric = this.rubric();
     if (!courseId || !rubric || this.missing() || !this.name().trim() || this.saving()) return;
-    if (!this.modelReady()) return;
+    if (this.modelBlocked()) return;
     // The scores go under the rubric's own keys, the ones the cases are prepared for.
     const keys = (rubric.dimensions ?? []).map(item => item.key);
     const goldenCases: RubricBundle['golden_cases'] = this.cases().map(item => ({
@@ -352,7 +357,8 @@ export class NewCasesPageComponent {
       name: this.name().trim(),
       golden_cases: goldenCases,
     };
-    const content = JSON.stringify([rubric.id, body, this.modelId()]);
+    const model = this.modelReady() ? this.modelId() : '';
+    const content = JSON.stringify([rubric.id, body, model]);
     if (this.lastSent?.content !== content) {
       this.lastSent = { content, key: crypto.randomUUID() };
     }
@@ -361,7 +367,7 @@ export class NewCasesPageComponent {
     const key = this.lastSent.key;
     let selecting = true;
     this.models
-      .apply(this.modelId())
+      .apply(model)
       .pipe(
         switchMap(chosen => {
           selecting = false;

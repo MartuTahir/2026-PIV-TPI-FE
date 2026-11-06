@@ -222,6 +222,8 @@ export class AuthoringFlowPageComponent {
   readonly confirmUncertain = signal(false);
   readonly confirmationLocked = computed(() => this.confirming() || this.confirmUncertain());
   private pendingConfirmation: RubricBundleConfirmationInput | null = null;
+  /** The model of the last attempt: the server replays a repeated key, whatever the model sent. */
+  private lastModelSent: string | null = null;
 
   /** The model the calibration runs with: the scope's default until the teacher picks another. */
   readonly models = this.scope.models;
@@ -231,6 +233,11 @@ export class AuthoringFlowPageComponent {
   );
   /** There are models, but none is chosen: the reason the start is disabled. */
   readonly modelPending = computed(() => !this.modelReady() && this.models.options().length > 0);
+  /**
+   * No model can be sent. A read that failed does not block: without `deployment_id` the server uses
+   * its default model, so the teacher is not stopped by a transient failure of an optional list.
+   */
+  readonly modelBlocked = computed(() => !this.modelReady() && !this.models.failed());
 
   /** Ticks every second while the prompt dialog is open (elapsed time and countdown). */
   readonly now = signal(Date.now());
@@ -772,7 +779,7 @@ export class AuthoringFlowPageComponent {
     const courseId = this.courseId();
     const draft = this.store.draft();
     if (!courseId || !draft || !this.store.draftReady() || this.store.problems().length) return;
-    if (!this.modelReady()) return;
+    if (this.modelBlocked()) return;
     if (this.confirming() || this.store.unchangedFromBase()) return;
     this.confirming.set(true);
     this.confirmError.set('');
@@ -789,9 +796,15 @@ export class AuthoringFlowPageComponent {
       bundle: bundleFromDraft(this.store.criteria(), draft),
     };
     this.pendingConfirmation = body;
+    const model = this.modelReady() ? this.modelId() : '';
+    // Another model is another request: the same key would give back the run of the first one.
+    if (this.lastModelSent !== null && this.lastModelSent !== model) {
+      this.store.confirmKey.set(crypto.randomUUID());
+    }
+    this.lastModelSent = model;
     let selecting = true;
     this.models
-      .apply(this.modelId())
+      .apply(model)
       .pipe(
         switchMap(chosen => {
           selecting = false;
