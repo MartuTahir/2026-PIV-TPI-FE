@@ -134,7 +134,6 @@ import {
 import { TurnOffConfirmComponent } from '../../ui/turn-off-confirm/turn-off-confirm.component';
 import { prerequisiteOptionsOf } from '../../domain/prerequisite-options';
 import { nodeRuleCandidates } from '../../domain/unlock-rules';
-import { ITEM_EFFECTS } from '../../data-access/roadmap/roadmap.models';
 import {
   CatalogManageService,
   mapOffer,
@@ -1286,53 +1285,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           `[data-node="${CSS.escape(current.id)}"], [data-tree-id="${CSS.escape(current.id)}"]`,
         );
       }, fail);
-    const saveAi = (): void => {
-      // The flag is a tri-state: `null` gives the decision back to the challenge, and an absent
-      // result means the drawer did not touch it (the course forbids the AI).
-      const nextUsesAi = result.usesAi === undefined ? (current.usesAi ?? null) : result.usesAi;
-      if (nextUsesAi === (current.usesAi ?? null)) finish();
-      else this.store.updateAiUsage(current.id, nextUsesAi, finish, fail);
-    };
-    const saveEffects = (): void => {
-      const effects = result.allowedItemEffects;
-      const previous = current.allowedItemEffects ?? ITEM_EFFECTS;
-      if (
-        !effects ||
-        (effects.length === previous.length && effects.every(effect => previous.includes(effect)))
-      )
-        saveAi();
-      else this.store.updateItemEffects(current.id, effects, saveAi, fail);
-    };
-    const saveRules = (): void => {
-      // A recovery node keeps no rules: the store removes them after the edit, so the rule the
-      // drawer still holds must not be written back.
-      if (dto.livesPolicy === 'RECOVERY' || result.ruleIds === undefined) {
-        saveEffects();
-        return;
-      }
-      this.store.saveRules(
-        current.id,
-        {
-          mode: result.ruleMode ?? 'AND',
-          prerequisiteIds: [...result.ruleIds],
-          ...(result.rule ? { rule: result.rule } : {}),
-        },
-        saveEffects,
-        failInline,
-        { inlineError: true },
-      );
-    };
-    const saveAvailability = (): void => {
-      if (!availabilityChanged) saveRules();
-      else if (result.available === false)
-        this.store.turnOff(current.id, saveRules, failTurnOff, {
-          silent: true,
-          inlineError: true,
-        });
-      else this.store.updateAvailability(current.id, true, saveRules, fail);
-    };
-    this.store.editActivity(owner.unitId, current.id, dto, saveAvailability, failInline, {
+    this.store.saveNodeEdit(owner.unitId, current, dto, result, finish, fail, {
       inlineError: true,
+      onInlineError: failInline,
+      onTurnOffError: failTurnOff,
     });
   }
 

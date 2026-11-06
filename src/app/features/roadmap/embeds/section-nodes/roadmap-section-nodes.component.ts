@@ -60,7 +60,6 @@ import { CourseParametersStore } from '../../data-access/course-parameters/cours
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
 import { type NodeDraft, NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import {
-  ITEM_EFFECTS,
   type Activity,
   type AiRole,
   type Difficulty,
@@ -2234,59 +2233,7 @@ export class RoadmapSectionNodesComponent {
       }
       this.nodeSaving.set(true);
       const dto = editedNodeFromEditor(r, current);
-      // The rule (edited in the same dialog) travels on its own endpoint; the AI flag last.
-      const saveAi = (): void => {
-        // `null` is a value of its own here: the node gives the decision back to the challenge.
-        const usesAi = r.usesAi === undefined ? (current.usesAi ?? null) : r.usesAi;
-        if (usesAi === (current.usesAi ?? null)) {
-          close();
-          return;
-        }
-        this.store.updateAiUsage(nodeId, usesAi, close, failed);
-      };
-      const saveRules = (): void => {
-        // A recovery node keeps no rules: the store removes its prerequisites (and every reference
-        // to it) after the edit, so the rule the dialog still holds must not be written back.
-        if (dto.livesPolicy === 'RECOVERY' || r.ruleIds === undefined) {
-          saveEffects();
-          return;
-        }
-        // The same write the rules editor and the map use: the tree when the rule has groups, the
-        // flat rule otherwise, so a group built in this dialog reaches the backend as a group.
-        this.store.saveRules(
-          nodeId,
-          {
-            mode: r.ruleMode ?? 'AND',
-            prerequisiteIds: [...r.ruleIds],
-            ...(r.rule ? { rule: r.rule } : {}),
-          },
-          saveEffects,
-          failed,
-        );
-      };
-      const saveEffects = (): void => {
-        const effects = r.allowedItemEffects;
-        // No override allows every item, so only a different list is saved, an empty one included.
-        const currentEffects = current.allowedItemEffects ?? ITEM_EFFECTS;
-        if (
-          effects === undefined ||
-          (effects.length === currentEffects.length &&
-            effects.every(effect => currentEffects.includes(effect)))
-        ) {
-          saveAi();
-          return;
-        }
-        this.store.updateItemEffects(nodeId, effects, saveAi, failed);
-      };
-      const saveAvailability = (): void => {
-        if (availabilityChanged && r.available !== undefined) {
-          if (r.available === false) this.store.turnOff(nodeId, saveRules, failed);
-          else this.store.updateAvailability(nodeId, true, saveRules, failed);
-        } else {
-          saveRules();
-        }
-      };
-      this.store.editActivity(e.sectionId, nodeId, dto, saveAvailability, failed);
+      this.store.saveNodeEdit(e.sectionId, current, dto, r, close, failed);
     }
   }
 
