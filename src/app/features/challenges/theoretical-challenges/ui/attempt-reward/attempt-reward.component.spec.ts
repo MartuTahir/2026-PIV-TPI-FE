@@ -160,6 +160,31 @@ describe('AttemptRewardComponent', () => {
       expect(el.querySelector('.note')).toBeNull();
     });
 
+    it('says the result is final for an attempt from before lives tracking, and shows its coins', () => {
+      const el = show({
+        kind: 'timeout',
+        reason: 'unverified',
+        coins: 40,
+        facts: details().facts,
+        verdict: 'failed',
+        lifeOutcome: 'unknown',
+        livesNow: 2,
+        maxLives: 3,
+        xp: 10,
+      });
+
+      // Final, not waiting: the status names the attempt's age, never "it will arrive".
+      expect(text(el)).toContain(i18n.t('attemptResult.reward.unverified'));
+      expect(text(el)).not.toContain(i18n.t('attemptResult.reward.timeout'));
+      // The coins the ledgers confirmed still show as an amount, with the XP.
+      expect(el.querySelector('.amount-coins')?.textContent?.trim()).toBe('+40');
+      expect(el.querySelector('.coins .hint')).toBeNull();
+      expect(el.querySelector('.amount-xp')?.textContent?.trim()).toBe('+10');
+      expect(el.querySelector('.lives-hint')?.textContent?.trim()).toBe(
+        i18n.t('attemptResult.reward.lives.unknown'),
+      );
+    });
+
     it('says no XP was earned when Motor gave none, and the life it knows', () => {
       const el = show({
         kind: 'timeout',
