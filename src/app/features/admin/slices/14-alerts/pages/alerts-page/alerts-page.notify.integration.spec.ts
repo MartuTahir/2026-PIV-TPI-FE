@@ -718,17 +718,18 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
       await settle();
     });
 
-    it('indicatorFilter_picked_refetchesFromThePageOneWithTheExactParamAndKeepsTheTable', async () => {
+    it('indicatorFilter_picked_refetchesFromThePageOneWithTheExactParamAndDropsTheRowsOfTheOldFilter', async () => {
       // GIVEN the alerts as a table
       await openAlertsTable();
       const table = root().querySelector('generic-table');
+      const filterBar = root().querySelector('.alerts-filter-bar');
       expect(table).not.toBeNull();
 
       // WHEN the admin picks an indicator
       listOfAlerts().setIndicatorFilter('FAILURE_RATE');
       pump();
 
-      // THEN the request carries `indicator` (not the search candidates) and the table stays
+      // THEN the request carries `indicator` (not the search candidates)
       const picked = httpTesting.expectOne(
         req =>
           isAlertsPage(req) &&
@@ -736,10 +737,14 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
           queryParam(req, 'indicators') === null &&
           queryParam(req, 'page') === '0',
       );
-      expect(root().querySelector('generic-table')).toBe(table);
-      expect(root().querySelector('generic-skeleton')).toBeNull();
+      // AND until it answers, the rows of the old filter (with their notify and delete actions)
+      // are gone, while the toolbar that holds the filter stays
+      expect(root().querySelector('generic-table')).toBeNull();
+      expect(root().querySelector('generic-skeleton')).not.toBeNull();
+      expect(root().querySelector('.alerts-filter-bar')).toBe(filterBar);
       picked.flush(pagePayload(WIRE_ALERTS));
       await settle();
+      expect(root().querySelector('generic-table')).not.toBeNull();
 
       // AND choosing "Todos" asks again without it
       listOfAlerts().setIndicatorFilter('ALL');
@@ -747,6 +752,35 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
       httpTesting
         .expectOne(req => isAlertsPage(req) && queryParam(req, 'indicator') === null)
         .flush(pagePayload(WIRE_ALERTS));
+      await settle();
+    });
+
+    it('filterChange_statusOrSearchWhileLoading_dropsTheRowsOfTheOldFilter', async () => {
+      // GIVEN the alerts as cards
+      await openAlertsTab();
+      expect(cards().length).toBeGreaterThan(0);
+
+      // WHEN the admin picks another status
+      listOfAlerts().setStatusFilter('RESOLVED');
+      pump();
+
+      // THEN the old rows are not left under the new filter while it loads
+      const resolved = httpTesting.expectOne(
+        req => isAlertsPage(req) && queryParam(req, 'status') === 'RESOLVED',
+      );
+      expect(cards().length).toBe(0);
+      resolved.flush(pagePayload(WIRE_ALERTS));
+      await settle();
+      expect(cards().length).toBeGreaterThan(0);
+
+      // AND the same goes for the search text
+      listOfAlerts().searchName.set('algo');
+      pump();
+      const searched = httpTesting.expectOne(
+        req => isAlertsPage(req) && queryParam(req, 'q') === 'algo',
+      );
+      expect(cards().length).toBe(0);
+      searched.flush(pagePayload(WIRE_ALERTS));
       await settle();
     });
 

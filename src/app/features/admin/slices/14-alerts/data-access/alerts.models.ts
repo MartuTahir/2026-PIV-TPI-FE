@@ -213,6 +213,12 @@ export const ALERT_SORT_FIELDS: Readonly<Record<string, string>> = {
  * (`nullsLast` / `nullsFirst`, `AlertSortResolver`). The kit also re-sorts the page on screen by
  * comparing the cell values as text, so a never-notified row holds this far-future instant: it ends
  * up last in ascending and first in descending, the same as the server's order.
+ *
+ * It is a sort value, not a display one: the table sorts a column by the cell under its key, so it
+ * lives in `notification` (the column's key) while `notificationText` is what the cell shows. That
+ * comparison is textual, so it matches the server only while the wire emits instants in one format
+ * (UTC, `Z`, same precision); another offset or sub-second precision would order the page and the
+ * history differently.
  */
 export const NOT_NOTIFIED_SORT_VALUE = '9999-12-31T23:59:59Z';
 

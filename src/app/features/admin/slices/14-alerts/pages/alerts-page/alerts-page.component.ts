@@ -217,14 +217,25 @@ export class AlertsPageComponent {
   );
 
   /**
-   * The last page read of each history, kept for the tab on screen. A new query (a header sort, a
-   * page, a filter) resets the resource's value while it loads; showing nothing then would rebuild
-   * the table, and with it the sorted header and the focus. The tab leaving drops it.
+   * What the alerts on screen belong to: the tab, the page size and the filters, never the order
+   * or the window. A string, so a header sort or a page leaves it equal and only a filter changes it.
    */
-  private readonly lastAlertsPage = linkedSignal<boolean, AlertPage<Alert> | undefined>({
-    source: () => this.activeTab() === 'alerts',
-    computation: () => undefined,
+  private readonly alertsScope = computed<string | undefined>(() => {
+    if (this.activeTab() !== 'alerts') return undefined;
+    const { size, status, courseId, platform, q, indicator } = this.alertQuery();
+    return JSON.stringify([size, status, courseId, Boolean(platform), q ?? '', indicator]);
   });
+
+  /**
+   * The last page read of each history, kept for the tab on screen. A new query (a header sort, a
+   * page) resets the resource's value while it loads; showing nothing then would rebuild the
+   * table, and with it the sorted header and the focus. The tab leaving drops it, and so does a
+   * filter (or the page size): the rows of another filter, with their notify and delete actions,
+   * never sit under the new one.
+   */
+  private readonly lastAlertsRead = signal<
+    { readonly scope: string; readonly page: AlertPage<Alert> } | undefined
+  >(undefined);
   private readonly lastManualPage = linkedSignal<boolean, AlertPage<ManualAlert> | undefined>({
     source: () => this.activeTab() === 'manual',
     computation: () => undefined,
@@ -236,7 +247,9 @@ export class AlertsPageComponent {
    */
   private readonly alertsPage = computed<AlertPage<Alert> | undefined>(() => {
     if (this.alertsResource.hasValue()) return this.alertsResource.value();
-    return this.alertsResource.isLoading() ? this.lastAlertsPage() : undefined;
+    if (!this.alertsResource.isLoading()) return undefined;
+    const last = this.lastAlertsRead();
+    return last?.scope === this.alertsScope() ? last?.page : undefined;
   });
   private readonly manualPageRead = computed<AlertPage<ManualAlert> | undefined>(() => {
     if (this.manualAlertsResource.hasValue()) return this.manualAlertsResource.value();
@@ -360,7 +373,12 @@ export class AlertsPageComponent {
     effect(() => this.userLookup.request(this.manualAlerts().map(alert => alert.createdBy)));
     // Remember the page of every successful read, for the loads that follow.
     effect(() => {
-      if (this.alertsResource.hasValue()) this.lastAlertsPage.set(this.alertsResource.value());
+      const scope = this.alertsScope();
+      if (scope === undefined) {
+        this.lastAlertsRead.set(undefined);
+      } else if (this.alertsResource.hasValue()) {
+        this.lastAlertsRead.set({ scope, page: this.alertsResource.value() });
+      }
     });
     effect(() => {
       if (this.manualAlertsResource.hasValue()) {
