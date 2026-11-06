@@ -27,7 +27,7 @@ import {
   AiCorrectorRubricService,
   type CorrectorRubricStatus,
 } from '../../data-access/ai-corrector/ai-corrector-rubric.service';
-import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
+import type { ItemEffect, MaterialChoices } from '../../data-access/roadmap/roadmap.models';
 import { dateTimeFieldValue } from './editor-mappers';
 import {
   EntityEditorDialogComponent,
@@ -4194,5 +4194,110 @@ describe('EntityEditorDialogComponent — GitHub repository node editing', () =>
 
     expect(updateSelection).toHaveBeenCalledTimes(1);
     expect(results).toHaveLength(0);
+  });
+});
+
+describe('EntityEditorDialogComponent — item effects the challenge allows (issue #1954)', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  function defaults(overrides: Partial<MotorChallengeDefaults> = {}): MotorChallengeDefaults {
+    return {
+      retries: null,
+      timeLimitMinutes: null,
+      allowedItemEffects: null,
+      usesAi: null,
+      difficulty: null,
+      ...overrides,
+    };
+  }
+
+  async function open(
+    challengeDefaults: MotorChallengeDefaults | null,
+    initialItemEffects?: readonly ItemEffect[],
+  ): Promise<void> {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+    });
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', false);
+    fixture.componentRef.setInput('initialTitle', 'Nodo 1');
+    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
+    fixture.componentRef.setInput('initialChallengeId', '11111111-1111-1111-1111-111111111111');
+    fixture.componentRef.setInput('challengeDefaults', challengeDefaults);
+    if (initialItemEffects !== undefined) {
+      fixture.componentRef.setInput('initialItemEffects', initialItemEffects);
+    }
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function saved(): EditorResult {
+    let result: EditorResult | undefined;
+    component.saveResult.subscribe(r => (result = r));
+    component.save();
+    if (!result) throw new Error('The dialog did not emit a result');
+    return result;
+  }
+
+  it('offers every effect while there is no challenge to read', async () => {
+    await open(null);
+
+    expect(component.availableItemEffects()).toBeNull();
+  });
+
+  it('offers every effect when the challenge does not restrict them', async () => {
+    await open(defaults({ itemsAllowed: true }));
+
+    expect(component.availableItemEffects()).toBeNull();
+  });
+
+  it('offers only the effects the challenge allows', async () => {
+    await open(defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE'] }));
+
+    expect(component.availableItemEffects()).toEqual(['ABSORB_FAILURE']);
+  });
+
+  it('offers no effect when the challenge takes no item', async () => {
+    await open(defaults({ itemsAllowed: false }));
+
+    expect(component.availableItemEffects()).toEqual([]);
+  });
+
+  it('follows the challenge when its defaults arrive after the editor opened', async () => {
+    await open(null);
+
+    fixture.componentRef.setInput(
+      'challengeDefaults',
+      defaults({ itemsAllowed: true, allowedItemEffects: ['XP_MULTIPLIER'] }),
+    );
+    fixture.detectChanges();
+
+    expect(component.availableItemEffects()).toEqual(['XP_MULTIPLIER']);
+  });
+
+  it('keeps an untouched node without an item override, whatever the challenge allows', async () => {
+    await open(defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE'] }));
+
+    expect(saved().allowedItemEffects).toBeUndefined();
+  });
+
+  it('keeps a saved effect the challenge no longer allows when the editor opens', async () => {
+    await open(defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE'] }), [
+      'ABSORB_FAILURE',
+      'COIN_MULTIPLIER',
+    ]);
+
+    expect(component.itemEffects()).toEqual(['ABSORB_FAILURE', 'COIN_MULTIPLIER']);
+    expect(saved().allowedItemEffects).toEqual(['ABSORB_FAILURE', 'COIN_MULTIPLIER']);
+  });
+
+  it('still saves an empty list as "no item" for the node', async () => {
+    await open(defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE'] }), []);
+
+    expect(saved().allowedItemEffects).toEqual([]);
   });
 });

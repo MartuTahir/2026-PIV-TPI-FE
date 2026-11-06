@@ -183,3 +183,19 @@
     grid-template-columns: 1.25rem 2.5rem minmax(0, 1fr) max-content;
   }
 }
+
+/* An effect the challenge does not allow: listed so a saved one stays visible, but off. */
+.item-option.unavailable {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.item-option.unavailable .item-badge {
+  gap: var(--space-1);
+}
+
+.availability-note {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}

@@ -21,6 +21,7 @@ export interface ChallengeDefaultsSource {
   settings?: {
     timeLimitMinutes?: number | null;
     allowedItemEffects?: readonly string[] | null;
+    itemsAllowed?: boolean | null;
     llmAllowed?: boolean | null;
   } | null;
 }
@@ -44,6 +45,7 @@ export function challengeDefaultsOf(
     timeLimitMinutes:
       typeof settings?.timeLimitMinutes === 'number' ? settings.timeLimitMinutes : null,
     allowedItemEffects: toItemEffects(settings?.allowedItemEffects),
+    itemsAllowed: typeof settings?.itemsAllowed === 'boolean' ? settings.itemsAllowed : null,
     usesAi: typeof settings?.llmAllowed === 'boolean' ? settings.llmAllowed : null,
     difficulty: typeof source.difficulty === 'string' ? source.difficulty : null,
   };
@@ -59,4 +61,19 @@ function toItemEffects(tokens: readonly string[] | null | undefined): ItemEffect
   }
   // Nothing recognizable is not a restriction either: the node keeps the Motor's own setting.
   return effects.size > 0 ? [...effects] : null;
+}
+
+/**
+ * Effects a node of this challenge can allow: the node only narrows what the challenge version
+ * allows, never adds to it (Gate contract v1.15, Motor `NodeItemPolicyRules`).
+ *
+ * @returns `null` when every effect is available (no challenge, or one that does not restrict
+ *   them), `[]` when the challenge takes no item, or the effects it allows
+ */
+export function availableItemEffects(
+  defaults: MotorChallengeDefaults | null | undefined,
+): readonly ItemEffect[] | null {
+  if (!defaults) return null;
+  if (defaults.itemsAllowed === false) return [];
+  return defaults.allowedItemEffects ?? null;
 }

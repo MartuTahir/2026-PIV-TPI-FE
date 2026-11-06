@@ -24591,6 +24591,9 @@
     "allowedItemsHint": "Marcá los ítems del mercado que el alumno puede usar en este desafío.",
     "allowedItemsSelectAll": "Seleccionar todos",
     "itemList": {
+      "unavailable": "No disponible",
+      "noneAvailable": "El desafío de este nodo no permite ítems, así que el nodo tampoco puede habilitar ninguno.",
+      "someUnavailable": "Algunos ítems no están disponibles porque el desafío no los permite. El nodo solo puede restringir lo que permite el desafío.",
       "search": "Buscar por nombre",
       "searchPlaceholder": "Nombre del ítem…",
       "type": "Tipo de ítem",

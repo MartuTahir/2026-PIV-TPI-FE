@@ -55,6 +55,11 @@ export interface MotorChallengeDefaults {
   readonly retries: number | null;
   readonly timeLimitMinutes: number | null;
   readonly allowedItemEffects: readonly ItemEffect[] | null;
+  /**
+   * Whether the challenge version lets any item in; `false` means none, so a node cannot allow
+   * one either. Absent or `null` when the Motor did not say.
+   */
+  readonly itemsAllowed?: boolean | null;
   readonly usesAi: boolean | null;
   /**
    * Difficulty of the challenge version, which a node inherits while it sets no override of its

@@ -106,6 +106,7 @@ import {
   type ChallengePoolType,
   type MotorChallengeDefaults,
 } from '../../data-access/challenge-pool/challenge-pool.models';
+import { availableItemEffects } from '../../data-access/challenge-pool/challenge-defaults';
 import type { DifficultyOption } from '../../data-access/course-parameters/course-parameters.models';
 import {
   ICON_KEYS,
@@ -3042,6 +3043,12 @@ export class EntityEditorDialogComponent implements OnInit {
    * it inherits the challenge.
    */
   readonly itemEffectsInherited = computed(() => this.itemEffects().length === ITEM_EFFECTS.length);
+
+  /**
+   * Effects the linked challenge lets a node allow (issue #1954): the node only narrows them, so
+   * the picker offers these and marks the rest as not available. `null` offers every effect.
+   */
+  readonly availableItemEffects = computed(() => availableItemEffects(this.challengeDefaults()));
 
   /** Which groups set a value of their own, for the counter of the configuration panel. */
   readonly ownGroups = computed<readonly OverrideGroup[]>(() => {

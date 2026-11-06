@@ -24580,6 +24580,9 @@
     "allowedItemsHint": "Marque os itens do mercado que o aluno pode usar neste desafio.",
     "allowedItemsSelectAll": "Selecionar todos",
     "itemList": {
+      "unavailable": "Indisponível",
+      "noneAvailable": "O desafio deste nó não permite itens, então o nó também não pode habilitar nenhum.",
+      "someUnavailable": "Alguns itens não estão disponíveis porque o desafio não os permite. O nó só pode restringir o que o desafio permite.",
       "search": "Buscar por nome",
       "searchPlaceholder": "Nome do item…",
       "type": "Tipo de item",

@@ -24591,6 +24591,9 @@
     "allowedItemsHint": "Pick the market items the student may use in this challenge.",
     "allowedItemsSelectAll": "Select all",
     "itemList": {
+      "unavailable": "Not available",
+      "noneAvailable": "The challenge of this node allows no items, so the node cannot allow any either.",
+      "someUnavailable": "Some items are not available because the challenge does not allow them. The node can only narrow what the challenge allows.",
       "search": "Search by name",
       "searchPlaceholder": "Item name…",
       "type": "Item type",

@@ -14,12 +14,23 @@
   />
 </div>
 
+@if (noneAvailable()) {
+  <p class="availability-note" data-testid="items-none-available">
+    {{ 'entityEditor.itemList.noneAvailable' | t }}
+  </p>
+} @else if (someUnavailable()) {
+  <p class="availability-note" data-testid="items-some-unavailable">
+    {{ 'entityEditor.itemList.someUnavailable' | t }}
+  </p>
+}
+
 @if (filteredRows().length === 0) {
   <p class="list-empty">{{ 'entityEditor.itemList.emptyFilter' | t }}</p>
 } @else {
   <div class="select-all">
     <generic-checkbox
       [label]="'entityEditor.allowedItemsSelectAll' | t"
+      [disabled]="noneAvailable()"
       [checked]="allSelected()"
       (checkedChange)="setAll($event)"
     />
@@ -50,8 +61,10 @@
           variant="quiet"
           class="item-option"
           [class.selected]="isSelected(row)"
+          [class.unavailable]="!isAvailable(row)"
           role="option"
           [attr.aria-selected]="isSelected(row)"
+          [attr.aria-disabled]="isAvailable(row) ? null : 'true'"
           [attr.tabindex]="tabIndexOf(row)"
           (focus)="onOptionFocus(row)"
           (keydown)="onListKeydown($event)"
@@ -76,6 +89,11 @@
             <generic-badge tone="neutral" appearance="soft" size="sm">
               {{ 'entityEditor.itemList.types.' + row.type | t }}
             </generic-badge>
+            @if (!isAvailable(row)) {
+              <generic-badge tone="gold" appearance="soft" size="sm">
+                {{ 'entityEditor.itemList.unavailable' | t }}
+              </generic-badge>
+            }
           </span>
           @if (showEffect()) {
             <span class="item-effect">{{ row.effectLabel }}</span>
