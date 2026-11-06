@@ -1174,6 +1174,94 @@ describe('TeacherPanelPageComponent', () => {
     expect(lookups.length).toBe(20);
   });
 
+  describe('sorting from the column headers', () => {
+    /** 25 students on a table of ten per page; the last one has by far the most attempts. */
+    const ids = Array.from({ length: 25 }, (_, index) => `green-${String(index).padStart(2, '0')}`);
+    const manyStudents = (): TeacherPanel =>
+      panel({
+        students: ids.map(studentId =>
+          student({
+            studentId,
+            riskLevel: 'GREEN',
+            attempts: studentId === 'green-24' ? 99 : 1,
+            passed: studentId === 'green-24' ? 99 : 0,
+            failed: studentId === 'green-24' ? 0 : 1,
+          }),
+        ),
+        riskDistribution: { GREEN: 25 },
+      });
+
+    const clickHeader = (title: string): void => {
+      const header = Array.from(
+        element().querySelectorAll<HTMLButtonElement>('generic-table thead th button.sort'),
+      ).find(button => (button.textContent ?? '').includes(title));
+      header?.click();
+      fixture.detectChanges();
+    };
+
+    it('should make every data column sortable', async () => {
+      // GIVEN / WHEN
+      openCourse();
+      await answer(manyStudents());
+
+      // THEN
+      expect(fixture.componentInstance.columns().every(column => column.sortable)).toBe(true);
+      expect(element().querySelectorAll('generic-table thead th button.sort').length).toBe(
+        fixture.componentInstance.columns().length,
+      );
+    });
+
+    it('should sort the whole list, not only the page on screen, and go back to the first page', async () => {
+      // GIVEN: the user is on the third page, where the student with most attempts is not
+      openCourse();
+      await answer(manyStudents());
+      nextPage();
+      nextPage();
+      await settle();
+      expect(pageStatus()).toBe('3 / 3');
+
+      // WHEN: it sorts by attempts, twice to go from the fewest to the most
+      clickHeader('Intentos');
+      clickHeader('Intentos');
+      await settle();
+
+      // THEN: it is on the first page and the student who passed all 99 attempts leads it
+      const challenges = columnIndex('challenges');
+      const firstRow = element().querySelector(
+        `generic-table tbody tr td:nth-child(${challenges})`,
+      );
+      expect(pageStatus()).toBe('1 / 3');
+      expect(firstRow?.textContent).toContain('100%');
+    });
+
+    it('should look up every student when sorting by the name', async () => {
+      // GIVEN: only the first page has been looked up
+      openCourse();
+      await answer(manyStudents());
+      expect(lookups.length).toBe(10);
+
+      // WHEN
+      clickHeader('Alumno');
+      await settle();
+
+      // THEN: the name of all of them is needed to place each one
+      expect(lookedUpUrls()).toEqual(profileUrls(...ids));
+    });
+
+    it('should not look up more students when sorting by a column that does not need names', async () => {
+      // GIVEN
+      openCourse();
+      await answer(manyStudents());
+
+      // WHEN
+      clickHeader('Estado académico');
+      await settle();
+
+      // THEN
+      expect(lookups.length).toBe(10);
+    });
+  });
+
   describe('accounts of the page on screen', () => {
     const DIRECTORY_WARNING = 'No se pudo leer el directorio de usuarios';
     /** 25 students on a table of ten per page: `green-00` to `green-24`, in that order. */
@@ -3027,6 +3115,7 @@ describe('TeacherPanelPageComponent', () => {
       hasAccount: true,
       legajo: 'L-1234',
       riskWords: 'Riesgo bajo',
+      riskRank: 2,
       riskTone: 'success',
       progressTone: 'success',
       factorList: [],
@@ -3863,7 +3952,7 @@ describe('TeacherPanelPageComponent', () => {
         .componentInstance as GenericProgress;
       expect(progress.label()).toBe('2 of 3 attempts passed');
       expect(fixture.componentInstance.status()).toBe('Panel loaded. Showing 1 of 1 students.');
-      expect(fixture.componentInstance.tableRows()[0]['challenges']).toBe(
+      expect(fixture.componentInstance.tableRows()[0]['challengesText']).toBe(
         '2/3 · 2 passed · 1 failed',
       );
     });

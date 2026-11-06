@@ -24,6 +24,7 @@ describe('TeacherPanelStudentComparatorComponent', () => {
     hasAccount: true,
     legajo: `L-${id}`,
     riskWords: 'Riesgo bajo',
+    riskRank: 2,
     riskTone: 'success',
     progressTone: 'success',
     factorList: [],

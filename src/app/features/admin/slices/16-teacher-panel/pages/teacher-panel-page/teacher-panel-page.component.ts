@@ -669,6 +669,31 @@ export class TeacherPanelPageComponent {
     untracked(() => this.table()?.go(1));
   });
 
+  /** Column the table is sorted by, or null while it keeps the urgency order. */
+  private readonly sortedColumn = signal<string | null>(null);
+
+  /**
+   * Sorting by a header orders the whole list, so the sorted page restarts at the first one instead
+   * of keeping a page number that now holds other students.
+   */
+  onSortChange(sort: { key: string; direction: 'asc' | 'desc' }): void {
+    this.sortedColumn.set(sort.key);
+    this.table()?.go(1);
+  }
+
+  /**
+   * The name and the legajo come from users-service, which is asked only for the page on screen. A
+   * list sorted by either one needs them for every student, or the students without a name yet
+   * would be placed as if they had none. Same lookup as the search; ones already asked for are
+   * skipped.
+   */
+  private readonly lookUpEveryStudentWhenSortingByIdentity = effect(() => {
+    const column = this.sortedColumn();
+    if (column === 'student' || column === 'legajo') {
+      this.userLookup.request(this.students().map(student => student.studentId));
+    }
+  });
+
   /**
    * Asks users-service only for the students on the page of the table on screen (ten at most), one
    * id each, instead of the whole users directory; the open detail is always one of them. The

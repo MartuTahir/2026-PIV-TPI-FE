@@ -250,6 +250,8 @@ export interface StudentRowView {
   avatarUrl?: string;
   /** Risk in words only, e.g. "Riesgo alto"; the semaphore emoji is never part of it. */
   riskWords: string;
+  /** Position of the risk by severity (0 is the most severe), which the status column sorts by. */
+  riskRank: number;
   riskTone: ArcadeTone;
   progressTone: ProgressTone;
   /** Risk factors one by one, for the detail. */
@@ -456,6 +458,7 @@ export function toStudentRows(
       legajo: identity?.legajo ?? NO_LEGAJO_LABEL,
       ...(identity?.avatarUrl ? { avatarUrl: identity.avatarUrl } : {}),
       riskWords: riskWords(student.riskLevel, i18n),
+      riskRank: riskRankOf(student.riskLevel),
       riskTone: student.riskLevel ? (RISK_TONES[student.riskLevel] ?? 'neutral') : 'neutral',
       progressTone: student.riskLevel
         ? (PROGRESS_TONES[student.riskLevel] ?? 'primary')
@@ -557,13 +560,17 @@ export function pageWindow(page: number, pageSize: number, total: number): PageW
   return { page: current, from, to, pageCount };
 }
 
-/** Columns of the student table. Every cell is plain text, which is all the kit table prints. */
+/**
+ * Columns of the student table. Every data column sorts from its header; the kit table sorts the
+ * value of the row under the column key, so `toTableRows` keeps there what the column sorts by and
+ * the words in `<key>Text`.
+ */
 export const STUDENT_TABLE_COLUMNS: GenericTableColumn[] = [
-  { key: 'legajo', header: 'Legajo' },
-  { key: 'student', header: 'Alumno' },
-  { key: 'challenges', header: 'Intentos' },
-  { key: 'status', header: 'Estado académico' },
-  { key: 'gamification', header: 'Gamificación' },
+  { key: 'legajo', header: 'Legajo', sortable: true },
+  { key: 'student', header: 'Alumno', sortable: true },
+  { key: 'challenges', header: 'Intentos', sortable: true },
+  { key: 'status', header: 'Estado académico', sortable: true },
+  { key: 'gamification', header: 'Gamificación', sortable: true },
 ];
 
 /**
@@ -581,11 +588,15 @@ export function buildStudentTableColumns(
   const localized = i18n?.has('admin.teacherPanel.columns.challenges') === true;
   const header = (column: GenericTableColumn): GenericTableColumn =>
     localized
-      ? { key: column.key, header: i18n.t(`admin.teacherPanel.columns.${column.key}`) }
+      ? {
+          key: column.key,
+          header: i18n.t(`admin.teacherPanel.columns.${column.key}`),
+          sortable: column.sortable,
+        }
       : column;
   const course: GenericTableColumn = localized
-    ? { key: 'course', header: i18n.t('admin.teacherPanel.columns.course') }
-    : { key: 'course', header: 'Curso' };
+    ? { key: 'course', header: i18n.t('admin.teacherPanel.columns.course'), sortable: true }
+    : { key: 'course', header: 'Curso', sortable: true };
   const base = STUDENT_TABLE_COLUMNS.map(header);
   return [
     ...(withLegajo ? [base[0]] : []),
@@ -671,11 +682,42 @@ export function toTableRows(
       legajo: row.legajo,
       student: row.email ? `${row.name} · ${row.email}` : row.name,
       ...(courseName ? { course: courseName(row.courseId) } : {}),
-      challenges: `${row.passed}/${row.attempts} · ${row.passedText} · ${row.failedText}`,
-      status: row.riskWords,
-      gamification: gamificationSegments.length > 0 ? gamificationSegments.join(' · ') : '—',
+      // Each sortable cell holds what its column sorts by, and `<key>Text` the words it shows.
+      challenges: row.attempts,
+      challengesText: `${row.passed}/${row.attempts} · ${row.passedText} · ${row.failedText}`,
+      status: row.riskRank,
+      statusText: row.riskWords,
+      gamification: gamificationRank(row),
+      gamificationText: gamificationSegments.length > 0 ? gamificationSegments.join(' · ') : '—',
     };
   });
+}
+
+/** Gamification value of a student without a level: below every real level. */
+const NO_GAMIFICATION_RANK = -1;
+
+/**
+ * What the gamification column sorts by: the level, plus how far the student is through it (the
+ * XP over the XP of the level, never reaching the next level). A student without a level ranks
+ * below all the others.
+ */
+export function gamificationRank(
+  row: Pick<StudentRowView, 'level' | 'currentXp' | 'levelXp'>,
+): number {
+  if (row.level === null) {
+    return NO_GAMIFICATION_RANK;
+  }
+  if (row.currentXp === null || row.levelXp === null || row.levelXp <= 0) {
+    return row.level;
+  }
+  const progress: number = Math.min(Math.max(row.currentXp / row.levelXp, 0), 0.999);
+  return row.level + progress;
+}
+
+/** Position of a risk level by severity (most severe first); a level not computed goes last. */
+export function riskRankOf(level: RiskLevel | null): number {
+  const rank: number = level ? RISK_LEVELS_BY_SEVERITY.indexOf(level) : -1;
+  return rank < 0 ? RISK_LEVELS_BY_SEVERITY.length : rank;
 }
 
 /** Student ids of the given table rows; a row without a text id is left out. */

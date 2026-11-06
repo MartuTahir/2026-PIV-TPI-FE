@@ -216,6 +216,7 @@
           [searchable]="false"
           [caption]="'admin.teacherPanel.tableCaption' | t"
           (actionClick)="onTableAction($event)"
+          (sortChange)="onSortChange($event)"
         >
           <ng-template genericTableCell="challenges" let-row>
             @if (studentRow(row); as student) {
@@ -233,7 +234,7 @@
                 />
               </div>
             } @else {
-              {{ row['challenges'] }}
+              {{ row['challengesText'] }}
             }
           </ng-template>
 
@@ -243,7 +244,7 @@
                 {{ student.riskWords }}
               </generic-badge>
             } @else {
-              {{ row['status'] }}
+              {{ row['statusText'] }}
             }
           </ng-template>
 
@@ -272,7 +273,7 @@
                 }
               </div>
             } @else {
-              {{ row['gamification'] }}
+              {{ row['gamificationText'] }}
             }
           </ng-template>
         </generic-table>

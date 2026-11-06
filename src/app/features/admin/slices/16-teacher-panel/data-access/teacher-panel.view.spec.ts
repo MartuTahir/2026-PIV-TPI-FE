@@ -28,6 +28,7 @@ import {
   buildHeartLives,
   countedText,
   describePanelFailure,
+  gamificationRank,
   isAccessDenied,
   LivesHeartsView,
   livesHeartsView,
@@ -36,6 +37,7 @@ import {
   pageWindow,
   platformRowKey,
   riskFilterItems,
+  riskRankOf,
   riskWords,
   rowStudentIds,
   sameIds,
@@ -897,7 +899,12 @@ describe('the text that reaches cells and menus', () => {
     const menu = riskFilterItems([student()]).map(item => item.label);
 
     // WHEN
-    const texts = [String(tableRow['status']), row.evolution.from ?? '', row.evolution.to, ...menu];
+    const texts = [
+      String(tableRow['statusText']),
+      row.evolution.from ?? '',
+      row.evolution.to,
+      ...menu,
+    ];
 
     // THEN
     for (const text of texts) {
@@ -915,7 +922,17 @@ describe('toTableRows', () => {
     const [row] = toTableRows(rowOf());
 
     // THEN
-    expect(Object.keys(row)).toEqual(['id', ...STUDENT_TABLE_COLUMNS.map(column => column.key)]);
+    expect(Object.keys(row)).toEqual([
+      'id',
+      'legajo',
+      'student',
+      'challenges',
+      'challengesText',
+      'status',
+      'statusText',
+      'gamification',
+      'gamificationText',
+    ]);
     expect(row['id']).toBe('stu-1');
   });
 
@@ -950,7 +967,8 @@ describe('toTableRows', () => {
     const [row] = toTableRows(rowOf({ attempts: 10, passed: 4, failed: 6 }));
 
     // THEN
-    expect(row['challenges']).toBe('4/10 · 4 aprobados · 6 fallidos');
+    expect(row['challengesText']).toBe('4/10 · 4 aprobados · 6 fallidos');
+    expect(row['challenges']).toBe(10);
   });
 
   it('toTableRows_student_leavesEvolutionAndLastActivityToTheDetail', () => {
@@ -976,7 +994,7 @@ describe('toTableRows', () => {
     );
 
     // THEN
-    expect(row['gamification']).toBe('Nivel 1 · 400/500 XP · 3/5 vidas · 100 monedas');
+    expect(row['gamificationText']).toBe('Nivel 1 · 400/500 XP · 3/5 vidas · 100 monedas');
   });
 
   it('toTableRows_student_whenGamificationNull_showsEmDash', () => {
@@ -993,7 +1011,8 @@ describe('toTableRows', () => {
     );
 
     // THEN
-    expect(row['gamification']).toBe('—');
+    expect(row['gamificationText']).toBe('—');
+    expect(row['gamification']).toBe(-1);
   });
 
   it('toTableRows_student_whenGamificationPartiallyProvided_omitsNullSegments', () => {
@@ -1021,8 +1040,8 @@ describe('toTableRows', () => {
     );
 
     // THEN: never prints literal "null"
-    expect(levelOnly['gamification']).toBe('Nivel 2');
-    expect(partialLivesAndCoins['gamification']).toBe('40 monedas');
+    expect(levelOnly['gamificationText']).toBe('Nivel 2');
+    expect(partialLivesAndCoins['gamificationText']).toBe('40 monedas');
   });
 
   it('toStudentRows_andBuildStudentTableColumns_withEnglishI18n_localizesTextsAndHeaders', () => {
@@ -1054,7 +1073,7 @@ describe('toTableRows', () => {
     expect(row.passedText).toBe('1 passed');
     expect(row.failedText).toBe('2 failed');
     expect(row.livesExhaustedText).toBe('2 times');
-    expect(tableRow['challenges']).toBe('1/3 · 1 passed · 2 failed');
+    expect(tableRow['challengesText']).toBe('1/3 · 1 passed · 2 failed');
     expect(columns.map(col => col.header)).toEqual([
       'File ID',
       'Student',
@@ -1119,7 +1138,7 @@ describe('toTableRows', () => {
     const [row] = toTableRows(rowOf());
 
     // THEN
-    expect(row['status']).toBe('Riesgo alto');
+    expect(row['statusText']).toBe('Riesgo alto');
   });
 
   it('toTableRows_noRows_returnsNoRows', () => {
@@ -1146,9 +1165,169 @@ describe('toTableRows', () => {
     expect(actions[1].label).toBe('Enviar recordatorio');
   });
 
-  it('studentTableColumns_everyColumn_isPlainTextAndNotSortable', () => {
-    // GIVEN / WHEN / THEN: the order is the urgency, sorting by text would break it
-    expect(STUDENT_TABLE_COLUMNS.some(column => column.sortable)).toBe(false);
+  it('studentTableColumns_everyDataColumn_isSortable', () => {
+    // GIVEN / WHEN
+    const localized = buildStudentTableColumns(
+      new FakeI18nPort({ 'admin.teacherPanel.columns.challenges': 'Attempts' }),
+      true,
+    );
+    const plain = buildStudentTableColumns(undefined, true);
+
+    // THEN
+    expect(STUDENT_TABLE_COLUMNS.every(column => column.sortable === true)).toBe(true);
+    expect(plain.map(column => column.key)).toContain('course');
+    expect(plain.every(column => column.sortable === true)).toBe(true);
+    expect(localized.every(column => column.sortable === true)).toBe(true);
+  });
+
+  describe('what each column sorts by', () => {
+    /** Sorts the table rows the way the kit table does: numbers as numbers, the rest as text. */
+    const sortedIds = (
+      rows: GenericTableRow[],
+      key: string,
+      direction: 'asc' | 'desc',
+    ): string[] => {
+      const sign = direction === 'asc' ? 1 : -1;
+      return [...rows]
+        .sort((a, b) => {
+          const av = a[key];
+          const bv = b[key];
+          if (typeof av === 'number' && typeof bv === 'number') {
+            return (av - bv) * sign;
+          }
+          return String(av ?? '').localeCompare(String(bv ?? ''), 'es') * sign;
+        })
+        .map(row => String(row['id']));
+    };
+
+    const rowsOf = (...students: Partial<StudentActivitySummary>[]): GenericTableRow[] =>
+      toTableRows(
+        toStudentRows(
+          students.map(overrides => student(overrides)),
+          identities(),
+        ),
+      );
+
+    it('status_byRisk_sortsFromTheMostSevereAndPutsNotComputedLast', () => {
+      // GIVEN
+      const rows = rowsOf(
+        { studentId: 'green', riskLevel: 'GREEN' },
+        { studentId: 'none', riskLevel: null },
+        { studentId: 'red', riskLevel: 'RED' },
+        { studentId: 'yellow', riskLevel: 'YELLOW' },
+      );
+
+      // WHEN / THEN
+      expect(sortedIds(rows, 'status', 'asc')).toEqual(['red', 'yellow', 'green', 'none']);
+      expect(sortedIds(rows, 'status', 'desc')).toEqual(['none', 'green', 'yellow', 'red']);
+    });
+
+    it('status_sameRisk_keepsTheUrgencyOrderTheRowsCameIn', () => {
+      // GIVEN
+      const rows = rowsOf(
+        { studentId: 'first', riskLevel: 'RED' },
+        { studentId: 'second', riskLevel: 'RED' },
+      );
+
+      // WHEN / THEN: ties are stable, in both directions
+      expect(sortedIds(rows, 'status', 'asc')).toEqual(['first', 'second']);
+    });
+
+    it('challenges_byAttempts_sortsAsNumbersNotAsText', () => {
+      // GIVEN: as text "9" would come after "10"
+      const rows = rowsOf(
+        { studentId: 'ten', attempts: 10 },
+        { studentId: 'nine', attempts: 9 },
+        { studentId: 'zero', attempts: 0 },
+      );
+
+      // WHEN / THEN
+      expect(sortedIds(rows, 'challenges', 'asc')).toEqual(['zero', 'nine', 'ten']);
+      expect(sortedIds(rows, 'challenges', 'desc')).toEqual(['ten', 'nine', 'zero']);
+    });
+
+    it('gamification_byLevelAndThenByProgressInTheLevel_sortsWithoutLevelFirst', () => {
+      // GIVEN
+      const rows = rowsOf(
+        { studentId: 'l2', level: 2, currentXp: 10, levelXp: 100 },
+        { studentId: 'l1-late', level: 1, currentXp: 90, levelXp: 100 },
+        { studentId: 'l1-early', level: 1, currentXp: 10, levelXp: 100 },
+        { studentId: 'none', level: null },
+      );
+
+      // WHEN / THEN
+      expect(sortedIds(rows, 'gamification', 'asc')).toEqual(['none', 'l1-early', 'l1-late', 'l2']);
+      expect(sortedIds(rows, 'gamification', 'desc')).toEqual([
+        'l2',
+        'l1-late',
+        'l1-early',
+        'none',
+      ]);
+    });
+
+    it('gamificationRank_edgeValues_neverReachTheNextLevelAndNeverFail', () => {
+      // GIVEN / WHEN / THEN
+      expect(gamificationRank({ level: null, currentXp: 5, levelXp: 10 })).toBe(-1);
+      expect(gamificationRank({ level: 3, currentXp: null, levelXp: null })).toBe(3);
+      expect(gamificationRank({ level: 3, currentXp: 5, levelXp: 0 })).toBe(3);
+      expect(gamificationRank({ level: 3, currentXp: 50, levelXp: 10 })).toBeLessThan(4);
+      expect(gamificationRank({ level: 3, currentXp: -5, levelXp: 10 })).toBe(3);
+    });
+
+    it('riskRankOf_levels_followTheSeverityOrder', () => {
+      // GIVEN / WHEN / THEN
+      expect(riskRankOf('RED')).toBe(0);
+      expect(riskRankOf('YELLOW')).toBe(1);
+      expect(riskRankOf('GREEN')).toBe(2);
+      expect(riskRankOf(null)).toBe(3);
+      expect(riskRankOf('UNKNOWN' as RiskLevel)).toBe(3);
+    });
+
+    it('student_byNameAndEmail_sortsAlphabeticallyAndAMissingLegajoComesFirst', () => {
+      // GIVEN
+      const rows = toTableRows(
+        toStudentRows(
+          [student({ studentId: 'stu-1' }), student({ studentId: 'stu-2' })],
+          identities([
+            ['stu-1', identity({ name: 'Zoe Díaz', legajo: '200000' })],
+            ['stu-2', identity({ name: 'Ana Pérez', legajo: null })],
+          ]),
+        ),
+      );
+
+      // WHEN / THEN
+      expect(sortedIds(rows, 'student', 'asc')).toEqual(['stu-2', 'stu-1']);
+      expect(sortedIds(rows, 'legajo', 'asc')).toEqual(['stu-2', 'stu-1']);
+      expect(sortedIds(rows, 'legajo', 'desc')).toEqual(['stu-1', 'stu-2']);
+    });
+
+    it('toTableRows_withCourseNames_theCourseCellHoldsTheNameItSortsBy', () => {
+      // GIVEN
+      const rows = toTableRows(
+        toStudentRows(
+          [
+            student({ studentId: 'a', courseId: 'C-2' }),
+            student({ studentId: 'b', courseId: 'C-1' }),
+          ],
+          identities(),
+        ),
+        courseId => `Curso ${courseId}`,
+      );
+
+      // WHEN / THEN
+      expect(rows.map(row => row['course'])).toEqual(['Curso C-2', 'Curso C-1']);
+    });
+
+    it('toTableRows_default_keepsTheOrderOfTheRowsGiven', () => {
+      // GIVEN: already in urgency order by the page
+      const rows = rowsOf(
+        { studentId: 'z', riskLevel: 'RED' },
+        { studentId: 'a', riskLevel: 'GREEN' },
+      );
+
+      // WHEN / THEN: with no header clicked the kit table shows them as they come
+      expect(rows.map(row => String(row['id']))).toEqual(['z', 'a']);
+    });
   });
 
   it('toTableRows_unknownAccount_showsTheNoticeAndADashForTheLegajo_neverTheId', () => {
@@ -1183,7 +1362,8 @@ describe('toTableRows', () => {
     const [row] = toTableRows(rows);
 
     // THEN: the bar maximum of one is for the bar only, the text keeps the real attempts
-    expect(row['challenges']).toBe('0/0 · 0 aprobados · 0 fallidos');
+    expect(row['challengesText']).toBe('0/0 · 0 aprobados · 0 fallidos');
+    expect(row['challenges']).toBe(0);
   });
 });
 
