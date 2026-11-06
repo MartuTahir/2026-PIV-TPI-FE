@@ -96,6 +96,51 @@ describe('AgentChatState', () => {
     expect(chat.draft()).toBe('Hola');
   });
 
+  it('keeps the backend detail of a blocked question and drops it on the next send', () => {
+    const chat = state();
+    chat.setDraft('Hola');
+    chat.begin();
+    chat.fail('blocked', 'Tu pregunta excede el límite');
+
+    expect(chat.failureDetail()).toBe('Tu pregunta excede el límite');
+
+    chat.begin();
+    expect(chat.failureDetail()).toBeNull();
+  });
+
+  it('ignores the detail of failures other than blocked', () => {
+    const chat = state();
+    chat.setDraft('Hola');
+    chat.begin();
+    chat.fail('failed', 'Algo');
+
+    expect(chat.failureDetail()).toBeNull();
+  });
+
+  it('dismisses a blocked or failed message when the text is edited, not when it is unchanged', () => {
+    const chat = state();
+    chat.setDraft('Hola');
+    chat.begin();
+    chat.fail('blocked', 'Detalle');
+
+    chat.setDraft('Hola');
+    expect(chat.failure()).toBe('blocked');
+
+    chat.setDraft('Hola!');
+    expect(chat.failure()).toBeNull();
+    expect(chat.failureDetail()).toBeNull();
+  });
+
+  it('keeps failures that do not depend on the text while it is edited', () => {
+    const chat = state();
+    chat.setDraft('Hola');
+    chat.begin();
+    chat.fail('balanceExhausted');
+
+    chat.setDraft('Hola!');
+    expect(chat.failure()).toBe('balanceExhausted');
+  });
+
   it('leaves no questions after a quota failure', () => {
     const chat = state();
     chat.setDraft('Hola');

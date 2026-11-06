@@ -40,6 +40,8 @@ export class AgentChatState {
   readonly draft = signal('');
   readonly sending = signal(false);
   readonly failure = signal<AgentChatFailure | null>(null);
+  /** The backend's own explanation of a `blocked` failure (e.g. the question was too long). */
+  readonly failureDetail = signal<string | null>(null);
   readonly pending = signal<AgentChatPending | null>(null);
   readonly open = signal(false);
 
@@ -62,6 +64,7 @@ export class AgentChatState {
     this.draft.set('');
     this.sending.set(false);
     this.failure.set(null);
+    this.failureDetail.set(null);
     this.pending.set(null);
     this.open.set(false);
   }
@@ -72,9 +75,19 @@ export class AgentChatState {
     this.remaining.set(chat.remainingQuestions);
   }
 
-  /** Editing the text of a pending question makes it a new question, with a new key. */
+  /**
+   * Editing the text of a pending question makes it a new question, with a new key. It also
+   * dismisses a failure about that text (blocked, failed): editing is the answer to it. Quota,
+   * credits and availability failures do not depend on the text, so they stay.
+   */
   setDraft(text: string): void {
+    const changed = text !== this.draft();
     this.draft.set(text);
+    const failure = this.failure();
+    if (changed && (failure === 'blocked' || failure === 'failed')) {
+      this.failure.set(null);
+      this.failureDetail.set(null);
+    }
     const pending = this.pending();
     if (pending && pending.text !== text.trim()) this.pending.set(null);
   }
@@ -87,6 +100,7 @@ export class AgentChatState {
     const pending = previous?.text === text ? previous : { text, key: this.newKey() };
     this.pending.set(pending);
     this.failure.set(null);
+    this.failureDetail.set(null);
     this.sending.set(true);
     return pending;
   }
@@ -108,9 +122,10 @@ export class AgentChatState {
   }
 
   /** A retryable failure keeps the key; a definitive one drops it. The draft stays to edit it. */
-  fail(failure: AgentChatFailure): void {
+  fail(failure: AgentChatFailure, detail: string | null = null): void {
     this.sending.set(false);
     this.failure.set(failure);
+    this.failureDetail.set(failure === 'blocked' ? detail : null);
     if (!RETRYABLE.includes(failure)) this.pending.set(null);
     if (failure === 'quotaExceeded') this.remaining.set(0);
   }
