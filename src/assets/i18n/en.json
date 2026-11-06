@@ -6507,6 +6507,8 @@
       "toggleAria": "{{ action }} {{ name }}",
       "buyAria": "Buy {{ name }}",
       "buyAriaLack": "Buy {{ name }}, {{ verb }} {{ n }} {{ unit }}",
+      "insufficientBalance": "Not enough coins",
+      "blockedAria": "{{ name }}: {{ reason }}",
       "editAria": "Edit {{ name }}",
       "lackOne": "You need",
       "lackMany": "You need",
@@ -7129,6 +7131,28 @@
       "coins": "{{ n }} coins"
     },
     "dashboard": {
+      "featured": "Market highlights",
+      "carouselRole": "carousel",
+      "pageTitle": "Your effort opens new possibilities.",
+      "pageSubtitle": "Trade your coins, join a goal, or find your next reward.",
+      "pickFeatured": "Choose a highlight",
+      "featuredEyebrow": "For your next adventure",
+      "featuredKinds": {
+        "item": "Shop item",
+        "goal": "Course goal",
+        "auction": "Active auction",
+        "chest": "Available chest"
+      },
+      "recommendations": "Picked for your adventure",
+      "previous": "Previous highlight",
+      "next": "Next highlight",
+      "noFeaturedTitle": "No highlights yet",
+      "noFeaturedDescription": "Feature a shop item to show it here.",
+      "viewStore": "View the full shop",
+      "goalMiniEyebrow": "Together we get there",
+      "chestMiniEyebrow": "A little surprise",
+      "chestMiniTitle": "What’s in your next chest?",
+      "chestMiniDescription": "See the prizes and their odds before you choose.",
       "teasers": {
         "auction": "Closing auction",
         "community": "Goal almost reached",
@@ -7149,18 +7173,6 @@
       "loadFailed": "We could not load this section."
     },
     "studentAuctions": {
-      "minHintShort": "Minimum: {{ n }} coins",
-      "minHintShortOne": "Minimum: 1 coin",
-      "bidActiveShort": "Total: {{ total }} coins",
-      "bidActiveShortOne": "Total: 1 coin",
-      "listColumns": {
-        "item": "Item",
-        "status": "Your status"
-      },
-      "minHintOne": "Minimum bid: 1 coin",
-      "bidActiveOne": "Total to bid: 1 coin",
-      "raiseActiveOne": "1 additional coin will be deducted",
-      "newBidLabel": "Your new bid",
       "decreaseBid": "Decrease bid",
       "increaseBid": "Increase bid",
       "title": "Course auctions",
@@ -7206,25 +7218,19 @@
       "loadBidsPartialTitle": "Could not load some of your bids",
       "loadBidsPartialDescription": "Some auctions might not display your current bid state.",
       "retry": "Retry",
-      "headline": {
-        "VISIBLE": "Current bid",
-        "FINAL": "Current bid",
-        "BLIND": "Bids"
-      },
       "hiddenShort": "Hidden",
       "closesLabel": "Ends in",
-      "closed": "Closed",
-      "minutesLeft": "Under {{ count }} min",
-      "hoursLeft": "{{ count }} h",
-      "daysLeft": "{{ count }} d",
-      "myBid": "Your bid",
-      "my": {
-        "NONE_SHORT": "Not taking part",
-        "NONE": "You haven't taken part yet",
-        "LEADING": "You're winning",
-        "OUTBID": "You've been outbid",
-        "SENT": "Bid submitted"
+      "ended": "Auction ended",
+      "statusLabel": "Status",
+      "elapsedAria": "{{ pct }} % of the auction time has elapsed",
+      "stages": {
+        "green": "In progress",
+        "yellow": "Advanced",
+        "red": "Closing soon",
+        "bordo": "Final stretch",
+        "closed": "Ended"
       },
+      "myBid": "Your bid",
       "lockedFinal": "Only students who bid before the final phase may raise",
       "finalRule": "Final blind phase: bids are hidden until closing",
       "explain": {
@@ -7232,25 +7238,8 @@
         "BLIND": "Nobody sees who is leading or what others bid. Highest bid wins at closing."
       },
       "amountLabel": "Total bid amount",
-      "bid": "Place bid",
-      "raise": "Raise bid",
       "withdraw": "Withdraw bid",
       "notEnough": "Insufficient balance (available: {{ n }})",
-      "raiseActive": "{{ extra }} additional coins will be deducted",
-      "bidActive": "Total to bid: {{ total }} coins",
-      "details": {
-        "open": "View auction details",
-        "lotDescriptionTitle": "Item description",
-        "auctionInfoTitle": "Auction information",
-        "bestBidLabel": "Best bid",
-        "baseAmountLabel": "Starting price",
-        "minIncrementLabel": "Minimum increment",
-        "closesLabel": "Closes in",
-        "rulesTitle": "Bidding rules",
-        "mySituationTitle": "Your participation",
-        "myBidAmount": "{{ n }} coins"
-      },
-      "minHint": "Minimum bid: {{ n }} coins",
       "errorMin": "Minimum bid allowed is {{ n }}",
       "errorMax": "Maximum bid allowed with your balance is {{ n }}",
       "bidPendingTitle": "Bid submitted",
@@ -7264,7 +7253,91 @@
       "withdrawSuccessTitle": "Bid withdrawn",
       "withdrawSuccessDetail": "Your bid was withdrawn and the hold will be released.",
       "withdrawErrorTitle": "Withdrawal error",
-      "withdrawErrorDetail": "Could not withdraw bid. Try again."
+      "withdrawErrorDetail": "Could not withdraw bid. Try again.",
+      "leadOffer": "Leading offer",
+      "leader": "Winning",
+      "leaderYou": "You",
+      "hiddenLeader": "Hidden",
+      "viewRules": "View rules",
+      "viewRulesFor": "View rules of {{ name }}",
+      "viewAuction": "View auction",
+      "viewAuctionFor": "View auction {{ name }}",
+      "countdownSpokenDays": "{{ days }} days, {{ hours }} hours and {{ minutes }} minutes left",
+      "countdownSpokenClock": "{{ hours }} hours, {{ minutes }} minutes and {{ seconds }} seconds left",
+      "legend": {
+        "label": "Auction stages",
+        "green": "0–50 % of the time",
+        "yellow": "50–75 %",
+        "red": "75–90 %",
+        "bordo": "Last 10 %",
+        "closed": "Ended"
+      },
+      "rules": {
+        "title": "Rules · {{ name }}",
+        "mode": "Mode",
+        "modes": {
+          "VISIBLE": "Visible · offers in sight",
+          "BLIND": "Blind · private offers"
+        },
+        "lot": "Lot",
+        "lotValue": "1 unit",
+        "base": "Base offer",
+        "increment": "Minimum increment",
+        "closes": "Closes",
+        "coins": "{{ amount }} coins",
+        "coinsOne": "{{ amount }} coin"
+      },
+      "detail": {
+        "back": "Back to auctions",
+        "notFoundTitle": "This auction does not exist",
+        "notFoundDescription": "It has already closed or is not from this course. Go back to the list to see the open auctions.",
+        "opensCloses": "Opened on {{ start }} · closes on {{ end }}",
+        "closesOn": "Closes on {{ end }}",
+        "closedOn": "Closed on {{ end }}",
+        "result": {
+          "title": "Result",
+          "WINNING": "You won this auction with your bid of {{ amount }} coins.",
+          "RELEASED": "You didn't win this auction: the {{ amount }} coins of your bid were released."
+        }
+      },
+      "ranking": {
+        "title": "Bid ranking",
+        "blindTitle": "Blind auction",
+        "blindText": "Bids are private: the other participants, their amounts and who is winning are not shown until the auction closes. You only see your own bid.",
+        "finalTitle": "Blind final phase",
+        "banner": {
+          "LEADING": "You're winning",
+          "OUTBID": "You were outbid",
+          "position": "You're in place #{{ position }} of {{ total }}"
+        },
+        "leadingDetail": "Your bid is the highest for now",
+        "missing": "You need {{ n }} more coins to take the lead",
+        "leader": "Leading bid",
+        "yourBid": "Your bid",
+        "noBid": "You haven't bid in this auction yet.",
+        "place": "Place {{ n }}"
+      },
+      "bidPanel": {
+        "title": "Bid",
+        "closedNotice": "This auction has already closed.",
+        "blindWarning": "You won't see how you're doing until the auction closes. If you don't win, your coins are returned.",
+        "leaderBid": "Leading bid",
+        "available": "Available to bid",
+        "howMuch": "How much do you want to bid?",
+        "unit": "coins",
+        "quickLabel": "Quick amounts",
+        "minimum": "Minimum · {{ n }}",
+        "plus": "+{{ n }}",
+        "after": "After bidding you will have {{ n }} coins left",
+        "afterOne": "After bidding you will have {{ n }} coin left",
+        "accept": "I understand I won't see how my bid stands until the auction closes.",
+        "submit": "Bid {{ n }} coins",
+        "submitOne": "Bid {{ n }} coin",
+        "raiseTo": "Raise my bid to {{ n }} coins",
+        "raiseOne": "Raise my bid to {{ n }} coin",
+        "sending": "Bid sent",
+        "outbid": "You were outbid. Bid again to get back to first place."
+      }
     },
     "orders": {
       "statusLabel": "Status",
@@ -7713,48 +7786,18 @@
         "cancelledEarly": "Cancelled before the deadline",
         "cancelled": "Cancelled",
         "endedEarly": "Ended before the deadline",
-        "table": {
-          "title": "Goal",
-          "status": "Status",
-          "progress": "Progress",
-          "contributors": "Contributors",
-          "closesAt": "Closes",
-          "actions": "Actions"
-        },
         "card": {
           "compactProgress": "{{ confirmed }} / {{ target }} coins",
           "remainingCoins": "{{ amount }} coins remaining",
-          "rewardLabel": "Reward",
-          "rewardFallback": "Goal reward",
           "myContribution": "Your contribution: {{ amount }} coins",
           "myContributionPending": "Your contribution: {{ amount }} coins ({{ pending }} in progress)",
           "viewDetail": "View goal",
           "viewDetailFor": "View the goal {{ title }}",
-          "moreTags": "More tags"
+          "shared": "Shared goal",
+          "ended": "Ended",
+          "elapsedAria": "{{ pct }} % of the goal time has elapsed"
         },
         "detail": {
-          "benefitTitle": "Benefit",
-          "benefitItemNote": "If the goal is funded, each student who contributed gets one unit of this item.",
-          "benefitExternalNote": "If the goal is funded, the professor hands out this benefit on their own.",
-          "progressTitle": "Progress",
-          "rulesTitle": "Contribution rules",
-          "rules": {
-            "modeFree": "Free amount: contribute what you want and add more later.",
-            "modeFixed": "Fixed quota: each student contributes {{ amount }} coins, only once.",
-            "minContribution": "Your first contribution must be at least {{ amount }} coins.",
-            "maxPerStudent": "You can contribute up to {{ amount }} coins in total.",
-            "lastPaysRemainder": "If less than your contribution is missing, you only pay what completes the goal.",
-            "noWithdraw": "Contributions cannot be withdrawn.",
-            "onFailureRefund": "If the goal is not completed before {{ date }}, your coins are returned.",
-            "onFailureForfeit": "If the goal is not completed before {{ date }}, you lose the coins you contributed."
-          },
-          "mineTitle": "Your contribution",
-          "mine": {
-            "confirmed": "Confirmed",
-            "pending": "In progress",
-            "allowance": "You can contribute up to",
-            "coins": "{{ amount }} coins"
-          },
           "terminal": {
             "settlingTitle": "The goal reached its amount",
             "settlingDescription": "We are confirming the charge of the contributions. It updates in a few minutes.",
@@ -7772,6 +7815,27 @@
             "cancelledTitle": "Goal cancelled",
             "cancelledContributor": "The professor cancelled the goal and we returned the coins you contributed.",
             "cancelledGeneric": "The professor cancelled the goal. Everyone who contributed got everything back."
+          },
+          "back": "Back to goals",
+          "missingToUnlock": "{{ amount }} coins to unlock it",
+          "facts": {
+            "coins": "{{ amount }} coins",
+            "benefit": "Benefit",
+            "benefitValue": {
+              "ITEM": "Those who contribute",
+              "EXTERNAL": "The whole course"
+            },
+            "reward": "Reward",
+            "target": "Target",
+            "contribution": "Contribution",
+            "contributionFixed": "{{ amount }} coins per contribution",
+            "contributionFrom": "From {{ amount }} coins",
+            "contributionFree": "Free amount",
+            "contributionMax": "up to {{ amount }} in total",
+            "closes": "Closes",
+            "onFailure": "If it is not reached",
+            "onFailureRefund": "Contributions are returned",
+            "onFailureForfeit": "The coins are kept"
           }
         },
         "contribute": {
@@ -7793,8 +7857,6 @@
             "uncertain": "We do not know whether your contribution arrived. Retry: if it was already registered, it is not charged twice.",
             "generic": "We could not make the contribution. Try again in a few seconds."
           },
-          "fixed": "Your contribution is {{ amount }} coins.",
-          "fixedRemainder": "Your contribution is {{ amount }} coins (what is missing).",
           "submit": "Contribute",
           "submitAmount": "Contribute {{ amount }} coins",
           "submitting": "Contributing...",
@@ -7831,7 +7893,33 @@
             "retry": "Retry",
             "refresh": "Refresh",
             "dismiss": "Close"
-          }
+          },
+          "title": "Contribute",
+          "missingTile": "Missing for the goal",
+          "balanceTile": "Your balance",
+          "closedNote": "The goal no longer takes contributions.",
+          "howMuch": "How much do you want to contribute?",
+          "decrease": "Decrease contribution",
+          "increase": "Increase contribution",
+          "unit": "coins",
+          "quickLabel": "Quick amounts",
+          "minimum": "Minimum · {{ n }}",
+          "rest": "What is missing · {{ n }}",
+          "fixedLabel": "Fixed quota per contribution",
+          "fixedRemainderLabel": "What is left of the quota",
+          "preview": "The goal would reach {{ percent }} % and you would have {{ left }} coins left",
+          "previewGoal": "The goal would reach {{ percent }} %",
+          "refundNote": "If the goal is not reached, what you contributed is returned to you.",
+          "forfeitNote": "If the goal is not reached, you lose the coins you contributed."
+        },
+        "people": {
+          "title": "Contributors",
+          "you": "You",
+          "yourContribution": "Your contribution",
+          "yourPending": "Your contribution in progress",
+          "noneYet": "You haven't contributed yet",
+          "banner": "You contributed {{ amount }} coins",
+          "bannerPending": "Your contribution of {{ amount }} coins is in progress"
         }
       }
     },
@@ -8491,7 +8579,11 @@
         "confirmedPrizePending": "Purchase successful! Your prize will appear in your inventory or purchase orders.",
         "retryLoadPrize": "Retry loading prize",
         "coinsCreditedSoon": "The coins reach your balance in a few seconds.",
-        "coinsCreditLate": "The coins have not reached your balance yet. Check it again in a few minutes."
+        "coinsCreditLate": "The coins have not reached your balance yet. Check it again in a few minutes.",
+        "openHint": "Opening it gives you a reward.",
+        "balanceLine": "Balance: {{ balance }} coins",
+        "prizesHint": "Chance of each prize per opening.",
+        "prizesNoun": "prizes"
       },
       "editor": {
         "titleCreate": "Build chest",
@@ -32283,6 +32375,7 @@
     "manage": "Manage",
     "offer": "Offer",
     "goal": "Goal",
+    "auction": "Auction",
     "courseBuilder": "Course builder",
     "badge": "Badge",
     "survey": "Answer survey",
