@@ -14764,6 +14764,7 @@
       "columns": {
         "legajo": "Registro acadêmico",
         "student": "Aluno",
+        "email": "E-mail",
         "challenges": "Tentativas",
         "status": "Status acadêmico",
         "gamification": "Gamificação",

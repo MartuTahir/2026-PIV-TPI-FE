@@ -214,13 +214,18 @@
           [rows]="tableRows()"
           [actions]="actions()"
           actionsMode="menu"
-          actionsLabelKey="student"
+          actionsLabelKey="studentText"
           [pageSize]="pageSize"
           [searchable]="false"
           [caption]="'admin.teacherPanel.tableCaption' | t"
           (actionClick)="onTableAction($event)"
           (sortChange)="onSortChange($event)"
         >
+          <!-- These cells hold what their column sorts by; the words shown live in `<key>Text`. -->
+          <ng-template genericTableCell="legajo" let-row>{{ row['legajoText'] }}</ng-template>
+
+          <ng-template genericTableCell="student" let-row>{{ row['studentText'] }}</ng-template>
+
           <ng-template genericTableCell="challenges" let-row>
             @if (studentRow(row); as student) {
               <div class="table-challenges-cell">

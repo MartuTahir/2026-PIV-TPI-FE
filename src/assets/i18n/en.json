@@ -14764,6 +14764,7 @@
       "columns": {
         "legajo": "File ID",
         "student": "Student",
+        "email": "Email",
         "challenges": "Attempts",
         "status": "Academic status",
         "gamification": "Gamification",

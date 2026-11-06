@@ -19,6 +19,8 @@ const student = (overrides: Partial<StudentRowView> = {}): StudentRowView => ({
   studentId: '3f2b1c00-7d4e-4b8a-9c1d-0e5f6a7b8c00',
   courseId: 'C-1',
   name: 'Ana Pérez',
+  listName: 'Pérez, Ana',
+  sortName: 'Pérez Ana',
   email: 'ana@alumnos.frc.utn.edu.ar',
   hasAccount: true,
   legajo: '100001',

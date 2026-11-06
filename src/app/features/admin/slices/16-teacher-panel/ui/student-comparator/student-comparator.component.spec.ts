@@ -20,6 +20,8 @@ describe('TeacherPanelStudentComparatorComponent', () => {
     studentId: id,
     courseId: 'C-1',
     name,
+    listName: name,
+    sortName: name,
     email: `${id}@example.com`,
     hasAccount: true,
     legajo: `L-${id}`,

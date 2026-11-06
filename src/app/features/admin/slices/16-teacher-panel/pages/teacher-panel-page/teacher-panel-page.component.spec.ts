@@ -374,6 +374,18 @@ describe('TeacherPanelPageComponent', () => {
     return fixture.componentInstance.columns().findIndex(column => column.key === key) + 1;
   }
 
+  /** Clicks the sort button of the header whose title contains `title`, as a user does. */
+  function clickHeader(title: string): void {
+    const header = Array.from(
+      element().querySelectorAll<HTMLButtonElement>('generic-table thead th button.sort'),
+    ).find(button => (button.textContent ?? '').includes(title));
+    if (!header) {
+      throw new Error(`There is no sortable header called "${title}"`);
+    }
+    header.click();
+    fixture.detectChanges();
+  }
+
   /** Names shown in the table, in order. */
   function listedNames(): string[] {
     const student = columnIndex('student');
@@ -535,7 +547,7 @@ describe('TeacherPanelPageComponent', () => {
 
     await answer(panel());
 
-    expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo', 'Gabriela Verde']);
+    expect(listedNames()).toEqual(['Rojo, Rosa', 'Amarillo, Yago', 'Verde, Gabriela']);
     const text = element().textContent ?? '';
     expect(text).toContain('red-0001@alumnos.frc.utn.edu.ar');
     // A PROFESSOR does not get the file id of the students, so the column is not even there.
@@ -553,7 +565,7 @@ describe('TeacherPanelPageComponent', () => {
     expect(listedNames()).toEqual([
       'Alumno sin datos de cuenta',
       'Alumno sin datos de cuenta',
-      'Gabriela Verde',
+      'Verde, Gabriela',
     ]);
     expect(text).not.toContain('red-0001');
     expect(text).not.toContain('yellow01');
@@ -662,7 +674,7 @@ describe('TeacherPanelPageComponent', () => {
 
     // THEN: the name stands alone, never followed by the id
     const row = element().querySelector('generic-table tbody tr')?.textContent ?? '';
-    expect(row).toContain('Rosa Rojo');
+    expect(row).toContain('Rojo, Rosa');
     expect(row).not.toContain('red-0001');
     expect(row).toContain('—');
   });
@@ -681,7 +693,7 @@ describe('TeacherPanelPageComponent', () => {
     // THEN: they are asked for again, once each, and now have a name, and the panel was not read again
     http.expectNone(PANEL_URL);
     expect(lookedUpUrls()).toEqual(profileUrls('green-01', 'red-0001', 'yellow01'));
-    expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo', 'Gabriela Verde']);
+    expect(listedNames()).toEqual(['Rojo, Rosa', 'Amarillo, Yago', 'Verde, Gabriela']);
     expect(element().textContent).not.toContain('No se pudo leer el directorio de usuarios');
   });
 
@@ -761,7 +773,7 @@ describe('TeacherPanelPageComponent', () => {
 
     pickFilter('Riesgo medio');
 
-    expect(listedNames()).toEqual(['Yago Amarillo']);
+    expect(listedNames()).toEqual(['Amarillo, Yago']);
     expect(filterMenus()[0]).toContain('Riesgo medio');
   });
 
@@ -770,7 +782,7 @@ describe('TeacherPanelPageComponent', () => {
     openCourse();
     await answer(panel());
 
-    expect(listedNames()).toEqual(['Yago Amarillo']);
+    expect(listedNames()).toEqual(['Amarillo, Yago']);
     expect(filterMenus()[0]).toContain('Riesgo medio');
   });
 
@@ -1019,7 +1031,7 @@ describe('TeacherPanelPageComponent', () => {
 
     pickFilter('Empeoraron', 'Evolución');
 
-    expect(listedNames()).toEqual(['Rosa Rojo']);
+    expect(listedNames()).toEqual(['Rojo, Rosa']);
     expect(filterMenus()[1]).toContain('Empeoraron');
   });
 
@@ -1094,7 +1106,7 @@ describe('TeacherPanelPageComponent', () => {
     pickFilter('Riesgo alto');
 
     // THEN: without the reset the table would be on a page that no longer exists, and empty
-    expect(listedNames()).toEqual(['Rosa Rojo']);
+    expect(listedNames()).toEqual(['Rojo, Rosa']);
   });
 
   it('should have pageSize fixed to ten', () => {
@@ -1190,14 +1202,6 @@ describe('TeacherPanelPageComponent', () => {
         ),
         riskDistribution: { GREEN: 25 },
       });
-
-    const clickHeader = (title: string): void => {
-      const header = Array.from(
-        element().querySelectorAll<HTMLButtonElement>('generic-table thead th button.sort'),
-      ).find(button => (button.textContent ?? '').includes(title));
-      header?.click();
-      fixture.detectChanges();
-    };
 
     it('should make every data column sortable', async () => {
       // GIVEN / WHEN
@@ -1464,7 +1468,7 @@ describe('TeacherPanelPageComponent', () => {
       openCourse();
       http.expectOne(PANEL_URL).flush(manyStudents());
       await settleFailingOtherPages(500);
-      expect(listedNames()[0]).toBe('Gabriela green-00');
+      expect(listedNames()[0]).toBe('green-00, Gabriela');
       expect(element().textContent).not.toContain(DIRECTORY_WARNING);
 
       // WHEN: the user moves to the second page and users-service fails for all of it
@@ -1493,7 +1497,7 @@ describe('TeacherPanelPageComponent', () => {
 
       // THEN: its names are on screen, nothing to warn about, and nothing was asked for again
       expect(pageStatus()).toBe('1 / 3');
-      expect(listedNames()[0]).toBe('Gabriela green-00');
+      expect(listedNames()[0]).toBe('green-00, Gabriela');
       expect(element().textContent).not.toContain(DIRECTORY_WARNING);
       expect(lookups.length).toBe(20);
     });
@@ -1515,7 +1519,7 @@ describe('TeacherPanelPageComponent', () => {
       // THEN: only the ten that failed are asked for again
       expect(lookedUpUrls()).toEqual(profileUrls(...ids.slice(10, 20)));
       expect(pageStatus()).toBe('2 / 3');
-      expect(listedNames()[0]).toBe('Gabriela green-10');
+      expect(listedNames()[0]).toBe('green-10, Gabriela');
       expect(element().textContent).not.toContain(DIRECTORY_WARNING);
     });
 
@@ -1539,8 +1543,8 @@ describe('TeacherPanelPageComponent', () => {
       // THEN: the others have a name, so users-service is not down
       expect(listedNames()).toEqual([
         'Alumno sin datos de cuenta',
-        'Yago Amarillo',
-        'Gabriela Verde',
+        'Amarillo, Yago',
+        'Verde, Gabriela',
       ]);
       expect(element().textContent).not.toContain(DIRECTORY_WARNING);
     });
@@ -1560,7 +1564,7 @@ describe('TeacherPanelPageComponent', () => {
       fixture.detectChanges();
 
       // THEN: the student is found by the id the panel has
-      expect(listedNames()).toEqual(['Rosa Rojo']);
+      expect(listedNames()).toEqual(['Rojo, Rosa']);
     });
 
     it('should not ask for the page again each time one of its lookups answers', async () => {
@@ -1588,7 +1592,7 @@ describe('TeacherPanelPageComponent', () => {
       }
 
       // THEN: the names are on screen and the lookup was not asked for anything again
-      expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo', 'Gabriela Verde']);
+      expect(listedNames()).toEqual(['Rojo, Rosa', 'Amarillo, Yago', 'Verde, Gabriela']);
       expect(request.mock.calls.length).toBe(callsBeforeTheAnswers);
     });
   });
@@ -1874,7 +1878,7 @@ describe('TeacherPanelPageComponent', () => {
       .expectOne(PANEL_URL)
       .flush(panel({ students: [student({ studentId: 'red-0001', riskLevel: 'RED' })] }));
     await settle();
-    expect(listedNames()).toEqual(['Rosa Rojo']);
+    expect(listedNames()).toEqual(['Rojo, Rosa']);
     expect(lookups).toEqual([]);
   });
 
@@ -2321,6 +2325,7 @@ describe('TeacherPanelPageComponent', () => {
     const text = element().textContent ?? '';
     expect(text).toContain('Sin acceso a este curso');
     expect(text).not.toContain('Rosa Rojo');
+    expect(text).not.toContain('Rojo, Rosa');
     expect(text).not.toContain('red-0001');
     expect(element().querySelector('generic-table')).toBeNull();
     expect(element().querySelector('app-teacher-panel-risk-summary')).toBeNull();
@@ -2341,7 +2346,7 @@ describe('TeacherPanelPageComponent', () => {
     );
     await settle();
 
-    expect(listedNames()).toEqual(['Yago Amarillo']);
+    expect(listedNames()).toEqual(['Amarillo, Yago']);
     expect(liveStatus()).toBe('Panel cargado. Mostrando 1 de 1 alumnos.');
     expect(lookedUpUrls()).toEqual(profileUrls('green-01', 'red-0001', 'yellow01'));
   });
@@ -2406,15 +2411,15 @@ describe('TeacherPanelPageComponent', () => {
     );
 
     // THEN: last in the urgency order, and named in words
-    expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo', 'Gabriela Verde']);
+    expect(listedNames()).toEqual(['Rojo, Rosa', 'Amarillo, Yago', 'Verde, Gabriela']);
     expect(listedStatuses()).toEqual(['Riesgo alto', 'Riesgo medio', 'Sin calcular']);
     expect(filterMenus()[0]).toBe('Riesgo: Todos (3)');
 
     // WHEN / THEN: no level of the filter lists that student
     pickFilter('Riesgo alto');
-    expect(listedNames()).toEqual(['Rosa Rojo']);
+    expect(listedNames()).toEqual(['Rojo, Rosa']);
     pickFilter('Riesgo medio');
-    expect(listedNames()).toEqual(['Yago Amarillo']);
+    expect(listedNames()).toEqual(['Amarillo, Yago']);
     pickFilter('Riesgo bajo');
     expect(listedNames()).toEqual([]);
   });
@@ -2426,7 +2431,7 @@ describe('TeacherPanelPageComponent', () => {
     pickFilter('Primera medición', 'Evolución');
     await settle();
 
-    expect(listedNames()).toEqual(['Yago Amarillo', 'Gabriela Verde']);
+    expect(listedNames()).toEqual(['Amarillo, Yago', 'Verde, Gabriela']);
     expect(liveStatus()).toBe('Panel cargado. Mostrando 2 de 3 alumnos.');
   });
 
@@ -2841,15 +2846,15 @@ describe('TeacherPanelPageComponent', () => {
 
       // WHEN / THEN
       search('rojo');
-      expect(listedNames()).toEqual(['Rosa Rojo']);
+      expect(listedNames()).toEqual(['Rojo, Rosa']);
       search('ROSA ROJO');
-      expect(listedNames()).toEqual(['Rosa Rojo']);
+      expect(listedNames()).toEqual(['Rojo, Rosa']);
       search('rojo rosa');
-      expect(listedNames()).toEqual(['Rosa Rojo']);
+      expect(listedNames()).toEqual(['Rojo, Rosa']);
       search('gabriela');
-      expect(listedNames()).toEqual(['Gabriela Verde']);
+      expect(listedNames()).toEqual(['Verde, Gabriela']);
       search('');
-      expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo', 'Gabriela Verde']);
+      expect(listedNames()).toEqual(['Rojo, Rosa', 'Amarillo, Yago', 'Verde, Gabriela']);
     });
 
     it('should say nothing matches when the search finds nobody', async () => {
@@ -2919,7 +2924,7 @@ describe('TeacherPanelPageComponent', () => {
       search('  g  ');
 
       // THEN: everyone is listed, as without a search
-      expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo', 'Gabriela Verde']);
+      expect(listedNames()).toEqual(['Rojo, Rosa', 'Amarillo, Yago', 'Verde, Gabriela']);
     });
 
     it('should find a student of a page that was never on screen', async () => {
@@ -2932,7 +2937,7 @@ describe('TeacherPanelPageComponent', () => {
       await settle(accounts);
 
       // THEN
-      expect(listedNames()).toEqual(['Zacarías Apellido green-24']);
+      expect(listedNames()).toEqual(['Apellido green-24, Zacarías']);
     });
 
     it('should say the names are loading, and that nobody matches yet, while they arrive', async () => {
@@ -2954,7 +2959,7 @@ describe('TeacherPanelPageComponent', () => {
 
       // THEN: the note is gone and the student is listed
       expect(searchNote()).toBe('');
-      expect(listedNames()).toEqual(['Zacarías Apellido green-24']);
+      expect(listedNames()).toEqual(['Apellido green-24, Zacarías']);
     });
 
     it('should say how many students the search cannot reach, when their names were not found', async () => {
@@ -2998,14 +3003,14 @@ describe('TeacherPanelPageComponent', () => {
       search('ri');
 
       // THEN: the menu counts the students the search leaves, like the table shows
-      expect(listedNames()).toEqual(['Yago Amarillo', 'Gabriela Verde']);
+      expect(listedNames()).toEqual(['Amarillo, Yago', 'Verde, Gabriela']);
       expect(filterMenus()[0]).toBe('Riesgo: Todos (2)');
 
       // AND WHEN: a filter is chosen on top of the search
       pickFilter('Riesgo medio');
 
       // THEN
-      expect(listedNames()).toEqual(['Yago Amarillo']);
+      expect(listedNames()).toEqual(['Amarillo, Yago']);
     });
 
     it('should go back to the first page of the table when the search changes the rows', async () => {
@@ -3030,7 +3035,7 @@ describe('TeacherPanelPageComponent', () => {
       openCourse();
       await answer(panel());
       search('rojo');
-      expect(listedNames()).toEqual(['Rosa Rojo']);
+      expect(listedNames()).toEqual(['Rojo, Rosa']);
 
       // WHEN: another course is requested and answers
       openCourse('CURS-2');
@@ -3039,7 +3044,7 @@ describe('TeacherPanelPageComponent', () => {
 
       // THEN: the new panel starts from everyone
       expect(searchField().value).toBe('');
-      expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo', 'Gabriela Verde']);
+      expect(listedNames()).toEqual(['Rojo, Rosa', 'Amarillo, Yago', 'Verde, Gabriela']);
     });
 
     it('should keep asking for the names of the new students when the panel is read again during a search', async () => {
@@ -3061,7 +3066,7 @@ describe('TeacherPanelPageComponent', () => {
       // THEN: only the new one is asked for, and the search finds it
       expect(lookedUpUrls()).toEqual(profileUrls('new-0001'));
       search('nora');
-      expect(listedNames()).toEqual(['Nora Nueva']);
+      expect(listedNames()).toEqual(['Nueva, Nora']);
     });
   });
 
@@ -3265,6 +3270,8 @@ describe('TeacherPanelPageComponent', () => {
       courseId: 'CURS-1',
       studentId: 'stu-1',
       name: 'Ana Pérez',
+      listName: 'Pérez, Ana',
+      sortName: 'Pérez Ana',
       email: 'ana@example.com',
       hasAccount: true,
       legajo: 'L-1234',
@@ -3512,7 +3519,7 @@ describe('TeacherPanelPageComponent', () => {
       const triggers = element().querySelectorAll<HTMLElement>('tbody tr generic-dropdown button');
       expect(triggers.length).toBeGreaterThan(1);
       triggers.forEach((trigger, index) => {
-        expect(trigger.getAttribute('aria-label')).toContain(String(rows[index]['student']));
+        expect(trigger.getAttribute('aria-label')).toContain(String(rows[index]['studentText']));
       });
     });
 

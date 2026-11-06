@@ -39,6 +39,7 @@ import {
   countTrends,
   describeRiskFactors,
   riskTrendOf,
+  severityOf,
 } from './teacher-panel.models';
 
 /**
@@ -61,7 +62,6 @@ export const NO_ACTIVITY_LABEL = 'Sin actividad';
 
 /** Shown where a student has no legajo, or the account is unknown. */
 export const NO_LEGAJO_LABEL = '—';
-
 /** Name shown for a student whose account the users directory does not know. */
 export const UNKNOWN_STUDENT_NAME = 'Alumno sin datos de cuenta';
 
@@ -241,6 +241,10 @@ export interface StudentRowView {
   courseId: string;
   /** Name of the account, or a notice that the account is unknown. */
   name: string;
+  /** Name as the student table lists it: "Last names, First names"; the notice for an unknown account. */
+  listName: string;
+  /** What the student column sorts by: last names, then first names; the notice for an unknown account. */
+  sortName: string;
   /** Email of the account; empty when it is unknown or private. The student id is never shown. */
   email: string;
   /** False when the users directory does not know the account. */
@@ -433,7 +437,11 @@ export function toStudentRows(
     const levelXp: number | null = student.levelXp ?? null;
 
     const coins = student.coins ?? null;
-    const actions = buildStudentActions(student, name === '' ? unknownName : name, i18n, formatter);
+    const shownName: string = name === '' ? unknownName : name;
+    const firstNames: string = identity?.firstNames ?? '';
+    const lastNames: string = identity?.lastNames ?? '';
+    const hasSplitName: boolean = firstNames !== '' || lastNames !== '';
+    const actions = buildStudentActions(student, shownName, i18n, formatter);
     const passedText = i18n?.has('admin.teacherPanel.passedPlural')
       ? student.passed === 1
         ? i18n.t('admin.teacherPanel.passedSingle')
@@ -452,13 +460,17 @@ export function toStudentRows(
     return {
       studentId: student.studentId,
       courseId: student.courseId,
-      name: name === '' ? unknownName : name,
+      name: shownName,
+      listName: hasSplitName
+        ? [lastNames, firstNames].filter(part => part !== '').join(', ')
+        : shownName,
+      sortName: hasSplitName ? `${lastNames} ${firstNames}`.trim() : shownName,
       email: identity?.email ?? '',
       hasAccount: identity !== undefined,
       legajo: identity?.legajo ?? NO_LEGAJO_LABEL,
       ...(identity?.avatarUrl ? { avatarUrl: identity.avatarUrl } : {}),
       riskWords: riskWords(student.riskLevel, i18n),
-      riskRank: riskRankOf(student.riskLevel),
+      riskRank: severityOf(student.riskLevel),
       riskTone: student.riskLevel ? (RISK_TONES[student.riskLevel] ?? 'neutral') : 'neutral',
       progressTone: student.riskLevel
         ? (PROGRESS_TONES[student.riskLevel] ?? 'primary')
@@ -568,6 +580,7 @@ export function pageWindow(page: number, pageSize: number, total: number): PageW
 export const STUDENT_TABLE_COLUMNS: GenericTableColumn[] = [
   { key: 'legajo', header: 'Legajo', sortable: true },
   { key: 'student', header: 'Alumno', sortable: true },
+  { key: 'email', header: 'Email', sortable: true },
   { key: 'challenges', header: 'Intentos', sortable: true },
   { key: 'status', header: 'Estado académico', sortable: true },
   { key: 'gamification', header: 'Gamificación', sortable: true },
@@ -590,7 +603,7 @@ export function buildStudentTableColumns(
     localized
       ? {
           key: column.key,
-          header: i18n.t(`admin.teacherPanel.columns.${column.key}`),
+          header: translatedOr(i18n, `admin.teacherPanel.columns.${column.key}`, column.header),
           sortable: column.sortable,
         }
       : column;
@@ -598,11 +611,13 @@ export function buildStudentTableColumns(
     ? { key: 'course', header: i18n.t('admin.teacherPanel.columns.course'), sortable: true }
     : { key: 'course', header: 'Curso', sortable: true };
   const base = STUDENT_TABLE_COLUMNS.map(header);
+  // Legajo, student and email come first, then the course on the platform panel, then the metrics.
   return [
     ...(withLegajo ? [base[0]] : []),
     base[1],
+    base[2],
     ...(withCourse ? [course] : []),
-    ...base.slice(2),
+    ...base.slice(3),
   ];
 }
 
@@ -679,8 +694,11 @@ export function toTableRows(
     }
     return {
       id: courseName ? platformRowKey(row.courseId, row.studentId) : row.studentId,
-      legajo: row.legajo,
-      student: row.email ? `${row.name} · ${row.email}` : row.name,
+      legajo: legajoSortValue(row.legajo),
+      legajoText: row.legajo,
+      student: row.sortName,
+      studentText: row.listName,
+      email: row.email,
       ...(courseName ? { course: courseName(row.courseId) } : {}),
       // Each sortable cell holds what its column sorts by, and `<key>Text` the words it shows.
       challenges: row.attempts,
@@ -691,6 +709,26 @@ export function toTableRows(
       gamificationText: gamificationSegments.length > 0 ? gamificationSegments.join(' · ') : '—',
     };
   });
+}
+
+/** Most digits a legajo can have and still be an exact number (`Number.MAX_SAFE_INTEGER` has 16). */
+const MAX_NUMERIC_LEGAJO_DIGITS = 15;
+
+/**
+ * What the legajo column sorts by. The kit compares two cells as numbers only when both are
+ * numbers, and as text otherwise, so a legajo made only of digits travels as a number ("99999"
+ * before "100000") and any other one as text ("L-1234"). A list that mixes both kinds compares each
+ * mixed pair as text, which can place a numeric legajo among the textual ones by its digits as
+ * words; the legajo is free text on the account (up to 20 characters), so that case stays as it is.
+ * The words with their leading zeros are kept in `legajoText`. A student without legajo sorts
+ * as an empty text, before every other one when ascending.
+ */
+export function legajoSortValue(legajo: string): number | string {
+  if (legajo === NO_LEGAJO_LABEL) {
+    return '';
+  }
+  const digitsOnly: boolean = /^\d+$/.test(legajo);
+  return digitsOnly && legajo.length <= MAX_NUMERIC_LEGAJO_DIGITS ? Number(legajo) : legajo;
 }
 
 /** Gamification value of a student without a level: below every real level. */
@@ -704,20 +742,20 @@ const NO_GAMIFICATION_RANK = -1;
 export function gamificationRank(
   row: Pick<StudentRowView, 'level' | 'currentXp' | 'levelXp'>,
 ): number {
-  if (row.level === null) {
+  if (row.level === null || !Number.isFinite(row.level)) {
     return NO_GAMIFICATION_RANK;
   }
-  if (row.currentXp === null || row.levelXp === null || row.levelXp <= 0) {
+  if (
+    row.currentXp === null ||
+    row.levelXp === null ||
+    !Number.isFinite(row.currentXp) ||
+    !Number.isFinite(row.levelXp) ||
+    row.levelXp <= 0
+  ) {
     return row.level;
   }
   const progress: number = Math.min(Math.max(row.currentXp / row.levelXp, 0), 0.999);
   return row.level + progress;
-}
-
-/** Position of a risk level by severity (most severe first); a level not computed goes last. */
-export function riskRankOf(level: RiskLevel | null): number {
-  const rank: number = level ? RISK_LEVELS_BY_SEVERITY.indexOf(level) : -1;
-  return rank < 0 ? RISK_LEVELS_BY_SEVERITY.length : rank;
 }
 
 /** Student ids of the given table rows; a row without a text id is left out. */

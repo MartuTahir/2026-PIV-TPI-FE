@@ -30,6 +30,7 @@ import {
   describePanelFailure,
   gamificationRank,
   isAccessDenied,
+  legajoSortValue,
   LivesHeartsView,
   livesHeartsView,
   livesSourceNoteKey,
@@ -37,7 +38,6 @@ import {
   pageWindow,
   platformRowKey,
   riskFilterItems,
-  riskRankOf,
   riskWords,
   rowStudentIds,
   sameIds,
@@ -77,6 +77,14 @@ const identity = (overrides: Partial<StudentIdentity> = {}): StudentIdentity => 
   legajo: '100001',
   ...overrides,
 });
+
+/** An account whose names users-service gave apart, as it really does. */
+const namedIdentity = (
+  firstNames: string,
+  lastNames: string,
+  overrides: Partial<StudentIdentity> = {},
+): StudentIdentity =>
+  identity({ name: `${firstNames} ${lastNames}`, firstNames, lastNames, ...overrides });
 
 const identities = (entries: [string, StudentIdentity][] = []): Map<string, StudentIdentity> =>
   new Map(entries);
@@ -276,6 +284,55 @@ describe('toStudentRows', () => {
 
     // THEN
     expect(row.name).toBe(UNKNOWN_STUDENT_NAME);
+  });
+
+  it('toStudentRows_accountWithSplitNames_listsLastNamesFirstAndSortsByLastThenFirstNames', () => {
+    // GIVEN
+    const directory = identities([['stu-1', namedIdentity('Ana María', 'Pérez Gómez')]]);
+
+    // WHEN
+    const [row] = toStudentRows([student()], directory);
+
+    // THEN: the name of the cards and the detail keeps its order
+    expect(row.name).toBe('Ana María Pérez Gómez');
+    expect(row.listName).toBe('Pérez Gómez, Ana María');
+    expect(row.sortName).toBe('Pérez Gómez Ana María');
+  });
+
+  it('toStudentRows_accountWithOnlyOneKindOfName_listsItWithoutASeparator', () => {
+    // GIVEN
+    const directory = identities([
+      ['stu-1', namedIdentity('', 'Pérez')],
+      ['stu-2', namedIdentity('Ana', '')],
+    ]);
+
+    // WHEN
+    const rows = toStudentRows([student(), student({ studentId: 'stu-2' })], directory);
+
+    // THEN
+    expect(rows.map(row => row.listName)).toEqual(['Pérez', 'Ana']);
+    expect(rows.map(row => row.sortName)).toEqual(['Pérez', 'Ana']);
+  });
+
+  it('toStudentRows_accountWithoutSplitNames_keepsTheJoinedNameForTheListAndTheSort', () => {
+    // GIVEN: an identity that only has the joined name
+    const directory = identities([['stu-1', identity()]]);
+
+    // WHEN
+    const [row] = toStudentRows([student()], directory);
+
+    // THEN
+    expect(row.listName).toBe('Ana Pérez');
+    expect(row.sortName).toBe('Ana Pérez');
+  });
+
+  it('toStudentRows_unknownAccount_listsAndSortsByTheNotice', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows([student({ studentId: 'ghost-9' })], identities());
+
+    // THEN
+    expect(row.listName).toBe(UNKNOWN_STUDENT_NAME);
+    expect(row.sortName).toBe(UNKNOWN_STUDENT_NAME);
   });
 
   it('toStudentRows_redStudent_hasTheRedBadgeBarAndTheReasons', () => {
@@ -925,7 +982,10 @@ describe('toTableRows', () => {
     expect(Object.keys(row)).toEqual([
       'id',
       'legajo',
+      'legajoText',
       'student',
+      'studentText',
+      'email',
       'challenges',
       'challengesText',
       'status',
@@ -953,13 +1013,19 @@ describe('toTableRows', () => {
     expect(row['course']).toBeUndefined();
   });
 
-  it('toTableRows_student_putsNameAndEmailInOneCell', () => {
-    // GIVEN / WHEN
-    const [row] = toTableRows(rowOf());
+  it('toTableRows_student_putsNameEmailAndLegajoInTheirOwnCells', () => {
+    // GIVEN
+    const rows = toStudentRows([student()], identities([['stu-1', namedIdentity('Ana', 'Pérez')]]));
 
-    // THEN
-    expect(row['student']).toBe('Ana Pérez · ana@alumnos.frc.utn.edu.ar');
-    expect(row['legajo']).toBe('100001');
+    // WHEN
+    const [row] = toTableRows(rows);
+
+    // THEN: the words go in `<key>Text`, the cell of the column holds what it sorts by
+    expect(row['studentText']).toBe('Pérez, Ana');
+    expect(row['student']).toBe('Pérez Ana');
+    expect(row['email']).toBe('ana@alumnos.frc.utn.edu.ar');
+    expect(row['legajoText']).toBe('100001');
+    expect(row['legajo']).toBe(100001);
   });
 
   it('toTableRows_student_saysHowManyChallengesWerePassedAndFailed', () => {
@@ -1055,6 +1121,7 @@ describe('toTableRows', () => {
       'admin.teacherPanel.livesExhaustedPlural': '{{ count }} times',
       'admin.teacherPanel.columns.legajo': 'File ID',
       'admin.teacherPanel.columns.student': 'Student',
+      'admin.teacherPanel.columns.email': 'Email',
       'admin.teacherPanel.columns.challenges': 'Attempts',
       'admin.teacherPanel.columns.status': 'Academic status',
       'admin.teacherPanel.columns.gamification': 'Gamification',
@@ -1077,6 +1144,7 @@ describe('toTableRows', () => {
     expect(columns.map(col => col.header)).toEqual([
       'File ID',
       'Student',
+      'Email',
       'Attempts',
       'Academic status',
       'Gamification',
@@ -1088,6 +1156,7 @@ describe('toTableRows', () => {
     const fakeEn = new FakeI18nPort({
       'admin.teacherPanel.columns.legajo': 'File ID',
       'admin.teacherPanel.columns.student': 'Student',
+      'admin.teacherPanel.columns.email': 'Email',
       'admin.teacherPanel.columns.challenges': 'Attempts',
       'admin.teacherPanel.columns.status': 'Academic status',
       'admin.teacherPanel.columns.gamification': 'Gamification',
@@ -1099,6 +1168,7 @@ describe('toTableRows', () => {
     // THEN
     expect(columns.map(column => column.header)).toEqual([
       'Student',
+      'Email',
       'Attempts',
       'Academic status',
       'Gamification',
@@ -1112,10 +1182,35 @@ describe('toTableRows', () => {
     // THEN
     expect(columns.map(column => column.key)).toEqual([
       'student',
+      'email',
       'course',
       'challenges',
       'status',
       'gamification',
+    ]);
+  });
+
+  it('buildStudentTableColumns_dictionaryWithoutTheEmailKey_keepsTheDefaultHeader', () => {
+    // GIVEN: a dictionary that has the other headers but not the email one
+    const partial = new FakeI18nPort({
+      'admin.teacherPanel.columns.legajo': 'File ID',
+      'admin.teacherPanel.columns.student': 'Student',
+      'admin.teacherPanel.columns.challenges': 'Attempts',
+      'admin.teacherPanel.columns.status': 'Academic status',
+      'admin.teacherPanel.columns.gamification': 'Gamification',
+    });
+
+    // WHEN
+    const columns = buildStudentTableColumns(partial);
+
+    // THEN
+    expect(columns.map(column => column.header)).toEqual([
+      'File ID',
+      'Student',
+      'Email',
+      'Attempts',
+      'Academic status',
+      'Gamification',
     ]);
   });
 
@@ -1127,6 +1222,7 @@ describe('toTableRows', () => {
     expect(columns.map(column => column.key)).toEqual([
       'legajo',
       'student',
+      'email',
       'challenges',
       'status',
       'gamification',
@@ -1181,26 +1277,11 @@ describe('toTableRows', () => {
   });
 
   describe('what each column sorts by', () => {
-    /** Sorts the table rows the way the kit table does: numbers as numbers, the rest as text. */
-    const sortedIds = (
-      rows: GenericTableRow[],
-      key: string,
-      direction: 'asc' | 'desc',
-    ): string[] => {
-      const sign = direction === 'asc' ? 1 : -1;
-      return [...rows]
-        .sort((a, b) => {
-          const av = a[key];
-          const bv = b[key];
-          if (typeof av === 'number' && typeof bv === 'number') {
-            return (av - bv) * sign;
-          }
-          return String(av ?? '').localeCompare(String(bv ?? ''), 'es') * sign;
-        })
-        .map(row => String(row['id']));
-    };
+    /** The value a column sorts by, row after row, in the order the rows were given. */
+    const sortValues = (rows: Record<string, unknown>[], key: string): unknown[] =>
+      rows.map(row => row[key]);
 
-    const rowsOf = (...students: Partial<StudentActivitySummary>[]): GenericTableRow[] =>
+    const rowsOf = (...students: Partial<StudentActivitySummary>[]): Record<string, unknown>[] =>
       toTableRows(
         toStudentRows(
           students.map(overrides => student(overrides)),
@@ -1208,7 +1289,7 @@ describe('toTableRows', () => {
         ),
       );
 
-    it('status_byRisk_sortsFromTheMostSevereAndPutsNotComputedLast', () => {
+    it('status_byRisk_holdsTheSeverityPositionAndPutsNotComputedLast', () => {
       // GIVEN
       const rows = rowsOf(
         { studentId: 'green', riskLevel: 'GREEN' },
@@ -1217,23 +1298,29 @@ describe('toTableRows', () => {
         { studentId: 'yellow', riskLevel: 'YELLOW' },
       );
 
-      // WHEN / THEN
-      expect(sortedIds(rows, 'status', 'asc')).toEqual(['red', 'yellow', 'green', 'none']);
-      expect(sortedIds(rows, 'status', 'desc')).toEqual(['none', 'green', 'yellow', 'red']);
+      // WHEN / THEN: the kit orders these numbers, red first and not computed last
+      expect(sortValues(rows, 'status')).toEqual([2, 3, 0, 1]);
+      expect(sortValues(rows, 'statusText')).toEqual([
+        'Riesgo bajo',
+        'Sin calcular',
+        'Riesgo alto',
+        'Riesgo medio',
+      ]);
     });
 
-    it('status_sameRisk_keepsTheUrgencyOrderTheRowsCameIn', () => {
+    it('status_sameRisk_holdsTheSameValueSoTheKitKeepsTheUrgencyOrderOfTheRows', () => {
       // GIVEN
       const rows = rowsOf(
         { studentId: 'first', riskLevel: 'RED' },
         { studentId: 'second', riskLevel: 'RED' },
       );
 
-      // WHEN / THEN: ties are stable, in both directions
-      expect(sortedIds(rows, 'status', 'asc')).toEqual(['first', 'second']);
+      // WHEN / THEN: equal values, and the kit sort is stable, in both directions
+      expect(sortValues(rows, 'status')).toEqual([0, 0]);
+      expect(rows.map(row => row['id'])).toEqual(['first', 'second']);
     });
 
-    it('challenges_byAttempts_sortsAsNumbersNotAsText', () => {
+    it('challenges_byAttempts_holdsTheNumberNotTheText', () => {
       // GIVEN: as text "9" would come after "10"
       const rows = rowsOf(
         { studentId: 'ten', attempts: 10 },
@@ -1242,11 +1329,10 @@ describe('toTableRows', () => {
       );
 
       // WHEN / THEN
-      expect(sortedIds(rows, 'challenges', 'asc')).toEqual(['zero', 'nine', 'ten']);
-      expect(sortedIds(rows, 'challenges', 'desc')).toEqual(['ten', 'nine', 'zero']);
+      expect(sortValues(rows, 'challenges')).toEqual([10, 9, 0]);
     });
 
-    it('gamification_byLevelAndThenByProgressInTheLevel_sortsWithoutLevelFirst', () => {
+    it('gamification_byLevelAndThenByProgressInTheLevel_holdsLevelPlusProgress', () => {
       // GIVEN
       const rows = rowsOf(
         { studentId: 'l2', level: 2, currentXp: 10, levelXp: 100 },
@@ -1255,14 +1341,13 @@ describe('toTableRows', () => {
         { studentId: 'none', level: null },
       );
 
-      // WHEN / THEN
-      expect(sortedIds(rows, 'gamification', 'asc')).toEqual(['none', 'l1-early', 'l1-late', 'l2']);
-      expect(sortedIds(rows, 'gamification', 'desc')).toEqual([
-        'l2',
-        'l1-late',
-        'l1-early',
-        'none',
-      ]);
+      // WHEN
+      const values: number[] = sortValues(rows, 'gamification').map(value =>
+        Number(Number(value).toFixed(3)),
+      );
+
+      // THEN: level 2 above any progress of level 1, and no level below everyone
+      expect(values).toEqual([2.1, 1.9, 1.1, -1]);
     });
 
     it('gamificationRank_edgeValues_neverReachTheNextLevelAndNeverFail', () => {
@@ -1274,31 +1359,98 @@ describe('toTableRows', () => {
       expect(gamificationRank({ level: 3, currentXp: -5, levelXp: 10 })).toBe(3);
     });
 
-    it('riskRankOf_levels_followTheSeverityOrder', () => {
-      // GIVEN / WHEN / THEN
-      expect(riskRankOf('RED')).toBe(0);
-      expect(riskRankOf('YELLOW')).toBe(1);
-      expect(riskRankOf('GREEN')).toBe(2);
-      expect(riskRankOf(null)).toBe(3);
-      expect(riskRankOf('UNKNOWN' as RiskLevel)).toBe(3);
+    it('gamificationRank_nonFiniteNumbers_neverReturnNaN', () => {
+      // GIVEN / WHEN / THEN: a backend that sends something that is not a number
+      expect(gamificationRank({ level: Number.NaN, currentXp: 5, levelXp: 10 })).toBe(-1);
+      expect(gamificationRank({ level: Number.POSITIVE_INFINITY, currentXp: 5, levelXp: 10 })).toBe(
+        -1,
+      );
+      expect(gamificationRank({ level: 3, currentXp: Number.NaN, levelXp: 10 })).toBe(3);
+      expect(gamificationRank({ level: 3, currentXp: 5, levelXp: Number.NaN })).toBe(3);
+      expect(gamificationRank({ level: 3, currentXp: 5, levelXp: Number.POSITIVE_INFINITY })).toBe(
+        3,
+      );
     });
 
-    it('student_byNameAndEmail_sortsAlphabeticallyAndAMissingLegajoComesFirst', () => {
+    it('student_byLastNamesAndThenFirstNames_holdsThemInThatOrder', () => {
+      // GIVEN: two Pérez whose first names decide, and a Díaz who is named first alphabetically
+      const rows = toTableRows(
+        toStudentRows(
+          [
+            student({ studentId: 'ana-perez' }),
+            student({ studentId: 'zoe-diaz' }),
+            student({ studentId: 'beto-perez' }),
+          ],
+          identities([
+            ['ana-perez', namedIdentity('Ana', 'Pérez')],
+            ['zoe-diaz', namedIdentity('Zoe', 'Díaz')],
+            ['beto-perez', namedIdentity('Beto', 'Pérez')],
+          ]),
+        ),
+      );
+
+      // WHEN / THEN: the kit orders these texts, not the "Name Surname" the cards show
+      expect(sortValues(rows, 'student')).toEqual(['Pérez Ana', 'Díaz Zoe', 'Pérez Beto']);
+      expect(sortValues(rows, 'studentText')).toEqual(['Pérez, Ana', 'Díaz, Zoe', 'Pérez, Beto']);
+    });
+
+    it('email_byEmail_holdsTheEmailAndAnEmptyTextWhenItIsPrivate', () => {
       // GIVEN
       const rows = toTableRows(
         toStudentRows(
           [student({ studentId: 'stu-1' }), student({ studentId: 'stu-2' })],
           identities([
-            ['stu-1', identity({ name: 'Zoe Díaz', legajo: '200000' })],
-            ['stu-2', identity({ name: 'Ana Pérez', legajo: null })],
+            ['stu-1', identity({ email: 'zoe@alumnos.frc.utn.edu.ar' })],
+            ['stu-2', identity({ email: null })],
           ]),
         ),
       );
 
-      // WHEN / THEN
-      expect(sortedIds(rows, 'student', 'asc')).toEqual(['stu-2', 'stu-1']);
-      expect(sortedIds(rows, 'legajo', 'asc')).toEqual(['stu-2', 'stu-1']);
-      expect(sortedIds(rows, 'legajo', 'desc')).toEqual(['stu-1', 'stu-2']);
+      // WHEN / THEN: the kit shows an empty cell as a muted dash by itself
+      expect(sortValues(rows, 'email')).toEqual(['zoe@alumnos.frc.utn.edu.ar', '']);
+    });
+
+    it('legajo_onlyDigits_holdsANumberSoTheKitSortsItNumerically', () => {
+      // GIVEN: as text "99999" would come after "100000"
+      const rows = toTableRows(
+        toStudentRows(
+          [
+            student({ studentId: 'long' }),
+            student({ studentId: 'short' }),
+            student({ studentId: 'text' }),
+            student({ studentId: 'none' }),
+          ],
+          identities([
+            ['long', identity({ legajo: '100000' })],
+            ['short', identity({ legajo: '99999' })],
+            ['text', identity({ legajo: 'L-1234' })],
+            ['none', identity({ legajo: null })],
+          ]),
+        ),
+      );
+
+      // WHEN / THEN: numbers for digits only, text otherwise, empty without a legajo
+      expect(sortValues(rows, 'legajo')).toEqual([100000, 99999, 'L-1234', '']);
+      expect(sortValues(rows, 'legajoText')).toEqual([
+        '100000',
+        '99999',
+        'L-1234',
+        NO_LEGAJO_LABEL,
+      ]);
+    });
+
+    it('legajoSortValue_edgeValues_keepsWhatDoesNotFitANumberAsText', () => {
+      // GIVEN / WHEN / THEN: leading zeros are only kept in the words
+      expect(legajoSortValue('007')).toBe(7);
+      expect(legajoSortValue('0')).toBe(0);
+      // more digits than a number holds exactly: sorted as text instead of losing digits
+      expect(legajoSortValue('123456789012345')).toBe(123456789012345);
+      expect(legajoSortValue('1234567890123456')).toBe('1234567890123456');
+      // anything with a character that is not a digit
+      expect(legajoSortValue('12 34')).toBe('12 34');
+      expect(legajoSortValue('-5')).toBe('-5');
+      expect(legajoSortValue('1.5')).toBe('1.5');
+      expect(legajoSortValue('')).toBe('');
     });
 
     it('toTableRows_withCourseNames_theCourseCellHoldsTheNameItSortsBy', () => {
@@ -1338,8 +1490,9 @@ describe('toTableRows', () => {
     const [row] = toTableRows(rows);
 
     // THEN: the id is an internal code that tells a teacher nothing
-    expect(row['student']).toBe(UNKNOWN_STUDENT_NAME);
-    expect(row['legajo']).toBe(NO_LEGAJO_LABEL);
+    expect(row['studentText']).toBe(UNKNOWN_STUDENT_NAME);
+    expect(row['legajoText']).toBe(NO_LEGAJO_LABEL);
+    expect(row['email']).toBe('');
     expect(JSON.stringify({ ...row, id: undefined })).not.toContain('stu-9');
   });
 
@@ -1351,7 +1504,8 @@ describe('toTableRows', () => {
     const [row] = toTableRows(rows);
 
     // THEN
-    expect(row['student']).toBe('Ana Pérez');
+    expect(row['studentText']).toBe('Ana Pérez');
+    expect(row['email']).toBe('');
   });
 
   it('toTableRows_studentWithoutAttempts_showsZeroOverZero', () => {

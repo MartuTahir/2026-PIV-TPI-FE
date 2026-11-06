@@ -37,12 +37,19 @@ export type TeacherPanel = Omit<TeacherPanelResponse, 'freshness'> & {
 /** Who a student is, as users-service (T01) knows them. The panel only carries an id. */
 export interface StudentIdentity {
   name: string;
+  /** First names of the account, when users-service gave them apart from the last names. */
+  firstNames?: string;
+  /** Last names of the account, when users-service gave them apart from the first names. */
+  lastNames?: string;
   /** Null when users-service does not show the email of that account to the caller. */
   email: string | null;
   legajo: string | null;
   /** Photo of the account, when users-service has one. */
   avatarUrl?: string;
 }
+
+/** A name part without surrounding spaces; a profile that came without it counts as empty. */
+const trimmedName = (part: string | undefined): string => (part ?? '').trim();
 
 /**
  * Indexes the accounts looked up, as the panel names them. The key is always the id that was asked
@@ -57,6 +64,8 @@ export function toIdentityMap(
   for (const [requestedId, user] of users) {
     identities.set(requestedId, {
       name: `${user.firstNames} ${user.lastNames}`.trim(),
+      firstNames: trimmedName(user.firstNames),
+      lastNames: trimmedName(user.lastNames),
       email: user.email,
       legajo: user.legajo ?? null,
       ...(user.avatarUrl ? { avatarUrl: user.avatarUrl } : {}),
@@ -191,9 +200,14 @@ export function filterByName<T extends StudentActivitySummary>(
   });
 }
 
-/** Position of a level from the most severe; a student without risk goes after all of them. */
-const severityOf = (level: RiskLevel | null): number =>
-  level ? RISK_LEVELS_BY_SEVERITY.indexOf(level) : RISK_LEVELS_BY_SEVERITY.length;
+/**
+ * Position of a level from the most severe (0 is the worst). A student without risk, or with a level
+ * this screen does not know, goes after all of them.
+ */
+export const severityOf = (level: RiskLevel | null): number => {
+  const position: number = level ? RISK_LEVELS_BY_SEVERITY.indexOf(level) : -1;
+  return position < 0 ? RISK_LEVELS_BY_SEVERITY.length : position;
+};
 
 /**
  * Instant of the last activity as a number. Someone who never acted, or whose instant cannot be
