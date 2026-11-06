@@ -60,6 +60,22 @@
     }
   </ng-template>
 
+  <!-- The coins left after the transaction. A 0 is a balance too: only null has none. -->
+  <ng-template genericTableCell="balance" let-row>
+    @if (movement(row); as m) {
+      @let balance = balanceOf(m);
+      @if (balance === null) {
+        <span class="balance zero" aria-hidden="true">—</span>
+        <span class="tpi-sr-only">{{ 'accounting.staffEconomy.balanceNone' | t }}</span>
+      } @else {
+        <span class="balance">
+          {{ number(balance) }}
+          <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
+        </span>
+      }
+    }
+  </ng-template>
+
   <ng-template genericTableCell="more" let-row>
     @if (movement(row); as m) {
       <button

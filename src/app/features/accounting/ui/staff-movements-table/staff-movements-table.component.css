@@ -4,7 +4,8 @@
 }
 
 .date,
-.amount {
+.amount,
+.balance {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -86,7 +87,8 @@
   justify-content: flex-end;
 }
 
-.amount {
+.amount,
+.balance {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);

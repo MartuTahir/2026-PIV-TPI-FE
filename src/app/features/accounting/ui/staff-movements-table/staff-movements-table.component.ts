@@ -31,6 +31,7 @@ import { formatInstant } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   ARGENTINA_TIME_ZONE,
+  coinsBalanceAfter,
   staffMovementParts,
   staffPartRank,
   type BackendSale,
@@ -124,6 +125,7 @@ export class StaffMovementsTableComponent {
       { key: 'student', header: header('student') },
       { key: 'movement', header: header('movement') },
       { key: 'amount', header: header('amount'), align: 'right' },
+      { key: 'balance', header: header('balance'), align: 'right' },
       // The button of each row names itself: the column needs no title on screen.
       { key: 'more', header: '', align: 'right' },
     ];
@@ -275,6 +277,11 @@ export class StaffMovementsTableComponent {
       : movement.student;
   }
 
+  /** Coins of the student right after the transaction; null when it moved no coins. */
+  protected balanceOf(movement: StaffMovementRow): number | null {
+    return coinsBalanceAfter(movement);
+  }
+
   protected signed(value: number): string {
     if (value === 0) return '0';
     return `${value > 0 ? '+' : '−'}${this.number(Math.abs(value))}`;
@@ -313,7 +320,7 @@ export class StaffMovementsTableComponent {
     return this.i18n.t(`accounting.movements.units.${name}${one ? 'One' : 'Other'}`);
   }
 
-  private number(value: number): string {
+  protected number(value: number): string {
     return new Intl.NumberFormat(this.i18n.locale()).format(value);
   }
 

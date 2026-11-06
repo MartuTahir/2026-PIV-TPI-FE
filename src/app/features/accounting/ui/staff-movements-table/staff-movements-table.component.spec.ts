@@ -101,6 +101,44 @@ describe('StaffMovementsTableComponent', () => {
     expect(cell?.querySelector('.title')?.textContent).toContain('Desafío resuelto');
   });
 
+  it('shows the coins balance after each transaction, and says when it has none', async () => {
+    const itemRow: BackendStaffMovement = {
+      resource: 'ITEMS',
+      studentId: 's1',
+      coins: null,
+      lives: null,
+      requestedByRole: null,
+      item: {
+        id: 'i1',
+        itemInstanceId: 'x-1',
+        itemName: 'Escudo',
+        itemType: 'SHIELD',
+        movementType: 'ACQUIRED',
+        remainingUsesAfter: 1,
+        maxCharges: 1,
+        challengeId: null,
+        orderId: 'o-9',
+        createdDatetime: '2026-10-08T21:47:00Z',
+      },
+    };
+    const host = await render(rows([coins('c1', {}), coins('c2', { balanceAfter: 0 }), itemRow]));
+    const headers = Array.from(host.querySelectorAll('thead th')).map(
+      th => th.textContent?.trim() ?? '',
+    );
+    expect(headers.indexOf('accounting.staffEconomy.col.balance')).toBe(
+      headers.indexOf('accounting.staffEconomy.col.amount') + 1,
+    );
+    const balances = Array.from(host.querySelectorAll('tbody tr')).map(
+      tr => tr.querySelector('.balance')?.textContent?.trim() ?? '',
+    );
+    expect(balances).toEqual(['1.180', '0', '—']);
+    const none = host.querySelectorAll('tbody tr')[2];
+    expect(none.querySelector('.balance')?.getAttribute('aria-hidden')).toBe('true');
+    expect(none.querySelector('.balance + .tpi-sr-only')?.textContent).toContain(
+      'accounting.staffEconomy.balanceNone',
+    );
+  });
+
   it('stacks the amounts of a row in two lines, the coins on top, whatever came first', async () => {
     const [debit] = toStaffMovements([
       coins('c1', { amount: -50, movementType: 'DIRECT_PURCHASE_DEBIT', sourceReferenceId: 'o-1' }),
