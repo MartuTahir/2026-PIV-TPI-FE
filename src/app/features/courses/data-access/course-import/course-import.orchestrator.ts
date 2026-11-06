@@ -869,7 +869,7 @@ export class CourseImportOrchestrator {
             return this.settle(ctx, spec, 'pending', 'COURSE_IMPORT_GITHUB_RATE_LIMITED');
           }
           const failed = conflict || spec.failure.status === 'failed';
-          const code = conflict ? conflictCode(ctx, spec) : spec.failure.code;
+          const code = conflict ? conflictCode(ctx, spec) : refinedCode(spec.failure.code, status);
           const detail = errorDetail(result.error) ?? undefined;
           return this.settle(ctx, spec, failed ? 'failed' : 'pending', code, detail);
         }),
@@ -972,6 +972,17 @@ function conflictCode(ctx: RunContext, step: StepRef): string {
   return step.kind === 'practical'
     ? 'COURSE_IMPORT_PRACTICAL_INVALID'
     : 'COURSE_IMPORT_STEP_FAILED';
+}
+
+/**
+ * The generic step failure blames the document ("check the document data"), which misleads when the
+ * request never got to judge it because the identity was refused (401/403). Those get their own
+ * code; any specific code is kept as it is. A network failure or a 5xx never gets here: it
+ * interrupts the run (see {@link attempt}).
+ */
+function refinedCode(code: string, status: number): string {
+  if (code !== 'COURSE_IMPORT_STEP_FAILED') return code;
+  return status === 401 || status === 403 ? 'COURSE_IMPORT_STEP_FORBIDDEN' : code;
 }
 
 /** Whether every step Courses expects is done in this run or in an earlier one. */

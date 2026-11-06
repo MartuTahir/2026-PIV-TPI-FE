@@ -530,6 +530,31 @@ describe('CourseImportOrchestrator', () => {
     expect(last.phase).toBe('incomplete');
   });
 
+  it.each([
+    [401, 'COURSE_IMPORT_STEP_FORBIDDEN'],
+    [403, 'COURSE_IMPORT_STEP_FORBIDDEN'],
+  ])(
+    'reports a challenge refused with %i as %s, not as a problem of the document',
+    (status, code) => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (
+          request.method === 'POST' &&
+          pathOf(request) === '/engine-challenge/challenges' &&
+          bodyTitle(request) === 'Teorico'
+        ) {
+          return refused(status, { code: 'ANY' });
+        }
+        return happyRoute(request);
+      });
+
+      expect(statusOf(lastOf(states), 'challenge:d1')).toMatchObject({
+        status: 'failed',
+        errorCode: code,
+      });
+    },
+  );
+
   it('keeps a practical challenge pending on a refusal and still places its node', () => {
     const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
     serve(request => {
