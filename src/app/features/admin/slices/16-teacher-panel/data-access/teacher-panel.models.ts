@@ -92,12 +92,19 @@ export const RISK_LEVELS_BY_SEVERITY: readonly RiskLevel[] = ['RED', 'YELLOW', '
 
 /** Spanish text of every risk factor the backend classifier emits (AcademicRiskClassifier). */
 export const RISK_FACTOR_LABELS: Readonly<Record<string, string>> = {
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   INACTIVITY_GT_10_DAYS: 'Más de 10 días sin actividad',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   INACTIVITY_5_TO_10_DAYS: 'Entre 5 y 10 días sin actividad',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   FAILURE_RATE_GT_60: 'Más del 60 % de desafíos reprobados',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   FAILURE_RATE_40_TO_60: 'Entre 40 % y 60 % de desafíos reprobados',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   APPROVAL_RATE_GE_70: 'Aprobación del 70 % o más',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   INSUFFICIENT_SAMPLE: 'Menos de 3 desafíos evaluados',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   LIVES_EXHAUSTED: 'Se quedó sin vidas',
   MODERATE_PERFORMANCE_GAP: 'Rendimiento algo por debajo del esperado',
 };
@@ -251,9 +258,12 @@ export function riskTrendOf(student: StudentActivitySummary): RiskTrend {
 
 /** Text of a risk trend, always spelled out so it never relies on an arrow or a color. */
 export const RISK_TREND_LABELS: Readonly<Record<RiskTrend, string>> = {
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   WORSENED: 'Empeoró',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   IMPROVED: 'Mejoró',
   SAME: 'Sin cambios',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   UNKNOWN: 'Primera medición',
 };
 
