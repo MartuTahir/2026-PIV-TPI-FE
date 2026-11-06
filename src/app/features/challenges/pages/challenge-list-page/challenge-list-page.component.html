@@ -206,7 +206,13 @@
         </generic-empty-state>
       } @else {
         <div class="catalog-layout">
-          <div class="table-area" #tableArea tabindex="-1" [inert]="itemsResource.isLoading()">
+          <div
+            class="table-area"
+            #tableArea
+            tabindex="-1"
+            [inert]="itemsResource.isLoading()"
+            [style.--catalog-rows]="viewMode() === 'list' ? pageSize() : null"
+          >
             <app-teacher-catalog-table
               [challenges]="currentChallenges()"
               [viewMode]="viewMode()"

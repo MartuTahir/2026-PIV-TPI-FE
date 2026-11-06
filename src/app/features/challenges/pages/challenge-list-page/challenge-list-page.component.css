@@ -124,11 +124,12 @@
   width: 100%;
 }
 
-/* Room for a full page of rows, so the pager below never moves up on a short last page. */
+/* Room for a full page of rows, so the pager below never moves up on a short last page. The list
+   sets --catalog-rows to its page size; the cards keep the room of five rows they already had. */
 .table-area {
   flex: 1 1 0;
   align-self: flex-start;
-  min-height: calc(5 * 5.3rem + 3.25rem);
+  min-height: calc(var(--catalog-rows, 5) * 5.3rem + 3.25rem);
   min-width: 0;
   transition: opacity 0.15s ease-in-out;
 }

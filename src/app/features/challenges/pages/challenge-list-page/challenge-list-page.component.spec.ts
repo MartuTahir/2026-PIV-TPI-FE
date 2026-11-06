@@ -305,6 +305,21 @@ describe('ChallengeListPageComponent', () => {
     expect(component.paginationInfo()).toEqual({ page: 0, totalElements: 12, totalPages: 2 });
   });
 
+  it('reserves the room of a full list page, so the pager stays put on a short last page', () => {
+    value.set({ content: [createdChallenge], page: 1, size: 10, totalElements: 11, totalPages: 2 });
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    fixture.componentInstance.setViewMode('list');
+    fixture.detectChanges();
+
+    const area = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.table-area');
+    expect(area?.style.getPropertyValue('--catalog-rows')).toBe('10');
+
+    // The cards are not rows: they keep the room the stylesheet gives them.
+    fixture.componentInstance.setViewMode('cards');
+    fixture.detectChanges();
+    expect(area?.style.getPropertyValue('--catalog-rows')).toBe('');
+  });
+
   it('keeps the catalog table mounted with the current page items during page navigation while loading the next page', () => {
     value.set({
       content: [createdChallenge],
