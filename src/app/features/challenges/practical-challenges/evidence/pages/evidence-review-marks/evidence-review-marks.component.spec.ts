@@ -330,6 +330,70 @@ describe('EvidenceReviewMarksComponent', () => {
     expect(root.querySelector('generic-pagination')).toBeNull();
   });
 
+  describe('discarding a mark', () => {
+    const dialog = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-confirm-modal [role="alertdialog"]',
+      );
+    const openMark = async (): Promise<void> => {
+      fixture.componentInstance.reload();
+      TestBed.tick();
+      http.expectOne(endpoint).flush([
+        {
+          markId: 'mark',
+          motive: 'OTHER',
+          severity: 'OBSERVATION',
+          state: 'OPEN',
+          rationale: 'Pegó la respuesta del tutor sin adaptarla al caso.',
+          evidenceEventIds: ['cited'],
+          createdBy: 'author',
+          createdAt: '2026-10-20T15:08:40Z',
+          confirmedAt: null,
+        },
+      ]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      TestBed.tick();
+    };
+    const discardButton = (): HTMLElement =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          '.marks__actions generic-button',
+        ),
+      ).find(button => button.textContent?.trim() === 'Descartar')!;
+
+    it('asks first and moves the mark to dismissed only on confirm', async () => {
+      await openMark();
+
+      discardButton().click();
+      fixture.detectChanges();
+
+      http.expectNone(`${endpoint}/mark/state`);
+      expect(dialog()).not.toBeNull();
+      expect(dialog()!.textContent).toContain('Descartar marca');
+
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      fixture.detectChanges();
+
+      const request = http.expectOne(`${endpoint}/mark/state`);
+      expect(request.request.body).toEqual({ state: 'DISMISSED', note: undefined });
+      request.flush({});
+    });
+
+    it('keeps the mark when the discard is cancelled', async () => {
+      await openMark();
+
+      discardButton().click();
+      fixture.detectChanges();
+      dialog()!.querySelector<HTMLButtonElement>('button')!.click();
+      fixture.detectChanges();
+
+      http.expectNone(`${endpoint}/mark/state`);
+      expect(dialog()).toBeNull();
+    });
+  });
+
   it('reports how many marks there are and leads each one back to its first cited fact', async () => {
     const counts: number[] = [];
     const selected: string[] = [];

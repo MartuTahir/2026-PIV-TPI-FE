@@ -104,7 +104,7 @@ describe('PlatformAiRequest', () => {
 
   it('checks the prompt, asks for the proposal and keeps it, leaving nothing to resume', async () => {
     request.open(input);
-    request.setPrompt('  Armá una rúbrica de listas  ');
+    request.setHead('  Armá una rúbrica de listas  ');
     request.send();
     await vi.runAllTimersAsync();
     expect(api['requestPreflight'].mock.calls[0][1]).toEqual({
@@ -332,6 +332,99 @@ describe('PlatformAiRequest', () => {
     expect(request.phase()).toBe('ready');
     request.finish();
     expect(request.resume('c1')).toBeNull();
+  });
+
+  describe('weights of the prompt', () => {
+    interface Item {
+      name: string;
+      weight: number;
+    }
+    const two = (first: number, second: number) => [
+      { name: 'Claridad', weight: first, description: 'Explica.' },
+      { name: 'Uso de ejemplos', weight: second, description: 'Da ejemplos.' },
+    ];
+    const keys = ['claridad', 'uso_de_ejemplos'];
+    /** The text the server suggests: the template around one line per criterion. */
+    const suggested = (items: Item[]): string =>
+      [
+        'Quiero evaluar según estas dimensiones:',
+        ...items.map((item, i) => `- ${item.name} (clave ${keys[i]}, peso ${item.weight} %)`),
+        'Para cada dimensión, bajala a tres niveles.',
+      ].join('\n');
+    const serve = (): void => {
+      api['previewPrompt'].mockImplementation((_course: string, dimensions: Item[]) =>
+        of({ user_prompt: suggested(dimensions), template_version: 'v1', case_count: 3 }),
+      );
+    };
+    const pendingWith = (userPrompt: string) =>
+      savePendingJob(
+        'c1',
+        {
+          kind: 'preflight',
+          idempotencyKey: 'k1',
+          rubricName: 'TP2',
+          caseCount: 3,
+          userPrompt,
+          criteria: two(60, 40),
+          templateId: '',
+          startedAt: 1,
+        },
+        storage,
+      );
+
+    it('locks the criteria block and leaves the text around it editable', () => {
+      serve();
+      request.open({ ...input, criteria: two(60, 40) });
+      expect(request.prompt()).toBe(suggested(two(60, 40)));
+      expect(request.parts().locked).toBe(true);
+      request.setHead('Evaluá con cuidado:');
+      request.setTail('Sé breve.');
+      expect(request.parts().block).toContain('peso 60 %');
+      expect(request.prompt()).toBe(
+        'Evaluá con cuidado:\n' + request.parts().block + '\nSé breve.',
+      );
+    });
+
+    it('rebuilds the weights from the criteria when the dialog is opened again', () => {
+      serve();
+      request.open({ ...input, criteria: two(60, 40) });
+      request.setHead('Mi encabezado editado');
+      request.close();
+      request.open({ ...input, criteria: two(30, 70) });
+      expect(request.prompt()).toContain('Claridad (clave claridad, peso 30 %)');
+      expect(request.prompt()).toContain('(clave uso_de_ejemplos, peso 70 %)');
+      expect(request.prompt()).not.toContain('peso 60 %');
+    });
+
+    it('sends the same weights in the prompt and in the dimensions', async () => {
+      serve();
+      request.open({ ...input, criteria: two(30, 70) });
+      request.setTail('Otra cosa.');
+      request.send();
+      await vi.runAllTimersAsync();
+      const body = api['requestPreflight'].mock.calls[0][1] as RubricAssistInput;
+      expect(body.user_prompt).toContain('peso 30 %');
+      expect(body.user_prompt).toContain('peso 70 %');
+      expect(body.dimensions.map(item => item.weight)).toEqual([30, 70]);
+    });
+
+    it('asks for a new prompt when a request not sent yet has a stale weight', () => {
+      serve();
+      pendingWith(suggested(two(10, 90)));
+      request.resume('c1');
+      expect(request.phase()).toBe('edit');
+      expect(request.prompt()).toContain('peso 60 %');
+      expect(request.prompt()).not.toContain('peso 10 %');
+      expect(api['requestPreflight']).not.toHaveBeenCalled();
+    });
+
+    it('resumes a request not sent yet when its weights agree with the criteria', () => {
+      pendingWith(suggested(two(60, 40)));
+      request.resume('c1');
+      expect(request.prompt()).toBe(suggested(two(60, 40)));
+      expect(api['previewPrompt']).not.toHaveBeenCalled();
+      expect(api['requestPreflight']).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('reads 403 and 404 as no permission and not enabled', () => {

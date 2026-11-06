@@ -11,11 +11,13 @@ import {
   WEIGHT_TOTAL,
   weightTotal,
 } from './authoring-criteria';
+import { draftSignature } from './base-draft';
 import {
   blankDraft,
   BundleDraft,
   CaseDraft,
   draftFromBundle,
+  DimensionDraft,
   DraftProblem,
   draftProblems,
   I18nText,
@@ -38,6 +40,10 @@ export interface RubricStart {
   name: string;
   version: number;
   criteria: Criterion[];
+  /** Dimension keys, in the order of the criteria (a pack's own keys). */
+  keys?: string[];
+  /** Levels of each criterion, in the order of the criteria. */
+  levels?: DimensionDraft[];
 }
 
 interface CriteriaSnapshot {
@@ -92,6 +98,16 @@ export class AuthoringFlowStore {
   readonly changesAccepted = signal(false);
   /** Problems the server found when confirming (422), translated to places. */
   readonly serverProblems = signal<DraftProblem[]>([]);
+
+  /**
+   * What the next version starts from, to tell when nothing changed: the criteria and the levels
+   * and cases of the base. `casesKnown` is false when the base has no Golden Set to compare.
+   */
+  private readonly baseSnapshot = signal<{
+    criteria: string;
+    draft: string;
+    casesKnown: boolean;
+  } | null>(null);
 
   readonly levelIndex = signal(0);
   readonly caseIndex = signal(0);
@@ -153,6 +169,30 @@ export class AuthoringFlowStore {
     return this.history().entries.at(-1)?.snapshot.label ?? null;
   });
 
+  /**
+   * A next version whose criteria, levels and test cases are all those of its base: the server
+   * refuses it, because it is the same rubric that already exists.
+   */
+  readonly unchangedFromBase = computed(
+    () => !!this.base() && !!this.baseSnapshot()?.casesKnown && this.sameAsBase(),
+  );
+
+  /** The draft holds something the teacher made or changed, not just the base as it was loaded. */
+  readonly draftEdited = computed(() => !!this.draft() && !this.sameAsBase());
+
+  /** The draft and the criteria are still those of the base as it was loaded. */
+  private readonly sameAsBase = computed(() => {
+    const snapshot = this.baseSnapshot();
+    const draft = this.draft();
+    return (
+      !!snapshot &&
+      !!draft &&
+      this.draftReady() &&
+      criteriaSignature(this.criteria()) === snapshot.criteria &&
+      draftSignature(draft) === snapshot.draft
+    );
+  });
+
   readonly problems = computed<DraftProblem[]>(() => {
     const draft = this.draft();
     if (!draft || !this.draftReady()) return [];
@@ -174,7 +214,35 @@ export class AuthoringFlowStore {
     this.selected.set(0);
     this.history.set(emptyHistory());
     this.clearDraft();
+    this.baseSnapshot.set(null);
     this.changesAccepted.set(false);
+  }
+
+  /**
+   * Loads the levels and test cases of the base version as a draft the teacher can edit, instead of
+   * asking for new ones. Without `cases` (the base has no Golden Set to read) the levels are kept
+   * and the cases start blank.
+   */
+  loadBaseDraft(levels: DimensionDraft[], cases: CaseDraft[] | null): void {
+    const list = cases ?? [];
+    const known = list.length > 0;
+    if (known) this.setCaseCount(list.length);
+    const draft: BundleDraft = {
+      dimensions: structuredClone(levels),
+      cases: known ? structuredClone(list) : blankDraft(levels.length, this.caseCount()).cases,
+    };
+    this.draft.set(draft);
+    this.draftFor.set(this.signature());
+    this.userPrompt.set('');
+    this.confirmKey.set(crypto.randomUUID());
+    this.serverProblems.set([]);
+    this.levelIndex.set(0);
+    this.caseIndex.set(0);
+    this.baseSnapshot.set({
+      criteria: criteriaSignature(this.criteria()),
+      draft: draftSignature(draft),
+      casesKnown: known,
+    });
   }
 
   /** Rebuilds a new rubric left with a platform AI request running (resumed from the hub). */

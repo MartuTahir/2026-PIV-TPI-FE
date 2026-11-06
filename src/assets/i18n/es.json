@@ -902,6 +902,14 @@
       "hidden": {
         "title": "Disponible cuando cierre el desafío",
         "body": "Este desafío muestra las notas y el detalle de la corrección una vez que cierra. Volvé a mirar después del cierre."
+      },
+      "lifePending": {
+        "title": "Confirmando el resultado de tus vidas",
+        "body": "La nota, las correcciones y el resumen se muestran juntos apenas se confirme si este intento descontó vidas."
+      },
+      "lifeUnconfirmed": {
+        "title": "Todavía no pudimos confirmar el resultado de tus vidas",
+        "body": "Para no mostrar información parcial, la devolución completa aparece cuando se confirme el estado de tus vidas. Reintentá en unos instantes."
       }
     },
     "metrics": {
@@ -2372,6 +2380,11 @@
         "factMany": "{{ count }} hechos citados",
         "confirm": "Afirmar",
         "discard": "Descartar",
+        "discardConfirm": {
+          "title": "Descartar marca",
+          "body": "Esta marca sale de la revisión.",
+          "confirm": "Descartar"
+        },
         "viewEvidence": "Ver evidencia"
       },
       "motive": {
@@ -3610,7 +3623,6 @@
     "tableLabel": "Desafíos publicados",
     "unavailable": "No disponible",
     "clone": "Clonar",
-    "cloneSoon": "Clonación próximamente",
     "cloneUnavailable": "Clonar — clonación próximamente",
     "preview": "Vista previa",
     "previewFor": "Vista previa de {{ title }}",
@@ -14782,6 +14794,7 @@
       "columns": {
         "legajo": "Legajo",
         "student": "Alumno",
+        "email": "Email",
         "challenges": "Intentos",
         "status": "Estado académico",
         "gamification": "Gamificación",
@@ -14858,6 +14871,8 @@
         "loadingNames": "Cargando los nombres de los alumnos.",
         "searchMissingOne": "La búsqueda no incluye a 1 alumno cuyo nombre no se pudo leer.",
         "searchMissingMany": "La búsqueda no incluye a {{ count }} alumnos cuyos nombres no se pudieron leer.",
+        "sortMissingOne": "1 alumno sin datos de cuenta se ordena como si no tuviera nombre, correo ni legajo.",
+        "sortMissingMany": "{{ count }} alumnos sin datos de cuenta se ordenan como si no tuvieran nombre, correo ni legajo.",
         "loadingPanel": "Cargando el panel del curso.",
         "statusRefreshFailed": "No se pudo actualizar el panel. Se muestran los últimos datos.",
         "statusLoaded": "Panel cargado. Mostrando {{ shown }} de {{ total }} alumnos.",
@@ -16941,6 +16956,10 @@
         },
         "title": "Progreso del alumno",
         "titleNamed": "Progreso de {{ name }}",
+        "rosterError": {
+          "title": "No pudimos leer al alumno en el curso",
+          "body": "Por eso puede faltar su nombre y su comisión. Probá de nuevo en unos segundos."
+        },
         "subtitle": "Avance, economía y resultados del alumno en este curso.",
         "group": {
           "title": "Elegí un grupo",
@@ -17011,6 +17030,13 @@
         "UNKNOWN_KEY": "Esta clave no está permitida en esta parte del documento.",
         "FORBIDDEN_FIELD": "No incluyas credenciales, tokens ni contraseñas en el archivo.",
         "REQUIRED": "Falta un campo obligatorio.",
+        "BLANK": "No puede estar vacío ni tener solo espacios.",
+        "TOO_FEW_OPTIONS": "Necesita al menos {{ min }} opciones.",
+        "MULTIPLE_DOCUMENTS": "El texto tiene {{ count }} bloques JSON. Cada archivo crea un solo curso: importá uno por vez.",
+        "INVALID_CHARACTERS": "Contiene caracteres de control o Unicode inválido.",
+        "NAME_TAKEN": "Ya existe una cursada con ese nombre. Cambiá «nombreVisible».",
+        "DUPLICATE_OPTION": "Esta opción repite el texto de la opción {{ duplicateOf }}.",
+        "URL_WITH_CREDENTIALS": "El link no puede incluir usuario ni contraseña.",
         "INVALID_TYPE": "El valor no tiene el tipo esperado.",
         "NOT_INTEGER": "El valor debe ser un número entero, sin decimales.",
         "INVALID_COLOR": "El color debe tener el formato #RRGGBB, por ejemplo #1E88E5.",
@@ -17269,6 +17295,9 @@
       "saveSuccessToast": "El parámetro se actualizó correctamente.",
       "saving": "Guardando...",
       "restore": "Restaurar default",
+      "restoreConfirmTitle": "Restaurar valor por defecto",
+      "restoreConfirmBody": "Se borra el valor propio de este parámetro y el curso vuelve al valor por defecto.",
+      "restoreConfirmAction": "Restaurar",
       "restoreSuccessToast": "Se restauró el valor default del parámetro.",
       "invalidTitle": "Revisá el valor",
       "invalidJson": "El valor debe ser un JSON válido.",
@@ -18558,6 +18587,9 @@
       "edit": "Editar",
       "deleteAria": "Eliminar link {{ name }}",
       "delete": "Eliminar",
+      "deleteConfirmTitle": "Eliminar link",
+      "deleteConfirmBody": "Se borra «{{ name }}» de los links del curso.",
+      "deleteConfirmAction": "Eliminar",
       "nameRequired": "Ingresá un nombre para el enlace.",
       "urlRequired": "Ingresá una dirección URL.",
       "descriptionTooLong": "La descripción no puede superar los {{ max }} caracteres."
@@ -19193,6 +19225,11 @@
         "groupRemoved": "Se quitó del grupo {{ group }}."
       },
       "reactivateTitle": "Volver a activar al participante",
+      "groupRemoveConfirm": {
+        "title": "Quitar del grupo",
+        "body": "{{ name }} deja de estar en «{{ group }}».",
+        "confirm": "Quitar"
+      },
       "reactivateConfirmText": "¿Estás seguro de que querés volver a activar a este alumno en el curso? Volverá a tener acceso a la cursada.",
       "reactivateConfirmTextStaff": "¿Estás seguro de que querés volver a activar a este docente en el curso? Volverá a tener acceso a la gestión de la cursada.",
       "confirmReactivate": "Confirmar reactivación",
@@ -19496,6 +19533,9 @@
       "memberCountOne": "1 integrante",
       "addNoCount": "← Añadir",
       "removeNoCount": "Quitar →",
+      "removeConfirmTitle": "Quitar del grupo",
+      "removeConfirmBody": "Las personas elegidas dejan de estar en este grupo.",
+      "removeConfirmAction": "Quitar",
       "inOtherGroup": "Ya en: {{ groups }}",
       "selectAll": "Todos"
     },
@@ -19987,6 +20027,11 @@
         "renewFailedTitle": "El código QR no se está renovando",
         "renewFailedBody": "Seguimos intentando. Mientras tanto, el código en pantalla puede estar vencido: si los estudiantes no pueden registrarse, recargá la página.",
         "closedToast": "Clase cerrada. Los alumnos ya no pueden registrarse con el código.",
+        "closeConfirm": {
+          "title": "Cerrar la clase",
+          "body": "Los alumnos ya no podrán registrar su asistencia.",
+          "confirm": "Cerrar clase"
+        },
         "reopenedToast": "Clase reabierta. El código vuelve a funcionar."
       },
       "scan": {
@@ -21183,6 +21228,7 @@
         "name": "Nombre de la rúbrica",
         "create": "Crear rúbrica",
         "required": "Elegí una plantilla y poné un nombre.",
+        "nameTaken": "Ya hay una rúbrica con ese nombre en el curso. Elegí otro.",
         "noTemplates": "No hay plantillas publicadas. Pedíselas a un administrador.",
         "preview": {
           "open": "Ver la plantilla",
@@ -21223,11 +21269,16 @@
         "baseOption": "{{ name }} · versión {{ version }} · {{ count }} casos",
         "copy": "Copiar",
         "noBase": "La plataforma todavía no publicó un Golden Set.",
+        "baseLoadError": {
+          "title": "No pudimos leer las versiones base",
+          "body": "Probá de nuevo en unos segundos."
+        },
         "emptyTitle": "Empezar uno vacío",
         "emptyIntro": "Cargás vos los casos y las notas.",
         "name": "Nombre del Golden Set",
         "create": "Crear vacío",
         "nameRequired": "Poné un nombre para el Golden Set.",
+        "nameTaken": "Ya hay un Golden Set con ese nombre en el curso. Elegí otro.",
         "duplicate": "El curso ya tiene un Golden Set con ese nombre. Abrilo y creá una versión nueva.",
         "deleting": "Eliminando…"
       },
@@ -21238,6 +21289,10 @@
         "intro": "Todas las corridas del curso, de la más nueva a la más vieja.",
         "refresh": "Actualizar",
         "loadError": "No se pudo cargar el historial de corridas.",
+        "versionsLoadError": {
+          "title": "No pudimos leer algunas versiones",
+          "body": "Por eso algunas columnas no muestran su versión."
+        },
         "emptyTitle": "Todavía no hay corridas",
         "emptyBody": "Cuando inicies una calibración, sus corridas aparecen acá.",
         "filterLabel": "Filtrar corridas por estado",
@@ -21297,6 +21352,13 @@
         "publishDraftLeft": "No se pudo publicar y quedó un borrador (versión {{ version }}) que no se pudo eliminar. Eliminalo desde la pestaña Golden Set y volvé a intentar.",
         "publishUnconfirmed": "No se pudo confirmar si la versión {{ version }} se publicó. Revisá la pestaña Golden Set antes de volver a intentar.",
         "discardPending": "Descartar las {{ count }} correcciones",
+        "discardPendingOne": "Descartar la corrección",
+        "discardConfirm": {
+          "title": "Descartar correcciones",
+          "body": "Se pierden las {{ count }} correcciones pendientes y sus motivos.",
+          "bodyOne": "Se pierde la corrección pendiente y su motivo.",
+          "confirm": "Descartar"
+        },
         "newerVersion": "Este Golden Set ya tiene la versión {{ version }}, más nueva que la que usó esta corrida. Las correcciones se hacen sobre la última versión: calibrá con ella o editala desde la pestaña Golden Set.",
         "newerDraft": "Este Golden Set ya tiene un borrador (versión {{ version }}). Publicalo o eliminalo desde la pestaña Golden Set antes de corregir puntajes desde una corrida.",
         "leave": {
@@ -21500,6 +21562,10 @@
         "startTitle": "Nueva corrida shadow",
         "needsActive": "El curso necesita una calibración activa para comparar.",
         "noCandidate": "El curso todavía no tiene otra rúbrica para probar.",
+        "rubricsLoadError": {
+          "title": "No pudimos leer las rúbricas",
+          "body": "Probá de nuevo en unos segundos."
+        },
         "candidate": "Rúbrica candidata",
         "candidateOption": "{{ name }} · versión {{ version }} · {{ state }}",
         "sourceLabel": "Casos",
@@ -25122,6 +25188,10 @@
     },
     "groupAssignment": {
       "title": "Elegí un roadmap para este grupo",
+      "loadError": {
+        "title": "No pudimos leer los roadmaps del curso",
+        "body": "Probá de nuevo en unos segundos."
+      },
       "description": "Elegí cómo accederá {{ group }} a los roadmaps.",
       "modeLabel": "Acceso al roadmap",
       "share": "Compartir un roadmap existente",
@@ -26019,6 +26089,7 @@
   "attemptRewards": {
     "lives": "Vidas",
     "lifeLost": "Perdiste 1 vida",
+    "lifeLostUnknownAmount": "Perdiste vidas",
     "lifeKept": "No perdiste vidas",
     "lifeLoading": "Revisando si el intento te costó una vida",
     "lifeUnknown": "No pudimos revisar si el intento te costó una vida"
@@ -26896,6 +26967,7 @@
       "unconfirmed": "No pudimos confirmar tus monedas ni tus vidas de este intento. Revisalas en tu economía.",
       "timeoutCoins": "Tus monedas todavía no llegaron. Se suman a tu cuenta apenas se procesen.",
       "unconfirmedCoins": "No pudimos confirmar tus monedas de este intento. Revisalas en tu economía.",
+      "unverified": "Este resultado es final: el intento es anterior al registro de vidas y no informa sus efectos sobre tus vidas.",
       "notConfirmed": "Todavía sin confirmar."
     },
     "manuallyAdjusted": "Nota ajustada por el profesor"
@@ -29405,6 +29477,11 @@
       "linkToChoose": "Vinculá un canal para elegir qué categorías recibe.",
       "unsaved": "Tenés cambios sin guardar",
       "discard": "Descartar",
+      "discardConfirm": {
+        "title": "Descartar cambios",
+        "body": "Se pierden los cambios que no guardaste.",
+        "confirm": "Descartar"
+      },
       "loadError": "No se pudieron cargar tus canales.",
       "leaveConfirm": {
         "title": "¿Salir sin guardar?",
@@ -34896,6 +34973,11 @@
     "accept": "Aceptar seleccionados",
     "accepting": "Aceptando…",
     "reject": "Rechazar",
+    "rejectConfirm": {
+      "title": "Rechazar propuesta",
+      "body": "Se registra que rechazaste esta propuesta y no se puede deshacer.",
+      "confirm": "Rechazar"
+    },
     "rejecting": "Rechazando…",
     "noSelection": "Seleccioná al menos un archivo para aceptar.",
     "errorTitle": "No se pudo completar la operación",
@@ -36294,6 +36376,7 @@
       "label": "Nombre de la rúbrica",
       "placeholder": "Por ejemplo: Entrega TP3 · Pilas y colas",
       "hint": "Escribilo y confirmalo con el tilde o con Enter.",
+      "countLabel": "Caracteres usados:",
       "confirm": "Confirmar el nombre",
       "edit": "Editar el nombre",
       "nextVersion": "pasa a v{{ version }}",
@@ -36360,7 +36443,9 @@
       "title": "¿Usás la calibración que propone la administración?",
       "message": "La plataforma propone «{{ name }}», con {{ n }} criterios. Si la aceptás, arrancás con esos criterios y podés usarlos tal cual o cambiarlos. Si no, empezás en blanco. Después podés cambiarla desde «Plantilla».",
       "accept": "Usar la propuesta",
-      "decline": "Empezar en blanco"
+      "decline": "Empezar en blanco",
+      "stale": "La administración publicó otra calibración mientras decidías. Revisá la nueva propuesta.",
+      "notSaved": "No pudimos guardar tu decisión. Seguís con tu elección, pero te volveremos a preguntar."
     },
     "undo": {
       "name": "cambiar el nombre de «{{ name }}»",
@@ -36393,6 +36478,9 @@
       },
       "loading": "Preparando el pedido…",
       "editIntro": "Este es el pedido que se le manda a la IA. Podés ajustarlo. Antes de armar nada, la IA revisa que alcance la información de cada criterio.",
+      "criteriaLabel": "Criterios y pesos de la rúbrica",
+      "criteriaLocked": "Se arma con tus criterios y no se edita acá: para cambiar un peso o un criterio, volvé a Criterios y generá el pedido de nuevo.",
+      "labelRest": "Resto del pedido",
       "label": "Pedido a la IA",
       "empty": "El pedido no puede quedar vacío.",
       "attempts": "Intentos sin información suficiente: {{ used }} de {{ max }}.",
@@ -36491,12 +36579,18 @@
       }
     },
     "cases": {
+      "unchangedFromBase": "Todavía es igual a la versión de la que partís: cambiá algún criterio, nivel o caso de prueba para poder iniciar la calibración.",
+      "baseMissing": "No se pudieron cargar los casos de prueba de la versión anterior; escribí los de esta versión.",
       "title": "Casos de prueba",
       "intro": "Escribí o corregí la conversación y poné el puntaje que vos le darías. Tocá un caso o una celda para abrirlo.",
       "summary": "Resumen de puntajes",
       "summaryHint": "Tocá una celda",
       "caseColumn": "Caso",
       "caseNumber": "Caso {{ n }}",
+      "levelLabel": "Nivel del caso",
+      "levelPlaceholder": "Elegí el nivel",
+      "levelNone": "Sin nivel",
+      "levelMissing": "Elegí qué nivel es este caso: bajo, medio o alto.",
       "missing": "falta",
       "cellLabel": "Caso {{ n }}, {{ criterion }}: {{ score }}",
       "cellMissingLabel": "Caso {{ n }}, {{ criterion }}: falta el puntaje",
@@ -36536,7 +36630,9 @@
       "fewMessages": "la conversación necesita al menos {{ min }} mensajes",
       "rolesMissing": "tiene que haber un mensaje del alumno y uno del tutor",
       "emptyMessage": "hay un mensaje vacío",
+      "messageTooLong": "un mensaje pasa de {{ max }} caracteres",
       "missingScore": "falta el puntaje",
+      "missingLevel": "falta elegir el nivel del caso",
       "required": {
         "behavior": "falta qué hace el alumno",
         "example": "falta el ejemplo",
@@ -36570,7 +36666,8 @@
       "uncertain": "No se pudo confirmar si se guardó. Reintentá para comprobarlo.",
       "nothingSaved": "No se guardó nada: podés reintentar.",
       "nameTaken": "Ya hay una rúbrica con ese nombre en el curso. Cambiale el nombre.",
-      "duplicate": "Ya hay una rúbrica con estos mismos criterios y niveles. Cambiá algo o usá esa."
+      "duplicate": "Ya hay una rúbrica con estos mismos criterios y niveles. Cambiá algo o usá esa.",
+      "unchanged": "La versión nueva es igual a la anterior (criterios, niveles y casos). Cambiá algo para crearla."
     },
     "leave": {
       "title": "¿Salir sin terminar?",
@@ -36607,6 +36704,21 @@
         "CALIBRATION_CHALLENGE_LOCKED": "No se pudo lanzar la calibración. Recargá la página.",
         "CALIBRATION_OVERLAY_CHANGE_UNSUPPORTED": "No se pudo lanzar la calibración. Recargá la página.",
         "CALIBRATION_GOLDEN_SET_INCOMPLETE": "Los casos de prueba no tienen puntaje para todos los criterios de la rúbrica."
+      }
+    },
+    "model": {
+      "label": "Modelo para la calibración",
+      "placeholder": "Elegí un modelo",
+      "hintDefault": "Si no lo cambiás, se usa {{ name }}.",
+      "hintPick": "Elegí con qué modelo se hace la calibración.",
+      "loading": "Buscando los modelos disponibles…",
+      "loadFailed": "No se pudieron leer los modelos disponibles.",
+      "noneTitle": "No hay un modelo para calibrar",
+      "none": "Todavía no hay ningún modelo disponible. El administrador de la plataforma tiene que dejar uno listo.",
+      "needChoice": "Elegí un modelo para poder iniciar la calibración.",
+      "errors": {
+        "unavailable": "No hay un modelo listo para calibrar, o el elegido no está disponible. Elegí otro o avisale al administrador.",
+        "invalid": "El modelo elegido no sirve para calibrar. Elegí otro de la lista."
       }
     },
     "newCases": {
