@@ -13679,6 +13679,7 @@
         "detail": {
           "eventInformation": "Event information",
           "changes": "What changed",
+          "changed": "Changed",
           "changeStatus": "Change status",
           "added": "Added",
           "removed": "Removed",
@@ -13929,7 +13930,6 @@
           "field": "Field",
           "before": "Before",
           "after": "After",
-          "changed": "Changed",
           "initialValue": "Initial value",
           "initialNote": "New record: these are the values it was created with.",
           "noPreviousValue": "No previous value",

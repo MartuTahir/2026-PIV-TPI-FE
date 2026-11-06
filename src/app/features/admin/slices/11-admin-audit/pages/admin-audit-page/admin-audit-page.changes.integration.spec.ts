@@ -165,7 +165,7 @@ describe('AdminAuditPageComponent with the real wire payload (cross-testing S3-1
 
     // WHEN the comparison is on screen
     // THEN it carries one changed badge per changed key, with a text and not only a colour
-    const changed = i18n.t('admin.backoffice.audit.diff.changed');
+    const changed = i18n.t('admin.backoffice.audit.detail.changed');
     const badgeCount = Array.from(root().querySelectorAll<HTMLElement>('generic-badge')).filter(
       badge => badge.textContent?.trim() === changed,
     ).length;
@@ -222,7 +222,7 @@ describe('AdminAuditPageComponent with the real wire payload (cross-testing S3-1
       i18n.t('admin.backoffice.audit.diff.field'),
       i18n.t('admin.backoffice.audit.diff.initialValue'),
     ]);
-    const changed = i18n.t('admin.backoffice.audit.diff.changed');
+    const changed = i18n.t('admin.backoffice.audit.detail.changed');
     expect(
       Array.from(root().querySelectorAll<HTMLElement>('generic-badge')).some(
         badge => badge.textContent?.trim() === changed,

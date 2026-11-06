@@ -11,7 +11,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { auditFieldLabel, auditValueLabel } from '../../data-access/audit-diff.labels';
-import { diffRows, isPlainObject } from '../../data-access/audit-diff.view';
+import { changeStatusKey, diffRows, isPlainObject } from '../../data-access/audit-diff.view';
 import { MISSING_VALUE } from '../../data-access/audit-entry.view';
 
 /** i18n prefix of the comparison texts. */
@@ -147,6 +147,8 @@ export class AuditDiffComponent {
       const hadPreviousField =
         field !== null && isPlainObject(previous) && Object.hasOwn(previous, field);
       const noPrevious = beforeText === null && !hadPreviousField;
+      const added = field !== null && !hadPreviousField;
+      const removedLine = (field !== null && !hasAfterField) || (field === null && after == null);
       // Keep the stored representations when readable labels hide a real difference.
       const labelsHideChange = line.changed && beforeText !== null && beforeText === afterText;
       return {
@@ -162,15 +164,7 @@ export class AuditDiffComponent {
           (labelsHideChange ? line.after : afterText) ??
           (isCreation || hasAfterField ? MISSING_VALUE : removed),
         changed: line.changed,
-        changeStatus: this.i18n.t(
-          !line.changed
-            ? 'admin.backoffice.audit.detail.unchanged'
-            : !hadPreviousField && field !== null
-              ? 'admin.backoffice.audit.detail.added'
-              : (field !== null && !hasAfterField) || (field === null && after == null)
-                ? 'admin.backoffice.audit.detail.removed'
-                : `${DIFF_KEYS}.changed`,
-        ),
+        changeStatus: this.i18n.t(changeStatusKey(line.changed, added, removedLine)),
       };
     });
   });

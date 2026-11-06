@@ -13679,6 +13679,7 @@
         "detail": {
           "eventInformation": "Informações do evento",
           "changes": "O que mudou",
+          "changed": "Alterado",
           "changeStatus": "Estado da alteração",
           "added": "Adicionado",
           "removed": "Removido",
@@ -13929,7 +13930,6 @@
           "field": "Campo",
           "before": "Antes",
           "after": "Depois",
-          "changed": "Alterado",
           "initialValue": "Valor inicial",
           "initialNote": "Novo registro: estes são os valores com os quais foi criado.",
           "noPreviousValue": "Sem valor anterior",
