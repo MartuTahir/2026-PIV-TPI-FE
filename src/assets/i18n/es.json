@@ -21200,6 +21200,7 @@
         "name": "Nombre de la rúbrica",
         "create": "Crear rúbrica",
         "required": "Elegí una plantilla y poné un nombre.",
+        "nameTaken": "Ya hay una rúbrica con ese nombre en el curso. Elegí otro.",
         "noTemplates": "No hay plantillas publicadas. Pedíselas a un administrador.",
         "preview": {
           "open": "Ver la plantilla",
@@ -21245,6 +21246,7 @@
         "name": "Nombre del Golden Set",
         "create": "Crear vacío",
         "nameRequired": "Poné un nombre para el Golden Set.",
+        "nameTaken": "Ya hay un Golden Set con ese nombre en el curso. Elegí otro.",
         "duplicate": "El curso ya tiene un Golden Set con ese nombre. Abrilo y creá una versión nueva.",
         "deleting": "Eliminando…"
       },
@@ -36313,6 +36315,7 @@
       "label": "Nombre de la rúbrica",
       "placeholder": "Por ejemplo: Entrega TP3 · Pilas y colas",
       "hint": "Escribilo y confirmalo con el tilde o con Enter.",
+      "countLabel": "Caracteres usados:",
       "confirm": "Confirmar el nombre",
       "edit": "Editar el nombre",
       "nextVersion": "pasa a v{{ version }}",
@@ -36379,7 +36382,9 @@
       "title": "¿Usás la calibración que propone la administración?",
       "message": "La plataforma propone «{{ name }}», con {{ n }} criterios. Si la aceptás, arrancás con esos criterios y podés usarlos tal cual o cambiarlos. Si no, empezás en blanco. Después podés cambiarla desde «Plantilla».",
       "accept": "Usar la propuesta",
-      "decline": "Empezar en blanco"
+      "decline": "Empezar en blanco",
+      "stale": "La administración publicó otra calibración mientras decidías. Revisá la nueva propuesta.",
+      "notSaved": "No pudimos guardar tu decisión. Seguís con tu elección, pero te volveremos a preguntar."
     },
     "undo": {
       "name": "cambiar el nombre de «{{ name }}»",
@@ -36412,6 +36417,9 @@
       },
       "loading": "Preparando el pedido…",
       "editIntro": "Este es el pedido que se le manda a la IA. Podés ajustarlo. Antes de armar nada, la IA revisa que alcance la información de cada criterio.",
+      "criteriaLabel": "Criterios y pesos de la rúbrica",
+      "criteriaLocked": "Se arma con tus criterios y no se edita acá: para cambiar un peso o un criterio, volvé a Criterios y generá el pedido de nuevo.",
+      "labelRest": "Resto del pedido",
       "label": "Pedido a la IA",
       "empty": "El pedido no puede quedar vacío.",
       "attempts": "Intentos sin información suficiente: {{ used }} de {{ max }}.",
@@ -36510,12 +36518,18 @@
       }
     },
     "cases": {
+      "unchangedFromBase": "Todavía es igual a la versión de la que partís: cambiá algún criterio, nivel o caso de prueba para poder iniciar la calibración.",
+      "baseMissing": "No se pudieron cargar los casos de prueba de la versión anterior; escribí los de esta versión.",
       "title": "Casos de prueba",
       "intro": "Escribí o corregí la conversación y poné el puntaje que vos le darías. Tocá un caso o una celda para abrirlo.",
       "summary": "Resumen de puntajes",
       "summaryHint": "Tocá una celda",
       "caseColumn": "Caso",
       "caseNumber": "Caso {{ n }}",
+      "levelLabel": "Nivel del caso",
+      "levelPlaceholder": "Elegí el nivel",
+      "levelNone": "Sin nivel",
+      "levelMissing": "Elegí qué nivel es este caso: bajo, medio o alto.",
       "missing": "falta",
       "cellLabel": "Caso {{ n }}, {{ criterion }}: {{ score }}",
       "cellMissingLabel": "Caso {{ n }}, {{ criterion }}: falta el puntaje",
@@ -36555,7 +36569,9 @@
       "fewMessages": "la conversación necesita al menos {{ min }} mensajes",
       "rolesMissing": "tiene que haber un mensaje del alumno y uno del tutor",
       "emptyMessage": "hay un mensaje vacío",
+      "messageTooLong": "un mensaje pasa de {{ max }} caracteres",
       "missingScore": "falta el puntaje",
+      "missingLevel": "falta elegir el nivel del caso",
       "required": {
         "behavior": "falta qué hace el alumno",
         "example": "falta el ejemplo",
@@ -36589,7 +36605,8 @@
       "uncertain": "No se pudo confirmar si se guardó. Reintentá para comprobarlo.",
       "nothingSaved": "No se guardó nada: podés reintentar.",
       "nameTaken": "Ya hay una rúbrica con ese nombre en el curso. Cambiale el nombre.",
-      "duplicate": "Ya hay una rúbrica con estos mismos criterios y niveles. Cambiá algo o usá esa."
+      "duplicate": "Ya hay una rúbrica con estos mismos criterios y niveles. Cambiá algo o usá esa.",
+      "unchanged": "La versión nueva es igual a la anterior (criterios, niveles y casos). Cambiá algo para crearla."
     },
     "leave": {
       "title": "¿Salir sin terminar?",
@@ -36626,6 +36643,21 @@
         "CALIBRATION_CHALLENGE_LOCKED": "No se pudo lanzar la calibración. Recargá la página.",
         "CALIBRATION_OVERLAY_CHANGE_UNSUPPORTED": "No se pudo lanzar la calibración. Recargá la página.",
         "CALIBRATION_GOLDEN_SET_INCOMPLETE": "Los casos de prueba no tienen puntaje para todos los criterios de la rúbrica."
+      }
+    },
+    "model": {
+      "label": "Modelo para la calibración",
+      "placeholder": "Elegí un modelo",
+      "hintDefault": "Si no lo cambiás, se usa {{ name }}.",
+      "hintPick": "Elegí con qué modelo se hace la calibración.",
+      "loading": "Buscando los modelos disponibles…",
+      "loadFailed": "No se pudieron leer los modelos disponibles.",
+      "noneTitle": "No hay un modelo para calibrar",
+      "none": "Todavía no hay ningún modelo disponible. El administrador de la plataforma tiene que dejar uno listo.",
+      "needChoice": "Elegí un modelo para poder iniciar la calibración.",
+      "errors": {
+        "unavailable": "No hay un modelo listo para calibrar, o el elegido no está disponible. Elegí otro o avisale al administrador.",
+        "invalid": "El modelo elegido no sirve para calibrar. Elegí otro de la lista."
       }
     },
     "newCases": {

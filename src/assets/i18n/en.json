@@ -21200,6 +21200,7 @@
         "name": "Rubric name",
         "create": "Create rubric",
         "required": "Choose a template and enter a name.",
+        "nameTaken": "The course already has a rubric with that name. Choose another one.",
         "noTemplates": "There are no published templates. Ask an administrator.",
         "preview": {
           "open": "View the template",
@@ -21245,6 +21246,7 @@
         "name": "Golden Set name",
         "create": "Create empty",
         "nameRequired": "Enter a name for the Golden Set.",
+        "nameTaken": "The course already has a Golden Set with that name. Choose another one.",
         "duplicate": "The course already has a Golden Set with that name. Open it and create a new version.",
         "deleting": "Deleting…"
       },
@@ -36313,6 +36315,7 @@
       "label": "Rubric name",
       "placeholder": "For example: Assignment 3 · Stacks and queues",
       "hint": "Type it and confirm it with the check or Enter.",
+      "countLabel": "Characters used:",
       "confirm": "Confirm the name",
       "edit": "Edit the name",
       "nextVersion": "becomes v{{ version }}",
@@ -36379,7 +36382,9 @@
       "title": "Use the calibration the administration proposes?",
       "message": "The platform proposes «{{ name }}», with {{ n }} criteria. If you accept it, you start with those criteria and can use them as they are or change them. If not, you start blank. You can change it later from «Template».",
       "accept": "Use the proposal",
-      "decline": "Start blank"
+      "decline": "Start blank",
+      "stale": "The administration published another calibration while you were deciding. Review the new proposal.",
+      "notSaved": "We could not save your decision. You keep your choice for now, but we will ask again."
     },
     "undo": {
       "name": "change the name of «{{ name }}»",
@@ -36412,6 +36417,9 @@
       },
       "loading": "Preparing the request…",
       "editIntro": "This is the request sent to the AI. You can adjust it. Before building anything, the AI checks there is enough information for each criterion.",
+      "criteriaLabel": "Rubric criteria and weights",
+      "criteriaLocked": "It is built from your criteria and cannot be edited here: to change a weight or a criterion, go back to Criteria and generate the request again.",
+      "labelRest": "Rest of the request",
       "label": "Request to the AI",
       "empty": "The request cannot be empty.",
       "attempts": "Attempts without enough information: {{ used }} of {{ max }}.",
@@ -36510,12 +36518,18 @@
       }
     },
     "cases": {
+      "unchangedFromBase": "It is still the same as the version you started from: change a criterion, a level or a test case to start the calibration.",
+      "baseMissing": "The test cases of the previous version could not be loaded; write the ones for this version.",
       "title": "Test cases",
       "intro": "Write or fix the conversation and give the score you would give. Tap a case or a cell to open it.",
       "summary": "Score summary",
       "summaryHint": "Tap a cell",
       "caseColumn": "Case",
       "caseNumber": "Case {{ n }}",
+      "levelLabel": "Case level",
+      "levelPlaceholder": "Choose the level",
+      "levelNone": "No level",
+      "levelMissing": "Choose which level this case is: low, medium or high.",
       "missing": "missing",
       "cellLabel": "Case {{ n }}, {{ criterion }}: {{ score }}",
       "cellMissingLabel": "Case {{ n }}, {{ criterion }}: the score is missing",
@@ -36555,7 +36569,9 @@
       "fewMessages": "the conversation needs at least {{ min }} messages",
       "rolesMissing": "it needs a message from the student and one from the tutor",
       "emptyMessage": "a message is empty",
+      "messageTooLong": "a message is over {{ max }} characters",
       "missingScore": "the score is missing",
+      "missingLevel": "the case level is not chosen",
       "required": {
         "behavior": "what the student does is missing",
         "example": "the example is missing",
@@ -36589,7 +36605,8 @@
       "uncertain": "We could not confirm whether it was saved. Retry to check.",
       "nothingSaved": "Nothing was saved: you can retry.",
       "nameTaken": "There is already a rubric with that name in the course. Rename it.",
-      "duplicate": "There is already a rubric with these same criteria and levels. Change something or use that one."
+      "duplicate": "There is already a rubric with these same criteria and levels. Change something or use that one.",
+      "unchanged": "The new version is the same as the previous one (criteria, levels and cases). Change something to create it."
     },
     "leave": {
       "title": "Leave without finishing?",
@@ -36626,6 +36643,21 @@
         "CALIBRATION_CHALLENGE_LOCKED": "The calibration could not be launched. Reload the page.",
         "CALIBRATION_OVERLAY_CHANGE_UNSUPPORTED": "The calibration could not be launched. Reload the page.",
         "CALIBRATION_GOLDEN_SET_INCOMPLETE": "The test cases do not have a score for every criterion of the rubric."
+      }
+    },
+    "model": {
+      "label": "Model for the calibration",
+      "placeholder": "Choose a model",
+      "hintDefault": "If you do not change it, {{ name }} is used.",
+      "hintPick": "Choose which model the calibration runs with.",
+      "loading": "Looking for the available models…",
+      "loadFailed": "The available models could not be read.",
+      "noneTitle": "There is no model to calibrate",
+      "none": "There is no model available yet. The platform administrator has to leave one ready.",
+      "needChoice": "Choose a model to be able to start the calibration.",
+      "errors": {
+        "unavailable": "There is no model ready to calibrate, or the chosen one is not available. Choose another or tell the administrator.",
+        "invalid": "The chosen model cannot be used to calibrate. Choose another one from the list."
       }
     },
     "newCases": {
