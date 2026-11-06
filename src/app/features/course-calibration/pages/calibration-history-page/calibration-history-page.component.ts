@@ -188,18 +188,18 @@ export class CalibrationHistoryPageComponent {
     }));
   });
 
-  /**
-   * @param versions the versions the course lists
-   * @param id the version a run used
-   * @returns its name and version; "not available" when the course does not list it, and a dash
-   * when the run has none. Never a piece of the id.
-   */
   /** Reads again only the lists that failed. */
   retryVersions(): void {
     if (this.rubrics.error()) this.rubrics.reload();
     if (this.goldenSets.error()) this.goldenSets.reload();
   }
 
+  /**
+   * @param versions the versions the course lists
+   * @param id the version a run used
+   * @returns its name and version; "not available" when the course does not list it, and a dash
+   * when the run has none. Never a piece of the id.
+   */
   private versionLabel(versions: readonly NamedVersion[], id: string | undefined): string {
     if (!id) {
       return '—';

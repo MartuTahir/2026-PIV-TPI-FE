@@ -206,6 +206,8 @@ describe('CalibrationHistoryPageComponent', () => {
     fixture.detectChanges();
 
     expect(element.textContent).toContain('courses.calibration.history.versionsLoadError.title');
+    // In the action slot of the callout, like the other callouts of the page.
+    expect(element.querySelector('generic-callout generic-button[action]')).not.toBeNull();
     const retry = Array.from(
       element.querySelectorAll<HTMLButtonElement>('generic-callout button'),
     ).find(button => button.textContent?.includes('courses.calibration.retry'));
