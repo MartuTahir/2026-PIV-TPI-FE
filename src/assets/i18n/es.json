@@ -15703,6 +15703,42 @@
     "openCta": "Ir al Mercado"
   },
   "ranking": {
+    "settings": {
+      "saveChanges": "Guardar cambios",
+      "emptyPreview": "No hay alumnos para previsualizar.",
+      "saveFailed": "No se pudo guardar la configuración.",
+      "saved": "Se guardaron los cambios del ranking.",
+      "presentation": "Presentación",
+      "showCutoff": "Mostrar el corte del 10 % superior",
+      "secondaryMetric": "Mostrar XP y nota en la tabla",
+      "showPodium": "Mostrar el podio 3D",
+      "podiumHint": "Disponible en el modo Ranking completo.",
+      "example": "Datos de ejemplo",
+      "position": "Puesto",
+      "student": "Estudiante",
+      "you": "Vos",
+      "open": "Configurar ranking",
+      "back": "Volver al ranking",
+      "title": "Configuración del ranking",
+      "previewHelp": "Elegí un alumno para ver cómo le quedaría el ranking con los ajustes seleccionados.",
+      "previousPosition": "Puesto anterior",
+      "nextPosition": "Puesto siguiente",
+      "options": "Opciones de vista previa",
+      "visibility": "Qué ven los alumnos",
+      "reserved": "Vista compacta",
+      "published": "Vista completa",
+      "promotion": "El P90 marca el 10 % superior. Para ser candidato a promoción también se requieren cero vidas perdidas y todos los obligatorios aprobados.",
+      "preview": "Vista previa del alumno",
+      "ownPosition": "Tu puesto: 47 ·",
+      "cutoff": "Corte del 10 % superior:",
+      "lowerCutoff": "Corte del 10 % inferior:",
+      "scenePreview": "Participantes en el 3D",
+      "reservedPreview": "El alumno ve su puesto y hasta dos compañeros cercanos, con sus puntajes.",
+      "podiumHidden": "Podio 3D oculto.",
+      "publishedPreview": "Se muestra la clasificación completa con los nombres de los alumnos.",
+      "podiumVisible": "Podio 3D disponible.",
+      "order": "Criterio de orden"
+    },
     "groups": {
       "viewLabel": "Ver",
       "students": "Alumnos",
@@ -15849,6 +15885,7 @@
         "stale": "No pudimos actualizar el ranking. Datos guardados: {{ date }} {{ time }}.",
         "staleNoTime": "No pudimos actualizar el ranking. Se muestran datos guardados."
       },
+      "goToMyPosition": "Ir a mi puesto",
       "meTitle": {
         "promo": "Estás entre los candidatos a promoción",
         "regular": "Tu posición en el curso",
@@ -15894,7 +15931,7 @@
       },
       "you": "Vos",
       "noun": "posiciones",
-      "zonesOff": "Este curso tiene menos de 10 inscriptos: todavía no hay zonas de promoción ni de riesgo, el ranking solo ordena por XP.",
+      "zonesOff": "Este curso tiene menos de 10 inscriptos: todavía no hay zonas de promoción ni de riesgo.",
       "howPromo": {
         "summary": "¿Cómo se calcula la promoción?",
         "intro": "Un estudiante es candidato a promoción si cumple las tres condiciones:",
@@ -15902,7 +15939,7 @@
         "lives": "No haber perdido ninguna vida.",
         "mandatory": "Tener aprobados todos los ejercicios obligatorios.",
         "risk": "Quien queda en el 10 % con menos XP (zona P10) y tiene obligatorios pendientes está en riesgo de regularidad.",
-        "min": "Las zonas se activan cuando el curso tiene 10 o más inscriptos. Con menos, el ranking solo ordena por XP."
+        "min": "Las zonas se activan cuando el curso tiene 10 o más inscriptos."
       },
       "gap": {
         "behind": "Te faltan {{ xp }} XP para el puesto {{ position }}",

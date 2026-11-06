@@ -576,6 +576,15 @@ export const COURSES_ROUTES: Routes = [
           import('../accounting/accounting.routes').then(m => m.COURSE_INVENTORY_ROUTES),
       },
       {
+        path: 'ranking/settings',
+        title: titleOf('ranking.settings.title'),
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../ranking/pages/ranking-settings-page/ranking-settings-page.component').then(
+            m => m.RankingSettingsPageComponent,
+          ),
+      },
+      {
         // The course's own ranking, inside the layout. `/ranking/:courseId` redirects here.
         path: 'ranking',
         title: titleOf('ranking.page.title'),

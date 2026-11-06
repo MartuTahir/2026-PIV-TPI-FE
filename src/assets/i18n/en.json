@@ -15703,6 +15703,42 @@
     "openCta": "Go to the Market"
   },
   "ranking": {
+    "settings": {
+      "saveChanges": "Save changes",
+      "emptyPreview": "There are no students to preview.",
+      "saveFailed": "Could not save the ranking settings.",
+      "saved": "Ranking changes saved.",
+      "presentation": "Presentation",
+      "showCutoff": "Show the top 10% cutoff",
+      "secondaryMetric": "Show XP and grade in the table",
+      "showPodium": "Show the 3D podium",
+      "podiumHint": "Available in Full ranking mode.",
+      "example": "Sample data",
+      "position": "Position",
+      "student": "Student",
+      "you": "You",
+      "open": "Configure ranking",
+      "back": "Back to ranking",
+      "title": "Ranking settings",
+      "previewHelp": "Select a student to see their ranking with the selected settings.",
+      "previousPosition": "Previous position",
+      "nextPosition": "Next position",
+      "options": "Preview options",
+      "visibility": "What students see",
+      "reserved": "My position and neighbors",
+      "published": "Full ranking",
+      "promotion": "P90 marks the top 10%. Promotion candidates must also have lost no lives and passed all required challenges.",
+      "preview": "Student preview",
+      "ownPosition": "Your position: 47 ·",
+      "cutoff": "Top 10% cutoff:",
+      "lowerCutoff": "Bottom 10% cutoff:",
+      "scenePreview": "Participants in the 3D view",
+      "reservedPreview": "Students see their position and up to two nearby classmates, with their scores.",
+      "podiumHidden": "3D podium hidden.",
+      "publishedPreview": "The full ranking appears with students' names.",
+      "podiumVisible": "3D podium available.",
+      "order": "Ranking criterion"
+    },
     "groups": {
       "viewLabel": "View",
       "students": "Students",
@@ -15849,6 +15885,7 @@
         "stale": "We couldn't update the ranking. Saved data: {{ date }} {{ time }}.",
         "staleNoTime": "We couldn't update the ranking. Showing saved data."
       },
+      "goToMyPosition": "Go to my position",
       "meTitle": {
         "promo": "You are among the promotion candidates",
         "regular": "Your position in the cohort",
@@ -15894,7 +15931,7 @@
       },
       "you": "You",
       "noun": "positions",
-      "zonesOff": "This course has fewer than 10 students enrolled: there are no promotion or risk zones yet, the ranking only orders by XP.",
+      "zonesOff": "This course has fewer than 10 students enrolled: there are no promotion or risk zones yet.",
       "howPromo": {
         "summary": "How is promotion calculated?",
         "intro": "A student is a promotion candidate when they meet all three conditions:",
@@ -15902,7 +15939,7 @@
         "lives": "Not have lost any life.",
         "mandatory": "Have passed every mandatory exercise.",
         "risk": "Whoever is in the bottom 10 % by XP (P10 zone) with mandatory exercises pending has their regularity at risk.",
-        "min": "Zones turn on when the course has 10 or more students enrolled. With fewer, the ranking only orders by XP."
+        "min": "Zones turn on when the course has 10 or more students enrolled."
       },
       "gap": {
         "behind": "{{ xp }} XP to reach position {{ position }}",
