@@ -38,6 +38,12 @@
   margin-left: var(--space-3);
 }
 
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 h2,
 p {
   margin: 0;

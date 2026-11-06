@@ -37,6 +37,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   BaseTemplate,
   BoostConfiguration,
@@ -75,6 +76,7 @@ import {
   isPublicationExpired,
   publicationState,
 } from '../../data-access/offer-publication';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import {
   CatalogOfferView,
   TYPE_KINDS,
@@ -171,6 +173,8 @@ function cardOf(
   };
 }
 
+let nextLegendGroup = 0;
+
 /**
  * Four-step wizard (type, information, price and stock, mechanics) with a live
  * student-side card preview, to create and edit course catalog offers.
@@ -185,6 +189,7 @@ function cardOf(
   selector: 'app-offer-form',
   standalone: true,
   imports: [
+    HelpHintComponent,
     TPipe,
     CodeFieldDirective,
     GenericRadioGroup,
@@ -212,9 +217,11 @@ function cardOf(
 
         @switch (activeStepId()) {
           @case ('template') {
-            <fieldset class="offer-pane">
-              <legend class="pane-title">{{ 'marketplace.offerForm.pickTitle' | t }}</legend>
-              <p class="pane-sub">{{ 'marketplace.offerForm.pickSub' | t }}</p>
+            <fieldset class="offer-pane" [attr.aria-labelledby]="legendId('1')">
+              <legend class="pane-title">
+                <span [id]="legendId('1')">{{ 'marketplace.offerForm.pickTitle' | t }}</span>
+                <app-help-hint [topic]="helpTopics.offerPick" />
+              </legend>
               <app-template-picker
                 [cards]="cards()"
                 [selectedId]="templateId()"
@@ -225,9 +232,10 @@ function cardOf(
           }
 
           @case ('general') {
-            <fieldset class="offer-pane has-aside">
+            <fieldset class="offer-pane has-aside" [attr.aria-labelledby]="legendId('2')">
               <legend class="pane-title beside-aside">
-                {{ 'marketplace.offerForm.generalTitle' | t }}
+                <span [id]="legendId('2')">{{ 'marketplace.offerForm.generalTitle' | t }}</span>
+                <app-help-hint [topic]="helpTopics.offerGeneral" />
               </legend>
               <app-item-icon-picker
                 class="pane-aside"
@@ -239,7 +247,6 @@ function cardOf(
                 (shapeSelect)="iconShape.set($event)"
                 (variantSelect)="iconVariant.set($event)"
               />
-              <p class="pane-sub beside-aside">{{ 'marketplace.offerForm.generalSub' | t }}</p>
               <!-- Always rendered so the notice is announced when it fills in. -->
               <p class="sr-only" role="status" aria-live="polite">{{ nameLimitNotice() }}</p>
               <div class="tpi-form-grid">
@@ -271,9 +278,11 @@ function cardOf(
           }
 
           @case ('pricing') {
-            <fieldset class="offer-pane pricing-pane">
-              <legend class="pane-title">{{ 'marketplace.offerForm.pricingTitle' | t }}</legend>
-              <p class="pane-sub">{{ 'marketplace.offerForm.pricingSub' | t }}</p>
+            <fieldset class="offer-pane pricing-pane" [attr.aria-labelledby]="legendId('3')">
+              <legend class="pane-title">
+                <span [id]="legendId('3')">{{ 'marketplace.offerForm.pricingTitle' | t }}</span>
+                <app-help-hint [topic]="helpTopics.offerPricing" />
+              </legend>
               <div class="tpi-form-grid pricing-grid">
                 <div class="price-field">
                   <generic-input
@@ -309,11 +318,13 @@ function cardOf(
                   (paste)="onStockPaste($event)"
                   [error]="stockError()"
                 />
-                <fieldset class="duration-fields tpi-full">
+                <fieldset class="duration-fields tpi-full" [attr.aria-labelledby]="legendId('4')">
                   <legend class="duration-heading">
-                    <span>{{ 'marketplace.offerForm.duration.title' | t }}</span>
+                    <span [id]="legendId('4')">
+                      {{ 'marketplace.offerForm.duration.title' | t }}
+                    </span>
+                    <app-help-hint [topic]="helpTopics.offerDuration" />
                   </legend>
-                  <p class="duration-hint">{{ 'marketplace.offerForm.duration.hint' | t }}</p>
                   <div class="duration-row">
                     <div class="duration-grid">
                       @for (unit of durationUnits; track unit) {
@@ -674,6 +685,14 @@ function cardOf(
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferFormComponent {
+  private readonly legendPrefix = 'offer-form-legend-' + nextLegendGroup++;
+
+  /** Id of the title of a group that has a help button: the group is named by it, not by the whole legend. */
+  protected legendId(key: string): string {
+    return this.legendPrefix + '-' + key;
+  }
+
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
 
@@ -862,15 +881,17 @@ export class OfferFormComponent {
     const cause = this.coinPriceRejectionCause();
     return cause ? this.i18n.t(`marketplace.offerForm.error.${cause}`) : '';
   });
-  readonly coinPriceError = computed(() =>
-    [
+  readonly coinPriceError = computed(() => {
+    this.i18n.lang();
+    const fieldError =
       this.visibleError('coinPrice', this.coinPriceRawError()) ||
-        (this.coinPrice() ? this.coinPriceRawError() : ''),
-      this.coinPriceRejection(),
-    ]
-      .filter(Boolean)
-      .join(' '),
-  );
+      (this.coinPrice() ? this.coinPriceRawError() : '');
+    const rejection = this.coinPriceRejection();
+    // One message for a refused price: what the insertion did wrong and the range the field takes.
+    const guidance =
+      fieldError || (rejection ? this.i18n.t('marketplace.offerForm.error.priceRange') : '');
+    return [guidance, rejection].filter(Boolean).join(' ');
+  });
   readonly coinPriceFeedback = computed(() => {
     this.i18n.lang();
     if (this.coinPriceRejectionCause()) return '';
@@ -1902,6 +1923,12 @@ export class OfferFormComponent {
     }
     this.durationSubmitError.set(false);
     const step = this.activeStepId();
+    // A refused keystroke left the field with a value the professor did not type: moving on
+    // would carry that silent replacement into the offer, so say what was rejected first.
+    if (step === 'pricing' && this.coinPriceRejectionCause()) {
+      this.reveal(step);
+      return;
+    }
     if (this.invalidFields(step).length) {
       this.reveal(step);
       return;
