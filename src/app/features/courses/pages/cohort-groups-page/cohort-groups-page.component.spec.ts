@@ -519,18 +519,13 @@ describe('CohortGroupsPageComponent', () => {
       expect(toast.success).toHaveBeenCalledWith('Se actualizaron 2 estudiantes de Grupo Alfa.');
     });
 
-    it('still adds the students without a group when the move is cancelled', () => {
+    it('writes nothing when the move is cancelled, not even the students without a group', () => {
       component.addParticipants(['enrollment-ada', 'enrollment-grace']);
 
       component.cancelPendingMove();
 
       expect(serviceMock.moveStudentToGroup).not.toHaveBeenCalled();
-      expect(serviceMock.addStudentToGroup).toHaveBeenCalledTimes(1);
-      expect(serviceMock.addStudentToGroup).toHaveBeenCalledWith(
-        'cohort-1',
-        'enrollment-grace',
-        'group-1',
-      );
+      expect(serviceMock.addStudentToGroup).not.toHaveBeenCalled();
     });
 
     it('does nothing when the only student asked for is cancelled', () => {
