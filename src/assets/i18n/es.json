@@ -16264,8 +16264,6 @@
     },
     "page": {
       "title": "Economía",
-      "walletSubtitle": "Revisá tus monedas, vidas y movimientos desde un solo lugar.",
-      "inventorySubtitle": "Tus ítems de cada curso: los disponibles y los equipados para usar en los desafíos.",
       "wallet": "Recursos",
       "inventory": "Equipamiento",
       "loadingCourses": "Cargando tus cursos...",

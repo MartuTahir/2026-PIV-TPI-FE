@@ -31,29 +31,27 @@
           [label]="'accounting.page.backToWallet' | t"
         />
       </div>
-      @if (
-        !embeddedCourseId() && !cohorts.isLoading() && !coursesError() && selected();
-        as current
-      ) {
-        <app-course-switcher
-          [courses]="switchableCourses()"
-          [courseId]="current.courseId"
-          [currentName]="switcherName()"
-          (courseChange)="onCourseChange($event)"
-        />
+      <!-- The picker of the course (global hub only) and the switch between the two sections of
+           Economía, side by side: the switch sits next to the title it changes. -->
+      @if (!cohorts.isLoading() && !coursesError() && selected(); as current) {
+        <div class="title-tools">
+          @if (!embeddedCourseId()) {
+            <app-course-switcher
+              [courses]="switchableCourses()"
+              [courseId]="current.courseId"
+              [currentName]="switcherName()"
+              (courseChange)="onCourseChange($event)"
+            />
+          }
+          <generic-segmented
+            [options]="sectionOptions()"
+            [value]="economySection()"
+            [label]="'accounting.nav.label' | t"
+            (valueChange)="switchSection($event)"
+          />
+        </div>
       }
     </div>
-    <generic-subtitle
-      class="subtitle"
-      [class.reserved]="isMovements()"
-      [attr.aria-hidden]="isMovements() || null"
-    >
-      @if (isInventory()) {
-        {{ 'accounting.page.inventorySubtitle' | t }}
-      } @else {
-        {{ 'accounting.page.walletSubtitle' | t }}
-      }
-    </generic-subtitle>
   </header>
 
   @if (cohorts.isLoading()) {
@@ -61,12 +59,6 @@
   } @else if (coursesError(); as failure) {
     <app-accounting-load-error [error]="failure" (retry)="cohorts.reload()" />
   } @else if (selected(); as current) {
-    <app-economy-nav
-      [current]="isInventory() ? 'inventory' : 'wallet'"
-      [course]="current.courseId"
-      [base]="base()"
-    />
-
     @if (courseError(); as failure) {
       <app-accounting-load-error [error]="failure" (retry)="reloadCourse()" />
     } @else if (course(); as loaded) {

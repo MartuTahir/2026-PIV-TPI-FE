@@ -29,20 +29,13 @@ generic-page-loading {
   gap: var(--space-3) var(--space-5);
 }
 
-/* 75ch keeps each subtitle on one line with the narrower sober font, within a readable measure. */
-.subtitle {
-  max-width: 75ch;
-}
-
-/*
- * On tablets and phones one line of subtitle runs under the open course menu: it breaks in two
- * lines of even length, which end before the column of the picker.
- */
-@media (width < 1024px) {
-  .subtitle {
-    max-width: 45ch;
-    text-wrap: balance;
-  }
+/* The course picker and the switch of section, one beside the other and wrapping together. */
+.title-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3) var(--space-4);
 }
 
 /*

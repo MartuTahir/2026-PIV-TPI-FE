@@ -332,9 +332,9 @@ describe('AccountingPageComponent', () => {
         .items()
         .map(crumb => crumb.label)
         .join(' / ');
-    const link = (host: HTMLElement, label: string): HTMLAnchorElement | undefined =>
-      Array.from(host.querySelectorAll<HTMLAnchorElement>('app-economy-nav a')).find(a =>
-        a.textContent?.includes(label),
+    const sectionButton = (host: HTMLElement, label: string): HTMLButtonElement | undefined =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-segmented button')).find(b =>
+        b.textContent?.includes(label),
       );
     const settle = async (harness: RouterTestingHarness): Promise<void> => {
       await harness.fixture.whenStable();
@@ -344,7 +344,7 @@ describe('AccountingPageComponent', () => {
     it('binds the course of the URL when embedded in a course', async () => {
       const { asked, host } = await open(`/courses/${second.courseId}/inventory`);
 
-      expect(host.querySelector('app-economy-nav')).not.toBeNull();
+      expect(host.querySelector('generic-segmented')).not.toBeNull();
       expect(asked.coins?.()).toBeDefined();
     });
 
@@ -352,7 +352,7 @@ describe('AccountingPageComponent', () => {
       const { host } = await open('/courses/gone/inventory');
 
       expect(host.querySelector('generic-empty-state')).not.toBeNull();
-      expect(host.querySelector('app-economy-nav')).toBeNull();
+      expect(host.querySelector('generic-segmented')).toBeNull();
     });
 
     it('opens the course named by the URL', async () => {
@@ -592,13 +592,35 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('.notice')).toBeNull();
     });
 
-    it('keeps the course in the Recursos and Equipamiento tabs of the nav', async () => {
-      const { host } = await open(`/accounting?course=${second.courseId}`);
+    it('keeps the course when the switch next to the title changes the section', async () => {
+      const { harness, host } = await open(`/accounting?course=${second.courseId}`);
 
-      expect(link(host, 'Recursos')?.getAttribute('href')).toContain(`course=${second.courseId}`);
-      expect(link(host, 'Equipamiento')?.getAttribute('href')).toContain(
-        `course=${second.courseId}`,
-      );
+      sectionButton(host, 'Equipamiento')?.click();
+      await settle(harness);
+
+      const url = TestBed.inject(Router).url;
+      expect(url).toContain('/accounting/inventory');
+      expect(url).toContain(`course=${second.courseId}`);
+    });
+
+    it('moves inside the course when the page is embedded in one', async () => {
+      const { harness, host } = await open(`/courses/${second.courseId}/inventory`);
+
+      sectionButton(host, 'Equipamiento')?.click();
+      await settle(harness);
+
+      expect(TestBed.inject(Router).url).toBe(`/courses/${second.courseId}/inventory/equipment`);
+    });
+
+    it('marks the section it shows and goes back to the wallet from the equipment', async () => {
+      const { harness, host } = await open(`/accounting/inventory?course=${second.courseId}`);
+      expect(sectionButton(host, 'Equipamiento')?.getAttribute('aria-pressed')).toBe('true');
+
+      sectionButton(host, 'Recursos')?.click();
+      await settle(harness);
+
+      expect(TestBed.inject(Router).url).toContain(`course=${second.courseId}`);
+      expect(TestBed.inject(Router).url).not.toContain('inventory');
     });
   });
 
@@ -745,11 +767,11 @@ describe('AccountingPageComponent', () => {
       const title = (host: HTMLElement): string =>
         (host.querySelector('generic-title')?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-      it('keeps the title of each view next to the new subtitle of the wallet', async () => {
+      it('keeps the title of the wallet and leaves out the subtitle that repeats it', async () => {
         const { host } = await open('/accounting');
 
         expect(title(host)).toBe('Recursos');
-        expect(host.textContent).toContain('Revisá tus monedas, vidas y movimientos');
+        expect(host.querySelector('generic-subtitle')).toBeNull();
       });
 
       it('keeps the title of the equipment', async () => {
@@ -1308,7 +1330,7 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('generic-page-loading')?.textContent).toContain(
         'Cargando tus cursos...',
       );
-      expect(host.querySelector('app-economy-nav')).toBeNull();
+      expect(host.querySelector('generic-segmented')).toBeNull();
     });
 
     it('offers a retry when the courses fail to load, without sample courses', async () => {
