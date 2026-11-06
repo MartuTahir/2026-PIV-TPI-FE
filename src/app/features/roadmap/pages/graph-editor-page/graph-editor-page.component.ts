@@ -196,6 +196,7 @@ import {
 import { PendingRelationInspectorComponent } from '../../ui/pending-relation-inspector/pending-relation-inspector.component';
 import { RelationInspectorComponent } from '../../ui/relation-inspector/relation-inspector.component';
 import { GraphEditorSession } from './graph-editor-session';
+import { foldText } from '../../../../core/utils/fold-text';
 
 /** Id of the root group of a rule. */
 const ROOT_GROUP = 0;
@@ -207,17 +208,6 @@ const NAME_MAX = 80;
  * card relates instead of selecting it.
  */
 type EditorMode = 'select' | 'connect';
-/**
- * Case- and accent-insensitive text for the requirement search, applied to both the query and
- * each row's «name type · unit» text.
- */
-function searchable(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
-}
 
 /** One type a pending relation could take, with its sentence and why it is refused. */
 interface RelationOption {
@@ -2542,14 +2532,14 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
 
   readonly searchQuery = signal('');
   readonly searchResults = computed<GraphTreeSelection[]>(() => {
-    const query = searchable(this.searchQuery());
+    const query = foldText(this.searchQuery());
     if (!query) return [];
     return [
       ...this.allSections()
-        .filter(section => searchable(section.name).includes(query))
+        .filter(section => foldText(section.name).includes(query))
         .map(section => ({ id: section.id, kind: 'section' as const })),
       ...this.nodes()
-        .filter(node => searchable(node.name).includes(query))
+        .filter(node => foldText(node.name).includes(query))
         .map(node => ({ id: node.id, kind: 'node' as const })),
     ];
   });

@@ -30782,6 +30782,7 @@
       },
       "activeTag": "Etiqueta:",
       "clearTag": "Remover",
+      "backToNews": "Voltar às novidades",
       "clearTagLabel": "Remover filtro por tag {{ tag }}",
       "summary": "Mostrando {{ from }}–{{ to }} de {{ total }} perguntas",
       "loading": "Carregando perguntas…",
