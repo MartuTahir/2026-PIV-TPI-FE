@@ -3,10 +3,12 @@ import { CdkDragHandle } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
+  afterNextRender,
   computed,
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   output,
@@ -128,6 +130,7 @@ export class GeneralSectionCardComponent {
 
   /** Roadmap editor of the section; missing while the section stays collapsed. */
   private readonly resources = viewChild(SectionResourcesContainerComponent);
+  private readonly injector = inject(Injector);
   /** Native disclosure element of the section. */
   private readonly disclosureRef = viewChild<ElementRef<HTMLDetailsElement>>('disclosure');
   /** Kit disclosure of the student view: it keeps its own open state. */
@@ -450,10 +453,24 @@ export class GeneralSectionCardComponent {
    */
   onSectionAction(section: SectionResponse, item: GenericMenuItem): void {
     if (item.id === 'unit-rules') {
-      this.resources()?.openUnitRules();
+      this.openUnitRules();
       return;
     }
     this.action.emit({ section, item });
+  }
+
+  /**
+   * The rules open from the resources container, which only exists while the section is open and
+   * drawn: a collapsed card opens first and asks once the container is there.
+   */
+  private openUnitRules(): void {
+    const ask = (): void => this.resources()?.openUnitRules();
+    if (this.resources()) {
+      ask();
+      return;
+    }
+    this.sectionExpanded.set(true);
+    afterNextRender(ask, { injector: this.injector });
   }
 
   sectionActionItems(section: SectionResponse): GenericMenuItem[] {

@@ -809,6 +809,32 @@ describe('GeneralSectionCardComponent', () => {
       expect(emitted).toEqual([]);
     });
 
+    it('opens the section first when its unit rules are asked for while it is collapsed', async () => {
+      const openUnitRules = vi
+        .spyOn(SectionResourcesContainerComponent.prototype, 'openUnitRules')
+        .mockImplementation(() => undefined);
+      try {
+        fixture.componentInstance.sectionExpanded.set(false);
+        fixture.detectChanges();
+        expect(
+          fixture.debugElement.query(By.directive(SectionResourcesContainerComponent)),
+        ).toBeNull();
+
+        (
+          fixture.debugElement.query(By.css('.section-menu-slot generic-dropdown'))
+            .componentInstance as GenericDropdown
+        ).itemSelect.emit({ id: 'unit-rules', label: 'Reglas de la unidad' });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.sectionExpanded()).toBe(true);
+        expect(openUnitRules).toHaveBeenCalledTimes(1);
+      } finally {
+        openUnitRules.mockRestore();
+      }
+    });
+
     it('offers roadmap-owned actions without Courses-only view or settings controls', () => {
       const items = fixture.componentInstance.sectionActionItems(SECTION);
       expect(items.map(item => item.id)).toEqual(['edit', 'unit-rules', 'visibility', 'delete']);
