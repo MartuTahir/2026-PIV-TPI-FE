@@ -3050,6 +3050,35 @@ export class EntityEditorDialogComponent implements OnInit {
    */
   readonly availableItemEffects = computed(() => availableItemEffects(this.challengeDefaults()));
 
+  /**
+   * What a node without an override really lets in: the effects of its challenge. The picker
+   * shows these ticked, so an untouched node never looks like it allows an effect the challenge
+   * leaves out (the attempt would not get it).
+   */
+  readonly inheritedItemEffects = computed<ItemEffect[]>(() => {
+    const available = this.availableItemEffects();
+    return available === null
+      ? [...ITEM_EFFECTS]
+      : ITEM_EFFECTS.filter(effect => available.includes(effect));
+  });
+
+  /** The effects the picker shows ticked: the challenge's own while the node inherits them. */
+  readonly shownItemEffects = computed<ItemEffect[]>(() =>
+    this.itemEffectsInherited() ? this.inheritedItemEffects() : this.itemEffects(),
+  );
+
+  /**
+   * Takes the picker's selection. Ticking exactly what the challenge allows is the same as not
+   * overriding it, so the node goes back to inheriting and saves no override.
+   * @param effects effects ticked in the picker
+   */
+  setItemEffects(effects: ItemEffect[]): void {
+    const inherited = this.inheritedItemEffects();
+    const same =
+      effects.length === inherited.length && inherited.every(effect => effects.includes(effect));
+    this.itemEffects.set(same ? [...ITEM_EFFECTS] : effects);
+  }
+
   /** Which groups set a value of their own, for the counter of the configuration panel. */
   readonly ownGroups = computed<readonly OverrideGroup[]>(() => {
     if (!this.supportsChallengeConfig()) return [];

@@ -1229,7 +1229,8 @@
                 <app-allowed-items-picker
                   [offers]="itemOffers()"
                   [availableEffects]="availableItemEffects()"
-                  [(selected)]="itemEffects"
+                  [selected]="shownItemEffects()"
+                  (selectedChange)="setItemEffects($event)"
                 />
                 @if (isGroupOwn('items')) {
                   <div class="group-reset">

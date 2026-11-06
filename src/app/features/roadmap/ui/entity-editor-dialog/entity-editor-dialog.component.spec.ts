@@ -27,7 +27,12 @@ import {
   AiCorrectorRubricService,
   type CorrectorRubricStatus,
 } from '../../data-access/ai-corrector/ai-corrector-rubric.service';
-import type { ItemEffect, MaterialChoices } from '../../data-access/roadmap/roadmap.models';
+import {
+  ITEM_EFFECTS,
+  type ItemEffect,
+  type MaterialChoices,
+} from '../../data-access/roadmap/roadmap.models';
+import { AllowedItemsPickerComponent } from '../allowed-items-picker/allowed-items-picker.component';
 import { dateTimeFieldValue } from './editor-mappers';
 import {
   EntityEditorDialogComponent,
@@ -4300,5 +4305,106 @@ describe('EntityEditorDialogComponent — item effects the challenge allows (iss
     await open(defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE'] }), []);
 
     expect(saved().allowedItemEffects).toEqual([]);
+  });
+
+  describe('a node without an override shows what the challenge really lets in', () => {
+    function picker(): AllowedItemsPickerComponent {
+      return fixture.debugElement.query(By.directive(AllowedItemsPickerComponent))
+        .componentInstance as AllowedItemsPickerComponent;
+    }
+
+    it('shows only the challenge effects ticked, not every effect', async () => {
+      await open(defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE'] }));
+
+      expect(component.shownItemEffects()).toEqual(['ABSORB_FAILURE']);
+      expect(component.itemEffectsInherited()).toBe(true);
+    });
+
+    it('shows nothing ticked when the challenge takes no item', async () => {
+      await open(defaults({ itemsAllowed: false }));
+
+      expect(component.shownItemEffects()).toEqual([]);
+    });
+
+    it('shows every effect ticked when the challenge does not restrict them', async () => {
+      await open(defaults({ itemsAllowed: true }));
+
+      expect(component.shownItemEffects()).toEqual([...ITEM_EFFECTS]);
+    });
+
+    it('follows the challenge when its defaults arrive after the editor opened', async () => {
+      await open(null);
+      expect(component.shownItemEffects()).toEqual([...ITEM_EFFECTS]);
+
+      fixture.componentRef.setInput(
+        'challengeDefaults',
+        defaults({ itemsAllowed: true, allowedItemEffects: ['XP_MULTIPLIER', 'ABSORB_FAILURE'] }),
+      );
+      fixture.detectChanges();
+
+      expect(component.shownItemEffects()).toEqual(['ABSORB_FAILURE', 'XP_MULTIPLIER']);
+    });
+
+    it('shows a saved override as it was saved', async () => {
+      await open(defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE'] }), [
+        'COIN_MULTIPLIER',
+      ]);
+
+      expect(component.shownItemEffects()).toEqual(['COIN_MULTIPLIER']);
+      expect(component.itemEffectsInherited()).toBe(false);
+    });
+
+    it('saves no override when the teacher ticks exactly what the challenge allows', async () => {
+      await open(defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE'] }), []);
+
+      component.setItemEffects(['ABSORB_FAILURE']);
+
+      expect(component.itemEffectsInherited()).toBe(true);
+      expect(saved().allowedItemEffects).toBeUndefined();
+    });
+
+    it('saves "no item" when the teacher unticks the only allowed effect', async () => {
+      await open(defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE'] }));
+
+      component.setItemEffects([]);
+
+      expect(component.itemEffectsInherited()).toBe(false);
+      expect(saved().allowedItemEffects).toEqual([]);
+    });
+
+    it('saves a narrower list as the node override', async () => {
+      await open(
+        defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE', 'XP_MULTIPLIER'] }),
+      );
+
+      component.setItemEffects(['XP_MULTIPLIER']);
+
+      expect(saved().allowedItemEffects).toEqual(['XP_MULTIPLIER']);
+    });
+
+    it('reads the same effects in another order as no override', async () => {
+      await open(
+        defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE', 'XP_MULTIPLIER'] }),
+        [],
+      );
+
+      component.setItemEffects(['XP_MULTIPLIER', 'ABSORB_FAILURE']);
+
+      expect(saved().allowedItemEffects).toBeUndefined();
+    });
+
+    it('hands the picker the shown effects, and takes its changes back', async () => {
+      await open(defaults({ itemsAllowed: true, allowedItemEffects: ['ABSORB_FAILURE'] }));
+      component.activeTab.set('availability');
+      component.setGroupOpen('items', true);
+      fixture.detectChanges();
+
+      expect(picker().selected()).toEqual(['ABSORB_FAILURE']);
+      expect(picker().availableEffects()).toEqual(['ABSORB_FAILURE']);
+
+      picker().selected.set([]);
+
+      expect(saved().allowedItemEffects).toEqual([]);
+    });
   });
 });
