@@ -101,18 +101,47 @@ describe('CohortParametersEditorComponent', () => {
     });
   });
 
-  it('emits restoreRequested when restore button is clicked on overridden parameter', () => {
-    const restoreSpy = vi.spyOn(component.restoreRequested, 'emit');
-    component.runRowAction('PAR-03', 'edit');
-    fixture.detectChanges();
+  describe('restoring the default of an overridden parameter', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const dialog = (): Element | null =>
+      host().querySelector('generic-confirm-modal [role="alertdialog"]');
+    const openRestore = (): void => {
+      component.runRowAction('PAR-03', 'edit');
+      fixture.detectChanges();
+      host()
+        .querySelector<HTMLElement>('generic-drawer generic-button[variant="secondary"]')!
+        .click();
+      fixture.detectChanges();
+    };
 
-    const drawer = fixture.nativeElement as HTMLElement;
-    const restoreBtn = drawer.querySelector<HTMLElement>(
-      'generic-drawer generic-button[variant="secondary"]',
-    )!;
-    restoreBtn.click();
+    it('asks before restoring and emits restoreRequested only on confirm', () => {
+      const restoreSpy = vi.spyOn(component.restoreRequested, 'emit');
+      openRestore();
 
-    expect(restoreSpy).toHaveBeenCalledWith('PAR-03');
+      expect(dialog()).not.toBeNull();
+      expect(dialog()!.textContent).toContain('Restaurar valor por defecto');
+      expect(restoreSpy).not.toHaveBeenCalled();
+
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      fixture.detectChanges();
+
+      expect(restoreSpy).toHaveBeenCalledTimes(1);
+      expect(restoreSpy).toHaveBeenCalledWith('PAR-03');
+      expect(dialog()).toBeNull();
+    });
+
+    it('keeps the override when the restore is cancelled', () => {
+      const restoreSpy = vi.spyOn(component.restoreRequested, 'emit');
+      openRestore();
+
+      dialog()!.querySelector<HTMLButtonElement>('button')!.click();
+      fixture.detectChanges();
+
+      expect(restoreSpy).not.toHaveBeenCalled();
+      expect(dialog()).toBeNull();
+      expect(host().querySelector('generic-drawer')).not.toBeNull();
+    });
   });
 
   it('prevents editing or selecting when readOnly is true', () => {

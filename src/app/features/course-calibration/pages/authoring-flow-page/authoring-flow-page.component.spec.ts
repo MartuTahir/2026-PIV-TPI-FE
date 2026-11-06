@@ -8,9 +8,25 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
-import { courseAuthoringScope } from '../../data-access/authoring-scope';
+import {
+  AUTHORING_SCOPE,
+  AuthoringScope,
+  courseAuthoringScope,
+} from '../../data-access/authoring-scope';
+import {
+  CalibrationModelsService,
+  CourseCalibrationModels,
+} from '../../data-access/calibration-models';
 import { CourseRubricPacksService } from '../../data-access/catalogs-api';
-import { CourseRubricsService } from '../../data-access/course-calibration-api';
+import {
+  CourseGoldenSetsService,
+  CourseRubricsService,
+} from '../../data-access/course-calibration-api';
+import {
+  InstitutionalOffer,
+  InstitutionalOfferService,
+  OFFER_STALE_CODE,
+} from '../../data-access/institutional-offer-api';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring-api';
 import {
   RubricBundle,
@@ -71,24 +87,75 @@ const platformTemplate = {
   ],
 };
 
+/** What the server says the course decided about the template `t1`. */
+const offerOf = (
+  status: InstitutionalOffer['status'],
+  id: string | null = 't1',
+): InstitutionalOffer => ({
+  rubric_version_id: id,
+  status,
+  decided_at: status === 'ACCEPTED' || status === 'REJECTED' ? '2026-11-01T10:00:00Z' : null,
+});
+
+/** The offer endpoints: pending on `t1` and a decision that saves what it was sent. */
+function offersApi(): Record<'offer' | 'decide', ReturnType<typeof vi.fn>> {
+  return {
+    offer: vi.fn(() => of(offerOf('PENDING'))),
+    decide: vi.fn((_course: string, decision: 'ACCEPTED' | 'REJECTED', id: string) =>
+      of(offerOf(decision, id)),
+    ),
+  };
+}
+
+/** The models of the course: two candidates, the first one by default. */
+const twoModels: CourseCalibrationModels = {
+  default_deployment_id: 'd1',
+  items: [
+    { id: 'd1', provider_key: 'anthropic', credential_name: 'main', model_id: 'claude-a' },
+    { id: 'd2', provider_key: 'openai', credential_name: 'main', model_id: 'gpt-b' },
+  ],
+};
+
+/** The course id functions the page handed to the Golden Sets read, one per mounted page. */
+const goldenSetCourseIds: (() => string | undefined)[] = [];
+
 /** Mounts the flow with another AI or the platform AI; `templates` are the published templates. */
 function mountFlow(
   api: Record<string, ReturnType<typeof vi.fn>>,
-  toast: { success: ReturnType<typeof vi.fn> },
+  toast: Partial<Record<'success' | 'info' | 'warning', ReturnType<typeof vi.fn>>>,
   templates: unknown[] = [],
-  mode: 'ai' | 'external' = 'external',
+  mode: 'ai' | 'external' | 'manual' = 'external',
   catalogs?: { packs: ReturnType<typeof resource>; templates: ReturnType<typeof resource> },
+  offers: Record<'offer' | 'decide', ReturnType<typeof vi.fn>> = offersApi(),
+  base: { from: string; goldenSets: unknown[]; cases: unknown[] } | null = null,
+  models: CourseCalibrationModels = twoModels,
+  scope: AuthoringScope | null = null,
 ): ComponentFixture<AuthoringFlowPageComponent> {
   TestBed.configureTestingModule({
     imports: [AuthoringFlowPageComponent],
     providers: [
       // The page reads its course through the scope, as the course routes provide it.
-      courseAuthoringScope(),
+      scope ? { provide: AUTHORING_SCOPE, useValue: scope } : courseAuthoringScope(),
+      { provide: CalibrationModelsService, useValue: { modelsResource: () => resource(models) } },
       provideSpanishI18n(),
       provideRouter([]),
       {
         provide: ActivatedRoute,
-        useValue: { queryParamMap: new BehaviorSubject(convertToParamMap({ mode })) },
+        useValue: {
+          queryParamMap: new BehaviorSubject(
+            convertToParamMap(base ? { mode, from: base.from } : { mode }),
+          ),
+        },
+      },
+      {
+        provide: CourseGoldenSetsService,
+        useValue: {
+          goldenSetsResource: (courseId: () => string | undefined) => {
+            goldenSetCourseIds.push(courseId);
+            return resource({ items: base?.goldenSets ?? [] });
+          },
+          detail: vi.fn(() => of({ id: 'g1', cases: base?.cases ?? [] })),
+        },
       },
       { provide: ToastService, useValue: toast },
       {
@@ -129,6 +196,7 @@ function mountFlow(
         },
       },
       { provide: RubricAuthoringService, useValue: api },
+      { provide: InstitutionalOfferService, useValue: offers },
     ],
   });
   const fixture = TestBed.createComponent(AuthoringFlowPageComponent);
@@ -454,28 +522,58 @@ describe('AuthoringFlowPageComponent (with the platform AI)', () => {
 describe('AuthoringFlowPageComponent (platform template proposal)', () => {
   let fixture: ComponentFixture<AuthoringFlowPageComponent>;
   let page: AuthoringFlowPageComponent;
+  let offers: Record<'offer' | 'decide', ReturnType<typeof vi.fn>>;
+  let toast: Record<'success' | 'info' | 'warning', ReturnType<typeof vi.fn>>;
+  const templates = [
+    { ...platformTemplate, id: 't0', name: 'Vieja', version: 1 },
+    platformTemplate,
+  ];
+
+  function mount(): void {
+    fixture = mountFlow({}, toast, templates, 'external', undefined, offers);
+    page = fixture.componentInstance;
+  }
+
+  /** Mounts again with the offer the server answers. */
+  function mountWith(offer: InstitutionalOffer): void {
+    TestBed.resetTestingModule();
+    offers = offersApi();
+    offers.offer.mockReturnValue(of(offer));
+    mount();
+  }
 
   beforeEach(() => {
-    fixture = mountFlow({}, { success: vi.fn() }, [
-      { ...platformTemplate, id: 't0', name: 'Vieja', version: 1 },
-      platformTemplate,
-    ]);
-    page = fixture.componentInstance;
+    offers = offersApi();
+    toast = { success: vi.fn(), info: vi.fn(), warning: vi.fn() };
+    mount();
   });
 
-  it('proposes the latest published template and starts blank until the teacher answers', () => {
+  it('proposes the template the offer names and starts blank until the teacher answers', () => {
+    expect(offers.offer).toHaveBeenCalledWith('c1');
     expect(page.proposal()?.id).toBe('t1');
     expect(page.proposalOpen()).toBe(true);
     expect(page.store.templateId()).toBe('');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       '¿Usás la calibración que propone la administración?',
     );
+    expect(offers.decide).not.toHaveBeenCalled();
   });
 
-  it('uses the accepted template as it is, without asking before leaving', () => {
+  it('proposes the offered template even when it is not the latest of the catalog', () => {
+    mountWith(offerOf('PENDING', 't0'));
+    expect(page.proposal()?.id).toBe('t0');
+    page.acceptProposal();
+    expect(offers.decide).toHaveBeenCalledWith('c1', 'ACCEPTED', 't0');
+    expect(page.store.templateId()).toBe('platform:t0');
+  });
+
+  it('saves the acceptance and uses the template as it is, without asking before leaving', () => {
     page.acceptProposal();
     fixture.detectChanges();
+    expect(offers.decide).toHaveBeenCalledExactlyOnceWith('c1', 'ACCEPTED', 't1');
     expect(page.proposalOpen()).toBe(false);
+    expect(page.offer()?.status).toBe('ACCEPTED');
+    expect(page.proposal()).toBeNull();
     expect(page.store.templateId()).toBe('platform:t1');
     expect(page.store.criteria()).toEqual([
       { name: 'Claridad', weight: 100, description: 'Explica con sus palabras qué hace.' },
@@ -487,12 +585,98 @@ describe('AuthoringFlowPageComponent (platform template proposal)', () => {
     expect(page.sameWarning()).toBeNull();
   });
 
-  it('starts blank when the teacher declines, and the template stays in the list', () => {
-    page.proposalOpen.set(false);
+  it('saves the rejection and starts blank, with the template still in the list', () => {
+    page.declineProposal();
     fixture.detectChanges();
+    expect(offers.decide).toHaveBeenCalledExactlyOnceWith('c1', 'REJECTED', 't1');
+    expect(page.proposalOpen()).toBe(false);
+    expect(page.offer()?.status).toBe('REJECTED');
     expect(page.store.templateId()).toBe('');
     expect(page.store.criteria()).toEqual([{ name: '', weight: 100, description: '' }]);
     expect(page.templateOptions().map(item => item.value)).toContain('platform:t1');
+  });
+
+  it.each(['ACCEPTED', 'REJECTED'] as const)(
+    'does not ask again when the course already decided: %s',
+    status => {
+      mountWith(offerOf(status));
+      expect(page.proposal()).toBeNull();
+      expect(page.proposalOpen()).toBe(false);
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+        '¿Usás la calibración que propone la administración?',
+      );
+    },
+  );
+
+  it.each([offerOf('NONE', null), offerOf('PENDING', 'gone')])(
+    'asks nothing when there is no offer or its template is not in the catalog',
+    offer => {
+      mountWith(offer);
+      expect(page.proposalOpen()).toBe(false);
+      expect(offers.decide).not.toHaveBeenCalled();
+    },
+  );
+
+  it('reads the offer again when the template changed meanwhile and asks about the new one', () => {
+    offers.decide.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 409, error: { code: OFFER_STALE_CODE } })),
+    );
+    offers.offer.mockReturnValue(of(offerOf('PENDING', 't0')));
+    page.acceptProposal();
+    expect(toast.info).toHaveBeenCalledOnce();
+    expect(offers.offer).toHaveBeenCalledTimes(2);
+    expect(page.store.templateId()).toBe('');
+    expect(page.proposal()?.id).toBe('t0');
+    expect(page.proposalOpen()).toBe(true);
+    page.acceptProposal();
+    expect(offers.decide).toHaveBeenLastCalledWith('c1', 'ACCEPTED', 't0');
+    expect(page.store.templateId()).toBe('platform:t0');
+  });
+
+  it('keeps the choice of this session when the decision cannot be saved, and says so', () => {
+    offers.decide.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    page.acceptProposal();
+    expect(page.store.templateId()).toBe('platform:t1');
+    expect(toast.warning).toHaveBeenCalledOnce();
+    expect(page.deciding()).toBe(false);
+    expect(page.proposal()?.id).toBe('t1');
+  });
+
+  it('does not send the decision twice while one is on its way', () => {
+    const answer = new Subject<InstitutionalOffer>();
+    offers.decide.mockReturnValue(answer);
+    page.acceptProposal();
+    page.declineProposal();
+    page.acceptProposal();
+    expect(offers.decide).toHaveBeenCalledOnce();
+    expect(page.deciding()).toBe(true);
+    // The dialog waits for the answer, so the accepted template is not lost.
+    expect(page.proposalOpen()).toBe(true);
+    answer.next(offerOf('ACCEPTED'));
+    answer.complete();
+    expect(page.deciding()).toBe(false);
+    expect(page.proposalOpen()).toBe(false);
+    expect(page.store.templateId()).toBe('platform:t1');
+  });
+
+  it('closes the offer instead of leaving it open when the course is gone', () => {
+    expect(page.proposalOpen()).toBe(true);
+    (
+      TestBed.inject(CohortContextFacade).cohort as unknown as ReturnType<typeof signal<unknown>>
+    ).set(null);
+    page.acceptProposal();
+    expect(offers.decide).not.toHaveBeenCalled();
+    expect(page.proposalOpen()).toBe(false);
+  });
+
+  it('starts blank and asks nothing when the offer cannot be read', () => {
+    TestBed.resetTestingModule();
+    offers = offersApi();
+    offers.offer.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    mount();
+    expect(page.ready()).toBe(true);
+    expect(page.proposalOpen()).toBe(false);
+    expect(page.store.templateId()).toBe('');
   });
 
   it('still blocks a course rubric loaded without changes', () => {
@@ -501,5 +685,316 @@ describe('AuthoringFlowPageComponent (platform template proposal)', () => {
     page.store.lockName();
     page.pickTemplate('course:p1');
     expect(page.store.block()).toBe('templateUnchanged');
+  });
+});
+
+describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
+  const anchors = {
+    low: { behavior: 'No avanza', example: 'Pide todo', reference_score: 20 },
+    medium: { behavior: 'A medias', example: 'Prueba algo', reference_score: 55 },
+    high: { behavior: 'Avanza solo', example: 'Resuelve', reference_score: 90 },
+  };
+  const packs = resource({
+    items: [
+      {
+        id: 'p1',
+        name: 'Entrega TP1',
+        version: 1,
+        state: 'PUBLISHED',
+        revision: 1,
+        dimensions: [
+          {
+            key: 'claridad',
+            label: 'Claridad',
+            criterion: 'Explica con sus palabras qué hace.',
+            weight: 100,
+            anchors,
+          },
+        ],
+      },
+    ],
+  });
+  const goldenSet = {
+    id: 'g1',
+    state: 'PUBLISHED',
+    version: 1,
+    prepared_for_rubric_version_id: 'p1',
+  };
+  const baseCases = [0, 1, 2].map(order => ({
+    id: 'c' + order,
+    order,
+    transcript: [
+      { role: 'STUDENT', content: 'No me anda.', position: 0 },
+      { role: 'TUTOR', content: '¿Qué probaste?', position: 1 },
+    ],
+    reference_scores: { claridad: 30 },
+    score_justifications: { claridad: 'Confuso' },
+    metadata: { level_hint: 'LOW' },
+  }));
+
+  const mount = (goldenSets: unknown[], cases: unknown[]) => {
+    const api = {
+      confirm: vi.fn((..._args: unknown[]) =>
+        of({
+          rubric_version_id: 'p2',
+          golden_set_version_id: 'g2',
+          calibration_run_id: 'r2',
+          state: 'QUEUED',
+        }),
+      ),
+    };
+    const fixture = mountFlow(
+      api,
+      { success: vi.fn() },
+      [],
+      'manual',
+      { packs, templates: resource({ items: [] }) },
+      undefined,
+      { from: 'p1', goldenSets, cases },
+    );
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    return { api, fixture, page: fixture.componentInstance };
+  };
+
+  it('loads the levels and the cases of the base as a draft, ready to start from', () => {
+    const { page } = mount([goldenSet], baseCases);
+    expect(page.ready()).toBe(true);
+    const draft = page.store.draft();
+    expect(draft?.dimensions[0].levels.map(item => item.behavior)).toEqual([
+      'No avanza',
+      'A medias',
+      'Avanza solo',
+    ]);
+    expect(draft?.cases).toHaveLength(3);
+    expect(draft?.cases[0].scores).toEqual([30]);
+    expect(page.store.draftReady()).toBe(true);
+    expect(page.baseCasesMissing()).toBe(false);
+  });
+
+  it('refuses to start while criteria, levels and cases are those of the base', () => {
+    const { api, page } = mount([goldenSet], baseCases);
+    expect(page.store.unchangedFromBase()).toBe(true);
+    page.start();
+    expect(api.confirm).not.toHaveBeenCalled();
+  });
+
+  it('starts once a level changes, without touching the criteria', () => {
+    const { api, page } = mount([goldenSet], baseCases);
+    page.store.updateLevel(0, 0, { behavior: 'Casi no avanza' });
+    expect(page.store.unchangedFromBase()).toBe(false);
+    page.start();
+    expect(api.confirm).toHaveBeenCalledOnce();
+    const body = api.confirm.mock.calls[0][1] as RubricBundleConfirmationInput;
+    expect(body.base_rubric_version_id).toBe('p1');
+  });
+
+  it('reads the Golden Sets of the course only when the flow starts from a base', () => {
+    goldenSetCourseIds.length = 0;
+    mount([goldenSet], baseCases);
+    expect(goldenSetCourseIds.at(-1)?.()).toBeTruthy();
+  });
+
+  it('does not read the Golden Sets when the flow does not start from a base', () => {
+    goldenSetCourseIds.length = 0;
+    mountFlow({}, {}, [], 'manual');
+    expect(goldenSetCourseIds.at(-1)?.()).toBeUndefined();
+  });
+
+  it('keeps the levels and starts with blank cases when the base has no Golden Set', () => {
+    const { api, page } = mount([], []);
+    expect(page.baseCasesMissing()).toBe(true);
+    expect(page.store.draft()?.dimensions[0].levels[0].behavior).toBe('No avanza');
+    expect(page.store.unchangedFromBase()).toBe(false);
+    page.start();
+    expect(api.confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthoringFlowPageComponent (model for the calibration)', () => {
+  let api: Record<string, ReturnType<typeof vi.fn>>;
+
+  const mount = (
+    models: CourseCalibrationModels = twoModels,
+    scope: AuthoringScope | null = null,
+  ): {
+    fixture: ComponentFixture<AuthoringFlowPageComponent>;
+    page: AuthoringFlowPageComponent;
+  } => {
+    api = {
+      previewPrompt: vi.fn(() =>
+        of({ user_prompt: 'Armá', template_version: 'v1', case_count: 3 }),
+      ),
+      externalTemplate: vi.fn(() =>
+        of({ schema_version: 1, instructions_text: 'Instrucciones', json_template: bundle }),
+      ),
+      validateExternal: vi.fn(() => of({ valid: true, errors: [], bundle })),
+      confirm: vi.fn(() =>
+        of({
+          rubric_version_id: 'p9',
+          golden_set_version_id: 'g9',
+          calibration_run_id: 'r9',
+          state: 'QUEUED',
+        }),
+      ),
+    };
+    const fixture = mountFlow(
+      api,
+      { success: vi.fn() },
+      [],
+      'external',
+      undefined,
+      undefined,
+      null,
+      models,
+      scope,
+    );
+    const page = fixture.componentInstance;
+    page.store.setName('Entrega TP2');
+    page.store.lockName();
+    page.store.editCriterion(0, 'name', 'Claridad');
+    page.store.editCriterion(0, 'description', 'Explica con sus palabras qué hace.');
+    page.next();
+    page.setPasted('{}');
+    page.validatePasted();
+    page.store.step.set('cases');
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture.detectChanges();
+    return { fixture, page };
+  };
+
+  const picker = (fixture: ComponentFixture<AuthoringFlowPageComponent>): HTMLElement | null =>
+    (fixture.nativeElement as HTMLElement).querySelector('app-calibration-model-select');
+
+  const sentModel = (): string | undefined =>
+    (api['confirm'].mock.calls[0][1] as RubricBundleConfirmationInput).deployment_id;
+
+  it('shows the model picker on the cases, on the default model', () => {
+    const { fixture, page } = mount();
+    expect(picker(fixture)?.textContent).toContain('Modelo para la calibración');
+    expect(page.modelId()).toBe('d1');
+    expect(page.modelReady()).toBe(true);
+  });
+
+  it('sends the default model as deployment_id', () => {
+    const { page } = mount();
+    page.start();
+    expect(sentModel()).toBe('d1');
+  });
+
+  it('sends the model the teacher picked', () => {
+    const { page } = mount();
+    page.modelId.set('d2');
+    page.start();
+    expect(sentModel()).toBe('d2');
+  });
+
+  it('blocks the start, with its reason, when there is no model to use', () => {
+    const { fixture, page } = mount({ default_deployment_id: null, items: [] });
+    expect(picker(fixture)?.textContent).toContain('No hay un modelo para calibrar');
+    page.start();
+    expect(api['confirm']).not.toHaveBeenCalled();
+    expect(page.modelReady()).toBe(false);
+  });
+
+  it('asks to pick a model when the server has no default', () => {
+    const { fixture, page } = mount({ ...twoModels, default_deployment_id: null });
+    expect(page.modelId()).toBe('');
+    page.start();
+    expect(api['confirm']).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Elegí un modelo para poder iniciar la calibración.',
+    );
+  });
+
+  type ConfirmCall = [string, { deployment_id?: string }, string];
+
+  it('retries an attempt without answer with its key and its model, even if the model changed', () => {
+    const { page } = mount(twoModels);
+    api['confirm'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
+    page.start();
+    page.modelId.set('d2');
+    page.start();
+    const [first, second] = api['confirm'].mock.calls as ConfirmCall[];
+    expect(second[1].deployment_id).toBe('d1');
+    expect(second[2]).toBe(first[2]);
+  });
+
+  it('uses the new model and a new key after a definite refusal', () => {
+    const { page } = mount(twoModels);
+    api['confirm'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 422 })));
+    page.start();
+    page.modelId.set('d2');
+    page.start();
+    const [first, second] = api['confirm'].mock.calls as ConfirmCall[];
+    expect(second[1].deployment_id).toBe('d2');
+    expect(second[2]).not.toBe(first[2]);
+  });
+
+  it.each([
+    [
+      'there is no model chosen',
+      new HttpErrorResponse({ status: 409, error: { code: 'CALIBRATION_MODEL_NOT_SELECTED' } }),
+      'No hay un modelo listo para calibrar',
+    ],
+    [
+      'the provider is unavailable',
+      new HttpErrorResponse({ status: 409, error: { code: 'CALIBRATED_PROVIDER_UNAVAILABLE' } }),
+      'No hay un modelo listo para calibrar',
+    ],
+    [
+      'the model is not a valid candidate',
+      new HttpErrorResponse({
+        status: 422,
+        error: { errors: [{ path: 'deployment_id', code: 'INVALID_VALUE', message: 'x' }] },
+      }),
+      'El modelo elegido no sirve para calibrar',
+    ],
+  ])('explains it when %s', (_name, failure, text) => {
+    const { page } = mount();
+    api['confirm'].mockReturnValueOnce(throwError(() => failure));
+    page.start();
+    expect(page.confirmError()).toContain(text);
+    expect(page.store.serverProblems()).toEqual([]);
+  });
+
+  describe('for the platform', () => {
+    const platformScope = (): AuthoringScope => ({
+      id: signal('platform').asReadonly(),
+      platform: true,
+      rubrics: resource({ items: [] }),
+      templates: null,
+      hubLink: signal(['/admin/institutional-calibration']).asReadonly(),
+      models: {
+        options: signal([{ id: 'd1', label: 'anthropic · claude-a' }]),
+        defaultId: signal('d1'),
+        loading: signal(false),
+        failed: signal(false),
+        reload: vi.fn(),
+      },
+    });
+
+    it('still starts, without a model, when the list of models could not be read', () => {
+      const scope = platformScope();
+      const { page } = mount(twoModels, {
+        ...scope,
+        models: {
+          ...scope.models,
+          options: signal([]),
+          defaultId: signal(''),
+          failed: signal(true),
+        },
+      });
+      page.start();
+      expect(api['confirm']).toHaveBeenCalledOnce();
+      expect(api['confirm'].mock.calls[0][1]).not.toHaveProperty('deployment_id');
+    });
+
+    it('sends the chosen model as deployment_id in the confirmation', () => {
+      const { page } = mount(twoModels, platformScope());
+      page.modelId.set('d1');
+      page.start();
+      expect(api['confirm']).toHaveBeenCalledOnce();
+      expect(api['confirm'].mock.calls[0][1]).toMatchObject({ deployment_id: 'd1' });
+    });
   });
 });

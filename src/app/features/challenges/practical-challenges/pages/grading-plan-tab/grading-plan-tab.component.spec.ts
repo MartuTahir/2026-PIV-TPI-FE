@@ -480,6 +480,29 @@ describe('GradingPlanTabComponent', () => {
     expect(service['save'].mock.calls[1][1]).toBe('v-2');
   });
 
+  it('puts Seguir editando first and the destructive Cargar la versión actual last', () => {
+    render(stateOf(documentOf([item('correctness', 100)])));
+    tab().changeItem(0, { minimum: 50 });
+    service['save'].mockReturnValueOnce(failing(new GradingPlanWriteError(409, 'conflict')));
+    service['read'].mockReturnValue(of(stateOf(documentOf([item('correctness', 90)]))));
+    tab().saveChanges();
+    fixture.detectChanges();
+
+    const buttons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.conflict-actions button',
+      ),
+    );
+
+    expect(buttons.map(button => button.textContent?.trim())).toEqual([
+      'Seguir editando',
+      'Cargar la versión actual',
+    ]);
+    expect(buttons[0].classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(buttons[1].classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(buttons[1].classList.contains('tpi-danger')).toBe(true);
+  });
+
   it('drops the edits and shows the plan the backend holds when the teacher loads it', () => {
     render(stateOf(documentOf([item('correctness', 100)])));
     tab().changeItem(0, { minimum: 50 });
