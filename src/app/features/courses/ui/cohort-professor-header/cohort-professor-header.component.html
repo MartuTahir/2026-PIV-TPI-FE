@@ -23,7 +23,25 @@
       </div>
     </div>
 
+    <!-- Most used first: the professor's work tools, then the course view, then the settings. -->
     <div class="top-nav-bar" [class.top-nav-bar-student]="isStudent()">
+      @if (!isStudent()) {
+        <!-- A daily tool of the professor: it was buried in the admin menu, among the settings. -->
+        <generic-button
+          class="question-bank-button"
+          variant="secondary"
+          size="sm"
+          type="button"
+          (click)="openQuestionBank.emit()"
+        >
+          <generic-icon name="quiz" [size]="14" />
+          {{ 'courses.nav.questionBank' | t }}
+        </generic-button>
+      }
+      @if (!isStudent() && hasGitOrganization()) {
+        <!-- The teacher checks the same download the students need; the student HUD has its own. -->
+        <app-practical-environment-button />
+      }
       <generic-button
         variant="gold"
         size="sm"
@@ -34,10 +52,6 @@
         <generic-icon name="star" [size]="14" />
         {{ 'courses.card.roadmap' | t }}
       </generic-button>
-      @if (!isStudent() && hasGitOrganization()) {
-        <!-- The teacher checks the same download the students need; the student HUD has its own. -->
-        <app-practical-environment-button />
-      }
       @if (showAdminMenu()) {
         <generic-dropdown
           [label]="'courses.header.adminMenu' | t"

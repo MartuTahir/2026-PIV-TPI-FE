@@ -105,6 +105,57 @@ describe('CohortProfessorHeaderComponent', () => {
     expect(opened).toBe(1);
   });
 
+  describe('question bank', () => {
+    const bankButton = (): HTMLElement | null =>
+      compiled().querySelector<HTMLElement>('.top-nav-bar .question-bank-button');
+
+    it('offers the bank in the header, outside the admin menu, and emits openQuestionBank', () => {
+      let opened = 0;
+      component.openQuestionBank.subscribe(() => opened++);
+
+      expect(bankButton()?.textContent).toContain('Banco de preguntas');
+      expect(component.adminItems().map(item => item.id)).not.toContain('question-bank');
+      bankButton()!.click();
+
+      expect(opened).toBe(1);
+    });
+
+    it('puts the bank first and Adventure Mode right before the admin menu', () => {
+      fixture.componentRef.setInput('hasGitOrganization', true);
+      fixture.detectChanges();
+
+      const order = [...compiled().querySelectorAll('.top-nav-bar > *')].map(element =>
+        element.classList.contains('question-bank-button')
+          ? 'bank'
+          : element.tagName === 'APP-PRACTICAL-ENVIRONMENT-BUTTON'
+            ? 'ide'
+            : element.getAttribute('variant') === 'gold'
+              ? 'roadmap'
+              : element.tagName === 'GENERIC-DROPDOWN'
+                ? 'admin'
+                : element.tagName,
+      );
+
+      expect(order).toEqual(['bank', 'ide', 'roadmap', 'admin']);
+    });
+
+    it('gives the IDE the same look as the bank, not the one of the student HUD', () => {
+      fixture.componentRef.setInput('hasGitOrganization', true);
+      fixture.detectChanges();
+
+      const ide = compiled().querySelector('.top-nav-bar app-practical-environment-button');
+      expect(ide).not.toBeNull();
+      expect(ide?.classList).not.toContain('in-hud');
+    });
+
+    it('never shows the bank to a student', () => {
+      fixture.componentRef.setInput('isStudent', true);
+      fixture.detectChanges();
+
+      expect(bankButton()).toBeNull();
+    });
+  });
+
   it('keeps the Adventure Mode button for students, inset to line up with their panel', () => {
     fixture.componentRef.setInput('isStudent', true);
     fixture.detectChanges();
@@ -222,7 +273,6 @@ describe('CohortProfessorHeaderComponent', () => {
         'settings',
         'groups',
         'parameters',
-        'question-bank',
       ]);
       expect(compiled().textContent).toContain('Administrar curso');
     });
@@ -236,7 +286,6 @@ describe('CohortProfessorHeaderComponent', () => {
         'settings',
         'groups',
         'parameters',
-        'question-bank',
       ]);
     });
 
@@ -248,7 +297,6 @@ describe('CohortProfessorHeaderComponent', () => {
         'settings',
         'groups',
         'parameters',
-        'question-bank',
       ]);
       expect(compiled().textContent).toContain('Administrar curso');
     });
@@ -258,24 +306,20 @@ describe('CohortProfessorHeaderComponent', () => {
       let settings = false;
       let groups = false;
       let parameters = false;
-      let questionBank = false;
       component.assignProfessors.subscribe(() => (assigned = true));
       component.openSettings.subscribe(() => (settings = true));
       component.openGroups.subscribe(() => (groups = true));
       component.openParameters.subscribe(() => (parameters = true));
-      component.openQuestionBank.subscribe(() => (questionBank = true));
 
       component.onAdminAction({ id: 'assign-professors', label: '' });
       component.onAdminAction({ id: 'settings', label: '' });
       component.onAdminAction({ id: 'groups', label: '' });
       component.onAdminAction({ id: 'parameters', label: '' });
-      component.onAdminAction({ id: 'question-bank', label: '' });
 
       expect(assigned).toBe(true);
       expect(settings).toBe(true);
       expect(groups).toBe(true);
       expect(parameters).toBe(true);
-      expect(questionBank).toBe(true);
     });
   });
 });
