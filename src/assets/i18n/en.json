@@ -902,6 +902,14 @@
       "hidden": {
         "title": "Available when the challenge closes",
         "body": "This challenge shows grades and correction details once it closes. Check again after the closing date."
+      },
+      "lifePending": {
+        "title": "Confirming your lives outcome",
+        "body": "Your grade, corrections and summary are shown together as soon as we confirm whether this attempt deducted a life."
+      },
+      "lifeUnconfirmed": {
+        "title": "We could not confirm your lives outcome yet",
+        "body": "To avoid showing partial information, the full feedback is displayed once your lives status is confirmed. Try again in a few moments."
       }
     },
     "metrics": {
@@ -11006,6 +11014,13 @@
     "reportBuilder": {
       "rowsNoun": "rows",
       "resultsCaption": "Report results",
+      "download": {
+        "label": "Download the report",
+        "action": "Download report",
+        "hint": "The file holds every row of the report, without the search or the filters of the table.",
+        "generatingStatus": "We are generating the file. It downloads by itself when it is ready.",
+        "savedStatus": "Done, the file was downloaded."
+      },
       "page": {
         "titleBuilder": "Dynamic reports",
         "subtitleBuilder": "Pick metrics, period and grouping to build a report and save it.",
@@ -11066,8 +11081,9 @@
         "riskLegend": "Filter by risk level",
         "riskHint": "With no selection, every level is included.",
         "surveyMetricsHint": "Survey metrics are calculated per course, once its survey is closed. The report period does not apply to them.",
-        "surveyGroupByHint": "With survey metrics you can only group by course: each survey belongs to one course.",
-        "surveyRiskHint": "Survey metrics cannot be filtered by risk level, so answers are never crossed with subgroups of students.",
+        "outcomeMetricsHint": "Promotion and dropout are calculated per course, once its cohort is archived. The report period does not apply to them.",
+        "cohortGroupByHint": "With survey, promotion or dropout metrics you can only group by course: each one is calculated on the cohort of a course.",
+        "cohortRiskHint": "Survey, promotion and dropout metrics cannot be filtered by risk level, so they are never crossed with subgroups of students.",
         "errorsTitle": "Review the report definition",
         "summary": "Summary:",
         "saveAsTemplate": "Save as template",
@@ -11113,9 +11129,9 @@
       "validation": {
         "noMetrics": "Choose at least one metric.",
         "riskLevelRequired": "The metric \"Risk distribution\" requires grouping by \"Risk level\".",
-        "surveyRiskDistributionConflict": "\"Risk distribution\" cannot be combined with survey metrics: one groups by risk level, the other only by course.",
-        "surveyGroupingNotAllowed": "Survey metrics can only be grouped by \"Course\" or left ungrouped.",
-        "surveyRiskFilterNotAllowed": "Survey metrics cannot be filtered by risk level.",
+        "cohortRiskDistributionConflict": "\"Risk distribution\" cannot be combined with survey, promotion or dropout metrics: one groups by risk level, the others only by course.",
+        "cohortGroupingNotAllowed": "Survey, promotion and dropout metrics can only be grouped by \"Course\" or left ungrouped.",
+        "cohortRiskFilterNotAllowed": "Survey, promotion and dropout metrics cannot be filtered by risk level.",
         "periodMissing": "Fill in the start and end dates of the period.",
         "periodReversed": "The end date cannot be earlier than the start date.",
         "periodFuture": "The period cannot include future dates.",
@@ -11194,6 +11210,15 @@
         "course": "Course",
         "format": "Format"
       },
+      "filters": {
+        "bar": "Export filters",
+        "searchPlaceholder": "Search by report, course or format",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "from": "Created from",
+        "to": "Created to",
+        "moreLabel": "Filter by creation date"
+      },
       "types": {
         "cohortSummary": "Course summary",
         "teacherPanel": "Teacher panel",
@@ -11231,6 +11256,7 @@
       },
       "jobs": {
         "label": "Exports of this session",
+        "noun": "exports",
         "availableUntil": "Available until",
         "download": "Download",
         "downloading": "Downloading…",
@@ -14767,6 +14793,7 @@
       "columns": {
         "legajo": "File ID",
         "student": "Student",
+        "email": "Email",
         "challenges": "Attempts",
         "status": "Academic status",
         "gamification": "Gamification",
@@ -14843,6 +14870,8 @@
         "loadingNames": "Loading the students’ names.",
         "searchMissingOne": "The search does not include 1 student whose name could not be read.",
         "searchMissingMany": "The search does not include {{ count }} students whose names could not be read.",
+        "sortMissingOne": "1 student without account data is sorted as if they had no name, email or file ID.",
+        "sortMissingMany": "{{ count }} students without account data are sorted as if they had no name, email or file ID.",
         "loadingPanel": "Loading the course panel.",
         "statusRefreshFailed": "The panel could not be refreshed. The latest data is shown.",
         "statusLoaded": "Panel loaded. Showing {{ shown }} of {{ total }} students.",
@@ -17000,6 +17029,13 @@
         "UNKNOWN_KEY": "This key is not allowed in this part of the document.",
         "FORBIDDEN_FIELD": "Do not include credentials, tokens or passwords in the file.",
         "REQUIRED": "A required field is missing.",
+        "BLANK": "It cannot be empty or contain only spaces.",
+        "TOO_FEW_OPTIONS": "It needs at least {{ min }} options.",
+        "MULTIPLE_DOCUMENTS": "The text has {{ count }} JSON blocks. Each file creates a single course: import one at a time.",
+        "INVALID_CHARACTERS": "Contains control characters or invalid Unicode.",
+        "NAME_TAKEN": "A cohort with that name already exists. Change «displayName».",
+        "DUPLICATE_OPTION": "This option repeats the text of option {{ duplicateOf }}.",
+        "URL_WITH_CREDENTIALS": "The link cannot include a user name or password.",
         "INVALID_TYPE": "The value is not of the expected type.",
         "NOT_INTEGER": "The value must be a whole number, without decimals.",
         "INVALID_COLOR": "The color must use the #RRGGBB format, for example #1E88E5.",
@@ -26050,6 +26086,7 @@
   "attemptRewards": {
     "lives": "Lives",
     "lifeLost": "You lost 1 life",
+    "lifeLostUnknownAmount": "You lost lives",
     "lifeKept": "You lost no lives",
     "lifeLoading": "Checking whether the attempt cost you a life",
     "lifeUnknown": "We could not check whether the attempt cost you a life"
@@ -26927,6 +26964,7 @@
       "unconfirmed": "We could not confirm your coins or lives for this attempt. Check them in your economy.",
       "timeoutCoins": "Your coins have not arrived yet. They are added to your account as soon as they are processed.",
       "unconfirmedCoins": "We could not confirm your coins for this attempt. Check them in your economy.",
+      "unverified": "This result is final: the attempt predates lives tracking, so it reports no effect on your lives.",
       "notConfirmed": "Not confirmed yet."
     },
     "manuallyAdjusted": "Grade adjusted by the professor"
@@ -30685,6 +30723,7 @@
       },
       "activeTag": "Tag:",
       "clearTag": "Remove",
+      "backToNews": "Back to news",
       "clearTagLabel": "Remove the filter by the tag {{ tag }}",
       "summary": "Showing {{ from }}–{{ to }} of {{ total }} questions",
       "loading": "Loading the questions…",
@@ -33039,7 +33078,7 @@
     "unknown": "Unknown",
     "unknownHint": "There is insufficient evidence; this does not mean zero.",
     "exactAmount": "Exact amount: {{ value }} credits",
-    "asOf": "Balance observed: {{ date }} UTC",
+    "asOf": "Balance observed: {{ date }}",
     "disabled": {
       "title": "AI is not enabled for this course",
       "description": "You can keep using the other course sections."
@@ -33130,7 +33169,7 @@
       "emptyPage": "This page is empty, but a continuation is available. Select Load more.",
       "empty": "There are no records in this view yet.",
       "loaded": "Loaded records: {{ count }}.",
-      "asOf": "Last page observed: {{ date }} UTC. Pages may reflect different moments.",
+      "asOf": "Last page observed: {{ date }}. Pages may reflect different moments.",
       "more": "Load more",
       "late": "Later evidence"
     },
@@ -33144,7 +33183,7 @@
       "title": "Reservation details",
       "description": "The reservation is not added to consumption.",
       "unknownRelease": "The released amount is not fully recorded. It is neither reconstructed nor treated as zero.",
-      "closed": "Recorded closure: {{ date }} UTC."
+      "closed": "Recorded closure: {{ date }}."
     },
     "reservationStates": {
       "OPEN": "Open",

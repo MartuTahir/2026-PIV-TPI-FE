@@ -79,6 +79,9 @@ import {
 /** The highest the hint over the player goes, in cqh, so it stays under the question sign. */
 const PROMPT_CEILING = 46;
 
+/** Space before zombie checkpoints, including the latest 15% increase. */
+const ZOMBIE_CHECKPOINT_SPACING = 1.15 * 1.15 * 1.15;
+
 /** How long the "sent" mark of a machine stays on screen, in milliseconds. */
 const SENT_MARK_MS = 1100;
 
@@ -122,6 +125,10 @@ import { ArcadeBridgeComponent } from './arcade-bridge.component';
 import { optionLetter } from '../theory-question-view/option-letter';
 import { ArcadeCarryableComponent } from './arcade-carryable.component';
 import { ArcadeChoiceDoorComponent } from './arcade-choice-door.component';
+import { ArcadeCyberpunkCheckpointComponent } from './arcade-cyberpunk-checkpoint.component';
+import { ArcadeJapanCheckpointComponent } from './arcade-japan-checkpoint.component';
+import { ArcadeSnowCheckpointComponent } from './arcade-snow-checkpoint.component';
+import { ArcadeLavaCheckpointComponent } from './arcade-lava-checkpoint.component';
 import { ArcadeDeskComponent } from './arcade-desk.component';
 import {
   ArcadeQuestionSignComponent,
@@ -400,6 +407,10 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     ArcadeBridgeComponent,
     ArcadeCarryableComponent,
     ArcadeChoiceDoorComponent,
+    ArcadeCyberpunkCheckpointComponent,
+    ArcadeJapanCheckpointComponent,
+    ArcadeSnowCheckpointComponent,
+    ArcadeLavaCheckpointComponent,
     ArcadeDeskComponent,
     ArcadeQuestionSignComponent,
     IntegrityCaptureDirective,
@@ -528,6 +539,47 @@ export class ArcadeWalkwayComponent {
     const words = this.booleanWords();
     return this.questions().map(question => stationOf(question, words));
   });
+
+  protected hasScenicCheckpoint(): boolean {
+    return [
+      'DESERT',
+      'CEMETERY',
+      'ZOMBIE',
+      'SPACE',
+      'PIRATE_ISLAND',
+      'JAPAN',
+      'CYBERPUNK',
+      'SNOW',
+      'LAVA',
+    ].includes(this.art().key);
+  }
+
+  /** A scenic question with no door or ordering altar needs its own visible checkpoint. */
+  protected needsDesertCheckpoint(index: number): boolean {
+    if (this.hasIndependentCheckpoint()) return true;
+    return !(this.stations()[index]?.spots ?? []).some(
+      spot => spot.kind === 'door' || (spot.kind === 'altar' && this.art().key !== 'PIRATE_ISLAND'),
+    );
+  }
+
+  protected hasIndependentCheckpoint(): boolean {
+    return ['JAPAN', 'CYBERPUNK', 'SNOW', 'LAVA'].includes(this.art().key);
+  }
+
+  /** Place the visual checkpoint after the question's last existing object. */
+  protected desertCheckpointX(index: number): number {
+    if (this.art().key === 'JAPAN') {
+      return this.npcX(index) + (this.layout().spotOffsets?.[index]?.at(-1) ?? 0);
+    }
+    const spots = this.stations()[index]?.spots ?? [];
+    const last = spots.length - 1;
+    const clearance = last >= 0 ? spanOfSpot(spots[last]) / 2 + 0.8 : 1;
+    const extraSpace = this.art().key === 'ZOMBIE' ? ZOMBIE_CHECKPOINT_SPACING : 1;
+    return (
+      (last >= 0 ? this.spotX(index, last) : this.npcX(index)) +
+      this.spotGap() * clearance * extraSpace
+    );
+  }
 
   /** What the player carries: a plank to a hole of its bridge, or an object to a pedestal. */
   readonly carried = signal<Carried | null>(null);
@@ -935,9 +987,42 @@ export class ArcadeWalkwayComponent {
   private readonly layout = computed<WalkLayout>(() => {
     const spotCounts = this.stations().map(station => station?.spots.length ?? 0);
     // A hole takes the room of a whole bridge, so the planks of the next gap lie past its end.
-    const spotOffsets = this.stations().map(station =>
-      spotOffsetsOf((station?.spots ?? []).map(spanOfSpot), this.spotGap()),
-    );
+    const spotOffsets = this.stations().map((station, index) => {
+      const spots = station?.spots ?? [];
+      const offsets = spotOffsetsOf(spots.map(spanOfSpot), this.spotGap());
+      if (this.art().key === 'ZOMBIE') {
+        const checkpoint = spots.findIndex(spot => spot.kind === 'door' || spot.kind === 'altar');
+        if (checkpoint >= 0) {
+          for (let i = checkpoint; i < offsets.length; i++) {
+            offsets[i] += this.spotGap() * (ZOMBIE_CHECKPOINT_SPACING - 1);
+          }
+        }
+      }
+      if (this.hasScenicCheckpoint() && this.needsDesertCheckpoint(index)) {
+        const last = spots.length - 1;
+        const extraSpace = this.art().key === 'ZOMBIE' ? ZOMBIE_CHECKPOINT_SPACING : 1;
+        offsets.push(
+          (offsets[last] ?? 0) +
+            this.spotGap() * (last >= 0 ? spanOfSpot(spots[last]) / 2 + 0.8 : 1) * extraSpace,
+        );
+      }
+      return offsets;
+    });
+    if (this.art().key === 'JAPAN') {
+      // The village artwork repeats every 353 × 180 scene pixels. Its building-free gap
+      // is centered at x=166; the 38cqh shrine fits between the pagoda and the house.
+      const height = this.viewportHeight();
+      const period = (height * 353) / 180;
+      const gapCenter = (height * 166) / 180;
+      let npc = START_X + this.spacing();
+      spotOffsets.forEach(offsets => {
+        const last = offsets.length - 1;
+        const minimum = npc + (offsets[last] ?? 0);
+        const cycle = Math.ceil((minimum - gapCenter) / period);
+        offsets[last] = gapCenter + cycle * period - npc;
+        npc += this.spacing() + offsets[last];
+      });
+    }
     return {
       slots: walkwaySlots(this.spacing(), this.spotGap(), spotCounts, spotOffsets),
       spotGap: this.spotGap(),
@@ -998,7 +1083,12 @@ export class ArcadeWalkwayComponent {
         const spots = stations[index]?.spots.length ?? 0;
         return {
           npcX: this.npcX(index),
-          lastX: spots > 0 ? this.spotX(index, spots - 1) : this.npcX(index),
+          lastX:
+            this.hasScenicCheckpoint() && this.needsDesertCheckpoint(index)
+              ? this.desertCheckpointX(index)
+              : spots > 0
+                ? this.spotX(index, spots - 1)
+                : this.npcX(index),
         };
       }),
       doorX: this.doorX(),
@@ -1320,8 +1410,11 @@ export class ArcadeWalkwayComponent {
   /** Background surfaces stay bounded while their artwork keeps its original world alignment. */
   readonly renderedLayers = computed(() =>
     this.art().layers.map(layer => {
-      const camera = Math.round(this.cameraX() * layer.depth);
-      const fullWidth = this.layerWidth(layer.depth);
+      const villageBuildings =
+        this.art().key === 'JAPAN' && /\/japan\/background\/layer-[56]\.png$/.test(layer.image);
+      const horizontalDepth = villageBuildings ? 1 : layer.depth;
+      const camera = Math.round(this.cameraX() * horizontalDepth);
+      const fullWidth = this.layerWidth(horizontalDepth);
       const window = layerRenderWindow(camera, this.viewportWidth(), fullWidth, REVIEW_LEFT_REACH);
       // CSS glides interpolate the camera between two positions. Keep the whole path covered
       // during review; changing the window's left edge must never animate its texture origin.
@@ -1431,7 +1524,7 @@ export class ArcadeWalkwayComponent {
   /** The question of the open dialog. */
   readonly openQuestion = computed(() => {
     const reviewing = this.reviewIndex();
-    const index = reviewing ?? this.openIndex();
+    const index = reviewing ?? (this.submitted() ? null : this.openIndex());
     if (index === null) {
       return null;
     }
@@ -1542,6 +1635,16 @@ export class ArcadeWalkwayComponent {
       if (open !== null && open !== this.stationInReach()) {
         untracked(() => this.signIndex.set(null));
       }
+    });
+    // An automatic submission can arrive while a question is open. Discard the panel without
+    // replaying an answer; the review panel remains available after the result is shown.
+    effect(() => {
+      if (!this.submitted() || this.openIndex() === null) return;
+      untracked(() => {
+        this.openIndex.set(null);
+        this.skipWarning.set(null);
+        this.dialogScene.set(null);
+      });
     });
     // The tour starts once, when the attempt is submitted and its grade has arrived.
     effect(() => {
@@ -1704,6 +1807,13 @@ export class ArcadeWalkwayComponent {
     const keys = (this.stations()[index]?.spots ?? []).flatMap((spot, k) =>
       spot.kind === 'door' ? [`${index}:${k}`] : [],
     );
+    if (
+      this.hasScenicCheckpoint() &&
+      (this.hasIndependentCheckpoint() ||
+        !(this.stations()[index]?.spots ?? []).some(spot => spot.kind === 'door'))
+    ) {
+      keys.push(`${index}:checkpoint`);
+    }
     if (keys.length === 0) {
       return;
     }
@@ -1733,7 +1843,14 @@ export class ArcadeWalkwayComponent {
       return next;
     });
     // The walking player opened a chest: its gold flies out now.
-    this.spillGold(index);
+    if (!this.hasIndependentCheckpoint()) this.spillGold(index);
+  }
+
+  protected desertCheckpointAnswered(index: number): boolean {
+    return (
+      this.isAnswered(this.questions()[index].itemVersionId) &&
+      !this.unopenedChests().has(`${index}:checkpoint`)
+    );
   }
 
   /** The blank a spot answers in a `CLOZE`, for the template (see `blankOf`). */
@@ -2918,7 +3035,7 @@ export class ArcadeWalkwayComponent {
     this.stopWalking();
     this.choiceIndex.set(index);
     // The chest spills its gold as it opens, not when the answer is confirmed.
-    this.spillGold(index);
+    if (this.art().key !== 'CEMETERY' && !this.hasIndependentCheckpoint()) this.spillGold(index);
   }
 
   /** Confirma la opción por la misma ruta de guardado de las puertas anteriores. */
@@ -2937,6 +3054,7 @@ export class ArcadeWalkwayComponent {
       return;
     this.setChestsUnopened(index, false);
     this.answerSpot(index, undefined, spot.options[position].response);
+    if (this.art().key === 'CEMETERY') this.spillGold(index);
     this.closeChoiceSelector();
   }
 
@@ -2950,7 +3068,13 @@ export class ArcadeWalkwayComponent {
       return;
     }
     this.goldSpent.add(index);
-    this.sound.coins();
+    if (
+      this.art().key !== 'MEADOW' &&
+      this.art().key !== 'DESERT' &&
+      this.art().key !== 'CEMETERY'
+    ) {
+      this.sound.coins();
+    }
     this.goldPlaying.update(current => new Set(current).add(index));
     this.goldTimers.push(
       setTimeout(() => {
@@ -3716,11 +3840,20 @@ export class ArcadeWalkwayComponent {
               }));
             }
           }
-          this.openChestsAt(index, this.spotX(index, stopSpots[k]));
+          if (
+            stopSpots[k] === -1 ||
+            (spots[stopSpots[k]]?.kind === 'altar' && !this.hasIndependentCheckpoint())
+          ) {
+            this.setChestsUnopened(index, false);
+            if (this.art().key === 'CEMETERY') this.spillGold(index);
+          } else {
+            this.openChestsAt(index, stops[k]);
+          }
           this.enactTimer = setTimeout(() => visit(k + 1), ANSWER_PAUSE_MS / this.speedFactor());
         },
         undefined,
-        () => this.spotX(index, stopSpots[k]),
+        () =>
+          stopSpots[k] === -1 ? this.desertCheckpointX(index) : this.spotX(index, stopSpots[k]),
       );
     };
     visit(0);
@@ -3747,15 +3880,15 @@ export class ArcadeWalkwayComponent {
   private answerStops(index: number): number[] {
     const station = this.stations()[index];
     const response = this.answers()[this.questions()[index]?.itemVersionId];
-    if (!station || this.submitted() || response === undefined) {
+    if (this.submitted() || response === undefined) {
       return [];
     }
-    const spots = station.spots;
+    const spots = station?.spots ?? [];
     const at = (spot: number): number => this.spotX(index, spot);
     const crossed: number[] = [];
     spots.forEach((spot, k) => {
       if (
-        (spot.kind === 'door' && isChosen(spot, response)) ||
+        (spot.kind === 'door' && !this.hasIndependentCheckpoint() && isChosen(spot, response)) ||
         (spot.kind === 'plank' && placedPlank(response, spot.gap) === spot.option) ||
         (spot.kind === 'hole' && placedPlank(response, spot.gap) !== -1) ||
         (machineMechanic(spot) !== null && this.machineAnswered(spot, response))
@@ -3781,7 +3914,15 @@ export class ArcadeWalkwayComponent {
       }
       delivered.push(at(k));
     });
-    return [...crossed.sort((a, b) => a - b), ...scrolls, ...delivered];
+    const checkpoint =
+      this.hasScenicCheckpoint() && this.isAnswered(this.questions()[index].itemVersionId)
+        ? this.needsDesertCheckpoint(index)
+          ? [this.desertCheckpointX(index)]
+          : spots.some(spot => spot.kind === 'altar')
+            ? [at(spots.findIndex(spot => spot.kind === 'altar'))]
+            : []
+        : [];
+    return [...crossed.sort((a, b) => a - b), ...scrolls, ...delivered, ...checkpoint];
   }
 
   private openDialog(index: number): void {

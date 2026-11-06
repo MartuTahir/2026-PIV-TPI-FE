@@ -30,6 +30,20 @@
         [label]="'community.feed.tabs.sort' | t"
       />
     }
+
+    <!-- Same spot as «Ver todo» in the news section: the end of the row. -->
+    @if (canReturnToNews()) {
+      <button
+        genericButton
+        class="back-to-news"
+        variant="link"
+        size="sm"
+        type="button"
+        (click)="backToNews.emit()"
+      >
+        {{ 'community.feed.backToNews' | t }}
+      </button>
+    }
   </div>
   @if (hasLockedResolutions()) {
     <div class="locked-banner" role="status">

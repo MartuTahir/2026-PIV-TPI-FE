@@ -9,13 +9,14 @@ import { DEFAULT_ALERT_RULES } from './attendance.models';
 import { AttendanceService } from './attendance.service';
 
 type StubRequest = string | { url: string; context?: HttpContext } | undefined;
-type StubOptions = { context?: HttpContext } | undefined;
+type StubOptions = { context?: HttpContext; params?: unknown } | undefined;
 
 class HttpStub {
   resourceUrls: (string | undefined)[] = [];
   /** Whether each request skipped the global toast, in the order they were made. */
   quiet: boolean[] = [];
-  captured: { method: string; endpoint: string; body?: unknown }[] = [];
+  captured: { method: string; endpoint: string; body?: unknown; params?: unknown }[] = [];
+  nextGetResponse: unknown = [];
 
   resource<T>(urlFn: () => StubRequest): HttpResourceRef<T | undefined> {
     const request = urlFn();
@@ -25,9 +26,16 @@ class HttpStub {
   }
 
   get<T>(endpoint: string, options?: StubOptions): Observable<T> {
-    this.captured.push({ method: 'GET', endpoint });
+    const entry: { method: string; endpoint: string; body?: unknown; params?: unknown } = {
+      method: 'GET',
+      endpoint,
+    };
+    if (options?.params !== undefined) {
+      entry.params = options.params;
+    }
+    this.captured.push(entry);
     this.track(options);
-    return of([] as T);
+    return of(this.nextGetResponse as T);
   }
 
   post<T>(endpoint: string, body: unknown, options?: StubOptions): Observable<T> {
@@ -114,12 +122,46 @@ describe('AttendanceService', () => {
 
     expect(http.captured[0]).toEqual({
       method: 'GET',
-      endpoint: `${base}/classes?date=2026-10-15`,
+      endpoint: `${base}/classes?date=2026-10-15&size=100`,
     });
     expect(http.captured[1]).toEqual({
       method: 'POST',
       endpoint: `${base}/classes`,
       body: { method: 'MANUAL', label: 'Mañana' },
+    });
+  });
+
+  it('unwraps content when classesOfDay receives a paginated response', () => {
+    const sampleClass = {
+      id: 'c-1',
+      courseCohortId: 'cohort-1',
+      classDate: '2026-10-15',
+      method: 'MANUAL',
+      status: 'OPEN',
+    };
+    http.nextGetResponse = {
+      content: [sampleClass],
+      page: 0,
+      size: 100,
+      totalElements: 1,
+      totalPages: 1,
+    };
+
+    let result: unknown;
+    service.classesOfDay('cohort-1', '2026-10-15').subscribe(res => {
+      result = res;
+    });
+
+    expect(result).toEqual([sampleClass]);
+  });
+
+  it('queries paginated classes with parameters', () => {
+    service.classes('cohort-1', { date: '2026-10-15', page: 2, size: 10 });
+
+    expect(http.captured[0]).toEqual({
+      method: 'GET',
+      endpoint: `${base}/classes`,
+      params: { date: '2026-10-15', page: 2, size: 10 },
     });
   });
 
@@ -225,6 +267,7 @@ describe('AttendanceService', () => {
     service.deleteStatus('cohort-1', 'status-1');
     service.deleteStatus('cohort-1', 'status-1', true);
     service.classesOfDay('cohort-1', '2026-10-28');
+    service.classes('cohort-1');
     service.createClass('cohort-1', {} as never);
     service.saveRecords('class-1', []);
     service.saveStudentObservation('cohort-1', 'st-1', 'nota');
@@ -237,7 +280,7 @@ describe('AttendanceService', () => {
     service.currentClaim();
     service.confirm();
 
-    expect(http.quiet.length).toBe(22);
+    expect(http.quiet.length).toBe(23);
     expect(http.quiet.every(Boolean)).toBe(true);
   });
 });
