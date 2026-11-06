@@ -130,6 +130,10 @@ import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.c
 @Component({ selector: 'app-test-cards-section', template: '' })
 class TestCardsSectionStubComponent {
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+  readonly language = input<{
+    readonly javaTestSelectors: boolean;
+    readonly gradingProfile: string | null;
+  } | null>(null);
 }
 
 /** What the page's own read of the saved grading plan answers; each test sets it before the page exists. */
