@@ -274,6 +274,18 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             >
               {{ 'theoryBankUi.import.open' | t }}
             </a>
+            <!-- HU110: the categories are the course's; the bank without a course has none. -->
+            <button
+              genericButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              aria-haspopup="dialog"
+              [attr.aria-expanded]="managerOpen()"
+              (click)="managerOpen.set(true)"
+            >
+              {{ 'theoryBankUi.categories.manage' | t }}
+            </button>
           }
         </ng-container>
       </app-course-tab-header>
@@ -298,6 +310,15 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             (valueChange)="onTypeChange($event)"
           />
         </div>
+        <div class="bank-filter">
+          <generic-select
+            [label]="'theoryBankUi.sortLabel' | t"
+            [options]="sortOptions()"
+            [value]="selectedSortValue()"
+            (valueChange)="onSortChange($event)"
+          />
+        </div>
+        <!-- The category filters go last; HU110: the bank without a course has no categories. -->
         @if (cohortId()) {
           <div class="bank-filter">
             <generic-select
@@ -318,28 +339,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
               />
             </div>
           }
-          <!-- HU110: created, renamed and deleted beside the filter that uses them. -->
-          <button
-            genericButton
-            class="manage-categories"
-            variant="secondary"
-            size="sm"
-            type="button"
-            aria-haspopup="dialog"
-            [attr.aria-expanded]="managerOpen()"
-            (click)="managerOpen.set(true)"
-          >
-            {{ 'theoryBankUi.categories.manage' | t }}
-          </button>
         }
-        <div class="bank-filter">
-          <generic-select
-            [label]="'theoryBankUi.sortLabel' | t"
-            [options]="sortOptions()"
-            [value]="selectedSortValue()"
-            (valueChange)="onSortChange($event)"
-          />
-        </div>
         @if (activeFilterCount() > 0) {
           <generic-button class="clear-filters" variant="ghost" size="sm" (click)="clearFilters()">
             {{ 'common.actions.clearFiltersCount' | t: { count: activeFilterCount() } }}

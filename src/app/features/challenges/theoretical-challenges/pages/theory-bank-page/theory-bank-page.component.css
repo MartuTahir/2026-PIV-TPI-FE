@@ -82,8 +82,7 @@
   max-width: 100%;
 }
 
-.clear-filters,
-.manage-categories {
+.clear-filters {
   flex: 0 0 auto;
 }
 

@@ -1366,7 +1366,7 @@ describe('TheoryBankPageComponent', () => {
       expect(pageText()).toContain('Escribí al menos 2 letras para buscar.');
     });
 
-    it('offers only "Nueva pregunta" first and then "Importar/Exportar" in the header', () => {
+    it('puts "Nueva pregunta" first, then "Importar/Exportar" and "Categorías"', () => {
       render();
       const actions = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
@@ -1374,19 +1374,30 @@ describe('TheoryBankPageComponent', () => {
         ),
       ).map(action => action.textContent?.trim());
 
-      expect(actions).toEqual(['Nueva pregunta', 'Importar/Exportar']);
+      expect(actions).toEqual(['Nueva pregunta', 'Importar/Exportar', 'Categorías']);
     });
 
-    it('opens the categories as a dialog from the filters, where they are used', () => {
+    it('opens the categories as a dialog', () => {
       render();
       const button = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-          '.bank-filters button',
+          '.tab-header-actions button',
         ),
       ).find(candidate => candidate.textContent?.trim() === 'Categorías');
 
       expect(button?.getAttribute('aria-haspopup')).toBe('dialog');
       expect(button?.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('sorts before the category filter', () => {
+      render();
+      const filters = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          '.bank-filters > .bank-filter',
+        ),
+      ).map(filter => filter.querySelector('label')?.textContent?.trim());
+
+      expect(filters).toEqual(['Tipo de pregunta', 'Ordenar por', 'Categoría']);
     });
 
     it('has no tab bar of the theory challenges on top: the breadcrumb places it', () => {
