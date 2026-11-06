@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
@@ -30,10 +29,13 @@ describe('EconomyStatsComponent', () => {
     fixture.detectChanges();
   };
   const text = (): string => (host.textContent ?? '').replace(/\s+/g, ' ');
+  /** The button of the filter of a cell (the help button of the name is another one). */
+  const filterButton = (cell: string): HTMLButtonElement | null =>
+    host.querySelector<HTMLButtonElement>(`.res.${cell} generic-button button`);
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [provideSpanishI18n(), provideRouter([])],
+      providers: [provideSpanishI18n()],
       imports: [EconomyStatsComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(EconomyStatsComponent);
@@ -41,83 +43,51 @@ describe('EconomyStatsComponent', () => {
     show(course);
   });
 
-  it('shows lives, coins and the XP left to the next level', () => {
+  it('shows the lives and the XP left to the next level, and leaves the coins to their own card', () => {
     expect(text()).toContain('4/5');
-    expect(text()).toContain('450');
     expect(text()).toContain('4.540');
     expect(text()).toContain('340 / 700');
     expect(text()).toContain('Nivel 8 · faltan 360 XP para el 9');
+    expect(text()).not.toContain('Monedas');
   });
 
-  describe('the XP as a cell of the row', () => {
-    const filterButton = (cell: string): HTMLButtonElement | null =>
-      host.querySelector<HTMLButtonElement>(`.res.${cell} .res-top button`);
+  describe('the cells of the row', () => {
+    it('are the lives and the XP, in that order', () => {
+      expect(
+        Array.from(host.querySelectorAll('.strip .res')).map(cell => cell.classList[1]),
+      ).toEqual(['lives', 'xp']);
+    });
 
-    it('stands beside the coins and the lives, with the same name and total', () => {
+    it('show the XP with the same name and total', () => {
       const xp = host.querySelector('.res.xp');
 
       expect(xp?.textContent).toContain('XP');
       expect(xp?.textContent).toContain('4.540');
-      expect(
-        Array.from(host.querySelectorAll('.strip .res')).map(cell => cell.classList[1]),
-      ).toEqual(['coins', 'reserved', 'lives', 'xp']);
     });
 
-    it('filters the movements by XP, like the other two cells', () => {
+    it('filter the movements by lives or by XP', () => {
       const emitted = vi.fn();
       fixture.componentInstance.filter.subscribe(emitted);
 
+      filterButton('lives')?.click();
       filterButton('xp')?.click();
 
-      expect(emitted).toHaveBeenCalledWith('xp');
+      expect(emitted.mock.calls).toEqual([['lives'], ['xp']]);
     });
 
-    it('clears the filter when the XP is already the active one', () => {
+    it('mark the cell of the active filter and offer to clear it', () => {
       const emitted = vi.fn();
       fixture.componentInstance.filter.subscribe(emitted);
       fixture.componentRef.setInput('active', 'xp');
       fixture.detectChanges();
 
       expect(host.querySelector('.res.xp')?.classList).toContain('active');
+      expect(host.querySelector('.res.lives')?.classList).not.toContain('active');
       expect(filterButton('xp')?.textContent?.trim()).toBe('Quitar filtro');
 
       filterButton('xp')?.click();
 
       expect(emitted).toHaveBeenCalledWith('all');
-    });
-
-    it('leaves the XP out when the row only shows what Accounting owns', () => {
-      fixture.componentRef.setInput('parts', 'balance');
-      fixture.detectChanges();
-
-      expect(host.querySelector('.res.xp')).toBeNull();
-      expect(host.querySelectorAll('.strip .res').length).toBe(3);
-    });
-
-    it('leaves the coins out and keeps the lives and the XP when the row is the secondary one', () => {
-      fixture.componentRef.setInput('parts', 'secondary');
-      fixture.detectChanges();
-
-      expect(
-        Array.from(host.querySelectorAll('.strip .res')).map(cell => cell.classList[1]),
-      ).toEqual(['lives', 'xp']);
-      expect(host.querySelector('.res.coins')).toBeNull();
-      expect(host.querySelector('.res.reserved')).toBeNull();
-      expect(text()).not.toContain('Monedas disponibles');
-      expect(text()).toContain('4/5');
-      expect(text()).toContain('340 / 700');
-    });
-
-    it('still filters the movements by lives and XP in the secondary row', () => {
-      const emitted = vi.fn();
-      fixture.componentInstance.filter.subscribe(emitted);
-      fixture.componentRef.setInput('parts', 'secondary');
-      fixture.detectChanges();
-
-      host.querySelector<HTMLButtonElement>('.res.lives generic-button button')?.click();
-      filterButton('xp')?.click();
-
-      expect(emitted.mock.calls).toEqual([['lives'], ['xp']]);
     });
   });
 
@@ -125,27 +95,13 @@ describe('EconomyStatsComponent', () => {
     const triggers = (): HTMLButtonElement[] =>
       Array.from(host.querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'));
 
-    it('explains coins, reserved coins and lives, each next to its own name, and leaves XP without help', () => {
-      const labels = triggers().map(button => button.getAttribute('aria-label'));
-
-      expect(labels).toEqual(['Ayuda: Monedas', 'Ayuda: Monedas reservadas', 'Ayuda: Vidas']);
-      expect(host.querySelector('.xp app-help-hint')).toBeNull();
-      expect(host.querySelector('.reserved .res-name app-help-hint')).not.toBeNull();
+    it('explains the lives next to their name, and leaves the XP without help', () => {
+      expect(triggers().map(button => button.getAttribute('aria-label'))).toEqual(['Ayuda: Vidas']);
       expect(host.querySelector('.lives .res-name app-help-hint')).not.toBeNull();
-      expect(host.querySelector('.coins .res-name app-help-hint')).not.toBeNull();
+      expect(host.querySelector('.xp app-help-hint')).toBeNull();
     });
 
-    it('opens the definition of coins from its button', async () => {
-      triggers()[0].click();
-      fixture.detectChanges();
-      await fixture.whenStable();
-      fixture.detectChanges();
-
-      const panel = document.querySelector('[role="dialog"]');
-      expect(panel?.textContent).toContain('Las monedas son lo que ganás en la plataforma');
-    });
-
-    it('does not take over the filter buttons of lives and coins', () => {
+    it('does not take over the filter button of the lives', () => {
       const emitted = vi.fn();
       fixture.componentInstance.filter.subscribe(emitted);
 
@@ -175,42 +131,5 @@ describe('EconomyStatsComponent', () => {
 
     expect(text()).not.toContain('poción');
     expect(text()).not.toContain('pociones');
-  });
-
-  it('offers a shortcut to filter the movements by lives or coins', () => {
-    const filter = vi.fn<(resource: string) => void>();
-    fixture.componentInstance.filter.subscribe(filter);
-
-    const links = Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'));
-    links[0].click();
-    links[1].click();
-
-    expect(filter.mock.calls).toEqual([['coins'], ['lives']]);
-  });
-
-  it('shows the coins held by auction bids next to the coins, with a link to the auctions of the course', () => {
-    const cells = Array.from(host.querySelectorAll('.res')).map(cell => cell.classList[1]);
-    const reserved = host.querySelector('.res.reserved')!;
-    const link = reserved.querySelector<HTMLAnchorElement>('a[genericButton]');
-
-    expect(cells.slice(0, 3)).toEqual(['coins', 'reserved', 'lives']);
-    expect(reserved.textContent).toContain('Monedas reservadas');
-    expect(reserved.querySelector('.res-num')?.textContent?.trim()).toBe('120');
-    expect(link?.textContent).toContain('Ver mis subastas');
-    expect(link?.getAttribute('href')).toBe(`/courses/${course.courseId}/market/auctions`);
-  });
-
-  it('marks the cell of the active filter and offers to clear it', () => {
-    const filter = vi.fn<(resource: string) => void>();
-    fixture.componentInstance.filter.subscribe(filter);
-    fixture.componentRef.setInput('active', 'coins');
-    fixture.detectChanges();
-
-    const coins = host.querySelector('.res.coins');
-    expect(coins?.classList).toContain('active');
-    expect(coins?.textContent).toContain('Quitar filtro');
-    coins?.querySelector<HTMLButtonElement>('generic-button button')?.click();
-
-    expect(filter).toHaveBeenCalledWith('all');
   });
 });

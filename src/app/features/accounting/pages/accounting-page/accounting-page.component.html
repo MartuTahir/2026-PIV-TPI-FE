@@ -3,9 +3,9 @@
     <app-back-link [to]="back" [label]="'accounting.page.backToChallenge' | t" />
   }
   <header class="page-header">
-    <!-- The course picker sits on the row of the title; the subtitle goes below both. In the full
-         list of movements the way back takes the place of the title and its subtitle on purpose:
-         both keep their room unseen, so the header measures the same in every view and nothing
+    <!-- The title, the course picker (global hub only) and the links between the sections share one
+         row. In the full list of movements the way back takes the place of the title on purpose:
+         the title keeps its room unseen, so the header measures the same in every view and nothing
          moves when switching. The h1 stays for screen readers, which read the name of the list. -->
     <div class="title-row">
       <div class="title-slot">
@@ -117,7 +117,7 @@
           [movementsParams]="coinsMovementsParams()"
           [auctionsLink]="['/courses', loaded.courseId, 'market', 'auctions']"
         />
-        <app-economy-stats [course]="loaded" parts="secondary" (filter)="filterBy($event)" />
+        <app-economy-stats [course]="loaded" (filter)="filterBy($event)" />
         <!-- Latest auctions beside the equipment, and the latest movements under them. -->
         <div class="wallet" (focusin)="endMoreBelow()">
           <ng-template
