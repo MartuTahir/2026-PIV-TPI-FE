@@ -17839,7 +17839,8 @@
         "dateFormat": "Escreva a data como dd/mm/aaaa, por exemplo 15/03/2027.",
         "maxStudents": "O limite de vagas deve ser um número inteiro maior que 0.",
         "deadlineBeforeOpen": "O fim da inscrição não pode ser anterior à abertura.",
-        "deadlineAfterEnd": "A inscrição precisa fechar antes de o curso terminar."
+        "deadlineAfterEnd": "A inscrição precisa fechar antes de o curso terminar.",
+        "deadlineInPast": "O fim da inscrição não pode ser uma data que já passou."
       },
       "courseNameHint": "Se você deixar vazio, {{ name }} será usado.",
       "longDescription": "Descrição longa (opcional)",
@@ -19244,6 +19245,10 @@
       "emptyTitle": "Ainda não há grupos",
       "emptyBody": "Crie o primeiro grupo para começar a organizar os alunos.",
       "createFirst": "Crie o primeiro grupo",
+      "draft": {
+        "title": "O curso está em rascunho",
+        "body": "Você vai poder criar grupos quando ativar o curso em Configurações."
+      },
       "listAria": "Grupos do curso",
       "active": "Grupo ativo",
       "selected": "Selecionado",
@@ -21877,7 +21882,7 @@
       },
       "feedback": {
         "createdTitle": "Disciplina criada",
-        "created": "“{{ name }}” já pode ser usada para criar cursos.",
+        "created": "{{ name }} já pode ser usada para criar cursos.",
         "updatedTitle": "Disciplina atualizada",
         "updated": "As alterações de “{{ name }}” foram salvas.",
         "deactivatedTitle": "Disciplina desativada",
