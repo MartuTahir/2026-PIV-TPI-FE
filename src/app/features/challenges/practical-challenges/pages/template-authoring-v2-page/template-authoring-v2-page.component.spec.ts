@@ -299,7 +299,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
     readTemplateBaseline: vi.fn(),
     adoptBaselineRefs: vi.fn(),
     editorBaselineRefs: vi.fn((): readonly { ref: string; sha: string | null }[] => []),
-    templateResourceRefs: vi.fn((): readonly { ref: string; sha: string | null }[] => []),
+    templateResourceRefs: vi.fn((): readonly { ref: string; sha: string | null }[] => [
+      { ref: 'refs/heads/main', sha: 'sha-1' },
+      { ref: 'refs/heads/tests', sha: 'tests-sha' },
+    ]),
     holdsRepositoryRefs: vi.fn(() => true),
     syncTemplate: vi.fn(
       (
@@ -530,7 +533,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
     api.rerunRefactoringBaseline.mockClear();
     api.retryStoredRefactoringBaseline.mockClear();
     api.templateResourceRefs.mockReset();
-    api.templateResourceRefs.mockReturnValue([]);
+    api.templateResourceRefs.mockReturnValue([
+      { ref: 'refs/heads/main', sha: 'sha-1' },
+      { ref: 'refs/heads/tests', sha: 'tests-sha' },
+    ]);
     toast.error.mockClear();
     toast.show.mockClear();
     api.syncTemplate.mockReset();
@@ -3335,6 +3341,16 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(text('[data-testid="refactoring-run-status"]')).toBe(
         'Validación guardada: Desactualizada',
       );
+      expect(previewButton()?.disabled).toBe(false);
+    });
+
+    it('does not treat a run without hash and unknown commits as current', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      api.templateResourceRefs.mockReturnValue([]);
+      renderRefactoring();
+
+      expect(fixture.componentInstance.refactoringBaselineStale()).toBe(true);
       expect(previewButton()?.disabled).toBe(false);
     });
 

@@ -2586,22 +2586,16 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     // The run requested by the last save is current even while the files header catches up.
     if (
       this.expectedRefactoringTemplateCommit() &&
-      baseline.templateCommitSha === this.expectedRefactoringTemplateCommit()
+      baseline.templateCommitSha === this.expectedRefactoringTemplateCommit() &&
+      this.templateTestsSha()
     ) {
       return false;
-    }
-    const savedHash = this.savedRefactoringSourceHash();
-    if (baseline.sourceHash && savedHash) {
-      const testsCommit = this.templateTestsSha();
-      return (
-        baseline.sourceHash !== savedHash ||
-        (!!testsCommit && baseline.testsCommitSha !== testsCommit)
-      );
     }
     return !refactoringBaselineMatchesCommits(
       baseline,
       this.templateMainSha(),
       this.templateTestsSha(),
+      this.savedRefactoringSourceHash(),
     );
   });
   readonly rerunningRefactoringBaseline = signal(false);

@@ -89,6 +89,8 @@ export interface RefactoringMetricsSnapshot {
   styleScore?: number | string | null;
   cyclomaticComplexity?: number | string | null;
   maxNestingDepth?: number | string | null;
+  complexityIssueCount?: number | string | null;
+  styleIssueCount?: number | string | null;
 }
 
 /** Behavior gate of a refactoring correction: every hidden regression test must pass. */

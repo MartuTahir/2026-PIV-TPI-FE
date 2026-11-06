@@ -1063,6 +1063,8 @@
         "title": "Maintainability metrics",
         "baseline": "Baseline",
         "submitted": "Submitted",
+        "complexityIssueCount": "Complexity findings",
+        "styleIssueCount": "Style findings",
         "delta": "Difference and thresholds",
         "complexityScore": "Complexity (0-100)",
         "styleScore": "Style (0-100)",
@@ -28084,6 +28086,18 @@
     },
     "refactoringBaseline": {
       "panelTitle": "Starter validation",
+      "reason": {
+        "OMITTED_TESTS": "The regression suite skipped or ignored cases. Check that every test runs.",
+        "TESTS_FAILED": "The starter does not pass every regression test.",
+        "COMPILATION_FAILED": "The starter or its tests do not compile.",
+        "TIMEOUT": "The run was cut short by time or memory before it finished.",
+        "SANDBOX_FAILURE": "The sandbox could not start, run or grade the validation.",
+        "METRICS_UNAVAILABLE": "The starter metrics could not be computed.",
+        "MISSING_TESTS": "The challenge has no hidden regression tests to run.",
+        "INVALID_POLICY": "The refactoring policy (tests/refactoring.yml) is missing or invalid.",
+        "INVALID_TEMPLATE": "The template is incomplete or could not be read.",
+        "OTHER": "The validation did not finish correctly. Check the starter and run it again."
+      },
       "savedStatus": "Saved validation: {{ status }}",
       "previewStatus": "Draft: {{ status }}",
       "preview": "Test the draft",

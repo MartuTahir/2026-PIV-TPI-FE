@@ -244,6 +244,8 @@ export const REFACTORING_METRIC_KEYS = [
   'styleScore',
   'cyclomaticComplexity',
   'maxNestingDepth',
+  'complexityIssueCount',
+  'styleIssueCount',
 ] as const;
 export type RefactoringMetricKey = (typeof REFACTORING_METRIC_KEYS)[number];
 
