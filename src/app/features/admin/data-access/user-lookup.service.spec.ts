@@ -82,6 +82,34 @@ describe('UserLookupService', () => {
     expect(service.failed().size).toBe(0);
   });
 
+  it('carries the photo of the account when users-service sends one', () => {
+    // GIVEN
+    service.request(['u-1']);
+
+    // WHEN
+    controller
+      .expectOne(API.profile('u-1'))
+      .flush({ ...wireProfile('u-1'), avatar_url: 'https://storage/ana.png' });
+
+    // THEN
+    expect(service.users().get('u-1')?.avatarUrl).toBe('https://storage/ana.png');
+  });
+
+  for (const avatarUrl of [null, '']) {
+    it(`leaves the photo out when users-service sends ${JSON.stringify(avatarUrl)}`, () => {
+      // GIVEN
+      service.request(['u-1']);
+
+      // WHEN
+      controller
+        .expectOne(API.profile('u-1'))
+        .flush({ ...wireProfile('u-1'), avatar_url: avatarUrl });
+
+      // THEN
+      expect('avatarUrl' in (service.users().get('u-1') ?? {})).toBe(false);
+    });
+  }
+
   it('keys a resolved account by the id that was asked for, whatever id the answer carries', () => {
     service.request(['a1b2-c3d4']);
 

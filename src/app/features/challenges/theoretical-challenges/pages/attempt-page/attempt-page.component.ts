@@ -45,7 +45,6 @@ import {
   GenericPageLoading,
   GenericSegmented,
   GenericSegmentedOption,
-  GenericSpinner,
   GenericTabs,
   type GenericTabItem,
   GenericTooltip,
@@ -63,7 +62,7 @@ import {
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
-import { attemptRoadmapLink } from '../../../data-access/attempt-roadmap-link';
+import { AttemptReturnLink, attemptReturnLink } from '../../../data-access/attempt-roadmap-link';
 import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
 import { isQuestionAnswered, unansweredCount } from '../../data-access/answer-completeness';
 import { reviewOutcomeOf } from '../../data-access/attempt-review';
@@ -255,7 +254,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     GenericModal,
     GenericSegmented,
     GenericPageLoading,
-    GenericSpinner,
     GenericTabs,
     GenericTooltip,
     AttemptReviewPageComponent,
@@ -462,27 +460,32 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
            the screen reader announces. Once the delivery is in, the wait for the items can be
            skipped: the result shows without their recap. In the arcade it sits over the scene. -->
       <ng-template #deliveryStatus>
-        @if (delivering()) {
-          <div class="delivery-status">
-            <div class="delivery-status-message" role="status">
-              @if (delivery() === 'sent') {
-                <app-sent-check size="4rem" />
-                <p>{{ 'theoretical.attempt.sent.title' | t }}</p>
-              } @else if (waitingForItems()) {
-                <generic-spinner size="lg" [label]="'theoretical.attempt.sent.waitingItems' | t" />
-                <p>{{ 'theoretical.attempt.sent.waitingItems' | t }}</p>
-              } @else {
-                <generic-spinner size="lg" [label]="'theoretical.attempt.sent.sending' | t" />
-                <p>{{ 'theoretical.attempt.sent.sending' | t }}</p>
-              }
-            </div>
-            @if (waitingForItems()) {
-              <generic-button variant="ghost" (click)="skipItemWait()">
-                {{ 'theoretical.attempt.sent.seeResult' | t }}
-              </generic-button>
+        <!-- Always mounted, so its live regions exist before the delivery starts and its text is
+             announced. While nothing is on its way it leaves the page grid: an empty item there would
+             take the row of the stage. -->
+        <div class="delivery-status" [class.delivery-status-idle]="!delivering()">
+          <generic-page-loading
+            [title]="
+              (waitingForItems()
+                ? 'theoretical.attempt.sent.waitingItems'
+                : 'theoretical.attempt.sent.sending'
+              ) | t
+            "
+            [level]="2"
+            [loading]="delivery() === 'sending'"
+          />
+          <div class="delivery-status-message" role="status">
+            @if (delivery() === 'sent') {
+              <app-sent-check size="4rem" />
+              <p>{{ 'theoretical.attempt.sent.title' | t }}</p>
             }
           </div>
-        }
+          @if (waitingForItems()) {
+            <generic-button variant="ghost" (click)="skipItemWait()">
+              {{ 'theoretical.attempt.sent.seeResult' | t }}
+            </generic-button>
+          }
+        </div>
       </ng-template>
 
       @if (!shownArcade()) {
@@ -512,9 +515,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 <a genericButton variant="ghost" size="sm" [routerLink]="courseLink()">
                   {{ 'theoretical.attempt.header.backToCourse' | t }}
                 </a>
-              } @else if (roadmapLink && !preparing()) {
+              } @else if (returnLink && !preparing()) {
                 <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
-                  {{ 'theoretical.attempt.header.backToRoadmap' | t }}
+                  {{ backLabelKey | t }}
                 </generic-button>
               } @else if (attemptClosed() && !preparing()) {
                 <!-- A closed attempt (its items, its summary): the way out is the list of attempts, as in
@@ -563,6 +566,13 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       } @else if (loadError(); as message) {
         <generic-callout tone="danger" [title]="'theoretical.attempt.loadErrorTitle' | t">
           <p>{{ message }}</p>
+          <!-- An attempt the Motor says does not exist (a deleted or annulled one) cannot be
+               retried: the way out is the view that opened it, not another wait. -->
+          @if (returnLink) {
+            <generic-button variant="secondary" (click)="backToRoadmap()">
+              {{ backLabelKey | t }}
+            </generic-button>
+          }
         </generic-callout>
       } @else {
         <!-- HU102: the wait for the engine's closure, in both modes and whatever the result says,
@@ -626,9 +636,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               <!-- Over the bare scene, with no plate: the way back and the clock (with its eye) on
                    the left, the view on the right. -->
               <div sceneCorner class="scene-controls">
-                @if (roadmapLink) {
+                @if (returnLink) {
                   <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
-                    {{ 'theoretical.attempt.header.backToRoadmap' | t }}
+                    {{ backLabelKey | t }}
                   </generic-button>
                 }
                 <ng-container [ngTemplateOutlet]="status" />
@@ -783,9 +793,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           [world]="worlds.world()"
           [pet]="pets.pet()"
         />
-        @if (roadmapLink) {
+        @if (returnLink) {
           <generic-button footer variant="ghost" (click)="backToRoadmap()">
-            {{ 'theoretical.attempt.header.backToRoadmap' | t }}
+            {{ backLabelKey | t }}
           </generic-button>
         }
         <generic-button footer variant="primary" (click)="chooseMode(pendingMode())">
@@ -1227,6 +1237,13 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         text-align: center;
       }
 
+      /* Nothing on its way: out of the page grid and with no size, so it takes no row and covers nothing. */
+      .delivery-status-idle {
+        position: absolute;
+        min-height: 0;
+        gap: 0;
+      }
+
       .delivery-status-message {
         display: grid;
         justify-items: center;
@@ -1550,11 +1567,21 @@ export class AttemptPageComponent {
   private readonly route = inject(ActivatedRoute);
 
   /**
-   * Where the attempt offers to go back in the roadmap, from what its entry point provided. Null
-   * when the origin is unknown.
+   * Where the attempt offers to go back, from what its entry point provided: the course page that
+   * opened it, or the world of the roadmap. Null when the origin is unknown.
    */
-  get roadmapLink(): readonly string[] | UrlTree | null {
-    return attemptRoadmapLink(this.router, this.router.url, this.route.snapshot.queryParamMap);
+  get returnLink(): AttemptReturnLink | null {
+    return attemptReturnLink(this.router, this.router.url, this.route.snapshot.queryParamMap);
+  }
+
+  /**
+   * Name of that place. The student reads «Volver al roadmap» when the world opened the attempt and
+   * «Volver al curso» when the list did: the same button never sends them to the other view.
+   */
+  get backLabelKey(): string {
+    return this.returnLink?.kind === 'course'
+      ? 'theoretical.attempt.header.backToCourse'
+      : 'theoretical.attempt.header.backToRoadmap';
   }
 
   /**
@@ -1584,11 +1611,11 @@ export class AttemptPageComponent {
     return this.entryCourseId() && challengeId ? { challengeId } : null;
   });
 
-  /** Returns to the place of the roadmap the attempt came from. */
+  /** Returns to the place the attempt came from, whichever view opened it. */
   backToRoadmap(): void {
-    const link = this.roadmapLink;
-    if (link instanceof UrlTree) void this.router.navigateByUrl(link);
-    else if (link) void this.router.navigate(link);
+    const target = this.returnLink?.target;
+    if (target instanceof UrlTree) void this.router.navigateByUrl(target);
+    else if (target) void this.router.navigate(target);
   }
 
   /** Leaves a delivered arcade attempt: to its course, or home when it is unknown. */

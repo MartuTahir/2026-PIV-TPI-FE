@@ -86,7 +86,7 @@
 }
 
 .num {
-  color: var(--tpi-text-secondary, #666);
+  color: var(--tpi-text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -118,7 +118,7 @@
 
 .user-name {
   font-weight: 600;
-  color: var(--tpi-text, #1a1a2e);
+  color: var(--tpi-text);
   white-space: nowrap;
 }
 
@@ -126,6 +126,8 @@
 .email {
   display: block;
   max-width: 20rem;
-  color: var(--tpi-text-secondary, #666);
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  color: var(--tpi-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

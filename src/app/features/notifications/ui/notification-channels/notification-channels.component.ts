@@ -16,7 +16,7 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericIcon,
-  GenericSpinner,
+  GenericPageLoading,
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
@@ -55,7 +55,7 @@ function sameSet(a: ReadonlySet<string>, b: readonly string[]): boolean {
     GenericCallout,
     GenericConfirmModal,
     GenericIcon,
-    GenericSpinner,
+    GenericPageLoading,
     GenericSwitch,
     NotificationGuideDrawerComponent,
     NotificationMuteComponent,

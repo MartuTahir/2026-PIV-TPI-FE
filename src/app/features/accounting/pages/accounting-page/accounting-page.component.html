@@ -157,11 +157,16 @@
                       <p class="recent-name">{{ movement.title }}</p>
                       <p class="recent-meta">{{ movementMeta(movement) }}</p>
                     </div>
-                    <generic-coin-delta
-                      class="recent-amount"
-                      [amount]="movement.amount"
-                      [unit]="movementUnit(movement)"
-                    />
+                    <!-- Every resource the transaction moved: a challenge is its XP, coins and life. -->
+                    <span class="recent-amount">
+                      @for (part of parts(movement); track part.id) {
+                        <app-resource-amount
+                          [amount]="part.amount"
+                          [resource]="part.resource"
+                          [unit]="movementUnit(part)"
+                        />
+                      }
+                    </span>
                   </li>
                 }
               </ul>

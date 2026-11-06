@@ -266,6 +266,7 @@
       (createChallenge)="onCreateChallenge(e.sectionId, $event)"
       (editChallenge)="onEditChallenge(e.sectionId, $event)"
       (challengeSelected)="onChallengeSelected($event)"
+      (challengeChanged)="refreshChallengeDefaults(e.challengeId)"
       (addResource)="leaveToAddResource($event)"
       (addHtmlPage)="leaveToAddResource($event, 'html')"
       (materialLinked)="confirmMaterialLinked()"

@@ -30,6 +30,7 @@ import {
   GenericModal,
   GenericSearchField,
   GenericSegmented,
+  GenericSkeleton,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -206,6 +207,7 @@ function linesOf(content: string): PatchRow[] {
     GenericModal,
     GenericSearchField,
     GenericSegmented,
+    GenericSkeleton,
     GenericTextarea,
     GradeAdjustmentFormComponent,
     NgTemplateOutlet,

@@ -27,10 +27,12 @@
   }
 
   @if (isEditing()) {
+    <generic-page-loading
+      [title]="'myQuiz.edit.loading' | t"
+      [level]="2"
+      [loading]="editLoad() === 'loading'"
+    />
     @switch (editLoad()) {
-      @case ('loading') {
-        <generic-spinner [label]="'myQuiz.edit.loading' | t" />
-      }
       @case ('ready') {
         @if (editAttempts(); as attempts) {
           <generic-callout tone="info" [title]="'myQuiz.edit.attemptsTitle' | t">
@@ -565,7 +567,7 @@
             {{ 'myQuiz.preview.retry' | t }}
           </generic-button>
         } @else {
-          <generic-spinner [label]="'myQuiz.preview.loading' | t" />
+          <generic-spinner size="sm" [label]="'myQuiz.preview.loading' | t" />
         }
       }
       <!--

@@ -660,6 +660,10 @@
           }
         </p>
         <generic-title [level]="2" class="hud-title">{{ nearTower()!.title }}</generic-title>
+        @if (activityOf(nearTower()!.moduleId)?.livesPolicy === 'RECOVERY') {
+          <p class="hud-text">{{ 'roadmapLabels.livesPolicy.RECOVERY' | t }}</p>
+          <p class="hud-hint">{{ 'hexWorld.recoveryAvailability' | t }}</p>
+        }
         @if (towerDisplayState(nearTower()!.moduleId) !== 'passed') {
           @if (!isStudentSession()) {
             @if (previewableChallengeOf(nearTower()!.moduleId); as preview) {
@@ -720,12 +724,18 @@
               variant="primary"
               size="sm"
               class="hud-btn"
-              [disabled]="isChallengeLocked(nearTower()!.moduleId)"
+              [disabled]="
+                isChallengeLocked(nearTower()!.moduleId) ||
+                recoveryChallengeWaitsForNoLives(nearTower()!.moduleId) ||
+                !canOpenWithLives(nearTower()!.moduleId)
+              "
               (click)="openChallenge(nearTower()!)"
             >
               {{ 'hexWorld.repeat' | t }}
             </generic-button>
-            @if (nextAttemptRisksLife(nearTower()!)) {
+            @if (livesRefusalOf(nearTower()!.moduleId); as refusal) {
+              <p class="hud-hint">{{ refusal }}</p>
+            } @else if (nextAttemptRisksLife(nearTower()!)) {
               <p class="hud-hint">{{ 'hexWorld.nextAttemptRisksLife' | t }}</p>
             }
           } @else {
@@ -734,11 +744,23 @@
               variant="primary"
               size="sm"
               class="hud-btn"
-              [disabled]="isChallengeLocked(nearTower()!.moduleId)"
+              [disabled]="
+                isChallengeLocked(nearTower()!.moduleId) ||
+                recoveryChallengeWaitsForNoLives(nearTower()!.moduleId) ||
+                !canOpenWithLives(nearTower()!.moduleId)
+              "
               (click)="openChallenge(nearTower()!)"
             >
-              {{ 'hexWorld.challengeBtn' | t }}
+              {{
+                (activityOf(nearTower()!.moduleId)?.livesPolicy === 'RECOVERY'
+                  ? 'hexWorld.recoverLife'
+                  : 'hexWorld.challengeBtn'
+                ) | t
+              }}
             </generic-button>
+            @if (livesRefusalOf(nearTower()!.moduleId); as refusal) {
+              <p class="hud-hint">{{ refusal }}</p>
+            }
           }
         } @else {
           <p class="hud-ok">{{ 'hexWorld.towerPassed' | t }}</p>
@@ -746,15 +768,19 @@
             @if (activity.livesPolicy === 'RECOVERY' && isStudentSession()) {
               <!-- La recuperación no se consume: cada vez que el alumno se queda sin vidas puede
                    volver a jugarla, con otro desafío de los que ya trae el roadmap. -->
-              <generic-button
-                block
-                variant="gold"
-                size="sm"
-                class="hud-btn"
-                (click)="openChallenge(nearTower()!)"
-              >
-                {{ 'hexWorld.recoverLife' | t }}
-              </generic-button>
+              @if (canOpenWithLives(nearTower()!.moduleId)) {
+                <generic-button
+                  block
+                  variant="gold"
+                  size="sm"
+                  class="hud-btn"
+                  (click)="openChallenge(nearTower()!)"
+                >
+                  {{ 'hexWorld.recoverLife' | t }}
+                </generic-button>
+              } @else {
+                <p class="hud-hint">{{ livesRefusalOf(nearTower()!.moduleId) }}</p>
+              }
             }
             @if (
               activity.type === 'practical-challenge' && activity.challengeId && isStudentSession()
@@ -939,6 +965,7 @@
   [items]="entryItems()"
   [blocked]="entryBlocked()"
   [acceptsItems]="entryConfirmation()?.acceptsItems ?? true"
+  [exact]="entryConfirmation()?.exact ?? false"
   [courseId]="entryConfirmation()?.command?.courseId ?? ''"
   (confirmed)="confirmEntry()"
   (cancelled)="cancelEntry()"

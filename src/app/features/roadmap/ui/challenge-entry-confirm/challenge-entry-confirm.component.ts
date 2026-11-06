@@ -62,10 +62,12 @@ interface EntryItemGroup {
               </li>
             }
           </ul>
-          <!-- The front sees the node's rules, not the challenge's own effects and cap: the Motor
-             may still take fewer items than listed. -->
           <div class="notes">
-            <p>{{ 'attemptEntry.note' | t }}</p>
+            <!-- Only when the rules were approximated: with the Motor item policy the list is
+                 exactly what the reservation takes. -->
+            @if (!exact()) {
+              <p>{{ 'attemptEntry.note' | t }}</p>
+            }
             <p>{{ 'attemptEntry.unequipHint' | t }}</p>
           </div>
         </div>
@@ -134,6 +136,11 @@ export class ChallengeEntryConfirmComponent {
    * the inventory is not shown, since equipping is not the way in.
    */
   readonly acceptsItems = input(true);
+  /**
+   * Whether the lists follow the Motor item policy, the rules the reservation applies: the note
+   * that the challenge may take fewer items is shown only when they do not.
+   */
+  readonly exact = input(false);
   /** Cohort id of the course, for the link to the inventory. */
   readonly courseId = input.required<string>();
 

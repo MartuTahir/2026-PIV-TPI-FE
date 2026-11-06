@@ -2347,7 +2347,8 @@ describe('AttemptPageComponent', () => {
       );
     const dialogs = (): { confirm: HTMLElement | null; sent: HTMLElement | null } => ({
       confirm: host().querySelector('[role="alertdialog"]'),
-      sent: host().querySelector('.delivery-status'),
+      // The status block stays mounted; only an active delivery shows it in the page.
+      sent: host().querySelector('.delivery-status:not(.delivery-status-idle)'),
     });
 
     const freeView = { ...view, navigation: 'FREE' as const, questions: three };
@@ -2717,6 +2718,8 @@ describe('AttemptPageComponent', () => {
       it('announces the delivery status in a live region, not in a modal', () => {
         service.submit.mockReturnValue(of(graded(80)));
         const page = render();
+        // Mounted before the delivery, so the status that fills in is announced.
+        expect(host().querySelector('.delivery-status-idle generic-page-loading')).not.toBeNull();
 
         page.submit();
         fixture.detectChanges();

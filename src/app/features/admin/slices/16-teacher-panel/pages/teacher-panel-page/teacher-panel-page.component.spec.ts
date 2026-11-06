@@ -6,6 +6,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
@@ -412,10 +413,31 @@ describe('TeacherPanelPageComponent', () => {
       return `${label}: ${chosen}`;
     });
 
-  /** Clicks the Detail button of the student listed at `position` (0-based). */
+  /** The ⋮ button of the row listed at `position` (0-based). */
+  const rowMenuTrigger = (position: number): HTMLElement =>
+    element().querySelectorAll<HTMLElement>('tbody tr generic-dropdown button')[position];
+
+  /** Items of the open row menu: the kit renders it in a CDK overlay, outside the table. */
+  const rowMenuItems = (): HTMLElement[] =>
+    Array.from(
+      TestBed.inject(OverlayContainer)
+        .getContainerElement()
+        .querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    );
+
+  /** Opens the ⋮ menu of the student listed at `position` (0-based). */
+  function openRowMenu(position: number): void {
+    rowMenuTrigger(position).click();
+    fixture.detectChanges();
+  }
+
+  /** Opens the ⋮ menu of the student listed at `position` (0-based) and picks Detail. */
   function openDetailOf(position: number): void {
-    const buttons = element().querySelectorAll<HTMLElement>('tbody button.action');
-    buttons[position].click();
+    openRowMenu(position);
+    const detail = fixture.componentInstance.actions()[0].label;
+    rowMenuItems()
+      .find(item => item.textContent?.trim() === detail)!
+      .click();
     fixture.detectChanges();
   }
 
@@ -3203,6 +3225,52 @@ describe('TeacherPanelPageComponent', () => {
 
       // THEN
       expect(actionIds).toEqual(['detail', 'remind']);
+    });
+
+    it('rowMenu_whenTheAccountCanNotify_offersTheDetailAndTheReminder', async () => {
+      // GIVEN
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      openCourse();
+      await answer(panel());
+
+      // WHEN
+      openRowMenu(0);
+
+      // THEN
+      expect(rowMenuItems().map(item => item.textContent?.trim())).toEqual(
+        fixture.componentInstance.actions().map(action => action.label),
+      );
+      expect(rowMenuItems().length).toBe(2);
+    });
+
+    it('rowMenu_whenTheAccountCannotNotify_offersOnlyTheDetail', async () => {
+      // GIVEN
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('GESTOR'));
+      openCourse();
+      await answer(panel());
+
+      // WHEN
+      openRowMenu(0);
+
+      // THEN
+      expect(rowMenuItems().map(item => item.textContent?.trim())).toEqual([
+        fixture.componentInstance.actions()[0].label,
+      ]);
+    });
+
+    it('rowMenu_everyRow_isNamedAfterItsStudent', async () => {
+      // GIVEN
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      openCourse();
+      await answer(panel());
+
+      // THEN: a screen reader hears whose menu each ⋮ opens, not ten times the same name
+      const rows = fixture.componentInstance.tableRows();
+      const triggers = element().querySelectorAll<HTMLElement>('tbody tr generic-dropdown button');
+      expect(triggers.length).toBeGreaterThan(1);
+      triggers.forEach((trigger, index) => {
+        expect(trigger.getAttribute('aria-label')).toContain(String(rows[index]['student']));
+      });
     });
 
     it('table_whenTheAccountCannotNotify_hidesTheReminderAndTheListNotice', async () => {
