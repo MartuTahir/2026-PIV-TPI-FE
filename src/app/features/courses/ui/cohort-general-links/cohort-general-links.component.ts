@@ -144,7 +144,9 @@ export class CohortGeneralLinksComponent {
     this.deletingLink.set(null);
     if (!link) return;
     // The list may have changed while the question was open: look the position up now.
-    const index = this.links().findIndex(item => item.id === link.id);
+    // Same key the list tracks by: a saved link may come without id.
+    const key = (item: CourseGeneralLink): string => item.id || item.url;
+    const index = this.links().findIndex(item => key(item) === key(link));
     if (index >= 0) this.deleteLink(index);
   }
 

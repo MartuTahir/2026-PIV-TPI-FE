@@ -156,6 +156,22 @@ describe('CohortGeneralLinksComponent', () => {
       expect(emitted).toEqual([[inserted, ...mockLinks]]);
     });
 
+    it('deletes the right link when several saved links have no id', () => {
+      const first = { id: '', name: 'Uno', description: '', url: 'https://uno.example' };
+      const second = { id: '', name: 'Dos', description: '', url: 'https://dos.example' };
+      fixture.componentRef.setInput('links', [first, second]);
+      fixture.detectChanges();
+
+      host().querySelectorAll<HTMLElement>('.btn-delete-link')[1].click();
+      fixture.detectChanges();
+      expect(dialog()!.textContent).toContain('Dos');
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      fixture.detectChanges();
+
+      expect(emitted).toEqual([[first]]);
+    });
+
     it('keeps the link when the deletion is cancelled', () => {
       fixture.componentRef.setInput('links', mockLinks);
       fixture.detectChanges();
