@@ -7558,6 +7558,7 @@
         },
         "closedAt": "Cerró el {{ date }}",
         "cancelledEarly": "Se canceló antes del cierre",
+        "cancelled": "Se canceló",
         "endedEarly": "Terminó antes del cierre",
         "statusFilterLabel": "Filtrar por estado"
       },
@@ -7691,6 +7692,7 @@
         "closesAt": "Cierra el {{ date }}",
         "closedAt": "Cerró el {{ date }}",
         "cancelledEarly": "Se canceló antes del cierre",
+        "cancelled": "Se canceló",
         "endedEarly": "Terminó antes del cierre",
         "table": {
           "title": "Meta",

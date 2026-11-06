@@ -7558,6 +7558,7 @@
         },
         "closedAt": "Closed on {{ date }}",
         "cancelledEarly": "Cancelled before the deadline",
+        "cancelled": "Cancelled",
         "endedEarly": "Ended before the deadline",
         "statusFilterLabel": "Filter by status"
       },
@@ -7691,6 +7692,7 @@
         "closesAt": "Closes on {{ date }}",
         "closedAt": "Closed on {{ date }}",
         "cancelledEarly": "Cancelled before the deadline",
+        "cancelled": "Cancelled",
         "endedEarly": "Ended before the deadline",
         "table": {
           "title": "Goal",
