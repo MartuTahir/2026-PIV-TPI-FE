@@ -1,4 +1,4 @@
-import { Location, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   afterRenderEffect,
@@ -46,7 +46,6 @@ import {
 
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { injectCourseName } from '../../data-access/course-name';
@@ -59,27 +58,12 @@ import {
   type SectionFormValue,
 } from '../../../courses/ui/section-form-modal/section-form-modal.component';
 import { SectionDeleteConfirmModalComponent } from '../../../courses/ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
-import { CourseContentService } from '../../../courses/data-access/course-content.service';
-import type {
-  CourseContent,
-  SectionContentPublishRequest,
-} from '../../../courses/data-access/course-content.models';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { PermissionsService } from '../../../../core/services/permissions.service';
-import { ChallengesService } from '../../../challenges/data-access/challenges.service';
-import {
-  CREATED_CHALLENGE_STATE_KEY,
-  type CreatedChallengeForNode,
-} from '../../../challenges/utils/challenge-authoring-context.util';
 import { roadmapsVisibleToGroup } from '../../data-access/course-roadmaps/course-roadmaps.models';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import { CourseParametersStore } from '../../data-access/course-parameters/course-parameters.store';
-import {
-  NodeDraftStorage,
-  type NodeWizardDraft,
-} from '../../data-access/node-draft/node-draft.storage';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
   CATALOG_RELATION_LABEL_KEY,
@@ -180,10 +164,9 @@ import {
   type CreateChoice,
 } from '../../ui/create-type-chooser/create-type-chooser.component';
 import {
-  NodeCreationWizardComponent,
-  type NodeWizardResult,
-  type SectionWizardResult,
-} from '../../ui/node-creation-wizard/node-creation-wizard.component';
+  SectionCreateFormComponent,
+  type SectionCreateResult,
+} from '../../ui/section-create-form/section-create-form.component';
 import {
   GraphStructureTreeComponent,
   type GraphTreeSelection,
@@ -314,7 +297,7 @@ interface PendingConnection {
     NodeConnectionsComponent,
     NodeInspectorComponent,
     CreateTypeChooserComponent,
-    NodeCreationWizardComponent,
+    SectionCreateFormComponent,
     NgTemplateOutlet,
     GraphStructureTreeComponent,
     GraphOverviewPanelComponent,
@@ -345,17 +328,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    */
   readonly store = inject(RoadmapStore);
   private readonly session = inject(GraphEditorSession);
-  private readonly nodeDraftStorage = inject(NodeDraftStorage);
   private readonly router = inject(Router);
-  private readonly location = inject(Location);
-  private readonly challenges = inject(ChallengesService);
-  private readonly permissions = inject(PermissionsService);
   private readonly tokenStore = inject(TokenStoreService);
-  private readonly contents = inject(CourseContentService);
   private readonly coursesSections = inject(SectionsService);
-  readonly contentUploading = signal(false);
-  readonly contentUploadError = signal<string | null>(null);
-  readonly uploadedContent = signal<CourseContent | null>(null);
   readonly challengePoolStore = inject(ChallengePoolStore);
   /** Effective PAR-01/PAR-13/PAR-20 of the cohort, handed to the node editors. */
   readonly courseParameters = inject(CourseParametersStore);
@@ -371,15 +346,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly itemOffers = computed(() =>
     this.itemCatalog.error() ? [] : (this.itemCatalog.value() ?? []).map(mapOffer),
   );
-  readonly canAuthorChallenges = computed(() => this.permissions.can('authorChallenges'));
-  readonly challengeAuthoring = signal(false);
-  readonly wizardDraft = signal<NodeWizardDraft | null>(null);
   private readonly toast = inject(ToastService);
   /** Kind picked in the type chooser; empty while the chooser is still open. */
-  readonly creationKind = signal('');
-  readonly creatingSection = computed(
-    () => this.creationKind() === 'section' || this.creationKind() === 'subsection',
-  );
+  readonly sectionFormOpen = signal(false);
   /** Course name for the top bar subtitle. */
   readonly courseName = injectCourseName(() => this.courseCohortId());
   readonly courseLink = computed(() => ['/courses', this.courseCohortId(), 'general']);
@@ -546,8 +515,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedUnitId.set(null);
     this.selectedRelationKey.set(null);
     this.creationContext.set(null);
-    this.creationKind.set('');
-    this.wizardDraft.set(null);
+    this.sectionFormOpen.set(false);
     this.batchActive.set(false);
     this.batchSources.set([]);
     this.batchTarget.set(null);
@@ -583,10 +551,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           // The write role decides whether «Nueva sección» is offered, like in the General view.
           this.cohortContext.loadCohort(course);
         });
-    });
-    effect(() => {
-      const sections = this.store.sections();
-      if (sections.length) untracked(() => this.resumeWizard());
     });
     effect(() => {
       const userId = this.tokenStore.userId();
@@ -1691,7 +1655,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (!this.canCreateSections() || this.creationSaving() || this.sectionActionBusy()) return;
     if (this.isOwnRoadmap()) {
       this.openCreation({});
-      this.creationKind.set('section');
+      this.sectionFormOpen.set(true);
       return;
     }
     this.managedError.set('');
@@ -1992,23 +1956,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
-  publishContent(request: SectionContentPublishRequest): void {
-    if (this.contentUploading()) return;
-    this.contentUploading.set(true);
-    this.contentUploadError.set(null);
-    this.contents.publish(this.courseCohortId(), request.draft, request.courseSectionId).subscribe({
-      next: content => {
-        this.contentUploading.set(false);
-        this.uploadedContent.set(content);
-        this.store.loadMaterials();
-      },
-      error: () => {
-        this.contentUploading.set(false);
-        this.contentUploadError.set(this.i18n.t('graphEditor.wizard.uploadFailed'));
-      },
-    });
-  }
-
   /**
    * An arrow clicked on the map opens the same relation inspector as the list. Unlike a row,
    * pressing the selected arrow again keeps it open; an unknown key is ignored.
@@ -2031,7 +1978,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.creationTrigger =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.creationContext.set(context);
-    this.creationKind.set(this.wizardDraft()?.nodeType ?? '');
+    this.sectionFormOpen.set(false);
     if (context.sectionId) {
       const section = this.nameOf(context.sectionId, 'section');
       if (context.prerequisiteId)
@@ -2045,8 +1992,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         prerequisite: this.nameOf(context.prerequisiteId, context.prerequisiteKind ?? 'node'),
       });
     } else this.announce('graphEditor.connect.createRequested');
-    this.uploadedContent.set(null);
-    this.contentUploadError.set(null);
     this.store.loadMaterials();
   }
 
@@ -2060,13 +2005,14 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       return;
     }
     if (choice.kind === 'section') {
-      this.creationKind.set(choice.kind);
+      this.sectionFormOpen.set(true);
       return;
     }
     const cohortId = this.courseCohortId();
     const unit = this.store.sectionById(choice.sectionId);
     if (!cohortId || !unit) return;
-    const courseSectionId = unit.courseSectionId;
+    const courseSectionId =
+      choice.kind === 'subsection' && this.isOwnRoadmap() ? undefined : unit.courseSectionId;
     const kind =
       choice.kind === 'theory'
         ? 'content'
@@ -2103,127 +2049,11 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   closeCreation(): void {
-    const context = this.creationContext();
     this.creationContext.set(null);
-    this.creationKind.set('');
+    this.sectionFormOpen.set(false);
     this.contextualPanelOpen.set(false);
-    this.wizardDraft.set(null);
-    if (
-      !this.challengeAuthoring() &&
-      context?.sectionId &&
-      this.nodeDraftStorage.peek(context.sectionId)?.wizard
-    ) {
-      this.nodeDraftStorage.clear();
-    }
     const trigger = this.creationTrigger;
     afterNextRender(() => trigger?.focus(), { injector: this.injector });
-  }
-
-  onWizardCreateChallenge(wizard: NodeWizardDraft): void {
-    if (!this.canAuthorChallenges() || this.challengeAuthoring() || this.creationSaving()) return;
-    const unitId = wizard.sectionId;
-    const draft = {
-      unitId,
-      courseSectionId: '',
-      intent: 'challenge' as const,
-      knownIds: [],
-      savedAt: Date.now(),
-      wizard,
-      form: {
-        heading: 'roadmapNodes.newChallengeHeading',
-        title: wizard.name,
-        description: wizard.description,
-        url: '',
-        isMandatory: wizard.isMandatory,
-        nodeType: wizard.nodeType,
-        challengeId: wizard.challengeId,
-        difficulty: wizard.difficulty,
-        livesPolicy: wizard.livesPolicy,
-        usesAi: wizard.usesAi,
-        available: wizard.available,
-      },
-    };
-    if (!this.nodeDraftStorage.save(draft)) {
-      this.liveAlert.set(this.i18n.t('roadmapNodes.challengeDraftNotSaved'));
-      return;
-    }
-    this.challengeAuthoring.set(true);
-    const failed = (): void => {
-      this.nodeDraftStorage.clear();
-      this.liveAlert.set(this.i18n.t('roadmapNodes.challengeAuthoringFailed'));
-    };
-    void this.router
-      .navigate(['/challenges', 'new'], {
-        queryParams: {
-          description: wizard.description || null,
-          difficulty: wizard.difficulty,
-          // An untouched switch (`null`) sends no value: the challenge keeps deciding.
-          ...(typeof wizard.usesAi === 'boolean' ? { usesAi: String(wizard.usesAi) } : {}),
-          origin: 'course',
-          courseCohortId: this.store.courseCohortId(),
-          nodeUnitId: unitId,
-          returnUrl: this.router.url,
-        },
-      })
-      .then(ok => {
-        if (!ok) failed();
-      })
-      .catch(failed)
-      .finally(() => this.challengeAuthoring.set(false));
-  }
-
-  private resumeWizard(): void {
-    const state = this.location.getState() as Record<string, unknown> | null;
-    const created = state?.[CREATED_CHALLENGE_STATE_KEY] as CreatedChallengeForNode | undefined;
-    if (this.creationContext()) return;
-    const findDraft = (sections: readonly Section[]): NodeWizardDraft | null => {
-      for (const section of sections) {
-        const draft = this.nodeDraftStorage.peek(section.id)?.wizard;
-        if (draft) return draft;
-        const nested = findDraft(section.subsections ?? []);
-        if (nested) return nested;
-      }
-      return null;
-    };
-    const wizard = created
-      ? this.nodeDraftStorage.peek(created.nodeUnitId)?.wizard
-      : findDraft(this.store.sections());
-    if (!wizard) return;
-    this.wizardDraft.set(wizard);
-    this.openCreation({
-      sectionId: wizard.sectionId,
-      ...(wizard.prerequisiteId
-        ? {
-            prerequisiteId: wizard.prerequisiteId,
-            prerequisiteKind: wizard.prerequisiteKind ?? 'node',
-          }
-        : {}),
-    });
-    if (!created) return;
-    const { [CREATED_CHALLENGE_STATE_KEY]: _consumed, ...rest } = state ?? {};
-    this.location.replaceState(this.location.path(true), '', rest);
-    // The editor says a failed lookup in its alert region (createdChallengeMissing).
-    this.challenges.findChallenge(created.challengeId, { context: skipErrorToast() }).subscribe({
-      next: found => {
-        const challenge = found?.status === 'ARCHIVED' ? undefined : found;
-        const draft = this.wizardDraft();
-        if (!challenge || !draft) {
-          this.liveAlert.set(this.i18n.t('roadmapNodes.createdChallengeMissing'));
-          return;
-        }
-        this.wizardDraft.set({
-          ...draft,
-          challengeId: challenge.id,
-          challengeTitle: challenge.title ?? '',
-          nodeType:
-            challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
-          difficulty: challenge.difficulty ?? draft.difficulty,
-          available: challenge.status === 'PUBLISHED' ? draft.available : false,
-        });
-        this.challengePoolStore.reload();
-      },
-      error: () => this.liveAlert.set(this.i18n.t('roadmapNodes.createdChallengeLookupFailed')),
-    });
   }
 
   private creationSnapshot(): {
@@ -2338,7 +2168,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
-  saveCreatedSection(result: SectionWizardResult): void {
+  saveCreatedSection(result: SectionCreateResult): void {
     if (!this.isOwnRoadmap() || this.creationSaving() || this.pendingCreated()) return;
     const origin = this.creationSnapshot();
     this.creationSaving.set(true);
@@ -2360,40 +2190,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       },
       () => this.creationSaving.set(false),
     );
-  }
-
-  saveCreatedNode(result: NodeWizardResult): void {
-    if (this.creationSaving() || this.savingOwner() || this.pendingCreated()) return;
-    const origin = this.creationSnapshot();
-    const activities = (this.store.sectionById(result.sectionId)?.activities ?? []).filter(
-      isEditableActivity,
-    );
-    const position = result.position;
-    const after = activities.findIndex(item => item.id === position);
-    const sortOrder =
-      position === '__start'
-        ? activities.length
-          ? sortOrderOf(activities[0], 0)
-          : 1
-        : position === '__end' || after < 0
-          ? activities.length
-            ? sortOrderOf(activities[activities.length - 1], activities.length - 1) + 1
-            : 1
-          : sortOrderOf(activities[after], after) + 1;
-    this.creationSaving.set(true);
-    this.store.addActivity(result.sectionId, result.node, () => undefined, {
-      rule:
-        result.rule && (result.rule.operands.length > 0 || result.rule.minXp)
-          ? result.rule
-          : undefined,
-      sortOrder,
-      onCreatedDetails: node => this.createdEntity(node.id, 'node', origin),
-      onPartialCreated: node => {
-        this.liveAlert.set(this.i18n.t('roadmapStore.linkFailedOnCreate'));
-        this.createdEntity(node.id, 'node', origin);
-      },
-      onError: () => this.creationSaving.set(false),
-    });
   }
 
   retryCreatedRule(): void {

@@ -702,7 +702,7 @@
 </section>
 
 @if (creationContext(); as context) {
-  @if (!creationKind()) {
+  @if (!sectionFormOpen()) {
     <app-create-type-chooser
       [sections]="store.sections()"
       [initialSectionId]="context.sectionId ?? ''"
@@ -711,38 +711,11 @@
       (cancelled)="closeCreation()"
     />
   } @else {
-    <app-node-creation-wizard
-      [presentation]="creatingSection() ? 'drawer' : 'editor'"
-      [initialKind]="creationKind()"
-      [initialDraft]="wizardDraft()"
-      [canCreateChallenge]="canAuthorChallenges()"
-      [challengeAuthoring]="challengeAuthoring()"
-      [challengePool]="challengePoolStore.catalog()"
-      [difficultyOptionsInput]="courseParameters.difficultyOptions()"
-      [maxRetries]="courseParameters.maxRetries()"
-      [defaultExamTimeLimitMinutes]="courseParameters.examTimeLimitMinutes()"
-      [materialsOf]="materialsOf"
-      [aiEnabled]="false"
-      [courseCohortId]="courseCohortId()"
-      [requireLinkedCourseSection]="true"
-      [contentUploading]="contentUploading()"
-      [contentUploadError]="contentUploadError()"
-      [uploadedContent]="uploadedContent()"
-      (contentUploadRequested)="publishContent($event)"
-      (createChallenge)="onWizardCreateChallenge($event)"
-      (retryChallengePool)="challengePoolStore.reload()"
-      (retryMaterials)="store.loadMaterials()"
+    <app-section-create-form
       [sections]="store.sections()"
-      [connections]="store.connections()"
-      [initialSectionId]="context.sectionId ?? ''"
-      [initialPrerequisiteId]="context.prerequisiteId ?? ''"
-      [initialPrerequisiteKind]="context.prerequisiteKind ?? 'node'"
-      [allowSectionCreation]="canCreateSections()"
       [saving]="creationSaving()"
       (cancelled)="closeCreation()"
-      (completed)="saveCreatedNode($event)"
       (sectionCompleted)="saveCreatedSection($event)"
-      (subsectionCompleted)="saveCreatedSubsection($event)"
     />
   }
 } @else if (editingNode(); as node) {
