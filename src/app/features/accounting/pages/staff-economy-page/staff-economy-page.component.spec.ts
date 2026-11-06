@@ -1,5 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  type TestRequest,
+} from '@angular/common/http/testing';
+import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -8,8 +13,11 @@ import { vi } from 'vitest';
 
 import { GenericPagination } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import type { CoinAdjustmentDraft } from '../../data-access/coin-adjustment';
 import { argentinaDay } from '../../data-access/staff-economy';
 import { StaffEconomyPageComponent } from './staff-economy-page.component';
 
@@ -438,5 +446,93 @@ describe('StaffEconomyPageComponent', () => {
       expect(dateInputs().map(input => input.value)).toEqual(['', argentinaDay(new Date())]);
       expect(clearButton()).toBeNull();
     });
+  });
+});
+
+describe('StaffEconomyPageComponent credit adjustment', () => {
+  let fixture: ComponentFixture<StaffEconomyPageComponent>;
+  let http: HttpTestingController;
+  const role = signal('PROFESSOR');
+
+  /** The page through the protected API the panel and the confirmation drive. */
+  interface AdjustApi {
+    canAdjust(): boolean;
+    askConfirm(draft: CoinAdjustmentDraft): void;
+    confirmGrant(): void;
+    grantFailure(): { kind: string } | null;
+  }
+  const page = (): AdjustApi => fixture.componentInstance as unknown as AdjustApi;
+
+  const draft = (amount = 50.5): CoinAdjustmentDraft => ({
+    mode: 'credit',
+    recipients: { target: 'SELECTED', studentIds: ['s1', 's2'] },
+    count: 2,
+    amount,
+    reason: 'Participación clase 12',
+  });
+
+  async function settle(): Promise<void> {
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+    TestBed.tick();
+  }
+
+  /** Confirms a draft and returns the body of the grant it sent. */
+  async function send(next: CoinAdjustmentDraft): Promise<TestRequest> {
+    page().askConfirm(next);
+    page().confirmGrant();
+    await settle();
+    return http.expectOne(request => request.url.endsWith('/coin-grants'));
+  }
+
+  const grantIdOf = (request: TestRequest): string =>
+    (request.request.body as { grant_id?: string; grantId?: string }).grantId ?? '';
+
+  beforeEach(async () => {
+    role.set('PROFESSOR');
+    await TestBed.configureTestingModule({
+      imports: [StaffEconomyPageComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        provideFakeI18n(),
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal({ id: 'c1' }), canWrite: signal(true) },
+        },
+        { provide: AuthService, useValue: { currentUser: computed(() => ({ role: role() })) } },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(StaffEconomyPageComponent);
+    fixture.componentRef.setInput('courseId', 'c1');
+    await settle();
+  });
+
+  it('offers the adjustment to the professor of the cohort only', () => {
+    expect(page().canAdjust()).toBe(true);
+    role.set('STUDENT');
+    expect(page().canAdjust()).toBe(false);
+  });
+
+  it('retries a lost grant with the same grant id, and a changed one with a new id', async () => {
+    const first = await send(draft());
+    const id = grantIdOf(first);
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    const body = first.request.body as { amount: number; target: string; studentIds: string[] };
+    expect([body.amount, body.target, body.studentIds]).toEqual([50.5, 'SELECTED', ['s1', 's2']]);
+    first.flush(null, { status: 503, statusText: 'Unavailable' });
+    await settle();
+    expect(page().grantFailure()).toEqual({ kind: 'retry' });
+
+    const retry = await send(draft());
+    expect(grantIdOf(retry)).toBe(id);
+    retry.flush(null, { status: 503, statusText: 'Unavailable' });
+    await settle();
+
+    const changed = await send(draft(60));
+    expect(grantIdOf(changed)).not.toBe(id);
   });
 });

@@ -10,7 +10,9 @@ import {
   CohortParticipantPageResponse,
   getParticipantDisplayName,
 } from '../../courses/data-access/cohort-participant.models';
+import { ACCOUNTING_ENDPOINTS } from './accounting-http/accounting-endpoints';
 import type { BackendHistoryPage } from './accounting-http/backend-accounting.dto';
+import type { CoinGrantRequest, CoinGrantResponse } from './coin-adjustment';
 import { readAllPages } from './read-all-pages';
 import {
   BackendSale,
@@ -197,6 +199,19 @@ export class StaffEconomyService {
         ),
         cut: page.content.length < (page.page?.totalElements ?? 0),
       })),
+    );
+  }
+
+  /**
+   * Credits coins by hand. `201` the first time, `200` for a retry of the same grant id: both
+   * carry the same body. Quiet: the panel tells every failure next to the data the professor
+   * loaded, so they can fix it and retry.
+   */
+  grantCoins(courseId: string, request: CoinGrantRequest): Observable<CoinGrantResponse> {
+    return this.http.post<CoinGrantResponse, CoinGrantRequest>(
+      ACCOUNTING_ENDPOINTS.coinGrants(courseId),
+      request,
+      { context: skipErrorToast() },
     );
   }
 }

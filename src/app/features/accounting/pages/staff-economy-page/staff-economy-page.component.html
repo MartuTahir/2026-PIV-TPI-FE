@@ -8,6 +8,12 @@
         <p class="sub">{{ 'accounting.staffEconomy.subtitle' | t }}</p>
       </div>
       <div class="period">
+        @if (canAdjust()) {
+          <generic-button variant="secondary" (click)="openAdjust()">
+            <generic-icon name="coin" [size]="16" aria-hidden="true" />
+            {{ 'accounting.coinAdjustment.open' | t }}
+          </generic-button>
+        }
         <span class="period-label" aria-hidden="true">{{ 'accounting.movements.period' | t }}</span>
         <generic-select
           [ariaLabel]="'accounting.movements.period' | t"
@@ -277,4 +283,44 @@
       </div>
     }
   </generic-drawer>
+
+  @if (canAdjust()) {
+    <!-- Credit adjustment by hand: the panel is created on open, so each adjustment starts empty.
+         It stays open while the grant is in flight and when some students were left out. -->
+    <generic-drawer
+      side="right"
+      size="lg"
+      [open]="adjustOpen()"
+      [title]="'accounting.coinAdjustment.title' | t"
+      [subtitle]="'accounting.coinAdjustment.subtitle' | t"
+      [closeLabel]="'common.actions.close' | t"
+      [beforeClose]="canCloseAdjust"
+      (closed)="closeAdjust()"
+    >
+      @if (adjustOpen()) {
+        <app-coin-adjustment-panel
+          [students]="students()"
+          [rosterLoading]="roster.isLoading()"
+          [rosterFailed]="!!roster.error()"
+          [busy]="grantBusy()"
+          [failure]="grantFailure()"
+          [skipped]="grantSkipped()"
+          [(mode)]="adjustMode"
+          (submitted)="askConfirm($event)"
+          (cancelled)="closeAdjust()"
+          (retryRoster)="roster.reload()"
+        />
+      }
+    </generic-drawer>
+
+    <generic-confirm-modal
+      [open]="!!pendingDraft()"
+      [title]="'accounting.coinAdjustment.confirm.title' | t"
+      [message]="confirmMessage()"
+      [confirmLabel]="'accounting.coinAdjustment.submit.credit' | t"
+      [cancelLabel]="'accounting.coinAdjustment.confirm.back' | t"
+      (confirmed)="confirmGrant()"
+      (cancelled)="cancelConfirm()"
+    />
+  }
 }

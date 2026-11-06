@@ -16803,6 +16803,95 @@
           "step2": "No dependen del período elegido: muestran cómo están ahora."
         }
       }
+    },
+    "coinAdjustment": {
+      "open": "Ajuste de crédito",
+      "title": "Ajuste de crédito",
+      "subtitle": "Acreditá o descontá monedas a mano a alumnos del curso",
+      "tabs": {
+        "credit": "Acreditar",
+        "debit": "Desacreditar"
+      },
+      "unavailable": {
+        "title": "Todavía no disponible",
+        "description": "Descontar monedas a mano todavía no está habilitado. Podés preparar el ajuste, pero no enviarlo."
+      },
+      "students": {
+        "legend": "Alumnos",
+        "search": "Buscar por nombre o legajo",
+        "selectAll": "Seleccionar todos",
+        "selectVisible": "Seleccionar los resultados",
+        "visibleCount": "{{ selected }}/{{ total }}",
+        "number": "Legajo {{ number }}",
+        "loading": "Cargando los alumnos del curso…",
+        "loadFailed": "No pudimos cargar los alumnos del curso.",
+        "empty": "El curso todavía no tiene alumnos.",
+        "noMatch": "Ningún alumno coincide con la búsqueda.",
+        "required": "Elegí al menos un alumno activo del curso."
+      },
+      "reason": {
+        "label": "Motivo",
+        "pending": "Los motivos predefinidos llegan pronto: por ahora, describilo abajo.",
+        "options": {
+          "other": "Otro"
+        },
+        "description": "Descripción",
+        "descriptionHint": "El alumno la ve en su historial y en la notificación.",
+        "descriptionRequired": "Escribí una descripción de hasta 100 caracteres."
+      },
+      "amount": {
+        "label": "Monto por alumno",
+        "hint": "Mayor que 0, hasta 2 decimales (coma o punto).",
+        "errors": {
+          "required": "Escribí el monto.",
+          "format": "Escribí solo números, con coma o punto para los decimales.",
+          "decimals": "Usá hasta 2 decimales.",
+          "positive": "El monto tiene que ser mayor que 0.",
+          "tooLarge": "El monto no puede superar 9.999.999.999,99.",
+          "server": "Revisá el monto: tiene que ser mayor que 0 y con hasta 2 decimales."
+        }
+      },
+      "missing": {
+        "students": "Elegí al menos un alumno para continuar.",
+        "description": "Escribí la descripción del motivo para continuar.",
+        "amount": "Escribí un monto válido para continuar."
+      },
+      "summary": {
+        "selected": "{{ count }} alumnos seleccionados",
+        "allActive": "Todos los alumnos activos",
+        "total": "Total {{ total }}"
+      },
+      "submit": {
+        "credit": "Acreditar",
+        "debit": "Desacreditar",
+        "busy": "Enviando…"
+      },
+      "confirm": {
+        "title": "¿Acreditar las monedas?",
+        "message": "Vas a acreditar {{ amount }} monedas a {{ count }} alumnos (total {{ total }}). Motivo: \"{{ reason }}\". Esta acción no se puede deshacer desde acá.",
+        "messageAll": "Vas a acreditar {{ amount }} monedas a todos los alumnos activos del curso. Motivo: \"{{ reason }}\". Esta acción no se puede deshacer desde acá.",
+        "back": "Volver"
+      },
+      "success": "Se acreditaron {{ amount }} monedas a {{ count }} alumnos.",
+      "skipped": {
+        "title": "{{ count }} alumnos no recibieron monedas",
+        "reason": {
+          "ACCOUNT_INACTIVE": "Ya no está activo en el curso",
+          "ACCOUNT_NOT_FOUND": "No tiene cuenta en este curso",
+          "unknown": "No se le pudo acreditar"
+        }
+      },
+      "errors": {
+        "validation": "Revisá los datos marcados y volvé a intentar.",
+        "archived": "El curso está archivado: no se pueden acreditar monedas.",
+        "noEligible": "Ninguno de los alumnos elegidos está activo en el curso.",
+        "overflow": "El monto es demasiado grande: el saldo de algún alumno superaría el máximo permitido (9.999.999.999,99). No se acreditó a nadie; corregí el monto.",
+        "idConflict": "Los datos cambiaron desde la confirmación. Revisalos y confirmá de nuevo.",
+        "forbidden": "No tenés permiso para acreditar monedas en este curso.",
+        "session": "Tu sesión venció. Volvé a iniciar sesión e intentá de nuevo.",
+        "disabled": "La acreditación manual de monedas todavía no está habilitada en este curso.",
+        "retry": "No pudimos completar la acreditación. Probá de nuevo."
+      }
     }
   },
   "challengePool": {
