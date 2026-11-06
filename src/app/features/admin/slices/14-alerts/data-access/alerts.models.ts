@@ -180,10 +180,42 @@ export interface AlertPageQuery {
   indicators?: AlertIndicator[];
   courses?: string[];
   globalMatch?: boolean;
+  /** Order asked to the backend (`triggered_at,desc`); its own default order when missing. */
+  sort?: string;
 }
 
 /** Tab counters obtained without downloading either history. */
 export interface AlertSummary {
   activeAlerts: number;
   manualAlerts: number;
+}
+
+/**
+ * Columns of the alerts history the backend can order by, by the name of its wire field. The
+ * course names come from another service, so that column is not here: a header is sortable only
+ * when the server orders by it, because the table only holds one page (AD-03).
+ */
+export const ALERT_SORT_FIELDS: Readonly<Record<string, string>> = {
+  indicator: 'indicator',
+  status: 'status',
+  value: 'current_value',
+  triggeredAt: 'triggered_at',
+  notification: 'notified_at',
+};
+
+/** The same for the manual alerts; the course and the author are names of other services. */
+export const MANUAL_ALERT_SORT_FIELDS: Readonly<Record<string, string>> = {
+  title: 'title',
+  notices: 'notices_count',
+  sentAt: 'created_at',
+};
+
+/** Wire value of a header sort (`triggered_at,desc`); undefined for a column the server cannot order. */
+export function sortParam(
+  fields: Readonly<Record<string, string>>,
+  key: string,
+  direction: string,
+): string | undefined {
+  const field = fields[key];
+  return field === undefined ? undefined : `${field},${direction === 'desc' ? 'desc' : 'asc'}`;
 }

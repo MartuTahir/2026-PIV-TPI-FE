@@ -130,6 +130,7 @@ export class AlertsService {
       value.indicators?.forEach(indicator => params.append('indicators', indicator));
       value.courses?.forEach(course => params.append('courses', course));
       if (value.globalMatch) params.set('globalMatch', 'true');
+      if (value.sort) params.set('sort', value.sort);
       const url = `${endpoint}/page?${params}`;
       return explained ? { url, context: skipErrorToast() } : url;
     });

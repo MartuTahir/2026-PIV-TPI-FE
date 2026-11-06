@@ -177,6 +177,7 @@ export class AlertsPageComponent {
         a.page === b.page &&
         a.size === b.size &&
         a.status === b.status &&
+        a.sort === b.sort &&
         a.courseId === b.courseId &&
         Boolean(a.platform) === Boolean(b.platform) &&
         (a.q ?? '') === (b.q ?? '') &&
@@ -190,7 +191,13 @@ export class AlertsPageComponent {
     this.alertQuery,
     computed(() => this.activeTab() === 'alerts'),
   );
-  readonly manualQuery = computed(() => ({ page: this.manualPage(), size: 10 }));
+  /** Order picked on a header of the manual alerts (`created_at,desc`); the backend's own when none. */
+  readonly manualSort = signal<string | undefined>(undefined);
+  readonly manualQuery = computed<AlertPageQuery>(() => ({
+    page: this.manualPage(),
+    size: 10,
+    sort: this.manualSort(),
+  }));
   readonly manualAlertsResource = this.alertsService.manualAlertsPage(
     this.manualQuery,
     computed(() => this.activeTab() === 'manual'),
@@ -577,6 +584,12 @@ export class AlertsPageComponent {
         );
       },
     });
+  }
+
+  /** Orders the whole manual history on the server and goes back to its first page. */
+  setManualSort(sort: string): void {
+    this.manualSort.set(sort);
+    this.manualPage.set(0);
   }
 
   /** Poll counters and the visible window, never configuration or hidden histories. */

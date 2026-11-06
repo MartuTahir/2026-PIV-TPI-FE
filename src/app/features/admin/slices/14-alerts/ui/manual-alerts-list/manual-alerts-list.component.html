@@ -16,7 +16,11 @@
     [pageSize]="rows().length"
     [caption]="'admin.alerts.manual.list.caption' | t"
     [emptyMessage]="'admin.alerts.manual.list.emptyTitle' | t"
+    (sortChange)="onSortChange($event)"
   >
+    <!-- The cells hold what the backend sorts by; each template shows the words. -->
+    <ng-template genericTableCell="notices" let-row>{{ row.noticesText }}</ng-template>
+    <ng-template genericTableCell="sentAt" let-row>{{ row.sentAtText }}</ng-template>
     <!-- The message under its title: what the students read, in the row that names it. -->
     <ng-template genericTableCell="title" let-row>
       <span class="alert-title">{{ row.title }}</span>

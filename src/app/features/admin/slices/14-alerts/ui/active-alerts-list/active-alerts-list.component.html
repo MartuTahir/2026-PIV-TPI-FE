@@ -162,16 +162,21 @@
     actionsLabelKey="name"
     [actions]="rowActions()"
     (actionClick)="onRowAction($event.row)"
+    (sortChange)="onSortChange($event)"
   >
+    <!-- The cells hold what the backend sorts by; each template shows the words. -->
+    <ng-template genericTableCell="indicator" let-row>{{ row.indicatorText }}</ng-template>
+    <ng-template genericTableCell="value" let-row>{{ row.valueText }}</ng-template>
+    <ng-template genericTableCell="triggeredAt" let-row>{{ row.triggeredAtText }}</ng-template>
     <ng-template genericTableCell="status" let-row>
       @if (alertOf(row); as alert) {
-        <generic-badge [tone]="statusTone(alert)" size="sm">{{ row.status }}</generic-badge>
+        <generic-badge [tone]="statusTone(alert)" size="sm">{{ row.statusText }}</generic-badge>
       }
     </ng-template>
     <ng-template genericTableCell="notification" let-row>
       @if (alertOf(row); as alert) {
         @if (alert.notifiedAt) {
-          <span class="cell-muted">{{ row.notification }}</span>
+          <span class="cell-muted">{{ row.notificationText }}</span>
         } @else if (canNotify(alert)) {
           <!-- Secondary in the table: one primary per row would turn the grid into buttons. -->
           <generic-button

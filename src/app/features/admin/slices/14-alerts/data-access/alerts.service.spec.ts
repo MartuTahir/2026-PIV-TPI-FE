@@ -24,6 +24,7 @@ import { TokenStoreService } from '../../../../../core/services/token-store.serv
 import {
   ALERT_THRESHOLDS_ENDPOINT,
   ALERTS_ENDPOINT,
+  AlertPageQuery,
   AlertStatus,
   AlertThresholdRequest,
   MANUAL_ALERTS_ENDPOINT,
@@ -178,6 +179,31 @@ describe('AlertsService', () => {
       );
       query.set({ ...query(), page: 3 });
       expect(url()).toContain('page=3');
+    });
+
+    it('alertsPage_sortSet_sendsTheWireValueAsTheSortParam', () => {
+      // GIVEN
+      const query = signal<AlertPageQuery>({ page: 0, size: 6 });
+      service.alertsPage(query, signal(true));
+      const url = httpStub.capturedResourceFns.at(-1)!;
+
+      // WHEN / THEN: no sort, no param
+      expect(url()).toBe(ALERTS_ENDPOINT + '/page?page=0&size=6');
+      query.set({ page: 0, size: 6, sort: 'triggered_at,desc' });
+      const sent = new URLSearchParams((url() as string).split('?')[1]);
+      expect(sent.get('sort')).toBe('triggered_at,desc');
+    });
+
+    it('manualAlertsPage_sortSet_sendsTheWireValueAsTheSortParam', () => {
+      // GIVEN
+      const query = signal<AlertPageQuery>({ page: 1, size: 10, sort: 'notices_count,asc' });
+
+      // WHEN
+      service.manualAlertsPage(query, signal(true));
+      const request = httpStub.capturedResourceFns.at(-1)?.() as HttpResourceRequest;
+
+      // THEN
+      expect(new URLSearchParams(request.url.split('?')[1]).get('sort')).toBe('notices_count,asc');
     });
 
     it('requests a manual window and aggregate counters, never entire histories', () => {

@@ -1,6 +1,9 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { GenericTable } from '@2026-p4-fe/ui';
 
 import { afterEach, expect, vi } from 'vitest';
 
@@ -12,6 +15,7 @@ import { Alert } from '../../data-access/alerts.models';
 import {
   ALERTS_VIEW_KEY,
   ActiveAlertsListComponent,
+  NOT_NOTIFIED_SORT_VALUE,
   PLATFORM_ONLY,
 } from './active-alerts-list.component';
 
@@ -452,12 +456,12 @@ describe('ActiveAlertsListComponent', () => {
       // THEN
       expect(root().querySelector('generic-table')).not.toBeNull();
       expect(root().querySelectorAll('.alert-card').length).toBe(0);
-      expect(component.rows().map(row => [row['indicator'], row['course'], row['status']])).toEqual(
-        [
-          ['Tasa de reprobación', 'Programación IV', 'Activa'],
-          ['Días de inactividad', 'Global', 'Inactiva'],
-        ],
-      );
+      expect(
+        component.rows().map(row => [row['indicatorText'], row['course'], row['statusText']]),
+      ).toEqual([
+        ['Tasa de reprobación', 'Programación IV', 'Activa'],
+        ['Días de inactividad', 'Global', 'Inactiva'],
+      ]);
       expect(localStorage.getItem(ALERTS_VIEW_KEY)).toBe('list');
     });
 
@@ -536,6 +540,93 @@ describe('ActiveAlertsListComponent', () => {
     it('preserves server ordering instead of sorting the page in the browser', () => {
       render([...mockAlerts].reverse());
       expect(component.visible().map(row => row.id)).toEqual(['al-2', 'al-1']);
+    });
+
+    it('sortChange_mappedColumn_resetsToTheFirstPageAndAsksTheServerForTheOrder', () => {
+      // GIVEN
+      render(mockAlerts);
+      component.setMode('list');
+      fixture.detectChanges();
+      component.page.set(3);
+      const emit = vi.spyOn(component.queryChange, 'emit');
+      const table = fixture.debugElement.query(By.directive(GenericTable));
+
+      // WHEN
+      table.triggerEventHandler('sortChange', { key: 'triggeredAt', direction: 'desc' });
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.page()).toBe(0);
+      expect(emit).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 0, sort: 'triggered_at,desc' }),
+      );
+    });
+
+    it('sortChange_everyMappedColumn_emitsItsWireField', () => {
+      // GIVEN
+      render(mockAlerts);
+      component.setMode('list');
+      fixture.detectChanges();
+      const table = fixture.debugElement.query(By.directive(GenericTable));
+      const sent: (string | undefined)[] = [];
+      component.queryChange.subscribe(query => sent.push(query.sort));
+
+      // WHEN
+      for (const key of ['indicator', 'status', 'value', 'triggeredAt', 'notification']) {
+        table.triggerEventHandler('sortChange', { key, direction: 'asc' });
+        fixture.detectChanges();
+      }
+      table.triggerEventHandler('sortChange', { key: 'course', direction: 'desc' });
+      fixture.detectChanges();
+
+      // THEN: the course is a name of another service, so asking for it changes nothing
+      expect(sent).toEqual([
+        'indicator,asc',
+        'status,asc',
+        'current_value,asc',
+        'triggered_at,asc',
+        'notified_at,asc',
+      ]);
+    });
+
+    it('columns_onlyTheColumnsTheBackendOrders_areSortable', () => {
+      // GIVEN / WHEN
+      render(mockAlerts);
+
+      // THEN
+      expect(
+        component
+          .columns()
+          .filter(column => column.sortable)
+          .map(column => column.key),
+      ).toEqual(['indicator', 'status', 'value', 'triggeredAt', 'notification']);
+    });
+
+    it('rows_sortableCells_holdWhatTheBackendSortsByAndTheTemplateShowsTheWords', () => {
+      // GIVEN
+      render([{ ...mockAlerts[0], notifiedAt: '2026-10-08T09:30:00Z' }, mockAlerts[1]]);
+      component.setMode('list');
+      fixture.detectChanges();
+
+      // WHEN
+      const [notified, never] = component.rows();
+
+      // THEN: codes, numbers and instants for the in-memory sort; words for the person
+      expect(notified).toEqual(
+        expect.objectContaining({
+          indicator: 'FAILURE_RATE',
+          status: 'ACTIVE',
+          value: 55,
+          triggeredAt: '2026-10-07T12:00:00Z',
+          notification: '2026-10-08T09:30:00Z',
+        }),
+      );
+      expect(never['notification']).toBe(NOT_NOTIFIED_SORT_VALUE);
+      expect(never['notificationText']).toBe('');
+      const text = root().querySelector('generic-table')?.textContent ?? '';
+      expect(text).toContain('Tasa de reprobación');
+      expect(text).toContain('Inactiva');
+      expect(text).not.toContain('FAILURE_RATE');
     });
 
     it('resets page on filter changes and clamps a completed shrinking result', () => {

@@ -39,9 +39,11 @@ import { CoursePickerComponent } from '../../../../ui/course-picker/course-picke
 import { indicatorName, valueWithUnit } from '../../data-access/alert-labels';
 import {
   ALERT_INDICATORS,
+  ALERT_SORT_FIELDS,
   Alert,
   AlertPageQuery,
   AlertStatus,
+  sortParam,
 } from '../../data-access/alerts.models';
 import { formatAlertDescription } from '../../data-access/alerts-formatter';
 
@@ -56,6 +58,12 @@ export const ALL_STATUSES = 'ALL';
 
 /** Status filter of the toolbar: every alert, or only the active or the inactive ones. */
 export type AlertStatusFilter = typeof ALL_STATUSES | AlertStatus;
+
+/**
+ * Value of the notification cell of an alert that was never notified. The backend puts the missing
+ * `notified_at` last when ascending, so the in-memory sort of the page puts it last too.
+ */
+export const NOT_NOTIFIED_SORT_VALUE = '9999-12-31T23:59:59Z';
 
 /** Where the chosen view of this screen is remembered (`list-views` §1). */
 export const ALERTS_VIEW_KEY = 'tpi.view.admin.alerts';
@@ -150,6 +158,9 @@ export class ActiveAlertsListComponent {
   /** Status picked in the filter. */
   readonly statusFilter = signal<AlertStatusFilter>('ACTIVE');
 
+  /** Order picked on a header, as the backend names it (`triggered_at,desc`); none by default. */
+  readonly sort = signal<string | undefined>(undefined);
+
   /** Cards or table, remembered for this screen. */
   readonly mode = signal<ViewMode>(savedView());
 
@@ -194,7 +205,7 @@ export class ActiveAlertsListComponent {
 
   /** Filters reset the window; refreshing data keeps the page being read. */
   readonly page = linkedSignal({
-    source: () => ({ filters: this.filters(), size: this.pageSize() }),
+    source: () => ({ filters: this.filters(), size: this.pageSize(), sort: this.sort() }),
     computation: () => 0,
   });
 
@@ -223,6 +234,7 @@ export class ActiveAlertsListComponent {
               .map(([id]) => id)
           : [],
         globalMatch: !!query && searchable(this.i18n.t('admin.alerts.list.global')).includes(query),
+        sort: this.sort(),
       });
     });
     effect(() => {
@@ -249,12 +261,15 @@ export class ActiveAlertsListComponent {
     this.i18n.lang();
     const header = (column: string): string => this.i18n.t(`${LIST_KEYS}.columns.${column}`);
     return [
-      { key: 'indicator', header: header('indicator') },
+      // Only the columns the backend orders (ALERT_SORT_FIELDS) sort, so a header always orders the
+      // whole history. The course is a name read from another service: sorting it would order only
+      // the page on screen (AD-03).
+      { key: 'indicator', header: header('indicator'), sortable: true },
       { key: 'course', header: header('course') },
-      { key: 'status', header: header('status') },
-      { key: 'value', header: header('value') },
-      { key: 'triggeredAt', header: header('triggeredAt') },
-      { key: 'notification', header: header('notification') },
+      { key: 'status', header: header('status'), sortable: true },
+      { key: 'value', header: header('value'), sortable: true },
+      { key: 'triggeredAt', header: header('triggeredAt'), sortable: true },
+      { key: 'notification', header: header('notification'), sortable: true },
     ];
   });
 
@@ -287,14 +302,29 @@ export class ActiveAlertsListComponent {
       id: alert.id,
       // Not a column: it names the row's ⋮ menu, so two alerts of one indicator stay apart.
       name: this.alertName(alert),
-      indicator: this.getIndicatorLabel(alert),
+      // The table also sorts the rows of the page it shows, so each sortable cell holds what the
+      // backend sorts by (a code, a number, an instant) and its template shows the words.
+      indicator: alert.indicator,
+      indicatorText: this.getIndicatorLabel(alert),
       course: this.courseLabel(alert),
-      status: this.statusLabel(alert),
-      value: this.formatValue(alert),
-      triggeredAt: this.dateTime(alert.triggeredAt),
-      notification: alert.notifiedAt ? this.notifiedLabel(alert) : '',
+      status: alert.status,
+      statusText: this.statusLabel(alert),
+      value: alert.currentValue,
+      valueText: this.formatValue(alert),
+      triggeredAt: alert.triggeredAt,
+      triggeredAtText: this.dateTime(alert.triggeredAt),
+      notification: alert.notifiedAt ?? NOT_NOTIFIED_SORT_VALUE,
+      notificationText: alert.notifiedAt ? this.notifiedLabel(alert) : '',
     }));
   });
+
+  /** Orders the whole history on the server by a header; the page goes back to the first one. */
+  onSortChange(event: { key: string; direction: string }): void {
+    const sort = sortParam(ALERT_SORT_FIELDS, event.key, event.direction);
+    if (sort !== undefined) {
+      this.sort.set(sort);
+    }
+  }
 
   /** The alert behind a table row, for its status badge and its notify action. */
   alertOf(row: GenericTableRow): Alert | undefined {

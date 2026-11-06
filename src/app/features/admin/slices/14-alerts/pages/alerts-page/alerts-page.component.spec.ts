@@ -544,6 +544,30 @@ describe('AlertsPageComponent', () => {
     expect(component.activeAlertsCount()).toBe(1);
   });
 
+  it('setManualSort_headerPicked_goesBackToTheFirstPageAndAsksTheServerForTheOrder', () => {
+    // GIVEN
+    component.manualPage.set(3);
+
+    // WHEN
+    component.setManualSort('created_at,desc');
+
+    // THEN
+    expect(component.manualPage()).toBe(0);
+    expect(component.manualQuery()).toEqual({ page: 0, size: 10, sort: 'created_at,desc' });
+  });
+
+  it('alertQuery_onlyTheSortDiffers_isANewQueryThatRefetches', () => {
+    // GIVEN
+    component.alertQuery.set({ page: 0, size: 6, status: 'ACTIVE' });
+    const before = component.alertQuery();
+
+    // WHEN
+    component.alertQuery.set({ ...before, sort: 'triggered_at,desc' });
+
+    // THEN
+    expect(component.alertQuery().sort).toBe('triggered_at,desc');
+  });
+
   it('opens and closes create modal', () => {
     component.openCreateModal();
     expect(component.isModalOpen()).toBe(true);

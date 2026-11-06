@@ -109,6 +109,7 @@
           [alerts]="manualAlerts()"
           [total]="manualTotal()"
           [(page)]="manualPage"
+          (sortChange)="setManualSort($event)"
           [courseNames]="courses.names()"
           [authorNames]="manualAlertAuthors()"
           (create)="openManualAlert()"

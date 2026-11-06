@@ -21,7 +21,7 @@ import {
 
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { ManualAlert } from '../../data-access/alerts.models';
+import { MANUAL_ALERT_SORT_FIELDS, ManualAlert, sortParam } from '../../data-access/alerts.models';
 
 /** i18n prefix of the list texts. */
 const KEYS = 'admin.alerts.manual.list';
@@ -74,6 +74,17 @@ export class ManualAlertsListComponent {
   readonly page = model(0);
   readonly visible = computed(() => this.alerts());
 
+  /** Emitted with the order picked on a header, as the backend names it (`created_at,desc`). */
+  readonly sortChange = output<string>();
+
+  /** Passes the sort of a header on, once it is one the backend can order by. */
+  protected onSortChange(event: { key: string; direction: string }): void {
+    const sort = sortParam(MANUAL_ALERT_SORT_FIELDS, event.key, event.direction);
+    if (sort !== undefined) {
+      this.sortChange.emit(sort);
+    }
+  }
+
   /** Keep keyboard navigation at the start of the changed results. */
   changePage(page: number): void {
     this.page.set(page);
@@ -84,11 +95,14 @@ export class ManualAlertsListComponent {
     this.i18n.lang();
     const header = (column: string): string => this.i18n.t(`${KEYS}.columns.${column}`);
     return [
-      { key: 'title', header: header('title') },
+      // Only the columns the backend orders (MANUAL_ALERT_SORT_FIELDS) sort, so a header always
+      // orders the whole history. The course and the author are names read from other services,
+      // and the recipients are a label: sorting them would order only the page on screen (AD-03).
+      { key: 'title', header: header('title'), sortable: true },
       { key: 'course', header: header('course') },
       { key: 'recipients', header: header('recipients'), priority: 'secondary' },
-      { key: 'notices', header: header('notices'), align: 'right' },
-      { key: 'sentAt', header: header('sentAt') },
+      { key: 'notices', header: header('notices'), align: 'right', sortable: true },
+      { key: 'sentAt', header: header('sentAt'), sortable: true },
       { key: 'author', header: header('author'), priority: 'secondary' },
     ];
   });
@@ -103,13 +117,17 @@ export class ManualAlertsListComponent {
       recipients: this.i18n.t(
         `${KEYS}.recipients.${alert.recipients === 'SELECTED' ? 'selected' : 'allCourse'}`,
       ),
-      notices: this.i18n.t(
+      // The table also sorts the rows of the page it shows, so each sortable cell holds what the
+      // backend sorts by (a number, an instant) and its template shows the words (`*Text`).
+      notices: alert.noticesCount,
+      noticesText: this.i18n.t(
         `${KEYS}.${alert.noticesCount === 1 ? 'noticesCountOne' : 'noticesCount'}`,
         {
           count: alert.noticesCount,
         },
       ),
-      sentAt: this.format.dateTime(alert.createdAt),
+      sentAt: alert.createdAt,
+      sentAtText: this.format.dateTime(alert.createdAt),
       author: this.authorNames().get(alert.createdBy) ?? this.i18n.t(`${KEYS}.unnamedAuthor`),
     }));
   });
