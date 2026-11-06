@@ -25,6 +25,10 @@ import { AvatarModularService } from '../../../features/harbor/data-access/avata
 import { HarborAvatarHudComponent } from '../../../features/harbor/ui/harbor-avatar-hud/harbor-avatar-hud.component';
 import { MentorPreviewComponent } from '../../../features/roadmap/ui/mentor-preview/mentor-preview.component';
 import { ProfessorCharacterService } from '../../../features/roadmap/data-access/professor-character/professor-character.service';
+import {
+  defaultProfessorGreeting,
+  localizedProfessorLines,
+} from '../../../features/roadmap/domain/npc/professor-greeting';
 
 /**
  * Rapid-access character editor modal allowing teachers (and authorized users)
@@ -174,10 +178,8 @@ export class CharacterModalComponent {
               this.draft.set(remoteConfig);
             }
           }
-          const dialogues =
-            profData.dialogues && profData.dialogues.length > 0
-              ? profData.dialogues
-              : [defaultFirstLine];
+          // A default greeting stored translated by an older version shows in today's language.
+          const dialogues = localizedProfessorLines(this.i18n, profData.dialogues, this.name());
           this.savedDialogues.set([...dialogues]);
           if (!this.dirty()) {
             this.draftDialogues.set([...dialogues]);
@@ -209,11 +211,7 @@ export class CharacterModalComponent {
   }
 
   private getDefaultGreeting(): string {
-    const profName = this.name();
-    if (profName) {
-      return this.i18n.t('courses.harbor.hud.defaultGreetingWithName', { name: profName }) ?? '';
-    }
-    return this.i18n.t('courses.harbor.hud.defaultGreeting') ?? '';
+    return defaultProfessorGreeting(this.i18n, this.name());
   }
 
   save(): void {

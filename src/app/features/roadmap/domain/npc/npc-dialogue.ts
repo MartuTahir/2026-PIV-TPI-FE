@@ -40,7 +40,7 @@ export const NPC_CAST: readonly NpcCharacter[] = [
     kind: 'alien',
     file: 'alien_npc.glb',
     emoji: '👽',
-    greeting: '¡Bzzt bzzt!',
+    greeting: 'npc.greeting.zorg',
   },
   {
     name: 'npc.name.nova',
@@ -54,7 +54,7 @@ export const NPC_CAST: readonly NpcCharacter[] = [
     kind: 'mech',
     file: 'mech_1.glb',
     emoji: '🤖',
-    greeting: 'BIP-BOP. Saludos.',
+    greeting: 'npc.greeting.r0b1',
   },
   {
     name: 'npc.name.blip',
