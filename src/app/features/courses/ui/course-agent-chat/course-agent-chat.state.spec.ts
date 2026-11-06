@@ -50,6 +50,7 @@ describe('AgentChatState', () => {
     chat.succeed({ question: message('q', 'student'), reply: message('r', 'agent') });
 
     expect(chat.messages().map(m => m.id)).toEqual(['m1', 'q', 'r']);
+    expect(chat.remaining()).toBe(3);
   });
 
   it('disables the composer with no questions left', () => {

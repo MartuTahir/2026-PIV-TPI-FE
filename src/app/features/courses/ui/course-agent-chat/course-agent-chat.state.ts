@@ -92,15 +92,16 @@ export class AgentChatState {
   }
 
   succeed(turn: AgentChatTurn): void {
-    // A retry can return a turn the reloaded history already shows: never show it twice.
-    this.messages.update(messages => {
-      const known = new Set(messages.map(message => message.id));
-      return [
+    // A retry can return a turn the reloaded history already shows (and already counted): never
+    // show it twice nor take its question off again.
+    const known = new Set(this.messages().map(message => message.id));
+    if (!known.has(turn.question.id)) {
+      this.messages.update(messages => [
         ...messages,
         ...[turn.question, turn.reply].filter(message => !known.has(message.id)),
-      ];
-    });
-    this.remaining.update(count => Math.max(0, count - 1));
+      ]);
+      this.remaining.update(count => Math.max(0, count - 1));
+    }
     this.draft.set('');
     this.pending.set(null);
     this.sending.set(false);
