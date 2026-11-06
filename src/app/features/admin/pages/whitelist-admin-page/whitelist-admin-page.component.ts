@@ -118,7 +118,7 @@ export class WhitelistAdminPageComponent {
   protected readonly skeletonLines = SKELETON_LINES;
   protected readonly pageSize = 10;
   /** A non-empty list keeps the kit pager (with its "x of y" summary) visible on a single page. */
-  protected readonly pageSizeOptions = [10, 25, 50];
+  protected readonly pageSizeOptions = [10, 12, 20];
 
   protected readonly view = signal<WhitelistView>('enabled');
   protected readonly query = signal('');

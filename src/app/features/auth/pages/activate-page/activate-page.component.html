@@ -6,6 +6,7 @@
         <p>{{ 'auth.activate.success' | t }}</p>
       </div>
       <div class="notice" role="status">
+        <!-- ui-review: a short, timed wait before the login opens, not the load of a page. -->
         <generic-spinner size="md" [label]="'auth.activate.redirecting' | t" />
         <p>{{ 'auth.activate.redirecting' | t }}</p>
       </div>

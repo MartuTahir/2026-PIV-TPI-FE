@@ -308,6 +308,7 @@
     }
   } @else if (state() === 'finishing') {
     <div class="loading" role="status">
+      <!-- ui-review: the account has just been created; a short, timed wait before the login opens, not the load of a page. -->
       <generic-spinner size="md" [label]="'auth.staffInvitation.creating.label' | t" />
       <p>{{ 'auth.staffInvitation.creating.label' | t }}</p>
     </div>
