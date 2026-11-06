@@ -8509,7 +8509,8 @@
           }
         },
         "prizes": {
-          "count": "{{ count }} de {{ max }} premios",
+          "intro": "Elegí los premios",
+          "viewToggleGroup": "Vista de las ofertas",
           "full": "Llegaste al máximo de {{ max }} premios. Quitá uno para agregar otro.",
           "filtersLabel": "Buscar y filtrar ofertas",
           "searchLabel": "Buscar oferta",
@@ -8524,6 +8525,7 @@
             "BOOST_COINS": "Boost de monedas"
           },
           "gridLabel": "Ofertas del curso",
+          "keysHint": "Usá las flechas para ir de una oferta a otra, y Enter para agregarla o quitarla del cofre.",
           "noun": "ofertas",
           "add": "Agregar",
           "remove": "Quitar",
@@ -8541,8 +8543,8 @@
           }
         },
         "rarities": {
-          "description": "Al abrir el cofre se sortea primero una rareza según su peso y después un premio de esa rareza, en partes iguales.",
-          "moveHint": "Mové un premio con las flechas o arrastrándolo.",
+          "intro": "Asigná rarezas y pesos",
+          "shareLabel": "Parte del sorteo:",
           "weightLabel": "Peso",
           "weightAria": "Peso de {{ rarity }}",
           "weightError": "Ingresá un número entero de 0 a {{ max }}.",
@@ -8551,18 +8553,13 @@
           "weightsReset": "Pesos restablecidos a 60, 25, 12 y 3.",
           "resuggestAll": "Volver a lo sugerido",
           "allResuggested": "Todos los premios volvieron a su rareza sugerida.",
-          "suggested": "Sugerida",
-          "picked": "Elegida · sugerida: {{ rarity }}",
-          "pickedNoSuggestion": "Elegida",
-          "resetPrize": "Volver {{ name }} a su rareza sugerida, {{ rarity }}",
           "moveDown": "Bajar {{ name }} a {{ rarity }}",
           "moveUp": "Subir {{ name }} a {{ rarity }}",
           "moved": "{{ name }} pasó a {{ rarity }}: {{ probability }}.",
           "movedNoDraw": "{{ name }} pasó a {{ rarity }}.",
-          "share": "{{ share }} del sorteo",
-          "empty": "Sin premios: este peso no entra en el sorteo",
           "countNone": "Sin premios",
           "dropHint": "Soltá un premio acá",
+          "keysHint": "Usá ↑ y ↓ para ir entre los premios de la rareza, y ← y → para moverlo a la rareza de al lado.",
           "probabilityLabel": "Probabilidad:"
         },
         "help": {
@@ -8570,6 +8567,24 @@
             "title": "Mostrar probabilidades",
             "step1": "Si está activo, los alumnos ven qué porcentaje de chances tienen de sacar cada premio antes de abrir el cofre.",
             "step2": "Si lo desactivás, los alumnos solo verán la lista de premios posibles sin las probabilidades numéricas."
+          },
+          "purchaseLimit": {
+            "title": "Límite por alumno",
+            "step1": "Es la cantidad máxima de este cofre que puede comprar cada alumno en el período que elijas.",
+            "step2": "Por día cuenta desde las 00:00 de hoy, por semana desde el lunes a las 00:00 (hora de Buenos Aires) y por cursada cuenta todas sus compras.",
+            "step3": "Si una compra se cancela, se rechaza o vence, el alumno recupera ese cupo."
+          },
+          "prizes": {
+            "title": "Premios del cofre",
+            "step1": "Son las ofertas del curso que pueden salir al abrir el cofre; podés agregar hasta 100.",
+            "step2": "El cofre guarda una copia de cada oferta: si después la editás o la pausás, el cofre no cambia.",
+            "step3": "Los boosts por tiempo no se pueden dar como premio."
+          },
+          "rarities": {
+            "title": "Rarezas y pesos",
+            "step1": "Al abrir el cofre se sortea primero una rareza según su peso y después un premio de esa rareza, en partes iguales.",
+            "step2": "Cada premio arranca en la rareza sugerida según su valor frente al precio del cofre; podés moverlo con las flechas o arrastrándolo.",
+            "step3": "Una rareza sin premios no entra en el sorteo, aunque tenga peso."
           }
         },
         "preview": {
@@ -8609,7 +8624,6 @@
           "warningsTitle": "Avisos",
           "warningsHint": "No impiden guardar ni publicar el cofre.",
           "noWarnings": "Sin avisos",
-          "publishConfirmMessage": "El cofre va a aparecer en la tienda del curso. Desde ese momento sus premios y pesos quedan fijos.",
           "actions": {
             "saveDraft": "Guardar borrador",
             "saveChanges": "Guardar cambios",

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ItemType } from '../../../../data-access/catalog-manage.models';
@@ -60,7 +60,7 @@ describe('ChestStepPrizesComponent (#14154)', () => {
   const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ');
   const cards = (): HTMLElement[] => Array.from(host().querySelectorAll<HTMLElement>('.offer'));
   const cardButton = (card: HTMLElement): HTMLButtonElement =>
-    card.querySelector<HTMLButtonElement>('generic-button button')!;
+    card.querySelector<HTMLButtonElement>('button[data-offer]')!;
   const form = (overrides: Partial<ChestEditorFormValue> = {}): ChestEditorFormValue => ({
     ...emptyChestEditorForm(),
     name: 'Cofre',
@@ -108,10 +108,9 @@ describe('ChestStepPrizesComponent (#14154)', () => {
     expect(host().querySelector('generic-pagination')).toBeNull();
   });
 
-  it('adds an offer on click and says how many prizes the chest has', () => {
+  it('adds an offer on click', () => {
     render([pickerOffer(1)]);
 
-    expect(text()).toContain(`0 de ${MAX_CHEST_PRIZES} premios`);
     const button = cardButton(cards()[0]);
     expect(button.textContent).toContain('Agregar');
     expect(button.getAttribute('aria-label')).toBe('Agregar Oferta 1 a los premios');
@@ -128,20 +127,134 @@ describe('ChestStepPrizesComponent (#14154)', () => {
     expect(card.classList).toContain('is-selected');
     expect(cardButton(card).textContent).toContain('Quitar');
     expect(cardButton(card).getAttribute('aria-label')).toBe('Quitar Oferta 1 de los premios');
-    expect(text()).toContain(`1 de ${MAX_CHEST_PRIZES} premios`);
   });
 
-  it('shows the rarity each offer would get for the chest price (DEC-031)', () => {
+  it('says what the step is for, with its help beside the text and not inside it', () => {
+    render([pickerOffer(1)]);
+
+    const intro = host().querySelector('.step-intro')!;
+    const help = host().querySelector<HTMLButtonElement>('.title-row app-help-hint button')!;
+    expect(intro.textContent).toContain('Elegí los premios');
+    expect(help.getAttribute('aria-label')).toBe('Ayuda: Premios del cofre');
+    expect(intro.contains(help)).toBe(false);
+  });
+
+  it('does not show on the card the rarity the offer would get (US-14145 #14228)', () => {
     render([pickerOffer(1, { coinPrice: 300 })]);
 
-    expect(text()).toContain('Rareza sugerida: Legendaria');
+    expect(text()).not.toContain('Rareza sugerida');
   });
 
-  it('judges the suggestion of a saved prize by its saved copy', () => {
-    fixture.componentRef.setInput('prizeValues', new Map([[1, 20]]));
-    render([pickerOffer(1, { coinPrice: 300 })], form({ prizes: [prize(1, 1)] }));
+  describe('keyboard in the grid (#14228)', () => {
+    const press = (target: HTMLElement, key: string): void => {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    };
+    const buttons = (): HTMLButtonElement[] => cards().map(cardButton);
+    const tabStops = (): HTMLButtonElement[] =>
+      buttons().filter(button => button.tabIndex === 0 && !button.disabled);
 
-    expect(text()).toContain('Rareza sugerida: Común');
+    it('puts one Tab stop in the grid, and the arrows go from offer to offer', () => {
+      render([pickerOffer(1), pickerOffer(2), pickerOffer(3)]);
+      // One offer per row, so ↓ goes to the next one.
+      component.viewMode.set('list');
+      fixture.detectChanges();
+
+      expect(tabStops()).toEqual([buttons()[0]]);
+      expect(buttons()[0].getAttribute('aria-describedby')).toBeTruthy();
+
+      buttons()[0].focus();
+      press(buttons()[0], 'ArrowDown');
+      expect(document.activeElement).toBe(buttons()[1]);
+      press(buttons()[1], 'ArrowRight');
+      expect(document.activeElement).toBe(buttons()[2]);
+      // The last offer: the focus stays.
+      press(buttons()[2], 'ArrowDown');
+      expect(document.activeElement).toBe(buttons()[2]);
+      press(buttons()[2], 'Home');
+      expect(document.activeElement).toBe(buttons()[0]);
+      press(buttons()[0], 'End');
+      expect(document.activeElement).toBe(buttons()[2]);
+
+      // Tab comes back to the offer the keyboard was last on.
+      fixture.detectChanges();
+      expect(tabStops()).toEqual([buttons()[2]]);
+    });
+
+    it('skips an offer that cannot be picked', () => {
+      render([pickerOffer(1), pickerOffer(2, { blockedReason: 'TTL_BOOST' }), pickerOffer(3)]);
+      component.viewMode.set('list');
+      fixture.detectChanges();
+
+      buttons()[0].focus();
+      press(buttons()[0], 'ArrowDown');
+      expect(document.activeElement).toBe(buttons()[2]);
+    });
+
+    it('adds the offer in focus with its button, as Enter does', () => {
+      render([pickerOffer(1), pickerOffer(2)]);
+
+      cardButton(cards()[1]).click();
+
+      expect(toggled).toEqual([2]);
+    });
+
+    it('picks the cards with ← and the list with → on the view toggle, with one Tab stop', () => {
+      localStorage.removeItem('tpi.view.marketplace.chestPrizes');
+      render([pickerOffer(1)]);
+      const options = (): HTMLButtonElement[] =>
+        Array.from(host().querySelectorAll<HTMLButtonElement>('generic-view-toggle button'));
+      fixture.detectChanges();
+      expect(options().map(option => option.tabIndex)).toEqual([0, -1]);
+
+      options()[0].focus();
+      press(options()[0], 'ArrowRight');
+      fixture.detectChanges();
+      expect(component.viewMode()).toBe('list');
+      expect(document.activeElement).toBe(options()[1]);
+      expect(options().map(option => option.tabIndex)).toEqual([-1, 0]);
+
+      press(options()[1], 'ArrowLeft');
+      fixture.detectChanges();
+      expect(component.viewMode()).toBe('cards');
+      expect(document.activeElement).toBe(options()[0]);
+      localStorage.removeItem('tpi.view.marketplace.chestPrizes');
+    });
+  });
+
+  describe('cards or list (US-14145 #14228)', () => {
+    const storageKey = 'tpi.view.marketplace.chestPrizes';
+    const toggle = (index: 0 | 1): void => {
+      host().querySelectorAll<HTMLButtonElement>('generic-view-toggle button')[index].click();
+      fixture.detectChanges();
+    };
+    const offerCards = (): HTMLElement[] =>
+      Array.from(host().querySelectorAll<HTMLElement>('.offer .tpi-offer-card'));
+
+    beforeEach(() => localStorage.removeItem(storageKey));
+    afterEach(() => localStorage.removeItem(storageKey));
+
+    it('starts with the cards and switches to one offer per row', () => {
+      render([pickerOffer(1), pickerOffer(2)]);
+      expect(host().querySelector('.offer-grid')!.classList).not.toContain('is-list');
+      expect(offerCards().every(card => !card.classList.contains('tpi-offer-list'))).toBe(true);
+
+      toggle(1);
+
+      expect(host().querySelector('.offer-grid')!.classList).toContain('is-list');
+      expect(offerCards().every(card => card.classList.contains('tpi-offer-list'))).toBe(true);
+      expect(localStorage.getItem(storageKey)).toBe('list');
+    });
+
+    it('opens with the view the professor chose last time', () => {
+      localStorage.setItem(storageKey, 'list');
+      // The view is read when the step is created: a new step, without the one of `beforeEach`.
+      fixture.destroy();
+      fixture = TestBed.createComponent(ChestStepPrizesComponent);
+
+      render([pickerOffer(1)]);
+
+      expect(host().querySelector('.offer-grid')!.classList).toContain('is-list');
+    });
   });
 
   describe('offers that cannot be prizes (US-14145 BDD 2)', () => {
@@ -243,7 +356,7 @@ describe('ChestStepPrizesComponent (#14154)', () => {
     it('filters by type', () => {
       render(offers());
 
-      component.onTypeFilter(['SHIELD']);
+      component.onTypeFilter('SHIELD');
       fixture.detectChanges();
 
       expect(cards().map(c => c.textContent?.includes('Escudo'))).toEqual([true, true]);

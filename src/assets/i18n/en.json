@@ -8509,7 +8509,8 @@
           }
         },
         "prizes": {
-          "count": "{{ count }} of {{ max }} prizes",
+          "intro": "Pick the prizes",
+          "viewToggleGroup": "Offers view",
           "full": "You reached the maximum of {{ max }} prizes. Remove one to add another.",
           "filtersLabel": "Search and filter offers",
           "searchLabel": "Search offer",
@@ -8524,6 +8525,7 @@
             "BOOST_COINS": "Coin boosts"
           },
           "gridLabel": "Course offers",
+          "keysHint": "Use the arrow keys to go from offer to offer, and Enter to add it to the chest or take it out.",
           "noun": "offers",
           "add": "Add",
           "remove": "Remove",
@@ -8541,8 +8543,8 @@
           }
         },
         "rarities": {
-          "description": "Opening the chest first draws a rarity by its weight, then a prize of that rarity, all equally likely.",
-          "moveHint": "Move a prize with the arrows or by dragging it.",
+          "intro": "Assign rarities and weights",
+          "shareLabel": "Share of the draw:",
           "weightLabel": "Weight",
           "weightAria": "{{ rarity }} weight",
           "weightError": "Enter a whole number from 0 to {{ max }}.",
@@ -8551,18 +8553,13 @@
           "weightsReset": "Weights reset to 60, 25, 12 and 3.",
           "resuggestAll": "Back to suggested",
           "allResuggested": "Every prize is back in its suggested rarity.",
-          "suggested": "Suggested",
-          "picked": "Picked · suggested: {{ rarity }}",
-          "pickedNoSuggestion": "Picked",
-          "resetPrize": "Move {{ name }} back to its suggested rarity, {{ rarity }}",
           "moveDown": "Move {{ name }} down to {{ rarity }}",
           "moveUp": "Move {{ name }} up to {{ rarity }}",
           "moved": "{{ name }} moved to {{ rarity }}: {{ probability }}.",
           "movedNoDraw": "{{ name }} moved to {{ rarity }}.",
-          "share": "{{ share }} of the draw",
-          "empty": "No prizes: this weight is left out of the draw",
           "countNone": "No prizes",
           "dropHint": "Drop a prize here",
+          "keysHint": "Use ↑ and ↓ to go through the prizes of the rarity, and ← and → to move it to the rarity beside.",
           "probabilityLabel": "Probability:"
         },
         "help": {
@@ -8570,6 +8567,24 @@
             "title": "Show probabilities",
             "step1": "When active, students see the exact chance percentage for each prize before opening the chest.",
             "step2": "When disabled, students will only see the list of possible prizes without numeric chances."
+          },
+          "purchaseLimit": {
+            "title": "Limit per student",
+            "step1": "It is the most of this chest each student can buy in the period you choose.",
+            "step2": "Per day counts from 00:00 today, per week from Monday at 00:00 (Buenos Aires time) and per course counts all their purchases.",
+            "step3": "If a purchase is cancelled, rejected or expires, the student gets that slot back."
+          },
+          "prizes": {
+            "title": "Chest prizes",
+            "step1": "They are the course offers a student can get when opening the chest; you can add up to 100.",
+            "step2": "The chest keeps a copy of each offer: if you edit or pause it later, the chest does not change.",
+            "step3": "Time-based boosts cannot be given as prizes."
+          },
+          "rarities": {
+            "title": "Rarities and weights",
+            "step1": "Opening the chest first draws a rarity by its weight, then a prize of that rarity, all equally likely.",
+            "step2": "Each prize starts in the rarity suggested by its value against the chest price; you can move it with the arrows or by dragging it.",
+            "step3": "A rarity with no prizes is left out of the draw, even if it has weight."
           }
         },
         "preview": {
@@ -8609,7 +8624,6 @@
           "warningsTitle": "Warnings",
           "warningsHint": "They do not stop you from saving or publishing the chest.",
           "noWarnings": "No warnings",
-          "publishConfirmMessage": "The chest will show up in the course store. From then on its prizes and weights are fixed.",
           "actions": {
             "saveDraft": "Save draft",
             "saveChanges": "Save changes",

@@ -8509,7 +8509,8 @@
           }
         },
         "prizes": {
-          "count": "{{ count }} de {{ max }} prêmios",
+          "intro": "Escolha os prêmios",
+          "viewToggleGroup": "Visualização das ofertas",
           "full": "Você chegou ao máximo de {{ max }} prêmios. Remova um para adicionar outro.",
           "filtersLabel": "Buscar e filtrar ofertas",
           "searchLabel": "Buscar oferta",
@@ -8524,6 +8525,7 @@
             "BOOST_COINS": "Boost de moedas"
           },
           "gridLabel": "Ofertas do curso",
+          "keysHint": "Use as setas para ir de uma oferta a outra, e Enter para adicioná-la ao baú ou retirá-la.",
           "noun": "ofertas",
           "add": "Adicionar",
           "remove": "Remover",
@@ -8541,8 +8543,8 @@
           }
         },
         "rarities": {
-          "description": "Ao abrir o baú, primeiro é sorteada uma raridade pelo seu peso e depois um prêmio dessa raridade, com chances iguais.",
-          "moveHint": "Mova um prêmio com as setas ou arrastando-o.",
+          "intro": "Atribua raridades e pesos",
+          "shareLabel": "Parte do sorteio:",
           "weightLabel": "Peso",
           "weightAria": "Peso de {{ rarity }}",
           "weightError": "Digite um número inteiro de 0 a {{ max }}.",
@@ -8551,18 +8553,13 @@
           "weightsReset": "Pesos restaurados para 60, 25, 12 e 3.",
           "resuggestAll": "Voltar ao sugerido",
           "allResuggested": "Todos os prêmios voltaram à raridade sugerida.",
-          "suggested": "Sugerida",
-          "picked": "Escolhida · sugerida: {{ rarity }}",
-          "pickedNoSuggestion": "Escolhida",
-          "resetPrize": "Voltar {{ name }} à raridade sugerida, {{ rarity }}",
           "moveDown": "Baixar {{ name }} para {{ rarity }}",
           "moveUp": "Subir {{ name }} para {{ rarity }}",
           "moved": "{{ name }} passou para {{ rarity }}: {{ probability }}.",
           "movedNoDraw": "{{ name }} passou para {{ rarity }}.",
-          "share": "{{ share }} do sorteio",
-          "empty": "Sem prêmios: este peso fica fora do sorteio",
           "countNone": "Sem prêmios",
           "dropHint": "Solte um prêmio aqui",
+          "keysHint": "Use ↑ e ↓ para percorrer os prêmios da raridade, e ← e → para movê-lo para a raridade ao lado.",
           "probabilityLabel": "Probabilidade:"
         },
         "help": {
@@ -8570,6 +8567,24 @@
             "title": "Mostrar probabilidades",
             "step1": "Se estiver ativo, os alunos veem as chances que têm de obter cada prêmio antes de abrir o baú.",
             "step2": "Se desativado, os alunos verão apenas a lista de prêmios possíveis sem as probabilidades numéricas."
+          },
+          "purchaseLimit": {
+            "title": "Limite por aluno",
+            "step1": "É a quantidade máxima deste baú que cada aluno pode comprar no período que você escolher.",
+            "step2": "Por dia conta desde as 00:00 de hoje, por semana desde segunda-feira às 00:00 (horário de Buenos Aires) e por turma conta todas as suas compras.",
+            "step3": "Se uma compra for cancelada, rejeitada ou vencer, o aluno recupera essa vaga."
+          },
+          "prizes": {
+            "title": "Prêmios do baú",
+            "step1": "São as ofertas do curso que podem sair ao abrir o baú; você pode adicionar até 100.",
+            "step2": "O baú guarda uma cópia de cada oferta: se depois você editá-la ou pausá-la, o baú não muda.",
+            "step3": "Boosts por tempo não podem ser dados como prêmio."
+          },
+          "rarities": {
+            "title": "Raridades e pesos",
+            "step1": "Ao abrir o baú, primeiro é sorteada uma raridade pelo seu peso e depois um prêmio dessa raridade, com chances iguais.",
+            "step2": "Cada prêmio começa na raridade sugerida pelo seu valor em relação ao preço do baú; você pode movê-lo com as setas ou arrastando-o.",
+            "step3": "Uma raridade sem prêmios fica fora do sorteio, mesmo que tenha peso."
           }
         },
         "preview": {
@@ -8609,7 +8624,6 @@
           "warningsTitle": "Avisos",
           "warningsHint": "Não impedem salvar nem publicar o baú.",
           "noWarnings": "Sem avisos",
-          "publishConfirmMessage": "O baú vai aparecer na loja do curso. A partir desse momento seus prêmios e pesos ficam fixos.",
           "actions": {
             "saveDraft": "Salvar rascunho",
             "saveChanges": "Salvar alterações",
