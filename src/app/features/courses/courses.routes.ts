@@ -247,6 +247,17 @@ export const COURSES_ROUTES: Routes = [
             m => m.SubsectionCreatePageComponent,
           ),
       },
+      {
+        path: 'general/subsection/new',
+        title: titleOf('courses.sectionForm.titles.newSubsection'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('./pages/subsection-create-page/subsection-create-page.component').then(
+            m => m.SubsectionCreatePageComponent,
+          ),
+      },
       // «Añadir contenido → Actividad o recurso»: the node editor as a page, like the challenge.
       {
         path: 'general/sections/:sectionId/content/new',

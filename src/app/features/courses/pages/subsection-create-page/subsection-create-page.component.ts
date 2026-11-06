@@ -125,7 +125,15 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
   /** Route `:cohortId`. */
   readonly cohortId = input.required<string>();
   /** Route `:sectionId`: the section the subsection goes into (a roadmap unit in a secondary roadmap). */
-  readonly sectionId = input.required<string>();
+  readonly sectionId = input<string>();
+  readonly nodeUnitId = input<string>();
+  readonly group = input<string>();
+  readonly prerequisiteId = input<string>();
+  readonly prerequisiteKind = input<'node' | 'section'>();
+  readonly roadmapOnly = computed(
+    () => !this.sectionId() || (!!this.roadmapId() && !this.nodeUnitId()),
+  );
+  readonly parentId = computed(() => this.nodeUnitId() ?? this.sectionId() ?? '');
   /** Query `roadmapId`: the secondary roadmap the section belongs to; absent in the primary one. */
   readonly roadmapId = input<string>();
   /** Query `returnUrl`: the course page the teacher came from. */
@@ -136,7 +144,7 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
 
   readonly canWrite = this.facade.canWrite;
   private readonly parentResource = this.sectionsService.getSectionById(() =>
-    this.roadmapId() ? undefined : this.sectionId(),
+    this.roadmapOnly() ? undefined : this.sectionId(),
   );
 
   readonly exitUrl = computed(
@@ -147,14 +155,14 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
 
   /** Name of the section the subsection goes into, for the subtitle. */
   readonly parentName = computed(() =>
-    this.roadmapId()
-      ? (this.store.sectionById(this.sectionId())?.name ?? '')
+    this.roadmapOnly()
+      ? (this.store.sectionById(this.parentId())?.name ?? '')
       : (this.parentResource.value()?.title ?? ''),
   );
   readonly loading = computed(
     () =>
       (this.store.roadmapStatus() !== 'ready' && this.store.roadmapStatus() !== 'error') ||
-      (!this.roadmapId() && this.parentResource.isLoading()),
+      (!this.roadmapOnly() && this.parentResource.isLoading()),
   );
   readonly parentMissing = computed(() => !this.loading() && !this.parentName());
 
@@ -164,8 +172,8 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
    */
   private readonly containerIds = computed(() => {
     const flat = withSubsections(this.store.sections());
-    let id: string | undefined = this.roadmapId()
-      ? this.sectionId()
+    let id: string | undefined = this.roadmapOnly()
+      ? this.parentId()
       : flat.find(unit => unit.courseSectionId === this.sectionId())?.id;
     const ids = new Set<string>();
     while (id && !ids.has(id)) {
@@ -198,8 +206,17 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
   readonly errorMessage = signal('');
   readonly pendingNavigation = signal<{ url: string } | null>(null);
   private leaveConfirmed = false;
+  private prerequisitePrefilled = false;
 
   constructor() {
+    effect(() => {
+      const form = this.form();
+      const id = this.prerequisiteId();
+      if (form && id && !this.prerequisitePrefilled) {
+        this.prerequisitePrefilled = true;
+        untracked(() => form.prerequisiteIds.set([id]));
+      }
+    });
     // The shell scrolls inside, so a page opened from a long one would keep its scroll: the page
     // starts at its top, and again once it has loaded and grown.
     effect(() => {
@@ -214,9 +231,12 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
     effect(() => {
       const cohortId = this.cohortId();
       const roadmapId = this.roadmapId();
-      untracked(() =>
-        roadmapId ? this.store.open(cohortId, roadmapId) : this.store.ensureOpen(cohortId),
-      );
+      const group = this.group();
+      untracked(() => {
+        if (roadmapId) this.store.open(cohortId, roadmapId);
+        else this.store.ensureOpen(cohortId);
+        if (group) this.store.selectGroup(group);
+      });
     });
   }
 
@@ -231,14 +251,14 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
     this.errorMessage.set('');
     const entity = this.i18n.t('courses.general.entity.subsection');
 
-    if (this.roadmapId()) {
+    if (this.roadmapOnly()) {
       // A secondary roadmap owns its units: the store creates it and shows the result itself.
       this.store.addSection(
         {
           name: value.title,
           description: value.description,
           xpThreshold: 0,
-          parentSectionId: this.sectionId(),
+          parentSectionId: this.parentId(),
         },
         '__end',
         created => {
@@ -256,7 +276,7 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
       title: value.title,
       description: value.description,
       isVisible: value.isVisible,
-      parentSectionId: this.sectionId(),
+      parentSectionId: this.parentId(),
     };
     this.sectionsService
       .createSection(cohortId, payload)

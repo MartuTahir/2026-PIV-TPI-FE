@@ -2054,10 +2054,47 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.openNewSection();
       return;
     }
-    this.creationContext.set(
-      choice.sectionId ? { ...context, sectionId: choice.sectionId } : context,
+    if (choice.kind === 'section') {
+      this.creationKind.set(choice.kind);
+      return;
+    }
+    const cohortId = this.courseCohortId();
+    const unit = this.store.sectionById(choice.sectionId);
+    if (!cohortId || !unit) return;
+    const courseSectionId = unit.courseSectionId;
+    const kind =
+      choice.kind === 'theory'
+        ? 'content'
+        : choice.kind === 'subsection'
+          ? 'subsection'
+          : 'challenge';
+    const type =
+      choice.kind === 'practical-challenge'
+        ? 'PRACTICAL'
+        : choice.kind === 'theoretical-challenge'
+          ? 'THEORETICAL'
+          : undefined;
+    void this.router.navigate(
+      [
+        '/courses',
+        cohortId,
+        'general',
+        ...(courseSectionId ? ['sections', courseSectionId] : []),
+        kind,
+        'new',
+      ],
+      {
+        queryParams: {
+          nodeUnitId: unit.id,
+          roadmapId: this.store.roadmapId(),
+          group: this.selectedGroupId() || undefined,
+          prerequisiteId: context.prerequisiteId,
+          prerequisiteKind: context.prerequisiteKind,
+          type,
+          returnUrl: this.router.url,
+        },
+      },
     );
-    this.creationKind.set(choice.kind);
   }
 
   closeCreation(): void {
