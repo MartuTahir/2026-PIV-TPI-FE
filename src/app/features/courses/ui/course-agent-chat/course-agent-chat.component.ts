@@ -26,6 +26,7 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { errorStatus } from '../../../../core/http/user-error-message';
 import { TPipe } from '../../../../core/i18n';
 import { stripInlineCitations } from '../../../../shared/agent/agent.models';
 import { AgentSourcesComponent } from '../../../../shared/ui/agent-sources/agent-sources.component';
@@ -157,7 +158,8 @@ export class CourseAgentChatComponent {
           const failure = agentChatFailure(error);
           this.state.fail(failure);
           if (failure === 'forbidden') this.forbidden.set(true);
-          if (failure === 'unavailable') this.chat.reload();
+          // A 409 may mean the turn was being saved: the history then brings it back.
+          if (failure === 'unavailable' || errorStatus(error) === 409) this.chat.reload();
         },
       });
   }

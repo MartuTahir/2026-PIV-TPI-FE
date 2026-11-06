@@ -226,6 +226,17 @@ describe('CourseAgentChatComponent', () => {
     expect(service.reload).toHaveBeenCalled();
   });
 
+  it('offers a retry and reloads the history on another 409', async () => {
+    await open();
+    await ask('Hola');
+    await fail(409, 'LLM_IDEMPOTENCY_KEY_REUSED');
+
+    expect(host.textContent).toContain('No pude responder ahora');
+    expect(host.textContent).not.toContain('no está disponible');
+    expect(fixture.componentInstance.state.canRetry()).toBe(true);
+    expect(service.reload).toHaveBeenCalled();
+  });
+
   it('keeps the blocked question in the composer', async () => {
     await open();
     await ask('Pregunta rara');

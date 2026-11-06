@@ -38,6 +38,20 @@ describe('AgentChatState', () => {
     expect(chat.pending()).toBeNull();
   });
 
+  it('does not repeat a turn the history already shows', () => {
+    const chat = state();
+    chat.load({
+      available: true,
+      remainingQuestions: 3,
+      messages: [message('m1', 'agent'), message('q', 'student'), message('r', 'agent')],
+    });
+    chat.setDraft('Hola');
+    chat.begin();
+    chat.succeed({ question: message('q', 'student'), reply: message('r', 'agent') });
+
+    expect(chat.messages().map(m => m.id)).toEqual(['m1', 'q', 'r']);
+  });
+
   it('disables the composer with no questions left', () => {
     const chat = state(1);
     chat.setDraft('Hola');
@@ -111,6 +125,8 @@ describe('agentChatFailure', () => {
     [httpError(429, 'LLM_QUOTA_EXCEEDED'), 'quotaExceeded'],
     [httpError(429, 'LLM_AI_BALANCE_EXHAUSTED'), 'balanceExhausted'],
     [httpError(409, 'LLM_AGENT_CHAT_UNAVAILABLE'), 'unavailable'],
+    [httpError(409, 'LLM_IDEMPOTENCY_KEY_REUSED'), 'failed'],
+    [httpError(409, 'LLM_AGENT_MENTION_IN_PROGRESS'), 'failed'],
     [httpError(400, 'LLM_AGENT_GUARDRAIL_BLOCKED'), 'blocked'],
     [httpError(400), 'blocked'],
     [httpError(403, 'LLM_STUDENT_NOT_ACTIVE'), 'forbidden'],

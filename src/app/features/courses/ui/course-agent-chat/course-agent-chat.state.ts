@@ -19,10 +19,11 @@ export function agentChatFailure(error: unknown): AgentChatFailure {
   const status = errorStatus(error);
   if (code === 'LLM_QUOTA_EXCEEDED') return 'quotaExceeded';
   if (code === 'LLM_AI_BALANCE_EXHAUSTED') return 'balanceExhausted';
-  if (code === 'LLM_AGENT_CHAT_UNAVAILABLE' || status === 409) return 'unavailable';
+  if (code === 'LLM_AGENT_CHAT_UNAVAILABLE') return 'unavailable';
   if (status === 403) return 'forbidden';
   if (status === 400) return 'blocked';
   if (status === 429) return 'quotaExceeded';
+  // Any other 409 (the same key still being answered, for one) can be retried with that key.
   return 'failed';
 }
 
@@ -91,7 +92,14 @@ export class AgentChatState {
   }
 
   succeed(turn: AgentChatTurn): void {
-    this.messages.update(messages => [...messages, turn.question, turn.reply]);
+    // A retry can return a turn the reloaded history already shows: never show it twice.
+    this.messages.update(messages => {
+      const known = new Set(messages.map(message => message.id));
+      return [
+        ...messages,
+        ...[turn.question, turn.reply].filter(message => !known.has(message.id)),
+      ];
+    });
     this.remaining.update(count => Math.max(0, count - 1));
     this.draft.set('');
     this.pending.set(null);
