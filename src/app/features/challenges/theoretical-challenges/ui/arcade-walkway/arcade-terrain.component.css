@@ -61,6 +61,35 @@
   background-repeat: repeat-x;
 }
 
+/* Continue the original ground texture below its surface, without repeating the neon edge. */
+:host(.platform.cyberpunk-platform) {
+  background-repeat: repeat;
+  background-position: left calc(var(--px) * 35);
+}
+
+:host(.platform.cyberpunk-platform)::before,
+:host(.platform.cyberpunk-platform)::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: calc(var(--px) * 2);
+  background-size: auto calc(var(--px) * 32);
+  background-repeat: repeat-y;
+  pointer-events: none;
+}
+
+:host(.platform.cyberpunk-platform)::before {
+  left: 0;
+  background-image: url('/assets/theoretical-challenges/arcade/cyberpunk/props/platform-left.png');
+}
+
+:host(.platform.cyberpunk-platform)::after {
+  right: 0;
+  background-image: url('/assets/theoretical-challenges/arcade/cyberpunk/props/platform-right.png');
+  background-position: right top;
+}
+
 :host(.ladder) {
   position: absolute;
   transform: translateX(-50%);

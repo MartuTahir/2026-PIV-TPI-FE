@@ -124,6 +124,8 @@ import { ArcadeBridgeComponent } from './arcade-bridge.component';
 import { optionLetter } from '../theory-question-view/option-letter';
 import { ArcadeCarryableComponent } from './arcade-carryable.component';
 import { ArcadeChoiceDoorComponent } from './arcade-choice-door.component';
+import { ArcadeCyberpunkCheckpointComponent } from './arcade-cyberpunk-checkpoint.component';
+import { ArcadeJapanCheckpointComponent } from './arcade-japan-checkpoint.component';
 import { ArcadeDeskComponent } from './arcade-desk.component';
 import {
   ArcadeQuestionSignComponent,
@@ -402,6 +404,8 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     ArcadeBridgeComponent,
     ArcadeCarryableComponent,
     ArcadeChoiceDoorComponent,
+    ArcadeCyberpunkCheckpointComponent,
+    ArcadeJapanCheckpointComponent,
     ArcadeDeskComponent,
     ArcadeQuestionSignComponent,
     IntegrityCaptureDirective,
@@ -437,7 +441,10 @@ export class ArcadeWalkwayComponent {
 
   private readonly scene = viewChild<ElementRef<HTMLElement>>('scene');
   private readonly dialogBox = viewChild<ElementRef<HTMLElement>>('dialogBox');
-  private readonly exitBox = viewChild<ElementRef<HTMLElement>>('exitBox');
+  // `read: ElementRef`: #exitBox sits on the arcadeDeliverySign component, whose instance has no nativeElement.
+  private readonly exitBox = viewChild<unknown, ElementRef<HTMLElement>>('exitBox', {
+    read: ElementRef,
+  });
   private readonly finishSign = viewChild<unknown, ElementRef<HTMLElement>>('finishSign', {
     read: ElementRef,
   });
@@ -528,11 +535,20 @@ export class ArcadeWalkwayComponent {
   });
 
   protected hasScenicCheckpoint(): boolean {
-    return ['DESERT', 'CEMETERY', 'ZOMBIE', 'SPACE', 'PIRATE_ISLAND'].includes(this.art().key);
+    return [
+      'DESERT',
+      'CEMETERY',
+      'ZOMBIE',
+      'SPACE',
+      'PIRATE_ISLAND',
+      'JAPAN',
+      'CYBERPUNK',
+    ].includes(this.art().key);
   }
 
   /** A scenic question with no door or ordering altar needs its own visible checkpoint. */
   protected needsDesertCheckpoint(index: number): boolean {
+    if (this.art().key === 'JAPAN' || this.art().key === 'CYBERPUNK') return true;
     return !(this.stations()[index]?.spots ?? []).some(
       spot => spot.kind === 'door' || (spot.kind === 'altar' && this.art().key !== 'PIRATE_ISLAND'),
     );
@@ -540,6 +556,9 @@ export class ArcadeWalkwayComponent {
 
   /** Place the visual checkpoint after the question's last existing object. */
   protected desertCheckpointX(index: number): number {
+    if (this.art().key === 'JAPAN') {
+      return this.npcX(index) + (this.layout().spotOffsets?.[index]?.at(-1) ?? 0);
+    }
     const spots = this.stations()[index]?.spots ?? [];
     const last = spots.length - 1;
     const clearance = last >= 0 ? spanOfSpot(spots[last]) / 2 + 0.8 : 1;
@@ -977,6 +996,21 @@ export class ArcadeWalkwayComponent {
       }
       return offsets;
     });
+    if (this.art().key === 'JAPAN') {
+      // The village artwork repeats every 353 × 180 scene pixels. Its building-free gap
+      // is centered at x=166; the 38cqh shrine fits between the pagoda and the house.
+      const height = this.viewportHeight();
+      const period = (height * 353) / 180;
+      const gapCenter = (height * 166) / 180;
+      let npc = START_X + this.spacing();
+      spotOffsets.forEach(offsets => {
+        const last = offsets.length - 1;
+        const minimum = npc + (offsets[last] ?? 0);
+        const cycle = Math.ceil((minimum - gapCenter) / period);
+        offsets[last] = gapCenter + cycle * period - npc;
+        npc += this.spacing() + offsets[last];
+      });
+    }
     return {
       slots: walkwaySlots(this.spacing(), this.spotGap(), spotCounts, spotOffsets),
       spotGap: this.spotGap(),
@@ -1364,8 +1398,11 @@ export class ArcadeWalkwayComponent {
   /** Background surfaces stay bounded while their artwork keeps its original world alignment. */
   readonly renderedLayers = computed(() =>
     this.art().layers.map(layer => {
-      const camera = Math.round(this.cameraX() * layer.depth);
-      const fullWidth = this.layerWidth(layer.depth);
+      const villageBuildings =
+        this.art().key === 'JAPAN' && /\/japan\/background\/layer-[56]\.png$/.test(layer.image);
+      const horizontalDepth = villageBuildings ? 1 : layer.depth;
+      const camera = Math.round(this.cameraX() * horizontalDepth);
+      const fullWidth = this.layerWidth(horizontalDepth);
       const window = layerRenderWindow(camera, this.viewportWidth(), fullWidth, REVIEW_LEFT_REACH);
       // CSS glides interpolate the camera between two positions. Keep the whole path covered
       // during review; changing the window's left edge must never animate its texture origin.
@@ -1760,7 +1797,9 @@ export class ArcadeWalkwayComponent {
     );
     if (
       this.hasScenicCheckpoint() &&
-      !(this.stations()[index]?.spots ?? []).some(spot => spot.kind === 'door')
+      (this.art().key === 'JAPAN' ||
+        this.art().key === 'CYBERPUNK' ||
+        !(this.stations()[index]?.spots ?? []).some(spot => spot.kind === 'door'))
     ) {
       keys.push(`${index}:checkpoint`);
     }
@@ -1793,7 +1832,7 @@ export class ArcadeWalkwayComponent {
       return next;
     });
     // The walking player opened a chest: its gold flies out now.
-    this.spillGold(index);
+    if (this.art().key !== 'JAPAN' && this.art().key !== 'CYBERPUNK') this.spillGold(index);
   }
 
   protected desertCheckpointAnswered(index: number): boolean {
@@ -3790,7 +3829,10 @@ export class ArcadeWalkwayComponent {
               }));
             }
           }
-          if (stopSpots[k] === -1 || spots[stopSpots[k]]?.kind === 'altar') {
+          if (
+            stopSpots[k] === -1 ||
+            (spots[stopSpots[k]]?.kind === 'altar' && this.art().key !== 'CYBERPUNK')
+          ) {
             this.setChestsUnopened(index, false);
             if (this.art().key === 'CEMETERY') this.spillGold(index);
           } else {
@@ -3834,7 +3876,10 @@ export class ArcadeWalkwayComponent {
     const crossed: number[] = [];
     spots.forEach((spot, k) => {
       if (
-        (spot.kind === 'door' && isChosen(spot, response)) ||
+        (spot.kind === 'door' &&
+          this.art().key !== 'JAPAN' &&
+          this.art().key !== 'CYBERPUNK' &&
+          isChosen(spot, response)) ||
         (spot.kind === 'plank' && placedPlank(response, spot.gap) === spot.option) ||
         (spot.kind === 'hole' && placedPlank(response, spot.gap) !== -1) ||
         (machineMechanic(spot) !== null && this.machineAnswered(spot, response))

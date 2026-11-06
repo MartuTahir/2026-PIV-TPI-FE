@@ -188,6 +188,10 @@
   image-rendering: pixelated;
 }
 
+.cyberpunk-platform .platform-top {
+  background-repeat: repeat-x;
+}
+
 .finale,
 .helm {
   position: absolute;
@@ -1336,4 +1340,22 @@
   background: url('/assets/theoretical-challenges/arcade/space/props/lunar-ground-pixel.png') left
     top / auto 20cqh repeat-x;
   image-rendering: pixelated;
+}
+
+.japan-checkpoint {
+  position: absolute;
+  width: 38cqh;
+  height: 38cqh;
+
+  /* The torii artwork has transparent padding below its stone feet. */
+  transform: translate(-50%, 1.2cqh);
+  pointer-events: none;
+}
+
+.cyberpunk-checkpoint {
+  position: absolute;
+  width: 32cqh;
+  height: 30cqh;
+  transform: translate(-50%, 1.8cqh);
+  pointer-events: none;
 }

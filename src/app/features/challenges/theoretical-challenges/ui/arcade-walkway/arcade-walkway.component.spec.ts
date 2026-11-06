@@ -194,6 +194,17 @@ describe('ArcadeWalkwayComponent', () => {
     expect(japan.terrain?.ladder).toContain('/japan/');
   });
 
+  it('uses the original cyberpunk ground texture on elevated platforms', () => {
+    const host = render('FREE', {}, 'CYBERPUNK');
+    const platform = host.querySelector<HTMLElement>('.platform.cyberpunk-platform');
+    expect(platform).not.toBeNull();
+    expect(platform?.style.backgroundImage).toContain('cyberpunk/props/ground-body.svg');
+    expect(platform?.style.backgroundImage).not.toContain('platform-left.png');
+    expect(platform?.querySelector<HTMLElement>('.platform-top')?.style.backgroundImage).toContain(
+      'cyberpunk/props/ground-surface.svg',
+    );
+  });
+
   it('jumps directly from a ladder to the selected HUD question without another automatic walk', () => {
     render('FREE', {}, 'PIRATE_ISLAND');
     walkway.measure(1000, 600);
@@ -2000,6 +2011,73 @@ describe('ArcadeWalkwayComponent', () => {
 
       expect(doors.length).toBe(1);
       expect(doors[0].style.backgroundImage).toContain('chest-closed.png');
+    });
+
+    it('places a Japan shrine after choice and ordering mechanics without a chest', () => {
+      for (const question of [multipleChoice, ordering]) {
+        const host = renderIn(question, 'JAPAN');
+        expect(host.querySelectorAll('.japan-checkpoint').length).toBe(1);
+        expect(host.querySelector('.japan-checkpoint .active')).toBeNull();
+        expect(host.querySelector('.choice-door')).toBeNull();
+        const geometry = walkway as unknown as { desertCheckpointX: (index: number) => number };
+        const last = walkway.stations()[0]!.spots.length - 1;
+        expect(geometry.desertCheckpointX(0)).toBeGreaterThan(walkway.spotX(0, last));
+      }
+    });
+
+    it('places a cyberpunk beacon after choice and ordering mechanics without a chest', () => {
+      for (const question of [multipleChoice, ordering]) {
+        const host = renderIn(question, 'CYBERPUNK');
+        expect(host.querySelectorAll('.cyberpunk-checkpoint').length).toBe(1);
+        expect(host.querySelector('.cyberpunk-checkpoint .active')).toBeNull();
+        expect(host.querySelector('.choice-door')).toBeNull();
+        const geometry = walkway as unknown as { desertCheckpointX: (index: number) => number };
+        const last = walkway.stations()[0]!.spots.length - 1;
+        expect(geometry.desertCheckpointX(0)).toBeGreaterThan(walkway.spotX(0, last));
+      }
+    });
+
+    it('keeps an answered cyberpunk beacon active and visits it after replay', () => {
+      const host = renderIn(multipleChoice, 'CYBERPUNK', { 2: { selectedIndex: 1 } });
+      expect(host.querySelector('.cyberpunk-checkpoint .active')).not.toBeNull();
+      const replay = walkway as unknown as {
+        desertCheckpointX: (index: number) => number;
+        answerStops: (index: number) => number[];
+      };
+      expect(replay.answerStops(0)).toContain(replay.desertCheckpointX(0));
+    });
+
+    for (const scene of ['JAPAN', 'CYBERPUNK'] as const) {
+      it(`walks directly to the ${scene} checkpoint without stopping at the hidden choice`, () => {
+        renderIn(multipleChoice, scene, { 2: { selectedIndex: 1 } });
+        const replay = walkway as unknown as {
+          desertCheckpointX: (index: number) => number;
+          answerStops: (index: number) => number[];
+        };
+        expect(replay.answerStops(0)).toEqual([replay.desertCheckpointX(0)]);
+      });
+    }
+
+    it('keeps a previously answered Japan shrine active and visits it after replay', () => {
+      const host = renderIn(multipleChoice, 'JAPAN', { 2: { selectedIndex: 1 } });
+      expect(host.querySelector('.japan-checkpoint .active')).not.toBeNull();
+      const replay = walkway as unknown as {
+        desertCheckpointX: (index: number) => number;
+        answerStops: (index: number) => number[];
+      };
+      expect(replay.answerStops(0)).toContain(replay.desertCheckpointX(0));
+    });
+
+    it('places Japan shrines in the gap between the buildings across viewport sizes', () => {
+      renderIn(multipleChoice, 'JAPAN');
+      const geometry = walkway as unknown as { desertCheckpointX: (index: number) => number };
+      for (const height of [240, 360, 640]) {
+        walkway.viewportHeight.set(height);
+        const x = geometry.desertCheckpointX(0);
+        expect(x % ((height * 353) / 180)).toBeCloseTo((height * 166) / 180);
+        const last = walkway.stations()[0]!.spots.length - 1;
+        expect(x).toBeGreaterThan(walkway.spotX(0, last));
+      }
     });
 
     it('shows the meadow flower bud before answering and the bloom after answering', () => {
