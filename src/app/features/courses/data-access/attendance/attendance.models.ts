@@ -186,6 +186,17 @@ export interface AttendanceClass {
   status: AttendanceClassStatus;
 }
 
+/** Paginated classes of a cohort. */
+export interface AttendanceClassPageResponse {
+  content: AttendanceClass[];
+  page: number;
+  size: number;
+  totalElements?: number;
+  totalPages?: number;
+  total_elements?: number;
+  total_pages?: number;
+}
+
 /** Body used to create a class. */
 export interface CreateAttendanceClassRequest {
   classDate?: string;

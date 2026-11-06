@@ -30,7 +30,7 @@ import { WorkspaceFileDto } from '../../data-access/practical-challenges.models'
         </button>
       }
       @for (file of files(); track file.path) {
-        <div class="open-file" [class.open-file--active]="file.path === selectedPath()">
+        <div class="open-file" [class.open-file-active]="file.path === selectedPath()">
           <button
             genericButton
             variant="quiet"
@@ -64,48 +64,7 @@ import { WorkspaceFileDto } from '../../data-access/practical-challenges.models'
       }
     </nav>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        min-width: 0;
-      }
-      .open-files {
-        display: flex;
-        min-height: 2.5rem;
-        overflow-x: auto;
-        padding-inline: 0.25rem;
-        border-bottom: 1px solid var(--tpi-border);
-      }
-      .open-file {
-        display: flex;
-        flex: none;
-        align-items: center;
-        gap: 0.125rem;
-        padding: 0.125rem 0.25rem;
-        border-right: 1px solid var(--tpi-border);
-        border-top: 2px solid transparent;
-      }
-      .open-file--active {
-        border-top-color: var(--tpi-warning);
-        background: var(--tpi-bg);
-      }
-      .open-file span {
-        max-width: 16rem;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      .modified {
-        color: var(--tpi-warning);
-      }
-      .explorer-toggle {
-        flex: none;
-        align-self: center;
-        margin-right: 0.25rem;
-      }
-    `,
-  ],
+  styleUrls: ['./authoring-open-files.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuthoringOpenFilesComponent {

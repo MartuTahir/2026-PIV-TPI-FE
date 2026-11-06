@@ -56,6 +56,27 @@ describe('CourseCreditHistoryComponent', () => {
     expect(late?.getAttribute('appearance')).toBe('soft');
     expect(late?.getAttribute('size')).toBe('sm');
   });
+  it('names the feature of each AI use and none for a top-up, which comes from no AI call', async () => {
+    await TestBed.configureTestingModule({
+      imports: [CourseCreditHistoryComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(CourseCreditHistoryComponent);
+    const [base] = (transformKeys(movements, snakeToCamel) as ProfessorCreditHistory).items;
+    fixture.componentRef.setInput('items', [
+      { ...base, id: 'use', kind: 'CONSUMPTION', domain: 'tutor' },
+      { ...base, id: 'unreported', kind: 'CONSUMPTION', domain: 'unattributed' },
+      { ...base, id: 'top-up', kind: 'TOP_UP', domain: null },
+    ]);
+    fixture.detectChanges();
+    const entries = [...(fixture.nativeElement as HTMLElement).querySelectorAll('article')].map(
+      entry => entry.textContent ?? '',
+    );
+    expect(entries[0]).toContain('Tutor');
+    expect(entries[1]).toContain('Sin funcionalidad informada');
+    expect(entries[2]).toContain('Recarga');
+    expect(entries[2]).not.toContain('Sin funcionalidad informada');
+  });
   it('allows continuing an empty page, emits the next action and hides retries for denied access', async () => {
     await TestBed.configureTestingModule({
       imports: [CourseCreditHistoryComponent],
