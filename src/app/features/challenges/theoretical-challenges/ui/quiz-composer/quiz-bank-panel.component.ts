@@ -24,6 +24,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { THEORY_HELP_TOPICS } from '../../help-topics';
 import { GradeScale } from '../../data-access/grade-scale';
 import { QuestionTypeIconComponent } from '../question-type-icon/question-type-icon.component';
 import { TheoryItemSummary } from '../../data-access/theory-bank.models';
@@ -63,12 +65,14 @@ const MAX_FIT_ROWS = 50;
     StatementTextPipe,
     TheoryQuestionViewComponent,
     TPipe,
+    HelpHintComponent,
   ],
   templateUrl: './quiz-bank-panel.component.html',
   styleUrl: './quiz-bank-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuizBankPanelComponent {
+  protected readonly helpTopics = THEORY_HELP_TOPICS;
   private readonly resultsRef = viewChild<ElementRef<HTMLElement>>('results');
   private lastFit = 0;
   private readonly destroyRef = inject(DestroyRef);
