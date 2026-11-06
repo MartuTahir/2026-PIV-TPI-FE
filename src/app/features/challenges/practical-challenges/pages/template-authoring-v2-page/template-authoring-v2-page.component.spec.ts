@@ -3279,6 +3279,28 @@ describe('TemplateAuthoringV2PageComponent', () => {
       }
     });
 
+    it('keeps polling a pending baseline when the template refs are missing', () => {
+      vi.useFakeTimers();
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        const next = givenChangingBaseline({ status: 'PENDING' });
+        api.templateResourceRefs.mockReturnValue([]);
+        api.refactoringBaseline.reload.mockImplementation(() => next({ status: 'PENDING' }));
+        renderRefactoring();
+
+        expect(previewButton()?.disabled).toBe(false);
+        vi.advanceTimersByTime(REFACTORING_BASELINE_POLL_MS);
+        fixture.detectChanges();
+        expect(api.refactoringBaseline.reload).toHaveBeenCalledTimes(1);
+        vi.advanceTimersByTime(REFACTORING_BASELINE_POLL_MS);
+        fixture.detectChanges();
+        expect(api.refactoringBaseline.reload).toHaveBeenCalledTimes(2);
+      } finally {
+        fixture.destroy();
+        vi.useRealTimers();
+      }
+    });
+
     it('reports any other baseline read failure in an error toast', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       api.refactoringBaseline.error = (): unknown => ({ status: 503 });
@@ -3340,6 +3362,26 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.refactoringBaselineStale()).toBe(true);
       expect(text('[data-testid="refactoring-run-status"]')).toBe(
         'Validación guardada: Desactualizada',
+      );
+      expect(previewButton()?.disabled).toBe(false);
+    });
+
+    it('marks a saved run as outdated when main matches but the tests commit does not', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      const next = givenChangingBaseline({ status: 'READY' });
+      renderRefactoring();
+
+      fixture.componentInstance.editContent('class Main { int changed; }');
+      saveWithPrompt();
+      next({
+        baselineId: 'run-2',
+        templateCommitSha: 'sha-1',
+        testsCommitSha: 'other-tests',
+        status: 'READY',
+      });
+
+      await vi.waitFor(() =>
+        expect(fixture.componentInstance.refactoringBaselineStale()).toBe(true),
       );
       expect(previewButton()?.disabled).toBe(false);
     });
