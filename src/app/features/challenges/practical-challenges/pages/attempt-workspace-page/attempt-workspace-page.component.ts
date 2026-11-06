@@ -62,6 +62,7 @@ import { DraftConflictPanelComponent } from '../../ui/draft-conflict-panel/draft
 import { EvaluationResultPanelComponent } from '../../ui/evaluation-result-panel/evaluation-result-panel.component';
 import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-space.component';
 import { AttemptTutorPanelComponent } from '../../ui/attempt-tutor-panel/attempt-tutor-panel.component';
+import { AttemptItemsComponent } from '../../../../accounting/pages/attempt-items/attempt-items.component';
 import { WorkspaceDiffViewerComponent } from '../../ui/workspace-diff-viewer/workspace-diff-viewer.component';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
@@ -108,6 +109,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 90;
     GenericDrawer,
     GenericPageLoading,
     AttemptContextPanelComponent,
+    AttemptItemsComponent,
     AttemptStatusBadgeComponent,
     AttemptTutorPanelComponent,
     DesktopOnlyNoticeComponent,
@@ -208,6 +210,13 @@ const RESULT_POLL_MAX_ATTEMPTS = 90;
                   [difficulty]="challengeData.difficulty"
                   [resources]="resourcePaths()"
                   [mandatoryCondition]="attemptData.mandatoryCondition ?? null"
+                />
+
+                <app-attempt-items
+                  [courseId]="challengeData.courseCohortId ?? null"
+                  [challengeId]="attemptData.practicalChallengeId"
+                  [attemptId]="attemptData.id"
+                  [settled]="evaluationState() === 'evaluated'"
                 />
 
                 @if (isSubmitted() && !evaluationError()) {
