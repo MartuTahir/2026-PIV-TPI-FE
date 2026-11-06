@@ -99,6 +99,7 @@ describe('SectionEditorDrawerComponent', () => {
   const roadmapStoreStub = {
     courseMap: signal(null),
     unitOfCourseSection: vi.fn().mockReturnValue(undefined),
+    sections: vi.fn().mockReturnValue([]),
     updateSection: vi.fn(),
   };
 
@@ -165,6 +166,32 @@ describe('SectionEditorDrawerComponent', () => {
     component.save();
 
     expect(calls).toEqual(['settings@1', 'section']);
+  });
+
+  it('puts the discard of the selection first (ghost) and the selection action after it', () => {
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue({
+      id: 'unit-1',
+      title: 'Unidad 1: Introducción',
+      biome: 'Forest',
+    });
+    fixture = TestBed.createComponent(SectionEditorDrawerComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('section', mockSection);
+    component.activeTab.set('rules');
+    component.selecting.set(true);
+    fixture.detectChanges();
+
+    const buttons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        '.rule-actions generic-button',
+      ),
+    );
+
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].textContent).toContain('Descartar la selección');
+    expect(buttons[0].getAttribute('variant')).toBe('ghost');
+    expect(buttons[1].textContent).toContain('Terminar selección');
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(undefined);
   });
 
   it('copies the presentation to every subsection with its own revision, one after another', () => {
