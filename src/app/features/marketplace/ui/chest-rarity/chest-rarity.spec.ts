@@ -1,5 +1,6 @@
 import {
   bestPrizeRarity,
+  chestRarityBadgeStyle,
   chestRarityClass,
   chestRarityLabelKey,
   chestRarityTone,
@@ -10,29 +11,29 @@ import {
 
 describe('chest-rarity helpers', () => {
   it('maps each rarity to the correct semantic UI kit tone', () => {
-    expect(chestRarityTone('COMMON')).toBe('neutral');
+    expect(chestRarityTone('COMMON')).toBe('primary');
     expect(chestRarityTone('RARE')).toBe('primary');
-    expect(chestRarityTone('EPIC')).toBe('secondary');
-    expect(chestRarityTone('LEGENDARY')).toBe('gold');
-    expect(chestRarityTone(null)).toBe('neutral');
-    expect(chestRarityTone(undefined)).toBe('neutral');
-    expect(chestRarityTone('UNKNOWN')).toBe('neutral');
+    expect(chestRarityTone('EPIC')).toBe('primary');
+    expect(chestRarityTone('LEGENDARY')).toBe('primary');
+    expect(chestRarityTone(null)).toBe('primary');
+    expect(chestRarityTone(undefined)).toBe('primary');
+    expect(chestRarityTone('UNKNOWN')).toBe('primary');
   });
 
   it('provides a complete mapping in CHEST_RARITY_TONES', () => {
     expect(CHEST_RARITY_TONES).toEqual({
-      COMMON: 'neutral',
+      COMMON: 'primary',
       RARE: 'primary',
-      EPIC: 'secondary',
-      LEGENDARY: 'gold',
+      EPIC: 'primary',
+      LEGENDARY: 'primary',
     });
   });
 
   it('maps each rarity to its expected css token', () => {
     expect(chestRarityToken('COMMON')).toBe('var(--text-muted)');
-    expect(chestRarityToken('RARE')).toBe('var(--accent-primary-fill)');
-    expect(chestRarityToken('EPIC')).toBe('var(--accent-secondary-fill)');
-    expect(chestRarityToken('LEGENDARY')).toBe('var(--accent-gold-fill)');
+    expect(chestRarityToken('RARE')).toBe('var(--category-1)');
+    expect(chestRarityToken('EPIC')).toBe('var(--category-5)');
+    expect(chestRarityToken('LEGENDARY')).toBe('var(--category-6)');
     expect(chestRarityToken(undefined)).toBe('var(--text-muted)');
     expect(chestRarityToken(null)).toBe('var(--text-muted)');
   });
@@ -40,9 +41,9 @@ describe('chest-rarity helpers', () => {
   it('provides a complete mapping in CHEST_RARITY_TOKENS', () => {
     expect(CHEST_RARITY_TOKENS).toEqual({
       COMMON: 'var(--text-muted)',
-      RARE: 'var(--accent-primary-fill)',
-      EPIC: 'var(--accent-secondary-fill)',
-      LEGENDARY: 'var(--accent-gold-fill)',
+      RARE: 'var(--category-1)',
+      EPIC: 'var(--category-5)',
+      LEGENDARY: 'var(--category-6)',
     });
   });
 
@@ -72,5 +73,13 @@ describe('chest-rarity helpers', () => {
     expect(bestPrizeRarity([{ rarity: 'RARE' }, { rarity: 'LEGENDARY' }, { rarity: 'EPIC' }])).toBe(
       'LEGENDARY',
     );
+  });
+
+  it('colours a rarity badge through the variables of the primary tone (#14228)', () => {
+    const style = chestRarityBadgeStyle('EPIC');
+
+    expect(Object.keys(style)).toEqual(['--badge-bg', '--badge-text', '--badge-border']);
+    expect(Object.values(style).every(value => value.includes('var(--category-5)'))).toBe(true);
+    expect(chestRarityBadgeStyle('UNKNOWN')['--badge-bg']).toContain('var(--text-muted)');
   });
 });

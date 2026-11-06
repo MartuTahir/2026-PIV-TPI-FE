@@ -105,7 +105,10 @@ describe('GoalStudentCardComponent', () => {
     expect(host().querySelector('app-countdown')).toBeNull();
     expect(host().querySelector('app-auction-time')?.textContent).toContain('Finalizada');
     expect(host().querySelector('.badges')?.textContent).toContain('Cumplida');
-    expect(host().querySelector('.footer .closes')?.textContent).toContain('Cerró el');
+    // It was funded before its date: it never "closed on" that day.
+    expect(host().querySelector('.footer .closes')?.textContent).toContain(
+      'Terminó antes del cierre',
+    );
   });
 
   it('is a row of the list in row layout, with the benefit and the mode under the title', () => {
@@ -142,5 +145,39 @@ describe('GoalStudentCardComponent', () => {
     });
     fixture.detectChanges();
     expect(host().querySelector('.mine')?.textContent).toContain('Tu aporte: 150 monedas');
+  });
+
+  describe('a goal that is not open (Task-11815)', () => {
+    /** The card reads its clock from `now`; `goal` closes 24 hours after `NOW`. */
+    function showClosed(patch: Partial<GoalSummary>, now = NOW): string {
+      fixture.componentRef.setInput('now', now);
+      show({ remainingSeconds: 0, ...patch });
+      return host().textContent ?? '';
+    }
+
+    it('shows the closing date once that date has passed', () => {
+      const text = showClosed({ status: 'FUNDED' }, NOW + 48 * HOUR);
+      expect(text).toContain('Cerró el');
+      expect(text).not.toContain('quedan');
+    });
+
+    it('does not invent a closing date for a cancelled goal whose date has not come', () => {
+      const text = showClosed({ status: 'CANCELLED' });
+      expect(text).toContain('Se canceló antes del cierre');
+      expect(text).not.toContain('Cerró el');
+    });
+
+    it('keeps a cancelled goal as cancelled once its scheduled date has passed', () => {
+      const text = showClosed({ status: 'CANCELLED' }, NOW + 48 * HOUR);
+      expect(text).toContain('Se canceló');
+      expect(text).not.toContain('Cerró el');
+      expect(text).not.toContain('antes del cierre');
+    });
+
+    it('does not invent a closing date for a funded goal that ended before its date', () => {
+      const text = showClosed({ status: 'FUNDED' });
+      expect(text).toContain('Terminó antes del cierre');
+      expect(text).not.toContain('Cerró el');
+    });
   });
 });

@@ -362,6 +362,8 @@ export class MarketDashboardPageComponent {
   }
 
   private readonly featuredOffer = computed<MarketFeaturedItem | null>(() => {
+    // An errored resource throws when read: the card teases instead, like the other three.
+    if (this.storefront.error()) return null;
     const offer = this.storefront.value()?.content?.[0];
     if (!offer) return null;
     const icon = itemIconOf(offer.itemType, offer, offer.configuration);

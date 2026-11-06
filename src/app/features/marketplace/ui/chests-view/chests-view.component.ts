@@ -29,7 +29,12 @@ import { chestIconOf } from '../../data-access/chest-icon';
 import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
 import { ChestCardComponent } from '../chest-card/chest-card.component';
 import { ChestPrizeCardComponent } from '../chest-prize-card/chest-prize-card.component';
-import { bestPrizeRarity, chestRarityClass, chestRarityTone } from '../chest-rarity/chest-rarity';
+import {
+  bestPrizeRarity,
+  chestRarityBadgeStyle,
+  chestRarityClass,
+  chestRarityTone,
+} from '../chest-rarity/chest-rarity';
 import { ChestRouletteComponent, ChestSpinRound } from '../chest-roulette/chest-roulette.component';
 
 /** Prizes listed per page next to the roulette, so the panel never needs the page to scroll. */
@@ -69,7 +74,13 @@ export const CHESTS_VIEW_PRIZES_PER_PAGE = 6;
 
         <div class="open-layout">
           <div class="open-panel">
-            <generic-badge class="open-rarity" size="md" appearance="soft" [tone]="bestTone()">
+            <generic-badge
+              class="open-rarity"
+              size="md"
+              appearance="soft"
+              [tone]="bestTone()"
+              [style]="bestBadgeStyle()"
+            >
               {{ 'marketplace.chests.rarity.' + bestRarity() | t }}
             </generic-badge>
 
@@ -299,6 +310,7 @@ export class ChestsViewComponent {
 
   protected readonly bestRarity = computed(() => bestPrizeRarity(this.selected()?.prizes));
   protected readonly bestTone = computed(() => chestRarityTone(this.bestRarity()));
+  protected readonly bestBadgeStyle = computed(() => chestRarityBadgeStyle(this.bestRarity()));
   protected readonly bestRarityClass = computed(() => chestRarityClass(this.bestRarity()));
   protected readonly chestIcon = computed(() => chestIconOf(this.selected()));
 

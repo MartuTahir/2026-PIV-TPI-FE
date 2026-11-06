@@ -251,8 +251,8 @@ const STAGE_LEGEND = ['green', 'yellow', 'red', 'bordo', 'closed'] as const;
                 } @empty {
                   <generic-empty-state
                     class="empty"
-                    [title]="'marketplace.studentAuctions.noResults' | t"
-                    [description]="'marketplace.studentAuctions.noResultsHint' | t"
+                    [title]="emptyState().title | t"
+                    [description]="emptyState().description | t"
                   />
                 }
               </div>
@@ -270,8 +270,8 @@ const STAGE_LEGEND = ['green', 'yellow', 'red', 'bordo', 'closed'] as const;
                 } @empty {
                   <generic-empty-state
                     class="empty"
-                    [title]="'marketplace.studentAuctions.noResults' | t"
-                    [description]="'marketplace.studentAuctions.noResultsHint' | t"
+                    [title]="emptyState().title | t"
+                    [description]="emptyState().description | t"
                   />
                 }
               </div>
@@ -435,6 +435,19 @@ export class CourseAuctionsStudentPageComponent {
     const start = this.currentPage() * this.pageSize;
     return this.shown().slice(start, start + this.pageSize);
   });
+
+  /** Empty copy: the course has no auctions at all, or the filters hide the ones it has. */
+  protected readonly emptyState = computed(() =>
+    this.auctions().length === 0
+      ? {
+          title: 'marketplace.studentAuctions.emptyTitle',
+          description: 'marketplace.studentAuctions.emptyHint',
+        }
+      : {
+          title: 'marketplace.studentAuctions.noResults',
+          description: 'marketplace.studentAuctions.noResultsHint',
+        },
+  );
 
   protected readonly scopeOptions = computed((): GenericRadioOption[] => {
     this.i18n.lang();

@@ -49,3 +49,24 @@
 .confirm {
   margin-top: 1.5rem;
 }
+
+.count {
+  align-self: flex-end;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.count.full {
+  color: var(--tpi-danger, currentColor);
+  font-weight: 600;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

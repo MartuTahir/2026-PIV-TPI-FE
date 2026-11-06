@@ -1,4 +1,3 @@
-import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -74,8 +73,9 @@ import {
 import { OrderStatusComponent } from '../../ui/order-status/order-status.component';
 import { PurchaseIntentRegistry } from '../../data-access/purchase-intent';
 import { OrdersService } from '../../data-access/orders.service';
+import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import { toOrderStatusEvent } from '../../data-access/student-orders.models';
-import { ShopOffer, toShopOffer } from '../../ui/catalog-offer/shop-offer-view';
+import { toShopOffer } from '../../ui/catalog-offer/shop-offer-view';
 import { ShopCardComponent } from '../../ui/shop-card/shop-card.component';
 import { ShopOfferCardComponent } from '../../ui/shop-offer-card/shop-offer-card.component';
 import { CourseEnrollmentNoticeComponent } from '../../ui/course-enrollment-notice';
@@ -125,46 +125,79 @@ const NO_PAGE_SIZE_CHOICES: number[] = [];
  */
 export const PURCHASE_SUCCESS_AUTO_CLOSE_MS = 3000;
 
+/** Pixels in a rem when the root font size cannot be read. */
+const DEFAULT_ROOT_FONT_SIZE = 16;
 /**
- * Smallest height of an offer card. Compact cards keep the name to one line and the effect to two,
- * so every card has the same, short height.
+ * Height of an offer card, in rem (14rem), that the showcase counts on to decide how many rows fit
+ * its area (`showcaseLayout`). Compact cards clamp the name and the effect at two lines each, so
+ * cards of a row share a short height.
  */
-const CARD_MIN_HEIGHT = 224;
+const CARD_MIN_HEIGHT_REM = 14;
+/**
+ * The same height in px, set as `--row-height` on the offers grid. Today the showcase and store
+ * rules override that grid's `grid-template-rows`, so the variable has no effect on the layout.
+ */
+const CARD_MIN_HEIGHT = CARD_MIN_HEIGHT_REM * DEFAULT_ROOT_FONT_SIZE;
 /** Cards page of the full store on a fixed screen; the stylesheet drops columns when they get too narrow. */
 const STORE_CARDS_LAYOUT = { cols: 5, rows: 2 };
 /** List page of the full store on a fixed screen. */
 const STORE_LIST_LAYOUT = { cols: 1, rows: 5 };
 // Compact list rows keep one-line identity and grouped states above the pager.
 const ROW_MIN_HEIGHT = 94;
-const GAP = 12;
+/** Space between showcase cards, in rem (0.75rem). */
+const GAP_REM = 0.75;
 /** Layout of the showcase before its area is measured, and on phones. */
 const FIRST_PAGE_LAYOUT = { cols: 3, rows: PAGE_SIZE / 3 };
 /**
- * Width a showcase card needs at full size for a grouped seven-digit price ("2.000.000") beside
- * its buy button: 348px measured, plus a little room. On a 1920px screen each card is 362px wide,
- * so there three columns fit.
+ * Narrowest showcase card, in rem: above the 15rem under which a compact card drops its chip and
+ * name under the icon (market-item-card.component.css), so the showcase always keeps them beside
+ * it. Columns follow the width only (base 3); the footer of a card under 20rem stacks its price
+ * over the buy button, which is why the rows are measured with the real card height. Every
+ * measure is in rem, like the stylesheet's, so a larger root font fits fewer cards.
  */
-const SHOWCASE_CARD_WIDTH = 352;
+const SHOWCASE_CARD_WIDTH_REM = 16;
+/** Card width under which the compact footer stacks, and the card grows taller (20rem). */
+const STACKED_CARD_WIDTH_REM = 20;
+/**
+ * Height a stacked card is given when deciding the rows (17rem), the row the showcase grants a card
+ * (see `.is-showcase .offers`). A fuller card (a long name, a two-line effect, notes and the expiry)
+ * can need a little more; its row then grows to fit it, so nothing is cut.
+ */
+const STACKED_CARD_MIN_HEIGHT_REM = 17;
 
 /**
- * Showcase on a fixed screen: as many offers as fit its measured area at full size (at least one
- * row, at most 3 x 2), so the text never shrinks. The offers that do not fit are left out: the
- * Tienda tab lists them all.
+ * Showcase: as many offers as fit its measured area at full size (at least one
+ * row, at most 3 x 2), so the text never shrinks. Rows stay 1 or 2 by height, never forced.
+ * The offers that do not fit are left out: the Tienda tab lists them all. The area is measured in
+ * px and compared in rem, with `rem` the px of the root font size.
  */
-function showcaseLayout(width: number, height: number): { cols: number; rows: number } {
-  const fit = (size: number, min: number): number => Math.floor((size + GAP) / (min + GAP));
+function showcaseLayout(
+  width: number,
+  height: number,
+  rem: number,
+): { cols: number; rows: number } {
+  const widthRem = width / rem;
+  const heightRem = height / rem;
+  const fit = (size: number, min: number): number => Math.floor((size + GAP_REM) / (min + GAP_REM));
+  const cols = Math.min(
+    FIRST_PAGE_LAYOUT.cols,
+    Math.max(1, fit(widthRem, SHOWCASE_CARD_WIDTH_REM)),
+  );
+  const cardWidth = (widthRem - GAP_REM * (cols - 1)) / cols;
+  const cardHeight =
+    cardWidth < STACKED_CARD_WIDTH_REM ? STACKED_CARD_MIN_HEIGHT_REM : CARD_MIN_HEIGHT_REM;
   return {
-    cols: Math.min(FIRST_PAGE_LAYOUT.cols, Math.max(1, fit(width, SHOWCASE_CARD_WIDTH))),
-    rows: Math.min(FIRST_PAGE_LAYOUT.rows, Math.max(1, fit(height, CARD_MIN_HEIGHT))),
+    cols,
+    rows: Math.min(FIRST_PAGE_LAYOUT.rows, Math.max(1, fit(heightRem, cardHeight))),
   };
 }
 
 /** Type filter of the shop; the values are the item types, `ALL` shows everything. */
 const TYPE_VALUES = [ALL_TYPES, 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE'] as const;
 
-/** The order the server applies for each sort of the menu; `featured` is its own order. */
+/** The order the server applies for each sort of the menu; `featured` is most purchased first. */
 const SORT_PARAM: Record<string, StorefrontSort | undefined> = {
-  featured: undefined,
+  featured: 'featured',
   priceAsc: 'price_asc',
   priceDesc: 'price_desc',
   name: 'name',
@@ -201,21 +234,12 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
 }
 
 /**
- * An offer of the shop for its card: the card says nothing about unlimited stock, so that text
- * goes empty and the card leaves the line out.
- */
-function forShopCard(shop: ShopOffer): ShopOffer {
-  return shop.offer.limitedStock
-    ? shop
-    : { ...shop, view: { ...shop.view, stock: { text: '', urgent: false } } };
-}
-
-/**
  * Student storefront of one course: the head with the wallet, a toolbar with
  * search, sidebar filters and the view toggle, and the offers as compact cards or rows,
  * as many per page as the viewport fits. The server filters, orders and pages (type, search,
  * "Me alcanza" as a price ceiling, sort, page); the result count and the pager read its totals,
- * and each type count is a page-of-one request. Each offer's name leads to its detail page. Buying opens the
+ * and each type count is a page-of-one request. A buyable card opens the purchase
+ * confirmation from its whole surface; a blocked one has no action. Buying opens the
  * purchase confirmation, which closes once the order is accepted: the tracking bar follows the
  * order and keeps any ending other than a success. A success reopens the confirmation on its
  * success step, which closes by itself when its check animation ends (with
@@ -474,16 +498,12 @@ function forShopCard(shop: ShopOffer): ShopOffer {
                         role="listitem"
                         [offer]="shopOffer.view"
                         [view]="showcase() ? 'cards' : view()"
-                        [compact]="true"
                         [soldOut]="shopOffer.soldOut"
                         [unavailable]="shopOffer.unavailable"
                         [lack]="shopOffer.lack"
                         [courseClosed]="courseClosed()"
                         [maxLivesReached]="isMaxLivesOffer(shopOffer.offer)"
                         [livesRoom]="livesRoomOf(shopOffer.offer)"
-                        [detailLink]="
-                          marketLink(shopOffer.offer.courseId, 'offers', '' + shopOffer.offer.id)
-                        "
                         (buy)="openPurchaseDialog(shopOffer.offer)"
                       />
                     }
@@ -550,7 +570,6 @@ function forShopCard(shop: ShopOffer): ShopOffer {
 export class CatalogPageComponent {
   /** The owning page can place purchase feedback beside its market tabs. */
   readonly purchaseTracking = viewChild<TemplateRef<unknown>>('purchaseTracking');
-  readonly marketLink = injectStudentMarketLink();
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
   private readonly marketplace = inject(MarketplaceService);
@@ -569,6 +588,7 @@ export class CatalogPageComponent {
   private activeRequest: symbol | null = null;
 
   readonly courseId = input<string>();
+  readonly marketLink = injectStudentMarketLink();
 
   /** Compact storefront widget; shares the complete purchase flow with the catalog. */
   readonly showcase = input(false);
@@ -630,8 +650,8 @@ export class CatalogPageComponent {
     });
   });
   private readonly offersArea = viewChild<ElementRef<HTMLElement>>('offersArea');
-  /** Size of the offers area, measured; it decides how many offers the showcase fits. */
-  private readonly area = signal({ width: 0, height: 0 });
+  /** Size of the offers area in px, measured with the root font size; it decides how many offers the showcase fits. */
+  private readonly area = signal({ width: 0, height: 0, rem: DEFAULT_ROOT_FONT_SIZE });
   /** Phones and short windows stack everything and scroll, so the page size stops following the height. */
   private readonly narrow = signal(false);
   protected readonly cardHeight = CARD_MIN_HEIGHT;
@@ -642,12 +662,12 @@ export class CatalogPageComponent {
       if (this.narrow()) return { cols: 1, rows: 8 };
       return this.view() === 'list' ? STORE_LIST_LAYOUT : STORE_CARDS_LAYOUT;
     }
-    const { width, height } = this.area();
+    const { width, height, rem } = this.area();
     // Phones scroll, so the showcase keeps its six offers there.
     const fit =
       width <= 0 || height <= 0 || this.narrow()
         ? FIRST_PAGE_LAYOUT
-        : showcaseLayout(width, height);
+        : showcaseLayout(width, height, rem);
     // A capped showcase reserves only the rows its offers fill, not an empty one below them.
     const limit = this.showcaseLimit();
     return limit === null
@@ -746,9 +766,7 @@ export class CatalogPageComponent {
   readonly pageOffers = computed(() => {
     const balance = this.balance();
     this.i18n.lang();
-    return this.offers().map(offer =>
-      forShopCard(toShopOffer(this.i18n, offer, balance, this.format)),
-    );
+    return this.offers().map(offer => toShopOffer(this.i18n, offer, balance, this.format));
   });
 
   readonly errorMessage = computed(() => {
@@ -843,7 +861,13 @@ export class CatalogPageComponent {
       const element = this.offersArea()?.nativeElement;
       if (!element || !canMeasure()) return;
       const observer = new ResizeObserver(([entry]) =>
-        this.area.set({ width: entry.contentRect.width, height: entry.contentRect.height }),
+        this.area.set({
+          width: entry.contentRect.width,
+          height: entry.contentRect.height,
+          rem:
+            Number.parseFloat(getComputedStyle(document.documentElement).fontSize) ||
+            DEFAULT_ROOT_FONT_SIZE,
+        }),
       );
       observer.observe(element);
       onCleanup(() => observer.disconnect());

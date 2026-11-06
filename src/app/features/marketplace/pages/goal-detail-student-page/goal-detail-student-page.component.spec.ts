@@ -630,10 +630,18 @@ describe('GoalDetailStudentPageComponent', () => {
       },
     );
 
-    it('says the goal closed on its date once that date has passed', () => {
+    it('says a funded goal closed on its date once that date has passed', () => {
+      vi.setSystemTime(new Date(Date.UTC(2026, 10, 25, 12, 0, 0)));
+      show({ status: 'FUNDED', remainingSeconds: 0 });
+      expect(text()).toContain('Cerró el');
+      expect(text()).not.toContain('antes del cierre');
+    });
+
+    it('keeps a cancelled goal as cancelled once its scheduled date has passed', () => {
       vi.setSystemTime(new Date(Date.UTC(2026, 10, 25, 12, 0, 0)));
       show({ status: 'CANCELLED', remainingSeconds: 0 });
-      expect(text()).toContain('Cerró el');
+      expect(text()).toContain('Se canceló');
+      expect(text()).not.toContain('Cerró el');
       expect(text()).not.toContain('antes del cierre');
     });
   });

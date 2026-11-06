@@ -15,6 +15,7 @@ import { auctionStage } from '../../data-access/auction-stage';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalMyContribution, GoalSummary } from '../../data-access/course-goals-student.models';
 import { goalClock } from '../../data-access/goal-clock';
+import { goalRemainingMs } from '../../data-access/goal-deadline';
 import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
 import { formatGoalDate } from '../../data-access/goal-student-display';
 import { injectStudentMarketLink } from '../../data-access/student-market-link';
@@ -222,9 +223,19 @@ export class GoalStudentCardComponent {
   protected readonly closesText = computed(() => {
     this.i18n.lang();
     const g = this.goal();
-    return this.i18n.t(`${STUDENT}.${g.status === 'OPEN' ? 'closesAt' : 'closedAt'}`, {
-      date: formatGoalDate(g.closesAt, this.format),
-    });
+    const date = formatGoalDate(g.closesAt, this.format);
+    if (g.status === 'OPEN') return this.i18n.t(`${STUDENT}.closesAt`, { date });
+    // A goal cancelled or funded before its date never closed on that day. A cancelled goal
+    // never says "closed on": the API sends no cancellation date, and a settling goal can be
+    // cancelled after its scheduled date.
+    const left = goalRemainingMs(g, new Date(this.now()));
+    const early = left !== undefined && left > 0;
+    if (g.status === 'CANCELLED') {
+      return this.i18n.t(early ? `${STUDENT}.cancelledEarly` : `${STUDENT}.cancelled`);
+    }
+    return early
+      ? this.i18n.t(`${STUDENT}.endedEarly`)
+      : this.i18n.t(`${STUDENT}.closedAt`, { date });
   });
 
   protected readonly contributionLabel = computed(() => {

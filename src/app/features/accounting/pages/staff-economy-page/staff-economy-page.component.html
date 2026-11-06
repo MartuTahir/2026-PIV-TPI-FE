@@ -148,6 +148,7 @@
               [movements]="rows()"
               [challengeTitles]="challengeTitles()"
               (opened)="onOpened($event)"
+              (studentPicked)="openHistory($event)"
             />
             @if (total() > pageSize) {
               <generic-pagination
@@ -183,4 +184,97 @@
       />
     </div>
   </section>
+
+  <!-- Every movement of one student in the course, over the list: the period and the filters of
+       the page are left as they were, and closing it goes back to the row that opened it. -->
+  <generic-drawer
+    side="right"
+    size="xl"
+    [open]="!!historyStudent()"
+    [title]="historyStudent()?.name ?? ''"
+    [subtitle]="historySubtitle()"
+    [closeLabel]="'common.actions.close' | t"
+    (closed)="closeHistory()"
+  >
+    @if (historyStudent()) {
+      <div class="history" [attr.aria-busy]="history.isLoading()">
+        <p class="tpi-sr-only" role="status">
+          @if (history.isLoading()) {
+            {{ 'accounting.movements.loading' | t }}
+          } @else if (history.hasValue()) {
+            {{ 'accounting.staffEconomy.history.count' | t: { count: historyTotal() } }}
+          }
+        </p>
+
+        @if (historyTruncatedAt(); as count) {
+          <generic-callout
+            tone="warning"
+            density="compact"
+            [title]="'accounting.staffEconomy.history.truncated' | t: { count }"
+          />
+        }
+
+        @if (historySalesFailed()) {
+          <generic-callout
+            tone="warning"
+            density="compact"
+            [title]="'accounting.staffEconomy.salesFailed' | t"
+          >
+            <generic-button action variant="ghost" size="sm" (click)="reloadHistory()">
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
+
+        @if (history.error()) {
+          <!-- ui-review: `title` here is the input of app-error-state, not the native attribute. -->
+          <app-error-state
+            [title]="'accounting.staffEconomy.loadErrorTitle' | t"
+            [description]="historyErrorDescription()"
+            [retryLabel]="'common.actions.retry' | t"
+            (retry)="reloadHistory()"
+          />
+        } @else if (historyFirstLoad()) {
+          <div aria-hidden="true">
+            <generic-skeleton variant="text" [lines]="pageSize" />
+          </div>
+        } @else if (!historyRows().length) {
+          <generic-empty-state
+            [title]="'accounting.staffEconomy.history.emptyTitle' | t"
+            [description]="'accounting.staffEconomy.history.emptyDescription' | t"
+          />
+        } @else {
+          <p class="history-count" aria-hidden="true">
+            {{ 'accounting.staffEconomy.history.count' | t: { count: historyTotal() } }}
+          </p>
+          <app-staff-movements-table
+            idPrefix="history-"
+            [showStudent]="false"
+            [movements]="historyRows()"
+            [challengeTitles]="challengeTitles()"
+            (opened)="onOpened($event)"
+          />
+          @if (historyTotal() > pageSize) {
+            <generic-pagination
+              appAnnouncePagination
+              class="pager"
+              [noun]="'accounting.movements.pagination.noun' | t"
+              [showingLabel]="'accounting.movements.pagination.showing' | t"
+              [ofLabel]="'accounting.movements.pagination.of' | t"
+              [pageSizeLabel]="'accounting.movements.pagination.pageSize' | t"
+              [navLabel]="'accounting.movements.pagination.nav' | t"
+              [previousLabel]="'accounting.movements.pagination.previous' | t"
+              [nextLabel]="'accounting.movements.pagination.next' | t"
+              [pageLabel]="'accounting.movements.pagination.page' | t"
+              [page]="historyShownPage()"
+              [pageSize]="pageSize"
+              [pageSizeOptions]="[]"
+              [total]="historyTotal()"
+              (pageChange)="historyPage.set($event)"
+            />
+          }
+        }
+      </div>
+    }
+  </generic-drawer>
 }

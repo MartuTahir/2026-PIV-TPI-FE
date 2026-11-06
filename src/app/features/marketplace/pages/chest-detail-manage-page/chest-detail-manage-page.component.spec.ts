@@ -277,11 +277,51 @@ describe('ChestDetailManagePageComponent', () => {
     expect(toast.show).toHaveBeenCalledWith('success', expect.any(String));
   });
 
-  it('calls delete when confirmed', () => {
+  it('renders the discard button with "Descartar borrador" for draft chests', () => {
+    const discardBtn = host().querySelector('generic-button[destructive][variant="ghost"]');
+    expect(discardBtn).not.toBeNull();
+    expect(discardBtn?.textContent).toContain('Descartar borrador');
+  });
+
+  it('opens discard confirmation modal with aligned texts', () => {
+    expect(component.deleteModalOpen()).toBe(false);
+
+    const discardBtn = host().querySelector<HTMLElement>(
+      'generic-button[destructive][variant="ghost"]',
+    )!;
+    discardBtn.click();
+    fixture.detectChanges();
+
+    expect(component.deleteModalOpen()).toBe(true);
+    const modal = host().querySelector('generic-confirm-modal');
+    expect(modal).not.toBeNull();
+  });
+
+  it('shows "Descartando…" while discard is in flight', () => {
+    component.actionInFlight.set(true);
+    component.actionKind.set('discard');
+    fixture.detectChanges();
+
+    const hostEl = host().querySelector('generic-button[destructive][variant="ghost"]');
+    expect(hostEl?.textContent).toContain('Descartando…');
+    const nativeBtn = hostEl?.querySelector('button');
+    expect(nativeBtn?.disabled).toBe(true);
+  });
+
+  it('calls delete when confirmed, shows success toast and navigates', () => {
     component.onDelete();
 
     expect(chestService.delete).toHaveBeenCalledWith('C1', '55');
-    expect(toast.show).toHaveBeenCalledWith('success', expect.any(String));
+    expect(toast.show).toHaveBeenCalledWith('success', 'Borrador descartado.');
+    expect(router.navigate).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'chests']);
+  });
+
+  it('does not render discard button for non-draft chests', () => {
+    chestSignal.set({ ...MOCK_CHEST_DRAFT, status: 'PUBLISHED' });
+    fixture.detectChanges();
+
+    const discardBtn = host().querySelector('generic-button[destructive][variant="ghost"]');
+    expect(discardBtn).toBeNull();
   });
 
   it('calls deactivate when confirmed for a published chest', () => {
