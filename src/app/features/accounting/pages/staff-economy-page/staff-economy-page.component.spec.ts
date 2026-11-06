@@ -305,6 +305,12 @@ describe('StaffEconomyPageComponent', () => {
     const list = drawer?.querySelector('app-staff-movements-table');
     expect(list?.textContent).toContain('151');
     expect(list?.querySelector('[id="history-more-coins-c1"]')).not.toBeNull();
+
+    // The close button of the panel takes it away, and the table behind it stays.
+    drawer?.querySelector<HTMLButtonElement>('button[aria-label="common.actions.close"]')?.click();
+    await settle();
+    expect(drawer?.querySelector('app-staff-movements-table')).toBeNull();
+    expect(host().querySelector('app-staff-movements-table')).not.toBeNull();
   });
 
   it('cuts pages of ten transactions, whatever ledgers each one wrote', async () => {

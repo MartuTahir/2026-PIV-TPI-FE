@@ -573,8 +573,10 @@ export class StaffEconomyPageComponent {
   }
 
   protected onOpened(movement: StaffMovementRow | null): void {
-    const needed = movement?.attemptId && !this.readStudents.has(movement.studentId);
-    this.breakdownStudent.set(needed ? movement.studentId : null);
+    // A row without a challenge leaves the read in flight alone: it may be the one the panel asked.
+    if (movement?.attemptId && !this.readStudents.has(movement.studentId)) {
+      this.breakdownStudent.set(movement.studentId);
+    }
   }
 
   /** Opens the side panel with every movement of the student of a row. */
