@@ -572,6 +572,20 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
             injector: this.injector,
           });
         });
+      } else if (
+        !this.initialRequestedNodeOpened &&
+        requested &&
+        this.store.sectionById(requested)
+      ) {
+        this.initialRequestedNodeOpened = true;
+        untracked(() => {
+          this.onSelectUnit(requested);
+          this.announce('graphEditor.save.saved');
+          afterNextRender(
+            () => this.graphCanvas()?.focusElement({ id: requested, kind: 'section' }),
+            { injector: this.injector },
+          );
+        });
       }
     });
     // After each render where something above the workspace may have changed its height.

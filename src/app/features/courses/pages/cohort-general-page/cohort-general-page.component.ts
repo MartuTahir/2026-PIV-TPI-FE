@@ -1754,7 +1754,9 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
         '/courses',
         cohortId,
         'general',
-        ...(unit.courseSectionId ? ['sections', unit.courseSectionId] : []),
+        ...(unit.courseSectionId && !(choice.kind === 'subsection' && this.isNonPrimaryRoadmap())
+          ? ['sections', unit.courseSectionId]
+          : []),
         kind,
         'new',
       ],

@@ -274,7 +274,7 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
         created => {
           this.creating.set(false);
           this.savePrerequisites(created.id, value.prerequisiteIds, () =>
-            this.leaveTo(this.exitUrl()),
+            this.leaveAfterCreate(created.id),
           );
         },
         () => this.creating.set(false),
@@ -286,7 +286,7 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
       title: value.title,
       description: value.description,
       isVisible: value.isVisible,
-      parentSectionId: this.parentId(),
+      parentSectionId: this.sectionId()!,
     };
     this.sectionsService
       .createSection(cohortId, payload)
@@ -297,7 +297,7 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
             this.i18n.t('courses.general.created', { entity, title: section.title }),
           );
           const ids = value.prerequisiteIds;
-          if (!ids?.length) {
+          if (!ids?.length && !this.isMapReturn()) {
             this.leaveTo(this.exitUrl());
             return;
           }
@@ -312,7 +312,7 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
                 this.prerequisitesNotSaved();
                 return;
               }
-              this.savePrerequisites(unit.id, ids, () => this.leaveTo(this.exitUrl()));
+              this.savePrerequisites(unit.id, ids, () => this.leaveAfterCreate(unit.id));
             },
             onError: () => this.prerequisitesNotSaved(),
           });
@@ -322,6 +322,20 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
             requestErrorMessage(error, 'courses.general.createError', this.i18n),
           ),
       });
+  }
+
+  private isMapReturn(): boolean {
+    return (
+      this.router
+        .parseUrl(this.exitUrl())
+        .root.children['primary']?.segments.some(segment => segment.path === 'map') ?? false
+    );
+  }
+
+  private leaveAfterCreate(unitId: string): void {
+    const tree = this.router.parseUrl(this.exitUrl());
+    if (this.isMapReturn()) tree.queryParams = { ...tree.queryParams, select: unitId };
+    this.leaveTo(this.router.serializeUrl(tree));
   }
 
   /** The subsection exists but its rule could not be attached: say so and go back. */
