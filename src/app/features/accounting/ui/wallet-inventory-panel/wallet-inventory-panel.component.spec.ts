@@ -99,6 +99,26 @@ describe('WalletInventoryPanelComponent', () => {
     expect(free.some(slot => slot.classList.contains('glow'))).toBe(false);
   });
 
+  it('keeps the slot of a unit in use in a challenge', () => {
+    showCourse({
+      ...first,
+      equippedItems: [],
+      reservedItems: [
+        {
+          id: 'shields',
+          name: 'Escudo',
+          art: { kind: 'shield', tier: 1 },
+          scope: 'PRACTICAL_ONLY',
+          quantity: 1,
+          instanceIds: ['in-use'],
+          instanceRows: { 'in-use': 'PRACTICAL' },
+        },
+      ],
+    });
+
+    expect(host.querySelectorAll('.compartment .tpi-slot.tpi-filled').length).toBe(1);
+  });
+
   it('marks no unit as a spare, even with two of the same effect', () => {
     showCourse({
       ...first,

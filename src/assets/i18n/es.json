@@ -16311,6 +16311,8 @@
       "search": "Buscá un ítem",
       "noAvailable": "No tenés ítems disponibles en este curso.",
       "emptySlot": "Sin ítems equipados en {{ scope }}",
+      "slotInUse": "{{ item }} en {{ scope }}, en uso en un desafío",
+      "overflow": "Tenés más ítems equipados de los que entran: sacá alguno.",
       "slotsUsed": "{{ count }} ranuras ocupadas",
       "slotsUsedOne": "1 ranura ocupada",
       "scopeHints": {
@@ -16334,7 +16336,8 @@
         "ACCOUNTING_ITEM_NOT_AVAILABLE": "Algunos ítems no se pudieron equipar porque están reservados para un desafío o ya se usaron.",
         "ACCOUNTING_ITEM_NOT_OWNED": "Algunos ítems no son de tu cuenta y no se equiparon.",
         "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Algunos ítems todavía no se pueden equipar porque su compra no terminó de confirmarse.",
-        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Algunos ítems no se equiparon porque esa fila no los acepta. Probá ponerlos en otra fila."
+        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Algunos ítems no se equiparon porque esa fila no los acepta. Probá ponerlos en otra fila.",
+        "ACCOUNTING_ITEM_DUPLICATE_EFFECT_IN_ROW": "Esa fila ya tiene un ítem de ese efecto. Usá otra fila."
       },
       "filters": {
         "title": "Ítems disponibles",
@@ -16552,7 +16555,7 @@
       },
       "itemUse": {
         "title": "¿Qué ítems se usan en un desafío?",
-        "step1": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso.",
+        "step1": "Solo los equipados entran a tus desafíos. Los que no se gastan siguen equipados en su fila.",
         "step2": "La fila donde equipás un ítem decide en qué desafíos se usa: uno general en Prácticos solo entra en prácticos.",
         "step3": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo, hasta el máximo que fije el profesor para el desafío."
       }

@@ -138,6 +138,14 @@
   opacity: 0.9;
 }
 
+.locked {
+  opacity: 0.6;
+}
+
+.locked .drag {
+  cursor: not-allowed;
+}
+
 /* The chosen slot keeps the kit "ready" glow and adds a solid ring, so it reads as picked. */
 .drop.chosen {
   border-radius: var(--radius-control);

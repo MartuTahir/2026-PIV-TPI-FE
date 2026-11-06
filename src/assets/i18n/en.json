@@ -16311,6 +16311,8 @@
       "search": "Search an item",
       "noAvailable": "You have no available items in this course.",
       "emptySlot": "No items equipped in {{ scope }}",
+      "slotInUse": "{{ item }} in {{ scope }}, in use in a challenge",
+      "overflow": "You have more equipped items than fit: remove some.",
       "slotsUsed": "{{ count }} slots used",
       "slotsUsedOne": "1 slot used",
       "scopeHints": {
@@ -16334,7 +16336,8 @@
         "ACCOUNTING_ITEM_NOT_AVAILABLE": "Some items could not be equipped because they are reserved for a challenge or already used.",
         "ACCOUNTING_ITEM_NOT_OWNED": "Some items are not from your account and were not equipped.",
         "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Some items cannot be equipped yet because their purchase is not confirmed.",
-        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Some items were not equipped because that row does not take them. Try another row."
+        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Some items were not equipped because that row does not take them. Try another row.",
+        "ACCOUNTING_ITEM_DUPLICATE_EFFECT_IN_ROW": "That row already has an item with that effect. Use another row."
       },
       "filters": {
         "title": "Available items",
@@ -16552,7 +16555,7 @@
       },
       "itemUse": {
         "title": "Which items does a challenge use?",
-        "step1": "Only equipped items go into your challenges. Equipping or removing is free while they are not in use.",
+        "step1": "Only equipped items enter your challenges. Items a challenge does not spend stay equipped in their row.",
         "step2": "The row where you equip an item decides which challenges use it: a general one in Practical only goes into practical challenges.",
         "step3": "One item of each effect is used, starting with the one you have had the longest, up to the maximum the professor sets for the challenge."
       }

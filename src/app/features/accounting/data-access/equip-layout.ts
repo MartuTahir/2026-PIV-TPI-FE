@@ -3,7 +3,7 @@ import {
   type BackendEquipSelectionItem,
   type BackendEquipmentRow,
 } from './accounting-http/backend-accounting.dto';
-import type { AccountingItem, ItemScope } from './accounting.models';
+import type { AccountingItem, CourseAccounting, ItemScope } from './accounting.models';
 
 /**
  * Rows of the backpack, as Accounting names them (`EquipmentRow`, tpi-accounting#395). The row a
@@ -134,14 +134,14 @@ function copy(layout: BagLayout): Record<BagRow, (string | null)[]> {
 }
 
 /**
- * Backpack drawn from the row Accounting keeps for each EQUIPPED unit (`equipped_row`). A unit
+ * Backpack drawn from the row Accounting keeps for each unit (`equipped_row`). A unit
  * that came without a row is not placed: Accounting no longer knows where it goes, so the backpack
  * does not guess. Units beyond the slots of their row (equipped from elsewhere) are added after the
  * last slot, so nothing equipped is hidden.
  */
-export function buildLayout(equipped: readonly AccountingItem[]): BagLayout {
+export function buildLayout(placed: readonly AccountingItem[]): BagLayout {
   const layout = emptyLayout();
-  for (const item of equipped) {
+  for (const item of placed) {
     for (const id of unitIds(item)) {
       const row = item.instanceRows?.[id];
       // A row the screen does not know (it also arrives in the answer of the save) has no slots.
@@ -157,14 +157,30 @@ export function buildLayout(equipped: readonly AccountingItem[]): BagLayout {
   return layout;
 }
 
+/**
+ * Items that take a slot of the backpack: the equipped ones and the ones in use in a challenge,
+ * which keep their slot and go back to it. Those in use come first so they keep theirs.
+ */
+export function backpackItems(
+  course: Pick<CourseAccounting, 'equippedItems' | 'reservedItems'>,
+): AccountingItem[] {
+  return [...course.reservedItems, ...course.equippedItems];
+}
+
+/** True when a row holds more units than its slots, because they were equipped from elsewhere. */
+export function isOverflowing(layout: BagLayout): boolean {
+  return BAG_ROWS.some(row => layout[row].length > SLOTS_PER_ROW);
+}
+
 /** Every instance placed in the backpack, in row order. */
 export function layoutIds(layout: BagLayout): string[] {
   return BAG_ROWS.flatMap(row => layout[row].filter((id): id is string => id !== null));
 }
 
 /**
- * The selection Accounting has to keep EQUIPPED: every placed instance with its row. It is the
- * complete selection, so an instance left out is unequipped.
+ * The selection Accounting has to keep: every placed instance with its row, also those in use in
+ * a challenge, which it leaves as they are. It is the complete selection, so an instance left out
+ * is unequipped.
  */
 export function layoutSelection(layout: BagLayout): BackendEquipSelectionItem[] {
   return BAG_ROWS.flatMap(row =>

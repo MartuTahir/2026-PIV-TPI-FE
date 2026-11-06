@@ -231,6 +231,9 @@ describe('equipmentRejectionKey', () => {
     expect(equipmentRejectionKey([{ reason: 'ROW_NOT_ALLOWED' }])).toBe(
       'accounting.inventory.rejected.ACCOUNTING_ITEM_ROW_NOT_ALLOWED',
     );
+    expect(equipmentRejectionKey([{ reason: 'DUPLICATE_EFFECT_IN_ROW' }])).toBe(
+      'accounting.inventory.rejected.ACCOUNTING_ITEM_DUPLICATE_EFFECT_IN_ROW',
+    );
   });
 
   it('uses the general message for mixed, unknown or missing codes', () => {

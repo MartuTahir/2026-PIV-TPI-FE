@@ -204,7 +204,11 @@ export interface BackendEquipSelectionRequest {
 
 /** Why one selected instance could not be equipped (`ItemRejectionReason`). */
 export type BackendItemRejectionReason =
-  'ITEM_NOT_AVAILABLE' | 'ITEM_NOT_OWNED_BY_STUDENT' | 'PURCHASE_NOT_CONFIRMED' | 'ROW_NOT_ALLOWED';
+  | 'ITEM_NOT_AVAILABLE'
+  | 'ITEM_NOT_OWNED_BY_STUDENT'
+  | 'PURCHASE_NOT_CONFIRMED'
+  | 'ROW_NOT_ALLOWED'
+  | 'DUPLICATE_EFFECT_IN_ROW';
 
 /** One selected instance that could not be equipped (`RejectedItemView`). */
 export interface BackendRejectedItem {

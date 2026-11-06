@@ -988,7 +988,7 @@ describe('AccountingPageComponent', () => {
       expect(alert?.textContent).toContain(expectedSnippet);
       expect(rejected.accounting.applyEquipped).toHaveBeenCalledWith([]);
       expect(rejected.accounting.reload).not.toHaveBeenCalled();
-      expect(rejected.accounting.reloadItems).not.toHaveBeenCalled();
+      expect(rejected.accounting.reloadItems).toHaveBeenCalledTimes(1);
     };
 
     it('says which items could not be equipped when reserved for a challenge', async () => {

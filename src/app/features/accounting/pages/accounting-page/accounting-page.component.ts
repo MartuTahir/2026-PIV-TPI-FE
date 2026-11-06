@@ -754,6 +754,8 @@ export class AccountingPageComponent {
             this.equipmentError.set(equipmentRejectionKey(result.rejected));
           }
           this.accounting.applyEquipped(result.items);
+          // A rejected unit means this screen was behind: a challenge may have spent it.
+          if (result.rejected.length > 0) this.accounting.reloadItems();
         },
         error: (error: unknown) => {
           this.savingEquipment.set(false);

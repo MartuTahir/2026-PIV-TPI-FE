@@ -1,12 +1,14 @@
 import type { AccountingItem, ItemScope } from './accounting.models';
 import {
   BAG_ROWS,
+  backpackItems,
   buildLayout,
   canEquipIn,
   firstFreeSlot,
   fitsBackpack,
   freeSlotFrom,
   isEquippable,
+  isOverflowing,
   layoutIds,
   layoutSelection,
   placeUnit,
@@ -132,6 +134,30 @@ describe('equip layout', () => {
   });
 
   describe('buildLayout', () => {
+    it('keeps a unit in use in its slot and sends it back in the selection', () => {
+      const layout = buildLayout(
+        backpackItems({
+          equippedItems: [item('g', 'ALL', ['g1'], ['PRACTICAL'])],
+          reservedItems: [item('r', 'ALL', ['r1'], ['PRACTICAL'])],
+        }),
+      );
+
+      expect(layout.PRACTICAL).toEqual(['r1', 'g1', null]);
+      expect(layoutSelection(layout)).toEqual([
+        { itemInstanceId: 'r1', row: 'PRACTICAL' },
+        { itemInstanceId: 'g1', row: 'PRACTICAL' },
+      ]);
+    });
+
+    it('says when a row holds more units than its slots, and keeps them all', () => {
+      const ids = ['a', 'b', 'c', 'd'];
+      const layout = buildLayout([item('p', 'PRACTICAL_ONLY', ids, rowsFor(4, 'PRACTICAL'))]);
+
+      expect(isOverflowing(layout)).toBe(true);
+      expect(layoutIds(layout)).toEqual(ids);
+      expect(isOverflowing(buildLayout([]))).toBe(false);
+    });
+
     it('puts every equipped unit in the row Accounting keeps for it', () => {
       const general = item('g', 'ALL', ['g1', 'g2'], ['THEORETICAL', 'PRACTICAL']);
       const layout = buildLayout([general, item('n', 'NO_EXAMS', ['n1'], ['EXERCISES_ONLY'])]);

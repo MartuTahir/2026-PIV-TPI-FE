@@ -837,4 +837,51 @@ describe('EconomyInventoryComponent', () => {
     expect(titles('.compartment:nth-child(2)')).toContain('Pergamino de pistas');
     expect(titles('.compartment:nth-child(1)')).not.toContain('Pergamino de pistas');
   });
+
+  describe('a unit in use in a challenge', () => {
+    const inUse = equippedIn(
+      item('shield', { name: 'Escudo en uso', quantity: 1, instanceIds: ['in-use'] }),
+      'PRACTICAL',
+    );
+    const locked = (): HTMLElement | null =>
+      host.querySelector<HTMLElement>('.compartment .tpi-slot.locked');
+
+    it('holds its slot, counts as used and says so to a screen reader', () => {
+      show({ ...course, equippedItems: [], reservedItems: [inUse] });
+
+      expect(locked()?.getAttribute('aria-label')).toContain('en uso en un desafío');
+      expect(host.querySelector('.suitcase .meta')?.textContent?.trim()).toBe('1 ranura ocupada');
+    });
+
+    it('opens no popup, so the student cannot take it out', () => {
+      show({ ...course, equippedItems: [], reservedItems: [inUse] });
+
+      click(locked()?.querySelector('button'));
+
+      expect(popup()).toBeNull();
+    });
+
+    it('stays in the selection when another item is equipped', () => {
+      show({ ...course, equippedItems: [], reservedItems: [inUse] });
+
+      click(poolTile('Caja de herramientas'));
+      press('Equipar');
+
+      const saved = selection.mock.lastCall?.[0] ?? [];
+      expect(saved.find(unit => unit.itemInstanceId === 'in-use')?.row).toBe('PRACTICAL');
+    });
+  });
+
+  it('warns when a row holds more units than its slots', () => {
+    const ids = ['a', 'b', 'c', 'd'];
+    show({
+      ...course,
+      reservedItems: [],
+      equippedItems: [
+        equippedIn(item('shield', { name: 'Escudo', quantity: 4, instanceIds: ids }), 'PRACTICAL'),
+      ],
+    });
+
+    expect(text()).toContain('Tenés más ítems equipados de los que entran');
+  });
 });

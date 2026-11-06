@@ -46,11 +46,13 @@ import type { BackendEquipSelectionItem } from '../../data-access/accounting-htt
 import {
   BAG_ROWS,
   SLOTS_PER_ROW,
+  backpackItems,
   buildLayout,
   canEquipIn,
   firstFreeSlot,
   freeSlotFrom,
   layoutIds,
+  isOverflowing,
   layoutSelection,
   placeUnit,
   removeUnit,
@@ -205,14 +207,24 @@ export class EconomyInventoryComponent {
   /** A computed so the resets below only follow the id, not every refresh of the course. */
   private readonly courseId = computed(() => this.course().courseId);
 
+  /** What takes a slot; it stays the same while no group of items changes. */
+  private readonly placedItems = computed(() => backpackItems(this.course()), {
+    equal: (a, b) => a.length === b.length && a.every((item, index) => item === b[index]),
+  });
+
   /**
-   * The backpack: what Accounting reports as EQUIPPED, each unit in the row Accounting keeps for
-   * it, changed by the student until it saves.
+   * The backpack: what Accounting reports as EQUIPPED or in use, each unit in the row Accounting
+   * keeps for it, changed by the student until it saves.
    */
   protected readonly layout = linkedSignal<readonly AccountingItem[], BagLayout>({
-    source: () => this.course().equippedItems,
-    computation: equipped => buildLayout(equipped),
+    source: this.placedItems,
+    computation: placed => buildLayout(placed),
   });
+
+  /** Units in use in a challenge: they hold their slot and the student cannot move them. */
+  private readonly reservedUnits = computed(
+    () => new Set(this.course().reservedItems.flatMap(unitIds)),
+  );
 
   /** What the student picked; it resets when the student moves to another course. */
   protected readonly picked = linkedSignal<string, Picked | null>({
@@ -366,6 +378,9 @@ export class EconomyInventoryComponent {
     for (const entry of this.stock().values()) {
       for (const id of entry.units) byUnit.set(id, entry.item);
     }
+    for (const item of this.course().reservedItems) {
+      for (const id of unitIds(item)) byUnit.set(id, item);
+    }
     return byUnit;
   });
 
@@ -394,6 +409,7 @@ export class EconomyInventoryComponent {
           id,
           item,
           label: this.slotLabel(row, item, index),
+          locked: id !== null && this.reservedUnits().has(id),
           state: this.slotState(row, index),
           chosen: this.isTarget(row, index),
           picked: id !== null && this.isPicked({ from: 'slot', instanceId: id }),
@@ -407,7 +423,8 @@ export class EconomyInventoryComponent {
     const notice = this.notice();
     if (notice) return notice;
     const target = this.targetInfo();
-    return target ? this.i18n.t('accounting.inventory.targetHint', { scope: target.scope }) : null;
+    if (target) return this.i18n.t('accounting.inventory.targetHint', { scope: target.scope });
+    return isOverflowing(this.layout()) ? this.i18n.t('accounting.inventory.overflow') : null;
   });
 
   /** Items with units outside the backpack, the ones the list can show. */
@@ -651,6 +668,7 @@ export class EconomyInventoryComponent {
   }
 
   protected pickFromSlot(instanceId: string): void {
+    if (this.reservedUnits().has(instanceId)) return;
     const again = this.isPicked({ from: 'slot', instanceId });
     this.picked.set(again ? null : { from: 'slot', instanceId });
   }
@@ -678,7 +696,7 @@ export class EconomyInventoryComponent {
 
   /** Double click on an equipped unit: it leaves its slot and goes back to the list. */
   protected quickRemove(instanceId: string): void {
-    if (!this.saving()) this.remove(instanceId);
+    if (!this.saving() && !this.reservedUnits().has(instanceId)) this.remove(instanceId);
   }
 
   /** "Quitar" of the picked unit: the popup closes and focus goes to the list the unit is back in. */
@@ -789,7 +807,14 @@ export class EconomyInventoryComponent {
   protected slotLabel(row: BagRow, item: AccountingItem | null, index = -1): string {
     this.i18n.lang();
     const scope = this.i18n.t(sectionOfScope(scopeOfRow(row)).labelKey);
-    if (item) return this.i18n.t('accounting.inventory.slotWith', { item: item.name, scope });
+    if (item) {
+      return this.i18n.t(
+        this.reservedUnits().has(this.layout()[row][index] ?? '')
+          ? 'accounting.inventory.slotInUse'
+          : 'accounting.inventory.slotWith',
+        { item: item.name, scope },
+      );
+    }
     return this.i18n.t(
       this.isTarget(row, index)
         ? 'accounting.inventory.chosenSlot'

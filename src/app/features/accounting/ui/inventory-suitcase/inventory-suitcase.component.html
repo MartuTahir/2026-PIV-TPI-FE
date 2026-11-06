@@ -50,14 +50,19 @@
               @if (cell.item && cell.id) {
                 <!-- ui-kit#249: generic-item-slot "filled" always draws a remove button;
                      this slot uses its kit classes without it, removal is "Quitar" or a drag. -->
-                <div class="tpi-slot tpi-filled" role="group" [attr.aria-label]="cell.label">
+                <div
+                  class="tpi-slot tpi-filled"
+                  [class.locked]="cell.locked"
+                  role="group"
+                  [attr.aria-label]="cell.label"
+                >
                   <div
                     class="drag"
                     [appPickTile]="'slot:' + cell.id"
                     cdkDrag
                     [cdkDragData]="{ from: 'slot', instanceId: cell.id, scope: cell.item.scope }"
                     [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
-                    [cdkDragDisabled]="saving()"
+                    [cdkDragDisabled]="saving() || cell.locked"
                     (cdkDragStarted)="dragStarted.emit(cell.item.scope)"
                     (cdkDragEnded)="dragEnded.emit()"
                   >

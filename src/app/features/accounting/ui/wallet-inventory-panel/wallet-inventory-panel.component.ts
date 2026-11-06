@@ -9,7 +9,13 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { countUnits } from '../../data-access/accounting-stock';
-import { BAG_ROWS, buildLayout, scopeOfRow, unitIds } from '../../data-access/equip-layout';
+import {
+  BAG_ROWS,
+  backpackItems,
+  buildLayout,
+  scopeOfRow,
+  unitIds,
+} from '../../data-access/equip-layout';
 import { tileScope } from '../../data-access/item-art';
 import { sectionOfScope } from '../../data-access/accounting.models';
 import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
@@ -136,10 +142,10 @@ export class WalletInventoryPanelComponent {
    * the colour of its scope, as the inventory marks them.
    */
   protected readonly bagRows = computed(() => {
-    const { equippedItems } = this.course();
-    const layout = buildLayout(equippedItems);
+    const placed = backpackItems(this.course());
+    const layout = buildLayout(placed);
     const byUnit = new Map<string, AccountingItem>();
-    for (const item of equippedItems) {
+    for (const item of placed) {
       for (const id of unitIds(item)) byUnit.set(id, item);
     }
     this.i18n.lang();
