@@ -4,10 +4,12 @@ import {
   ElementRef,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -29,6 +31,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
   persistViewMode,
   readPersistedViewMode,
@@ -36,6 +39,11 @@ import {
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import {
+  AttemptHistoryQuery,
+  AttemptHistoryResponse,
+  AttemptHistoryState,
+  AttemptHistorySummary,
+  AttemptHistoryType,
   CourseGradeBreakdown,
   CourseGradeChallenge,
   GradeCellState,
@@ -50,15 +58,7 @@ const VIEW_KEY = 'tpi.view.courses.myAttempts';
 const ALL = 'ALL';
 const STATE_FILTERS: GradeCellState[] = ['passed', 'failed', 'pendingCorrection', 'inProgress'];
 const TYPE_FILTERS = ['THEORETICAL', 'PRACTICAL'] as const;
-
-/** Start time identifies when an attempt was made, independently of later grading. */
-function latestAttemptTime(challenge: CourseGradeChallenge): number {
-  return challenge.attempts.reduce((latest, attempt) => {
-    const date = attempt.startedAt ?? attempt.submittedAt ?? attempt.completedAt;
-    const time = date ? Date.parse(date) : NaN;
-    return Number.isFinite(time) ? Math.max(latest, time) : latest;
-  }, 0);
-}
+const SEARCH_DEBOUNCE_MS = 300;
 
 /**
  * Course-scoped own history laid out like the professor gradebook: one row per challenge with
@@ -69,6 +69,7 @@ function latestAttemptTime(challenge: CourseGradeChallenge): number {
   imports: [
     AnnouncePaginationDirective,
     OverlayFocusDirective,
+    ErrorStateComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -86,8 +87,15 @@ function latestAttemptTime(challenge: CourseGradeChallenge): number {
     TPipe,
   ],
   template: `
-    <section #heading tabindex="-1" [attr.aria-label]="'courses.nav.myAttempts' | t">
-      @if (state() === 'ready' && data(); as grade) {
+    <section
+      #heading
+      tabindex="-1"
+      [attr.aria-label]="'courses.nav.myAttempts' | t"
+      [attr.aria-busy]="isRefreshing()"
+    >
+      <p class="visually-hidden" role="status" aria-live="polite">{{ liveStatus() }}</p>
+
+      @if (state() === 'ready' && summary(); as grade) {
         <dl class="course-summary">
           <div class="fact">
             <dt>
@@ -202,14 +210,15 @@ function latestAttemptTime(challenge: CourseGradeChallenge): number {
           <app-cohort-grade-breakdown state="loading" [studentView]="true" />
         }
         @case ('error') {
-          <app-cohort-grade-breakdown
-            state="error"
-            [studentView]="true"
+          <app-error-state
+            [title]="'courses.grades.breakdown.errorTitle' | t"
+            [description]="'courses.grades.breakdown.errorDescription' | t"
+            [retryLabel]="'courses.grades.breakdown.retry' | t"
             (retry)="history.reload()"
           />
         }
         @default {
-          @if (!filtered().length) {
+          @if (!data().length) {
             <generic-empty-state
               [title]="(filtering() ? 'myAttempts.filteredTitle' : 'myAttempts.emptyTitle') | t"
               [description]="
@@ -224,7 +233,7 @@ function latestAttemptTime(challenge: CourseGradeChallenge): number {
             </generic-empty-state>
           } @else {
             <app-student-attempts-table
-              [challenges]="pageRows()"
+              [challenges]="data()"
               [cards]="mode() === 'cards'"
               [selectedChallengeId]="selectedId()"
               (selectionChange)="open($event)"
@@ -233,14 +242,14 @@ function latestAttemptTime(challenge: CourseGradeChallenge): number {
         }
       }
 
-      @if (filtered().length > pageSize()) {
+      @if (totalItems() > pageSize()) {
         <div class="pagination">
           <generic-pagination
             appAnnouncePagination
             [page]="page()"
             (pageChange)="setPage($event)"
             [pageSize]="pageSize()"
-            [total]="filtered().length"
+            [total]="totalItems()"
             [noun]="'courses.attempts.noun' | t"
             [showingLabel]="'common.pagination.showing' | t"
             [ofLabel]="'common.pagination.of' | t"
@@ -273,7 +282,7 @@ function latestAttemptTime(challenge: CourseGradeChallenge): number {
               size="sm"
               iconOnly
               data-nav="previous"
-              [disabled]="selectedIndex() <= 0"
+              [disabled]="!canStepPrev()"
               [attr.aria-label]="'courses.attempts.drawer.previous' | t"
               (click)="step(-1)"
             >
@@ -289,7 +298,7 @@ function latestAttemptTime(challenge: CourseGradeChallenge): number {
               size="sm"
               iconOnly
               data-nav="next"
-              [disabled]="selectedIndex() >= filtered().length - 1"
+              [disabled]="!canStepNext()"
               [attr.aria-label]="'courses.attempts.drawer.next' | t"
               (click)="step(1)"
             >
@@ -314,103 +323,158 @@ function latestAttemptTime(challenge: CourseGradeChallenge): number {
 export class CohortAttemptsPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
+  private readonly gradesService = inject(CohortGradesService);
+
   /** Challenge requested by the route; it opens the drawer once the history is loaded. */
   readonly challengeId = input<string>();
   readonly cohortId = computed(() => this.facade.cohort()?.id);
-  readonly history = inject(CohortGradesService).ownBreakdown(this.cohortId);
-  readonly data = computed(() => (this.history.hasValue() ? (this.history.value() ?? null) : null));
+
   readonly search = signal('');
+  readonly debouncedSearch = signal('');
   readonly filtersOpen = signal(false);
   readonly stateFilter = signal<string>(ALL);
   readonly typeFilter = signal<string>(ALL);
   readonly mode = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'list'));
   readonly pageSize = computed(() => (this.mode() === 'cards' ? 6 : 8));
+  readonly page = signal(0);
+
+  /** Deep link challenge from route; reset when user explicitly pages or focus resolves. */
+  readonly deepLinkTarget = linkedSignal<string | undefined, string | undefined>({
+    source: () => this.challengeId(),
+    computation: source => {
+      this.deepLinkRetriedWithoutFilters = false;
+      return source;
+    },
+  });
+  private deepLinkRetriedWithoutFilters = false;
+
+  /** Stepping across page boundaries in drawer sets 'first' or 'last' to pick once page loads. */
+  readonly pendingSelection = signal<'first' | 'last' | null>(null);
+
+  readonly query = computed<AttemptHistoryQuery | undefined>(() => {
+    const courseId = this.cohortId();
+    if (!courseId) return undefined;
+    const search = this.debouncedSearch().trim();
+    const state = this.stateFilter();
+    const type = this.typeFilter();
+    const deepId = this.deepLinkTarget();
+
+    return {
+      courseId,
+      page: this.page(),
+      pageSize: this.pageSize(),
+      search: search ? search : undefined,
+      state: state !== ALL ? (state as AttemptHistoryState) : undefined,
+      type: type !== ALL ? (type as AttemptHistoryType) : undefined,
+      challengeId: deepId,
+    };
+  });
+
+  readonly history = this.gradesService.ownAttemptHistory(this.query);
+
+  /** Retain previous successful response during background refetch. */
+  readonly lastResponse = linkedSignal<
+    AttemptHistoryResponse | undefined,
+    AttemptHistoryResponse | undefined
+  >({
+    source: () => this.history.value(),
+    computation: (next, previous) => {
+      if (this.history.error()) return undefined;
+      return next ?? previous?.value;
+    },
+  });
+
+  readonly response = computed(() => this.history.value() ?? this.lastResponse());
+  readonly data = computed(() => this.response()?.data ?? []);
+  readonly totalItems = computed(() => this.response()?.pagination.totalItems ?? 0);
+  readonly totalPages = computed(() => this.response()?.pagination.totalPages ?? 0);
+
+  readonly summary = linkedSignal<AttemptHistorySummary | null, AttemptHistorySummary | null>({
+    source: () => this.response()?.summary ?? null,
+    computation: (next, previous) => next ?? previous?.value ?? null,
+  });
 
   readonly filtering = computed(
     () => !!this.search().trim() || this.stateFilter() !== ALL || this.typeFilter() !== ALL,
   );
 
-  readonly filtered = computed(() => {
-    const query = this.search().trim().toLocaleLowerCase();
-    const state = this.stateFilter();
-    const type = this.typeFilter();
-    return this.attempted().filter(
-      challenge =>
-        (!query || (challenge.title ?? '').toLocaleLowerCase().includes(query)) &&
-        (state === ALL || gradeCellState(challenge) === state) &&
-        (type === ALL || challenge.contentType === type),
-    );
+  readonly isRefreshing = computed(() => this.history.isLoading() && !!this.lastResponse());
+
+  readonly state = computed(() => {
+    if (this.history.error()) return 'error';
+    if (!this.lastResponse() && this.history.isLoading()) return 'loading';
+    return 'ready';
   });
-
-  /** Challenge open in the drawer: the route's one until the student picks another or closes it. */
-  readonly selectedId = linkedSignal<string | null>(() => this.challengeId() ?? null);
-
-  readonly selectedIndex = computed(() =>
-    this.filtered().findIndex(challenge => challenge.challengeId === this.selectedId()),
-  );
-
-  /** Challenges the student has attempted, before any search or filter: the list the page lists. */
-  readonly attempted = computed(() =>
-    (this.data()?.challenges ?? [])
-      .filter(challenge => challenge.attempts.length > 0)
-      .sort((a, b) => latestAttemptTime(b) - latestAttemptTime(a)),
-  );
-
-  /**
-   * Challenge shown in the drawer, looked up among every attempted one rather than the filtered
-   * list: the route opens its challenge whatever the filters, and a filter never closes the drawer
-   * behind the student's back (the setters close it explicitly instead).
-   */
-  readonly selected = computed<CourseGradeChallenge | null>(() => {
-    const id = this.selectedId();
-    if (!id) return null;
-    return this.attempted().find(challenge => challenge.challengeId === id) ?? null;
-  });
-
-  /** The course breakdown reduced to the open challenge, so the drawer lists only its attempts. */
-  readonly selectedBreakdown = computed<CourseGradeBreakdown | null>(() => {
-    const data = this.data();
-    const challenge = this.selected();
-    return data && challenge ? { ...data, challenges: [challenge] } : null;
-  });
-
-  readonly page = linkedSignal({
-    source: () => ({ rows: this.filtered(), size: this.pageSize(), target: this.challengeId() }),
-    computation: ({ rows, size, target }) => {
-      const index = rows.findIndex(challenge => challenge.challengeId === target);
-      return index >= 0 ? Math.floor(index / size) : 0;
-    },
-  });
-
-  readonly pageRows = computed(() => {
-    const start = this.page() * this.pageSize();
-    return this.filtered().slice(start, start + this.pageSize());
-  });
-
-  readonly state = computed(() =>
-    this.history.error() ? 'error' : this.history.isLoading() || !this.data() ? 'loading' : 'ready',
-  );
 
   readonly isClosed = computed(() => {
-    const status = this.data()?.status;
+    const status = this.summary()?.status;
     return status === 'APPROVED' || status === 'FAILED';
   });
 
   readonly finalLabel = computed(() => {
-    const data = this.data();
-    return data ? formatGradeScore(data.finalScore, this.i18n.locale()) : null;
+    const summary = this.summary();
+    return summary ? formatGradeScore(summary.finalScore, this.i18n.locale()) : null;
   });
 
-  /** Experience and coins earned across every challenge of the course. */
-  readonly totals = computed(() =>
-    (this.data()?.challenges ?? []).reduce(
-      (sum, challenge) => ({
-        xp: sum.xp + Math.max(0, challenge.xpReward ?? challenge.xp ?? 0),
-        coins: sum.coins + Math.max(0, challenge.coinsReward ?? challenge.coins ?? 0),
-      }),
-      { xp: 0, coins: 0 },
-    ),
-  );
+  readonly totals = computed(() => ({
+    xp: this.summary()?.xp ?? 0,
+    coins: this.summary()?.coins ?? 0,
+  }));
+
+  readonly liveStatus = computed<string>(() => {
+    this.i18n.lang();
+    if (this.state() === 'loading') {
+      return this.i18n.t('courses.grades.breakdown.loading');
+    }
+    return this.i18n.t('courses.attempts.count', { count: this.totalItems() });
+  });
+
+  /** Challenge open in drawer. */
+  private readonly currentChallenge = signal<CourseGradeChallenge | null>(null);
+  readonly selectedId = signal<string | null>(null);
+
+  readonly selected = computed<CourseGradeChallenge | null>(() => {
+    const id = this.selectedId();
+    if (!id) return null;
+    return this.currentChallenge() ?? this.data().find(c => c.challengeId === id) ?? null;
+  });
+
+  readonly selectedIndex = computed(() => {
+    const id = this.selectedId();
+    if (!id) return -1;
+    return this.data().findIndex(challenge => challenge.challengeId === id);
+  });
+
+  readonly selectedBreakdown = computed<CourseGradeBreakdown | null>(() => {
+    const summary = this.summary();
+    const challenge = this.selected();
+    if (!summary || !challenge) return null;
+    return {
+      studentId: summary.studentId,
+      finalScore: summary.finalScore,
+      status: summary.status,
+      rule: summary.rule,
+      approvalThreshold: summary.approvalThreshold,
+      calculatedAt: summary.calculatedAt,
+      challenges: [challenge],
+    };
+  });
+
+  readonly canStepPrev = computed(() => {
+    const p = this.page();
+    const idx = this.selectedIndex();
+    if (idx < 0) return false;
+    return !(p === 0 && idx === 0);
+  });
+
+  readonly canStepNext = computed(() => {
+    const p = this.page();
+    const idx = this.selectedIndex();
+    const totalP = this.totalPages();
+    const count = this.data().length;
+    if (idx < 0 || count === 0) return false;
+    return !(p >= totalP - 1 && idx >= count - 1);
+  });
 
   readonly stateOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -434,72 +498,190 @@ export class CohortAttemptsPageComponent {
     ];
   });
 
-  clearAttemptFilters(): void {
-    this.setStateFilter(ALL);
-    this.setTypeFilter(ALL);
-  }
-
   private readonly heading = viewChild.required<unknown, ElementRef<HTMLElement>>('heading', {
     read: ElementRef,
   });
 
   constructor() {
     afterNextRender(() => this.heading().nativeElement.focus());
+
+    // Debounce search typing ~300ms before it updates debouncedSearch; reset page synchronously with debounced update
+    effect(onCleanup => {
+      const next = this.search().trim();
+      if (next === untracked(this.debouncedSearch)) return;
+      if (next === '') {
+        this.page.set(0);
+        this.debouncedSearch.set('');
+        return;
+      }
+      const timer = setTimeout(() => {
+        this.page.set(0);
+        this.debouncedSearch.set(next);
+      }, SEARCH_DEBOUNCE_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
+
+    // Handle responses: drawer pending step, deep link focus, vanished page
+    effect(() => {
+      const res = this.history.value();
+      if (!res) return;
+
+      // 1. Resolve pending drawer navigation across page boundary (only if drawer remains open)
+      const pending = untracked(this.pendingSelection);
+      if (pending) {
+        this.pendingSelection.set(null);
+        if (untracked(this.selectedId)) {
+          const items = res.data;
+          if (items.length > 0) {
+            const target = pending === 'first' ? items[0] : items[items.length - 1];
+            this.currentChallenge.set(target);
+            this.selectedId.set(target.challengeId);
+          }
+        }
+      }
+
+      // 2. Resolve deep link focus
+      const deepId = untracked(this.deepLinkTarget);
+      if (res.focus) {
+        if (res.focus.found) {
+          this.deepLinkTarget.set(undefined);
+          this.page.set(res.focus.page);
+          if (deepId) {
+            const match = res.data.find(c => c.challengeId === deepId) ?? null;
+            this.currentChallenge.set(match);
+            this.selectedId.set(deepId);
+          }
+        } else {
+          const hasFilters =
+            !!untracked(this.search).trim() ||
+            untracked(this.stateFilter) !== ALL ||
+            untracked(this.typeFilter) !== ALL;
+          if (hasFilters && !this.deepLinkRetriedWithoutFilters) {
+            this.deepLinkRetriedWithoutFilters = true;
+            this.clearFilters();
+          } else {
+            this.deepLinkTarget.set(undefined);
+            this.close();
+          }
+        }
+      } else if (deepId) {
+        const match = res.data.find(c => c.challengeId === deepId);
+        if (match) {
+          this.deepLinkTarget.set(undefined);
+          this.currentChallenge.set(match);
+          this.selectedId.set(deepId);
+        } else {
+          this.deepLinkTarget.set(undefined);
+        }
+      }
+
+      // 3. Vanished page: totalItems > 0 and page >= totalPages and data is empty
+      const currentPage = untracked(this.page);
+      if (
+        res.data.length === 0 &&
+        res.pagination.totalItems > 0 &&
+        currentPage >= res.pagination.totalPages
+      ) {
+        this.page.set(Math.max(0, res.pagination.totalPages - 1));
+      }
+    });
   }
 
   setMode(mode: ViewMode): void {
+    this.pendingSelection.set(null);
     this.mode.set(mode);
+    this.page.set(0);
     persistViewMode(VIEW_KEY, mode);
   }
 
   setPage(page: number): void {
+    this.pendingSelection.set(null);
+    this.deepLinkTarget.set(undefined);
     this.page.set(page);
     this.heading().nativeElement.focus();
   }
 
   open(challengeId: string): void {
+    const match = this.data().find(c => c.challengeId === challengeId) ?? null;
+    this.currentChallenge.set(match);
     this.selectedId.set(challengeId);
   }
 
   close(): void {
+    this.pendingSelection.set(null);
     this.selectedId.set(null);
+    this.currentChallenge.set(null);
   }
 
-  /** Moves the drawer to the previous or next challenge and keeps its row on screen. */
   step(delta: number): void {
-    const index = this.selectedIndex() + delta;
-    const next = this.filtered()[index];
-    if (!next) return;
-    this.selectedId.set(next.challengeId);
-    this.page.set(Math.floor(index / this.pageSize()));
+    const index = this.selectedIndex();
+    if (index < 0) return;
+    const targetIndex = index + delta;
+    const currentData = this.data();
+    if (targetIndex >= 0 && targetIndex < currentData.length) {
+      const next = currentData[targetIndex];
+      if (next) {
+        this.currentChallenge.set(next);
+        this.selectedId.set(next.challengeId);
+      }
+      return;
+    }
+    const totalPages = this.totalPages();
+    if (delta < 0 && this.page() > 0) {
+      this.pendingSelection.set('last');
+      this.page.set(this.page() - 1);
+    } else if (delta > 0 && this.page() < totalPages - 1) {
+      this.pendingSelection.set('first');
+      this.page.set(this.page() + 1);
+    }
   }
 
   setSearch(value: string): void {
+    this.pendingSelection.set(null);
     this.search.set(value);
     this.closeIfFilteredOut();
   }
 
   setStateFilter(value: string): void {
+    this.pendingSelection.set(null);
     this.stateFilter.set(value);
+    this.page.set(0);
     this.closeIfFilteredOut();
   }
 
   setTypeFilter(value: string): void {
+    this.pendingSelection.set(null);
     this.typeFilter.set(value);
+    this.page.set(0);
     this.closeIfFilteredOut();
   }
 
-  /**
-   * A filter that hides the open challenge closes its drawer for real, through {@link close}: left
-   * selected, it would reopen by itself once the filter is cleared.
-   */
-  private closeIfFilteredOut(): void {
-    if (this.selected() && this.selectedIndex() < 0) this.close();
+  clearAttemptFilters(): void {
+    this.pendingSelection.set(null);
+    this.setStateFilter(ALL);
+    this.setTypeFilter(ALL);
   }
 
   clearFilters(): void {
+    this.pendingSelection.set(null);
     this.search.set('');
+    this.debouncedSearch.set('');
     this.stateFilter.set(ALL);
     this.typeFilter.set(ALL);
+    this.page.set(0);
+  }
+
+  private closeIfFilteredOut(): void {
+    const sel = this.selected();
+    if (!sel) return;
+    const query = this.search().trim().toLocaleLowerCase();
+    const state = this.stateFilter();
+    const type = this.typeFilter();
+    const matchesQuery = !query || (sel.title ?? '').toLocaleLowerCase().includes(query);
+    const matchesState = state === ALL || gradeCellState(sel) === state;
+    const matchesType = type === ALL || sel.contentType === type;
+    if (!matchesQuery || !matchesState || !matchesType) {
+      this.close();
+    }
   }
 }
