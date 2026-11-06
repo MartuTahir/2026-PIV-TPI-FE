@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericPageLoading } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -14,33 +14,18 @@ import { ExternalGroupsService } from '../../data-access/services/external-group
 @Component({
   selector: 'app-discord-bot-callback-page',
   standalone: true,
-  imports: [GenericSpinner, TPipe],
+  imports: [GenericPageLoading, TPipe],
   template: `
-    <div class="callback-card" role="status" aria-live="polite">
-      <generic-spinner size="lg" />
-      <p class="working">{{ 'notifications.externalGroups.inviteBotConfirming' | t }}</p>
-    </div>
+    <generic-page-loading
+      [title]="'notifications.externalGroups.inviteBotConfirming' | t"
+      [level]="1"
+      [loading]="true"
+    />
   `,
   styles: [
     `
       :host {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        min-height: 50vh;
-        padding: 2rem 1rem;
-      }
-      .callback-card {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 1.5rem;
-        text-align: center;
-      }
-      .working {
-        margin: 0;
-        color: var(--tpi-text-secondary);
-        font-size: var(--fs-lead);
+        display: block;
       }
     `,
   ],

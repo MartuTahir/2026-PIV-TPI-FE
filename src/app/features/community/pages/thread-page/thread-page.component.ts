@@ -36,7 +36,6 @@ import {
   GenericIcon,
   type GenericMenuItem,
   GenericSkeleton,
-  GenericSpinner,
   GenericTextarea,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
@@ -147,7 +146,6 @@ const STATUS_AFTER_ACTION: Partial<Record<PostModerationPanelAction, PostStatus>
     GenericDropdown,
     GenericIcon,
     GenericSkeleton,
-    GenericSpinner,
     GenericTextarea,
     GenericTooltip,
     ChallengeResolutionLinkComponent,

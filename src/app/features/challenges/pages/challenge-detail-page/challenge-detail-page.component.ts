@@ -114,12 +114,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   private readonly service = inject(ChallengesService);
   private readonly authoringParameters = inject(AuthoringParametersService);
 
-  /** The base XP could not be loaded, which leaves its field blocked. */
-  protected readonly xpUnavailable = computed(() => this.authoringParameters.failed());
-
-  protected retryXpParameters(): void {
-    this.authoringParameters.reload();
-  }
   private readonly router = inject(Router);
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
 

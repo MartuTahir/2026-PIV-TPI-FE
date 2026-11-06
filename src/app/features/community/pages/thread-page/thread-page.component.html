@@ -424,7 +424,6 @@
                 (click)="onSubmitAnswer()"
               >
                 @if (isSubmitting()) {
-                  <generic-spinner [label]="'kit.loading' | t" size="sm" />
                   <span>{{ 'community.thread.submitting' | t }}</span>
                 } @else {
                   <span>{{ 'community.thread.submitAnswer' | t }}</span>
@@ -617,7 +616,6 @@
                               (click)="submitEditAnswer()"
                             >
                               @if (isUpdatingAnswer()) {
-                                <generic-spinner [label]="'kit.loading' | t" size="sm" />
                                 <span>{{ 'community.thread.edit.saving' | t }}</span>
                               } @else {
                                 <span>{{ 'community.thread.edit.save' | t }}</span>
@@ -771,7 +769,6 @@
                 (click)="onLoadMoreAnswers()"
               >
                 @if (isLoadingMore()) {
-                  <generic-spinner [label]="'kit.loading' | t" size="sm" />
                   <span>{{ 'community.thread.loadingMore' | t }}</span>
                 } @else {
                   <span>{{ 'community.thread.loadMore' | t }}</span>

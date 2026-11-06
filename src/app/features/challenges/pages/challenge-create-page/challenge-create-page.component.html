@@ -168,7 +168,6 @@
           [(settings)]="settings"
           [(approvalThreshold)]="approvalThreshold"
           [(retries)]="retries"
-          [context]="settingsContext()"
           [type]="type()"
           [disabled]="fieldsDisabled()"
           [validationErrors]="{
@@ -176,8 +175,6 @@
             retries: retriesError(),
             itemsAllowed: itemsRefusalMessage(),
           }"
-          [xpUnavailable]="xpUnavailable()"
-          (xpRetry)="retryXpParameters()"
           [aiPermission]="aiPermission()"
           [aiHidden]="aiHidden()"
           [(aiEvaluator)]="aiEvaluator"

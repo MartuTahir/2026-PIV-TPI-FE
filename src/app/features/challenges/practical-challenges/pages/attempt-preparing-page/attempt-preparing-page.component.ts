@@ -19,6 +19,11 @@ import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/u
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
 import { isInlineType } from '../../data-access/inline-attempt.models';
+import {
+  AttemptReturnLink,
+  attemptReturnLink,
+  goToReturnLink,
+} from '../../../data-access/attempt-roadmap-link';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
@@ -68,7 +73,7 @@ import {
         [showIntro]="!opening() && !inlineChallenge()"
         [chips]="chips()"
         [chipsLoading]="detailLoading()"
-        [hasRoadmap]="roadmapLink !== null"
+        [hasRoadmap]="returnLink !== null"
         (trailClick)="goTo($event)"
       />
 
@@ -222,10 +227,12 @@ export class AttemptPreparingPageComponent {
   });
 
   /** Unit the attempt was opened from, when the entry point provided it. */
-  get roadmapLink(): readonly string[] | null {
-    const courseId = this.route.snapshot.queryParamMap.get('courseId');
-    const sectionId = this.route.snapshot.queryParamMap.get('sectionId');
-    return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
+  /**
+   * Where the attempt came from: the course page that opened it, or the unit of the world. Null
+   * when the entry point named neither.
+   */
+  get returnLink(): AttemptReturnLink | null {
+    return attemptReturnLink(this.router, this.router.url, this.route.snapshot.queryParamMap);
   }
 
   constructor() {
@@ -261,12 +268,12 @@ export class AttemptPreparingPageComponent {
   }
 
   /**
-   * Follows a place of the trail: the courses, or the unit the challenge was opened from.
+   * Follows a place of the trail: the courses, or the place the challenge was opened from.
    * @param step the place the student picked
    */
   goTo(step: LaunchTrailStep): void {
-    const link = step === 'roadmap' ? this.roadmapLink : ['/courses'];
-    if (link) void this.router.navigate(link);
+    const target = step === 'roadmap' ? this.returnLink?.target : ['/courses'];
+    if (target) goToReturnLink(this.router, target);
   }
 
   /** A reload or a copied link has no request behind it: the way out is the courses list. */

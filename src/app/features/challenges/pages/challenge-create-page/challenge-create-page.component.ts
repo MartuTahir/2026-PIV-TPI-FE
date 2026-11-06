@@ -65,7 +65,6 @@ import {
   CHALLENGE_ITEM_EFFECTS,
   changedSettings,
   resolveChallengeSettings,
-  withXp,
 } from '../../types/challenge-settings';
 import {
   Challenge,
@@ -392,12 +391,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.aiCohortResource.reload();
   }
 
-  /** The base XP could not be loaded, which leaves its field blocked. */
-  protected readonly xpUnavailable = computed(() => this.authoringParameters.failed());
-
-  protected retryXpParameters(): void {
-    this.authoringParameters.reload();
-  }
   /** Modality the entry URL fixes, only when it carries a platform value. */
   private readonly requestedType = computed<ChallengeType | null>(() => {
     const raw = this.queryParamMap()?.get('type')?.trim();
@@ -491,7 +484,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     evaluatorEnabled: false,
   }));
 
-  readonly settingsContext = this.form.settingsContext;
   readonly pageTitleKey = computed(() =>
     this.isReadOnly()
       ? 'challengeForm.viewTitle'
@@ -711,8 +703,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.selection.replace(this.form.technologiesFor(values.language, values.frontendKind));
     }
     this.settings.update(current => ({
-      ...withXp(current, values.xp),
-      xpSemantics: values.xpSemantics,
+      ...current,
       timeLimitMinutes: values.timeLimitMinutes,
       onTimeLimit: values.onTimeLimit,
       gradingMode: values.gradingMode,
@@ -724,7 +715,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           : { allowedItemEffects: CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias) }
         : { allowedItemEffects: [], maxItemsPerAttempt: null }),
       scoreRounding: values.scoreRounding,
-      coins: values.coins,
     }));
   }
 

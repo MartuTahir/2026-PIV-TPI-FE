@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 
 import { rxResource } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import { Subscription, catchError, of } from 'rxjs';
 
 import {
@@ -49,6 +49,7 @@ import {
   ChallengeType,
   ResolutionMode,
 } from '../../data-access/practical-challenges.models';
+import { AttemptReturnLink, attemptReturnLink } from '../../../data-access/attempt-roadmap-link';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { InlineAttemptWorkbenchComponent } from '../../ui/inline-attempt-workbench/inline-attempt-workbench.component';
@@ -110,7 +111,7 @@ const problemSlug = (error: unknown): string | undefined =>
       [title]="'inlineAttempt.loading' | t"
       [loading]="
         !launchJourney() &&
-        ((!attemptDetail() && !attemptMissing()) ||
+        ((!attemptDetail() && !attemptResource.error()) ||
           (!notInline() && viewResource.isLoading() && !view()))
       "
     />
@@ -262,6 +263,7 @@ export class PracticalAttemptPageComponent {
       : this.i18n.t('inlineAttempt.loadFailedBody');
   }
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly courses = inject(CoursesService);
 
@@ -496,18 +498,19 @@ export class PracticalAttemptPageComponent {
   }
 
   /**
-   * Unit the attempt was opened from, when the entry point provided it.
-   * @returns the roadmap link of the unit, or null when the course or the unit is unknown
+   * Where the attempt was opened from: the course page that lists it, or the unit of the world.
+   * Null when the entry point named neither.
    */
-  get roadmapLink(): readonly string[] | null {
-    const courseId = this.route.snapshot.queryParamMap.get('courseId');
-    const sectionId = this.route.snapshot.queryParamMap.get('sectionId');
-    return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
+  get returnLink(): AttemptReturnLink | null {
+    return attemptReturnLink(this.router, this.router.url, this.route.snapshot.queryParamMap);
   }
 
-  /** Where the student goes back once the attempt is graded: its unit, or the courses. */
-  get backLink(): readonly string[] {
-    return this.roadmapLink ?? ['/courses'];
+  /**
+   * Where the student goes back once the attempt is graded: its origin, or the courses. A `UrlTree`
+   * travels as it is: serialized into a command, its query and fragment would be escaped.
+   */
+  get backLink(): UrlTree | readonly string[] {
+    return this.returnLink?.target ?? ['/courses'];
   }
 
   /** Course the attempt was opened from, when the entry point provided it. */

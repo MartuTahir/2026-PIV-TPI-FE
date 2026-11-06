@@ -456,11 +456,9 @@ export class ChallengeAttemptService {
               // could create a second attempt on top of one that did exist.
               const status = httpStatusOf(error);
               const refused = status !== null && status >= 400 && status < 500;
-              const fallback = refused
-                ? this.fallbackChallengeOf(command, challengeId, eligibility)
-                : null;
+              const fallback = refused ? this.fallbackChallengeOf(command, challengeId) : null;
               if (!fallback) return throwError(() => error);
-              // The Motor refused the rotated challenge: the roadmap's own link is the way in.
+              // The Motor refused the challenge the gate named: the roadmap's own link is the way in.
               if (this.pending) this.pending.challengeId = fallback;
               if (practical) this.followChallenge(command, fallback);
               this.request = { challengeId: fallback, payload, entryItems };
@@ -802,31 +800,25 @@ export class ChallengeAttemptService {
   }
 
   /**
-   * Challenge the attempt opens. A recovery node rotates its challenge on the client while the
-   * roadmap does not resolve it per student, so the command wins over the link the gate reports;
-   * every other node keeps the gate's answer, which is the node's own challenge.
+   * Challenge the attempt opens. The gate is authoritative: for a recovery node it names a
+   * challenge from the course pool (the student may have already passed the one the node links),
+   * and for every other node it is the node's own challenge. The command's id is only the fallback
+   * for a gate that reports none.
    */
   private challengeToOpen(
     command: OpenAttemptCommand,
     eligibility: ChallengeEligibility | null | undefined,
   ): string {
-    if (command.livesPolicy === 'RECOVERY') return command.challengeId;
     return eligibility?.challengeId ?? command.challengeId;
   }
 
   /**
    * Challenge to retry with when starting failed.
-   * @returns the roadmap's own challenge of the node when a recovery node tried another one;
-   *          `null` when this attempt has nothing to fall back to (the error stands)
+   * @returns the roadmap's own challenge of the node when the gate named another one; `null` when
+   *          this attempt has nothing to fall back to (the error stands)
    */
-  private fallbackChallengeOf(
-    command: OpenAttemptCommand,
-    tried: string,
-    eligibility: ChallengeEligibility | null | undefined,
-  ): string | null {
-    if (command.livesPolicy !== 'RECOVERY') return null;
-    const own = eligibility?.challengeId;
-    return own && own !== tried ? own : null;
+  private fallbackChallengeOf(command: OpenAttemptCommand, tried: string): string | null {
+    return command.challengeId !== tried ? command.challengeId : null;
   }
 
   /**
@@ -847,9 +839,7 @@ export class ChallengeAttemptService {
 
   /** Tells the student why the node cannot be opened, in words (HU-15 CA5, HU-48). */
   private showBlocked(reason: GateReason | null, courseId?: string): void {
-    this.toast.info(
-      this.i18n.t('attemptGate.blocked', { reason: this.reasonText(reason, courseId) }),
-    );
+    this.toast.info(this.gateRefusalText(reason, courseId));
   }
 
   /**
@@ -900,7 +890,7 @@ export class ChallengeAttemptService {
   private describeOpenFailure(error: unknown, courseId?: string): string {
     if (error instanceof ApiError && error.slug === 'student-not-eligible') {
       const reason = toGateReason(error.problem.reason) ?? 'unknown';
-      return this.i18n.t('attemptGate.blocked', { reason: this.reasonText(reason, courseId) });
+      return this.gateRefusalText(reason, courseId);
     }
     return error instanceof ApiError
       ? this.describeApiError(error)
@@ -918,6 +908,40 @@ export class ChallengeAttemptService {
       });
     }
     return this.i18n.t(`attemptPreparing.failures.${failureKey(error)}`);
+  }
+
+  /**
+   * Challenge the gate names for a node, so a screen can show the same one the attempt will open
+   * (a recovery node may name a challenge other than the node's own). Null when the gate cannot be
+   * consulted, so the caller keeps the node's challenge.
+   * @param courseId course-cohort the node belongs to
+   * @param nodeId node whose entry is being prepared
+   */
+  challengeOfNode(courseId: string, nodeId: string): Observable<string | null> {
+    return this.eligibilityOf(courseId, nodeId).pipe(
+      map(eligibility => eligibility?.challengeId ?? null),
+    );
+  }
+
+  /**
+   * The gate's answer for a node, so a screen can refuse the entry with the reason the Motor would
+   * give instead of trusting the copy of the roadmap it holds. Null when the gate cannot be
+   * consulted (network, a backend without the endpoint): the caller keeps its own rules.
+   * @param courseId course-cohort the node belongs to
+   * @param nodeId node whose entry is being prepared
+   */
+  eligibilityOf(courseId: string, nodeId: string): Observable<ChallengeEligibility | null> {
+    return this.evaluateGate(courseId, nodeId);
+  }
+
+  /**
+   * The sentence a screen shows for a gate refusal. `no_lives` while lives are held by attempts
+   * waiting for their correction says so: the student does have lives, but they are reserved.
+   * @param reason the gate's reason
+   * @param courseId course whose balance names the held lives
+   */
+  gateRefusalText(reason: GateReason | null, courseId?: string): string {
+    return this.i18n.t('attemptGate.blocked', { reason: this.reasonText(reason, courseId) });
   }
 
   /**
@@ -970,6 +994,11 @@ export class ChallengeAttemptService {
   }
 
   private backParams(command: OpenAttemptCommand): Record<string, string> {
-    return command.sectionId ? { courseId: command.courseId, sectionId: command.sectionId } : {};
+    const back: Record<string, string> = command.sectionId
+      ? { courseId: command.courseId, sectionId: command.sectionId }
+      : { courseId: command.courseId };
+    // The view that opened the attempt: the screen reads it to offer the same way back.
+    if (command.returnUrl) back['returnUrl'] = command.returnUrl;
+    return back;
   }
 }
