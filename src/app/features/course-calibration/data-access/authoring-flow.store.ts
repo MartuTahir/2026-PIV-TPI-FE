@@ -173,26 +173,20 @@ export class AuthoringFlowStore {
    * A next version whose criteria, levels and test cases are all those of its base: the server
    * refuses it, because it is the same rubric that already exists.
    */
-  readonly unchangedFromBase = computed(() => {
+  readonly unchangedFromBase = computed(
+    () => !!this.base() && !!this.baseSnapshot()?.casesKnown && this.sameAsBase(),
+  );
+
+  /** The draft holds something the teacher made or changed, not just the base as it was loaded. */
+  readonly draftEdited = computed(() => !!this.draft() && !this.sameAsBase());
+
+  /** The draft and the criteria are still those of the base as it was loaded. */
+  private readonly sameAsBase = computed(() => {
     const snapshot = this.baseSnapshot();
     const draft = this.draft();
     return (
-      !!this.base() &&
-      !!snapshot?.casesKnown &&
+      !!snapshot &&
       !!draft &&
-      this.draftReady() &&
-      criteriaSignature(this.criteria()) === snapshot.criteria &&
-      draftSignature(draft) === snapshot.draft
-    );
-  });
-
-  /** The draft holds something the teacher made or changed, not just the base as it was loaded. */
-  readonly draftEdited = computed(() => {
-    const draft = this.draft();
-    if (!draft) return false;
-    const snapshot = this.baseSnapshot();
-    return !(
-      snapshot &&
       this.draftReady() &&
       criteriaSignature(this.criteria()) === snapshot.criteria &&
       draftSignature(draft) === snapshot.draft
