@@ -1,5 +1,5 @@
-import { DraftQuestion, DraftView } from './question-generator.models';
-import { canApproveQuestion, describeDraftError } from './draft-review.rules';
+import { DraftView } from './question-generator.models';
+import { describeDraftError } from './draft-review.rules';
 import { failureMessage } from './question-generator.rules';
 import { ImportResult } from './question-import';
 import { TheoryItem } from './theory-bank.models';
@@ -12,14 +12,6 @@ import { TheoryTranslate } from './theory-translate';
  */
 export type AiQuizStage = 'requesting' | 'generating' | 'reviewing' | 'importing';
 
-/** The steps in the order they happen, to show the progress. */
-export const AI_QUIZ_STAGES: readonly AiQuizStage[] = [
-  'requesting',
-  'generating',
-  'reviewing',
-  'importing',
-];
-
 /** Where the flow is: the current step and how many of that step's questions are done. */
 export interface AiQuizProgress {
   stage: AiQuizStage;
@@ -27,6 +19,17 @@ export interface AiQuizProgress {
   done: number;
   /** Questions the step has; 0 in steps without a count. */
   total: number;
+}
+
+/** The steps of the generation itself, which the request dialog follows. */
+export const AI_QUIZ_GENERATION_STAGES: readonly AiQuizStage[] = ['requesting', 'generating'];
+
+/** A generated draft waiting for the professor's review, before anything reaches the bank. */
+export interface AiQuizDraft {
+  /** The generation request the draft belongs to. */
+  requestId: string;
+  /** The draft as llm-service left it, every question pending. */
+  draft: DraftView;
 }
 
 /** What ended up in the bank. */
@@ -37,7 +40,7 @@ export interface AiQuizResult {
   items: TheoryItem[];
   /** One line per imported question, to tell which ones did not get in. */
   imports: ImportResult[];
-  /** Questions not approved on their own: the ones that could not be generated or were flagged as suspect. */
+  /** Questions left out: the ones the professor discarded or did not approve. */
   skipped: number;
 }
 
@@ -59,42 +62,6 @@ export class AiQuizError extends Error {
     this.name = 'AiQuizError';
   }
 }
-
-/** What is done with the pending questions of a draft. */
-export interface DraftReviewPlan {
-  /** Approved on their own. */
-  approve: DraftQuestion[];
-  /** Discarded: they cannot be approved, or a person has to see them. */
-  discard: DraftQuestion[];
-}
-
-/**
- * Decides what happens to each pending question when no professor reviews them one by one. What
- * the generator trusts is approved; what could not be generated and what it flagged as following
- * an instruction hidden in the material is discarded, because nobody read it and approving it
- * blind would take it into the course bank (HU86 CA7).
- * @param draft the draft as it is
- * @returns the questions to approve and to discard; the ones already reviewed are left alone
- */
-export const planDraftReview = (draft: DraftView): DraftReviewPlan => {
-  const pending = draft.questions.filter(question => question.reviewStatus === 'PENDING');
-  const approvable = (question: DraftQuestion): boolean =>
-    canApproveQuestion(question) && !question.source?.instructionSuspect;
-  return {
-    approve: pending.filter(approvable),
-    discard: pending.filter(question => !approvable(question)),
-  };
-};
-
-/**
- * The questions already approved plus the ones about to be, to know whether anything is left.
- * @param draft the draft as it is
- * @param plan what was decided
- * @returns how many questions are approved once the review ends
- */
-export const approvedAfter = (draft: DraftView, plan: DraftReviewPlan): number =>
-  draft.questions.filter(question => question.reviewStatus === 'APPROVED').length +
-  plan.approve.length;
 
 /**
  * Drops repeated bank questions: a quiz does not accept the same question twice

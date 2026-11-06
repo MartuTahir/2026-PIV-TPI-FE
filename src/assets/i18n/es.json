@@ -6321,6 +6321,23 @@
       "edit": "Editar",
       "blockedTitle": "Todavía no se puede guardar",
       "modes": {}
+    },
+    "aiPending": {
+      "title": "Quedan {{ count }} preguntas de IA por revisar",
+      "message": "Si guardás ahora, no entran al cuestionario ni al banco. El pedido queda en «Tus pedidos» del generador por si las querés retomar.",
+      "confirm": "Guardar sin ellas",
+      "review": "Volver a revisar"
+    },
+    "aiReview": {
+      "pending": "IA · sin revisar",
+      "approved": "IA · aprobada",
+      "view": "Ver",
+      "hide": "Ocultar",
+      "viewAria": "Ver la pregunta {{ position }} generada con IA",
+      "approve": "Aprobar",
+      "approveAria": "Aprobar la pregunta {{ position }}",
+      "discard": "Descartar",
+      "discardAria": "Descartar la pregunta {{ position }}"
     }
   },
   "marketplace": {
@@ -9758,9 +9775,9 @@
     },
     "aiQuiz": {
       "title": "Crear cuestionario con IA",
-      "subtitle": "Pedí las preguntas y el cuestionario queda armado para que lo revises antes de guardarlo.",
+      "subtitle": "Pedí las preguntas y revisalas en el cuestionario antes de agregarlas.",
       "close": "Cerrar",
-      "notice": "Las preguntas se aprueban solas y se guardan en el banco de este curso. El cuestionario recién se crea cuando lo guardás.",
+      "notice": "Las preguntas llegan al cuestionario para que las revises: solo las que apruebes se guardan en el banco del curso.",
       "loadingMaterial": "Cargando el material del curso…",
       "noMaterialTitle": "Este curso no tiene material",
       "noMaterial": "Para generar preguntas hace falta material en el curso. Subí documentos y volvé a intentarlo.",
@@ -9774,20 +9791,20 @@
         "importingCount": "Guardando las preguntas en el banco ({{ done }} de {{ total }})"
       },
       "cancel": "Cancelar",
-      "cancelHint": "Si cancelás, el generador sigue con el pedido, pero no se arma el cuestionario.",
+      "cancelHint": "Si cancelás, el generador sigue con el pedido y lo podés retomar desde «Tus pedidos».",
       "failedTitle": "No se pudo crear el cuestionario",
       "back": "Volver al pedido",
       "reviewDraft": "Revisar el borrador",
       "historyLink": "Ver tus pedidos en el generador",
       "historyLinkNewTab": "(se abre en otra pestaña)",
       "errors": {
-        "nothing": "El generador no dejó ninguna pregunta que se pueda aprobar sola. Revisá el borrador a mano.",
+        "nothing": "El generador no pudo escribir ninguna pregunta con ese material. Probá con otro material o revisá el pedido en el generador.",
         "importAll": "Ninguna de las preguntas se pudo guardar en el banco del curso. Revisá el borrador e importalas desde ahí."
       },
       "done": {
-        "added": "Se agregaron {{ count }} preguntas generadas con IA. Revisalas antes de guardar el cuestionario.",
-        "partial": "Se agregaron {{ count }} preguntas generadas con IA. {{ missing }} no entraron: las que no se pudieron generar, las que el generador marcó como sospechosas y las que el banco rechazó. Revisalas antes de guardar el cuestionario.",
-        "title": "Cuestionario armado con IA"
+        "added": "Se agregaron {{ count }} preguntas generadas con IA al cuestionario.",
+        "partial": "Se agregaron {{ count }} preguntas generadas con IA. {{ missing }} no se pudo guardar en el banco del curso: la podés revisar desde «Tus pedidos» del generador.",
+        "title": "Preguntas de IA agregadas"
       }
     },
     "generator": {
@@ -10113,6 +10130,16 @@
       "select": "Seleccionar la pregunta {{ number }}",
       "moreActions": "Más acciones de la pregunta {{ number }}",
       "correctOptions": "Marcá las {{ count }} opciones correctas"
+    },
+    "aiReview": {
+      "title": "Preguntas generadas con IA",
+      "summary": "{{ pending }} por revisar · {{ approved }} aprobadas",
+      "hint": "Aprobá las que quieras sumar al cuestionario. Solo las aprobadas se guardan en el banco del curso; las demás quedan afuera.",
+      "actionFailed": "No se pudo aplicar el cambio",
+      "addFailed": "No se pudieron agregar las preguntas",
+      "adding": "Agregando las preguntas…",
+      "dismiss": "Cerrar sin agregar",
+      "add": "Agregar {{ count }} al cuestionario"
     }
   },
   "languageCatalog": {

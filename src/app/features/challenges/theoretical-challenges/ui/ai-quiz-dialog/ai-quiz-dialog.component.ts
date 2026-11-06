@@ -27,10 +27,10 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { GenerationRequestFormComponent } from '../generation-request-form/generation-request-form.component';
 
 import {
-  AI_QUIZ_STAGES,
+  AI_QUIZ_GENERATION_STAGES,
+  AiQuizDraft,
   AiQuizErrorView,
   AiQuizProgress,
-  AiQuizResult,
   AiQuizStage,
   aiQuizErrorView,
 } from '../../data-access/ai-quiz.rules';
@@ -58,8 +58,8 @@ interface StepLine {
 
 /**
  * "Crear con IA" of the composer: asks for a whole quiz (the same form as the question generator),
- * follows the flow of {@link AiQuizService} and hands the bank questions back when it ends. It does
- * not save any quiz; the composer shows them ready to review.
+ * follows the generation of {@link AiQuizService} and hands the draft back when it is ready. Nothing
+ * is approved here: the composer shows the questions for the professor to review.
  */
 @Component({
   selector: 'app-ai-quiz-dialog',
@@ -177,8 +177,8 @@ export class AiQuizDialogComponent {
   /** Whether the dialog is open. */
   readonly open = model(false);
 
-  /** The flow ended: the bank questions are ready to put in the quiz. */
-  readonly completed = output<AiQuizResult>();
+  /** The draft is ready: its questions wait for the professor's review in the quiz. */
+  readonly generated = output<AiQuizDraft>();
 
   /** The professor wants to review the draft by hand, from the failure message. */
   readonly reviewDraft = output<string>();
@@ -229,8 +229,8 @@ export class AiQuizDialogComponent {
   protected readonly steps = computed<StepLine[]>(() => {
     this.i18n.lang();
     const current = this.progress();
-    const index = current ? AI_QUIZ_STAGES.indexOf(current.stage) : -1;
-    return AI_QUIZ_STAGES.map((stage, position) => ({
+    const index = current ? AI_QUIZ_GENERATION_STAGES.indexOf(current.stage) : -1;
+    return AI_QUIZ_GENERATION_STAGES.map((stage, position) => ({
       stage,
       label: this.stepLabel(stage, current),
       state: position < index ? 'done' : position === index ? 'active' : 'pending',
@@ -271,12 +271,14 @@ export class AiQuizDialogComponent {
     this.progress.set({ stage: 'requesting', done: 0, total: 0 });
     this.subscription?.unsubscribe();
     this.subscription = this.aiQuiz
-      .run(this.cohortId(), toGenerationPayload(form), key, progress => this.progress.set(progress))
+      .generate(this.cohortId(), toGenerationPayload(form), key, progress =>
+        this.progress.set(progress),
+      )
       .subscribe({
-        next: result => {
+        next: draft => {
           this.reset();
           this.open.set(false);
-          this.completed.emit(result);
+          this.generated.emit(draft);
         },
         error: (error: unknown) => {
           this.phase.set('failed');
@@ -290,7 +292,7 @@ export class AiQuizDialogComponent {
       });
   }
 
-  /** Stops following the flow; the request keeps going in the generator but no quiz is built. */
+  /** Stops following the request; it keeps going in the generator, under "Tus pedidos". */
   protected cancel(): void {
     this.subscription?.unsubscribe();
     this.subscription = undefined;

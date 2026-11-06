@@ -153,7 +153,8 @@ import {
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { ItemCategoriesDrawerComponent } from '../item-categories-drawer/item-categories-drawer.component';
 import { ItemCategoryPickerComponent } from '../../ui/item-category-picker/item-category-picker.component';
-import { AiQuizResult } from '../../data-access/ai-quiz.rules';
+import { AiQuizDraft, AiQuizResult } from '../../data-access/ai-quiz.rules';
+import { AiDraftReviewComponent } from '../../ui/ai-draft-review/ai-draft-review.component';
 import { GENERATOR_ENABLED } from '../../generator-flag';
 import { AiQuizDialogComponent } from '../../ui/ai-quiz-dialog/ai-quiz-dialog.component';
 import { QuizBankPanelComponent } from '../../ui/quiz-composer/quiz-bank-panel.component';
@@ -347,6 +348,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
 @Component({
   selector: 'app-compose-quiz-page',
   imports: [
+    AiDraftReviewComponent,
     AiQuizDialogComponent,
     OverlayFocusDirective,
     CdkDrag,
@@ -617,8 +619,24 @@ export class ComposeQuizPageComponent {
     initialValue: this.route?.snapshot.queryParamMap ?? convertToParamMap({}),
   });
 
-  /** What the last AI quiz added, to tell the professor to review it. */
+  /** What the last AI review added, and how many approved questions the bank rejected. */
   readonly aiNotice = signal<{ count: number; missing: number } | null>(null);
+
+  /**
+   * The questions "Crear con IA" generated, waiting for the professor's review; null when there are
+   * none. The page keeps it, not the review, so it survives moving between the steps.
+   */
+  readonly aiDraft = signal<AiQuizDraft | null>(null);
+
+  /** Generated questions neither added nor discarded: saving asks about them first. */
+  readonly aiPendingCount = computed(
+    () =>
+      this.aiDraft()?.draft.questions.filter(question => question.reviewStatus !== 'DISCARDED')
+        .length ?? 0,
+  );
+
+  /** A save held until the professor says what to do with the AI questions still to review. */
+  readonly aiSaveHeld = signal<{ challengeId?: string } | null>(null);
 
   /**
    * The course the AI questions land in, taken from the authoring link like the one the quiz is
@@ -1554,21 +1572,46 @@ export class ComposeQuizPageComponent {
 
   // ── AI quiz ─────────────────────────────────────────────────────────
 
+  /** The generated questions arrive to be reviewed here; nothing joins the quiz yet. */
+  onAiDraftGenerated(draft: AiQuizDraft): void {
+    this.aiNotice.set(null);
+    this.aiDraft.set(draft);
+  }
+
   /**
-   * The AI flow left its questions in the bank: they join the quiz with the points split evenly
-   * (the cents left over go to the first ones) and the professor lands on the review, where the
-   * quiz is saved.
+   * The approved questions are in the bank: they join the quiz with the points split evenly (the
+   * cents left over go to the first ones), and the professor keeps composing.
    */
-  onAiQuizCompleted(result: AiQuizResult): void {
+  onAiDraftAdded(result: AiQuizResult): void {
     this.addItems(result.items.map(item => ({ ...item, usedInContents: 0 })));
-    const failedImports = result.imports.filter(
+    // The ones the professor left out are a choice, not a failure: only the rejected ones are told.
+    const rejected = result.imports.filter(
       line => line.outcome !== 'created' && line.outcome !== 'existing',
     );
-    this.aiNotice.set({
-      count: result.items.length,
-      missing: result.skipped + failedImports.length,
+    this.aiNotice.set({ count: result.items.length, missing: rejected.length });
+    this.aiDraft.set(null);
+  }
+
+  /** The professor closed the review: the request stays in the generator, under "Tus pedidos". */
+  onAiDraftDismissed(): void {
+    this.aiDraft.set(null);
+  }
+
+  /** Saves without the AI questions still to review: they stay in the generator. */
+  saveWithoutAiQuestions(): void {
+    const held = this.aiSaveHeld();
+    this.aiSaveHeld.set(null);
+    this.aiDraft.set(null);
+    this.save(held?.challengeId);
+  }
+
+  /** Back to the review of the AI questions, instead of saving. */
+  reviewAiQuestions(): void {
+    this.aiSaveHeld.set(null);
+    this.step.set('compose');
+    afterNextRender(() => document.getElementById('ai-review-title')?.focus(), {
+      injector: this.injector,
     });
-    this.goToStep(COMPOSE_STEPS.indexOf('review'));
   }
 
   /** The AI draft was left to review by hand: the professor goes to its review page. */
@@ -1988,6 +2031,11 @@ export class ComposeQuizPageComponent {
   save(challengeId?: string): void {
     const id = (challengeId ?? this.challengeId())?.trim();
     if (!id || !UUID_PATTERN.test(id) || this.contentProblem() !== null) return;
+    // Generated questions still to review would be lost without a word: ask first.
+    if (this.aiPendingCount() > 0) {
+      this.aiSaveHeld.set({ challengeId });
+      return;
+    }
     // HU51: the composition this save is about (every change to it makes a new list) and the screen it was
     // asked from, to tell whether a late impact still answers what the professor is looking at.
     const selectedAtSave = this.selected();
