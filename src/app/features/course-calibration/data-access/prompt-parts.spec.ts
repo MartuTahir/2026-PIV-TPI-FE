@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   agreesWithCriteria,
   criteriaBlock,
+  hasOwnText,
   hasStaleWeights,
   joinPrompt,
   splitPrompt,
@@ -43,5 +44,21 @@ describe('prompt parts', () => {
     expect(hasStaleWeights(text, other)).toBe(true);
     expect(hasStaleWeights(text, criteria)).toBe(false);
     expect(hasStaleWeights('Armá una rúbrica', criteria)).toBe(false);
+  });
+
+  it('adds no empty line when the text before or after the block is empty', () => {
+    expect(joinPrompt({ head: '', block, tail: 'Armá 3 casos.', locked: true })).toBe(
+      `${block}\nArmá 3 casos.`,
+    );
+    expect(joinPrompt({ head: 'Quiero evaluar:', block, tail: '', locked: true })).toBe(
+      `Quiero evaluar:\n${block}`,
+    );
+    const onlyTail = `${block}\nArmá 3 casos.`;
+    expect(joinPrompt(splitPrompt(onlyTail, criteria))).toBe(onlyTail);
+  });
+
+  it('does not take the criteria block alone as a request', () => {
+    expect(hasOwnText({ head: '  ', tail: '\n' })).toBe(false);
+    expect(hasOwnText({ head: '', tail: 'Armá 3 casos.' })).toBe(true);
   });
 });

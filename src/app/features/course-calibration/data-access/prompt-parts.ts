@@ -45,7 +45,18 @@ export function splitPrompt(text: string, criteria: readonly Criterion[]): Promp
 
 /** @returns the prompt the parts make; the inverse of {@link splitPrompt} */
 export function joinPrompt(parts: PromptParts): string {
-  return parts.locked ? `${parts.head}\n${parts.block}\n${parts.tail}` : parts.head;
+  // An empty head or tail adds no line, so the text sent is the one on screen.
+  return parts.locked
+    ? [parts.head, parts.block, parts.tail].filter(part => part !== '').join('\n')
+    : parts.head;
+}
+
+/**
+ * @returns whether the teacher's own text (around the locked criteria block) says something: the
+ *   block alone is not a request
+ */
+export function hasOwnText(parts: Pick<PromptParts, 'head' | 'tail'>): boolean {
+  return !!`${parts.head}${parts.tail}`.trim();
 }
 
 /** @returns whether the prompt has the criteria block of these criteria, with their weights */

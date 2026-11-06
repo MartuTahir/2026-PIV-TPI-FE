@@ -32,17 +32,21 @@ export function platformCalibrationModels(): CalibrationModelChoice {
   const targetId = computed(
     () => toEvaluatorCandidate(target.hasValue() ? target.value() : null)?.id ?? '',
   );
-  const defaultId = computed(() => {
-    const items = list();
-    return items.find(item => item.id === targetId())?.id ?? items[0]?.id ?? '';
-  });
+  // Only the current target is assumed: without it the admin has to choose one.
+  const defaultId = computed(() => (list().some(item => item.id === targetId()) ? targetId() : ''));
   return {
     options: computed(() => list().map(item => ({ id: item.id, label: candidateLabel(item) }))),
     defaultId,
-    loading: computed(() => candidates.isLoading()),
-    failed: computed(() => !!candidates.error()),
-    reload: () => void candidates.reload(),
+    loading: computed(() => candidates.isLoading() || target.isLoading()),
+    failed: computed(() => !!candidates.error() || !!target.error()),
+    reload: () => {
+      candidates.reload();
+      target.reload();
+    },
     apply: modelId => of({ deployment_id: modelId }),
+    // The model travels in the confirmation: nothing is selected beforehand, so nothing to undo.
+    commit: () => undefined,
+    undo: () => 'none',
   };
 }
 

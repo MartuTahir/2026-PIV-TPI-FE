@@ -18,8 +18,12 @@ function mount(target: unknown): {
   choice: CalibrationModelChoice;
   selectForCalibration: ReturnType<typeof vi.fn>;
   reloadTarget: ReturnType<typeof vi.fn>;
+  targetValue: ReturnType<typeof signal<unknown>>;
+  targetLoading: ReturnType<typeof signal<boolean>>;
 } {
   const reloadTarget = vi.fn();
+  const targetValue = signal<unknown>(target);
+  const targetLoading = signal(false);
   const selectForCalibration = vi.fn(() => of({}));
   const runs = {
     selectForCalibration,
@@ -32,7 +36,9 @@ function mount(target: unknown): {
     }),
     calibrationTargetResource: () => ({
       hasValue: () => true,
-      value: signal(target),
+      value: targetValue,
+      isLoading: targetLoading,
+      error: signal(undefined),
       reload: reloadTarget,
     }),
   };
@@ -43,6 +49,8 @@ function mount(target: unknown): {
     choice: TestBed.runInInjectionContext(() => platformCalibrationModels()),
     selectForCalibration,
     reloadTarget,
+    targetValue,
+    targetLoading,
   };
 }
 
@@ -56,8 +64,8 @@ describe('platformCalibrationModels', () => {
     expect(choice.defaultId()).toBe('d2');
   });
 
-  it('starts on the first candidate when no target is set', () => {
-    expect(mount(null).choice.defaultId()).toBe('d1');
+  it('assumes no model when no target is set: the admin has to choose one', () => {
+    expect(mount(null).choice.defaultId()).toBe('');
   });
 
   it('sends the chosen model in the confirmation without touching the calibration target', async () => {
@@ -66,5 +74,12 @@ describe('platformCalibrationModels', () => {
     await expect(firstValueFrom(choice.apply('d1'))).resolves.toEqual({ deployment_id: 'd1' });
     expect(selectForCalibration).not.toHaveBeenCalled();
     expect(reloadTarget).not.toHaveBeenCalled();
+  });
+
+  it('has nothing to undo or commit: the global target is never changed from here', () => {
+    const { choice, selectForCalibration } = mount({ id: 'd1' });
+    choice.commit();
+    expect(choice.undo()).toBe('none');
+    expect(selectForCalibration).not.toHaveBeenCalled();
   });
 });

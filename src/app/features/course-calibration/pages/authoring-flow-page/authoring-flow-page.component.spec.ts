@@ -645,9 +645,23 @@ describe('AuthoringFlowPageComponent (platform template proposal)', () => {
     page.acceptProposal();
     expect(offers.decide).toHaveBeenCalledOnce();
     expect(page.deciding()).toBe(true);
+    // The dialog waits for the answer, so the accepted template is not lost.
+    expect(page.proposalOpen()).toBe(true);
     answer.next(offerOf('ACCEPTED'));
     answer.complete();
     expect(page.deciding()).toBe(false);
+    expect(page.proposalOpen()).toBe(false);
+    expect(page.store.templateId()).toBe('platform:t1');
+  });
+
+  it('closes the offer instead of leaving it open when the course is gone', () => {
+    expect(page.proposalOpen()).toBe(true);
+    (
+      TestBed.inject(CohortContextFacade).cohort as unknown as ReturnType<typeof signal<unknown>>
+    ).set(null);
+    page.acceptProposal();
+    expect(offers.decide).not.toHaveBeenCalled();
+    expect(page.proposalOpen()).toBe(false);
   });
 
   it('starts blank and asks nothing when the offer cannot be read', () => {
@@ -903,6 +917,7 @@ describe('AuthoringFlowPageComponent (model for the calibration)', () => {
   });
 
   describe('for the platform', () => {
+    const undo = vi.fn();
     const platformScope = (apply: ReturnType<typeof vi.fn>): AuthoringScope => ({
       id: signal('platform').asReadonly(),
       platform: true,
@@ -916,7 +931,25 @@ describe('AuthoringFlowPageComponent (model for the calibration)', () => {
         failed: signal(false),
         reload: vi.fn(),
         apply: apply as unknown as CalibrationModelChoice['apply'],
+        undo,
+        commit: vi.fn(),
       },
+    });
+
+    it('puts the previous model back when the server refuses the confirmation', () => {
+      undo.mockClear();
+      const { page } = mount(twoModels, platformScope(vi.fn(() => of({}))));
+      api['confirm'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 422 })));
+      page.start();
+      expect(undo).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the model when the confirmation may have been saved', () => {
+      undo.mockClear();
+      const { page } = mount(twoModels, platformScope(vi.fn(() => of({}))));
+      api['confirm'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+      page.start();
+      expect(undo).not.toHaveBeenCalled();
     });
 
     it('selects the model first and then confirms', () => {

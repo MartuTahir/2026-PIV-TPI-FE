@@ -23,7 +23,7 @@
           [maxLength]="criteriaBlock() ? headMax() : limits.userPromptMax"
           [showCount]="!criteriaBlock()"
           [rows]="criteriaBlock() ? 3 : 12"
-          [error]="prompt().trim() ? '' : ('calibrationFlow.prompt.empty' | t)"
+          [error]="hasText() ? '' : ('calibrationFlow.prompt.empty' | t)"
           [value]="promptHead()"
           (valueChange)="headChange.emit($event)"
         />
@@ -57,7 +57,7 @@
         <generic-button variant="ghost" (click)="closed.emit()">
           {{ 'calibrationFlow.common.cancel' | t }}
         </generic-button>
-        <generic-button variant="primary" [disabled]="!prompt().trim()" (click)="send.emit()">
+        <generic-button variant="primary" [disabled]="!hasText()" (click)="send.emit()">
           {{ 'calibrationFlow.prompt.send' | t }}
         </generic-button>
       </div>

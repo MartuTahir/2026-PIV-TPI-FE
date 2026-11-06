@@ -13,7 +13,7 @@ import {
   readPendingJob,
   savePendingJob,
 } from './pending-job';
-import { hasStaleWeights, joinPrompt, PromptParts, splitPrompt } from './prompt-parts';
+import { hasOwnText, hasStaleWeights, joinPrompt, PromptParts, splitPrompt } from './prompt-parts';
 import { authoringErrorCode, blockedUntilOf, RubricAuthoringService } from './rubric-authoring-api';
 import {
   AssistFailureCode,
@@ -165,7 +165,7 @@ export class PlatformAiRequest {
   /** Sends the prompt: first the check of each criterion, then, if it is enough, the proposal. */
   send(): void {
     const input = this.input;
-    if (!input || !this.prompt().trim()) return;
+    if (!input || !hasOwnText(this.parts())) return;
     const body: RubricAssistInput = {
       user_prompt: this.prompt().trim(),
       dimensions: toDimensionInputs(input.criteria),
