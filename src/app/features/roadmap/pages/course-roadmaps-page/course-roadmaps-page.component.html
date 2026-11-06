@@ -26,13 +26,15 @@
 
   <div class="settings">
     @if (settings.hasValue()) {
-      <generic-switch
-        [label]="'courseRoadmaps.multiple.label' | t"
-        [hint]="'courseRoadmaps.multiple.hint' | t"
-        [disabled]="saving()"
-        [(checked)]="allowMultiple"
-        (checkedChange)="toggleMultiple($event)"
-      />
+      <div class="settings-switch-row">
+        <generic-switch
+          [label]="'courseRoadmaps.multiple.label' | t"
+          [disabled]="saving()"
+          [(checked)]="allowMultiple"
+          (checkedChange)="toggleMultiple($event)"
+        />
+        <app-help-hint [topic]="helpTopics.multipleRoadmaps" />
+      </div>
     } @else if (settings.error()) {
       <generic-callout tone="danger" [title]="'courseRoadmaps.multiple.errorTitle' | t">
         <p>{{ 'courseRoadmaps.multiple.errorBody' | t }}</p>

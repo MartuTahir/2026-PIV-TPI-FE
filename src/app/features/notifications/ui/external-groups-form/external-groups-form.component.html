@@ -31,9 +31,6 @@
   </section>
 
   <div class="groups-actions">
-    <generic-button type="submit" variant="primary" size="sm" [disabled]="disabled() || saving()">
-      {{ (saving() ? 'common.actions.saving' : 'notifications.externalGroups.save') | t }}
-    </generic-button>
     <generic-button
       type="button"
       variant="ghost"
@@ -51,6 +48,9 @@
       (click)="requestRefresh.emit()"
     >
       {{ 'notifications.invitations.manager.refresh' | t }}
+    </generic-button>
+    <generic-button type="submit" variant="primary" size="sm" [disabled]="disabled() || saving()">
+      {{ (saving() ? 'common.actions.saving' : 'notifications.externalGroups.save') | t }}
     </generic-button>
   </div>
 

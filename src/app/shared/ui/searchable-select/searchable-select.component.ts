@@ -32,14 +32,6 @@ export interface SearchableSelectOption {
 let nextInstanceId = 0;
 
 /**
- * Lower case without accents, so "programacion" finds "Programación". Exported for the forms that
- * filter a picker themselves (`filterLocally` off), so they match the same way.
- */
-export function normalize(text: string): string {
-  return foldText(text);
-}
-
-/**
  * Single-choice picker with a search box (WAI-ARIA combobox with a listbox popup). It reads as a
  * select: a click opens the whole list; typing filters it, ignoring case and accents. Arrow keys
  * move through the list, Enter picks, Escape closes and keeps the current value. Same look and
@@ -404,13 +396,13 @@ export class SearchableSelectComponent {
   );
 
   readonly filtered = computed(() => {
-    const query = normalize(this.query().trim());
+    const query = foldText(this.query().trim());
     return query === '' || !this.filterLocally()
       ? this.options()
       : this.options().filter(
           option =>
-            normalize(option.label).includes(query) ||
-            normalize(option.keywords ?? '')
+            foldText(option.label).includes(query) ||
+            foldText(option.keywords ?? '')
               .split(/\s+/)
               .some(word => word.startsWith(query)),
         );

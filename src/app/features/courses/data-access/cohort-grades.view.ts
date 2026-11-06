@@ -17,6 +17,7 @@ import {
   GradebookSnapshot,
   GradebookStudent,
 } from './cohort-grades.models';
+import { foldText } from '../../../core/utils/fold-text';
 
 /** Trimmed text, or null when it is missing or blank. */
 const nonBlank = (value: string | null | undefined): string | null => {
@@ -207,25 +208,18 @@ export function challengeSubmissions(snapshot: GradebookSnapshot): ChallengeSubm
     .sort((a, b) => b.pendingCorrection - a.pendingCorrection);
 }
 
-/** Lower-cased text without accents, so "Pérez" matches "perez". */
-const searchable = (value: string): string =>
-  value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-
 /** Narrows the visible rows; filters never change a grade. */
 export function filterGradebookRows(
   rows: GradebookRow[],
   filters: GradebookFilters,
 ): GradebookRow[] {
-  const query = searchable(filters.search.trim());
+  const query = foldText(filters.search.trim());
   const challengeId = filters.challengeId ?? '';
   return rows.filter(
     row =>
       (!query ||
-        searchable(row.student.fullName).includes(query) ||
-        searchable(row.student.studentNumber ?? '').includes(query)) &&
+        foldText(row.student.fullName).includes(query) ||
+        foldText(row.student.studentNumber ?? '').includes(query)) &&
       (!filters.groupId || row.student.groupIds.includes(filters.groupId)) &&
       (!challengeId || row.cells.some(cell => cell.challengeId === challengeId)),
   );

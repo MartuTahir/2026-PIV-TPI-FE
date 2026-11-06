@@ -42,7 +42,7 @@
         [source]="draft"
         [aspectRatio]="1"
         [outputWidth]="512"
-        [maxFrameWidth]="360"
+        [maxFrameWidth]="300"
         [round]="true"
         fileName="avatar.jpg"
         keyPrefix="profile.photo"
@@ -75,34 +75,6 @@
     >
       @switch (activeTab()) {
         @case ('account') {
-          @if (permissions.can('requestWhitelist')) {
-            <generic-card>
-              <section class="panel" aria-labelledby="profile-whitelist-title">
-                <div class="title-row start">
-                  <h2 id="profile-whitelist-title">{{ 'profile.professor.title' | t }}</h2>
-                  <app-help-hint [topic]="help.whitelistRequest" />
-                </div>
-                <p class="lead">{{ 'profile.professor.lead' | t }}</p>
-                <div class="row end">
-                  <generic-button
-                    [block]="true"
-                    variant="primary"
-                    size="md"
-                    (click)="openWhitelistRequest()"
-                  >
-                    {{ 'profile.professor.action' | t }}
-                  </generic-button>
-                </div>
-              </section>
-            </generic-card>
-            <app-whitelist-request-drawer
-              [(open)]="whitelistRequestOpen"
-              [saving]="whitelistSaving()"
-              [errorMessage]="whitelistError()"
-              (submitted)="sendWhitelistRequest($event)"
-            />
-          }
-
           @if (permissions.can('manageWhitelist')) {
             <generic-card>
               <section class="panel" aria-labelledby="profile-access-title">
@@ -174,6 +146,34 @@
             }
             <app-linked-providers />
           </div>
+
+          @if (permissions.can('requestWhitelist')) {
+            <generic-card>
+              <section class="panel" aria-labelledby="profile-whitelist-title">
+                <div class="title-row start">
+                  <h2 id="profile-whitelist-title">{{ 'profile.professor.title' | t }}</h2>
+                  <app-help-hint [topic]="help.whitelistRequest" />
+                </div>
+                <p class="lead">{{ 'profile.professor.lead' | t }}</p>
+                <div class="row end">
+                  <generic-button
+                    [block]="true"
+                    variant="primary"
+                    size="md"
+                    (click)="openWhitelistRequest()"
+                  >
+                    {{ 'profile.professor.action' | t }}
+                  </generic-button>
+                </div>
+              </section>
+            </generic-card>
+            <app-whitelist-request-drawer
+              [(open)]="whitelistRequestOpen"
+              [saving]="whitelistSaving()"
+              [errorMessage]="whitelistError()"
+              (submitted)="sendWhitelistRequest($event)"
+            />
+          }
         }
 
         @case ('appearance') {

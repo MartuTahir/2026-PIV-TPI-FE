@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
@@ -1413,15 +1414,159 @@ describe('CourseCohortFormModalComponent: course import', () => {
     expect(submit?.disabled).toBe(true);
   });
 
-  it('shows a warning and still lets the teacher continue when the server cannot validate', () => {
-    dryRun.mockReturnValue(throwError(() => ({ status: 404 })));
+  it('shows a warning and still lets the teacher continue when the server fails transiently', () => {
+    dryRun.mockReturnValue(throwError(() => ({ status: 503 })));
     component.onImportApply(IMPORTED_DOCUMENT);
     goToLastStep();
 
     expect(component.importCheck().status).toBe('unavailable');
+    expect(component.importBlocked()).toBe(false);
     expect(host().textContent).toContain('No se pudo validar con el servidor');
+    expect(host().textContent).toContain('Reintentar');
     const submit = host().querySelector<HTMLButtonElement>('button[type="submit"]');
     expect(submit?.disabled).toBe(false);
+  });
+
+  for (const [reason, status] of [
+    ['notFound', 404],
+    ['forbidden', 403],
+  ] as const) {
+    it(`blocks the creation when the dry run is ${reason} (status ${status})`, () => {
+      dryRun.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+      const submittedImport = vi.fn();
+      component.importSubmitted.subscribe(submittedImport);
+      component.onImportApply(IMPORTED_DOCUMENT);
+      goToLastStep();
+
+      expect(component.importCheck()).toEqual({ status: 'unavailable', reason });
+      expect(component.importBlocked()).toBe(true);
+      expect(host().textContent).toContain('No se puede crear el curso desde esta importación');
+      expect(host().textContent).toContain('Reintentar');
+      const submit = host().querySelector<HTMLButtonElement>('button[type="submit"]');
+      expect(submit?.disabled).toBe(true);
+      component.submit(new Event('submit') as SubmitEvent);
+      expect(submittedImport).not.toHaveBeenCalled();
+    });
+  }
+
+  it('keeps submit enabled for a network failure, which is transient', () => {
+    dryRun.mockReturnValue(throwError(() => ({ status: 0 })));
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    expect(component.importCheck()).toEqual({ status: 'unavailable', reason: 'network' });
+    expect(component.importBlocked()).toBe(false);
+    const submit = host().querySelector<HTMLButtonElement>('button[type="submit"]');
+    expect(submit?.disabled).toBe(false);
+  });
+
+  it('shows the parameters of a violation in its text: the limit, the bounds and the minimum', () => {
+    dryRun.mockReturnValue(
+      of({
+        valid: false,
+        violations: [
+          { path: 'units', code: 'COURSE_IMPORT_LIMIT_EXCEEDED', params: { max: 50 } },
+          {
+            path: 'cohort.maxStudents',
+            code: 'COURSE_IMPORT_OUT_OF_RANGE',
+            params: { min: 1, max: 500 },
+          },
+          { path: 'cohort.classroom', code: 'COURSE_IMPORT_OUT_OF_RANGE', params: { min: 3 } },
+          { path: 'units[0].ref', code: 'COURSE_IMPORT_TOO_SHORT', params: { min: 5 } },
+        ],
+      }),
+    );
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    expect(host().textContent).toContain('El máximo es 50.');
+    expect(host().textContent).toContain('El valor debe estar entre 1 y 500.');
+    expect(host().textContent).toContain('El valor debe ser como mínimo 3.');
+    expect(host().textContent).toContain(
+      'El texto es demasiado corto; el mínimo es de 5 caracteres.',
+    );
+    expect(host().textContent).not.toContain('{{');
+  });
+
+  it('falls back to the generic text when a violation carries no params for its text', () => {
+    dryRun.mockReturnValue(
+      of({ valid: false, violations: [{ path: 'units', code: 'COURSE_IMPORT_LIMIT_EXCEEDED' }] }),
+    );
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    expect(host().textContent).toContain('El servidor rechazó este dato.');
+    expect(host().textContent).not.toContain('{{');
+  });
+
+  it('names the server path in the teacher keys of the document, keeping array indices', () => {
+    dryRun.mockReturnValue(
+      of({
+        valid: false,
+        violations: [
+          { path: 'payload.cohort.start_date', code: 'COURSE_IMPORT_INVALID_DATE' },
+          { path: 'payload.cohort.max_students', code: 'COURSE_IMPORT_REQUIRED' },
+          { path: 'units[0].unknown_thing', code: 'COURSE_IMPORT_REQUIRED' },
+        ],
+      }),
+    );
+    component.importKeyLanguages.set({ '': 'es', cohort: 'es' });
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    const paths = Array.from(host().querySelectorAll('.import-issue-path')).map(
+      el => el.textContent,
+    );
+    expect(paths).toEqual([
+      'cursada.fechaInicio',
+      'cursada.cupoMaximo',
+      'unidades[0].unknown_thing',
+    ]);
+  });
+
+  it('shows the server message as a detail of the generic code only', () => {
+    dryRun.mockReturnValue(
+      of({
+        valid: false,
+        violations: [
+          { path: 'units[0].ref', code: 'COURSE_IMPORT_INVALID', message: 'unit ref is taken' },
+          { path: 'units[0].ref', code: 'COURSE_IMPORT_INVALID_REF', message: 'bad ref' },
+        ],
+      }),
+    );
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    expect(host().textContent).toContain('El documento no es válido para crear el curso.');
+    const details = Array.from(host().querySelectorAll('.import-issue-detail')).map(el =>
+      el.textContent?.trim(),
+    );
+    expect(details).toEqual(['Detalle del servidor: unit ref is taken']);
+  });
+
+  it('names the related field of a DATE_ORDER violation in the teacher keys, and the start before today', () => {
+    dryRun.mockReturnValue(
+      of({
+        valid: false,
+        violations: [
+          {
+            path: 'payload.cohort.end_date',
+            code: 'COURSE_IMPORT_DATE_ORDER',
+            params: { field: 'start_date' },
+          },
+          { path: 'payload.cohort.start_date', code: 'COURSE_IMPORT_DATE_IN_PAST' },
+        ],
+      }),
+    );
+    component.importKeyLanguages.set({ '': 'es', cohort: 'es' });
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    expect(host().textContent).toContain(
+      'La fecha u hora está en un orden incorrecto respecto de cursada.fechaInicio.',
+    );
+    expect(host().textContent).toContain('La fecha de inicio no puede ser anterior a hoy.');
+    expect(host().textContent).not.toContain('{{');
   });
 
   it('lists the problems the server found and blocks the creation', () => {
