@@ -7,11 +7,14 @@ import { PermissionsService } from '../../../../../core/services/permissions.ser
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 
 import { WhitelistRequestPageResponse } from '../../../data-access/admin-users.model';
-import { ALERTS_ENDPOINT, Alert } from '../../14-alerts/data-access/alerts.models';
+import { ALERTS_ENDPOINT, Alert, AlertPage } from '../../14-alerts/data-access/alerts.models';
 import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
 import { SOURCES_FRESHNESS_ENDPOINT } from '../../16-teacher-panel/data-access/teacher-panel.models';
 import { hasSourceActivity } from './attention';
 import { lastLoaded, sessionScope } from './when-allowed';
+
+/** Most open alerts one request carries: the backend caps a page at 100. */
+const ACTIVE_ALERTS_PAGE_SIZE = 100;
 
 /**
  * Platform health signals the Backoffice shows twice: as counters in its navigation and as the
@@ -20,9 +23,9 @@ import { lastLoaded, sessionScope } from './when-allowed';
  * The overview reads them again every minute, so a failed reload is routine: the last data that
  * loaded fine stays on screen (and in the counters) until a later read succeeds.
  *
- * The alerts counter reads every alert of the organization, which Backoffice answers only to the
- * organization-wide view (`editGlobalConfig`): anyone else gets a 403 without a course, so for them
- * there is no counter. Source freshness needs `backoffice.ingestion.read`.
+ * The alerts counter reads the open alerts of the organization, which Backoffice answers only to
+ * the organization-wide view (`editGlobalConfig`): anyone else gets a 403 without a course, so for
+ * them there is no counter. Source freshness needs `backoffice.ingestion.read`.
  *
  * Both permissions follow the capability snapshot, which arrives after the shell is built and can
  * change while it is open. So the requests exist from the start and stay idle while their
@@ -42,12 +45,25 @@ export class BackofficeStatusService {
     this.permissions.can('followSourcesFreshness'),
   );
 
-  /** Open alerts (`GET /backoffice/alerts?status=ACTIVE`); idle while the person may not read them. */
-  readonly activeAlerts: HttpResourceRef<Alert[] | undefined> = this.http.resource<Alert[]>(() => {
+  /**
+   * Open alerts, newest first (`GET /backoffice/reports/alerts/paged?status=ACTIVE`); idle while
+   * the person may not read them. The route is the paged one with the same permission as the flat
+   * list it replaces, which the backend deprecated (tpi-backoffice#381).
+   *
+   * shortcut: one request, at most `ACTIVE_ALERTS_PAGE_SIZE` alerts. The Backoffice keeps one open
+   * alert per threshold and course (`ux_alert_active_per_threshold`), so this set is bounded by the
+   * thresholds and courses; past that the list shows the newest ones and `activeAlertCount` stays
+   * exact because it reads the total. Walk the pages if that ever stops being enough.
+   */
+  readonly activeAlerts: HttpResourceRef<AlertPage<Alert> | undefined> = this.http.resource<
+    AlertPage<Alert>
+  >(() => {
     this.session();
     // A background read: the banner keeps the last known state when it fails, so no toast.
     return this.canReadHealth()
-      ? withSkipErrorToast(`${ALERTS_ENDPOINT}?status=ACTIVE`)
+      ? withSkipErrorToast(
+          `${ALERTS_ENDPOINT}/paged?status=ACTIVE&page=0&size=${ACTIVE_ALERTS_PAGE_SIZE}`,
+        )
       : undefined;
   });
 
@@ -91,14 +107,17 @@ export class BackofficeStatusService {
   /** Whether the sources loaded at least once (a later failed reload keeps them). */
   readonly hasSources = computed(() => this.lastSources() !== undefined);
 
-  /** Open alerts of the last read that worked; empty until the first one does. */
-  readonly alerts = computed<Alert[]>(() => this.lastAlerts() ?? []);
+  /**
+   * Open alerts of the last read that worked (the newest ones if there are too many); empty until
+   * the first one does.
+   */
+  readonly alerts = computed<Alert[]>(() => this.lastAlerts()?.content ?? []);
 
   /** Sources of the last read that worked; empty until the first one does. */
   readonly sources = computed<SourceIngestionStats[]>(() => this.lastSources() ?? []);
 
-  /** Number of open alerts. */
-  readonly activeAlertCount = computed(() => this.alerts().length);
+  /** Number of open alerts: the total of the page, not how many of them came in it. */
+  readonly activeAlertCount = computed(() => this.lastAlerts()?.totalElements ?? 0);
 
   /** Number of sources with real activity that stopped sending events for longer than their threshold. */
   readonly staleSourceCount = computed(

@@ -42,7 +42,7 @@ const NOT_FOUND = Symbol('not found');
 /** Marks an endpoint that answers 403, as the panel of a course the caller may not read. */
 const FORBIDDEN = Symbol('forbidden');
 
-const ALERTS = '/backoffice/reports/alerts';
+const ALERTS = '/backoffice/reports/alerts/paged';
 const FRESHNESS = '/backoffice/reports/health/freshness';
 const PLATFORM = '/backoffice/reports/platform';
 const AUDIT = '/backoffice/audit';
@@ -94,6 +94,14 @@ const alert = (id: string, courseId: string, minutesAgo = 60): unknown => ({
   triggeredAt: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
   resolvedAt: null,
   details: null,
+});
+
+/** One page of open alerts as the paged route answers it; `total` can exceed what came in it. */
+const alertPage = (items: unknown[], total = items.length): unknown => ({
+  content: items,
+  page: 0,
+  size: 100,
+  totalElements: total,
 });
 
 const source = (name: string, stale: boolean, minutes: number): unknown => ({
@@ -165,7 +173,7 @@ type Responses = Record<string, unknown>;
 const HEALTHY: Responses = {
   // First: its url also contains the one of the satisfaction list.
   [OVERVIEW]: overview(),
-  [ALERTS]: [alert('a1', 'C-1', 120), alert('a2', 'C-1', 10), alert('a3', 'C-2', 5)],
+  [ALERTS]: alertPage([alert('a1', 'C-1', 120), alert('a2', 'C-1', 10), alert('a3', 'C-2', 5)]),
   [FRESHNESS]: [source('T02', false, 5), source('T03', true, 47)],
   [PLATFORM]: [kpi(null, 82), kpi('C-1', 90), kpi('C-2', 70)],
   [COURSE_CATALOG]: courseCatalog([
@@ -354,7 +362,7 @@ describe('AdminDashboardHomeComponent', () => {
     it('keeps offering every course with data to a platform session, and only the catalog to an organization', async () => {
       const legacy: Responses = {
         ...HEALTHY,
-        [ALERTS]: [alert('legacy-alert', 'LEGACY-1')],
+        [ALERTS]: alertPage([alert('legacy-alert', 'LEGACY-1')]),
         [PLATFORM]: [kpi(null, 90), kpi('LEGACY-1', 50)],
         [panelOf('LEGACY-1')]: panel('LEGACY-1', 1, 1, 1),
       };
@@ -705,17 +713,41 @@ describe('AdminDashboardHomeComponent', () => {
       create('all');
       await settle({
         ...HEALTHY,
-        [ALERTS]: [alert('a1', 'C-1'), alert('a2', 'ALL')],
+        [ALERTS]: alertPage([alert('a1', 'C-1'), alert('a2', 'ALL')]),
       });
 
       expect(courseOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
+    });
+
+    it('asks for the open alerts in one page of the paged route, never the unbounded list', async () => {
+      create('all');
+      await settle();
+
+      expect(
+        requested.some(url =>
+          url.endsWith('/backoffice/reports/alerts/paged?status=ACTIVE&page=0&size=100'),
+        ),
+      ).toBe(true);
+      expect(requested.some(url => /\/backoffice\/reports\/alerts(\?|$)/.test(url))).toBe(false);
+    });
+
+    it('counts the open alerts from the total of the page, not from the ones that came in it', async () => {
+      create('all');
+      await settle({
+        ...HEALTHY,
+        [ALERTS]: alertPage([alert('a1', 'C-1'), alert('a2', 'C-2')], 130),
+      });
+
+      const status = TestBed.inject(BackofficeStatusService);
+      expect(status.activeAlertCount()).toBe(130);
+      expect(status.alerts().length).toBe(2);
     });
 
     it('uses an organization catalog course when alert and KPI data contains a legacy id', async () => {
       create(['editGlobalConfig']);
       await settle({
         ...HEALTHY,
-        [ALERTS]: [alert('legacy-alert', 'TUP-BO-FIX-2026')],
+        [ALERTS]: alertPage([alert('legacy-alert', 'TUP-BO-FIX-2026')]),
         [PLATFORM]: [kpi(null, 90), kpi('TUP-BO-FIX-2026', 50)],
       });
 
@@ -802,7 +834,7 @@ describe('AdminDashboardHomeComponent', () => {
       create('all');
       await settle({
         ...HEALTHY,
-        [ALERTS]: [],
+        [ALERTS]: alertPage([]),
         [FRESHNESS]: [
           source('T02', false, 5),
           {
@@ -828,7 +860,7 @@ describe('AdminDashboardHomeComponent', () => {
       create('all');
       await settle({
         ...HEALTHY,
-        [ALERTS]: [],
+        [ALERTS]: alertPage([]),
         [FRESHNESS]: [source('T02', false, 5)],
         [PLATFORM]: [kpi(null, 90)],
         [OVERVIEW]: overview('AVAILABLE', [0, 2, 10]),
@@ -1390,7 +1422,7 @@ describe('AdminDashboardHomeComponent', () => {
       /** An organization with one course and nothing else: no students, teacher, alerts nor surveys. */
       const EMPTY_COURSE: Responses = {
         ...HEALTHY,
-        [ALERTS]: [],
+        [ALERTS]: alertPage([]),
         [PLATFORM]: [],
         [COURSE_CATALOG]: courseCatalog([{ id: 'C-EMPTY', name: 'Curso vacío' }]),
         [panelOf('C-EMPTY')]: NOT_FOUND,
