@@ -57,7 +57,7 @@ export type EconomyStatsParts = 'all' | 'balance' | 'secondary';
               <h3 class="res-k">{{ 'accounting.stats.coins' | t }}</h3>
               <app-help-hint [topic]="help.coins" />
             </div>
-            <generic-button variant="link" size="sm" (click)="toggle('coins')">
+            <generic-button variant="secondary" size="sm" (click)="toggle('coins')">
               {{ filterLabel('coins') | t }}
             </generic-button>
           </div>
@@ -75,7 +75,7 @@ export type EconomyStatsParts = 'all' | 'balance' | 'secondary';
             </div>
             <a
               genericButton
-              variant="link"
+              variant="secondary"
               size="sm"
               [routerLink]="['/courses', course().courseId, 'market', 'auctions']"
             >
@@ -95,7 +95,7 @@ export type EconomyStatsParts = 'all' | 'balance' | 'secondary';
             <h3 class="res-k">{{ 'accounting.stats.lives' | t }}</h3>
             <app-help-hint [topic]="help.lives" />
           </div>
-          <generic-button variant="link" size="sm" (click)="toggle('lives')">
+          <generic-button variant="secondary" size="sm" (click)="toggle('lives')">
             {{ filterLabel('lives') | t }}
           </generic-button>
         </div>
@@ -120,7 +120,7 @@ export type EconomyStatsParts = 'all' | 'balance' | 'secondary';
             <div class="res-name">
               <h3 class="res-k">{{ 'accounting.stats.xp' | t }}</h3>
             </div>
-            <generic-button variant="link" size="sm" (click)="toggle('xp')">
+            <generic-button variant="secondary" size="sm" (click)="toggle('xp')">
               {{ filterLabel('xp') | t }}
             </generic-button>
           </div>
