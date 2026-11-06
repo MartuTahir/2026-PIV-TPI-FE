@@ -230,7 +230,7 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
       [title]="'courses.parameters.restoreConfirmTitle' | t"
       [message]="'courses.parameters.restoreConfirmBody' | t"
       [confirmLabel]="'courses.parameters.restoreConfirmAction' | t"
-      [cancelLabel]="'courses.common.cancel' | t"
+      [cancelLabel]="'common.actions.cancel' | t"
       [destructive]="true"
       (confirmed)="confirmRestore()"
     />

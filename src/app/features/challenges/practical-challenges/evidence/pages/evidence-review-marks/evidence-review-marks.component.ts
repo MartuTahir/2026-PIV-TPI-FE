@@ -385,7 +385,7 @@ import {
       [title]="'evidencePanel.review.marks.discardConfirm.title' | t"
       [message]="'evidencePanel.review.marks.discardConfirm.body' | t"
       [confirmLabel]="'evidencePanel.review.marks.discardConfirm.confirm' | t"
-      [cancelLabel]="'evidencePanel.review.marks.discardConfirm.cancel' | t"
+      [cancelLabel]="'common.actions.cancel' | t"
       [destructive]="true"
       (confirmed)="confirmDiscard()"
       (cancelled)="discardMark.set(null)"

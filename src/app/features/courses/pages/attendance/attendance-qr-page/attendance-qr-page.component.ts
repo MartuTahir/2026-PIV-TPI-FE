@@ -394,7 +394,7 @@ interface PollKey {
       [title]="'courses.attendance.qr.closeConfirm.title' | t"
       [message]="'courses.attendance.qr.closeConfirm.body' | t"
       [confirmLabel]="'courses.attendance.qr.closeConfirm.confirm' | t"
-      [cancelLabel]="'courses.common.cancel' | t"
+      [cancelLabel]="'common.actions.cancel' | t"
       [destructive]="true"
       (confirmed)="closeClass()"
     />

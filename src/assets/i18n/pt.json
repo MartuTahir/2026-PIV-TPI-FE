@@ -2375,8 +2375,7 @@
         "discardConfirm": {
           "title": "Descartar marca",
           "body": "Esta marca sai da revisão.",
-          "confirm": "Descartar",
-          "cancel": "Cancelar"
+          "confirm": "Descartar"
         },
         "viewEvidence": "Ver evidências"
       },

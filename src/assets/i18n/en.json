@@ -2375,8 +2375,7 @@
         "discardConfirm": {
           "title": "Discard mark",
           "body": "This mark leaves the review.",
-          "confirm": "Discard",
-          "cancel": "Cancel"
+          "confirm": "Discard"
         },
         "viewEvidence": "See the evidence"
       },
