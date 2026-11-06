@@ -192,6 +192,15 @@
   stroke-linejoin: round;
 }
 
+.ranking-icon {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+  stroke: #fff;
+  stroke-width: 1;
+  paint-order: stroke fill;
+}
+
 /* Row / List layout */
 .period-text {
   display: inline-flex;
