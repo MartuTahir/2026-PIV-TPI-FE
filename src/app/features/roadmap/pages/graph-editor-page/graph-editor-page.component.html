@@ -718,67 +718,6 @@
       (sectionCompleted)="saveCreatedSection($event)"
     />
   }
-} @else if (editingNode(); as node) {
-  <app-entity-editor-dialog
-    kind="node"
-    [heading]="
-      changingNode()
-        ? ('graphEditor.nodeActions.changeHeading' | t)
-        : ('courseBuilder.editNodeHeading' | t)
-    "
-    [saving]="editingNodeSaving()"
-    [initialTitle]="node.name"
-    [initialDescription]="node.description ?? ''"
-    [initialNodeType]="node.type"
-    [initialUrl]="node.resourceUrl ?? ''"
-    [initialChallengeId]="node.challengeId ?? ''"
-    [initialIsMandatory]="node.isMandatory"
-    [initialLivesPolicy]="node.livesPolicy ?? 'STANDARD'"
-    [initialAvailable]="node.available ?? true"
-    [challengeUnavailable]="node.challengeUnavailable ?? false"
-    [initialIconKey]="node.iconKey"
-    [initialContentId]="node.contentId"
-    [initialDifficulty]="node.difficulty"
-    [initialAvailableFrom]="node.availableFrom"
-    [initialAvailableUntil]="node.availableUntil"
-    [initialAllowedRetries]="node.allowedRetries"
-    [initialTimeLimitMinutes]="node.timeLimitMinutes ?? undefined"
-    [initialItemEffects]="node.allowedItemEffects"
-    [initialUsesAi]="node.usesAi ?? null"
-    [initialAiRoles]="node.aiRoles"
-    [itemOffers]="itemOffers()"
-    [materials]="store.materialChoicesOf(owner()?.unitId ?? '')"
-    [courseCohortId]="courseCohortId()"
-    [courseSectionId]="store.sectionById(owner()?.unitId ?? '')?.courseSectionId"
-    [challengePool]="challengePoolStore.catalog()"
-    [difficultyOptionsInput]="courseParameters.difficultyOptions()"
-    [maxRetries]="courseParameters.maxRetries()"
-    [defaultExamTimeLimitMinutes]="courseParameters.examTimeLimitMinutes()"
-    [hideNodeType]="
-      !changingNode() &&
-      (node.type === 'theoretical-challenge' || node.type === 'practical-challenge')
-    "
-    [ruleCandidates]="editingNodeCandidates()"
-    [ruleOptions]="editingNodeOptions()"
-    [initialRule]="editingNodeRule()"
-    [rulesCombined]="!!editingNodeRule()"
-    [initialRuleMode]="editingNodeRule()?.op ?? 'AND'"
-    [initialRuleIds]="editingNodeRuleIds()"
-    (cancelled)="cancelNodeEdit()"
-    (saveResult)="saveNodeEdit($event)"
-    (retryMaterials)="store.loadMaterials()"
-    (retryChallengePool)="challengePoolStore.reload()"
-    (resourceUploaded)="store.loadMaterials()"
-  />
-}
-
-@if (pendingTurnOff(); as pending) {
-  <app-turn-off-confirm
-    [name]="pending.name"
-    [requirerNames]="pending.requirerNames"
-    (confirmed)="confirmTurnOff()"
-    (cancelled)="cancelTurnOff()"
-  />
 }
 
 <generic-modal

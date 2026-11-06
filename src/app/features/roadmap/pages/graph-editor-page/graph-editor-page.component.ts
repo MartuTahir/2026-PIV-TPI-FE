@@ -126,14 +126,6 @@ import { nodeMoveViolations } from '../../domain/semantic-move';
 import { roadmapErrorMessage } from '../../data-access/roadmap/roadmap-error-message';
 import { isSectionManagedInCourses } from '../../domain/section-ownership';
 import { isRuleGroup, ruleLeavesTyped, validateRule } from '../../domain/rule-tree';
-import { editedNodeFromEditor } from '../../ui/entity-editor-dialog/editor-mappers';
-import {
-  EntityEditorDialogComponent,
-  type EditorResult,
-} from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
-import { TurnOffConfirmComponent } from '../../ui/turn-off-confirm/turn-off-confirm.component';
-import { prerequisiteOptionsOf } from '../../domain/prerequisite-options';
-import { nodeRuleCandidates } from '../../domain/unlock-rules';
 import {
   CatalogManageService,
   mapOffer,
@@ -267,8 +259,6 @@ interface PendingConnection {
   imports: [
     OverlayFocusDirective,
     ErrorStateComponent,
-    EntityEditorDialogComponent,
-    TurnOffConfirmComponent,
     SectionFormModalComponent,
     SectionDeleteConfirmModalComponent,
     GenericBadge,
@@ -335,7 +325,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly courseParameters = inject(CourseParametersStore);
   /** The pool is only read once an editor that offers challenges opens. */
   private readonly enablePoolOnEditor = effect(() => {
-    if (this.creationContext() || this.editingNode() || this.inspectedActivity()?.challengeId) {
+    if (this.creationContext() || this.inspectedActivity()?.challengeId) {
       untracked(() => this.challengePoolStore.enable());
     }
   });
@@ -603,7 +593,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   /** The row with the map and the inspector, measured so it fills the window below it. */
   private readonly workspace = viewChild<ElementRef<HTMLElement>>('workspace');
   private readonly graphCanvas = viewChild(LearningMapCanvasComponent);
-  private readonly entityEditor = viewChild(EntityEditorDialogComponent);
 
   /**
    * Height below the tools with room to use the map; the page may scroll on shorter screens.
@@ -1072,19 +1061,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     else this.contextualPanelOpen.set(false);
   }
 
-  readonly editingNodeId = signal<string | null>(null);
-  readonly editingNode = computed(() => {
-    const node = this.activities().get(this.editingNodeId() ?? '');
-    return node && isEditableActivity(node) ? node : null;
-  });
   readonly editingNodeSaving = signal(false);
-  readonly editingNodeError = signal('');
-  readonly pendingTurnOff = signal<{
-    nodeId: string;
-    name: string;
-    requirerNames: string[];
-    result: EditorResult;
-  } | null>(null);
   readonly deletingNodeId = signal<string | null>(null);
   readonly nodeDeleteError = signal('');
   readonly showNodeDeleteDialog = signal(false);
@@ -1138,11 +1115,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       name: unit.name,
     })),
   ]);
-  /** The node whose editor opened to change its type; its rules stay as they are. */
-  private readonly changingNodeId = signal<string | null>(null);
-  readonly changingNode = computed(
-    () => !!this.editingNodeId() && this.changingNodeId() === this.editingNodeId(),
-  );
   readonly nodeMenus = computed<ReadonlyMap<string, GenericMenuItem[]>>(() => {
     this.i18n.lang();
     const menus = new Map<string, GenericMenuItem[]>();
@@ -1166,29 +1138,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     }
     return menus;
   });
-  readonly editingNodeRule = computed(() => {
-    const node = this.editingNode();
-    return node ? savedNodeRuleOf(node, this.store.connections()) : undefined;
-  });
-  readonly editingNodeRuleIds = computed(() => {
-    const rule = this.editingNodeRule();
-    return rule
-      ? ruleLeavesTyped(rule, 'node')
-          .filter(leaf => leaf.kind === 'node')
-          .map(leaf => leaf.id)
-      : [];
-  });
-  readonly editingNodeOptions = computed(() =>
-    prerequisiteOptionsOf(
-      this.store.sections(),
-      this.store.connections(),
-      this.editingNodeId() ?? '',
-    ),
-  );
-  readonly editingNodeCandidates = computed(() =>
-    nodeRuleCandidates(this.store.sections(), this.store.connections(), this.editingNodeId() ?? ''),
-  );
-
   nodeAction(request: { id: string; action: string }): void {
     if (
       !this.nodeMenus()
@@ -1203,16 +1152,11 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedUnitId.set(null);
     this.selectedId.set(request.id);
     this.creationContext.set(null);
-    this.editingNodeId.set(null);
     if (request.action !== 'edit' && request.action !== 'change') this.openContextualPanel();
     if (request.action === 'rule') {
       this.openRules('node', node.id);
     } else if (request.action === 'edit' || request.action === 'change') {
-      this.changingNodeId.set(request.action === 'change' ? node.id : null);
-      this.editingNodeError.set('');
-      this.editingNodeId.set(node.id);
-      this.store.loadMaterials();
-      this.challengePoolStore.reload();
+      this.navigateNodeEdit(node, request.action === 'change');
     } else if (request.action === 'delete') {
       this.nodeDeleteError.set('');
       this.deletingNodeId.set(node.id);
@@ -1225,82 +1169,30 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     } else this.moveSelectedActivity(request.action === 'up' ? -1 : 1);
   }
 
-  cancelNodeEdit(): void {
-    if (this.editingNodeSaving()) return;
-    this.pendingTurnOff.set(null);
-    const id = this.editingNodeId();
-    this.editingNodeId.set(null);
-    if (id)
-      this.focusAfterRender(`[data-node="${CSS.escape(id)}"], [data-tree-id="${CSS.escape(id)}"]`);
-  }
-
-  saveNodeEdit(result: EditorResult, turnOffConfirmed = false): void {
-    const current = this.editingNode();
-    const owner = this.nodesById().get(current?.id ?? '');
-    if (!current || !owner || this.editingNodeSaving() || this.pendingTurnOff()) return;
-    const availabilityChanged =
-      result.available !== undefined && result.available !== (current.available ?? true);
-    if (availabilityChanged && result.available === false && !turnOffConfirmed) {
-      const requirers = this.store.requirersOf(current.id);
-      if (requirers.length > 0) {
-        this.pendingTurnOff.set({
-          nodeId: current.id,
-          name: current.name,
-          requirerNames: requirers.map(requirer => requirer.name),
-          result,
-        });
-        return;
-      }
-    }
-    const dto = editedNodeFromEditor(result, current);
-    this.editingNodeSaving.set(true);
-    this.editingNodeError.set('');
-    const fail = (): void => {
-      this.editingNodeSaving.set(false);
-      this.editingNodeError.set(this.i18n.t('graphEditor.nodeActions.saveFailed'));
-      this.liveAlert.set(this.editingNodeError());
-      this.toast.show('error', this.editingNodeError());
-    };
-    const failInline = (err: unknown): void => {
-      this.editingNodeSaving.set(false);
-      const message = this.store.failureMessage(
-        err,
-        this.i18n.t('graphEditor.nodeActions.saveFailed'),
-      );
-      this.editingNodeError.set(message);
-      this.liveAlert.set(message);
-    };
-    const failTurnOff = (err: unknown): void => {
-      this.editingNodeSaving.set(false);
-      const message = this.store.failureMessage(err, this.i18n.t('roadmapStore.turnOffFailed'));
-      this.editingNodeError.set(message);
-      this.liveAlert.set(message);
-    };
-    const finish = (): void =>
-      this.store.reloadConfirmed(() => {
-        this.editingNodeSaving.set(false);
-        this.editingNodeId.set(null);
-        this.announce('graphEditor.nodeActions.saved');
-        this.focusAfterRender(
-          `[data-node="${CSS.escape(current.id)}"], [data-tree-id="${CSS.escape(current.id)}"]`,
-        );
-      }, fail);
-    this.store.saveNodeEdit(owner.unitId, current, dto, result, finish, fail, {
-      inlineError: true,
-      onInlineError: failInline,
-      onTurnOffError: failTurnOff,
-    });
-  }
-
-  cancelTurnOff(): void {
-    this.pendingTurnOff.set(null);
-  }
-
-  confirmTurnOff(): void {
-    const pending = this.pendingTurnOff();
-    this.pendingTurnOff.set(null);
-    if (pending && this.editingNode()?.id === pending.nodeId)
-      this.saveNodeEdit(pending.result, true);
+  private navigateNodeEdit(node: EditorNode, change: boolean): void {
+    const unit = this.store.sectionById(node.unitId);
+    const kind = node.type === 'theory' || node.type === 'milestone' ? 'content' : 'challenge';
+    const sectionId = unit?.courseSectionId;
+    void this.router.navigate(
+      [
+        '/courses',
+        this.courseCohortId(),
+        'general',
+        ...(sectionId ? ['sections', sectionId] : []),
+        kind,
+        node.id,
+        'edit',
+      ],
+      {
+        queryParams: {
+          nodeUnitId: node.unitId,
+          roadmapId: this.store.roadmapId(),
+          group: this.selectedGroupId() || undefined,
+          returnUrl: this.router.url,
+          ...(change && kind === 'challenge' ? { stepStart: 'challenge' } : {}),
+        },
+      },
+    );
   }
 
   cancelNodeDelete(): void {
@@ -3811,10 +3703,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.openSectionRules(relation.targetId);
       return;
     }
-    this.nodeAction({ id: relation.targetId, action: 'edit' });
-    if (this.editingNodeId() !== relation.targetId) return;
+    this.openRules('node', relation.targetId);
     this.selectedRelationKey.set(null);
-    afterNextRender(() => this.entityEditor()?.activeTab.set('rules'), { injector: this.injector });
   }
 
   /**
