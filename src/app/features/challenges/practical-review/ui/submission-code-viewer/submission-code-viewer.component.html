@@ -80,6 +80,22 @@
   }}
 </p>
 
+@if (roundSummaries().length > 0) {
+  <section class="round-summaries">
+    <h3 class="round-summaries-title">{{ 'practicalReview.code.review.summaries' | t }}</h3>
+    @for (round of roundSummaries(); track $index) {
+      <article class="round-summary">
+        <header class="thread-head">
+          <generic-avatar [name]="reviewerName()" size="sm" />
+          <span class="thread-author">{{ reviewerName() }}</span>
+          <span class="thread-meta">{{ publishedLabel(round.publishedAt) }}</span>
+        </header>
+        <p class="thread-body">{{ round.summary }}</p>
+      </article>
+    }
+  </section>
+}
+
 <p class="tpi-sr-only" role="status">
   @if (state() === 'loading') {
     {{ loadingKey() | t }}

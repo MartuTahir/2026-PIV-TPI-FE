@@ -221,6 +221,27 @@ describe('SubmissionCodeViewerComponent review', () => {
       expect(row(10)?.nextElementSibling?.querySelector('[data-comment-id="s2"]')).not.toBeNull();
     });
 
+    it('shows the summary of a round published without comments', () => {
+      setup(false, {
+        published: [
+          { summary: '  Buen trabajo.  ', publishedAt: '2026-10-20T12:00:00Z', comments: [] },
+          { summary: '   ', publishedAt: '2026-10-19T12:00:00Z', comments: [] },
+        ],
+      });
+
+      const summaries = $$('.round-summary');
+      expect(summaries).toHaveLength(1);
+      expect(summaries[0].querySelector('.thread-body')?.textContent).toBe('Buen trabajo.');
+      expect(summaries[0].textContent).toContain('practicalReview.code.review.publishedOn');
+      expect($$('article.thread')).toHaveLength(0);
+    });
+
+    it('shows no summary when no round has one', () => {
+      setup(false, withDraft);
+
+      expect($('.round-summaries')).toBeNull();
+    });
+
     it('shows no card when the student has no published round', () => {
       setup(false, { published: [] });
 

@@ -1575,6 +1575,30 @@ describe('PracticalReviewPageComponent', () => {
       expect(fixture.componentInstance.reviewList()?.published).toHaveLength(1);
     });
 
+    it('shows the student a round published with only a summary', async () => {
+      await openReady();
+      http
+        .expectOne(PRACTICAL('a1', 'submission'))
+        .flush({ attempt_id: 'a1', files_available: true });
+      await tick();
+      fixture.componentInstance.codeOpen.set(true);
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      http.expectOne(STUDENT_REVIEWS).flush({
+        published: [
+          {
+            summary: 'Buen trabajo, revisá los nombres.',
+            published_at: '2026-10-20T12:00:00Z',
+            comments: [],
+          },
+        ],
+      });
+      await tick();
+
+      const summary = (fixture.nativeElement as HTMLElement).querySelector('.round-summary');
+      expect(summary?.textContent).toContain('Buen trabajo, revisá los nombres.');
+    });
+
     it('keeps the code readable when the student cannot read the comments', async () => {
       await openReady();
       http

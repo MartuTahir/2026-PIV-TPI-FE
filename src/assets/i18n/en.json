@@ -1203,6 +1203,7 @@
         "editing": "Edit comment",
         "publishedOn": "Published on {{ date }}",
         "reviewer": "Teacher",
+        "summaries": "Review summary",
         "bodyLabel": "Comment",
         "suggest": "Suggest change",
         "removeSuggestion": "Remove suggestion",
