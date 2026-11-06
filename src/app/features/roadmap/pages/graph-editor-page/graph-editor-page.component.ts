@@ -602,7 +602,12 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         nodes.some(node => node.id === requested)
       ) {
         this.initialRequestedNodeOpened = true;
-        untracked(() => this.openContextualPanel());
+        untracked(() => {
+          this.onSelectNode({ id: requested });
+          afterNextRender(() => this.graphCanvas()?.focusElement({ id: requested, kind: 'node' }), {
+            injector: this.injector,
+          });
+        });
       }
     });
     // After each render where something above the workspace may have changed its height.

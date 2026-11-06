@@ -256,9 +256,16 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
     const unit = this.unit();
     if (!unit || this.saving() || !result.title.trim()) return;
     this.saving.set(true);
-    const done = (): void => {
+    const done = (created?: { id: string }): void => {
       this.saving.set(false);
-      this.leaveTo(this.exitUrl());
+      const tree = this.router.parseUrl(this.exitUrl());
+      if (
+        created &&
+        tree.root.children['primary']?.segments.some(segment => segment.path === 'map')
+      ) {
+        tree.queryParams = { ...tree.queryParams, select: created.id };
+      }
+      this.leaveTo(this.router.serializeUrl(tree));
     };
     const failed = (): void => this.saving.set(false);
     if (result.ruleIds === undefined) {

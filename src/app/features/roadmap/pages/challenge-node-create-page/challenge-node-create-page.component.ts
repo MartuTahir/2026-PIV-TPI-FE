@@ -2158,7 +2158,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.leaveConfirmed = true;
     this.clearDraft();
     this.toast.success(this.i18n.t('challengeNodeCreate.toast.added', { name: this.nodeName() }));
-    void this.router.navigateByUrl(this.exitUrl()).finally(() => this.saving.set(false));
+    const tree = this.router.parseUrl(this.exitUrl());
+    const nodeId = this.progress().nodeId;
+    if (nodeId && tree.root.children['primary']?.segments.some(segment => segment.path === 'map')) {
+      tree.queryParams = { ...tree.queryParams, select: nodeId };
+    }
+    void this.router.navigateByUrl(tree).finally(() => this.saving.set(false));
   }
 
   /**
@@ -2270,12 +2275,20 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     // Back to the course with the challenge, as the content editors hand it back: the course
     // reports it and enables its node when the challenge is published and the teacher asked for it.
     void this.router
-      .navigateByUrl(this.exitUrl(), { state: nodeHandBackState(context, challengeId) })
+      .navigateByUrl(this.successUrl(nodeId), { state: nodeHandBackState(context, challengeId) })
       .then(navigated => {
         if (!navigated) this.fail(this.i18n.t('challengeForm.openFailed'));
       })
       .catch(() => this.fail(this.i18n.t('challengeForm.openFailed')))
       .finally(() => this.saving.set(false));
+  }
+
+  private successUrl(nodeId: string): string {
+    const tree = this.router.parseUrl(this.exitUrl());
+    if (tree.root.children['primary']?.segments.some(segment => segment.path === 'map')) {
+      tree.queryParams = { ...tree.queryParams, select: nodeId };
+    }
+    return this.router.serializeUrl(tree);
   }
 
   private fail(message: string): void {
