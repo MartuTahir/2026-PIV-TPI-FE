@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest';
+
+import { WorkspaceFileDto } from './practical-challenges.models';
+import {
+  buildSpringBootBugFixingSample,
+  replaceSpringBootExercise,
+  SPRING_BOOT_SAMPLE_STACK_ID,
+} from './sample-spring-boot-bug-fixing.fixture';
+
+const ROOT = 'components/api';
+
+// The tree the Spring Boot (no database) template provisions, as read from a real challenge repository.
+const TEMPLATE: readonly WorkspaceFileDto[] = [
+  '.gitignore',
+  '.tpi/composition.json',
+  `${ROOT}/.gitignore`,
+  `${ROOT}/README.md`,
+  `${ROOT}/examples/EXAMPLES.md`,
+  `${ROOT}/pom.xml`,
+  `${ROOT}/src/main/java/ar/edu/utn/Application.java`,
+  `${ROOT}/src/main/java/ar/edu/utn/student/Student.java`,
+  `${ROOT}/src/main/java/ar/edu/utn/student/StudentController.java`,
+  `${ROOT}/src/main/java/ar/edu/utn/student/StudentService.java`,
+  `${ROOT}/src/main/resources/application.properties`,
+  `${ROOT}/src/test/java/ar/edu/utn/visible/StudentServiceVisibleTest.java`,
+  'tests/composition-evaluation.json',
+  'tests/grading.yml',
+  'tests/reference/ar/edu/utn/student/StudentService.java',
+  'tests/src/test/java/ar/edu/utn/hidden/StudentPrefixHiddenTest.java',
+].map(path => ({ path, content: `template ${path}` }));
+
+const paths = (files: readonly WorkspaceFileDto[]): string[] => files.map(file => file.path);
+
+describe('Spring Boot bug-fixing sample', () => {
+  it('is written for the Spring Boot stack', () => {
+    expect(SPRING_BOOT_SAMPLE_STACK_ID).toBe('spring-boot');
+  });
+
+  it('puts the code and the visible test under the component and the private tests in the tests folder', () => {
+    const sample = paths(buildSpringBootBugFixingSample(ROOT, 'readme'));
+
+    expect(sample).toEqual(
+      expect.arrayContaining([
+        `${ROOT}/README.md`,
+        `${ROOT}/src/main/java/ar/edu/utn/shipping/ShippingCalculator.java`,
+        `${ROOT}/src/test/java/ar/edu/utn/visible/ShippingCalculatorVisibleTest.java`,
+        'tests/grading.yml',
+        'tests/src/test/java/ar/edu/utn/hidden/ShippingBoundaryTest.java',
+        'tests/src/test/java/ar/edu/utn/hidden/ShippingRulesTest.java',
+      ]),
+    );
+    expect(sample.filter(path => path.startsWith('src/'))).toEqual([]);
+    expect(new Set(sample).size).toBe(sample.length);
+  });
+
+  it('grades with the stack profile and selects the private classes it ships', () => {
+    const sample = buildSpringBootBugFixingSample(ROOT, 'readme');
+    const grading = sample.find(file => file.path === 'tests/grading.yml')?.content ?? '';
+
+    expect(grading).toContain('profile: java21-spring');
+    expect(grading).not.toContain('java21-junit');
+    for (const name of ['ShippingBoundaryTest', 'ShippingRulesTest']) {
+      expect(grading).toContain(`ar.edu.utn.hidden.${name}`);
+      expect(paths(sample)).toContain(`tests/src/test/java/ar/edu/utn/hidden/${name}.java`);
+    }
+  });
+
+  it('keeps the deliberate defect and ships no reference solution', () => {
+    const sample = buildSpringBootBugFixingSample(ROOT, 'readme');
+    const main =
+      sample.find(file => file.path.endsWith('shipping/ShippingCalculator.java'))?.content ?? '';
+
+    expect(main).toContain('cartTotalCents > freeShippingThresholdCents');
+    expect(main).not.toContain('>= freeShippingThresholdCents');
+    expect(paths(sample).some(path => path.startsWith('tests/reference/'))).toBe(false);
+  });
+
+  it('replaces the owned exercise of the template and keeps the project around it', () => {
+    const next = paths(replaceSpringBootExercise(TEMPLATE, ROOT, 'readme'));
+
+    for (const kept of [
+      '.tpi/composition.json',
+      'tests/composition-evaluation.json',
+      `${ROOT}/pom.xml`,
+      `${ROOT}/src/main/java/ar/edu/utn/Application.java`,
+      `${ROOT}/src/main/resources/application.properties`,
+      `${ROOT}/examples/EXAMPLES.md`,
+      `${ROOT}/.gitignore`,
+      '.gitignore',
+    ]) {
+      expect(next).toContain(kept);
+    }
+    for (const removed of [
+      `${ROOT}/src/main/java/ar/edu/utn/student/Student.java`,
+      `${ROOT}/src/main/java/ar/edu/utn/student/StudentController.java`,
+      `${ROOT}/src/main/java/ar/edu/utn/student/StudentService.java`,
+      `${ROOT}/src/test/java/ar/edu/utn/visible/StudentServiceVisibleTest.java`,
+      'tests/reference/ar/edu/utn/student/StudentService.java',
+      'tests/src/test/java/ar/edu/utn/hidden/StudentPrefixHiddenTest.java',
+    ]) {
+      expect(next).not.toContain(removed);
+    }
+    expect(next).toContain(`${ROOT}/src/main/java/ar/edu/utn/shipping/ShippingCalculator.java`);
+    expect(new Set(next).size).toBe(next.length);
+  });
+
+  it('replaces the files it owns with its own content and never edits the draft it was given', () => {
+    const before = JSON.stringify(TEMPLATE);
+    const next = replaceSpringBootExercise(TEMPLATE, ROOT, 'the assignment');
+
+    expect(next.find(file => file.path === `${ROOT}/README.md`)?.content).toBe('the assignment');
+    expect(next.find(file => file.path === 'tests/grading.yml')?.content).toContain(
+      'java21-spring',
+    );
+    expect(JSON.stringify(TEMPLATE)).toBe(before);
+  });
+
+  it('is idempotent: loading it twice leaves the same files', () => {
+    const once = replaceSpringBootExercise(TEMPLATE, ROOT, 'readme');
+    const twice = replaceSpringBootExercise(once, ROOT, 'readme');
+
+    expect(paths(twice).sort()).toEqual(paths(once).sort());
+  });
+
+  it('keeps unrelated files of another component untouched', () => {
+    const extra = { path: 'frontend/package.json', content: '{}' };
+    const next = replaceSpringBootExercise([...TEMPLATE, extra], ROOT, 'readme');
+
+    expect(next).toContainEqual(extra);
+  });
+});
