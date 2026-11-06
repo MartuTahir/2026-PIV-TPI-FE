@@ -16,9 +16,48 @@
           <generic-title [level]="1">{{ 'ranking.page.title' | t }}</generic-title>
           <app-help-hint [topic]="helpTopics.promo" />
         </div>
+        @if (staff() && courseId()) {
+          <generic-tooltip [text]="'ranking.settings.open' | t">
+            <a
+              genericButton
+              variant="ghost"
+              [iconOnly]="true"
+              routerLink="settings"
+              [attr.aria-label]="'ranking.settings.open' | t"
+            >
+              <generic-icon name="sliders" [size]="18" aria-hidden="true" />
+            </a>
+          </generic-tooltip>
+        }
+        @if (isStudent() && (sceneAvailable() || (fullStudentRanking() && me()))) {
+          <div class="ranking-header-actions">
+            @if (fullStudentRanking() && me()) {
+              <generic-button variant="secondary" size="sm" (click)="goToMyPosition()">
+                {{ 'ranking.page.goToMyPosition' | t }}
+              </generic-button>
+            }
+            @if (sceneAvailable()) {
+              <generic-button
+                class="scene-btn"
+                variant="secondary"
+                size="sm"
+                (click)="setScene(true)"
+              >
+                {{ 'ranking.podium3d.sceneView' | t }}
+              </generic-button>
+            }
+          </div>
+        }
       </div>
       <generic-subtitle class="subtitle">
-        {{ (isStudent() ? 'ranking.page.subtitle.student' : 'ranking.page.subtitle.staff') | t }}
+        {{
+          (fullStudentRanking()
+            ? 'ranking.settings.publishedPreview'
+            : isStudent()
+              ? 'ranking.page.subtitle.student'
+              : 'ranking.page.subtitle.staff'
+          ) | t
+        }}
       </generic-subtitle>
     </header>
   </ng-template>
@@ -173,7 +212,7 @@
               (valueChange)="onGroupsMode($event)"
             />
           }
-          @if (sceneAvailable() && !immersive()) {
+          @if (!isStudent() && sceneAvailable() && !immersive()) {
             <generic-button
               class="scene-btn"
               variant="secondary"
@@ -539,7 +578,7 @@
               [columns]="studentColumns()"
               [rows]="studentRows()"
               [searchable]="false"
-              [pageSize]="pageSize"
+              [pageSize]="studentRows().length"
               [rowTone]="studentRowTone"
               [rowToneLabels]="studentRowToneLabels()"
               [separatorRow]="isStudentSeparatorRow"
@@ -548,6 +587,14 @@
                 @if (row['cut']) {
                   <span class="cut-rule" [class]="'cut-' + row['cut']">
                     {{ 'ranking.page.cut.' + row['cut'] | t }}
+                    @if (row['cutoffValue'] != null) {
+                      ·
+                      {{
+                        currentOrder() === 'SCORE'
+                          ? ('ranking.page.meScore' | t: { score: row['cutoffValue'] })
+                          : ('ranking.page.meXp' | t: { xp: row['cutoffValue'] })
+                      }}
+                    }
                   </span>
                 } @else {
                   <span class="rank-gap" aria-hidden="true"></span>
@@ -555,35 +602,43 @@
               </ng-template>
               <ng-template genericTableCell="name" let-row>
                 <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
-                @let line = lineOf(row);
-                <span class="who">
-                  <generic-avatar size="sm" [src]="photoOf(line)" [name]="line.label" />
-                  <span class="who-text">
-                    <!-- Opens the row detail (RF-RNK-07) in the side drawer; anonymous for a
-                       student, except the own. -->
-                    <button
-                      type="button"
-                      genericButton
-                      variant="link"
-                      class="who-open"
-                      [attr.aria-label]="'ranking.detail.open' | t: { name: line.label }"
-                      (click)="openDetail(line)"
-                    >
-                      {{ line.label }}
-                    </button>
-                    @if (line.isMe) {
-                      <generic-badge tone="primary" size="sm">
-                        {{ 'ranking.page.you' | t }}
-                      </generic-badge>
-                    }
-                    @if (line.tiebreakKey; as key) {
-                      <span class="tiebreak">{{ key | t }}</span>
-                    }
+                @if (row['hidden']) {
+                  <span class="blurred" aria-hidden="true">
+                    {{ 'ranking.page.hidden.student' | t }}
                   </span>
-                </span>
+                  <span class="visually-hidden">{{ 'ranking.page.hidden.data' | t }}</span>
+                } @else {
+                  @let line = lineOf(row);
+                  <span class="who">
+                    <generic-avatar size="sm" [src]="photoOf(line)" [name]="line.label" />
+                    <span class="who-text">
+                      <!-- Opens the row detail (RF-RNK-07) in the side drawer; anonymous for a
+                       student, except the own. -->
+                      <button
+                        type="button"
+                        genericButton
+                        variant="link"
+                        class="who-open"
+                        [attr.id]="line.isMe ? 'ranking-my-row' : null"
+                        [attr.aria-label]="'ranking.detail.open' | t: { name: line.label }"
+                        (click)="openDetail(line)"
+                      >
+                        {{ line.label }}
+                      </button>
+                      @if (line.isMe) {
+                        <generic-badge tone="primary" size="sm">
+                          {{ 'ranking.page.you' | t }}
+                        </generic-badge>
+                      }
+                      @if (line.tiebreakKey; as key) {
+                        <span class="tiebreak">{{ key | t }}</span>
+                      }
+                    </span>
+                  </span>
+                }
               </ng-template>
               <ng-template genericTableCell="standing" let-row>
-                @switch (lineOf(row).standing) {
+                @switch (row['standing']) {
                   @case ('promo') {
                     <generic-badge tone="success" size="sm">
                       <span aria-hidden="true">★</span>
