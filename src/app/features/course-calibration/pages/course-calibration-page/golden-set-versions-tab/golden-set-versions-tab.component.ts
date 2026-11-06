@@ -38,6 +38,7 @@ import {
   MIN_CASES,
   VersionState,
 } from '../../../data-access/calibration.models';
+import { isNameTaken } from '../../../data-access/authoring-criteria';
 import {
   CourseGoldenSetsService,
   IdempotencyKeys,
@@ -92,8 +93,9 @@ export class GoldenSetVersionsTabComponent {
 
   /** The tab shows a failed read itself, with a retry. */
   readonly goldenSets = this.api.goldenSetsResource(() => this.courseId(), QUIET_WIRE);
-  readonly baseVersions = this.api.baseVersionsResource(() =>
-    this.canWrite() ? this.courseId() : undefined,
+  readonly baseVersions = this.api.baseVersionsResource(
+    () => (this.canWrite() ? this.courseId() : undefined),
+    QUIET_WIRE,
   );
 
   readonly baseOptions = computed<GenericSelectOption[]>(() =>
@@ -177,6 +179,15 @@ export class GoldenSetVersionsTabComponent {
     const name = this.name().trim();
     if (!name) {
       this.error.set(this.i18n.t('courses.calibration.goldenSet.nameRequired'));
+      return;
+    }
+    if (
+      isNameTaken(
+        name,
+        (this.goldenSets.value()?.items ?? []).map(item => item.name),
+      )
+    ) {
+      this.error.set(this.i18n.t('courses.calibration.goldenSet.nameTaken'));
       return;
     }
     const courseId = this.courseId();

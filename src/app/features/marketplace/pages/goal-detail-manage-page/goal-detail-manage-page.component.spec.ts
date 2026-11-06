@@ -834,11 +834,21 @@ describe('GoalDetailManagePageComponent', () => {
       },
     );
 
-    it('says the goal closed on its date once that date has passed', async () => {
+    it('says a funded goal closed on its date once that date has passed', async () => {
+      vi.setSystemTime(AFTER_CLOSING);
+      await showGoal({ status: 'FUNDED', remainingSeconds: 0 });
+
+      expect(root().querySelector('.closes-at')?.textContent).toContain('Cerró el');
+    });
+
+    it('keeps a cancelled goal as cancelled once its scheduled date has passed', async () => {
       vi.setSystemTime(AFTER_CLOSING);
       await showGoal({ status: 'CANCELLED', remainingSeconds: 0 });
 
-      expect(root().querySelector('.closes-at')?.textContent).toContain('Cerró el');
+      const closes = root().querySelector('.closes-at')?.textContent;
+      expect(closes).toContain('Se canceló');
+      expect(closes).not.toContain('Cerró el');
+      expect(closes).not.toContain('antes del cierre');
     });
   });
 });

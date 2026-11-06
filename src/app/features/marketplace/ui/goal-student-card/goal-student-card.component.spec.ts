@@ -196,6 +196,14 @@ describe('GoalStudentCardComponent', () => {
       expect(text).not.toContain('Cerró el');
     });
 
+    it('keeps a cancelled goal as cancelled once its scheduled date has passed', () => {
+      vi.setSystemTime(new Date(Date.UTC(2026, 11, 5, 12, 0, 0)));
+      const text = show({ status: 'CANCELLED' });
+      expect(text).toContain('Se canceló');
+      expect(text).not.toContain('Cerró el');
+      expect(text).not.toContain('antes del cierre');
+    });
+
     it('does not invent a closing date for a funded goal that ended before its date', () => {
       const text = show({ status: 'FUNDED' });
       expect(text).toContain('Terminó antes del cierre');

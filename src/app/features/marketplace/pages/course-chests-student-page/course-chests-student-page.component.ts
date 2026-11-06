@@ -45,6 +45,7 @@ import { ChestCardComponent } from '../../ui/chest-card/chest-card.component';
 import { ChestPrizeCardComponent } from '../../ui/chest-prize-card/chest-prize-card.component';
 import {
   bestPrizeRarity,
+  chestRarityBadgeStyle,
   chestRarityClass,
   chestRarityTone,
 } from '../../ui/chest-rarity/chest-rarity';
@@ -147,7 +148,12 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
                 {{ 'marketplace.chests.student.back' | t }}
               </generic-button>
               <h3 class="open-title">{{ chest.name }}</h3>
-              <generic-badge size="md" appearance="soft" [tone]="chestTone(chest)">
+              <generic-badge
+                size="md"
+                appearance="soft"
+                [tone]="chestTone(chest)"
+                [style]="chestBadgeStyle(chest)"
+              >
                 {{ 'marketplace.chests.rarity.' + chestBestRarity(chest) | t }}
               </generic-badge>
             </div>
@@ -648,6 +654,10 @@ export class CourseChestsStudentPageComponent {
 
   protected chestTone(chest: ChestStudentView): Tone {
     return chestRarityTone(this.chestBestRarity(chest));
+  }
+
+  protected chestBadgeStyle(chest: ChestStudentView): Record<string, string> {
+    return chestRarityBadgeStyle(this.chestBestRarity(chest));
   }
 
   protected prizeRarityClass(rarity: ChestRarity): string {

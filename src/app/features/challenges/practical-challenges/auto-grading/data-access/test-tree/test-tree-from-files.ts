@@ -1,6 +1,7 @@
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 
 import { TestClass } from './test-tree.models';
+import { VITEST_TEST_FILE_PATTERN, vitestTestNames } from './vitest-names';
 
 /**
  * Template folders whose test classes the cards can grade. Only the private tests: the public ones
@@ -8,6 +9,15 @@ import { TestClass } from './test-tree.models';
  * the private overlay only replaces a file with the same path. An earlier root wins a duplicate.
  */
 export const TEST_SOURCE_ROOTS: readonly string[] = ['tests/src/test/java/'];
+
+/**
+ * Folder of the hidden tests of a composition, one per selected component: the Sandbox derives the
+ * component of a suite from the folder its classes live in, so the form only names them.
+ */
+export const COMPONENT_TESTS_ROOT = 'tests/components/';
+
+/** Java test sources inside a component folder, relative to it. */
+const COMPONENT_JAVA_ROOT = 'src/test/java/';
 
 /** JUnit 5 annotations that make a method a test the Sandbox can select by name. */
 const TEST_ANNOTATIONS: ReadonlySet<string> = new Set([
@@ -27,23 +37,91 @@ const IDENTIFIER_BEFORE_PAREN = /([\p{L}_$][\p{L}\p{N}_$]*)\s*$/u;
 /**
  * Test tree of a challenge read from its template files (HU-8.3-T6, G05 agreement #194): one class
  * per Java file under {@link TEST_SOURCE_ROOTS}, named after its path, with the test methods
- * declared directly in it (methods of nested classes are not listed). Pure; never throws.
+ * declared directly in it (methods of nested classes are not listed).
+ *
+ * A challenge with a composition keeps its hidden tests under {@link COMPONENT_TESTS_ROOT}, one
+ * folder per component. A Java file there is named by its package like any other; a Vitest file is
+ * named by its path below the component folder, which is what the Sandbox matches, and its tests
+ * are the `it` and `test` titles. Every class of a component carries its id and the dialect of its
+ * own test file, so a mixed composition validates each card with the language its tests use. The
+ * classes of the legacy root come first and keep no component nor dialect, so the selector can
+ * group them and a challenge without a composition keeps the same tree as before.
+ *
+ * Pure; never throws.
  * @param files the template files, with their current content
- * @returns the test classes sorted by name, each with its test methods in source order
+ * @returns the test classes, legacy ones first and then by component and name
  */
 export function testTreeFromFiles(files: readonly WorkspaceFileDto[]): TestClass[] {
-  const classes = new Map<string, TestClass>();
+  const classes: TestClass[] = [];
+  const seen = new Set<string>();
+
+  const add = (testClass: TestClass, key: string): void => {
+    if (key !== '' && !seen.has(key)) {
+      seen.add(key);
+      classes.push(testClass);
+    }
+  };
+
   TEST_SOURCE_ROOTS.forEach(root => {
     files
       .filter(file => file.path.startsWith(root) && file.path.endsWith('.java'))
       .forEach(file => {
         const name = file.path.slice(root.length, -'.java'.length).replaceAll('/', '.');
-        if (name !== '' && !classes.has(name)) {
-          classes.set(name, { name, methods: testMethods(file.content) });
-        }
+        add({ name, methods: testMethods(file.content) }, name);
       });
   });
-  return [...classes.values()].sort((left, right) => left.name.localeCompare(right.name));
+
+  componentFiles(files).forEach(({ component, relative, file }) => {
+    if (relative.startsWith(COMPONENT_JAVA_ROOT) && relative.endsWith('.java')) {
+      const name = relative.slice(COMPONENT_JAVA_ROOT.length, -'.java'.length).replaceAll('/', '.');
+      add(
+        { name, methods: testMethods(file.content), component, selectorKind: 'java' },
+        `${component}\u0000${name}`,
+      );
+    } else if (VITEST_TEST_FILE_PATTERN.test(relative)) {
+      add(
+        {
+          name: relative,
+          methods: vitestTestNames(file.content),
+          component,
+          selectorKind: 'vitest',
+        },
+        `${component}\u0000${relative}`,
+      );
+    }
+  });
+
+  return classes.sort(
+    (left, right) =>
+      (left.component ?? '').localeCompare(right.component ?? '') ||
+      left.name.localeCompare(right.name),
+  );
+}
+
+/**
+ * The template files that live inside a component folder of the composition.
+ * @param files the template files
+ * @returns each file with the component that holds it and its path below that folder
+ */
+function componentFiles(
+  files: readonly WorkspaceFileDto[],
+): { component: string; relative: string; file: WorkspaceFileDto }[] {
+  const result: { component: string; relative: string; file: WorkspaceFileDto }[] = [];
+  for (const file of files) {
+    if (!file.path.startsWith(COMPONENT_TESTS_ROOT)) {
+      continue;
+    }
+    const below = file.path.slice(COMPONENT_TESTS_ROOT.length);
+    const slash = below.indexOf('/');
+    if (slash > 0 && slash < below.length - 1) {
+      result.push({
+        component: below.slice(0, slash),
+        relative: below.slice(slash + 1),
+        file,
+      });
+    }
+  }
+  return result;
 }
 
 function testMethods(content: string): string[] {
