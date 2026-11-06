@@ -333,12 +333,16 @@ const refactoringEvidence = (patch: Partial<RefactoringEvidence> = {}): Refactor
       styleScore: 60,
       cyclomaticComplexity: 12,
       maxNestingDepth: 4,
+      complexityIssueCount: 3,
+      styleIssueCount: 1,
     },
     submitted: {
       complexityScore: 50,
       styleScore: 58,
       cyclomaticComplexity: 9,
       maxNestingDepth: 3,
+      complexityIssueCount: 2,
+      styleIssueCount: 0,
     },
     delta: { complexityImprovementPct: 25, styleRegressionPct: 3.33 },
     thresholds: { minComplexityImprovementPct: 10, maxStyleRegressionPct: 5 },
@@ -371,6 +375,8 @@ describe('refactoringEvidenceView', () => {
       { key: 'styleScore', baseline: 60, submitted: 58 },
       { key: 'cyclomaticComplexity', baseline: 12, submitted: 9 },
       { key: 'maxNestingDepth', baseline: 4, submitted: 3 },
+      { key: 'complexityIssueCount', baseline: 3, submitted: 2 },
+      { key: 'styleIssueCount', baseline: 1, submitted: 0 },
     ]);
     expect(view?.maintainability?.complexityImprovementPct).toBe(25);
     expect(view?.maintainability?.styleRegressionPct).toBe(3.33);
@@ -379,6 +385,31 @@ describe('refactoringEvidenceView', () => {
     expect(view?.hasMetrics).toBe(true);
     expect(view?.policyVersion).toBe(1);
     expect(view?.testsSha).toBe('abcdef1234567890');
+  });
+
+  it('keeps a zero issue count apart from a missing one', () => {
+    const evidence = refactoringEvidence();
+    const maintainability = evidence.maintainability ?? {};
+    const view = refactoringEvidenceView({
+      ...evidence,
+      maintainability: {
+        ...maintainability,
+        baseline: {
+          ...(maintainability.baseline ?? {}),
+          complexityIssueCount: 0,
+          styleIssueCount: null,
+        },
+        submitted: {
+          ...(maintainability.submitted ?? {}),
+          complexityIssueCount: null,
+          styleIssueCount: 0,
+        },
+      },
+    });
+
+    const rows = view?.maintainability?.rows ?? [];
+    expect(rows).toContainEqual({ key: 'complexityIssueCount', baseline: 0, submitted: null });
+    expect(rows).toContainEqual({ key: 'styleIssueCount', baseline: null, submitted: 0 });
   });
 
   it('keeps an unreported behavior as unknown instead of a failure', () => {

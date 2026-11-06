@@ -1076,6 +1076,8 @@
         "title": "Métricas de manutenibilidade",
         "baseline": "Linha de base",
         "submitted": "Entregue",
+        "complexityIssueCount": "Constatações de complexidade",
+        "styleIssueCount": "Constatações de estilo",
         "delta": "Diferença e limites",
         "complexityScore": "Complexidade (0-100)",
         "styleScore": "Estilo (0-100)",
@@ -28364,6 +28366,18 @@
     },
     "refactoringBaseline": {
       "panelTitle": "Validação do código inicial",
+      "reason": {
+        "OMITTED_TESTS": "A suíte de testes de regressão omitiu ou ignorou casos. Verifique se todos os testes são executados.",
+        "TESTS_FAILED": "O código inicial não passa em todos os testes de regressão.",
+        "COMPILATION_FAILED": "O código inicial ou seus testes não compilam.",
+        "TIMEOUT": "A execução foi interrompida por tempo ou memória antes de terminar.",
+        "SANDBOX_FAILURE": "O sandbox não conseguiu iniciar, executar ou avaliar a validação.",
+        "METRICS_UNAVAILABLE": "Não foi possível calcular as métricas do código inicial.",
+        "MISSING_TESTS": "O desafio não tem testes de regressão ocultos para executar.",
+        "INVALID_POLICY": "A política de refactoring (tests/refactoring.yml) está ausente ou inválida.",
+        "INVALID_TEMPLATE": "O template está incompleto ou não pôde ser lido.",
+        "OTHER": "A validação não terminou corretamente. Revise o código inicial e execute novamente."
+      },
       "savedStatus": "Validação salva: {{ status }}",
       "previewStatus": "Rascunho: {{ status }}",
       "preview": "Testar o rascunho",
