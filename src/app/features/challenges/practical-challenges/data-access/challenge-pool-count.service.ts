@@ -6,10 +6,14 @@ import {
   Observable,
   catchError,
   distinctUntilChanged,
+  expand,
   forkJoin,
+  last,
   map,
   of,
+  reduce,
   switchMap,
+  takeWhile,
 } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
@@ -32,6 +36,22 @@ export interface PracticalChallengeSummary {
   readonly variantCount: number;
 }
 
+/**
+ * Server-side paginated envelope returned when `page` is requested.
+ * Wire snake_case keys are converted to camelCase by case-converter interceptor.
+ */
+export interface PracticalChallengeSummaryPage {
+  readonly content: readonly PracticalChallengeSummary[];
+  readonly page: number;
+  readonly size: number;
+  readonly totalElements: number;
+  readonly totalPages: number;
+  readonly last: boolean;
+}
+
+export type PracticalChallengeSummaryResponse =
+  readonly PracticalChallengeSummary[] | PracticalChallengeSummaryPage;
+
 /** Badge of a pool row: its translation key and the number of variants it names. */
 export interface PoolBadge {
   readonly key: string;
@@ -40,6 +60,8 @@ export interface PoolBadge {
 
 /** Endpoint that lists the base challenges of a cohort with their pool size. */
 export const CHALLENGE_SUMMARIES_ENDPOINT = `${PRACTICAL_CHALLENGE_API_PATH}/challenges`;
+
+export const CHALLENGE_SUMMARIES_PAGE_SIZE = 100;
 
 const NO_COUNTS: ReadonlyMap<string, number> = new Map();
 
@@ -111,17 +133,98 @@ export class ChallengePoolCountService {
     if (cohortIds.length === 0) return of(NO_COUNTS);
     return forkJoin(
       cohortIds.map(cohortId =>
-        this.httpService
-          .get<PracticalChallengeSummary[]>(CHALLENGE_SUMMARIES_ENDPOINT, {
-            params: { course_cohort_id: cohortId },
-            context: quietContext(),
-          })
-          .pipe(catchError((): Observable<PracticalChallengeSummary[]> => of([]))),
+        this.readCohortSummaries(cohortId).pipe(
+          catchError((): Observable<readonly PracticalChallengeSummary[]> => of([])),
+        ),
       ),
     ).pipe(
       map(
         lists => new Map(lists.flat().map((row): [string, number] => [row.id, row.variantCount])),
       ),
     );
+  }
+
+  /**
+   * Reads all summaries for a cohort sequentially starting at page 0 until `last`.
+   * Also supports legacy array responses during staged deployment.
+   * If any page response is invalid or an error occurs, the observable errors so that
+   * `catchError` can drop the cohort cleanly without returning deceptive partial counts.
+   */
+  private readCohortSummaries(cohortId: string): Observable<readonly PracticalChallengeSummary[]> {
+    return this.fetchCohortPage(cohortId, 0).pipe(
+      expand(state => {
+        if (state.last || !state.hasMore) return of();
+        return this.fetchCohortPage(cohortId, state.nextPage);
+      }),
+      takeWhile(state => state.valid, false),
+      map(state => {
+        if (!state.valid) {
+          throw new Error(`Invalid response for cohort ${cohortId}`);
+        }
+        return state.items;
+      }),
+      reduce(
+        (accumulated, pageItems) => [...accumulated, ...pageItems],
+        [] as PracticalChallengeSummary[],
+      ),
+      last(),
+    );
+  }
+
+  private fetchCohortPage(
+    cohortId: string,
+    page: number,
+  ): Observable<{
+    valid: boolean;
+    items: readonly PracticalChallengeSummary[];
+    nextPage: number;
+    last: boolean;
+    hasMore: boolean;
+  }> {
+    return this.httpService
+      .get<PracticalChallengeSummaryResponse>(CHALLENGE_SUMMARIES_ENDPOINT, {
+        params: {
+          course_cohort_id: cohortId,
+          page,
+          size: CHALLENGE_SUMMARIES_PAGE_SIZE,
+        },
+        context: quietContext(),
+      })
+      .pipe(
+        map(response => {
+          if (Array.isArray(response)) {
+            return {
+              valid: true,
+              items: response,
+              nextPage: page + 1,
+              last: true,
+              hasMore: false,
+            };
+          }
+          if (
+            response &&
+            typeof response === 'object' &&
+            'content' in response &&
+            Array.isArray(response.content) &&
+            'last' in response &&
+            typeof response.last === 'boolean'
+          ) {
+            return {
+              valid: true,
+              items: response.content,
+              nextPage: page + 1,
+              last: response.last,
+              hasMore: !response.last,
+            };
+          }
+          return {
+            valid: false,
+            items: [],
+            nextPage: page + 1,
+            last: true,
+            hasMore: false,
+          };
+        }),
+      );
   }
 }
