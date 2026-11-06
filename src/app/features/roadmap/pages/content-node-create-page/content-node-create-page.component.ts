@@ -103,6 +103,10 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
   readonly sectionId = input<string>();
   /** Query `nodeUnitId`: the roadmap unit the node goes into. */
   readonly nodeUnitId = input<string>();
+  readonly roadmapId = input<string>();
+  readonly group = input<string>();
+  readonly prerequisiteId = input<string>();
+  readonly prerequisiteKind = input<'node' | 'section'>();
   /** Query `returnUrl`: the course page the teacher came from. */
   readonly returnUrl = input<string>();
 
@@ -203,7 +207,16 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
       );
     });
     // This route has its own store: open the course, then read the files its unit can link.
-    effect(() => this.store.ensureOpen(this.cohortId()));
+    effect(() => {
+      const cohortId = this.cohortId();
+      const roadmapId = this.roadmapId();
+      const group = this.group();
+      untracked(() => {
+        if (roadmapId) this.store.open(cohortId, roadmapId);
+        else this.store.ensureOpen(cohortId);
+        if (group) this.store.selectGroup(group);
+      });
+    });
     // A subsection created a moment ago has no unit yet: Courses is synced once to bring it in, as
     // the course page does before sending the teacher here.
     effect(() => {

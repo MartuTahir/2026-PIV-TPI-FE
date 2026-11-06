@@ -78,7 +78,7 @@
         [allowHtmlPage]="true"
         [ruleCandidates]="[]"
         [ruleOptions]="ruleOptions()"
-        [initialRuleIds]="[]"
+        [initialRuleIds]="prerequisiteId() ? [prerequisiteId()!] : []"
         [initialRuleMode]="'AND'"
         (cancelled)="cancel()"
         (saveResult)="onSave($event)"

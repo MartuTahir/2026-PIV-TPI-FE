@@ -426,6 +426,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly sectionId = input<string>();
   /** Query `nodeUnitId`: the roadmap unit the node goes into. */
   readonly nodeUnitId = input<string>();
+  readonly roadmapId = input<string>();
+  readonly group = input<string>();
+  readonly prerequisiteId = input<string>();
+  readonly prerequisiteKind = input<'node' | 'section'>();
+  readonly type = input<'PRACTICAL' | 'THEORETICAL'>();
   /** Query `returnUrl`: the course page the teacher came from. */
   readonly returnUrl = input<string>();
   /** Query `resume`: the practical editor handed the challenge back; «Contenido» opens from the draft. */
@@ -1413,7 +1418,16 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   constructor() {
     // A challenge added to a course starts with one attempt: retries are a choice, not a default.
     this.form.retries.set('0');
-    effect(() => this.store.ensureOpen(this.cohortId()));
+    effect(() => {
+      const cohortId = this.cohortId();
+      const roadmapId = this.roadmapId();
+      const group = this.group();
+      untracked(() => {
+        if (roadmapId) this.store.open(cohortId, roadmapId);
+        else this.store.ensureOpen(cohortId);
+        if (group) this.store.selectGroup(group);
+      });
+    });
     // The pool of existing challenges is read only by screens that ask for it.
     untracked(() => this.pool.enable());
     effect(() => {
@@ -1479,6 +1493,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * the editor saved the content, goes on and saves by itself.
    */
   ngOnInit(): void {
+    const type = this.type();
+    if (type === 'PRACTICAL' || type === 'THEORETICAL') this.form.type.set(type);
+    const prerequisiteId = this.prerequisiteId();
+    if (prerequisiteId) this.prerequisiteIds.set([prerequisiteId]);
     if (this.resume() !== RESUME_CONTENT) return;
     const draft = this.readDraft();
     if (!draft) return;
