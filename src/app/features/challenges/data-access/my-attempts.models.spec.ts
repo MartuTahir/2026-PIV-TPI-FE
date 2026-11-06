@@ -1,4 +1,4 @@
-import { MyAttempt, myAttemptAction, myAttemptState } from './my-attempts.models';
+import { MyAttempt, myAttemptAction, myAttemptFamily, myAttemptState } from './my-attempts.models';
 
 export const ownAttempt: MyAttempt = {
   challengeId: 'challenge-1',
@@ -105,5 +105,31 @@ describe('own attempt actions and status', () => {
         detail: { ...ownAttempt.detail, status: 'FAILED', closureReason: 'EXPIRED' },
       }),
     ).toBe('expired');
+  });
+});
+
+describe('status family of an own attempt', () => {
+  it('maps each tracking state to the shared family its badge uses', () => {
+    expect(myAttemptFamily('provisioning')).toBe('running');
+    expect(myAttemptFamily('solving')).toBe('running');
+    expect(myAttemptFamily('awaitingCorrection')).toBe('attention');
+    expect(myAttemptFamily('passed')).toBe('done');
+    expect(myAttemptFamily('completed')).toBe('done');
+    expect(myAttemptFamily('notPassed')).toBe('failed');
+    expect(myAttemptFamily('failed')).toBe('failed');
+    expect(myAttemptFamily('expired')).toBe('failed');
+    expect(myAttemptFamily('notStarted')).toBe('idle');
+    expect(myAttemptFamily('cancelled')).toBe('idle');
+    expect(myAttemptFamily('abandoned')).toBe('idle');
+    expect(myAttemptFamily('unknown')).toBe('idle');
+  });
+
+  it('reads anything that is not a tracking state as idle', () => {
+    expect(myAttemptFamily('')).toBe('idle');
+    expect(myAttemptFamily('toString')).toBe('idle');
+  });
+
+  it('gives the family of the state the row shows', () => {
+    expect(myAttemptFamily(myAttemptState(ownAttempt))).toBe('done');
   });
 });

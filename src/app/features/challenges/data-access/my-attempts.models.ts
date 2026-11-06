@@ -1,6 +1,6 @@
 import { PaginatedResponse } from '../../../core/models/api-response.model';
 import { StatusFamily } from '../../../core/ui/status/status-tone';
-import { TrackingAttempt, trackingState } from './submission-tracking.models';
+import { TrackingAttempt, TrackingState, trackingState } from './submission-tracking.models';
 
 export const ATTEMPT_STATUSES = [
   'PROVISIONING',
@@ -43,7 +43,7 @@ export interface MyAttemptsQuery {
   type: AttemptType | '';
 }
 
-export function myAttemptState(attempt: MyAttempt): string {
+export function myAttemptState(attempt: MyAttempt): TrackingState {
   return trackingState({
     ...attempt.detail,
     challengeId: attempt.challengeId,
@@ -52,8 +52,11 @@ export function myAttemptState(attempt: MyAttempt): string {
   });
 }
 
-/** Family of each tracking state, so the badge reads like every other status of the app. */
-const STATE_FAMILY: Readonly<Record<string, StatusFamily>> = {
+/**
+ * Family of each tracking state, so the badge reads like every other status of the app. Typed by
+ * `TrackingState`: a new state does not compile until it gets its family.
+ */
+const STATE_FAMILY: Readonly<Record<TrackingState, StatusFamily>> = {
   notStarted: 'idle',
   provisioning: 'running',
   solving: 'running',
@@ -68,9 +71,9 @@ const STATE_FAMILY: Readonly<Record<string, StatusFamily>> = {
   unknown: 'idle',
 };
 
-/** Status family of a state of {@link myAttemptState}; an unknown state is `idle`. */
+/** Status family of a state of {@link myAttemptState}; anything else (a row without one) is `idle`. */
 export function myAttemptFamily(state: string): StatusFamily {
-  return STATE_FAMILY[state] ?? 'idle';
+  return Object.hasOwn(STATE_FAMILY, state) ? STATE_FAMILY[state as TrackingState] : 'idle';
 }
 
 export interface MyAttemptAction {
