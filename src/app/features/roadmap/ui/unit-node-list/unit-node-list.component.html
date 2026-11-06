@@ -26,14 +26,17 @@
         <span class="compact-node-copy">
           <span class="compact-node-name">{{ row.title }}</span>
           @if (row.availability; as availability) {
-            <span
-              class="node-availability compact-node-availability"
-              [class.node-availability-warning]="availability.tone === 'gold'"
-              [class.node-availability-danger]="availability.tone === 'danger'"
-            >
-              <generic-icon [name]="availability.icon" [size]="12" />
-              {{ availability.label }}
-            </span>
+            <generic-tooltip [text]="availability.label">
+              <span
+                class="node-availability compact-node-availability"
+                [class.node-availability-warning]="availability.tone === 'gold'"
+                [class.node-availability-danger]="availability.tone === 'danger'"
+                role="img"
+                [attr.aria-label]="availability.label"
+              >
+                <generic-icon [name]="availability.icon" [size]="14" aria-hidden="true" />
+              </span>
+            </generic-tooltip>
           }
         </span>
         @if (row.isExam) {
@@ -187,14 +190,18 @@
                 <p class="node-meta">{{ row.meta }}</p>
               }
               @if (row.availability; as availability) {
-                <p
-                  class="node-availability"
-                  [class.node-availability-warning]="availability.tone === 'gold'"
-                  [class.node-availability-danger]="availability.tone === 'danger'"
-                >
-                  <generic-icon [name]="availability.icon" [size]="14" />
-                  {{ availability.label }}
-                </p>
+                <generic-tooltip [text]="availability.label">
+                  <span
+                    class="node-availability"
+                    [class.node-availability-warning]="availability.tone === 'gold'"
+                    [class.node-availability-danger]="availability.tone === 'danger'"
+                    role="img"
+                    [attr.aria-label]="availability.label"
+                  >
+                    <generic-icon [name]="availability.icon" [size]="14" aria-hidden="true" />
+                    <span class="visually-hidden">{{ availability.label }}</span>
+                  </span>
+                </generic-tooltip>
               }
               @if (row.locked) {
                 @if (row.reason) {
