@@ -112,9 +112,13 @@
         <generic-input
           [label]="'courses.calibration.rubric.name' | t"
           [required]="true"
-          [maxlength]="160"
+          [maxlength]="nameMax"
           [(value)]="name"
         />
+        <span class="count" [class.full]="name().length >= nameMax" aria-live="polite">
+          <span class="visually-hidden">{{ 'calibrationFlow.name.countLabel' | t }}</span>
+          {{ name().length }}/{{ nameMax }}
+        </span>
       </div>
       <div class="actions">
         <generic-button variant="primary" [disabled]="busy()" (click)="create()">
