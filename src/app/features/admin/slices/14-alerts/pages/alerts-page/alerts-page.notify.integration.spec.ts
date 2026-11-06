@@ -2,6 +2,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { environment } from '../../../../../../../environments/environment';
@@ -13,7 +14,10 @@ import { AdminCourseCatalogService } from '../../../../data-access/admin-course-
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ALERT_THRESHOLDS_ENDPOINT, ALERTS_ENDPOINT } from '../../data-access/alerts.models';
-import { ALERTS_VIEW_KEY } from '../../ui/active-alerts-list/active-alerts-list.component';
+import {
+  ALERTS_VIEW_KEY,
+  ActiveAlertsListComponent,
+} from '../../ui/active-alerts-list/active-alerts-list.component';
 import { AlertNotifyModalComponent } from '../../ui/alert-notify-modal/alert-notify-modal.component';
 import { AlertsPageComponent } from './alerts-page.component';
 
@@ -565,6 +569,249 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
       expect(shown).toContain('No se pudieron cargar los alumnos afectados');
       expect(shown).not.toContain('Se notificará a los alumnos activos de la cohorte.');
       httpTesting.expectNone(`${ALERTS_URL}/al-course/notify`);
+    });
+  });
+
+  describe('sorting a history from the header (review of #2306)', () => {
+    /** Runs the effects without waiting for the app to be stable: a pending request keeps it busy. */
+    function pump(): void {
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+    }
+
+    function pathOf(req: { url: string }): string {
+      return new URL(req.url, 'http://localhost').pathname;
+    }
+
+    function isAlertsPage(req: { url: string }): boolean {
+      return pathOf(req) === `${ALERTS_URL}/page`;
+    }
+
+    function isManualPage(req: { url: string }): boolean {
+      return pathOf(req) === `${ALERTS_URL}/manual/page`;
+    }
+
+    function wireManualAlert(id: string, title: string): Record<string, unknown> {
+      return {
+        id,
+        course_id: COURSE,
+        title,
+        message: 'Es el lunes.',
+        recipients: 'ALL_COURSE',
+        notices_count: 3,
+        created_by: 'usr-1',
+        created_at: '2026-10-21T18:00:00Z',
+        replayed: false,
+      };
+    }
+
+    function panel(): HTMLElement | null {
+      return root().querySelector<HTMLElement>('[role="tabpanel"]');
+    }
+
+    function sortButton(label: string): HTMLButtonElement | undefined {
+      return Array.from(root().querySelectorAll<HTMLButtonElement>('th button.sort')).find(button =>
+        (button.textContent ?? '').includes(label),
+      );
+    }
+
+    function listOfAlerts(): ActiveAlertsListComponent {
+      return fixture.debugElement.query(By.directive(ActiveAlertsListComponent))
+        .componentInstance as ActiveAlertsListComponent;
+    }
+
+    /** Answers the first reads, shows the alerts as a table and answers its 10-row window. */
+    async function openAlertsTable(): Promise<void> {
+      await openAlertsTab();
+      listOfAlerts().setMode('list');
+      pump();
+      httpTesting
+        .expectOne(req => isAlertsPage(req) && queryParam(req, 'size') === '10')
+        .flush(pagePayload(WIRE_ALERTS));
+      await settle();
+    }
+
+    /** Answers the first reads and opens the manual alerts tab with two sent alerts. */
+    async function openManualTab(): Promise<void> {
+      TestBed.tick();
+      httpTesting.expectOne(`${API}${ALERT_THRESHOLDS_ENDPOINT}`).flush([]);
+      httpTesting.expectOne(`${ALERTS_URL}/summary`).flush({ active_alerts: 0, manual_alerts: 2 });
+      await settle();
+      root().querySelector<HTMLButtonElement>('#alerts-tabs-tab-manual')?.click();
+      fixture.detectChanges();
+      httpTesting
+        .expectOne(req => isManualPage(req) && queryParam(req, 'sort') === null)
+        .flush(
+          pagePayload([wireManualAlert('ma-1', 'Aviso uno'), wireManualAlert('ma-2', 'Aviso dos')]),
+        );
+      await settle();
+    }
+
+    it('alertsHeader_clicked_asksTheServerForTheOrderAndKeepsTheTableMountedWhileItLoads', async () => {
+      // GIVEN the alerts as a table
+      await openAlertsTable();
+      const table = root().querySelector('generic-table');
+      expect(table).not.toBeNull();
+
+      // WHEN the admin sorts by a header
+      sortButton('Último valor medido')?.click();
+      pump();
+
+      // THEN the request carries the order and, until it answers, the same table is still there
+      const sorted = httpTesting.expectOne(
+        req => isAlertsPage(req) && queryParam(req, 'sort') === 'current_value,asc',
+      );
+      expect(root().querySelector('generic-table')).toBe(table);
+      expect(root().querySelector('generic-skeleton')).toBeNull();
+      expect(panel()?.getAttribute('aria-busy')).toBe('true');
+      expect(root().querySelector('th[aria-sort="ascending"]')).not.toBeNull();
+
+      // AND once it answers, the table and its sorted header are the same
+      sorted.flush(pagePayload(WIRE_ALERTS));
+      await settle();
+      expect(root().querySelector('generic-table')).toBe(table);
+      expect(panel()?.getAttribute('aria-busy')).toBe('false');
+      expect(root().querySelector('th[aria-sort="ascending"]')).not.toBeNull();
+    });
+
+    it('alertsHeader_clickedTwice_asksTheOtherDirectionWithoutRebuildingTheTable', async () => {
+      // GIVEN a table already sorted ascending
+      await openAlertsTable();
+      sortButton('Último valor medido')?.click();
+      pump();
+      httpTesting
+        .expectOne(req => isAlertsPage(req) && queryParam(req, 'sort') === 'current_value,asc')
+        .flush(pagePayload(WIRE_ALERTS));
+      await settle();
+
+      // WHEN the same header is clicked once more
+      sortButton('Último valor medido')?.click();
+      pump();
+
+      // THEN one click is enough to ask for the descending order
+      httpTesting
+        .expectOne(req => isAlertsPage(req) && queryParam(req, 'sort') === 'current_value,desc')
+        .flush(pagePayload(WIRE_ALERTS));
+      await settle();
+      expect(root().querySelector('th[aria-sort="descending"]')).not.toBeNull();
+    });
+
+    it('alertsHeader_notificationDescending_asksForNotifiedAtDesc', async () => {
+      // GIVEN
+      await openAlertsTable();
+
+      // WHEN the notification header is clicked twice
+      sortButton('Notificación')?.click();
+      pump();
+      httpTesting
+        .expectOne(req => isAlertsPage(req) && queryParam(req, 'sort') === 'notified_at,asc')
+        .flush(pagePayload(WIRE_ALERTS));
+      await settle();
+      sortButton('Notificación')?.click();
+      pump();
+
+      // THEN
+      httpTesting
+        .expectOne(req => isAlertsPage(req) && queryParam(req, 'sort') === 'notified_at,desc')
+        .flush(pagePayload(WIRE_ALERTS));
+      await settle();
+    });
+
+    it('alertsTab_leftAndReopened_neverShowsTheOldRowsWhileTheNewReadLoads', async () => {
+      // GIVEN the alerts on screen
+      await openAlertsTab();
+      expect(cards().length).toBeGreaterThan(0);
+
+      // WHEN the admin goes to the manual alerts and comes back
+      root().querySelector<HTMLButtonElement>('#alerts-tabs-tab-manual')?.click();
+      fixture.detectChanges();
+      httpTesting.expectOne(req => isManualPage(req)).flush(pagePayload([]));
+      await settle();
+      root().querySelector<HTMLButtonElement>('#alerts-tabs-tab-alerts')?.click();
+      pump();
+
+      // THEN the new read has not answered yet and the rows of the old one are gone
+      const reopened = httpTesting.expectOne(req => isAlertsPage(req));
+      expect(cards().length).toBe(0);
+      reopened.flush(pagePayload(WIRE_ALERTS));
+      await settle();
+      expect(cards().length).toBeGreaterThan(0);
+    });
+
+    it('manualHeader_clicked_reachesTheServerFromTheRealListAndKeepsTheTableMountedWhileItLoads', async () => {
+      // GIVEN two manual alerts in their table
+      await openManualTab();
+      const table = root().querySelector('generic-table');
+      expect(table).not.toBeNull();
+
+      // WHEN the admin sorts by the alert-title header (the list's (sortChange) reaches the page)
+      sortButton('Alerta')?.click();
+      pump();
+
+      // THEN the request carries the order and the table stays instead of the empty state
+      const sorted = httpTesting.expectOne(
+        req => isManualPage(req) && queryParam(req, 'sort') === 'title,asc',
+      );
+      expect(root().querySelector('generic-table')).toBe(table);
+      expect(root().querySelector('generic-empty-state')).toBeNull();
+      expect(panel()?.getAttribute('aria-busy')).toBe('true');
+      expect(root().querySelector('th[aria-sort="ascending"]')).not.toBeNull();
+
+      // AND the answer keeps the same table with the same sorted header
+      sorted.flush(
+        pagePayload([wireManualAlert('ma-2', 'Aviso dos'), wireManualAlert('ma-1', 'Aviso uno')]),
+      );
+      await settle();
+      expect(root().querySelector('generic-table')).toBe(table);
+      expect(root().querySelector('th[aria-sort="ascending"]')).not.toBeNull();
+    });
+
+    it('manualHeader_clickedTwice_asksTheOtherDirection', async () => {
+      // GIVEN a table sorted by the title
+      await openManualTab();
+      sortButton('Alerta')?.click();
+      pump();
+      httpTesting
+        .expectOne(req => isManualPage(req) && queryParam(req, 'sort') === 'title,asc')
+        .flush(pagePayload([wireManualAlert('ma-1', 'Aviso uno')]));
+      await settle();
+
+      // WHEN the same header is clicked again
+      sortButton('Alerta')?.click();
+      pump();
+
+      // THEN
+      httpTesting
+        .expectOne(req => isManualPage(req) && queryParam(req, 'sort') === 'title,desc')
+        .flush(pagePayload([wireManualAlert('ma-1', 'Aviso uno')]));
+      await settle();
+    });
+
+    it('manualSort_tabLeftAndReopened_startsOverBecauseTheTableComesBackWithoutItsHeader', async () => {
+      // GIVEN the manual alerts sorted by title
+      await openManualTab();
+      sortButton('Alerta')?.click();
+      pump();
+      httpTesting
+        .expectOne(req => isManualPage(req) && queryParam(req, 'sort') === 'title,asc')
+        .flush(pagePayload([wireManualAlert('ma-1', 'Aviso uno')]));
+      await settle();
+
+      // WHEN the admin goes to the alerts and comes back
+      root().querySelector<HTMLButtonElement>('#alerts-tabs-tab-alerts')?.click();
+      pump();
+      httpTesting.expectOne(req => isAlertsPage(req)).flush(pagePayload([]));
+      await settle();
+      root().querySelector<HTMLButtonElement>('#alerts-tabs-tab-manual')?.click();
+      pump();
+
+      // THEN the server is not asked for an order the new table cannot show
+      httpTesting
+        .expectOne(req => isManualPage(req) && queryParam(req, 'sort') === null)
+        .flush(pagePayload([wireManualAlert('ma-1', 'Aviso uno')]));
+      await settle();
+      expect(root().querySelector('th[aria-sort]')).toBeNull();
     });
   });
 });

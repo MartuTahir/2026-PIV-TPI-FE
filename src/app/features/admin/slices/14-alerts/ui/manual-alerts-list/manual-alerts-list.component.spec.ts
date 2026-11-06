@@ -144,6 +144,23 @@ describe('ManualAlertsListComponent', () => {
     expect(sent).toEqual(['title,asc', 'notices_count,desc', 'created_at,desc']);
   });
 
+  it('sortChange_everyMappedColumnInTheOtherDirection_emitsItsWireField', () => {
+    // GIVEN
+    fixture.componentRef.setInput('alerts', [alert(1)]);
+    fixture.detectChanges();
+    const sent: string[] = [];
+    component.sortChange.subscribe((sort: string) => sent.push(sort));
+    const table = fixture.debugElement.query(By.directive(GenericTable));
+
+    // WHEN
+    table.triggerEventHandler('sortChange', { key: 'title', direction: 'desc' });
+    table.triggerEventHandler('sortChange', { key: 'notices', direction: 'asc' });
+    table.triggerEventHandler('sortChange', { key: 'sentAt', direction: 'asc' });
+
+    // THEN
+    expect(sent).toEqual(['title,desc', 'notices_count,asc', 'created_at,asc']);
+  });
+
   it('table_hasACaption', () => {
     // GIVEN / WHEN
     fixture.componentRef.setInput('alerts', [alert(1)]);

@@ -556,16 +556,62 @@ describe('AlertsPageComponent', () => {
     expect(component.manualQuery()).toEqual({ page: 0, size: 10, sort: 'created_at,desc' });
   });
 
-  it('alertQuery_onlyTheSortDiffers_isANewQueryThatRefetches', () => {
-    // GIVEN
+  it('alertQuery_onlyTheSortDiffers_isNotTreatedAsTheSameQuery', () => {
+    // GIVEN (the request that follows is asserted in alerts-page.notify.integration.spec.ts)
     component.alertQuery.set({ page: 0, size: 6, status: 'ACTIVE' });
     const before = component.alertQuery();
 
     // WHEN
     component.alertQuery.set({ ...before, sort: 'triggered_at,desc' });
 
-    // THEN
+    // THEN the signal holds the new query instead of dropping it as equal
+    expect(component.alertQuery()).not.toBe(before);
     expect(component.alertQuery().sort).toBe('triggered_at,desc');
+  });
+
+  it('manualSort_activeTabChanges_startsOver', () => {
+    // GIVEN a sort picked on the manual alerts
+    component.selectTab('manual');
+    component.setManualSort('title,asc');
+    expect(component.manualQuery().sort).toBe('title,asc');
+
+    // WHEN the admin changes tab
+    component.selectTab('alerts');
+
+    // THEN the order starts over: the table is rebuilt when the tab comes back
+    expect(component.manualSort()).toBeUndefined();
+    component.selectTab('manual');
+    expect(component.manualQuery().sort).toBeUndefined();
+  });
+
+  it('retryManualAlerts_withASort_startsTheOrderOverInsteadOfReloadingIt', () => {
+    // GIVEN the manual alerts sorted
+    component.selectTab('manual');
+    component.setManualSort('title,desc');
+    const before = (TestBed.inject(AlertsService) as unknown as AlertsServiceStub).manualReloads;
+
+    // WHEN the admin retries
+    component.retryManualAlerts();
+
+    // THEN the new query (no order) is the retry: no extra reload on top of it
+    expect(component.manualSort()).toBeUndefined();
+    expect((TestBed.inject(AlertsService) as unknown as AlertsServiceStub).manualReloads).toBe(
+      before,
+    );
+  });
+
+  it('retryManualAlerts_withoutASort_readsTheSameQueryAgain', () => {
+    // GIVEN
+    component.selectTab('manual');
+    const before = (TestBed.inject(AlertsService) as unknown as AlertsServiceStub).manualReloads;
+
+    // WHEN
+    component.retryManualAlerts();
+
+    // THEN
+    expect((TestBed.inject(AlertsService) as unknown as AlertsServiceStub).manualReloads).toBe(
+      before + 1,
+    );
   });
 
   it('opens and closes create modal', () => {

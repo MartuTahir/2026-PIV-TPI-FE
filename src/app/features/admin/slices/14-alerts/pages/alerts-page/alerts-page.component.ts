@@ -33,6 +33,7 @@ import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { generateIdempotencyKey } from '../../../02-parameter-mutation/data-access/idempotency-key';
 import {
   Alert,
+  AlertPage,
   AlertPageQuery,
   AlertNotificationRequest,
   AlertStatus,
@@ -191,8 +192,15 @@ export class AlertsPageComponent {
     this.alertQuery,
     computed(() => this.activeTab() === 'alerts'),
   );
-  /** Order picked on a header of the manual alerts (`created_at,desc`); the backend's own when none. */
-  readonly manualSort = signal<string | undefined>(undefined);
+  /**
+   * Order picked on a header of the manual alerts (`created_at,desc`); the backend's own when none.
+   * It starts over with the tab: the table is rebuilt when the tab comes back, and the kit cannot
+   * draw a sort it was not given.
+   */
+  readonly manualSort = linkedSignal<string, string | undefined>({
+    source: this.activeTab,
+    computation: () => undefined,
+  });
   readonly manualQuery = computed<AlertPageQuery>(() => ({
     page: this.manualPage(),
     size: 10,
@@ -206,12 +214,36 @@ export class AlertsPageComponent {
   readonly summary = computed(() =>
     this.summaryResource.hasValue() ? this.summaryResource.value() : undefined,
   );
-  readonly alertsTotal = computed(() =>
-    this.alertsResource.hasValue() ? this.alertsResource.value().totalElements : 0,
-  );
-  readonly manualTotal = computed(() =>
-    this.manualAlertsResource.hasValue() ? this.manualAlertsResource.value().totalElements : 0,
-  );
+
+  /**
+   * The last page read of each history, kept for the tab on screen. A new query (a header sort, a
+   * page, a filter) resets the resource's value while it loads; showing nothing then would rebuild
+   * the table, and with it the sorted header and the focus. The tab leaving drops it.
+   */
+  private readonly lastAlertsPage = linkedSignal<boolean, AlertPage<Alert> | undefined>({
+    source: () => this.activeTab() === 'alerts',
+    computation: () => undefined,
+  });
+  private readonly lastManualPage = linkedSignal<boolean, AlertPage<ManualAlert> | undefined>({
+    source: () => this.activeTab() === 'manual',
+    computation: () => undefined,
+  });
+
+  /**
+   * The page to show: the one just read, or the last one while the next is on its way. After a
+   * failure nothing is held, so the old rows never pass for the current ones.
+   */
+  private readonly alertsPage = computed<AlertPage<Alert> | undefined>(() => {
+    if (this.alertsResource.hasValue()) return this.alertsResource.value();
+    return this.alertsResource.isLoading() ? this.lastAlertsPage() : undefined;
+  });
+  private readonly manualPageRead = computed<AlertPage<ManualAlert> | undefined>(() => {
+    if (this.manualAlertsResource.hasValue()) return this.manualAlertsResource.value();
+    return this.manualAlertsResource.isLoading() ? this.lastManualPage() : undefined;
+  });
+
+  readonly alertsTotal = computed(() => this.alertsPage()?.totalElements ?? 0);
+  readonly manualTotal = computed(() => this.manualPageRead()?.totalElements ?? 0);
 
   /** Thresholds list */
   // value() throws while a resource is in error (Angular 22): read it only when there is one.
@@ -220,14 +252,10 @@ export class AlertsPageComponent {
   );
 
   /** Alerts list */
-  readonly alerts = computed<Alert[]>(() =>
-    this.alertsResource.hasValue() ? this.alertsResource.value().content : [],
-  );
+  readonly alerts = computed<Alert[]>(() => this.alertsPage()?.content ?? []);
 
   /** Manual alerts already sent (#11865), newest first. */
-  readonly manualAlerts = computed<ManualAlert[]>(() =>
-    this.manualAlertsResource.hasValue() ? this.manualAlertsResource.value().content : [],
-  );
+  readonly manualAlerts = computed<ManualAlert[]>(() => this.manualPageRead()?.content ?? []);
 
   /** Who wrote each manual alert, by user id: the list never shows the id. */
   readonly manualAlertAuthors = computed<ReadonlyMap<string, string>>(() => {
@@ -329,6 +357,15 @@ export class AlertsPageComponent {
     });
     // The manual alerts list names their authors.
     effect(() => this.userLookup.request(this.manualAlerts().map(alert => alert.createdBy)));
+    // Remember the page of every successful read, for the loads that follow.
+    effect(() => {
+      if (this.alertsResource.hasValue()) this.lastAlertsPage.set(this.alertsResource.value());
+    });
+    effect(() => {
+      if (this.manualAlertsResource.hasValue()) {
+        this.lastManualPage.set(this.manualAlertsResource.value());
+      }
+    });
     effect(() => {
       if (this.manualAlertsResource.hasValue()) {
         const last = Math.max(0, Math.ceil(this.manualTotal() / 10) - 1);
@@ -590,6 +627,19 @@ export class AlertsPageComponent {
   setManualSort(sort: string): void {
     this.manualSort.set(sort);
     this.manualPage.set(0);
+  }
+
+  /**
+   * "Reintentar" of the manual alerts. The failed read replaced the table with a callout, so the
+   * table comes back without its sorted header: the order starts over with the new read.
+   */
+  retryManualAlerts(): void {
+    if (this.manualSort() !== undefined) {
+      // The query changes, so the resource reads again by itself.
+      this.manualSort.set(undefined);
+      return;
+    }
+    this.manualAlertsResource.reload();
   }
 
   /** Poll counters and the visible window, never configuration or hidden histories. */
