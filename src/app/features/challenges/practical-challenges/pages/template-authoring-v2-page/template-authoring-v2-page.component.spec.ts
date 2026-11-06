@@ -5028,6 +5028,23 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(page.canLeave('/challenges')).toBe(false);
     });
 
+    it('offers the prompt action from the blocked exit and opens the rubric tab', async () => {
+      const page = open(planState({ value: () => ({ pendingPromptItemIds: ['design'] }) }));
+      page.exitHelpOpen.set(true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const action =
+        document.querySelector<HTMLButtonElement>('[data-testid="exit-go-to-prompt"] button') ??
+        document.querySelector<HTMLElement>('[data-testid="exit-go-to-prompt"]');
+      expect(action).not.toBeNull();
+
+      const goToPrompt = vi.spyOn(page, 'goToPromptApproval').mockImplementation(() => undefined);
+      action?.click();
+
+      expect(goToPrompt).toHaveBeenCalledTimes(1);
+    });
+
     it('holds the exit while the saved plan is still being read', () => {
       expect(open(planState({ isLoading: () => true, hasValue: () => false })).exitBlocked()).toBe(
         true,

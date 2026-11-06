@@ -141,6 +141,45 @@
   filter: brightness(1.08);
 }
 
+/* The exit is held by the pending prompt: still interactive to explain why, visually muted. */
+.exit-blocked {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.exit-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 38px;
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.exit-trigger-blocked {
+  color: var(--tpi-text-secondary);
+  background: transparent;
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.exit-help {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  max-width: 360px;
+}
+
+.exit-help p {
+  margin: 0;
+}
+
 .save-prompt {
   display: flex;
   flex-direction: column;
