@@ -2380,6 +2380,11 @@
         "factMany": "{{ count }} cited facts",
         "confirm": "Affirm",
         "discard": "Discard",
+        "discardConfirm": {
+          "title": "Discard mark",
+          "body": "This mark leaves the review.",
+          "confirm": "Discard"
+        },
         "viewEvidence": "See the evidence"
       },
       "motive": {
@@ -3618,7 +3623,6 @@
     "tableLabel": "Published challenges",
     "unavailable": "Unavailable",
     "clone": "Clone",
-    "cloneSoon": "Cloning coming soon",
     "cloneUnavailable": "Clone — cloning coming soon",
     "preview": "Preview",
     "previewFor": "Preview of {{ title }}",
@@ -16951,6 +16955,10 @@
         },
         "title": "Student progress",
         "titleNamed": "{{ name }}'s progress",
+        "rosterError": {
+          "title": "We could not read the student in the course",
+          "body": "That is why their name and commission may be missing. Try again in a few seconds."
+        },
         "subtitle": "The student's progress, economy and results in this course.",
         "group": {
           "title": "Pick a group",
@@ -17286,6 +17294,9 @@
       "saveSuccessToast": "The parameter was updated successfully.",
       "saving": "Saving...",
       "restore": "Restore default",
+      "restoreConfirmTitle": "Restore default value",
+      "restoreConfirmBody": "This parameter's own value is deleted and the course goes back to the default value.",
+      "restoreConfirmAction": "Restore",
       "restoreSuccessToast": "The parameter was restored to its default value.",
       "invalidTitle": "Check the value",
       "invalidJson": "The value must be valid JSON.",
@@ -18575,6 +18586,9 @@
       "edit": "Edit",
       "deleteAria": "Delete link {{ name }}",
       "delete": "Delete",
+      "deleteConfirmTitle": "Delete link",
+      "deleteConfirmBody": "«{{ name }}» is removed from the course links.",
+      "deleteConfirmAction": "Delete",
       "nameRequired": "Enter a name for the link.",
       "urlRequired": "Enter a URL.",
       "descriptionTooLong": "Description cannot exceed {{ max }} characters."
@@ -19210,6 +19224,11 @@
         "groupRemoved": "Removed from the group {{ group }}."
       },
       "reactivateTitle": "Reactivate participant",
+      "groupRemoveConfirm": {
+        "title": "Remove from group",
+        "body": "{{ name }} will no longer be in «{{ group }}».",
+        "confirm": "Remove"
+      },
       "reactivateConfirmText": "Are you sure you want to reactivate this student in the course? They will regain access to course activities.",
       "reactivateConfirmTextStaff": "Are you sure you want to reactivate this teacher in the course? They will regain access to managing the course.",
       "confirmReactivate": "Confirm reactivation",
@@ -19513,6 +19532,9 @@
       "memberCountOne": "1 member",
       "addNoCount": "← Add",
       "removeNoCount": "Remove →",
+      "removeConfirmTitle": "Remove from group",
+      "removeConfirmBody": "The people you picked will no longer be in this group.",
+      "removeConfirmAction": "Remove",
       "inOtherGroup": "Already in: {{ groups }}",
       "selectAll": "All"
     },
@@ -20004,6 +20026,11 @@
         "renewFailedTitle": "The QR code is not being renewed",
         "renewFailedBody": "We keep trying. Meanwhile the code on screen may have expired: if students can't check in, reload the page.",
         "closedToast": "Class closed. Students can no longer check in with the code.",
+        "closeConfirm": {
+          "title": "Close the class",
+          "body": "Students will no longer be able to record their attendance.",
+          "confirm": "Close class"
+        },
         "reopenedToast": "Class reopened. The code works again."
       },
       "scan": {
@@ -21241,6 +21268,10 @@
         "baseOption": "{{ name }} · version {{ version }} · {{ count }} cases",
         "copy": "Copy",
         "noBase": "The platform has not published a Golden Set yet.",
+        "baseLoadError": {
+          "title": "We could not read the base versions",
+          "body": "Try again in a few seconds."
+        },
         "emptyTitle": "Start an empty one",
         "emptyIntro": "You enter the cases and scores yourself.",
         "name": "Golden Set name",
@@ -21257,6 +21288,10 @@
         "intro": "Every run of the course, newest first.",
         "refresh": "Refresh",
         "loadError": "The run history could not be loaded.",
+        "versionsLoadError": {
+          "title": "We could not read some versions",
+          "body": "That is why some columns do not show their version."
+        },
         "emptyTitle": "No runs yet",
         "emptyBody": "When you start a calibration, its runs show up here.",
         "filterLabel": "Filter runs by state",
@@ -21316,6 +21351,13 @@
         "publishDraftLeft": "Publishing failed and a draft (version {{ version }}) was left that could not be removed. Remove it from the Golden Set tab and try again.",
         "publishUnconfirmed": "Could not confirm whether version {{ version }} was published. Check the Golden Set tab before trying again.",
         "discardPending": "Discard the {{ count }} corrections",
+        "discardPendingOne": "Discard the correction",
+        "discardConfirm": {
+          "title": "Discard corrections",
+          "body": "The {{ count }} pending corrections and their reasons are lost.",
+          "bodyOne": "The pending correction and its reason are lost.",
+          "confirm": "Discard"
+        },
         "newerVersion": "This Golden Set already has version {{ version }}, newer than the one this run used. Corrections are made on the latest version: calibrate with it or edit it from the Golden Set tab.",
         "newerDraft": "This Golden Set already has a draft (version {{ version }}). Publish or remove it from the Golden Set tab before correcting scores from a run.",
         "leave": {
@@ -21519,6 +21561,10 @@
         "startTitle": "New shadow run",
         "needsActive": "The course needs an active calibration to compare with.",
         "noCandidate": "The course has no other rubric to try yet.",
+        "rubricsLoadError": {
+          "title": "We could not read the rubrics",
+          "body": "Try again in a few seconds."
+        },
         "candidate": "Candidate rubric",
         "candidateOption": "{{ name }} · version {{ version }} · {{ state }}",
         "sourceLabel": "Cases",
@@ -25141,6 +25187,10 @@
     },
     "groupAssignment": {
       "title": "Choose a roadmap for this group",
+      "loadError": {
+        "title": "We could not read the roadmaps of the course",
+        "body": "Try again in a few seconds."
+      },
       "description": "Choose how {{ group }} will access roadmaps.",
       "modeLabel": "Roadmap access",
       "share": "Share an existing roadmap",
@@ -29426,6 +29476,11 @@
       "linkToChoose": "Link a channel to choose which categories it gets.",
       "unsaved": "You have unsaved changes",
       "discard": "Discard",
+      "discardConfirm": {
+        "title": "Discard changes",
+        "body": "The changes you did not save are lost.",
+        "confirm": "Discard"
+      },
       "loadError": "Your channels could not be loaded.",
       "leaveConfirm": {
         "title": "Leave without saving?",
@@ -34917,6 +34972,11 @@
     "accept": "Accept selected",
     "accepting": "Accepting…",
     "reject": "Reject",
+    "rejectConfirm": {
+      "title": "Reject proposal",
+      "body": "Your rejection of this proposal is recorded and cannot be undone.",
+      "confirm": "Reject"
+    },
     "rejecting": "Rejecting…",
     "noSelection": "Select at least one file to accept.",
     "errorTitle": "The operation could not be completed",

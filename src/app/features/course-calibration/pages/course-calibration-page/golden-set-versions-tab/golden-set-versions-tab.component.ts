@@ -93,8 +93,9 @@ export class GoldenSetVersionsTabComponent {
 
   /** The tab shows a failed read itself, with a retry. */
   readonly goldenSets = this.api.goldenSetsResource(() => this.courseId(), QUIET_WIRE);
-  readonly baseVersions = this.api.baseVersionsResource(() =>
-    this.canWrite() ? this.courseId() : undefined,
+  readonly baseVersions = this.api.baseVersionsResource(
+    () => (this.canWrite() ? this.courseId() : undefined),
+    QUIET_WIRE,
   );
 
   readonly baseOptions = computed<GenericSelectOption[]>(() =>

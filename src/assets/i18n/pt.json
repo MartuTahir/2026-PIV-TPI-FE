@@ -2380,6 +2380,11 @@
         "factMany": "{{ count }} fatos citados",
         "confirm": "Afirmar",
         "discard": "Descartar",
+        "discardConfirm": {
+          "title": "Descartar marca",
+          "body": "Esta marca sai da revisão.",
+          "confirm": "Descartar"
+        },
         "viewEvidence": "Ver evidências"
       },
       "motive": {
@@ -3618,7 +3623,6 @@
     "tableLabel": "Desafios publicados",
     "unavailable": "Não disponível",
     "clone": "Clonar",
-    "cloneSoon": "Clonagem em breve",
     "cloneUnavailable": "Clonar — clonagem em breve",
     "preview": "Visualização",
     "previewFor": "Pré-visualização de {{ title }}",
@@ -16951,6 +16955,10 @@
         },
         "title": "Progresso do aluno",
         "titleNamed": "Progresso de {{ name }}",
+        "rosterError": {
+          "title": "Não conseguimos ler o aluno no curso",
+          "body": "Por isso o nome e a turma dele podem estar faltando. Tente de novo em alguns segundos."
+        },
         "subtitle": "Progresso, economia e resultados do aluno neste curso.",
         "group": {
           "title": "Escolha um grupo",
@@ -17286,6 +17294,9 @@
       "saveSuccessToast": "O parâmetro foi atualizado com sucesso.",
       "saving": "Salvando...",
       "restore": "Restaurar padrão",
+      "restoreConfirmTitle": "Restaurar valor padrão",
+      "restoreConfirmBody": "O valor próprio deste parâmetro é apagado e o curso volta ao valor padrão.",
+      "restoreConfirmAction": "Restaurar",
       "restoreSuccessToast": "O valor padrão do parâmetro foi restaurado.",
       "invalidTitle": "Verifique o valor",
       "invalidJson": "O valor deve ser JSON válido.",
@@ -18575,6 +18586,9 @@
       "edit": "Editar",
       "deleteAria": "Excluir link {{ name }}",
       "delete": "Excluir",
+      "deleteConfirmTitle": "Excluir link",
+      "deleteConfirmBody": "«{{ name }}» é removido dos links do curso.",
+      "deleteConfirmAction": "Excluir",
       "nameRequired": "Insira um nome para o link.",
       "urlRequired": "Insira um endereço URL.",
       "descriptionTooLong": "A descrição não pode exceder {{ max }} caracteres."
@@ -19210,6 +19224,11 @@
         "groupRemoved": "Removido do grupo {{ group }}."
       },
       "reactivateTitle": "Reativar o participante",
+      "groupRemoveConfirm": {
+        "title": "Remover do grupo",
+        "body": "{{ name }} deixa de estar em «{{ group }}».",
+        "confirm": "Remover"
+      },
       "reactivateConfirmText": "Tem certeza de que deseja reativar este aluno no curso? Ele voltará a ter acesso ao curso.",
       "reactivateConfirmTextStaff": "Tem certeza de que deseja reativar este docente no curso? Ele voltará a ter acesso à gestão da cursada.",
       "confirmReactivate": "Confirmar reativação",
@@ -19513,6 +19532,9 @@
       "memberCountOne": "1 membro",
       "addNoCount": "← Adicionar",
       "removeNoCount": "Remover →",
+      "removeConfirmTitle": "Remover do grupo",
+      "removeConfirmBody": "As pessoas escolhidas deixam de estar neste grupo.",
+      "removeConfirmAction": "Remover",
       "inOtherGroup": "Já em: {{ groups }}",
       "selectAll": "Todos"
     },
@@ -20001,6 +20023,11 @@
         "renewFailedTitle": "O código QR não está sendo renovado",
         "renewFailedBody": "Continuamos tentando. Enquanto isso, o código na tela pode estar vencido: se os alunos não conseguirem se registrar, recarregue a página.",
         "closedToast": "Aula encerrada. Os alunos não podem mais se registrar com o código.",
+        "closeConfirm": {
+          "title": "Encerrar a aula",
+          "body": "Os alunos não poderão mais registrar a presença.",
+          "confirm": "Encerrar aula"
+        },
         "reopenedToast": "Aula reaberta. O código volta a funcionar.",
         "tokenUnavailableTitle": "O QR não está disponível",
         "tokenUnavailableBody": "Não foi possível obter um código válido. Tente novamente ou registre a presença manualmente pelo painel.",
@@ -21241,6 +21268,10 @@
         "baseOption": "{{ name }} · versão {{ version }} · {{ count }} casos",
         "copy": "Copiar",
         "noBase": "A plataforma ainda não publicou um Golden Set.",
+        "baseLoadError": {
+          "title": "Não conseguimos ler as versões base",
+          "body": "Tente de novo em alguns segundos."
+        },
         "emptyTitle": "Começar um vazio",
         "emptyIntro": "Você mesmo carrega os casos e as notas.",
         "name": "Nome do Conjunto Dourado",
@@ -21257,6 +21288,10 @@
         "intro": "Todas as execuções do curso, das mais novas às mais antigas.",
         "refresh": "Atualizar",
         "loadError": "Não foi possível carregar o histórico de execuções.",
+        "versionsLoadError": {
+          "title": "Não conseguimos ler algumas versões",
+          "body": "Por isso algumas colunas não mostram a versão."
+        },
         "emptyTitle": "Ainda não há execuções",
         "emptyBody": "Quando você iniciar uma calibração, as execuções dela aparecem aqui.",
         "filterLabel": "Filtrar execuções por status",
@@ -21316,6 +21351,13 @@
         "publishDraftLeft": "Não foi possível publicar e ficou um rascunho (versão {{ version }}) que não pôde ser excluído. Exclua-o na aba Golden Set e tente de novo.",
         "publishUnconfirmed": "Não foi possível confirmar se a versão {{ version }} foi lançada. Verifique a guia Golden Set antes de tentar novamente.",
         "discardPending": "Descartar as {{ count }} correções",
+        "discardPendingOne": "Descartar a correção",
+        "discardConfirm": {
+          "title": "Descartar correções",
+          "body": "As {{ count }} correções pendentes e seus motivos são perdidos.",
+          "bodyOne": "A correção pendente e o seu motivo são perdidos.",
+          "confirm": "Descartar"
+        },
         "newerVersion": "Este Golden Set já tem a versão {{ version }}, mais nova que a usada nesta execução. As correções são feitas sobre a última versão: calibre com ela ou edite-a na aba Golden Set.",
         "newerDraft": "Este Golden Set já tem um rascunho (versão {{ version }}). Publique-o ou exclua-o na aba Golden Set antes de corrigir pontuações a partir de uma execução.",
         "leave": {
@@ -21519,6 +21561,10 @@
         "startTitle": "Nova execução shadow",
         "needsActive": "O curso precisa de calibração ativa para comparação.",
         "noCandidate": "O curso ainda não possui outra rubrica para testar.",
+        "rubricsLoadError": {
+          "title": "Não conseguimos ler as rubricas",
+          "body": "Tente de novo em alguns segundos."
+        },
         "candidate": "Rubrica do candidato",
         "candidateOption": "{{ name }} · versão {{ version }} · {{ state }}",
         "sourceLabel": "Casos",
@@ -25141,6 +25187,10 @@
     },
     "groupAssignment": {
       "title": "Escolha um roteiro para este grupo",
+      "loadError": {
+        "title": "Não conseguimos ler os roadmaps do curso",
+        "body": "Tente de novo em alguns segundos."
+      },
       "description": "Escolha como {{ group }} acessará os roadmaps.",
       "modeLabel": "Acesso ao roteiro",
       "share": "Compartilhar um roteiro existente",
@@ -28003,6 +28053,11 @@
     "accept": "Aceitar selecionados",
     "accepting": "Aceitando…",
     "reject": "Rejeitar",
+    "rejectConfirm": {
+      "title": "Rejeitar proposta",
+      "body": "A sua rejeição desta proposta é registrada e não pode ser desfeita.",
+      "confirm": "Rejeitar"
+    },
     "rejecting": "Rejeitando…",
     "noSelection": "Selecione pelo menos um arquivo para aceitar.",
     "errorTitle": "Não foi possível concluir a operação",
@@ -29558,6 +29613,11 @@
       "linkToChoose": "Vincule um canal para escolher quais categorias ele recebe.",
       "unsaved": "Você tem alterações não salvas",
       "discard": "Descartar",
+      "discardConfirm": {
+        "title": "Descartar alterações",
+        "body": "As alterações que você não salvou são perdidas.",
+        "confirm": "Descartar"
+      },
       "loadError": "Não foi possível carregar seus canais.",
       "leaveConfirm": {
         "title": "Sair sem salvar?",

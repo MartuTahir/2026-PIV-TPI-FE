@@ -17,6 +17,7 @@ import {
   GenericButton,
   GenericBadge,
   GenericCallout,
+  GenericConfirmModal,
   GenericDrawer,
   GenericSpinner,
   GenericTable,
@@ -54,6 +55,7 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
     GenericButton,
     GenericBadge,
     GenericCallout,
+    GenericConfirmModal,
     GenericDrawer,
     ErrorStateComponent,
     GenericSpinner,
@@ -206,7 +208,7 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
               <generic-button
                 variant="secondary"
                 [disabled]="saving() || readOnly()"
-                (click)="restoreRequested.emit(key)"
+                (click)="restoreConfirmOpen.set(true)"
               >
                 {{ 'courses.parameters.restore' | t }}
               </generic-button>
@@ -222,6 +224,16 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
         </generic-drawer>
       }
     }
+
+    <generic-confirm-modal
+      [(open)]="restoreConfirmOpen"
+      [title]="'courses.parameters.restoreConfirmTitle' | t"
+      [message]="'courses.parameters.restoreConfirmBody' | t"
+      [confirmLabel]="'courses.parameters.restoreConfirmAction' | t"
+      [cancelLabel]="'common.actions.cancel' | t"
+      [destructive]="true"
+      (confirmed)="confirmRestore()"
+    />
   `,
   styleUrl: './cohort-parameters-editor.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -247,6 +259,8 @@ export class CohortParametersEditorComponent {
   readonly keys = COURSE_PARAMETER_KEYS;
   readonly metadata = COURSE_PARAMETER_METADATA;
   readonly selectedKey = signal<string | null>(null);
+  /** The restore deletes the course's own value, so it waits for a confirmation. */
+  readonly restoreConfirmOpen = signal(false);
   readonly saveError = linkedSignal(() => this.mutationError() ?? '');
   private readonly showDraftErrors = signal(false);
   private readonly editSource = computed<ParameterValueSource>(() => {
@@ -379,6 +393,11 @@ export class CohortParametersEditorComponent {
       },
       { injector: this.injector },
     );
+  }
+
+  confirmRestore(): void {
+    const key = this.selectedKey();
+    if (key && !this.saving() && !this.readOnly()) this.restoreRequested.emit(key);
   }
 
   closeEditor(): void {
