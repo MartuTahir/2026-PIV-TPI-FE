@@ -15,6 +15,7 @@ export const AUTO_GRADING_HELP_TOPICS: Readonly<Record<AutoGradingHelpTopicId, H
     id: 'profile',
     titleKey: 'autoGrading.help.profile.title',
     stepKeys: ['autoGrading.help.profile.step1', 'autoGrading.help.profile.step2'],
+    staffKey: 'autoGrading.help.profile.staff',
   },
   tests: {
     id: 'tests',

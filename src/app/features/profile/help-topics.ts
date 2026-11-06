@@ -80,6 +80,7 @@ export const PROFILE_HELP_TOPICS: Readonly<
     id: 'signOut',
     titleKey: 'profile.help.signOut.title',
     stepKeys: ['profile.help.signOut.step1', 'profile.help.signOut.step2'],
+    staffKey: 'profile.help.signOut.staff',
   },
   sessions: {
     id: 'sessions',

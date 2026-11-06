@@ -5468,7 +5468,8 @@
       "signOut": {
         "title": "Sair",
         "step1": "Saia da sua sessão neste dispositivo quando usar computadores públicos ou compartilhados.",
-        "step2": "Seu progresso e moedas são salvos em sua conta."
+        "step2": "Seu progresso e moedas são salvos em sua conta.",
+        "staff": "Saia da sua sessão neste dispositivo quando usar computadores públicos ou compartilhados."
       },
       "trustedDevices": {
         "title": "Dispositivos confiáveis",
@@ -11142,7 +11143,7 @@
           "step1": "Um curso mostra seus valores somente se a pesquisa já foi encerrada e pelo menos o mínimo de pessoas a respondeu (regra PAR-18). Caso contrário, a célula fica em «—».",
           "step2": "O período do relatório não se aplica: usa-se a pesquisa encerrada de cada curso.",
           "step3": "Sem agrupar, o total soma apenas os cursos que mostram seus valores, não todos os cursos.",
-          "staff": "Um curso mostra seus valores só se a pesquisa foi encerrada e o mínimo de pessoas respondeu (PAR-18); senão, «—». O período do relatório não se aplica."
+          "staff": "Um curso mostra seus valores só se a pesquisa foi encerrada e o mínimo de pessoas respondeu; senão, «—». O período do relatório não se aplica."
         }
       },
       "validation": {
@@ -13460,7 +13461,7 @@
             "step1": "São as regras configuráveis da plataforma, como XP, vidas ou tentativas; cada uma tem sua chave (por exemplo, PAR-01).",
             "step2": "O Backoffice os administra e os demais módulos da plataforma usam o valor vigente.",
             "step3": "Cada alteração cria uma nova versão e vale a partir do momento em que é salva: não recalcula o que já foi registrado.",
-            "staff": "Regras configuráveis da plataforma (XP, vidas, tentativas), com chave própria (PAR-01). Cada alteração cria uma versão e não recalcula o já registrado."
+            "staff": "Regras configuráveis da plataforma (XP, vidas, tentativas), cada uma com sua chave. Cada alteração cria uma versão e não recalcula o já registrado."
           },
           "validationRules": {
             "title": "Restrições de validação",
@@ -13553,7 +13554,7 @@
             "step1": "Indica o tempo decorrido desde o último evento recebido de cada microsserviço.",
             "step2": "As barras ficam em dourado quando uma fonte supera o limite esperado sem novidades.",
             "step3": "Garante visibilidade em tempo real do status de sincronização da plataforma.",
-            "staff": "Tempo desde o último evento recebido de cada microsserviço. As barras ficam douradas quando uma fonte supera o limite esperado sem novidades."
+            "staff": "Tempo desde o último evento recebido de cada sistema. As barras ficam douradas quando uma fonte supera o tempo esperado sem novidades."
           }
         },
         "title": "Resumo",
@@ -15269,7 +15270,7 @@
           "step1": "A integração com o GitHub conecta a instalação do GitHub App desta organização ao Backoffice.",
           "step2": "O Backoffice usa essa instalação para resolver os modelos de desafios da instituição.",
           "step3": "Cada organização tem sua própria instalação; ela não é compartilhada com outras.",
-          "staff": "Conecta a instalação do GitHub App desta organização ao Backoffice, que a usa para resolver os modelos de desafios. Não é compartilhada com outras."
+          "staff": "Conecta esta organização ao GitHub para resolver os modelos de desafios da instituição. A conexão é própria: não é compartilhada com outras."
         }
       },
       "gitLink": {
@@ -30121,7 +30122,8 @@
       "profile": {
         "title": "Perfil de execução",
         "step1": "O perfil é o ambiente no qual os testes do seu desafio são executados.",
-        "step2": "Define a imagem, os limites de tempo e memória e os tipos de teste que você pode adicionar."
+        "step2": "Define a imagem, os limites de tempo e memória e os tipos de teste que você pode adicionar.",
+        "staff": "O ambiente em que os testes do seu desafio são executados: define os limites de tempo e memória e os tipos de teste que você pode adicionar."
       },
       "tests": {
         "title": "Testes",

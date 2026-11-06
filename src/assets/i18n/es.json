@@ -5468,7 +5468,8 @@
       "signOut": {
         "title": "Cerrar sesión",
         "step1": "Cerrá tu sesión en este dispositivo cuando uses computadoras públicas o compartidas.",
-        "step2": "Tu progreso y tus monedas quedan guardados en tu cuenta."
+        "step2": "Tu progreso y tus monedas quedan guardados en tu cuenta.",
+        "staff": "Cerrá tu sesión en este dispositivo cuando uses computadoras públicas o compartidas."
       },
       "trustedDevices": {
         "title": "Dispositivos de confianza",
@@ -11142,7 +11143,7 @@
           "step1": "Un curso muestra sus valores solo si su encuesta ya cerró y la respondió al menos el mínimo de personas (regla PAR-18). Si no, la celda queda en «—».",
           "step2": "El período del reporte no se aplica: se usa la encuesta cerrada de cada curso.",
           "step3": "Sin agrupar, el total suma solo los cursos que muestran sus valores, no todos los cursos.",
-          "staff": "Un curso muestra sus valores solo si su encuesta cerró y la respondió el mínimo de personas (PAR-18); si no, «—». El período del reporte no se aplica."
+          "staff": "Un curso muestra sus valores solo si su encuesta cerró y la respondió el mínimo de personas; si no, «—». El período del reporte no se aplica."
         }
       },
       "validation": {
@@ -13460,7 +13461,7 @@
             "step1": "Son las reglas configurables de la plataforma, como XP, vidas o intentos; cada una tiene su clave (por ejemplo, PAR-01).",
             "step2": "El Backoffice los administra y los demás módulos de la plataforma usan el valor vigente.",
             "step3": "Cada cambio crea una versión nueva y vale desde que se guarda: no recalcula lo ya registrado.",
-            "staff": "Las reglas configurables de la plataforma (XP, vidas, intentos), cada una con su clave (PAR-01). Cada cambio crea una versión y no recalcula lo ya registrado."
+            "staff": "Las reglas configurables de la plataforma (XP, vidas, intentos), cada una con su clave. Cada cambio crea una versión y no recalcula lo ya registrado."
           },
           "validationRules": {
             "title": "Restricciones de validación",
@@ -13553,7 +13554,7 @@
             "step1": "Indica el tiempo transcurrido desde el último evento recibido de cada microservicio.",
             "step2": "Las barras resaltan en dorado cuando una fuente supera el umbral esperado sin novedades.",
             "step3": "Asegura la visibilidad en tiempo real del estado de sincronización de la plataforma.",
-            "staff": "Tiempo desde el último evento recibido de cada microservicio. Las barras se resaltan en dorado cuando una fuente supera el umbral esperado sin novedades."
+            "staff": "Tiempo desde el último evento recibido de cada sistema. Las barras se resaltan en dorado cuando una fuente supera el tiempo esperado sin novedades."
           }
         },
         "title": "Resumen",
@@ -15269,7 +15270,7 @@
           "step1": "La integración con GitHub conecta la instalación de la GitHub App de esta organización con Backoffice.",
           "step2": "Backoffice usa esa instalación para resolver las plantillas de desafíos de la institución.",
           "step3": "Cada organización tiene su propia instalación; no se comparte con otras.",
-          "staff": "Conecta la instalación de la GitHub App de esta organización con Backoffice, que la usa para resolver las plantillas de desafíos. No se comparte con otras."
+          "staff": "Conecta esta organización con GitHub para resolver las plantillas de desafíos de la institución. La conexión es propia: no se comparte con otras."
         }
       },
       "gitLink": {
@@ -29989,7 +29990,8 @@
       "profile": {
         "title": "Perfil de ejecución",
         "step1": "El perfil es el entorno en el que se corren las pruebas de tu desafío.",
-        "step2": "Define la imagen, los topes de tiempo y memoria y los tipos de prueba que podés agregar."
+        "step2": "Define la imagen, los topes de tiempo y memoria y los tipos de prueba que podés agregar.",
+        "staff": "El entorno donde se corren las pruebas de tu desafío: define los topes de tiempo y memoria y los tipos de prueba que podés agregar."
       },
       "tests": {
         "title": "Pruebas",

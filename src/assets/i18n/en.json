@@ -5468,7 +5468,8 @@
       "signOut": {
         "title": "Sign out",
         "step1": "Sign out on this device when you use public or shared computers.",
-        "step2": "Your progress and coins stay saved in your account."
+        "step2": "Your progress and coins stay saved in your account.",
+        "staff": "Sign out on this device when you use public or shared computers."
       },
       "trustedDevices": {
         "title": "Trusted devices",
@@ -11142,7 +11143,7 @@
           "step1": "A course shows its values only once its survey is closed and at least the minimum number of people answered it (PAR-18 rule). Otherwise the cell stays \"—\".",
           "step2": "The report period does not apply: each course uses its closed survey.",
           "step3": "When ungrouped, the total adds up only the courses that show their values, not every course.",
-          "staff": "A course shows its values only if its survey is closed and the minimum of people answered it (PAR-18); otherwise “—”. The report period does not apply."
+          "staff": "A course shows its values only if its survey is closed and the minimum of people answered it; otherwise “—”. The report period does not apply."
         }
       },
       "validation": {
@@ -13460,7 +13461,7 @@
             "step1": "They are the configurable rules of the platform, such as XP, lives or attempts; each one has its key (for example, PAR-01).",
             "step2": "The Backoffice manages them and the other modules of the platform use the current value.",
             "step3": "Every change creates a new version and applies from the moment it is saved: it does not recalculate what was already recorded.",
-            "staff": "The platform's configurable rules (XP, lives, attempts), each with a key (PAR-01). Every change creates a new version; it does not recalculate past data."
+            "staff": "The platform's configurable rules (XP, lives, attempts), each with its own key. Every change creates a new version; it does not recalculate past data."
           },
           "validationRules": {
             "title": "Validation constraints",
@@ -13553,7 +13554,7 @@
             "step1": "Tracks the time elapsed since the last event received from each microservice.",
             "step2": "Progress bars highlight in gold when a source exceeds its expected interval without events.",
             "step3": "Ensures real-time visibility into platform synchronization status.",
-            "staff": "Time since the last event received from each microservice. Bars turn gold when a source exceeds its expected interval without events."
+            "staff": "Time since the last event received from each system. Bars turn gold when a source exceeds its expected time without news."
           }
         },
         "title": "Overview",
@@ -15269,7 +15270,7 @@
           "step1": "The GitHub integration connects this organization's GitHub App installation to Backoffice.",
           "step2": "Backoffice uses that installation to resolve the institution's challenge templates.",
           "step3": "Each organization has its own installation; it is not shared with others.",
-          "staff": "Connects this organization's GitHub App installation to Backoffice, which uses it to resolve challenge templates. It is not shared with others."
+          "staff": "Connects this organization with GitHub to resolve the institution's challenge templates. The connection is its own: it is not shared with others."
         }
       },
       "gitLink": {
@@ -29989,7 +29990,8 @@
       "profile": {
         "title": "Execution profile",
         "step1": "A profile is the environment where your challenge's tests run.",
-        "step2": "It sets the image, the time and memory limits and the test types you can add."
+        "step2": "It sets the image, the time and memory limits and the test types you can add.",
+        "staff": "The environment where your challenge's tests run: it sets the time and memory limits and the test types you can add."
       },
       "tests": {
         "title": "Tests",
