@@ -2,8 +2,15 @@ import { buildBugFixingSample } from './sample-bug-fixing.fixture';
 import { WorkspaceFileDto } from './practical-challenges.models';
 import { sampleLines } from './sample-java-scaffold';
 
-/** The web stack this sample is written for: Spring Boot without a database. */
-export const SPRING_BOOT_SAMPLE_STACK_ID = 'spring-boot';
+/**
+ * File the editor opens after the sample is loaded: the one that holds the deliberate defect.
+ *
+ * @param root component folder, such as `components/api`
+ * @returns the repository path of the file
+ */
+export function springBootSampleMainPath(root: string): string {
+  return `${root}/src/main/java/ar/edu/utn/shipping/ShippingCalculator.java`;
+}
 
 /** Private folder of the instructor tests, shared by every stack template. */
 const PRIVATE_TESTS = 'tests/';

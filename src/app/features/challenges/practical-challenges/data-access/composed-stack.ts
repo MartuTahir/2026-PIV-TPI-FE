@@ -38,3 +38,6 @@ export function declaredStackComponent(files: readonly WorkspaceFileDto[]): Comp
   });
   return stacks.length === 1 ? stacks[0] : null;
 }
+
+/** Stack id of Spring Boot without a database, the stack the prepared Spring Boot sample is written for. */
+export const SPRING_BOOT_STACK_ID = 'spring-boot';

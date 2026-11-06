@@ -4,7 +4,7 @@ import { WorkspaceFileDto } from './practical-challenges.models';
 import {
   buildSpringBootBugFixingSample,
   replaceSpringBootExercise,
-  SPRING_BOOT_SAMPLE_STACK_ID,
+  springBootSampleMainPath,
 } from './sample-spring-boot-bug-fixing.fixture';
 
 const ROOT = 'components/api';
@@ -32,8 +32,11 @@ const TEMPLATE: readonly WorkspaceFileDto[] = [
 const paths = (files: readonly WorkspaceFileDto[]): string[] => files.map(file => file.path);
 
 describe('Spring Boot bug-fixing sample', () => {
-  it('is written for the Spring Boot stack', () => {
-    expect(SPRING_BOOT_SAMPLE_STACK_ID).toBe('spring-boot');
+  it('opens the file that holds the defect, which the sample ships', () => {
+    const main = springBootSampleMainPath(ROOT);
+
+    expect(main).toBe(`${ROOT}/src/main/java/ar/edu/utn/shipping/ShippingCalculator.java`);
+    expect(paths(buildSpringBootBugFixingSample(ROOT, 'readme'))).toContain(main);
   });
 
   it('puts the code and the visible test under the component and the private tests in the tests folder', () => {
