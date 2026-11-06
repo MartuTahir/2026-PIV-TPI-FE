@@ -1,7 +1,12 @@
+import { withoutOrganizationPrefix } from '../../../core/organization/organization-route.util';
 import { AgentCitation } from '../../../shared/agent/agent.models';
 
-/** Longest question the agent accepts, in characters. */
-export const AGENT_CHAT_MAX_LENGTH = 2000;
+/**
+ * Longest question the agent answers, in characters. The llm-service guardrail refuses anything
+ * longer (`LLM_AGENT_GUARDRAIL_BLOCKED`), well under the 2000 its request validation allows, so the
+ * composer stops at the guardrail's limit.
+ */
+export const AGENT_CHAT_MAX_LENGTH = 600;
 
 /** What the agent answered with: the course material, a course topic, small talk or off topic. */
 export type AgentChatKind = 'material' | 'course_topic' | 'small_talk' | 'off_topic';
@@ -48,7 +53,7 @@ const MATERIAL_PAGES: readonly RegExp[] = [
 
 /** Whether the agent chat shows at a router URL: only on the course material pages. */
 export function agentChatVisibleAt(url: string): boolean {
-  const path = url.split(/[?#]/, 1)[0].replace(/\/+$/, '');
+  const path = withoutOrganizationPrefix(url.split(/[?#]/, 1)[0]).replace(/\/+$/, '');
   const match = /^\/courses\/[^/]+\/(.+)$/.exec(path);
   return match !== null && MATERIAL_PAGES.some(page => page.test(match[1]));
 }

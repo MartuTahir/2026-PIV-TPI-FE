@@ -13,6 +13,8 @@ describe('agentChatVisibleAt', () => {
     '/courses/c1/general?tab=units',
     '/courses/c1/files/f1#page=2',
     '/courses/c1/general/',
+    '/o/tup/courses/c1/general',
+    '/o/tup/courses/c1/files/f1?tab=x',
   ])('shows on the material page %s', url => {
     expect(agentChatVisibleAt(url)).toBe(true);
   });
@@ -32,6 +34,7 @@ describe('agentChatVisibleAt', () => {
     '/courses',
     '/dashboard/general',
     '/courses/c1/general/pages/p1/edit',
+    '/o/tup/courses/c1/progress',
   ])('hides on %s', url => {
     expect(agentChatVisibleAt(url)).toBe(false);
   });
