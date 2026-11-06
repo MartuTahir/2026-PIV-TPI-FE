@@ -4117,6 +4117,13 @@ export class EntityEditorDialogComponent implements OnInit {
       this.submitted.set(true);
       // A reading without material only says so once its field was left: leaving is trying.
       this.materialTouched.set(true);
+      if (this.hostedOnPage() && !this.isNew()) {
+        this.activeTab.set(
+          !this.title().trim() || this.titleError() || !this.hasMaterial()
+            ? 'identity'
+            : 'availability',
+        );
+      }
       return;
     }
     this.saveResult.emit(this.snapshot());

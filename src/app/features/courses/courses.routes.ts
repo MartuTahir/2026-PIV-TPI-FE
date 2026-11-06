@@ -263,6 +263,18 @@ export const COURSES_ROUTES: Routes = [
       },
       // «Añadir contenido → Actividad o recurso»: the node editor as a page, like the challenge.
       {
+        path: 'general/sections/:sectionId/content/:nodeId/edit',
+        canMatch: [permissionGuard('editRoadmap')],
+        title: titleOf('roadmapNodes.newContentHeading'),
+        canActivate: [roadmapCreationGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/content-node-create-page/content-node-create-page.component').then(
+            m => m.ContentNodeCreatePageComponent,
+          ),
+      },
+      {
         path: 'general/sections/:sectionId/content/new',
         canMatch: [permissionGuard('editRoadmap')],
         title: titleOf('roadmapNodes.newContentHeading'),
@@ -275,6 +287,18 @@ export const COURSES_ROUTES: Routes = [
           ),
       },
       // The same page for a unit that exists only in its roadmap.
+      {
+        path: 'general/content/:nodeId/edit',
+        canMatch: [permissionGuard('editRoadmap')],
+        title: titleOf('roadmapNodes.newContentHeading'),
+        canActivate: [roadmapCreationGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/content-node-create-page/content-node-create-page.component').then(
+            m => m.ContentNodeCreatePageComponent,
+          ),
+      },
       {
         path: 'general/content/new',
         canMatch: [permissionGuard('editRoadmap')],

@@ -1506,7 +1506,7 @@
       <generic-button variant="ghost" size="sm" (click)="requestCancel()">
         {{ 'entityEditor.cancel' | t }}
       </generic-button>
-      @if (showTabs() && !isLastStep()) {
+      @if (showTabs() && !isLastStep() && (isNew() || !hostedOnPage())) {
         @if (!isFirstStep()) {
           <generic-button variant="ghost" size="sm" (click)="previousStep()">
             {{ 'entityEditor.wizard.previous' | t }}

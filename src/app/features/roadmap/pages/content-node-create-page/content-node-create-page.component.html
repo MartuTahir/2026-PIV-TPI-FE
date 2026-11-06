@@ -1,5 +1,5 @@
 <app-page
-  [title]="'roadmapNodes.newContentHeading' | t"
+  [title]="(nodeId() ? 'courseBuilder.editNodeHeading' : 'roadmapNodes.newContentHeading') | t"
   [backLink]="backLink()"
   [backLabel]="'challengeNodeCreate.backToCourse' | t"
 >
@@ -50,23 +50,51 @@
       <generic-callout tone="info" [title]="'challengeNodeCreate.readOnlyTitle' | t">
         <p>{{ 'challengeNodeCreate.readOnly' | t }}</p>
       </generic-callout>
+    } @else if (nodeMissing()) {
+      <app-error-state [description]="'challengeNodeCreate.errors.unitMissing' | t">
+        <generic-button stateAction variant="ghost" (click)="cancel()">
+          {{ 'challengeNodeCreate.backToCourse' | t }}
+        </generic-button>
+      </app-error-state>
     } @else if (unitMissing()) {
       <generic-callout tone="danger" [title]="'challengeNodeCreate.errors.unitMissingTitle' | t">
         <p>{{ 'challengeNodeCreate.errors.unitMissing' | t }}</p>
       </generic-callout>
     } @else {
+      @if (saveError()) {
+        <generic-callout tone="danger">{{ saveError() }}</generic-callout>
+      }
       <!-- The same editor as the side panel, with every option it has, hosted in the page. -->
       <app-entity-editor-dialog
         class="cn-editor"
         presentation="inline"
         kind="node"
         [hostedOnPage]="true"
-        [heading]="'roadmapNodes.newContentHeading' | t"
-        [isNew]="true"
+        [heading]="
+          (nodeId() ? 'courseBuilder.editNodeHeading' : 'roadmapNodes.newContentHeading') | t
+        "
+        [isNew]="!nodeId()"
+        [nodeId]="nodeId()"
+        [initialUrl]="node()?.resourceUrl ?? ''"
+        [initialChallengeId]="node()?.challengeId ?? ''"
+        [initialIsMandatory]="node()?.isMandatory ?? true"
+        [initialLivesPolicy]="node()?.livesPolicy ?? 'STANDARD'"
+        [initialAvailable]="node()?.available ?? true"
+        [challengeUnavailable]="node()?.challengeUnavailable ?? false"
+        [initialIconKey]="node()?.iconKey"
+        [initialContentId]="node()?.contentId"
+        [initialDifficulty]="node()?.difficulty"
+        [initialAvailableFrom]="node()?.availableFrom"
+        [initialAvailableUntil]="node()?.availableUntil"
+        [initialAllowedRetries]="node()?.allowedRetries"
+        [initialTimeLimitMinutes]="node()?.timeLimitMinutes ?? undefined"
+        [initialItemEffects]="node()?.allowedItemEffects"
+        [initialUsesAi]="node()?.usesAi ?? null"
+        [initialAiRoles]="node()?.aiRoles"
         [saving]="saving()"
-        [initialNodeType]="'theory'"
-        [initialTitle]="''"
-        [initialDescription]="''"
+        [initialNodeType]="node()?.type ?? 'theory'"
+        [initialTitle]="node()?.name ?? ''"
+        [initialDescription]="node()?.description ?? ''"
         [currentUserId]="currentUserId()"
         [isAdmin]="isAdmin()"
         [itemOffers]="itemOffers()"
@@ -76,10 +104,12 @@
         [courseSectionId]="courseSectionId()"
         [canAddResource]="true"
         [allowHtmlPage]="true"
-        [ruleCandidates]="[]"
+        [ruleCandidates]="ruleCandidates()"
         [ruleOptions]="ruleOptions()"
-        [initialRuleIds]="prerequisiteId() ? [prerequisiteId()!] : []"
-        [initialRuleMode]="'AND'"
+        [initialRule]="nodeRule()"
+        [rulesCombined]="!!nodeRule()"
+        [initialRuleIds]="nodeId() ? ruleIds() : prerequisiteId() ? [prerequisiteId()!] : []"
+        [initialRuleMode]="nodeRule()?.op ?? 'AND'"
         (cancelled)="cancel()"
         (saveResult)="onSave($event)"
         (retryMaterials)="store.loadMaterials()"
@@ -137,4 +167,20 @@
       (cancelled)="cancelLeave()"
     />
   }
+}
+
+@if (pendingTurnOff()) {
+  <generic-confirm-modal
+    destructive
+    [open]="true"
+    [title]="'roadmapNodes.turnOff.title' | t: { name: node()?.name }"
+    [message]="'roadmapNodes.turnOff.lead' | t"
+    [confirmLabel]="'roadmapNodes.turnOff.confirm' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    (confirmed)="confirmTurnOff()"
+    (cancelled)="pendingTurnOff.set(null)"
+  >
+    <p>{{ turnOffMessage() }}</p>
+    <p>{{ 'roadmapNodes.turnOff.note' | t }}</p>
+  </generic-confirm-modal>
 }
