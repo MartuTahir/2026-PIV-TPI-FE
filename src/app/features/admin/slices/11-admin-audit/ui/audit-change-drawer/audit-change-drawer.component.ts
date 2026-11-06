@@ -1,6 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericDataItem, GenericDataList, GenericDrawer, GenericTitle } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericCard,
+  GenericDataItem,
+  GenericDataList,
+  GenericDrawer,
+  GenericIcon,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -8,6 +16,8 @@ import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint
 import { AuditEntry } from '../../data-access/admin-audit.models';
 import { auditReasonLabel } from '../../data-access/audit-diff.labels';
 import { changeSummary, hasChange } from '../../data-access/audit-diff.view';
+import { resourceKeyOf } from '../../data-access/audit-entry.view';
+import { eventLabelKey, eventTone } from '../../data-access/audit-event-types';
 import { ADMIN_AUDIT_HELP_TOPICS } from '../../help-topics';
 import { AuditDiffComponent } from '../audit-diff/audit-diff.component';
 
@@ -25,8 +35,11 @@ const DIFF_KEYS = 'admin.backoffice.audit.diff';
   selector: 'app-audit-change-drawer',
   standalone: true,
   imports: [
+    GenericBadge,
+    GenericCard,
     GenericDataList,
     GenericDrawer,
+    GenericIcon,
     GenericTitle,
     HelpHintComponent,
     OverlayFocusDirective,
@@ -37,28 +50,52 @@ const DIFF_KEYS = 'admin.backoffice.audit.diff';
     <generic-drawer
       [open]="entry() !== null"
       side="right"
-      size="md"
+      size="xl"
       [title]="heading()"
       [subtitle]="subtitle()"
       [closeLabel]="'admin.backoffice.audit.diff.close' | t"
       (closed)="closed.emit()"
     >
       @if (entry(); as current) {
-        @if (summary(); as sentence) {
-          <p class="summary">{{ sentence }}</p>
-        }
-        @if (namedByCurrentName()) {
-          <!-- The backend sends the name of today, which may differ from the one it had then. -->
-          <p class="name-note">{{ 'admin.backoffice.audit.diff.currentNameNote' | t }}</p>
-        }
-        <generic-data-list class="context" [items]="context()" [columns]="1" />
+        <div class="event-summary">
+          <generic-card padding="md" outlineColor="primary">
+            <div class="summary-layout">
+              <span class="summary-icon" aria-hidden="true">
+                <generic-icon
+                  [name]="current.eventType === 'PARAMETER_DEFINITION_CREATED' ? 'plus' : 'edit'"
+                  [size]="28"
+                />
+              </span>
+              <div class="summary-content">
+                @if (summary(); as sentence) {
+                  <p class="summary">{{ sentence }}</p>
+                }
+                <generic-badge [tone]="tone()" size="sm">{{ event() }}</generic-badge>
+              </div>
+            </div>
+          </generic-card>
+        </div>
+        <section class="event-context" aria-labelledby="parameter-audit-event-heading">
+          <div class="section-heading">
+            <generic-title id="parameter-audit-event-heading" [level]="3">
+              {{ 'admin.backoffice.audit.detail.eventInformation' | t }}
+            </generic-title>
+          </div>
+          <generic-card padding="md">
+            <generic-data-list class="context" [items]="context()" [columns]="1" />
+          </generic-card>
+          @if (namedByCurrentName()) {
+            <!-- The backend sends today's name, not necessarily its historical name. -->
+            <p class="name-note">{{ 'admin.backoffice.audit.diff.currentNameNote' | t }}</p>
+          }
+        </section>
         @if (showsChange()) {
           <!-- The kit draws the drawer title, so the help sits beside this heading instead. -->
           <!-- TODO(ui-kit): GenericPopover leaves the focus on the "i" when it is the first overlay
                of the page; with the keyboard (Tab to the "i", Enter) the focus does go in. -->
           <div class="title-row">
             <generic-title [level]="3">
-              {{ 'admin.backoffice.audit.diff.heading' | t }}
+              {{ 'admin.backoffice.audit.detail.changes' | t }}
             </generic-title>
             <app-help-hint [topic]="help.beforeAfter" />
           </div>
@@ -87,11 +124,22 @@ export class AuditChangeDrawerComponent {
   readonly heading = input('');
   /** Who made the change, already named (a person or the platform); empty when not recorded. */
   readonly actor = input('');
-  /** Event and moment of the change, already in the active language and format. */
+  /** Area of the affected record, already translated. */
   readonly subtitle = input('');
+  /** Moment of the event, formatted by the page with the regional settings. */
+  readonly when = input('');
 
   /** Emitted when the ADMIN closes the drawer (button, `Esc` or backdrop). */
   readonly closed = output<void>();
+
+  readonly event = computed(() => {
+    this.i18n.lang();
+    const type = this.entry()?.eventType ?? '';
+    const key = eventLabelKey(type);
+    return key ? this.i18n.t(key) : type;
+  });
+
+  readonly tone = computed(() => eventTone(this.entry()?.eventType ?? ''));
 
   readonly showsChange = computed(() => {
     const entry = this.entry();
@@ -137,11 +185,22 @@ export class AuditChangeDrawerComponent {
   readonly context = computed<GenericDataItem[]>(() => {
     this.i18n.lang();
     const actor = this.actor().trim();
+    const entry = this.entry();
+    const key = entry ? resourceKeyOf(entry) : '';
     return [
       {
         label: this.i18n.t(`${DIFF_KEYS}.who`),
         value: actor || this.i18n.t(`${DIFF_KEYS}.noActor`),
       },
+      {
+        label: this.i18n.t('admin.backoffice.audit.table.columns.event'),
+        value: this.event(),
+      },
+      {
+        label: this.i18n.t('admin.backoffice.audit.table.columns.occurredAt'),
+        value: this.when(),
+      },
+      ...(key ? [{ label: this.i18n.t(`${DIFF_KEYS}.fields.paramKey`), value: key }] : []),
       {
         label: this.i18n.t(`${DIFF_KEYS}.reason`),
         value: this.reason() ?? this.i18n.t(`${DIFF_KEYS}.noReason`),

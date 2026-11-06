@@ -357,10 +357,8 @@ describe('AdminAuditPageComponent', () => {
       const page = fixture.componentInstance;
       expect(page.openChange()?.eventId).toBe('evt-1');
       expect(page.openChangeTitle()).toBe('Intentos por desafío');
-      // The key goes first: the title is the name, and the filter and the CSV use the key.
-      expect(page.openChangeSubtitle()).toBe(
-        'PAR-13 · Actualización de parámetro · 26/09/2026 12:00',
-      );
+      expect(page.openChangeSubtitle()).toBe('Parámetros');
+      expect(page.openChangeMoment()).toBe('26/09/2026 12:00');
       expect(document.body.querySelector('app-audit-diff')).not.toBeNull();
     });
 

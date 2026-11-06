@@ -1,0 +1,68 @@
+/* Shared composition of the parameter and users/access audit detail drawers. */
+.event-summary,
+.event-context {
+  margin-block-end: var(--space-6);
+}
+
+.summary-layout {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.summary-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--tpi-bg);
+  color: var(--tpi-primary);
+}
+
+.summary-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.summary {
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.context {
+  display: block;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.section-heading,
+.title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-end: var(--space-3);
+}
+
+.section-heading::after,
+.title-row::after {
+  flex: 1;
+  min-width: var(--space-6);
+  border-block-start: 1px solid var(--tpi-border);
+  content: '';
+}
+
+.name-note {
+  margin: var(--space-2) 0 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.no-detail,
+.note {
+  color: var(--tpi-text-secondary);
+}

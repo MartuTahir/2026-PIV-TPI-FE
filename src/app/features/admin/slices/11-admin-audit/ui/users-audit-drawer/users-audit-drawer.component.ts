@@ -1,10 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericCallout,
+  GenericCard,
   GenericDataItem,
   GenericDataList,
   GenericDrawer,
+  GenericIcon,
+  GenericIconName,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -39,9 +43,12 @@ const USERS_KEYS = 'admin.backoffice.audit.users';
   selector: 'app-users-audit-drawer',
   standalone: true,
   imports: [
+    GenericBadge,
     GenericCallout,
+    GenericCard,
     GenericDataList,
     GenericDrawer,
+    GenericIcon,
     GenericTitle,
     OverlayFocusDirective,
     TPipe,
@@ -52,15 +59,36 @@ const USERS_KEYS = 'admin.backoffice.audit.users';
     <generic-drawer
       [open]="entry() !== null"
       side="right"
-      size="md"
+      size="xl"
       [title]="title()"
       [subtitle]="kind()"
       [closeLabel]="'admin.backoffice.audit.users.detail.close' | t"
       (closed)="closed.emit()"
     >
       @if (entry()) {
-        <p class="summary">{{ summary() }}</p>
-        <generic-data-list class="context" [items]="context()" [columns]="1" />
+        <div class="event-summary">
+          <generic-card padding="md" outlineColor="primary">
+            <div class="summary-layout">
+              <span class="summary-icon" aria-hidden="true">
+                <generic-icon [name]="eventIcon()" [size]="28" />
+              </span>
+              <div class="summary-content">
+                <p class="summary">{{ summary() }}</p>
+                <generic-badge tone="primary" size="sm">{{ event() }}</generic-badge>
+              </div>
+            </div>
+          </generic-card>
+        </div>
+        <section class="event-context" aria-labelledby="users-audit-event-heading">
+          <div class="section-heading">
+            <generic-title id="users-audit-event-heading" [level]="3">
+              {{ 'admin.backoffice.audit.detail.eventInformation' | t }}
+            </generic-title>
+          </div>
+          <generic-card padding="md">
+            <generic-data-list class="context" [items]="context()" [columns]="1" />
+          </generic-card>
+        </section>
         @switch (comparison().state) {
           @case ('loading') {
             <p class="note" role="status">
@@ -76,7 +104,9 @@ const USERS_KEYS = 'admin.backoffice.audit.users';
             <p class="note">{{ 'admin.backoffice.audit.users.detail.unchanged' | t }}</p>
           }
           @case ('ready') {
-            <generic-title [level]="3">{{ comparison().heading }}</generic-title>
+            <div class="section-heading">
+              <generic-title [level]="3">{{ comparison().heading }}</generic-title>
+            </div>
             <app-audit-diff
               [oldValue]="comparison().oldValue"
               [newValue]="comparison().newValue"
@@ -108,6 +138,30 @@ export class UsersAuditDrawerComponent {
 
   /** Emitted when the ADMIN closes the drawer (button, `Esc` or backdrop). */
   readonly closed = output<void>();
+
+  readonly event = computed(() => {
+    this.i18n.lang();
+    const entry = this.entry();
+    return entry ? userAuditActionLabel(this.i18n, entry) : '';
+  });
+
+  readonly eventIcon = computed<GenericIconName>(() => {
+    const entry = this.entry();
+    switch (entry ? userAuditAction(entry) : '') {
+      case 'created':
+        return 'plus';
+      case 'removed':
+        return 'trash';
+      case 'restored':
+        return 'undo';
+      case 'roleChanged':
+        return 'users';
+      case 'statusChanged':
+        return 'sliders';
+      default:
+        return 'edit';
+    }
+  });
 
   /** The record, by its own data; a settings row by its kind. */
   readonly title = computed(() => {

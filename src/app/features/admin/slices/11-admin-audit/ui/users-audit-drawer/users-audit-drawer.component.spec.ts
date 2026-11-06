@@ -78,6 +78,19 @@ describe('UsersAuditDrawerComponent', () => {
     expect(text).toContain('Responsable no identificado');
   });
 
+  it('eventContext_groupsTheSummaryAndMetadataIntoNamedSections', () => {
+    render(ROLE_CHANGE);
+    const drawer = document.body.querySelector('generic-drawer');
+    expect(drawer?.querySelector('.event-summary generic-card')).not.toBeNull();
+    expect(drawer?.querySelector('.event-summary generic-badge')?.textContent).toContain(
+      'Actualización de rol',
+    );
+    expect(drawer?.querySelector('.event-context')?.textContent).toContain(
+      'Información del evento',
+    );
+    expect(drawer?.querySelector('.event-context generic-data-list')).not.toBeNull();
+  });
+
   it('previousStateOnItsWay_saysItIsBeingRead', () => {
     expect(render(ROLE_CHANGE, 'loading', null)).toContain('Leyendo el estado anterior');
   });
