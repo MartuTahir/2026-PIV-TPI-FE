@@ -1366,11 +1366,22 @@ describe('TheoryBankPageComponent', () => {
       expect(pageText()).toContain('Escribí al menos 2 letras para buscar.');
     });
 
-    it('opens the categories as a dialog', () => {
+    it('offers only "Nueva pregunta" first and then "Importar/Exportar" in the header', () => {
+      render();
+      const actions = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          '.tab-header-actions > *',
+        ),
+      ).map(action => action.textContent?.trim());
+
+      expect(actions).toEqual(['Nueva pregunta', 'Importar/Exportar']);
+    });
+
+    it('opens the categories as a dialog from the filters, where they are used', () => {
       render();
       const button = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-          '.tab-header-actions button',
+          '.bank-filters button',
         ),
       ).find(candidate => candidate.textContent?.trim() === 'Categorías');
 
