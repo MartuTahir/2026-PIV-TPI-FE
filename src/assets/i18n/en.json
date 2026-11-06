@@ -13826,6 +13826,15 @@
         "updatedAt": "Updated {{ time }}"
       },
       "audit": {
+        "detail": {
+          "eventInformation": "Event information",
+          "changes": "What changed",
+          "changed": "Changed",
+          "changeStatus": "Change status",
+          "added": "Added",
+          "removed": "Removed",
+          "unchanged": "Unchanged"
+        },
         "errors": {
           "invalidFilter": "One of the search filters is not valid. Check the dates and the other filters, and search again.",
           "invalidSession": "Your session is not valid. Sign in again.",
@@ -14071,7 +14080,6 @@
           "field": "Field",
           "before": "Before",
           "after": "After",
-          "changed": "Changed",
           "initialValue": "Initial value",
           "initialNote": "New record: these are the values it was created with.",
           "noPreviousValue": "No previous value",
