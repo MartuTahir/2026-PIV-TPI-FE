@@ -1,6 +1,10 @@
 import { AbstractControl, ValidationErrors } from '@angular/forms';
 
-/** Same limits as users-service (`AccountFieldLimits`). Client-side checks are UX only. */
+/**
+ * Client-side checks are UX only; users-service is the authority (`AccountFieldLimits`).
+ * The legajo limit is the same. The names limit is a product decision, stricter than the
+ * service's `MAX_NAMES` (100): see docs/SPEC-invitation-registration.md.
+ */
 export const NAMES_MAX_LENGTH = 25;
 export const LEGAJO_MAX_LENGTH = 20;
 
