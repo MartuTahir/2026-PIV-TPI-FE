@@ -6,7 +6,9 @@ import {
   isValidBinaryClassName,
   parseMethodList,
 } from './java-names';
-import { TestClass, TestTreeStatus } from './test-tree.models';
+import { SelectorKind, TestClass, TestTreeStatus } from './test-tree.models';
+
+export type { SelectorKind } from './test-tree.models';
 import { isValidVitestSelector, isValidVitestTestName } from './vitest-names';
 
 /** Problem of the class of a card. */
@@ -24,12 +26,6 @@ export interface ClassMethodsErrors {
   readonly methods: readonly MethodsError[];
 }
 
-/**
- * How the card names what it selects: the Java binary class names the Sandbox parses as JUnit, or
- * the Vitest test file paths of the Node profiles. It comes from the language of the challenge.
- */
-export type SelectorKind = 'java' | 'vitest';
-
 /** What the validation needs to know about the test tree. */
 export interface TestTreeSnapshot {
   readonly status: TestTreeStatus;
@@ -38,13 +34,13 @@ export interface TestTreeSnapshot {
 
 /**
  * Validates the class and methods of a card like the Sandbox does (HU-8.3-T6 and T7): a class is
- * required and must be a selector of the challenge language; with a tree it must still be in it.
+ * required and must be a selector of the component's dialect; with a tree it must still be in it.
  * A methods card needs at least one valid, unrepeated method and at most 100; a whole-class card
  * ignores its methods.
  * @param card the class-related fields of the card
  * @param tree the current test tree state
- * @param selectorKind language of the selectors; Java by default, which is what every other
- *   language offered before the composition existed
+ * @param selectorKind dialect of the card: its component's own test file, or the challenge language
+ *   for a card that selects outside a composition
  * @returns the class error and the method errors
  */
 export function validateClassMethods(
@@ -70,6 +66,9 @@ export function countClassMethodsErrors(errors: ClassMethodsErrors): number {
 /**
  * Selector kind of a language. Only the Vitest profiles name their tests by file; C# keeps the
  * Java rules until its selector dialect is decided.
+ *
+ * It is the dialect of a card that does not select inside a composition component; a component
+ * card uses the dialect of its own test file instead ({@link TestClass.selectorKind}).
  * @param language the language of the challenge
  * @returns the kind of selector the cards validate
  */

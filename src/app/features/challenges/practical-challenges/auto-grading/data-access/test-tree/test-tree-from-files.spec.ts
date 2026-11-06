@@ -145,13 +145,36 @@ describe('sum', () => {
 
     expect(tree).toEqual([
       { name: 'ar.edu.utn.LegacyTest', methods: [] },
-      { name: 'ar.edu.utn.OrdersTest', methods: ['placesOrder'], component: 'orders' },
+      {
+        name: 'ar.edu.utn.OrdersTest',
+        methods: ['placesOrder'],
+        component: 'orders',
+        selectorKind: 'java',
+      },
       {
         name: 'src/sum.spec.ts',
         methods: ['sums two numbers', 'keeps the sign'],
         component: 'web',
+        selectorKind: 'vitest',
       },
     ]);
+  });
+
+  it('gives each component class the dialect of its own test file', () => {
+    const tree = testTreeFromFiles([
+      {
+        path: 'tests/components/orders/src/test/java/ar/edu/utn/OrdersTest.java',
+        content: 'class OrdersTest { @Test void placesOrder() {} }',
+      },
+      { path: 'tests/components/web/src/sum.spec.ts', content: VITEST_SUITE },
+      { path: 'tests/src/test/java/ar/edu/utn/LegacyTest.java', content: 'class LegacyTest {}' },
+    ]);
+
+    expect(tree.find(testClass => testClass.component === 'orders')?.selectorKind).toBe('java');
+    expect(tree.find(testClass => testClass.component === 'web')?.selectorKind).toBe('vitest');
+    expect('selectorKind' in tree.find(testClass => testClass.component === undefined)!).toBe(
+      false,
+    );
   });
 
   it('names a component test file by its path below the component, the selector the Sandbox reads', () => {
@@ -164,6 +187,7 @@ describe('sum', () => {
         name: 'tests/deep/sum.spec.ts',
         methods: ['sums two numbers', 'keeps the sign'],
         component: 'web',
+        selectorKind: 'vitest',
       },
     ]);
   });

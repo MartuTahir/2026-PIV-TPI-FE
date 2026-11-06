@@ -29773,6 +29773,7 @@
       "classManualHintVitest": "Path of the file from the component folder, for example src/sum.spec.ts",
       "methodsLabel": "Methods",
       "methodsManualHint": "Comma separated, for example testOne, testTwo",
+      "methodsManualHintVitest": "One title per line, for example sums two numbers",
       "methodGone": "{{ name }} (no longer in the class)",
       "methodsChosen": "{{ n }} of {{ total }} chosen",
       "errors": {

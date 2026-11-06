@@ -192,6 +192,26 @@ describe('ClassMethodsSelectorComponent', () => {
     expect(methodChanges).toEqual([['testUno', 'testDos']]);
   });
 
+  it('keeps a Vitest title with a comma when the typed list is edited', () => {
+    fixture.componentRef.setInput('treeStatus', 'manual');
+    fixture.componentRef.setInput('selectorKind', 'vitest');
+    fixture.componentRef.setInput('selectsMethods', true);
+    fixture.componentRef.setInput('className', 'src/sum.spec.ts');
+    fixture.componentRef.setInput('methods', ['adds, but slowly']);
+    fixture.detectChanges();
+
+    const textarea = host.querySelector<HTMLTextAreaElement>('generic-textarea textarea');
+    expect(textarea?.value).toBe('adds, but slowly');
+
+    if (!textarea) {
+      throw new Error('methods textarea not rendered');
+    }
+    textarea.value = 'adds, but slowly\nkeeps the sign';
+    textarea.dispatchEvent(new Event('input'));
+
+    expect(methodChanges.at(-1)).toEqual(['adds, but slowly', 'keeps the sign']);
+  });
+
   it('shows the Sandbox errors of the class and the methods under their controls', () => {
     fixture.componentRef.setInput('classServerError', 'Se solapa con la prueba 1.');
     fixture.componentRef.setInput('methodsServerError', 'Hay un valor repetido.');

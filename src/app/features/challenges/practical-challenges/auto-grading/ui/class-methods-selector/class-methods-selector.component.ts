@@ -17,6 +17,7 @@ import {
   GenericComboboxOption,
   GenericInput,
   GenericSearchField,
+  GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n';
@@ -30,7 +31,7 @@ import {
 } from '../../data-access/test-tree/class-methods-validation';
 import { parseMethodList } from '../../data-access/test-tree/java-names';
 import { TestClass, TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
-import { parseVitestTestList } from '../../data-access/test-tree/vitest-names';
+import { joinVitestTestList, parseVitestTestList } from '../../data-access/test-tree/vitest-names';
 import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 
 let nextSelectorId = 0;
@@ -51,6 +52,7 @@ let nextSelectorId = 0;
     GenericCombobox,
     GenericInput,
     GenericSearchField,
+    GenericTextarea,
     HelpHintComponent,
     TPipe,
   ],
@@ -241,13 +243,21 @@ export class ClassMethodsSelectorComponent {
   /** Error shown under the methods: the local one first, else the Sandbox one. */
   readonly shownMethodsError = computed(() => this.methodsError() || this.methodsServerError());
 
+  /** Hint of the methods field typed by hand: one title per line, or Java names separated by comma. */
+  readonly methodsHint = computed(() => {
+    this.i18n.lang();
+    return this.selectorKind() === 'vitest'
+      ? this.i18n.t('autoGrading.testTree.methodsManualHintVitest')
+      : this.i18n.t('autoGrading.testTree.methodsManualHint');
+  });
+
   /** Typed method list; keeps what the user wrote while it still parses to the stored methods. */
   readonly methodsText = linkedSignal<readonly string[], string>({
     source: this.methods,
     computation: (methods, previous) =>
       previous && sameList(this.parseMethods(previous.value), methods)
         ? previous.value
-        : methods.join(', '),
+        : this.formatMethods(methods),
   });
 
   /**
@@ -363,8 +373,8 @@ export class ClassMethodsSelectorComponent {
   }
 
   /**
-   * Splits the text of the methods field with the rules of the language: Java identifiers, or the
-   * titles of a Vitest file, which may hold spaces.
+   * Splits the text of the methods field with the rules of the language: Java identifiers separated
+   * by comma, or the titles of a Vitest file, one per line, which may hold spaces and commas.
    * @param input text of the field
    * @returns the method names in order
    */
@@ -372,6 +382,11 @@ export class ClassMethodsSelectorComponent {
     return this.selectorKind() === 'vitest'
       ? parseVitestTestList(input).methods
       : parseMethodList(input).methods;
+  }
+
+  /** Text of the methods field for a stored list, with the separator of its dialect. */
+  private formatMethods(methods: readonly string[]): string {
+    return this.selectorKind() === 'vitest' ? joinVitestTestList(methods) : methods.join(', ');
   }
 
   private methodsErrorText(error: MethodsError): string {

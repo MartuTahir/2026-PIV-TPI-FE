@@ -228,6 +228,42 @@ describe('TestCardsSectionComponent', () => {
     http.verify();
   });
 
+  it('validates each component card with the dialect of its own test file', async () => {
+    fixture.componentRef.setInput('language', {
+      javaTestSelectors: true,
+      gradingProfile: 'java21-junit',
+    });
+    fixture.componentRef.setInput('testFiles', [
+      {
+        path: 'tests/components/api/src/test/java/ar/edu/utn/OrdersTest.java',
+        content: 'class OrdersTest { @Test void placesOrder() {} }',
+      },
+      {
+        path: 'tests/components/web/src/sum.spec.ts',
+        content: "it('adds, but slowly', () => {});",
+      },
+    ]);
+    await loadProfiles();
+    store.markAllTouched();
+    store.addCard('methods', 'Node');
+    store.updateCard(store.cards()[0].uid, {
+      className: 'src/sum.spec.ts',
+      methods: ['adds, but slowly'],
+    });
+    store.addCard('methods', 'Java');
+    store.updateCard(store.cards()[1].uid, {
+      className: 'ar.edu.utn.OrdersTest',
+      methods: ['placesOrder'],
+    });
+    fixture.detectChanges();
+
+    const cards = Array.from(host.querySelectorAll<HTMLElement>('app-test-card'));
+    expect(cards).toHaveLength(2);
+    expect(cards[0].textContent).toContain('adds, but slowly');
+    expect(cards[0].textContent).not.toContain('no es un nombre de método válido');
+    expect(cards[1].textContent).not.toContain('no es un nombre de método válido');
+  });
+
   it('shows the manual-class notice once for all the cards, not once per card', async () => {
     await loadProfiles();
     store.addCard('class', 'Uno');

@@ -18,6 +18,10 @@ describe('sum', () => {
     expect(sum(-1, 1)).toBe(0);
   });
 
+  it('adds, but slowly', () => {
+    expect(sum(0, 0)).toBe(0);
+  });
+
   it.each([1, 2])('adds %i', value => {
     expect(value).toBeGreaterThan(0);
   });
@@ -39,6 +43,7 @@ describe('vitestTestNames', () => {
     expect(vitestTestNames(SUITE)).toEqual([
       'sums two numbers',
       'keeps the sign',
+      'adds, but slowly',
       'adds %i',
       'runs alone',
       'is skipped',
@@ -86,22 +91,30 @@ describe('isValidVitestTestName', () => {
     expect(isValidVitestTestName('adds, but slowly')).toBe(true);
   });
 
-  it('refuses a blank title', () => {
+  it('refuses a blank title or one that holds the list separator', () => {
     expect(isValidVitestTestName('')).toBe(false);
     expect(isValidVitestTestName('   ')).toBe(false);
+    expect(isValidVitestTestName('adds\nbut slowly')).toBe(false);
   });
 });
 
 describe('parseVitestTestList', () => {
-  it('splits a typed list on commas and reports each invalid title', () => {
-    const parsed = parseVitestTestList('sums two numbers, , sums two numbers, ');
+  it('splits a typed list on line breaks and reports each invalid title', () => {
+    const parsed = parseVitestTestList('sums two numbers\n\nsums two numbers\n');
 
     expect(parsed.methods).toEqual(['sums two numbers', 'sums two numbers']);
     expect(parsed.errors).toEqual([{ code: 'duplicate', name: 'sums two numbers' }]);
   });
 
+  it('keeps a title with a comma whole when the list is edited', () => {
+    const parsed = parseVitestTestList('adds, but slowly\nkeeps the sign');
+
+    expect(parsed.methods).toEqual(['adds, but slowly', 'keeps the sign']);
+    expect(parsed.errors).toEqual([]);
+  });
+
   it('reports more than 100 titles', () => {
-    const input = Array.from({ length: 101 }, (_, index) => `test ${index}`).join(',');
+    const input = Array.from({ length: 101 }, (_, index) => `test ${index}`).join('\n');
 
     expect(parseVitestTestList(input).errors).toEqual([{ code: 'tooMany' }]);
   });

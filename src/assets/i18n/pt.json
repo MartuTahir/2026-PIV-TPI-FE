@@ -29905,6 +29905,7 @@
       "classManualHintVitest": "Caminho do arquivo desde a pasta do componente, por exemplo src/sum.spec.ts",
       "methodsLabel": "Métodos",
       "methodsManualHint": "Separados por vírgula, por exemplo testUno, testDos",
+      "methodsManualHintVitest": "Um título por linha, por exemplo sums two numbers",
       "methodGone": "{{ name }} (não está mais na aula)",
       "methodsChosen": "{{ n }} de {{ total }} escolhidos",
       "errors": {

@@ -80,19 +80,36 @@ export function isValidVitestSelector(name: string): boolean {
 }
 
 /**
+ * Separator of the titles of a card typed by hand: one title per line. A valid title never holds a
+ * line break, so a comma inside a title (`adds, but slowly`) is kept whole.
+ */
+export const VITEST_TEST_SEPARATOR = '\n';
+
+/**
  * Whether `name` is a test title of a Vitest file. A title is bare text: spaces, commas and
- * accents are part of it, so only a blank one is refused.
+ * accents are part of it, so only a blank one (or one with a line break, the separator of the
+ * list) is refused.
  * @param name title of an `it` or `test` call
  * @returns true when the Sandbox can select it
  */
 export function isValidVitestTestName(name: string): boolean {
-  return name.trim() !== '' && name.length <= MAX_VITEST_NAME_LENGTH;
+  return name.trim() !== '' && name.length <= MAX_VITEST_NAME_LENGTH && !/[\r\n]/.test(name);
 }
 
 /**
- * Parses the comma-separated titles of a card typed by hand. Entries are trimmed and empty ones
+ * Joins the titles of a card the way the manual editor shows them: one per line, so a title with a
+ * comma is not read back as two titles.
+ * @param methods titles of the card, in order
+ * @returns the text of the methods field
+ */
+export function joinVitestTestList(methods: readonly string[]): string {
+  return methods.join(VITEST_TEST_SEPARATOR);
+}
+
+/**
+ * Parses the line-separated titles of a card typed by hand. Entries are trimmed and empty ones
  * dropped. Reports each invalid title, each title repeated within the card (once) and more than
- * {@link MAX_METHODS_PER_CARD} titles. A title written by hand cannot carry a comma.
+ * {@link MAX_METHODS_PER_CARD} titles. A comma is part of a title, so it never splits it.
  * @param input text typed in the methods field
  * @returns the titles in order and their problems
  */
@@ -101,7 +118,7 @@ export function parseVitestTestList(input: string): {
   errors: MethodListError[];
 } {
   const methods = input
-    .split(',')
+    .split(/\r?\n/)
     .map(entry => entry.trim())
     .filter(entry => entry.length > 0);
 

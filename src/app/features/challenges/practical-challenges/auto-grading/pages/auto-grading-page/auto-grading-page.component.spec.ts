@@ -1275,6 +1275,42 @@ suites: []
     expect(stub.language()?.gradingProfile).toBe('java21-junit');
   });
 
+  it('offers the test cards of a composition even when the challenge language authors tests as files', () => {
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('languageCode', 'JAVASCRIPT');
+    fixture.componentRef.setInput('testFiles', [
+      { path: '.tpi/composition.json', content: '{}' },
+      {
+        path: 'tests/components/web/src/sum.spec.ts',
+        content: "it('adds, but slowly', () => {});",
+      },
+    ]);
+    fixture.detectChanges();
+
+    const section = fixture.debugElement.query(
+      element => element.componentInstance instanceof TestCardsSectionStubComponent,
+    );
+    expect(section).not.toBeNull();
+  });
+
+  it('keeps the file-tests note of a challenge without a composition', () => {
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('languageCode', 'JAVASCRIPT');
+    fixture.componentRef.setInput('testFiles', [
+      { path: 'tests/hidden/index.spec.js', content: "it('adds numbers', () => {});" },
+    ]);
+    fixture.detectChanges();
+
+    const section = fixture.debugElement.query(
+      element => element.componentInstance instanceof TestCardsSectionStubComponent,
+    );
+    expect(section).toBeNull();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('autoGrading.languageFileTests');
+  });
+
   describe('yaml panel (HU-9.3-T3)', () => {
     it('compares the text the Save writes, with the comments the patch keeps', () => {
       statusSignal.set('loaded');

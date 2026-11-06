@@ -138,13 +138,37 @@ export class TestCardsSectionComponent {
     readonly gradingProfile: string | null;
   } | null>(null);
 
-  /** Java binary names, or the Vitest paths and titles of the Node profiles. */
+  /**
+   * Dialect of a card that selects outside a composition: the rule of the challenge language.
+   * A card that selects inside a component uses the dialect of that component's own test file.
+   */
   readonly selectorKind = computed<SelectorKind>(() => {
     const language = this.language();
     return language === null ? 'java' : selectorKindForLanguage(language);
   });
 
   readonly treeClasses = computed(() => testTreeFromFiles(this.testFiles()));
+
+  /** Dialect of each component test class, by class selector. */
+  private readonly selectorKindByClass = computed<ReadonlyMap<string, SelectorKind>>(() => {
+    const kinds = new Map<string, SelectorKind>();
+    for (const testClass of this.treeClasses()) {
+      if (testClass.selectorKind !== undefined) {
+        kinds.set(testClass.name, testClass.selectorKind);
+      }
+    }
+    return kinds;
+  });
+
+  /**
+   * Dialect the card validates with: the one of the component its class belongs to, so a mixed
+   * composition never parses a Vitest title as a Java name (nor the other way round).
+   * @param card card of the list
+   * @returns its selector dialect
+   */
+  selectorKindFor(card: TestCard): SelectorKind {
+    return this.selectorKindByClass().get(card.className) ?? this.selectorKind();
+  }
 
   readonly treeStatus = computed<TestTreeStatus>(() =>
     this.treeClasses().length > 0 ? 'tree' : 'manual',
