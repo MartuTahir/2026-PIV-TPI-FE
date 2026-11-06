@@ -52,7 +52,12 @@
             [disabled]="actionInFlight()"
           >
             <generic-icon name="trash" [size]="16" />
-            {{ 'marketplace.chests.manage.detail.deleteAction' | t }}
+            {{
+              (isRunning('discard')
+                ? 'marketplace.chests.manage.detail.discardingAction'
+                : 'marketplace.chests.manage.detail.deleteAction'
+              ) | t
+            }}
           </generic-button>
         }
       }
@@ -283,7 +288,7 @@
     [title]="'marketplace.chests.manage.detail.deleteConfirmTitle' | t"
     [message]="'marketplace.chests.manage.detail.deleteConfirmMessage' | t"
     [confirmLabel]="'marketplace.chests.manage.detail.confirmDelete' | t"
-    [cancelLabel]="'marketplace.chests.manage.detail.cancel' | t"
+    [cancelLabel]="'marketplace.chests.manage.detail.keepDraft' | t"
     (confirmed)="onDelete()"
     (cancelled)="deleteModalOpen.set(false)"
   />

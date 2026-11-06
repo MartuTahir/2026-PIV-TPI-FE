@@ -114,6 +114,7 @@ export class ChestDetailManagePageComponent {
   readonly deactivateModalOpen = signal(false);
   readonly deleteModalOpen = signal(false);
   readonly actionInFlight = signal(false);
+  readonly actionKind = signal<'publish' | 'deactivate' | 'discard' | null>(null);
 
   // Context & permissions
   readonly closed = this.contextService.courseClosed(() => this.courseId());
@@ -284,6 +285,10 @@ export class ChestDetailManagePageComponent {
 
   protected readonly isSeparatorRow = (row: GenericTableRow): boolean => row['group'] != null;
 
+  protected isRunning(action: 'publish' | 'deactivate' | 'discard'): boolean {
+    return this.actionInFlight() && this.actionKind() === action;
+  }
+
   /** Phones hide the secondary columns instead of scrolling the table sideways. */
   protected readonly narrow = signal(false);
 
@@ -344,9 +349,11 @@ export class ChestDetailManagePageComponent {
 
   onPublish(): void {
     this.actionInFlight.set(true);
+    this.actionKind.set('publish');
     this.chestService.publish(this.courseId(), this.chestId()).subscribe({
       next: () => {
         this.actionInFlight.set(false);
+        this.actionKind.set(null);
         this.publishModalOpen.set(false);
         this.toast.show(
           'success',
@@ -356,6 +363,7 @@ export class ChestDetailManagePageComponent {
       },
       error: err => {
         this.actionInFlight.set(false);
+        this.actionKind.set(null);
         this.toast.show('error', chestErrorMessage(this.i18n, err));
       },
     });
@@ -363,9 +371,11 @@ export class ChestDetailManagePageComponent {
 
   onDeactivate(): void {
     this.actionInFlight.set(true);
+    this.actionKind.set('deactivate');
     this.chestService.deactivate(this.courseId(), this.chestId()).subscribe({
       next: () => {
         this.actionInFlight.set(false);
+        this.actionKind.set(null);
         this.deactivateModalOpen.set(false);
         this.toast.show(
           'success',
@@ -375,6 +385,7 @@ export class ChestDetailManagePageComponent {
       },
       error: err => {
         this.actionInFlight.set(false);
+        this.actionKind.set(null);
         this.toast.show('error', chestErrorMessage(this.i18n, err));
       },
     });
@@ -382,15 +393,18 @@ export class ChestDetailManagePageComponent {
 
   onDelete(): void {
     this.actionInFlight.set(true);
+    this.actionKind.set('discard');
     this.chestService.delete(this.courseId(), this.chestId()).subscribe({
       next: () => {
         this.actionInFlight.set(false);
+        this.actionKind.set(null);
         this.deleteModalOpen.set(false);
         this.toast.show('success', this.i18n.t('marketplace.chests.manage.detail.deletedSuccess'));
         void this.router.navigate(this.link(this.courseId(), 'chests'));
       },
       error: err => {
         this.actionInFlight.set(false);
+        this.actionKind.set(null);
         this.toast.show('error', chestErrorMessage(this.i18n, err));
       },
     });
