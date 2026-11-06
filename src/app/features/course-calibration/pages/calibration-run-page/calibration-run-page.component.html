@@ -111,7 +111,10 @@
             @if (pending().length > 0) {
               <generic-button variant="ghost" size="sm" (click)="discardConfirmOpen.set(true)">
                 {{
-                  'courses.calibration.runDetail.discardPending' | t: { count: pending().length }
+                  (pending().length === 1
+                    ? 'courses.calibration.runDetail.discardPendingOne'
+                    : 'courses.calibration.runDetail.discardPending'
+                  ) | t: { count: pending().length }
                 }}
               </generic-button>
             }

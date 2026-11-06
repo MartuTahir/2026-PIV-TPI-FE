@@ -577,6 +577,16 @@ describe('CalibrationRunPageComponent', () => {
       expect(page.pending()).toHaveLength(0);
     });
 
+    it('names the button in the singular when only one correction is pending', () => {
+      const element = setUp();
+
+      const labels = Array.from(
+        element.querySelectorAll<HTMLElement>('generic-callout generic-button'),
+      ).map(item => item.textContent ?? '');
+
+      expect(labels.some(text => text.includes('runDetail.discardPendingOne'))).toBe(true);
+    });
+
     it('asks in the singular when only one correction is pending', () => {
       const element = setUp();
 

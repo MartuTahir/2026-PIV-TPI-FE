@@ -21313,6 +21313,8 @@
         "publishDraftLeft": "Publishing failed and a draft (version {{ version }}) was left that could not be removed. Remove it from the Golden Set tab and try again.",
         "publishUnconfirmed": "Could not confirm whether version {{ version }} was published. Check the Golden Set tab before trying again.",
         "discardPending": "Discard the {{ count }} corrections",
+
+        "discardPendingOne": "Discard the correction",
         "discardConfirm": {
           "title": "Discard corrections",
           "body": "The {{ count }} pending corrections and their reasons are lost.",
