@@ -17,6 +17,18 @@
   gap: var(--space-3);
 }
 
+/*
+ * TODO(ui-kit): the labelled trigger of generic-filter (showLabel) reads --control-height,
+ * --control-padding-x and --control-bg, which the kit only defines inside .tpi-tag-box. Without
+ * them it shrinks to its text (22px) and sits below the search bar. These are the values of
+ * generic-search-field, so both controls are 38px high and line up.
+ */
+generic-filter.categories {
+  --control-height: 38px;
+  --control-padding-x: 12px;
+  --control-bg: var(--bg-app);
+}
+
 h1,
 h2,
 h3,
