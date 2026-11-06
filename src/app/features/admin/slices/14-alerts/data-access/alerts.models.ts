@@ -193,15 +193,26 @@ export interface AlertSummary {
 /**
  * Columns of the alerts history the backend can order by, by the name of its wire field. The
  * course names come from another service, so that column is not here: a header is sortable only
- * when the server orders by it, because the table only holds one page (AD-03).
+ * when the server orders by it, because the table only holds one page (AD-03). The indicator is not
+ * here on purpose: the table shows its translated name while the server orders by its code, so the
+ * header would look unsorted in every language but English.
  */
 export const ALERT_SORT_FIELDS: Readonly<Record<string, string>> = {
-  indicator: 'indicator',
   status: 'status',
   value: 'current_value',
   triggeredAt: 'triggered_at',
   notification: 'notified_at',
 };
+
+/**
+ * Value of the notification cell of an alert that was never notified (`notified_at` is null).
+ *
+ * The backend orders a missing `notified_at` last when ascending and first when descending
+ * (`nullsLast` / `nullsFirst`, `AlertSortResolver`). The kit also re-sorts the page on screen by
+ * comparing the cell values as text, so a never-notified row holds this far-future instant: it ends
+ * up last in ascending and first in descending, the same as the server's order.
+ */
+export const NOT_NOTIFIED_SORT_VALUE = '9999-12-31T23:59:59Z';
 
 /** The same for the manual alerts; the course and the author are names of other services. */
 export const MANUAL_ALERT_SORT_FIELDS: Readonly<Record<string, string>> = {

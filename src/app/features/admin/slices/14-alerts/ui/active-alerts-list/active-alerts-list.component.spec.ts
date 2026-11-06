@@ -15,7 +15,6 @@ import { Alert } from '../../data-access/alerts.models';
 import {
   ALERTS_VIEW_KEY,
   ActiveAlertsListComponent,
-  NOT_NOTIFIED_SORT_VALUE,
   PLATFORM_ONLY,
 } from './active-alerts-list.component';
 
@@ -457,7 +456,7 @@ describe('ActiveAlertsListComponent', () => {
       expect(root().querySelector('generic-table')).not.toBeNull();
       expect(root().querySelectorAll('.alert-card').length).toBe(0);
       expect(
-        component.rows().map(row => [row['indicatorText'], row['course'], row['statusText']]),
+        component.rows().map(row => [row['indicator'], row['course'], row['statusText']]),
       ).toEqual([
         ['Tasa de reprobación', 'Programación IV', 'Activa'],
         ['Días de inactividad', 'Global', 'Inactiva'],
@@ -572,21 +571,199 @@ describe('ActiveAlertsListComponent', () => {
       component.queryChange.subscribe(query => sent.push(query.sort));
 
       // WHEN
-      for (const key of ['indicator', 'status', 'value', 'triggeredAt', 'notification']) {
+      for (const key of ['status', 'value', 'triggeredAt', 'notification']) {
         table.triggerEventHandler('sortChange', { key, direction: 'asc' });
         fixture.detectChanges();
       }
       table.triggerEventHandler('sortChange', { key: 'course', direction: 'desc' });
+      table.triggerEventHandler('sortChange', { key: 'indicator', direction: 'desc' });
       fixture.detectChanges();
 
-      // THEN: the course is a name of another service, so asking for it changes nothing
+      // THEN: the course is a name of another service and the indicator a translated label, so
+      // asking for them changes nothing
       expect(sent).toEqual([
-        'indicator,asc',
         'status,asc',
         'current_value,asc',
         'triggered_at,asc',
         'notified_at,asc',
       ]);
+    });
+
+    it('sortChange_everyMappedColumnDescending_emitsItsWireFieldInDescendingOrder', () => {
+      // GIVEN
+      render(mockAlerts);
+      component.setMode('list');
+      fixture.detectChanges();
+      const table = fixture.debugElement.query(By.directive(GenericTable));
+      const sent: (string | undefined)[] = [];
+      component.queryChange.subscribe(query => sent.push(query.sort));
+
+      // WHEN
+      for (const key of ['status', 'value', 'triggeredAt', 'notification']) {
+        table.triggerEventHandler('sortChange', { key, direction: 'desc' });
+        fixture.detectChanges();
+      }
+
+      // THEN
+      expect(sent).toEqual([
+        'status,desc',
+        'current_value,desc',
+        'triggered_at,desc',
+        'notified_at,desc',
+      ]);
+    });
+
+    it('indicatorHeader_isNotASortButton_becauseTheServerOrdersByCodeAndThePersonReadsTheName', () => {
+      // GIVEN / WHEN
+      render(mockAlerts);
+      component.setMode('list');
+      fixture.detectChanges();
+
+      // THEN
+      const sortButtons = Array.from(root().querySelectorAll('th button.sort')).map(button =>
+        (button.textContent ?? '').trim(),
+      );
+      expect(sortButtons).toEqual([
+        'Estado',
+        'Último valor medido',
+        'Fecha de Emisión',
+        'Notificación',
+      ]);
+    });
+
+    describe('with a never-notified alert on the page', () => {
+      /** Two notified alerts of the course and one global alert that was never notified. */
+      function renderMixed(): void {
+        render([
+          { ...mockAlerts[0], id: 'al-early', notifiedAt: '2026-10-08T09:30:00Z' },
+          mockAlerts[1],
+          { ...mockAlerts[0], id: 'al-late', notifiedAt: '2026-10-09T09:30:00Z' },
+        ]);
+        component.setMode('list');
+        fixture.detectChanges();
+      }
+
+      function rowTexts(): string[] {
+        return Array.from(root().querySelectorAll('tbody tr')).map(row => row.textContent ?? '');
+      }
+
+      function clickNotificationHeader(): void {
+        const header = Array.from(
+          root().querySelectorAll<HTMLButtonElement>('th button.sort'),
+        ).find(button => (button.textContent ?? '').includes('Notificación'));
+        header?.click();
+        fixture.detectChanges();
+      }
+
+      it('notificationHeader_ascending_putsTheNeverNotifiedRowLast', () => {
+        // GIVEN
+        renderMixed();
+
+        // WHEN
+        clickNotificationHeader();
+
+        // THEN
+        const rows = rowTexts();
+        expect(rows.length).toBe(3);
+        expect(rows[2]).toContain('Global');
+        expect(rows[0]).toContain('Programación IV');
+        expect(root().querySelector('th[aria-sort="ascending"]')?.textContent).toContain(
+          'Notificación',
+        );
+        expect(component.sort()).toBe('notified_at,asc');
+      });
+
+      it('notificationHeader_descending_putsTheNeverNotifiedRowFirst', () => {
+        // GIVEN
+        renderMixed();
+
+        // WHEN
+        clickNotificationHeader();
+        clickNotificationHeader();
+
+        // THEN
+        const rows = rowTexts();
+        expect(rows[0]).toContain('Global');
+        expect(rows[2]).toContain('Programación IV');
+        expect(root().querySelector('th[aria-sort="descending"]')).not.toBeNull();
+        expect(component.sort()).toBe('notified_at,desc');
+      });
+    });
+
+    it('setMode_otherView_startsTheOrderOverBecauseTheTableComesBackWithoutItsSortedHeader', () => {
+      // GIVEN a table sorted by a header
+      render(mockAlerts);
+      component.setMode('list');
+      fixture.detectChanges();
+      const table = fixture.debugElement.query(By.directive(GenericTable));
+      table.triggerEventHandler('sortChange', { key: 'value', direction: 'desc' });
+      fixture.detectChanges();
+      expect(component.sort()).toBe('current_value,desc');
+      const emit = vi.spyOn(component.queryChange, 'emit');
+
+      // WHEN the admin goes to the cards and back to the table
+      component.setMode('cards');
+      fixture.detectChanges();
+      component.setMode('list');
+      fixture.detectChanges();
+
+      // THEN no order is asked for and the new table shows none
+      expect(component.sort()).toBeUndefined();
+      expect(emit).toHaveBeenLastCalledWith(expect.objectContaining({ sort: undefined }));
+      expect(root().querySelector('th[aria-sort]')).toBeNull();
+    });
+
+    it('setMode_sameView_keepsTheOrder', () => {
+      // GIVEN
+      render(mockAlerts);
+      component.setMode('list');
+      fixture.detectChanges();
+      fixture.debugElement
+        .query(By.directive(GenericTable))
+        .triggerEventHandler('sortChange', { key: 'value', direction: 'asc' });
+
+      // WHEN
+      component.setMode('list');
+
+      // THEN
+      expect(component.sort()).toBe('current_value,asc');
+    });
+
+    it('sort_resultWithNoRows_startsOverBecauseTheTableGoesAway', () => {
+      // GIVEN a sorted table
+      render(mockAlerts);
+      component.setMode('list');
+      fixture.detectChanges();
+      fixture.debugElement
+        .query(By.directive(GenericTable))
+        .triggerEventHandler('sortChange', { key: 'value', direction: 'asc' });
+      fixture.detectChanges();
+      expect(component.sort()).toBe('current_value,asc');
+
+      // WHEN a filter leaves no rows
+      render([]);
+
+      // THEN the empty state replaces the table and the order starts over
+      expect(root().querySelector('generic-table')).toBeNull();
+      expect(component.sort()).toBeUndefined();
+    });
+
+    it('sort_resultWithNoRowsWhileLoading_keepsTheOrder', () => {
+      // GIVEN a sorted table
+      render(mockAlerts);
+      component.setMode('list');
+      fixture.detectChanges();
+      fixture.debugElement
+        .query(By.directive(GenericTable))
+        .triggerEventHandler('sortChange', { key: 'value', direction: 'asc' });
+      fixture.detectChanges();
+
+      // WHEN the next read is on its way and nothing is held
+      fixture.componentRef.setInput('loading', true);
+      render([]);
+
+      // THEN the order is not dropped before the read ends
+      expect(component.sort()).toBe('current_value,asc');
     });
 
     it('columns_onlyTheColumnsTheBackendOrders_areSortable', () => {
@@ -599,7 +776,7 @@ describe('ActiveAlertsListComponent', () => {
           .columns()
           .filter(column => column.sortable)
           .map(column => column.key),
-      ).toEqual(['indicator', 'status', 'value', 'triggeredAt', 'notification']);
+      ).toEqual(['status', 'value', 'triggeredAt', 'notification']);
     });
 
     it('rows_sortableCells_holdWhatTheBackendSortsByAndTheTemplateShowsTheWords', () => {
@@ -614,14 +791,14 @@ describe('ActiveAlertsListComponent', () => {
       // THEN: codes, numbers and instants for the in-memory sort; words for the person
       expect(notified).toEqual(
         expect.objectContaining({
-          indicator: 'FAILURE_RATE',
+          indicator: 'Tasa de reprobación',
           status: 'ACTIVE',
           value: 55,
           triggeredAt: '2026-10-07T12:00:00Z',
           notification: '2026-10-08T09:30:00Z',
         }),
       );
-      expect(never['notification']).toBe(NOT_NOTIFIED_SORT_VALUE);
+      expect(never['notification']).toBe('9999-12-31T23:59:59Z');
       expect(never['notificationText']).toBe('');
       const text = root().querySelector('generic-table')?.textContent ?? '';
       expect(text).toContain('Tasa de reprobación');

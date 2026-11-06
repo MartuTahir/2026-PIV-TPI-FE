@@ -43,6 +43,7 @@ import {
   Alert,
   AlertPageQuery,
   AlertStatus,
+  NOT_NOTIFIED_SORT_VALUE,
   sortParam,
 } from '../../data-access/alerts.models';
 import { formatAlertDescription } from '../../data-access/alerts-formatter';
@@ -58,12 +59,6 @@ export const ALL_STATUSES = 'ALL';
 
 /** Status filter of the toolbar: every alert, or only the active or the inactive ones. */
 export type AlertStatusFilter = typeof ALL_STATUSES | AlertStatus;
-
-/**
- * Value of the notification cell of an alert that was never notified. The backend puts the missing
- * `notified_at` last when ascending, so the in-memory sort of the page puts it last too.
- */
-export const NOT_NOTIFIED_SORT_VALUE = '9999-12-31T23:59:59Z';
 
 /** Where the chosen view of this screen is remembered (`list-views` §1). */
 export const ALERTS_VIEW_KEY = 'tpi.view.admin.alerts';
@@ -241,6 +236,8 @@ export class ActiveAlertsListComponent {
       if (!this.loading()) {
         const last = Math.max(0, Math.ceil(this.total() / this.pageSize()) - 1);
         if (this.page() > last) this.page.set(last);
+        // No rows: the table goes away, and it comes back without the header that was sorted.
+        if (this.total() === 0 && this.sort() !== undefined) this.sort.set(undefined);
       }
     });
   }
@@ -263,8 +260,9 @@ export class ActiveAlertsListComponent {
     return [
       // Only the columns the backend orders (ALERT_SORT_FIELDS) sort, so a header always orders the
       // whole history. The course is a name read from another service: sorting it would order only
-      // the page on screen (AD-03).
-      { key: 'indicator', header: header('indicator'), sortable: true },
+      // the page on screen (AD-03). Nor is the indicator: it shows a translated name while the
+      // server orders by its code.
+      { key: 'indicator', header: header('indicator') },
       { key: 'course', header: header('course') },
       { key: 'status', header: header('status'), sortable: true },
       { key: 'value', header: header('value'), sortable: true },
@@ -302,10 +300,9 @@ export class ActiveAlertsListComponent {
       id: alert.id,
       // Not a column: it names the row's ⋮ menu, so two alerts of one indicator stay apart.
       name: this.alertName(alert),
+      indicator: this.getIndicatorLabel(alert),
       // The table also sorts the rows of the page it shows, so each sortable cell holds what the
       // backend sorts by (a code, a number, an instant) and its template shows the words.
-      indicator: alert.indicator,
-      indicatorText: this.getIndicatorLabel(alert),
       course: this.courseLabel(alert),
       status: alert.status,
       statusText: this.statusLabel(alert),
@@ -350,6 +347,11 @@ export class ActiveAlertsListComponent {
   }
 
   setMode(mode: ViewMode): void {
+    if (mode !== this.mode()) {
+      // The table is rebuilt when the view comes back, and the kit cannot draw a sort it was not
+      // given: the order starts over so the header and the rows always agree.
+      this.sort.set(undefined);
+    }
     this.mode.set(mode);
     try {
       localStorage.setItem(ALERTS_VIEW_KEY, mode);
