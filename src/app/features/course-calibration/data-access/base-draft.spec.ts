@@ -71,6 +71,18 @@ describe('base draft', () => {
     expect(first.justifications).toEqual(['Confuso']);
   });
 
+  it('leaves a case saved without a level without one, for the teacher to choose', () => {
+    const [first, second] = casesFromGoldenSet(
+      [
+        { ...goldenCase(1, 30), metadata: null },
+        { ...goldenCase(2, 40), metadata: { level_hint: 'WRONG' } },
+      ],
+      ['claridad'],
+    );
+    expect(first.hint).toBeNull();
+    expect(second.hint).toBeNull();
+  });
+
   it('ignores spacing, capitals, case order and the hint when comparing', () => {
     const cases = [goldenCase(0, 30), goldenCase(1, 40)];
     const a = casesFromGoldenSet(cases, ['claridad']);

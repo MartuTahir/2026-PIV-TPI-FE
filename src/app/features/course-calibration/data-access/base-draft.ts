@@ -44,10 +44,11 @@ export function casesFromGoldenSet(
 ): CaseDraft[] {
   return [...cases]
     .sort((a, b) => a.order - b.order)
-    .map((item, index) => {
+    .map(item => {
       const hint = item.metadata?.['level_hint'];
       return {
-        hint: HINTS.includes(hint as LevelHint) ? (hint as LevelHint) : HINTS[index % HINTS.length],
+        // A case saved without a level stays without one: the teacher chooses it, nothing guesses.
+        hint: HINTS.includes(hint as LevelHint) ? (hint as LevelHint) : null,
         messages: [...item.transcript]
           .sort((a, b) => a.position - b.position)
           .map(message => ({ role: message.role, text: message.content })),
