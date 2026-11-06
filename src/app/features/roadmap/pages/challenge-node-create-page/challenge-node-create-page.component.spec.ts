@@ -472,6 +472,15 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(page.source()).toBe('new');
   });
 
+  it('shows read-only challenge parameters beside the editable node rules', () => {
+    page.step.set('rules');
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('app-challenge-rules-card')).toBeNull();
+    expect(root.querySelector('app-allowed-items-picker')).not.toBeNull();
+    expect(root.textContent).toContain('Solo se cambia en la configuración general');
+  });
+
   it('preserves a saved node item override while editing its own challenge without resending it', async () => {
     page.submit();
     await settle();
@@ -481,9 +490,9 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     ).toBeUndefined();
   });
 
-  it('shows item effects only in Course for an existing linked challenge', () => {
+  it('shows item effects only in Rules for an existing linked challenge', () => {
     page.setSource('existing');
-    page.goTo(2);
+    page.step.set('rules');
     fixture.detectChanges();
     expect(
       (fixture.nativeElement as HTMLElement).querySelectorAll('app-allowed-items-picker').length,
@@ -596,6 +605,7 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
   });
 
   it('sends the edited title in the challenge update', async () => {
+    page.setRuleScope('challenge');
     page.form.title.set('Updated challenge');
     page.submit();
     await settle();
@@ -629,6 +639,7 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
   });
 
   it('updates the challenge when its rules changed', async () => {
+    page.setRuleScope('challenge');
     page.form.retries.set('3');
     page.submit();
     await settle();
@@ -637,6 +648,44 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(updateChallenge.mock.calls[0][0]).toBe(CREATED.id);
     expect(updateChallenge.mock.calls[0][1].retries).toBe(3);
     expect(updateChallenge.mock.calls[0][1].baseVersion).toBe(1);
+    expect(updateChallenge.mock.invocationCallOrder[0]).toBeLessThan(
+      store.saveNodeEdit.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('does not save the node when the general challenge update fails', async () => {
+    page.setRuleScope('challenge');
+    page.form.title.set('Broken update');
+    updateChallenge.mockReturnValueOnce(throwError(() => new Error('rejected')));
+    page.submit();
+    await settle();
+    expect(updateChallenge).toHaveBeenCalledOnce();
+    expect(store.saveNodeEdit).not.toHaveBeenCalled();
+    expect(page.errorMessage()).not.toBe('');
+  });
+
+  it('reports a node failure after the general challenge has already been saved', async () => {
+    page.setRuleScope('challenge');
+    page.form.title.set('General change');
+    store.saveNodeEdit.mockImplementation((_unit, _node, _dto, _changes, _ok, onError) =>
+      onError(new Error('node rejected')),
+    );
+    page.submit();
+    await settle();
+    expect(updateChallenge).toHaveBeenCalledOnce();
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+    expect(page.errorMessage()).not.toBe('');
+    expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('does not render node overrides twice in Course', () => {
+    page.goTo(2);
+    fixture.detectChanges();
+    const course = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-challenge-node-create-page',
+    );
+    expect(course?.querySelectorAll('generic-input').length ?? 0).toBe(0);
+    expect(course?.querySelectorAll('app-allowed-items-picker').length ?? 0).toBe(0);
   });
 
   it('keeps the page and reports a node-save error', () => {
@@ -888,14 +937,44 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.nodeNameError()).not.toBe('');
   });
 
-  it('skips the rules of an existing challenge: they are the Motor’s, already set', () => {
+  it('keeps Rules available for an existing challenge', () => {
     page.setSource('existing');
     page.existingId.set('existing-1');
 
     page.next();
 
-    expect(page.step()).toBe('course');
-    expect(page.steps().find(step => step.id === 'rules')?.locked).toBe(true);
+    expect(page.step()).toBe('rules');
+    expect(page.steps().find(step => step.id === 'rules')?.locked).toBe(false);
+  });
+
+  it('defaults the scope to this node and keeps the selector hidden for a new challenge', () => {
+    expect(page.ruleScope()).toBe('node');
+    expect(page.ruleScopeOptions().map(option => option.value)).toEqual(['node', 'challenge']);
+    page.goTo(1);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-segmented')).toBeNull();
+    page.setSource('existing');
+    expect(page.ruleScope()).toBe('node');
+  });
+
+  it('disables general scope when the person cannot author challenges', () => {
+    vi.spyOn(TestBed.inject(PermissionsService), 'can').mockReturnValue(false);
+    expect(page.ruleScopeOptions().find(option => option.value === 'challenge')?.disabled).toBe(
+      true,
+    );
+  });
+
+  it('keeps the node override draft when the scope changes and can restore inheritance', () => {
+    page.nodeRetries.set('2');
+    page.setRuleScope('challenge');
+    page.setRuleScope('node');
+    expect(page.nodeRetries()).toBe('2');
+    page.nodeRetries.set('');
+    page.nodeTimeLimit.set('');
+    page.nodeAi.set('inherit');
+    page.nodeAiRoles.set(undefined);
+    page.nodeEffectsTouched.set(false);
+    expect(page.nodeOverrideInherited()).toBe(true);
   });
 
   it('creates the challenge, then its node linked and not startable, then goes back to the course', async () => {
@@ -1397,11 +1476,11 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(lives()).not.toMatch(/\d/);
   });
 
-  it('goes back a step, skipping the rules of an existing challenge', () => {
+  it('goes back from Rules to the existing challenge selector', () => {
     page.setSource('existing');
     page.existingId.set('existing-1');
     page.next();
-    expect(page.step()).toBe('course');
+    expect(page.step()).toBe('rules');
 
     page.back();
 
@@ -1426,7 +1505,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     return composer;
   }
 
-  it('goes through five steps, and an existing challenge skips its rules and its content', () => {
+  it('goes through five steps, and an existing challenge skips only its content', () => {
     fillTheoretical();
     expect(page.steps().map(step => step.id)).toEqual([
       'challenge',
@@ -1443,6 +1522,8 @@ describe('ChallengeNodeCreatePageComponent', () => {
     page.setSource('existing');
     page.existingId.set('existing-1');
     page.goTo(0);
+    page.next();
+    expect(page.step()).toBe('rules');
     page.next();
     expect(page.step()).toBe('course');
     page.next();

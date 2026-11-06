@@ -245,6 +245,26 @@
             }
 
             @case ('rules') {
+              @if (source() !== 'new' || nodeId()) {
+                <generic-segmented
+                  [label]="'challengeNodeCreate.scope.label' | t"
+                  [options]="ruleScopeOptions()"
+                  [value]="ruleScope()"
+                  (valueChange)="setRuleScope($event)"
+                />
+                <generic-callout
+                  class="cn-scope-callout"
+                  [tone]="ruleScope() === 'node' ? 'info' : 'warning'"
+                  [live]="false"
+                >
+                  {{
+                    (ruleScope() === 'node'
+                      ? 'challengeNodeCreate.scope.nodeNotice'
+                      : 'challengeNodeCreate.scope.challengeNotice'
+                    ) | t
+                  }}
+                </generic-callout>
+              }
               @if (editChallengeLoading()) {
                 <generic-spinner [label]="'challengeNodeCreate.loading' | t" />
               }
@@ -254,7 +274,7 @@
                 </generic-callout>
               }
               <!-- A teacher's challenge owns its item rules; linked challenges only get node overrides. -->
-              @if (ownsChallenge()) {
+              @if (ownsChallenge() && (!nodeId() || ruleScope() === 'challenge')) {
                 <div class="cn-grid cn-grid-items">
                   <!-- Off keeps the list in place, dimmed and inert: the step does not change size. -->
                   <generic-section-card
@@ -326,6 +346,242 @@
                   </div>
                 </div>
               }
+              @if (
+                (source() !== 'new' || nodeId()) && (!ownsChallenge() || ruleScope() === 'node')
+              ) {
+                <generic-section-card
+                  [class.cn-scope-node]="ruleScope() === 'node'"
+                  [class.cn-scope-challenge]="ruleScope() === 'challenge'"
+                  [title]="
+                    (ruleScope() === 'node'
+                      ? 'challengeNodeCreate.scope.nodeTitle'
+                      : 'challengeNodeCreate.scope.challengeTitle'
+                    ) | t
+                  "
+                  [headingLevel]="2"
+                  fill
+                  stack
+                >
+                  @if (ruleScope() === 'node') {
+                    <generic-badge
+                      [tone]="ruleScope() === 'node' ? 'primary' : 'gold'"
+                      appearance="soft"
+                      size="sm"
+                    >
+                      {{
+                        (ruleScope() === 'node'
+                          ? 'challengeNodeCreate.scope.node'
+                          : 'challengeNodeCreate.scope.challenge'
+                        ) | t
+                      }}
+                    </generic-badge>
+                    <p>
+                      {{
+                        nodeOverrideInherited()
+                          ? ('challengeNodeCreate.scope.inherited' | t)
+                          : ('challengeNodeCreate.scope.own' | t)
+                      }}
+                    </p>
+                    <generic-input
+                      type="number"
+                      inputmode="numeric"
+                      [label]="'entityEditor.allowedRetries' | t"
+                      [error]="countError()"
+                      [(value)]="nodeRetries"
+                    />
+                    <small>
+                      {{
+                        nodeRetries() === ''
+                          ? ('challengeNodeCreate.scope.inherited' | t)
+                          : ('challengeNodeCreate.scope.own' | t)
+                      }}
+                    </small>
+                    <generic-button variant="ghost" size="sm" (click)="nodeRetries.set('')">
+                      {{ 'challengeNodeCreate.scope.inherit' | t }}
+                    </generic-button>
+                    <generic-input
+                      type="number"
+                      inputmode="numeric"
+                      [label]="'entityEditor.timeLimit' | t"
+                      [error]="countError()"
+                      [(value)]="nodeTimeLimit"
+                    />
+                    <small>
+                      {{
+                        nodeTimeLimit() === ''
+                          ? ('challengeNodeCreate.scope.inherited' | t)
+                          : ('challengeNodeCreate.scope.own' | t)
+                      }}
+                    </small>
+                    <generic-button variant="ghost" size="sm" (click)="nodeTimeLimit.set('')">
+                      {{ 'challengeNodeCreate.scope.inherit' | t }}
+                    </generic-button>
+                    <generic-select
+                      [label]="'entityEditor.usesAi' | t"
+                      [options]="nodeAiOptions()"
+                      [value]="nodeAi()"
+                      (valueChange)="nodeAi.set($event)"
+                    />
+                    <small>
+                      {{
+                        nodeAi() === 'inherit'
+                          ? ('challengeNodeCreate.scope.inherited' | t)
+                          : ('challengeNodeCreate.scope.own' | t)
+                      }}
+                    </small>
+                    <generic-button variant="ghost" size="sm" (click)="nodeAi.set('inherit')">
+                      {{ 'challengeNodeCreate.scope.inherit' | t }}
+                    </generic-button>
+                    <generic-section-card
+                      [title]="'entityEditor.allowedItems' | t"
+                      [description]="'challengeNodeCreate.items.nodeHint' | t"
+                      [headingLevel]="3"
+                      fill
+                      stack
+                    >
+                      <small>
+                        {{
+                          nodeEffectsInherited() || nodeEffectsReset()
+                            ? ('challengeNodeCreate.scope.inherited' | t)
+                            : ('challengeNodeCreate.scope.own' | t)
+                        }}
+                      </small>
+                      <generic-button
+                        variant="ghost"
+                        size="sm"
+                        (click)="
+                          nodeEffectsTouched.set(false);
+                          nodeEffectsReset.set(true);
+                          nodeEffectsInherited.set(true)
+                        "
+                      >
+                        {{ 'challengeNodeCreate.scope.inherit' | t }}
+                      </generic-button>
+                      <generic-segmented
+                        [label]="'challengeCreate.rules.itemsLabel' | t"
+                        [options]="itemsOptions()"
+                        [value]="nodeEffects().length === 0 ? 'off' : 'on'"
+                        (valueChange)="setNodeItemsAllowed($event)"
+                      />
+                      <app-allowed-items-picker
+                        [fill]="true"
+                        [showEffect]="false"
+                        [templates]="itemTemplates()"
+                        [offers]="itemOffers()"
+                        [selected]="nodeEffectsAvailable()"
+                        (selectedChange)="setNodeItemEffects($event)"
+                      />
+                    </generic-section-card>
+                    <div role="group" [attr.aria-label]="'entityEditor.ai.rolesLabel' | t">
+                      <small>
+                        {{
+                          nodeAiRoles() === undefined
+                            ? ('challengeNodeCreate.scope.inherited' | t)
+                            : ('challengeNodeCreate.scope.own' | t)
+                        }}
+                      </small>
+                      @for (role of aiRoleChoices(); track role.value) {
+                        <generic-checkbox
+                          [label]="role.label"
+                          [description]="role.description"
+                          [checked]="nodeAiRoles()?.includes(role.value) ?? false"
+                          (checkedChange)="toggleAiRole(role.value)"
+                        />
+                      }
+                    </div>
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      (click)="nodeAiRoles.set(undefined); nodeAiRolesReset.set(true)"
+                    >
+                      {{ 'challengeNodeCreate.scope.inherit' | t }}
+                    </generic-button>
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      (click)="
+                        nodeRetries.set('');
+                        nodeTimeLimit.set('');
+                        nodeAi.set('inherit');
+                        nodeAiRoles.set(undefined);
+                        nodeAiRolesReset.set(true);
+                        nodeEffectsTouched.set(false);
+                        nodeEffectsReset.set(true);
+                        nodeEffectsInherited.set(true)
+                      "
+                    >
+                      {{ 'challengeNodeCreate.scope.inherit' | t }}
+                    </generic-button>
+                    <generic-callout tone="info" [live]="false">
+                      <p>{{ 'challengeNodeCreate.scope.generalOnly' | t }}</p>
+                      <generic-input
+                        [label]="'challengeNodeCreate.scope.approval' | t"
+                        [value]="form.approvalThreshold()"
+                        [disabled]="true"
+                      />
+                      <generic-input
+                        [label]="'challengeNodeCreate.scope.retries' | t"
+                        [value]="form.retries()"
+                        [disabled]="true"
+                      />
+                      <generic-input
+                        [label]="'challengeNodeCreate.scope.timeLimit' | t"
+                        [value]="'' + (form.settings().timeLimitMinutes ?? '—')"
+                        [disabled]="true"
+                      />
+                      <generic-input
+                        [label]="'challengeNodeCreate.scope.rounding' | t"
+                        [value]="form.settings().scoreRounding"
+                        [disabled]="true"
+                      />
+                      <generic-input
+                        [label]="'challengeNodeCreate.scope.grading' | t"
+                        [value]="form.settings().gradingMode"
+                        [disabled]="true"
+                      />
+                      <generic-input
+                        [label]="'challengeNodeCreate.scope.timeout' | t"
+                        [value]="form.settings().onTimeLimit ?? '—'"
+                        [disabled]="true"
+                      />
+                      <generic-input
+                        [label]="'challengeNodeCreate.scope.maxItems' | t"
+                        [value]="'' + (form.settings().maxItemsPerAttempt ?? '—')"
+                        [disabled]="true"
+                      />
+                      <generic-input
+                        [label]="'challengeNodeCreate.scope.coins' | t"
+                        [value]="'' + (form.settings().coins ?? '—')"
+                        [disabled]="true"
+                      />
+                    </generic-callout>
+                  } @else {
+                    <generic-callout tone="warning" [live]="false">
+                      {{ 'challengeNodeCreate.scope.generalNotice' | t }}
+                    </generic-callout>
+                    <app-challenge-rules-card
+                      [(settings)]="form.settings"
+                      [(approvalThreshold)]="form.approvalThreshold"
+                      [(retries)]="form.retries"
+                      [retryChoices]="retryChoices()"
+                      [timeLimitMax]="timeLimitMax"
+                      [itemsField]="false"
+                      [aiSwitches]="true"
+                      [type]="form.type()"
+                      [disabled]="saving()"
+                      [validationErrors]="{
+                        approvalThreshold: form.approvalThresholdError(),
+                        retries: form.retriesError(),
+                      }"
+                      [aiPermission]="aiPermission()"
+                      [aiHidden]="aiHidden()"
+                      [(aiEvaluator)]="form.aiEvaluator"
+                      [evaluatorAvailable]="evaluatorAvailable()"
+                      [evaluatorReason]="evaluatorReason()"
+                    />
+                  }
+                </generic-section-card>
+              }
             }
 
             @case ('course') {
@@ -385,84 +641,6 @@
                         (valueChange)="setLivesMode($event)"
                       />
                     </div>
-                    @if (nodeId() || resumeNodeDraft() === '1') {
-                      <generic-select
-                        [label]="'entityEditor.difficulty' | t"
-                        [options]="nodeDifficultyOptions()"
-                        [value]="nodeDifficulty()"
-                        (valueChange)="nodeDifficulty.set($event)"
-                      />
-                      <generic-input
-                        type="number"
-                        inputmode="numeric"
-                        [label]="'entityEditor.allowedRetries' | t"
-                        [error]="countError()"
-                        [(value)]="nodeRetries"
-                      />
-                      <generic-input
-                        type="number"
-                        inputmode="numeric"
-                        [label]="'entityEditor.timeLimit' | t"
-                        [error]="countError()"
-                        [(value)]="nodeTimeLimit"
-                      />
-                      <generic-select
-                        [label]="'entityEditor.usesAi' | t"
-                        [options]="nodeAiOptions()"
-                        [value]="nodeAi()"
-                        (valueChange)="nodeAi.set($event)"
-                      />
-                      <div role="group" [attr.aria-label]="'entityEditor.ai.rolesLabel' | t">
-                        @for (role of aiRoleChoices(); track role.value) {
-                          <generic-checkbox
-                            [label]="role.label"
-                            [description]="role.description"
-                            [checked]="nodeAiRoles()?.includes(role.value) ?? false"
-                            (checkedChange)="toggleAiRole(role.value)"
-                          />
-                        }
-                        @if (nodeAiRoles() !== undefined) {
-                          <generic-button
-                            variant="ghost"
-                            size="sm"
-                            (click)="nodeAiRoles.set(undefined)"
-                          >
-                            {{ 'entityEditor.overrides.inherit' | t }}
-                          </generic-button>
-                        }
-                      </div>
-                    }
-                    @if (source() === 'existing') {
-                      <generic-section-card
-                        [title]="'entityEditor.allowedItems' | t"
-                        [description]="'challengeNodeCreate.items.nodeHint' | t"
-                        [headingLevel]="3"
-                        fill
-                        stack
-                      >
-                        <div class="cn-stack cn-fill">
-                          <div class="create-page cn-cards cn-source">
-                            <generic-segmented
-                              class="type-seg"
-                              [label]="'challengeCreate.rules.itemsLabel' | t"
-                              [options]="itemsOptions()"
-                              [value]="nodeEffects().length === 0 ? 'off' : 'on'"
-                              (valueChange)="setNodeItemsAllowed($event)"
-                            />
-                          </div>
-                          <app-allowed-items-picker
-                            [class.is-off]="nodeEffects().length === 0"
-                            [attr.inert]="nodeEffects().length === 0 ? '' : null"
-                            [fill]="true"
-                            [showEffect]="false"
-                            [templates]="itemTemplates()"
-                            [offers]="itemOffers()"
-                            [selected]="nodeEffects()"
-                            (selectedChange)="setNodeItemEffects($event)"
-                          />
-                        </div>
-                      </generic-section-card>
-                    }
                     <generic-checkbox
                       [label]="'entityEditor.challengeMandatory' | t"
                       [description]="'entityEditor.challengeMandatoryHint' | t"
@@ -960,6 +1138,19 @@
             }
 
             @case ('review') {
+              @if (source() !== 'new' || nodeId()) {
+                <generic-callout
+                  [tone]="ruleScope() === 'node' ? 'info' : 'warning'"
+                  [live]="false"
+                >
+                  {{
+                    (ruleScope() === 'node'
+                      ? 'challengeNodeCreate.scope.nodeTitle'
+                      : 'challengeNodeCreate.scope.challengeTitle'
+                    ) | t
+                  }}
+                </generic-callout>
+              }
               <div class="cn-grid cn-grid-review">
                 <!-- The badge: the node as students will meet it on the map. -->
                 <generic-section-card
@@ -1017,7 +1208,7 @@
                     }
                     <p class="cn-next">
                       {{
-                        (source() === 'existing'
+                        (source() === 'existing' || nodeId()
                           ? 'challengeNodeCreate.review.nextExisting'
                           : publishVisible()
                             ? 'challengeNodeCreate.review.nextNew'
@@ -1030,14 +1221,19 @@
 
                 <!-- What the challenge keeps: the same in every course that uses it. -->
                 <generic-section-card
-                  [title]="'challengeNodeCreate.review.challengeTitle' | t"
+                  [title]="
+                    (source() !== 'new' || nodeId()
+                      ? 'challengeNodeCreate.scope.challengeTitle'
+                      : 'challengeNodeCreate.review.challengeTitle'
+                    ) | t
+                  "
                   [description]="'challengeNodeCreate.review.challengeHint' | t"
                   [headingLevel]="3"
                   fill
                   stack
                 >
                   <div class="cn-review-body">
-                    @if (source() === 'new') {
+                    @if (source() === 'new' && !nodeId()) {
                       <div class="cn-stats">
                         @for (stat of reviewStats(); track stat.label) {
                           <generic-stat
@@ -1093,9 +1289,36 @@
                         </ng-template>
                       </generic-data-list>
                     } @else {
-                      <p class="cn-review-note">
-                        {{ 'challengeNodeCreate.review.existingRules' | t }}
-                      </p>
+                      <generic-data-list [items]="reviewChallenge()" [columns]="2" />
+                      <generic-data-list
+                        [items]="[
+                          {
+                            label: ('challengeNodeCreate.scope.approval' | t),
+                            value: form.approvalThreshold(),
+                          },
+                          {
+                            label: ('challengeNodeCreate.scope.rounding' | t),
+                            value: form.settings().scoreRounding,
+                          },
+                          {
+                            label: ('challengeNodeCreate.scope.grading' | t),
+                            value: form.settings().gradingMode,
+                          },
+                          {
+                            label: ('challengeNodeCreate.scope.timeout' | t),
+                            value: form.settings().onTimeLimit ?? '—',
+                          },
+                          {
+                            label: ('challengeNodeCreate.scope.maxItems' | t),
+                            value: form.settings().maxItemsPerAttempt ?? '—',
+                          },
+                          {
+                            label: ('challengeNodeCreate.scope.coins' | t),
+                            value: form.settings().coins ?? '—',
+                          },
+                        ]"
+                        [columns]="2"
+                      />
                     }
                     <div class="cn-review-actions">
                       <generic-button variant="ghost" size="sm" (click)="goTo(0)">
@@ -1112,7 +1335,12 @@
 
                 <!-- What only this course decides: when and how its students meet the challenge. -->
                 <generic-section-card
-                  [title]="'challengeNodeCreate.review.nodeTitle' | t"
+                  [title]="
+                    (source() !== 'new' || nodeId()
+                      ? 'challengeNodeCreate.scope.nodeTitle'
+                      : 'challengeNodeCreate.review.nodeTitle'
+                    ) | t
+                  "
                   [description]="'challengeNodeCreate.review.nodeHint' | t"
                   [headingLevel]="3"
                   fill

@@ -37066,7 +37066,30 @@
         }
       }
     },
-    "lockedHint": "The challenge was already created as a draft to generate its content: its data and rules are changed from its editing page."
+    "lockedHint": "The challenge was already created as a draft to generate its content: its data and rules are changed from its editing page.",
+    "scope": {
+      "label": "Rules scope",
+      "node": "This node only",
+      "challenge": "Challenge-wide",
+      "nodeNotice": "You are editing this node only; the challenge will not change.",
+      "challengeNotice": "You are editing the challenge for every course that uses it.",
+      "nodeTitle": "Rules for this node",
+      "challengeTitle": "General challenge rules",
+      "inherited": "This node inherits the challenge values.",
+      "own": "This node has its own values.",
+      "inherit": "Use the challenge value",
+      "generalNotice": "These changes affect the challenge in every course where it is used.",
+      "generalOnly": "Changed only in the general settings.",
+      "approval": "Approval threshold",
+      "rounding": "Rounding",
+      "grading": "Grading mode",
+      "timeout": "When time runs out",
+      "maxItems": "Maximum items per attempt",
+      "coins": "Coins",
+      "retries": "Retries that do not consume lives",
+      "timeLimit": "Time per attempt",
+      "ai": "AI use"
+    }
   },
   "gitLocalClone": {
     "title": "Clone on my PC",

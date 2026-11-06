@@ -214,7 +214,7 @@ import { ICON_KEY_LABEL } from '../../ui/labels';
 export type ChallengeNodeStep = 'challenge' | 'rules' | 'course' | 'content' | 'review';
 const STEPS: readonly ChallengeNodeStep[] = ['challenge', 'rules', 'course', 'content', 'review'];
 /** Steps a challenge the teacher already has does not go through. */
-const EXISTING_SKIPS: readonly ChallengeNodeStep[] = ['rules', 'content'];
+const EXISTING_SKIPS: readonly ChallengeNodeStep[] = ['content'];
 
 /** When the content of a new challenge is written: in the «Contenido» step, or later. */
 type ContentTiming = 'now' | 'later';
@@ -535,7 +535,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.i18n.lang();
     return STEPS.map((id, index) => ({
       id,
-      label: this.i18n.t('challengeNodeCreate.steps.' + id),
+      label:
+        id === 'rules' && (this.source() !== 'new' || !!this.nodeId())
+          ? this.i18n.t(
+              this.ruleScope() === 'node'
+                ? 'challengeNodeCreate.scope.nodeTitle'
+                : 'challengeNodeCreate.scope.challengeTitle',
+            )
+          : this.i18n.t('challengeNodeCreate.steps.' + id),
       locked: this.skipped(id) || (!this.nodeId() && index > this.reached()),
     }));
   });
@@ -550,6 +557,28 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   // ---- 1. The challenge.
   readonly source = signal<ChallengeSource>('new');
+  readonly ruleScope = signal<'challenge' | 'node'>('node');
+  setRuleScope(value: string): void {
+    if (value === 'node' || (value === 'challenge' && this.permissions.can('authorChallenges'))) {
+      this.ruleScope.set(value);
+    }
+  }
+  readonly ruleScopeOptions = computed<GenericSegmentedOption[]>(() => [
+    { value: 'node', label: this.i18n.t('challengeNodeCreate.scope.node') },
+    {
+      value: 'challenge',
+      label: this.i18n.t('challengeNodeCreate.scope.challenge'),
+      disabled: !this.permissions.can('authorChallenges'),
+    },
+  ]);
+  readonly nodeOverrideInherited = computed(
+    () =>
+      this.nodeRetries() === '' &&
+      this.nodeTimeLimit() === '' &&
+      this.nodeAi() === 'inherit' &&
+      (this.nodeAiRoles() === undefined || this.nodeAiRolesReset()) &&
+      (this.nodeEffectsInherited() || this.nodeEffectsReset()),
+  );
   readonly sourceOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     const locked = this.identityLocked();
@@ -571,12 +600,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     }));
   });
   readonly existingId = signal('');
+  private readonly needsLoadedChallenge = computed(
+    () => !!this.nodeId() || this.source() === 'existing',
+  );
   private readonly editCatalog = this.challenges.getChallengeResource(
-    () => (this.nodeId() ? this.existingId() || undefined : undefined),
+    () => (this.needsLoadedChallenge() ? this.existingId() || undefined : undefined),
     new HttpContext().set(SKIP_ERROR_TOAST, true),
   );
   private readonly editVersions = this.challenges.getChallengeVersionsResource(
-    () => (this.nodeId() ? this.existingId() || undefined : undefined),
+    () => (this.needsLoadedChallenge() ? this.existingId() || undefined : undefined),
     new HttpContext().set(SKIP_ERROR_TOAST, true),
   );
   private readonly gradingPlanEnabled = inject(GRADING_PLAN_ENABLED);
@@ -604,18 +636,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         : ''),
   );
   private readonly editOpening = this.challenges.getChallengeOpeningResource(() =>
-    this.nodeId() ? this.existingId() || undefined : undefined,
+    this.needsLoadedChallenge() ? this.existingId() || undefined : undefined,
   );
   readonly editChallengeLoading = computed(
     () =>
-      !!this.nodeId() &&
+      this.needsLoadedChallenge() &&
       (!!this.editCatalog.isLoading() ||
         !!this.editVersions.isLoading() ||
         !!this.editOpening.isLoading()),
   );
   readonly editChallengeFailed = computed(
     () =>
-      !!this.nodeId() &&
+      this.needsLoadedChallenge() &&
       (!!this.editCatalog.error() || !!this.editVersions.error() || !!this.editOpening.error()),
   );
   private readonly loadedChallengeId = signal('');
@@ -877,8 +909,16 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   });
   readonly nodeAi = signal('inherit');
   readonly nodeAiRoles = signal<AiRole[] | undefined>(undefined);
+  readonly nodeAiRolesReset = signal(false);
   readonly nodeEffects = signal<ItemEffect[]>([...ITEM_EFFECTS]);
+  readonly nodeEffectsInherited = signal(true);
+  readonly nodeEffectsAvailable = computed(() => {
+    const allowed = new Set(this.itemEffects());
+    if (this.nodeEffectsInherited() || this.nodeEffectsReset()) return [...allowed];
+    return this.nodeEffects().filter(effect => allowed.has(effect));
+  });
   readonly nodeEffectsTouched = signal(false);
+  readonly nodeEffectsReset = signal(false);
   readonly aiRoleChoices = computed(() => {
     this.i18n.lang();
     return AI_ROLES.map(value => ({
@@ -1552,6 +1592,32 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
           this.isMandatory() ? 'challengeNodeCreate.review.yes' : 'challengeNodeCreate.review.no',
         ),
       },
+      ...(this.source() !== 'new' || this.nodeId()
+        ? [
+            {
+              label: t('challengeNodeCreate.scope.retries'),
+              value: this.nodeRetries() || t('challengeNodeCreate.scope.inherited'),
+            },
+            {
+              label: t('challengeNodeCreate.scope.timeLimit'),
+              value: this.nodeTimeLimit() || t('challengeNodeCreate.scope.inherited'),
+            },
+            {
+              label: t('challengeNodeCreate.scope.ai'),
+              value:
+                this.nodeAi() === 'inherit'
+                  ? t('challengeNodeCreate.scope.inherited')
+                  : this.nodeAi(),
+            },
+            {
+              label: t('entityEditor.allowedItems'),
+              value:
+                this.nodeEffectsInherited() || this.nodeEffectsReset()
+                  ? t('challengeNodeCreate.scope.inherited')
+                  : String(this.nodeEffects().length),
+            },
+          ]
+        : []),
       ...(this.examOn()
         ? [
             {
@@ -1690,8 +1756,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.nodeDifficulty.set(node.difficulty ?? '');
         this.nodeAi.set(node.usesAi == null ? 'inherit' : node.usesAi ? 'on' : 'off');
         this.nodeAiRoles.set(node.aiRoles ? [...node.aiRoles] : undefined);
+        this.nodeAiRolesReset.set(false);
         this.nodeEffects.set([...(node.allowedItemEffects ?? ITEM_EFFECTS)]);
         this.nodeEffectsTouched.set(false);
+        this.nodeEffectsReset.set(false);
+        this.nodeEffectsInherited.set(node.allowedItemEffects == null);
         this.publishVisible.set(node.available ?? true);
         this.livesMode.set(
           node.livesPolicy === 'RECOVERY'
@@ -1721,7 +1790,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       const catalog = this.editCatalog.value();
       const version = this.loadedVersion();
       if (
-        !this.nodeId() ||
+        !this.needsLoadedChallenge() ||
         !id ||
         this.loadedChallengeId() === id ||
         catalog?.id !== id ||
@@ -2109,17 +2178,23 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   setNodeItemEffects(effects: ItemEffect[]): void {
-    this.nodeEffects.set(effects);
+    const allowed = new Set(this.itemEffects());
+    this.nodeEffects.set(effects.filter(effect => allowed.has(effect)));
     this.nodeEffectsTouched.set(true);
+    this.nodeEffectsReset.set(false);
+    this.nodeEffectsInherited.set(false);
   }
 
   setNodeItemsAllowed(value: string): void {
     if (value === 'off') this.setNodeItemEffects([]);
-    else if (this.nodeEffects().length === 0) this.setNodeItemEffects([...ITEM_EFFECTS]);
-    else this.nodeEffectsTouched.set(true);
+    else
+      this.setNodeItemEffects(
+        this.nodeEffectsAvailable().length ? this.nodeEffectsAvailable() : this.itemEffects(),
+      );
   }
 
   toggleAiRole(role: AiRole): void {
+    this.nodeAiRolesReset.set(false);
     this.nodeAiRoles.update(roles =>
       (roles ?? []).includes(role)
         ? (roles ?? []).filter(item => item !== role)
@@ -2179,6 +2254,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (source === 'new' && this.nodeId()) this.existingId.set(this.node()?.challengeId ?? '');
     if (source === 'replacement') this.existingId.set('');
     this.source.set(source);
+    this.ruleScope.set('node');
     // A challenge that will be published cannot leave its content for later.
     if (this.ownsChallenge() && this.publishVisible()) this.contentTiming.set('now');
     this.triedStep.set(null);
@@ -2317,7 +2393,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.saveChallenge();
   }
 
-  private saveEditedNode(confirmed = false): void {
+  private saveEditedNode(confirmed = false, generalSaved = false): void {
     const current = this.node();
     const unit = this.unit();
     if (!current || !isEditableActivity(current) || !unit) return;
@@ -2335,6 +2411,52 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.store.requirersOf(current.id).length
     ) {
       this.pendingTurnOff.set(true);
+      return;
+    }
+    if (
+      !generalSaved &&
+      !!this.nodeId() &&
+      this.source() !== 'replacement' &&
+      this.ruleScope() === 'challenge' &&
+      this.challengeSnapshot() !== this.editSnapshot
+    ) {
+      const version = this.loadedVersion();
+      if (
+        !version ||
+        this.editChallengeLoading() ||
+        this.editChallengeFailed() ||
+        this.loadedChallengeId() !== this.existingId()
+      ) {
+        this.fail(this.i18n.t('challengeNodeCreate.errors.contentFailed'));
+        return;
+      }
+      this.saving.set(true);
+      this.errorMessage.set('');
+      this.challenges
+        .updateChallenge(
+          this.existingId(),
+          {
+            title: this.form.title(),
+            description: this.form.description(),
+            difficulty: this.form.difficulty(),
+            retries: Number(this.form.retries()),
+            approvalThreshold: Number(this.form.approvalThreshold()),
+            dueDate: version.dueDate ?? null,
+            opensAt: this.editOpening.value()?.opensAt ?? null,
+            settings: this.form.settings(),
+            baseVersion: version.versionNumber,
+          },
+          { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+        )
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: () => {
+            this.editSnapshot = this.challengeSnapshot();
+            this.saveEditedNode(confirmed, true);
+          },
+          error: error =>
+            this.fail(this.i18n.t(challengeMutationErrorKey(error, 'challengeForm.errors.create'))),
+        });
       return;
     }
     const changedChallenge = this.existingId() !== current.challengeId;
@@ -2358,8 +2480,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       allowedRetries: this.nodeRetries() === '' ? null : Number(this.nodeRetries()),
       timeLimitMinutes: this.nodeTimeLimit() === '' ? null : Number(this.nodeTimeLimit()),
       usesAi: this.nodeAi() === 'inherit' ? null : this.nodeAi() === 'on',
-      aiRoles: this.nodeAiRoles(),
-      allowedItemEffects: this.nodeEffectsTouched() ? this.nodeEffects() : undefined,
+      aiRoles: this.nodeAiRolesReset() ? null : this.nodeAiRoles(),
+      allowedItemEffects: this.nodeEffectsReset()
+        ? null
+        : this.nodeEffectsTouched()
+          ? this.nodeEffects()
+          : undefined,
       ruleIds: [...this.prerequisiteIds()],
       ruleMode: this.ruleDraft().op,
       rule: this.ruleTree(),
@@ -2372,10 +2498,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       { ...editedNodeFromEditor(result, current), replaceBoundaries: true },
       result,
       () => {
-        if (this.source() === 'replacement' || changedChallenge) {
+        if (this.source() === 'replacement' || changedChallenge || generalSaved) {
           this.finishEditedNode();
-        } else {
+        } else if (this.ruleScope() === 'challenge') {
           this.saveEditedChallenge();
+        } else {
+          this.finishEditedNode();
         }
       },
       error =>
@@ -2503,6 +2631,50 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private saveChallenge(): void {
     const saved = this.progress().challenge;
     if (this.source() === 'existing' || saved) {
+      if (
+        this.source() === 'existing' &&
+        this.ruleScope() === 'challenge' &&
+        this.challengeSnapshot() !== this.editSnapshot
+      ) {
+        const version = this.loadedVersion();
+        if (
+          !version ||
+          this.editChallengeLoading() ||
+          this.editChallengeFailed() ||
+          this.loadedChallengeId() !== this.existingId()
+        ) {
+          this.fail(this.i18n.t('challengeNodeCreate.errors.contentFailed'));
+          return;
+        }
+        this.challenges
+          .updateChallenge(
+            this.existingId(),
+            {
+              title: this.form.title(),
+              description: this.form.description(),
+              difficulty: this.form.difficulty(),
+              retries: Number(this.form.retries()),
+              approvalThreshold: Number(this.form.approvalThreshold()),
+              dueDate: version.dueDate ?? null,
+              opensAt: this.editOpening.value()?.opensAt ?? null,
+              settings: this.form.settings(),
+              baseVersion: version.versionNumber,
+            },
+            { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+          )
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe({
+            next: () => {
+              this.editSnapshot = this.challengeSnapshot();
+              this.preparePractical();
+            },
+            error: error =>
+              this.fail(
+                this.i18n.t(challengeMutationErrorKey(error, 'challengeForm.errors.create')),
+              ),
+          });
+        return;
+      }
       this.preparePractical();
       return;
     }

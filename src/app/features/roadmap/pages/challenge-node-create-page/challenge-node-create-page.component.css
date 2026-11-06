@@ -976,3 +976,17 @@ app-challenge-node-create-page .cn-actions .cn-back {
     justify-content: center;
   }
 }
+
+app-challenge-node-create-page .cn-scope-callout {
+  position: sticky;
+  z-index: 2;
+  top: var(--tpi-space-2, 0.5rem);
+}
+
+app-challenge-node-create-page .cn-scope-node {
+  border-inline-start: 0.25rem solid var(--tpi-primary);
+}
+
+app-challenge-node-create-page .cn-scope-challenge {
+  border-inline-start: 0.25rem solid var(--tpi-warning);
+}

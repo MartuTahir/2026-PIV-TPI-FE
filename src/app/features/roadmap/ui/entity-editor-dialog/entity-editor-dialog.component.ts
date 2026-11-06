@@ -309,7 +309,7 @@ export interface EditorResult {
    */
   difficulty?: Difficulty | null;
   /** Effects of the items the node allows; absent means no override, [] means none. */
-  allowedItemEffects?: ItemEffect[];
+  allowedItemEffects?: ItemEffect[] | null;
   /**
    * Availability window of the node, as ISO-8601 instants. Absent means no bound: the node is
    * always open on that side.

@@ -37066,7 +37066,30 @@
         }
       }
     },
-    "lockedHint": "O desafio já foi criado como rascunho para gerar seu conteúdo: seus dados e regras são alterados na edição dele."
+    "lockedHint": "O desafio já foi criado como rascunho para gerar seu conteúdo: seus dados e regras são alterados na edição dele.",
+    "scope": {
+      "label": "Escopo das regras",
+      "node": "Somente este nó",
+      "challenge": "Desafio geral",
+      "nodeNotice": "Você está editando somente este nó; o desafio não será alterado.",
+      "challengeNotice": "Você está editando o desafio para todos os cursos que o utilizam.",
+      "nodeTitle": "Regras deste nó",
+      "challengeTitle": "Regras gerais do desafio",
+      "inherited": "Este nó herda os valores do desafio.",
+      "own": "Este nó tem valores próprios.",
+      "inherit": "Usar o valor do desafio",
+      "generalNotice": "Estas alterações afetam o desafio em todos os cursos em que é usado.",
+      "generalOnly": "Alterado somente na configuração geral.",
+      "approval": "Nota para aprovação",
+      "rounding": "Arredondamento",
+      "grading": "Modo de correção",
+      "timeout": "Ao acabar o tempo",
+      "maxItems": "Máximo de itens por tentativa",
+      "coins": "Moedas",
+      "retries": "Tentativas que não consomem vidas",
+      "timeLimit": "Tempo por tentativa",
+      "ai": "Uso de IA"
+    }
   },
   "gitLocalClone": {
     "title": "Clonar no meu PC",
