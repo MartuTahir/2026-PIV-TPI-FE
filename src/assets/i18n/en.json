@@ -23382,6 +23382,7 @@
     "finishEmptyTitle": "You did not answer any questions",
     "finishEmptyMessage": "The attempt was submitted without answers. You can view your result or go back.",
     "finishEmptyResult": "View result",
+    "finishSummary": "View summary",
     "finishTitle": "Quiz completed!",
     "finishScore": "{{ correct }} of {{ total }} correct",
     "finishGrade": "Grade {{ grade }}",

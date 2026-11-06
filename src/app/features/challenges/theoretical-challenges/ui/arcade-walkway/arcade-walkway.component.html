@@ -1075,6 +1075,7 @@
       [style.--sign-ribbon-ink]="art().sign.art?.ribbonInk"
       [style.--sign-ribbon-outline]="art().sign.art?.ribbonOutline"
       (detail)="seeDetail()"
+      (summary)="!rescueActive() && summary.emit()"
       (back)="!rescueActive() && leave.emit()"
     ></section>
   }

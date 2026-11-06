@@ -682,6 +682,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [delivery]="delivery()"
               (exit)="submit()"
               (seeResult)="showResultNow()"
+              (summary)="openDetail()"
               (leave)="leaveDelivered()"
             >
               <!-- HU97: the controls of the page are over the scene itself, not in a bar above it. -->
@@ -1520,6 +1521,10 @@ export class AttemptPageComponent {
     }
     const movements = ledger.content.filter(movement => movement.challengeId === this.attemptId());
     if (!movements.length) {
+      // An attempt that spent none of its items leaves nothing in the ledger (a passed attempt
+      // that entered with only a shield). Once Motor's summary is settled, its consumed list
+      // says what Accounting spent (engine-challenge#477): nothing pending.
+      if (!this.itemSummary()?.itemsPending) return recap;
       return recap.map(item => ({ ...item, used: false, pending: true, remainingUses: null }));
     }
     const consumed = new Set(
@@ -1975,15 +1980,17 @@ export class AttemptPageComponent {
   });
 
   /**
-   * The result to show under the arcade walkway: once submitted, after the student
-   * asks for the detail, or at once when there is no grade to wait for. Null otherwise.
+   * The result to show under the arcade walkway once submitted: the same as the classic view, the
+   * recap of the items first and then the summary. While the student plays, only after "Ver
+   * resumen" on the final sign, whose "Mostrar corrección" opens the answers over the scene; behind
+   * the view picker, at once when there is no grade to wait for. Null otherwise.
    */
   readonly arcadeDetail = computed(() => {
-    if (this.arcade()) return null;
     const result = this.result();
     if (!result?.submitted || this.delivery() !== 'idle') {
       return null;
     }
+    if (this.arcade()) return this.showDetail() ? result : null;
     return this.showDetail() || result.status !== 'GRADED' ? result : null;
   });
 

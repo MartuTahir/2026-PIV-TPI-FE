@@ -705,6 +705,9 @@ export class ArcadeWalkwayComponent {
   /** The student pressed "Ver resultado" on the sign of a delivery that arrived. */
   readonly seeResult = output<void>();
 
+  /** The student pressed "Ver resumen" on the final sign: the page shows the summary below. */
+  readonly summary = output<void>();
+
   /** The step the delivery sign shows: the question at the door, then the page's delivery. */
   readonly deliveryPhase = computed<DeliveryPhase | null>(() => {
     if (this.rescueActive() || (this.art().key === 'LAVA' && this.tourDone())) return null;

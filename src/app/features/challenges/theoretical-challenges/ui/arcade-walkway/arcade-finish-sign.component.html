@@ -77,6 +77,19 @@
         (hasCourse() ? 'theoretical.attempt.header.backToCourse' : 'arcadeWalkway.finishHome') | t
       }}
     </button>
+    <!-- The summary of the attempt, as in the classic view: the recap of its items first, then
+         what it earned, under the scene. -->
+    <button
+      type="button"
+      genericButton
+      variant="secondary"
+      size="md"
+      class="finish-summary themed-action"
+      (keydown)="$event.stopPropagation()"
+      (click)="summary.emit()"
+    >
+      {{ 'arcadeWalkway.finishSummary' | t }}
+    </button>
     <button
       type="button"
       genericButton
@@ -102,6 +115,17 @@
       {{
         (hasCourse() ? 'theoretical.attempt.header.backToCourse' : 'arcadeWalkway.finishHome') | t
       }}
+    </button>
+    <button
+      type="button"
+      genericButton
+      variant="secondary"
+      size="sm"
+      class="finish-summary"
+      (keydown)="$event.stopPropagation()"
+      (click)="summary.emit()"
+    >
+      {{ 'arcadeWalkway.finishSummary' | t }}
     </button>
     <!-- Enter and space must press the button, not reach the scene, which talks with them. -->
     <button

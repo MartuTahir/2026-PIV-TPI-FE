@@ -23382,6 +23382,7 @@
     "finishEmptyTitle": "No respondiste ninguna pregunta",
     "finishEmptyMessage": "El intento se entregó sin respuestas. Podés ver el resultado o volver.",
     "finishEmptyResult": "Ver resultado",
+    "finishSummary": "Ver resumen",
     "finishTitle": "¡Cuestionario completado!",
     "finishScore": "{{ correct }} de {{ total }} correctas",
     "finishGrade": "Nota {{ grade }}",

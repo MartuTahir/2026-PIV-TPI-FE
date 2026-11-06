@@ -23384,6 +23384,7 @@
     "finishEmptyTitle": "Você não respondeu nenhuma pergunta",
     "finishEmptyMessage": "A tentativa foi entregue sem respostas. Você pode ver o resultado ou voltar.",
     "finishEmptyResult": "Ver resultado",
+    "finishSummary": "Ver resumo",
     "finishGrade": "Nota {{ grade }}",
     "finishReviewTitle": "Questionário entregue!",
     "finishReviewOne": "Falta corrigir 1 resposta aberta: seu docente a corrige.",

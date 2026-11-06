@@ -1029,6 +1029,30 @@ describe('AttemptPageComponent', () => {
         ).toBe(1);
       });
 
+      it('keeps the shield of a passed attempt in the backpack, not pending, with nothing in the ledger', () => {
+        // A passed attempt does not spend the shield: Accounting records no movement for it.
+        vi.mocked(TestBed.inject(AccountingApiService).myItemsMovementsResource).mockReturnValue({
+          hasValue: () => true,
+          value: () => ({ content: [], totalElements: 0 }),
+        } as unknown as ReturnType<AccountingApiService['myItemsMovementsResource']>);
+        const passed = {
+          ...WITH_SHIELD,
+          result: { ...WITH_SHIELD.result, verdict: 'PASSED', consumedItemIds: [] },
+        };
+        feedback().summary.mockReturnValue(of(passed));
+        feedback().settledSummary.mockReturnValue(of(passed));
+        service.result.mockReturnValue(of(delivered('GRADED')));
+
+        render();
+        fixture.detectChanges();
+
+        expect(
+          fixture.componentInstance
+            .itemRecapItems()
+            .map(({ used, pending }) => ({ used, pending })),
+        ).toEqual([{ used: false, pending: false }]);
+      });
+
       it('does not leave the items column loading when the student moves to another attempt', () => {
         // The read of the items is still waiting for Accounting when the route changes.
         feedback().settledSummary.mockReturnValue(new Subject());
@@ -2366,7 +2390,7 @@ describe('AttemptPageComponent', () => {
       expect(host().querySelector('.attempt-detail')).toBeNull();
     });
 
-    it('keeps the classic result out of the arcade after detail is requested', () => {
+    it('keeps the classic result out of the arcade until "Ver resumen", then scrolls to it', () => {
       const scrollIntoView = vi.fn();
       Element.prototype.scrollIntoView = scrollIntoView;
       service.submit.mockReturnValue(of(graded(100)));
@@ -2374,13 +2398,14 @@ describe('AttemptPageComponent', () => {
       page.submit();
       vi.advanceTimersByTime(ANIMATION_MS);
       fixture.detectChanges();
+      expect(host().querySelector('.attempt-detail')).toBeNull();
 
       page.openDetail();
       fixture.detectChanges();
       TestBed.tick();
 
-      expect(host().querySelector('.attempt-detail')).toBeNull();
-      expect(scrollIntoView).not.toHaveBeenCalled();
+      expect(host().querySelector('.attempt-detail')).not.toBeNull();
+      expect(scrollIntoView).toHaveBeenCalled();
     });
 
     it('keeps pending teacher review on the arcade scene', () => {
@@ -2398,7 +2423,7 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(ANIMATION_MS);
       page.openDetail();
       fixture.detectChanges();
-      expect(host().querySelector('.attempt-detail')).toBeNull();
+      expect(host().querySelector('.attempt-detail')).not.toBeNull();
 
       page.restart();
       fixture.detectChanges();
@@ -3093,6 +3118,25 @@ describe('AttemptPageComponent', () => {
         expect(host().querySelector('.attempt-detail')).toBeNull();
         expect(walkway.reviewIndex()).toBe(0);
         expect(host().querySelector('app-arcade-walkway generic-modal')).not.toBeNull();
+      });
+
+      it('shows the classic summary under the arcade once the final sign asks for it', () => {
+        service.view.mockReturnValue(
+          of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+        );
+        service.submit.mockReturnValue(of(graded(80)));
+        const page = render();
+
+        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
+        vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+        expect(page.arcadeDetail()).toBeNull();
+
+        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('summary');
+        fixture.detectChanges();
+
+        expect(page.arcadeDetail()).not.toBeNull();
+        expect(host().querySelector('.attempt-detail app-attempt-summary')).not.toBeNull();
       });
     });
   });

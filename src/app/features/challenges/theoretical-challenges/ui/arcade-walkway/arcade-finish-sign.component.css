@@ -740,3 +740,15 @@
   outline: 2px solid var(--sign-accent-ink);
   outline-offset: -4px;
 }
+
+/* The board paints two slots, one per end: "Ver resumen" takes the wood between them, three
+   equal columns that leave the slots where they are, with an edge of its own to read as a button. */
+:host(.finish-sign.art[data-scene='JAPAN']) .finish-actions:has(.finish-summary) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+}
+
+:host(.finish-sign.art[data-scene='JAPAN']) .finish-summary.themed-action {
+  margin-inline: 0.5rem;
+  border: 2px solid var(--sign-accent-ink);
+}
