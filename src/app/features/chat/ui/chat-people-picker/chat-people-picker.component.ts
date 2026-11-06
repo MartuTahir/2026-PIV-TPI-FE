@@ -11,6 +11,7 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 import { chatRoleLabelKey } from '../../data-access/course-people.logic';
+import { foldText } from '../../../../core/utils/fold-text';
 
 /** A person the picker can offer. */
 export interface PickablePerson {
@@ -18,19 +19,6 @@ export interface PickablePerson {
   readonly name: string;
   readonly role: string;
   readonly courseTag?: string | null;
-}
-
-/**
- * Lowercases and strips the diacritics of a text, so "jose" finds "José" and "JOSÉ".
- * @param text text typed by the person or carried by a name
- * @returns the text ready to compare
- */
-function fold(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
 }
 
 /**
@@ -284,11 +272,11 @@ export class ChatPeoplePickerComponent {
 
   /** Candidates matching the search, without distinguishing case or accents. */
   readonly visiblePeople = computed(() => {
-    const text = fold(this.query());
+    const text = foldText(this.query());
     if (!text) {
       return this.uniquePeople();
     }
-    return this.uniquePeople().filter(person => fold(person.name).includes(text));
+    return this.uniquePeople().filter(person => foldText(person.name).includes(text));
   });
 
   /** The chosen people, in the order the candidates were offered. */
