@@ -941,6 +941,7 @@
         "loading": "Carregando",
         "none": "Sem classificação",
         "noCompile": "O código não compilou, então não há qualidade técnica.",
+        "notScored": "Nenhum dos componentes selecionados tem testes ocultos, então não há qualidade técnica.",
         "error": "Um problema do ambiente impediu o cálculo.",
         "pending": "A correção técnica ainda não acabou."
       },
@@ -966,6 +967,8 @@
       "pendingBody": "Ainda não há qualidade técnica nem detalhamento por dimensão. Se o corretor já detectou observações, elas aparecem abaixo.",
       "noCompile": "O código não compilou",
       "noCompileBody": "Enquanto não compilar, a qualidade técnica não é calculada. Os erros do compilador constam nos achados.",
+      "notScored": "Os componentes selecionados não têm testes ocultos",
+      "notScoredBody": "A entrega foi corrigida, mas nenhum dos componentes selecionados tem testes ocultos: esta execução não pontua. Não é um erro de compilação.",
       "error": "Não foi possível avaliar por um problema do ambiente",
       "errorBody": "Não é um erro seu: a tentativa não recebeu qualidade técnica.",
       "evaluatedAt": "Correção de {{ date }}. É a correção mais recente da tentativa.",
@@ -1409,6 +1412,17 @@
         "avgTime": "Tempo médio de execução: {{ value }} ms.",
         "avgRam": "Memória média: {{ value }}.",
         "timeouts": "{{ count }} casos esgotaram o tempo."
+      },
+      "components": {
+        "title": "Componentes",
+        "points": "{{ earned }} de {{ max }} pontos",
+        "state": {
+          "doesNotScore": "Não pontua",
+          "failedCompile": "Não compilou",
+          "timedOut": "Esgotou o tempo",
+          "outOfMemory": "Sem memória",
+          "unknown": "Sem dados"
+        }
       },
       "grader": {
         "automatic": "Automática",

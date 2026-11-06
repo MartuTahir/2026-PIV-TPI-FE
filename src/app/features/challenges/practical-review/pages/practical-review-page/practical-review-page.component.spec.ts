@@ -1334,6 +1334,53 @@ describe('PracticalReviewPageComponent', () => {
     expect(text()).toContain('Texto legado.');
   });
 
+  it('never tells a run that only lacks hidden tests that it failed to compile', async () => {
+    const noHiddenTests = {
+      ...correction(),
+      status: 'NO_COMPILE',
+      technical_quality: null,
+      feedback_items: [],
+      dimensions: [
+        {
+          dimension: 'CORRECTNESS',
+          state: 'COMPLETED',
+          sub_score: 0,
+          weight: 100,
+          contribution: 0,
+          evidence: {
+            components: [
+              {
+                component_id: 'api',
+                status: 'COMPLETED',
+                compilation_status: 'NO_HIDDEN_TESTS',
+                compilation_reason: 'no_hidden_tests',
+                earned: 0,
+                max: 0,
+              },
+              {
+                component_id: 'web',
+                status: 'COMPLETED',
+                compilation_status: 'NO_HIDDEN_TESTS',
+                compilation_reason: 'no_hidden_tests',
+                earned: 0,
+                max: 0,
+              },
+            ],
+          },
+        },
+      ],
+    };
+    await openReady([], review({}, { correction: noHiddenTests }));
+    await answerDelivery();
+
+    expect(fixture.componentInstance.technical()).toBe('notScored');
+    expect(text()).toContain('practicalReview.technical.notScored');
+    expect(text()).toContain('practicalReview.resultBreakdown.components.state.doesNotScore');
+    expect(text()).not.toContain('practicalReview.technical.noCompile');
+    expect(text()).not.toContain('practicalReview.metrics.quality.noCompile');
+    expect(text()).not.toContain('practicalReview.resultBreakdown.components.state.failedCompile');
+  });
+
   for (const namedCriteria of [false, true]) {
     it(`keeps residual findings visible with ${namedCriteria ? 'named criteria' : 'dimension rows'}`, async () => {
       const criteria = namedCriteria
