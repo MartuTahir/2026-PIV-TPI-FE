@@ -1,0 +1,93 @@
+:host {
+  display: block;
+}
+
+.upload {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.field {
+  display: contents;
+}
+
+.drop-zone {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 2px dashed var(--tpi-border);
+  border-radius: var(--radius-card);
+  background-color: var(--tpi-surface);
+  text-align: center;
+}
+
+.drop-zone.dragging {
+  border-style: solid;
+  border-color: var(--tpi-primary);
+  background-color: var(--tpi-surface-subtle);
+}
+
+.drop-hint {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.import-button {
+  justify-self: center;
+}
+
+.chosen {
+  display: grid;
+  gap: var(--space-1);
+  align-items: start;
+}
+
+.chosen-name {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.chosen-size {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.chosen-ready {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-success);
+}
+
+.limits {
+  margin: 0;
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}
+
+.info {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.info-line {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.upload-error {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}

@@ -34699,6 +34699,7 @@
       },
       "section": "Manuals by audience",
       "table": {
+        "caption": "Help manuals by audience",
         "audience": "Audience",
         "version": "Version",
         "status": "Status",

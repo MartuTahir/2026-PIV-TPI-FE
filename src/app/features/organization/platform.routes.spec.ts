@@ -42,6 +42,7 @@ describe('platform feature routes', () => {
       'permissions',
       'base-packs',
       'legal/terms',
+      'help-manuals',
       '',
     ]);
     expect(pages.find(route => route.path === 'accounts/:accountId/access')?.data?.['scope']).toBe(

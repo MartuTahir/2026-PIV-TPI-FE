@@ -1,0 +1,41 @@
+<generic-modal
+  size="xl"
+  [attr.aria-modal]="true"
+  [open]="open()"
+  [title]="previewTitle()"
+  [closeLabel]="'organization.helpManuals.preview.close' | t"
+  (openChange)="open.set($event)"
+>
+  <div class="preview-head">
+    <p class="preview-meta">
+      {{ audience() }}
+      <span class="preview-code">{{ audienceCode() }}</span>
+    </p>
+    @if (formattedSize() && formattedSize() !== '—') {
+      <p class="preview-meta">{{ formattedSize() }}</p>
+    }
+  </div>
+  <div class="preview-stage">
+    @if (!safeSource()) {
+      <generic-callout tone="danger" role="alert">
+        <div>
+          <p class="preview-unavailable-title">
+            {{ 'organization.helpManuals.preview.unavailable' | t }}
+          </p>
+          <p class="preview-unavailable-description">
+            {{ 'organization.helpManuals.preview.unavailableDescription' | t }}
+          </p>
+        </div>
+      </generic-callout>
+    } @else {
+      <iframe class="preview-frame" [src]="safeSource()" [title]="fileName()"></iframe>
+    }
+  </div>
+  <p class="preview-note">{{ 'organization.helpManuals.preview.note' | t }}</p>
+
+  <div footer class="preview-actions">
+    <generic-button variant="ghost" (click)="open.set(false)">
+      {{ 'common.actions.close' | t }}
+    </generic-button>
+  </div>
+</generic-modal>

@@ -1,0 +1,49 @@
+:host {
+  display: block;
+}
+
+.loading {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.audience-cell {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.audience-code {
+  color: var(--tpi-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+}
+
+.status-cell {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.status-hint {
+  margin: 0;
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}
+
+.file-cell {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.file-size {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

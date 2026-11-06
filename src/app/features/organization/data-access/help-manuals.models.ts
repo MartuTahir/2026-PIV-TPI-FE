@@ -49,6 +49,14 @@ export const HELP_MANUAL_MAX_FILE_SIZE_BYTES = HELP_MANUAL_MAX_FILE_SIZE_MB * 10
 export const HELP_MANUAL_ACCEPT = '.pdf';
 export const HELP_MANUAL_FILE_TYPES = ['application/pdf'];
 
+/** Formatea una cantidad de bytes para leerla en pantalla (B, KB o MB). */
+export function formatFileSize(bytes: number | null | undefined): string {
+  if (bytes == null || isNaN(bytes) || bytes < 0) return '—';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 /** Valida en el cliente antes de enviar: tipo PDF y tamaño máximo. */
 export function validateHelpManualFile(
   file: File,

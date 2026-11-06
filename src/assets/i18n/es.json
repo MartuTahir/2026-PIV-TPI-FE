@@ -34699,6 +34699,7 @@
       },
       "section": "Manuales por audiencia",
       "table": {
+        "caption": "Manuales de ayuda por audiencia",
         "audience": "Audiencia",
         "version": "Versión",
         "status": "Estado",

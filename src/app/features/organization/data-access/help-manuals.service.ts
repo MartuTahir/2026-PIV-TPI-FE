@@ -1,3 +1,4 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -18,7 +19,7 @@ export class HelpManualsService {
   private readonly http = inject(HttpGenericService);
 
   /** Lista de manuales del catálogo global, una por audiencia. Se re-lee tras cada cambio. */
-  manuals(): ReturnType<HttpGenericService['resource']> {
+  manuals(): HttpResourceRef<HelpManual[] | undefined> {
     return this.http.resource<HelpManual[]>(() => ({
       url: API.helpManuals,
       context: skipErrorToast(),
@@ -30,11 +31,13 @@ export class HelpManualsService {
     const body = new FormData();
     body.append('file', request.file);
     body.append('audience', request.audience);
-    return this.http.post<HelpManual, FormData>(API.helpManuals, body, skipErrorToast());
+    return this.http.post<HelpManual, FormData>(API.helpManuals, body, {
+      context: skipErrorToast(),
+    });
   }
 
   /** Retiro lógico: el manual pasa a `RETIRED` y su audiencia se queda sin manual. */
   retire(id: string): Observable<void> {
-    return this.http.delete<void>(API.helpManual(id), skipErrorToast());
+    return this.http.delete<void>(API.helpManual(id), { context: skipErrorToast() });
   }
 }

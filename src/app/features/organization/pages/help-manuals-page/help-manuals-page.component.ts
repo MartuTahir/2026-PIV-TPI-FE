@@ -1,0 +1,373 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  DestroyRef,
+} from '@angular/core';
+
+import {
+  GenericButton,
+  GenericConfirmModal,
+  GenericEmptyState,
+  GenericPageLoading,
+  GenericSkeleton,
+  GenericTable,
+  GenericTableCell,
+} from '@2026-p4-fe/ui';
+import type { GenericMenuItem, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { errorCodeMessage, userErrorMessage } from '../../../../core/http';
+import { PageComponent } from '../../../../core/layout/page/page.component';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../core/services/toast.service';
+import {
+  HelpManual,
+  HelpManualAudience,
+  HELP_MANUAL_AUDIENCES,
+  formatFileSize,
+} from '../../data-access/help-manuals.models';
+import { HelpManualsService } from '../../data-access/help-manuals.service';
+import { HelpManualUploadModalComponent } from '../../ui/help-manuals/help-manual-upload-modal.component';
+import { HelpManualPreviewModalComponent } from '../../ui/help-manuals/help-manual-preview-modal.component';
+
+/**
+ * Pantalla de administración de manuales de ayuda del chatbot (`/platform/help-manuals`).
+ * Catálogo global: un manual por audiencia (Alumnos, Docentes, Gestores, Administradores),
+ * sin pertenencia a organización. Solo la usa PLATFORM_SUPER_ADMIN.
+ *
+ * Siempre muestra las cuatro filas fijas, una por audiencia, con su versión, estado y
+ * archivo. Las acciones por fila son vista previa, subir nueva versión y retirar. Mientras
+ * alguna fila está indexando, la lista se refresca periódicamente hasta que termine.
+ */
+@Component({
+  selector: 'app-help-manuals-page',
+  standalone: true,
+  imports: [
+    GenericButton,
+    GenericConfirmModal,
+    GenericEmptyState,
+    GenericPageLoading,
+    GenericSkeleton,
+    GenericTable,
+    GenericTableCell,
+    HelpManualPreviewModalComponent,
+    HelpManualUploadModalComponent,
+    PageComponent,
+    TPipe,
+  ],
+  templateUrl: './help-manuals-page.component.html',
+  styleUrl: './help-manuals-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class HelpManualsPageComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly service = inject(HelpManualsService);
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Lectura declarativa del catálogo; la pantalla muestra sus fallos, así que es callada. */
+  protected readonly manualsResource = this.service.manuals();
+  protected readonly manuals = computed(() =>
+    this.manualsResource.hasValue() ? this.manualsResource.value() : [],
+  );
+  protected readonly loading = this.manualsResource.isLoading();
+
+  /** Mensaje del fallo de lectura, traducido; la pantalla lo muestra en su estado de error. */
+  protected readonly listErrorMessage = computed(() => {
+    const error = this.manualsResource.error();
+    if (!error) return '';
+    return userErrorMessage(
+      error,
+      this.i18n,
+      this.i18n.t('organization.helpManuals.empty.description'),
+    );
+  });
+
+  protected readonly columns = computed<GenericTableColumn[]>(() => [
+    { key: 'audience', header: this.i18n.t('organization.helpManuals.table.audience') },
+    {
+      key: 'version',
+      header: this.i18n.t('organization.helpManuals.table.version'),
+      align: 'center',
+    },
+    {
+      key: 'status',
+      header: this.i18n.t('organization.helpManuals.table.status'),
+      align: 'center',
+    },
+    { key: 'file', header: this.i18n.t('organization.helpManuals.table.file') },
+    {
+      key: 'actions',
+      header: this.i18n.t('organization.helpManuals.table.actions'),
+      align: 'right',
+    },
+  ]);
+
+  /** Cuatro filas fijas, una por audiencia, siempre en el mismo orden. */
+  protected readonly rows = computed<GenericTableRow[]>(() =>
+    HELP_MANUAL_AUDIENCES.map(audience => this.rowFor(audience)),
+  );
+
+  /** Mientras al menos una fila indexa, la lista se vuelve a leer cada cierto tiempo. */
+  private pollingInterval: ReturnType<typeof setInterval> | null = null;
+
+  constructor() {
+    effect(() => {
+      if (this.rows().some(row => row['indexing'] === true)) this.ensurePolling();
+      else this.stopPolling();
+    });
+    this.destroyRef.onDestroy(() => this.stopPolling());
+  }
+
+  /** Nombre visible de una audiencia, para celdas, menús y avisos. */
+  audienceName(audience: HelpManualAudience): string {
+    return this.i18n.t(`organization.helpManuals.audience.${audience}.name`);
+  }
+
+  /** El manual de una fila, cuando lo tiene (cualquier estado). */
+  manualForRow(row: GenericTableRow): HelpManual | null {
+    const audience = row['audience'] as HelpManualAudience;
+    return this.manuals().find(manual => manual.audience === audience) ?? null;
+  }
+
+  /** Etiqueta accesible del menú de acciones de una fila. */
+  menuLabel(row: GenericTableRow): string {
+    return this.i18n.t('organization.helpManuals.actions.menu', {
+      audience: this.audienceName(row['audience'] as HelpManualAudience),
+    });
+  }
+
+  /** Opciones del menú de tres puntíos de una fila. */
+  menuItems(row: GenericTableRow): GenericMenuItem[] {
+    const disabled = row['indexing'] === true;
+    const items: GenericMenuItem[] = [
+      {
+        id: 'uploadVersion',
+        label: this.i18n.t('organization.helpManuals.actions.uploadVersion'),
+        disabled,
+      },
+    ];
+    const manual = this.manualForRow(row);
+    if (manual) {
+      items.push({
+        id: 'retire',
+        label: this.i18n.t('organization.helpManuals.actions.retire'),
+        danger: true,
+        disabled,
+      });
+    }
+    return items;
+  }
+
+  /** Elige una acción del menú de una fila. */
+  runMenu(row: GenericTableRow, item: GenericMenuItem): void {
+    const manual = this.manualForRow(row);
+    if (item.id === 'uploadVersion') {
+      this.openUpload(manual);
+    } else if (item.id === 'retire' && manual) {
+      this.retire(manual);
+    }
+  }
+
+  private rowFor(audience: HelpManualAudience): GenericTableRow {
+    const manual = this.manuals().find(m => m.audience === audience) ?? null;
+    const active = manual?.status === 'ACTIVE' ? manual : null;
+    const indexing = manual?.status === 'INDEXING' ? manual : null;
+    const failed = manual?.status === 'FAILED' ? manual : null;
+    const file = active?.file ?? indexing?.file ?? failed?.file ?? null;
+    const status = active
+      ? {
+          label: this.i18n.t('organization.helpManuals.status.active'),
+          tone: 'success',
+          hint: failed?.failureReason ?? null,
+        }
+      : indexing
+        ? {
+            label: this.i18n.t('organization.helpManuals.status.indexing'),
+            tone: 'secondary',
+            hint: null,
+          }
+        : {
+            label: this.i18n.t('organization.helpManuals.status.none'),
+            tone: 'neutral',
+            hint: failed?.failureReason ?? null,
+          };
+
+    return {
+      audience,
+      audienceName: this.audienceName(audience),
+      audienceCode: audience,
+      version: active?.version ?? '—',
+      statusLabel: status.label,
+      statusTone: status.tone,
+      failureHint: status.hint,
+      fileName: file ? file.name : this.i18n.t('organization.helpManuals.file.none'),
+      fileSize: file ? formatFileSize(file.size) : null,
+      hasFile: !!file,
+      indexing: !!indexing,
+      id: manual?.id ?? audience,
+    };
+  }
+
+  /** Abre la vista previa de un archivo local (URL de objeto) o del estado no disponible. */
+  openPreview(row: GenericTableRow): void {
+    this.previewFileName.set(row['fileName'] as string);
+    this.previewAudience.set(row['audienceName'] as string);
+    this.previewAudienceCode.set(row['audienceCode'] as string);
+    this.previewFileSize.set(row['fileSize'] as number | null);
+    this.previewSource.set(null);
+    this.previewOpen.set(true);
+  }
+
+  /** Abre el diálogo de subida con la audiencia de la fila preseleccionada. */
+  openUpload(manual: HelpManual | null): void {
+    this.uploadAudience.set(manual ? manual.audience : 'STUDENT');
+    this.uploadManual.set(manual ?? null);
+    this.uploadError.set(null);
+    this.uploadOpen.set(true);
+  }
+
+  /** Pide el retiro de un manual con su diálogo de confirmación. */
+  retire(manual: HelpManual): void {
+    this.retireTarget.set(manual);
+    this.retireOpen.set(true);
+  }
+
+  /** Reintenta la lectura de la lista tras un fallo. */
+  retry(): void {
+    this.manualsResource.reload();
+  }
+
+  // ── Diálogo de subida ──────────────────────────────────────────────
+
+  protected readonly uploadOpen = signal(false);
+  protected readonly uploadAudience = signal<HelpManualAudience>('STUDENT');
+  protected readonly uploadManual = signal<HelpManual | null>(null);
+  protected readonly uploading = signal(false);
+  protected readonly uploadError = signal<string | null>(null);
+
+  protected readonly retireTitle = computed(() => {
+    const manual = this.retireTarget();
+    return manual
+      ? this.i18n.t('organization.helpManuals.retire.title', {
+          audience: this.audienceName(manual.audience),
+        })
+      : '';
+  });
+
+  protected onUploadRequested(request: { file: File; audience: HelpManualAudience }): void {
+    this.uploading.set(true);
+    this.uploadError.set(null);
+    this.service.upload(request).subscribe({
+      next: () => {
+        this.uploading.set(false);
+        this.uploadOpen.set(false);
+        this.uploadAudience.set('STUDENT');
+        this.uploadManual.set(null);
+        this.toast.success(
+          this.i18n.t('organization.helpManuals.upload.toast.success', {
+            audience: this.audienceName(request.audience),
+          }),
+        );
+        this.manualsResource.reload();
+      },
+      error: error => {
+        this.uploading.set(false);
+        this.uploadError.set(this.mapError(error));
+      },
+    });
+  }
+
+  /** Previsualiza el archivo elegido con el visor de la pantalla 2 (URL de objeto). */
+  protected onPreviewFile(file: File): void {
+    this.previewFileName.set(file.name);
+    this.previewFileSize.set(file.size);
+    this.previewSource.set(URL.createObjectURL(file));
+    this.previewOpen.set(true);
+  }
+
+  // ── Diálogo de vista previa ────────────────────────────────────────
+
+  protected readonly previewOpen = signal(false);
+  protected readonly previewSource = signal<string | null>(null);
+  protected readonly previewFileName = signal<string>('');
+  protected readonly previewAudience = signal<string>('');
+  protected readonly previewAudienceCode = signal<string>('');
+  protected readonly previewFileSize = signal<number | null>(null);
+
+  protected onPreviewOpenChange(open: boolean): void {
+    if (!open) {
+      const source = this.previewSource();
+      if (source) URL.revokeObjectURL(source);
+      this.previewSource.set(null);
+    }
+  }
+
+  // ── Diálogo de retiro ──────────────────────────────────────────────
+
+  protected readonly retireOpen = signal(false);
+  protected readonly retireTarget = signal<HelpManual | null>(null);
+  protected readonly retiring = signal(false);
+
+  protected confirmRetire(): void {
+    const manual = this.retireTarget();
+    this.retireOpen.set(false);
+    this.retireTarget.set(null);
+    if (!manual) return;
+    this.retiring.set(true);
+    this.service.retire(manual.id).subscribe({
+      next: () => {
+        this.retiring.set(false);
+        this.toast.success(
+          this.i18n.t('organization.helpManuals.retire.toast.success', {
+            audience: this.audienceName(manual.audience),
+          }),
+        );
+        this.manualsResource.reload();
+      },
+      error: error => {
+        this.retiring.set(false);
+        this.toast.error(this.mapError(error));
+      },
+    });
+  }
+
+  // ── Errores ────────────────────────────────────────────────────────
+
+  private mapError(error: unknown): string {
+    const codeMessage = errorCodeMessage(error, this.i18n);
+    if (codeMessage) return codeMessage;
+    const status = httpStatusOf(error);
+    switch (status) {
+      case 400:
+        return this.i18n.t('organization.helpManuals.upload.toast.invalidType');
+      case 403:
+        return this.i18n.t('organization.helpManuals.upload.toast.forbidden');
+      case 409:
+        return this.i18n.t('organization.helpManuals.upload.toast.conflict');
+      case 413:
+        return this.i18n.t('organization.helpManuals.upload.toast.tooLarge');
+      case 422:
+        return this.i18n.t('organization.helpManuals.upload.toast.unprocessable');
+      default:
+        return this.i18n.t('organization.helpManuals.upload.toast.serverError');
+    }
+  }
+
+  /** Detiene el refresco periódico al salir de la pantalla. */
+  private ensurePolling(): void {
+    if (this.pollingInterval) return;
+    this.pollingInterval = setInterval(() => this.manualsResource.reload(), 3000);
+  }
+
+  private stopPolling(): void {
+    if (this.pollingInterval) {
+      clearInterval(this.pollingInterval);
+      this.pollingInterval = null;
+    }
+  }
+}

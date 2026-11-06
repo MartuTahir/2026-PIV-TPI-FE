@@ -35661,6 +35661,7 @@
       },
       "section": "Manuais por público",
       "table": {
+        "caption": "Manuais de ajuda por público",
         "audience": "Público",
         "version": "Versão",
         "status": "Estado",
