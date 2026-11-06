@@ -47,6 +47,8 @@ import {
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { RoadmapReturnContext } from '../../../data-access/roadmap-return-context';
+import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
+import { isDevAttempt } from '../../data-access/dev-attempts';
 
 /** Icon of each outcome, shown next to its text so the state never depends on color alone. */
 export const REVIEW_OUTCOME_ICONS: Readonly<Record<ReviewOutcome, string>> = {
@@ -229,6 +231,20 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
           >
             <p>{{ 'theoretical.attempt.review.notSubmittedText' | t }}</p>
           </generic-callout>
+        } @else if (!feedbackConfirmed()) {
+          <generic-callout tone="info" [title]="'practicalReview.states.lifePending.title' | t">
+            {{
+              (lifeOutcome.isLoading()
+                ? 'practicalReview.states.lifePending.body'
+                : 'practicalReview.states.lifeUnconfirmed.body'
+              ) | t
+            }}
+            @if (!lifeOutcome.isLoading()) {
+              <generic-button action variant="secondary" (click)="retryLifeOutcome()">
+                {{ 'common.actions.retry' | t }}
+              </generic-button>
+            }
+          </generic-callout>
         } @else {
           @if (notice(); as shown) {
             <generic-callout tone="info" [title]="shown.title | t">
@@ -387,6 +403,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
 export class AttemptReviewPageComponent {
   readonly roadmapReturn = inject(RoadmapReturnContext);
   private readonly reviews = inject(AttemptReviewService);
+  private readonly lifeOutcomeService = inject(AttemptLifeOutcomeService);
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
@@ -434,6 +451,26 @@ export class AttemptReviewPageComponent {
 
   /** Inside the result tabs of the attempt: no back link, no title and no breadcrumb of its own. */
   readonly embedded = input(false);
+  private readonly lifeOutcomeNonce = signal(0);
+  readonly lifeOutcome = rxResource({
+    params: () =>
+      this.source()?.result.submitted &&
+      this.source()?.result.attemptId === this.attemptId() &&
+      !isDevAttempt(this.attemptId())
+        ? { attemptId: this.attemptId(), nonce: this.lifeOutcomeNonce() }
+        : undefined,
+    stream: ({ params }) => this.lifeOutcomeService.resolve(params.attemptId),
+  });
+  readonly feedbackConfirmed = computed(
+    () =>
+      isDevAttempt(this.attemptId()) ||
+      (!this.lifeOutcome.isLoading() &&
+        this.lifeOutcome.hasValue() &&
+        this.lifeOutcome.value()?.kind === 'confirmed'),
+  );
+  retryLifeOutcome(): void {
+    this.lifeOutcomeNonce.update(value => value + 1);
+  }
 
   /** True while the data is on its way. */
   readonly loading = signal(true);

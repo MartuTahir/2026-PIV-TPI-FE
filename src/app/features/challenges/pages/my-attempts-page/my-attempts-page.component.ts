@@ -8,7 +8,8 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { forkJoin, map, of } from 'rxjs';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
@@ -47,6 +48,7 @@ import {
   myAttemptState,
 } from '../../data-access/my-attempts.models';
 import { MyAttemptsService } from '../../data-access/my-attempts.service';
+import { AttemptLifeOutcomeService } from '../../data-access/attempt-life-outcome.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
@@ -94,6 +96,7 @@ export class MyAttemptsPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(MyAttemptsService);
+  private readonly lifeOutcomes = inject(AttemptLifeOutcomeService);
   private readonly regionalFormat = inject(RegionalFormatService);
   readonly i18n = inject(I18nPort);
   private readonly params = toSignal(this.route.queryParamMap, {
@@ -145,6 +148,22 @@ export class MyAttemptsPageComponent {
   readonly snapshot = computed(() =>
     this.resource.hasValue() ? this.resource.value() : undefined,
   );
+  private readonly confirmedResults = rxResource({
+    params: () =>
+      (this.snapshot()?.data ?? []).filter(attempt => attempt.detail.status === 'COMPLETED'),
+    stream: ({ params }) =>
+      params.length
+        ? forkJoin(
+            params.map(attempt =>
+              this.lifeOutcomes
+                .resolve(attempt.detail.attemptId)
+                .pipe(
+                  map(outcome => (outcome.kind === 'confirmed' ? attempt.detail.attemptId : null)),
+                ),
+            ),
+          )
+        : of([]),
+  });
   readonly total = computed(() => this.snapshot()?.pagination.totalItems ?? 0);
   readonly outOfRange = computed(() => this.total() > 0 && this.snapshot()?.data.length === 0);
   readonly statusOptions = computed(() => {
@@ -180,6 +199,11 @@ export class MyAttemptsPageComponent {
     );
     return (this.snapshot()?.data ?? []).map(attempt => {
       const detail = attempt.detail;
+      const confirmed =
+        !this.confirmedResults.isLoading() &&
+        (this.confirmedResults.hasValue() ? this.confirmedResults.value() : []).includes(
+          detail.attemptId,
+        );
       const action = myAttemptAction(attempt);
       const date = detail.startedAt ? new Date(detail.startedAt) : null;
       return {
@@ -193,13 +217,15 @@ export class MyAttemptsPageComponent {
           date && !Number.isNaN(date.getTime())
             ? this.regionalFormat.dateTime(date)
             : this.i18n.t('myAttempts.notAvailable'),
-        status: this.i18n.t(`submissionTracking.states.${myAttemptState(attempt)}`),
+        status: this.i18n.t(
+          `submissionTracking.states.${!confirmed && detail.status === 'COMPLETED' ? 'completed' : myAttemptState(attempt)}`,
+        ),
         score:
-          detail.effectiveScore === null
+          !confirmed || detail.effectiveScore === null
             ? this.i18n.t('myAttempts.pendingScore')
             : this.regionalFormat.number(detail.effectiveScore, '1.0-2'),
         originalScore:
-          detail.score === null
+          !confirmed || detail.score === null
             ? this.i18n.t('myAttempts.pendingScore')
             : this.regionalFormat.number(detail.score, '1.0-2'),
         late: detail.late,

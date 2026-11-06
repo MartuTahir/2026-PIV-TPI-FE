@@ -902,6 +902,14 @@
       "hidden": {
         "title": "Disponível quando o desafio encerrar",
         "body": "Este desafio mostra as notas e o detalhe da correção depois que fecha. Volte a olhar depois do encerramento."
+      },
+      "lifePending": {
+        "title": "Confirmando o resultado das suas vidas",
+        "body": "A nota, as correções e o resumo são exibidos juntos assim que for confirmado se esta tentativa descontou vidas."
+      },
+      "lifeUnconfirmed": {
+        "title": "Ainda não conseguimos confirmar o resultado das suas vidas",
+        "body": "Para não mostrar informações parciais, a devolutiva completa aparece quando o estado das suas vidas for confirmado. Tente novamente em alguns instantes."
       }
     },
     "metrics": {
@@ -25833,6 +25841,7 @@
   "attemptRewards": {
     "lives": "Vidas",
     "lifeLost": "Você perdeu 1 vida",
+    "lifeLostUnknownAmount": "Você perdeu vidas",
     "lifeKept": "Você não perdeu vidas",
     "lifeLoading": "Verificando se a tentativa custou uma vida",
     "lifeUnknown": "Não conseguimos verificar se a tentativa custou uma vida"

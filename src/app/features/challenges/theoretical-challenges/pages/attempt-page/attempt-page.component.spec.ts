@@ -1,3 +1,5 @@
+import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
+import { AttemptLifeOutcomeState } from '../../../data-access/attempt-life-outcome.models';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
@@ -10,7 +12,17 @@ import {
   convertToParamMap,
   provideRouter,
 } from '@angular/router';
-import { BehaviorSubject, EMPTY, Observable, map, of, Subject, throwError, timer } from 'rxjs';
+import {
+  BehaviorSubject,
+  EMPTY,
+  Observable,
+  map,
+  of,
+  ReplaySubject,
+  Subject,
+  throwError,
+  timer,
+} from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
@@ -151,6 +163,22 @@ describe('AttemptPageComponent', () => {
     service.saveDraft.mockReturnValue(of({ savedAt: '2026-09-26T15:00:00Z' }));
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: AttemptLifeOutcomeService,
+          useValue: {
+            resolve: (attemptId: string): Observable<AttemptLifeOutcomeState> =>
+              of({
+                kind: 'confirmed',
+                attemptId,
+                status: 'CONFIRMED_NO_LOSS',
+                outcome: 'no-loss',
+                lifeDelta: 0,
+                reason: null,
+                resultRevision: 1,
+                confirmedAt: null,
+              }),
+          },
+        },
         // These specs cover the arcade (HU74), which the app ships turned off.
         { provide: ARCADE_ENABLED, useFactory: (): boolean => arcadeEnabled },
         { provide: StudentAttemptService, useValue: service },
@@ -219,6 +247,35 @@ describe('AttemptPageComponent', () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
+
+  for (const status of ['CONFIRMED_NO_LOSS', 'CONFIRMED_LOSS'] as const) {
+    it(`keeps the entire result hidden while waiting and reveals it for ${status}`, async () => {
+      const reply = new ReplaySubject<
+        import('../../../data-access/attempt-life-outcome.models').AttemptLifeOutcomeState
+      >();
+      vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve').mockReturnValue(reply);
+      service.result.mockReturnValue(of({ ...open, status: 'GRADED', submitted: true, grade: 73 }));
+      const page = render();
+      expect(page.feedbackConfirmed()).toBe(false);
+      expect(page.gradeLabel()).toBeNull();
+      expect(pageText()).not.toContain('73');
+      reply.next({
+        kind: 'confirmed',
+        attemptId: ATTEMPT,
+        status,
+        outcome: status === 'CONFIRMED_LOSS' ? 'loss' : 'no-loss',
+        lifeDelta: status === 'CONFIRMED_LOSS' ? -1 : 0,
+        reason: null,
+        resultRevision: 1,
+        confirmedAt: null,
+      });
+      await Promise.resolve();
+      TestBed.tick();
+      fixture.detectChanges();
+      expect(page.feedbackConfirmed()).toBe(true);
+      expect(page.gradeLabel()).toContain('73');
+    });
+  }
 
   describe('the student picks the view when the attempt opens (HU97)', () => {
     const picker = (): HTMLElement | null =>
@@ -952,7 +1009,7 @@ describe('AttemptPageComponent', () => {
         expect(pageHost().querySelector('app-attempt-item-recap')).toBeNull();
       });
 
-      it('tells the shield protected the life from the items, when the ledgers could not', () => {
+      it('does not attribute confirmed no loss to the shield without an explicit reason', () => {
         service.result.mockReturnValue(of(delivered('GRADED')));
 
         render();
@@ -960,7 +1017,7 @@ describe('AttemptPageComponent', () => {
 
         // The page translates the attemptResult texts (spanishSubset), so the text is the Spanish one.
         expect(pageHost().querySelector('app-attempt-reward li.item .hint')?.textContent).toContain(
-          'No perdiste una vida: el escudo la protegió.',
+          'Se usó en este intento.',
         );
       });
 

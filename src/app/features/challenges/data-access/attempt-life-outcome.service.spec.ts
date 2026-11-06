@@ -1,0 +1,303 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { firstValueFrom } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  AttemptLifeOutcomeState,
+  canRetryLifeOutcome,
+  isLifeOutcomeConfirmed,
+  parseAttemptLifeOutcome,
+} from './attempt-life-outcome.models';
+import { AttemptLifeOutcomeService } from './attempt-life-outcome.service';
+
+describe('parseAttemptLifeOutcome', () => {
+  it('keeps PENDING unconfirmed and preserves metadata', () => {
+    const state = parseAttemptLifeOutcome(
+      {
+        attempt_id: 'att-1',
+        status: 'PENDING',
+        life_delta: null,
+        reason: 'HOLD_IN_FLIGHT',
+        result_revision: 1,
+        confirmed_at: null,
+      },
+      { expectedAttemptId: 'att-1', expectedRevision: 1 },
+    );
+
+    expect(state).toEqual({
+      kind: 'pending',
+      attemptId: 'att-1',
+      status: 'PENDING',
+      lifeDelta: null,
+      reason: 'HOLD_IN_FLIGHT',
+      resultRevision: 1,
+      confirmedAt: null,
+    });
+    expect(isLifeOutcomeConfirmed(state)).toBe(false);
+    expect(canRetryLifeOutcome(state)).toBe(true);
+  });
+
+  it('confirms CONFIRMED_NO_LOSS with zero delta (e.g. FAILED without hold or rewards_suppressed)', () => {
+    const state = parseAttemptLifeOutcome(
+      {
+        attempt_id: 'att-2',
+        status: 'CONFIRMED_NO_LOSS',
+        life_delta: 0,
+        reason: 'REWARDS_SUPPRESSED',
+        result_revision: 2,
+        confirmed_at: '2026-04-19T12:00:00Z',
+      },
+      { expectedAttemptId: 'att-2', expectedRevision: 2 },
+    );
+
+    expect(state).toEqual({
+      kind: 'confirmed',
+      attemptId: 'att-2',
+      status: 'CONFIRMED_NO_LOSS',
+      outcome: 'no-loss',
+      lifeDelta: 0,
+      reason: 'REWARDS_SUPPRESSED',
+      resultRevision: 2,
+      confirmedAt: '2026-04-19T12:00:00Z',
+    });
+    expect(isLifeOutcomeConfirmed(state)).toBe(true);
+    expect(canRetryLifeOutcome(state)).toBe(false);
+  });
+
+  it('confirms CONFIRMED_LOSS with negative delta', () => {
+    const state = parseAttemptLifeOutcome({
+      attemptId: 'att-3',
+      status: 'CONFIRMED_LOSS',
+      lifeDelta: -1,
+      reason: 'ATTEMPT_FAILED',
+      resultRevision: 1,
+      confirmedAt: '2026-04-19T12:05:00Z',
+    });
+
+    expect(state).toEqual({
+      kind: 'confirmed',
+      attemptId: 'att-3',
+      status: 'CONFIRMED_LOSS',
+      outcome: 'loss',
+      lifeDelta: -1,
+      reason: 'ATTEMPT_FAILED',
+      resultRevision: 1,
+      confirmedAt: '2026-04-19T12:05:00Z',
+    });
+    expect(isLifeOutcomeConfirmed(state)).toBe(true);
+  });
+
+  it('keeps nullable deltas unknown while accepting either explicit confirmation', () => {
+    for (const status of ['CONFIRMED_NO_LOSS', 'CONFIRMED_LOSS'] as const) {
+      expect(
+        parseAttemptLifeOutcome({ attempt_id: 'att-1', status, life_delta: null }),
+      ).toMatchObject({ kind: 'confirmed', status, lifeDelta: null });
+    }
+  });
+
+  it('rejects contradictory delta signs or unknown statuses safely', () => {
+    expect(
+      parseAttemptLifeOutcome({
+        attempt_id: 'att-1',
+        status: 'CONFIRMED_NO_LOSS',
+        life_delta: -1,
+      }),
+    ).toEqual({
+      kind: 'rejected',
+      reason: 'contradictory-delta',
+      retryable: false,
+    });
+
+    expect(
+      parseAttemptLifeOutcome({
+        attempt_id: 'att-1',
+        status: 'CONFIRMED_LOSS',
+        life_delta: 0,
+      }),
+    ).toEqual({
+      kind: 'rejected',
+      reason: 'contradictory-delta',
+      retryable: false,
+    });
+
+    expect(
+      parseAttemptLifeOutcome({
+        attempt_id: 'att-1',
+        status: 'SETTLED_V2',
+        life_delta: 0,
+      }),
+    ).toEqual({
+      kind: 'rejected',
+      reason: 'unknown-status',
+      retryable: false,
+    });
+  });
+
+  it('flags stale revision when result_revision does not match expected revision', () => {
+    const state = parseAttemptLifeOutcome(
+      {
+        attempt_id: 'att-1',
+        status: 'CONFIRMED_LOSS',
+        life_delta: -1,
+        reason: 'ATTEMPT_FAILED',
+        result_revision: 1,
+        confirmed_at: '2026-04-19T12:05:00Z',
+      },
+      { expectedAttemptId: 'att-1', expectedRevision: 2 },
+    );
+
+    expect(state).toEqual({
+      kind: 'stale-revision',
+      attemptId: 'att-1',
+      expectedRevision: 2,
+      actualRevision: 1,
+      retryable: true,
+    });
+    expect(isLifeOutcomeConfirmed(state)).toBe(false);
+    expect(canRetryLifeOutcome(state)).toBe(true);
+  });
+});
+
+describe('AttemptLifeOutcomeService', () => {
+  let service: AttemptLifeOutcomeService;
+  let httpMock: HttpTestingController;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    TestBed.configureTestingModule({
+      providers: [AttemptLifeOutcomeService, provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(AttemptLifeOutcomeService);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+    vi.useRealTimers();
+  });
+
+  it('polls from PENDING to CONFIRMED_NO_LOSS', async () => {
+    const promise = firstValueFrom(service.resolve('att-1', { retryDelaysMs: [0, 200] }));
+
+    const first = httpMock.expectOne('/api/engine-challenge/attempts/att-1/life-outcome');
+    first.flush({
+      attempt_id: 'att-1',
+      status: 'PENDING',
+      life_delta: null,
+      reason: null,
+      result_revision: 1,
+      confirmed_at: null,
+    });
+
+    await vi.advanceTimersByTimeAsync(200);
+
+    const second = httpMock.expectOne('/api/engine-challenge/attempts/att-1/life-outcome');
+    second.flush({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_NO_LOSS',
+      life_delta: 0,
+      reason: 'NO_HOLD',
+      result_revision: 1,
+      confirmed_at: '2026-04-19T12:00:00Z',
+    });
+
+    const result = await promise;
+    expect(result).toEqual({
+      kind: 'confirmed',
+      attemptId: 'att-1',
+      status: 'CONFIRMED_NO_LOSS',
+      outcome: 'no-loss',
+      lifeDelta: 0,
+      reason: 'NO_HOLD',
+      resultRevision: 1,
+      confirmedAt: '2026-04-19T12:00:00Z',
+    });
+  });
+
+  it('polls from PENDING to CONFIRMED_LOSS', async () => {
+    const promise = firstValueFrom(service.resolve('att-1', { retryDelaysMs: [0, 200] }));
+
+    httpMock.expectOne('/api/engine-challenge/attempts/att-1/life-outcome').flush({
+      attempt_id: 'att-1',
+      status: 'PENDING',
+      life_delta: null,
+      reason: null,
+      result_revision: 1,
+      confirmed_at: null,
+    });
+
+    await vi.advanceTimersByTimeAsync(200);
+
+    httpMock.expectOne('/api/engine-challenge/attempts/att-1/life-outcome').flush({
+      attempt_id: 'att-1',
+      status: 'CONFIRMED_LOSS',
+      life_delta: -1,
+      reason: 'ATTEMPT_FAILED',
+      result_revision: 1,
+      confirmed_at: '2026-04-19T12:00:01Z',
+    });
+
+    const result = await promise;
+    expect(result).toEqual({
+      kind: 'confirmed',
+      attemptId: 'att-1',
+      status: 'CONFIRMED_LOSS',
+      outcome: 'loss',
+      lifeDelta: -1,
+      reason: 'ATTEMPT_FAILED',
+      resultRevision: 1,
+      confirmedAt: '2026-04-19T12:00:01Z',
+    });
+  });
+
+  it('returns timeout when all retries remain PENDING without inferring confirmation', async () => {
+    const promise = firstValueFrom(service.resolve('att-1', { retryDelaysMs: [0, 100] }));
+
+    httpMock.expectOne('/api/engine-challenge/attempts/att-1/life-outcome').flush({
+      attempt_id: 'att-1',
+      status: 'PENDING',
+      life_delta: null,
+      reason: null,
+      result_revision: 1,
+      confirmed_at: null,
+    });
+
+    await vi.advanceTimersByTimeAsync(100);
+
+    httpMock.expectOne('/api/engine-challenge/attempts/att-1/life-outcome').flush({
+      attempt_id: 'att-1',
+      status: 'PENDING',
+      life_delta: null,
+      reason: null,
+      result_revision: 1,
+      confirmed_at: null,
+    });
+
+    const result: AttemptLifeOutcomeState = await promise;
+    expect(result).toEqual({ kind: 'timeout', retryable: true });
+    expect(isLifeOutcomeConfirmed(result)).toBe(false);
+  });
+
+  it('maps 404 (undeployed endpoint or unknown historical attempt) and 500 to unconfirmed states', async () => {
+    const notFoundPromise = firstValueFrom(service.resolve('att-legacy', { retryDelaysMs: [0] }));
+    httpMock
+      .expectOne('/api/engine-challenge/attempts/att-legacy/life-outcome')
+      .flush('Not found', { status: 404, statusText: 'Not Found' });
+    expect(await notFoundPromise).toEqual({
+      kind: 'unavailable',
+      reason: 'not-found',
+      retryable: true,
+    });
+
+    const errorPromise = firstValueFrom(service.resolve('att-err', { retryDelaysMs: [0] }));
+    httpMock
+      .expectOne('/api/engine-challenge/attempts/att-err/life-outcome')
+      .flush('Server error', { status: 503, statusText: 'Service Unavailable' });
+    expect(await errorPromise).toEqual({
+      kind: 'error',
+      statusCode: 503,
+      retryable: true,
+    });
+  });
+});

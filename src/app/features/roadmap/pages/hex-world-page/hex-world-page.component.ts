@@ -25,7 +25,16 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { type Observable, Subscription, catchError, firstValueFrom, of, throwError } from 'rxjs';
+import {
+  type Observable,
+  Subject,
+  Subscription,
+  catchError,
+  firstValueFrom,
+  of,
+  takeUntil,
+  throwError,
+} from 'rxjs';
 import type { Section as WorldSection } from '../../domain/world-gen/world-types';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { VisitService } from '../../data-access/roadmap/visit.service';
@@ -124,6 +133,7 @@ import {
   type NodeCountedAttempt,
 } from '../../../challenges/data-access/node-feedback.service';
 import { AttemptItemRecapComponent } from '../../../challenges/ui/attempt-item-recap/attempt-item-recap.component';
+import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attempt-life-outcome.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
@@ -322,6 +332,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Modality of an exam node, which the roadmap types as `boss` and a student may only read here. */
   private readonly challengeIntro = inject(ChallengeIntroService);
   private readonly nodeFeedback = inject(NodeFeedbackService);
+  private readonly lifeOutcomeService = inject(AttemptLifeOutcomeService);
+  private readonly cancelFeedbackRead = new Subject<void>();
+  private feedbackGeneration = 0;
   private readonly accounting = inject(AccountingApiService);
   /** True while the gate and the Motor open an attempt: the tower button waits and says so. */
   readonly opening = this.challengeAttempts.opening;
@@ -1189,6 +1202,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly feedback = signal<{
     tower: ModulePlaced;
     status: 'loading' | 'ready' | 'error';
+    recapAttemptId?: string;
     step: 'items' | 'summary';
     counted?: NodeCountedAttempt;
     summary?: AttemptFeedbackSummary;
@@ -1232,9 +1246,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
               quiet: true,
             }),
           )
-            .then(attempt =>
-              this.countedAttempts.update(current => new Map(current).set(entry.id, attempt)),
-            )
+            .then(async attempt => {
+              const safe = await this.countedForDisplay(attempt);
+              if (!this.worldPageDestroyed)
+                this.countedAttempts.update(current => new Map(current).set(entry.id, safe));
+            })
             .catch(() => this.countedAttemptReads.delete(entry.id));
         }
       }
@@ -2570,28 +2586,53 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const activity = this.activityOf(tower.moduleId);
     if (activity?.type !== 'practical-challenge' || !activity.challengeId) return;
     this.audio.playClick();
-    this.feedback.set({ tower, status: 'loading', step: 'summary' });
+    this.cancelFeedbackRead.next();
+    const generation = ++this.feedbackGeneration;
+    this.feedback.set({ tower, status: 'loading', step: 'summary', recapAttemptId });
     try {
       const counted = await firstValueFrom(
-        this.nodeFeedback.countedAttempt(this.aid(), tower.moduleId, activity.challengeId, {
-          quiet: true,
-        }),
+        this.nodeFeedback
+          .countedAttempt(this.aid(), tower.moduleId, activity.challengeId, {
+            quiet: true,
+          })
+          .pipe(takeUntil(this.cancelFeedbackRead)),
       );
+      if (generation !== this.feedbackGeneration) return;
       if (counted.state !== 'COUNTED' || !counted.countedAttemptId) {
         this.feedback.set({ tower, status: 'ready', step: 'summary', counted });
         return;
       }
+      const attempts = [
+        ...new Set([counted.countedAttemptId, recapAttemptId].filter((id): id is string => !!id)),
+      ];
+      for (const attemptId of attempts) {
+        const outcome = await firstValueFrom(
+          this.lifeOutcomeService.resolve(attemptId).pipe(takeUntil(this.cancelFeedbackRead)),
+        );
+        if (generation !== this.feedbackGeneration) return;
+        if (outcome.kind !== 'confirmed') {
+          this.feedback.set({ tower, status: 'error', step: 'summary', recapAttemptId });
+          return;
+        }
+      }
       this.countedAttempts.update(current => new Map(current).set(tower.moduleId, counted));
       // Right after the attempt, its items may still be settling: the recap waits for them.
       const recapSummary = recapAttemptId
-        ? await firstValueFrom(this.nodeFeedback.settledSummary(recapAttemptId))
+        ? await firstValueFrom(
+            this.nodeFeedback
+              .settledSummary(recapAttemptId)
+              .pipe(takeUntil(this.cancelFeedbackRead)),
+          )
         : undefined;
       const summary =
         recapSummary && recapAttemptId === counted.countedAttemptId
           ? recapSummary
           : await firstValueFrom(
-              this.nodeFeedback.summary(counted.countedAttemptId, { quiet: true }),
+              this.nodeFeedback
+                .summary(counted.countedAttemptId, { quiet: true })
+                .pipe(takeUntil(this.cancelFeedbackRead)),
             );
+      if (generation !== this.feedbackGeneration) return;
       this.feedback.set({
         tower,
         status: 'ready',
@@ -2604,7 +2645,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.feedback.update(current => (current ? { ...current, step: 'items' } : current));
       }
     } catch {
-      this.feedback.set({ tower, status: 'error', step: 'summary' });
+      if (generation === this.feedbackGeneration) {
+        this.feedback.set({ tower, status: 'error', step: 'summary', recapAttemptId });
+      }
     }
   }
 
@@ -2616,8 +2659,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    */
   async recapReturn(tower: ModulePlaced, attemptId: string | undefined): Promise<void> {
     if (!attemptId) return;
-    const delivered = await firstValueFrom(this.nodeFeedback.attemptDelivered(attemptId));
-    if (delivered) await this.viewFeedback(tower, attemptId);
+    const generation = this.feedbackGeneration;
+    const delivered = await firstValueFrom(
+      this.nodeFeedback.attemptDelivered(attemptId).pipe(takeUntil(this.cancelFeedbackRead)),
+      { defaultValue: false },
+    );
+    if (delivered && generation === this.feedbackGeneration)
+      await this.viewFeedback(tower, attemptId);
   }
 
   continueFeedback(): void {
@@ -2625,6 +2673,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   closeFeedback(): void {
+    this.feedbackGeneration++;
+    this.cancelFeedbackRead.next();
     this.feedback.set(null);
   }
 
@@ -2718,10 +2768,20 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         quiet: true,
       }),
     )
-      .then(attempt =>
-        this.countedAttempts.update(current => new Map(current).set(tower.moduleId, attempt)),
-      )
+      .then(async attempt => {
+        const safe = await this.countedForDisplay(attempt);
+        if (!this.worldPageDestroyed)
+          this.countedAttempts.update(current => new Map(current).set(tower.moduleId, safe));
+      })
       .catch(() => this.countedAttemptReads.delete(tower.moduleId));
+  }
+
+  private async countedForDisplay(attempt: NodeCountedAttempt): Promise<NodeCountedAttempt> {
+    if (attempt.state !== 'COUNTED') return attempt;
+    const hidden = { ...attempt, state: 'PENDING_CORRECTION', countedScore: null, verdict: null };
+    if (!attempt.countedAttemptId) return hidden;
+    const outcome = await firstValueFrom(this.lifeOutcomeService.resolve(attempt.countedAttemptId));
+    return outcome.kind === 'confirmed' ? attempt : hidden;
   }
 
   private isPendingCountedAttempt(attempt: NodeCountedAttempt): boolean {
@@ -2758,8 +2818,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
               }),
             );
             if (attempt.state === 'IN_PROGRESS' || attempt.state === 'PENDING_CORRECTION') return;
-            this.countedAttempts.update(current => new Map(current).set(nodeId, attempt));
-            if (this.isPendingCountedAttempt(attempt)) return;
+            const safe = await this.countedForDisplay(attempt);
+            if (this.worldPageDestroyed) return;
+            this.countedAttempts.update(current => new Map(current).set(nodeId, safe));
+            if (this.isPendingCountedAttempt(safe)) return;
             didSettle = true;
           } catch {
             // A background read is intentionally silent; retain the cached state and retry later.
@@ -3098,6 +3160,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.closeFeedback();
+    this.cancelFeedbackRead.complete();
     this.stageMusic.stop();
     this.worldPageDestroyed = true;
     clearTimeout(this.chestRefreshTimer);

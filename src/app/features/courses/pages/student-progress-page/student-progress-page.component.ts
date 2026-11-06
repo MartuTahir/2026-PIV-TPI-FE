@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { forkJoin, map, of } from 'rxjs';
 
 import { I18nPort } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -16,6 +17,8 @@ import { AttendanceService } from '../../data-access/attendance/attendance.servi
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { MembershipRole } from '../../data-access/course-cohort.models';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
+import { CourseGradeBreakdown } from '../../data-access/cohort-grades.models';
+import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attempt-life-outcome.service';
 import {
   ProgressBlockState,
   StudentProgressBlock,
@@ -151,6 +154,69 @@ export class StudentProgressPageComponent {
   /** Grade Motor computed for the signed-in student. */
   readonly grade = this.grades.ownBreakdown(() => this.cohortId());
 
+  private readonly lifeOutcomes = inject(AttemptLifeOutcomeService);
+
+  /** Counted attempts whose lives result is confirmed: only these may show their score. */
+  private readonly confirmedAttempts = rxResource({
+    params: () => (this.grade.hasValue() ? this.grade.value() : undefined),
+    stream: ({ params }) => {
+      const ids = [
+        ...new Set(
+          (params?.challenges ?? [])
+            .map(challenge => challenge.countedAttemptId)
+            .filter((id): id is string => !!id),
+        ),
+      ];
+      return ids.length
+        ? forkJoin(
+            ids.map(id =>
+              this.lifeOutcomes
+                .resolve(id)
+                .pipe(map(outcome => (outcome.kind === 'confirmed' ? id : null))),
+            ),
+          ).pipe(map(confirmed => confirmed.filter((id): id is string => id !== null)))
+        : of([] as string[]);
+    },
+  });
+
+  /**
+   * The breakdown without any score whose attempt has not confirmed its lives yet. While the
+   * confirmation is pending or fails, that challenge reads as pending and the final score is
+   * withheld, so the course progress never shows a grade before the attempt page does.
+   */
+  readonly safeGrade = computed<CourseGradeBreakdown | null>(() => {
+    if (!this.grade.hasValue()) return null;
+    const breakdown = this.grade.value();
+    if (!breakdown) return null;
+    const confirmed = new Set(
+      this.confirmedAttempts.isLoading() || !this.confirmedAttempts.hasValue()
+        ? []
+        : this.confirmedAttempts.value(),
+    );
+    let withheld = false;
+    const challenges = breakdown.challenges.map(challenge => {
+      const hasResult =
+        challenge.countedScore !== null ||
+        challenge.verdict === 'PASSED' ||
+        challenge.verdict === 'FAILED';
+      if (!hasResult || (challenge.countedAttemptId && confirmed.has(challenge.countedAttemptId))) {
+        return challenge;
+      }
+      withheld = true;
+      return {
+        ...challenge,
+        countedScore: null,
+        bestScore: null,
+        verdict: null,
+        pendingCorrection: true,
+        attempts: [],
+      };
+    });
+    return withheld
+      ? { ...breakdown, challenges, finalScore: null, status: 'IN_PROGRESS' }
+      : breakdown;
+  });
+
   /** Attendance history of the signed-in student. */
   readonly attendance = this.attendanceService.myHistory(() => this.cohortId());
 
@@ -243,7 +309,7 @@ export class StudentProgressPageComponent {
         progress: this.progress.hasValue() ? this.progress.value() : null,
         level: this.level.hasValue() ? this.level.value() : null,
         account: this.account(),
-        grade: this.grade.hasValue() ? this.grade.value() : null,
+        grade: this.safeGrade(),
         attendance: this.attendance.hasValue() ? this.attendance.value() : null,
         ranking: this.ranking.hasValue() ? this.ranking.value() : null,
       },
@@ -257,6 +323,7 @@ export class StudentProgressPageComponent {
     this.level.reload();
     this.accountResource.reload();
     this.grade.reload();
+    this.confirmedAttempts.reload();
     this.attendance.reload();
     this.ranking.reload();
     this.xpRead.reload();

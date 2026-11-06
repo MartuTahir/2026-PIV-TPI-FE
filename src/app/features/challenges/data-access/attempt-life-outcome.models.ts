@@ -1,0 +1,254 @@
+export type MotorLifeOutcomeStatus = 'PENDING' | 'CONFIRMED_NO_LOSS' | 'CONFIRMED_LOSS';
+
+export interface AttemptLifeOutcomeDto {
+  readonly attemptId?: string;
+  readonly attempt_id?: string;
+  readonly status?: unknown;
+  readonly lifeDelta?: number | null;
+  readonly life_delta?: number | null;
+  readonly reason?: string | null;
+  readonly resultRevision?: number | null;
+  readonly result_revision?: number | null;
+  readonly confirmedAt?: string | null;
+  readonly confirmed_at?: string | null;
+}
+
+export interface ConfirmedAttemptLifeOutcome {
+  readonly kind: 'confirmed';
+  readonly attemptId: string;
+  readonly status: 'CONFIRMED_NO_LOSS' | 'CONFIRMED_LOSS';
+  readonly outcome: 'no-loss' | 'loss';
+  readonly lifeDelta: number | null;
+  readonly reason: string | null;
+  readonly resultRevision: number | null;
+  readonly confirmedAt: string | null;
+}
+
+export interface PendingAttemptLifeOutcome {
+  readonly kind: 'pending';
+  readonly attemptId: string;
+  readonly status: 'PENDING';
+  readonly lifeDelta: number | null;
+  readonly reason: string | null;
+  readonly resultRevision: number | null;
+  readonly confirmedAt: string | null;
+}
+
+export interface StaleRevisionAttemptLifeOutcome {
+  readonly kind: 'stale-revision';
+  readonly attemptId: string;
+  readonly expectedRevision: number;
+  readonly actualRevision: number | null;
+  readonly retryable: true;
+}
+
+export interface RejectedAttemptLifeOutcome {
+  readonly kind: 'rejected';
+  readonly reason:
+    'invalid-payload' | 'unknown-status' | 'contradictory-delta' | 'attempt-mismatch';
+  readonly retryable: boolean;
+}
+
+export interface UnavailableAttemptLifeOutcome {
+  readonly kind: 'unavailable';
+  readonly reason: 'not-found' | 'forbidden' | 'unimplemented';
+  readonly retryable: boolean;
+}
+
+export interface ErrorAttemptLifeOutcome {
+  readonly kind: 'error';
+  readonly statusCode: number | null;
+  readonly retryable: true;
+}
+
+export interface TimeoutAttemptLifeOutcome {
+  readonly kind: 'timeout';
+  readonly retryable: true;
+}
+
+export type AttemptLifeOutcomeState =
+  | ConfirmedAttemptLifeOutcome
+  | PendingAttemptLifeOutcome
+  | StaleRevisionAttemptLifeOutcome
+  | RejectedAttemptLifeOutcome
+  | UnavailableAttemptLifeOutcome
+  | ErrorAttemptLifeOutcome
+  | TimeoutAttemptLifeOutcome;
+
+export interface ParseAttemptLifeOutcomeOptions {
+  readonly expectedAttemptId?: string | null;
+  readonly expectedRevision?: number | null;
+}
+
+function readRecord(raw: unknown): Record<string, unknown> | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return null;
+  }
+  return raw as Record<string, unknown>;
+}
+
+function readOptionalString(value: unknown): string | null | undefined {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function readOptionalFiniteNumber(value: unknown): number | null | undefined {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return undefined;
+  }
+  return Object.is(value, -0) ? 0 : value;
+}
+
+function readOptionalIntegerRevision(value: unknown): number | null | undefined {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+    return undefined;
+  }
+  return value;
+}
+
+/**
+ * Validates and normalizes the Motor `/attempts/{attemptId}/life-outcome` payload.
+ *
+ * Rules:
+ * - Only explicit `CONFIRMED_NO_LOSS` (with `life_delta >= 0` or null)
+ *   or `CONFIRMED_LOSS` (with `life_delta < 0` or null) produces a `'confirmed'` state.
+ * - `PENDING` produces `'pending'` and never unlocks attempt feedback.
+ * - Contradictory signs (`CONFIRMED_NO_LOSS` with negative delta, or `CONFIRMED_LOSS` with zero/positive
+ *   when present), unknown statuses, or mismatched attempt IDs are rejected safely.
+ * - When `expectedRevision` is provided (e.g. after a grade adjustment/reversal), a confirmed payload
+ *   whose `result_revision` differs is marked `'stale-revision'` so outdated confirmation is never used.
+ */
+export function parseAttemptLifeOutcome(
+  raw: unknown,
+  options: ParseAttemptLifeOutcomeOptions = {},
+): AttemptLifeOutcomeState {
+  const record = readRecord(raw);
+  if (!record) {
+    return { kind: 'rejected', reason: 'invalid-payload', retryable: false };
+  }
+
+  const rawAttemptId = readOptionalString(record['attemptId'] ?? record['attempt_id']);
+  const expectedAttemptId = readOptionalString(options.expectedAttemptId);
+  if (rawAttemptId === undefined) {
+    return { kind: 'rejected', reason: 'invalid-payload', retryable: false };
+  }
+  if (expectedAttemptId && rawAttemptId && rawAttemptId !== expectedAttemptId) {
+    return { kind: 'rejected', reason: 'attempt-mismatch', retryable: false };
+  }
+
+  const attemptId = rawAttemptId ?? expectedAttemptId ?? '';
+  if (!attemptId) {
+    return { kind: 'rejected', reason: 'invalid-payload', retryable: false };
+  }
+
+  const status = record['status'];
+  if (typeof status !== 'string') {
+    return { kind: 'rejected', reason: 'unknown-status', retryable: false };
+  }
+
+  const lifeDelta = readOptionalFiniteNumber(record['lifeDelta'] ?? record['life_delta']);
+  const reason = readOptionalString(record['reason']);
+  const resultRevision = readOptionalIntegerRevision(
+    record['resultRevision'] ?? record['result_revision'],
+  );
+  const confirmedAt = readOptionalString(record['confirmedAt'] ?? record['confirmed_at']);
+
+  if (
+    lifeDelta === undefined ||
+    reason === undefined ||
+    resultRevision === undefined ||
+    confirmedAt === undefined
+  ) {
+    return { kind: 'rejected', reason: 'invalid-payload', retryable: false };
+  }
+
+  if (status === 'PENDING') {
+    return {
+      kind: 'pending',
+      attemptId,
+      status: 'PENDING',
+      lifeDelta,
+      reason,
+      resultRevision,
+      confirmedAt,
+    };
+  }
+
+  if (status !== 'CONFIRMED_NO_LOSS' && status !== 'CONFIRMED_LOSS') {
+    return { kind: 'rejected', reason: 'unknown-status', retryable: false };
+  }
+
+  const expectedRevision = options.expectedRevision ?? null;
+  if (
+    expectedRevision !== null &&
+    expectedRevision !== undefined &&
+    resultRevision !== expectedRevision
+  ) {
+    return {
+      kind: 'stale-revision',
+      attemptId,
+      expectedRevision,
+      actualRevision: resultRevision,
+      retryable: true,
+    };
+  }
+
+  if (status === 'CONFIRMED_NO_LOSS') {
+    if (lifeDelta !== null && lifeDelta < 0) {
+      return { kind: 'rejected', reason: 'contradictory-delta', retryable: false };
+    }
+    return {
+      kind: 'confirmed',
+      attemptId,
+      status: 'CONFIRMED_NO_LOSS',
+      outcome: 'no-loss',
+      lifeDelta,
+      reason,
+      resultRevision,
+      confirmedAt,
+    };
+  }
+
+  if (lifeDelta !== null && lifeDelta >= 0) {
+    return { kind: 'rejected', reason: 'contradictory-delta', retryable: false };
+  }
+
+  return {
+    kind: 'confirmed',
+    attemptId,
+    status: 'CONFIRMED_LOSS',
+    outcome: 'loss',
+    lifeDelta,
+    reason,
+    resultRevision,
+    confirmedAt,
+  };
+}
+
+export function isLifeOutcomeConfirmed(
+  state: AttemptLifeOutcomeState | null | undefined,
+): state is ConfirmedAttemptLifeOutcome {
+  return state?.kind === 'confirmed';
+}
+
+export function canRetryLifeOutcome(state: AttemptLifeOutcomeState | null | undefined): boolean {
+  if (!state || state.kind === 'confirmed') {
+    return false;
+  }
+  if (state.kind === 'pending') {
+    return true;
+  }
+  return state.retryable;
+}
