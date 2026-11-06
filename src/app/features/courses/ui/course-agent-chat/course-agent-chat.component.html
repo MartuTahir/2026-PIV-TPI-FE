@@ -85,7 +85,7 @@
             <generic-callout tone="danger" density="compact">
               {{ 'agent.chat.widget.failed' | t }}
               @if (state.canRetry()) {
-                <generic-button action variant="secondary" size="sm" (click)="send()">
+                <generic-button action variant="secondary" size="sm" (click)="retry()">
                   {{ 'agent.chat.widget.retry' | t }}
                 </generic-button>
               }
@@ -135,7 +135,10 @@
     >
       <generic-icon name="bot" aria-hidden="true" />
       {{ (state.open() ? 'agent.chat.widget.close' : 'agent.chat.widget.open') | t }}
-      <span class="agent-chat-launcher-count">({{ state.remaining() }})</span>
+      <span class="agent-chat-launcher-count" aria-hidden="true">({{ state.remaining() }})</span>
+      <span class="visually-hidden">
+        {{ 'agent.chat.widget.remaining' | t: { count: state.remaining() } }}
+      </span>
     </button>
   </div>
 }

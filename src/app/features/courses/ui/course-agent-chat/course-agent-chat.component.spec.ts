@@ -114,6 +114,23 @@ describe('CourseAgentChatComponent', () => {
     expect(document.activeElement).toBe(host.querySelector('textarea'));
   });
 
+  it('focuses the history when no questions are left', async () => {
+    service.value.set({ available: true, remainingQuestions: 0, messages: [] });
+    await render();
+    await open();
+
+    expect(document.activeElement).toBe(host.querySelector('.agent-chat-log'));
+  });
+
+  it('names the questions left on the launcher for screen readers', () => {
+    const launcher = host.querySelector('.agent-chat-launcher');
+
+    expect(launcher?.textContent).toContain('Te quedan 3 preguntas hoy');
+    expect(launcher?.querySelector('.agent-chat-launcher-count')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+  });
+
   it('shows the sources only on material answers', async () => {
     await open();
 
@@ -168,6 +185,7 @@ describe('CourseAgentChatComponent', () => {
     await render();
 
     expect(service.ask.mock.calls[1][2]).toBe(service.ask.mock.calls[0][2]);
+    expect(document.activeElement).toBe(host.querySelector('.agent-chat-log'));
   });
 
   it('tells the quota limit and disables the composer', async () => {

@@ -112,7 +112,7 @@ export class CourseAgentChatComponent {
     afterNextRender(
       () => {
         this.scrollToEnd();
-        this.query<HTMLTextAreaElement>('textarea')?.focus();
+        this.focusComposerOrLog();
       },
       { injector: this.injector },
     );
@@ -153,6 +153,19 @@ export class CourseAgentChatComponent {
           if (failure === 'unavailable') this.chat.reload();
         },
       });
+  }
+
+  /** Retries the failed question; the retry button goes away, so the focus moves to the history. */
+  retry(): void {
+    this.send();
+    this.afterRender(() => this.query<HTMLElement>('.agent-chat-log')?.focus());
+  }
+
+  /** The composer when it takes a question; the history when it is disabled (no questions left). */
+  private focusComposerOrLog(): void {
+    const composer = this.query<HTMLTextAreaElement>('textarea');
+    if (composer && !composer.disabled) composer.focus();
+    else this.query<HTMLElement>('.agent-chat-log')?.focus();
   }
 
   private afterRender(fn: () => void): void {
