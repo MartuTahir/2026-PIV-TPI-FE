@@ -845,6 +845,8 @@ export class AuthoringFlowPageComponent {
     this.pendingConfirmation = null;
     this.confirmUncertain.set(false);
     this.store.confirmKey.set(crypto.randomUUID());
+    // Refused for sure: nothing was created, so a model selected for it is put back.
+    this.models.undo();
     const code = authoringErrorCode(failure);
     const modelKey = modelFailureKey(failure);
     if (modelKey) {

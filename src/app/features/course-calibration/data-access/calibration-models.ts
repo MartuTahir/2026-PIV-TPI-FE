@@ -42,6 +42,11 @@ export interface CalibrationModelChoice {
    * @returns the part of the confirmation body that carries the choice (empty when already set)
    */
   apply(id: string): Observable<{ deployment_id?: string }>;
+  /**
+   * Undoes what `apply` changed on the server when the confirmation was refused (nothing was
+   * created). A no-op when `apply` changed nothing.
+   */
+  undo(): void;
 }
 
 /**

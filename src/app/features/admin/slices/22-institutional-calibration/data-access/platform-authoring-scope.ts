@@ -1,5 +1,5 @@
 import { computed, inject, Provider, signal } from '@angular/core';
-import { map, of, tap } from 'rxjs';
+import { finalize, map, of, tap } from 'rxjs';
 
 import {
   AUTHORING_SCOPE,
@@ -17,7 +17,8 @@ import { candidateLabel, INSTITUTIONAL_CALIBRATION_PATH } from './institutional-
 
 /**
  * The models the admin can calibrate (the evaluator candidates). The platform has one calibration
- * target: choosing another one selects it first, then the calibration is confirmed.
+ * target: choosing another one selects it first, then the calibration is confirmed; if the
+ * confirmation is refused, `undo` selects the previous target again.
  *
  * @returns the platform's picker of models
  */
@@ -31,23 +32,43 @@ export function platformCalibrationModels(): CalibrationModelChoice {
   const targetId = computed(
     () => toEvaluatorCandidate(target.hasValue() ? target.value() : null)?.id ?? '',
   );
-  const defaultId = computed(() => {
-    const items = list();
-    return items.find(item => item.id === targetId())?.id ?? items[0]?.id ?? '';
-  });
+  // Only the current target is assumed: without it the admin has to choose one.
+  const defaultId = computed(() => (list().some(item => item.id === targetId()) ? targetId() : ''));
+  /** The target before the last change, to put it back when the confirmation is refused. */
+  let previous: string | null = null;
   return {
     options: computed(() => list().map(item => ({ id: item.id, label: candidateLabel(item) }))),
     defaultId,
-    loading: computed(() => candidates.isLoading()),
-    failed: computed(() => !!candidates.error()),
-    reload: () => void candidates.reload(),
-    apply: modelId =>
-      modelId === targetId()
-        ? of({})
-        : runs.selectForCalibration(modelId).pipe(
-            tap(() => target.reload()),
-            map(() => ({})),
-          ),
+    loading: computed(() => candidates.isLoading() || target.isLoading()),
+    failed: computed(() => !!candidates.error() || !!target.error()),
+    reload: () => {
+      candidates.reload();
+      target.reload();
+    },
+    apply: modelId => {
+      const before = targetId();
+      if (modelId === before) {
+        previous = null;
+        return of({});
+      }
+      return runs.selectForCalibration(modelId).pipe(
+        tap(() => {
+          previous = before || null;
+          target.reload();
+        }),
+        map(() => ({})),
+      );
+    },
+    undo: () => {
+      const back = previous;
+      previous = null;
+      if (!back) return;
+      // error-toast-exempt: best effort; the target shown is read again either way.
+      runs
+        .selectForCalibration(back)
+        .pipe(finalize(() => target.reload()))
+        .subscribe({ error: () => undefined });
+    },
   };
 }
 

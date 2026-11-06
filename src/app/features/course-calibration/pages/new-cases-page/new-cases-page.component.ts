@@ -381,6 +381,9 @@ export class NewCasesPageComponent {
             this.error.set(this.i18n.t('calibrationFlow.model.errors.selectFailed'));
             return;
           }
+          // Refused for sure (4xx): nothing was created, so a model selected for it is put back.
+          const status = failureAnswer(failure)?.status ?? 0;
+          if (status >= 400 && status < 500 && status !== 408) this.models.undo();
           const code = authoringErrorCode(failure);
           if (code === 'LLM_IDEMPOTENCY_KEY_REUSED') this.lastSent = null;
           const modelKey = modelFailureKey(failure);

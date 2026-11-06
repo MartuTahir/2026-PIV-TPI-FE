@@ -33,6 +33,8 @@ function mount(target: unknown): {
     calibrationTargetResource: () => ({
       hasValue: () => true,
       value: signal(target),
+      isLoading: signal(false),
+      error: signal(undefined),
       reload: reloadTarget,
     }),
   };
@@ -56,8 +58,25 @@ describe('platformCalibrationModels', () => {
     expect(choice.defaultId()).toBe('d2');
   });
 
-  it('starts on the first candidate when no target is set', () => {
-    expect(mount(null).choice.defaultId()).toBe('d1');
+  it('assumes no model when no target is set: the admin has to choose one', () => {
+    expect(mount(null).choice.defaultId()).toBe('');
+  });
+
+  it('puts the previous target back when the confirmation is refused', async () => {
+    const { choice, selectForCalibration } = mount({ id: 'd1' });
+    await firstValueFrom(choice.apply('d2'));
+    choice.undo();
+    expect(selectForCalibration).toHaveBeenLastCalledWith('d1');
+    selectForCalibration.mockClear();
+    choice.undo();
+    expect(selectForCalibration).not.toHaveBeenCalled();
+  });
+
+  it('has nothing to undo when the model already was the target', async () => {
+    const { choice, selectForCalibration } = mount({ id: 'd1' });
+    await firstValueFrom(choice.apply('d1'));
+    choice.undo();
+    expect(selectForCalibration).not.toHaveBeenCalled();
   });
 
   it('selects another model for the calibration before confirming', async () => {
