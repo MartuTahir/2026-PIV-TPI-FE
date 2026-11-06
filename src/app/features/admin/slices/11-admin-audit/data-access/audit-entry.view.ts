@@ -96,12 +96,10 @@ export const AUDIT_CSV_COLUMNS: CsvColumn<AuditExportRow>[] = [
   { key: 'occurredAt', header: 'Fecha' },
   { key: 'actor', header: 'Actor' },
   { key: 'role', header: 'Rol' },
-  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   { key: 'action', header: 'Acción' },
   { key: 'resource', header: 'Recurso' },
   { key: 'source', header: 'Origen' },
   { key: 'before', header: 'Antes' },
-  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   { key: 'after', header: 'Después' },
   { key: 'detail', header: 'Detalle' },
 ];

@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { of } from 'rxjs';
 
@@ -32,6 +32,18 @@ const samplePage: PlatformOrganizationPage = {
   totalElements: 1,
   totalPages: 1,
 };
+
+/** The review list is a collapsed disclosure: opens it so its rows are on screen. */
+function openReview(fixture: ComponentFixture<PlatformHomePageComponent>): HTMLElement | null {
+  const root = fixture.nativeElement as HTMLElement;
+  root
+    .querySelector<HTMLButtonElement>(
+      'app-organization-attention-list generic-disclosure button[aria-expanded]',
+    )
+    ?.click();
+  fixture.detectChanges();
+  return root.querySelector('app-organization-attention-list');
+}
 
 describe('PlatformHomePageComponent', () => {
   const resource = {
@@ -214,25 +226,26 @@ describe('PlatformHomePageComponent', () => {
     expect(resource.reload).toHaveBeenCalledOnce();
   });
 
-  it('summarizes the directory and lists what needs a look above the table', () => {
+  it('has no subtitle under the title and lists what needs a look in a disclosure above the table', () => {
     createPermission.set(true);
     const fixture = TestBed.createComponent(PlatformHomePageComponent);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    const inbox = root.querySelector('section.inbox');
 
-    expect(root.querySelector('generic-subtitle')?.textContent).toContain('1 organización');
-    expect(root.querySelector('generic-subtitle')?.textContent).toContain('1 para revisar');
-    expect(inbox?.querySelector('[role="heading"][aria-level="2"]')?.textContent).toContain(
-      'Para revisar',
-    );
-    expect(inbox?.textContent).toContain('Marca incompleta');
-    expect(inbox?.textContent).toContain('Engineering');
-    const action = inbox?.querySelector('a[href="/platform/organizations/org-1?edit=1"]');
+    expect(root.querySelector('generic-subtitle')).toBeNull();
+    const list = root.querySelector('app-organization-attention-list');
+    expect(list?.textContent).toContain('Para revisar');
+    expect(list?.querySelector('.tpi-count')?.textContent?.trim()).toBe('1');
+
+    openReview(fixture);
+
+    expect(list?.textContent).toContain('Engineering');
+    expect(list?.textContent).not.toContain('Marca incompleta');
+    const action = list?.querySelector('a[href="/platform/organizations/org-1?edit=1"]');
     expect(action?.getAttribute('aria-label')).toBe('Completar marca de Engineering');
   });
 
-  it('says everything is in order and hides the review list when nothing is pending', () => {
+  it('hides the review list when nothing is pending', () => {
     resource.value.set({
       ...samplePage,
       items: [
@@ -247,8 +260,8 @@ describe('PlatformHomePageComponent', () => {
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
 
-    expect(root.querySelector('generic-subtitle')?.textContent).toContain('Todo en orden');
-    expect(root.querySelector('section.inbox')).toBeNull();
+    expect(root.querySelector('generic-subtitle')).toBeNull();
+    expect(root.querySelector('app-organization-attention-list')).toBeNull();
   });
 
   it('reactivates a suspended organization straight from the review list', () => {
@@ -259,9 +272,8 @@ describe('PlatformHomePageComponent', () => {
     });
     const fixture = TestBed.createComponent(PlatformHomePageComponent);
     fixture.detectChanges();
-    const button = (fixture.nativeElement as HTMLElement).querySelector(
-      'section.inbox generic-button',
-    );
+    const list = openReview(fixture);
+    const button = list?.querySelector('generic-button');
 
     button?.dispatchEvent(new Event('click'));
     fixture.detectChanges();
@@ -274,7 +286,7 @@ describe('PlatformHomePageComponent', () => {
     createPermission.set(true);
     const fixture = TestBed.createComponent(PlatformHomePageComponent);
     fixture.detectChanges();
-    const inbox = (fixture.nativeElement as HTMLElement).querySelector('section.inbox');
+    const inbox = openReview(fixture);
     const links = Array.from(inbox?.querySelectorAll('a') ?? []).map(link => ({
       label: link.getAttribute('aria-label'),
       href: link.getAttribute('href'),
@@ -292,7 +304,7 @@ describe('PlatformHomePageComponent', () => {
     });
     const fixture = TestBed.createComponent(PlatformHomePageComponent);
     fixture.detectChanges();
-    const inbox = (fixture.nativeElement as HTMLElement).querySelector('section.inbox');
+    const inbox = openReview(fixture);
 
     expect(inbox?.querySelector('a')?.getAttribute('href')).toBe('/platform/organizations/org-1');
     expect(inbox?.querySelector('generic-button')).toBeNull();
@@ -307,15 +319,13 @@ describe('PlatformHomePageComponent', () => {
     const fixture = TestBed.createComponent(PlatformHomePageComponent);
     fixture.componentInstance.mutatingId.set('org-1');
     fixture.detectChanges();
-    const button = (fixture.nativeElement as HTMLElement).querySelector(
-      'section.inbox generic-button button',
-    );
+    const button = openReview(fixture)?.querySelector('generic-button button');
 
     expect(button?.hasAttribute('disabled')).toBe(true);
     expect(button?.textContent).toContain('Reactivando organización');
   });
 
-  it('does not claim everything is in order when the directory was read partially', () => {
+  it('shows no summary subtitle either when the directory was read partially', () => {
     resource.value.set({
       ...samplePage,
       items: [
@@ -330,9 +340,9 @@ describe('PlatformHomePageComponent', () => {
     });
     const fixture = TestBed.createComponent(PlatformHomePageComponent);
     fixture.detectChanges();
-    const subtitle = (fixture.nativeElement as HTMLElement).querySelector('generic-subtitle');
+    const root = fixture.nativeElement as HTMLElement;
 
-    expect(subtitle?.textContent).toContain('1 organización');
-    expect(subtitle?.textContent).not.toContain('Todo en orden');
+    expect(root.querySelector('generic-subtitle')).toBeNull();
+    expect(root.textContent).not.toContain('Todo en orden');
   });
 });

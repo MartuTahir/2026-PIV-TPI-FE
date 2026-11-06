@@ -50,7 +50,12 @@ import {
   ReportConfigError,
   validateReportConfig,
 } from '../../data-access/report-config.validation';
-import { SURVEY_GROUP_BY, hasSurveyMetric } from '../../data-access/survey-metrics';
+import {
+  COHORT_GROUP_BY,
+  hasCohortMetric,
+  hasOutcomeMetric,
+  hasSurveyMetric,
+} from '../../data-access/cohort-metrics';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import { defaultPeriodStartIsoDate, todayIsoDate } from '../../../../utils/date-range.util';
 
@@ -336,11 +341,20 @@ export class ReportConfigFormComponent {
     return [...groups.values()];
   });
 
-  /** True while a survey metric is chosen: it restricts the grouping and the risk filter. */
+  /**
+   * True while a cohort metric (survey, promotion or dropout) is chosen: it restricts the
+   * grouping and the risk filter.
+   */
+  readonly cohortSelected = computed(() => hasCohortMetric(this.selectedMetrics()));
+
+  /** True while a survey metric is chosen: the metrics tab explains how it is calculated. */
   readonly surveySelected = computed(() => hasSurveyMetric(this.selectedMetrics()));
 
+  /** True while the promotion or the dropout rate is chosen. */
+  readonly outcomeSelected = computed(() => hasOutcomeMetric(this.selectedMetrics()));
+
   /**
-   * With a survey metric only the course can be added; a choice already made stays enabled,
+   * With a cohort metric only the course can be added; a choice already made stays enabled,
    * so it can be undone (a template may carry it) and its error explained.
    */
   readonly dimensionChoices = computed<Choice<ReportDimension>[]>(() => {
@@ -349,19 +363,19 @@ export class ReportConfigFormComponent {
       value: dimension,
       label: dimensionLabel(dimension, this.i18n),
       disabled:
-        this.surveySelected() &&
-        dimension !== SURVEY_GROUP_BY &&
+        this.cohortSelected() &&
+        dimension !== COHORT_GROUP_BY &&
         !this.groupBy().includes(dimension),
     }));
   });
 
-  /** With a survey metric no risk level can be added; one already chosen can still be undone. */
+  /** With a cohort metric no risk level can be added; one already chosen can still be undone. */
   readonly riskLevelChoices = computed<Choice<RiskLevel>[]>(() => {
     this.i18n.lang();
     return RISK_LEVELS.map(level => ({
       value: level,
       label: riskLevelLabel(level, this.i18n),
-      disabled: this.surveySelected() && !this.riskLevels().includes(level),
+      disabled: this.cohortSelected() && !this.riskLevels().includes(level),
     }));
   });
 
@@ -514,27 +528,27 @@ export class ReportConfigFormComponent {
     () =>
       this.attempted() &&
       this.configErrors().some(
-        error => error === 'RISK_LEVEL_REQUIRED' || error === 'SURVEY_GROUPING_NOT_ALLOWED',
+        error => error === 'RISK_LEVEL_REQUIRED' || error === 'COHORT_GROUPING_NOT_ALLOWED',
       ),
   );
 
   /** True once the risk filter error is on screen, to tie it to the risk choices. */
   readonly riskFilterErrorShown = computed(
-    () => this.attempted() && this.configErrors().includes('SURVEY_RISK_FILTER_NOT_ALLOWED'),
+    () => this.attempted() && this.configErrors().includes('COHORT_RISK_FILTER_NOT_ALLOWED'),
   );
 
-  /** Ids that describe the "group by" choices: the survey hint and the error on screen. */
+  /** Ids that describe the "group by" choices: the cohort hint and the error on screen. */
   readonly groupByDescribedBy = computed(() =>
     describedBy(
-      this.surveySelected() ? 'report-survey-group-hint' : null,
+      this.cohortSelected() ? 'report-cohort-group-hint' : null,
       this.groupingErrorShown() ? 'report-config-errors' : null,
     ),
   );
 
-  /** Ids that describe the risk choices: the survey hint and the error on screen. */
+  /** Ids that describe the risk choices: the cohort hint and the error on screen. */
   readonly riskDescribedBy = computed(() =>
     describedBy(
-      this.surveySelected() ? 'report-risk-hint' : null,
+      this.cohortSelected() ? 'report-risk-hint' : null,
       this.riskFilterErrorShown() ? 'report-config-errors' : null,
     ),
   );
@@ -647,15 +661,15 @@ export class ReportConfigFormComponent {
     const broken = this.configErrors();
     if (
       this.selectedMetrics().length === 0 ||
-      broken.includes('SURVEY_RISK_DISTRIBUTION_CONFLICT')
+      broken.includes('COHORT_RISK_DISTRIBUTION_CONFLICT')
     ) {
       this.activeTab.set('metrics');
     } else if (
       broken.includes('RISK_LEVEL_REQUIRED') ||
-      broken.includes('SURVEY_GROUPING_NOT_ALLOWED')
+      broken.includes('COHORT_GROUPING_NOT_ALLOWED')
     ) {
       this.activeTab.set('groupBy');
-    } else if (broken.includes('SURVEY_RISK_FILTER_NOT_ALLOWED')) {
+    } else if (broken.includes('COHORT_RISK_FILTER_NOT_ALLOWED')) {
       this.activeTab.set('risk');
     }
     return this.errors().length > 0;

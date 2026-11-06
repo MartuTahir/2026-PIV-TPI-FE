@@ -1,6 +1,8 @@
 {
   "src/app/core/interceptors/auth.interceptor.ts": 1,
   "src/app/features/accounting/data-access/accounting.fixtures.ts": 2,
+  "src/app/features/admin/slices/01-parameters-catalog/data-access/parameter-export.ts": 1,
+  "src/app/features/admin/slices/11-admin-audit/data-access/audit-entry.view.ts": 2,
   "src/app/features/challenges/data-access/held-navigation.ts": 1,
   "src/app/features/challenges/data-access/teaching-options.service.ts": 1,
   "src/app/features/challenges/practical-challenges/auto-grading/data-access/auto-grading.store.ts": 3,
