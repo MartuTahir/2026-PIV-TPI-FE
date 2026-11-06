@@ -4,7 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { map } from 'rxjs';
 
-import { GenericCallout, GenericEmptyState, GenericSelect } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericEmptyState, GenericSelect } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
@@ -74,6 +74,7 @@ function valueOf<T>(resource: Resource<T>): Exclude<T, undefined> | undefined {
 @Component({
   selector: 'app-staff-student-progress-page',
   imports: [
+    GenericButton,
     GenericCallout,
     GenericEmptyState,
     GenericSelect,
