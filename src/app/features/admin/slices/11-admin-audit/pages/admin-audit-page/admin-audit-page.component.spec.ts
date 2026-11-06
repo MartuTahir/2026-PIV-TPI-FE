@@ -908,6 +908,152 @@ describe('AdminAuditPageComponent', () => {
     expect(element().querySelector('.table-card[aria-busy="true"]')).not.toBeNull();
   });
 
+  it('applyFilters_withACustomSort_startsTheOrderOverAndOffersThePdfAgain', async () => {
+    // GIVEN a history ordered from a header, so the PDF is off
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    fixture.componentInstance.setSort('entity_key,asc');
+    expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv']);
+
+    // WHEN other filters are applied: the table comes back without its sorted header
+    fixture.componentInstance.applyFilters({ ...EMPTY_AUDIT_FILTERS, resource: 'PAR-13' });
+
+    // THEN the order starts over, so the header and the rows agree and the PDF is back
+    expect(fixture.componentInstance.sort()).toBeUndefined();
+    expect(capturedQuery?.()?.sort).toBeUndefined();
+    expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv', 'pdf']);
+  });
+
+  it('setPageSize_withACustomSort_startsTheOrderOver', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 45, nextOffset: AUDIT_PAGE_SIZE } });
+    fixture.componentInstance.setSort('entity_key,asc');
+    const other = fixture.componentInstance.pageSizeOptions.find(size => size !== AUDIT_PAGE_SIZE);
+
+    // WHEN
+    fixture.componentInstance.setPageSize(other ?? AUDIT_PAGE_SIZE);
+
+    // THEN
+    expect(fixture.componentInstance.sort()).toBeUndefined();
+  });
+
+  it('view_toggledWithACustomSort_startsTheOrderOver', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    fixture.componentInstance.setSort('entity_key,asc');
+
+    // WHEN the table is rebuilt by the view toggle
+    fixture.componentInstance.view.set('cards');
+
+    // THEN
+    expect(fixture.componentInstance.sort()).toBeUndefined();
+  });
+
+  it('setSort_sameValueAsBefore_stillGoesBackToTheFirstPage', async () => {
+    // GIVEN a sorted history on its third page, whose header was rebuilt and clicked again
+    await createFixture({ value: { items: [entry], total: 90, nextOffset: AUDIT_PAGE_SIZE } });
+    fixture.componentInstance.setSort('entity_key,asc');
+    fixture.componentInstance.goToPage(2);
+
+    // WHEN the same order is asked once more
+    fixture.componentInstance.setSort('entity_key,asc');
+
+    // THEN the click is not swallowed
+    expect(fixture.componentInstance.offset()).toBe(0);
+    expect(capturedQuery?.()?.sort).toBe('entity_key,asc');
+  });
+
+  it('retry_failedReadWithNothingOnScreen_startsTheOrderOverBecauseTheTableComesBack', async () => {
+    // GIVEN a failed read with no records (the error state replaced the table) under an order
+    await createFixture({ error: backendError(500, 'boom') });
+    fixture.componentInstance.setSort('entity_key,asc');
+
+    // WHEN the admin retries
+    fixture.componentInstance.retry();
+
+    // THEN the order starts over; the new query is the retry
+    expect(fixture.componentInstance.sort()).toBeUndefined();
+    expect(resource.reloadCalls).toBe(0);
+  });
+
+  it('retry_failedReadWithoutAnOrder_readsTheSameQueryAgain', async () => {
+    // GIVEN
+    await createFixture({ error: backendError(500, 'boom') });
+
+    // WHEN
+    fixture.componentInstance.retry();
+
+    // THEN
+    expect(resource.reloadCalls).toBe(1);
+  });
+
+  describe('while a held page is on screen', () => {
+    async function heldPage(): Promise<string> {
+      const state: FakeResourceState<AuditPage> = {
+        value: { items: [entry], total: 90, nextOffset: AUDIT_PAGE_SIZE },
+      };
+      await createFixture(state);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const label = fixture.componentInstance.rangeLabel();
+      // The next window is on its way: the resource drops its value, the page keeps the last one
+      state.isLoading = true;
+      resource.setValue(undefined as unknown as AuditPage);
+      fixture.componentInstance.goToPage(2);
+      fixture.detectChanges();
+      return label;
+    }
+
+    it('showingHeldPage_nextWindowLoading_isTrueAndTheTableIsBusyAndAnnounced', async () => {
+      // GIVEN / WHEN
+      await heldPage();
+
+      // THEN
+      expect(fixture.componentInstance.showingHeldPage()).toBe(true);
+      expect(element().querySelector('app-admin-audit-table')?.getAttribute('aria-busy')).toBe(
+        'true',
+      );
+      expect(element().querySelector('[role="status"]')?.textContent).toContain(
+        spanishI18n().t('admin.backoffice.audit.table.loading'),
+      );
+    });
+
+    it('showingHeldPage_backgroundReload_staysFalseBecauseTheValueIsKept', async () => {
+      // GIVEN a page read and a silent refresh in flight (the value is kept)
+      const state: FakeResourceState<AuditPage> = {
+        value: { items: [entry], total: 90, nextOffset: AUDIT_PAGE_SIZE },
+      };
+      await createFixture(state);
+      await fixture.whenStable();
+
+      // WHEN
+      state.isLoading = true;
+      resource.setValue({ items: [entry], total: 90, nextOffset: AUDIT_PAGE_SIZE });
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.showingHeldPage()).toBe(false);
+      expect(element().querySelector('app-admin-audit-table')?.getAttribute('aria-busy')).toBe(
+        'false',
+      );
+    });
+
+    it('rangeLabel_nextWindowLoading_keepsTheRangeOfTheRowsOnScreen', async () => {
+      // GIVEN / WHEN the admin asked for page 3 and the old rows are still shown
+      const before = await heldPage();
+
+      // THEN the live region does not announce the new offset over the old rows
+      expect(fixture.componentInstance.offset()).toBe(2 * AUDIT_PAGE_SIZE);
+      expect(fixture.componentInstance.rangeLabel()).toBe(before);
+      expect(fixture.componentInstance.pageIndex()).toBe(0);
+
+      // AND once the new window arrives, the range follows the new offset
+      resource.setValue({ items: [entry], total: 90, nextOffset: null });
+      fixture.detectChanges();
+      expect(fixture.componentInstance.pageIndex()).toBe(2);
+      expect(fixture.componentInstance.rangeLabel()).not.toBe(before);
+    });
+  });
+
   it('exportFormats_withACustomSort_leavesOutThePdfThatAlwaysListsTheNewestFirst', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });

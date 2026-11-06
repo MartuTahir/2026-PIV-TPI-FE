@@ -40,7 +40,7 @@
 
       <!-- Always mounted, so the start of a load is announced; the skeleton itself is hidden from readers -->
       <p class="tpi-sr-only" role="status">
-        @if (loading()) {
+        @if (loading() || showingHeldPage()) {
           {{ 'admin.backoffice.audit.table.loading' | t }}
         }
       </p>
@@ -123,7 +123,9 @@
               [listTitle]="'admin.backoffice.audit.table.viewList' | t"
             />
           </div>
+          <!-- The next window is on its way while the last one stays: busy, and announced above. -->
           <app-admin-audit-table
+            [attr.aria-busy]="showingHeldPage()"
             [view]="view()"
             [entries]="entries()"
             [names]="personNames()"
