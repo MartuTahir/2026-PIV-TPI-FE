@@ -20,7 +20,9 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericContentCard,
+  GenericBadge,
   GenericEmptyState,
+  GenericIcon,
   GenericPagination,
   GenericSearchField,
   GenericSpinner,
@@ -118,6 +120,8 @@ const COHORTS_PAGE_SIZE = 8;
     VisionColorPipe,
     CohortCardComponent,
     GenericContentCard,
+    GenericBadge,
+    GenericIcon,
     CourseBaseFormModalComponent,
     CourseCohortFormModalComponent,
     CourseImportRunComponent,
@@ -332,10 +336,18 @@ const COHORTS_PAGE_SIZE = 8;
                   [title]="cohort.courseBaseName"
                   [subtitle]="periodOf(cohort)"
                   [color]="(cohortColor(cohort) | visionColor) ?? 'var(--tpi-primary)'"
+                  [muted]="cohort.status !== 'ACTIVE'"
                   cover
                   [href]="'/courses/' + cohort.id"
                   (opened)="openCohortCard($event, cohort)"
-                />
+                >
+                  <generic-badge detail [tone]="courseStatusInfo(cohort.status).tone" size="sm">
+                    <span class="course-status-badge">
+                      <generic-icon [name]="courseStatusInfo(cohort.status).icon" [size]="14" />
+                      {{ courseStatusInfo(cohort.status).label | t }}
+                    </span>
+                  </generic-badge>
+                </generic-content-card>
               }
             </div>
           }
@@ -558,6 +570,12 @@ const COHORTS_PAGE_SIZE = 8;
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
       gap: 1.5rem;
       align-items: stretch;
+    }
+
+    .course-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
     }
 
     .student-pagination {
@@ -862,6 +880,21 @@ export class CourseListPageComponent implements LeaveConfirmable {
 
   protected cohortColor(cohort: CourseCohortItem): string {
     return readCohortSettings(cohort.settings).color;
+  }
+
+  protected courseStatusInfo(status: CohortStatus): {
+    label: string;
+    tone: 'success' | 'gold' | 'neutral';
+    icon: 'check' | 'clock' | 'folder';
+  } {
+    switch (status) {
+      case 'ACTIVE':
+        return { label: 'courses.status.ACTIVE', tone: 'success', icon: 'check' };
+      case 'DRAFT':
+        return { label: 'courses.status.DRAFT', tone: 'gold', icon: 'clock' };
+      case 'ARCHIVED':
+        return { label: 'courses.status.ARCHIVED', tone: 'neutral', icon: 'folder' };
+    }
   }
 
   protected periodOf(cohort: CourseCohortItem): string {
