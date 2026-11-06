@@ -902,6 +902,14 @@
       "hidden": {
         "title": "Disponível quando o desafio encerrar",
         "body": "Este desafio mostra as notas e o detalhe da correção depois que fecha. Volte a olhar depois do encerramento."
+      },
+      "lifePending": {
+        "title": "Confirmando o resultado das suas vidas",
+        "body": "A nota, as correções e o resumo são exibidos juntos assim que for confirmado se esta tentativa descontou vidas."
+      },
+      "lifeUnconfirmed": {
+        "title": "Ainda não conseguimos confirmar o resultado das suas vidas",
+        "body": "Para não mostrar informações parciais, a devolutiva completa aparece quando o estado das suas vidas for confirmado. Tente novamente em alguns instantes."
       }
     },
     "metrics": {
@@ -4450,8 +4458,7 @@
       "fabio": "Sóbrio"
     },
     "login": {
-      "title": "Entre no TPI 2026",
-      "subtitle": "Continue com seu e-mail institucional.",
+      "title": "Aulaquest",
       "email": "E-mail institucional",
       "emailPlaceholder": "nome.sobrenome@frc.utn.edu.ar",
       "password": "Senha",
@@ -4536,7 +4543,7 @@
       },
       "back": "Voltar",
       "skip": "Pular por agora",
-      "finish": "Concluir",
+      "next": "Próximo",
       "photoTitle": "Adicione sua foto de perfil",
       "photoPick": "Escolha uma foto do seu dispositivo",
       "changePhoto": "Trocar foto",
@@ -4559,6 +4566,9 @@
       "uploadingPhoto": "Subindo…",
       "removePhoto": "Remover",
       "photoHint": "JPG, PNG ou WebP, até 5 MB.",
+      "noPhotoNotice": "Se continuar sem foto, criaremos sua conta mesmo assim. Você pode adicioná-la depois no seu perfil.",
+      "namesLimitReached": "O máximo é {{ max }} caracteres.",
+      "newCodeNotice": "Se você trocar ou remover a foto, enviaremos um novo código ao continuar.",
       "invalidPhotoType": "Escolha uma imagem JPG, PNG ou WebP.",
       "photoTooLarge": "A imagem não pode ser maior que 5 MB.",
       "photoUploadFailed": "Não foi possível enviar a foto. Tente novamente.",
@@ -4582,11 +4592,13 @@
         "invalid": "O link do convite é inválido ou expirou. Peça à pessoa que o enviou para você um novo convite.",
         "firstNames": "Digite seu nome.",
         "lastNames": "Digite seu sobrenome.",
+        "namesTooLong": "Use até {{ max }} caracteres.",
         "password": "Use pelo menos 12 caracteres com letras maiúsculas, minúsculas e números.",
         "confirmPassword": "Repita a senha.",
         "passwordMismatch": "As senhas não coincidem.",
         "acceptTerms": "Você tem que aceitar os termos.",
         "termsUnavailable": "Não foi possível carregar os termos atuais. Recarregue a página.",
+        "photoUpdateFailed": "Não conseguimos atualizar a foto. Tente novamente ou volte para digitar o código que você já recebeu.",
         "validation": "Revise os dados inseridos.",
         "unavailable": "Não foi possível concluir esta etapa devido a um problema de conexão ou de servidor. Tente novamente em alguns minutos.",
         "verificationUncertain": "Não foi possível confirmar se a verificação foi concluída. Tente fazer login com o e-mail de convite e sua senha."
@@ -10998,6 +11010,13 @@
     "reportBuilder": {
       "rowsNoun": "linhas",
       "resultsCaption": "Resultados do relatório",
+      "download": {
+        "label": "Baixar o relatório",
+        "action": "Baixar relatório",
+        "hint": "O arquivo traz todas as linhas do relatório, sem a busca nem os filtros da tabela.",
+        "generatingStatus": "Estamos gerando o arquivo. Ele é baixado sozinho quando estiver pronto.",
+        "savedStatus": "Pronto, o arquivo foi baixado."
+      },
       "page": {
         "titleBuilder": "Relatórios dinâmicos",
         "subtitleBuilder": "Escolha métricas, período e agrupamento para montar um relatório e salvá-lo.",
@@ -11058,8 +11077,9 @@
         "riskLegend": "Filtrar por nível de risco",
         "riskHint": "Sem seleção, todos os níveis são incluídos.",
         "surveyMetricsHint": "As métricas de pesquisa são calculadas por curso, com a pesquisa já encerrada. O período do relatório não se aplica a elas.",
-        "surveyGroupByHint": "Com métricas de pesquisa só é possível agrupar por curso: cada pesquisa pertence a um curso.",
-        "surveyRiskHint": "As métricas de pesquisa não podem ser filtradas por nível de risco, para que as respostas não sejam cruzadas com subgrupos de alunos.",
+        "outcomeMetricsHint": "Promoção e abandono são calculados por curso, com a coorte já arquivada. O período do relatório não se aplica a eles.",
+        "cohortGroupByHint": "Com métricas de pesquisa, promoção ou abandono só é possível agrupar por curso: cada uma é calculada sobre a coorte de um curso.",
+        "cohortRiskHint": "As métricas de pesquisa, promoção e abandono não podem ser filtradas por nível de risco, para que não sejam cruzadas com subgrupos de alunos.",
         "errorsTitle": "Revise a definição do relatório",
         "summary": "Resumo:",
         "saveAsTemplate": "Salvar como modelo",
@@ -11105,9 +11125,9 @@
       "validation": {
         "noMetrics": "Escolha pelo menos uma métrica.",
         "riskLevelRequired": "A métrica «Distribuição de risco» precisa agrupar por «Nível de risco».",
-        "surveyRiskDistributionConflict": "«Distribuição de risco» não pode ser combinada com métricas de pesquisa: uma agrupa por nível de risco e a outra só por curso.",
-        "surveyGroupingNotAllowed": "As métricas de pesquisa só podem ser agrupadas por «Curso» ou ficar sem agrupamento.",
-        "surveyRiskFilterNotAllowed": "As métricas de pesquisa não aceitam filtro por nível de risco.",
+        "cohortRiskDistributionConflict": "«Distribuição de risco» não pode ser combinada com métricas de pesquisa, promoção ou abandono: uma agrupa por nível de risco e as outras só por curso.",
+        "cohortGroupingNotAllowed": "As métricas de pesquisa, promoção e abandono só podem ser agrupadas por «Curso» ou ficar sem agrupamento.",
+        "cohortRiskFilterNotAllowed": "As métricas de pesquisa, promoção e abandono não aceitam filtro por nível de risco.",
         "periodMissing": "Preencha a data de início e a de término do período.",
         "periodReversed": "A data de término não pode ser anterior à data de início.",
         "periodFuture": "O período não pode incluir datas futuras.",
@@ -11186,6 +11206,15 @@
         "course": "Curso",
         "format": "Formato"
       },
+      "filters": {
+        "bar": "Filtros das exportações",
+        "searchPlaceholder": "Buscar por relatório, curso ou formato",
+        "clearSearch": "Limpar busca",
+        "status": "Status",
+        "from": "Criado de",
+        "to": "Criado até",
+        "moreLabel": "Filtrar por data de criação"
+      },
       "types": {
         "cohortSummary": "Resumo do curso",
         "teacherPanel": "Painel docente",
@@ -11223,6 +11252,7 @@
       },
       "jobs": {
         "label": "Exportações desta sessão",
+        "noun": "exportações",
         "availableUntil": "Disponível até",
         "download": "Baixar",
         "downloading": "Baixando…",
@@ -14759,6 +14789,7 @@
       "columns": {
         "legajo": "Registro acadêmico",
         "student": "Aluno",
+        "email": "E-mail",
         "challenges": "Tentativas",
         "status": "Status acadêmico",
         "gamification": "Gamificação",
@@ -14835,6 +14866,8 @@
         "loadingNames": "Carregando os nomes dos alunos.",
         "searchMissingOne": "A busca não inclui 1 aluno cujo nome não pôde ser lido.",
         "searchMissingMany": "A busca não inclui {{ count }} alunos cujos nomes não puderam ser lidos.",
+        "sortMissingOne": "1 aluno sem dados de conta é ordenado como se não tivesse nome, e-mail nem matrícula.",
+        "sortMissingMany": "{{ count }} alunos sem dados de conta são ordenados como se não tivessem nome, e-mail nem matrícula.",
         "loadingPanel": "Carregando o painel do curso.",
         "statusRefreshFailed": "Não foi possível atualizar o painel. Os últimos dados são exibidos.",
         "statusLoaded": "Painel carregado. Exibindo {{ shown }} de {{ total }} alunos.",
@@ -16014,6 +16047,7 @@
       "firstNamesRequired": "Digite seu nome.",
       "lastNames": "Sobrenomes",
       "lastNamesRequired": "Digite seu sobrenome.",
+      "namesTooLong": "Use até {{ max }} caracteres.",
       "studentNumber": "Registro acadêmico",
       "studentNumberRequired": "Informe seu registro acadêmico.",
       "password": "Senha",
@@ -16026,6 +16060,8 @@
       "uploadingPhoto": "Subindo…",
       "removePhoto": "Remover",
       "photoHint": "JPG, PNG ou WebP, até 5 MB.",
+      "noPhotoNotice": "Se continuar sem foto, criaremos sua conta mesmo assim. Você pode adicioná-la depois no seu perfil.",
+      "namesLimitReached": "O máximo é {{ max }} caracteres.",
       "invalidPhotoType": "Escolha uma imagem JPG, PNG ou WebP.",
       "photoTooLarge": "A imagem não pode ser maior que 5 MB.",
       "photoUploadFailed": "Não foi possível enviar a foto. Tente novamente.",
@@ -16976,6 +17012,7 @@
     "import": {
       "errors": {
         "INVALID_JSON": "O texto não é um JSON válido. Verifique vírgulas, aspas e chaves.",
+        "INVALID_JSON_AT": "O texto não é um JSON válido na linha {{ line }}, coluna {{ column }}. Verifique vírgulas, aspas e chaves.",
         "DOCUMENT_TOO_LARGE": "O documento excede o tamanho máximo de 512 KB.",
         "TOO_DEEP": "O documento tem níveis de aninhamento demais.",
         "UNSUPPORTED_FORMAT": "O formato do documento não é compatível. Use \"formato\": \"tpi.course-create/v1\".",
@@ -16984,19 +17021,32 @@
         "UNKNOWN_KEY": "Esta chave não é permitida nesta parte do documento.",
         "FORBIDDEN_FIELD": "Não inclua credenciais, tokens nem senhas no arquivo.",
         "REQUIRED": "Falta um campo obrigatório.",
+        "BLANK": "Não pode estar vazio nem ter só espaços.",
+        "TOO_FEW_OPTIONS": "Precisa de pelo menos {{ min }} opções.",
+        "MULTIPLE_DOCUMENTS": "O texto tem {{ count }} blocos JSON. Cada arquivo cria um único curso: importe um por vez.",
+        "INVALID_CHARACTERS": "Contém caracteres de controle ou Unicode inválido.",
+        "NAME_TAKEN": "Já existe uma turma com esse nome. Altere «nomeExibicao».",
+        "DUPLICATE_OPTION": "Esta opção repete o texto da opção {{ duplicateOf }}.",
+        "URL_WITH_CREDENTIALS": "O link não pode incluir usuário nem senha.",
         "INVALID_TYPE": "O valor não tem o tipo esperado.",
+        "NOT_INTEGER": "O valor deve ser um número inteiro, sem decimais.",
+        "INVALID_COLOR": "A cor deve estar no formato #RRGGBB, por exemplo #1E88E5.",
+        "INVALID_EMAIL": "Informe um email válido, por exemplo nome@dominio.edu.",
         "INVALID_ENUM": "O valor \"{{ value }}\" não é uma opção válida.",
         "INVALID_DATE": "A data deve usar o formato AAAA-MM-DD e existir no calendário.",
         "INVALID_TIME": "A hora deve usar o formato HH:mm no relógio de 24 horas.",
-        "DATE_ORDER": "A data ou hora está em ordem incorreta em relação ao campo relacionado.",
+        "DATE_ORDER": "A data ou hora está em ordem incorreta em relação a {{ field }}.",
+        "DATE_IN_PAST": "A data de início não pode ser anterior a hoje.",
         "TOO_LONG": "O texto excede o máximo de {{ max }} caracteres.",
         "TOO_SHORT": "O texto é curto demais; o mínimo é de {{ min }} caracteres.",
         "INVALID_REF": "A referência aceita apenas letras, números, hífen e sublinhado (até 32 caracteres).",
         "DUPLICATE_REF": "Outro elemento do documento já usa esta referência.",
-        "INVALID_URL": "A URL deve começar com https:// ou http:// e, em repositórios, apontar para github.com.",
+        "INVALID_URL": "A URL deve começar com https:// ou http://, não ter espaços e ter até 2048 caracteres. Em repositórios, deve apontar para github.com.",
         "LIMIT_EXCEEDED": "Há mais itens do que o permitido. O máximo é {{ max }}.",
         "HTML_NOT_ALLOWED": "HTML não é permitido no texto. Escreva texto simples.",
-        "OUT_OF_RANGE": "O valor está fora do intervalo permitido.",
+        "OUT_OF_RANGE": "O valor deve estar entre {{ min }} e {{ max }}.",
+        "OUT_OF_RANGE_MIN": "O valor deve ser no mínimo {{ min }}.",
+        "OUT_OF_RANGE_MAX": "O valor deve ser no máximo {{ max }}.",
         "MISSING_QUESTIONS": "O desafio teórico precisa de pelo menos uma pergunta.",
         "MISSING_CORRECT_OPTION": "Marque pelo menos uma opção como correta.",
         "INCOMPATIBLE_PRACTICAL_SETUP": "Esta combinação de linguagem, stack, frontend ou persistência não é compatível. Revise o campo {{ field }}."
@@ -17121,7 +17171,8 @@
           "applyHint": "Ao aplicar, o formulário é preenchido com estes dados. Você pode revisá-los e ajustá-los antes de criar o curso.",
           "warnings": "Avisos",
           "invalid": "Há erros para corrigir",
-          "errorsList": "Erros encontrados"
+          "errorsList": "Erros encontrados",
+          "moreIssues": "e mais {{ count }}"
         },
         "ai": {
           "description": "Um assistente de IA pode converter seu programa para o formato do curso. Siga estes passos:",
@@ -17157,10 +17208,17 @@
           "validOk": "O servidor não encontrou problemas no conteúdo.",
           "issuesTitle": "O servidor encontrou problemas",
           "issueUnknown": "O servidor rejeitou este dado.",
+          "serverDetail": "Detalhe do servidor: {{ message }}",
           "rootPath": "Documento completo",
           "blocked": "Corrija o JSON e importe de novo antes de criar o curso.",
           "unavailableTitle": "Não foi possível validar com o servidor",
-          "unavailable": "Você pode continuar, mas o servidor pode rejeitar o curso ao criá-lo.",
+          "unavailable": {
+            "notFound": "Não é possível criar o curso a partir desta importação neste servidor: a validação de importações não está disponível. Tente novamente mais tarde.",
+            "forbidden": "Não é possível criar o curso a partir desta importação aqui: você não tem permissão para importar cursos neste servidor.",
+            "server": "O servidor falhou ao validar o curso. Você pode continuar, mas o servidor pode rejeitar o curso ao criá-lo. Tente validar novamente.",
+            "network": "Não foi possível conectar ao servidor para validar. Verifique sua conexão. Você pode continuar, mas o servidor pode rejeitar o curso ao criá-lo.",
+            "other": "O servidor não respondeu à validação. Você pode continuar, mas o servidor pode rejeitar o curso ao criá-lo."
+          },
           "unitsTitle": "Unidades ({{ count }})",
           "noUnits": "O documento não tem unidades.",
           "hiddenUnit": "Unidade oculta para os estudantes.",
@@ -25978,6 +26036,7 @@
   "attemptRewards": {
     "lives": "Vidas",
     "lifeLost": "Você perdeu 1 vida",
+    "lifeLostUnknownAmount": "Você perdeu vidas",
     "lifeKept": "Você não perdeu vidas",
     "lifeLoading": "Verificando se a tentativa custou uma vida",
     "lifeUnknown": "Não conseguimos verificar se a tentativa custou uma vida"
@@ -26855,6 +26914,7 @@
       "unconfirmed": "Não conseguimos confirmar suas moedas nem suas vidas desta tentativa. Confira na sua economia.",
       "timeoutCoins": "Suas moedas ainda não chegaram. Elas são somadas à sua conta assim que forem processadas.",
       "unconfirmedCoins": "Não conseguimos confirmar suas moedas desta tentativa. Confira na sua economia.",
+      "unverified": "Este resultado é final: a tentativa é anterior ao registro de vidas, por isso não informa seus efeitos sobre suas vidas.",
       "notConfirmed": "Ainda não confirmado."
     },
     "manuallyAdjusted": "Nota ajustada pelo professor"
@@ -30740,6 +30800,7 @@
       },
       "activeTag": "Etiqueta:",
       "clearTag": "Remover",
+      "backToNews": "Voltar às novidades",
       "clearTagLabel": "Remover filtro por tag {{ tag }}",
       "summary": "Mostrando {{ from }}–{{ to }} de {{ total }} perguntas",
       "loading": "Carregando perguntas…",
@@ -33094,7 +33155,7 @@
     "unknown": "Sem dados",
     "unknownHint": "Não há evidências suficientes; isso não significa zero.",
     "exactAmount": "Detalhe exato: {{ value }} créditos",
-    "asOf": "Saldo consultado: {{ date }} UTC",
+    "asOf": "Saldo consultado: {{ date }}",
     "disabled": {
       "title": "Este curso não tem IA habilitada",
       "description": "Você pode continuar usando as outras seções do curso."
@@ -33185,7 +33246,7 @@
       "emptyPage": "Esta página está vazia, mas há uma continuação disponível. Use Ver mais.",
       "empty": "Ainda não há registros nesta visualização.",
       "loaded": "Registros carregados: {{ count }}.",
-      "asOf": "Última página consultada: {{ date }} UTC. As páginas podem refletir momentos diferentes.",
+      "asOf": "Última página consultada: {{ date }}. As páginas podem refletir momentos diferentes.",
       "more": "Ver mais",
       "late": "Evidência posterior"
     },
@@ -33199,7 +33260,7 @@
       "title": "Detalhe da reserva",
       "description": "A reserva não deve ser somada ao consumo.",
       "unknownRelease": "O valor liberado não está registrado por completo. Não é reconstruído nem interpretado como zero.",
-      "closed": "Encerramento registrado: {{ date }} UTC."
+      "closed": "Encerramento registrado: {{ date }}."
     },
     "reservationStates": {
       "OPEN": "Aberta",

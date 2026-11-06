@@ -902,6 +902,14 @@
       "hidden": {
         "title": "Available when the challenge closes",
         "body": "This challenge shows grades and correction details once it closes. Check again after the closing date."
+      },
+      "lifePending": {
+        "title": "Confirming your lives outcome",
+        "body": "Your grade, corrections and summary are shown together as soon as we confirm whether this attempt deducted a life."
+      },
+      "lifeUnconfirmed": {
+        "title": "We could not confirm your lives outcome yet",
+        "body": "To avoid showing partial information, the full feedback is displayed once your lives status is confirmed. Try again in a few moments."
       }
     },
     "metrics": {
@@ -4437,8 +4445,7 @@
       "fabio": "Sober"
     },
     "login": {
-      "title": "Sign in to TPI 2026",
-      "subtitle": "Continue with your institutional email.",
+      "title": "Aulaquest",
       "email": "Institutional email",
       "emailPlaceholder": "name.surname@frc.utn.edu.ar",
       "password": "Password",
@@ -4523,7 +4530,7 @@
       },
       "back": "Back",
       "skip": "Skip for now",
-      "finish": "Finish",
+      "next": "Next",
       "photoTitle": "Add your profile photo",
       "photoPick": "Choose a photo from your device",
       "changePhoto": "Change photo",
@@ -4546,6 +4553,9 @@
       "uploadingPhoto": "Uploading…",
       "removePhoto": "Remove",
       "photoHint": "JPG, PNG, or WebP, up to 5 MB.",
+      "noPhotoNotice": "If you continue without a photo, we still create your account. You can add one later from your profile.",
+      "namesLimitReached": "The maximum is {{ max }} characters.",
+      "newCodeNotice": "If you change or remove the photo, we send you a new code when you continue.",
       "invalidPhotoType": "Choose a JPG, PNG, or WebP image.",
       "photoTooLarge": "The image cannot be larger than 5 MB.",
       "photoUploadFailed": "We couldn't upload the photo. Please try again.",
@@ -4570,11 +4580,13 @@
         "invalid": "The invitation link is invalid or has expired. Ask whoever sent it to you for a new invitation.",
         "firstNames": "Enter your first name.",
         "lastNames": "Enter your last name.",
+        "namesTooLong": "Use up to {{ max }} characters.",
         "password": "Use at least 12 characters with uppercase, lowercase, and a number.",
         "confirmPassword": "Repeat the password.",
         "passwordMismatch": "The passwords do not match.",
         "acceptTerms": "You must accept the terms.",
         "termsUnavailable": "We couldn't load the current terms. Reload the page.",
+        "photoUpdateFailed": "We could not update the photo. Try again or go back to enter the code you already received.",
         "validation": "Check the details you entered.",
         "unavailable": "We couldn't complete this step because of a connection or server problem. Try again in a few minutes.",
         "verificationUncertain": "We couldn't confirm whether verification completed. Try signing in with the invitation email and your password."
@@ -10998,6 +11010,13 @@
     "reportBuilder": {
       "rowsNoun": "rows",
       "resultsCaption": "Report results",
+      "download": {
+        "label": "Download the report",
+        "action": "Download report",
+        "hint": "The file holds every row of the report, without the search or the filters of the table.",
+        "generatingStatus": "We are generating the file. It downloads by itself when it is ready.",
+        "savedStatus": "Done, the file was downloaded."
+      },
       "page": {
         "titleBuilder": "Dynamic reports",
         "subtitleBuilder": "Pick metrics, period and grouping to build a report and save it.",
@@ -11058,8 +11077,9 @@
         "riskLegend": "Filter by risk level",
         "riskHint": "With no selection, every level is included.",
         "surveyMetricsHint": "Survey metrics are calculated per course, once its survey is closed. The report period does not apply to them.",
-        "surveyGroupByHint": "With survey metrics you can only group by course: each survey belongs to one course.",
-        "surveyRiskHint": "Survey metrics cannot be filtered by risk level, so answers are never crossed with subgroups of students.",
+        "outcomeMetricsHint": "Promotion and dropout are calculated per course, once its cohort is archived. The report period does not apply to them.",
+        "cohortGroupByHint": "With survey, promotion or dropout metrics you can only group by course: each one is calculated on the cohort of a course.",
+        "cohortRiskHint": "Survey, promotion and dropout metrics cannot be filtered by risk level, so they are never crossed with subgroups of students.",
         "errorsTitle": "Review the report definition",
         "summary": "Summary:",
         "saveAsTemplate": "Save as template",
@@ -11105,9 +11125,9 @@
       "validation": {
         "noMetrics": "Choose at least one metric.",
         "riskLevelRequired": "The metric \"Risk distribution\" requires grouping by \"Risk level\".",
-        "surveyRiskDistributionConflict": "\"Risk distribution\" cannot be combined with survey metrics: one groups by risk level, the other only by course.",
-        "surveyGroupingNotAllowed": "Survey metrics can only be grouped by \"Course\" or left ungrouped.",
-        "surveyRiskFilterNotAllowed": "Survey metrics cannot be filtered by risk level.",
+        "cohortRiskDistributionConflict": "\"Risk distribution\" cannot be combined with survey, promotion or dropout metrics: one groups by risk level, the others only by course.",
+        "cohortGroupingNotAllowed": "Survey, promotion and dropout metrics can only be grouped by \"Course\" or left ungrouped.",
+        "cohortRiskFilterNotAllowed": "Survey, promotion and dropout metrics cannot be filtered by risk level.",
         "periodMissing": "Fill in the start and end dates of the period.",
         "periodReversed": "The end date cannot be earlier than the start date.",
         "periodFuture": "The period cannot include future dates.",
@@ -11186,6 +11206,15 @@
         "course": "Course",
         "format": "Format"
       },
+      "filters": {
+        "bar": "Export filters",
+        "searchPlaceholder": "Search by report, course or format",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "from": "Created from",
+        "to": "Created to",
+        "moreLabel": "Filter by creation date"
+      },
       "types": {
         "cohortSummary": "Course summary",
         "teacherPanel": "Teacher panel",
@@ -11223,6 +11252,7 @@
       },
       "jobs": {
         "label": "Exports of this session",
+        "noun": "exports",
         "availableUntil": "Available until",
         "download": "Download",
         "downloading": "Downloading…",
@@ -14759,6 +14789,7 @@
       "columns": {
         "legajo": "File ID",
         "student": "Student",
+        "email": "Email",
         "challenges": "Attempts",
         "status": "Academic status",
         "gamification": "Gamification",
@@ -14835,6 +14866,8 @@
         "loadingNames": "Loading the students’ names.",
         "searchMissingOne": "The search does not include 1 student whose name could not be read.",
         "searchMissingMany": "The search does not include {{ count }} students whose names could not be read.",
+        "sortMissingOne": "1 student without account data is sorted as if they had no name, email or file ID.",
+        "sortMissingMany": "{{ count }} students without account data are sorted as if they had no name, email or file ID.",
         "loadingPanel": "Loading the course panel.",
         "statusRefreshFailed": "The panel could not be refreshed. The latest data is shown.",
         "statusLoaded": "Panel loaded. Showing {{ shown }} of {{ total }} students.",
@@ -16014,6 +16047,7 @@
       "firstNamesRequired": "Enter your first name.",
       "lastNames": "Last names",
       "lastNamesRequired": "Enter your last name.",
+      "namesTooLong": "Use up to {{ max }} characters.",
       "studentNumber": "Student number",
       "studentNumberRequired": "Enter your student number.",
       "password": "Password",
@@ -16026,6 +16060,8 @@
       "uploadingPhoto": "Uploading…",
       "removePhoto": "Remove",
       "photoHint": "JPG, PNG, or WebP, up to 5 MB.",
+      "noPhotoNotice": "If you continue without a photo, we still create your account. You can add one later from your profile.",
+      "namesLimitReached": "The maximum is {{ max }} characters.",
       "invalidPhotoType": "Choose a JPG, PNG, or WebP image.",
       "photoTooLarge": "The image cannot be larger than 5 MB.",
       "photoUploadFailed": "We couldn't upload the photo. Please try again.",
@@ -16976,6 +17012,7 @@
     "import": {
       "errors": {
         "INVALID_JSON": "The text is not valid JSON. Check commas, quotes and braces.",
+        "INVALID_JSON_AT": "The text is not valid JSON at line {{ line }}, column {{ column }}. Check commas, quotes and braces.",
         "DOCUMENT_TOO_LARGE": "The document exceeds the maximum size of 512 KB.",
         "TOO_DEEP": "The document is nested too deeply.",
         "UNSUPPORTED_FORMAT": "The document format is not supported. Use \"format\": \"tpi.course-create/v1\".",
@@ -16984,19 +17021,32 @@
         "UNKNOWN_KEY": "This key is not allowed in this part of the document.",
         "FORBIDDEN_FIELD": "Do not include credentials, tokens or passwords in the file.",
         "REQUIRED": "A required field is missing.",
+        "BLANK": "It cannot be empty or contain only spaces.",
+        "TOO_FEW_OPTIONS": "It needs at least {{ min }} options.",
+        "MULTIPLE_DOCUMENTS": "The text has {{ count }} JSON blocks. Each file creates a single course: import one at a time.",
+        "INVALID_CHARACTERS": "Contains control characters or invalid Unicode.",
+        "NAME_TAKEN": "A cohort with that name already exists. Change «displayName».",
+        "DUPLICATE_OPTION": "This option repeats the text of option {{ duplicateOf }}.",
+        "URL_WITH_CREDENTIALS": "The link cannot include a user name or password.",
         "INVALID_TYPE": "The value is not of the expected type.",
+        "NOT_INTEGER": "The value must be a whole number, without decimals.",
+        "INVALID_COLOR": "The color must use the #RRGGBB format, for example #1E88E5.",
+        "INVALID_EMAIL": "Enter a valid email address, for example name@domain.edu.",
         "INVALID_ENUM": "The value \"{{ value }}\" is not a valid option.",
         "INVALID_DATE": "The date must use the YYYY-MM-DD format and exist in the calendar.",
         "INVALID_TIME": "The time must use the HH:mm format on a 24-hour clock.",
-        "DATE_ORDER": "The date or time is out of order with the related field.",
+        "DATE_ORDER": "The date or time is out of order with respect to {{ field }}.",
+        "DATE_IN_PAST": "The start date cannot be before today.",
         "TOO_LONG": "The text exceeds the maximum of {{ max }} characters.",
         "TOO_SHORT": "The text is too short; the minimum is {{ min }} characters.",
         "INVALID_REF": "The reference only accepts letters, digits, hyphens and underscores (up to 32 characters).",
         "DUPLICATE_REF": "Another element of the document already uses this reference.",
-        "INVALID_URL": "The URL must start with https:// or http:// and, for repositories, point to github.com.",
+        "INVALID_URL": "The URL must start with https:// or http://, contain no spaces and be at most 2048 characters. For repositories, it must point to github.com.",
         "LIMIT_EXCEEDED": "There are too many items. The maximum is {{ max }}.",
         "HTML_NOT_ALLOWED": "HTML is not allowed in the text. Write plain text.",
-        "OUT_OF_RANGE": "The value is outside the allowed range.",
+        "OUT_OF_RANGE": "The value must be between {{ min }} and {{ max }}.",
+        "OUT_OF_RANGE_MIN": "The value must be at least {{ min }}.",
+        "OUT_OF_RANGE_MAX": "The value must be at most {{ max }}.",
         "MISSING_QUESTIONS": "The theoretical challenge needs at least one question.",
         "MISSING_CORRECT_OPTION": "Mark at least one option as correct.",
         "INCOMPATIBLE_PRACTICAL_SETUP": "This combination of language, stack, frontend or persistence is not supported. Check the field {{ field }}."
@@ -17121,7 +17171,8 @@
           "applyHint": "Applying it fills the form with this data. You can review and adjust it before creating the course.",
           "warnings": "Warnings",
           "invalid": "There are errors to fix",
-          "errorsList": "Errors found"
+          "errorsList": "Errors found",
+          "moreIssues": "and {{ count }} more"
         },
         "ai": {
           "description": "An AI assistant can turn your syllabus into the course format. Follow these steps:",
@@ -17157,10 +17208,17 @@
           "validOk": "The server found no problems in the content.",
           "issuesTitle": "The server found problems",
           "issueUnknown": "The server rejected this value.",
+          "serverDetail": "Server detail: {{ message }}",
           "rootPath": "Whole document",
           "blocked": "Fix the JSON and import it again before creating the course.",
           "unavailableTitle": "The server could not validate the content",
-          "unavailable": "You can continue, but the server may reject the course when it is created.",
+          "unavailable": {
+            "notFound": "The course cannot be created from this import on this server: the import validation is not available. Retry later.",
+            "forbidden": "The course cannot be created from this import here: you do not have permission to import courses on this server.",
+            "server": "The server failed while validating the course. You can continue, but the server may reject the course when it is created. Retry to validate again.",
+            "network": "Could not reach the server to validate. Check your connection. You can continue, but the server may reject the course when it is created.",
+            "other": "The server did not answer the validation. You can continue, but the server may reject the course when it is created."
+          },
           "unitsTitle": "Units ({{ count }})",
           "noUnits": "The document has no units.",
           "hiddenUnit": "Hidden unit for students.",
@@ -25978,6 +26036,7 @@
   "attemptRewards": {
     "lives": "Lives",
     "lifeLost": "You lost 1 life",
+    "lifeLostUnknownAmount": "You lost lives",
     "lifeKept": "You lost no lives",
     "lifeLoading": "Checking whether the attempt cost you a life",
     "lifeUnknown": "We could not check whether the attempt cost you a life"
@@ -26855,6 +26914,7 @@
       "unconfirmed": "We could not confirm your coins or lives for this attempt. Check them in your economy.",
       "timeoutCoins": "Your coins have not arrived yet. They are added to your account as soon as they are processed.",
       "unconfirmedCoins": "We could not confirm your coins for this attempt. Check them in your economy.",
+      "unverified": "This result is final: the attempt predates lives tracking, so it reports no effect on your lives.",
       "notConfirmed": "Not confirmed yet."
     },
     "manuallyAdjusted": "Grade adjusted by the professor"
@@ -30608,6 +30668,7 @@
       },
       "activeTag": "Tag:",
       "clearTag": "Remove",
+      "backToNews": "Back to news",
       "clearTagLabel": "Remove the filter by the tag {{ tag }}",
       "summary": "Showing {{ from }}–{{ to }} of {{ total }} questions",
       "loading": "Loading the questions…",
@@ -32962,7 +33023,7 @@
     "unknown": "Unknown",
     "unknownHint": "There is insufficient evidence; this does not mean zero.",
     "exactAmount": "Exact amount: {{ value }} credits",
-    "asOf": "Balance observed: {{ date }} UTC",
+    "asOf": "Balance observed: {{ date }}",
     "disabled": {
       "title": "AI is not enabled for this course",
       "description": "You can keep using the other course sections."
@@ -33053,7 +33114,7 @@
       "emptyPage": "This page is empty, but a continuation is available. Select Load more.",
       "empty": "There are no records in this view yet.",
       "loaded": "Loaded records: {{ count }}.",
-      "asOf": "Last page observed: {{ date }} UTC. Pages may reflect different moments.",
+      "asOf": "Last page observed: {{ date }}. Pages may reflect different moments.",
       "more": "Load more",
       "late": "Later evidence"
     },
@@ -33067,7 +33128,7 @@
       "title": "Reservation details",
       "description": "The reservation is not added to consumption.",
       "unknownRelease": "The released amount is not fully recorded. It is neither reconstructed nor treated as zero.",
-      "closed": "Recorded closure: {{ date }} UTC."
+      "closed": "Recorded closure: {{ date }}."
     },
     "reservationStates": {
       "OPEN": "Open",
