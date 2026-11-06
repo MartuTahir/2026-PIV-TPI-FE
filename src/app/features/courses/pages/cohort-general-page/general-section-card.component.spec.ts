@@ -100,8 +100,24 @@ describe('GeneralSectionCardComponent', () => {
     fixture.detectChanges();
 
     expect(host().querySelector('generic-disclosure')).not.toBeNull();
+    expect(host().querySelector('generic-disclosure.student-section-disclosure')).not.toBeNull();
     expect(host().querySelector('article.section-card')).toBeNull();
     expect(text('generic-status-label')).toContain('Este contenido todavía no está disponible');
+  });
+
+  it('keeps long student section and subsection titles in their own text columns', () => {
+    const longSectionTitle =
+      'Fundamentos de arquitectura, navegación y resolución de problemas complejos';
+    const longSubsectionTitle =
+      'Material teórico complementario para prácticas de integración y evaluación';
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('section', { ...SECTION, title: longSectionTitle });
+    fixture.componentRef.setInput('subsections', [{ ...SUBSECTION, title: longSubsectionTitle }]);
+    fixture.componentInstance.sectionExpanded.set(true);
+    fixture.detectChanges();
+
+    expect(text('.student-section-disclosure')).toContain(longSectionTitle);
+    expect(text('.subsection-title')).toBe(longSubsectionTitle);
   });
 
   it('says a student finished a unit, and the one they are on is in progress', () => {

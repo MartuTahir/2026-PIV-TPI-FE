@@ -1,6 +1,7 @@
 @if (studentView()) {
   <div [attr.data-section-title]="section().title" tabindex="-1">
     <generic-disclosure
+      class="student-section-disclosure"
       flush
       [title]="section().title"
       [order]="section().isCompleted || isLocked(section()) ? undefined : position() + 1"
