@@ -2933,6 +2933,21 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     return lower === 'none' ? null : lower;
   });
 
+  /**
+   * Folder of the project inside the editor snapshot. The backend exposes the same facts; the
+   * `components/api/` fallback keeps rows provisioned before `components_layout` was recorded.
+   */
+  readonly backendRoot = computed<string>(() => {
+    const challenge = this.service.challenge.hasValue()
+      ? this.service.challenge.value()
+      : undefined;
+    if (!challenge?.stackId?.trim()) return '';
+    const underComponents =
+      challenge.componentsLayout === true ||
+      this.draftFiles().some(file => file.path.startsWith('components/api/'));
+    return underComponents ? 'components/api' : '';
+  });
+
   readonly frontendKindLabel = computed<string | null>(() => {
     this.i18n.lang();
     const kind = this.frontendKind();
@@ -5387,7 +5402,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.rerunningRefactoringBaseline()) return;
     const files = this.refactoringPreviewFiles();
     const signature = draftFilesSignature(this.refactoringPreviewSignatureFiles());
-    const problem = refactoringDraftPreviewProblem(files, this.language());
+    const problem = refactoringDraftPreviewProblem(files, this.language(), this.backendRoot());
     if (problem) {
       this.toast.error(this.i18n.t(problem.key, problem.params));
       return;

@@ -22,6 +22,7 @@ import {
   stackBlockCode,
   stackImpliedIds,
   stackPersistenceId,
+  stackUnsupportedForType,
   technologyBlockCode,
 } from './selection-compatibility';
 import {
@@ -169,7 +170,13 @@ export class TechnologySelectionStore {
     const chosen = this.stackChoice();
     if (chosen == null || this.singleTechnology()) return null;
     const stack = this.stackOptions().find(option => option.id === chosen);
-    if (!stack || !this.selection().includes(stack.technologyId)) return null;
+    if (
+      !stack ||
+      stackUnsupportedForType(stack, this.challengeType()) ||
+      !this.selection().includes(stack.technologyId)
+    ) {
+      return null;
+    }
     return chosen;
   });
 
@@ -201,6 +208,7 @@ export class TechnologySelectionStore {
     selection: this.selection(),
     chosenStack: this.chosenStack(),
     standaloneFrontends: this.standaloneFrontends(),
+    challengeType: this.challengeType() ?? null,
   }));
 
   /**
@@ -327,7 +335,11 @@ export class TechnologySelectionStore {
       const chosen = this.stackChoice();
       if (chosen == null) return;
       const stack = this.stackOptions().find(option => option.id === chosen);
-      const implied = stack ? stackImpliedIds(stack, this.options()) : [];
+      if (!stack || stackUnsupportedForType(stack, this.challengeType())) {
+        untracked(() => this.stackChoice.set(null));
+        return;
+      }
+      const implied = stackImpliedIds(stack, this.options());
       const survives = implied.length > 0 && implied.every(id => this.selection().includes(id));
       if (survives) return;
       untracked(() => this.stackChoice.set(null));
@@ -534,6 +546,10 @@ export class TechnologySelectionStore {
    * @param id stack id as the platform publishes it, null for none
    */
   chooseStack(id: string | null): void {
+    if (id != null) {
+      const offered = this.stackOptions().find(option => option.id === id);
+      if (offered && stackUnsupportedForType(offered, this.challengeType())) return;
+    }
     this.stackChoice.set(id);
     if (id == null) return;
     const stack = this.stackOptions().find(option => option.id === id);

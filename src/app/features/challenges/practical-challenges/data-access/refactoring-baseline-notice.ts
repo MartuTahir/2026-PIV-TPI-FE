@@ -314,6 +314,7 @@ const isUnsafePreviewPath = (path: string): boolean => {
 export function refactoringDraftPreviewProblem(
   files: readonly WorkspaceFileDto[],
   language: LanguageDefinition,
+  backendRoot = '',
 ): RefactoringPreviewIssue | null {
   if (files.length === 0 || files.length > REFACTORING_PREVIEW_MAX_FILES) {
     return { key: `${KEY}.previewLimits.files`, params: {} };
@@ -326,6 +327,15 @@ export function refactoringDraftPreviewProblem(
   const unsafe = files.find(file => isUnsafePreviewPath(file.path));
   if (unsafe) {
     return { key: `${KEY}.previewUnsafePath`, params: { path: unsafe.path } };
+  }
+  const descriptor = normalizePath(
+    backendRoot ? `${backendRoot}/${language.descriptor}` : language.descriptor,
+  );
+  const hasDescriptor = files.some(
+    file => normalizePath(file.path) === descriptor && file.content.trim().length > 0,
+  );
+  if (backendRoot && language.descriptor && !hasDescriptor) {
+    return { key: `${KEY}.previewMissingDescriptor`, params: { path: descriptor } };
   }
   const nestedProductionTest = files.find(file => {
     const normalized = normalizePath(file.path).toLowerCase();

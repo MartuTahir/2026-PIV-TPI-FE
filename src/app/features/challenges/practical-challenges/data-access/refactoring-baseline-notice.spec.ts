@@ -551,6 +551,7 @@ describe('refactoringDraftPreviewProblem', () => {
     expect(
       refactoringDraftPreviewProblem(
         [
+          file('pom.xml'),
           file('src/main/java/A.java'),
           file('src/test/java/ATest.java'),
           file('tests/grading.yml', 'x'),
@@ -561,6 +562,28 @@ describe('refactoringDraftPreviewProblem', () => {
     ).toBeNull();
   });
 
+  it('checks the descriptor under the backend component root', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [
+          file('components/api/pom.xml'),
+          file('components/api/src/main/java/A.java'),
+          file('tests/grading.yml', 'x'),
+          file('tests/refactoring.yml', 'x'),
+        ],
+        java,
+        'components/api',
+      ),
+    ).toBeNull();
+    expect(
+      refactoringDraftPreviewProblem(
+        [file('pom.xml'), file('components/api/src/main/java/A.java')],
+        java,
+        'components/api',
+      )?.params,
+    ).toEqual({ path: 'components/api/pom.xml' });
+  });
+
   it('still rejects unsafe paths, oversized drafts and drafts without sources', () => {
     expect(refactoringDraftPreviewProblem([file('../A.java')], java)?.key).toContain(
       'previewUnsafePath',
@@ -568,8 +591,8 @@ describe('refactoringDraftPreviewProblem', () => {
     expect(
       refactoringDraftPreviewProblem([file('src/A.java', 'x'.repeat(600 * 1024))], java)?.key,
     ).toContain('previewLimits.size');
-    expect(refactoringDraftPreviewProblem([file('README.md')], java)?.key).toContain(
-      'previewLimits.source',
-    );
+    expect(
+      refactoringDraftPreviewProblem([file('pom.xml'), file('README.md')], java)?.key,
+    ).toContain('previewLimits.source');
   });
 });

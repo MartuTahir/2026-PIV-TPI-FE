@@ -1149,6 +1149,40 @@ describe('TechnologySelectionStore', () => {
       expect(store.selection()).toEqual(['java']);
     });
 
+    it('blocks the in-memory Spring stack for refactoring without ticking anything', async () => {
+      store.challengeType.set('REFACTORING');
+      await readStacks();
+
+      expect(store.stackBlocks()['spring-boot-jpa-h2']).toBe('CHALLENGE_TYPE_UNSUPPORTED');
+      store.chooseStack('spring-boot-jpa-h2');
+
+      expect(store.chosenStackId()).toBeNull();
+      expect(store.selection()).toEqual([]);
+    });
+
+    it('drops a previously chosen in-memory Spring stack when the type becomes refactoring', async () => {
+      await readStacks();
+      store.chooseStack('spring-boot-jpa-h2');
+      await settlePick();
+      expect(store.chosenStackId()).toBe('spring-boot-jpa-h2');
+
+      store.challengeType.set('REFACTORING');
+      await settlePick();
+
+      expect(store.chosenStackId()).toBeNull();
+      expect(store.stackBlocks()['spring-boot-jpa-h2']).toBe('CHALLENGE_TYPE_UNSUPPORTED');
+    });
+
+    it('restores the Spring stack without H2 for refactoring', async () => {
+      store.challengeType.set('REFACTORING');
+      await readStacks();
+
+      store.chooseStack('spring-boot');
+      await settlePick();
+
+      expect(store.chosenStackId()).toBe('spring-boot');
+    });
+
     it('drops the database of the previous stack when switching to one without it', async () => {
       await readStacks();
       store.chooseStack('spring-boot-jpa-h2');
