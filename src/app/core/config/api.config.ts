@@ -264,4 +264,6 @@ export const API = {
   // Ayuda: manuales globales del chatbot, uno por audiencia (`llm-service /api/llm/v1/help/**`).
   helpManuals: `${API_BASE}/api/llm/v1/help/manuals`,
   helpManual: (id: string) => `${API_BASE}/api/llm/v1/help/manuals/${encodeURIComponent(id)}`,
+  helpManualFile: (id: string) =>
+    `${API_BASE}/api/llm/v1/help/manuals/${encodeURIComponent(id)}/file`,
 } as const;

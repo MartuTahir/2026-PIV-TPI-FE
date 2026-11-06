@@ -79,6 +79,8 @@
   <app-help-manual-preview-modal
     [(open)]="previewOpen"
     [pdfSource]="previewSource()"
+    [loading]="previewLoading()"
+    [errorMessage]="previewError()"
     [fileName]="previewFileName()"
     [audience]="previewAudience()"
     [audienceCode]="previewAudienceCode()"

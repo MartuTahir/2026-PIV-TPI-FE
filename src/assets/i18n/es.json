@@ -34922,7 +34922,11 @@
         "zoomIn": "Acercar",
         "note": "Así se lee el PDF antes de indexarse: solo se toma el texto.",
         "unavailable": "Vista previa no disponible",
-        "unavailableDescription": "No se pudo obtener el archivo de este manual. Necesita un endpoint de archivo en llm-service."
+        "unavailableDescription": "No se pudo obtener el archivo de este manual.",
+        "loading": "Cargando el PDF…",
+        "notFound": "El manual ya no existe. Se actualizó la lista.",
+        "forbidden": "No tenés permiso para ver este manual.",
+        "error": "No se pudo cargar el PDF. Probá de nuevo en unos minutos."
       }
     },
     "platformAccounts": {

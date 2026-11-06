@@ -35889,7 +35889,11 @@
         "zoomIn": "Aumentar zoom",
         "note": "É assim que o PDF é lido antes de indexar: só é extraído o texto.",
         "unavailable": "Pré-visualização indisponível",
-        "unavailableDescription": "Não foi possível obter o arquivo deste manual. É necessário um endpoint de arquivo no llm-service."
+        "unavailableDescription": "Não foi possível obter o arquivo deste manual.",
+        "loading": "Carregando o PDF…",
+        "notFound": "O manual não existe mais. A lista foi atualizada.",
+        "forbidden": "Você não tem permissão para ver este manual.",
+        "error": "Não foi possível carregar o PDF. Tente novamente em alguns minutos."
       }
     },
     "platformAccounts": {

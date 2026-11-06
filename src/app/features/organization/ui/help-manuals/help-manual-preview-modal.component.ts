@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 
-import { GenericButton, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericModal, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -22,11 +22,11 @@ import { formatFileSize } from '../../data-access/help-manuals.models';
  * navegador, que ya trae paginación y zoom. La fuente puede ser:
  * - una URL de objeto del navegador (`blob:`) del archivo elegido al subir, que
  *   no necesita backend; o
- * - la URL del manual ya guardado, cuando llm-service exponga
- *   `GET /help/manuals/{id}/file` (hoy no la define el SDD).
+ * - una URL de objeto del PDF de un manual ya guardado, que la pantalla pide con
+ *   `GET /help/manuals/{id}/file`.
  *
- * Mientras no exista esa fuente, muestra el estado "vista previa no disponible"
- * con los componentes existentes.
+ * Mientras la pantalla pide el archivo muestra un indicador de carga, y si el pedido falla
+ * muestra el mensaje recibido; sin fuente ni error, el estado "vista previa no disponible".
  *
  * El foco queda atrapado mientras está abierto y vuelve al botón que lo abrió al
  * cerrarse (`OverlayFocusDirective`); cierra con el botón de cerrar, Escape o clic
@@ -36,7 +36,14 @@ import { formatFileSize } from '../../data-access/help-manuals.models';
 @Component({
   selector: 'app-help-manual-preview-modal',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericModal, OverlayFocusDirective, TPipe],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericModal,
+    GenericSpinner,
+    OverlayFocusDirective,
+    TPipe,
+  ],
   templateUrl: './help-manual-preview-modal.component.html',
   styleUrl: './help-manual-preview-modal.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,6 +60,10 @@ export class HelpManualPreviewModalComponent {
   readonly audience = input<string>('');
   readonly audienceCode = input<string>('');
   readonly fileSize = input<number | null>(null);
+  /** `true` mientras la pantalla pide el PDF de un manual guardado. */
+  readonly loading = input<boolean>(false);
+  /** Mensaje del fallo al pedir el PDF; vacío cuando no hubo fallo. */
+  readonly errorMessage = input<string>('');
   /** Estado abierto/cerrado del diálogo (vinculado desde la pantalla). */
   readonly open = model<boolean>(false);
 

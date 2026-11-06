@@ -36,6 +36,15 @@ export class HelpManualsService {
     });
   }
 
+  /**
+   * El PDF original de un manual, en cualquier estado. Se pide como `blob` por el cliente HTTP
+   * (lleva la sesión del gateway, que una navegación del navegador no manda) y se muestra con una
+   * URL de objeto. Es callada: la vista previa muestra su propio fallo.
+   */
+  file(id: string): Observable<Blob> {
+    return this.http.getBlob(API.helpManualFile(id), { context: skipErrorToast() });
+  }
+
   /** Retiro lógico: el manual pasa a `RETIRED` y su audiencia se queda sin manual. */
   retire(id: string): Observable<void> {
     return this.http.delete<void>(API.helpManual(id), { context: skipErrorToast() });

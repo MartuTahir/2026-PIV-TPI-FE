@@ -34922,7 +34922,11 @@
         "zoomIn": "Zoom in",
         "note": "This is how the PDF is read before indexing: only the text is taken.",
         "unavailable": "Preview unavailable",
-        "unavailableDescription": "The file of this manual could not be obtained. A file endpoint is needed in llm-service."
+        "unavailableDescription": "The file of this manual could not be obtained.",
+        "loading": "Loading the PDF…",
+        "notFound": "The manual no longer exists. The list was refreshed.",
+        "forbidden": "You don't have permission to view this manual.",
+        "error": "The PDF could not be loaded. Try again in a few minutes."
       }
     },
     "platformAccounts": {

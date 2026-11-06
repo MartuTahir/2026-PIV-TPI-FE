@@ -57,6 +57,8 @@ const resource: ManualsResource = {
   reload: vi.fn(),
 };
 
+const fileRequest = vi.fn((): Observable<Blob> => of(new Blob(['%PDF'])));
+
 const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
 
 interface Internals {
@@ -67,6 +69,10 @@ interface Internals {
   retireOpen: WritableSignal<boolean>;
   retireTarget: WritableSignal<HelpManual | null>;
   previewOpen: WritableSignal<boolean>;
+  previewSource: WritableSignal<string | null>;
+  previewLoading: WritableSignal<boolean>;
+  previewError: WritableSignal<string>;
+  openPreview: (row: Record<string, unknown>) => void;
   retry: () => void;
   onUploadRequested: (request: { file: File; audience: HelpManualAudience }) => void;
   openUpload: (manual: HelpManual | null) => void;
@@ -90,6 +96,7 @@ describe('HelpManualsPageComponent', () => {
     resource.reload.mockClear();
     toast.success.mockClear();
     toast.error.mockClear();
+    fileRequest.mockClear();
     TestBed.configureTestingModule({
       imports: [HelpManualsPageComponent],
       providers: [
@@ -101,6 +108,7 @@ describe('HelpManualsPageComponent', () => {
             manuals: vi.fn(() => resource),
             upload: vi.fn((): Observable<HelpManual> => of(undefined as unknown as HelpManual)),
             retire: vi.fn((): Observable<void> => of(undefined)),
+            file: fileRequest,
           },
         },
       ],
@@ -249,5 +257,45 @@ describe('HelpManualsPageComponent', () => {
     expect(instance.uploading()).toBe(false);
     expect(root().textContent).toContain('Ya hay una carga en curso para esta audiencia');
     expect(toast.error).not.toHaveBeenCalled();
+  });
+  describe('vista previa de un manual guardado', () => {
+    const createUrl = vi.spyOn(URL, 'createObjectURL');
+    const row = { fileName: 'manual-ayuda.pdf', fileManualId: 'manual-STUDENT' };
+
+    beforeEach(() => {
+      createUrl.mockReset();
+      createUrl.mockReturnValue('blob:preview');
+    });
+
+    it('pide el archivo por id y lo muestra con una URL de objeto', () => {
+      internals().openPreview(row);
+      expect(fileRequest).toHaveBeenCalledWith('manual-STUDENT');
+      expect(internals().previewSource()).toBe('blob:preview');
+      expect(internals().previewLoading()).toBe(false);
+      expect(internals().previewError()).toBe('');
+    });
+
+    it('en 404 avisa que el manual ya no existe y refresca la lista', () => {
+      fileRequest.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 404 })));
+      internals().openPreview(row);
+      expect(internals().previewError()).toContain('ya no existe');
+      expect(internals().previewSource()).toBeNull();
+      expect(resource.reload).toHaveBeenCalled();
+    });
+
+    it('en 403 y en otros fallos muestra su propio mensaje sin refrescar', () => {
+      fileRequest.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 403 })));
+      internals().openPreview(row);
+      expect(internals().previewError()).toContain('permiso');
+      fileRequest.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+      internals().openPreview(row);
+      expect(internals().previewError()).toContain('No se pudo cargar');
+      expect(resource.reload).not.toHaveBeenCalled();
+    });
+
+    it('sin archivo en la fila no hace ningún pedido', () => {
+      internals().openPreview({ fileName: 'Sin archivo cargado', fileManualId: null });
+      expect(fileRequest).not.toHaveBeenCalled();
+    });
   });
 });

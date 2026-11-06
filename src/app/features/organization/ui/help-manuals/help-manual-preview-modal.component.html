@@ -16,7 +16,16 @@
     }
   </div>
   <div class="preview-stage">
-    @if (!safeSource()) {
+    @if (loading()) {
+      <div class="preview-loading" role="status">
+        <generic-spinner />
+        <p>{{ 'organization.helpManuals.preview.loading' | t }}</p>
+      </div>
+    } @else if (errorMessage()) {
+      <generic-callout tone="danger" role="alert">
+        <p class="preview-unavailable-title">{{ errorMessage() }}</p>
+      </generic-callout>
+    } @else if (!safeSource()) {
       <generic-callout tone="danger" role="alert">
         <div>
           <p class="preview-unavailable-title">

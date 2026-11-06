@@ -212,19 +212,40 @@ export class HelpManualsPageComponent {
       fileName: file ? file.name : this.i18n.t('organization.helpManuals.file.none'),
       fileSize: file ? formatFileSize(file.size) : null,
       hasFile: !!file,
+      fileManualId: (active ?? indexing ?? failed)?.id ?? null,
       indexing: !!indexing,
       id: manual?.id ?? audience,
     };
   }
 
-  /** Abre la vista previa de un archivo local (URL de objeto) o del estado no disponible. */
+  /** Abre la vista previa del PDF guardado de una fila, pidiéndolo al backend como blob. */
   openPreview(row: GenericTableRow): void {
+    const id = row['fileManualId'] as string | null;
     this.previewFileName.set(row['fileName'] as string);
     this.previewAudience.set(row['audienceName'] as string);
     this.previewAudienceCode.set(row['audienceCode'] as string);
     this.previewFileSize.set(row['fileSize'] as number | null);
     this.previewSource.set(null);
+    this.previewError.set('');
     this.previewOpen.set(true);
+    if (!id) return;
+
+    const request = ++this.previewRequest;
+    this.previewLoading.set(true);
+    this.service.file(id).subscribe({
+      next: blob => {
+        if (request !== this.previewRequest) return;
+        this.previewLoading.set(false);
+        // Si el diálogo ya se cerró, no queda nadie que revoque la URL: no se crea.
+        if (this.previewOpen()) this.previewSource.set(URL.createObjectURL(blob));
+      },
+      error: error => {
+        if (request !== this.previewRequest) return;
+        this.previewLoading.set(false);
+        this.previewError.set(this.mapPreviewError(error));
+        if (httpStatusOf(error) === 404) this.manualsResource.reload();
+      },
+    });
   }
 
   /** Abre el diálogo de subida con la audiencia de la fila preseleccionada. */
@@ -288,6 +309,9 @@ export class HelpManualsPageComponent {
 
   /** Previsualiza el archivo elegido con el visor de la pantalla 2 (URL de objeto). */
   protected onPreviewFile(file: File): void {
+    this.previewRequest++;
+    this.previewLoading.set(false);
+    this.previewError.set('');
     this.previewFileName.set(file.name);
     this.previewFileSize.set(file.size);
     this.previewSource.set(URL.createObjectURL(file));
@@ -302,6 +326,10 @@ export class HelpManualsPageComponent {
   protected readonly previewAudience = signal<string>('');
   protected readonly previewAudienceCode = signal<string>('');
   protected readonly previewFileSize = signal<number | null>(null);
+  protected readonly previewLoading = signal(false);
+  protected readonly previewError = signal('');
+  /** Identifica el último pedido de archivo: una respuesta tardía de otro no pisa la actual. */
+  private previewRequest = 0;
 
   // ── Diálogo de retiro ──────────────────────────────────────────────
 
@@ -333,6 +361,18 @@ export class HelpManualsPageComponent {
   }
 
   // ── Errores ────────────────────────────────────────────────────────
+
+  private mapPreviewError(error: unknown): string {
+    switch (httpStatusOf(error)) {
+      case 404:
+        return this.i18n.t('organization.helpManuals.preview.notFound');
+      case 401:
+      case 403:
+        return this.i18n.t('organization.helpManuals.preview.forbidden');
+      default:
+        return this.i18n.t('organization.helpManuals.preview.error');
+    }
+  }
 
   private mapError(error: unknown): string {
     const codeMessage = errorCodeMessage(error, this.i18n);

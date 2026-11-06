@@ -71,4 +71,20 @@ describe('HelpManualPreviewModalComponent', () => {
     expect(revokeSpy).toHaveBeenCalledWith(url);
     URL.revokeObjectURL(url);
   });
+
+  it('muestra el indicador de carga mientras se pide el PDF', () => {
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('loading', true);
+    fixture.detectChanges();
+    expect(root().textContent).toContain('Cargando el PDF');
+    expect(root().querySelector('iframe')).toBeNull();
+  });
+
+  it('muestra el mensaje de error recibido en lugar del visor', () => {
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('errorMessage', 'El manual ya no existe.');
+    fixture.detectChanges();
+    expect(root().textContent).toContain('El manual ya no existe.');
+    expect(root().querySelector('iframe')).toBeNull();
+  });
 });
