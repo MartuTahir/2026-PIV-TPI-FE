@@ -26719,6 +26719,7 @@
       "unconfirmed": "No pudimos confirmar tus monedas ni tus vidas de este intento. Revisalas en tu economía.",
       "timeoutCoins": "Tus monedas todavía no llegaron. Se suman a tu cuenta apenas se procesen.",
       "unconfirmedCoins": "No pudimos confirmar tus monedas de este intento. Revisalas en tu economía.",
+      "unverified": "Este resultado es final: el intento es anterior al registro de vidas y no informa sus efectos sobre tus vidas.",
       "notConfirmed": "Todavía sin confirmar."
     },
     "manuallyAdjusted": "Nota ajustada por el profesor"

@@ -26719,6 +26719,7 @@
       "unconfirmed": "We could not confirm your coins or lives for this attempt. Check them in your economy.",
       "timeoutCoins": "Your coins have not arrived yet. They are added to your account as soon as they are processed.",
       "unconfirmedCoins": "We could not confirm your coins for this attempt. Check them in your economy.",
+      "unverified": "This result is final: the attempt predates lives tracking, so it reports no effect on your lives.",
       "notConfirmed": "Not confirmed yet."
     },
     "manuallyAdjusted": "Grade adjusted by the professor"

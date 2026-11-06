@@ -1373,11 +1373,14 @@ export class AttemptPageComponent {
     if (reward.kind === 'settled' && outcome.lifeDelta === null) {
       return {
         kind: 'timeout',
+        // `unknown` is only UNVERIFIED: a final result with no lives data, nothing left to wait for.
+        reason: outcome.outcome === 'unknown' ? 'unverified' : undefined,
         facts: reward.facts,
         verdict: reward.verdict,
         lifeOutcome: rewardLifeOutcome(outcome.outcome),
         livesNow: reward.livesNow,
         maxLives: reward.maxLives,
+        coins: reward.coins,
         xp: reward.xp,
       };
     }

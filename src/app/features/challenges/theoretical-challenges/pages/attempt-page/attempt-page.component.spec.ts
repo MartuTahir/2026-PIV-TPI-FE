@@ -277,6 +277,54 @@ describe('AttemptPageComponent', () => {
     });
   }
 
+  it('marks the reward of an attempt from before lives tracking as final, with no lives data', async () => {
+    vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve').mockReturnValue(
+      of({
+        kind: 'confirmed',
+        attemptId: ATTEMPT,
+        status: 'UNVERIFIED',
+        outcome: 'unknown',
+        lifeDelta: null,
+        reason: null,
+        resultRevision: 1,
+        confirmedAt: null,
+      }),
+    );
+    service.result.mockReturnValue(of({ ...open, status: 'GRADED', submitted: true, grade: 73 }));
+    const page = render();
+    page.reward.set({
+      kind: 'settled',
+      coins: 40,
+      lives: -1,
+      xp: 10,
+      adjusted: false,
+      passed: false,
+      verdict: 'failed',
+      facts: { attemptNumber: 1, submittedAt: null, durationSeconds: 10, courseId: null },
+      lifeOutcome: 'lost',
+      livesNow: 2,
+      maxLives: 3,
+    });
+    await Promise.resolve();
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(page.feedbackConfirmed()).toBe(true);
+    // The result is final but carries no lives data: a timeout step that says so, keeping the
+    // coins and XP the ledgers confirmed instead of calling them unconfirmed.
+    expect(page.confirmedReward()).toEqual({
+      kind: 'timeout',
+      reason: 'unverified',
+      facts: { attemptNumber: 1, submittedAt: null, durationSeconds: 10, courseId: null },
+      verdict: 'failed',
+      lifeOutcome: 'unknown',
+      livesNow: 2,
+      maxLives: 3,
+      coins: 40,
+      xp: 10,
+    });
+  });
+
   describe('the student picks the view when the attempt opens (HU97)', () => {
     const picker = (): HTMLElement | null =>
       (fixture.nativeElement as HTMLElement).querySelector('app-presentation-mode-picker');
