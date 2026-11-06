@@ -20325,9 +20325,9 @@
     "aiSettings": {
       "agent": {
         "title": "Agente del curso",
-        "lede": "Cuando alguien escribe @agente en el canal del curso o en un foro, el agente responde con el material del curso que ven todos los alumnos y cita sus fuentes.",
-        "switch": "El agente responde en el canal y en los foros",
-        "hint": "Apagado, el @agente no aparece para mencionarlo en el canal ni en los foros del curso.",
+        "lede": "Cada alumno puede hacerle preguntas en un chat privado, desde el material del curso. El agente responde solo con el material que ese alumno tiene disponible y cita sus fuentes.",
+        "switch": "Los alumnos pueden chatear en privado con el agente",
+        "hint": "Apagado, el chat privado con el agente no aparece en el material del curso.",
         "turnedOn": "El agente quedó encendido en el curso",
         "turnedOff": "El agente quedó apagado en el curso",
         "saveError": "No se pudo cambiar el agente del curso. Probá de nuevo.",
@@ -30399,9 +30399,6 @@
       "tooltip": "Ver fuentes"
     },
     "chat": {
-      "thinking": "El agente está preparando una respuesta…",
-      "noticeTitle": "El agente no respondió",
-      "dismiss": "Entendido",
       "widget": {
         "open": "Preguntale al agente",
         "close": "Cerrar el chat del agente",
@@ -30424,22 +30421,11 @@
         "you": "Vos",
         "agent": "Agente"
       }
-    },
-    "unavailable": {
-      "BLOCKED": "Su respuesta no pasó la moderación del curso.",
-      "DISCARDED": "El agente no está disponible en este curso.",
-      "QUOTA_EXCEEDED": "Llegaste al límite de consultas al agente por hoy.",
-      "LOOP_SUSPECTED": "Hubo demasiadas menciones seguidas. Esperá unos minutos.",
-      "FAILED": "El agente no está disponible ahora. Probá más tarde.",
-      "TIMEOUT": "El agente tardó demasiado. Probá de nuevo.",
-      "retryAfter": "Probá de nuevo en {{ minutes }} min."
     }
   },
   "community": {
     "agentNote": {
       "label": "Nota del agente",
-      "mention": "Mencionar al agente",
-      "mentionHint": "Escribí @agente y el agente del curso responde con el material del curso, citando las fuentes. Su nota no cuenta como respuesta.",
       "status": {
         "PENDING": "El agente está preparando su nota…",
         "READY": "El agente no encontró esto en el material del curso.",
@@ -30447,9 +30433,6 @@
         "DISCARDED": "El agente no está disponible en este curso.",
         "LIMITED": "Se alcanzó el límite del agente. Probá más tarde.",
         "FAILED": "El agente no está disponible ahora. Probá más tarde."
-      },
-      "announce": {
-        "ready": "El agente respondió. Su nota está debajo del mensaje que lo mencionó."
       },
       "timeout": {
         "message": "El agente está tardando más de lo habitual. Su nota puede llegar en unos minutos.",
