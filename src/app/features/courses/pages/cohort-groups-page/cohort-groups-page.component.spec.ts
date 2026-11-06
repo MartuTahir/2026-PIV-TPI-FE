@@ -6,8 +6,9 @@ import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { CohortGroup } from '../../data-access/cohort-groups.models';
+import { CohortGroup, CohortParticipant } from '../../data-access/cohort-groups.models';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import { CohortGroupsPageComponent } from './cohort-groups-page.component';
@@ -23,6 +24,7 @@ describe('CohortGroupsPageComponent', () => {
     deleteGroup: ReturnType<typeof vi.fn>;
     addStudentToGroup: ReturnType<typeof vi.fn>;
     removeStudentFromGroup: ReturnType<typeof vi.fn>;
+    moveStudentToGroup: ReturnType<typeof vi.fn>;
   };
   let facadeMock: {
     cohort: ReturnType<typeof vi.fn>;
@@ -67,6 +69,7 @@ describe('CohortGroupsPageComponent', () => {
       deleteGroup: vi.fn().mockReturnValue(of(undefined)),
       addStudentToGroup: vi.fn().mockReturnValue(of({})),
       removeStudentFromGroup: vi.fn().mockReturnValue(of({})),
+      moveStudentToGroup: vi.fn().mockReturnValue(of({})),
     };
 
     facadeMock = {
@@ -207,6 +210,40 @@ describe('CohortGroupsPageComponent', () => {
     expect(component.deletingGroup()).toEqual(group);
   });
 
+  describe('when the course is a draft', () => {
+    beforeEach(() => {
+      facadeMock.cohort.mockReturnValue({ id: 'cohort-1', status: 'DRAFT' });
+      fixture = TestBed.createComponent(CohortGroupsPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    });
+
+    it('disables creating a group and says it waits for the activation', () => {
+      const compiled = fixture.nativeElement as HTMLElement;
+      const create = [
+        ...compiled.querySelectorAll<HTMLButtonElement>('generic-button button'),
+      ].find(button => button.textContent?.includes('Crear grupo'));
+
+      expect(create?.disabled).toBe(true);
+      expect(compiled.querySelector('generic-callout')?.textContent).toContain(
+        'Vas a poder crear grupos cuando actives el curso desde Configuración.',
+      );
+    });
+
+    it('does not open the create modal', () => {
+      component.openCreateModal();
+
+      expect(component.isCreateModalOpen()).toBe(false);
+    });
+  });
+
+  it('lets an active course create groups without the draft notice', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(component.isDraft()).toBe(false);
+    expect(compiled.textContent).not.toContain('El curso está en borrador');
+  });
+
   it('opens and closes create group modal', () => {
     expect(component.isCreateModalOpen()).toBe(false);
     component.openCreateModal();
@@ -318,5 +355,223 @@ describe('CohortGroupsPageComponent', () => {
     component.confirmDeleteGroup();
     expect(serviceMock.deleteGroup).toHaveBeenCalledWith('cohort-1', 'group-1');
     expect(component.deletingGroup()).toBeNull();
+  });
+  /** Renders the page again with the given students loaded for the selected group. */
+  function renderWithStudents(students: CohortParticipant[]): void {
+    serviceMock.listStudents.mockReturnValue({
+      hasValue: () => true,
+      value: () => ({ content: students, totalElements: students.length, totalPages: 2 }),
+      isLoading: () => false,
+      error: () => null,
+      reload: vi.fn(),
+    });
+    fixture = TestBed.createComponent(CohortGroupsPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  }
+
+  const httpError = (status: number): HttpErrorResponse =>
+    new HttpErrorResponse({ status, error: { message: 'raw backend text' } });
+
+  describe('memberships', () => {
+    const ada: CohortParticipant = {
+      id: 'enrollment-ada',
+      fullName: 'Ada Lovelace',
+      status: 'VALIDATED',
+      groups: [beta],
+    };
+    const grace: CohortParticipant = {
+      id: 'enrollment-grace',
+      fullName: 'Grace Hopper',
+      status: 'VALIDATED',
+      groups: [],
+    };
+    let toast: ToastService;
+
+    beforeEach(() => {
+      toast = TestBed.inject(ToastService);
+      vi.spyOn(toast, 'success');
+      vi.spyOn(toast, 'error');
+      serviceMock.addStudentToGroup.mockImplementation((_cohort: string, id: string) =>
+        of({ id, fullName: id, status: 'VALIDATED', groups: [alfa] }),
+      );
+      serviceMock.moveStudentToGroup.mockImplementation((_cohort: string, id: string) =>
+        of({ id, fullName: id, status: 'VALIDATED', groups: [alfa] }),
+      );
+      serviceMock.removeStudentFromGroup.mockImplementation((_cohort: string, id: string) =>
+        of({ id, fullName: id, status: 'VALIDATED', groups: [] }),
+      );
+      renderWithStudents([ada, grace]);
+    });
+
+    it('adds students without a group straight away and reports how many changed', () => {
+      component.addParticipants(['enrollment-grace']);
+
+      expect(serviceMock.addStudentToGroup).toHaveBeenCalledWith(
+        'cohort-1',
+        'enrollment-grace',
+        'group-1',
+      );
+      expect(component.moveConfirmOpen()).toBe(false);
+      expect(toast.success).toHaveBeenCalledWith('Se actualizaron 1 estudiante de Grupo Alfa.');
+      expect(component.participants().find(p => p.id === 'enrollment-grace')?.groups).toEqual([
+        alfa,
+      ]);
+    });
+
+    it('asks before moving a student that already belongs to another group', () => {
+      component.addParticipants(['enrollment-ada', 'enrollment-grace']);
+
+      expect(serviceMock.addStudentToGroup).not.toHaveBeenCalled();
+      expect(component.moveConfirmOpen()).toBe(true);
+      expect(component.moveConfirmMessage()).toBe(
+        '“Ada Lovelace” (comisión “Grupo Beta”) ya pertenece a otra comisión. ' +
+          '¿Querés moverlo a “Grupo Alfa”? La XP que ya ganó se mantiene.',
+      );
+    });
+
+    it('moves the student from the other group and adds the rest once confirmed', () => {
+      component.addParticipants(['enrollment-ada', 'enrollment-grace']);
+
+      component.confirmPendingMove();
+
+      expect(serviceMock.moveStudentToGroup).toHaveBeenCalledWith(
+        'cohort-1',
+        'enrollment-ada',
+        'group-1',
+      );
+      expect(serviceMock.addStudentToGroup).toHaveBeenCalledWith(
+        'cohort-1',
+        'enrollment-grace',
+        'group-1',
+      );
+      expect(component.pendingMembershipMove()).toBeNull();
+      expect(toast.success).toHaveBeenCalledWith('Se actualizaron 2 estudiantes de Grupo Alfa.');
+    });
+
+    it('still adds the students without a group when the move is cancelled', () => {
+      component.addParticipants(['enrollment-ada', 'enrollment-grace']);
+
+      component.cancelPendingMove();
+
+      expect(serviceMock.moveStudentToGroup).not.toHaveBeenCalled();
+      expect(serviceMock.addStudentToGroup).toHaveBeenCalledTimes(1);
+      expect(serviceMock.addStudentToGroup).toHaveBeenCalledWith(
+        'cohort-1',
+        'enrollment-grace',
+        'group-1',
+      );
+    });
+
+    it('does nothing when the only student asked for is cancelled', () => {
+      component.addParticipants(['enrollment-ada']);
+
+      component.cancelPendingMove();
+
+      expect(serviceMock.moveStudentToGroup).not.toHaveBeenCalled();
+      expect(serviceMock.addStudentToGroup).not.toHaveBeenCalled();
+    });
+
+    it('removes students from the selected group', () => {
+      component.removeParticipants(['enrollment-ada']);
+
+      expect(serviceMock.removeStudentFromGroup).toHaveBeenCalledWith(
+        'cohort-1',
+        'enrollment-ada',
+        'group-1',
+      );
+      expect(toast.success).toHaveBeenCalledWith('Se actualizaron 1 estudiante de Grupo Alfa.');
+    });
+
+    it('keeps the students that changed and reports the failure of the rest in one toast', () => {
+      serviceMock.removeStudentFromGroup.mockImplementation((_cohort: string, id: string) =>
+        id === 'enrollment-ada'
+          ? throwError(() => httpError(403))
+          : of({ id, fullName: id, status: 'VALIDATED', groups: [] }),
+      );
+
+      component.removeParticipants(['enrollment-ada', 'enrollment-grace']);
+
+      expect(toast.success).toHaveBeenCalledWith('Se actualizaron 1 estudiante de Grupo Alfa.');
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(toast.error).toHaveBeenCalledWith(
+        'No tenés permisos para administrar grupos en este curso.',
+      );
+      expect(component.isMutatingMembership()).toBe(false);
+    });
+
+    it('does not change memberships without write access', () => {
+      facadeMock.canWrite.mockReturnValue(false);
+      renderWithStudents([ada, grace]);
+
+      component.removeParticipants(['enrollment-grace']);
+
+      expect(serviceMock.removeStudentFromGroup).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('errors of the group form', () => {
+    it('shows a taken name under the field when creating', () => {
+      serviceMock.createGroup.mockReturnValue(throwError(() => httpError(409)));
+      component.openCreateModal();
+
+      component.createGroup('Grupo Alfa');
+
+      expect(component.nameError()).toBe('Ya existe un grupo activo con ese nombre.');
+      expect(component.createError()).toBe('');
+      expect(component.isCreateModalOpen()).toBe(true);
+      expect(component.isCreatingGroup()).toBe(false);
+    });
+
+    it('shows any other failure above the form, never the backend text', () => {
+      serviceMock.createGroup.mockReturnValue(throwError(() => httpError(403)));
+
+      component.createGroup('Grupo Gamma');
+
+      expect(component.createError()).toBe(
+        'No tenés permisos para administrar grupos en este curso.',
+      );
+      expect(component.nameError()).toBe('');
+    });
+
+    it('explains a group that no longer exists when renaming it', () => {
+      serviceMock.updateGroup.mockReturnValue(throwError(() => httpError(404)));
+      component.openEditModal(alfa);
+
+      component.updateGroup('Alfa Renombrado');
+
+      expect(component.editError()).toBe(
+        'El curso, el grupo o el estudiante ya no está disponible.',
+      );
+      expect(component.editingGroup()).toEqual(alfa);
+    });
+
+    it('keeps the edit modal open while the rename is saving', () => {
+      component.openEditModal(alfa);
+      component.isEditingGroup.set(true);
+
+      component.closeEditModal();
+
+      expect(component.editingGroup()).toEqual(alfa);
+    });
+  });
+
+  it('moves only to pages that exist', () => {
+    renderWithStudents([]);
+
+    component.goToPage(1);
+    expect(component.page()).toBe(1);
+    component.goToPage(2);
+    component.goToPage(-1);
+    expect(component.page()).toBe(1);
+  });
+
+  it('reloads the roadmaps only when the assignment was saved', () => {
+    component.closeRoadmapAssignment(false);
+    expect(roadmapsResource.reload).not.toHaveBeenCalled();
+
+    component.closeRoadmapAssignment(true);
+    expect(roadmapsResource.reload).toHaveBeenCalledTimes(1);
+    expect(component.roadmapAssignmentGroup()).toBeNull();
   });
 });

@@ -121,6 +121,20 @@ describe('ExternalGroupsFormComponent', () => {
     expect(component.telegramInviteUrl()).toBe('https://t.me/new-course');
   });
 
+  it('puts the primary save last, after the secondary actions', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const actions = [...host().querySelectorAll('.groups-actions generic-button')];
+    const labels = actions.map(button => button.textContent?.trim() ?? '');
+
+    expect(labels.length).toBe(3);
+    expect(actions.at(-1)?.querySelector('button')?.classList.contains('tpi-btn-primary')).toBe(
+      true,
+    );
+    expect(actions[0]?.querySelector('button')?.classList.contains('tpi-btn-primary')).toBe(false);
+  });
+
   it('emits requestBindCode when clicking generate bind-code button', async () => {
     let requested = false;
     component.requestBindCode.subscribe(() => {

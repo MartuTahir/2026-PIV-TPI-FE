@@ -99,8 +99,8 @@
             {
               "ref": "m4",
               "tipo": "REPOSITORIO_GITHUB",
-              "titulo": "Proyecto base del curso",
-              "url": "https://github.com/tpi-programacion-iv/proyecto-base"
+              "titulo": "Repositorio de ejemplo: API de productos",
+              "url": "https://github.com/2026-P4-BE/tienda-api"
             }
           ]
         }

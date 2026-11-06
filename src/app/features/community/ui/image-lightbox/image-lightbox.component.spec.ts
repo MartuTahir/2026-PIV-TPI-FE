@@ -79,10 +79,17 @@ describe('ImageLightboxComponent', () => {
     expect(host().querySelector('generic-callout')).toBeTruthy();
   });
 
-  it('asks to download the image on screen', () => {
+  it('asks to download the image on screen from the toolbar', () => {
     const spy = vi.fn();
     component.downloadRequested.subscribe(spy);
-    host().querySelector<HTMLButtonElement>('.caption button')!.click();
+    host().querySelector<HTMLButtonElement>('.lightbox-toolbar button')!.click();
     expect(spy).toHaveBeenCalledWith('a');
+  });
+
+  it('disables the download button when the image lacks a url', () => {
+    component.index.set(1);
+    fixture.detectChanges();
+    const downloadBtn = host().querySelector<HTMLButtonElement>('.lightbox-toolbar button')!;
+    expect(downloadBtn.disabled).toBe(true);
   });
 });

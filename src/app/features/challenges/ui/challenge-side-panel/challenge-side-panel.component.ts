@@ -16,7 +16,6 @@ import { DESCRIPTION_HTML_MAX_LENGTH } from '../../utils/challenge-html.util';
 import {
   GenericBadge,
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericDisclosure,
   GenericEmptyState,
@@ -28,7 +27,7 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
-import { LocalDateTimePipe, RegionalFormatService } from '../../../../core/format';
+import { LocalDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   Challenge,
@@ -42,11 +41,9 @@ import { poolBadgeOf } from '../../practical-challenges/data-access/challenge-po
 import { ChallengeSettingsFormComponent } from '../challenge-settings-form/challenge-settings-form.component';
 import { QuizEditActionComponent } from '../quiz-edit-action/quiz-edit-action.component';
 import {
-  canManageChallenge,
   challengeStatusTone,
   dueDateProblem,
   dueDateToSend,
-  formatChallengeDate,
   toDateTimeLocal,
   baseXpFor,
   settingsContext,
@@ -68,7 +65,6 @@ import { QuizEditAvailability } from '../../utils/quiz-edit-availability.util';
     LocalDateTimePipe,
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     ChallengeSettingsFormComponent,
     GenericDisclosure,
@@ -90,17 +86,12 @@ import { QuizEditAvailability } from '../../utils/quiz-edit-availability.util';
 })
 export class ChallengeSidePanelComponent {
   private readonly i18n = inject(I18nPort);
-  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly challenge = input.required<Challenge>();
   /** Pool rows of the challenge, base included; undefined when the list has no row for it. */
   readonly variantCount = input<number | undefined>(undefined);
   readonly drawerMode = input(false);
-  readonly readOnlyView = input(false);
   readonly activeTab = model<'details' | 'history'>('details');
-  readonly currentUserId = input<string | null>(null);
-  readonly isAdmin = input(false);
-  readonly publishing = input(false);
 
   /** Whether the attempt tracking entry is offered; the page owns the capability check. */
   readonly canViewTracking = input(false);
@@ -120,10 +111,6 @@ export class ChallengeSidePanelComponent {
 
   readonly closed = output<void>();
   readonly retryVersions = output<void>();
-  readonly publish = output<Challenge>();
-  readonly content = output<Challenge>();
-  readonly openFull = output<Challenge>();
-  readonly remove = output<Challenge>();
 
   /**
    * State of the "Editar preguntas" action of a theoretical challenge, computed by the page; `null`
@@ -320,10 +307,6 @@ export class ChallengeSidePanelComponent {
     this.closed.emit();
   }
 
-  canManage(item: Challenge): boolean {
-    return canManageChallenge(item, this.currentUserId(), this.isAdmin());
-  }
-
   /** Label of the chosen cohort; the confirmation names what will be opened. */
   readonly trackingLabel = computed(
     () =>
@@ -371,15 +354,6 @@ export class ChallengeSidePanelComponent {
     }
     return this.i18n.t(
       version.versionNumber === 1 ? 'challengeHistory.initial' : 'challengeHistory.noChanges',
-    );
-  }
-
-  dateTimeLabel(value: string | null | undefined): string {
-    return formatChallengeDate(
-      value,
-      this.i18n.t('teacherCatalog.unavailableDate'),
-      this.i18n.t('teacherCatalog.unavailableDate'),
-      this.regionalFormat,
     );
   }
 }
