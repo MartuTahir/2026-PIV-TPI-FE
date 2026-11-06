@@ -258,3 +258,9 @@
     flex-basis: 100%;
   }
 }
+
+/* The feedback slot above the catalog keeps its room for a one-line message: a callout
+   appearing must not push the table down (the success one is already a toast elsewhere). */
+.sharing-feedback {
+  min-height: 2.75rem;
+}

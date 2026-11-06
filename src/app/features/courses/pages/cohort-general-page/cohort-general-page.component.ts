@@ -277,7 +277,8 @@ const STUDENT_REVALIDATION_MS = 45_000;
           (cancelled)="cancelLeaveImport()"
         />
 
-        <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once. -->
+        <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once.
+             Quiet: this page renders the missing roadmap and the failure itself (sheet row 42). -->
         @if (canWrite() && cohortId(); as id) {
           <app-roadmap-course-status [courseCohortId]="id" [roadmapId]="roadmapId()" />
         }
@@ -633,7 +634,9 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   private readonly roadmapCourseIdSignal = computed(() =>
     this.facade.canWrite() || this.isStudent() ? (this.cohortId() ?? '') : '',
   );
-  readonly roadmapsResource = this.courseRoadmaps.listResource(this.roadmapCourseIdSignal);
+  readonly roadmapsResource = this.courseRoadmaps.listResource(this.roadmapCourseIdSignal, {
+    quiet: true,
+  });
 
   readonly roadmaps = computed<CourseRoadmap[]>(() => {
     if ((!this.facade.canWrite() && !this.isStudent()) || this.roadmapsResource.error()) return [];
@@ -651,12 +654,18 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     () => this.isStudent() || !!this.selectedGroupId(),
   );
 
-  /** Only a successful list can say there is no roadmap; a failed one is an error, not empty. */
+  /** Only the list can say there is no roadmap: its empty answer, or a404 that says so by
+   * definition ("this course has no roadmap"); any other failure stays an error. */
+  private readonly roadmapListMissing = computed(() => {
+    const error = this.roadmapsResource.error();
+    return error != null && errorStatus(error) === 404;
+  });
+
   readonly hasNoVisibleRoadmaps = computed(
     () =>
       this.dependsOnRoadmapList() &&
       !this.roadmapsResource.isLoading() &&
-      !this.roadmapsResource.error() &&
+      (!this.roadmapsResource.error() || this.roadmapListMissing()) &&
       this.visibleRoadmaps().length === 0,
   );
 
@@ -898,7 +907,13 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   });
 
   readonly contentError = computed(() => {
-    if (this.dependsOnRoadmapList() && this.roadmapsResource.error()) return true;
+    if (
+      this.dependsOnRoadmapList() &&
+      this.roadmapsResource.error() &&
+      !this.roadmapListMissing()
+    ) {
+      return true;
+    }
     if (this.isNonPrimaryRoadmap()) {
       return this.roadmapStore.roadmapStatus() === 'error';
     }
