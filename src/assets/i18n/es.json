@@ -14781,6 +14781,7 @@
       "columns": {
         "legajo": "Legajo",
         "student": "Alumno",
+        "email": "Email",
         "challenges": "Intentos",
         "status": "Estado académico",
         "gamification": "Gamificación",
@@ -14857,6 +14858,8 @@
         "loadingNames": "Cargando los nombres de los alumnos.",
         "searchMissingOne": "La búsqueda no incluye a 1 alumno cuyo nombre no se pudo leer.",
         "searchMissingMany": "La búsqueda no incluye a {{ count }} alumnos cuyos nombres no se pudieron leer.",
+        "sortMissingOne": "1 alumno sin datos de cuenta se ordena como si no tuviera nombre, correo ni legajo.",
+        "sortMissingMany": "{{ count }} alumnos sin datos de cuenta se ordenan como si no tuvieran nombre, correo ni legajo.",
         "loadingPanel": "Cargando el panel del curso.",
         "statusRefreshFailed": "No se pudo actualizar el panel. Se muestran los últimos datos.",
         "statusLoaded": "Panel cargado. Mostrando {{ shown }} de {{ total }} alumnos.",
@@ -30648,6 +30651,7 @@
       },
       "activeTag": "Etiqueta:",
       "clearTag": "Quitar",
+      "backToNews": "Volver a novedades",
       "clearTagLabel": "Quitar el filtro por la etiqueta {{ tag }}",
       "summary": "Mostrando {{ from }}–{{ to }} de {{ total }} preguntas",
       "loading": "Cargando las preguntas…",
@@ -33002,7 +33006,7 @@
     "unknown": "Sin datos",
     "unknownHint": "No hay evidencia suficiente; no significa cero.",
     "exactAmount": "Detalle exacto: {{ value }} créditos",
-    "asOf": "Saldo consultado: {{ date }} UTC",
+    "asOf": "Saldo consultado: {{ date }}",
     "disabled": {
       "title": "Este curso no tiene IA habilitada",
       "description": "Podés seguir usando las demás secciones del curso."
@@ -33093,7 +33097,7 @@
       "emptyPage": "Esta página está vacía, pero hay una continuación disponible. Usá Ver más.",
       "empty": "Todavía no hay registros en esta vista.",
       "loaded": "Registros cargados: {{ count }}.",
-      "asOf": "Última página consultada: {{ date }} UTC. Las páginas pueden reflejar momentos distintos.",
+      "asOf": "Última página consultada: {{ date }}. Las páginas pueden reflejar momentos distintos.",
       "more": "Ver más",
       "late": "Evidencia posterior"
     },
@@ -33107,7 +33111,7 @@
       "title": "Detalle de la reserva",
       "description": "La reserva no se suma al consumo.",
       "unknownRelease": "El importe liberado no está registrado de forma completa. No se reconstruye ni se interpreta como cero.",
-      "closed": "Cierre registrado: {{ date }} UTC."
+      "closed": "Cierre registrado: {{ date }}."
     },
     "reservationStates": {
       "OPEN": "Abierta",

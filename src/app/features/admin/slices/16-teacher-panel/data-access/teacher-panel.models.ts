@@ -9,6 +9,7 @@ import {
   TeacherPanelResponse,
 } from '../../../data-access/reports.models';
 import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
+import { foldText } from '../../../../../core/utils/fold-text';
 
 /** Endpoint of the teacher panel of one course (HU12); the id goes encoded into the path. */
 export const teacherPanelEndpoint = (courseId: string): string =>
@@ -37,12 +38,19 @@ export type TeacherPanel = Omit<TeacherPanelResponse, 'freshness'> & {
 /** Who a student is, as users-service (T01) knows them. The panel only carries an id. */
 export interface StudentIdentity {
   name: string;
+  /** First names of the account, when users-service gave them apart from the last names. */
+  firstNames?: string;
+  /** Last names of the account, when users-service gave them apart from the first names. */
+  lastNames?: string;
   /** Null when users-service does not show the email of that account to the caller. */
   email: string | null;
   legajo: string | null;
   /** Photo of the account, when users-service has one. */
   avatarUrl?: string;
 }
+
+/** A name part without surrounding spaces; a profile that came without it counts as empty. */
+const trimmedName = (part: string | undefined): string => (part ?? '').trim();
 
 /**
  * Indexes the accounts looked up, as the panel names them. The key is always the id that was asked
@@ -57,6 +65,8 @@ export function toIdentityMap(
   for (const [requestedId, user] of users) {
     identities.set(requestedId, {
       name: `${user.firstNames} ${user.lastNames}`.trim(),
+      firstNames: trimmedName(user.firstNames),
+      lastNames: trimmedName(user.lastNames),
       email: user.email,
       legajo: user.legajo ?? null,
       ...(user.avatarUrl ? { avatarUrl: user.avatarUrl } : {}),
@@ -157,13 +167,6 @@ export function mergeLiveFreshness(
   return own.map(stats => liveByTeam.get(stats.sourceTeam) ?? stats);
 }
 
-/** Lowercase and without accents, so "María" and "maria" are the same thing to a search. */
-const forSearch = (text: string): string =>
-  text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-
 /**
  * Students whose name matches what the teacher typed. Every word typed has to be in the name, in
  * any order and without caring for case or accents ("rojo ros" finds "Rosa Rojo"). A student whose
@@ -175,7 +178,7 @@ export function filterByName<T extends StudentActivitySummary>(
   identities: ReadonlyMap<string, StudentIdentity>,
   search: string,
 ): T[] {
-  const words = forSearch(search)
+  const words = foldText(search)
     .split(/\s+/)
     .filter(word => word !== '');
   if (words.length === 0) {
@@ -186,14 +189,19 @@ export function filterByName<T extends StudentActivitySummary>(
     if (!name) {
       return false;
     }
-    const haystack = forSearch(name);
+    const haystack = foldText(name);
     return words.every(word => haystack.includes(word));
   });
 }
 
-/** Position of a level from the most severe; a student without risk goes after all of them. */
-const severityOf = (level: RiskLevel | null): number =>
-  level ? RISK_LEVELS_BY_SEVERITY.indexOf(level) : RISK_LEVELS_BY_SEVERITY.length;
+/**
+ * Position of a level from the most severe (0 is the worst). A student without risk, or with a level
+ * this screen does not know, goes after all of them.
+ */
+export const severityOf = (level: RiskLevel | null): number => {
+  const position: number = level ? RISK_LEVELS_BY_SEVERITY.indexOf(level) : -1;
+  return position < 0 ? RISK_LEVELS_BY_SEVERITY.length : position;
+};
 
 /**
  * Instant of the last activity as a number. Someone who never acted, or whose instant cannot be
