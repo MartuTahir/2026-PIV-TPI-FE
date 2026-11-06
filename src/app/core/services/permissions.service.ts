@@ -433,6 +433,12 @@ const RULES = {
   /** Editing the platform-wide base packs (`platform.base-packs.write`). */
   manageBasePacks: ['ADMIN'],
   managePlatformOrganizationDomains: ['ADMIN'],
+  /**
+   * El ABM de manuales de ayuda del chatbot (`/platform/help-manuals`): un catálogo global de un
+   * PDF por audiencia, gestionado solo desde la consola de plataforma. Los manuales no pertenecen
+   * a ninguna organización, así que es una capacidad de plataforma.
+   */
+  manageHelpManuals: ['ADMIN'],
 } satisfies Record<string, Role[]>;
 
 export type Capability = keyof typeof RULES;
@@ -451,6 +457,7 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'managePlatformOrganizationDomains',
   'viewPlatformUserStats',
   'manageTerms',
+  'manageHelpManuals',
 ];
 
 /**
@@ -572,6 +579,8 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   managePlatformPacks: ['platform.pack.write'],
   manageBasePacks: ['platform.base-packs.write'],
   managePlatformOrganizationDomains: ['platform.organization.write'],
+  /** Subir y retirar manuales de ayuda: lectura para ver el catálogo, escritura para subir/retirar. */
+  manageHelpManuals: ['llm.help-manual.read', 'llm.help-manual.write'],
   requestWhitelist: ['users.whitelist-requests.write'],
   managePersonalAiKeys: ['llm.personal-key.write'],
   correctAttempts: ['engine-challenge.attempt.grade'],

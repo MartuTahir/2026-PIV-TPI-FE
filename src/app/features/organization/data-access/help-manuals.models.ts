@@ -1,0 +1,61 @@
+/**
+ * Audiencias para las que existe un manual de ayuda del chatbot.
+ * Un manual es global: no pertenece a ninguna organización.
+ */
+export type HelpManualAudience = 'STUDENT' | 'PROFESSOR' | 'GESTOR' | 'ADMIN';
+
+/** Estados posibles de un manual, tal como los devuelve el backend. */
+export type HelpManualStatus = 'INDEXING' | 'ACTIVE' | 'RETIRED' | 'FAILED';
+
+/** Datos del archivo indexado de un manual. */
+export interface HelpManualFile {
+  /** Nombre original del PDF, sin número de versión. */
+  readonly name: string;
+  /** Tamaño en bytes. */
+  readonly size: number;
+}
+
+/** Un manual del catálogo global de ayuda. */
+export interface HelpManual {
+  readonly id: string;
+  readonly audience: HelpManualAudience;
+  /** Número de versión asignado por el sistema (v1, v2, ...). */
+  readonly version: string;
+  readonly status: HelpManualStatus;
+  readonly file: HelpManualFile | null;
+  /** Motivo del último fallo de indexación, cuando lo hay. */
+  readonly failureReason: string | null;
+}
+
+/** Cuerpo de `POST /help/manuals`: el archivo y la audiencia a la que pertenece. */
+export interface UploadHelpManualRequest {
+  readonly file: File;
+  readonly audience: HelpManualAudience;
+}
+
+/** Orden de exhibición de las filas de la tabla: una por audiencia, siempre las cuatro. */
+export const HELP_MANUAL_AUDIENCES: readonly HelpManualAudience[] = [
+  'STUDENT',
+  'PROFESSOR',
+  'GESTOR',
+  'ADMIN',
+];
+
+/** Tamaño máximo del PDF subido: 10 MB. */
+export const HELP_MANUAL_MAX_FILE_SIZE_MB = 10;
+export const HELP_MANUAL_MAX_FILE_SIZE_BYTES = HELP_MANUAL_MAX_FILE_SIZE_MB * 1024 * 1024;
+
+/** Extensión y tipo de medio aceptados para el PDF. */
+export const HELP_MANUAL_ACCEPT = '.pdf';
+export const HELP_MANUAL_FILE_TYPES = ['application/pdf'];
+
+/** Valida en el cliente antes de enviar: tipo PDF y tamaño máximo. */
+export function validateHelpManualFile(
+  file: File,
+): { ok: true } | { ok: false; reason: 'type' | 'size' } {
+  const isPdf =
+    HELP_MANUAL_FILE_TYPES.includes(file.type) || file.name.toLowerCase().endsWith('.pdf');
+  if (!isPdf) return { ok: false, reason: 'type' };
+  if (file.size > HELP_MANUAL_MAX_FILE_SIZE_BYTES) return { ok: false, reason: 'size' };
+  return { ok: true };
+}

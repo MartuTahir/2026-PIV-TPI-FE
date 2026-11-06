@@ -165,6 +165,14 @@ export function platformNavigation(can: (capability: Capability) => boolean): Ro
       },
       capability: 'manageTerms',
     },
+    {
+      item: {
+        path: '/platform/help-manuals',
+        labelKey: 'organization.platform.navigation.helpManuals',
+        icon: 'book',
+      },
+      capability: 'manageHelpManuals',
+    },
   ];
 
   return {

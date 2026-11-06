@@ -35113,7 +35113,8 @@
         "permissions": "Perfis e permissões",
         "accounts": "Contas da plataforma",
         "basePacks": "Pacotes base",
-        "legalTerms": "Termos e Condições"
+        "legalTerms": "Termos e Condições",
+        "helpManuals": "Manuais de ajuda"
       },
       "readDeniedDescription": "Você poderá voltar à lista quando uma pessoa administradora atribuir a você a permissão de leitura.",
       "actionFailed": "Não foi possível aplicar a alteração",
@@ -35650,6 +35651,140 @@
         "region": "Alterações não salvas",
         "discarded": "Alterações descartadas.",
         "saved": "Alterações salvas."
+      }
+    },
+    "helpManuals": {
+      "title": "Manuais de ajuda",
+      "subtitle": "4 manuais · Catálogo global, visível para todas as organizações de acordo com o papel",
+      "navigation": {
+        "helpManuals": "Manuais de ajuda"
+      },
+      "section": "Manuais por público",
+      "table": {
+        "audience": "Público",
+        "version": "Versão",
+        "status": "Estado",
+        "file": "Arquivo",
+        "actions": "Ações"
+      },
+      "audience": {
+        "STUDENT": {
+          "name": "Alunos",
+          "code": "STUDENT",
+          "description": "O chat de alunos responde com este manual."
+        },
+        "PROFESSOR": {
+          "name": "Professores",
+          "code": "PROFESSOR",
+          "description": "O chat de professores responde com este manual."
+        },
+        "GESTOR": {
+          "name": "Gestores",
+          "code": "GESTOR",
+          "description": "O chat de gestores responde com este manual."
+        },
+        "ADMIN": {
+          "name": "Administradores",
+          "code": "ADMIN · ORG_ADMIN",
+          "description": "O chat de administradores (e org-admins) responde com este manual."
+        }
+      },
+      "status": {
+        "active": "Ativo",
+        "activeVersion": "v{{ version }}",
+        "indexing": "Indexando…",
+        "indexingTooltip": "Uma versão está sendo indexada para este público. Enquanto isso, continua respondendo com a atual.",
+        "none": "Sem manual",
+        "noneDescription": "Este público ainda não tem nenhum manual carregado.",
+        "failed": "Último upload falhou",
+        "failedTooltip": "A versão ativa continua em uso. O último upload falhou: {{ reason }}"
+      },
+      "file": {
+        "name": "{{ name }}",
+        "size": "{{ size }}",
+        "none": "Nenhum arquivo carregado"
+      },
+      "actions": {
+        "preview": "Pré-visualizar",
+        "previewDisabled": "Não há arquivo para pré-visualizar",
+        "menu": "Ações de {{ audience }}",
+        "uploadVersion": "Enviar nova versão",
+        "retire": "Retirar",
+        "retireDisabled": "Não é possível retirar enquanto estiver indexando"
+      },
+      "empty": {
+        "title": "Não foi possível carregar os manuais",
+        "description": "Verifique sua conexão e tente novamente.",
+        "retry": "Tentar novamente"
+      },
+      "loading": "Carregando manuais de ajuda…",
+      "upload": {
+        "title": "Enviar nova versão",
+        "audience": {
+          "label": "Público",
+          "hint": "Para quem o chatbot que usa este manual fala."
+        },
+        "file": {
+          "label": "Arquivo PDF",
+          "dropzone": "Arraste um PDF aqui ou clique para escolher",
+          "format": "Formato: PDF",
+          "limit": "Limite: 10 MB.",
+          "ready": "Pronto para enviar",
+          "chooseAnother": "Escolher outro arquivo",
+          "preview": "Pré-visualizar arquivo",
+          "invalidType": "O arquivo deve ser um PDF.",
+          "tooLarge": "O PDF excede 10 MB. Escolha um arquivo mais leve."
+        },
+        "info": {
+          "autoVersion": "O sistema atribui o número da versão automaticamente; o arquivo não precisa incluí-lo no nome.",
+          "currentKeepsWorking": "A versão atual de {{ audience }} continua respondendo até que a nova termine de carregar. Se falhar, a atual se mantém."
+        },
+        "buttons": {
+          "cancel": "Cancelar",
+          "upload": "Enviar",
+          "uploading": "Enviando e indexando…"
+        },
+        "toast": {
+          "success": "Nova versão de {{ audience }} enviada.",
+          "invalidType": "O arquivo deve ser um PDF.",
+          "tooLarge": "O PDF é muito grande. O limite é 10 MB.",
+          "conflict": "Já há um envio em andamento para este público. Espere terminar e tente novamente.",
+          "unprocessable": "Não foi possível extrair texto do PDF. Está digitalizado? Envie um PDF com texto selecionável.",
+          "forbidden": "Você não tem permissão para enviar manuais de ajuda.",
+          "serverError": "Não foi possível enviar o manual. Tente novamente em alguns minutos."
+        },
+        "errors": {
+          "invalidType": "O arquivo deve ser um PDF.",
+          "tooLarge": "O PDF excede 10 MB. Escolha um arquivo mais leve."
+        }
+      },
+      "retire": {
+        "title": "Retirar o manual de {{ audience }}?",
+        "message": "Este público ficará sem manual e seu chat deixará de responder até que seja enviado um novo.",
+        "confirm": "Retirar",
+        "cancel": "Cancelar",
+        "toast": {
+          "success": "O manual de {{ audience }} foi retirado.",
+          "error": "Não foi possível retirar o manual. Tente novamente."
+        }
+      },
+      "preview": {
+        "title": "Pré-visualizar · {{ fileName }}",
+        "close": "Fechar",
+        "meta": {
+          "audience": "Público",
+          "audienceCode": "Código",
+          "size": "Tamanho"
+        },
+        "pages": "Página {{ current }} de {{ total }}",
+        "previous": "Página anterior",
+        "next": "Próxima página",
+        "zoomOut": "Diminuir zoom",
+        "zoom": "{{ percent }} %",
+        "zoomIn": "Aumentar zoom",
+        "note": "É assim que o PDF é lido antes de indexar: só é extraído o texto.",
+        "unavailable": "Pré-visualização indisponível",
+        "unavailableDescription": "Não foi possível obter o arquivo deste manual. É necessário um endpoint de arquivo no llm-service."
       }
     },
     "platformAccounts": {

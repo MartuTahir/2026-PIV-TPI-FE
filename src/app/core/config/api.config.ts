@@ -261,4 +261,7 @@ export const API = {
   marketSalesSummary: `${API_BASE}/api/market/sales/summary`,
   marketCourseSalesSummary: (courseId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/sales/summary`,
+  // Ayuda: manuales globales del chatbot, uno por audiencia (`llm-service /api/llm/v1/help/**`).
+  helpManuals: `${API_BASE}/api/llm/v1/help/manuals`,
+  helpManual: (id: string) => `${API_BASE}/api/llm/v1/help/manuals/${encodeURIComponent(id)}`,
 } as const;

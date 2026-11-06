@@ -34151,7 +34151,8 @@
         "permissions": "Roles and permissions",
         "accounts": "Platform accounts",
         "basePacks": "Base packs",
-        "legalTerms": "Terms and Conditions"
+        "legalTerms": "Terms and Conditions",
+        "helpManuals": "Help manuals"
       },
       "readDeniedDescription": "You can return to the list when a platform administrator grants you read access.",
       "actionFailed": "We could not apply the change",
@@ -34688,6 +34689,140 @@
         "region": "Unsaved changes",
         "discarded": "Changes discarded.",
         "saved": "Changes saved."
+      }
+    },
+    "helpManuals": {
+      "title": "Help manuals",
+      "subtitle": "4 manuals · Global catalog, visible to all organizations by role",
+      "navigation": {
+        "helpManuals": "Help manuals"
+      },
+      "section": "Manuals by audience",
+      "table": {
+        "audience": "Audience",
+        "version": "Version",
+        "status": "Status",
+        "file": "File",
+        "actions": "Actions"
+      },
+      "audience": {
+        "STUDENT": {
+          "name": "Students",
+          "code": "STUDENT",
+          "description": "The student chat answers with this manual."
+        },
+        "PROFESSOR": {
+          "name": "Teachers",
+          "code": "PROFESSOR",
+          "description": "The teacher chat answers with this manual."
+        },
+        "GESTOR": {
+          "name": "Managers",
+          "code": "GESTOR",
+          "description": "The manager chat answers with this manual."
+        },
+        "ADMIN": {
+          "name": "Administrators",
+          "code": "ADMIN · ORG_ADMIN",
+          "description": "The administrator (and org-admin) chat answers with this manual."
+        }
+      },
+      "status": {
+        "active": "Active",
+        "activeVersion": "v{{ version }}",
+        "indexing": "Indexing…",
+        "indexingTooltip": "A version is being indexed for this audience. Meanwhile it keeps answering with the current one.",
+        "none": "No manual",
+        "noneDescription": "This audience has no manual uploaded yet.",
+        "failed": "Last upload failed",
+        "failedTooltip": "The active version is still in use. The last upload failed: {{ reason }}"
+      },
+      "file": {
+        "name": "{{ name }}",
+        "size": "{{ size }}",
+        "none": "No file uploaded"
+      },
+      "actions": {
+        "preview": "Preview",
+        "previewDisabled": "No file to preview",
+        "menu": "Actions for {{ audience }}",
+        "uploadVersion": "Upload new version",
+        "retire": "Retire",
+        "retireDisabled": "Cannot retire while indexing"
+      },
+      "empty": {
+        "title": "We could not load the manuals",
+        "description": "Check your connection and try again.",
+        "retry": "Retry"
+      },
+      "loading": "Loading help manuals…",
+      "upload": {
+        "title": "Upload new version",
+        "audience": {
+          "label": "Audience",
+          "hint": "Who the chatbot using this manual talks to."
+        },
+        "file": {
+          "label": "PDF file",
+          "dropzone": "Drag a PDF here or click to choose one",
+          "format": "Format: PDF",
+          "limit": "Limit: 10 MB.",
+          "ready": "Ready to upload",
+          "chooseAnother": "Choose another file",
+          "preview": "Preview file",
+          "invalidType": "The file must be a PDF.",
+          "tooLarge": "The PDF exceeds 10 MB. Choose a lighter file."
+        },
+        "info": {
+          "autoVersion": "The system assigns the version number automatically; the file does not need to include it in its name.",
+          "currentKeepsWorking": "The current version of {{ audience }} keeps answering until the new one finishes loading. If it fails, the current one stays."
+        },
+        "buttons": {
+          "cancel": "Cancel",
+          "upload": "Upload",
+          "uploading": "Uploading and indexing…"
+        },
+        "toast": {
+          "success": "New version of {{ audience }} uploaded.",
+          "invalidType": "The file must be a PDF.",
+          "tooLarge": "The PDF is too large. The limit is 10 MB.",
+          "conflict": "There is already an upload in progress for this audience. Wait for it to finish and try again.",
+          "unprocessable": "Text could not be extracted from the PDF. Is it scanned? Upload a PDF with selectable text.",
+          "forbidden": "You do not have permission to upload help manuals.",
+          "serverError": "We could not upload the manual. Try again in a few minutes."
+        },
+        "errors": {
+          "invalidType": "The file must be a PDF.",
+          "tooLarge": "The PDF exceeds 10 MB. Choose a lighter file."
+        }
+      },
+      "retire": {
+        "title": "Retire the manual of {{ audience }}?",
+        "message": "This audience will be left without a manual and its chat will stop answering until a new one is uploaded.",
+        "confirm": "Retire",
+        "cancel": "Cancel",
+        "toast": {
+          "success": "The manual of {{ audience }} was retired.",
+          "error": "We could not retire the manual. Try again."
+        }
+      },
+      "preview": {
+        "title": "Preview · {{ fileName }}",
+        "close": "Close",
+        "meta": {
+          "audience": "Audience",
+          "audienceCode": "Code",
+          "size": "Size"
+        },
+        "pages": "Page {{ current }} of {{ total }}",
+        "previous": "Previous page",
+        "next": "Next page",
+        "zoomOut": "Zoom out",
+        "zoom": "{{ percent }} %",
+        "zoomIn": "Zoom in",
+        "note": "This is how the PDF is read before indexing: only the text is taken.",
+        "unavailable": "Preview unavailable",
+        "unavailableDescription": "The file of this manual could not be obtained. A file endpoint is needed in llm-service."
       }
     },
     "platformAccounts": {
