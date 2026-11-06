@@ -9,8 +9,7 @@
     } @else {
       @if (participant.error()) {
         <generic-callout
-          class="roster-error"
-          tone="warning"
+          tone="danger"
           [title]="'dashboard.studentProgress.staff.rosterError.title' | t"
         >
           <p>{{ 'dashboard.studentProgress.staff.rosterError.body' | t }}</p>

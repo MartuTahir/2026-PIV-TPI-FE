@@ -174,6 +174,7 @@ describe('GoldenSetVersionsTabComponent', () => {
 
     expect(host.textContent).toContain('courses.calibration.goldenSet.baseLoadError.title');
     expect(host.textContent).not.toContain('courses.calibration.goldenSet.noBase');
+    expect(host.querySelector('generic-callout[density="compact"]')).not.toBeNull();
 
     const retry = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(item =>
       item.textContent?.includes('courses.calibration.retry'),

@@ -396,8 +396,9 @@ describe('StaffStudentProgressPageComponent', () => {
       await open('', null);
 
       expect(text()).toContain('dashboard.studentProgress.staff.rosterError.title');
-      const retry =
-        harness.routeNativeElement?.querySelector<HTMLButtonElement>('.roster-error button');
+      const retry = harness.routeNativeElement?.querySelector<HTMLButtonElement>(
+        'generic-callout[tone="danger"] button',
+      );
       expect(retry).not.toBeNull();
       retry!.click();
       expect(studentInRoster.reload).toHaveBeenCalled();

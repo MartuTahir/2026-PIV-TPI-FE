@@ -206,6 +206,8 @@ describe('CalibrationHistoryPageComponent', () => {
     fixture.detectChanges();
 
     expect(element.textContent).toContain('courses.calibration.history.versionsLoadError.title');
+    // A failed read is an error, not stale data: danger, not warning.
+    expect(element.querySelector('generic-callout[tone="danger"]')).not.toBeNull();
     // In the action slot of the callout, like the other callouts of the page.
     expect(element.querySelector('generic-callout generic-button[action]')).not.toBeNull();
     const retry = Array.from(
