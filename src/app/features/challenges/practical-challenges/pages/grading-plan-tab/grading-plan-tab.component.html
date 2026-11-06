@@ -231,6 +231,11 @@
                     | t: { count: pendingItemIds().length }
                 }}
               </p>
+              <div action class="conflict-actions">
+                <generic-button variant="primary" size="sm" (click)="focusPromptReview()">
+                  {{ 'rubricAuthoring.gradingPlan.prompt.review' | t }}
+                </generic-button>
+              </div>
             </generic-callout>
           }
 
@@ -303,6 +308,7 @@
               [approving]="approving() !== null"
               [draft]="!showReview()"
               [instructions]="doc.promptInstructions ?? null"
+              [criteria]="promptCriteria()"
               (instructionsChange)="changePromptInstructions($event)"
               (approve)="approvePrompts($event)"
               (retry)="showReview() ? retryPrompts() : refreshDraftPrompts()"

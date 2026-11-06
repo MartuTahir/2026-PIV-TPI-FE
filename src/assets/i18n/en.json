@@ -16698,6 +16698,15 @@
       "unknownStudent": "Student",
       "purchaseTitle": "{{ item }} ×{{ units }}",
       "truncated": "Only the {{ count }} most recent movements of the period are shown. Pick a shorter period to see the rest.",
+      "history": {
+        "open": "See every movement of {{ student }}",
+        "subtitle": "Every movement in the course",
+        "subtitleWithNumber": "File {{ number }} · every movement in the course",
+        "count": "Transactions: {{ count }}",
+        "truncated": "Only their {{ count }} most recent movements are shown.",
+        "emptyTitle": "No movements yet",
+        "emptyDescription": "When they earn or spend coins, lives or items in the course, they will show up here."
+      },
       "salesFailed": "We could not read the Mercado sales: some chests may show up as purchases.",
       "salesCut": "The period has more sales than can be read: some chests may show up as purchases. Pick a shorter period.",
       "revertedMark": "reversed",
@@ -27591,8 +27600,12 @@
       },
       "prompt": {
         "title": "AI prompt",
+        "navLabel": "AI prompt",
         "pending": "Needs approval",
         "approved": "Approved",
+        "review": "Review prompt",
+        "criteriaTitle": "Criteria the AI reads",
+        "guidanceNote": "The rubric's private guidance also travels in the prompt; here you see the rules you write and the criteria the AI grades.",
         "note": "This is what the AI receives to grade. Review it: approving it approves exactly this version.",
         "perItemNote": "Each criterion is graded on its own: the AI sees only its own, not the others. Here you read them together and approve them in one step.",
         "system": "System instructions",
@@ -28406,7 +28419,10 @@
     "resizeCopilot": "Resize the authoring copilot panel",
     "exitCourse": "Back to course",
     "exitNode": "Back to node",
+    "exitBlockedTitle": "The prompt still needs approval",
     "exitBlockedPrompt": "An AI prompt is waiting for your approval. Review and approve it to leave.",
+    "exitBlockedAction": "Go to the prompt",
+    "exitBlockedOpenBase": "Open the base challenge",
     "exitCourseHint": "Closes the editor and returns to the course. If there are unsaved changes, it asks first.",
     "exitNodeHint": "Closes the editor and returns to the roadmap node. If there are unsaved changes, it asks first.",
     "exitChallenges": "Back to editing",
@@ -28749,6 +28765,9 @@
   },
   "inlineAttempt": {
     "loading": "Loading the challenge…",
+    "activating": "Preparing your attempt…",
+    "activationSlowTitle": "Your attempt is still being prepared",
+    "activationSlowBody": "The time starts when the preparation ends. Wait a few seconds and try again.",
     "loadFailedTitle": "The attempt could not be loaded",
     "loadFailedBody": "Check your connection and try again.",
     "retry": "Retry",
@@ -30022,11 +30041,14 @@
     },
     "testTree": {
       "classLabel": "Test class (required)",
+      "componentHint": "Component: {{ id }}",
       "classPlaceholder": "Choose a class",
       "manualNotice": "The template has no private test classes (tests/src/test/java); type the names by hand.",
       "classManualHint": "Binary name, for example ar.edu.utn.GraphTest",
+      "classManualHintVitest": "Path of the file from the component folder, for example src/sum.spec.ts",
       "methodsLabel": "Methods",
       "methodsManualHint": "Comma separated, for example testOne, testTwo",
+      "methodsManualHintVitest": "One title per line, for example sums two numbers",
       "methodGone": "{{ name }} (no longer in the class)",
       "methodsChosen": "{{ n }} of {{ total }} chosen",
       "errors": {
@@ -30036,7 +30058,8 @@
         "methodsRequired": "Choose at least one method",
         "invalidName": "\"{{ name }}\" is not a valid method name.",
         "duplicate": "\"{{ name }}\" is repeated.",
-        "tooMany": "At most 100 methods per test."
+        "tooMany": "At most 100 methods per test.",
+        "classInvalidVitest": "The test file path is not valid: it must be relative to the component folder and end in .test.ts or .spec.ts."
       }
     },
     "cards": {

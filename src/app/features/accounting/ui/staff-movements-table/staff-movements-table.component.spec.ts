@@ -192,4 +192,37 @@ describe('StaffMovementsTableComponent', () => {
     expect(host.querySelector('.linked')).not.toBeNull();
     expect(host.querySelector('.linked button')).toBeNull();
   });
+
+  it('asks for every movement of the student from the detail of a row', async () => {
+    const host = await render(rows([coins('c1', {})]));
+    const picked: StaffMovementRow[] = [];
+    fixture.componentInstance.studentPicked.subscribe(row => picked.push(row));
+    await open(host, 0);
+
+    const button = host.querySelector<HTMLButtonElement>('.student-action button');
+    expect(button?.textContent).toContain('accounting.staffEconomy.history.open');
+    expect(button?.getAttribute('aria-haspopup')).toBe('dialog');
+    button?.click();
+    expect(picked.map(row => row.studentId)).toEqual(['s1']);
+  });
+
+  it('leaves the student out of a list of one student, with its own ids', async () => {
+    await TestBed.configureTestingModule({
+      imports: [StaffMovementsTableComponent],
+      providers: [provideFakeI18n()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(StaffMovementsTableComponent);
+    fixture.componentRef.setInput('movements', rows([coins('c1', {})]));
+    fixture.componentRef.setInput('showStudent', false);
+    fixture.componentRef.setInput('idPrefix', 'history-');
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.textContent).not.toContain('Pérez, J.');
+    await open(host, 0);
+    expect(moreButtons(host)[0].id).toBe('history-more-coins-c1');
+    expect(host.querySelector('[id="history-movement-coins-c1"]')).not.toBeNull();
+    expect(host.querySelector('.student-action')).toBeNull();
+    expect(host.textContent).not.toContain('Pérez, J.');
+  });
 });

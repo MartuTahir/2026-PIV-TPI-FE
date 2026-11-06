@@ -16698,6 +16698,15 @@
       "unknownStudent": "Aluno",
       "purchaseTitle": "{{ item }} ×{{ units }}",
       "truncated": "Mostramos apenas as {{ count }} movimentações mais recentes do período. Escolha um período mais curto para ver o resto.",
+      "history": {
+        "open": "Ver todas as movimentações de {{ student }}",
+        "subtitle": "Todas as suas movimentações no curso",
+        "subtitleWithNumber": "Matrícula {{ number }} · todas as suas movimentações no curso",
+        "count": "Transações: {{ count }}",
+        "truncated": "Mostramos apenas as suas {{ count }} movimentações mais recentes.",
+        "emptyTitle": "Ainda não há movimentações",
+        "emptyDescription": "Quando ganhar ou gastar moedas, vidas ou itens no curso, elas vão aparecer aqui."
+      },
       "salesFailed": "Não conseguimos ler as vendas do Mercado: alguns baús podem aparecer como compras.",
       "salesCut": "O período tem mais vendas do que é possível ler: alguns baús podem aparecer como compras. Escolha um período mais curto.",
       "revertedMark": "revertido",
@@ -27591,8 +27600,12 @@
       },
       "prompt": {
         "title": "Prompt da IA",
+        "navLabel": "Prompt da IA",
         "pending": "Falta aprovar",
         "approved": "Aprovado",
+        "review": "Revisar prompt",
+        "criteriaTitle": "Critérios que a IA lê",
+        "guidanceNote": "A orientação privada da rubrica também viaja no prompt; aqui você vê as regras que escreve e os critérios que a IA corrige.",
         "note": "Isto é o que a IA recebe para corrigir. Revise: ao aprová-lo, aprova-se exatamente esta versão.",
         "perItemNote": "Cada critério é corrigido separadamente: a IA vê apenas o seu, não os outros. Aqui você os lê juntos e os aprova de uma só vez.",
         "system": "Instruções do sistema",
@@ -28541,7 +28554,10 @@
     "statementPreviewEmpty": "Escreva o enunciado em Conteúdo para ver a prévia.",
     "exitCourse": "Voltar ao curso",
     "exitNode": "Voltar ao nó",
+    "exitBlockedTitle": "Falta aprovar o prompt",
     "exitBlockedPrompt": "Há um prompt de IA aguardando sua aprovação. Revise e aprove para sair.",
+    "exitBlockedAction": "Ir ao prompt",
+    "exitBlockedOpenBase": "Abrir o desafio base",
     "exitCourseHint": "Fecha a edição e volta ao curso. Se houver alterações não salvas, pergunta antes.",
     "exitNodeHint": "Fecha a edição e volta ao nó do roadmap. Se houver alterações não salvas, pergunta antes.",
     "exitChallenges": "Voltar à edição",
@@ -28886,6 +28902,9 @@
   },
   "inlineAttempt": {
     "loading": "Carregando o desafio…",
+    "activating": "Preparando sua tentativa…",
+    "activationSlowTitle": "Sua tentativa ainda está sendo preparada",
+    "activationSlowBody": "O tempo começa a contar quando a preparação termina. Aguarde alguns segundos e tente novamente.",
     "loadFailedTitle": "Não foi possível carregar a tentativa",
     "loadFailedBody": "Verifique sua conexão e tente novamente.",
     "retry": "Tentar novamente",
@@ -30159,11 +30178,14 @@
     },
     "testTree": {
       "classLabel": "Classe de teste (obrigatório)",
+      "componentHint": "Componente: {{ id }}",
       "classPlaceholder": "Escolha uma classe",
       "manualNotice": "O template não tem classes de teste privadas (tests/src/test/java); escreva os nomes à mão.",
       "classManualHint": "Nome binário, por exemplo ar.edu.utn.GrafoTest",
+      "classManualHintVitest": "Caminho do arquivo desde a pasta do componente, por exemplo src/sum.spec.ts",
       "methodsLabel": "Métodos",
       "methodsManualHint": "Separados por vírgula, por exemplo testUno, testDos",
+      "methodsManualHintVitest": "Um título por linha, por exemplo sums two numbers",
       "methodGone": "{{ name }} (não está mais na aula)",
       "methodsChosen": "{{ n }} de {{ total }} escolhidos",
       "errors": {
@@ -30173,7 +30195,8 @@
         "methodsRequired": "Escolha pelo menos um método",
         "invalidName": "\"{{ name }}\" não é um nome de método válido.",
         "duplicate": "\"{{ name }}\" está repetido.",
-        "tooMany": "Máximo de 100 métodos por teste."
+        "tooMany": "Máximo de 100 métodos por teste.",
+        "classInvalidVitest": "O caminho do arquivo de teste não é válido: deve ser relativo à pasta do componente e terminar em .test.ts ou .spec.ts."
       }
     },
     "cards": {
