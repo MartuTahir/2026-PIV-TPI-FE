@@ -86,6 +86,21 @@ describe('StaffMovementsTableComponent', () => {
     expect(cells[1].querySelector('.file-number')).toBeNull();
   });
 
+  it('shows the chip and the title of a movement in one column', async () => {
+    const host = await render(rows([coins('c1', {})]));
+    const headers = Array.from(host.querySelectorAll('thead th')).map(
+      th => th.textContent?.trim() ?? '',
+    );
+    expect(headers).toContain('accounting.staffEconomy.col.movement');
+    expect(headers).not.toContain('accounting.staffEconomy.col.type');
+    expect(headers).not.toContain('accounting.staffEconomy.col.detail');
+    const cell = host.querySelector('.movement');
+    expect(cell?.querySelector('generic-badge')?.textContent).toContain(
+      'accounting.staffEconomy.chip.challenge',
+    );
+    expect(cell?.querySelector('.title')?.textContent).toContain('Desafío resuelto');
+  });
+
   it('stacks the amounts of a row in two lines, the coins on top, whatever came first', async () => {
     const [debit] = toStaffMovements([
       coins('c1', { amount: -50, movementType: 'DIRECT_PURCHASE_DEBIT', sourceReferenceId: 'o-1' }),

@@ -122,8 +122,7 @@ export class StaffMovementsTableComponent {
     return [
       { key: 'date', header: header('date') },
       { key: 'student', header: header('student') },
-      { key: 'type', header: header('type') },
-      { key: 'detail', header: header('detail') },
+      { key: 'movement', header: header('movement') },
       { key: 'amount', header: header('amount'), align: 'right' },
       // The button of each row names itself: the column needs no title on screen.
       { key: 'more', header: '', align: 'right' },

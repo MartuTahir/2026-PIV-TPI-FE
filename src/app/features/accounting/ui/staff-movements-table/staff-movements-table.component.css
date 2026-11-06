@@ -33,6 +33,18 @@
   max-width: 14rem;
 }
 
+.movement {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+/* The chip keeps its whole label; the title gives way. */
+.movement generic-badge {
+  flex: none;
+}
+
 .title {
   max-width: 22rem;
 }

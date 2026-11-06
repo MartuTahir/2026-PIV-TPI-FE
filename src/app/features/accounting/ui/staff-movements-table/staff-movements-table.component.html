@@ -37,21 +37,19 @@
     }
   </ng-template>
 
-  <ng-template genericTableCell="type" let-row>
+  <!-- What kind of movement it is and what it was, in one column: the chip, then the title. -->
+  <ng-template genericTableCell="movement" let-row>
     @if (movement(row); as m) {
-      <generic-badge size="sm" [tone]="m.chip.tone">
-        {{ 'accounting.staffEconomy.chip.' + m.chip.label | t }}
-      </generic-badge>
-    }
-  </ng-template>
-
-  <ng-template genericTableCell="detail" let-row>
-    @if (movement(row); as m) {
-      <span class="line title">
-        {{ m.title }}
-        @if (linkOf(m, 'reversedBy')) {
-          <span class="reverted-mark">· {{ 'accounting.staffEconomy.revertedMark' | t }}</span>
-        }
+      <span class="movement">
+        <generic-badge size="sm" [tone]="m.chip.tone">
+          {{ 'accounting.staffEconomy.chip.' + m.chip.label | t }}
+        </generic-badge>
+        <span class="line title">
+          {{ m.title }}
+          @if (linkOf(m, 'reversedBy')) {
+            <span class="reverted-mark">· {{ 'accounting.staffEconomy.revertedMark' | t }}</span>
+          }
+        </span>
       </span>
     }
   </ng-template>
