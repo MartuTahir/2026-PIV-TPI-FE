@@ -197,11 +197,41 @@ describe('GradingPlanPromptComponent', () => {
 
       expect(root().querySelector('.frame .rules')?.textContent).toContain('SAVED TEACHER RULES');
       expect(root().textContent).not.toContain('Use supplied sandbox aggregates');
+      // The saved text differs from the default: it is the teacher's own, not the platform's.
+      expect(fixture.componentInstance.custom()).toBe(true);
+      expect(text()).toContain('Reglas propias');
+      expect(text()).not.toContain('el modelo recibe el texto original en inglés');
+
       button('prompt-edit').click();
       fixture.detectChanges();
       expect(root().querySelector<HTMLTextAreaElement>('.frame textarea')?.value).toBe(
         'SAVED TEACHER RULES',
       );
+      expect(
+        Array.from(root().querySelectorAll('button')).some(candidate =>
+          candidate.textContent?.includes('Restaurar texto de la plataforma'),
+        ),
+      ).toBe(true);
+    });
+
+    it('keeps the saved platform rules as the platform’s own', () => {
+      const saved: PlanPromptEntry = {
+        ...entry(),
+        prompt: {
+          ...entry().prompt,
+          systemInstructions: POLICY_ORIGINAL.base,
+          editableInstructions: POLICY_ORIGINAL.editable,
+          defaultInstructions: POLICY_ORIGINAL.editable,
+        },
+      };
+      TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+      fixture = TestBed.createComponent(GradingPlanPromptComponent);
+      fixture.componentRef.setInput('entries', [saved]);
+      fixture.componentRef.setInput('draft', false);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.custom()).toBe(false);
+      expect(text()).not.toContain('Reglas propias');
     });
 
     it('sends the rules normalized the way the backend stores them', () => {

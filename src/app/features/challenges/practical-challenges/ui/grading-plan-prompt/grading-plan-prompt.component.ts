@@ -308,7 +308,10 @@ export class GradingPlanPromptComponent {
    */
   revealNow(): void {
     const element = this.host.nativeElement;
-    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+    element.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
     element.focus({ preventScroll: true });
     this.revealing.set(true);
     if (this.revealTimer) clearTimeout(this.revealTimer);
@@ -342,8 +345,11 @@ export class GradingPlanPromptComponent {
   readonly custom = computed(() => {
     if (this.instructions() !== null) return true;
     if (this.draft()) return false;
-    const saved = this.first()?.editableInstructions ?? this.first()?.prompt.editableInstructions;
-    return !!saved && !this.knownDefault();
+    const current = this.first();
+    const saved = current?.editableInstructions ?? current?.prompt.editableInstructions;
+    // `knownDefault` says the platform default is the one this screen knows; it does not say the
+    // saved text is that default. Compare the text in force with the default itself.
+    return !!saved && collapse(saved) !== collapse(this.originalDefault());
   });
 
   /**
