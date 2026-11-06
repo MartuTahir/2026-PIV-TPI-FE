@@ -54,7 +54,12 @@ import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-p
 import { CourseParametersStore } from '../../data-access/course-parameters/course-parameters.store';
 import { BASE_DIFFICULTY_OPTIONS } from '../../data-access/course-parameters/course-parameters.models';
 import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
-import type { Activity, NewActivity, RuleGroup } from '../../data-access/roadmap/roadmap.models';
+import {
+  ITEM_EFFECTS,
+  type Activity,
+  type NewActivity,
+  type RuleGroup,
+} from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ChallengeNodeCreatePageComponent } from './challenge-node-create-page.component';
 
@@ -434,6 +439,7 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     positionX: 0,
     positionY: 0,
     available: true,
+    allowedItemEffects: [ITEM_EFFECTS[0]],
   };
 
   beforeEach(async () => {
@@ -457,6 +463,8 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
   });
 
   it('shows item effects only in Rules for the linked challenge', () => {
+    page.goTo(1);
+    fixture.detectChanges();
     expect(
       (fixture.nativeElement as HTMLElement).querySelectorAll('app-allowed-items-picker').length,
     ).toBe(1);
@@ -464,18 +472,16 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
   });
 
   it('preserves a saved node item override while editing its own challenge', async () => {
-    const overriddenNode = {
-      ...node,
-      allowedItemEffects: ['HEAL'] as Activity['allowedItemEffects'],
-    };
-    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [overriddenNode] }]);
     page.submit();
     await settle();
-    expect(store.saveNodeEdit.mock.calls[0][3]).toMatchObject({ allowedItemEffects: ['HEAL'] });
+    expect(store.saveNodeEdit.mock.calls[0][3]).toMatchObject({
+      allowedItemEffects: [ITEM_EFFECTS[0]],
+    });
   });
 
   it('shows item effects only in Course for an existing linked challenge', () => {
     page.setSource('existing');
+    page.goTo(2);
     fixture.detectChanges();
     expect(
       (fixture.nativeElement as HTMLElement).querySelectorAll('app-allowed-items-picker').length,
@@ -483,6 +489,60 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-challenge-rules-card'),
     ).toBeNull();
+  });
+
+  it('changes the node type and challenge together when linking an existing challenge', async () => {
+    const pool = TestBed.inject(ChallengePoolStore) as unknown as {
+      catalog: ReturnType<typeof signal<ChallengePoolCatalog>>;
+    };
+    pool.catalog.set({
+      ...EMPTY_POOL,
+      PRACTICAL: {
+        status: 'ready',
+        challenges: [
+          {
+            challengeId: 'practical-1',
+            type: 'PRACTICAL',
+            title: 'Práctico',
+            difficulty: 'MEDIUM',
+            authorId: 'author-2',
+          },
+        ],
+      },
+    });
+    page.setSource('existing');
+    page.setChallengeType('PRACTICAL');
+    expect(page.poolOptions().map(option => option.value)).toEqual(['practical-1']);
+    page.chooseExisting('practical-1');
+    page.submit();
+    await settle();
+    expect(store.saveNodeEdit.mock.calls[0][2]).toMatchObject({
+      type: 'practical-challenge',
+      challengeId: 'practical-1',
+    });
+    expect(updateChallenge).not.toHaveBeenCalled();
+  });
+
+  it('creates a replacement challenge before putting the node with its new type', async () => {
+    createChallenge.mockReturnValue(of({ ...CREATED, id: 'replacement-1', type: 'PRACTICAL' }));
+    expect(page.sourceOptions().map(option => option.value)).toEqual([
+      'new',
+      'existing',
+      'replacement',
+    ]);
+    page.setSource('replacement');
+    page.form.type.set('PRACTICAL');
+    page.submit();
+    await settle();
+    expect(createChallenge).toHaveBeenCalledOnce();
+    expect(store.saveNodeEdit.mock.calls[0][2]).toMatchObject({
+      type: 'practical-challenge',
+      challengeId: 'replacement-1',
+    });
+    expect(createChallenge.mock.invocationCallOrder[0]).toBeLessThan(
+      store.saveNodeEdit.mock.invocationCallOrder[0],
+    );
+    expect(updateChallenge).not.toHaveBeenCalled();
   });
 
   it('sends the edited title in the challenge update', async () => {

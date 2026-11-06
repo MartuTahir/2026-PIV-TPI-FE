@@ -139,7 +139,7 @@
                   </div>
                 </generic-section-card>
 
-                @if (source() === 'new') {
+                @if (ownsChallenge()) {
                   <div class="create-page cn-cards">
                     <div class="board">
                       <!-- The practical modality and technologies are asked in «Contenido». -->
@@ -150,7 +150,9 @@
                         [(difficulty)]="form.difficulty"
                         [hidePracticalFields]="true"
                         [disabled]="saving() || (challengeLocked() && !nodeId())"
-                        [isTypeLocked]="!!nodeId() || challengeLocked()"
+                        [isTypeLocked]="
+                          (!!nodeId() && source() !== 'replacement') || challengeLocked()
+                        "
                         [titleError]="titleError()"
                         [descriptionError]="form.descriptionError()"
                         [typeError]="form.typeError()"
@@ -172,6 +174,15 @@
                     stack
                   >
                     <div class="cn-stack cn-fill">
+                      @if (nodeId()) {
+                        <generic-select
+                          [label]="'challengeCreate.fields.type' | t"
+                          [options]="challengeTypeOptions()"
+                          [value]="form.type()"
+                          [disabled]="saving() || identityLocked()"
+                          (valueChange)="setChallengeType($event)"
+                        />
+                      }
                       @if (node()?.challengeUnavailable && existingId() === node()?.challengeId) {
                         <generic-callout
                           tone="danger"
@@ -243,7 +254,7 @@
                 </generic-callout>
               }
               <!-- A teacher's challenge owns its item rules; linked challenges only get node overrides. -->
-              @if (source() === 'new') {
+              @if (ownsChallenge()) {
                 <div class="cn-grid cn-grid-items">
                   <!-- Off keeps the list in place, dimmed and inert: the step does not change size. -->
                   <generic-section-card
@@ -438,7 +449,7 @@
                     <generic-checkbox
                       [label]="'challengeNodeCreate.course.visible' | t"
                       [description]="
-                        (source() === 'new'
+                        (ownsChallenge()
                           ? 'challengeNodeCreate.course.visibleHint'
                           : 'challengeNodeCreate.course.visibleHintExisting'
                         ) | t
