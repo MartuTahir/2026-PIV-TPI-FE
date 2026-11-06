@@ -1831,7 +1831,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.nodeAi.set(form.usesAi == null ? 'inherit' : form.usesAi ? 'on' : 'off');
         this.nodeAiRoles.set(form.aiRoles ?? undefined);
         this.nodeEffects.set([...(form.allowedItemEffects ?? ITEM_EFFECTS)]);
-        this.nodeEffectsTouched.set(false);
+        this.nodeEffectsTouched.set(form.allowedItemEffects != null);
         this.nodeDifficulty.set(form.difficulty ?? '');
         this.publishVisible.set(form.available ?? true);
         this.livesMode.set(

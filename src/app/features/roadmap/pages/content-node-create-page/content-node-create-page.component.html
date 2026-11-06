@@ -96,7 +96,9 @@
         [initialTimeLimitMinutes]="
           node()?.timeLimitMinutes ?? draft()?.form?.timeLimitMinutes ?? undefined
         "
-        [initialItemEffects]="node()?.allowedItemEffects ?? draft()?.form?.allowedItemEffects"
+        [initialItemEffects]="
+          node()?.allowedItemEffects ?? draft()?.form?.allowedItemEffects ?? undefined
+        "
         [initialUsesAi]="node()?.usesAi ?? draft()?.form?.usesAi ?? null"
         [initialAiRoles]="node()?.aiRoles ?? draft()?.form?.aiRoles ?? undefined"
         [saving]="saving()"

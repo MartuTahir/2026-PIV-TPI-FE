@@ -43,7 +43,7 @@ export interface NodeDraftForm {
   readonly availableUntil?: string;
   readonly allowedRetries?: number | null;
   readonly timeLimitMinutes?: number | null;
-  readonly allowedItemEffects?: ItemEffect[];
+  readonly allowedItemEffects?: ItemEffect[] | null;
   readonly ruleIds?: string[];
   readonly ruleMode?: 'AND' | 'OR';
 }
@@ -77,7 +77,7 @@ export interface NodeWizardDraft {
   readonly prerequisiteId?: string;
   readonly prerequisiteKind?: 'node' | 'section';
   readonly iconKey?: IconKey;
-  readonly allowedItemEffects?: ItemEffect[];
+  readonly allowedItemEffects?: ItemEffect[] | null;
   readonly rule?: RuleGroup;
   readonly ruleIds: string[];
   readonly ruleMode: 'AND' | 'OR';
