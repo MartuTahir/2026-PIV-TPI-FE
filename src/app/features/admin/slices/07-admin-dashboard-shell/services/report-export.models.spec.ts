@@ -8,6 +8,7 @@ import {
   REPORT_EXPORT_OPTIONS,
   ReportExportJob,
   reportExportFileName,
+  reportExportFileStamp,
   reportExportLabel,
   requiresCourse,
 } from './report-export.models';
@@ -95,6 +96,35 @@ describe('report-export.models', () => {
     expect(reportExportFileName(job({ format: 'XLSX' }), 'Programación IV')).toBe(
       'resumen-de-curso-programacion-iv.xlsx',
     );
+  });
+
+  it('writes the date and time of the export in the PDF and Excel names, not in the CSV', () => {
+    const stamp = '05-11-2026_02-07';
+
+    expect(reportExportFileName(job({ format: 'PDF' }), 'Programación IV', stamp)).toBe(
+      'resumen-de-curso-programacion-iv-05-11-2026_02-07.pdf',
+    );
+    expect(
+      reportExportFileName(
+        job({ exportType: 'PARAMETERS_AUDIT', courseId: null, format: 'XLSX' }),
+        undefined,
+        stamp,
+      ),
+    ).toBe('auditoria-de-parametros-plataforma-05-11-2026_02-07.xlsx');
+    expect(reportExportFileName(job({ format: 'CSV' }), 'Programación IV', stamp)).toBe(
+      'resumen-de-curso-programacion-iv.csv',
+    );
+    expect(reportExportFileName(job({ format: 'PDF' }), 'Programación IV', '')).toBe(
+      'resumen-de-curso-programacion-iv.pdf',
+    );
+  });
+
+  it('makes a date and time written with the system pattern safe for a file name', () => {
+    expect(reportExportFileStamp('05/11/2026 02:07')).toBe('05-11-2026_02-07');
+    expect(reportExportFileStamp('  2026-11-05 14:30 ')).toBe('2026-11-05_14-30');
+    expect(reportExportFileStamp('11/05/2026 2:07 PM')).toBe('11-05-2026_2-07_PM');
+    expect(reportExportFileStamp('///')).toBe('-');
+    expect(reportExportFileStamp('')).toBe('');
   });
 
   it('offers CSV, PDF and XLSX as available formats', () => {

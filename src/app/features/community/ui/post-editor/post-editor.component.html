@@ -67,9 +67,7 @@
     @if (isResolution() && !isEditMode()) {
       <div class="field-group">
         @if (challengesLoading()) {
-          <p class="suggestions-hint" role="status">
-            {{ 'community.postEditor.challengesLoading' | t }}
-          </p>
+          <generic-spinner size="sm" [label]="'community.postEditor.challengesLoading' | t" />
         } @else if (challengesFailed()) {
           <generic-callout tone="warning">
             {{ 'community.postEditor.challengesFailure' | t }}

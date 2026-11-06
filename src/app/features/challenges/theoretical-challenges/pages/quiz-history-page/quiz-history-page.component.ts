@@ -16,7 +16,7 @@ import {
   GenericConfirmModal,
   GenericDisclosure,
   GenericEmptyState,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -71,7 +71,7 @@ function personName(person: CohortParticipant): string {
     GenericConfirmModal,
     GenericDisclosure,
     GenericEmptyState,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTitle,
     TPipe,
   ],
@@ -80,8 +80,13 @@ function personName(person: CohortParticipant): string {
       <header>
         <generic-title [level]="1">{{ 'quizHistory.title' | t }}</generic-title>
       </header>
-      @if (history.isLoading()) {
-        <generic-spinner [label]="'quizHistory.loading' | t" />
+      <p class="tpi-sr-only" role="status">
+        @if (history.isLoading()) {
+          {{ 'quizHistory.loading' | t }}
+        }
+      </p>
+      @if (history.isLoading() && !history.value()) {
+        <generic-skeleton variant="text" [lines]="4" />
       } @else if (history.error()) {
         <generic-callout tone="danger" [title]="'quizHistory.loadFailed' | t">
           <generic-button variant="secondary" (click)="history.reload()">

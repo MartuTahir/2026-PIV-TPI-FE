@@ -862,15 +862,17 @@ export class OfferFormComponent {
     const cause = this.coinPriceRejectionCause();
     return cause ? this.i18n.t(`marketplace.offerForm.error.${cause}`) : '';
   });
-  readonly coinPriceError = computed(() =>
-    [
+  readonly coinPriceError = computed(() => {
+    this.i18n.lang();
+    const fieldError =
       this.visibleError('coinPrice', this.coinPriceRawError()) ||
-        (this.coinPrice() ? this.coinPriceRawError() : ''),
-      this.coinPriceRejection(),
-    ]
-      .filter(Boolean)
-      .join(' '),
-  );
+      (this.coinPrice() ? this.coinPriceRawError() : '');
+    const rejection = this.coinPriceRejection();
+    // One message for a refused price: what the insertion did wrong and the range the field takes.
+    const guidance =
+      fieldError || (rejection ? this.i18n.t('marketplace.offerForm.error.priceRange') : '');
+    return [guidance, rejection].filter(Boolean).join(' ');
+  });
   readonly coinPriceFeedback = computed(() => {
     this.i18n.lang();
     if (this.coinPriceRejectionCause()) return '';
@@ -1902,6 +1904,12 @@ export class OfferFormComponent {
     }
     this.durationSubmitError.set(false);
     const step = this.activeStepId();
+    // A refused keystroke left the field with a value the professor did not type: moving on
+    // would carry that silent replacement into the offer, so say what was rejected first.
+    if (step === 'pricing' && this.coinPriceRejectionCause()) {
+      this.reveal(step);
+      return;
+    }
     if (this.invalidFields(step).length) {
       this.reveal(step);
       return;

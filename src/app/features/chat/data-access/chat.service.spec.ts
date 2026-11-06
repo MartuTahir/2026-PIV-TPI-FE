@@ -22,10 +22,13 @@ import { HttpGenericService, RequestOptions } from '../../../core/http/http-gene
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
+  CHAT_CONVERSATIONS_PAGE_SIZE,
   CHAT_ROOMS_PAGE_SIZE,
   ChannelMuteState,
   ChatMessageDto,
   chatRoomsOf,
+  conversationsOf,
+  Conversation,
   ChatUnreadBreakdown,
   CourseChannel,
   DirectoryRequest,
@@ -141,9 +144,55 @@ describe('ChatService', () => {
     const request = httpStub.capturedRequestFns[1]() as HttpResourceRequest;
 
     expect(request.url).toBe('/notifications/chat/conversations');
-    expect(request.params).toBeUndefined();
     expect(request.headers).toBeUndefined();
     expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('asks GET /chat/conversations for its largest page, since the endpoint is paged', () => {
+    const request = httpStub.capturedRequestFns[1]() as HttpResourceRequest;
+
+    expect(request.params).toEqual({ size: CHAT_CONVERSATIONS_PAGE_SIZE });
+  });
+
+  describe('conversationsOf', () => {
+    const sampleConversations: Conversation[] = [
+      {
+        id: 'conv-1',
+        kind: 'STUDENT_PAIR',
+        courseId: 'c-1',
+        access: 'OPEN',
+        canWrite: true,
+        archive: {
+          archiveEffect: 'NONE',
+          aiInteractionsPreserved: false,
+          pendingModerationKept: false,
+        },
+        memberIds: ['u-1', 'u-2'],
+        muted: false,
+      },
+    ];
+
+    it('reads the conversations of a page answer', () => {
+      expect(
+        conversationsOf({
+          content: sampleConversations,
+          page: 0,
+          size: 20,
+          totalElements: 1,
+          totalPages: 1,
+        }),
+      ).toEqual(sampleConversations);
+    });
+
+    it('still reads the bare list older backends answer', () => {
+      expect(conversationsOf(sampleConversations)).toEqual(sampleConversations);
+    });
+
+    it('names no conversation for an answer with neither shape', () => {
+      expect(conversationsOf(null)).toEqual([]);
+      expect(conversationsOf(undefined)).toEqual([]);
+      expect(conversationsOf({ total: 2 })).toEqual([]);
+    });
   });
 
   it('queries history for the open channel', () => {

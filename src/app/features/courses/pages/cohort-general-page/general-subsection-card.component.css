@@ -5,6 +5,18 @@
 }
 
 .subsection-card {
+  /* Each subsection paints only with its own color: without this a subsection with none would
+     inherit the color of the section or subsection around it. The inline binding overrides it. */
+  --section-accent: initial;
+
+  /* The chosen color; without one (removed with the cross) the designs tint with a neutral. */
+  --subsection-tint: var(--section-accent, var(--tpi-text));
+
+  /* As on a section: light needs about twice the tint dark does to read on its background. */
+  --tint-banner: 45%;
+  --tint-body: 26%;
+  --tint-node: 38%;
+
   /* Scrolled to from a creation page: the sticky header of the course must not cover its title. */
   scroll-margin-top: 9rem;
 
@@ -18,7 +30,14 @@
   max-width: 100%;
 }
 
-/* The guide is shorter than the card, so it never touches the one of the next subsection. */
+:host-context([data-theme='dark']) .subsection-card {
+  --tint-banner: 16%;
+  --tint-body: 8%;
+  --tint-node: 14%;
+}
+
+/* The guide takes the color of the subsection, or the primary one when it has none. It is shorter
+   than the card, so it never touches the one of the next subsection. */
 .subsection-card::before {
   content: '';
   position: absolute;
@@ -28,7 +47,7 @@
   border-radius: 2px;
   background: color-mix(
     in srgb,
-    var(--tpi-primary) calc(100% - (var(--depth, 2) - 2) * 15%),
+    var(--section-accent, var(--tpi-primary)) calc(100% - (var(--depth, 2) - 2) * 15%),
     transparent
   );
 }
@@ -62,6 +81,9 @@
    whether the header holds two things (student) or three (professor, with the actions menu). */
 .subsection-icon {
   display: inline-flex;
+
+  /* As the number of a section card: the only place the color shows in the card design. */
+  color: var(--section-accent, currentcolor);
   flex-shrink: 0;
   padding-top: 0.1rem;
 }
@@ -159,4 +181,89 @@
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+/* Same designs as a section, scaled to the flat subsection. */
+.subsection-card.compact {
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+}
+
+/* The featured banner paints the header (title row) only, as on a section. The child combinator
+   keeps it off the headers of the nested subsections, which share this component's styles. */
+.subsection-card.banner > .subsection-header {
+  margin-inline-start: -0.5rem;
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--subsection-tint) var(--tint-banner), var(--tpi-bg)),
+    var(--tpi-bg)
+  );
+}
+
+/* The painted subsection carries the color on the whole block and on the rows of its nodes. */
+.subsection-card.painted {
+  padding-inline-end: var(--space-3);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--subsection-tint) var(--tint-body), var(--tpi-bg));
+}
+
+.subsection-card.painted > .subsection-body > app-section-resources-container {
+  --tpi-surface: color-mix(in srgb, var(--subsection-tint) var(--tint-node), var(--tpi-bg));
+}
+
+/* A bare chevron as on a section header: the kit icon button without its box. */
+.subsection-toggle.tpi-icon-btn,
+.subsection-toggle.tpi-icon-btn:hover {
+  width: auto;
+  height: auto;
+  padding: var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--tpi-text-secondary);
+}
+
+.subsection-toggle.tpi-icon-btn:hover {
+  color: var(--tpi-primary);
+}
+
+.subsection-toggle.tpi-icon-btn:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+/* The kit chevron points right: turned down when closed and up when open, as on a section. */
+.subsection-toggle generic-icon {
+  display: inline-flex;
+  transform: rotate(90deg);
+  transition: transform 0.2s ease;
+}
+
+.subsection-toggle.is-open generic-icon {
+  transform: rotate(-90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .subsection-toggle generic-icon {
+    transition: none;
+  }
+}
+
+.subsection-body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.subsection-content {
+  display: block;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.subsection-content.plain-text {
+  white-space: pre-wrap;
 }

@@ -3353,17 +3353,11 @@
     "xpValue": "up to {{ value }} XP",
     "createdAt": "Created",
     "closeDetails": "Close details",
-    "details": "More information",
     "detailsTab": "Details",
     "sidePanelSection": "Side panel section",
     "sidePanelAria": "Challenge details",
-    "viewDetails": "View details",
-    "detailsNamed": "View information about {{ title }}",
-    "openChallenge": "Open challenge",
-    "loadContentNamed": "Add content to {{ title }}",
     "shared": "In the shared catalog",
     "share": "Share with other professors",
-    "shareNamed": "Share {{ title }} with other professors",
     "unshare": "Stop sharing",
     "unshareNamed": "Stop sharing {{ title }}",
     "sharing": {
@@ -3433,9 +3427,7 @@
       "unavailable": "We could not publish the challenge. Try again in a few moments."
     },
     "edit": "Edit",
-    "editNamed": "Edit {{ title }}",
     "history": "History",
-    "historyNamed": "View history of {{ title }}",
     "viewAttempts": "View attempts",
     "tracking": {
       "title": "Attempt tracking",
@@ -3486,10 +3478,8 @@
     "advanced": "More filters",
     "allDifficulties": "All difficulties",
     "mandatoryOnly": "Required only",
-    "editFullPage": "Expand",
     "noun": "challenges",
     "rangeSummary": "Showing {{ from }}–{{ to }} of {{ total }} challenges",
-    "openFull": "Open full page",
     "pagination": "Pagination for",
     "previous": "Previous page",
     "next": "Next page",
@@ -3498,7 +3488,6 @@
     "showing": "Showing",
     "of": "of",
     "minutesValue": "{{ count }} min",
-    "studentAttempts": "View student attempts",
     "saveError": "We could not save the challenge changes. Check the details you entered and try again.",
     "restoreWarning": "We could not update the challenge location in the catalog. Refresh the page to find it.",
     "errors": {
@@ -3784,8 +3773,6 @@
     "scoreRounding": "Defines how the final grade is calculated: Standard rounding (from .5 up to the next integer), Round down (discards decimals), or No rounding (keeps exact decimals).\nFor example, if the minimum passing score is 70: with a 70.5, standard rounding rounds to 71 and passes by exceeding the minimum, while 'Round down' keeps the score at 70 and, under the default rule, does not reach the requirement to pass.",
     "countedAttempt": "What it does: which attempt sets the result when there are several: Best (highest score), Last (most recent) or First passed. When: Last to evaluate the final state. Watch out: with Last, a worse attempt lowers the grade. It does not apply with a single attempt.",
     "retryPenaltyPercent": "What it does: discount (0 to 100 %) applied to the score for each retry. When: to discourage trial and error. Watch out: it has no effect with a single attempt.",
-    "coins": "Amount of coins the student receives as a reward upon passing the challenge. If you enter 0, it grants no reward.\nIf left empty, it awards the default standard amount, which is higher if the challenge is set as mandatory.",
-    "xp": "Award rule: Flat gives this fixed amount when the student passes, regardless of score. Maximum proportional gives up to this amount for a full score and the proportional share for a lower passing score.\nIf left empty, the challenge awards the standard experience of the chosen difficulty. The allowed range depends on difficulty.",
     "qualityVariationEnabled": "What it does: applies the quality and resolution-time variation to the reward. When: active to reward good, fast work. Watch out: turning it off gives everyone the base reward, regardless of quality or time.",
     "aiAdjustmentEnabled": "What it does: applies the AI-use bonus or penalty to the reward. When: turn it on if AI use should have consequences. Watch out: turning it off ignores how AI was used.",
     "itemsAllowed": "Allows students to use inventory items (such as failure shields or point boosters) while solving the challenge.\nIf turned off, students cannot reserve any helper items for this challenge.",
@@ -3814,9 +3801,7 @@
       "retryPenaltyPercent": "0 (no penalty)",
       "coinsMandatory": "Standard for a mandatory challenge",
       "coinsOptional": "Standard for an optional challenge",
-      "xp": "Choose the difficulty",
-      "maxItemsPerAttempt": "No limit",
-      "coinsStandard": "Engine standard"
+      "maxItemsPerAttempt": "No limit"
     },
     "summary": {
       "standard": "Standard",
@@ -3844,7 +3829,6 @@
     },
     "validation": {
       "range": "Enter a value between {{ min }} and {{ max }}.",
-      "xpPoints": "Enter a whole number between {{ min }} and {{ maximum }}.",
       "effectsInvalid": "The effect \"{{ value }}\" is not valid.",
       "effectsTooMany": "Up to {{ maximum }} effects are allowed.",
       "effectsRequired": "Items need at least one allowed effect. Turn item use off and on again to allow every effect.",
@@ -3862,12 +3846,8 @@
     },
     "rewards": {
       "title": "Rewards",
-      "coins": "Coins on approval",
       "qualityVariationEnabled": "Apply quality variation (PAR-04)",
-      "aiAdjustmentEnabled": "Apply AI adjustment (PAR-05)",
-      "xp": "Maximum XP to award",
-      "xpFlat": "XP to award",
-      "xpHelpName": "XP award rule"
+      "aiAdjustmentEnabled": "Apply AI adjustment (PAR-05)"
     },
     "items": {
       "title": "Items",
@@ -4393,6 +4373,7 @@
     "activate": {
       "title": "Activate account",
       "success": "Your account was activated. You can sign in now.",
+      "redirecting": "Taking you to the sign-in…",
       "login": "Sign in",
       "requestLink": "Ask for a new link",
       "prompt": "Press the button to activate your account. For security, we do not activate it automatically when the link is opened.",
@@ -4579,6 +4560,10 @@
       "continue": "Continue",
       "existingAccount": "Already have an account?",
       "signIn": "Sign in normally",
+      "creating": {
+        "title": "Creating your account",
+        "label": "We are creating your account. In a moment we will take you to the sign-in."
+      },
       "accountCreated": "Your account was created. Sign in.",
       "errors": {
         "title": "We couldn't validate the invitation",
@@ -4883,6 +4868,7 @@
       "title": "Request whitelist access",
       "lead": "Ask for an email to be enabled so a teacher can sign up.",
       "emailLabel": "Email to enable",
+      "reasonCount": "{used} of {max} characters",
       "reasonLabel": "Reason",
       "reasonPlaceholder": "e.g. course assignment",
       "sending": "Sending…",
@@ -4891,7 +4877,7 @@
       "sentTitle": "Request sent",
       "errorTitle": "The request could not be sent",
       "errors": {
-        "validation": "Check the email address you entered.",
+        "validation": "Check the data you entered: the email and the reason (500 characters max).",
         "accessDenied": "You don't have permission to send this request.",
         "duplicate": "There is already a pending request for that email.",
         "alreadyRegistered": "That email is already registered.",
@@ -4899,7 +4885,8 @@
         "institutional": "The email has to be an institutional address.",
         "generic": "We could not send the access request. Try again; if the problem continues, contact an administrator.",
         "emailInvalid": "Enter a valid email.",
-        "reasonRequired": "Tell us why this email is being enabled."
+        "reasonRequired": "Tell us why this email is being enabled.",
+        "reasonTooLong": "The reason cannot exceed 500 characters."
       }
     },
     "admin": {
@@ -8983,9 +8970,6 @@
       "draftPlaceholder": "New message for the broadcast to student groups",
       "hint": "Text only · You can use @name to mention someone",
       "send": "Send individually",
-      "page": "{{ page }}/{{ total }}",
-      "previousPage": "Previous messages",
-      "nextPage": "Next messages",
       "sending": "Sending…",
       "partial": "Reached {{ sent }} of {{ total }} people",
       "failedRecipients": "It did not reach: {{ names }}. You can write to them in their own chat.",
@@ -8993,6 +8977,7 @@
       "delivered": "Delivered to {{ sent }} of {{ total }}",
       "failedCount": "{{ count }} not delivered",
       "messageCount": "{{ count }} messages",
+      "messagesNoun": "messages",
       "lastSent": "Last sent: {{ when }}",
       "audienceLocked": "A broadcast always writes to the same people. For another audience, create a new broadcast.",
       "loading": "Loading broadcasts…",
@@ -13006,6 +12991,29 @@
       },
       "parameters": {
         "export": "Export",
+        "download": {
+          "inProgress": "Downloading…",
+          "scope": {
+            "course": "course parameters",
+            "system": "system parameters"
+          },
+          "toast": {
+            "downloaded": {
+              "title": "Parameters downloaded",
+              "body": "The {{ scope }} file was downloaded as {{ format }}"
+            },
+            "downloadFailed": {
+              "title": "Download failed",
+              "emptyFile": "The file is empty.",
+              "notFile": "The file could not be generated.",
+              "requestFailed": "The file could not be downloaded. Try again in a few minutes."
+            },
+            "saveFailed": {
+              "title": "Could not save",
+              "body": "The file could not be saved in the browser."
+            }
+          }
+        },
         "edit": {
           "title": "Edit parameter",
           "close": "Close editing",
@@ -15189,11 +15197,11 @@
         "adminsCount": "Total administrators",
         "stickinessRatio": "Daily Adoption Rate (DAU/MAU)",
         "signupsChart": "New Registered Users by Month",
+        "signupsCaption": "Number of users registered per month",
         "activityWindowChart": "User Activity Window (24h / 7d / 30d)",
         "active24hLabel": "Last 24 hours",
         "active7dLabel": "Last 7 days",
-        "active30dLabel": "Last 30 days",
-        "registeredUsersUnit": "registered users"
+        "active30dLabel": "Last 30 days"
       },
       "accounting": {
         "title": "Economy Metrics",
@@ -15276,7 +15284,6 @@
       }
     },
     "institutionalCalibration": {
-      "relatedLinks": "Related links",
       "evaluator": "Evaluator in use:",
       "noEvaluator": "none yet",
       "launchIntro": "Pick a template, its test cases and the model to calibrate. The calibration takes a few minutes; if it passes, that model grades the platform.",
@@ -16114,14 +16121,14 @@
       "label": "Economy sections",
       "home": "Home",
       "breadcrumb": "Economy breadcrumb",
-      "wallet": "Inventory",
+      "wallet": "Resources",
       "inventory": "Equipment"
     },
     "page": {
       "title": "Economy",
       "walletSubtitle": "Your lives, coins, XP and items in each course, with the detail of every movement.",
       "inventorySubtitle": "Your items in each course: available and equipped to use in challenges.",
-      "wallet": "Inventory",
+      "wallet": "Resources",
       "inventory": "Equipment",
       "loadingCourses": "Loading your courses...",
       "courseWithDates": "{{ name }} · {{ from }} – {{ to }}",
@@ -16130,7 +16137,7 @@
       "noCoursesDescription": "Once you enroll in a course, its economy shows up here.",
       "movements": "Movements",
       "auctions": "Auctions",
-      "backToWallet": "Back to the inventory",
+      "backToWallet": "Back to resources",
       "backToChallenge": "Back to the challenge"
     },
     "recent": {
@@ -16400,6 +16407,7 @@
         }
       },
       "kinds": {
+        "chest": "Mercado chest",
         "gradeCorrection": "Grade correction",
         "otherCoins": "Other coins movement",
         "otherLives": "Other lives movement",
@@ -16427,6 +16435,7 @@
         "otherXp": "Other XP movement"
       },
       "withItem": "{{ kind }} - {{ item }}",
+      "itemUnits": "{{ item }} ×{{ units }}",
       "itemsErrorTitle": "We could not load your item movements",
       "itemsErrorDescription": "Your coin and life movements are still available. Try again in a few minutes."
     },
@@ -16485,6 +16494,9 @@
       "empty": "You have not bought or used items in this course yet.",
       "loading": "Loading the item movements",
       "kinds": {
+        "AUCTION": "Auction won",
+        "GOAL": "Collective goal reward",
+        "CHEST": "Chest prize",
         "ACQUIRED": "Purchase",
         "REVOKED": "Revocation",
         "RESOLVED": "Used in a challenge",
@@ -16504,11 +16516,6 @@
     "staffEconomy": {
       "title": "Course economy",
       "subtitle": "All the coin, life and item activity of the cohort",
-      "screensLabel": "Movements screens",
-      "screens": {
-        "economy": "Economy",
-        "ranking": "Ranking"
-      },
       "period": {
         "month": "This month",
         "week": "This week",
@@ -16517,9 +16524,10 @@
       },
       "reload": "Refresh",
       "filtersLabel": "Movement filters",
-      "searchPlaceholder": "Search student by name or file number…",
+      "searchPlaceholder": "Search student by name…",
       "filterLabel": "Type",
       "filter": {
+        "chest": "Chests",
         "all": "All types",
         "coins": "Coins (all)",
         "challenge": "Challenges",
@@ -16535,6 +16543,9 @@
       "loadErrorTitle": "We could not load the movements",
       "unknownStudent": "Student",
       "purchaseTitle": "{{ item }} ×{{ units }}",
+      "truncated": "Only the {{ count }} most recent movements of the period are shown. Pick a shorter period to see the rest.",
+      "salesFailed": "We could not read the Mercado sales: some chests may show up as purchases.",
+      "salesCut": "The period has more sales than can be read: some chests may show up as purchases. Pick a shorter period.",
       "revertedMark": "reversed",
       "tableCaption": "Course movements",
       "col": {
@@ -17371,6 +17382,30 @@
         "step1": "The summary gathers the numbers of the whole cohort in eight blocks: enrollment, attendance, progress, weekly XP, community, academic risk, AI usage and surveys. With the filters you can see the XP and the attendance of one student in the period you choose; the AI usage follows that period too.",
         "step2": "Courses counts enrollment and attendance; Roadmap calculates progress and XP; Community counts the forum activity; Backoffice reports the risk and the surveys, and the AI service the AI usage. Each block says the date of its data.",
         "step3": "When something cannot be calculated or the group is too small, you see «Not available» with the reason: it does not mean zero."
+      },
+      "streakChanges": {
+        "title": "How changes apply",
+        "step1": "Changes apply to attempts graded after you save; rewards already paid do not change.",
+        "step2": "If two teachers save at the same time, the last saved configuration stays.",
+        "step3": "The XP increases of both streaks add up: with 30% and 20%, one attempt can give up to 1.5 times the challenge XP."
+      },
+      "streakDailyGoal": {
+        "title": "Daily goal",
+        "step1": "Challenges passed per day: how many different challenges the student must pass on the same day to meet the goal.",
+        "step2": "Meeting it pays the XP and coin bonus once that day; you can leave either one at 0.",
+        "step3": "For example, with 3 challenges per day, the student gets the bonus when passing the third different challenge of the day."
+      },
+      "streakDailyStreak": {
+        "title": "Day streak",
+        "step1": "If you choose \"Meet the daily goal that day\" in \"When a day counts\", a day counts only when the student passes the \"Challenges passed per day\" of the goal, even if the daily goal is turned off.",
+        "step2": "Once the number of days in \"Minimum days for the bonus\" is reached, each later day that counts gives the bonus; the XP increase runs apart and does not wait for that minimum: it is worked out with all the days of the streak.",
+        "step3": "For example, if the increase rises every 10 days in a row, by 5% each time and with a 30% cap, the student gets +5% XP on reaching 10 days, +10% at 20, and so on up to +30% at 60 days, where it stays."
+      },
+      "streakChallengeStreak": {
+        "title": "Challenge streak",
+        "step1": "It adds one for each different challenge the student passes and resets as soon as an attempt fails; it does not depend on days, so a day without challenges does not break it.",
+        "step2": "Once the number of challenges in \"Minimum consecutive challenges for the bonus\" is reached, each challenge passed afterwards gives the bonus; the XP increase runs apart and does not wait for that minimum: it is worked out with all the challenges of the streak.",
+        "step3": "For example, if the increase rises every 5 challenges passed in a row, by 1% each time and with a 20% cap, the student gets +1% XP on the fifth challenge, +2% on the tenth, and so on up to +20% on the hundredth, where it stays."
       }
     },
     "common": {
@@ -17811,7 +17846,8 @@
         "dateFormat": "Enter the date as dd/mm/yyyy, for example 15/03/2027.",
         "maxStudents": "Capacity must be a whole number greater than 0.",
         "deadlineBeforeOpen": "Enrollment can't close before it opens.",
-        "deadlineAfterEnd": "Enrollment has to close before the course ends."
+        "deadlineAfterEnd": "Enrollment has to close before the course ends.",
+        "deadlineInPast": "Enrollment can't close on a date that has already passed."
       },
       "courseNameHint": "If you leave it empty, {{ name }} is used.",
       "longDescription": "Long description (optional)",
@@ -18466,6 +18502,8 @@
       "prerequisitesPendingBody": "The section was created, but the roadmap has not synced it yet: the prerequisites can be applied once it shows up on the map."
     },
     "sectionCard": {
+      "expandSubsection": "Expand {{ title }}",
+      "collapseSubsection": "Collapse {{ title }}",
       "outOfIndex": "Not in the index",
       "noDescription": "No description.",
       "restrictionsAria": "Restrictions of {{ title }}",
@@ -18750,11 +18788,14 @@
       "design": "Layout",
       "accentColor": "Section color",
       "accentColorReset": "Remove the section color",
-      "icon": "Icon",
       "collapsible": "Allow collapsing the section",
       "collapsedByDefault": "Start collapsed",
       "showDescription": "Show summary",
       "showActivityCount": "Show number of activities",
+      "inheritPresentation": "Apply to subsections",
+      "inheritPresentationHint": "Copies this presentation, as the form has it now, to every subsection inside, nested ones included.",
+      "inheritPresentationNoChildren": "There are no subsections to apply this presentation to.",
+      "inheritPresentationDone": "These visual changes were applied to the nested subsections.",
       "tabs": {
         "settings": "Edit",
         "resources": "Upload resources"
@@ -19211,6 +19252,10 @@
       "emptyTitle": "No groups yet",
       "emptyBody": "Create the first group to start organizing students.",
       "createFirst": "Create first group",
+      "draft": {
+        "title": "The course is a draft",
+        "body": "You can create groups once you activate the course from Settings."
+      },
       "listAria": "Course groups",
       "active": "Active group",
       "selected": "Selected",
@@ -20242,7 +20287,7 @@
         "actionNamed": "Cancel {{ attempt }} of {{ challenge }}",
         "title": "Cancel attempt",
         "subtitle": "{{ challenge }} · {{ attempt }}",
-        "warning": "The attempt closes as cancelled. It cannot be reopened; coins, experience and items already granted are kept.",
+        "warning": "The attempt closes as cancelled and cannot be reopened. The student gets the attempt back and can take the challenge again; coins, experience and items already granted are kept.",
         "reason": "Reason",
         "reasonPlaceholder": "Explain why you are cancelling this attempt.",
         "reasonRequired": "Write the reason.",
@@ -21845,7 +21890,7 @@
       },
       "feedback": {
         "createdTitle": "Subject created",
-        "created": "“{{ name }}” can now be used to create courses.",
+        "created": "{{ name }} can now be used to create courses.",
         "updatedTitle": "Subject updated",
         "updated": "The changes to “{{ name }}” were saved.",
         "deactivatedTitle": "Subject deactivated",
@@ -22005,13 +22050,10 @@
       "settings": {
         "title": "Challenge goals and streaks",
         "disclosureSummary": "Adjust streak goals, rules and rewards.",
-        "helpAria": "Help about challenge streaks",
         "loading": "Loading streak settings",
-        "noticeTitle": "How changes apply",
-        "futureOnly": "Changes apply to attempts graded after you save. Rewards already paid remain unchanged.",
-        "lastWrite": "If two teachers save at the same time, the last saved configuration wins.",
-        "boostWarning": "XP increases from both streaks add up and can exceed the challenge maximum XP. With caps of 30% and 20%, an attempt can award up to 1.5 times that XP. Control the limit with each streak’s maximum increase.",
-        "timezoneHint": "Use an IANA zone, for example America/Argentina/Cordoba. It defines when each day starts and ends.",
+        "timezoneHint": "Sets when each day starts and ends for the streaks.",
+        "timezoneSearch": "Search a city or zone",
+        "timezoneEmpty": "No zone matches the search.",
         "enabled": "Enabled",
         "disabled": "Disabled",
         "enable": "Enable {{ name }}",
@@ -23187,6 +23229,7 @@
       "private": "Only you see it: the student does not see this suggestion.",
       "requested": "The AI suggestion is still being prepared.",
       "unavailable": "The AI could not grade this answer. Grade it by hand.",
+      "aiFailedTerms": "The AI could not grade this answer. This suggestion is by key terms: check it before entering the grade.",
       "noMaterial": "No material to suggest from: grade it by hand.",
       "review": "The AI could not decide: review it yourself.",
       "suspectTitle": "Suspicious answer",
@@ -23696,6 +23739,7 @@
     "challengeUnavailable": "This challenge is not available yet: your teacher has not assigned one.",
     "towerPassed": "Tower passed ✅",
     "recoverLife": "Recover a life",
+    "recoveryAvailability": "It becomes available when you run out of lives. Pass it to recover one.",
     "repeat": "Repeat",
     "failedScore": "Not passed · score {{ score }}",
     "nextAttemptRisksLife": "Your next attempt risks a life",
@@ -24662,7 +24706,33 @@
     },
     "challengeValueOverride": "Overrides the challenge value ({{ value }})",
     "minutesValue": "{{ n }} min",
-    "timeLimitInherited": "Empty = uses the challenge's own ({{ n }} min)"
+    "timeLimitInherited": "Empty = uses the challenge's own ({{ n }} min)",
+    "changes": {
+      "field": "{{ teacher }} changed «{{ field }}» to {{ value }}",
+      "fieldOnly": "{{ teacher }} changed «{{ field }}»",
+      "more": "{{ teacher }} changed {{ count }} more fields",
+      "challengeSettings": "{{ teacher }} changed the challenge's configuration",
+      "nodeSettings": "{{ teacher }} changed this node's configuration",
+      "unknownTeacher": "Another professor",
+      "minutes": "{{ minutes }} min",
+      "noLimit": "no limit",
+      "noDate": "no date",
+      "fields": {
+        "title": "Title",
+        "description": "Statement",
+        "difficulty": "Difficulty",
+        "retries": "Attempts that spend no lives",
+        "threshold": "Passing grade",
+        "dueDate": "Deadline",
+        "timeLimit": "Time limit",
+        "lives": "Lives policy",
+        "ai": "AI use",
+        "window": "Availability",
+        "challenge": "Challenge",
+        "mandatory": "Obligatoriness",
+        "available": "Availability to the student"
+      }
+    }
   },
   "courseEditor": {
     "backToCourse": "Back to the course",
@@ -24682,6 +24752,10 @@
     "loadErrorBody": "The nodes of each section cannot be shown or edited until it is read. Check your connection and select Retry.",
     "syncErrorTitle": "The units were not updated from Subjects",
     "retry": "Retry",
+    "shortTitlesLabel": "Sections to rename",
+    "shortTitleItem": "“{{ title }}” · position {{ position }}",
+    "renameSection": "Rename",
+    "renameSectionAria": "Rename the section “{{ title }}”",
     "retiredTitle": "Units retired in Subjects",
     "retiredBody": "They no longer show in the path, along with their nodes. Students keep the progress they had in them, and if the unit is reactivated in Subjects it comes back with its nodes.",
     "nodeOne": "1 node",
@@ -25137,6 +25211,8 @@
     "syncDown": "The course contents are not answering right now, so the units were left as they were. Try again later.",
     "syncInconsistent": "This course's sections have inconsistent data, so its units could not be updated. Retrying will not fix it: ask whoever manages the course to review its sections.",
     "syncRejected": "The unit sync could not be processed. Retrying will not fix it: if the problem continues, contact support.",
+    "syncTitleTooShortOne": "The section “{{ title }}” (position {{ position }}) has a title shorter than {{ min }} characters, so no unit could be updated. Rename it with at least {{ min }} characters and it syncs on its own.",
+    "syncTitleTooShortMany": "{{ count }} sections have a title shorter than {{ min }} characters, so no unit could be updated. Rename them with at least {{ min }} characters and they sync on their own.",
     "syncFailed": "We could not sync the units with the course sections. Try again in a few minutes.",
     "progressFailed": "We could not save your progress. Check your connection and try again.",
     "progressLoadFailed": "We could not load your progress. Check your connection and tap Retry.",
@@ -26077,6 +26153,7 @@
     "messageLabel": "Message for the student",
     "messageHint": "What you want to clarify with the student. Leave out anything they should not see.",
     "send": "Send message",
+    "sending": "Sending…",
     "cancel": "Cancel",
     "sentTitle": "Contact recorded",
     "sent": "The contact was recorded and a student notice was requested.",
@@ -28523,6 +28600,8 @@
     },
     "tools": {
       "editCode": "Edit code",
+      "markBugs": "Mark bugs",
+      "markBlanks": "Mark blanks",
       "clearMarks": "Clear marks",
       "focus": "Expand",
       "exitFocus": "Leave focus mode"
@@ -32544,6 +32623,28 @@
             "description": "Only administrators and assigned teachers can view them."
           }
         },
+        "surveyComments": {
+          "title": "Survey comments",
+          "anonymity": "They are anonymous: who wrote them is not shown.",
+          "loading": "Loading survey comments...",
+          "listLabel": "Student comments",
+          "loadMore": "Show more comments",
+          "loadingMore": "Loading more comments...",
+          "noMore": "There are no more comments.",
+          "moreError": "We could not load more comments. The ones you see are still available.",
+          "empty": {
+            "title": "No comments to show yet",
+            "description": "Comments are shown once the survey is closed and reaches the minimum number of responses."
+          },
+          "error": {
+            "title": "We could not load the comments",
+            "description": "The courses service did not respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You do not have access to these comments",
+            "description": "Administrators, managers and the teachers assigned to the cohort can view them."
+          }
+        },
         "grades": {
           "title": "Grades and approval",
           "summary": "Approved: {{ approved }} of {{ total }} · To grade: {{ pending }}",
@@ -33419,12 +33520,6 @@
       },
       "approvalThresholdLabel": "Passing score",
       "scoreOutOf": "out of {{max}}",
-      "coinsLabel": "Coins for passing",
-      "coinsSuffix": "coins",
-      "xpLabel": "Maximum XP to award",
-      "xpFlatLabel": "XP to award",
-      "xpHelpName": "XP award rule",
-      "xpSuffix": "XP",
       "attemptsLabel": "Attempts that do not consume lives",
       "attemptsSuffix": "attempts",
       "timeLimitLabel": "Time per attempt",
@@ -33442,8 +33537,6 @@
       "aiDenied": "This course does not have AI use enabled.",
       "aiUnknown": "Could not verify whether the course allows AI.",
       "aiRetry": "Retry",
-      "xpRetry": "Retry",
-      "xpUnavailable": "We could not load the experience values, so this field is blocked.",
       "aiNoCourse": "AI use is enabled when creating the challenge from a course.",
       "aiEditLocked": "AI use cannot be changed when editing.",
       "aiTutor": "Tutor",
@@ -33461,9 +33554,6 @@
         "NONE": "No rounding"
       },
       "timeLimitPlaceholder": "No limit",
-      "xpStandardHint": "Empty uses the standard XP of this difficulty: {{baseXp}}. You can enter {{min}} to {{max}}.",
-      "xpChangedHint": "A full score earns up to the entered XP; lower passing scores earn proportionally. The standard is {{baseXp}}. Enter {{min}} to {{max}}.",
-      "xpFlatHint": "Awards a fixed {{ value }} XP when the student passes, regardless of score. Enter {{ min }} to {{ max }}.",
       "itemsAllowed": "Allowed",
       "itemsNotAllowed": "Not allowed",
       "aiGroupLabel": "Where AI is used",
@@ -33865,7 +33955,7 @@
         "logoReady": "The logo is ready; it is applied when the organization is created.",
         "logoRemoved": "The logo was removed.",
         "logoSavedHint": "The logo is saved right away: Cancel does not revert it.",
-        "title": "Sign-in branding",
+        "title": "Brand",
         "displayNameTooLong": "The display name can have up to 160 characters.",
         "previewLabel": "Brand preview",
         "saveError": "We could not save the branding. Check the data and try again.",
@@ -33903,6 +33993,7 @@
       "createSuccessTitle": "Organization created",
       "initialAdmin": "First administrator’s email",
       "allowedDomainsEmpty": "The list is empty, so emails from any domain are accepted.",
+      "allowedDomainsUnavailable": "We could not load the allowed domains. Reload the page to try again.",
       "createErrorTitle": "We could not create the organization",
       "allowedDomainsLabel": "Allowed email domains",
       "nameTooLong": "The name can be up to 160 characters.",
@@ -33971,6 +34062,8 @@
       "createConflict": "That identifier or email is already in use. Review the details and try different values.",
       "firstPage": "Return to the first page",
       "slugInvalid": "The identifier must be 3 to 40 characters: lowercase letters, numbers and hyphens, not starting with a hyphen.",
+      "slugTaken": "An organization with that identifier (URL) already exists. Choose another.",
+      "nameTaken": "An organization with that name already exists. Choose another.",
       "detailErrorTitle": "We could not load the details",
       "table": {
         "organization": "Organization",
@@ -34174,6 +34267,9 @@
       },
       "packUpdated": "The pack permissions were updated.",
       "resetPackAction": "Restore factory permissions",
+      "resetPackTitle": "Restore the factory permissions of {{ name }}?",
+      "resetPackDescription": "The changes you made to this pack are lost and it goes back to its original permissions. This cannot be undone.",
+      "resettingPack": "Restoring…",
       "packReset": "The pack went back to its factory permissions.",
       "permissionPlaceholder": "Choose a permission",
       "settingDefault": "Saving…",
@@ -34483,6 +34579,7 @@
       "packsError": "We could not load the permissions to choose from. Retry before inviting.",
       "invitations": {
         "title": "Pending invitations",
+        "sent": "Sent:",
         "expires": "Expires:",
         "resend": "Resend",
         "resendAria": "Resend the invitation to {{email}}",
@@ -34757,7 +34854,8 @@
       "PUBLISHED": "Published",
       "ARCHIVED": "Archived"
     },
-    "backToRoadmap": "Back to the roadmap"
+    "backToRoadmap": "Back to the roadmap",
+    "backToCourse": "Back to the course"
   },
   "sqlSetup": {
     "eyebrow": "Practical challenge · SQL Server",
@@ -36691,6 +36789,7 @@
       "unitMissingTitle": "Section not found",
       "unitMissing": "This section is not on the course path yet. Go back to the course content and try again.",
       "nodeFailed": "The challenge was saved, but we could not add it to the section. Select «Retry»: no other one is created.",
+      "enableFailed": "The challenge was published, but its node could not be enabled. Select «Retry»: it is neither created nor published again.",
       "contentFailed": "The challenge and its node were saved, but not the questions: check them in «Content» and try again.",
       "draftFailed": "The browser did not let the page be kept to come back to it. Try again or leave the content for later."
     },

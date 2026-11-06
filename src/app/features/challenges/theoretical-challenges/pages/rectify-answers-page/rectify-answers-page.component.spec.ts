@@ -96,7 +96,7 @@ describe('RectifyAnswersPageComponent', () => {
   const historyValue = signal<CorrectionHistoryEntry[]>([]);
   const historyLoading = signal(false);
   const historyError = signal<unknown>(undefined);
-  const versionsValue = signal<SettledVersion[]>([
+  const versionsValue = signal<SettledVersion[] | undefined>([
     { contentId: 'content-1', versionNumber: 2, attempts: 3 },
     { contentId: 'old-content', versionNumber: 1, attempts: 1 },
   ]);
@@ -471,17 +471,22 @@ describe('RectifyAnswersPageComponent', () => {
   });
 
   it('deja los cinco filtros en su lugar, deshabilitados, mientras carga', () => {
+    // First load: nothing read yet.
+    versionsValue.set(undefined);
     contentLoading.set(true);
     const host = render().nativeElement as HTMLElement;
     expect(host.querySelectorAll('.filters generic-select')).toHaveLength(5);
-    expect(host.querySelector('.loading generic-spinner')).not.toBeNull();
+    expect(host.querySelector('.loading generic-skeleton')).not.toBeNull();
     contentLoading.set(false);
   });
 
   it('muestra carga y error del contenido con un reintento propio', () => {
+    versionsValue.set(undefined);
     contentLoading.set(true);
     const fixture = render();
-    expect((fixture.nativeElement as HTMLElement).querySelector('generic-spinner')).not.toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.loading generic-skeleton'),
+    ).not.toBeNull();
     contentLoading.set(false);
     contentError.set(new Error('Error de red'));
     fixture.detectChanges();
@@ -670,11 +675,20 @@ describe('RectifyAnswersPageComponent', () => {
     expect(page.notice()).toBe(false);
   });
 
+  it('mantiene las respuestas a la vista mientras se recargan', () => {
+    loading.set(true);
+    const host = render().nativeElement as HTMLElement;
+    expect(host.querySelector('.loading generic-skeleton')).toBeNull();
+    expect(host.querySelector('.rectify-page')!.getAttribute('aria-busy')).toBe('true');
+    expect(host.querySelector('.actions-bar')).not.toBeNull();
+  });
+
   it('muestra carga, vacío y error con reintento', () => {
+    value.set(undefined);
     loading.set(true);
     const fixture = render();
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('generic-spinner')).not.toBeNull();
+    expect(host.querySelector('.loading generic-skeleton')).not.toBeNull();
     loading.set(false);
     value.set([]);
     fixture.detectChanges();

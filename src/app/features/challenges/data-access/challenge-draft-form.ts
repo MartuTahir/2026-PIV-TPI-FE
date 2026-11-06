@@ -34,10 +34,13 @@ import { baseXpFor, settingsContext, xpRangeFor } from '../utils/challenge-autho
 import { AuthoringParametersService } from './authoring-parameters.service';
 import type { ChallengeFormField, RefusedValues } from './challenge-refusal';
 
-/** Settings a new challenge starts with: the engine standard, but 50 coins for passing it. */
+/**
+ * Settings a new challenge starts with. Rewards are not authorable: the engine resolves the XP
+ * from the difficulty (PAR-01) and the coins from the platform amount (PAR-03), so both stay null.
+ */
 export const CREATE_SETTINGS: ChallengeSettings = {
   ...CHALLENGE_SETTINGS_DEFAULTS,
-  coins: 50,
+  coins: null,
   llmAllowed: false,
 };
 

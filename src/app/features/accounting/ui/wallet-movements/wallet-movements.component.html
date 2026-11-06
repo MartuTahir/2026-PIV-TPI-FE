@@ -61,7 +61,7 @@
           <generic-item-icon kind="coin" [size]="16" />
           <b class="up">+{{ format(totals().coinsGained) }}</b>
           /
-          <b>−{{ format(spentCoins()) }}</b>
+          <b [class.down]="spentCoins() > 0">−{{ format(spentCoins()) }}</b>
           <span class="muted">{{ 'accounting.movements.coinsUnit' | t }}</span>
         </span>
         <span class="tot">
@@ -165,13 +165,17 @@
                   <p class="name">{{ movement.title }}</p>
                   <p class="meta">{{ time(movement) }}</p>
                 </div>
-                <p
-                  class="amount"
-                  [class.down]="movement.resource !== 'coins' && movement.amount < 0"
-                  [class.up]="movement.amount > 0"
-                >
-                  {{ signed(movement.amount) }}
-                  <small>{{ unit(movement) }}</small>
+                <!-- One line per resource the transaction moved: the coins it cost and what it gave. -->
+                <p class="amount">
+                  @for (part of parts(movement); track part.id) {
+                    <app-resource-amount
+                      class="part"
+                      [amount]="part.amount"
+                      [resource]="part.resource"
+                      [art]="part.item?.art"
+                      [unit]="unit(part)"
+                    />
+                  }
                 </p>
                 <button
                   genericButton
@@ -191,7 +195,32 @@
                 <!-- The title already says what the movement was and where it comes from. -->
                 <div class="detail" [id]="'movement-' + movement.id">
                   <dl class="fields">
-                    @if (movement.orderId && (openItemLoading() || openItem())) {
+                    @for (leg of itemLegs(movement); track leg.id) {
+                      <div>
+                        <!-- What a purchase gave, or what a challenge did with the item: "Uso en desafío". -->
+                        <dt>
+                          {{
+                            (leg.item.purchase
+                              ? 'accounting.movements.detail.item'
+                              : leg.item.kindKey
+                            ) | t
+                          }}
+                        </dt>
+                        <dd class="item">
+                          <generic-item-icon
+                            [kind]="leg.item.art.kind"
+                            [tier]="leg.item.art.tier"
+                            [size]="22"
+                          />
+                          {{ leg.item.itemName }}
+                        </dd>
+                      </div>
+                    }
+                    @if (
+                      movement.orderId &&
+                      itemLegs(movement).length === 0 &&
+                      (openItemLoading() || openItem())
+                    ) {
                       <div>
                         <dt>{{ 'accounting.movements.detail.item' | t }}</dt>
                         @if (openItem(); as item) {
@@ -248,16 +277,17 @@
                   <dl class="amount-field">
                     <div>
                       <dt>{{ 'accounting.movements.detail.amount' | t }}</dt>
-                      <dd>
-                        <b
-                          class="num"
-                          [class.loss]="movement.amount < 0"
-                          [class.up]="movement.amount > 0"
-                        >
-                          {{ signed(movement.amount) }}
-                        </b>
-                        {{ unit(movement) }}
-                      </dd>
+                      @for (part of parts(movement); track part.id) {
+                        <dd>
+                          <app-resource-amount
+                            [amount]="part.amount"
+                            [resource]="part.resource"
+                            [art]="part.item?.art"
+                            [unit]="unit(part)"
+                            [size]="22"
+                          />
+                        </dd>
+                      }
                     </div>
                   </dl>
                 </div>

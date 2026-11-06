@@ -945,17 +945,6 @@
       "used": "Tentativas usadas: {{ count }}.",
       "left": "Tentativas restantes: {{ count }}."
     },
-    "countedAttempt": {
-      "thisOne": "Esta é a tentativa que conta",
-      "another": "Outra tentativa conta para este nó",
-      "score": "Nota que conta: {{ score }}.",
-      "open": "Ver a tentativa que conta",
-      "rules": {
-        "BEST": "Conta a sua melhor tentativa.",
-        "LAST": "Conta a sua última tentativa fechada.",
-        "FIRST_PASSED": "Conta a sua primeira tentativa aprovada."
-      }
-    },
     "technical": {
       "title": "Feedback técnico",
       "scope": "O que o corretor automático mediu no seu código. É independente da nota acadêmica.",
@@ -3365,17 +3354,11 @@
     "xpFlatValue": "{{ value }} XP",
     "createdAt": "Criado",
     "closeDetails": "Fechar detalhes",
-    "details": "Mais informações",
     "detailsTab": "Detalhes",
     "sidePanelSection": "Seção do painel",
     "sidePanelAria": "Detalhes do desafio",
-    "viewDetails": "Ver detalhes",
-    "detailsNamed": "Ver informações de {{ title }}",
-    "openChallenge": "Abrir desafio",
-    "loadContentNamed": "Carregar conteúdo de {{ title }}",
     "shared": "No catálogo compartilhado",
     "share": "Compartilhar com outros professores",
-    "shareNamed": "Compartilhar {{ title }} com outros professores",
     "unshare": "Deixar de compartilhar",
     "unshareNamed": "Deixar de compartilhar {{ title }}",
     "sharing": {
@@ -3445,9 +3428,7 @@
       "unavailable": "Não foi possível publicar o desafio. Por favor, tente novamente em alguns instantes."
     },
     "edit": "Editar",
-    "editNamed": "Editar {{ title }}",
     "history": "Histórico",
-    "historyNamed": "Ver histórico de {{ title }}",
     "viewAttempts": "Ver tentativas",
     "tracking": {
       "title": "Acompanhamento de tentativas",
@@ -3498,10 +3479,8 @@
     "advanced": "Mais filtros",
     "allDifficulties": "Todas as dificuldades",
     "mandatoryOnly": "Somente obrigatórios",
-    "editFullPage": "Ampliar",
     "noun": "desafios",
     "rangeSummary": "Mostrando {{ from }}–{{ to }} de {{ total }} desafios",
-    "openFull": "Abrir completamente",
     "pagination": "Paginação",
     "previous": "Página anterior",
     "next": "Próxima página",
@@ -3510,7 +3489,6 @@
     "showing": "Mostrando",
     "of": "de",
     "minutesValue": "{{ count }} min",
-    "studentAttempts": "Ver tentativas por aluno",
     "saveError": "Não foi possível salvar as alterações do desafio. Revise os dados inseridos e tente novamente.",
     "restoreWarning": "Não foi possível atualizar o local do desafio no catálogo. Atualize a página para encontrá-lo.",
     "errors": {
@@ -3795,8 +3773,6 @@
     "scoreRounding": "Define como a nota final é calculada: Arredondamento padrão (a partir de 0,5 sobe para o próximo inteiro), Para baixo (descarta os decimais) ou Sem arredondamento (mantém os decimais exatos).\nPor exemplo, se a nota mínima para aprovar é 70: para 70,5, o arredondamento padrão sobe para 71 e aprova ao superar o mínimo, enquanto 'Para baixo' deixa a nota em 70 e, com a regra padrão, não é suficiente para aprovar.",
     "countedAttempt": "O que faz: qual tentativa define o resultado quando há várias: Melhor (a de maior pontuação), Última (a mais recente) ou Primeira aprovada. Quando: Última para avaliar o estado final. Atenção: com Última, uma tentativa pior reduz a nota. Não se aplica com uma só tentativa.",
     "retryPenaltyPercent": "O que faz: desconto (0 a 100%) aplicado à pontuação a cada nova tentativa. Quando: para desestimular a tentativa e erro. Atenção: não tem efeito com uma só tentativa.",
-    "coins": "Quantidade de moedas que o aluno receberá como recompensa ao ser aprovado no desafio. Se você inserir 0, nenhuma moeda será concedida.\nSe deixar em branco, será concedido o valor padrão, que é maior se o desafio for obrigatório.",
-    "xp": "Regra de recompensa: Fixa concede esta quantidade ao aprovar, independentemente da pontuação. Máxima proporcional concede até esta quantidade com pontuação completa e a parte proporcional com uma pontuação de aprovação menor.\nSe deixar vazio, o desafio concede o XP padrão da dificuldade escolhida. O intervalo permitido depende da dificuldade.",
     "qualityVariationEnabled": "O que faz: aplica a variação por qualidade e tempo de resolução sobre a recompensa. Quando: ativo para premiar o trabalho bom e rápido. Atenção: desativar dá a todos a recompensa base, sem diferenciar qualidade nem tempo.",
     "aiAdjustmentEnabled": "O que faz: aplica o bônus ou a penalização pelo uso de IA sobre a recompensa. Quando: ative se quiser que o uso de IA tenha consequências. Atenção: desativar ignora como a IA foi usada na resolução.",
     "itemsAllowed": "Permite que os alunos usem itens do inventário (como escudos contra falhas ou potenciadores de pontos) durante a resolução do desafio.\nSe desativar, os alunos não poderão reservar nenhum item de ajuda para este desafio.",
@@ -3825,9 +3801,7 @@
       "retryPenaltyPercent": "0 (sem penalidade)",
       "coinsMandatory": "Padrão de desafio obrigatório",
       "coinsOptional": "Padrão de desafio opcional",
-      "xp": "Escolha a dificuldade",
-      "maxItemsPerAttempt": "Sem limite",
-      "coinsStandard": "Padrão do motor"
+      "maxItemsPerAttempt": "Sem limite"
     },
     "summary": {
       "standard": "Padrão",
@@ -3855,7 +3829,6 @@
     },
     "validation": {
       "range": "Insira um valor entre {{ min }} e {{ max }}.",
-      "xpPoints": "Insira um número inteiro entre {{ min }} e {{ maximum }}.",
       "effectsInvalid": "O efeito \"{{ value }}\" é inválido.",
       "effectsTooMany": "São permitidos até {{ maximum }} efeitos.",
       "effectsRequired": "Os itens precisam de pelo menos um efeito permitido. Desative e ative novamente o uso de itens para permitir todos os efeitos.",
@@ -3873,12 +3846,8 @@
     },
     "rewards": {
       "title": "Prêmios",
-      "coins": "Moedas ao aprovar",
-      "xp": "XP máximo a conceder",
       "qualityVariationEnabled": "Aplicar variação por qualidade (PAR-04)",
-      "aiAdjustmentEnabled": "Aplicar ajuste por IA (PAR-05)",
-      "xpFlat": "XP a conceder",
-      "xpHelpName": "Regra de recompensa de XP"
+      "aiAdjustmentEnabled": "Aplicar ajuste por IA (PAR-05)"
     },
     "items": {
       "title": "Itens",
@@ -4404,6 +4373,7 @@
     "activate": {
       "title": "Ativar conta",
       "success": "Sua conta foi ativada. Agora você pode fazer login.",
+      "redirecting": "Levando você para o login…",
       "login": "Fazer login",
       "requestLink": "Pedir um novo link",
       "prompt": "Pressione o botão para ativar sua conta. Por segurança, não a ativamos automaticamente ao abrir o link.",
@@ -4603,6 +4573,10 @@
       "continue": "Continuar",
       "existingAccount": "Você já tem uma conta?",
       "signIn": "Faça login normalmente",
+      "creating": {
+        "title": "Criando sua conta",
+        "label": "Estamos criando sua conta. Em instantes levaremos você para o login."
+      },
       "errors": {
         "title": "O convite não pôde ser validado",
         "invalid": "O link do convite é inválido ou expirou. Peça à pessoa que o enviou para você um novo convite.",
@@ -4894,6 +4868,7 @@
       "title": "Solicitar lista de permissões",
       "lead": "Peça que seja habilitado um e-mail para que um professor possa se cadastrar.",
       "emailLabel": "E-mail para ativar",
+      "reasonCount": "{used} de {max} caracteres",
       "reasonLabel": "Motivo",
       "reasonPlaceholder": "ex. designação da equipe docente",
       "sending": "Enviando…",
@@ -4902,7 +4877,7 @@
       "sentTitle": "Solicitação enviada",
       "errorTitle": "Não foi possível enviar a solicitação",
       "errors": {
-        "validation": "Revise o e-mail digitado.",
+        "validation": "Revise os dados informados: o e-mail e o motivo (máximo de 500 caracteres).",
         "accessDenied": "Você não tem permissão para enviar esta solicitação.",
         "duplicate": "Já existe uma solicitação pendente para esse e-mail.",
         "alreadyRegistered": "Esse e-mail já está cadastrado.",
@@ -4910,7 +4885,8 @@
         "institutional": "O email tem que ser institucional.",
         "generic": "Não foi possível enviar a solicitação de autorização. Tente novamente; Se o problema persistir, entre em contato com um administrador.",
         "emailInvalid": "Insira um e-mail válido.",
-        "reasonRequired": "Conte-nos para que este e-mail é habilitado."
+        "reasonRequired": "Conte-nos para que este e-mail é habilitado.",
+        "reasonTooLong": "O motivo não pode ultrapassar 500 caracteres."
       }
     },
     "admin": {
@@ -8994,9 +8970,6 @@
       "draftPlaceholder": "Nova mensagem para a difusão de mensagens a grupos de alunos",
       "hint": "Somente texto · Você pode usar @nome para mencionar",
       "send": "Enviar individualmente",
-      "page": "{{ page }}/{{ total }}",
-      "previousPage": "Mensagens anteriores",
-      "nextPage": "Próximas mensagens",
       "sending": "Enviando…",
       "partial": "Chegou a {{ sent }} de {{ total }} pessoas",
       "failedRecipients": "Não chegou a: {{ names }}. Você pode escrever a eles pelo chat individual.",
@@ -9004,6 +8977,7 @@
       "delivered": "Entregue a {{ sent }} de {{ total }}",
       "failedCount": "{{ count }} sem entregar",
       "messageCount": "{{ count }} mensagens",
+      "messagesNoun": "mensagens",
       "lastSent": "Último envio: {{ when }}",
       "audienceLocked": "Uma difusão sempre escreve para as mesmas pessoas. Para outro público, crie uma nova difusão.",
       "loading": "Carregando difusões…",
@@ -13017,6 +12991,29 @@
       },
       "parameters": {
         "export": "Exportar",
+        "download": {
+          "inProgress": "Baixando…",
+          "scope": {
+            "course": "parâmetros de curso",
+            "system": "parâmetros de sistema"
+          },
+          "toast": {
+            "downloaded": {
+              "title": "Parâmetros baixados",
+              "body": "Arquivo de {{ scope }} baixado em {{ format }}"
+            },
+            "downloadFailed": {
+              "title": "Erro ao baixar",
+              "emptyFile": "O arquivo está vazio.",
+              "notFile": "O arquivo não pôde ser gerado.",
+              "requestFailed": "Não foi possível baixar o arquivo. Tente novamente em alguns minutos."
+            },
+            "saveFailed": {
+              "title": "Erro ao salvar",
+              "body": "O arquivo não pôde ser salvo no navegador."
+            }
+          }
+        },
         "edit": {
           "title": "Modificar parâmetro",
           "close": "Fechar edição",
@@ -15201,8 +15198,8 @@
         "adminsCount": "Total de administradores",
         "gestorsCount": "Total de gestores",
         "professorsCount": "Total de docentes",
-        "registeredUsersUnit": "usuários registrados",
         "signupsChart": "Novos usuários registrados por mês",
+        "signupsCaption": "Quantidade de usuários registrados por mês",
         "stickinessRatio": "Taxa de adoção diária (DAU/MAU)",
         "studentsCount": "Total de estudantes"
       },
@@ -15287,7 +15284,6 @@
       }
     },
     "institutionalCalibration": {
-      "relatedLinks": "Acessos relacionados",
       "evaluator": "Avaliador em uso:",
       "noEvaluator": "nenhum ainda",
       "launchIntro": "Escolha um modelo de rubrica, seus casos de teste e o modelo a calibrar. A calibração leva alguns minutos; se for aprovada, esse modelo passa a avaliar a plataforma.",
@@ -16125,14 +16121,14 @@
       "label": "Seções de Economia",
       "home": "Página inicial",
       "breadcrumb": "Rota Econômica",
-      "wallet": "Inventário",
+      "wallet": "Recursos",
       "inventory": "Equipamento"
     },
     "page": {
       "title": "Economia",
       "walletSubtitle": "Suas vidas, moedas, XP e itens em cada curso, com o detalhe de cada movimento.",
       "inventorySubtitle": "Seus itens de cada curso: os disponíveis e os equipados para usar nos desafios.",
-      "wallet": "Inventário",
+      "wallet": "Recursos",
       "inventory": "Equipamento",
       "loadingCourses": "Carregando seus cursos...",
       "courseWithDates": "{{ name }} · {{ from }} – {{ to }}",
@@ -16141,7 +16137,7 @@
       "noCoursesDescription": "Quando você se matricular em um curso, verá aqui a economia dele.",
       "movements": "Movimentos",
       "auctions": "Leilões",
-      "backToWallet": "Retornar ao inventário",
+      "backToWallet": "Voltar aos recursos",
       "backToChallenge": "Voltar ao desafio"
     },
     "recent": {
@@ -16411,6 +16407,7 @@
         }
       },
       "kinds": {
+        "chest": "Baú do Mercado",
         "gradeCorrection": "Correção de nota",
         "otherCoins": "Outro movimento de moeda",
         "otherLives": "Outro movimento de vidas",
@@ -16438,6 +16435,7 @@
         "otherXp": "Outro movimento de XP"
       },
       "withItem": "{{ kind }} - {{ item }}",
+      "itemUnits": "{{ item }} ×{{ units }}",
       "itemsErrorTitle": "Não foi possível carregar as movimentações de itens",
       "itemsErrorDescription": "Suas movimentações de moedas e vidas continuam disponíveis. Tente novamente em alguns minutos."
     },
@@ -16496,6 +16494,9 @@
       "empty": "Você ainda não comprou nem usou itens neste curso.",
       "loading": "Carregando as movimentações de itens",
       "kinds": {
+        "AUCTION": "Leilão vencido",
+        "GOAL": "Prêmio de meta coletiva",
+        "CHEST": "Prêmio de baú",
         "ACQUIRED": "Compra",
         "REVOKED": "Revogação",
         "RESOLVED": "Uso em desafio",
@@ -16515,11 +16516,6 @@
     "staffEconomy": {
       "title": "Economia do curso",
       "subtitle": "Toda a atividade de moedas, vidas e itens da turma",
-      "screensLabel": "Telas de movimentos",
-      "screens": {
-        "economy": "Economia",
-        "ranking": "Ranking"
-      },
       "period": {
         "month": "Este mês",
         "week": "Esta semana",
@@ -16528,9 +16524,10 @@
       },
       "reload": "Atualizar",
       "filtersLabel": "Filtros dos movimentos",
-      "searchPlaceholder": "Buscar aluno por nome ou matrícula…",
+      "searchPlaceholder": "Buscar aluno por nome…",
       "filterLabel": "Tipo",
       "filter": {
+        "chest": "Baús",
         "all": "Todos os tipos",
         "coins": "Moedas (todas)",
         "challenge": "Desafios",
@@ -16546,6 +16543,9 @@
       "loadErrorTitle": "Não foi possível carregar os movimentos",
       "unknownStudent": "Aluno",
       "purchaseTitle": "{{ item }} ×{{ units }}",
+      "truncated": "Mostramos apenas as {{ count }} movimentações mais recentes do período. Escolha um período mais curto para ver o resto.",
+      "salesFailed": "Não conseguimos ler as vendas do Mercado: alguns baús podem aparecer como compras.",
+      "salesCut": "O período tem mais vendas do que é possível ler: alguns baús podem aparecer como compras. Escolha um período mais curto.",
       "revertedMark": "revertido",
       "tableCaption": "Movimentos do curso",
       "col": {
@@ -17382,6 +17382,30 @@
         "step1": "O resumo reúne os números de toda a coorte em oito blocos: matrículas, presença, progresso, XP semanal, comunidade, risco acadêmico, uso de IA e pesquisas. Com os filtros você pode ver o XP e a presença de um aluno no período que escolher; o uso de IA também segue esse período.",
         "step2": "Cursos conta as matrículas e a presença; Roadmap calcula o progresso e o XP; Comunidade conta a atividade do fórum; o Backoffice informa o risco e as pesquisas, e o serviço de IA, o uso de IA. Cada bloco informa a data dos dados.",
         "step3": "Quando não é possível calcular algo ou o grupo é pequeno demais, você vê «Não disponível» com o motivo: isso não significa zero."
+      },
+      "streakChanges": {
+        "title": "Como as mudanças se aplicam",
+        "step1": "As mudanças valem para as tentativas corrigidas depois que você salva; os prêmios já pagos não mudam.",
+        "step2": "Se dois docentes salvarem ao mesmo tempo, fica a última configuração salva.",
+        "step3": "Os aumentos de XP das duas sequências se somam: com 30% e 20%, uma tentativa pode dar até 1,5 vez o XP do desafio."
+      },
+      "streakDailyGoal": {
+        "title": "Meta diária",
+        "step1": "Desafios aprovados por dia: quantos desafios diferentes o aluno precisa aprovar no mesmo dia para cumprir a meta.",
+        "step2": "Ao cumpri-la, recebe o bônus de XP e de moedas uma única vez nesse dia; você pode deixar qualquer um dos dois em 0.",
+        "step3": "Por exemplo, com 3 desafios por dia, o aluno recebe o bônus ao aprovar o terceiro desafio diferente do dia."
+      },
+      "streakDailyStreak": {
+        "title": "Sequência de dias",
+        "step1": "Se em \"Quando um dia conta\" você escolher \"Cumprir a meta diária nesse dia\", um dia conta só quando o aluno aprova os \"Desafios aprovados por dia\" da meta, mesmo com a meta diária desativada.",
+        "step2": "Depois de alcançar a quantidade de dias de \"Dias mínimos para o bônus\", cada dia seguinte que conta dá o bônus; o aumento de XP é separado e não espera esse mínimo: é calculado com todos os dias da sequência.",
+        "step3": "Por exemplo, se o aumento sobe a cada 10 dias seguidos, 5% por vez e com teto de 30%, o aluno ganha +5% de XP ao chegar a 10 dias, +10% aos 20, e assim até +30% aos 60 dias, onde fica."
+      },
+      "streakChallengeStreak": {
+        "title": "Sequência de desafios",
+        "step1": "Soma um por cada desafio diferente que o aluno aprova e volta a zero assim que reprova uma tentativa; não depende dos dias, então um dia sem desafios não a interrompe.",
+        "step2": "Depois de alcançar a quantidade de desafios de \"Desafios consecutivos mínimos para o bônus\", cada desafio aprovado depois dá o bônus; o aumento de XP é separado e não espera esse mínimo: é calculado com todos os desafios da sequência.",
+        "step3": "Por exemplo, se o aumento sobe a cada 5 desafios aprovados seguidos, 1% por vez e com teto de 20%, o aluno ganha +1% de XP no quinto desafio, +2% no décimo, e assim até +20% no centésimo, onde fica."
       }
     },
     "common": {
@@ -17822,7 +17846,8 @@
         "dateFormat": "Escreva a data como dd/mm/aaaa, por exemplo 15/03/2027.",
         "maxStudents": "O limite de vagas deve ser um número inteiro maior que 0.",
         "deadlineBeforeOpen": "O fim da inscrição não pode ser anterior à abertura.",
-        "deadlineAfterEnd": "A inscrição precisa fechar antes de o curso terminar."
+        "deadlineAfterEnd": "A inscrição precisa fechar antes de o curso terminar.",
+        "deadlineInPast": "O fim da inscrição não pode ser uma data que já passou."
       },
       "courseNameHint": "Se você deixar vazio, {{ name }} será usado.",
       "longDescription": "Descrição longa (opcional)",
@@ -18477,6 +18502,8 @@
       "prerequisitesPendingBody": "A seção foi criada, mas o roadmap ainda não a sincronizou: os pré-requisitos poderão ser aplicados quando ela aparecer no mapa."
     },
     "sectionCard": {
+      "expandSubsection": "Expandir {{ title }}",
+      "collapseSubsection": "Recolher {{ title }}",
       "outOfIndex": "Fora do índice",
       "noDescription": "Nenhuma descrição.",
       "restrictionsAria": "Restrições de {{ title }}",
@@ -18761,11 +18788,14 @@
       "design": "Layout",
       "accentColor": "Cor da seção",
       "accentColorReset": "Remover a cor da seção",
-      "icon": "Ícone",
       "collapsible": "Permitir recolher a seção",
       "collapsedByDefault": "Comece a dobrar",
       "showDescription": "Mostrar resumo",
       "showActivityCount": "Mostrar quantidade de atividades",
+      "inheritPresentation": "Aplicar às subseções",
+      "inheritPresentationHint": "Copia esta apresentação, como está agora no formulário, para todas as subseções que contém, incluídas as aninhadas.",
+      "inheritPresentationNoChildren": "Não há subseções às quais aplicar esta apresentação.",
+      "inheritPresentationDone": "Estas mudanças visuais foram aplicadas às subseções aninhadas.",
       "tabs": {
         "settings": "Editar",
         "resources": "Carregar recursos"
@@ -19222,6 +19252,10 @@
       "emptyTitle": "Ainda não há grupos",
       "emptyBody": "Crie o primeiro grupo para começar a organizar os alunos.",
       "createFirst": "Crie o primeiro grupo",
+      "draft": {
+        "title": "O curso está em rascunho",
+        "body": "Você vai poder criar grupos quando ativar o curso em Configurações."
+      },
       "listAria": "Grupos do curso",
       "active": "Grupo ativo",
       "selected": "Selecionado",
@@ -20253,7 +20287,7 @@
         "actionNamed": "Cancelar {{ attempt }} de {{ challenge }}",
         "title": "Cancelar tentativa",
         "subtitle": "{{ challenge }} · {{ attempt }}",
-        "warning": "A tentativa fecha como cancelada. Não pode ser reaberta; as moedas, a experiência e os itens já concedidos são mantidos.",
+        "warning": "A tentativa fecha como cancelada e não pode ser reaberta. O aluno recupera essa tentativa e pode fazer o desafio de novo; as moedas, a experiência e os itens já concedidos são mantidos.",
         "reason": "Motivo",
         "reasonPlaceholder": "Explique por que você está cancelando esta tentativa.",
         "reasonRequired": "Escreva o motivo.",
@@ -21856,7 +21890,7 @@
       },
       "feedback": {
         "createdTitle": "Disciplina criada",
-        "created": "“{{ name }}” já pode ser usada para criar cursos.",
+        "created": "{{ name }} já pode ser usada para criar cursos.",
         "updatedTitle": "Disciplina atualizada",
         "updated": "As alterações de “{{ name }}” foram salvas.",
         "deactivatedTitle": "Disciplina desativada",
@@ -22016,13 +22050,10 @@
       "settings": {
         "title": "Metas e sequências de desafios",
         "disclosureSummary": "Ajuste as metas, regras e recompensas das sequências.",
-        "helpAria": "Ajuda sobre as sequências de desafios",
         "loading": "Carregando configurações de sequências",
-        "noticeTitle": "Como as alterações são aplicadas",
-        "futureOnly": "As alterações se aplicam às tentativas corrigidas após salvar. Os prêmios já pagos não mudam.",
-        "lastWrite": "Se dois docentes salvarem ao mesmo tempo, vale a última configuração salva.",
-        "boostWarning": "Os aumentos de XP das duas sequências se somam e podem superar o XP máximo do desafio. Com limites de 30% e 20%, uma tentativa pode conceder até 1,5 vez esse XP. Controle o limite com o aumento máximo de cada sequência.",
-        "timezoneHint": "Use um fuso IANA, por exemplo America/Argentina/Cordoba. Ele define quando cada dia começa e termina.",
+        "timezoneHint": "Define quando cada dia começa e termina para as sequências.",
+        "timezoneSearch": "Busque uma cidade ou fuso",
+        "timezoneEmpty": "Nenhum fuso corresponde à busca.",
         "enabled": "Ativada",
         "disabled": "Desativada",
         "enable": "Ativar {{ name }}",
@@ -23198,6 +23229,7 @@
       "private": "Só você vê: o aluno não vê esta sugestão.",
       "requested": "A sugestão da IA ainda está sendo preparada.",
       "unavailable": "A IA não conseguiu corrigir esta resposta. Corrija-a manualmente.",
+      "aiFailedTerms": "A IA não conseguiu corrigir esta resposta. Esta sugestão é por termos-chave: revise-a antes de dar a nota.",
       "noMaterial": "Sem material para sugerir: corrija-a manualmente.",
       "review": "A IA não conseguiu decidir: revise você.",
       "suspectTitle": "Resposta suspeita",
@@ -23707,6 +23739,7 @@
     "challengeUnavailable": "Este desafio ainda não está disponível: seu professor ainda não atribuiu um.",
     "towerPassed": "Torre superada ✅",
     "recoverLife": "Recuperar vida",
+    "recoveryAvailability": "É habilitado quando você fica sem vidas. Ao passar, você recupera uma.",
     "repeat": "Repetir",
     "failedScore": "Reprovado · nota {{ score }}",
     "nextAttemptRisksLife": "Sua próxima tentativa arrisca uma vida",
@@ -24673,7 +24706,33 @@
     },
     "challengeValueOverride": "Substitui o valor do desafio ({{ value }})",
     "minutesValue": "{{ n }} min",
-    "timeLimitInherited": "Vazio = usa o do desafio ({{ n }} min)"
+    "timeLimitInherited": "Vazio = usa o do desafio ({{ n }} min)",
+    "changes": {
+      "field": "{{ teacher }} mudou «{{ field }}» para {{ value }}",
+      "fieldOnly": "{{ teacher }} mudou «{{ field }}»",
+      "more": "{{ teacher }} mudou mais {{ count }} campos",
+      "challengeSettings": "{{ teacher }} mudou a configuração do desafio",
+      "nodeSettings": "{{ teacher }} mudou a configuração deste nó",
+      "unknownTeacher": "Outro professor",
+      "minutes": "{{ minutes }} min",
+      "noLimit": "sem limite",
+      "noDate": "sem data",
+      "fields": {
+        "title": "Título",
+        "description": "Enunciado",
+        "difficulty": "Dificuldade",
+        "retries": "Tentativas sem consumir vidas",
+        "threshold": "Nota para aprovar",
+        "dueDate": "Data limite",
+        "timeLimit": "Tempo limite",
+        "lives": "Política de vidas",
+        "ai": "Uso de IA",
+        "window": "Disponibilidade",
+        "challenge": "Desafio",
+        "mandatory": "Obrigatoriedade",
+        "available": "Disponibilidade para o aluno"
+      }
+    }
   },
   "courseEditor": {
     "backToCourse": "Voltar ao curso",
@@ -24693,6 +24752,10 @@
     "loadErrorBody": "Os nós de cada seção não podem ser exibidos nem editados até que ele seja lido. Verifique sua conexão e toque em Tentar novamente.",
     "syncErrorTitle": "As unidades não foram atualizadas a partir de Disciplinas",
     "retry": "Tentar novamente",
+    "shortTitlesLabel": "Seções para renomear",
+    "shortTitleItem": "«{{ title }}» · posição {{ position }}",
+    "renameSection": "Renomear",
+    "renameSectionAria": "Renomear a seção «{{ title }}»",
     "retiredTitle": "Unidades desativadas em Disciplinas",
     "retiredBody": "Deixam de aparecer no percurso, junto com seus nós. Os alunos mantêm o progresso que tinham nelas, e se a unidade for reativada em Disciplinas, volta com seus nós.",
     "nodeOne": "1 nó",
@@ -25148,6 +25211,8 @@
     "syncDown": "Os conteúdos do curso não respondem neste momento, então as unidades ficaram como estavam. Tente de novo mais tarde.",
     "syncInconsistent": "As seções deste curso têm dados inconsistentes, então não foi possível atualizar as unidades. Tentar de novo não resolve: peça a quem administra o curso que revise as seções.",
     "syncRejected": "A sincronização das unidades não pôde ser processada. Tentar novamente não resolve: se o problema persistir, entre em contato com o suporte.",
+    "syncTitleTooShortOne": "A seção «{{ title }}» (posição {{ position }}) tem um título com menos de {{ min }} caracteres, então nenhuma unidade pôde ser atualizada. Renomeie-a com pelo menos {{ min }} caracteres e ela sincroniza sozinha.",
+    "syncTitleTooShortMany": "{{ count }} seções têm um título com menos de {{ min }} caracteres, então nenhuma unidade pôde ser atualizada. Renomeie-as com pelo menos {{ min }} caracteres e elas sincronizam sozinhas.",
     "syncFailed": "Não foi possível sincronizar as unidades com as seções do curso. Tente novamente em alguns minutos.",
     "progressFailed": "Não foi possível salvar seu progresso. Verifique sua conexão e tente novamente.",
     "progressLoadFailed": "Não conseguimos carregar seu progresso. Verifique sua conexão e toque em Tentar de novo.",
@@ -26088,6 +26153,7 @@
     "messageLabel": "Mensagem para o aluno",
     "messageHint": "O que você quer esclarecer com o aluno. Não inclua dados que não quer que ele veja.",
     "send": "Enviar mensagem",
+    "sending": "Enviando…",
     "cancel": "Cancelar",
     "sentTitle": "Contato registrado",
     "sent": "O contato foi registrado e foi solicitado um aviso ao aluno.",
@@ -28666,6 +28732,8 @@
     },
     "tools": {
       "editCode": "Editar código",
+      "markBugs": "Marcar bugs",
+      "markBlanks": "Marcar lacunas",
       "clearMarks": "Limpar marcas",
       "focus": "Expandir",
       "exitFocus": "Sair do modo foco"
@@ -32687,6 +32755,28 @@
             "description": "Apenas administradores e professores atribuídos podem visualizá-las."
           }
         },
+        "surveyComments": {
+          "title": "Comentários da pesquisa",
+          "anonymity": "São anônimos: não é mostrado quem os escreveu.",
+          "loading": "Carregando comentários da pesquisa...",
+          "listLabel": "Comentários dos alunos",
+          "loadMore": "Ver mais comentários",
+          "loadingMore": "Carregando mais comentários...",
+          "noMore": "Não há mais comentários.",
+          "moreError": "Não foi possível carregar mais comentários. Os que você já vê continuam disponíveis.",
+          "empty": {
+            "title": "Ainda não há comentários para mostrar",
+            "description": "Os comentários são mostrados quando a pesquisa está encerrada e atinge a quantidade mínima de respostas."
+          },
+          "error": {
+            "title": "Não foi possível carregar os comentários",
+            "description": "O serviço de cursos não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso a estes comentários",
+            "description": "Administradores, gestores e os professores atribuídos à coorte podem visualizá-los."
+          }
+        },
         "grades": {
           "title": "Notas e aprovação",
           "summary": "Aprovados: {{ approved }} de {{ total }} · A corrigir: {{ pending }}",
@@ -33562,12 +33652,6 @@
       },
       "approvalThresholdLabel": "Nota para aprovar",
       "scoreOutOf": "de {{ max }}",
-      "coinsLabel": "Moedas ao aprovar",
-      "coinsSuffix": "moedas",
-      "xpLabel": "XP máximo a conceder",
-      "xpFlatLabel": "XP a conceder",
-      "xpHelpName": "Regra de recompensa de XP",
-      "xpSuffix": "XP",
       "attemptsLabel": "Tentativas que não consomem vidas",
       "attemptsSuffix": "tentativas",
       "timeLimitLabel": "Tempo por tentativa",
@@ -33585,8 +33669,6 @@
       "aiDenied": "Este curso não possui o uso de IA habilitado.",
       "aiUnknown": "Não foi possível verificar se o curso permite IA.",
       "aiRetry": "Tentar novamente",
-      "xpRetry": "Tentar novamente",
-      "xpUnavailable": "Não foi possível carregar os valores de experiência, por isso este campo está bloqueado.",
       "aiNoCourse": "O uso de IA é habilitado ao criar o desafio a partir de um curso.",
       "aiEditLocked": "O uso de IA não pode ser alterado durante a edição.",
       "aiTutor": "Tutor",
@@ -33604,9 +33686,6 @@
         "NONE": "Não arredondado"
       },
       "timeLimitPlaceholder": "Sem limite",
-      "xpStandardHint": "Vazio usa o XP padrão desta dificuldade: {{baseXp}}. Você pode informar entre {{min}} e {{max}}.",
-      "xpChangedHint": "Com pontuação completa concede até o XP indicado; com uma pontuação de aprovação menor, concede a parte proporcional. O padrão é {{baseXp}}. Informe entre {{min}} e {{max}}.",
-      "xpFlatHint": "Concede {{ value }} XP fixos ao aprovar, independentemente da pontuação. Informe entre {{ min }} e {{ max }}.",
       "itemsAllowed": "Permitido",
       "itemsNotAllowed": "Não permitido",
       "aiGroupLabel": "Onde a IA é usada",
@@ -34034,7 +34113,8 @@
       "PUBLISHED": "Publicado",
       "ARCHIVED": "Arquivado"
     },
-    "backToRoadmap": "Voltar ao roadmap"
+    "backToRoadmap": "Voltar ao roadmap",
+    "backToCourse": "Volver ao curso"
   },
   "sqlSetup": {
     "eyebrow": "Desafio prático · SQL Server",
@@ -34837,7 +34917,7 @@
         "logoReady": "O logo está pronto; ele é aplicado quando a organização for criada.",
         "logoRemoved": "O logo foi removido.",
         "logoSavedHint": "O logo é salvo na hora: Cancelar não o reverte.",
-        "title": "Identidade visual no login",
+        "title": "Identidade visual",
         "displayNameTooLong": "O nome de exibição pode ter até 160 caracteres.",
         "previewLabel": "Prévia da identidade visual",
         "saveError": "Não foi possível salvar a identidade visual. Revise os dados e tente novamente.",
@@ -34875,6 +34955,7 @@
       "createSuccessTitle": "Organização criada",
       "initialAdmin": "Email da primeira pessoa administradora",
       "allowedDomainsEmpty": "Lista vazia: emails de qualquer domínio são aceitos.",
+      "allowedDomainsUnavailable": "Não foi possível carregar os domínios permitidos. Recarregue a página para tentar novamente.",
       "createErrorTitle": "Não foi possível criar a organização",
       "allowedDomainsLabel": "Domínios de email permitidos",
       "nameTooLong": "O nome pode ter até 160 caracteres.",
@@ -34943,6 +35024,8 @@
       "createConflict": "Esse identificador ou email já está em uso. Revise os dados e tente outros.",
       "firstPage": "Voltar para a primeira página",
       "slugInvalid": "O identificador deve ter entre 3 e 40 caracteres: letras minúsculas, números e hífens, sem começar com hífen.",
+      "slugTaken": "Já existe uma organização com esse identificador (URL). Escolha outro.",
+      "nameTaken": "Já existe uma organização com esse nome. Escolha outro.",
       "detailErrorTitle": "Não foi possível carregar os detalhes",
       "table": {
         "organization": "Organização",
@@ -35146,6 +35229,9 @@
       },
       "packUpdated": "As permissões do pacote foram atualizadas.",
       "resetPackAction": "Restaurar permissões de fábrica",
+      "resetPackTitle": "Restaurar as permissões de fábrica de {{ name }}?",
+      "resetPackDescription": "As alterações feitas neste pacote são perdidas e ele volta às permissões originais. Esta ação não pode ser desfeita.",
+      "resettingPack": "Restaurando…",
       "packReset": "O pacote voltou às permissões de fábrica.",
       "permissionPlaceholder": "Escolha uma permissão",
       "settingDefault": "Salvando…",
@@ -35455,6 +35541,7 @@
       "packsError": "Não conseguimos carregar as permissões para escolher. Tente de novo antes de convidar.",
       "invitations": {
         "title": "Convites pendentes",
+        "sent": "Enviado:",
         "expires": "Expira:",
         "resend": "Reenviar",
         "resendAria": "Reenviar o convite para {{email}}",
@@ -36702,6 +36789,7 @@
       "unitMissingTitle": "Seção não encontrada",
       "unitMissing": "Esta seção ainda não está no percurso do curso. Volte ao conteúdo do curso e tente de novo.",
       "nodeFailed": "O desafio foi salvo, mas não conseguimos adicioná-lo à seção. Toque em «Tentar de novo»: não se cria outro.",
+      "enableFailed": "O desafio foi publicado, mas o nó não foi habilitado. Toque em «Tentar novamente»: ele não é criado nem publicado de novo.",
       "contentFailed": "O desafio e seu nó foram salvos, mas não as perguntas: revise-as em «Conteúdo» e tente de novo.",
       "draftFailed": "O navegador não deixou guardar a página para voltar a ela. Tente de novo ou deixe o conteúdo para depois."
     },

@@ -11,6 +11,7 @@ import { GenericDrawer, GenericPagination } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -29,6 +30,9 @@ import { TeachingOptions } from '../../data-access/teaching-options.models';
 import { TeachingOptionsService } from '../../data-access/teaching-options.service';
 import { ChallengeListPageComponent } from './challenge-list-page.component';
 import { CATALOG_VIEW_KEY } from './challenge-list-page.component';
+
+/** Success announces through toasts; the spec asserts them instead of the callout DOM. */
+const toast = { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() };
 
 const createdChallenge: Challenge = {
   id: 'challenge-1',
@@ -94,6 +98,7 @@ describe('ChallengeListPageComponent', () => {
     readVersionIdFn = undefined;
     reload.mockClear();
     navigate.mockClear();
+    toast.success.mockClear();
     versionsReload.mockClear();
     publish.mockReset();
     withdraw.mockReset();
@@ -162,6 +167,7 @@ describe('ChallengeListPageComponent', () => {
         },
         provideSpanishI18n(),
         { provide: AuthService, useValue: { currentUser: signal({ id: 'professor-1' }) } },
+        { provide: ToastService, useValue: toast },
         { provide: Router, useValue: { navigate } },
         {
           provide: ActivatedRoute,
@@ -272,12 +278,12 @@ describe('ChallengeListPageComponent', () => {
   });
 
   it('keeps the visible page size on the pager while a title search aggregates the wider catalog', () => {
-    const matches = Array.from({ length: 13 }, (_, index) => ({
+    const matches = Array.from({ length: 12 }, (_, index) => ({
       ...createdChallenge,
       id: 'match-' + index,
       title: 'Recursion ' + index,
     }));
-    value.set({ content: matches, page: 0, size: 100, totalElements: 13, totalPages: 1 });
+    value.set({ content: matches, page: 0, size: 100, totalElements: 12, totalPages: 1 });
 
     const fixture = TestBed.createComponent(ChallengeListPageComponent);
     const component = fixture.componentInstance;
@@ -296,14 +302,14 @@ describe('ChallengeListPageComponent', () => {
     const rendered = pager?.componentInstance as GenericPagination | undefined;
     expect(rendered).toBeDefined();
     expect(rendered!.pageSize()).toBe(10);
-    expect(component.paginationInfo()).toEqual({ page: 0, totalElements: 13, totalPages: 2 });
+    expect(component.paginationInfo()).toEqual({ page: 0, totalElements: 12, totalPages: 2 });
   });
 
   it('keeps the catalog table mounted with the current page items during page navigation while loading the next page', () => {
     value.set({
       content: [createdChallenge],
       page: 0,
-      size: 10,
+      size: 5,
       totalElements: 12,
       totalPages: 3,
     });
@@ -332,7 +338,7 @@ describe('ChallengeListPageComponent', () => {
     value.set({
       content: [publishedChallenge],
       page: 1,
-      size: 10,
+      size: 5,
       totalElements: 12,
       totalPages: 3,
     });
@@ -349,7 +355,7 @@ describe('ChallengeListPageComponent', () => {
     value.set({
       content: [createdChallenge],
       page: 0,
-      size: 10,
+      size: 5,
       totalElements: 12,
       totalPages: 3,
     });
@@ -509,6 +515,7 @@ describe('ChallengeListPageComponent', () => {
 
     it('restores the challenge of the back link when it lives on another page', () => {
       const target: Challenge = { ...publishedChallenge, id: 'challenge-far', title: 'Lejano' };
+      // Ten fillers push the target past the first page of ten items.
       const fillers = Array.from({ length: 10 }, (_, index) => ({
         ...publishedChallenge,
         id: 'filler-' + index,
@@ -546,7 +553,7 @@ describe('ChallengeListPageComponent', () => {
         value.set({
           content: [publishedChallenge],
           page: 0,
-          size: 10,
+          size: 5,
           totalElements: 6,
           totalPages: 2,
         });
@@ -572,7 +579,7 @@ describe('ChallengeListPageComponent', () => {
       value.set({
         content: [publishedChallenge],
         page: 0,
-        size: 10,
+        size: 5,
         totalElements: 6,
         totalPages: 2,
       });
@@ -593,7 +600,7 @@ describe('ChallengeListPageComponent', () => {
       value.set({
         content: [publishedChallenge],
         page: 0,
-        size: 10,
+        size: 5,
         totalElements: 6,
         totalPages: 2,
       });
@@ -611,7 +618,7 @@ describe('ChallengeListPageComponent', () => {
       value.set({
         content: [publishedChallenge],
         page: 0,
-        size: 10,
+        size: 5,
         totalElements: 300,
         totalPages: 60,
       });
@@ -879,7 +886,7 @@ describe('ChallengeListPageComponent', () => {
         value.set({
           content: [createdChallenge],
           page: 2,
-          size: 10,
+          size: 5,
           totalElements: 12,
           totalPages: 3,
         });
@@ -901,17 +908,26 @@ describe('ChallengeListPageComponent', () => {
         expect(page.activeFilters().page).toBe(0);
 
         // The aggregated response carries matches from any server page; the first ten are shown.
-        const matches = Array.from({ length: 13 }, (_, index) => ({
+        const matches = Array.from({ length: 12 }, (_, index) => ({
           ...createdChallenge,
           id: 'match-' + index,
           title: 'Other challenge ' + index,
         }));
-        value.set({ content: matches, page: 0, size: 100, totalElements: 13, totalPages: 1 });
+        value.set({ content: matches, page: 0, size: 100, totalElements: 12, totalPages: 1 });
 
-        expect(page.currentChallenges().map(challenge => challenge.id)).toEqual(
-          Array.from({ length: 10 }, (_, index) => 'match-' + index),
-        );
-        expect(page.paginationInfo()).toEqual({ page: 0, totalElements: 13, totalPages: 2 });
+        expect(page.currentChallenges().map(challenge => challenge.id)).toEqual([
+          'match-0',
+          'match-1',
+          'match-2',
+          'match-3',
+          'match-4',
+          'match-5',
+          'match-6',
+          'match-7',
+          'match-8',
+          'match-9',
+        ]);
+        expect(page.paginationInfo()).toEqual({ page: 0, totalElements: 12, totalPages: 2 });
       } finally {
         vi.useRealTimers();
       }
@@ -920,12 +936,13 @@ describe('ChallengeListPageComponent', () => {
     it('resets snapshot and page immediately when the teacher clears a search', () => {
       vi.useFakeTimers();
       try {
-        const matches = Array.from({ length: 15 }, (_, index) => ({
+        // Eleven matches are two pages of ten: the second page exists while the search is on.
+        const matches = Array.from({ length: 11 }, (_, index) => ({
           ...createdChallenge,
           id: 'match-' + index,
           title: 'Search match ' + index,
         }));
-        value.set({ content: matches, page: 0, size: 100, totalElements: 15, totalPages: 1 });
+        value.set({ content: matches, page: 0, size: 100, totalElements: 11, totalPages: 1 });
 
         page.updateFilters({ search: 'Search' });
         TestBed.tick();
@@ -954,7 +971,7 @@ describe('ChallengeListPageComponent', () => {
       value.set({
         content: [createdChallenge],
         page: 0,
-        size: 10,
+        size: 5,
         totalElements: 15,
         totalPages: 3,
       });
@@ -1112,7 +1129,7 @@ describe('ChallengeListPageComponent', () => {
       value.set({
         content: [createdChallenge],
         page: 0,
-        size: 10,
+        size: 5,
         totalElements: 1,
         totalPages: 1,
       });
@@ -1130,7 +1147,9 @@ describe('ChallengeListPageComponent', () => {
         expect.anything(),
       );
       expect(value()?.content[0].status).toBe('PUBLISHED');
-      expect(page.publishFeedback()?.tone).toBe('success');
+      // Success is a toast; the callout above the catalog keeps only the failures.
+      expect(toast.success).toHaveBeenCalledWith('«Challenge» se publicó correctamente.');
+      expect(page.publishFeedback()).toBeNull();
       expect(reload).toHaveBeenCalledTimes(1);
       expect(navigate).not.toHaveBeenCalled();
     });
@@ -1332,13 +1351,7 @@ describe('ChallengeListPageComponent', () => {
 
   describe('archiving from the catalog', () => {
     it('announces the archived challenge and clears the pending archive', () => {
-      value.set({
-        content: [createdChallenge],
-        page: 0,
-        size: 10,
-        totalElements: 1,
-        totalPages: 1,
-      });
+      value.set({ content: [createdChallenge], page: 0, size: 5, totalElements: 1, totalPages: 1 });
       page.openDelete(createdChallenge);
       page.onArchiveStarted();
       expect(page.archivingChallengeId()).toBe('challenge-1');
@@ -1346,10 +1359,11 @@ describe('ChallengeListPageComponent', () => {
       page.onChallengeDeleted();
 
       expect(page.archivingChallengeId()).toBeNull();
-      expect(page.archiveFeedback()).toEqual({
-        tone: 'success',
-        message: '«Challenge» se archivó. Lo encontrás en la pestaña Archivados.',
-      });
+      // Success is a toast; the callout above the catalog keeps only the failures.
+      expect(toast.success).toHaveBeenCalledWith(
+        '«Challenge» se archivó. Lo encontrás en la pestaña Archivados.',
+      );
+      expect(page.archiveFeedback()).toBeNull();
     });
 
     it('does not open a second archive confirmation while one archive is running', () => {
@@ -1393,11 +1407,11 @@ describe('ChallengeListPageComponent', () => {
 
       expect(publish).toHaveBeenCalledWith('challenge-1');
       expect(reload).toHaveBeenCalledTimes(1);
-      expect(page.sharingFeedback()).toEqual({
-        tone: 'success',
-        key: 'teacherCatalog.sharing.shared',
-        title: 'Challenge',
-      });
+      // Success is a toast; the callout above the catalog keeps only the failures.
+      expect(toast.success).toHaveBeenCalledWith(
+        '«Challenge» quedó publicado en el catálogo compartido.',
+      );
+      expect(page.sharingFeedback()).toBeNull();
       expect(page.sharingBusyId()).toBeNull();
     });
 
@@ -1408,7 +1422,8 @@ describe('ChallengeListPageComponent', () => {
 
       expect(withdraw).toHaveBeenCalledWith('challenge-1');
       expect(reload).toHaveBeenCalledTimes(1);
-      expect(page.sharingFeedback()?.key).toBe('teacherCatalog.sharing.withdrawn');
+      expect(toast.success).toHaveBeenCalledWith('«Challenge» se retiró del catálogo compartido.');
+      expect(page.sharingFeedback()).toBeNull();
     });
 
     it('explains a 409 as content that cannot be shared and keeps the catalog', () => {
@@ -1501,7 +1516,7 @@ describe('ChallengeListPageComponent', () => {
     it('routes the row unshare action through a red confirmation that starts on cancel', async () => {
       const fixture = TestBed.createComponent(ChallengeListPageComponent);
       await fixture.whenStable();
-      value.set({ content: [theoretical], page: 0, size: 10, totalElements: 1, totalPages: 1 });
+      value.set({ content: [theoretical], page: 0, size: 5, totalElements: 1, totalPages: 1 });
       await fixture.whenStable();
 
       fixture.debugElement
@@ -1519,29 +1534,22 @@ describe('ChallengeListPageComponent', () => {
       expect(withdraw).not.toHaveBeenCalled();
     });
 
-    it('announces the outcome above the catalog', async () => {
+    it('announces the outcome as a toast', async () => {
       withdraw.mockReturnValue(of(undefined));
       const fixture = TestBed.createComponent(ChallengeListPageComponent);
       fixture.componentInstance.onUnshare(theoretical);
       await fixture.whenStable();
 
-      const status = (fixture.nativeElement as HTMLElement).querySelector('.sharing-feedback');
-      expect(status?.getAttribute('role')).toBe('status');
-      expect(status?.textContent).toContain('se retiró del catálogo compartido');
+      expect(toast.success).toHaveBeenCalledWith('«Challenge» se retiró del catálogo compartido.');
+      // The live region above the catalog stays, now without a success message in it.
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('.sharing-feedback')?.textContent?.trim()).toBe('');
     });
   });
 
   it('opens the routed creation page', () => {
     page.openCreatePage();
     expect(navigate).toHaveBeenCalledWith(['/challenges/new']);
-  });
-
-  it('opens the full challenge page', () => {
-    const challenge = { id: 'c-9' } as Challenge;
-    page.openDetail(challenge);
-    expect(navigate).toHaveBeenCalledWith(['/challenges', 'c-9', 'view'], {
-      state: { challenge },
-    });
   });
 
   it('opens an existing practical challenge in the code editor', () => {
@@ -1646,7 +1654,7 @@ describe('ChallengeListPageComponent', () => {
       expect(localStorage.getItem(CATALOG_VIEW_KEY)).toBe('cards');
     });
 
-    it('keeps filters and page when the view changes', () => {
+    it('keeps filters and the first visible row when the view changes', () => {
       value.set({ content: [createdChallenge], page: 1, size: 4, totalElements: 8, totalPages: 2 });
       page.setStatus('DRAFT');
       page.setPage(1);
@@ -1654,13 +1662,15 @@ describe('ChallengeListPageComponent', () => {
       page.setViewMode('cards');
 
       expect(page.viewMode()).toBe('cards');
-      expect(readFilters().page).toBe(1);
+      // The cards page holds more rows: the page moves so the first visible row stays in place.
+      expect(readFilters().page).toBe(0);
+      expect(readFilters().size).toBe(12);
       expect(readFilters().status).toBe('DRAFT');
     });
   });
 
   it('closes the panel when publishing removes the draft from the DRAFT tab', () => {
-    value.set({ content: [createdChallenge], page: 0, size: 10, totalElements: 1, totalPages: 1 });
+    value.set({ content: [createdChallenge], page: 0, size: 5, totalElements: 1, totalPages: 1 });
     page.setStatus('DRAFT');
     page.openDrawerDetails(createdChallenge);
     expect(page.selectedChallengeId()).toBe('challenge-1');
@@ -1670,11 +1680,12 @@ describe('ChallengeListPageComponent', () => {
 
     expect(page.selectedChallengeId()).toBeNull();
     expect(page.selectedChallenge()).toBeNull();
-    expect(page.publishFeedback()?.tone).toBe('success');
+    expect(toast.success).toHaveBeenCalledWith('«Challenge» se publicó correctamente.');
+    expect(page.publishFeedback()).toBeNull();
   });
 
   it('exposes the panel relationship on the row trigger and returns focus on close', async () => {
-    value.set({ content: [createdChallenge], page: 0, size: 10, totalElements: 1, totalPages: 1 });
+    value.set({ content: [createdChallenge], page: 0, size: 5, totalElements: 1, totalPages: 1 });
     const fixture = TestBed.createComponent(ChallengeListPageComponent);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -1746,6 +1757,8 @@ describe('ChallengeListPageComponent', () => {
       expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/authoring', 'quiz-1'], {
         // No course in the list's filter: the router drops a null, so the composer decides by role.
         queryParams: { edit: 1, returnUrl: '/courses', courseCohortId: null },
+        // The composer names the challenge with the title it already has.
+        state: { challenge: theoretical },
       });
     });
   });
