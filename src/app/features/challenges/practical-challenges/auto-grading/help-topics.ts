@@ -30,6 +30,7 @@ export const AUTO_GRADING_HELP_TOPICS: Readonly<Record<AutoGradingHelpTopicId, H
     id: 'scoring',
     titleKey: 'autoGrading.help.scoring.title',
     stepKeys: ['autoGrading.help.scoring.step1', 'autoGrading.help.scoring.step2'],
+    staffKey: 'autoGrading.help.scoring.staff',
   },
   visibility: {
     id: 'visibility',
@@ -39,11 +40,13 @@ export const AUTO_GRADING_HELP_TOPICS: Readonly<Record<AutoGradingHelpTopicId, H
       'autoGrading.help.visibility.step2',
       'autoGrading.help.visibility.step3',
     ],
+    staffKey: 'autoGrading.help.visibility.staff',
   },
   id: {
     id: 'id',
     titleKey: 'autoGrading.help.id.title',
     stepKeys: ['autoGrading.help.id.step1', 'autoGrading.help.id.step2'],
+    staffKey: 'autoGrading.help.id.staff',
   },
   classMethods: {
     id: 'classMethods',
@@ -53,11 +56,13 @@ export const AUTO_GRADING_HELP_TOPICS: Readonly<Record<AutoGradingHelpTopicId, H
       'autoGrading.help.classMethods.step2',
       'autoGrading.help.classMethods.step3',
     ],
+    staffKey: 'autoGrading.help.classMethods.staff',
   },
   limits: {
     id: 'limits',
     titleKey: 'autoGrading.help.limits.title',
     stepKeys: ['autoGrading.help.limits.step1', 'autoGrading.help.limits.step2'],
+    staffKey: 'autoGrading.help.limits.staff',
   },
   target: {
     id: 'target',
@@ -67,5 +72,6 @@ export const AUTO_GRADING_HELP_TOPICS: Readonly<Record<AutoGradingHelpTopicId, H
       'autoGrading.help.target.step2',
       'autoGrading.help.target.step3',
     ],
+    staffKey: 'autoGrading.help.target.staff',
   },
 };

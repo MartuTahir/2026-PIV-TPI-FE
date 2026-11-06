@@ -16,6 +16,7 @@ export const EVIDENCE_HELP_TOPICS: Readonly<Record<'capture' | 'reviewMarks', He
     id: 'attemptReviewMarks',
     titleKey: 'evidencePanel.review.marks.title',
     stepKeys: ['evidencePanel.help.reviewMarks.step1', 'evidencePanel.help.reviewMarks.step2'],
+    staffKey: 'evidencePanel.help.reviewMarks.staff',
   },
 };
 

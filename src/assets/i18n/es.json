@@ -859,7 +859,8 @@
         "title": "Evaluación del uso de IA",
         "step1": "Es la valoración del uso del tutor de IA durante este intento.",
         "step2": "Muestra el puntaje original y las explicaciones por criterio; si hubo una revisión docente, su puntaje aparece por separado.",
-        "step3": "No es la calidad técnica del código."
+        "step3": "No es la calidad técnica del código.",
+        "staff": "Valoración del uso del tutor de IA en este intento (puntaje y explicaciones por criterio; la revisión docente va aparte). No es la calidad técnica del código."
       }
     },
     "title": "Revisión del intento",
@@ -1819,7 +1820,8 @@
     "help": {
       "reviewMarks": {
         "step1": "Una marca documenta una revisión docente con motivo, gravedad y fundamento.",
-        "step2": "Al confirmarla, el alumno puede leer el fundamento; no modifica su nota."
+        "step2": "Al confirmarla, el alumno puede leer el fundamento; no modifica su nota.",
+        "staff": "Una marca documenta una revisión docente con motivo, gravedad y fundamento. Al confirmarla, el alumno puede leer el fundamento; no cambia su nota."
       },
       "reviewFields": {
         "motive": "La situación que querés documentar con la marca; la elegís vos, no el sistema.",
@@ -6343,30 +6345,35 @@
         "title": "Armado del cuestionario",
         "step1": "Es la evaluación teórica asociada al desafío de este nodo.",
         "step2": "Podés sumar preguntas existentes del banco, redactar preguntas nuevas o generarlas con IA.",
-        "step3": "Cada pregunta tiene su puntaje y el total debe sumar exactamente 100 puntos para poder guardar."
+        "step3": "Cada pregunta tiene su puntaje y el total debe sumar exactamente 100 puntos para poder guardar.",
+        "staff": "La evaluación teórica del desafío de este nodo: sumá preguntas del banco, redactá nuevas o generalas con IA. Cada una tiene puntaje y el total debe sumar 100."
       },
       "quizBankPicker": {
         "title": "Banco de preguntas",
         "step1": "Es el repositorio de preguntas teóricas reutilizables de la materia.",
         "step2": "Podés filtrar por tipo (múltiple opción, V/F, abierta) y categoría temática.",
-        "step3": "Marcá las casillas de varias preguntas para agregarlas juntas al cuestionario."
+        "step3": "Marcá las casillas de varias preguntas para agregarlas juntas al cuestionario.",
+        "staff": "Las preguntas teóricas reutilizables de la materia. Filtrá por tipo (múltiple opción, V/F, abierta) y categoría, y marcá varias para agregarlas juntas."
       },
       "quizNavigationMode": {
         "title": "Navegación entre preguntas",
         "step1": "Define cómo recorre el estudiante las preguntas durante su intento.",
         "step2": "En modo Libre, puede avanzar, retroceder y cambiar respuestas antes de entregar.",
-        "step3": "En modo Secuencial, cada respuesta queda fija al avanzar y no se puede volver atrás."
+        "step3": "En modo Secuencial, cada respuesta queda fija al avanzar y no se puede volver atrás.",
+        "staff": "Cómo recorre el estudiante las preguntas. En modo Libre puede avanzar, volver y cambiar respuestas; en Secuencial, cada respuesta queda fija al avanzar."
       },
       "quizRandomOrder": {
         "title": "Orden aleatorio",
         "step1": "Determina si la secuencia de preguntas cambia para cada alumno.",
         "step2": "Activado, cada intento genera y guarda un orden propio y aleatorio.",
-        "step3": "Desactivado, todos los alumnos ven las preguntas en el mismo orden en que las cargaste."
+        "step3": "Desactivado, todos los alumnos ven las preguntas en el mismo orden en que las cargaste.",
+        "staff": "Define si el orden de las preguntas cambia para cada alumno. Activado, cada intento tiene orden aleatorio; desactivado, todos ven el orden que cargaste."
       },
       "quizSplitPoints": {
         "title": "Repartir puntos",
         "step1": "Divide automáticamente los 100 puntos totales en partes iguales entre las preguntas del cuestionario.",
-        "step2": "Libera los puntajes que hayas fijado manualmente y ajusta decimales para completar el total."
+        "step2": "Libera los puntajes que hayas fijado manualmente y ajusta decimales para completar el total.",
+        "staff": "Divide los 100 puntos en partes iguales entre las preguntas, liberando los puntajes fijados a mano y ajustando decimales para completar el total."
       }
     }
   },
@@ -8658,7 +8665,8 @@
         "title": "Subastas del curso",
         "step1": "Ofertá monedas por ítems exclusivos antes de que cierre el tiempo.",
         "step2": "Cada puja retiene tus monedas temporalmente hasta que termine o te superen.",
-        "step3": "Quien tenga la mayor oferta al cierre del reloj se lleva el ítem."
+        "step3": "Quien tenga la mayor oferta al cierre del reloj se lleva el ítem.",
+        "staff": "Los estudiantes ofertan monedas por ítems exclusivos antes del cierre. Cada puja retiene sus monedas hasta que termine o los superen; gana la mayor oferta."
       },
       "communityGoals": {
         "title": "Metas del curso",
@@ -8676,19 +8684,22 @@
         "title": "Publicar ofertas en la tienda",
         "step1": "Configurá el precio en monedas y el stock disponible para los estudiantes de la comisión.",
         "step2": "Podés definir límites de compra por alumno y períodos de reposición automática.",
-        "step3": "Al publicarla, la oferta aparecerá inmediatamente disponible en la tienda del curso."
+        "step3": "Al publicarla, la oferta aparecerá inmediatamente disponible en la tienda del curso.",
+        "staff": "Configurá precio en monedas y stock, con límites de compra por alumno y reposición automática opcionales. Al publicarla, queda disponible en la tienda."
       },
       "manageAuctions": {
         "title": "Crear subastas de curso",
         "step1": "Elegí el ítem del catálogo a subastar y fijá el precio base para la primera puja.",
         "step2": "Establecé la fecha y hora de cierre; cada puja retiene las monedas del estudiante.",
-        "step3": "Al cumplirse el plazo, el mejor postor recibe el objeto automáticamente."
+        "step3": "Al cumplirse el plazo, el mejor postor recibe el objeto automáticamente.",
+        "staff": "Elegí el ítem a subastar, el precio base y la fecha y hora de cierre. Cada puja retiene las monedas del estudiante; al cierre, el mejor postor recibe el ítem."
       },
       "manageGoals": {
         "title": "Crear metas comunitarias",
         "step1": "Fijá el objetivo total en monedas y la recompensa que desbloqueará toda la comisión.",
         "step2": "Elegí si los aportes son libres o con montos fijos por estudiante hasta la fecha límite.",
-        "step3": "Si se alcanza la meta a tiempo, el beneficio se otorga a todos los alumnos del curso."
+        "step3": "Si se alcanza la meta a tiempo, el beneficio se otorga a todos los alumnos del curso.",
+        "staff": "Fijá el objetivo en monedas y la recompensa colectiva. Los aportes son libres o fijos hasta la fecha límite; si se alcanza a tiempo, todos reciben el beneficio."
       },
       "offerPick": {
         "title": "Elegí qué vas a vender",
@@ -26540,7 +26551,8 @@
         "title": "Versión",
         "step1": "Una versión es el conjunto de preguntas que generó la IA para este pedido.",
         "step2": "Para aprobarla no puede quedar ninguna pendiente y tiene que haber al menos una aprobada.",
-        "step3": "Una versión aprobada ya no cambia: para corregirla, abrí una versión nueva."
+        "step3": "Una versión aprobada ya no cambia: para corregirla, abrí una versión nueva.",
+        "staff": "Preguntas que generó la IA para este pedido. Para aprobarla no puede haber pendientes y debe haber una aprobada; aprobada, ya no cambia."
       },
       "draftImport": {
         "title": "Añadir al banco",
@@ -29989,35 +30001,41 @@
       "scoring": {
         "title": "Modo de puntaje",
         "step1": "Proporcional: el alumno suma puntos según cuántos métodos de la prueba pasan. Si pasan 3 de 4, saca el 75 %.",
-        "step2": "Todo o nada: la prueba solo suma sus puntos si pasan todos los métodos."
+        "step2": "Todo o nada: la prueba solo suma sus puntos si pasan todos los métodos.",
+        "staff": "Proporcional: suma puntos según cuántos métodos de la prueba pasan (3 de 4 = 75 %). Todo o nada: solo suma sus puntos si pasan todos los métodos."
       },
       "visibility": {
         "title": "Qué ve el alumno",
         "step1": "Todo el detalle: ve cada método y si pasó o falló.",
         "step2": "Solo si pasó o falló: ve el resultado de la prueba, sin el detalle de cada método.",
-        "step3": "Solo el puntaje: ve cuántos puntos sacó. Sirve para pruebas que no querés que pueda adivinar."
+        "step3": "Solo el puntaje: ve cuántos puntos sacó. Sirve para pruebas que no querés que pueda adivinar.",
+        "staff": "Qué ve el alumno: el detalle de cada método, solo si la prueba pasó o falló, o solo el puntaje (útil para pruebas que no querés que pueda adivinar)."
       },
       "id": {
         "title": "ID",
         "step1": "El ID identifica la prueba en el grading.yml y en el resultado de cada entrega.",
-        "step2": "Tiene que ser único entre las pruebas y usar solo letras, números, punto, guion o guion bajo."
+        "step2": "Tiene que ser único entre las pruebas y usar solo letras, números, punto, guion o guion bajo.",
+        "staff": "Identifica la prueba en el grading.yml y en el resultado de cada entrega. Tiene que ser único y usar solo letras, números, punto, guion o guion bajo."
       },
       "classMethods": {
         "title": "Clase de test y métodos",
         "step1": "La clase de test es una clase de los tests privados de la plantilla del desafío.",
         "step2": "En «Métodos» indicás cuáles de esa clase cuentan para esta prueba.",
-        "step3": "Si la clase no aparece en la lista, podés escribir su nombre a mano."
+        "step3": "Si la clase no aparece en la lista, podés escribir su nombre a mano.",
+        "staff": "La clase de test es una de las pruebas privadas de la plantilla del desafío. En «Métodos» elegís cuáles cuentan; si no aparece en la lista, escribí su nombre."
       },
       "limits": {
         "title": "Límites de ejecución",
         "step1": "Son el tiempo y la memoria máximos que tiene cada corrida de las pruebas.",
-        "step2": "Elegí uno de los valores predefinidos o escribí el tuyo, hasta el tope que permite el perfil."
+        "step2": "Elegí uno de los valores predefinidos o escribí el tuyo, hasta el tope que permite el perfil.",
+        "staff": "El tiempo y la memoria máximos de cada corrida de las pruebas. Elegí un valor predefinido o escribí el tuyo, hasta el tope que permite el perfil."
       },
       "target": {
         "title": "Destino de ejecución",
         "step1": "Es el CI donde se corren las pruebas de este desafío: Jenkins o GitHub Actions.",
         "step2": "Si no elegís uno, se usa el destino por defecto.",
-        "step3": "Se puede cambiar hasta que haya entregas reales de alumnos; después queda fijo."
+        "step3": "Se puede cambiar hasta que haya entregas reales de alumnos; después queda fijo.",
+        "staff": "Dónde se corren las pruebas del desafío: Jenkins o GitHub Actions. Si no elegís, se usa el destino por defecto; se puede cambiar hasta que haya entregas reales."
       }
     },
     "timeout": "Límite de tiempo",

@@ -859,7 +859,8 @@
         "title": "AI-use evaluation",
         "step1": "This is the assessment of how the AI tutor was used during this attempt.",
         "step2": "It shows the original score and explanations for each criterion; if a teacher reviewed it, that score appears separately.",
-        "step3": "It is not the technical quality of the code."
+        "step3": "It is not the technical quality of the code.",
+        "staff": "Assessment of the AI tutor use in this attempt (score and per-criterion explanations; teacher review shown apart). Not the code's technical quality."
       }
     },
     "title": "Attempt review",
@@ -1819,7 +1820,8 @@
     "help": {
       "reviewMarks": {
         "step1": "A mark documents a teacher’s review with a reason, severity and rationale.",
-        "step2": "Once confirmed, the student can read the rationale; it does not change their grade."
+        "step2": "Once confirmed, the student can read the rationale; it does not change their grade.",
+        "staff": "A mark documents a teacher's review with a reason, severity and rationale. Once confirmed, the student can read the rationale; it does not change their grade."
       },
       "reviewFields": {
         "motive": "The situation you want to document with the mark; you choose it, not the system.",
@@ -6343,30 +6345,35 @@
         "title": "Quiz builder",
         "step1": "This is the theoretical assessment linked to this node's challenge.",
         "step2": "You can add existing questions from the bank, write new ones, or generate them with AI.",
-        "step3": "Each question has a point value and the total must equal 100 points to save."
+        "step3": "Each question has a point value and the total must equal 100 points to save.",
+        "staff": "The theoretical assessment of this node's challenge: add bank questions, write new ones or generate them with AI. Each has points and the total must be 100."
       },
       "quizBankPicker": {
         "title": "Question bank",
         "step1": "This is the repository of reusable theoretical questions for the course.",
         "step2": "You can filter by question type (multiple choice, T/F, open) and topic category.",
-        "step3": "Tick the checkboxes of multiple questions to add them together to your quiz."
+        "step3": "Tick the checkboxes of multiple questions to add them together to your quiz.",
+        "staff": "The reusable theoretical questions of the course. Filter by type (multiple choice, T/F, open) and category, and tick several to add them together."
       },
       "quizNavigationMode": {
         "title": "Question navigation",
         "step1": "Defines how the student moves through questions during their attempt.",
         "step2": "In Free mode, they can advance, go back, and change answers before submitting.",
-        "step3": "In Sequential mode, each answer is fixed upon moving forward and they cannot return."
+        "step3": "In Sequential mode, each answer is fixed upon moving forward and they cannot return.",
+        "staff": "How the student moves through questions. Free mode: advance, go back and change answers. Sequential: each answer is fixed on moving forward."
       },
       "quizRandomOrder": {
         "title": "Random order",
         "step1": "Determines whether the question order varies for each student.",
         "step2": "When enabled, each attempt generates and saves its own randomized sequence.",
-        "step3": "When disabled, all students see the questions in the exact order you arranged."
+        "step3": "When disabled, all students see the questions in the exact order you arranged.",
+        "staff": "Sets whether question order changes for each student. When on, each attempt gets its own random order; when off, everyone sees the order you arranged."
       },
       "quizSplitPoints": {
         "title": "Distribute points",
         "step1": "Automatically splits the 100 total points equally among all questions in the quiz.",
-        "step2": "Releases any manually locked scores and rounds decimals to complete the total."
+        "step2": "Releases any manually locked scores and rounds decimals to complete the total.",
+        "staff": "Splits the 100 points equally among the questions, releasing manually set scores and adjusting decimals to complete the total."
       }
     }
   },
@@ -8658,7 +8665,8 @@
         "title": "Course auctions",
         "step1": "Bid coins for exclusive items before the time runs out.",
         "step2": "Each bid temporarily holds your coins until the auction ends or someone outbids you.",
-        "step3": "Whoever holds the highest bid when the clock runs out wins the item."
+        "step3": "Whoever holds the highest bid when the clock runs out wins the item.",
+        "staff": "Students bid coins for exclusive items before closing. Each bid holds their coins until it ends or they are outbid; the highest bid wins."
       },
       "communityGoals": {
         "title": "Course goals",
@@ -8676,19 +8684,22 @@
         "title": "Publish store offers",
         "step1": "Set the coin price and available stock for enrolled students of the course.",
         "step2": "You can configure purchase limits per student and automatic replenishment intervals.",
-        "step3": "Once published, the offer becomes immediately available in the course shop."
+        "step3": "Once published, the offer becomes immediately available in the course shop.",
+        "staff": "Set the coin price and stock, with optional per-student purchase limits and automatic replenishment. Once published, it is available in the shop right away."
       },
       "manageAuctions": {
         "title": "Create course auctions",
         "step1": "Choose an item from the catalog to auction and set the starting reserve price.",
         "step2": "Set the closing deadline; each bid temporarily holds the bidding student coins.",
-        "step3": "When the timer expires, the highest bidder automatically receives the won item."
+        "step3": "When the timer expires, the highest bidder automatically receives the won item.",
+        "staff": "Choose the item to auction, the starting price and the closing date and time. Each bid holds the student's coins; at closing, the highest bidder receives the item."
       },
       "manageGoals": {
         "title": "Create community goals",
         "step1": "Set the total coin target and the collective reward unlocked for the entire cohort.",
         "step2": "Choose between free contributions or fixed increments per student until the deadline.",
-        "step3": "If the goal is reached on time, the reward is granted to all students in the course."
+        "step3": "If the goal is reached on time, the reward is granted to all students in the course.",
+        "staff": "Set the total coin target and the collective reward. Contributions can be free or fixed until the deadline; if the goal is reached on time, everyone gets the reward."
       },
       "offerPick": {
         "title": "Choose what to sell",
@@ -26540,7 +26551,8 @@
         "title": "Version",
         "step1": "A version is the set of questions the AI generated for this request.",
         "step2": "To approve it, none can be pending and at least one has to be approved.",
-        "step3": "An approved version no longer changes: to fix it, open a new version."
+        "step3": "An approved version no longer changes: to fix it, open a new version.",
+        "staff": "The set of questions the AI generated for this request. To approve it, none can be pending and one must be approved; once approved it does not change."
       },
       "draftImport": {
         "title": "Add to the bank",
@@ -29989,35 +30001,41 @@
       "scoring": {
         "title": "Scoring mode",
         "step1": "Proportional: the student earns points according to how many methods of the test pass. If 3 of 4 pass, they get 75 %.",
-        "step2": "All or nothing: the test only adds its points if all its methods pass."
+        "step2": "All or nothing: the test only adds its points if all its methods pass.",
+        "staff": "Proportional: earns points by how many of the test's methods pass (3 of 4 = 75%). All or nothing: only earns its points if all methods pass."
       },
       "visibility": {
         "title": "What the student sees",
         "step1": "All the detail: they see each method and whether it passed or failed.",
         "step2": "Only whether it passed or failed: they see the result of the test, without the detail of each method.",
-        "step3": "Only the score: they see how many points they got. Useful for tests you do not want them to be able to guess."
+        "step3": "Only the score: they see how many points they got. Useful for tests you do not want them to be able to guess.",
+        "staff": "What the student sees: the detail of each method, only whether the test passed or failed, or only the score (useful for tests you do not want guessed)."
       },
       "id": {
         "title": "ID",
         "step1": "The ID identifies the test in the grading.yml and in the result of each submission.",
-        "step2": "It must be unique among the tests and use only letters, numbers, dots, hyphens or underscores."
+        "step2": "It must be unique among the tests and use only letters, numbers, dots, hyphens or underscores.",
+        "staff": "Identifies the test in the grading.yml and in each result. It must be unique and use only letters, numbers, dots, hyphens or underscores."
       },
       "classMethods": {
         "title": "Test class and methods",
         "step1": "The test class is a class of the private tests of the challenge template.",
         "step2": "In \"Methods\" you choose which of that class count for this test.",
-        "step3": "If the class is not in the list, you can type its name by hand."
+        "step3": "If the class is not in the list, you can type its name by hand.",
+        "staff": "The test class is one of the private tests of the challenge template. In “Methods” you choose which ones count; if it is not listed, type its name."
       },
       "limits": {
         "title": "Execution limits",
         "step1": "They are the maximum time and memory each run of the tests gets.",
-        "step2": "Pick one of the preset values or type your own, up to the maximum the profile allows."
+        "step2": "Pick one of the preset values or type your own, up to the maximum the profile allows.",
+        "staff": "The maximum time and memory of each test run. Pick a preset value or type your own, up to the maximum the profile allows."
       },
       "target": {
         "title": "Execution target",
         "step1": "It is the CI where the tests of this challenge run: Jenkins or GitHub Actions.",
         "step2": "If you do not choose one, the default target is used.",
-        "step3": "It can change until real student submissions exist; after that it is fixed."
+        "step3": "It can change until real student submissions exist; after that it is fixed.",
+        "staff": "Where the challenge tests run: Jenkins or GitHub Actions. If you do not choose, the default is used; it can change until there are real submissions."
       }
     },
     "timeout": "Time limit",

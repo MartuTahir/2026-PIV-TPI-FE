@@ -40,5 +40,6 @@ export const PRACTICAL_REVIEW_HELP_TOPICS: Readonly<
       'practicalReview.help.aiEvaluation.step2',
       'practicalReview.help.aiEvaluation.step3',
     ],
+    staffKey: 'practicalReview.help.aiEvaluation.staff',
   },
 };
