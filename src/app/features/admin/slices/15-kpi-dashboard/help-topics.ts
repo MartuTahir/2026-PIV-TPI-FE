@@ -20,6 +20,7 @@ export const KPI_DASHBOARD_HELP_TOPICS: Readonly<
       'admin.kpiDashboard.help.satisfactionKpis.step2',
       'admin.kpiDashboard.help.satisfactionKpis.step3',
     ],
+    staffKey: 'admin.kpiDashboard.help.satisfactionKpis.staff',
   },
   starDistribution: {
     id: 'starDistribution',
@@ -28,5 +29,6 @@ export const KPI_DASHBOARD_HELP_TOPICS: Readonly<
       'admin.kpiDashboard.help.starDistribution.step1',
       'admin.kpiDashboard.help.starDistribution.step2',
     ],
+    staffKey: 'admin.kpiDashboard.help.starDistribution.staff',
   },
 };

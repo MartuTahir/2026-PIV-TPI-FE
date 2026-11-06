@@ -10769,7 +10769,8 @@
           "title": "Alertas y umbrales de monitoreo",
           "step1": "Un umbral fija el rango aceptable de un indicador. Si vale para toda la plataforma, se mide en cada curso por separado.",
           "step2": "Por defecto, los umbrales habilitados se miden cada 15 minutos. Sin duración, la alerta se dispara en la primera medición fuera del rango. Con duración, se dispara recién cuando una medición posterior sigue fuera del rango y ya pasó ese tiempo desde la primera. Si el valor vuelve al rango, o si guardás, deshabilitás o eliminás el umbral, la cuenta empieza de nuevo.",
-          "step3": "La alerta queda Activa mientras el valor siga fuera del rango y pasa sola a Inactiva cuando vuelve. «Notificar Alumnos» aparece una vez por alerta, en las activas de un curso."
+          "step3": "La alerta queda Activa mientras el valor siga fuera del rango y pasa sola a Inactiva cuando vuelve. «Notificar Alumnos» aparece una vez por alerta, en las activas de un curso.",
+          "staff": "Un umbral fija el rango aceptable de un indicador (por defecto, cada 15 min). La alerta está Activa mientras el valor esté fuera y pasa sola a Inactiva."
         }
       },
       "thresholdTable": {
@@ -11113,13 +11114,15 @@
           "title": "Reportes dinámicos",
           "step1": "Elegís período, métricas (las columnas) y curso; un administrador puede dejarlo en todos los cursos.",
           "step2": "Por defecto, el período va de 7 a 180 días contando inicio y fin, sin fechas futuras, y arranca con los últimos 30. Los días se cuentan en hora de Córdoba.",
-          "step3": "Agrupar por divide las filas por semana, desafío, nivel de riesgo o curso. Una plantilla guarda la definición y solo la ve quien la creó."
+          "step3": "Agrupar por divide las filas por semana, desafío, nivel de riesgo o curso. Una plantilla guarda la definición y solo la ve quien la creó.",
+          "staff": "Elegís período, métricas (las columnas) y curso. El período va de 7 a 180 días (por defecto, 30), en hora de Córdoba. Una plantilla solo la ve quien la creó."
         },
         "surveyMetrics": {
           "title": "Métricas de encuesta",
           "step1": "Un curso muestra sus valores solo si su encuesta ya cerró y la respondió al menos el mínimo de personas (regla PAR-18). Si no, la celda queda en «—».",
           "step2": "El período del reporte no se aplica: se usa la encuesta cerrada de cada curso.",
-          "step3": "Sin agrupar, el total suma solo los cursos que muestran sus valores, no todos los cursos."
+          "step3": "Sin agrupar, el total suma solo los cursos que muestran sus valores, no todos los cursos.",
+          "staff": "Un curso muestra sus valores solo si su encuesta cerró y la respondió el mínimo de personas (PAR-18); si no, «—». El período del reporte no se aplica."
         }
       },
       "validation": {
@@ -11426,12 +11429,14 @@
           "title": "KPIs de satisfacción",
           "step1": "Satisfacción es el porcentaje de respuestas con 4 o 5 estrellas; Detractores, con 1 o 2. Las de 3 estrellas solo cuentan en el total.",
           "step2": "Las abstenciones se cuentan aparte y no entran en los porcentajes; en Toda la plataforma solo se suman los cursos que muestran sus valores.",
-          "step3": "Las respuestas son anónimas y nunca se muestra quién respondió: un curso oculta porcentajes, abstenciones y distribución con menos respuestas que el mínimo (5 por defecto) o sin la encuesta cerrada."
+          "step3": "Las respuestas son anónimas y nunca se muestra quién respondió: un curso oculta porcentajes, abstenciones y distribución con menos respuestas que el mínimo (5 por defecto) o sin la encuesta cerrada.",
+          "staff": "Satisfacción: respuestas de 4 o 5 estrellas; Detractores: 1 o 2. Las abstenciones no cuentan en los porcentajes. Anónimas; mínimo 5 por defecto."
         },
         "starDistribution": {
           "title": "Distribución por estrellas",
           "step1": "Muestra cuántas respuestas recibió cada puntaje, de 1 a 5 estrellas.",
-          "step2": "Cuenta solo respuestas emitidas, sin abstenciones, y aparece cuando los porcentajes no están ocultos."
+          "step2": "Cuenta solo respuestas emitidas, sin abstenciones, y aparece cuando los porcentajes no están ocultos.",
+          "staff": "Cuántas respuestas recibió cada puntaje, de 1 a 5 estrellas, sin abstenciones. Aparece cuando los porcentajes no están ocultos."
         }
       }
     },
@@ -12851,13 +12856,15 @@
             "title": "Monitor de datos",
             "step1": "Muestra los eventos que los demás sistemas de la plataforma le envían al Backoffice. Las cifras son del período elegido, salvo las marcadas como total.",
             "step2": "Un error es un evento que no se pudo guardar. Queda sin resolver hasta que el mismo evento llega bien, y ahí pasa a resuelto. Los repetidos se descartan y no son errores.",
-            "step3": "La tasa de error es el porcentaje de eventos del período que no se pudieron guardar; sin eventos muestra \"Sin datos\". La pantalla se actualiza sola cada 10 segundos."
+            "step3": "La tasa de error es el porcentaje de eventos del período que no se pudieron guardar; sin eventos muestra \"Sin datos\". La pantalla se actualiza sola cada 10 segundos.",
+            "staff": "Eventos que los demás sistemas envían al Backoffice, del período elegido. Un error es un evento que no se pudo guardar; queda sin resolver hasta que llega bien."
           },
           "sourceStates": {
             "title": "Estado de cada fuente",
             "step1": "Apagada: el Backoffice no recibe eventos de esa fuente. Sin conexión: debería recibirlos, pero no le están llegando.",
             "step2": "Con errores: tiene errores del período sin resolver. Funcionando: llegaron eventos y no hay errores pendientes.",
-            "step3": "Sin eventos: está conectada y sin errores, pero no envió nada en el período. No es un problema por sí solo."
+            "step3": "Sin eventos: está conectada y sin errores, pero no envió nada en el período. No es un problema por sí solo.",
+            "staff": "Apagada: no recibe eventos. Sin conexión: debería recibirlos y no llegan. Con errores: sin resolver. Funcionando: sin pendientes. Sin eventos: no envió nada."
           }
         },
         "health": {
@@ -13442,7 +13449,8 @@
             "title": "Dificultades y niveles",
             "step1": "En PAR-01 y PAR-02 podés sumar dificultades nuevas además de las de base. Las de base (Fácil, Medio y Difícil) no se pueden eliminar porque los desafíos las usan para calcular el XP; las que sumaste sí, y todas se ordenan solas por el XP que dan.",
             "step2": "Si una nueva da menos XP que alguna de base, se te pide confirmarlo antes de guardar.",
-            "step3": "La curva de niveles (PAR-09) puede tener de 1 a 10 niveles. El nivel 1 arranca siempre en 0 XP y no se puede eliminar ni cambiar; el XP de los demás lo definís vos, y al eliminar un nivel los siguientes se renumeran."
+            "step3": "La curva de niveles (PAR-09) puede tener de 1 a 10 niveles. El nivel 1 arranca siempre en 0 XP y no se puede eliminar ni cambiar; el XP de los demás lo definís vos, y al eliminar un nivel los siguientes se renumeran.",
+            "staff": "Se pueden sumar dificultades además de las de base (Fácil, Medio, Difícil), que no se eliminan. Los niveles van de 1 a 10; el nivel 1 arranca en 0 XP y no se cambia."
           },
           "systemCatalog": {
             "title": "Parámetros de sistema",

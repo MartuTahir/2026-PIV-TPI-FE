@@ -17,6 +17,7 @@ export const INGESTION_MONITOR_HELP_TOPICS: Readonly<
       'admin.backoffice.ingestion.help.dataMonitor.step2',
       'admin.backoffice.ingestion.help.dataMonitor.step3',
     ],
+    staffKey: 'admin.backoffice.ingestion.help.dataMonitor.staff',
   },
   sourceStates: {
     id: 'sourceStates',
@@ -26,5 +27,6 @@ export const INGESTION_MONITOR_HELP_TOPICS: Readonly<
       'admin.backoffice.ingestion.help.sourceStates.step2',
       'admin.backoffice.ingestion.help.sourceStates.step3',
     ],
+    staffKey: 'admin.backoffice.ingestion.help.sourceStates.staff',
   },
 };

@@ -16,5 +16,6 @@ export const ALERTS_HELP_TOPICS: Readonly<Record<'alertsAndThresholds', HelpTopi
       'admin.alerts.help.alertsAndThresholds.step2',
       'admin.alerts.help.alertsAndThresholds.step3',
     ],
+    staffKey: 'admin.alerts.help.alertsAndThresholds.staff',
   },
 };
