@@ -35733,8 +35733,10 @@
           "ready": "Pronto para enviar",
           "chooseAnother": "Escolher outro arquivo",
           "preview": "Pré-visualizar arquivo",
-          "invalidType": "O arquivo deve ser um PDF.",
-          "tooLarge": "O PDF excede 10 MB. Escolha um arquivo mais leve."
+          "errors": {
+            "invalidType": "O arquivo deve ser um PDF.",
+            "tooLarge": "O PDF excede 10 MB. Escolha um arquivo mais leve."
+          }
         },
         "info": {
           "autoVersion": "O sistema atribui o número da versão automaticamente; o arquivo não precisa incluí-lo no nome.",
@@ -35753,10 +35755,6 @@
           "unprocessable": "Não foi possível extrair texto do PDF. Está digitalizado? Envie um PDF com texto selecionável.",
           "forbidden": "Você não tem permissão para enviar manuais de ajuda.",
           "serverError": "Não foi possível enviar o manual. Tente novamente em alguns minutos."
-        },
-        "errors": {
-          "invalidType": "O arquivo deve ser um PDF.",
-          "tooLarge": "O PDF excede 10 MB. Escolha um arquivo mais leve."
         }
       },
       "retire": {

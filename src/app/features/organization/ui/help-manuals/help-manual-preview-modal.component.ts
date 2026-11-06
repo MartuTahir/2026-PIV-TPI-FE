@@ -1,7 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  model,
+} from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 
-import { GenericButton, GenericCallout, GenericIcon, GenericModal } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -22,12 +30,13 @@ import { formatFileSize } from '../../data-access/help-manuals.models';
  *
  * El foco queda atrapado mientras está abierto y vuelve al botón que lo abrió al
  * cerrarse (`OverlayFocusDirective`); cierra con el botón de cerrar, Escape o clic
- * en el fondo.
+ * en el fondo. Al cerrarse, y cuando la fuente cambia, se revoca la URL de objeto
+ * para no fugar memoria del navegador.
  */
 @Component({
   selector: 'app-help-manual-preview-modal',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericIcon, GenericModal, OverlayFocusDirective, TPipe],
+  imports: [GenericButton, GenericCallout, GenericModal, OverlayFocusDirective, TPipe],
   templateUrl: './help-manual-preview-modal.component.html',
   styleUrl: './help-manual-preview-modal.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,6 +55,24 @@ export class HelpManualPreviewModalComponent {
   readonly fileSize = input<number | null>(null);
   /** Estado abierto/cerrado del diálogo (vinculado desde la pantalla). */
   readonly open = model<boolean>(false);
+
+  /** La fuente que el visor está mostrando realmente; se revoca al cerrarse o cambiar. */
+  private currentSource: string | null = null;
+
+  constructor() {
+    effect(() => {
+      const open = this.open();
+      const next = this.pdfSource();
+      if (next !== this.currentSource) {
+        if (this.currentSource) URL.revokeObjectURL(this.currentSource);
+        this.currentSource = next;
+      }
+      if (!open && this.currentSource) {
+        URL.revokeObjectURL(this.currentSource);
+        this.currentSource = null;
+      }
+    });
+  }
 
   readonly safeSource = computed<SafeResourceUrl | null>(() => {
     const source = this.pdfSource();

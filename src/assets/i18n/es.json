@@ -34771,8 +34771,10 @@
           "ready": "Listo para subir",
           "chooseAnother": "Elegir otro archivo",
           "preview": "Vista previa del archivo",
-          "invalidType": "El archivo tiene que ser un PDF.",
-          "tooLarge": "El PDF supera los 10 MB. Elegí un archivo más liviano."
+          "errors": {
+            "invalidType": "El archivo tiene que ser un PDF.",
+            "tooLarge": "El PDF supera los 10 MB. Elegí un archivo más liviano."
+          }
         },
         "info": {
           "autoVersion": "El sistema asigna el número de versión automáticamente; el archivo no necesita incluirlo en el nombre.",
@@ -34791,10 +34793,6 @@
           "unprocessable": "No se pudo extraer texto del PDF. ¿Está escaneado? Subí un PDF con texto seleccionable.",
           "forbidden": "No tenés permiso para subir manuales de ayuda.",
           "serverError": "No pudimos subir el manual. Probá de nuevo en unos minutos."
-        },
-        "errors": {
-          "invalidType": "El archivo tiene que ser un PDF.",
-          "tooLarge": "El PDF supera los 10 MB. Elegí un archivo más liviano."
         }
       },
       "retire": {

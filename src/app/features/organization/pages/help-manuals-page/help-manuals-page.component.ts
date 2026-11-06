@@ -9,13 +9,15 @@ import {
 } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericConfirmModal,
+  GenericDropdown,
   GenericEmptyState,
-  GenericPageLoading,
   GenericSkeleton,
   GenericTable,
   GenericTableCell,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 import type { GenericMenuItem, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
 
@@ -50,10 +52,12 @@ import { HelpManualPreviewModalComponent } from '../../ui/help-manuals/help-manu
     GenericButton,
     GenericConfirmModal,
     GenericEmptyState,
-    GenericPageLoading,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    GenericDropdown,
+    GenericTitle,
+    GenericBadge,
     HelpManualPreviewModalComponent,
     HelpManualUploadModalComponent,
     PageComponent,
@@ -298,14 +302,6 @@ export class HelpManualsPageComponent {
   protected readonly previewAudience = signal<string>('');
   protected readonly previewAudienceCode = signal<string>('');
   protected readonly previewFileSize = signal<number | null>(null);
-
-  protected onPreviewOpenChange(open: boolean): void {
-    if (!open) {
-      const source = this.previewSource();
-      if (source) URL.revokeObjectURL(source);
-      this.previewSource.set(null);
-    }
-  }
 
   // ── Diálogo de retiro ──────────────────────────────────────────────
 

@@ -18,7 +18,7 @@
       <generic-skeleton variant="text" [lines]="3" aria-hidden="true" />
     </div>
   } @else {
-    <generic-title level="2">{{ 'organization.helpManuals.section' | t }}</generic-title>
+    <generic-title [level]="2">{{ 'organization.helpManuals.section' | t }}</generic-title>
     <generic-table
       [columns]="columns()"
       [rows]="rows()"
@@ -83,7 +83,6 @@
     [audience]="previewAudience()"
     [audienceCode]="previewAudienceCode()"
     [fileSize]="previewFileSize()"
-    (openChange)="onPreviewOpenChange($event)"
   />
 }
 

@@ -34771,8 +34771,10 @@
           "ready": "Ready to upload",
           "chooseAnother": "Choose another file",
           "preview": "Preview file",
-          "invalidType": "The file must be a PDF.",
-          "tooLarge": "The PDF exceeds 10 MB. Choose a lighter file."
+          "errors": {
+            "invalidType": "The file must be a PDF.",
+            "tooLarge": "The PDF exceeds 10 MB. Choose a lighter file."
+          }
         },
         "info": {
           "autoVersion": "The system assigns the version number automatically; the file does not need to include it in its name.",
@@ -34791,10 +34793,6 @@
           "unprocessable": "Text could not be extracted from the PDF. Is it scanned? Upload a PDF with selectable text.",
           "forbidden": "You do not have permission to upload help manuals.",
           "serverError": "We could not upload the manual. Try again in a few minutes."
-        },
-        "errors": {
-          "invalidType": "The file must be a PDF.",
-          "tooLarge": "The PDF exceeds 10 MB. Choose a lighter file."
         }
       },
       "retire": {
