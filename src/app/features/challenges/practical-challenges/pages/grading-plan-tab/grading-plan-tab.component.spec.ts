@@ -667,7 +667,15 @@ describe('GradingPlanTabComponent', () => {
       }),
     );
     service['approveAllPrompts'].mockReturnValue(
-      failing(new GradingPlanWriteError(404, 'missing')),
+      failing(
+        new GradingPlanWriteError(404, 'missing', {
+          code: 'ROUTE_NOT_FOUND',
+          type: undefined,
+          title: undefined,
+          detail: undefined,
+          retryAfter: undefined,
+        }),
+      ),
     );
     service['approvePrompt'].mockReturnValue(of(undefined));
     service['read'].mockReturnValue(of(stateOf(documentOf([ai('names', 60), ai('tone', 40)]))));
@@ -676,6 +684,34 @@ describe('GradingPlanTabComponent', () => {
 
     expect(service['approvePrompt']).toHaveBeenCalledTimes(2);
     expect(toast.success).toHaveBeenCalled();
+    expect(tab().approving()).toBeNull();
+  });
+
+  it('does not fall back when a 404 names a missing challenge', () => {
+    const other: PlanPromptEntry = { ...entry, itemId: 'tone', planVersionId: 'v-1' };
+    service['prompts'].mockReturnValue(of([entry, other]));
+    render(
+      stateOf(documentOf([ai('names', 60), ai('tone', 40)]), {
+        active: null,
+        pendingPromptItemIds: ['names', 'tone'],
+      }),
+    );
+    service['approveAllPrompts'].mockReturnValue(
+      failing(
+        new GradingPlanWriteError(404, 'missing', {
+          code: 'PRACTICAL_CHALLENGE_NOT_FOUND',
+          type: undefined,
+          title: undefined,
+          detail: undefined,
+          retryAfter: undefined,
+        }),
+      ),
+    );
+
+    tab().approvePrompts([entry, other]);
+
+    expect(service['approvePrompt']).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalled();
     expect(tab().approving()).toBeNull();
   });
 
@@ -831,6 +867,29 @@ describe('GradingPlanTabComponent', () => {
       expect(tab().showPromptPanel()).toBe(false);
 
       tab().focusPromptReview();
+      fixture.detectChanges();
+
+      expect(tab().selectedKey()).toBe('prompt');
+      expect(tab().showPromptPanel()).toBe(true);
+    });
+
+    it('leaves the plan in the editing view when it opens the prompt', () => {
+      render(withPrompt());
+      tab().activeView.set('simulate');
+
+      tab().focusPromptReview();
+      fixture.detectChanges();
+
+      expect(tab().activeView()).toBe('edit');
+      expect(tab().showPromptPanel()).toBe(true);
+    });
+
+    it('waits for the plan to load before opening the prompt from a fresh page', () => {
+      render(empty);
+      tab().focusPromptReview();
+      expect(tab().showPromptPanel()).toBe(false);
+
+      stateResource.set(withPrompt());
       fixture.detectChanges();
 
       expect(tab().selectedKey()).toBe('prompt');

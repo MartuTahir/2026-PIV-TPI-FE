@@ -202,6 +202,8 @@ export class GradingPlanTabComponent {
   /** Item whose prompt approval is in flight. */
   readonly approving = signal<string | null>(null);
   readonly selectedKey = signal<string | null>(null);
+  /** The teacher asked for the prompt before the plan loaded: open it as soon as the draft arrives. */
+  private readonly promptFocusPending = signal(false);
   readonly navCollapsed = signal(false);
   readonly addOpen = signal(false);
   readonly presetKey = signal(CUSTOM_PRESET_KEY);
@@ -567,6 +569,15 @@ export class GradingPlanTabComponent {
       const challengeId = this.challengeId();
       untracked(() => this.loadPrompts(challengeId, stored));
     });
+    // A focus requested before the plan arrived waits for the draft, then opens the prompt.
+    effect(() => {
+      if (!this.promptFocusPending()) return;
+      if (this.reviewItems().length === 0) return;
+      untracked(() => {
+        this.promptFocusPending.set(false);
+        this.openPromptReview();
+      });
+    });
   }
 
   /** Saves from outside the tab (the page header) down the same path. */
@@ -692,8 +703,20 @@ export class GradingPlanTabComponent {
    * the waiting callout, so the teacher lands exactly where the approval happens.
    */
   focusPromptReview(): void {
-    if (this.reviewItems().length === 0) return;
+    if (this.reviewItems().length === 0) {
+      // The plan is still loading (for example, the rubric tab was never opened): remember the
+      // request and let the effect open it when the draft has its AI criteria.
+      this.promptFocusPending.set(true);
+      return;
+    }
+    this.promptFocusPending.set(false);
+    this.openPromptReview();
+  }
+
+  /** Selects the prompt, leaves the plan in the editing view and reveals the panel. */
+  private openPromptReview(): void {
     this.selectedKey.set(PROMPT_KEY);
+    this.activeView.set('edit');
     afterNextRender(() => this.promptPanel()?.revealNow(), { injector: this.injector });
   }
 
@@ -1065,9 +1088,21 @@ export class GradingPlanTabComponent {
     });
   }
 
-  /** The backend answered that the one-call route does not exist (an older deployment). */
+  /**
+   * The backend answered that the one-call route does not exist (an older deployment), not that
+   * the challenge or the plan is missing. The backend names an unknown route with
+   * `ROUTE_NOT_FOUND`; a real 404 carries `PRACTICAL_CHALLENGE_NOT_FOUND` or another code.
+   */
   private unknownOneCallEndpoint(error: unknown): boolean {
-    return error instanceof GradingPlanWriteError && (error.status === 404 || error.status === 405);
+    if (!(error instanceof GradingPlanWriteError)) return false;
+    if (error.status === 405) return true;
+    if (error.status !== 404) return false;
+    const marker = (error.code ?? error.type ?? '')
+      .split('/')
+      .pop()
+      ?.toUpperCase()
+      .replaceAll('-', '_');
+    return marker === 'ROUTE_NOT_FOUND';
   }
 
   /** Compatibility path for an older backend: approves each prompt with its exact identity and hash. */
