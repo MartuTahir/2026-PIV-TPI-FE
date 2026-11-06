@@ -19,8 +19,11 @@ import { RegionalFormatService } from '../../../../core/format';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 
-/** Cells the strip shows: all of them, or only Accounting's (`balance`, without the XP). */
-export type EconomyStatsParts = 'all' | 'balance';
+/**
+ * Cells the strip shows: all of them, only Accounting's (`balance`, without the XP), or only the
+ * lives and the XP (`secondary`, for a screen that already shows the coins in a card of its own).
+ */
+export type EconomyStatsParts = 'all' | 'balance' | 'secondary';
 
 /**
  * One row with the lives, coins and XP of the student in one course (`parts="balance"` leaves the
@@ -44,42 +47,44 @@ export type EconomyStatsParts = 'all' | 'balance';
   ],
   template: `
     <section class="strip" [attr.aria-label]="'accounting.stats.ariaLabel' | t">
-      <article class="res coins" [class.active]="active() === 'coins'">
-        <span class="res-ico" aria-hidden="true">
-          <generic-item-icon kind="coin" [size]="26" />
-        </span>
-        <div class="res-top">
-          <div class="res-name">
-            <h3 class="res-k">{{ 'accounting.stats.coins' | t }}</h3>
-            <app-help-hint [topic]="help.coins" />
+      @if (parts() !== 'secondary') {
+        <article class="res coins" [class.active]="active() === 'coins'">
+          <span class="res-ico" aria-hidden="true">
+            <generic-item-icon kind="coin" [size]="26" />
+          </span>
+          <div class="res-top">
+            <div class="res-name">
+              <h3 class="res-k">{{ 'accounting.stats.coins' | t }}</h3>
+              <app-help-hint [topic]="help.coins" />
+            </div>
+            <generic-button variant="link" size="sm" (click)="toggle('coins')">
+              {{ filterLabel('coins') | t }}
+            </generic-button>
           </div>
-          <generic-button variant="link" size="sm" (click)="toggle('coins')">
-            {{ filterLabel('coins') | t }}
-          </generic-button>
-        </div>
-        <p class="res-num">{{ coins() }}</p>
-      </article>
+          <p class="res-num">{{ coins() }}</p>
+        </article>
 
-      <article class="res reserved">
-        <span class="res-ico" aria-hidden="true">
-          <generic-icon name="lock" [size]="22" />
-        </span>
-        <div class="res-top">
-          <div class="res-name">
-            <h3 class="res-k">{{ 'accounting.stats.reservedCoins' | t }}</h3>
-            <app-help-hint [topic]="help.auctionCoins" />
+        <article class="res reserved">
+          <span class="res-ico" aria-hidden="true">
+            <generic-icon name="lock" [size]="22" />
+          </span>
+          <div class="res-top">
+            <div class="res-name">
+              <h3 class="res-k">{{ 'accounting.stats.reservedCoins' | t }}</h3>
+              <app-help-hint [topic]="help.auctionCoins" />
+            </div>
+            <a
+              genericButton
+              variant="link"
+              size="sm"
+              [routerLink]="['/courses', course().courseId, 'market', 'auctions']"
+            >
+              {{ 'accounting.stats.myAuctions' | t }}
+            </a>
           </div>
-          <a
-            genericButton
-            variant="link"
-            size="sm"
-            [routerLink]="['/courses', course().courseId, 'market', 'auctions']"
-          >
-            {{ 'accounting.stats.myAuctions' | t }}
-          </a>
-        </div>
-        <p class="res-num">{{ reservedCoins() }}</p>
-      </article>
+          <p class="res-num">{{ reservedCoins() }}</p>
+        </article>
+      }
 
       <article class="res lives" [class.active]="active() === 'lives'">
         <span class="res-ico" aria-hidden="true">
@@ -157,7 +162,10 @@ export type EconomyStatsParts = 'all' | 'balance';
 })
 export class EconomyStatsComponent {
   readonly course = input.required<CourseAccounting>();
-  /** Cells to show; `balance` leaves the XP out, for a screen that only reads Accounting. */
+  /**
+   * Cells to show; `balance` leaves the XP out, for a screen that only reads Accounting, and
+   * `secondary` leaves the coins and the reserved coins out, for a screen that has its own card.
+   */
   readonly parts = input<EconomyStatsParts>('all');
   /** Resource the movements are filtered by, so its cell is marked. */
   readonly active = input<MovementResourceFilter>('all');

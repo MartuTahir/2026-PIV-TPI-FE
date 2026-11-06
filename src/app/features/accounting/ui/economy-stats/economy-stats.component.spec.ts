@@ -93,6 +93,32 @@ describe('EconomyStatsComponent', () => {
       expect(host.querySelector('.res.xp')).toBeNull();
       expect(host.querySelectorAll('.strip .res').length).toBe(3);
     });
+
+    it('leaves the coins out and keeps the lives and the XP when the row is the secondary one', () => {
+      fixture.componentRef.setInput('parts', 'secondary');
+      fixture.detectChanges();
+
+      expect(
+        Array.from(host.querySelectorAll('.strip .res')).map(cell => cell.classList[1]),
+      ).toEqual(['lives', 'xp']);
+      expect(host.querySelector('.res.coins')).toBeNull();
+      expect(host.querySelector('.res.reserved')).toBeNull();
+      expect(text()).not.toContain('Monedas disponibles');
+      expect(text()).toContain('4/5');
+      expect(text()).toContain('340 / 700');
+    });
+
+    it('still filters the movements by lives and XP in the secondary row', () => {
+      const emitted = vi.fn();
+      fixture.componentInstance.filter.subscribe(emitted);
+      fixture.componentRef.setInput('parts', 'secondary');
+      fixture.detectChanges();
+
+      host.querySelector<HTMLButtonElement>('.res.lives generic-button button')?.click();
+      filterButton('xp')?.click();
+
+      expect(emitted.mock.calls).toEqual([['lives'], ['xp']]);
+    });
   });
 
   describe('help', () => {
