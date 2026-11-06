@@ -13,6 +13,7 @@ import {
   ItemKind,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../core/i18n';
 import { STAGE_BADGES, auctionStage } from '../../data-access/auction-stage';
 import { auctionView, isFinalPhase, myBidState } from '../../data-access/auction-bid-rules';
@@ -43,6 +44,7 @@ import { AuctionTimeComponent } from '../auction-time/auction-time.component';
     GenericIcon,
     GenericItemIcon,
     GenericModal,
+    OverlayFocusDirective,
     RouterLink,
     TPipe,
   ],
