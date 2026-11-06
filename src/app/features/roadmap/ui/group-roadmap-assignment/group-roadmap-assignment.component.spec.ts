@@ -115,6 +115,18 @@ describe('GroupRoadmapAssignmentComponent', () => {
       expect(body(fixture)).toBeTruthy();
     });
 
+    it('survives a real resource that throws when its value is read after a failure', async () => {
+      const failing = {
+        ...resource({ failed: true }),
+        value: () => {
+          throw new Error('ResourceValueError');
+        },
+      };
+      await setup([], {}, failing);
+
+      expect(modalText()).toContain('No pudimos leer los roadmaps del curso');
+    });
+
     it('says they could not be read, with a retry, instead of an empty modal', async () => {
       const failing = resource({ failed: true });
       await setup([], {}, failing);

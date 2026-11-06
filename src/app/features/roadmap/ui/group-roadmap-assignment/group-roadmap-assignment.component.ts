@@ -182,8 +182,12 @@ export class GroupRoadmapAssignmentComponent {
     { value: 'new', label: this.i18n.t('courseRoadmaps.groupAssignment.new') },
     { value: 'clone', label: this.i18n.t('courseRoadmaps.groupAssignment.clone') },
   ]);
+  // After a failed read the resource's value() throws: only read it when there is one.
+  private readonly loadedRoadmaps = computed(() =>
+    this.roadmaps.hasValue() ? this.roadmaps.value() : undefined,
+  );
   readonly roadmapOptions = computed(() =>
-    (this.roadmaps.value() ?? []).map((r: CourseRoadmap) => ({
+    (this.loadedRoadmaps() ?? []).map((r: CourseRoadmap) => ({
       value: r.roadmapId,
       label: r.name,
     })),
@@ -191,7 +195,8 @@ export class GroupRoadmapAssignmentComponent {
 
   constructor() {
     effect(() => {
-      const first = this.roadmaps.value()?.find(r => r.isPrimary) ?? this.roadmaps.value()?.[0];
+      const loaded = this.loadedRoadmaps();
+      const first = loaded?.find(r => r.isPrimary) ?? loaded?.[0];
       if (first && !this.selectedId()) {
         this.selectedId.set(first.roadmapId);
         this.name.set(`Roadmap ${this.group().name}`);
@@ -218,7 +223,7 @@ export class GroupRoadmapAssignmentComponent {
     if (this.busy()) return;
     const courseId = this.courseId();
     const groupId = this.group().id;
-    const roadmaps = this.roadmaps.value() ?? [];
+    const roadmaps = this.loadedRoadmaps() ?? [];
     const selected = roadmaps.find(r => r.roadmapId === this.selectedId());
     if (this.mode() === 'share' && !selected) return;
     this.busy.set(true);
