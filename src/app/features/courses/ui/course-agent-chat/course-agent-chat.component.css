@@ -140,12 +140,6 @@
   white-space: nowrap;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .agent-chat-log {
-    scroll-behavior: auto;
-  }
-}
-
 .agent-chat-failure-detail {
   display: block;
   margin-block-start: var(--space-1);
