@@ -17549,31 +17549,36 @@
         "title": "Resumen de la cohorte",
         "step1": "El Resumen junta los números de toda la cohorte en ocho bloques: matrícula, asistencia, avance, XP semanal, comunidad, riesgo académico, uso de IA y encuestas. Con los filtros podés ver la XP y la asistencia de un alumno en el período que elijas; el uso de IA también sigue ese período.",
         "step2": "Matrícula y asistencia las cuenta Cursos; el avance y la XP los calcula Roadmap; la actividad del foro, Comunidad; el riesgo y las encuestas, Backoffice, y el uso de IA, el servicio de IA. Cada bloque dice a qué fecha están los datos.",
-        "step3": "Si algo no se puede calcular o el grupo es muy chico, ves «No disponible» con el motivo: no significa que valga cero."
+        "step3": "Si algo no se puede calcular o el grupo es muy chico, ves «No disponible» con el motivo: no significa que valga cero.",
+        "staff": "Resume la cohorte en ocho bloques: matrícula, asistencia, avance, XP, comunidad, riesgo, uso de IA y encuestas. «No disponible» no significa cero."
       },
       "streakChanges": {
         "title": "Cómo se aplican los cambios",
         "step1": "Los cambios valen para los intentos que se corrijan desde que guardás; los premios ya pagados no cambian.",
         "step2": "Si dos docentes guardan a la vez, queda la última configuración guardada.",
-        "step3": "Los aumentos de XP de las dos rachas se suman: con 30 % y 20 %, un intento puede dar hasta 1,5 veces el XP del desafío."
+        "step3": "Los aumentos de XP de las dos rachas se suman: con 30 % y 20 %, un intento puede dar hasta 1,5 veces el XP del desafío.",
+        "staff": "Los cambios valen para los intentos que se corrijan desde que guardás; los premios ya pagados no cambian. Los aumentos de XP de las dos rachas se suman."
       },
       "streakDailyGoal": {
         "title": "Meta diaria",
         "step1": "Desafíos aprobados por día: cuántos desafíos distintos tiene que aprobar el alumno en un mismo día para cumplir la meta.",
         "step2": "Al cumplirla cobra el bono de XP y de monedas una sola vez ese día; podés dejar cualquiera de los dos en 0.",
-        "step3": "Por ejemplo, con 3 desafíos por día, el alumno cobra el bono al aprobar el tercer desafío distinto del día."
+        "step3": "Por ejemplo, con 3 desafíos por día, el alumno cobra el bono al aprobar el tercer desafío distinto del día.",
+        "staff": "Cuántos desafíos distintos tiene que aprobar el alumno en un mismo día para cumplir la meta. Al cumplirla cobra el bono de XP y de monedas una sola vez ese día."
       },
       "streakDailyStreak": {
         "title": "Racha de días",
         "step1": "Si en \"Cuándo cuenta un día\" elegís \"Cumplir la meta diaria ese día\", un día cuenta solo cuando el alumno aprueba los \"Desafíos aprobados por día\" de la meta, aunque la meta diaria esté desactivada.",
         "step2": "Una vez alcanzada la cantidad de días de \"Días mínimos para el bono\", cada día posterior que cuenta otorga el bono; el aumento de XP va aparte y no espera ese mínimo: se calcula con todos los días de la racha.",
-        "step3": "Por ejemplo, si el aumento sube cada 10 días seguidos, un 5 % por vez y con un tope de 30 %, el alumno gana +5 % de XP al llegar a 10 días, +10 % a los 20, y así hasta +30 % a los 60 días, donde se queda."
+        "step3": "Por ejemplo, si el aumento sube cada 10 días seguidos, un 5 % por vez y con un tope de 30 %, el alumno gana +5 % de XP al llegar a 10 días, +10 % a los 20, y así hasta +30 % a los 60 días, donde se queda.",
+        "staff": "Alcanzados los «Días mínimos para el bono», cada día que cuenta otorga el bono. El aumento de XP va aparte: se calcula con todos los días de la racha."
       },
       "streakChallengeStreak": {
         "title": "Racha de desafíos",
         "step1": "Suma uno por cada desafío distinto que el alumno aprueba y vuelve a cero apenas desaprueba un intento; no depende de los días, así que si un día no hace desafíos la racha no se corta.",
         "step2": "Una vez alcanzada la cantidad de desafíos de \"Desafíos consecutivos mínimos para el bono\", cada desafío aprobado después otorga el bono; el aumento de XP va aparte y no espera ese mínimo: se calcula con todos los desafíos de la racha.",
-        "step3": "Por ejemplo, si el aumento sube cada 5 desafíos aprobados seguidos, un 1 % por vez y con un tope de 20 %, el alumno gana +1 % de XP en el quinto desafío, +2 % en el décimo, y así hasta +20 % en el centésimo, donde se queda."
+        "step3": "Por ejemplo, si el aumento sube cada 5 desafíos aprobados seguidos, un 1 % por vez y con un tope de 20 %, el alumno gana +1 % de XP en el quinto desafío, +2 % en el décimo, y así hasta +20 % en el centésimo, donde se queda.",
+        "staff": "Suma uno por cada desafío distinto aprobado y vuelve a cero al desaprobar un intento; no depende de los días. Pasado el mínimo, otorga el bono."
       }
     },
     "common": {

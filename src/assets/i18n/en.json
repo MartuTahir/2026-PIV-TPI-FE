@@ -17549,31 +17549,36 @@
         "title": "Cohort summary",
         "step1": "The summary gathers the numbers of the whole cohort in eight blocks: enrollment, attendance, progress, weekly XP, community, academic risk, AI usage and surveys. With the filters you can see the XP and the attendance of one student in the period you choose; the AI usage follows that period too.",
         "step2": "Courses counts enrollment and attendance; Roadmap calculates progress and XP; Community counts the forum activity; Backoffice reports the risk and the surveys, and the AI service the AI usage. Each block says the date of its data.",
-        "step3": "When something cannot be calculated or the group is too small, you see «Not available» with the reason: it does not mean zero."
+        "step3": "When something cannot be calculated or the group is too small, you see «Not available» with the reason: it does not mean zero.",
+        "staff": "Summarizes the cohort in eight blocks: enrollment, attendance, progress, XP, community, risk, AI usage and surveys. «Not available» does not mean zero."
       },
       "streakChanges": {
         "title": "How changes apply",
         "step1": "Changes apply to attempts graded after you save; rewards already paid do not change.",
         "step2": "If two teachers save at the same time, the last saved configuration stays.",
-        "step3": "The XP increases of both streaks add up: with 30% and 20%, one attempt can give up to 1.5 times the challenge XP."
+        "step3": "The XP increases of both streaks add up: with 30% and 20%, one attempt can give up to 1.5 times the challenge XP.",
+        "staff": "Changes apply to attempts graded after you save; rewards already paid do not change. The XP increases of both streaks add up."
       },
       "streakDailyGoal": {
         "title": "Daily goal",
         "step1": "Challenges passed per day: how many different challenges the student must pass on the same day to meet the goal.",
         "step2": "Meeting it pays the XP and coin bonus once that day; you can leave either one at 0.",
-        "step3": "For example, with 3 challenges per day, the student gets the bonus when passing the third different challenge of the day."
+        "step3": "For example, with 3 challenges per day, the student gets the bonus when passing the third different challenge of the day.",
+        "staff": "How many different challenges the student must pass on the same day to meet the goal. Meeting it pays the XP and coin bonus once that day."
       },
       "streakDailyStreak": {
         "title": "Day streak",
         "step1": "If you choose \"Meet the daily goal that day\" in \"When a day counts\", a day counts only when the student passes the \"Challenges passed per day\" of the goal, even if the daily goal is turned off.",
         "step2": "Once the number of days in \"Minimum days for the bonus\" is reached, each later day that counts gives the bonus; the XP increase runs apart and does not wait for that minimum: it is worked out with all the days of the streak.",
-        "step3": "For example, if the increase rises every 10 days in a row, by 5% each time and with a 30% cap, the student gets +5% XP on reaching 10 days, +10% at 20, and so on up to +30% at 60 days, where it stays."
+        "step3": "For example, if the increase rises every 10 days in a row, by 5% each time and with a 30% cap, the student gets +5% XP on reaching 10 days, +10% at 20, and so on up to +30% at 60 days, where it stays.",
+        "staff": "Once \"Minimum days for the bonus\" is reached, each day that counts gives the bonus. The XP increase runs apart: it is worked out with all the days of the streak."
       },
       "streakChallengeStreak": {
         "title": "Challenge streak",
         "step1": "It adds one for each different challenge the student passes and resets as soon as an attempt fails; it does not depend on days, so a day without challenges does not break it.",
         "step2": "Once the number of challenges in \"Minimum consecutive challenges for the bonus\" is reached, each challenge passed afterwards gives the bonus; the XP increase runs apart and does not wait for that minimum: it is worked out with all the challenges of the streak.",
-        "step3": "For example, if the increase rises every 5 challenges passed in a row, by 1% each time and with a 20% cap, the student gets +1% XP on the fifth challenge, +2% on the tenth, and so on up to +20% on the hundredth, where it stays."
+        "step3": "For example, if the increase rises every 5 challenges passed in a row, by 1% each time and with a 20% cap, the student gets +1% XP on the fifth challenge, +2% on the tenth, and so on up to +20% on the hundredth, where it stays.",
+        "staff": "It adds one for each different challenge passed and resets when an attempt fails; it does not depend on days. Past the minimum, it gives the bonus."
       }
     },
     "common": {

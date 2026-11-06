@@ -272,6 +272,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.dashboardSummary.step2',
       'courses.help.dashboardSummary.step3',
     ],
+    staffKey: 'courses.help.dashboardSummary.staff',
   },
   myAiCredits: {
     id: 'myAiCredits',
@@ -290,6 +291,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.streakChanges.step2',
       'courses.help.streakChanges.step3',
     ],
+    staffKey: 'courses.help.streakChanges.staff',
   },
   streakDailyGoal: {
     id: 'streakDailyGoal',
@@ -299,6 +301,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.streakDailyGoal.step2',
       'courses.help.streakDailyGoal.step3',
     ],
+    staffKey: 'courses.help.streakDailyGoal.staff',
   },
   streakDailyStreak: {
     id: 'streakDailyStreak',
@@ -308,6 +311,7 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.streakDailyStreak.step2',
       'courses.help.streakDailyStreak.step3',
     ],
+    staffKey: 'courses.help.streakDailyStreak.staff',
   },
   streakChallengeStreak: {
     id: 'streakChallengeStreak',
@@ -317,5 +321,6 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.streakChallengeStreak.step2',
       'courses.help.streakChallengeStreak.step3',
     ],
+    staffKey: 'courses.help.streakChallengeStreak.staff',
   },
 };

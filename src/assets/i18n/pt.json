@@ -17549,31 +17549,36 @@
         "title": "Resumo da coorte",
         "step1": "O resumo reúne os números de toda a coorte em oito blocos: matrículas, presença, progresso, XP semanal, comunidade, risco acadêmico, uso de IA e pesquisas. Com os filtros você pode ver o XP e a presença de um aluno no período que escolher; o uso de IA também segue esse período.",
         "step2": "Cursos conta as matrículas e a presença; Roadmap calcula o progresso e o XP; Comunidade conta a atividade do fórum; o Backoffice informa o risco e as pesquisas, e o serviço de IA, o uso de IA. Cada bloco informa a data dos dados.",
-        "step3": "Quando não é possível calcular algo ou o grupo é pequeno demais, você vê «Não disponível» com o motivo: isso não significa zero."
+        "step3": "Quando não é possível calcular algo ou o grupo é pequeno demais, você vê «Não disponível» com o motivo: isso não significa zero.",
+        "staff": "Resume a coorte em oito blocos: matrículas, presença, progresso, XP, comunidade, risco, uso de IA e pesquisas. «Não disponível» não significa zero."
       },
       "streakChanges": {
         "title": "Como as mudanças se aplicam",
         "step1": "As mudanças valem para as tentativas corrigidas depois que você salva; os prêmios já pagos não mudam.",
         "step2": "Se dois docentes salvarem ao mesmo tempo, fica a última configuração salva.",
-        "step3": "Os aumentos de XP das duas sequências se somam: com 30% e 20%, uma tentativa pode dar até 1,5 vez o XP do desafio."
+        "step3": "Os aumentos de XP das duas sequências se somam: com 30% e 20%, uma tentativa pode dar até 1,5 vez o XP do desafio.",
+        "staff": "As mudanças valem para as tentativas corrigidas depois que você salva; os prêmios já pagos não mudam. Os aumentos de XP das duas sequências se somam."
       },
       "streakDailyGoal": {
         "title": "Meta diária",
         "step1": "Desafios aprovados por dia: quantos desafios diferentes o aluno precisa aprovar no mesmo dia para cumprir a meta.",
         "step2": "Ao cumpri-la, recebe o bônus de XP e de moedas uma única vez nesse dia; você pode deixar qualquer um dos dois em 0.",
-        "step3": "Por exemplo, com 3 desafios por dia, o aluno recebe o bônus ao aprovar o terceiro desafio diferente do dia."
+        "step3": "Por exemplo, com 3 desafios por dia, o aluno recebe o bônus ao aprovar o terceiro desafio diferente do dia.",
+        "staff": "Quantos desafios diferentes o aluno precisa aprovar no mesmo dia para cumprir a meta. Ao cumpri-la, recebe o bônus de XP e de moedas uma só vez no dia."
       },
       "streakDailyStreak": {
         "title": "Sequência de dias",
         "step1": "Se em \"Quando um dia conta\" você escolher \"Cumprir a meta diária nesse dia\", um dia conta só quando o aluno aprova os \"Desafios aprovados por dia\" da meta, mesmo com a meta diária desativada.",
         "step2": "Depois de alcançar a quantidade de dias de \"Dias mínimos para o bônus\", cada dia seguinte que conta dá o bônus; o aumento de XP é separado e não espera esse mínimo: é calculado com todos os dias da sequência.",
-        "step3": "Por exemplo, se o aumento sobe a cada 10 dias seguidos, 5% por vez e com teto de 30%, o aluno ganha +5% de XP ao chegar a 10 dias, +10% aos 20, e assim até +30% aos 60 dias, onde fica."
+        "step3": "Por exemplo, se o aumento sobe a cada 10 dias seguidos, 5% por vez e com teto de 30%, o aluno ganha +5% de XP ao chegar a 10 dias, +10% aos 20, e assim até +30% aos 60 dias, onde fica.",
+        "staff": "Ao alcançar os \"Dias mínimos para o bônus\", cada dia que conta dá o bônus. O aumento de XP é separado: é calculado com todos os dias da sequência."
       },
       "streakChallengeStreak": {
         "title": "Sequência de desafios",
         "step1": "Soma um por cada desafio diferente que o aluno aprova e volta a zero assim que reprova uma tentativa; não depende dos dias, então um dia sem desafios não a interrompe.",
         "step2": "Depois de alcançar a quantidade de desafios de \"Desafios consecutivos mínimos para o bônus\", cada desafio aprovado depois dá o bônus; o aumento de XP é separado e não espera esse mínimo: é calculado com todos os desafios da sequência.",
-        "step3": "Por exemplo, se o aumento sobe a cada 5 desafios aprovados seguidos, 1% por vez e com teto de 20%, o aluno ganha +1% de XP no quinto desafio, +2% no décimo, e assim até +20% no centésimo, onde fica."
+        "step3": "Por exemplo, se o aumento sobe a cada 5 desafios aprovados seguidos, 1% por vez e com teto de 20%, o aluno ganha +1% de XP no quinto desafio, +2% no décimo, e assim até +20% no centésimo, onde fica.",
+        "staff": "Soma um por cada desafio diferente aprovado e volta a zero ao reprovar uma tentativa; não depende dos dias. Passado o mínimo, dá o bônus."
       }
     },
     "common": {
