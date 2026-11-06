@@ -24,8 +24,10 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format/regional-format.service';
 import { TPipe } from '../../../../core/i18n';
 import { stripUnsupportedEmoji } from '../../data-access/chat-emoji.logic';
+import { chatMessageDays } from '../../data-access/chat-message-days.logic';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import {
   lastSeenOwnId,
@@ -55,6 +57,7 @@ import {
   ChatAudioRecorderComponent,
   ChatRecordedAudio,
 } from '../chat-audio-recorder/chat-audio-recorder.component';
+import { ChatDaySeparatorComponent } from '../chat-day-separator/chat-day-separator.component';
 import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
 
 /**
@@ -78,6 +81,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
     ChatEmojiPickerComponent,
     GenericSpinner,
     ChannelMessageItemComponent,
+    ChatDaySeparatorComponent,
     ChatReplyBarComponent,
     ChatMuteToggleComponent,
     ChatAudioRecorderComponent,
@@ -180,16 +184,23 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
               [description]="'chat.teacherDirect.emptyDescription' | t"
             />
           } @else {
-            @for (message of messages(); track message.id) {
-              <app-channel-message-item
-                [message]="message"
-                [institutional]="institutional()"
-                [seen]="message.id === seenId()"
-                [reportable]="reportable()"
-                (reply)="reply.emit(message)"
-                (report)="report.emit(message)"
-                (loadAudio)="message.audio && loadAudio.emit(message.audio.attachmentId)"
-              />
+            @for (day of messageDays(); track day.key) {
+              <div class="conversation__day">
+                @if (day.day) {
+                  <app-chat-day-separator [label]="day.labelKey ? (day.labelKey | t) : day.date" />
+                }
+                @for (message of day.messages; track message.id) {
+                  <app-channel-message-item
+                    [message]="message"
+                    [institutional]="institutional()"
+                    [seen]="message.id === seenId()"
+                    [reportable]="reportable()"
+                    (reply)="reply.emit(message)"
+                    (report)="report.emit(message)"
+                    (loadAudio)="message.audio && loadAudio.emit(message.audio.attachmentId)"
+                  />
+                }
+              </div>
             }
           }
         </div>
@@ -385,6 +396,12 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
       overflow-wrap: anywhere;
     }
 
+    .conversation__day {
+      display: grid;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+
     .conversation__feed {
       display: grid;
       flex: 1 1 auto;
@@ -556,6 +573,9 @@ export class DirectConversationViewComponent {
    */
   readonly peerPresence = input<PresenceStatus>('UNKNOWN');
   readonly messages = input.required<readonly CourseChannelMessage[]>();
+  private readonly regional = inject(RegionalFormatService);
+  /** The feed split by the day each message was sent. */
+  protected readonly messageDays = computed(() => chatMessageDays(this.messages(), this.regional));
   readonly institutional = input(false);
   readonly readOnly = input(false);
   readonly sending = input(false);

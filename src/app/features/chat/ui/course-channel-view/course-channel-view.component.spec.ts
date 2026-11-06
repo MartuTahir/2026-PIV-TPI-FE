@@ -662,4 +662,51 @@ describe('CourseChannelViewComponent', () => {
       expect(host().textContent).not.toContain('Probá de nuevo en');
     });
   });
+
+  describe('days of the feed', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-06T15:00:00Z') });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function days(): { label: string; messages: number }[] {
+      const host = fixture.nativeElement as HTMLElement;
+      return Array.from(host.querySelectorAll('.channel__day')).map(day => ({
+        label: day.querySelector('app-chat-day-separator')?.textContent?.trim() ?? '',
+        messages: day.querySelectorAll('app-channel-message-item').length,
+      }));
+    }
+
+    it('puts each message under its day, read in the system zone', () => {
+      fixture.componentRef.setInput('messages', [
+        { ...message, id: 'old', createdAt: '2026-11-01T15:00:00Z' },
+        // Already the 5th in UTC, still the 4th in the system zone.
+        { ...message, id: 'night', createdAt: '2026-11-05T02:30:00Z' },
+        { ...message, id: 'y1', createdAt: '2026-11-05T15:00:00Z' },
+        { ...message, id: 'y2', createdAt: '2026-11-05T16:00:00Z' },
+        { ...message, id: 't', createdAt: '2026-11-06T14:00:00Z' },
+      ]);
+      fixture.detectChanges();
+
+      expect(days()).toEqual([
+        { label: '01/11/2026', messages: 1 },
+        { label: '04/11/2026', messages: 1 },
+        { label: 'Ayer', messages: 2 },
+        { label: 'Hoy', messages: 1 },
+      ]);
+    });
+
+    it('names no day when the messages carry no date', () => {
+      fixture.componentRef.setInput('messages', [message]);
+      fixture.detectChanges();
+
+      expect(days()).toEqual([{ label: '', messages: 1 }]);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-chat-day-separator'),
+      ).toBeNull();
+    });
+  });
 });

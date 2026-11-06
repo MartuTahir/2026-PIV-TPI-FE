@@ -28,6 +28,9 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format/regional-format.service';
+import { chatMessageDays } from '../../data-access/chat-message-days.logic';
+import { ChatDaySeparatorComponent } from '../chat-day-separator/chat-day-separator.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { stripUnsupportedEmoji } from '../../data-access/chat-emoji.logic';
 import {
@@ -134,6 +137,7 @@ let nextMentionListId = 0;
     ChatEmojiPickerComponent,
     GenericSpinner,
     ChannelMessageItemComponent,
+    ChatDaySeparatorComponent,
     ChatReplyBarComponent,
     ChatMuteToggleComponent,
     ChatAudioRecorderComponent,
@@ -297,19 +301,26 @@ let nextMentionListId = 0;
               [description]="'chat.courseChannel.emptyDescription' | t"
             />
           } @else {
-            @for (message of messages(); track message.id) {
-              <app-channel-message-item
-                [attr.data-message-id]="message.id"
-                [message]="message"
-                [seen]="message.id === seenId()"
-                [pinnable]="!readOnly()"
-                (reply)="reply.emit(message)"
-                (report)="report.emit(message)"
-                (pinToggle)="pinToggle.emit({ messageId: message.id, pin: $event })"
-                (vote)="emitVote(message, $event)"
-                (closePoll)="emitClosePoll(message)"
-                (loadAudio)="emitLoadAudio(message)"
-              />
+            @for (day of messageDays(); track day.key) {
+              <div class="channel__day">
+                @if (day.day) {
+                  <app-chat-day-separator [label]="day.labelKey ? (day.labelKey | t) : day.date" />
+                }
+                @for (message of day.messages; track message.id) {
+                  <app-channel-message-item
+                    [attr.data-message-id]="message.id"
+                    [message]="message"
+                    [seen]="message.id === seenId()"
+                    [pinnable]="!readOnly()"
+                    (reply)="reply.emit(message)"
+                    (report)="report.emit(message)"
+                    (pinToggle)="pinToggle.emit({ messageId: message.id, pin: $event })"
+                    (vote)="emitVote(message, $event)"
+                    (closePoll)="emitClosePoll(message)"
+                    (loadAudio)="emitLoadAudio(message)"
+                  />
+                }
+              </div>
             }
           }
         </div>
@@ -690,6 +701,12 @@ let nextMentionListId = 0;
       opacity: 0.5;
     }
 
+    .channel__day {
+      display: grid;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+
     .channel__feed {
       display: grid;
       flex: 1 1 auto;
@@ -908,6 +925,9 @@ export class CourseChannelViewComponent {
    */
   readonly onlineCount = input<ChannelPresenceCount>(PRESENCE_COUNT_UNAVAILABLE);
   readonly messages = input.required<readonly CourseChannelMessage[]>();
+  private readonly regional = inject(RegionalFormatService);
+  /** The feed split by the day each message was sent. */
+  protected readonly messageDays = computed(() => chatMessageDays(this.messages(), this.regional));
   readonly readOnly = input(false);
   readonly sending = input(false);
   readonly isLoading = input(false);
