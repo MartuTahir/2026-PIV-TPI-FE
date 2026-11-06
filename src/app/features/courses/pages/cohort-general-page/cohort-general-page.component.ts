@@ -1910,16 +1910,11 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   }
 
   /**
-   * After the settings of a section are saved the list is read again. While the sync is in error
-   * (a title too short, for one) the save may have fixed it, so the units are synced again too:
-   * the error goes away by itself once every title is long enough.
+   * Re-read the section and reconcile the roadmap after settings save. Course section names are
+   * mirrored into roadmap units, which are the source used by the new-content editor.
    */
   onSectionSettingsSaved(): void {
-    if (this.roadmapStore.sectionSync().status === 'error') {
-      this.reloadSections();
-      return;
-    }
-    this.sectionsResource.reload();
+    this.reloadSections();
   }
 
   openSectionDetail(section: SectionResponse): void {
