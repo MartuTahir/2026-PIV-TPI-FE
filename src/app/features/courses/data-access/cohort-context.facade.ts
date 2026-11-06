@@ -447,10 +447,15 @@ export function isCohortStudent(
   ) {
     return false;
   }
+  // Do not infer a write role from the cohort's professor metadata while the
+  // student's membership is still loading (or unavailable).
+  if (authRole?.toUpperCase() === 'STUDENT') {
+    return true;
+  }
   if (cohort?.professorRole) {
     return false;
   }
-  return authRole?.toUpperCase() === 'STUDENT';
+  return false;
 }
 
 /**
