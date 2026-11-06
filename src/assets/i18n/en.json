@@ -902,6 +902,14 @@
       "hidden": {
         "title": "Available when the challenge closes",
         "body": "This challenge shows grades and correction details once it closes. Check again after the closing date."
+      },
+      "lifePending": {
+        "title": "Confirming your lives outcome",
+        "body": "Your grade, corrections and summary are shown together as soon as we confirm whether this attempt deducted a life."
+      },
+      "lifeUnconfirmed": {
+        "title": "We could not confirm your lives outcome yet",
+        "body": "To avoid showing partial information, the full feedback is displayed once your lives status is confirmed. Try again in a few moments."
       }
     },
     "metrics": {
@@ -26028,6 +26036,7 @@
   "attemptRewards": {
     "lives": "Lives",
     "lifeLost": "You lost 1 life",
+    "lifeLostUnknownAmount": "You lost lives",
     "lifeKept": "You lost no lives",
     "lifeLoading": "Checking whether the attempt cost you a life",
     "lifeUnknown": "We could not check whether the attempt cost you a life"
@@ -26905,6 +26914,7 @@
       "unconfirmed": "We could not confirm your coins or lives for this attempt. Check them in your economy.",
       "timeoutCoins": "Your coins have not arrived yet. They are added to your account as soon as they are processed.",
       "unconfirmedCoins": "We could not confirm your coins for this attempt. Check them in your economy.",
+      "unverified": "This result is final: the attempt predates lives tracking, so it reports no effect on your lives.",
       "notConfirmed": "Not confirmed yet."
     },
     "manuallyAdjusted": "Grade adjusted by the professor"
