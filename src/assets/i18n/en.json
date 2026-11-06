@@ -16358,6 +16358,11 @@
       "RESERVED": "In use by a challenge",
       "CONSUMED": "Consumed"
     },
+    "wallet": {
+      "heroLabel": "Your coins in this course",
+      "onlyHere": "Available to use only in {{ course }}.",
+      "seeMovements": "See coin movements"
+    },
     "stats": {
       "ariaLabel": "Course summary",
       "lives": "Lives",
