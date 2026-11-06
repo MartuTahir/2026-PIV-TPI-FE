@@ -132,6 +132,7 @@ describe('AccountingService', () => {
       courses: [
         { courseId: 'c-1', courseName: 'MSI', coins: 70, lives: 2, maxLives: 3, reservedLives: 0 },
       ],
+      failedCourseIds: [],
     });
   });
 
@@ -190,10 +191,17 @@ describe('AccountingService', () => {
     const service = await load(() => of([cohort('c-1', 'MSI'), cohort('c-2', 'Java')]));
 
     expect(service.userAccounting.value()?.courses.map(c => c.courseId)).toEqual(['c-1']);
+    expect(service.userAccounting.value()?.failedCourseIds).toEqual(['c-2']);
     expect(logger.warn).toHaveBeenCalledWith('Accounting account unavailable, course left out', {
       courseId: 'c-2',
       status: 404,
     });
+  });
+
+  it('has no failed course when every account could be read', async () => {
+    const service = await load(() => of([cohort('c-1', 'MSI')]));
+
+    expect(service.userAccounting.value()?.failedCourseIds).toEqual([]);
   });
 
   it('reads again when the signed in user changes', async () => {

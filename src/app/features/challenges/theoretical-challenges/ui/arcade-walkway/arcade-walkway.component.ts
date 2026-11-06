@@ -436,7 +436,10 @@ export class ArcadeWalkwayComponent {
 
   private readonly scene = viewChild<ElementRef<HTMLElement>>('scene');
   private readonly dialogBox = viewChild<ElementRef<HTMLElement>>('dialogBox');
-  private readonly exitBox = viewChild<ElementRef<HTMLElement>>('exitBox');
+  // `read: ElementRef`: #exitBox sits on the arcadeDeliverySign component, whose instance has no nativeElement.
+  private readonly exitBox = viewChild<unknown, ElementRef<HTMLElement>>('exitBox', {
+    read: ElementRef,
+  });
   private readonly finishSign = viewChild<unknown, ElementRef<HTMLElement>>('finishSign', {
     read: ElementRef,
   });
