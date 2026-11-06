@@ -95,12 +95,19 @@ export class CourseAgentChatComponent {
     });
   }
 
-  /** Text of an agent answer without the inline source references its sources already show. */
-  answerText(message: AgentChatMessage): string {
-    return message.role === 'agent'
-      ? stripInlineCitations(message.text, message.citations)
-      : message.text;
-  }
+  /**
+   * Messages as they are shown: agent answers without the inline source references their sources
+   * already show. Cleaned once per change of the history, not on every render.
+   */
+  readonly shownMessages = computed<readonly AgentChatMessage[]>(() =>
+    this.state
+      .messages()
+      .map(message =>
+        message.role === 'agent'
+          ? { ...message, text: stripInlineCitations(message.text, message.citations) }
+          : message,
+      ),
+  );
 
   toggle(): void {
     if (this.state.open()) this.close();

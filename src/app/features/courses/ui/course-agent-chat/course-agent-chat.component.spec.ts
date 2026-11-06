@@ -131,6 +131,18 @@ describe('CourseAgentChatComponent', () => {
     );
   });
 
+  it('shows agent answers without their inline source references', async () => {
+    service.value.set({
+      available: true,
+      remainingQuestions: 3,
+      messages: [{ ...message('m9', 'agent'), text: 'Una pila es LIFO (ver apunte.pdf).' }],
+    });
+    await render();
+    await open();
+
+    expect(host.querySelector('.agent-chat-text')?.textContent?.trim()).toBe('Una pila es LIFO.');
+  });
+
   it('shows the sources only on material answers', async () => {
     await open();
 
