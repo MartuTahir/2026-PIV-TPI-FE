@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 import {
   GenericButton,
@@ -78,6 +79,8 @@ export class CourseAgentChatComponent {
   readonly chat = this.service.chat(() => this.cohortId());
   /** The server answered 403: this person is not an active student of the course. */
   private readonly forbidden = signal(false);
+  /** The question on its way; a change of course drops it, so its answer never lands in another. */
+  private inFlight: Subscription | undefined;
 
   readonly visible = computed(() => !this.forbidden() && this.chat.value()?.available === true);
   readonly creditsLink = computed(() => ['/courses', this.cohortId(), 'my-ai-credits']);
@@ -86,6 +89,7 @@ export class CourseAgentChatComponent {
     effect(() => {
       this.cohortId();
       untracked(() => {
+        this.inFlight?.unsubscribe();
         this.state.reset();
         this.forbidden.set(false);
       });
@@ -154,7 +158,7 @@ export class CourseAgentChatComponent {
     const pending = this.state.begin();
     if (!pending) return;
     this.afterRender(() => this.scrollToEnd());
-    this.service
+    this.inFlight = this.service
       .ask(this.cohortId(), pending.text, pending.key)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({

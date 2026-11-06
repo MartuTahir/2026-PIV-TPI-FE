@@ -112,7 +112,9 @@ describe('CourseAgentChatComponent', () => {
     expect(host.querySelector(`#${launcher?.getAttribute('aria-controls')}`)).not.toBeNull();
     expect(host.querySelectorAll('.agent-chat-message')).toHaveLength(3);
     expect(host.querySelector('[role="log"]')?.getAttribute('aria-live')).toBe('polite');
-    expect(host.textContent).toContain('Te quedan 3 preguntas hoy');
+    expect(host.querySelector('.agent-chat-launcher')?.getAttribute('aria-label')).toContain(
+      'Te quedan 3 preguntas hoy',
+    );
     expect(document.activeElement).toBe(host.querySelector('textarea'));
   });
 
@@ -127,8 +129,10 @@ describe('CourseAgentChatComponent', () => {
   it('names the launcher by its action and the questions left for screen readers', () => {
     const launcher = host.querySelector('.agent-chat-launcher');
 
-    expect(launcher?.getAttribute('aria-label')).toBe('Preguntale al agente');
-    expect(launcher?.textContent).toContain('Te quedan 3 preguntas hoy');
+    // The aria-label is the whole accessible name: any text inside the button is not read.
+    expect(launcher?.getAttribute('aria-label')).toBe(
+      'Preguntale al agente. Te quedan 3 preguntas hoy',
+    );
   });
 
   it('shows agent answers without their inline source references', async () => {
@@ -170,7 +174,9 @@ describe('CourseAgentChatComponent', () => {
     await render();
 
     expect(host.querySelectorAll('.agent-chat-message')).toHaveLength(5);
-    expect(host.textContent).toContain('Te quedan 2 preguntas hoy');
+    expect(host.querySelector('.agent-chat-launcher')?.getAttribute('aria-label')).toContain(
+      'Te quedan 2 preguntas hoy',
+    );
   });
 
   it('sends with Enter and not with Shift+Enter', async () => {
@@ -182,6 +188,37 @@ describe('CourseAgentChatComponent', () => {
     textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
 
     expect(service.ask).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends with the send button, which is off without a question', async () => {
+    await open();
+    const sendButton = host.querySelector<HTMLButtonElement>('.agent-chat-send');
+    expect(sendButton?.getAttribute('aria-label')).toBe('Enviar');
+    expect(sendButton?.disabled).toBe(true);
+
+    fixture.componentInstance.state.setDraft('Hola');
+    await render();
+    sendButton?.click();
+
+    expect(service.ask).toHaveBeenCalledWith('c1', 'Hola', expect.any(String));
+  });
+
+  it('drops the answer of a question asked in another course', async () => {
+    await open();
+    await ask('¿Qué es un join?');
+    const replies = service.replies;
+
+    fixture.componentRef.setInput('cohortId', 'c2');
+    service.value.set({ available: true, remainingQuestions: 5, messages: [] });
+    await render();
+
+    expect(replies.observed).toBe(false);
+    replies.next({ question: message('q', 'student'), reply: message('r', 'agent') });
+    await render();
+
+    expect(fixture.componentInstance.state.messages()).toEqual([]);
+    expect(fixture.componentInstance.state.remaining()).toBe(5);
+    expect(fixture.componentInstance.state.sending()).toBe(false);
   });
 
   it('retries a failed question with the same key', async () => {

@@ -112,6 +112,16 @@
             (valueChange)="state.setDraft($event)"
             (keydown)="onComposerKeydown($event)"
           />
+          <button
+            genericIconButton
+            type="button"
+            class="agent-chat-send"
+            [disabled]="!state.canSend()"
+            [attr.aria-label]="'agent.chat.widget.send' | t"
+            (click)="send()"
+          >
+            <generic-icon name="arrow-right" aria-hidden="true" />
+          </button>
         </div>
 
         <p class="agent-chat-usage">
@@ -135,16 +145,15 @@
         variant="primary"
         class="agent-chat-launcher"
         [attr.aria-label]="
-          (state.open() ? 'agent.chat.widget.close' : 'agent.chat.widget.open') | t
+          ((state.open() ? 'agent.chat.widget.close' : 'agent.chat.widget.open') | t) +
+          '. ' +
+          ('agent.chat.widget.remaining' | t: { count: state.remaining() })
         "
         [attr.aria-expanded]="state.open()"
         [attr.aria-controls]="state.open() ? panelId : null"
         (click)="toggle($event)"
       >
         <generic-icon name="bot" aria-hidden="true" />
-        <span class="visually-hidden">
-          {{ 'agent.chat.widget.remaining' | t: { count: state.remaining() } }}
-        </span>
       </button>
     </generic-tooltip>
   </div>
