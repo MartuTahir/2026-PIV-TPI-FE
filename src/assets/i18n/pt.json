@@ -11985,70 +11985,82 @@
           "title": "O que significa cada valor",
           "step1": "Disponível: o que as contas ainda têm para usar. Atribuído: o que receberam.",
           "step2": "Consumido: o que já foi cobrado pelo uso de IA. Reservado: o que fica separado enquanto uma solicitação é resolvida; ainda não é gasto.",
-          "step3": "Dívida: o gasto acima do atribuído."
+          "step3": "Dívida: o gasto acima do atribuído.",
+          "staff": "Disponível: o que resta para usar. Atribuído: o recebido. Consumido: já cobrado. Reservado: separado, ainda não é gasto. Dívida: gasto acima do atribuído."
         },
         "creditsCourse": {
           "title": "Orçamento para estudantes",
           "step1": "ADMIN autoriza o orçamento de assistência com IA para os estudantes de cada curso.",
-          "step2": "Os professores distribuem esse orçamento como Créditos entre os alunos do curso."
+          "step2": "Os professores distribuem esse orçamento como Créditos entre os alunos do curso.",
+          "staff": "ADMIN autoriza o orçamento de assistência com IA de cada curso; os professores o distribuem como Créditos entre os alunos."
         },
         "creditsUsage": {
           "title": "Uso de IA",
           "step1": "Os tokens são o que os modelos processaram e geraram; o custo físico é o que o provedor registrou. Nenhum deles é uma cobrança em créditos.",
           "step2": "Um total incompleto mostra apenas a parte conhecida: o que falta não é zero.",
-          "step3": "Cada tentativa é uma chamada a um modelo; se falhar, pode haver outra tentativa alternativa."
+          "step3": "Cada tentativa é uma chamada a um modelo; se falhar, pode haver outra tentativa alternativa.",
+          "staff": "Tokens: o que os modelos processaram e geraram; custo físico: o que o provedor registrou. Nenhum é cobrança em créditos. Total incompleto não é zero."
         },
         "monthSummary": {
           "title": "Resumo do mês",
           "step1": "Quanto a IA gastou no mês escolhido, quanto resta do limite mensal e o saldo dos provedores. Você escolhe o mês atual ou um dos onze anteriores. Os meses são medidos em UTC.",
           "step2": "O mês em andamento é parcial: conta do dia 1 até hoje. Um mês encerrado conta todos os seus dias.",
-          "step3": "Os cursos com a IA desativada não são contados. Os valores são estimados: calculam-se com os tokens e a tabela de preços, então podem diferir da fatura do provedor."
+          "step3": "Os cursos com a IA desativada não são contados. Os valores são estimados: calculam-se com os tokens e a tabela de preços, então podem diferir da fatura do provedor.",
+          "staff": "Quanto a IA gastou no mês escolhido, quanto resta do limite mensal e o saldo dos provedores. O mês atual é parcial; os valores são estimados."
         },
         "monthMetrics": {
           "title": "Dados do mês",
           "step1": "O custo do mês é o gasto estimado da IA e Chamadas são as vezes que ela foi usada.",
           "step2": "Tokens de entrada são o que se envia ao modelo; os de saída, o que ele responde.",
-          "step3": "A projeção de fechamento é linear (custo ÷ dias decorridos × dias do mês) e só aparece no mês em andamento."
+          "step3": "A projeção de fechamento é linear (custo ÷ dias decorridos × dias do mês) e só aparece no mês em andamento.",
+          "staff": "Custo do mês: gasto estimado da IA. Chamadas: as vezes que foi usada. A projeção de fechamento é linear e só aparece no mês em andamento."
         },
         "ceilingUsage": {
           "title": "Uso do limite mensal",
           "step1": "O limite mensal é o valor contra o qual se mede o gasto de IA; chegar a ele não interrompe o uso. A porcentagem pode passar de 100%.",
           "step2": "Uso normal, abaixo de 70%; Atenção, a partir de 70%; Crítico, a partir de 90%; Limite atingido ou ultrapassado, a partir de 100%.",
-          "step3": "A barra se preenche no máximo até 100%, mesmo que o uso seja maior."
+          "step3": "A barra se preenche no máximo até 100%, mesmo que o uso seja maior.",
+          "staff": "Valor contra o qual se mede o gasto de IA; atingi-lo não interrompe o uso. Atenção a partir de 70%, Crítico a partir de 90%, Limite atingido a partir de 100%."
         },
         "providersBalance": {
           "title": "Saldo total dos provedores",
           "step1": "Soma os provedores que tiveram uso. Contribuído é o declarado; Consumido, o gasto estimado; Restante, a diferença.",
           "step2": "São totais acumulados, não do mês que você escolher. Consumido não inclui os cursos com a IA desativada.",
-          "step3": "Se o consumo superar o contribuído, o restante fica negativo; se o contribuído for zero, aparece «Sem fundos contribuídos»."
+          "step3": "Se o consumo superar o contribuído, o restante fica negativo; se o contribuído for zero, aparece «Sem fundos contribuídos».",
+          "staff": "Soma dos provedores com uso, acumulada (não do mês escolhido). Contribuído é o declarado; Consumido, o gasto estimado; Restante, a diferença."
         },
         "systems": {
           "title": "Sistemas",
           "step1": "Sistemas reúne as métricas técnicas de IA do período: tokens por provedor e por modelo, e a latência de cada domínio. Não mostra alunos, docentes nem cursos.",
           "step2": "Os tokens somam a entrada e a saída de cada modelo em todos os domínios. De e Até são dias inteiros em UTC; por padrão, de 7 dias atrás até hoje. Cursos com IA desativada não são contabilizados.",
-          "step3": "p50 é a mediana do tempo das chamadas de um domínio e p95, o tempo que não superou 95% delas, em milissegundos. Os domínios sem chamadas não aparecem."
+          "step3": "p50 é a mediana do tempo das chamadas de um domínio e p95, o tempo que não superou 95% delas, em milissegundos. Os domínios sem chamadas não aparecem.",
+          "staff": "Métricas técnicas de IA do período: tokens por provedor e modelo, e latência por domínio. De e Até são dias inteiros em UTC (7 dias por padrão)."
         },
         "balanceByProvider": {
           "title": "Saldo por fornecedor",
           "step1": "O saldo é mantido por key: o que foi carregado menos o custo dos tokens que ela usou. Cada provedor soma suas keys globais e de curso, e % Consumido é Consumido sobre Contribuído. O gasto do período é o que cada key gastou entre as datas escolhidas (por padrão, o mês atual), somado por provedor; não altera o saldo.",
           "step2": "“Adicionar saldo” soma um valor à chave; “Corrigir saldo” fixa o que ela tem agora e o consumo é contado a partir daí. O consumo sem chave não tem saldo e é mostrado à parte.",
-          "step3": "Os valores são estimados com os tokens e uma tabela de preços, então podem diferir do que o provedor cobra. Não incluem os cursos com a IA desativada."
+          "step3": "Os valores são estimados com os tokens e uma tabela de preços, então podem diferir do que o provedor cobra. Não incluem os cursos com a IA desativada.",
+          "staff": "Saldo por key: o carregado menos o custo dos tokens usados. “Adicionar saldo” soma um valor; “Corrigir saldo” fixa o atual. Os valores são estimados."
         },
         "courseUsage": {
           "title": "Consumo por curso",
           "step1": "Quanto consome cada curso e cada professor no período.",
-          "step2": "Os custos são calculados através dos tokens e da tabela de preços, podendo diferir da fatura do fornecedor."
+          "step2": "Os custos são calculados através dos tokens e da tabela de preços, podendo diferir da fatura do fornecedor.",
+          "staff": "Quanto consome cada curso e cada professor no período. Os custos são calculados com os tokens e a tabela de preços; podem diferir da fatura."
         },
         "domainUsage": {
           "title": "Consumo por funcionalidade",
           "step1": "Uma funcionalidade é a parte da plataforma que usou a IA, como o tutor ou o avaliador. Plataforma é o uso sem curso, como a calibração.",
           "step2": "De e Até são dias inteiros em UTC; por padrão, de 7 dias atrás até hoje. Cursos com IA desativada não são contabilizados.",
-          "step3": "Erros são chamadas que não terminaram bem; Taxa de erros, Erros ÷ Chamadas. Os custos são estimativas e podem diferir do que o fornecedor cobra."
+          "step3": "Erros são chamadas que não terminaram bem; Taxa de erros, Erros ÷ Chamadas. Os custos são estimativas e podem diferir do que o fornecedor cobra.",
+          "staff": "Funcionalidade: a parte da plataforma que usou a IA; Plataforma é o uso sem curso. Taxa de erros é Erros ÷ Chamadas. Os custos são estimados."
         },
         "creditsCommitments": {
           "title": "Ajustes e compromissos pendentes",
           "step1": "São valores que já afetam a bolsa de assistência aos estudantes, mas não aparecem como atribuições individuais.",
-          "step2": "Por exemplo, reservas ou diferenças de consumo reconhecidas posteriormente."
+          "step2": "Por exemplo, reservas ou diferenças de consumo reconhecidas posteriormente.",
+          "staff": "Valores que já afetam a bolsa de assistência aos estudantes mas não aparecem como atribuições individuais, como reservas ou diferenças de consumo."
         },
         "estimated": {
           "title": "Valores estimados",

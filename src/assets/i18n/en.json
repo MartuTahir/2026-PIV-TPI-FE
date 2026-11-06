@@ -11829,53 +11829,62 @@
           "title": "Month summary",
           "step1": "How much the AI spent in the chosen month, how much of the monthly limit is left and the providers' balance. You can pick the current month or any of the eleven before it. Months are measured in UTC.",
           "step2": "The current month is partial: it counts from day 1 up to today. A closed month counts all its days.",
-          "step3": "Courses with AI turned off are not counted. Amounts are estimated from tokens and a price table, so they may differ from the provider's invoice."
+          "step3": "Courses with AI turned off are not counted. Amounts are estimated from tokens and a price table, so they may differ from the provider's invoice.",
+          "staff": "How much AI spent in the chosen month, how much of the monthly limit is left and the providers' balance. The current month is partial; amounts are estimated."
         },
         "monthMetrics": {
           "title": "Month data",
           "step1": "Cost of the month is the estimated AI spending and Calls, the number of times it was used.",
           "step2": "Input tokens are what is sent to the model; output tokens, what it answers.",
-          "step3": "The projected month-end cost is linear (cost ÷ days elapsed × days in the month) and only appears in the current month."
+          "step3": "The projected month-end cost is linear (cost ÷ days elapsed × days in the month) and only appears in the current month.",
+          "staff": "Cost of the month: estimated AI spending. Calls: how many times it was used. The month-end projection is linear and only appears in the current month."
         },
         "ceilingUsage": {
           "title": "Monthly ceiling usage",
           "step1": "The monthly ceiling is the amount AI spending is measured against; reaching it does not cut off use. The percentage can exceed 100%.",
           "step2": "Normal usage, below 70%; Warning, from 70%; Critical, from 90%; Ceiling reached or exceeded, from 100%.",
-          "step3": "The bar fills up to 100% at most, even if usage is higher."
+          "step3": "The bar fills up to 100% at most, even if usage is higher.",
+          "staff": "Amount AI spending is measured against; reaching it does not cut off use. Warning from 70%, Critical from 90%, Ceiling reached from 100%."
         },
         "providersBalance": {
           "title": "Total balance of the providers",
           "step1": "It adds up the providers that had usage. Funded is what was declared; Consumed, the estimated spend; Remaining, the difference.",
           "step2": "They are cumulative totals, not for the month you choose. Consumed leaves out the courses with AI turned off.",
-          "step3": "If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads \"No funds provided\". Providers with usage and no declared funds do not add to Funded and are reported apart."
+          "step3": "If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads \"No funds provided\". Providers with usage and no declared funds do not add to Funded and are reported apart.",
+          "staff": "Providers with usage, cumulative (not the chosen month). Funded is what was declared; Consumed, the estimated spend; Remaining, the difference."
         },
         "systems": {
           "title": "Systems",
           "step1": "Systems gathers the technical metrics of the AI in the period: tokens by provider and by model, and the latency of each domain. It shows no students, teachers or courses.",
           "step2": "Tokens add up the input and output tokens of each model across every domain. From and To are whole days in UTC; by default, from 7 days ago to today. Courses with AI turned off are not counted.",
-          "step3": "p50 is the median time of the calls of a domain and p95 the time that 95 % of them did not exceed, in milliseconds. Domains without calls are not shown."
+          "step3": "p50 is the median time of the calls of a domain and p95 the time that 95 % of them did not exceed, in milliseconds. Domains without calls are not shown.",
+          "staff": "Technical AI metrics for the period: tokens by provider and model, and latency per domain. From and To are whole UTC days (7 days by default)."
         },
         "balanceByProvider": {
           "title": "Balance by provider",
           "step1": "The balance is kept per key: what was loaded minus the cost of the tokens it used. Each provider adds up its global and course keys, and % Consumed is Consumed over Funded. Spent in period is what each key spent between the chosen dates (the current month by default), summed per provider; it does not change the balance.",
           "step2": "“Add funds” adds an amount to the key; “Correct balance” sets what it has now and usage counts from then. Usage without a key has no balance and is shown apart.",
-          "step3": "Amounts are estimated from the tokens and a price table, so they may differ from what the provider charges. Courses with AI turned off are left out."
+          "step3": "Amounts are estimated from the tokens and a price table, so they may differ from what the provider charges. Courses with AI turned off are left out.",
+          "staff": "Balance per key: what was loaded minus the cost of the tokens used. “Add funds” adds an amount; “Correct balance” sets the current one. Amounts are estimated."
         },
         "courseUsage": {
           "title": "Usage by course",
           "step1": "How much each course and each professor consumes in the period.",
-          "step2": "Costs are calculated from the tokens and the price table, so they may differ from the provider's invoice."
+          "step2": "Costs are calculated from the tokens and the price table, so they may differ from the provider's invoice.",
+          "staff": "How much each course and professor consumes in the period. Costs are calculated from tokens and the price table; they may differ from the invoice."
         },
         "domainUsage": {
           "title": "Usage by feature",
           "step1": "A feature is the part of the platform that used AI, such as the tutor or the evaluator. Platform is the use with no course, such as the calibration.",
           "step2": "From and To are whole days in UTC; by default, from 7 days ago to today. Courses with AI turned off are not counted.",
-          "step3": "Errors are the calls that did not end well; Error rate, Errors ÷ Calls. Costs are estimated and may differ from what the provider charges."
+          "step3": "Errors are the calls that did not end well; Error rate, Errors ÷ Calls. Costs are estimated and may differ from what the provider charges.",
+          "staff": "Feature: the part of the platform that used AI; Platform is use with no course. Error rate is Errors ÷ Calls. Costs are estimated."
         },
         "creditsCommitments": {
           "title": "Adjustments and pending commitments",
           "step1": "These amounts already affect the student assistance pool but do not appear as individual allocations.",
-          "step2": "For example, reservations or consumption differences recorded later."
+          "step2": "For example, reservations or consumption differences recorded later.",
+          "staff": "Amounts that already affect the student assistance pool but do not appear as individual allocations, such as reservations or consumption differences."
         },
         "estimated": {
           "title": "Estimated amounts",
@@ -11886,18 +11895,21 @@
           "title": "What each amount means",
           "step1": "Available: what the accounts still have to use. Allocated: what they received.",
           "step2": "Consumed: what was already charged for AI usage. Reserved: what is set aside while a request is resolved; it is not a spend yet.",
-          "step3": "Debt: what was spent beyond the allocation."
+          "step3": "Debt: what was spent beyond the allocation.",
+          "staff": "Available: what is left. Allocated: what was received. Consumed: already charged. Reserved: set aside, not a spend yet. Debt: spend beyond the allocation."
         },
         "creditsCourse": {
           "title": "Student budget",
           "step1": "ADMIN authorizes the AI assistance budget for students in each course.",
-          "step2": "Teachers distribute that budget as Credits among the students in the course."
+          "step2": "Teachers distribute that budget as Credits among the students in the course.",
+          "staff": "ADMIN authorizes the AI assistance budget of each course; teachers distribute it as Credits among the students."
         },
         "creditsUsage": {
           "title": "AI usage",
           "step1": "Tokens are what the models processed and generated; physical cost is what the provider recorded. Neither is a charge in credits.",
           "step2": "An incomplete total shows only the known part: what is missing is not zero.",
-          "step3": "Each attempt is one call to a model; if it fails, there may be a fallback attempt."
+          "step3": "Each attempt is one call to a model; if it fails, there may be a fallback attempt.",
+          "staff": "Tokens: what models processed and generated; physical cost: what the provider recorded. Neither is a credit charge. An incomplete total is not zero."
         }
       },
       "state": {
