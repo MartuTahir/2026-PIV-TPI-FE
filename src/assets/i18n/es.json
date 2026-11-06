@@ -4441,8 +4441,7 @@
       "fabio": "Sobrio"
     },
     "login": {
-      "title": "Entrá a TPI 2026",
-      "subtitle": "Seguí con tu mail institucional.",
+      "title": "Aulaquest",
       "email": "Mail institucional",
       "emailPlaceholder": "nombre.apellido@frc.utn.edu.ar",
       "password": "Contraseña",
