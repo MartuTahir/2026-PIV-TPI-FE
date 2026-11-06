@@ -2047,7 +2047,7 @@ describe('ArcadeWalkwayComponent', () => {
       expect(replay.answerStops(0)).toContain(replay.desertCheckpointX(0));
     });
 
-    for (const scene of ['JAPAN', 'CYBERPUNK'] as const) {
+    for (const scene of ['JAPAN', 'CYBERPUNK', 'SNOW'] as const) {
       it(`walks directly to the ${scene} checkpoint without stopping at the hidden choice`, () => {
         renderIn(multipleChoice, scene, { 2: { selectedIndex: 1 } });
         const replay = walkway as unknown as {
@@ -2057,6 +2057,24 @@ describe('ArcadeWalkwayComponent', () => {
         expect(replay.answerStops(0)).toEqual([replay.desertCheckpointX(0)]);
       });
     }
+
+    it('places a snow lantern after choice and ordering mechanics, without a chest', () => {
+      for (const question of [multipleChoice, ordering]) {
+        const host = renderIn(question, 'SNOW');
+        expect(host.querySelectorAll('.snow-checkpoint').length).toBe(1);
+        expect(host.querySelector('.snow-checkpoint .active')).toBeNull();
+        expect(host.querySelector('.choice-door')).toBeNull();
+        const geometry = walkway as unknown as { desertCheckpointX: (index: number) => number };
+        const last = walkway.stations()[0]!.spots.length - 1;
+        expect(geometry.desertCheckpointX(0)).toBeGreaterThan(walkway.spotX(0, last));
+      }
+    });
+
+    it('keeps a previously answered snow lantern lit', () => {
+      const host = renderIn(multipleChoice, 'SNOW', { 2: { selectedIndex: 1 } });
+      expect(host.querySelector('.snow-checkpoint .active')).not.toBeNull();
+      expect(host.querySelector('.snow-checkpoint .activating')).toBeNull();
+    });
 
     it('keeps a previously answered Japan shrine active and visits it after replay', () => {
       const host = renderIn(multipleChoice, 'JAPAN', { 2: { selectedIndex: 1 } });

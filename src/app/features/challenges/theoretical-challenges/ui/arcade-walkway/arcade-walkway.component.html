@@ -202,6 +202,15 @@
           [style.bottom]="screenLift(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
           aria-hidden="true"
         ></div>
+      } @else if (art().key === 'SNOW' && needsDesertCheckpoint(i)) {
+        <div
+          arcadeSnowCheckpoint
+          class="snow-checkpoint"
+          [active]="desertCheckpointAnswered(i)"
+          [style.left.px]="screenLeft(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
+          [style.bottom]="screenLift(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
+          aria-hidden="true"
+        ></div>
       } @else if (art().key === 'CYBERPUNK' && needsDesertCheckpoint(i)) {
         <div
           arcadeCyberpunkCheckpoint
@@ -240,7 +249,7 @@
       }
       @for (spot of stations()[i]?.spots ?? []; track $index; let k = $index) {
         @if (spot.kind === 'door') {
-          @if (art().key !== 'JAPAN' && art().key !== 'CYBERPUNK') {
+          @if (!hasIndependentCheckpoint()) {
             <div
               arcadeChoiceDoor
               class="door choice-door"
@@ -322,7 +331,8 @@
             hasScenicCheckpoint() &&
             art().key !== 'PIRATE_ISLAND' &&
             art().key !== 'JAPAN' &&
-            art().key !== 'CYBERPUNK'
+            art().key !== 'CYBERPUNK' &&
+            art().key !== 'SNOW'
           ) {
             <div
               arcadeChoiceDoor

@@ -126,6 +126,7 @@ import { ArcadeCarryableComponent } from './arcade-carryable.component';
 import { ArcadeChoiceDoorComponent } from './arcade-choice-door.component';
 import { ArcadeCyberpunkCheckpointComponent } from './arcade-cyberpunk-checkpoint.component';
 import { ArcadeJapanCheckpointComponent } from './arcade-japan-checkpoint.component';
+import { ArcadeSnowCheckpointComponent } from './arcade-snow-checkpoint.component';
 import { ArcadeDeskComponent } from './arcade-desk.component';
 import {
   ArcadeQuestionSignComponent,
@@ -406,6 +407,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     ArcadeChoiceDoorComponent,
     ArcadeCyberpunkCheckpointComponent,
     ArcadeJapanCheckpointComponent,
+    ArcadeSnowCheckpointComponent,
     ArcadeDeskComponent,
     ArcadeQuestionSignComponent,
     IntegrityCaptureDirective,
@@ -543,15 +545,20 @@ export class ArcadeWalkwayComponent {
       'PIRATE_ISLAND',
       'JAPAN',
       'CYBERPUNK',
+      'SNOW',
     ].includes(this.art().key);
   }
 
   /** A scenic question with no door or ordering altar needs its own visible checkpoint. */
   protected needsDesertCheckpoint(index: number): boolean {
-    if (this.art().key === 'JAPAN' || this.art().key === 'CYBERPUNK') return true;
+    if (this.hasIndependentCheckpoint()) return true;
     return !(this.stations()[index]?.spots ?? []).some(
       spot => spot.kind === 'door' || (spot.kind === 'altar' && this.art().key !== 'PIRATE_ISLAND'),
     );
+  }
+
+  protected hasIndependentCheckpoint(): boolean {
+    return ['JAPAN', 'CYBERPUNK', 'SNOW'].includes(this.art().key);
   }
 
   /** Place the visual checkpoint after the question's last existing object. */
@@ -1797,8 +1804,7 @@ export class ArcadeWalkwayComponent {
     );
     if (
       this.hasScenicCheckpoint() &&
-      (this.art().key === 'JAPAN' ||
-        this.art().key === 'CYBERPUNK' ||
+      (this.hasIndependentCheckpoint() ||
         !(this.stations()[index]?.spots ?? []).some(spot => spot.kind === 'door'))
     ) {
       keys.push(`${index}:checkpoint`);
@@ -1832,7 +1838,7 @@ export class ArcadeWalkwayComponent {
       return next;
     });
     // The walking player opened a chest: its gold flies out now.
-    if (this.art().key !== 'JAPAN' && this.art().key !== 'CYBERPUNK') this.spillGold(index);
+    if (!this.hasIndependentCheckpoint()) this.spillGold(index);
   }
 
   protected desertCheckpointAnswered(index: number): boolean {
@@ -3024,7 +3030,7 @@ export class ArcadeWalkwayComponent {
     this.stopWalking();
     this.choiceIndex.set(index);
     // The chest spills its gold as it opens, not when the answer is confirmed.
-    if (this.art().key !== 'CEMETERY') this.spillGold(index);
+    if (this.art().key !== 'CEMETERY' && this.art().key !== 'SNOW') this.spillGold(index);
   }
 
   /** Confirma la opción por la misma ruta de guardado de las puertas anteriores. */
@@ -3831,7 +3837,7 @@ export class ArcadeWalkwayComponent {
           }
           if (
             stopSpots[k] === -1 ||
-            (spots[stopSpots[k]]?.kind === 'altar' && this.art().key !== 'CYBERPUNK')
+            (spots[stopSpots[k]]?.kind === 'altar' && !this.hasIndependentCheckpoint())
           ) {
             this.setChestsUnopened(index, false);
             if (this.art().key === 'CEMETERY') this.spillGold(index);
@@ -3876,10 +3882,7 @@ export class ArcadeWalkwayComponent {
     const crossed: number[] = [];
     spots.forEach((spot, k) => {
       if (
-        (spot.kind === 'door' &&
-          this.art().key !== 'JAPAN' &&
-          this.art().key !== 'CYBERPUNK' &&
-          isChosen(spot, response)) ||
+        (spot.kind === 'door' && !this.hasIndependentCheckpoint() && isChosen(spot, response)) ||
         (spot.kind === 'plank' && placedPlank(response, spot.gap) === spot.option) ||
         (spot.kind === 'hole' && placedPlank(response, spot.gap) !== -1) ||
         (machineMechanic(spot) !== null && this.machineAnswered(spot, response))

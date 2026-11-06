@@ -1359,3 +1359,11 @@
   transform: translate(-50%, 1.8cqh);
   pointer-events: none;
 }
+
+.snow-checkpoint {
+  position: absolute;
+  width: 31cqh;
+  height: 38cqh;
+  transform: translate(-50%, 0.8cqh);
+  pointer-events: none;
+}
