@@ -4373,6 +4373,7 @@
     "activate": {
       "title": "Activate account",
       "success": "Your account was activated. You can sign in now.",
+      "redirecting": "Taking you to the sign-in…",
       "login": "Sign in",
       "requestLink": "Ask for a new link",
       "prompt": "Press the button to activate your account. For security, we do not activate it automatically when the link is opened.",
@@ -4559,6 +4560,10 @@
       "continue": "Continue",
       "existingAccount": "Already have an account?",
       "signIn": "Sign in normally",
+      "creating": {
+        "title": "Creating your account",
+        "label": "We are creating your account. In a moment we will take you to the sign-in."
+      },
       "accountCreated": "Your account was created. Sign in.",
       "errors": {
         "title": "We couldn't validate the invitation",
@@ -33949,7 +33954,7 @@
         "logoReady": "The logo is ready; it is applied when the organization is created.",
         "logoRemoved": "The logo was removed.",
         "logoSavedHint": "The logo is saved right away: Cancel does not revert it.",
-        "title": "Sign-in branding",
+        "title": "Brand",
         "displayNameTooLong": "The display name can have up to 160 characters.",
         "previewLabel": "Brand preview",
         "saveError": "We could not save the branding. Check the data and try again.",
@@ -33987,6 +33992,7 @@
       "createSuccessTitle": "Organization created",
       "initialAdmin": "First administrator’s email",
       "allowedDomainsEmpty": "The list is empty, so emails from any domain are accepted.",
+      "allowedDomainsUnavailable": "We could not load the allowed domains. Reload the page to try again.",
       "createErrorTitle": "We could not create the organization",
       "allowedDomainsLabel": "Allowed email domains",
       "nameTooLong": "The name can be up to 160 characters.",
@@ -34055,6 +34061,8 @@
       "createConflict": "That identifier or email is already in use. Review the details and try different values.",
       "firstPage": "Return to the first page",
       "slugInvalid": "The identifier must be 3 to 40 characters: lowercase letters, numbers and hyphens, not starting with a hyphen.",
+      "slugTaken": "An organization with that identifier (URL) already exists. Choose another.",
+      "nameTaken": "An organization with that name already exists. Choose another.",
       "detailErrorTitle": "We could not load the details",
       "table": {
         "organization": "Organization",
@@ -34258,6 +34266,9 @@
       },
       "packUpdated": "The pack permissions were updated.",
       "resetPackAction": "Restore factory permissions",
+      "resetPackTitle": "Restore the factory permissions of {{ name }}?",
+      "resetPackDescription": "The changes you made to this pack are lost and it goes back to its original permissions. This cannot be undone.",
+      "resettingPack": "Restoring…",
       "packReset": "The pack went back to its factory permissions.",
       "permissionPlaceholder": "Choose a permission",
       "settingDefault": "Saving…",
@@ -34567,6 +34578,7 @@
       "packsError": "We could not load the permissions to choose from. Retry before inviting.",
       "invitations": {
         "title": "Pending invitations",
+        "sent": "Sent:",
         "expires": "Expires:",
         "resend": "Resend",
         "resendAria": "Resend the invitation to {{email}}",

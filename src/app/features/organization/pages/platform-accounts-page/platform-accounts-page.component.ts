@@ -5,6 +5,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCard,
   GenericConfirmModal,
   GenericDisclosure,
   GenericDrawer,
@@ -102,6 +103,7 @@ function lifecycleErrorKey(error: unknown): string {
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCard,
     GenericConfirmModal,
     GenericDisclosure,
     GenericDrawer,
@@ -308,6 +310,32 @@ export class PlatformAccountsPageComponent {
     return items;
   }
 
+  protected invitationMenuItems(): GenericMenuItem[] {
+    const disabled = this.mutatingInvitationId() !== null;
+    return [
+      {
+        id: 'resend',
+        label: this.i18n.t('organization.platformAccounts.invitations.resend'),
+        disabled,
+      },
+      {
+        id: 'revoke',
+        label: this.i18n.t('organization.platformAccounts.invitations.revoke'),
+        danger: true,
+        disabled,
+      },
+    ];
+  }
+
+  protected invitationMenuLabel(invitation: PlatformAccountInvitation): string {
+    return this.i18n.t('organization.permissions.view.actionsFor', { name: invitation.email });
+  }
+
+  protected runInvitationMenu(invitation: PlatformAccountInvitation, item: GenericMenuItem): void {
+    if (item.id === 'resend') this.resendInvitation(invitation);
+    else if (item.id === 'revoke') this.revokeInvitation(invitation);
+  }
+
   protected menuLabel(account: PlatformAccount): string {
     return this.i18n.t('organization.permissions.view.actionsFor', { name: account.email });
   }
@@ -406,10 +434,6 @@ export class PlatformAccountsPageComponent {
       'organization.platformAccounts.invitations.revoked',
       'revoke',
     );
-  }
-
-  protected invitationActionLabel(key: string, invitation: PlatformAccountInvitation): string {
-    return this.i18n.t(key, { email: invitation.email });
   }
 
   private mutateInvitation(

@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
+import { timer } from 'rxjs';
 import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
@@ -54,7 +55,15 @@ import {
 import { TermsAcceptanceComponent } from '../../ui/terms-acceptance/terms-acceptance.component';
 
 type InvitationState =
-  'confirm' | 'loading' | 'otherSession' | 'register' | 'otp' | 'login' | 'signIn' | 'error';
+  | 'confirm'
+  | 'loading'
+  | 'otherSession'
+  | 'register'
+  | 'otp'
+  | 'finishing'
+  | 'login'
+  | 'signIn'
+  | 'error';
 
 /** The registration form is two screens: the details first, then the optional photo. */
 type RegisterPhase = 'data' | 'photo';
@@ -63,6 +72,8 @@ type RegisterPhase = 'data' | 'photo';
 const OOPS_MS = 600;
 /** How long the mascot celebrates an activated account. */
 const HAPPY_MS = 1600;
+/** The "creating your account" screen stays at least this long, so it can be read, before the login. */
+const CREATING_MIN_MS = 2000;
 
 const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
@@ -221,6 +232,7 @@ export class StaffInvitationComponent {
         return this.registerPhase() === 'data' ? 'data' : 'photo';
       case 'otp':
         return 'verification';
+      case 'finishing':
       case 'login':
         return 'done';
       case 'signIn':
@@ -239,6 +251,8 @@ export class StaffInvitationComponent {
         return this.i18n.t('auth.staffInvitation.otp.title');
       case 'signIn':
         return this.i18n.t('auth.staffInvitation.existing.title');
+      case 'finishing':
+        return this.i18n.t('auth.staffInvitation.creating.title');
       case 'login':
         return this.i18n.t('auth.staffInvitation.login.title');
       case 'error':
@@ -502,6 +516,12 @@ export class StaffInvitationComponent {
       });
   }
 
+  /** Keeps the code and verifies it as soon as it is complete: there is no button to press. */
+  protected updateOtp(value: string): void {
+    this.otpForm.controls.code.setValue(value);
+    if (value.length === this.codeLength) this.verifyOtp();
+  }
+
   protected verifyOtp(): void {
     if (this.otpForm.invalid || this.busy()) {
       this.otpForm.markAllAsTouched();
@@ -516,20 +536,19 @@ export class StaffInvitationComponent {
           this.authService.adoptSession({ expiresIn: step.expiresIn }).subscribe({
             next: () => {
               this.busy.set(false);
-              this.go(() => this.state.set('login'));
-              this.stage?.react('happy', HAPPY_MS);
+              this.finish();
             },
             error: () => {
               this.busy.set(false);
               // Verification succeeded; only adopting its session failed. The account can sign in.
-              this.state.set('signIn');
+              this.finish();
             },
           });
           return;
         }
         if (step.nextStep === 'sign_in' || step.nextStep === 'login') {
           this.busy.set(false);
-          this.state.set('signIn');
+          this.finish();
           return;
         }
         this.busy.set(false);
@@ -552,6 +571,18 @@ export class StaffInvitationComponent {
         this.showFailure(error, 'otp');
       },
     });
+  }
+
+  /**
+   * The account is ready: a spinner for a short while, then straight to the login of the
+   * organization (or of the platform), so there is no button to press.
+   */
+  private finish(): void {
+    this.go(() => this.state.set('finishing'));
+    this.stage?.react('happy', HAPPY_MS);
+    timer(CREATING_MIN_MS)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => void this.router.navigateByUrl(this.loginUrl()));
   }
 
   protected goToPortal(): void {

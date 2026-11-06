@@ -4373,6 +4373,7 @@
     "activate": {
       "title": "Ativar conta",
       "success": "Sua conta foi ativada. Agora você pode fazer login.",
+      "redirecting": "Levando você para o login…",
       "login": "Fazer login",
       "requestLink": "Pedir um novo link",
       "prompt": "Pressione o botão para ativar sua conta. Por segurança, não a ativamos automaticamente ao abrir o link.",
@@ -4572,6 +4573,10 @@
       "continue": "Continuar",
       "existingAccount": "Você já tem uma conta?",
       "signIn": "Faça login normalmente",
+      "creating": {
+        "title": "Criando sua conta",
+        "label": "Estamos criando sua conta. Em instantes levaremos você para o login."
+      },
       "errors": {
         "title": "O convite não pôde ser validado",
         "invalid": "O link do convite é inválido ou expirou. Peça à pessoa que o enviou para você um novo convite.",
@@ -34911,7 +34916,7 @@
         "logoReady": "O logo está pronto; ele é aplicado quando a organização for criada.",
         "logoRemoved": "O logo foi removido.",
         "logoSavedHint": "O logo é salvo na hora: Cancelar não o reverte.",
-        "title": "Identidade visual no login",
+        "title": "Identidade visual",
         "displayNameTooLong": "O nome de exibição pode ter até 160 caracteres.",
         "previewLabel": "Prévia da identidade visual",
         "saveError": "Não foi possível salvar a identidade visual. Revise os dados e tente novamente.",
@@ -34949,6 +34954,7 @@
       "createSuccessTitle": "Organização criada",
       "initialAdmin": "Email da primeira pessoa administradora",
       "allowedDomainsEmpty": "Lista vazia: emails de qualquer domínio são aceitos.",
+      "allowedDomainsUnavailable": "Não foi possível carregar os domínios permitidos. Recarregue a página para tentar novamente.",
       "createErrorTitle": "Não foi possível criar a organização",
       "allowedDomainsLabel": "Domínios de email permitidos",
       "nameTooLong": "O nome pode ter até 160 caracteres.",
@@ -35017,6 +35023,8 @@
       "createConflict": "Esse identificador ou email já está em uso. Revise os dados e tente outros.",
       "firstPage": "Voltar para a primeira página",
       "slugInvalid": "O identificador deve ter entre 3 e 40 caracteres: letras minúsculas, números e hífens, sem começar com hífen.",
+      "slugTaken": "Já existe uma organização com esse identificador (URL). Escolha outro.",
+      "nameTaken": "Já existe uma organização com esse nome. Escolha outro.",
       "detailErrorTitle": "Não foi possível carregar os detalhes",
       "table": {
         "organization": "Organização",
@@ -35220,6 +35228,9 @@
       },
       "packUpdated": "As permissões do pacote foram atualizadas.",
       "resetPackAction": "Restaurar permissões de fábrica",
+      "resetPackTitle": "Restaurar as permissões de fábrica de {{ name }}?",
+      "resetPackDescription": "As alterações feitas neste pacote são perdidas e ele volta às permissões originais. Esta ação não pode ser desfeita.",
+      "resettingPack": "Restaurando…",
       "packReset": "O pacote voltou às permissões de fábrica.",
       "permissionPlaceholder": "Escolha uma permissão",
       "settingDefault": "Salvando…",
@@ -35529,6 +35540,7 @@
       "packsError": "Não conseguimos carregar as permissões para escolher. Tente de novo antes de convidar.",
       "invitations": {
         "title": "Convites pendentes",
+        "sent": "Enviado:",
         "expires": "Expira:",
         "resend": "Reenviar",
         "resendAria": "Reenviar o convite para {{email}}",
