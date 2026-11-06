@@ -4,6 +4,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { CohortMaterialCreatePageComponent } from './cohort-material-create-page.component';
 
@@ -71,6 +72,19 @@ describe('CohortMaterialCreatePageComponent', () => {
     upload.next({ id: 'content-1' });
     upload.complete();
 
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('tells the person with a toast when the upload fails after they already left', () => {
+    const upload = new Subject<unknown>();
+    contentService.publish.mockReturnValue(upload);
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'error');
+    component.publishFile(new File(['content'], 'syllabus.pdf', { type: 'application/pdf' }));
+
+    fixture.destroy();
+    upload.error(new Error('upload failed'));
+
+    expect(toast).toHaveBeenCalledTimes(1);
     expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
