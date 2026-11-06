@@ -212,6 +212,7 @@ export class AttemptLifeComponent {
     const outcome = this.resolvedOutcome();
     if (!outcome || outcome.kind === 'pending') return null;
     if (outcome.kind === 'confirmed') {
+      if (outcome.outcome === 'unknown') return 'unknown';
       return outcome.outcome === 'loss' ? 'lost' : 'kept';
     }
     return 'unknown';

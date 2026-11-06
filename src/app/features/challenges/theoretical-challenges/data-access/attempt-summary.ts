@@ -53,7 +53,7 @@ export function resolveConfirmedLifeOutcome(
   verdict: AttemptVerdict,
   shielded: boolean,
 ): LifeOutcome {
-  if (lifeOutcome?.kind !== 'confirmed') {
+  if (lifeOutcome?.kind !== 'confirmed' || lifeOutcome.outcome === 'unknown') {
     return 'unknown';
   }
   if (lifeOutcome.outcome === 'loss') {

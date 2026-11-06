@@ -47,6 +47,7 @@ import {
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { RoadmapReturnContext } from '../../../data-access/roadmap-return-context';
+import { canRetryLifeOutcome } from '../../../data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { isDevAttempt } from '../../data-access/dev-attempts';
 
@@ -239,7 +240,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                 : 'practicalReview.states.lifeUnconfirmed.body'
               ) | t
             }}
-            @if (!lifeOutcome.isLoading()) {
+            @if (!lifeOutcome.isLoading() && canRetryLife()) {
               <generic-button action variant="secondary" (click)="retryLifeOutcome()">
                 {{ 'common.actions.retry' | t }}
               </generic-button>
@@ -467,6 +468,10 @@ export class AttemptReviewPageComponent {
       (!this.lifeOutcome.isLoading() &&
         this.lifeOutcome.hasValue() &&
         this.lifeOutcome.value()?.kind === 'confirmed'),
+  );
+  /** A failed read can be retried; a settled-but-unusable state (e.g. forbidden) cannot change. */
+  readonly canRetryLife = computed(() =>
+    this.lifeOutcome.hasValue() ? canRetryLifeOutcome(this.lifeOutcome.value()) : true,
   );
   retryLifeOutcome(): void {
     this.lifeOutcomeNonce.update(value => value + 1);

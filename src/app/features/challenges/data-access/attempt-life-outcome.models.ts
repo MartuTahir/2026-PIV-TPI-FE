@@ -1,4 +1,5 @@
-export type MotorLifeOutcomeStatus = 'PENDING' | 'CONFIRMED_NO_LOSS' | 'CONFIRMED_LOSS';
+export type MotorLifeOutcomeStatus =
+  'PENDING' | 'CONFIRMED_NO_LOSS' | 'CONFIRMED_LOSS' | 'UNVERIFIED';
 
 export interface AttemptLifeOutcomeDto {
   readonly attemptId?: string;
@@ -16,8 +17,9 @@ export interface AttemptLifeOutcomeDto {
 export interface ConfirmedAttemptLifeOutcome {
   readonly kind: 'confirmed';
   readonly attemptId: string;
-  readonly status: 'CONFIRMED_NO_LOSS' | 'CONFIRMED_LOSS';
-  readonly outcome: 'no-loss' | 'loss';
+  readonly status: 'CONFIRMED_NO_LOSS' | 'CONFIRMED_LOSS' | 'UNVERIFIED';
+  /** `unknown` for `UNVERIFIED`: the result is final but Motor holds no lives data for it. */
+  readonly outcome: 'no-loss' | 'loss' | 'unknown';
   readonly lifeDelta: number | null;
   readonly reason: string | null;
   readonly resultRevision: number | null;
@@ -180,6 +182,21 @@ export function parseAttemptLifeOutcome(
       attemptId,
       status: 'PENDING',
       lifeDelta,
+      reason,
+      resultRevision,
+      confirmedAt,
+    };
+  }
+
+  if (status === 'UNVERIFIED') {
+    // A closure Motor can never confirm (e.g. settled before it tracked lives): the result is
+    // final, so it is shown, but there is no lives data to report.
+    return {
+      kind: 'confirmed',
+      attemptId,
+      status: 'UNVERIFIED',
+      outcome: 'unknown',
+      lifeDelta: null,
       reason,
       resultRevision,
       confirmedAt,

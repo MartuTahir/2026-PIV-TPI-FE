@@ -96,6 +96,16 @@ describe('parseAttemptLifeOutcome', () => {
     }
   });
 
+  it('shows UNVERIFIED (historical closure) as a final result with no lives data', () => {
+    expect(parseAttemptLifeOutcome({ attempt_id: 'att-1', status: 'UNVERIFIED' })).toMatchObject({
+      kind: 'confirmed',
+      attemptId: 'att-1',
+      status: 'UNVERIFIED',
+      outcome: 'unknown',
+      lifeDelta: null,
+    });
+  });
+
   it('rejects contradictory delta signs or unknown statuses safely', () => {
     expect(
       parseAttemptLifeOutcome({

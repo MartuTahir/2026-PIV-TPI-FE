@@ -64,6 +64,7 @@ import { CoursesService } from '../../../../courses/data-access/courses.service'
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { AttemptReturnLink, attemptReturnLink } from '../../../data-access/attempt-roadmap-link';
 import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
+import { canRetryLifeOutcome } from '../../../data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { isQuestionAnswered, unansweredCount } from '../../data-access/answer-completeness';
 import { reviewOutcomeOf } from '../../data-access/attempt-review';
@@ -210,6 +211,12 @@ const storedMode = (attemptId: string): ChosenMode => {
  * @param attemptId the attempt
  * @param mode      the picked view, or null to forget it
  */
+/** Lives shown on the reward: only `unknown` (UNVERIFIED) claims nothing about them. */
+const rewardLifeOutcome = (
+  outcome: 'no-loss' | 'loss' | 'unknown',
+): 'lost' | 'unchanged' | 'unknown' =>
+  outcome === 'loss' ? 'lost' : outcome === 'unknown' ? 'unknown' : 'unchanged';
+
 const storeMode = (attemptId: string, mode: ChosenMode): void => {
   try {
     if (mode) {
@@ -468,7 +475,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               : 'practicalReview.states.lifeUnconfirmed.body'
             ) | t
           }}
-          @if (!lifeOutcome.isLoading()) {
+          @if (!lifeOutcome.isLoading() && canRetryLife()) {
             <generic-button action variant="secondary" (click)="retryLifeOutcome()">
               {{ 'common.actions.retry' | t }}
             </generic-button>
@@ -1368,7 +1375,7 @@ export class AttemptPageComponent {
         kind: 'timeout',
         facts: reward.facts,
         verdict: reward.verdict,
-        lifeOutcome: outcome.outcome === 'loss' ? 'lost' : 'unchanged',
+        lifeOutcome: rewardLifeOutcome(outcome.outcome),
         livesNow: reward.livesNow,
         maxLives: reward.maxLives,
         xp: reward.xp,
@@ -1378,14 +1385,18 @@ export class AttemptPageComponent {
       return {
         ...reward,
         lives: outcome.lifeDelta,
-        lifeOutcome: outcome.outcome === 'loss' ? 'lost' : 'unchanged',
+        lifeOutcome: rewardLifeOutcome(outcome.outcome),
       };
     }
     if (reward.kind === 'nothing' || reward.kind === 'timeout') {
-      return { ...reward, lifeOutcome: outcome.outcome === 'loss' ? 'lost' : 'unchanged' };
+      return { ...reward, lifeOutcome: rewardLifeOutcome(outcome.outcome) };
     }
     return reward;
   });
+  /** A failed read can be retried; a settled-but-unusable state (e.g. forbidden) cannot change. */
+  readonly canRetryLife = computed(() =>
+    this.lifeOutcome.hasValue() ? canRetryLifeOutcome(this.lifeOutcome.value()) : true,
+  );
   retryLifeOutcome(): void {
     this.lifeOutcomeNonce.update(value => value + 1);
   }

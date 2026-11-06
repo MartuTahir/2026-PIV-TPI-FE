@@ -133,7 +133,10 @@ import {
   type NodeCountedAttempt,
 } from '../../../challenges/data-access/node-feedback.service';
 import { AttemptItemRecapComponent } from '../../../challenges/ui/attempt-item-recap/attempt-item-recap.component';
-import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attempt-life-outcome.service';
+import {
+  AttemptLifeOutcomeService,
+  LIST_LIFE_OUTCOME_OPTIONS,
+} from '../../../challenges/data-access/attempt-life-outcome.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
@@ -2780,7 +2783,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (attempt.state !== 'COUNTED') return attempt;
     const hidden = { ...attempt, state: 'PENDING_CORRECTION', countedScore: null, verdict: null };
     if (!attempt.countedAttemptId) return hidden;
-    const outcome = await firstValueFrom(this.lifeOutcomeService.resolve(attempt.countedAttemptId));
+    const outcome = await firstValueFrom(
+      this.lifeOutcomeService.resolve(attempt.countedAttemptId, LIST_LIFE_OUTCOME_OPTIONS),
+    );
     return outcome.kind === 'confirmed' ? attempt : hidden;
   }
 
