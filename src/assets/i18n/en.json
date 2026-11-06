@@ -28749,6 +28749,9 @@
   },
   "inlineAttempt": {
     "loading": "Loading the challenge…",
+    "activating": "Preparing your attempt…",
+    "activationSlowTitle": "Your attempt is still being prepared",
+    "activationSlowBody": "The time starts when the preparation ends. Wait a few seconds and try again.",
     "loadFailedTitle": "The attempt could not be loaded",
     "loadFailedBody": "Check your connection and try again.",
     "retry": "Retry",
