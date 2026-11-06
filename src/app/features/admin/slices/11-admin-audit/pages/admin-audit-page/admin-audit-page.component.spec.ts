@@ -350,7 +350,13 @@ describe('AdminAuditPageComponent', () => {
       await createFixture({ value: { items: [change], total: 1, nextOffset: null } });
 
       // WHEN
-      element().querySelector<HTMLButtonElement>('button.view-change')?.click();
+      element()
+        .querySelector<HTMLButtonElement>(
+          'app-admin-audit-table generic-dropdown button[aria-haspopup="menu"]',
+        )
+        ?.click();
+      fixture.detectChanges();
+      document.body.querySelector<HTMLButtonElement>('[role="menuitem"]')?.click();
       fixture.detectChanges();
 
       // THEN
@@ -368,7 +374,13 @@ describe('AdminAuditPageComponent', () => {
       await createFixture({ value: { items: [unnamed], total: 1, nextOffset: null } });
 
       // WHEN
-      element().querySelector<HTMLButtonElement>('button.view-change')?.click();
+      element()
+        .querySelector<HTMLButtonElement>(
+          'app-admin-audit-table generic-dropdown button[aria-haspopup="menu"]',
+        )
+        ?.click();
+      fixture.detectChanges();
+      document.body.querySelector<HTMLButtonElement>('[role="menuitem"]')?.click();
       fixture.detectChanges();
 
       // THEN
