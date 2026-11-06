@@ -122,9 +122,9 @@
       @if (canWrite()) {
         <div
           disclosureActions
+          role="presentation"
           class="section-header-actions"
           (click)="$event.stopPropagation()"
-          (keydown)="$event.stopPropagation()"
           (pointerdown)="$event.stopPropagation()"
           (mousedown)="$event.stopPropagation()"
         >
