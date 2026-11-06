@@ -119,8 +119,18 @@
 }
 
 .node-card-locked .node-status-badge {
-  width: min(100%, 36rem);
+  display: flex;
+  flex: 0 1 36rem;
+  width: 36rem;
   box-sizing: border-box;
+  justify-content: flex-start;
+}
+
+@media (width <= 36rem) {
+  .node-card-locked .node-status-badge {
+    flex-basis: 100%;
+    width: 100%;
+  }
 }
 
 /* The title is the link of the row: it reads as the title, and shows focus for the keyboard. */
