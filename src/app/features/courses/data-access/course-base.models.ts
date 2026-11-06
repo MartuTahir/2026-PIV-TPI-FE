@@ -1,10 +1,10 @@
 import { CalibrationStatus, CourseCohortItem } from './course-cohort.models';
 
 /** Maximum character length allowed for a course base short name / sigla. */
-export const COURSE_BASE_SHORT_NAME_MAX_LENGTH = 50;
+export const COURSE_BASE_SHORT_NAME_MAX_LENGTH = 10;
 
 /** Maximum character length allowed for a course base full name. */
-export const COURSE_BASE_NAME_MAX_LENGTH = 100;
+export const COURSE_BASE_NAME_MAX_LENGTH = 45;
 
 /** Payload accepted by the Course Base creation endpoint. */
 export interface CreateCourseBaseRequest {
@@ -38,6 +38,17 @@ export interface CourseBaseResponse {
   createdAt: string;
   /** Only sent by the listing that includes inactive ones; a missing value means active. */
   active?: boolean;
+}
+
+/** Paginated Course Bases for an institution. */
+export interface CourseBasePageResponse {
+  content: CourseBaseResponse[];
+  page: number;
+  size: number;
+  totalElements?: number;
+  totalPages?: number;
+  total_elements?: number;
+  total_pages?: number;
 }
 
 /** Which subjects the management screen shows. */

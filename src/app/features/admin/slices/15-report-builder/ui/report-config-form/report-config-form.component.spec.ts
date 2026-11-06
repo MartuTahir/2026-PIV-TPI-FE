@@ -1044,6 +1044,203 @@ describe('ReportConfigFormComponent', () => {
     });
   });
 
+  describe('survey metrics', () => {
+    const SURVEY_CATALOG: ReportMetricInfo[] = [
+      { metric: 'CSAT_SATISFIED_PCT', sourceTeam: 'T02', availability: 'AVAILABLE', note: null },
+      { metric: 'SURVEY_RESPONSES', sourceTeam: 'T02', availability: 'AVAILABLE', note: null },
+    ];
+
+    /** Definition loaded as a template would, so a choice can come ticked from before. */
+    function presetWith(overrides: Partial<ReportConfig>): void {
+      fixture.componentRef.setInput('preset', {
+        courseId: null,
+        metrics: ['CSAT_SATISFIED_PCT'],
+        groupBy: [],
+        riskLevels: [],
+        from: '2026-09-01',
+        to: '2026-09-30',
+        ...overrides,
+      });
+    }
+
+    /** Inputs of the checkboxes of the section on screen, in screen order. */
+    function sectionInputs(tab: 'groupBy' | 'risk'): HTMLInputElement[] {
+      component.selectTab({ id: tab });
+      fixture.detectChanges();
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+          '.choice-grid generic-checkbox input',
+        ),
+      );
+    }
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('metrics', [...CATALOG, ...SURVEY_CATALOG]);
+      fixture.detectChanges();
+    });
+
+    it('render_surveyMetricChosen_onlyTheCourseCanBeGroupedBy', () => {
+      // GIVEN
+      component.toggleMetric('CSAT_SATISFIED_PCT', true);
+
+      // WHEN
+      const [week, challenge, riskLevel, course] = sectionInputs('groupBy');
+
+      // THEN
+      expect([week.disabled, challenge.disabled, riskLevel.disabled, course.disabled]).toEqual([
+        true,
+        true,
+        true,
+        false,
+      ]);
+      expect(renderedText()).toContain(
+        'Con métricas de encuesta solo se puede agrupar por curso: cada encuesta pertenece a un curso.',
+      );
+    });
+
+    it('render_withoutSurveyMetric_everyGroupingCanBeChosen', () => {
+      // GIVEN
+      component.toggleMetric('APPROVAL_RATE', true);
+
+      // WHEN
+      const inputs = sectionInputs('groupBy');
+
+      // THEN
+      expect(inputs.map(input => input.disabled)).toEqual([false, false, false, false]);
+      expect(renderedText()).not.toContain('Con métricas de encuesta');
+    });
+
+    it('render_surveyMetricUnticked_theGroupingsCanBeChosenAgain', () => {
+      // GIVEN
+      component.toggleMetric('CSAT_SATISFIED_PCT', true);
+      expect(sectionInputs('groupBy')[0].disabled).toBe(true);
+
+      // WHEN
+      component.toggleMetric('CSAT_SATISFIED_PCT', false);
+      fixture.detectChanges();
+
+      // THEN
+      expect(sectionInputs('groupBy').map(input => input.disabled)).toEqual([
+        false,
+        false,
+        false,
+        false,
+      ]);
+    });
+
+    it('render_metricsTab_surveyMetricChosen_saysThePeriodDoesNotApply', () => {
+      // GIVEN
+      expect(renderedText()).not.toContain('El período del reporte no se aplica a ellas.');
+
+      // WHEN
+      component.toggleMetric('SURVEY_RESPONSES', true);
+
+      // THEN
+      expect(renderedText()).toContain('El período del reporte no se aplica a ellas.');
+    });
+
+    it('submit_surveyMetricGroupedByWeek_showsTheErrorOnTheGroupingTabAndEmitsNothing', () => {
+      // GIVEN a template whose grouping is already ticked: it stays enabled so it can be undone
+      presetWith({ groupBy: ['WEEK'] });
+      fixture.detectChanges();
+      const inputs = sectionInputs('groupBy');
+      expect(inputs[0].disabled).toBe(false);
+      component.selectTab({ id: 'metrics' });
+
+      // WHEN
+      component.submit();
+      fixture.detectChanges();
+
+      // THEN
+      expect(emitted).toEqual([]);
+      expect(component.activeTab()).toBe('groupBy');
+      expect(component.visibleErrors()).toEqual([
+        'Las métricas de encuesta solo se pueden agrupar por «Curso» o dejar sin agrupar.',
+      ]);
+      expect(
+        (fixture.nativeElement as HTMLElement)
+          .querySelector('#report-group-by')
+          ?.getAttribute('aria-describedby'),
+      ).toBe('report-survey-group-hint report-config-errors');
+    });
+
+    it('submit_surveyMetricFilteredByRisk_showsTheErrorOnTheRiskTabAndEmitsNothing', () => {
+      // GIVEN
+      presetWith({ riskLevels: ['RED'] });
+      fixture.detectChanges();
+      const inputs = sectionInputs('risk');
+      expect(inputs.map(input => input.disabled)).toEqual([false, true, true]);
+      component.selectTab({ id: 'metrics' });
+
+      // WHEN
+      component.submit();
+      fixture.detectChanges();
+
+      // THEN
+      expect(emitted).toEqual([]);
+      expect(component.activeTab()).toBe('risk');
+      expect(component.visibleErrors()).toEqual([
+        'Las métricas de encuesta no admiten filtrar por nivel de riesgo.',
+      ]);
+      const fieldset = (fixture.nativeElement as HTMLElement).querySelector('fieldset');
+      expect(fieldset?.getAttribute('aria-describedby')).toBe(
+        'report-risk-hint report-config-errors',
+      );
+      expect(renderedText()).toContain('Las métricas de encuesta no se pueden filtrar por nivel');
+    });
+
+    it('render_riskTab_withoutSurveyMetric_keepsTheDefaultHintAndEnabledLevels', () => {
+      // GIVEN
+      component.toggleMetric('APPROVAL_RATE', true);
+
+      // WHEN
+      const inputs = sectionInputs('risk');
+
+      // THEN
+      expect(inputs.map(input => input.disabled)).toEqual([false, false, false]);
+      expect(renderedText()).toContain('Sin selección se incluyen todos los niveles.');
+      expect(
+        (fixture.nativeElement as HTMLElement)
+          .querySelector('fieldset')
+          ?.hasAttribute('aria-describedby'),
+      ).toBe(false);
+    });
+
+    it('submit_surveyMetricWithRiskDistribution_showsTheConflictOnTheMetricsTab', () => {
+      // GIVEN
+      fillValidDefinition();
+      component.toggleMetric('CSAT_SATISFIED_PCT', true);
+      component.toggleMetric('RISK_DISTRIBUTION', true);
+      component.selectTab({ id: 'risk' });
+
+      // WHEN
+      component.submit();
+      fixture.detectChanges();
+
+      // THEN
+      expect(emitted).toEqual([]);
+      expect(component.activeTab()).toBe('metrics');
+      expect(component.visibleErrors()).toEqual([
+        '«Distribución de riesgo» no se puede combinar con métricas de encuesta: una agrupa por nivel de riesgo y la otra solo por curso.',
+      ]);
+    });
+
+    it('submit_surveyMetricGroupedByCourse_emits', () => {
+      // GIVEN
+      fillValidDefinition();
+      component.toggleMetric('CSAT_SATISFIED_PCT', true);
+      component.toggleDimension('COURSE', true);
+
+      // WHEN
+      component.submit();
+
+      // THEN
+      expect(emitted.length).toBe(1);
+      expect(emitted[0].groupBy).toEqual(['COURSE']);
+      expect(emitted[0].metrics).toEqual(['APPROVAL_RATE', 'CSAT_SATISFIED_PCT']);
+    });
+  });
+
   describe('metricUnavailableReason', () => {
     /** Source of every metric, as `ReportMetricCatalog` of the backend declares it. */
     const BACKEND_SOURCES: [ReportMetric, string][] = [

@@ -89,6 +89,13 @@ export interface Challenge {
 }
 
 /**
+ * What the roadmap needs to know about a challenge it just linked to a node: who it is, what
+ * kind, where it stands and how it is called. Read from the list or, when the challenge is not on
+ * its newest page, from its identity and its versions.
+ */
+export type ChallengeLookup = Pick<Challenge, 'id' | 'type' | 'status' | 'title' | 'difficulty'>;
+
+/**
  * Identity and lifecycle view returned by GET /challenges/{id}.
  * The engine deliberately leaves title, instructions and material out of it.
  */

@@ -1,3 +1,4 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
@@ -31,6 +32,11 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { readAttemptItems } from '../../../../accounting/data-access/attempt-items';
 
+import {
+  AttemptReturnLink,
+  attemptReturnLink,
+  goToReturnLink,
+} from '../../../data-access/attempt-roadmap-link';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { AssessmentSessionStatus, PairingCode } from '../../data-access/assessment-pairing.models';
 import {
@@ -45,6 +51,10 @@ import { AssessmentPairingService } from '../../data-access/assessment-pairing.s
 import { formatTimeLeft, timeLeftUntil } from '../../data-access/deadline-time-left';
 import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
 import { deriveLaunchState, isAppConnected, isInstantPassed } from '../../data-access/launch-state';
+import {
+  AttemptDetail,
+  PracticalChallengeDetail,
+} from '../../data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { mandatoryConditionKind } from '../../data-access/mandatory-conditions';
 import { rendersStatementAsMarkdown } from '../../data-access/statement-preview';
@@ -72,7 +82,6 @@ import {
   challengeBriefChips,
 } from '../../ui/launch-hero/launch-hero.component';
 import { WorkspaceChipComponent } from '../../ui/workspace-chip/workspace-chip.component';
-import { GradeReviewNoticeComponent } from '../../retest/ui/grade-review-notice/grade-review-notice.component';
 
 /** Session status tones mapped to the tones of the kit status label. */
 const STATUS_LABEL_TONES = {
@@ -109,7 +118,6 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
   selector: 'app-attempt-launch-page',
   imports: [
     AttemptLaunchBriefComponent,
-    GradeReviewNoticeComponent,
     DesktopOnlyNoticeComponent,
     GenericButton,
     GenericCallout,
@@ -123,13 +131,12 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
   ],
   template: `
     <section class="page launch">
-      <tpi-grade-review-notice [attemptId]="attemptId()" />
       <app-launch-hero
         [heading]="title()"
         [titleLoading]="titleLoading()"
         [chips]="chips()"
         [chipsLoading]="chipsLoading()"
-        [hasRoadmap]="roadmapLink !== null"
+        [hasRoadmap]="returnLink !== null"
         (trailClick)="goTo($event)"
       />
 
@@ -350,6 +357,14 @@ export class AttemptLaunchPageComponent {
 
   /** Attempt id, bound from the `attempts/:attemptId` route parameter. */
   readonly attemptId = input<string>();
+  /**
+   * Attempt detail read by the parent page. The launch page only consumes it, so opening an
+   * attempt does not read it again here.
+   */
+  readonly attemptResource = input.required<HttpResourceRef<AttemptDetail | undefined>>();
+  /** Challenge detail read by the entry and shared with this page. */
+  readonly challengeResource =
+    input.required<HttpResourceRef<PracticalChallengeDetail | undefined>>();
   readonly starting = input(false);
   readonly automaticStart = input(false);
   readonly launchProgress = this.handoff.progress;
@@ -358,10 +373,12 @@ export class AttemptLaunchPageComponent {
    * Unit the attempt was opened from, when the entry point provided it: the page then offers a
    * direct way back to that unit in the roadmap. Null when the course or the unit is unknown.
    */
-  get roadmapLink(): readonly string[] | null {
-    const courseId = this.route.snapshot.queryParamMap.get('courseId');
-    const sectionId = this.route.snapshot.queryParamMap.get('sectionId');
-    return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
+  /**
+   * Where the attempt came from: the course page that opened it, or the unit of the world. Null
+   * when the entry point named neither.
+   */
+  get returnLink(): AttemptReturnLink | null {
+    return attemptReturnLink(this.router, this.router.url, this.route.snapshot.queryParamMap);
   }
 
   /**
@@ -369,8 +386,12 @@ export class AttemptLaunchPageComponent {
    * @param step the place the student picked
    */
   goTo(step: LaunchTrailStep): void {
-    const link = step === 'roadmap' ? this.roadmapLink : ['/courses'];
-    if (link) void this.router.navigate(link);
+    if (step !== 'roadmap') {
+      void this.router.navigate(['/courses']);
+      return;
+    }
+    const target = this.returnLink?.target;
+    if (target) goToReturnLink(this.router, target);
   }
 
   /**
@@ -378,7 +399,9 @@ export class AttemptLaunchPageComponent {
    * challenge itself: this leads to the unit it was opened from, or to the courses when unknown.
    */
   startAgain(): void {
-    void this.router.navigate(this.roadmapLink ?? ['/courses']);
+    const target = this.returnLink?.target;
+    if (target) goToReturnLink(this.router, target);
+    else void this.router.navigate(['/courses']);
   }
 
   readonly shells = computed((): readonly LaunchShellOption[] => {
@@ -428,14 +451,6 @@ export class AttemptLaunchPageComponent {
   /** Desktop session status, read only for a valid attempt on a computer (SWF-005). */
   private readonly statusResource = this.pairing.sessionStatusResource(() =>
     this.activeAttemptId(),
-  );
-  /** Title and statement of the attempt; they never gate the launch. */
-  private readonly attemptResource = this.challenges.attemptContextResource(() =>
-    this.activeAttemptId(),
-  );
-  /** Language, difficulty and modality, known once the attempt names its challenge. */
-  private readonly challengeResource = this.challenges.challengeContextResource(
-    () => this.attemptDetail()?.practicalChallengeId,
   );
   /** Last status read for the current attempt; a failed read keeps the previous one. */
   readonly status = linkedSignal<
@@ -496,24 +511,26 @@ export class AttemptLaunchPageComponent {
     computation: () => false,
   });
 
-  private readonly attemptDetail = computed(() =>
-    this.attemptResource.hasValue() ? this.attemptResource.value() : undefined,
-  );
-  private readonly challengeDetail = computed(() =>
-    this.challengeResource.hasValue() ? this.challengeResource.value() : undefined,
-  );
+  private readonly attemptDetail = computed(() => {
+    const resource = this.attemptResource();
+    return resource.hasValue() ? resource.value() : undefined;
+  });
+  private readonly challengeDetail = computed(() => {
+    const resource = this.challengeResource();
+    return resource.hasValue() ? resource.value() : undefined;
+  });
   /** The attempt detail is on its way and nothing is known yet. */
   readonly detailLoading = computed(
     () =>
       this.starting() ||
-      (this.attemptResource.isLoading() && this.attemptDetail() === undefined) ||
-      (httpStatusOf(this.attemptResource.error()) === 404 &&
+      (this.attemptResource().isLoading() && this.attemptDetail() === undefined) ||
+      (httpStatusOf(this.attemptResource().error()) === 404 &&
         !this.terminal() &&
         !this.attemptUnknown()),
   );
   /** A missing Practical row is retried while the attempt is being registered. */
   readonly detailFailed = computed(
-    () => this.attemptResource.error() !== undefined && !this.detailLoading(),
+    () => this.attemptResource().error() !== undefined && !this.detailLoading(),
   );
   /** The challenge facts are on their way (the attempt names the challenge first). */
   readonly chipsLoading = computed(
@@ -521,8 +538,8 @@ export class AttemptLaunchPageComponent {
       this.isDesktop() &&
       this.validAttempt() &&
       this.challengeDetail() === undefined &&
-      this.challengeResource.error() === undefined &&
-      (this.detailLoading() || this.challengeResource.isLoading()),
+      this.challengeResource().error() === undefined &&
+      (this.detailLoading() || this.challengeResource().isLoading()),
   );
   /** The challenge title, or a generic one while it is unknown or could not be read. */
   readonly title = computed(() => {
@@ -876,7 +893,7 @@ export class AttemptLaunchPageComponent {
       const timer = setInterval(() => {
         this.nowMs.set(Date.now());
         this.statusResource.reload();
-        if (httpStatusOf(this.attemptResource.error()) === 404) this.attemptResource.reload();
+        if (httpStatusOf(this.attemptResource().error()) === 404) this.attemptResource().reload();
         if (this.aborted() || (this.practicalMissing() && !this.motorUnavailable())) {
           this.lifecycleResource.reload();
         }

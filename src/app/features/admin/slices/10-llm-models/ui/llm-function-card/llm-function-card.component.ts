@@ -33,7 +33,6 @@ import {
   GenericPopover,
   GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
   GenericStatusIcon,
 } from '@2026-p4-fe/ui';
 
@@ -113,7 +112,6 @@ export interface EvaluatorState {
     GenericDrawer,
     GenericPopover,
     GenericSelect,
-    GenericSpinner,
     GenericStatusIcon,
     NgTemplateOutlet,
     OverlayFocusDirective,

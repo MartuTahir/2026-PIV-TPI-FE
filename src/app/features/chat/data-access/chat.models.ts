@@ -132,6 +132,8 @@ export interface GlobalDirectoryPerson {
   readonly conversationId: string | null;
   /** State of the request the caller sent this person; null when the caller sent none. */
   readonly requestStatus: MessageRequestStatus | null;
+  /** Folder of the request this person sent the caller; null when none waits for an answer. */
+  readonly incomingRequestFolder: MessageRequestFolder | null;
 }
 
 /** One page of the global chat directory. */
@@ -502,6 +504,32 @@ export interface Conversation {
 }
 
 /**
+ * The largest page of `GET /api/notifications/chat/conversations` the backend serves.
+ */
+export const CHAT_CONVERSATIONS_PAGE_SIZE = 100;
+
+/**
+ * The conversations of a `GET /api/notifications/chat/conversations` answer. The backend answers
+ * one page (`content` plus its counters, 20 conversations unless `size` asks for more, 100 at most);
+ * before tpi-notifications#385 it answered the bare list. Both are read, so the panel keeps
+ * listing conversations whichever version is deployed. Anything else lists no conversation.
+ */
+export function conversationsOf(body: unknown): Conversation[] {
+  if (Array.isArray(body)) return body as Conversation[];
+  const content = (body as { content?: unknown } | null | undefined)?.content;
+  return Array.isArray(content) ? (content as Conversation[]) : [];
+}
+
+/** One page of conversations returned by `GET /api/notifications/chat/conversations`. */
+export interface ConversationPage {
+  readonly content: readonly Conversation[];
+  readonly page: number;
+  readonly size: number;
+  readonly totalElements: number;
+  readonly totalPages: number;
+}
+
+/**
  * Answer of `PUT /api/notifications/chat/channels/{channelId}/mute`.
  * The case converter reads the `channel_id` wire key as camelCase. The call is
  * idempotent: asking for the state a channel already has answers the same way.
@@ -566,6 +594,13 @@ export interface ChatReplyReference {
 /** One stored line from `GET /api/notifications/chat/channels/{channelId}/messages`. */
 export interface ChannelMessage {
   readonly id: string;
+  /**
+   * State of a published line: `PENDING` while a report is in review, `BLOCKED` once it was taken
+   * down. Absent or null for a line that stands; `content` already carries the matching copy.
+   */
+  readonly moderation?: 'PENDING' | 'BLOCKED' | null;
+  /** True when the caller reported this line, so a reload keeps it marked. */
+  readonly reported?: boolean;
   readonly authorId: string;
   readonly authorRole: string;
   readonly content: string;

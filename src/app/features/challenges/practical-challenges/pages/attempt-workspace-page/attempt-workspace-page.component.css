@@ -1,0 +1,59 @@
+:host {
+  display: block;
+  padding: var(--space-5);
+}
+
+.workspace {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.workspace-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.workspace-title {
+  margin: 0;
+}
+
+.workspace-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.workspace-dirty {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.workspace-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.workspace-main-tutor-open {
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem);
+}
+
+.workspace-tutor-launcher {
+  display: flex;
+  align-items: flex-start;
+}
+
+.workspace-tutor-panel-hidden {
+  display: none;
+}
+
+@media (width <= 72rem) {
+  .workspace-main-tutor-open {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+}

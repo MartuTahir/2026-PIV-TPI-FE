@@ -20,6 +20,10 @@
       [section]="effectiveSection()"
       [embedded]="true"
       [saving]="saving()"
+      [subsectionCount]="subsections().length"
+      [inheriting]="inheriting()"
+      [inheritFeedback]="inheritFeedback()"
+      (inheritPresentation)="inheritPresentation($event)"
       (saved)="save()"
     />
 

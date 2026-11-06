@@ -9,7 +9,10 @@ import { vi } from 'vitest';
 import {
   GenericConfirmModal,
   GenericEmptyState,
+  GenericModal,
   GenericSearchField,
+  GenericSelect,
+  GenericTextarea,
   ToastService,
 } from '@2026-p4-fe/ui';
 
@@ -787,6 +790,41 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.sortBy()).toBe('DEFAULT');
   });
 
+  it('orders the table rows by the sort select, the only sort control, and clears it', () => {
+    const rowNames = (): string[] =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll(
+          'app-cohort-participants-table generic-table tbody tr .user-fullname',
+        ),
+      ).map(name => name.textContent?.trim() ?? '');
+
+    // The table headers do not sort.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll(
+        'app-cohort-participants-table thead th button',
+      ).length,
+    ).toBe(0);
+
+    component.filtersOpen.set(true);
+    fixture.detectChanges();
+    const sortSelect = fixture.debugElement
+      .queryAll(By.directive(GenericSelect))
+      .find(select => (select.componentInstance as GenericSelect).label() === 'Ordenar por');
+    expect(sortSelect).toBeDefined();
+
+    sortSelect!.triggerEventHandler('valueChange', 'NEWEST_CONNECTION');
+    fixture.detectChanges();
+    expect(rowNames()).toEqual(['Román Riquelme', 'Mario Santos']);
+
+    sortSelect!.triggerEventHandler('valueChange', 'OLDEST_CONNECTION');
+    fixture.detectChanges();
+    expect(rowNames()).toEqual(['Mario Santos', 'Román Riquelme']);
+
+    // "Limpiar filtros" also resets the sort to its default.
+    component.clearAllFilters();
+    expect(component.sortBy()).toBe('DEFAULT');
+  });
+
   it('renders the loading skeleton when participantsResource is loading (CA-4)', () => {
     participantsService.mockData.set({
       content: [],
@@ -1044,7 +1082,7 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.paginatedParticipants().length).toBe(5);
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const rows = compiled.querySelectorAll('.participant-row');
+    const rows = compiled.querySelectorAll('app-cohort-participants-table generic-table tbody tr');
     expect(rows.length).toBe(5);
     expect(compiled.textContent).toContain('Juan Pérez');
     expect(compiled.textContent).toContain('María Gómez');
@@ -1304,6 +1342,8 @@ describe('CohortParticipantsPageComponent', () => {
       expect(component.statusReasonTouched()).toBe(true);
       expect(coursesService.lastWithdrawn).toBeUndefined();
       expect(component.statusModalParticipant()).not.toBeNull();
+      // The textarea names the missing reason; the error callout stays for failed requests.
+      expect(component.statusModalError()).toBe('');
     });
 
     it('successfully confirms deactivation (dar de baja) calling withdrawEnrollment and updates status with toast', () => {
@@ -1399,6 +1439,66 @@ describe('CohortParticipantsPageComponent', () => {
       expect(toastService.lastMessage).not.toBe('');
     });
 
+    it('keeps the reactivate confirmation open and locked while the server answers', () => {
+      const student = participantsService.mockData().content[0];
+      component.openReactivateModal(student);
+      fixture.detectChanges();
+
+      const confirm = fixture.debugElement.query(By.directive(GenericConfirmModal))
+        .componentInstance as GenericConfirmModal;
+      // Confirming does not close the dialog by itself: the page closes it on success.
+      expect(confirm.closeOnConfirm()).toBe(false);
+      expect(confirm.destructive()).toBe(false);
+      expect(confirm.confirmDisabled()).toBe(false);
+
+      component.isSubmittingReactivation.set(true);
+      fixture.detectChanges();
+      expect(confirm.confirmDisabled()).toBe(true);
+      expect(confirm.cancelDisabled()).toBe(true);
+      expect(confirm.open()).toBe(true);
+      component.isSubmittingReactivation.set(false);
+    });
+
+    it('stays open after a failed reactivation so the person can retry or cancel', () => {
+      coursesService.failReactivate = true;
+      const student = participantsService.mockData().content[0];
+      component.openReactivateModal(student);
+      fixture.detectChanges();
+
+      const confirm = fixture.debugElement.query(By.directive(GenericConfirmModal))
+        .componentInstance as GenericConfirmModal;
+      // The kit's own confirm button: it emits `confirmed`, which reactivates.
+      confirm.confirm();
+      fixture.detectChanges();
+
+      expect(coursesService.lastReactivated).toBe(student.id);
+      expect(component.reactivateModalParticipant()).toBe(student);
+      expect(confirm.open()).toBe(true);
+    });
+
+    it('withdraws in a small modal without a legacy tone and shows the missing reason on the field', () => {
+      const student = participantsService.mockData().content[0];
+      component.openStatusModal(student);
+      fixture.detectChanges();
+
+      const modal = fixture.debugElement.query(By.directive(GenericModal))
+        .componentInstance as GenericModal;
+      expect(modal.size()).toBe('sm');
+      expect(modal.tone()).not.toBe('danger');
+
+      const textarea = (): GenericTextarea =>
+        fixture.debugElement.query(By.directive(GenericTextarea))
+          .componentInstance as GenericTextarea;
+      expect(textarea().error()).toBe('');
+
+      component.statusWithdrawReason.set('   ');
+      component.confirmStatusChange();
+      fixture.detectChanges();
+
+      expect(textarea().error()).toBe('El motivo de la baja es obligatorio.');
+      expect(document.body.querySelector('.reason-error-msg')).toBeNull();
+    });
+
     it('displays non-blocking reload error warning with retry button when reloading fails with existing data', () => {
       // With participants present and status error
       participantsService.error.set(new Error('Network error on reload'));
@@ -1406,6 +1506,11 @@ describe('CohortParticipantsPageComponent', () => {
 
       expect(component.hasReloadError()).toBe(true);
       expect(component.hasError()).toBe(false);
+      // The retry sits in the callout's action slot, as a ghost button.
+      const retry = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-callout generic-button[action]',
+      );
+      expect(retry?.textContent?.trim()).toBe('Reintentar');
 
       // Trigger reload from warning
       participantsService.reloaded = false;
@@ -1486,49 +1591,6 @@ describe('CohortParticipantsPageComponent', () => {
         selected: true,
       });
       expect(component.combinedParticipants()[0].groups).toEqual([]);
-    });
-
-    it('sorts participants by column when onSortChange is invoked', () => {
-      participantsService.mockData.set({
-        content: [
-          {
-            id: 'p-1',
-            userId: 'u-1',
-            firstName: 'Zulma',
-            lastName: 'Lopez',
-            email: 'zulma@utn.edu.ar',
-            role: 'STUDENT',
-            status: 'ACTIVE',
-          },
-          {
-            id: 'p-2',
-            userId: 'u-2',
-            firstName: 'Ana',
-            lastName: 'Acosta',
-            email: 'ana@utn.edu.ar',
-            role: 'PROFESSOR',
-            status: 'ACTIVE',
-          },
-        ],
-        page: 0,
-        size: 10,
-        pageSize: 10,
-        total: 2,
-        totalElements: 2,
-        totalPages: 1,
-      });
-      fixture.detectChanges();
-
-      expect(component.filteredParticipants()[0].firstName).toBe('Zulma');
-
-      component.onSortChange({ key: 'name', dir: 'asc' });
-      expect(component.filteredParticipants()[0].firstName).toBe('Ana');
-
-      component.onSortChange({ key: 'name', dir: 'desc' });
-      expect(component.filteredParticipants()[0].firstName).toBe('Zulma');
-
-      component.onSortChange({ key: 'email', dir: 'asc' });
-      expect(component.filteredParticipants()[0].email).toBe('ana@utn.edu.ar');
     });
   });
 });

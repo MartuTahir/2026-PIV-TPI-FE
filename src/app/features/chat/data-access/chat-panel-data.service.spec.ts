@@ -750,7 +750,7 @@ describe('ChatPanelDataService', () => {
     expect(service.status()).toBe('ready');
   });
 
-  it('adds the organization administrators to the staff of a professor', () => {
+  it('leaves the organization administrators out of the staff of a professor', () => {
     tokenStub.roles.set(['PROFESSOR']);
     httpStub.handler = (endpoint: string): Observable<unknown> =>
       endpoint.includes('/notifications/chat/directory')
@@ -786,7 +786,8 @@ describe('ChatPanelDataService', () => {
     coursesStub.cohorts$.complete();
 
     expect(httpStub.calls).toContain('/notifications/chat/directory?scope=all&page=0&size=50');
-    expect(directory.roleOf('ada')).toBe('ADMIN');
+    // Admins have no chat, so they are not offered; only professors are kept.
+    expect(directory.roleOf('ada')).toBeNull();
     expect(directory.roleOf('luis')).toBe('PROFESSOR');
     // Only staff is kept: a student of the directory is not offered to a professor here.
     expect(directory.roleOf('ana')).toBeNull();

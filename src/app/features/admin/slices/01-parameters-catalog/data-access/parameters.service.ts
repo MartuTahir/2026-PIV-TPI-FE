@@ -18,9 +18,13 @@ import {
   ParameterDefinitionResponse,
   MicroserviceCapabilitiesResponse,
 } from './parameter-definition-creation.models';
+import { ParameterFileFormat } from './parameter-export';
 
 /** Endpoint of the parameters registry owned by the Backoffice (HU01). */
 export const PARAMETERS_ENDPOINT = '/backoffice/parameters';
+
+/** Endpoint that builds one tab of the registry as a PDF or Excel file. */
+export const PARAMETERS_EXPORT_ENDPOINT = `${PARAMETERS_ENDPOINT}/export`;
 
 /**
  * A parameter as Backoffice `ParameterResponseDto` sends it, read without the case converter.
@@ -129,6 +133,25 @@ export class ParametersService {
       // Both forms that create a parameter show the failure under it (createError).
       { context: skipErrorToast(skipCaseConversion()) },
     );
+  }
+
+  /**
+   * Downloads one tab of the registry as a file the Backoffice builds. The file holds every
+   * parameter of the tab for the active organization, whatever the screen filters. The page
+   * words any failure in its own toast, so the global one is skipped.
+   *
+   * @param type tab of the catalog: SYSTEM or COURSE parameters.
+   * @param format file format the Backoffice builds.
+   * @returns an Observable emitting the file as a Blob.
+   */
+  downloadParametersExport(
+    type: ParameterClassification,
+    format: ParameterFileFormat,
+  ): Observable<Blob> {
+    return this.httpService.getBlob(PARAMETERS_EXPORT_ENDPOINT, {
+      params: { type, format },
+      context: skipErrorToast(),
+    });
   }
 
   /**

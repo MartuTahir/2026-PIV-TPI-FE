@@ -19,6 +19,7 @@ import {
   GenericTabItem,
   GenericTabs,
   GenericTitle,
+  GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -28,16 +29,21 @@ import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint
 import { CourseLookupService, isCohortId } from '../../../../data-access/course-lookup.service';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
-  MAX_PERIOD_DAYS,
-  MIN_PERIOD_DAYS,
+  PERIOD_TOO_LONG_KEY,
+  PERIOD_TOO_SHORT_KEY,
+  createLinkedDateRange,
   defaultPeriodStartIsoDate,
   periodDays as countPeriodDays,
   todayIsoDate,
+  validatePeriodBounds,
 } from '../../../../utils/date-range.util';
 import { formatCount, formatNps, formatPercent } from '../../../../utils/kpi-format.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../../../../core/services/export.service';
-import { REPORT_CONFIG_ERROR_KEYS } from '../../../15-report-builder/data-access/report-config.validation';
+import {
+  DEFAULT_SYSTEM_SETTINGS,
+  SystemSettingsService,
+} from '../../../../../../core/config/system-settings';
 import { CsatKpi, CsatKpiStatus, NpsKpi, csatKpiStatus } from '../../data-access/csat-kpi.models';
 import {
   KpiDashboardService,
@@ -83,6 +89,7 @@ const KPI_TAB_IDS: readonly KpiTab[] = ['general', 'courses'];
 @Component({
   selector: 'app-kpi-dashboard-page',
   imports: [
+    GenericSubtitle,
     CourseKpiCardComponent,
     CoursePickerComponent,
     DashboardAccessibleChartComponent,
@@ -112,9 +119,25 @@ export class KpiDashboardPageComponent {
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly systemSettings = inject(SystemSettingsService, { optional: true });
 
   /** Help of the heading of the page and of the distribution. */
   protected readonly help = KPI_DASHBOARD_HELP_TOPICS;
+
+  readonly reportLimits = computed(
+    () => this.systemSettings?.settings().reportLimits ?? DEFAULT_SYSTEM_SETTINGS.reportLimits,
+  );
+
+  private readonly defaultFromDate = computed(() =>
+    defaultPeriodStartIsoDate(new Date(), this.reportLimits().defaultDays),
+  );
+
+  private readonly defaultRange = computed(() => ({
+    from: this.defaultFromDate(),
+    to: todayIsoDate(),
+  }));
+
+  private readonly dateRange = createLinkedDateRange(this.defaultRange);
 
   /** Star keys of the distribution. */
   readonly stars = STAR_KEYS;
@@ -214,11 +237,11 @@ export class KpiDashboardPageComponent {
     ];
   });
 
-  /** Start of the period selector: the last 30 days by default (S3-24). The KPIs have no period. */
-  readonly fromDate = signal<string>(defaultPeriodStartIsoDate());
+  /** Start of the period selector: the last N configured days by default (SYS-05 / S3-24). */
+  readonly fromDate = this.dateRange.from;
 
   /** End of the period selector. */
-  readonly toDate = signal<string>(todayIsoDate());
+  readonly toDate = this.dateRange.to;
 
   /** Calendar days of the selected period, both ends included, as the backend counts them. */
   readonly periodDays = computed(() => countPeriodDays(this.fromDate(), this.toDate()));
@@ -226,25 +249,34 @@ export class KpiDashboardPageComponent {
   /** Validation error message for the selected period, or null when valid. */
   readonly periodError = computed<string | null>(() => {
     this.i18n.lang();
-    if (!this.fromDate() || !this.toDate()) {
+    const limits = this.reportLimits();
+    const from = this.fromDate();
+    const to = this.toDate();
+    if (!from || !to) {
       return this.i18n.t('admin.kpiDashboard.period.missing');
     }
-    if (this.toDate() < this.fromDate()) {
+    if (to < from) {
       // ISO dates (yyyy-MM-dd) order lexicographically like the calendar.
       return this.i18n.t('admin.kpiDashboard.period.reversed');
     }
-    if (this.periodDays() < MIN_PERIOD_DAYS) {
-      return this.i18n.t(REPORT_CONFIG_ERROR_KEYS.PERIOD_TOO_SHORT, {
-        min: MIN_PERIOD_DAYS,
+    const violation = validatePeriodBounds(from, to, limits);
+    if (violation === 'PERIOD_TOO_SHORT') {
+      return this.i18n.t(PERIOD_TOO_SHORT_KEY, {
+        min: limits.minDays,
       });
     }
-    if (this.periodDays() > MAX_PERIOD_DAYS) {
-      return this.i18n.t(REPORT_CONFIG_ERROR_KEYS.PERIOD_TOO_LONG, {
-        max: MAX_PERIOD_DAYS,
+    if (violation === 'PERIOD_TOO_LONG') {
+      return this.i18n.t(PERIOD_TOO_LONG_KEY, {
+        max: limits.maxDays,
       });
     }
     return null;
   });
+
+  /** Restores the date range to the configured SYS-05 default reporting period. */
+  resetDates(): void {
+    this.dateRange.reset();
+  }
 
   /** Whether the current date range is invalid. */
   readonly isPeriodInvalid = computed(() => this.periodError() !== null);

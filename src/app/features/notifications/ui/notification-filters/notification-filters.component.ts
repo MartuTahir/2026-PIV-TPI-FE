@@ -36,13 +36,13 @@ export const SEARCH_DEBOUNCE_MS = 300;
 /** Value of the "all categories" chip. Kept for links that still say every category. */
 export const ALL_CATEGORIES = 'ALL';
 
-/** The seven category tabs, shared by the bell and the history page. */
+/** The six category tabs, shared by the bell and the history page. */
 export const FILTER_TABS = NOTIFICATION_FILTER_TABS;
 
 /**
  * Filters of the notification history.
  *
- * `compact` is the bell: the seven category tabs, full width.
+ * `compact` is the bell: the six category tabs, full width.
  * `full` is the history page: a short search, the tabs and "No leídas" on one line, then the
  * date range on the next line, as wide as the tabs.
  * It only emits the new filters; the owner decides what to load.
@@ -105,7 +105,7 @@ export class NotificationFiltersComponent {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.cancelSearch());
-    // The catalog is still passed in; the seven tabs no longer follow it.
+    // The catalog is still passed in; the six tabs no longer follow it.
     void this.categories;
     void this.showClear;
   }
