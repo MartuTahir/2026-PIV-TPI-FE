@@ -70,6 +70,7 @@ import {
   PermissionBulkToggle,
   PermissionToggle,
 } from '../../ui/permission-browser/permission-browser.component';
+import { foldText } from '../../../../core/utils/fold-text';
 
 /** Same limits as `PackWriteRequests` in Users. */
 const NAME_MAX_LENGTH = 120;
@@ -101,14 +102,6 @@ function mutationErrorKey(error: unknown): string {
     default:
       return 'organization.permissions.errors.generic';
   }
-}
-
-/** Same comparison as the backend: case and accents do not make a name different. */
-function comparableName(name: string): string {
-  return name
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
 }
 
 function toCamel(value: string): string {
@@ -339,7 +332,7 @@ export class PermissionsAdminPageComponent {
     );
   });
   private readonly nameTaken = computed(() => {
-    const name = comparableName(this.packNameInput().trim());
+    const name = foldText(this.packNameInput().trim());
     if (!name || this.fieldsLocked()) return false;
     return name === this.rejectedName() || this.nameIsTaken(name, this.editingPackId());
   });
@@ -711,7 +704,7 @@ export class PermissionsAdminPageComponent {
         }
         if (error instanceof ApiError && error.slug === 'permission-pack-name-taken') {
           this.savingPack.set(false);
-          this.rejectedName.set(comparableName(name));
+          this.rejectedName.set(foldText(name));
           this.focusNameError();
           return;
         }
@@ -847,7 +840,7 @@ export class PermissionsAdminPageComponent {
       .filter(pack => pack.id !== editingId)
       .some(pack =>
         [pack.name, pack.nameEs, pack.nameEn].some(
-          known => known != null && comparableName(known) === wanted,
+          known => known != null && foldText(known) === wanted,
         ),
       );
   }

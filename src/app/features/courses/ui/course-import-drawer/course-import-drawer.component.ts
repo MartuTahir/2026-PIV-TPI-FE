@@ -86,6 +86,8 @@ export class CourseImportDrawerComponent {
   readonly readError = signal('');
   /** Text the AI tab says after a copy or a download. Also read by screen readers. */
   readonly feedback = signal('');
+  /** Text the picked file held; a review of any other text is a review of pasted or edited text. */
+  private fileText = '';
 
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
@@ -132,6 +134,10 @@ export class CourseImportDrawerComponent {
     this.rawJson.set(value);
     this.result.set(null);
     this.readError.set('');
+    if (value === '') {
+      this.fileName.set('');
+      this.fileText = '';
+    }
   }
 
   async onFilesSelected(files: FileList | File[]): Promise<void> {
@@ -139,9 +145,12 @@ export class CourseImportDrawerComponent {
     if (!file) return;
     this.fileName.set(file.name);
     try {
-      this.rawJson.set(await file.text());
+      const text = await file.text();
+      this.fileText = text;
+      this.rawJson.set(text);
     } catch {
       // The file can vanish or lose its permission after being picked: say so, do not throw.
+      this.fileText = '';
       this.rawJson.set('');
       this.result.set(null);
       this.readError.set(this.i18n.t('courses.import.ui.load.unreadableFile'));
@@ -150,10 +159,15 @@ export class CourseImportDrawerComponent {
     this.review();
   }
 
-  /** Reads the text as a course document. Nothing is created or applied here. */
+  /**
+   * Reads the text as a course document. Nothing is created or applied here. The header keeps the
+   * file name only while the text is still the picked file's; other text was pasted or edited.
+   */
   review(): void {
     this.readError.set('');
-    if (!this.fileName()) this.fileName.set(this.i18n.t('courses.import.ui.load.pastedText'));
+    if (!this.fileName() || this.rawJson() !== this.fileText) {
+      this.fileName.set(this.i18n.t('courses.import.ui.load.pastedText'));
+    }
     this.result.set(parseCourseImport(this.rawJson()));
   }
 

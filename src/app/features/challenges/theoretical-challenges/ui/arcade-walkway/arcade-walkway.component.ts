@@ -3869,7 +3869,8 @@ export class ArcadeWalkwayComponent {
           this.enactTimer = setTimeout(() => visit(k + 1), ANSWER_PAUSE_MS / this.speedFactor());
         },
         undefined,
-        () => stops[k],
+        () =>
+          stopSpots[k] === -1 ? this.desertCheckpointX(index) : this.spotX(index, stopSpots[k]),
       );
     };
     visit(0);
