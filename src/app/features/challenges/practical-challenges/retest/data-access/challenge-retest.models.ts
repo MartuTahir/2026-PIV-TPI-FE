@@ -125,6 +125,8 @@ export interface RetestItem {
   readonly adjustmentId: string | null;
   readonly aiState: RetestAiState | null;
   readonly aiCalls: number | null;
+  /** Why it failed or was left out, when the backend has a bounded explanation. */
+  readonly failureDetail: string | null;
 }
 
 /** A batch, with its summary and attempts once it was asked for. */

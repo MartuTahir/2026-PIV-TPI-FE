@@ -150,6 +150,9 @@ const CHANGE_TONES: Readonly<Record<RetestChange, 'success' | 'danger' | 'neutra
             {{ 'challengeRetest.batch.aiState.' + row['ai'] | t }}
           </generic-badge>
         }
+        @if (row['detail']) {
+          <span class="retest-batch__detail">{{ row['detail'] }}</span>
+        }
       </ng-template>
       <ng-template genericTableCell="exclude" let-row>
         @if (row['excludable']) {
@@ -174,6 +177,13 @@ const CHANGE_TONES: Readonly<Record<RetestChange, 'success' | 'danger' | 'neutra
       grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
       gap: var(--tpi-space-3, 0.75rem);
       margin-block: var(--tpi-space-4, 1rem);
+    }
+
+    .retest-batch__detail {
+      display: block;
+      margin-block-start: var(--tpi-space-1, 0.25rem);
+      color: var(--text-muted);
+      font-size: var(--fs-small);
     }
   `,
 })
@@ -248,6 +258,7 @@ export class RetestBatchComponent {
       status: item.status,
       reason: item.reasonCode,
       ai: item.aiState,
+      detail: item.failureDetail,
       excludable: this.batch().confirmedAt === null && item.proposedQuality !== null,
     })),
   );
