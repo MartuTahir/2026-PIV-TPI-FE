@@ -65,12 +65,8 @@ export const MANAGE_COURSE_ROUTES: Routes = [
     component: StaffMovementsShellComponent,
     children: [
       { path: '', pathMatch: 'full', component: StaffEconomyPageComponent },
-      {
-        // The ranking as it is, with its own routes: it reads its course from `ranking/:courseId`.
-        path: 'ranking',
-        data: { embedded: true },
-        loadChildren: () => import('../ranking/ranking.routes').then(m => m.RANKING_ROUTES),
-      },
+      // The ranking left this section (it has its own in the menu): its old links land here.
+      { path: '**', redirectTo: '' },
     ],
   },
   {
@@ -131,14 +127,14 @@ export const MANAGE_COURSE_ROUTES: Routes = [
     children: [
       { path: '', pathMatch: 'full', component: ChestsManagePageComponent },
       {
-        path: 'publish',
+        path: 'new',
         canDeactivate: [unsavedChangesGuard],
         title: () => inject(I18nPort).t('marketplace.chests.manage.createTitle'),
         component: ChestPublishManagePageComponent,
       },
       {
-        path: 'new',
-        redirectTo: 'publish',
+        path: 'publish',
+        redirectTo: 'new',
         pathMatch: 'full',
       },
       {

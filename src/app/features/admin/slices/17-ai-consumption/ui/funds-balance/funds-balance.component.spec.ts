@@ -54,7 +54,7 @@ describe('FundsBalanceComponent', () => {
 
     // THEN
     expect(element().textContent).toContain('Saldo total de proveedores');
-    expect(element().textContent).toContain('Suma de los proveedores con uso');
+    expect(element().querySelector('.hint')).toBeNull();
   });
 
   it('titles the block with a second-level heading and keeps the amounts a list', () => {

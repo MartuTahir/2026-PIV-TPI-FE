@@ -5,20 +5,22 @@ import { asHttpFailure, describeHttpError } from './describe-http-error';
 type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
 
 const MAX_SANITIZE_DEPTH = 6;
-const SECRET_PATTERNS = [
-  /bearer\s+[\w.~+/=-]+/gi,
-  /(password|token|secret|authorization)(["']?\s*[=:]\s*)["']?[^\s"',;&]+/gi,
-];
+const BEARER_PATTERN = /bearer\s+[\w.~+/=-]+/gi;
+/**
+ * `key=value`, `key: value` and `"key":"value"`. A quoted value runs to its closing quote, or to
+ * the end of the line when the quote is never closed (a truncated message).
+ */
+const KEY_VALUE_PATTERN =
+  /(password|token|secret|authorization)(["']?\s*[=:]\s*)(?:bearer\s+)?(?:"[^"]*"|'[^']*'|["'][^\r\n]*|[^\s"',;&]+)/gi;
 
 /** Masks tokens and credentials that end up inside free text such as error messages and stacks. */
 function redactSecrets(text: string): string {
-  return SECRET_PATTERNS.reduce(
-    (acc, pattern) =>
-      acc.replace(pattern, (_m, key?: string, sep?: string) =>
-        key ? `${key}${sep}[REDACTED]` : 'Bearer [REDACTED]',
-      ),
-    text,
-  );
+  return text
+    .replace(
+      KEY_VALUE_PATTERN,
+      (_match, key: string, separator: string) => `${key}${separator}[REDACTED]`,
+    )
+    .replace(BEARER_PATTERN, 'Bearer [REDACTED]');
 }
 
 /**
@@ -90,15 +92,31 @@ export class LoggerService {
   }
 
   private sanitizeData(data: unknown, depth = 0, seen = new WeakSet<object>()): unknown {
+    if (typeof data === 'string') {
+      return redactSecrets(data);
+    }
     if (!data || typeof data !== 'object') {
       return data;
     }
 
-    if (seen.has(data) || depth > MAX_SANITIZE_DEPTH) {
+    if (seen.has(data)) {
       return '[Circular]';
     }
-    seen.add(data);
+    if (depth > MAX_SANITIZE_DEPTH) {
+      return '[MaxDepth]';
+    }
 
+    // `seen` holds only the ancestors of the node being read, so an object that appears twice
+    // without a cycle (the same user in two fields) is logged in full both times.
+    seen.add(data);
+    try {
+      return this.sanitizeObject(data, depth, seen);
+    } finally {
+      seen.delete(data);
+    }
+  }
+
+  private sanitizeObject(data: object, depth: number, seen: WeakSet<object>): unknown {
     // A failed request is summarized, never serialized: its body is the full problem detail.
     if (asHttpFailure(data)) {
       return describeHttpError(data);
@@ -127,7 +145,7 @@ export class LoggerService {
       } else if (typeof value === 'object' && value !== null) {
         sanitized[key] = this.sanitizeData(value, depth + 1, seen);
       } else {
-        sanitized[key] = value;
+        sanitized[key] = typeof value === 'string' ? redactSecrets(value) : value;
       }
     }
 

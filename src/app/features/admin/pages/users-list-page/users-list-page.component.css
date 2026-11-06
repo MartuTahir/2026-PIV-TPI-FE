@@ -51,15 +51,12 @@
 
 /*
  * The row whose role is open in the drawer is marked by the table itself (`selectedRowKey`).
- * The card always holds a full page (header + 10 rows of a mini profile), so the pagination below
- * never moves up on a short last page or a narrow filter.
+ * The card takes the height of its rows, so the pagination, always visible, sits right below them
+ * on a short last page or a narrow filter instead of floating under an empty block.
  */
 .table-card {
-  --row-height: 3.5rem;
-
   flex: 1 1 0;
   min-width: 0;
-  min-height: calc(11 * var(--row-height) + 0.5rem);
 }
 
 /* First load: one text line per row of a full page, shaped like the table. */
@@ -86,7 +83,7 @@
 }
 
 .num {
-  color: var(--tpi-text-secondary, #666);
+  color: var(--tpi-text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -118,7 +115,7 @@
 
 .user-name {
   font-weight: 600;
-  color: var(--tpi-text, #1a1a2e);
+  color: var(--tpi-text);
   white-space: nowrap;
 }
 
@@ -126,7 +123,7 @@
   display: block;
   max-width: 20rem;
   overflow: hidden;
-  color: var(--tpi-text-secondary, #666);
+  color: var(--tpi-text-secondary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

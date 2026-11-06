@@ -20,6 +20,7 @@ import {
   GenericTabItem,
   GenericTabs,
   GenericTitle,
+  GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -48,6 +49,7 @@ import { ReportBuilderService } from '../../data-access/report-builder.service';
 import { REPORT_BUILDER_HELP_TOPICS } from '../../help-topics';
 import { ReportConfigFormComponent } from '../../ui/report-config-form/report-config-form.component';
 import { ReportResultsComponent } from '../../ui/report-results/report-results.component';
+import { ReportDownloadSectionComponent } from '../report-download-section/report-download-section.component';
 
 /**
  * Message of each status the page words itself when the answer carries no Backoffice `code` with a
@@ -71,6 +73,7 @@ const SAFE_STATUS_MESSAGE_KEYS: Readonly<Record<number, string>> = {
 @Component({
   selector: 'app-report-builder-page',
   imports: [
+    GenericSubtitle,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -81,6 +84,7 @@ const SAFE_STATUS_MESSAGE_KEYS: Readonly<Record<number, string>> = {
     GenericSkeleton,
     HelpHintComponent,
     ReportConfigFormComponent,
+    ReportDownloadSectionComponent,
     ReportExportSectionComponent,
     ReportResultsComponent,
     TPipe,
@@ -147,7 +151,7 @@ export class ReportBuilderPageComponent {
    * The export tab runs it again to build the file.
    */
   readonly displayedConfig = computed(() =>
-    this.result() ? (this.runRequest()?.config ?? null) : null,
+    !this.running() && this.result() ? (this.runRequest()?.config ?? null) : null,
   );
 
   /**

@@ -7,10 +7,6 @@ import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { I18nPort } from '../../core/i18n';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
-import {
-  cohortParametersMembershipGuard,
-  cohortParametersProfessorGuard,
-} from './data-access/cohort-parameters-access.guard';
 import { courseAiUnsavedChangesGuard } from './data-access/course-ai-unsaved-changes.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortCapabilityGuard } from './data-access/cohort-capability.guard';
@@ -137,8 +133,8 @@ export const COURSES_ROUTES: Routes = [
   {
     path: ':cohortId',
     component: CohortLayoutPageComponent,
-    canActivate: [cohortParametersMembershipGuard, pendingSurveyGuard],
-    canActivateChild: [cohortParametersMembershipGuard, pendingSurveyGuard],
+    canActivate: [cohortMembershipGuard, pendingSurveyGuard],
+    canActivateChild: [pendingSurveyGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
       // A tab of the course: the layout owns the header, the tabs and the guards.
@@ -580,6 +576,15 @@ export const COURSES_ROUTES: Routes = [
           import('../accounting/accounting.routes').then(m => m.COURSE_INVENTORY_ROUTES),
       },
       {
+        path: 'ranking/settings',
+        title: titleOf('ranking.settings.title'),
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../ranking/pages/ranking-settings-page/ranking-settings-page.component').then(
+            m => m.RankingSettingsPageComponent,
+          ),
+      },
+      {
         // The course's own ranking, inside the layout. `/ranking/:courseId` redirects here.
         path: 'ranking',
         title: titleOf('ranking.page.title'),
@@ -756,6 +761,14 @@ export const COURSES_ROUTES: Routes = [
             loadComponent: () =>
               import('../marketplace/pages/course-auctions-student-page/course-auctions-student-page.component').then(
                 m => m.CourseAuctionsStudentPageComponent,
+              ),
+          },
+          {
+            path: 'auctions/:auctionId',
+            title: titleOf('breadcrumb.auction'),
+            loadComponent: () =>
+              import('../marketplace/pages/auction-detail-student-page/auction-detail-student-page.component').then(
+                m => m.AuctionDetailStudentPageComponent,
               ),
           },
           {
@@ -1120,11 +1133,10 @@ export const COURSES_ROUTES: Routes = [
       // Course parameters remain a dedicated screen; each parameter saves on its own.
       {
         path: 'parameters',
-        canDeactivate: [unsavedChangesGuard],
         title: () => inject(I18nPort).t('courses.nav.parameters'),
         canActivate: [
-          cohortParametersProfessorGuard,
-          cohortCapabilityGuard('configureCohortStreaks', 'participants'),
+          cohortProfessorGuard,
+          cohortCapabilityGuard('configureCohortParameters', 'participants'),
         ],
         loadComponent: () =>
           import('./pages/cohort-parameters-page/cohort-parameters-page.component').then(

@@ -37,10 +37,20 @@ describe('GroupRoadmapAssignmentComponent', () => {
   const setup = async (
     roadmaps: CourseRoadmap[],
     failures: { assign?: boolean; error?: unknown } = {},
+    list?: Record<string, unknown>,
   ) => {
     const calls: string[] = [];
     const service = {
-      listResource: vi.fn(() => ({ value: () => roadmaps, hasValue: () => true, reload: vi.fn() })),
+      listResource: vi.fn(
+        () =>
+          list ?? {
+            value: () => roadmaps,
+            hasValue: () => true,
+            isLoading: () => false,
+            error: () => undefined,
+            reload: vi.fn(),
+          },
+      ),
       settingsResource: vi.fn(() => ({
         value: () => ({ multipleRoadmapsAllowed: false }),
         hasValue: () => true,
@@ -80,6 +90,66 @@ describe('GroupRoadmapAssignmentComponent', () => {
     fixture.detectChanges();
     return { component: fixture.componentInstance, fixture, service, calls };
   };
+
+  describe('when the roadmaps of the course are not there yet', () => {
+    const resource = (state: { loading?: boolean; failed?: boolean }): Record<string, unknown> => ({
+      value: () => undefined,
+      hasValue: () => false,
+      isLoading: () => !!state.loading,
+      error: () => (state.failed ? new Error('boom') : undefined),
+      reload: vi.fn(),
+    });
+    const body = (fixture: { nativeElement: unknown }): HTMLElement =>
+      fixture.nativeElement as HTMLElement;
+    const modalText = (): string => document.body.textContent ?? '';
+
+    it('shows a loading skeleton and keeps Continuar off while they load', async () => {
+      const { fixture } = await setup([], {}, resource({ loading: true }));
+
+      expect(document.body.querySelector('generic-modal generic-skeleton')).not.toBeNull();
+      expect(modalText()).not.toContain('No pudimos leer los roadmaps del curso');
+      const confirm = Array.from(
+        document.body.querySelectorAll<HTMLButtonElement>('generic-modal button'),
+      ).find(item => item.textContent?.includes('Continuar'));
+      expect(confirm?.disabled).toBe(true);
+      expect(body(fixture)).toBeTruthy();
+    });
+
+    it('survives a real resource that throws when its value is read after a failure', async () => {
+      const failing = {
+        ...resource({ failed: true }),
+        value: () => {
+          throw new Error('ResourceValueError');
+        },
+      };
+      await setup([], {}, failing);
+
+      expect(modalText()).toContain('No pudimos leer los roadmaps del curso');
+    });
+
+    it('says they could not be read, with a retry, instead of an empty modal', async () => {
+      const failing = resource({ failed: true });
+      await setup([], {}, failing);
+
+      expect(modalText()).toContain('No pudimos leer los roadmaps del curso');
+      const retry = Array.from(
+        document.body.querySelectorAll<HTMLButtonElement>('generic-modal button'),
+      ).find(item => item.textContent?.includes('Reintentar'));
+      expect(retry).toBeDefined();
+      retry!.click();
+      expect(failing['reload']).toHaveBeenCalled();
+      const confirm = Array.from(
+        document.body.querySelectorAll<HTMLButtonElement>('generic-modal button'),
+      ).find(item => item.textContent?.includes('Continuar'));
+      expect(confirm?.disabled).toBe(true);
+    });
+  });
+
+  it('reads the roadmaps quietly, since the modal says the failure itself', async () => {
+    const { service } = await setup([allRoadmap]);
+
+    expect(service.listResource).toHaveBeenCalledWith(expect.any(Function), { quiet: true });
+  });
 
   it('does not call assignment when sharing a roadmap visible to all', async () => {
     const { component, service } = await setup([allRoadmap]);

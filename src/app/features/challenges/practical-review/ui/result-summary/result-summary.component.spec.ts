@@ -72,6 +72,7 @@ const row = (patch: Partial<BreakdownRow>): BreakdownRow => ({
   testsTotal: null,
   failedCases: [],
   suites: [],
+  components: [],
   avgExecutionTimeMs: null,
   avgRamKb: null,
   timedOutCount: null,
@@ -249,9 +250,11 @@ describe('ResultSummaryComponent', () => {
       ],
     });
     fixture.detectChanges();
-    expect(host.querySelector('.xp-journey-heading')?.textContent?.replace(/\s+/g, ' ')).toContain(
-      '84 / 100',
-    );
+    expect(host.querySelector('.xp-journey-heading')).toBeNull();
+    let requests = 0;
+    component.reviewRequested.subscribe(() => requests++);
+    host.querySelector<HTMLButtonElement>('.compact-review-action')?.click();
+    expect(requests).toBe(1);
     expect(host.querySelectorAll('.xp-journey-label').length).toBe(3);
     expect(
       component

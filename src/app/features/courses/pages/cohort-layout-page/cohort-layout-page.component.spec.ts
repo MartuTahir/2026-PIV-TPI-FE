@@ -129,7 +129,7 @@ describe('CohortLayoutPageComponent', () => {
 
     expect(fixture.componentInstance.hiddenTabs()).toEqual(['general', 'parameters']);
     expect(can).toHaveBeenCalledWith('readCourseContent');
-    expect(can).toHaveBeenCalledWith('configureCohortStreaks');
+    expect(can).toHaveBeenCalledWith('configureCohortParameters');
   });
 
   it('renders the page loading state when loading and no cohort is present', () => {
@@ -258,6 +258,22 @@ describe('CohortLayoutPageComponent', () => {
     });
     fixture.detectChanges();
 
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).not.toContain('Acceso de solo lectura');
+  });
+
+  it('does not show the read-only notice while a cohort the user can write reloads', () => {
+    facade.setCohort(mockCohort);
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'GESTOR',
+      canRead: true,
+      canWrite: true,
+    });
+    facade.isLoading.set(true);
+    fixture.detectChanges();
+
+    expect(facade.canWrite()).toBe(false);
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).not.toContain('Acceso de solo lectura');
   });

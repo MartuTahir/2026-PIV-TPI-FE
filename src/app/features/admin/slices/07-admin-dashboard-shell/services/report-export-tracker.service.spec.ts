@@ -325,6 +325,23 @@ describe('ReportExportTracker', () => {
       expect(tracker.downloadingJobId()).toBeNull();
     });
 
+    it('puts the date and time of the export, in the system zone and pattern, in the PDF name', () => {
+      // 05:07 UTC is 02:07 in Córdoba (UTC-3), the default zone of the system settings.
+      const completed = job({
+        status: 'COMPLETED',
+        format: 'PDF',
+        completedAt: '2026-11-05T05:07:30Z',
+      });
+
+      tracker.download(completed);
+      downloadSubject.next(new Blob(['%PDF']));
+
+      expect(saveBlob).toHaveBeenCalledWith(
+        expect.anything(),
+        'resumen-de-curso-programacion-iv-05-11-2026_02-07.pdf',
+      );
+    });
+
     it('names the file without the course id when the name is not known', () => {
       courseNames.set(new Map());
 

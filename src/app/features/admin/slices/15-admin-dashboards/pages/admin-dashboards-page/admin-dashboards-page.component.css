@@ -85,22 +85,9 @@
 }
 
 .kpi-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  display: grid;
+  min-width: 0;
   height: 100%;
-}
-
-.kpi-header {
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-  margin-bottom: var(--space-2);
-}
-
-.kpi-value {
-  font-size: var(--fs-title-1);
-  font-weight: 700;
-  color: var(--tpi-text);
 }
 
 /* A figure the source did not report reads as text, not as a big number. */

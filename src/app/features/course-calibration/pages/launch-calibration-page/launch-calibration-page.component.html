@@ -109,8 +109,8 @@
         </generic-table>
         <generic-pagination
           [page]="page()"
-          [pageSize]="pageSize"
-          [pageSizeOptions]="[]"
+          [(pageSize)]="pageSize"
+          [pageSizeOptions]="pageSizes"
           [total]="total()"
           [noun]="'calibrationFlow.history.noun' | t"
           [showingLabel]="'common.pagination.showing' | t"

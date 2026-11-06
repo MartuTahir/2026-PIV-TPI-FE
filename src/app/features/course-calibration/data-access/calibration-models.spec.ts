@@ -1,0 +1,84 @@
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef, Injector, runInInjectionContext } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import {
+  CalibrationModelsService,
+  modelFailureKey,
+  modelOptionLabel,
+  modelOptionsOf,
+} from './calibration-models';
+
+describe('calibration models', () => {
+  it('reads "provider · model", falling back to the credential and then to the id', () => {
+    expect(modelOptionLabel({ id: 'd1', provider_key: 'anthropic', model_id: 'claude-a' })).toBe(
+      'anthropic · claude-a',
+    );
+    expect(modelOptionLabel({ id: 'd1', credential_name: 'main', model_id: 'claude-a' })).toBe(
+      'main · claude-a',
+    );
+    expect(modelOptionLabel({ id: 'd1' })).toBe('d1');
+  });
+
+  it('tells apart two models that read the same by their credential', () => {
+    expect(
+      modelOptionsOf([
+        { id: 'a', label: 'openai · gpt', credential: 'cuenta 1' },
+        { id: 'b', label: 'openai · gpt', credential: 'cuenta 2' },
+        { id: 'c', label: 'anthropic · claude', credential: 'cuenta 1' },
+      ]).map(item => item.label),
+    ).toEqual(['openai · gpt (cuenta 1)', 'openai · gpt (cuenta 2)', 'anthropic · claude']);
+  });
+
+  it.each([
+    [409, { code: 'CALIBRATION_MODEL_NOT_SELECTED' }, 'unavailable'],
+    [409, { code: 'CALIBRATED_PROVIDER_UNAVAILABLE' }, 'unavailable'],
+    [422, { errors: [{ path: 'deployment_id', code: 'INVALID_VALUE' }] }, 'invalid'],
+  ])('explains a %s about the model (%j)', (status, error, key) => {
+    expect(modelFailureKey(new HttpErrorResponse({ status, error }))).toBe(
+      `calibrationFlow.model.errors.${key}`,
+    );
+  });
+
+  it('leaves any other failure to the screen', () => {
+    expect(modelFailureKey(new HttpErrorResponse({ status: 500 }))).toBeNull();
+    expect(
+      modelFailureKey(
+        new HttpErrorResponse({ status: 422, error: { errors: [{ path: 'bundle' }] } }),
+      ),
+    ).toBeNull();
+    expect(modelFailureKey(new Error('x'))).toBeNull();
+  });
+});
+
+describe('course calibration models (wire contract)', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('reads the candidates of the course quietly, idle without a course', () => {
+    const service = TestBed.inject(CalibrationModelsService);
+    const injector = TestBed.inject(Injector);
+    runInInjectionContext(injector, () => service.modelsResource(() => 'c 1'));
+    runInInjectionContext(injector, () => service.modelsResource(() => undefined));
+    TestBed.inject(ApplicationRef).tick();
+    TestBed.tick();
+    const request = http.expectOne('/api/llm/courses/c%201/calibration-models');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ default_deployment_id: null, items: [] });
+  });
+});

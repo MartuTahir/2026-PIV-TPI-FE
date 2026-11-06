@@ -24,9 +24,10 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
-import { AUTHORING_SCOPE, PLATFORM_SCOPE } from '../../data-access/authoring-scope';
+import { AUTHORING_SCOPE } from '../../data-access/authoring-scope';
 import { blankDraft, CaseDraft, caseProblemCount, I18nText } from '../../data-access/bundle-draft';
 import { describeBundleError } from '../../data-access/bundle-errors';
+import { modelFailureKey } from '../../data-access/calibration-models';
 import { failureAnswer } from '../../data-access/calibration.models';
 import { isFinishedJob, pollJob } from '../../data-access/job-polling';
 import { authoringErrorCode, RubricAuthoringService } from '../../data-access/rubric-authoring-api';
@@ -40,6 +41,7 @@ import {
   RubricBundleError,
 } from '../../data-access/rubric-authoring.models';
 import { rubricStartOf } from '../../data-access/rubric-start';
+import { CalibrationModelSelectComponent } from '../../ui/calibration-model-select/calibration-model-select.component';
 import { CasesEditorComponent } from '../../ui/cases-editor/cases-editor.component';
 import {
   ExternalAiPanelComponent,
@@ -55,6 +57,7 @@ import {
 @Component({
   selector: 'app-new-cases-page',
   imports: [
+    CalibrationModelSelectComponent,
     CasesEditorComponent,
     GenericButton,
     GenericCallout,
@@ -129,14 +132,26 @@ export class NewCasesPageComponent {
   readonly saving = signal(false);
   readonly error = signal('');
 
+  /** The model the calibration runs with: the scope's default until the teacher picks another. */
+  readonly models = this.scope.models;
+  readonly modelId = linkedSignal(() => this.models.defaultId());
+  readonly modelReady = computed(() =>
+    this.models.options().some(item => item.id === this.modelId()),
+  );
+  /** There are models, but none is chosen: the reason the start is disabled. */
+  readonly modelPending = computed(() => !this.modelReady() && this.models.options().length > 0);
+  /**
+   * No model can be sent. A read that failed does not block: without `deployment_id` the server uses
+   * its default model, so the teacher is not stopped by a transient failure of an optional list.
+   */
+  readonly modelBlocked = computed(() => !this.modelReady() && !this.models.failed());
+
   // ---- With AI: ask for the cases first, then review them in the editor -------------------
 
-  /** The institutional rubric (admin) stays by hand. */
+  /** Who writes the cases: the course's teacher and the admin's institutional template alike. */
   readonly who = computed(() => {
     const asked = this.query().get('who');
-    return this.courseId() !== PLATFORM_SCOPE && (asked === 'platform' || asked === 'external')
-      ? asked
-      : 'manual';
+    return asked === 'platform' || asked === 'external' ? asked : 'manual';
   });
   /** Who wrote the cases that are under review. */
   private readonly origin = signal<AuthoringOrigin>('MANUAL');
@@ -158,7 +173,8 @@ export class NewCasesPageComponent {
    * a retry after a lost answer starts one run; other content takes a new one, because the server
    * refuses a key that comes back with something else.
    */
-  private lastSent: { content: string; key: string } | null = null;
+  private lastSent: { content: string; model: string; key: string; uncertain: boolean } | null =
+    null;
   private lastProposal: { content: string; key: string } | null = null;
 
   readonly launchLink = computed(() => [...this.scope.hubLink(), 'launch']);
@@ -288,7 +304,7 @@ export class NewCasesPageComponent {
     const keys = (this.rubric()?.dimensions ?? []).map(item => item.key);
     this.cases.set(
       bundle.golden_cases.map(item => ({
-        hint: item.level_hint ?? 'MEDIUM',
+        hint: item.level_hint ?? null,
         messages: item.transcript.map(message => ({ role: message.role, text: message.content })),
         scores: keys.map(key => item.reference_scores?.[key] ?? null),
         justifications: keys.map(key => item.score_justifications?.[key] ?? ''),
@@ -326,10 +342,11 @@ export class NewCasesPageComponent {
     const courseId = this.courseId();
     const rubric = this.rubric();
     if (!courseId || !rubric || this.missing() || !this.name().trim() || this.saving()) return;
+    if (this.modelBlocked()) return;
     // The scores go under the rubric's own keys, the ones the cases are prepared for.
     const keys = (rubric.dimensions ?? []).map(item => item.key);
     const goldenCases: RubricBundle['golden_cases'] = this.cases().map(item => ({
-      level_hint: item.hint,
+      ...(item.hint ? { level_hint: item.hint } : {}),
       transcript: item.messages.map(message => ({ role: message.role, content: message.text })),
       reference_scores: Object.fromEntries(keys.map((key, i) => [key, item.scores[i] ?? 0])),
       score_justifications: Object.fromEntries(
@@ -342,13 +359,30 @@ export class NewCasesPageComponent {
       golden_cases: goldenCases,
     };
     const content = JSON.stringify([rubric.id, body]);
-    if (this.lastSent?.content !== content) {
-      this.lastSent = { content, key: crypto.randomUUID() };
-    }
+    const last = this.lastSent;
+    // After a lost answer the run may exist: the same content repeats the same key and model (none
+    // if the first try had none), because the server refuses a repeated key with another model.
+    const model =
+      last?.uncertain && last.content === content
+        ? last.model
+        : this.modelReady()
+          ? this.modelId()
+          : '';
+    const sent =
+      last?.content === content && last.model === model
+        ? last
+        : { content, model, key: crypto.randomUUID(), uncertain: false };
+    this.lastSent = sent;
     this.saving.set(true);
     this.error.set('');
+    const key = sent.key;
     this.api
-      .confirmCases(courseId, rubric.id, body, this.lastSent.key)
+      .confirmCases(
+        courseId,
+        rubric.id,
+        { ...body, ...(model ? { deployment_id: model } : {}) },
+        key,
+      )
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: confirmation => {
@@ -359,14 +393,19 @@ export class NewCasesPageComponent {
         },
         error: (failure: unknown) => {
           const code = authoringErrorCode(failure);
+          const status = failureAnswer(failure)?.status;
+          sent.uncertain = status === undefined || status === 0 || status === 408 || status >= 500;
           if (code === 'LLM_IDEMPOTENCY_KEY_REUSED') this.lastSent = null;
+          const modelKey = modelFailureKey(failure);
+          if (modelKey) this.models.reload();
           this.error.set(
             this.i18n.t(
-              code === 'LLM_GOLDEN_SET_NAME_TAKEN'
-                ? 'calibrationFlow.newCases.nameTaken'
-                : code === 'RUBRIC_BUNDLE_INVALID'
-                  ? 'calibrationFlow.confirm.invalid'
-                  : 'calibrationFlow.confirm.failed',
+              modelKey ??
+                (code === 'LLM_GOLDEN_SET_NAME_TAKEN'
+                  ? 'calibrationFlow.newCases.nameTaken'
+                  : code === 'RUBRIC_BUNDLE_INVALID'
+                    ? 'calibrationFlow.confirm.invalid'
+                    : 'calibrationFlow.confirm.failed'),
             ),
           );
         },

@@ -30,6 +30,7 @@ import {
   GenericModal,
   GenericSearchField,
   GenericSegmented,
+  GenericSkeleton,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -204,6 +205,7 @@ function linesOf(content: string): PatchRow[] {
     GenericModal,
     GenericSearchField,
     GenericSegmented,
+    GenericSkeleton,
     GenericTextarea,
     GradeAdjustmentFormComponent,
     NgTemplateOutlet,
@@ -237,9 +239,9 @@ export class SubmissionCodeViewerComponent {
   readonly reviewable = input(false);
   /** The review of the attempt: the published rounds and, for a teacher, their own draft. */
   readonly review = input<CodeReviewView | null>(null);
-  /** Latest re-correction of the last published round, if any (teacher only). */
+  /** Latest re-correction of the newest published round with suggestions, if any (teacher only). */
   readonly regrade = input<Regrade | null>(null);
-  /** The last published round has a suggestion to apply, so there is something to re-grade. */
+  /** A published round has a suggestion to apply, so there is something to re-grade. */
   readonly regradeAvailable = input(false);
   /** The feature is off (the back answers 404): neither the action nor its hint is shown. */
   readonly regradeHidden = input(false);
@@ -253,6 +255,11 @@ export class SubmissionCodeViewerComponent {
   readonly adjustAvailable = input(false);
   /** A review request is in flight; the composer and the modal wait for it. */
   readonly reviewBusy = input(false);
+  /**
+   * The teacher's draft was read and is current. Until then the draft may hold comments the bar
+   * does not know about yet, and publishing would send them out under an "empty review" notice.
+   */
+  readonly reviewReady = input(false);
   /** Failure of the last review request, if any; the page clears it when a request starts. */
   readonly reviewError = input<ReviewError | null>(null);
 
@@ -268,7 +275,7 @@ export class SubmissionCodeViewerComponent {
   readonly reviewPublish = output<PublishRequest>();
   /** The teacher confirms a grade for an already published review. */
   readonly gradeAdjust = output<GradeChange>();
-  /** The teacher asks to re-grade the delivery with the suggestions of the last published round. */
+  /** The teacher asks to re-grade the delivery with the suggestions of the newest round that has some. */
   readonly regradeRequest = output<void>();
 
   private readonly injector = inject(Injector);
@@ -290,6 +297,16 @@ export class SubmissionCodeViewerComponent {
   private pending: 'save' | 'publish' | 'adjust' | null = null;
 
   readonly draftCount = computed(() => this.review()?.draft?.comments.length ?? 0);
+  /**
+   * The summaries of the published rounds, newest first. They are shown on their own, above the
+   * code, because a round may be published with a summary and no comment on any line.
+   */
+  readonly roundSummaries = computed(() =>
+    (this.review()?.published ?? []).flatMap(round => {
+      const summary = round.summary?.trim() ?? '';
+      return summary === '' ? [] : [{ summary, publishedAt: round.publishedAt }];
+    }),
+  );
   /** Whether the attempt met the required minimums of its plan; null when it has no such fact. */
   readonly requiredMinimumsMet = computed(
     () => this.gradeAdjustments()?.requiredMinimumsMet ?? null,
@@ -317,8 +334,12 @@ export class SubmissionCodeViewerComponent {
   private readonly gradeBlocked = computed(
     () => this.gradeDraft().touched && this.gradeDraft().change === null,
   );
+  /**
+   * Comments are optional: a review can be published with only a summary, a grade, or nothing.
+   * It still waits for the draft to be read, so the modal states what is really published.
+   */
   readonly canPublish = computed(
-    () => this.draftCount() > 0 && !this.reviewBusy() && !this.gradeBlocked(),
+    () => this.reviewReady() && !this.reviewBusy() && !this.gradeBlocked(),
   );
   readonly canAdjust = computed(() => this.gradeDraft().change !== null && !this.reviewBusy());
   readonly currentQuality = computed(() => toNumber(this.gradeAdjustments()?.currentQuality));

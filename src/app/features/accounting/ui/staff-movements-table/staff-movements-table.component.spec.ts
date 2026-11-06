@@ -73,6 +73,48 @@ describe('StaffMovementsTableComponent', () => {
     expect(moreButtons(host)[0].getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('stacks the amounts of a row in two lines, the coins on top, whatever came first', async () => {
+    const [debit] = toStaffMovements([
+      coins('c1', { amount: -50, movementType: 'DIRECT_PURCHASE_DEBIT', sourceReferenceId: 'o-1' }),
+    ]);
+    const itemRow: BackendStaffMovement = {
+      resource: 'ITEMS',
+      studentId: 's1',
+      coins: null,
+      lives: null,
+      requestedByRole: null,
+      item: {
+        id: 'i1',
+        itemInstanceId: 'x-1',
+        itemName: 'Escudo',
+        itemType: 'SHIELD',
+        movementType: 'ACQUIRED',
+        remainingUsesAfter: 1,
+        maxCharges: 1,
+        challengeId: null,
+        orderId: 'o-1',
+        createdDatetime: '2026-10-08T21:47:00Z',
+      },
+    };
+    // The item heads this row and the coins are its leg: the coins still go on top.
+    const [joined, single] = rows([itemRow, coins('c2', {})]);
+    const host = await render([
+      { ...joined, id: 'row-1', legs: [debit] },
+      { ...single, id: 'row-2' },
+    ]);
+    const lines = (id: string): string[] =>
+      Array.from(host.querySelectorAll(`tr:has([id="more-${id}"]) .amount-line`)).map(
+        line => line.textContent?.replace(/s+/g, ' ').trim() ?? '',
+      );
+    const joinedLines = lines('row-1');
+    expect(joinedLines.length).toBe(2);
+    expect(joinedLines[0]).toContain('−50');
+    expect(joinedLines[1]).toContain('+1');
+    const singleLines = lines('row-2');
+    expect(singleLines.length).toBe(1);
+    expect(singleLines[0]).toContain('+150');
+  });
+
   it('shows the time of Argentina on a 24-hour clock, whatever the zone of the browser', async () => {
     const host = await render(rows([coins('c1', {})]));
     expect(host.querySelector('.date')?.textContent?.trim()).toBe('08/10/2026 18:47');
@@ -149,5 +191,38 @@ describe('StaffMovementsTableComponent', () => {
     await open(host, 0);
     expect(host.querySelector('.linked')).not.toBeNull();
     expect(host.querySelector('.linked button')).toBeNull();
+  });
+
+  it('asks for every movement of the student from the detail of a row', async () => {
+    const host = await render(rows([coins('c1', {})]));
+    const picked: StaffMovementRow[] = [];
+    fixture.componentInstance.studentPicked.subscribe(row => picked.push(row));
+    await open(host, 0);
+
+    const button = host.querySelector<HTMLButtonElement>('.student-action button');
+    expect(button?.textContent).toContain('accounting.staffEconomy.history.open');
+    expect(button?.getAttribute('aria-haspopup')).toBe('dialog');
+    button?.click();
+    expect(picked.map(row => row.studentId)).toEqual(['s1']);
+  });
+
+  it('leaves the student out of a list of one student, with its own ids', async () => {
+    await TestBed.configureTestingModule({
+      imports: [StaffMovementsTableComponent],
+      providers: [provideFakeI18n()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(StaffMovementsTableComponent);
+    fixture.componentRef.setInput('movements', rows([coins('c1', {})]));
+    fixture.componentRef.setInput('showStudent', false);
+    fixture.componentRef.setInput('idPrefix', 'history-');
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.textContent).not.toContain('Pérez, J.');
+    await open(host, 0);
+    expect(moreButtons(host)[0].id).toBe('history-more-coins-c1');
+    expect(host.querySelector('[id="history-movement-coins-c1"]')).not.toBeNull();
+    expect(host.querySelector('.student-action')).toBeNull();
+    expect(host.textContent).not.toContain('Pérez, J.');
   });
 });

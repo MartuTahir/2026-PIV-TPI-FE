@@ -180,6 +180,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       service.open(command);
 
       expect(entryItems).toHaveBeenCalledWith('c-1', 'chal-1', 'practical-challenge', {
+        nodeId: 'n-1',
         exam: false,
         nodeEffects: undefined,
         itemsAllowed: undefined,
@@ -189,6 +190,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         items: [shield],
         blocked: [],
         acceptsItems: true,
+        exact: false,
       });
       expect(service.isLocked('n-1')).toBe(true);
       httpTesting.expectNone(gateUrl);
@@ -367,6 +369,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         items: null,
         blocked: [],
         acceptsItems: true,
+        exact: false,
       });
       expect(service.entryConfirmationItems()).toBeNull();
     });
@@ -375,6 +378,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       service.open({ ...command, isExam: true });
 
       expect(entryItems).toHaveBeenCalledWith('c-1', 'chal-1', 'practical-challenge', {
+        nodeId: 'n-1',
         exam: true,
         nodeEffects: undefined,
         itemsAllowed: undefined,
@@ -387,6 +391,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       service.open({ ...command, allowedItemEffects: ['BOOST_XP'] });
 
       expect(entryItems).toHaveBeenCalledWith('c-1', 'chal-1', 'practical-challenge', {
+        nodeId: 'n-1',
         exam: false,
         nodeEffects: ['BOOST_XP'],
         itemsAllowed: undefined,
@@ -444,7 +449,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(service.isLocked('n-1')).toBe(true);
       expect(service.checkingEntry()).toBe(true);
 
-      reading.next({ items: [], blocked: [], acceptsItems: true });
+      reading.next({ items: [], blocked: [], acceptsItems: true, exact: false });
       reading.complete();
       httpTesting.expectNone(gateUrl);
       expect(service.checkingEntry()).toBe(false);
@@ -453,6 +458,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         items: [],
         blocked: [],
         acceptsItems: true,
+        exact: false,
       });
     });
 
@@ -477,7 +483,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       service.open(command);
 
       service.cancelEntry();
-      reading.next({ items: [shield], blocked: [], acceptsItems: true });
+      reading.next({ items: [shield], blocked: [], acceptsItems: true, exact: false });
       reading.complete();
 
       expect(service.entryConfirmation()).toBeNull();
@@ -494,6 +500,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         items: [],
         blocked: [],
         acceptsItems: true,
+        exact: false,
       });
       httpTesting.expectNone(gateUrl);
       expect(navigate).not.toHaveBeenCalled();
@@ -529,7 +536,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-3'], {
-      queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1' },
+      queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1', courseId: 'c-1' },
       replaceUrl: true,
     });
   });
@@ -2386,10 +2393,10 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     });
   });
 
-  describe('recovery node: it rotates the challenge it opens', () => {
+  describe('recovery node: the gate names the challenge it opens', () => {
     const recovery: OpenAttemptCommand = {
       ...command,
-      challengeId: 'chal-rotated',
+      challengeId: 'chal-recovery',
       livesPolicy: 'RECOVERY',
     };
 
@@ -2404,19 +2411,36 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       timestamp: '2026-10-11T00:00:00Z',
     });
 
+    it('names the challenge the gate reports for a node, so the introduction shows it', () => {
+      let named: string | null | undefined;
+      service.challengeOfNode('c-1', 'n-1').subscribe(value => (named = value));
+      httpTesting.expectOne(gateUrl).flush(gateSays('chal-pool'));
+
+      expect(named).toBe('chal-pool');
+    });
+
+    it('answers null when the gate cannot be consulted, so the caller still opens', () => {
+      let named: string | null | undefined;
+      service.challengeOfNode('c-1', 'n-1').subscribe(value => (named = value));
+      httpTesting
+        .expectOne(gateUrl)
+        .flush({ code: 'CONTENT_UNAVAILABLE' }, { status: 503, statusText: 'Service Unavailable' });
+
+      // The gate is a pre-check: without its answer the caller keeps the node's own challenge.
+      expect(named).toBeNull();
+    });
+
     it('opens the rotated challenge, not the one the node links', async () => {
       openConfirmed(recovery);
 
-      httpTesting.expectOne(gateUrl).flush(gateSays('chal-recovery'));
-      const attempt = httpTesting.expectOne(
-        '/api/engine-challenge/challenges/chal-rotated/intentos',
-      );
+      httpTesting.expectOne(gateUrl).flush(gateSays('chal-pool'));
+      const attempt = httpTesting.expectOne('/api/engine-challenge/challenges/chal-pool/intentos');
       expect(attempt.request.body).toEqual({
         course_id: 'c-1',
         node_id: 'n-1',
         attempt_type: 'LIVES',
       });
-      attempt.flush({ attempt_id: 'att-r', challenge_id: 'chal-rotated', status: 'IN_PROGRESS' });
+      attempt.flush({ attempt_id: 'att-r', challenge_id: 'chal-pool', status: 'IN_PROGRESS' });
 
       await Promise.resolve();
       await Promise.resolve();
@@ -2429,11 +2453,11 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     it('falls back to the challenge of the node when the Motor refuses the rotated one', async () => {
       openConfirmed(recovery);
 
-      httpTesting.expectOne(gateUrl).flush(gateSays('chal-recovery'));
+      httpTesting.expectOne(gateUrl).flush(gateSays('chal-pool'));
       httpTesting
-        .expectOne('/api/engine-challenge/challenges/chal-rotated/intentos')
+        .expectOne('/api/engine-challenge/challenges/chal-pool/intentos')
         .flush(
-          { code: 'ENGINE_CHALLENGE_NOT_LINKED', detail: 'The node does not link it' },
+          { code: 'ENGINE_CHALLENGE_UNAVAILABLE', detail: 'The challenge is not open' },
           { status: 409, statusText: 'Conflict' },
         );
       const retry = httpTesting.expectOne(
@@ -2453,9 +2477,9 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     it('does not retry on a 5xx: the attempt may exist already', () => {
       openConfirmed(recovery);
 
-      httpTesting.expectOne(gateUrl).flush(gateSays('chal-recovery'));
+      httpTesting.expectOne(gateUrl).flush(gateSays('chal-pool'));
       httpTesting
-        .expectOne('/api/engine-challenge/challenges/chal-rotated/intentos')
+        .expectOne('/api/engine-challenge/challenges/chal-pool/intentos')
         .flush('boom', { status: 500, statusText: 'Server Error' });
       httpTesting.expectNone('/api/engine-challenge/challenges/chal-recovery/intentos');
 

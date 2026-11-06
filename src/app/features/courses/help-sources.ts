@@ -226,4 +226,29 @@ export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSourc
     `${AI_CREDITS_CONTRACT} (STUDENT reads GET /me/ai-consumption without USD; available deducts consumed and reserved; credits are a budget, not money)`,
     'defined and approved by 412252-Chapeta (Tema 07, llm-service), 2026-10-27',
   ],
+  streakChanges: [
+    'tpi-course@941152ab:src/main/java/ar/edu/utn/frc/tup/p4/controllers/CourseCohortStreakSettingsApi.java (L87 the last save wins; new values apply to attempts graded from then on; paid bonuses and boosts do not change)',
+    'tpi-course@941152ab:src/main/java/ar/edu/utn/frc/tup/p4/services/courseCohort/StreakSettings.java (L195-203 each streak adds its own XP boost)',
+    `${SCREEN}/ui/cohort-streak-settings-editor/cohort-streak-settings-editor.component.html`,
+    'defined by Alexis Cantonati (Courses), 2026-11-04',
+  ],
+  streakDailyGoal: [
+    'tpi-course@941152ab:src/main/java/ar/edu/utn/frc/tup/p4/services/courseCohort/StreakSettings.java (L121-130 distinct challenges passed in the day pay the bonus once; the streak of days uses the target even when the goal pays nothing)',
+    `${SCREEN}/ui/cohort-streak-settings-editor/cohort-streak-settings-editor.component.html`,
+    'defined by Alexis Cantonati (Courses), 2026-11-04',
+  ],
+  streakDailyStreak: [
+    'tpi-course@941152ab:src/main/java/ar/edu/utn/frc/tup/p4/services/courseCohort/StreakSettings.java (L139-150 day rule and minimum days before the daily bonus; L195-203 boost = min(max, floor(length / every) * step), zero turns it off)',
+    'tpi-engine-challenge@ff4ec7bc:src/main/java/ar/edu/utn/frc/tup/p4/attempts/service/StreakCalculator.java (L84-89 boost formula; L180-184 the boost uses the whole streak length, not gated by the minimum)',
+    'tpi-engine-challenge@ff4ec7bc:src/main/java/ar/edu/utn/frc/tup/p4/attempts/service/StreakService.java (L342 the minimum days gate only the daily bonus)',
+    `${SCREEN}/ui/cohort-streak-settings-editor/cohort-streak-settings-editor.component.html`,
+    'defined by Alexis Cantonati (Courses), 2026-11-04',
+  ],
+  streakChallengeStreak: [
+    'tpi-course@941152ab:src/main/java/ar/edu/utn/frc/tup/p4/services/courseCohort/StreakSettings.java (L161-170 a failed attempt resets it; from the minimum it pays on every passed attempt; L195-203 boost formula)',
+    'tpi-engine-challenge@ff4ec7bc:src/main/java/ar/edu/utn/frc/tup/p4/attempts/service/StreakCalculator.java (L212-223 distinct challenges back to the last failed attempt, no day logic; L180-184 the boost uses the whole streak)',
+    'tpi-engine-challenge@ff4ec7bc:src/main/java/ar/edu/utn/frc/tup/p4/attempts/service/StreakService.java (L371 the minimum challenges gate only the bonus)',
+    `${SCREEN}/ui/cohort-streak-settings-editor/cohort-streak-settings-editor.component.html`,
+    'defined by Alexis Cantonati (Courses), 2026-11-04',
+  ],
 };

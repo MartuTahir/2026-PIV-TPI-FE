@@ -112,6 +112,31 @@ describe('AiQuizDialogComponent', () => {
     fixture.detectChanges();
   };
 
+  it('links the requests of the course in the generator, in another tab so the quiz is kept', () => {
+    openDialog();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      'a.history-link',
+    );
+
+    expect(link?.getAttribute('href')).toBe(
+      '/challenges/theoretical/generator?course=c-1&tab=history',
+    );
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(link?.getAttribute('rel')).toBe('noopener');
+    expect(link?.textContent).toContain('Ver tus pedidos en el generador');
+    // The new tab is said in words too, not only by the icon or the behavior.
+    expect(link?.textContent).toContain('(se abre en otra pestaña)');
+  });
+
+  it('hides the link while the quiz is being generated', () => {
+    openDialog();
+    fillForm();
+    submit();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('a.history-link')).toBeNull();
+  });
+
   it('reads the material of the course only while it is open', () => {
     fixture.detectChanges();
     expect(materialCohort?.()).toBeUndefined();

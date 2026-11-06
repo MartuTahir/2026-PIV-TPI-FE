@@ -323,6 +323,8 @@ export class IngestionHistoryPanelComponent {
       receivedAt: this.format.dateTime(event.receivedAt),
       occurredAt: this.format.dateTime(event.occurredAt),
       scope: this.scopeText(event, this.courses.names()),
+      // Shown as its identifier: this screen has no name for a challenge (#223).
+      challengeId: (event.challengeId ?? '').trim(),
       failures: loaded.failures.map(failure => ({
         id: failure.id,
         reason: this.i18n.t(`${MONITOR_KEY}.history.traceFailed`, {

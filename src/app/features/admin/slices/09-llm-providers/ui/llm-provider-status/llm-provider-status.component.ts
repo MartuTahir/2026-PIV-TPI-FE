@@ -24,7 +24,7 @@ import {
         <generic-badge [tone]="stateBadge().tone">{{ stateBadge().text }}</generic-badge>
       }
       @if (running()) {
-        <generic-spinner size="sm" aria-hidden="true" />
+        <generic-spinner size="sm" aria-hidden="true" [label]="'admin.llm.common.testing' | t" />
         <span>{{ 'admin.llm.common.testing' | t }}</span>
       } @else if (testBadge(); as badge) {
         <generic-badge [tone]="badge.tone">{{ testText(badge.text) }}</generic-badge>

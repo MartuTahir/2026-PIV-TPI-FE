@@ -16,7 +16,7 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericIcon,
-  GenericSpinner,
+  GenericPageLoading,
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
@@ -55,7 +55,7 @@ function sameSet(a: ReadonlySet<string>, b: readonly string[]): boolean {
     GenericCallout,
     GenericConfirmModal,
     GenericIcon,
-    GenericSpinner,
+    GenericPageLoading,
     GenericSwitch,
     NotificationGuideDrawerComponent,
     NotificationMuteComponent,
@@ -105,6 +105,8 @@ export class NotificationChannelsComponent {
   readonly guideOpen = signal(false);
   readonly unlinkTarget = signal<Channel | null>(null);
   readonly unlinkConfirmOpen = signal(false);
+  /** Dropping the unsaved changes cannot be undone, so it waits for a confirmation. */
+  readonly discardConfirmOpen = signal(false);
 
   /** Something differs from what is saved, so the floating bar offers to save it. */
   readonly isDirty = computed(() => {
