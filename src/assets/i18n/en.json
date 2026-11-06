@@ -20572,9 +20572,9 @@
     "aiSettings": {
       "agent": {
         "title": "Course agent",
-        "lede": "When someone writes @agente in the course channel or in a forum, the agent answers with the course material every student can see and cites its sources.",
-        "switch": "The agent answers in the channel and the forums",
-        "hint": "When it is off, @agente is not offered in the course channel or the forums.",
+        "lede": "Each student can ask it questions in a private chat from the course material. The agent answers only with the material that student can see and cites its sources.",
+        "switch": "Students can chat privately with the agent",
+        "hint": "When it is off, the private chat with the agent does not show on the course material.",
         "turnedOn": "The agent is now on in the course",
         "turnedOff": "The agent is now off in the course",
         "saveError": "The course agent could not be changed. Try again.",
@@ -30715,25 +30715,35 @@
       "tooltip": "View sources"
     },
     "chat": {
-      "thinking": "The agent is preparing an answer…",
-      "noticeTitle": "The agent did not answer",
-      "dismiss": "Got it"
-    },
-    "unavailable": {
-      "BLOCKED": "Its answer did not pass the course moderation.",
-      "DISCARDED": "The agent is not available in this course.",
-      "QUOTA_EXCEEDED": "You reached today's limit of questions to the agent.",
-      "LOOP_SUSPECTED": "There were too many mentions in a row. Wait a few minutes.",
-      "FAILED": "The agent is not available right now. Try again later.",
-      "TIMEOUT": "The agent took too long. Try again.",
-      "retryAfter": "Try again in {{ minutes }} min."
+      "widget": {
+        "launcher": "Agent chat",
+        "usage": "Daily usage",
+        "open": "Ask the agent",
+        "close": "Close the agent chat",
+        "title": "Agent",
+        "placeholder": "Your question",
+        "send": "Send",
+        "thinking": "Thinking…",
+        "retry": "Retry",
+        "remaining": "You have {{ count }} questions left today",
+        "empty": {
+          "title": "You have not asked anything yet",
+          "body": "The agent answers with the course material available to you."
+        },
+        "quotaExceeded": "You reached today's question limit. You can keep going tomorrow.",
+        "balanceExhausted": "You ran out of AI credits in this course.",
+        "balanceLink": "See my credits",
+        "unavailable": "The agent is not available in this course.",
+        "blocked": "I can't answer that question. Try writing it another way.",
+        "failed": "I couldn't answer right now. Try again.",
+        "you": "You",
+        "agent": "Agent"
+      }
     }
   },
   "community": {
     "agentNote": {
       "label": "Agent note",
-      "mention": "Mention the agent",
-      "mentionHint": "Write @agente and the course agent answers with the course material, citing its sources. Its note does not count as an answer.",
       "status": {
         "PENDING": "The agent is preparing its note…",
         "READY": "The agent did not find this in the course material.",
@@ -30741,9 +30751,6 @@
         "DISCARDED": "The agent is not available in this course.",
         "LIMITED": "The agent limit was reached. Try again later.",
         "FAILED": "The agent is not available right now. Try again later."
-      },
-      "announce": {
-        "ready": "The agent answered. Its note is under the message that mentioned it."
       },
       "timeout": {
         "message": "The agent is taking longer than usual. Its note may arrive in a few minutes.",

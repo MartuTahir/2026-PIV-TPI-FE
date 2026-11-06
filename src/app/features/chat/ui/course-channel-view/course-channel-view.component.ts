@@ -42,9 +42,7 @@ import {
   othersTyping,
 } from '../../data-access/chat-receipt';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
-import { agentReasonKey } from '../../../../shared/agent/agent.models';
 import {
-  AgentNotice,
   CHAT_MESSAGE_MAX_LENGTH,
   ChannelMessageKind,
   CourseChannelStatus,
@@ -349,19 +347,6 @@ let nextMentionListId = 0;
         @if (sendError(); as message) {
           <generic-callout tone="danger" [title]="'chat.courseChannel.errorTitle' | t">
             <p>{{ message }}</p>
-          </generic-callout>
-        }
-
-        <!-- Always mounted, so screen readers announce every change of the agent. -->
-        <p class="channel__agent-status" role="status">
-          <span [class.channel__sr-only]="!agentThinking()">{{ agentStatus() }}</span>
-        </p>
-        @if (agentNotice(); as notice) {
-          <generic-callout tone="info" [live]="false" [title]="'agent.chat.noticeTitle' | t">
-            <p>{{ noticeText(notice) }}</p>
-            <generic-button action variant="ghost" size="sm" (click)="agentNoticeDismiss.emit()">
-              {{ 'agent.chat.dismiss' | t }}
-            </generic-button>
           </generic-callout>
         }
 
@@ -738,12 +723,6 @@ let nextMentionListId = 0;
       background: var(--tpi-bg, #f9fafb);
     }
 
-    .channel__agent-status {
-      margin: 0;
-      font-size: var(--fs-small);
-      color: var(--tpi-text-secondary);
-    }
-
     .channel__composer {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -753,7 +732,6 @@ let nextMentionListId = 0;
 
     /* In the floating panel: poll composer takes the full height; feed and text input hide. */
     :host-context(.panel-conversation) .channel--polling .channel__feed,
-    :host-context(.panel-conversation) .channel--polling .channel__agent-status,
     :host-context(.panel-conversation) .channel--polling .channel__composer {
       display: none;
     }
@@ -969,12 +947,6 @@ export class CourseChannelViewComponent {
   readonly replyingTo = input<ChatReplyBarTarget | null>(null);
   /** True while the feed shows the lines around an older message instead of the newest ones. */
   readonly showingOlder = input(false);
-  /** True while the course @agente prepares an answer to a mention of the viewer. */
-  readonly agentThinking = input(false);
-  /** Why the agent did not answer the last mention of the viewer. */
-  readonly agentNotice = input<AgentNotice | null>(null);
-  /** The viewer closed the notice about the agent. */
-  readonly agentNoticeDismiss = output<void>();
 
   /** Pinned messages of the channel, for the "Anclados" list. */
   readonly pinned = input<readonly ChannelPinnedView[]>([]);
@@ -1041,29 +1013,6 @@ export class CourseChannelViewComponent {
   }
 
   private readonly i18n = inject(I18nPort);
-
-  /**
-   * What the live region says: that the agent is writing, or why it did not answer. The notice
-   * itself is not live, so the dismiss button is never read as part of the message.
-   */
-  protected readonly agentStatus = computed(() => {
-    this.i18n.lang();
-    if (this.agentThinking()) {
-      return this.i18n.t('agent.chat.thinking');
-    }
-    const notice = this.agentNotice();
-    return notice ? this.noticeText(notice) : '';
-  });
-
-  /** The reason the agent did not answer, with the wait when the service gave one. */
-  protected noticeText(notice: AgentNotice): string {
-    const reason = this.i18n.t(agentReasonKey(notice.reason));
-    if (!notice.retryAfterSeconds) {
-      return reason;
-    }
-    const minutes = Math.max(1, Math.ceil(notice.retryAfterSeconds / 60));
-    return `${reason} ${this.i18n.t('agent.unavailable.retryAfter', { minutes })}`;
-  }
 
   readonly send = output<CourseChannelDraft>();
   readonly retry = output<void>();
@@ -1163,7 +1112,7 @@ export class CourseChannelViewComponent {
   readonly peerTyping = computed(() => {
     this.receiptTick();
     const channelId = this.channelId();
-    if (this.typingUserIds().length > 0 || this.agentThinking()) return true;
+    if (this.typingUserIds().length > 0) return true;
     return channelId ? othersTyping(channelId, this.selfId()) : false;
   });
 

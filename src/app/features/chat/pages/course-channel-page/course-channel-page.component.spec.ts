@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import { HttpResourceRef } from '@angular/common/http';
-import { signal, Signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
@@ -21,7 +21,6 @@ import { ChatPeopleDirectory } from '../../data-access/chat-people-directory';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
-  AgentNotice,
   ChannelMessagePage,
   ChannelMuteState,
   Conversation,
@@ -32,7 +31,6 @@ import { ChatPanelDataService } from '../../data-access/chat-panel-data.service'
 import { ChatService } from '../../data-access/chat.service';
 import { ChatClearConfirmComponent } from '../../ui/chat-clear-confirm/chat-clear-confirm.component';
 import { CourseChannelPageComponent } from './course-channel-page.component';
-import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
 
 class MockChatService {
   readonly channelValue = signal<CourseChannel | undefined>({
@@ -124,10 +122,7 @@ class MockChatChannelStateService {
   readonly typingUserIds = signal<readonly string[]>([]);
 
   readonly replyTarget = signal<LocalChatMessage | null>(null);
-  readonly agentWaiting = signal<ReadonlySet<string>>(new Set());
-  readonly agentNotice = signal<AgentNotice | null>(null);
   initializeChannel = vi.fn();
-  dismissAgentNotice = vi.fn();
   leaveChannel = vi.fn();
   seedDelivered = vi.fn();
   sendMessage = vi.fn();
@@ -184,11 +179,9 @@ describe('CourseChannelPageComponent', () => {
   let toast: MockToastService;
   let panelData: MockChatPanelDataService;
   let queryParams: BehaviorSubject<ParamMap>;
-  const agentAvailable = signal(true);
 
   beforeEach(async () => {
     TestBed.resetTestingModule();
-    agentAvailable.set(true);
     chatService = new MockChatService();
     channelState = new MockChatChannelStateService();
     stomp = new MockChatStompService();
@@ -218,10 +211,6 @@ describe('CourseChannelPageComponent', () => {
         { provide: ChatStompService, useValue: stomp },
         { provide: ToastService, useValue: toast },
         { provide: ChatPanelDataService, useValue: panelData },
-        {
-          provide: AgentAvailabilityService,
-          useValue: { availability: (): Signal<boolean> => agentAvailable.asReadonly() },
-        },
       ],
     }).compileComponents();
 
@@ -313,7 +302,6 @@ describe('CourseChannelPageComponent', () => {
       'STUDENT',
     ]);
     expect(fixture.componentInstance.mentionCandidates()).toEqual([
-      { userId: 'agent', name: 'agente', role: 'AGENT' },
       { userId: 'teacher-1', name: 'Brenda Gil', role: 'PROFESSOR' },
     ]);
   });
@@ -348,17 +336,7 @@ describe('CourseChannelPageComponent', () => {
       ]);
     });
 
-    it('offers the agent and the named members of an active group, without the author', () => {
-      expect(fixture.componentInstance.mentionCandidates()).toEqual([
-        { userId: 'agent', name: 'agente', role: 'AGENT' },
-        { userId: 'teacher-1', name: 'Brenda Gil', role: 'PROFESSOR' },
-        { userId: 'student-2', name: 'Bruno Pérez', role: 'STUDENT' },
-      ]);
-    });
-
-    it('does not offer the agent once the teacher turns it off', () => {
-      agentAvailable.set(false);
-
+    it('offers the named members of an active group, without the author nor the agent', () => {
       expect(fixture.componentInstance.mentionCandidates()).toEqual([
         { userId: 'teacher-1', name: 'Brenda Gil', role: 'PROFESSOR' },
         { userId: 'student-2', name: 'Bruno Pérez', role: 'STUDENT' },
@@ -377,19 +355,6 @@ describe('CourseChannelPageComponent', () => {
       expect(channelState.sendMessage).toHaveBeenCalledWith('student-1', '@Bruno Pérez mirá', [
         'student-2',
       ]);
-    });
-
-    it('calls the agent by the text and never sends it as a person', () => {
-      fixture.componentInstance.send({
-        text: '@agente ¿qué es una pila? @Bruno Pérez',
-        mentions: ['agent', 'student-2'],
-      });
-
-      expect(channelState.sendMessage).toHaveBeenCalledWith(
-        'student-1',
-        '@agente ¿qué es una pila? @Bruno Pérez',
-        ['student-2'],
-      );
     });
 
     it('shows the names of the people a line mentions, leaving unknown ones out', () => {
@@ -419,20 +384,6 @@ describe('CourseChannelPageComponent', () => {
       expect(line.citations).toEqual([
         { documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'LIFO' },
       ]);
-    });
-
-    it('says the agent is thinking while a mention waits and forwards the notice', () => {
-      expect(fixture.componentInstance.agentThinking()).toBe(false);
-      channelState.agentWaiting.set(new Set(['m-1']));
-      channelState.agentNotice.set({ reason: 'QUOTA_EXCEEDED', retryAfterSeconds: 120 });
-
-      expect(fixture.componentInstance.agentThinking()).toBe(true);
-      expect(fixture.componentInstance.agentNotice()).toEqual({
-        reason: 'QUOTA_EXCEEDED',
-        retryAfterSeconds: 120,
-      });
-      fixture.componentInstance.dismissAgentNotice();
-      expect(channelState.dismissAgentNotice).toHaveBeenCalled();
     });
   });
 
