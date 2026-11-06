@@ -7,19 +7,18 @@ import { I18nPort } from '../../../../../../core/i18n';
 import { errorRatePercent, MONITOR_KEY } from '../../data-access/ingestion-guidance';
 import { IngestionOverview } from '../../data-access/ingestion-monitor.model';
 
-/** One indicator of the summary: what it counts, its value and the line that defines it. */
+/** One indicator of the summary: what it counts, its value and its semantic tone. */
 interface SummaryStat {
   id: string;
   label: string;
   value: string;
-  hint: string;
   tone: Tone;
 }
 
 /**
  * Summary of the ingestion over the selected period. Every figure is the backend's: the counts of
  * the period come from the rows of the period, and the summary is the sum of the sources, so the
- * table below never disagrees with it. Each indicator says in its hint how it is computed.
+ * table below never disagrees with it.
  */
 @Component({
   selector: 'app-ingestion-summary',
@@ -29,12 +28,7 @@ interface SummaryStat {
     <ul class="summary-grid" role="list">
       @for (stat of stats(); track stat.id) {
         <li>
-          <generic-stat
-            [label]="stat.label"
-            [value]="stat.value"
-            [hint]="stat.hint"
-            [tone]="stat.tone"
-          />
+          <generic-stat [label]="stat.label" [value]="stat.value" [tone]="stat.tone" />
         </li>
       }
     </ul>
@@ -47,15 +41,14 @@ interface SummaryStat {
     .summary-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-      gap: 0.75rem;
+      gap: var(--space-4);
       margin: 0;
       padding: 0;
       list-style: none;
     }
 
-    /* Every card is as tall as the tallest one, whatever the length of its hint: as in the KPI
-       dashboard, the cell and the host of GenericStat are grids, so the bordered box the kit
-       draws inside stretches to the row instead of stopping where its content ends. */
+    /* Every card is as tall as the tallest one: the cell and the host of GenericStat are grids,
+       so the bordered box the kit draws inside stretches to the row. */
     .summary-grid > li,
     generic-stat {
       display: grid;
@@ -83,33 +76,25 @@ export class IngestionSummaryComponent {
         id: 'sources',
         label: t('sourcesLabel'),
         value: t('sourcesValue', { problems: needAttention, total: overview.sourcesTotal }),
-        hint: t('sourcesHint', {
-          active: overview.sourcesActive,
-          idle: overview.sourcesIdle,
-          disabled: overview.sourcesDisabled,
-        }),
-        tone: needAttention > 0 ? 'danger' : 'neutral',
+        tone: needAttention > 0 ? 'danger' : 'success',
       },
       {
         id: 'processed',
         label: t('processedLabel'),
         value: this.format.number(overview.eventsProcessed),
-        hint: t('processedHint'),
-        tone: 'neutral',
+        tone: 'primary',
       },
       {
         id: 'open',
         label: t('openLabel'),
         value: this.format.number(overview.openFailures),
-        hint: t('openHint', { recovered: overview.recoveredFailures }),
-        tone: overview.openFailures > 0 ? 'danger' : 'neutral',
+        tone: overview.openFailures > 0 ? 'danger' : 'success',
       },
       {
         id: 'rate',
         label: t('rateLabel'),
         value: rate === null ? t('noData') : `${this.format.number(rate, '1.0-2')} %`,
-        hint: rate === null ? t('rateNoDataHint') : t('rateHint', { failures: overview.failures }),
-        tone: rate !== null && rate > 0 ? 'gold' : 'neutral',
+        tone: rate === null ? 'neutral' : rate > 0 ? 'gold' : 'success',
       },
       {
         id: 'last',
@@ -121,11 +106,7 @@ export class IngestionSummaryComponent {
                 locale: this.i18n.locale(),
                 now: Date.parse(overview.generatedAt),
               }),
-        hint:
-          overview.lastProcessedAt === null
-            ? t('neverHint')
-            : t('lastHint', { at: this.format.dateTime(overview.lastProcessedAt) }),
-        tone: 'neutral',
+        tone: overview.lastProcessedAt === null ? 'neutral' : 'primary',
       },
     ];
   });

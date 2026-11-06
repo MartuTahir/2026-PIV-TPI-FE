@@ -1076,6 +1076,8 @@
         "title": "Maintainability metrics",
         "baseline": "Baseline",
         "submitted": "Submitted",
+        "complexityIssueCount": "Complexity findings",
+        "styleIssueCount": "Style findings",
         "delta": "Difference and thresholds",
         "complexityScore": "Complexity (0-100)",
         "styleScore": "Style (0-100)",
@@ -1197,9 +1199,9 @@
         "pendingOne": "Pending review · {{ count }} comment",
         "pendingMany": "Pending review · {{ count }} comments",
         "publish": "Publish review",
-        "publishHint": "Add at least one comment to publish the review.",
         "publishTitle": "Publish review",
         "publishConfirm": "{{ count }} comments will be published. Once published they can't be edited.",
+        "publishConfirmEmpty": "The review will be published without comments. Once published it can't be edited.",
         "summaryLabel": "Summary (optional)",
         "summaryHint": "A general message for the whole review.",
         "commentLine": "Comment on line {{ line }}",
@@ -1208,6 +1210,7 @@
         "editing": "Edit comment",
         "publishedOn": "Published on {{ date }}",
         "reviewer": "Teacher",
+        "summaries": "Review summary",
         "bodyLabel": "Comment",
         "suggest": "Suggest change",
         "removeSuggestion": "Remove suggestion",
@@ -1228,7 +1231,7 @@
           "forbidden": "You are not allowed to review this submission.",
           "notFound": "We could not find the submission or the comment. Reload the page.",
           "conflictSave": "The submission is not available for comments.",
-          "conflictPublish": "There are no comments to publish.",
+          "conflictPublish": "The review can no longer be published. Reload the page.",
           "serviceDown": "The membership service is not responding. Try again in a moment.",
           "failed": "A problem occurred while processing the review. Try again.",
           "regrade": {
@@ -28227,6 +28230,18 @@
     },
     "refactoringBaseline": {
       "panelTitle": "Starter validation",
+      "reason": {
+        "OMITTED_TESTS": "The regression suite skipped or ignored cases. Check that every test runs.",
+        "TESTS_FAILED": "The starter does not pass every regression test.",
+        "COMPILATION_FAILED": "The starter or its tests do not compile.",
+        "TIMEOUT": "The run was cut short by time or memory before it finished.",
+        "SANDBOX_FAILURE": "The sandbox could not start, run or grade the validation.",
+        "METRICS_UNAVAILABLE": "The starter metrics could not be computed.",
+        "MISSING_TESTS": "The challenge has no hidden regression tests to run.",
+        "INVALID_POLICY": "The refactoring policy (tests/refactoring.yml) is missing or invalid.",
+        "INVALID_TEMPLATE": "The template is incomplete or could not be read.",
+        "OTHER": "The validation did not finish correctly. Check the starter and run it again."
+      },
       "savedStatus": "Saved validation: {{ status }}",
       "previewStatus": "Draft: {{ status }}",
       "preview": "Test the draft",
@@ -37409,5 +37424,358 @@
     "saveError": "Could not save chest configuration. Check your connection and try again.",
     "loadErrorTitle": "Error loading configuration",
     "loadErrorBody": "Could not retrieve current chest configuration."
+  },
+  "helpCenter": {
+    "title": "Help center",
+    "question": "How can we help you?",
+    "subtitle": "Step-by-step guides, organized around what you need to do.",
+    "searchLabel": "Search the help center",
+    "searchPlaceholder": "Search for a task, such as inviting students",
+    "clearSearch": "Clear search",
+    "browse": "Explore the guides",
+    "personalized": "These guides cover the features enabled for your account.",
+    "tasks": "Tasks to get started",
+    "results": "Search results",
+    "clearFilters": "Show all guides",
+    "resultCount": "{{ count }} guides available",
+    "back": "Back to the help center",
+    "goal": "What you will achieve:",
+    "tip": "Keep in mind",
+    "noResultsTitle": "No guides match these filters",
+    "noResultsBody": "Try different words or show all guides.",
+    "noGuidesTitle": "There are no guides for your features yet",
+    "noGuidesBody": "The help center will add content for the features enabled for your account.",
+    "unavailableTitle": "This guide is unavailable",
+    "unavailableBody": "The link may have changed or the feature may not be enabled for your account. Return to the help center to see available guides.",
+    "preview": {
+      "caption": "Example view with fictional data. Controls in this view cannot be used.",
+      "courseName": "Programming IV · Example course",
+      "courseDescription": "Course content and activities.",
+      "studentName": "Example student",
+      "sendInvitation": "Send invitation",
+      "reportTitle": "Export report",
+      "format": "File format",
+      "download": "Download"
+    },
+    "categories": {
+      "courses": {
+        "title": "Courses and content",
+        "description": "Find your courses and explore their content."
+      },
+      "students": {
+        "title": "Students",
+        "description": "Share your course invitation code."
+      },
+      "users": {
+        "title": "Users",
+        "description": "Invite teachers and staff to your institution."
+      },
+      "roles": {
+        "title": "Roles and access",
+        "description": "Review a person’s role before changing it."
+      },
+      "reports": {
+        "title": "Reports",
+        "description": "Prepare a report and export its results."
+      },
+      "challenges": {
+        "title": "Challenges",
+        "description": "Create challenges and define their content."
+      }
+    },
+    "guides": {
+      "explore-course": {
+        "title": "How to explore a course",
+        "goal": "find a course and locate its content.",
+        "tip": "Some editing actions will be unavailable if you have read-only access.",
+        "steps": {
+          "0": {
+            "title": "Open Courses",
+            "body": "Open Courses from the main menu to find the courses you can access."
+          },
+          "1": {
+            "title": "Choose a course",
+            "body": "Find the course by name and open it. Check its status to distinguish an active course from an archived one."
+          },
+          "2": {
+            "title": "Explore the content",
+            "body": "Open the available sections and activities inside the course. Each course’s options depend on your membership and permissions."
+          }
+        }
+      },
+      "invite-students": {
+        "title": "How to invite students to a course",
+        "goal": "find the code students can use to join.",
+        "tip": "The code in this guide is fictional. Always use your course’s code and share it only with people who should enroll.",
+        "steps": {
+          "0": {
+            "title": "Open your course",
+            "body": "From Courses, choose the course you want students to join."
+          },
+          "1": {
+            "title": "Find the invitation code",
+            "body": "Open Participants. If your access allows it, you will see the course code and the option to copy it."
+          },
+          "2": {
+            "title": "Share the code",
+            "body": "Send the code to your students so they can enroll from their accounts. You can then review the participant list."
+          }
+        }
+      },
+      "review-grades": {
+        "title": "How to review grades",
+        "goal": "review a student’s result and understand its breakdown.",
+        "tip": "A grade awaiting correction can still change. Check its status before interpreting the result.",
+        "steps": {
+          "0": {
+            "title": "Choose the course",
+            "body": "Open Courses and select the course you want to review."
+          },
+          "1": {
+            "title": "Open Grades",
+            "body": "Open Grades and find the student. Narrow down the information with the available filters."
+          },
+          "2": {
+            "title": "Review the breakdown",
+            "body": "Use View breakdown to inspect the result in detail. Review pending corrections before treating a grade as final."
+          }
+        }
+      },
+      "invite-user": {
+        "title": "How to invite a user",
+        "goal": "send an invitation so a person can complete their access setup.",
+        "tip": "Check the email address and role before sending. Available options depend on your privileges.",
+        "steps": {
+          "0": {
+            "title": "Open Users",
+            "body": "Enter the Backoffice and open Users."
+          },
+          "1": {
+            "title": "Complete the invitation",
+            "body": "Open the option to create a user. Choose a role and enter their institutional email address."
+          },
+          "2": {
+            "title": "Send the invitation",
+            "body": "Review the details and confirm. The person must follow the email instructions to complete their access setup."
+          }
+        }
+      },
+      "change-role": {
+        "title": "How to change a user’s role",
+        "goal": "update a person’s role using the options you can assign.",
+        "tip": "Changing a role affects access. Accounts cannot all edit the same users or assign the same roles.",
+        "steps": {
+          "0": {
+            "title": "Find the user",
+            "body": "In the Backoffice, open Users and find the person you want to edit."
+          },
+          "1": {
+            "title": "Review their role",
+            "body": "Open the action to change the role and choose one of the options enabled for your account."
+          },
+          "2": {
+            "title": "Save the change",
+            "body": "Review your selection and save. This flow changes the role; account permission assignments are managed separately."
+          }
+        }
+      },
+      "export-report": {
+        "title": "How to export a report",
+        "goal": "prepare a report and download its results.",
+        "tip": "Check the scope and filters before exporting. Share the file only with people who should access that information.",
+        "steps": {
+          "0": {
+            "title": "Open the report builder",
+            "body": "In the Backoffice, open the report builder and prepare the report you need."
+          },
+          "1": {
+            "title": "Choose export settings",
+            "body": "Open the export tab. Review the configuration and select an available format."
+          },
+          "2": {
+            "title": "Download the file",
+            "body": "Start the export and wait for its result. If the screen reports a problem, correct the indicated details before trying again."
+          }
+        }
+      },
+      "create-challenge": {
+        "title": "How to create a challenge for a section",
+        "goal": "create a theoretical or practical challenge, prepare its content and add it to the course roadmap.",
+        "tip": "Publish from the roadmap. Before publishing, check that the challenge is added to the section and its content is saved. To create or save a practical challenge, you need an available course, a linked GitHub account and an author username and email in your profile. If content preparation fails after creating the challenge, use Continue to content to retry instead of creating another one.",
+        "steps": {
+          "0": {
+            "title": "Open the course and choose the section",
+            "body": "From Courses, open the course and select General. Find the section for the activity and choose Add to section → Challenge → Create new."
+          },
+          "1": {
+            "title": "Complete the general details",
+            "body": "Enter a title that identifies the challenge objective. The optional description provides context. Choose the difficulty, which defines the level and relates to the XP the student receives. Mark it Required if it counts toward the unit, or Optional for an additional activity. If the title came from the section, make sure it is clear to students."
+          },
+          "2": {
+            "title": "Configure the common rules",
+            "body": "These options apply to both challenge types. Review them before continuing; some may vary by course."
+          },
+          "3": {
+            "title": "Choose the challenge type",
+            "body": "Choose Theoretical or Practical to see the corresponding instructions."
+          },
+          "4": {
+            "title": "Save, add and publish",
+            "body": "Save the content and resolve any remaining validation issues. Return to the section activity, check its details and prerequisites, and save it. Then publish the challenge from the course roadmap. If you set a future opening date, check it before confirming."
+          }
+        },
+        "theoretical": {
+          "title": "Theoretical",
+          "summary": "Prepare a questionnaire with questions and scores.",
+          "body": "Save the definition and continue to the questionnaire. Create questions or add them from the bank; choose the type, write the prompt, define answers or options, mark the expected answer, assign points and save. Depending on the editor, you can use multiple choice, true or false, short or numeric answers, open answers, matching, ordering or fill-in-the-blank questions. For open answers, explain what a good answer contains and how to assess it. If the course allows it, AI can suggest a grade based on your criteria; the teacher remains responsible for correction. Check the order and total score before returning to the section.",
+          "steps": {
+            "0": {
+              "title": "Open the questionnaire editor",
+              "body": "Save the general definition and choose to continue to the content. The question editor opens."
+            },
+            "1": {
+              "title": "Add a question",
+              "body": "Choose New question to create one from scratch. You can also open the bank, find an existing question and add it. Check that the prompt and answer suit the activity. You can choose from the following options:"
+            },
+            "2": {
+              "title": "Assign points",
+              "body": "Set the question score and save it. Use values appropriate to the question’s difficulty and importance in the questionnaire. For open answers, define what a good answer should include and the assessment criteria."
+            },
+            "3": {
+              "title": "Review the complete questionnaire",
+              "body": "Add the necessary questions and arrange them in a clear progression. Check the expected answers and the total score against the passing grade. Save before returning to the section."
+            }
+          },
+          "options": {
+            "0": {
+              "label": "Multiple choice",
+              "description": "The student chooses among alternatives; mark the correct answer."
+            },
+            "1": {
+              "label": "True or false",
+              "description": "The student evaluates a statement; indicate whether it is true or false."
+            },
+            "2": {
+              "label": "Short answer",
+              "description": "The student writes a brief answer that is compared with the expected answer."
+            },
+            "3": {
+              "label": "Numeric answer",
+              "description": "The student answers with a number; configure a tolerance if appropriate."
+            },
+            "4": {
+              "label": "Open answer",
+              "description": "The student writes an explanation that requires assessment criteria."
+            },
+            "5": {
+              "label": "Matching",
+              "description": "The student matches items to form correct pairs."
+            },
+            "6": {
+              "label": "Ordering",
+              "description": "The student arranges items in the expected sequence."
+            },
+            "7": {
+              "label": "Fill in the blanks",
+              "description": "The student completes missing parts of a text."
+            }
+          }
+        },
+        "practical": {
+          "title": "Practical",
+          "summary": "Choose a modality and prepare the instructions, files and assessment.",
+          "body": "Choose the language, technologies and an available modality. Algorithms with automated tests assess the solution with tests; Bug fixing starts from code containing a bug the tests must detect; Refactoring starts from working code to improve without changing behavior; SQL requires prepared data for the server to execute and assess the query. In the editor, describe the problem, expected result and constraints; prepare files or starter code where appropriate. Visible tests guide students and private tests check hidden cases. Review the rubric and score distribution if available. For bug fixing, at least one test must detect the initial bug; for refactoring, the starter code must work. For SQL, load the required data. AI tutor and evaluator options depend on the modality and course permissions. Test draft runs a preview without saving or enabling attempts. Save files and rubric changes before leaving.",
+          "steps": {
+            "0": {
+              "title": "Choose the language and technology",
+              "body": "Select the options available for the course. They define the environment used to prepare and solve the exercise. If the combination you need is unavailable, try another available option."
+            },
+            "1": {
+              "title": "Choose the challenge type",
+              "body": "Choose the modality that fits the exercise objective. Available options depend on the selected language and technology:"
+            },
+            "2": {
+              "title": "Write the instructions",
+              "body": "Explain the context, what the student must implement, fix or improve, and the expected result. State constraints and add input and output examples when useful. Do not reveal cases reserved for private tests."
+            },
+            "3": {
+              "title": "Prepare starter code and files",
+              "body": "For modalities with a workspace, create the template in the explorer. You can create files and folders or load an example. Save your changes: a browser-local draft is not saved to the challenge."
+            },
+            "4": {
+              "title": "Configure tests",
+              "body": "Visible tests help students check their progress. Private tests assess hidden cases. Check that tests cover important behavior and that the grading configuration assigns the expected score."
+            },
+            "5": {
+              "title": "Review the rubric, grading and AI",
+              "body": "If a rubric is available, define its criteria and point distribution. Depending on the course and modality, tests may assign the final grade, suggest one for review or support teacher grading. The AI tutor can help during an attempt and the evaluator can suggest a grade when enabled."
+            },
+            "6": {
+              "title": "Test and save the content",
+              "body": "Use Test draft to preview the code, tests and configuration. The preview does not save changes or enable attempts. Fix validation issues and save the files and rubric before leaving."
+            }
+          },
+          "options": {
+            "0": {
+              "label": "Algorithms with automated tests",
+              "description": "The student implements a solution assessed with tests."
+            },
+            "1": {
+              "label": "Bug fixing",
+              "description": "The student fixes a bug in the starter code. At least one test must detect it."
+            },
+            "2": {
+              "label": "Refactoring",
+              "description": "The student improves working code without changing its behavior."
+            },
+            "3": {
+              "label": "SQL",
+              "description": "The student writes queries against the data prepared for the exercise."
+            }
+          }
+        },
+        "sharedRules": {
+          "steps": {
+            "0": {
+              "title": "Passing grade",
+              "body": "Minimum score required to pass the challenge."
+            },
+            "1": {
+              "title": "Attempts and retries",
+              "body": "Number of permitted submissions. Zero retries means one opportunity."
+            },
+            "2": {
+              "title": "Time per attempt",
+              "body": "Maximum duration after the student starts. It can be left unlimited."
+            },
+            "3": {
+              "title": "When time expires",
+              "body": "Choose whether to submit the work, close without submitting or allow a late continuation."
+            },
+            "4": {
+              "title": "Opening and deadline",
+              "body": "Define when the activity can be started and the deadline to complete it."
+            },
+            "5": {
+              "title": "Rewards",
+              "body": "Coins and experience (XP) awarded when the student completes the challenge."
+            },
+            "6": {
+              "title": "Items",
+              "body": "Choose whether available items may be used during the attempt."
+            },
+            "7": {
+              "title": "Artificial intelligence",
+              "body": "Check which AI features the course allows for this modality."
+            }
+          }
+        },
+        "typeSelector": {
+          "label": "Choose the challenge type",
+          "previous": "Previous challenge",
+          "next": "Next challenge"
+        }
+      }
+    }
   }
 }

@@ -10,6 +10,7 @@ import { WhitelistRequestPageResponse } from '../../../data-access/admin-users.m
 import { ALERTS_ENDPOINT, Alert } from '../../14-alerts/data-access/alerts.models';
 import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
 import { SOURCES_FRESHNESS_ENDPOINT } from '../../16-teacher-panel/data-access/teacher-panel.models';
+import { hasSourceActivity } from './attention';
 import { lastLoaded, sessionScope } from './when-allowed';
 
 /**
@@ -99,8 +100,10 @@ export class BackofficeStatusService {
   /** Number of open alerts. */
   readonly activeAlertCount = computed(() => this.alerts().length);
 
-  /** Number of sources that stopped sending events for longer than their threshold. */
-  readonly staleSourceCount = computed(() => this.sources().filter(source => source.stale).length);
+  /** Number of sources with real activity that stopped sending events for longer than their threshold. */
+  readonly staleSourceCount = computed(
+    () => this.sources().filter(source => source.stale && hasSourceActivity(source)).length,
+  );
 
   /** Number of access requests waiting for review, from the last read that worked. */
   readonly pendingWhitelistCount = computed(() => this.lastPendingWhitelist()?.totalElements ?? 0);

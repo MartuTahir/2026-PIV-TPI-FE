@@ -36,13 +36,19 @@ export const REPORT_CONFIG_ERROR_MESSAGES: Record<
   Exclude<ReportConfigError, CohortConfigError>,
   string
 > = {
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   NO_METRICS: 'Elegí al menos una métrica.',
   RISK_LEVEL_REQUIRED:
+    // i18n-exempt: Spanish fallback; the dictionaries hold the translation
     'La métrica «Distribución de riesgo» necesita agrupar por «Nivel de riesgo».',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   PERIOD_MISSING: 'Completá la fecha de inicio y la de fin del período.',
   PERIOD_REVERSED: 'La fecha de fin no puede ser anterior a la de inicio.',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   PERIOD_FUTURE: 'El período no puede incluir fechas futuras.',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   PERIOD_TOO_SHORT: `El período debe cubrir al menos ${MIN_PERIOD_DAYS} días, contando el de inicio y el de fin.`,
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   PERIOD_TOO_LONG: `El período no puede superar los ${MAX_PERIOD_DAYS} días, contando el de inicio y el de fin.`,
 };
 
