@@ -106,7 +106,6 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import { newNodeFromEditor } from '../../ui/entity-editor-dialog/editor-mappers';
 import {
-  EntityEditorDialogComponent,
   type EditChallengeRequest,
   type EditorResult,
   type PendingLink,
@@ -244,7 +243,6 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
   selector: 'app-roadmap-section-nodes',
   standalone: true,
   imports: [
-    EntityEditorDialogComponent,
     OverlayFocusDirective,
     PrerequisiteChipsComponent,
     RulesWizardComponent,
@@ -1440,22 +1438,21 @@ export class RoadmapSectionNodesComponent {
     const unit = this.unit();
     if (!unit) return;
     if (row.kind === 'node') {
-      this.editNode(unit.id, row.node);
+      this.editNode(unit.id, row.node, row.resource);
       return;
     }
-    this.resetRetries();
-    const resource = row.resource;
-    this.editing.set({
-      isNew: true,
-      sectionId: unit.id,
-      heading: 'courseBuilder.newNodeHeading',
-      title: resource.title,
-      description: '',
-      biome: 'meadow',
-      nodeType: 'theory',
-      url: resource.url ?? '',
-      isMandatory: true,
-      contentId: resource.id,
+    this.openResourcePage(unit.id, row.resource);
+  }
+
+  private openResourcePage(
+    unitId: string,
+    resource: SectionResource,
+    format?: 'html' | 'markdown',
+  ): void {
+    this.openCreationPage('content', unitId, {
+      resourceId: resource.id,
+      resourceTitle: resource.title,
+      resourceUrl: resource.url ?? '',
       resourceType:
         resource.kind === 'VIDEO'
           ? 'VIDEO_EXTERNAL'
@@ -1464,18 +1461,20 @@ export class RoadmapSectionNodesComponent {
             : resource.repository
               ? 'GITHUB_REPO'
               : 'FILE',
-      resourceUrl: resource.url,
       resourceFormat: resource.richContentFormat,
-      repositoryContentId: resource.repository ? resource.id : undefined,
+      openRichFormat: format,
+      repositoryId: resource.repository ? resource.id : undefined,
     });
   }
 
-  /** Opens a saved HTML or Markdown resource straight in the inline source workspace. */
   editRichContent(row: NodeRow, format: 'html' | 'markdown'): void {
-    this.edit(row);
-    this.editing.update(editing =>
-      editing ? { ...editing, richContentFormat: format, resourceFormat: format } : null,
-    );
+    const unit = this.unit();
+    if (!unit) return;
+    if (row.kind === 'node') {
+      this.editNode(unit.id, row.node, row.resource, format);
+      return;
+    }
+    this.openResourcePage(unit.id, row.resource, format);
   }
 
   /** Rules of the node of the row; a resource without node becomes its reading node first. */
@@ -1542,7 +1541,11 @@ export class RoadmapSectionNodesComponent {
    * Leaves for the creation page of a node (challenge or content): the same page shell for both,
    * with the unit and the way back in the query. It comes back here with the node created.
    */
-  private openCreationPage(kind: 'challenge' | 'content', unitId: string): void {
+  private openCreationPage(
+    kind: 'challenge' | 'content',
+    unitId: string,
+    extra: Record<string, string | undefined> = {},
+  ): void {
     const cohortId = this.store.courseCohortId();
     if (!cohortId) {
       this.feedback.error(this.i18n.t('roadmapNodes.courseNotLoaded'));
@@ -1560,6 +1563,7 @@ export class RoadmapSectionNodesComponent {
       ],
       {
         queryParams: {
+          ...extra,
           nodeUnitId: unitId,
           roadmapId: this.store.roadmapId(),
           group: this.store.selectedGroupId(),
@@ -1809,66 +1813,46 @@ export class RoadmapSectionNodesComponent {
    * again so the resource uploaded meanwhile shows up and gets linked.
    */
   private resumeDraft(unitId: string): void {
-    // A refresh may recreate a section while the returned editor is still open.
-    // Do not consume the only copy, or reset an already mounted form on a store update.
-    if (this.editing()) return;
-    const waiting = this.drafts.peek(unitId);
-    const draft = waiting?.intent === 'challenge' ? waiting : this.drafts.take(unitId);
-    if (!draft) return;
-    if (draft.wizard) {
+    const draft = this.drafts.peek(unitId);
+    if (!draft || draft.wizard) return;
+    const state = this.location.getState() as Record<string, unknown> | null;
+    const created = state?.[CREATED_CHALLENGE_STATE_KEY] as CreatedChallengeForNode | undefined;
+    if (draft.intent === 'challenge' && created?.nodeUnitId === unitId && !created.nodeId) return;
+    const kind = draft.intent === 'challenge' ? 'challenge' : 'content';
+    if (draft.nodeId) {
+      const node = this.nodeInRoadmap(draft.nodeId);
       this.drafts.clear();
+      if (node) this.editNode(unitId, node);
       return;
     }
-    if (draft.intent === 'resource') this.store.loadMaterials();
-    this.resetRetries();
-    this.editing.set({
-      isNew: !draft.nodeId,
-      nodeId: draft.nodeId,
-      sectionId: unitId,
-      heading: draft.form.heading,
-      title: draft.form.title,
-      description: draft.form.description,
-      biome: 'meadow',
-      nodeType: draft.form.nodeType,
-      url: draft.form.url,
-      isMandatory: draft.form.isMandatory,
-      challengeId: draft.form.challengeId,
-      challengeTitle: draft.form.challengeTitle,
-      difficulty: draft.form.difficulty,
-      livesPolicy: draft.form.livesPolicy,
-      available: draft.form.available,
-      iconKey: draft.form.iconKey,
-      usesAi: draft.form.usesAi,
-      availableFrom: draft.form.availableFrom,
-      availableUntil: draft.form.availableUntil,
-      allowedRetries: draft.form.allowedRetries ?? undefined,
-      timeLimitMinutes: draft.form.timeLimitMinutes ?? undefined,
-      allowedItemEffects: draft.form.allowedItemEffects,
-      ruleIds: draft.form.ruleIds,
-      ruleMode: draft.form.ruleMode,
-      pendingLink: draft.intent === 'resource' ? { knownIds: draft.knownIds } : undefined,
-    });
+    this.openCreationPage(kind, unitId, { resumeNodeDraft: '1' });
   }
 
   newNode(
     sectionId: string,
     nodeType: NodeType = 'theory',
-    heading = 'courseBuilder.newNodeHeading',
+    _heading = 'courseBuilder.newNodeHeading',
   ): void {
-    this.resetRetries();
-    this.editing.set({
-      isNew: true,
+    this.openCreationPage(
+      nodeType === 'theory' || nodeType === 'milestone' ? 'content' : 'challenge',
       sectionId,
-      heading,
-      title: '',
-      description: '',
-      biome: 'meadow',
-      nodeType,
-      url: '',
-    });
+      {
+        type:
+          nodeType === 'practical-challenge'
+            ? 'PRACTICAL'
+            : nodeType === 'theoretical-challenge'
+              ? 'THEORETICAL'
+              : undefined,
+      },
+    );
   }
 
-  editNode(sectionId: string, node: Activity): void {
+  editNode(
+    sectionId: string,
+    node: Activity,
+    resource?: SectionResource,
+    format?: 'html' | 'markdown',
+  ): void {
     if (!isEditableActivity(node)) return;
     const cohortId = this.store.courseCohortId();
     if (!cohortId) return;
@@ -1887,6 +1871,20 @@ export class RoadmapSectionNodesComponent {
       {
         queryParams: {
           nodeUnitId: sectionId,
+          resourceId: resource?.id,
+          resourceUrl: resource?.url ?? undefined,
+          resourceType: resource
+            ? resource.kind === 'VIDEO'
+              ? 'VIDEO_EXTERNAL'
+              : resource.kind === 'LINK'
+                ? 'LINK'
+                : resource.repository
+                  ? 'GITHUB_REPO'
+                  : 'FILE'
+            : undefined,
+          resourceFormat: resource?.richContentFormat,
+          openRichFormat: format,
+          repositoryId: resource?.repository ? resource.id : undefined,
           roadmapId: this.store.roadmapId(),
           group: this.store.selectedGroupId(),
           returnUrl: withFragment(this.router.url, `section-${courseSectionId || sectionId}`),
@@ -2052,6 +2050,10 @@ export class RoadmapSectionNodesComponent {
                 }
               : {}),
           });
+        }
+        if (waiting?.intent === 'challenge' && !waiting.wizard) {
+          this.openCreationPage('challenge', unitId, { resumeNodeDraft: '1' });
+          return;
         }
         if (!this.editing()) this.newNode(unitId, type, 'roadmapNodes.newChallengeHeading');
         const current = this.editing();

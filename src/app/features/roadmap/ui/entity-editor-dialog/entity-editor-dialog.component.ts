@@ -27,7 +27,6 @@ import {
   GenericConfirmModal,
   GenericDateTimeField,
   GenericDisclosure,
-  GenericDrawer,
   GenericIcon,
   type GenericIconName,
   GenericInput,
@@ -407,7 +406,6 @@ const CHALLENGE_CHANGE_LABELS: Readonly<Record<string, string>> = {
     GenericCheckbox,
     GenericConfirmModal,
     GenericDateTimeField,
-    GenericDrawer,
     GenericDisclosure,
     GenericBreadcrumb,
     GenericIcon,
@@ -446,7 +444,6 @@ const CHALLENGE_CHANGE_LABELS: Readonly<Record<string, string>> = {
 })
 export class EntityEditorDialogComponent implements OnInit {
   protected readonly help = ROADMAP_HELP_TOPICS;
-  readonly presentation = input<'drawer' | 'inline'>('drawer');
   readonly saving = input(false);
   readonly kind = input<EditorKind>('section');
   readonly heading = input('');
@@ -4119,7 +4116,9 @@ export class EntityEditorDialogComponent implements OnInit {
       this.materialTouched.set(true);
       if (this.hostedOnPage() && !this.isNew()) {
         this.activeTab.set(
-          !this.title().trim() || this.titleError() || !this.hasMaterial()
+          !this.title().trim() ||
+            this.titleError() ||
+            (this.nodeType() === 'theory' && !this.hasMaterial())
             ? 'identity'
             : 'availability',
         );

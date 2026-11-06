@@ -1984,7 +1984,7 @@ export class ComposeQuizPageComponent {
   /** Whether the loaded composition differs from the one being edited. */
   hasUnsavedComposition(): boolean {
     const seed = this.editSeed;
-    if (!seed) return true;
+    if (!seed) return this.editorHasEdits() || this.selected().length > 0;
     return (
       this.editorHasEdits() ||
       this.selected() !== seed.selections ||

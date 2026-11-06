@@ -172,6 +172,14 @@
                     stack
                   >
                     <div class="cn-stack cn-fill">
+                      @if (node()?.challengeUnavailable && existingId() === node()?.challengeId) {
+                        <generic-callout
+                          tone="danger"
+                          [title]="'entityEditor.challengeArchivedTitle' | t"
+                        >
+                          {{ 'entityEditor.challengeArchivedBody' | t }}
+                        </generic-callout>
+                      }
                       @if (poolFailed()) {
                         <generic-callout tone="danger" density="compact" [live]="false">
                           <p>{{ 'challengeNodeCreate.existing.loadError' | t }}</p>
@@ -299,8 +307,8 @@
                       [aiPermission]="aiPermission()"
                       [aiHidden]="aiHidden()"
                       [(aiEvaluator)]="form.aiEvaluator"
-                      [evaluatorAvailable]="form.evaluatorAvailable()"
-                      [evaluatorReason]="form.evaluatorReason()"
+                      [evaluatorAvailable]="evaluatorAvailable()"
+                      [evaluatorReason]="evaluatorReason()"
                     />
                   </div>
                 </div>
@@ -360,11 +368,17 @@
                         [options]="livesModeOptions()"
                         [value]="livesShown()"
                         [hint]="examOn() ? ('challengeNodeCreate.course.examNoLives' | t) : ''"
-                        [disabled]="saving() || examOn()"
+                        [disabled]="saving() || examOn() || recoveryOnly() === '1'"
                         (valueChange)="setLivesMode($event)"
                       />
                     </div>
-                    @if (nodeId()) {
+                    @if (nodeId() || resumeNodeDraft() === '1') {
+                      <generic-select
+                        [label]="'entityEditor.difficulty' | t"
+                        [options]="nodeDifficultyOptions()"
+                        [value]="nodeDifficulty()"
+                        (valueChange)="nodeDifficulty.set($event)"
+                      />
                       <generic-input
                         type="number"
                         inputmode="numeric"
@@ -393,6 +407,15 @@
                             [checked]="nodeAiRoles()?.includes(role.value) ?? false"
                             (checkedChange)="toggleAiRole(role.value)"
                           />
+                        }
+                        @if (nodeAiRoles() !== undefined) {
+                          <generic-button
+                            variant="ghost"
+                            size="sm"
+                            (click)="nodeAiRoles.set(undefined)"
+                          >
+                            {{ 'entityEditor.overrides.inherit' | t }}
+                          </generic-button>
                         }
                       </div>
                       <app-allowed-items-picker
@@ -423,94 +446,96 @@
                   </div>
                 </generic-section-card>
 
-                <generic-section-card
-                  [title]="'challengeNodeCreate.course.prerequisitesTitle' | t"
-                  [description]="'challengeNodeCreate.course.prerequisitesHint' | t"
-                  [headingLevel]="3"
-                  fill
-                  stack
-                >
-                  <div class="cn-stack cn-fill">
-                    <!-- The same picker as the «Prerrequisitos» step of a content node; an exam offers only
+                @if (recoveryOnly() !== '1') {
+                  <generic-section-card
+                    [title]="'challengeNodeCreate.course.prerequisitesTitle' | t"
+                    [description]="'challengeNodeCreate.course.prerequisitesHint' | t"
+                    [headingLevel]="3"
+                    fill
+                    stack
+                  >
+                    <div class="cn-stack cn-fill">
+                      <!-- The same picker as the «Prerrequisitos» step of a content node; an exam offers only
                          whole units. -->
-                    <app-prerequisite-finder
-                      [sections]="prerequisiteTree()"
-                      [selected]="prerequisiteIds()"
-                      (toggled)="togglePrerequisite($event)"
-                    />
-                    @if (nodeId()) {
-                      <app-requirements-rule-panel
-                        [rows]="ruleRows()"
-                        [marked]="ruleMarked()"
-                        [mode]="ruleDraft().op"
-                        [editing]="true"
-                        (mark)="markRuleOperand($event)"
-                        (group)="groupRuleOperands($event)"
-                        (remove)="removeRuleOperand($event)"
-                        (modeChange)="setPrerequisiteMode($event)"
+                      <app-prerequisite-finder
+                        [sections]="prerequisiteTree()"
+                        [selected]="prerequisiteIds()"
+                        (toggled)="togglePrerequisite($event)"
                       />
-                    }
-                    <!-- What the student finishes first: the rule as it will be saved. -->
-                    <div
-                      class="cn-rule"
-                      role="status"
-                      [attr.aria-label]="'challengeNodeCreate.course.ruleLabel' | t"
-                    >
-                      @if (examTimeMissing()) {
-                        <p class="cn-rule-error" role="alert">
-                          <span>{{ 'challengeNodeCreate.course.examTimeMissing' | t }}</span>
-                          <button genericButton variant="link" type="button" (click)="goTo(1)">
-                            {{ 'challengeNodeCreate.course.examGoToRules' | t }}
-                          </button>
-                        </p>
+                      @if (nodeId()) {
+                        <app-requirements-rule-panel
+                          [rows]="ruleRows()"
+                          [marked]="ruleMarked()"
+                          [mode]="ruleDraft().op"
+                          [editing]="true"
+                          (mark)="markRuleOperand($event)"
+                          (group)="groupRuleOperands($event)"
+                          (remove)="removeRuleOperand($event)"
+                          (modeChange)="setPrerequisiteMode($event)"
+                        />
                       }
-                      <!-- An exam never falls back to «after the previous node»: it asks for a unit. -->
-                      @if (examUnitsMissing()) {
-                        <p class="cn-rule-error" role="alert">
-                          {{ 'challengeNodeCreate.course.examUnitsMissing' | t }}
-                        </p>
-                      } @else if (prerequisiteSummary().length === 0) {
-                        <p class="cn-rule-empty">
-                          {{
-                            (publishVisible()
-                              ? 'challengeNodeCreate.course.ruleAfterPrevious'
-                              : 'challengeNodeCreate.course.ruleAfterPreviousDraft'
-                            ) | t
-                          }}
-                        </p>
-                      } @else {
-                        <p class="cn-rule-title">
-                          {{ 'challengeNodeCreate.course.ruleLabel' | t }}
-                        </p>
-                        <ul class="cn-rule-list">
-                          @for (item of prerequisiteSummary(); track item.id) {
-                            <li>
-                              <span class="cn-rule-name">{{ item.name }}</span>
-                              <span class="cn-rule-kind">{{ item.kind }}</span>
-                            </li>
-                          }
-                        </ul>
-                      }
-                    </div>
-                    <!-- Always in place, so choosing a second prerequisite does not move the card;
+                      <!-- What the student finishes first: the rule as it will be saved. -->
+                      <div
+                        class="cn-rule"
+                        role="status"
+                        [attr.aria-label]="'challengeNodeCreate.course.ruleLabel' | t"
+                      >
+                        @if (examTimeMissing()) {
+                          <p class="cn-rule-error" role="alert">
+                            <span>{{ 'challengeNodeCreate.course.examTimeMissing' | t }}</span>
+                            <button genericButton variant="link" type="button" (click)="goTo(1)">
+                              {{ 'challengeNodeCreate.course.examGoToRules' | t }}
+                            </button>
+                          </p>
+                        }
+                        <!-- An exam never falls back to «after the previous node»: it asks for a unit. -->
+                        @if (examUnitsMissing()) {
+                          <p class="cn-rule-error" role="alert">
+                            {{ 'challengeNodeCreate.course.examUnitsMissing' | t }}
+                          </p>
+                        } @else if (prerequisiteSummary().length === 0) {
+                          <p class="cn-rule-empty">
+                            {{
+                              (publishVisible()
+                                ? 'challengeNodeCreate.course.ruleAfterPrevious'
+                                : 'challengeNodeCreate.course.ruleAfterPreviousDraft'
+                              ) | t
+                            }}
+                          </p>
+                        } @else {
+                          <p class="cn-rule-title">
+                            {{ 'challengeNodeCreate.course.ruleLabel' | t }}
+                          </p>
+                          <ul class="cn-rule-list">
+                            @for (item of prerequisiteSummary(); track item.id) {
+                              <li>
+                                <span class="cn-rule-name">{{ item.name }}</span>
+                                <span class="cn-rule-kind">{{ item.kind }}</span>
+                              </li>
+                            }
+                          </ul>
+                        }
+                      </div>
+                      <!-- Always in place, so choosing a second prerequisite does not move the card;
                          the exam switch shares its row, so the card keeps its height. -->
-                    <div class="cn-prereq-foot">
-                      <generic-segmented
-                        [label]="'challengeNodeCreate.course.modeLabel' | t"
-                        [options]="modeOptions()"
-                        [value]="prerequisiteMode()"
-                        (valueChange)="setPrerequisiteMode($event)"
-                      />
-                      <generic-switch
-                        class="cn-exam-switch"
-                        [label]="'challengeNodeCreate.course.examMode' | t"
-                        [checked]="examOn()"
-                        [disabled]="!examAvailable()"
-                        (checkedChange)="setExamMode($event)"
-                      />
+                      <div class="cn-prereq-foot">
+                        <generic-segmented
+                          [label]="'challengeNodeCreate.course.modeLabel' | t"
+                          [options]="modeOptions()"
+                          [value]="prerequisiteMode()"
+                          (valueChange)="setPrerequisiteMode($event)"
+                        />
+                        <generic-switch
+                          class="cn-exam-switch"
+                          [label]="'challengeNodeCreate.course.examMode' | t"
+                          [checked]="examOn()"
+                          [disabled]="!examAvailable()"
+                          (checkedChange)="setExamMode($event)"
+                        />
+                      </div>
                     </div>
-                  </div>
-                </generic-section-card>
+                  </generic-section-card>
+                }
               </div>
             }
 
@@ -518,15 +543,17 @@
               <!-- Now or later; a theoretical quiz is written right below (the composer after the
                    steps), a practical one in its editor once saved. -->
               <div class="cn-content-head">
-                <div class="create-page cn-cards cn-source">
-                  <generic-segmented
-                    class="type-seg"
-                    [label]="'challengeNodeCreate.content.timingLabel' | t"
-                    [options]="contentTimingOptions()"
-                    [value]="contentTiming()"
-                    (valueChange)="setContentTiming($event)"
-                  />
-                </div>
+                @if (!nodeId()) {
+                  <div class="create-page cn-cards cn-source">
+                    <generic-segmented
+                      class="type-seg"
+                      [label]="'challengeNodeCreate.content.timingLabel' | t"
+                      [options]="contentTimingOptions()"
+                      [value]="contentTiming()"
+                      (valueChange)="setContentTiming($event)"
+                    />
+                  </div>
+                }
                 <p class="cn-content-hint">
                   {{
                     (contentTiming() === 'later'

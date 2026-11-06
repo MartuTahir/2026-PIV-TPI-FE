@@ -45,6 +45,7 @@ import {
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import { isEditableActivity, withSubsections } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { NodeDraftStorage, type NodeDraft } from '../../data-access/node-draft/node-draft.storage';
 import {
   NO_PREREQUISITE_OPTIONS,
   prerequisiteOptionsForNewNode,
@@ -107,12 +108,22 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
   private readonly marketCatalog = inject(CatalogManageService);
   private readonly contents = inject(CourseContentService);
   readonly store = inject(RoadmapStore);
+  private readonly drafts = inject(NodeDraftStorage);
 
   /** Route `:cohortId`. */
   readonly cohortId = input.required<string>();
   /** Route `:sectionId`: the Courses section; absent for a unit that exists only in its roadmap. */
   readonly sectionId = input<string>();
   readonly nodeId = input<string>();
+  readonly resumeNodeDraft = input<string>();
+  readonly resourceId = input<string>();
+  readonly resourceTitle = input<string>();
+  readonly resourceUrl = input<string>();
+  readonly resourceType = input<'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO'>();
+  readonly resourceFormat = input<'html' | 'markdown'>();
+  readonly openRichFormat = input<'html' | 'markdown'>();
+  readonly repositoryId = input<string>();
+  readonly draft = signal<NodeDraft | null>(null);
   /** Query `nodeUnitId`: the roadmap unit the node goes into. */
   readonly nodeUnitId = input<string>();
   readonly roadmapId = input<string>();
@@ -187,7 +198,7 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
     () => safeReturnUrl(this.returnUrl() ?? null) ?? `/courses/${this.cohortId()}/general`,
   );
   /** The way back as an address with its query and its fragment, so the course opens where it was. */
-  readonly backLink = computed(() => this.router.parseUrl(this.exitUrl()));
+  readonly backLink = computed(() => this.router.parseUrl(this.returnWithSelection()));
 
   /** Courses section the files of the new reading are published in. */
   readonly courseSectionId = computed(() => this.sectionId() ?? this.unit()?.courseSectionId ?? '');
@@ -274,6 +285,13 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
     });
     effect(() => {
       if (this.unit()) untracked(() => this.store.loadMaterials());
+    });
+    effect(() => {
+      const unit = this.unit();
+      if (unit && this.resumeNodeDraft() === '1' && !this.draft()) {
+        const draft = this.drafts.take(unit.id);
+        if (draft) untracked(() => this.draft.set(draft));
+      }
     });
     // The window of availability is the whole step: show it open instead of a closed card.
     effect(() => {
