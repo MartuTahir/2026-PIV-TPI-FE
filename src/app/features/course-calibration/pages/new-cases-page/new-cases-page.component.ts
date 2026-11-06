@@ -371,6 +371,7 @@ export class NewCasesPageComponent {
       )
       .subscribe({
         next: confirmation => {
+          this.models.commit();
           this.toast.success(this.i18n.t('calibrationFlow.confirm.started'));
           void this.router.navigate(this.launchLink(), {
             queryParams: { rubric: rubric.id, run: confirmation.calibration_run_id },

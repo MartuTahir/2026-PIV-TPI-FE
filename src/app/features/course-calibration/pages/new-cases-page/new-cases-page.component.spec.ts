@@ -369,6 +369,7 @@ describe('NewCasesPageComponent (platform)', () => {
       reload: vi.fn(),
       apply: apply as unknown as CalibrationModelChoice['apply'],
       undo: vi.fn(),
+      commit: vi.fn(),
     },
   });
 

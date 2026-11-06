@@ -59,14 +59,12 @@ export function platformCalibrationModels(): CalibrationModelChoice {
       (undoing ?? of(null)).pipe(
         switchMap(() => {
           const before = selected ?? targetId();
-          if (modelId === before) {
-            previous = null;
-            changed = false;
-            return of({});
-          }
+          // Already the target: a change still waiting for its confirmation is kept to undo.
+          if (modelId === before) return of({});
           return runs.selectForCalibration(modelId).pipe(
             tap(() => {
-              previous = before || null;
+              // A second change keeps the target from before the first one.
+              if (!changed) previous = before || null;
               changed = true;
               selected = modelId;
               target.reload();
@@ -75,6 +73,10 @@ export function platformCalibrationModels(): CalibrationModelChoice {
           );
         }),
       ),
+    commit: () => {
+      previous = null;
+      changed = false;
+    },
     undo: () => {
       if (!changed) return 'none';
       changed = false;

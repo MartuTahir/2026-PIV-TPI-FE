@@ -50,6 +50,8 @@ export interface CalibrationModelChoice {
    *   `kept` when there was none to put back and the chosen model stays selected
    */
   undo(): ModelUndo;
+  /** The confirmation was saved: what `apply` changed stays, there is nothing left to undo. */
+  commit(): void;
 }
 
 /** What {@link CalibrationModelChoice.undo} could do with the model `apply` selected. */

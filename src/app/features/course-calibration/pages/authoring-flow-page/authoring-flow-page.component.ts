@@ -801,6 +801,7 @@ export class AuthoringFlowPageComponent {
       )
       .subscribe({
         next: confirmation => {
+          this.models.commit();
           this.pendingConfirmation = null;
           this.confirmUncertain.set(false);
           this.finished = true;

@@ -97,6 +97,25 @@ describe('platformCalibrationModels', () => {
     expect(choice.undo()).toBe('none');
   });
 
+  it('keeps the change to undo when the same model is tried again before a confirmation', async () => {
+    const { choice, selectForCalibration } = mount({ id: 'd1' });
+    await firstValueFrom(choice.apply('d2'));
+    // The first confirmation was uncertain, so nothing was undone; the retry uses d2 again.
+    await firstValueFrom(choice.apply('d2'));
+    selectForCalibration.mockClear();
+    expect(choice.undo()).toBe('reverted');
+    expect(selectForCalibration).toHaveBeenCalledWith('d1');
+  });
+
+  it('has nothing to undo once the confirmation is saved', async () => {
+    const { choice, selectForCalibration } = mount({ id: 'd1' });
+    await firstValueFrom(choice.apply('d2'));
+    choice.commit();
+    selectForCalibration.mockClear();
+    expect(choice.undo()).toBe('none');
+    expect(selectForCalibration).not.toHaveBeenCalled();
+  });
+
   it('has nothing to undo when the model already was the target', async () => {
     const { choice, selectForCalibration } = mount({ id: 'd1' });
     await firstValueFrom(choice.apply('d1'));

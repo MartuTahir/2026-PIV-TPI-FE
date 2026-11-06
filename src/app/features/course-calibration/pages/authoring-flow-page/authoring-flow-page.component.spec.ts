@@ -932,6 +932,7 @@ describe('AuthoringFlowPageComponent (model for the calibration)', () => {
         reload: vi.fn(),
         apply: apply as unknown as CalibrationModelChoice['apply'],
         undo,
+        commit: vi.fn(),
       },
     });
 
