@@ -7180,6 +7180,8 @@
       "noun": "leilões",
       "noResults": "Não há leilões com estes filtros",
       "noResultsHint": "Experimente outro modo ou mostre todos os leilões.",
+      "emptyTitle": "Ainda não há leilões neste curso",
+      "emptyHint": "Quando o professor publicar um, você o verá aqui.",
       "loadFailedTitle": "Não foi possível carregar os leilões",
       "loadFailedDescription": "Ocorreu um erro ao consultar os leilões abertos do curso.",
       "loadBidsFailedTitle": "Não foi possível carregar seus lances",

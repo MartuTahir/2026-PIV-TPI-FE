@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { NEVER, Observable, of } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GenericToast, ToastService as UiToastService } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
@@ -173,6 +173,49 @@ describe('CourseAuctionsStudentPageComponent', () => {
     const el = fixture.nativeElement as HTMLElement;
     const cards = el.querySelectorAll('app-student-auction-card');
     expect(cards.length).toBe(2);
+  });
+
+  describe('empty state', () => {
+    interface EmptyStatePage {
+      setViewMode: (mode: 'cards' | 'list') => void;
+      setSearch: (value: string) => void;
+      setMode: (mode: string) => void;
+    }
+    const pageOf = (): EmptyStatePage => fixture.componentInstance as unknown as EmptyStatePage;
+    const textOf = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    afterEach(() => pageOf().setViewMode('cards'));
+
+    it.each(['cards', 'list'] as const)('says the course has no auctions yet (%s view)', view => {
+      auctionsSignal.set([]);
+      pageOf().setViewMode(view);
+      fixture.detectChanges();
+
+      expect(textOf()).toContain('marketplace.studentAuctions.emptyTitle');
+      expect(textOf()).not.toContain('marketplace.studentAuctions.noResults');
+    });
+
+    it.each(['cards', 'list'] as const)(
+      'keeps the filters message when the search hides every auction (%s view)',
+      view => {
+        pageOf().setViewMode(view);
+        pageOf().setSearch('sin coincidencias');
+        fixture.detectChanges();
+
+        expect(textOf()).toContain('marketplace.studentAuctions.noResults');
+        expect(textOf()).not.toContain('marketplace.studentAuctions.emptyTitle');
+      },
+    );
+
+    it('keeps the filters message when the mode filter hides every auction', () => {
+      auctionsSignal.set([mockAuctions[0]]); // only a VISIBLE auction
+      pageOf().setViewMode('cards');
+      pageOf().setMode('BLIND');
+      fixture.detectChanges();
+
+      expect(textOf()).toContain('marketplace.studentAuctions.noResults');
+      expect(textOf()).not.toContain('marketplace.studentAuctions.emptyTitle');
+    });
   });
 
   it('correctly identifies closed auctions', () => {
