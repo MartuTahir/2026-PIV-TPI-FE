@@ -235,4 +235,50 @@ describe('compileGradingYaml', () => {
 
     expect(yaml).toContain('retiredIds:\n  - "1234"\n  - "yes"\n  - valid-id\n');
   });
+
+  it('never writes the suite_to_component map the server derives', () => {
+    const yaml = compileGradingYaml(
+      model(
+        [
+          card({
+            uid: 'a',
+            id: 'web-sum',
+            points: 30,
+            className: 'src/sum.spec.ts',
+            methods: ['sums two numbers'],
+          }),
+          card({
+            uid: 'b',
+            id: 'web-sign',
+            points: 20,
+            typeId: 'class',
+            className: 'src/sign.test.ts',
+            methods: [],
+          }),
+        ],
+        { profileId: 'node22-vitest', timeoutSec: 60, memoryMb: 1024 },
+      ),
+    );
+
+    expect(yaml).not.toContain('suite_to_component');
+    expect(yaml).toContain('id: web-sum\n    name: "Prueba 1"\n    points: 30\n');
+    expect(yaml).toContain('id: web-sign\n    name: "Prueba 1"\n    points: 20\n');
+  });
+
+  it('compiles a component test file as the class selector and keeps its titles bare', () => {
+    const yaml = compileGradingYaml(
+      model([
+        card({
+          id: 'web-tests',
+          className: 'tests/deep/sum.spec.ts',
+          methods: ['sums two numbers', 'keeps the sign'],
+        }),
+      ]),
+    );
+
+    expect(yaml).toContain(
+      'select:\n      classes:\n        - "tests/deep/sum.spec.ts"\n      methods:\n' +
+        '        - "sums two numbers"\n        - "keeps the sign"\n',
+    );
+  });
 });

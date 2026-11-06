@@ -75,7 +75,6 @@
             <app-chest-step-prizes
               [form]="value()"
               [offers]="pickerOffers()"
-              [prizeValues]="prizeValues()"
               [blockedPrizeNames]="blockedPrizeNames()"
               [keptOfferIds]="keptOfferIds()"
               [isFrozen]="frozen()"
@@ -155,15 +154,3 @@
     (prizeRemoved)="removePrize($event)"
   />
 </div>
-
-@if (publishConfirmOpen()) {
-  <generic-confirm-modal
-    [open]="true"
-    [title]="'marketplace.chests.manage.detail.publishConfirmTitle' | t"
-    [message]="'marketplace.chests.editor.review.publishConfirmMessage' | t"
-    [confirmLabel]="'marketplace.chests.manage.detail.confirmPublish' | t"
-    [cancelLabel]="'marketplace.chests.manage.detail.cancel' | t"
-    (confirmed)="confirmPublish()"
-    (cancelled)="publishConfirmOpen.set(false)"
-  />
-}

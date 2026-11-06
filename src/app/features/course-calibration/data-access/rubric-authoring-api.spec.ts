@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import { PLATFORM_SCOPE } from './authoring-scope';
 import {
   authoringErrorCode,
   blockedUntilOf,
@@ -102,6 +103,47 @@ describe('rubric authoring (wire contract)', () => {
 
     service.casesProposal('c 1', 'v/1', 'x/1').subscribe();
     expect(http.expectOne(`${cases}/proposals/x%2F1`).request.method).toBe('GET');
+  });
+
+  it('asks for new cases of an institutional template on the admin routes', () => {
+    const cases = '/api/llm/admin/rubric-templates/t%2F1/golden-set-authoring';
+    service.previewCasesPrompt(PLATFORM_SCOPE, 't/1', 4).subscribe();
+    expect(http.expectOne(`${cases}/prompt-previews`).request.body).toEqual({ case_count: 4 });
+
+    service.casesExternalTemplate(PLATFORM_SCOPE, 't/1', 'p', 3).subscribe();
+    http.expectOne(`${cases}/external-templates`);
+
+    service.validateCasesExternal(PLATFORM_SCOPE, 't/1', 'texto').subscribe();
+    http.expectOne(`${cases}/external-validations`);
+
+    service
+      .requestCasesProposal(PLATFORM_SCOPE, 't/1', { user_prompt: 'p', case_count: 3 }, 'k5')
+      .subscribe();
+    expect(http.expectOne(`${cases}/proposals`).request.headers.get('Idempotency-Key')).toBe('k5');
+
+    service.casesProposal(PLATFORM_SCOPE, 't/1', 'x/1').subscribe();
+    expect(http.expectOne(`${cases}/proposals/x%2F1`).request.method).toBe('GET');
+  });
+
+  it('sends the model of the calibration with the confirmations', () => {
+    service
+      .confirm('c 1', { origin: 'MANUAL', rubric_name: 'TP2', bundle, deployment_id: 'd2' }, 'k6')
+      .subscribe();
+    expect(http.expectOne(`${base}/confirmations`).request.body).toMatchObject({
+      deployment_id: 'd2',
+    });
+    service
+      .confirmCases(
+        'c 1',
+        'v1',
+        { origin: 'MANUAL', name: 'N', golden_cases: [], deployment_id: 'd2' },
+        'k7',
+      )
+      .subscribe();
+    expect(
+      http.expectOne('/api/llm/courses/c%201/rubric-packs/v1/golden-set-confirmations').request
+        .body,
+    ).toMatchObject({ deployment_id: 'd2' });
   });
 
   it('confirms everything in one request with the key of the review', () => {

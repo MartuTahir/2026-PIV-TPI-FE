@@ -97,6 +97,7 @@ import {
   InitialCompositionClash,
   InitialCompositionRejected,
   ScaffoldPreviewWire,
+  ScaffoldRejection,
   toScaffoldOutcome,
 } from '../../data-access/component-add.wire';
 import { ComponentAddDiagnostic, ComponentAddIntent } from '../../data-access/component-add.models';
@@ -274,6 +275,11 @@ interface CopilotVerifiedSnapshot {
 }
 
 const GRADING_YAML_PATH = 'tests/grading.yml';
+
+/** Dictionary entry of each composition warning the backend publishes; unknown codes are not shown. */
+const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
+  COMPONENT_NOT_SCORED: 'componentNotScored',
+};
 
 /** Isolated v2 authoring screen. Repository paths remain the identity for every edit and save. */
 @Component({
@@ -549,17 +555,59 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               }
               <div class="save-block">
                 <div class="action-group action-group-save" data-testid="action-group-save">
-                  <generic-tooltip position="bottom" [text]="exitBlockedHint() ?? exitHint()">
-                    <generic-button
+                  @if (exitBlocked()) {
+                    <!-- The exit is held by the pending prompt: explain it and offer the way out. -->
+                    <div
+                      class="exit-blocked"
                       data-testid="exit-without-saving"
-                      variant="ghost"
-                      size="md"
-                      [disabled]="headerSaving() || exitBlocked()"
-                      (click)="cancelHeader()"
+                      (mouseenter)="exitHelpOpen.set(true)"
+                      (focusin)="exitHelpOpen.set(true)"
                     >
-                      {{ exitLabel() }}
-                    </generic-button>
-                  </generic-tooltip>
+                      <generic-popover
+                        [triggerLabel]="
+                          exitLabel() + ' · ' + ('practicalAuthoringV2.exitBlockedPrompt' | t)
+                        "
+                        [panelLabel]="'practicalAuthoringV2.exitBlockedTitle' | t"
+                        placement="bottom"
+                        alignment="end"
+                        [width]="360"
+                        [(open)]="exitHelpOpen"
+                      >
+                        <span popoverTrigger class="exit-trigger exit-trigger-blocked">
+                          {{ exitLabel() }}
+                        </span>
+                        <div class="exit-help">
+                          <p>{{ 'practicalAuthoringV2.exitBlockedPrompt' | t }}</p>
+                          @if (evaluationEditable()) {
+                            <generic-button
+                              variant="primary"
+                              size="sm"
+                              data-testid="exit-go-to-prompt"
+                              (click)="goToPromptApproval()"
+                            >
+                              {{ 'practicalAuthoringV2.exitBlockedAction' | t }}
+                            </generic-button>
+                          } @else if (baseEditorLink(); as link) {
+                            <a genericButton variant="secondary" size="sm" [routerLink]="link">
+                              {{ 'practicalAuthoringV2.exitBlockedOpenBase' | t }}
+                            </a>
+                          }
+                        </div>
+                      </generic-popover>
+                    </div>
+                  } @else {
+                    <generic-tooltip position="bottom" [text]="exitHint()">
+                      <generic-button
+                        data-testid="exit-without-saving"
+                        variant="ghost"
+                        size="md"
+                        [disabled]="headerSaving()"
+                        (click)="cancelHeader()"
+                      >
+                        {{ exitLabel() }}
+                      </generic-button>
+                    </generic-tooltip>
+                  }
                   @if (canOpenCloneDrawer()) {
                     <generic-button
                       data-testid="open-git-local-clone"
@@ -774,6 +822,20 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               data-testid="empty-frontend-callout"
             >
               <p>{{ warning }}</p>
+            </generic-callout>
+          }
+          @if (compositionWarnings().length > 0) {
+            <generic-callout
+              class="composition-warnings"
+              tone="warning"
+              data-testid="composition-warnings-callout"
+              [title]="'practicalAuthoringV2.compositionWarnings.title' | t"
+            >
+              <ul>
+                @for (warning of compositionWarnings(); track $index) {
+                  <li>{{ warning }}</li>
+                }
+              </ul>
             </generic-callout>
           }
           <generic-page-loading
@@ -1556,10 +1618,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.planState.isLoading()) return true;
     return (this.planState.value()?.pendingPromptItemIds.length ?? 0) > 0;
   });
-  readonly exitBlockedHint = computed(() => {
-    this.i18n.lang();
-    return this.exitBlocked() ? this.i18n.t('practicalAuthoringV2.exitBlockedPrompt') : null;
-  });
+  /** The blocked exit explains itself in a small panel with the action that unblocks it. */
+  readonly exitHelpOpen = signal(false);
   readonly exitHint = computed(() => {
     this.i18n.lang();
     const context = this.authoringContext();
@@ -2731,6 +2791,24 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const kindLabel = this.frontendKindLabel() ?? kind;
     return this.i18n.t('practicalFrontend.emptyFolder', { kind: kindLabel });
   });
+  /**
+   * What the composition warns about before the save that publishes it, one translated line per
+   * warning. A warning never blocks saving: it says what the published challenge will not do.
+   */
+  readonly compositionWarnings = computed<readonly string[]>(() => {
+    this.i18n.lang();
+    return this.componentAdd.warnings().flatMap(warning => {
+      const entry = COMPOSITION_WARNING_KEYS[warning.code];
+      if (!entry) return [];
+      return [
+        this.i18n.t(`practicalAuthoringV2.compositionWarnings.${entry}`, {
+          component:
+            warning.componentId ??
+            this.i18n.t('practicalAuthoringV2.compositionWarnings.unknownComponent'),
+        }),
+      ];
+    });
+  });
   readonly treeFiles = computed(() =>
     this.draftFiles()
       .filter(file => !file.path.endsWith('/.gitkeep'))
@@ -3000,6 +3078,15 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     // after this page is gone; the backend operation is not cancelled (no endpoint).
     inject(DestroyRef).onDestroy(() => this.resetCopilot());
     inject(DestroyRef).onDestroy(() => this.variants.select(undefined));
+    // Reads the composition of a component-based challenge on arrival, so the page can tell what
+    // will not score before the save that publishes it. The add-component dialog reuses this read.
+    effect(() => {
+      const id = this.challengeId();
+      const version = this.service.challenge.hasValue()
+        ? this.service.challenge.value()?.compositionVersion
+        : undefined;
+      if (version != null) this.componentAdd.open(id, version);
+    });
     effect(() => {
       const id = this.challengeId();
       this.service.select(id);
@@ -4265,7 +4352,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * rubric changes ask first, and nothing is discarded until the confirmation is accepted.
    */
   cancelHeader(): void {
-    if (this.headerSaving() || this.exitBlocked()) return;
+    if (this.headerSaving()) return;
+    if (this.exitBlocked()) {
+      // Held by the pending prompt: the button explains why instead of leaving.
+      this.exitHelpOpen.set(true);
+      return;
+    }
     if (!this.headerDirty()) {
       this.leaveToBackTarget();
       return;
@@ -4273,6 +4365,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const files = this.isDirty();
     const rubric = this.rubricDirty();
     this.discardTarget.set(files && rubric ? 'both' : rubric ? 'rubric' : 'files');
+  }
+
+  /**
+   * Sends the teacher straight to the single plan prompt and reveals it: opens the rubric tab when
+   * it is not mounted yet, then focuses the prompt row and its panel.
+   */
+  goToPromptApproval(): void {
+    this.exitHelpOpen.set(false);
+    if (!this.evaluationEditable()) return;
+    this.selectTab('rubric');
+    afterNextRender(() => this.rubricTab()?.focusPromptReview(), { injector: this.injector });
   }
 
   /** Discards what the confirmation named and then leaves through the contextual destination. */
@@ -4728,7 +4831,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           if (first) {
             const outcome = toScaffoldOutcome(first);
             if (outcome.kind === 'rejected') {
-              throw new InitialCompositionRejected(outcome.codes);
+              throw new InitialCompositionRejected(outcome.codes, outcome.repairable);
             }
             if (!this.applyInitialComposition(outcome.files)) {
               throw new InitialCompositionClash();
@@ -4760,9 +4863,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           }
           if (outcome.codes.length > 0 || outcome.diagnostics.length === 0) {
             this.toast.show(
-              stale ? 'warning' : 'error',
+              stale || outcome.repairable ? 'warning' : 'error',
               this.i18n.t('practicalAuthoringV2.componentAdd.notice.title'),
-              this.i18n.t(this.componentAddRejectionKey(outcome.codes, stale)),
+              this.i18n.t(this.componentAddRejectionKey(outcome, stale)),
               8000,
             );
           }
@@ -4771,7 +4874,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           if (!isCurrent()) return;
           this.componentAddBusy.set(false);
           if (error instanceof InitialCompositionRejected) {
-            this.rejectInitialComposition(error.codes);
+            this.rejectInitialComposition(error);
             return;
           }
           if (error instanceof InitialCompositionClash) {
@@ -4823,25 +4926,30 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   /** The backend refused the first composition: keep the draft, refresh what is stale, explain. */
-  private rejectInitialComposition(codes: readonly string[]): void {
-    const stale = codes.some(
+  private rejectInitialComposition(rejection: ScaffoldRejection): void {
+    const stale = rejection.codes.some(
       code => code === 'BASELINE_STALE' || code === 'EXPECTED_REFS_REQUIRED',
     );
     if (stale) this.verifyBaseline();
-    if (stale || codes.includes('COMPOSITION_ALREADY_PRESENT')) this.componentAdd.refresh();
+    if (stale || rejection.codes.includes('COMPOSITION_ALREADY_PRESENT'))
+      this.componentAdd.refresh();
     this.toast.show(
-      stale ? 'warning' : 'error',
+      stale || rejection.repairable ? 'warning' : 'error',
       this.i18n.t('practicalAuthoringV2.componentAdd.notice.title'),
-      this.i18n.t(this.componentAddRejectionKey(codes, stale)),
+      this.i18n.t(this.componentAddRejectionKey(rejection, stale)),
       8000,
     );
   }
 
-  private componentAddRejectionKey(codes: readonly string[], stale: boolean): string {
+  private componentAddRejectionKey(rejection: ScaffoldRejection, stale: boolean): string {
     const prefix = 'practicalAuthoringV2.componentAdd.notice.';
+    const { codes } = rejection;
     if (stale) return `${prefix}stale`;
     if (codes.includes('COMPOSITION_ABSENT_LEGACY')) return `${prefix}legacy`;
     if (codes.includes('STACK_NOT_REPRESENTABLE')) return `${prefix}notRepresentable`;
+    if (codes.includes('STACK_UNAVAILABLE')) return `${prefix}stackUnavailable`;
+    if (codes.includes('STACK_MULTI_SERVICE_UNAVAILABLE'))
+      return `${prefix}multiServiceUnavailable`;
     if (codes.some(code => code.startsWith('TEMPLATE_') || code.endsWith('_UNAVAILABLE'))) {
       return `${prefix}unavailable`;
     }

@@ -244,33 +244,9 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         [description]="'theoryBankUi.subtitle' | t"
       >
         <ng-container ngProjectAs="[actions]">
-          <!-- HU110: the categories are the course's; the bank without a course has none. -->
-          @if (cohortId()) {
-            <button
-              genericButton
-              variant="secondary"
-              size="sm"
-              type="button"
-              aria-haspopup="dialog"
-              [attr.aria-expanded]="managerOpen()"
-              (click)="managerOpen.set(true)"
-            >
-              {{ 'theoryBankUi.categories.manage' | t }}
-            </button>
-          }
           <!-- HU111: the bank is always that of a course, read from the route. -->
-          @if (cohortId(); as course) {
-            <!-- HU108: questions can also be imported from a file, into this course's bank. -->
-            <a
-              genericButton
-              variant="secondary"
-              size="sm"
-              [routerLink]="importQuestionsLink()"
-              queryParamsHandling="preserve"
-            >
-              {{ 'theoryBankUi.import.open' | t }}
-            </a>
-            <!-- HU120: with AI, a new question is written by hand or generated; without it, only by hand. -->
+          @if (cohortId()) {
+            <!-- The main action first. HU120: with AI, a new question is written by hand or generated. -->
             @if (offersGenerator()) {
               <!-- ui-kit#268: the menu trigger is ghost until the kit has a primary variant. -->
               <generic-dropdown
@@ -285,6 +261,28 @@ export const parseSortOption = (value: string): BankSort | undefined => {
                 {{ 'theoryBankUi.newQuestion' | t }}
               </a>
             }
+            <!-- HU108: questions can also be imported from a file, into this course's bank. -->
+            <a
+              genericButton
+              variant="secondary"
+              size="sm"
+              [routerLink]="importQuestionsLink()"
+              queryParamsHandling="preserve"
+            >
+              {{ 'theoryBankUi.import.open' | t }}
+            </a>
+            <!-- HU110: the categories are the course's; the bank without a course has none. -->
+            <button
+              genericButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              aria-haspopup="dialog"
+              [attr.aria-expanded]="managerOpen()"
+              (click)="managerOpen.set(true)"
+            >
+              {{ 'theoryBankUi.categories.manage' | t }}
+            </button>
           }
         </ng-container>
       </app-course-tab-header>
@@ -309,6 +307,15 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             (valueChange)="onTypeChange($event)"
           />
         </div>
+        <div class="bank-filter">
+          <generic-select
+            [label]="'theoryBankUi.sortLabel' | t"
+            [options]="sortOptions()"
+            [value]="selectedSortValue()"
+            (valueChange)="onSortChange($event)"
+          />
+        </div>
+        <!-- The category filters go last; HU110: the bank without a course has no categories. -->
         @if (cohortId()) {
           <div class="bank-filter">
             <generic-select
@@ -330,14 +337,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             </div>
           }
         }
-        <div class="bank-filter">
-          <generic-select
-            [label]="'theoryBankUi.sortLabel' | t"
-            [options]="sortOptions()"
-            [value]="selectedSortValue()"
-            (valueChange)="onSortChange($event)"
-          />
-        </div>
         @if (activeFilterCount() > 0) {
           <generic-button class="clear-filters" variant="ghost" size="sm" (click)="clearFilters()">
             {{ 'common.actions.clearFiltersCount' | t: { count: activeFilterCount() } }}
