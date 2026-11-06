@@ -654,6 +654,16 @@ describe('AuthoringFlowPageComponent (platform template proposal)', () => {
     expect(page.store.templateId()).toBe('platform:t1');
   });
 
+  it('closes the offer instead of leaving it open when the course is gone', () => {
+    expect(page.proposalOpen()).toBe(true);
+    (
+      TestBed.inject(CohortContextFacade).cohort as unknown as ReturnType<typeof signal<unknown>>
+    ).set(null);
+    page.acceptProposal();
+    expect(offers.decide).not.toHaveBeenCalled();
+    expect(page.proposalOpen()).toBe(false);
+  });
+
   it('starts blank and asks nothing when the offer cannot be read', () => {
     TestBed.resetTestingModule();
     offers = offersApi();

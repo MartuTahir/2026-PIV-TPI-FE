@@ -386,7 +386,12 @@ export class AuthoringFlowPageComponent {
    */
   private decide(decision: OfferDecision, versionId: string, apply: () => void): void {
     const courseId = this.courseId();
-    if (!courseId || this.deciding()) return;
+    if (this.deciding()) return;
+    if (!courseId) {
+      // Nothing can be saved without the course: the dialog is not left open with no effect.
+      this.proposalOpen.set(false);
+      return;
+    }
     this.deciding.set(true);
     this.offers
       .decide(courseId, decision, versionId)
