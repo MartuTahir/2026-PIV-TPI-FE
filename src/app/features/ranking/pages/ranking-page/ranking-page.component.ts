@@ -961,10 +961,14 @@ export class RankingPageComponent {
 
   /**
    * Order the page shows: staff look with their own pick (it changes nothing for anyone else and
-   * never reaches the backend); a student always sees the ranking by XP.
+   * never reaches the backend); a student without configured ranking settings always sees the ranking by XP.
    */
   protected readonly currentOrder = computed<RankingOrder>(() =>
-    this.staff() ? (this.viewOrder() ?? this.officialOrder()) : this.officialOrder(),
+    this.staff()
+      ? (this.viewOrder() ?? this.officialOrder())
+      : this.configuredStudentView()
+        ? this.officialOrder()
+        : 'XP',
   );
 
   /** Whether staff picked the groups; it starts over with each course. */
@@ -1780,7 +1784,7 @@ export class RankingPageComponent {
       rows.splice(index < 0 ? rows.length : index, 0, {
         key: `cut-${cut}`,
         cut,
-        cutoffValue: this.currentOrder() === 'SCORE' ? cutoff.avgScore : cutoff.xpTotal,
+        cutoffValue: (this.currentOrder() === 'SCORE' ? cutoff.avgScore : cutoff.xpTotal) ?? null,
       });
     }
     return rows;
