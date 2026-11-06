@@ -29792,6 +29792,11 @@
     "actionSuccess": "Ação executada com sucesso.",
     "actionError": "A ação não pôde ser executada.",
     "bell": {
+      "caughtUp": {
+        "title": "Você está em dia com suas notificações",
+        "hint": "As que você já leu continuam no histórico.",
+        "filtered": "Você não tem avisos não lidos nesta categoria."
+      },
       "trigger": "Central de Notificações",
       "triggerWithUnread": "Central de notificações, {{ count }} não lidas",
       "panelLabel": "Notificações recentes",

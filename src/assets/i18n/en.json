@@ -29655,6 +29655,11 @@
     "actionSuccess": "Action executed successfully.",
     "actionError": "Could not execute action.",
     "bell": {
+      "caughtUp": {
+        "title": "You're all caught up on your notifications",
+        "hint": "The ones you already read stay in your history.",
+        "filtered": "You have no unread notices in this category."
+      },
       "trigger": "Notification center",
       "triggerWithUnread": "Notification center, {{ count }} unread",
       "panelLabel": "Recent notifications",

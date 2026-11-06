@@ -130,4 +130,82 @@ describe('NotificationFeed', () => {
     expect(feed.items().map(entry => entry.id)).toEqual(['backend-notice']);
     expect(feed.total()).toBe(1);
   });
+
+  describe('unread only, as the bell', () => {
+    function bellFeed(load: NotificationPageLoader): NotificationFeed {
+      return new NotificationFeed({
+        load,
+        hides: () => false,
+        loadErrorMessage: 'error',
+        unreadOnly: true,
+      });
+    }
+
+    it('asks the server for unread items only, without changing its own filters', () => {
+      const asked: unknown[] = [];
+      const feed = bellFeed((_page, _size, filters) => {
+        asked.push(filters.unreadOnly);
+        return of(page([]));
+      });
+
+      feed.setFilters(EMPTY_NOTIFICATION_FILTERS, 10);
+
+      expect(asked).toEqual([true]);
+      expect(feed.filters().unreadOnly).toBe(false);
+    });
+
+    it('never lists a read item, loaded or live', () => {
+      const feed = bellFeed(() => of(page([item('a'), { ...item('b'), isRead: true }])));
+      feed.fetch(0, 10);
+
+      expect(feed.applyReceived({ ...item('c'), isRead: true })).toBe(false);
+      expect(feed.items().map(entry => entry.id)).toEqual(['a']);
+    });
+
+    it('drops an item as soon as it is read, and every item on read-all', () => {
+      const feed = bellFeed(() => of(page([item('a'), item('b')])));
+      feed.fetch(0, 10);
+
+      const previous = feed.applyRead('a');
+      expect(previous?.isRead).toBe(false);
+      expect(feed.items().map(entry => entry.id)).toEqual(['b']);
+      expect(feed.total()).toBe(1);
+
+      feed.applyAllRead();
+      expect(feed.items()).toEqual([]);
+      expect(feed.total()).toBe(0);
+    });
+
+    it('loads its first page again after a read when the server had more unread items', () => {
+      const pages = [page([item('a')], 0, true), page([item('b')], 0, false)];
+      let loads = 0;
+      const feed = bellFeed((_page, size) => {
+        loads++;
+        expect(size).toBe(10);
+        return of(pages.shift() ?? page([]));
+      });
+      feed.fetch(0, 10);
+
+      feed.applyRead('a');
+      feed.refill();
+
+      expect(loads).toBe(2);
+      expect(feed.items().map(entry => entry.id)).toEqual(['b']);
+      feed.refill();
+      expect(loads).toBe(2);
+    });
+
+    it('leaves a feed that keeps read items alone on refill', () => {
+      let loads = 0;
+      const feed = feedWith(() => {
+        loads++;
+        return of(page([item('a')], 0, true));
+      });
+      feed.fetch(0, 10);
+
+      feed.refill();
+
+      expect(loads).toBe(1);
+    });
+  });
 });

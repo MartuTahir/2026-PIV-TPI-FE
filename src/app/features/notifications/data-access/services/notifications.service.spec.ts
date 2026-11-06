@@ -446,7 +446,7 @@ describe('NotificationsService', () => {
     expect(toast.warning).not.toHaveBeenCalled();
   });
 
-  it('keeps the optimistic read when the server accepts it', () => {
+  it('drops the read notice from the bell when the server accepts it', () => {
     http.pages.set(0, page(0, [notification('a')], false));
     service.fetchNotifications(0, 10);
     http.unread = { count: 4 };
@@ -454,8 +454,22 @@ describe('NotificationsService', () => {
 
     service.markAsRead('a');
 
-    expect(service.notifications()[0]?.isRead).toBe(true);
+    expect(service.notifications()).toEqual([]);
     expect(service.unreadCount()).toBe(3);
+  });
+
+  it('fills the bell again after a read when the server has more unread notices', () => {
+    http.pages.set(0, page(0, [notification('a')], true));
+    service.fetchNotifications(0, 10);
+    const listCalls = (): number =>
+      http.calls.filter(call => call.endpoint === '/api/notifications').length;
+    const before = listCalls();
+    http.pages.set(0, page(0, [notification('b')], false));
+
+    service.markAsRead('a');
+
+    expect(listCalls()).toBe(before + 1);
+    expect(service.notifications().map(item => item.id)).toEqual(['b']);
   });
 
   it('marks every notification read and reverts the whole list on failure', () => {
@@ -652,7 +666,7 @@ describe('NotificationsService', () => {
 
     expect(toast.info).not.toHaveBeenCalled();
     expect(service.unreadCount()).toBe(0);
-    expect(service.notifications()[0]?.isRead).toBe(true);
+    expect(service.notifications().some(item => item.id === 'chat-live')).toBe(false);
     expect(http.calls.some(call => call.endpoint === '/api/notifications/chat-live/read')).toBe(
       true,
     );
@@ -746,7 +760,7 @@ describe('NotificationsService', () => {
       remote.postMessage({ type: 'NOTIFICATION_READ', notificationId: 'a' });
 
       await vi.waitFor(() => {
-        expect(service.notifications()[0]?.isRead).toBe(true);
+        expect(service.notifications()).toEqual([]);
         expect(service.unreadCount()).toBe(2);
       });
     } finally {
@@ -792,7 +806,13 @@ describe('NotificationsService', () => {
 
       service.fetchNotifications(1, 10);
 
-      expect(lastListParams()).toEqual({ page: 1, size: 10, from: '2026-10-01', to: '2026-10-15' });
+      expect(lastListParams()).toEqual({
+        page: 1,
+        size: 10,
+        from: '2026-10-01',
+        to: '2026-10-15',
+        unreadOnly: true,
+      });
       expect(service.notifications().map(item => item.id)).toEqual(['a', 'b']);
     });
 
@@ -816,12 +836,34 @@ describe('NotificationsService', () => {
 
       service.markAsRead('a');
       expect(feed.items()[0]?.isRead).toBe(true);
-      expect(service.notifications()[0]?.isRead).toBe(true);
+      expect(service.notifications()).toEqual([]);
 
       service.releaseFeed(feed);
       feed.restore([notification('a')]);
       service.markAllAsRead();
       expect(feed.items()[0]?.isRead).toBe(false);
+    });
+
+    it('keeps read notices on the history page while the bell drops them', () => {
+      http.pages.set(0, page(0, [notification('a'), notification('b')], false));
+      service.fetchNotifications(0, 10);
+      const history = service.createFeed();
+      history.fetch(0, 10);
+
+      service.markAsRead('a');
+      expect(history.items().map(item => [item.id, item.isRead])).toEqual([
+        ['a', true],
+        ['b', false],
+      ]);
+      expect(service.notifications().map(item => item.id)).toEqual(['b']);
+
+      service.markAllAsRead();
+      expect(history.items().map(item => item.isRead)).toEqual([true, true]);
+      expect(service.notifications()).toEqual([]);
+      const historyCall = http.calls.filter(call => call.endpoint === '/api/notifications').at(-1);
+      expect(
+        (historyCall?.options?.params as Record<string, unknown>)['unreadOnly'],
+      ).toBeUndefined();
     });
 
     it('loads categories in filter order', () => {

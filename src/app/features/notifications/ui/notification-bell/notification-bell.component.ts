@@ -17,8 +17,6 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericCheckbox,
-  GenericEmptyState,
   GenericIcon,
   GenericIconButton,
   GenericPopover,
@@ -113,8 +111,6 @@ interface PeekState {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericCheckbox,
-    GenericEmptyState,
     GenericPopover,
     GenericSkeleton,
     NgTemplateOutlet,
@@ -229,10 +225,6 @@ export class NotificationBellComponent {
 
   applyFilters(filters: NotificationFilters): void {
     this.service.setFilters(filters, PANEL_PAGE_SIZE);
-  }
-
-  setUnreadOnly(unreadOnly: boolean): void {
-    this.applyFilters({ ...this.service.filters(), unreadOnly });
   }
 
   clearFilters(): void {

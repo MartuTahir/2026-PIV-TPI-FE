@@ -116,7 +116,8 @@ export class NotificationsService {
   private readonly categoriesState = signal<NotificationCategorySummary[]>([]);
   private readonly categoriesLoadedState = signal(false);
   private readonly feeds = new Set<NotificationFeed>();
-  private readonly bellFeed = this.createFeed();
+  /** The bell lists unread notices only: one leaves it as soon as it is read. */
+  private readonly bellFeed = this.createFeed({ unreadOnly: true });
   private eventSource: EventSource | null = null;
   private streamSubscribersCount = 0;
 
@@ -190,8 +191,9 @@ export class NotificationsService {
    * Creates an independent filtered view of the history that follows reads and live
    * arrivals. Call {@link releaseFeed} when its owner is destroyed.
    */
-  createFeed(): NotificationFeed {
+  createFeed(options: { unreadOnly?: boolean } = {}): NotificationFeed {
     const feed = new NotificationFeed({
+      unreadOnly: options.unreadOnly,
       // The bell and the history page show the feed's own load error, so no global toast.
       load: (page, size, filters): Observable<UserNotificationsPage> =>
         this.http.get<UserNotificationsPage>(NOTIFICATIONS_API, {
@@ -246,6 +248,7 @@ export class NotificationsService {
       next: () => {
         this.markReadWarned = false;
         this.publish({ type: 'NOTIFICATION_READ', notificationId: id });
+        this.refillFeeds();
       },
       error: (error: unknown) => {
         this.restoreFeeds(snapshots);
@@ -357,6 +360,7 @@ export class NotificationsService {
       return;
     }
     this.applyReadEverywhere(incoming.id);
+    this.refillFeeds();
   }
 
   private applyBroadcast(message: NotificationBroadcastMessage): void {
@@ -368,6 +372,14 @@ export class NotificationsService {
     const target = this.applyReadEverywhere(message.notificationId);
     if (target && !target.isRead) {
       this.unreadCountState.update(count => Math.max(0, count - 1));
+    }
+    this.refillFeeds();
+  }
+
+  /** Lets every unread-only feed take back the places its read items left. */
+  private refillFeeds(): void {
+    for (const feed of this.feeds) {
+      feed.refill();
     }
   }
 

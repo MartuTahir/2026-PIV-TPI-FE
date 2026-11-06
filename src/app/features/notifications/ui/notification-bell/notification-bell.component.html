@@ -66,12 +66,6 @@
         <generic-icon name="check" [size]="14" />
         {{ 'notifications.markAllRead' | t }}
       </generic-button>
-      <generic-checkbox
-        class="check-end"
-        [label]="'notifications.filters.unreadShort' | t"
-        [checked]="service.filters().unreadOnly"
-        (checkedChange)="setUnreadOnly($event)"
-      />
     </div>
 
     <app-notification-filters
@@ -105,19 +99,19 @@
         }
       </div>
     } @else if (visibleNotifications().length === 0) {
-      @if (service.filters().unreadOnly) {
-        <p class="bell-unread-empty" role="status">{{ 'notifications.empty.unreadOnly' | t }}</p>
-      } @else if (isFiltered()) {
-        <generic-empty-state
-          [title]="'notifications.empty.filteredTitle' | t"
-          [description]="'notifications.empty.filteredDescription' | t"
-        />
-      } @else {
-        <generic-empty-state
-          [title]="'notifications.empty.title' | t"
-          [description]="'notifications.empty.description' | t"
-        />
-      }
+      <!-- The background of an empty list, not a notice: no card, no border, no accent. -->
+      <div class="bell-caught-up" role="status">
+        <span class="bell-caught-up-art" aria-hidden="true">
+          <generic-icon name="bell" [size]="44" />
+          <generic-icon class="bell-caught-up-check" name="check" [size]="18" />
+        </span>
+        @if (isFiltered()) {
+          <p class="bell-caught-up-title">{{ 'notifications.bell.caughtUp.filtered' | t }}</p>
+        } @else {
+          <p class="bell-caught-up-title">{{ 'notifications.bell.caughtUp.title' | t }}</p>
+          <p class="bell-caught-up-hint">{{ 'notifications.bell.caughtUp.hint' | t }}</p>
+        }
+      </div>
     } @else {
       <ul class="bell-list">
         @for (item of visibleNotifications(); track item.id) {
