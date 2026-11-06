@@ -237,8 +237,10 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
       margin-bottom: 1.5rem;
     }
 
-    /* Focused mode hides the tabs, so the gap that separates the content from them goes too. */
-    :host:has([data-focus-task]) .cohort-main-body {
+    /* Focused mode, or a task page that hides the header and the tabs (a new node), has no tabs
+       above the content, so the gap that separates the content from them goes too. */
+    :host:has([data-focus-task]) .cohort-main-body,
+    :host:has([data-hide-course-header][data-hide-course-nav]) .cohort-main-body {
       padding-block-start: 0;
     }
 
