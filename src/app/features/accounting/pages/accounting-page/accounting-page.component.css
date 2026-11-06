@@ -15,10 +15,13 @@ generic-page-loading {
   min-block-size: 50vh;
 }
 
+/* A little air above the title (under the tabs of the course) and under the row, so the title
+   and its switch do not sit on the tabs nor on the card below. */
 .page-header {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  padding-block: var(--space-2) var(--space-1);
 }
 
 .title-row {
