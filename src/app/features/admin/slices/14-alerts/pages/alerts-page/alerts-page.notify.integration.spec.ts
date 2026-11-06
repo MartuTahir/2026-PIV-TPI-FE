@@ -718,6 +718,38 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
       await settle();
     });
 
+    it('indicatorFilter_picked_refetchesFromThePageOneWithTheExactParamAndKeepsTheTable', async () => {
+      // GIVEN the alerts as a table
+      await openAlertsTable();
+      const table = root().querySelector('generic-table');
+      expect(table).not.toBeNull();
+
+      // WHEN the admin picks an indicator
+      listOfAlerts().setIndicatorFilter('FAILURE_RATE');
+      pump();
+
+      // THEN the request carries `indicator` (not the search candidates) and the table stays
+      const picked = httpTesting.expectOne(
+        req =>
+          isAlertsPage(req) &&
+          queryParam(req, 'indicator') === 'FAILURE_RATE' &&
+          queryParam(req, 'indicators') === null &&
+          queryParam(req, 'page') === '0',
+      );
+      expect(root().querySelector('generic-table')).toBe(table);
+      expect(root().querySelector('generic-skeleton')).toBeNull();
+      picked.flush(pagePayload(WIRE_ALERTS));
+      await settle();
+
+      // AND choosing "Todos" asks again without it
+      listOfAlerts().setIndicatorFilter('ALL');
+      pump();
+      httpTesting
+        .expectOne(req => isAlertsPage(req) && queryParam(req, 'indicator') === null)
+        .flush(pagePayload(WIRE_ALERTS));
+      await settle();
+    });
+
     it('alertsTab_leftAndReopened_neverShowsTheOldRowsWhileTheNewReadLoads', async () => {
       // GIVEN the alerts on screen
       await openAlertsTab();

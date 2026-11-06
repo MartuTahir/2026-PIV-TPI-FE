@@ -10917,6 +10917,7 @@
         "emptyTitle": "No alerts recorded",
         "emptyDescription": "No threshold breaches were detected in the monitored indicators.",
         "searchLabel": "Search alerts",
+        "indicatorFilter": { "label": "Indicator", "all": "All indicators" },
         "searchPlaceholder": "Indicator, course or detail…",
         "status": {
           "label": "Status",

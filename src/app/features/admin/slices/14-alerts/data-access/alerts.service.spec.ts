@@ -194,6 +194,32 @@ describe('AlertsService', () => {
       expect(sent.get('sort')).toBe('triggered_at,desc');
     });
 
+    it('alertsPage_indicatorSet_sendsTheExactIndicatorParamOnlyThen', () => {
+      // GIVEN
+      const query = signal<AlertPageQuery>({ page: 0, size: 6 });
+      service.alertsPage(query, signal(true));
+      const url = httpStub.capturedResourceFns.at(-1)!;
+
+      // WHEN / THEN: no indicator, no param (and the search candidates are another param)
+      expect(new URLSearchParams((url() as string).split('?')[1]).has('indicator')).toBe(false);
+      query.set({ page: 0, size: 6, indicator: 'FAILURE_RATE' });
+      const sent = new URLSearchParams((url() as string).split('?')[1]);
+      expect(sent.get('indicator')).toBe('FAILURE_RATE');
+      expect(sent.has('indicators')).toBe(false);
+    });
+
+    it('manualAlertsPage_indicatorNeverSent_becauseTheManualPageHasNoSuchFilter', () => {
+      // GIVEN
+      const query = signal<AlertPageQuery>({ page: 0, size: 10 });
+
+      // WHEN
+      service.manualAlertsPage(query, signal(true));
+      const request = httpStub.capturedResourceFns.at(-1)?.() as HttpResourceRequest;
+
+      // THEN
+      expect(new URLSearchParams(request.url.split('?')[1]).has('indicator')).toBe(false);
+    });
+
     it('manualAlertsPage_sortSet_sendsTheWireValueAsTheSortParam', () => {
       // GIVEN
       const query = signal<AlertPageQuery>({ page: 1, size: 10, sort: 'notices_count,asc' });

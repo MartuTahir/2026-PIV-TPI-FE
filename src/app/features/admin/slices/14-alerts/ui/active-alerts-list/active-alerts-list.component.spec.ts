@@ -267,6 +267,78 @@ describe('ActiveAlertsListComponent', () => {
       );
     });
 
+    it('indicatorSelect_rendersAllIndicatorsFirstThenEveryCodeByItsName', () => {
+      // GIVEN / WHEN
+      render(mockAlerts);
+
+      // THEN
+      expect(root().querySelector('.filter-indicator')).not.toBeNull();
+      expect(component.indicatorLabel()).toBe('Indicador');
+      const options = component.indicatorOptions();
+      expect(options[0]).toEqual({ value: 'ALL', label: 'Todos los indicadores' });
+      expect(options.slice(1).map(option => option.value)).toEqual([
+        'FAILURE_RATE',
+        'INACTIVITY_DAYS',
+        'HIGH_RISK_STUDENTS_RATE',
+        'DROPOUT_RATE',
+        'CSAT_SATISFACTION',
+        'CSAT_DETRACTORS',
+      ]);
+      expect(options[1].label).toBe('Tasa de reprobación');
+    });
+
+    it('indicatorSelect_pick_asksTheServerForThatIndicatorFromTheFirstPage', () => {
+      // GIVEN a later page
+      render(mockAlerts);
+      component.page.set(3);
+      const emit = vi.spyOn(component.queryChange, 'emit');
+
+      // WHEN
+      component.setIndicatorFilter('INACTIVITY_DAYS');
+      fixture.detectChanges();
+
+      // THEN the exact indicator is sent, apart from the search candidates
+      expect(component.page()).toBe(0);
+      expect(emit).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 0, indicator: 'INACTIVITY_DAYS', indicators: [] }),
+      );
+      expect(component.hasFilters()).toBe(true);
+    });
+
+    it('indicatorSelect_allOrUnknownValue_sendsNoIndicator', () => {
+      // GIVEN
+      render(mockAlerts);
+      component.setIndicatorFilter('FAILURE_RATE');
+      fixture.detectChanges();
+      const emit = vi.spyOn(component.queryChange, 'emit');
+
+      // WHEN
+      component.setIndicatorFilter('ALL');
+      fixture.detectChanges();
+      component.setIndicatorFilter('FAILURE_RATE');
+      fixture.detectChanges();
+      component.setIndicatorFilter('NOT_AN_INDICATOR');
+      fixture.detectChanges();
+
+      // THEN
+      expect(emit).toHaveBeenLastCalledWith(expect.objectContaining({ indicator: undefined }));
+      expect(component.indicatorFilter()).toBe('ALL');
+      expect(component.hasFilters()).toBe(false);
+    });
+
+    it('clearFilters_indicatorPicked_resetsItToAll', () => {
+      // GIVEN
+      render(mockAlerts);
+      component.setIndicatorFilter('DROPOUT_RATE');
+
+      // WHEN
+      component.clearFilters();
+
+      // THEN
+      expect(component.indicatorFilter()).toBe('ALL');
+      expect(component.hasFilters()).toBe(false);
+    });
+
     it('keeps filters and the toolbar when a server search returns no rows', () => {
       render(mockAlerts);
       component.searchName.set('missing');

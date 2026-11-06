@@ -23,6 +23,8 @@ import {
   GenericSkeleton,
   GenericSegmented,
   GenericSegmentedOption,
+  GenericSelect,
+  GenericSelectOption,
   GenericTable,
   GenericTableAction,
   GenericTableCell,
@@ -41,6 +43,7 @@ import {
   ALERT_INDICATORS,
   ALERT_SORT_FIELDS,
   Alert,
+  AlertIndicator,
   AlertPageQuery,
   AlertStatus,
   NOT_NOTIFIED_SORT_VALUE,
@@ -84,11 +87,18 @@ function searchable(text: string): string {
     .toLowerCase();
 }
 
+/** Value of the indicator filter that shows every indicator. */
+export const ALL_INDICATORS = 'ALL';
+
+/** Indicator filter of the toolbar: every indicator, or one alert indicator. */
+export type IndicatorFilter = typeof ALL_INDICATORS | AlertIndicator;
+
 /** What the toolbar narrows the list by; a change of any of them goes back to the first page. */
 interface AlertFilters {
   readonly query: string;
   readonly course: string;
   readonly status: AlertStatusFilter;
+  readonly indicator: IndicatorFilter;
 }
 
 /**
@@ -114,6 +124,7 @@ interface AlertFilters {
     GenericPagination,
     GenericSkeleton,
     GenericSegmented,
+    GenericSelect,
     GenericTable,
     GenericTableCell,
     GenericViewToggle,
@@ -186,16 +197,33 @@ export class ActiveAlertsListComponent {
     ];
   });
 
+  /** Indicator picked in the filter. */
+  readonly indicatorFilter = signal<IndicatorFilter>(ALL_INDICATORS);
+
+  /** Label and options of the indicator filter, in the active language. */
+  readonly indicatorLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`${LIST_KEYS}.indicatorFilter.label`);
+  });
+  readonly indicatorOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: ALL_INDICATORS, label: this.i18n.t(`${LIST_KEYS}.indicatorFilter.all`) },
+      ...ALERT_INDICATORS.map(value => ({ value, label: indicatorName(this.i18n, value) })),
+    ];
+  });
+
   private readonly filters = computed<AlertFilters>(() => ({
     query: searchable(this.searchName().trim()),
     course: this.courseFilter(),
     status: this.statusFilter(),
+    indicator: this.indicatorFilter(),
   }));
 
   /** Whether any filter is narrowing the list. */
   readonly hasFilters = computed(() => {
-    const { query, course, status } = this.filters();
-    return query !== '' || course !== '' || status !== 'ACTIVE';
+    const { query, course, status, indicator } = this.filters();
+    return query !== '' || course !== '' || status !== 'ACTIVE' || indicator !== ALL_INDICATORS;
   });
 
   /** Filters reset the window; refreshing data keeps the page being read. */
@@ -210,7 +238,7 @@ export class ActiveAlertsListComponent {
   constructor() {
     effect(() => {
       this.i18n.lang();
-      const { query, course, status } = this.filters();
+      const { query, course, status, indicator } = this.filters();
       this.queryChange.emit({
         page: this.page(),
         size: this.pageSize(),
@@ -218,6 +246,7 @@ export class ActiveAlertsListComponent {
         courseId: course && course !== PLATFORM_ONLY ? course : undefined,
         platform: course === PLATFORM_ONLY,
         q: query,
+        indicator: indicator === ALL_INDICATORS ? undefined : indicator,
         indicators: query
           ? ALERT_INDICATORS.filter(value =>
               searchable(indicatorName(this.i18n, value)).includes(query),
@@ -375,8 +404,16 @@ export class ActiveAlertsListComponent {
     this.statusFilter.set(value === 'ACTIVE' || value === 'RESOLVED' ? value : ALL_STATUSES);
   }
 
+  /** Narrows to one indicator; any other value (the empty pick included) shows them all. */
+  setIndicatorFilter(value: string): void {
+    this.indicatorFilter.set(
+      ALERT_INDICATORS.find(indicator => indicator === value) ?? ALL_INDICATORS,
+    );
+  }
+
   clearFilters(): void {
     this.searchName.set('');
+    this.indicatorFilter.set(ALL_INDICATORS);
     this.courseFilter.set('');
     this.statusFilter.set('ACTIVE');
   }

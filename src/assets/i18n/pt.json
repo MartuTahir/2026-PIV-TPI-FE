@@ -10917,6 +10917,7 @@
         "emptyTitle": "Nenhum alerta registrado",
         "emptyDescription": "Não foram detectadas transgressões de limites nos indicadores monitorados.",
         "searchLabel": "Pesquisar alertas",
+        "indicatorFilter": { "label": "Indicador", "all": "Todos os indicadores" },
         "searchPlaceholder": "Indicador, curso ou detalhe…",
         "status": {
           "label": "Estado",

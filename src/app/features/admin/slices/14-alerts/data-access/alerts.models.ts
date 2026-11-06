@@ -178,6 +178,8 @@ export interface AlertPageQuery {
   platform?: boolean;
   q?: string;
   indicators?: AlertIndicator[];
+  /** Exact filter: only the alerts of this indicator (`indicator=FAILURE_RATE`), independent of `q`. */
+  indicator?: AlertIndicator;
   courses?: string[];
   globalMatch?: boolean;
   /** Order asked to the backend (`triggered_at,desc`); its own default order when missing. */

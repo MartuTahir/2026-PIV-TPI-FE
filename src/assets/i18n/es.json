@@ -10917,6 +10917,7 @@
         "emptyTitle": "No hay alertas registradas",
         "emptyDescription": "No se detectaron transgresiones de umbrales en los indicadores monitoreados.",
         "searchLabel": "Buscar alertas",
+        "indicatorFilter": { "label": "Indicador", "all": "Todos los indicadores" },
         "searchPlaceholder": "Indicador, curso o detalle…",
         "status": {
           "label": "Estado",

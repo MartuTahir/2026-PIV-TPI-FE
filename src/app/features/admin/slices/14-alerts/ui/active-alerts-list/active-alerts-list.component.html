@@ -14,6 +14,13 @@
     [value]="statusFilter()"
     (valueChange)="setStatusFilter($event)"
   />
+  <generic-select
+    class="filter-indicator"
+    [label]="indicatorLabel()"
+    [options]="indicatorOptions()"
+    [value]="indicatorFilter()"
+    (valueChange)="setIndicatorFilter($event)"
+  />
   <!-- The same searchable course picker as every other screen: pick by name, never type an id. -->
   <app-course-picker
     class="filter-course"

@@ -178,6 +178,7 @@ export class AlertsPageComponent {
         a.page === b.page &&
         a.size === b.size &&
         a.status === b.status &&
+        a.indicator === b.indicator &&
         a.sort === b.sort &&
         a.courseId === b.courseId &&
         Boolean(a.platform) === Boolean(b.platform) &&
