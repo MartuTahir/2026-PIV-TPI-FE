@@ -810,17 +810,27 @@ describe('AccountingPageComponent', () => {
         );
       });
 
-      it('opens the movements filtered by coins from the card', async () => {
-        const { harness } = await open(`/accounting?course=${COURSES_FIXTURE[0].courseId}`);
+      it('links the card to the movements filtered by coins, keeping the course', async () => {
+        const { harness, host } = await open(`/accounting?course=${COURSES_FIXTURE[0].courseId}`);
 
-        harness.fixture.debugElement
-          .query(By.css('app-student-wallet-hero'))
-          .triggerEventHandler('seeMovements', undefined);
+        const link = host.querySelector<HTMLAnchorElement>('app-student-wallet-hero a.see');
+        expect(link?.getAttribute('href')).toContain('/accounting/movements');
+        expect(link?.getAttribute('href')).toContain('resource=coins');
+        expect(link?.getAttribute('href')).toContain(`course=${COURSES_FIXTURE[0].courseId}`);
+
+        link?.click();
         await harness.fixture.whenStable();
 
-        const url = TestBed.inject(Router).url;
-        expect(url).toContain('/accounting/movements');
-        expect(url).toContain('resource=coins');
+        expect(TestBed.inject(Router).url).toContain('resource=coins');
+      });
+
+      it('links the reserved coins of the card to the auctions of the course', async () => {
+        const { host } = await open('/accounting');
+        const [course] = COURSES_FIXTURE;
+
+        const link = host.querySelector<HTMLAnchorElement>('app-student-wallet-hero .reserved a');
+
+        expect(link?.getAttribute('href')).toBe(`/courses/${course.courseId}/market/auctions`);
       });
 
       it('does not draw the card in the full list of movements', async () => {

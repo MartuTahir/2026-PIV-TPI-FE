@@ -113,7 +113,9 @@
           [courseName]="loaded.courseName"
           [coins]="loaded.coins"
           [reservedCoins]="loaded.reservedCoins"
-          (seeMovements)="filterBy('coins')"
+          [movementsLink]="movementsPath()"
+          [movementsParams]="coinsMovementsParams()"
+          [auctionsLink]="['/courses', loaded.courseId, 'market', 'auctions']"
         />
         <app-economy-stats [course]="loaded" parts="secondary" (filter)="filterBy($event)" />
         <!-- Latest auctions beside the equipment, and the latest movements under them. -->

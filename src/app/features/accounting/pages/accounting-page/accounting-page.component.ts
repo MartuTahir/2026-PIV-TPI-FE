@@ -765,6 +765,11 @@ export class AccountingPageComponent {
     };
   }
 
+  /** Query params of the movements of coins, opened from the card of the balance. */
+  protected coinsMovementsParams(): Record<string, string> {
+    return { ...this.movementsParams('all'), resource: 'coins' };
+  }
+
   /** Second line of a movement of the wallet: when it happened (the title already names its kind). */
   protected movementMeta(movement: WalletMovement): string {
     return this.format.dateTime(movement.occurredAt);

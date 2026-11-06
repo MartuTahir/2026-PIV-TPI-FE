@@ -91,6 +91,12 @@
   border-radius: var(--radius-control);
 }
 
+.reserved-body {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
 .reserved-num {
   margin: 0;
   font-size: var(--fs-title-3);

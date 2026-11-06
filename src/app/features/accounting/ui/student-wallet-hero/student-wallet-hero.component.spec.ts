@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { vi } from 'vitest';
+import { provideRouter } from '@angular/router';
 
 import { StudentWalletHeroComponent } from './student-wallet-hero.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -10,6 +10,9 @@ describe('StudentWalletHeroComponent', () => {
 
   const show = (coins: number, reservedCoins?: number): void => {
     fixture.componentRef.setInput('courseName', 'Prueba profe');
+    fixture.componentRef.setInput('movementsLink', '/courses/c1/inventory/movements');
+    fixture.componentRef.setInput('movementsParams', { resource: 'coins' });
+    fixture.componentRef.setInput('auctionsLink', ['/courses', 'c1', 'market', 'auctions']);
     fixture.componentRef.setInput('coins', coins);
     if (reservedCoins !== undefined) fixture.componentRef.setInput('reservedCoins', reservedCoins);
     fixture.detectChanges();
@@ -18,7 +21,7 @@ describe('StudentWalletHeroComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideRouter([])],
       imports: [StudentWalletHeroComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(StudentWalletHeroComponent);
@@ -56,15 +59,28 @@ describe('StudentWalletHeroComponent', () => {
     expect(host.querySelectorAll('app-help-hint').length).toBe(2);
   });
 
-  it('asks for the movements of coins', () => {
-    const asked = vi.fn();
-    fixture.componentInstance.seeMovements.subscribe(asked);
+  it('links to the movements of coins, filtered by coins', () => {
     show(200);
 
-    host.querySelector<HTMLButtonElement>('.see button')?.click();
+    const link = host.querySelector<HTMLAnchorElement>('a.see');
 
-    expect(text()).toContain('Ver movimientos de monedas');
-    expect(asked).toHaveBeenCalledTimes(1);
+    expect(link?.textContent).toContain('Ver movimientos de monedas');
+    expect(link?.getAttribute('href')).toBe('/courses/c1/inventory/movements?resource=coins');
+  });
+
+  it('links the reserved coins to the auctions of the course', () => {
+    show(200, 50);
+
+    const link = host.querySelector<HTMLAnchorElement>('.reserved a');
+
+    expect(link?.textContent).toContain('Ver mis subastas');
+    expect(link?.getAttribute('href')).toBe('/courses/c1/market/auctions');
+  });
+
+  it('has no link to the auctions when no coins are reserved', () => {
+    show(200);
+
+    expect(host.querySelector('.reserved a')).toBeNull();
   });
 
   it('names the section for assistive technology', () => {
