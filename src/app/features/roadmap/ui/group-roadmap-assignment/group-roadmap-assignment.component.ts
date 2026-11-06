@@ -168,7 +168,8 @@ export class GroupRoadmapAssignmentComponent {
   readonly busy = signal(false);
   readonly failure = signal('');
   readonly completed = signal<string[]>([]);
-  readonly roadmaps = this.service.listResource(() => this.courseId());
+  // The modal says a failed read itself, with its retry: the interceptor must not say it again.
+  readonly roadmaps = this.service.listResource(() => this.courseId(), { quiet: true });
   readonly settings = this.service.settingsResource(() => this.courseId());
   private created: CourseRoadmap | null = null;
   private settingsDone = false;

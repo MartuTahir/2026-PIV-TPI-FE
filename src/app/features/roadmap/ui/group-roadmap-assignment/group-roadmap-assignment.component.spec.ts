@@ -133,6 +133,12 @@ describe('GroupRoadmapAssignmentComponent', () => {
     });
   });
 
+  it('reads the roadmaps quietly, since the modal says the failure itself', async () => {
+    const { service } = await setup([allRoadmap]);
+
+    expect(service.listResource).toHaveBeenCalledWith(expect.any(Function), { quiet: true });
+  });
+
   it('does not call assignment when sharing a roadmap visible to all', async () => {
     const { component, service } = await setup([allRoadmap]);
     await component.save();
