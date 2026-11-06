@@ -36637,7 +36637,8 @@
       "errors": {
         "unavailable": "Não há um modelo pronto para calibrar, ou o escolhido não está disponível. Escolha outro ou avise o administrador.",
         "invalid": "O modelo escolhido não serve para calibrar. Escolha outro da lista.",
-        "selectFailed": "Não foi possível deixar escolhido o modelo para a calibração. Nada foi iniciado."
+        "selectFailed": "Não foi possível deixar escolhido o modelo para a calibração. Nada foi iniciado.",
+        "keptSelected": "O modelo escolhido ficou selecionado para a calibração da plataforma, porque antes não havia outro."
       }
     },
     "newCases": {

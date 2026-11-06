@@ -88,6 +88,15 @@ describe('platformCalibrationModels', () => {
     expect(selectForCalibration).toHaveBeenCalledWith('d2');
   });
 
+  it('says the chosen model stays selected when there was no target to put back', async () => {
+    const { choice, selectForCalibration } = mount(null);
+    await firstValueFrom(choice.apply('d2'));
+    selectForCalibration.mockClear();
+    expect(choice.undo()).toBe('kept');
+    expect(selectForCalibration).not.toHaveBeenCalled();
+    expect(choice.undo()).toBe('none');
+  });
+
   it('has nothing to undo when the model already was the target', async () => {
     const { choice, selectForCalibration } = mount({ id: 'd1' });
     await firstValueFrom(choice.apply('d1'));

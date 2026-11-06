@@ -859,7 +859,9 @@ export class AuthoringFlowPageComponent {
     this.confirmUncertain.set(false);
     this.store.confirmKey.set(crypto.randomUUID());
     // Refused for sure: nothing was created, so a model selected for it is put back.
-    this.models.undo();
+    if (this.models.undo() === 'kept') {
+      this.toast.warning(this.i18n.t('calibrationFlow.model.errors.keptSelected'));
+    }
     const code = authoringErrorCode(failure);
     const modelKey = modelFailureKey(failure);
     if (modelKey) {

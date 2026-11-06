@@ -36637,7 +36637,8 @@
       "errors": {
         "unavailable": "There is no model ready to calibrate, or the chosen one is not available. Choose another or tell the administrator.",
         "invalid": "The chosen model cannot be used to calibrate. Choose another one from the list.",
-        "selectFailed": "The model for the calibration could not be set. Nothing was started."
+        "selectFailed": "The model for the calibration could not be set. Nothing was started.",
+        "keptSelected": "The chosen model stays selected for the platform calibration, because there was none before."
       }
     },
     "newCases": {

@@ -43,6 +43,8 @@ export function platformCalibrationModels(): CalibrationModelChoice {
   let selected: string | null = null;
   /** The revert on its way: a new choice waits for it, so both selections arrive in order. */
   let undoing: Observable<null> | null = null;
+  /** The last `apply` changed the server's target. */
+  let changed = false;
   return {
     options: computed(() => list().map(item => ({ id: item.id, label: candidateLabel(item) }))),
     defaultId,
@@ -59,11 +61,13 @@ export function platformCalibrationModels(): CalibrationModelChoice {
           const before = selected ?? targetId();
           if (modelId === before) {
             previous = null;
+            changed = false;
             return of({});
           }
           return runs.selectForCalibration(modelId).pipe(
             tap(() => {
               previous = before || null;
+              changed = true;
               selected = modelId;
               target.reload();
             }),
@@ -72,9 +76,12 @@ export function platformCalibrationModels(): CalibrationModelChoice {
         }),
       ),
     undo: () => {
+      if (!changed) return 'none';
+      changed = false;
       const back = previous;
       previous = null;
-      if (!back) return;
+      // There was no target before: none can be put back, so the chosen one stays.
+      if (!back) return 'kept';
       // error-toast-exempt: best effort; the target shown is read again either way.
       const revert = runs.selectForCalibration(back).pipe(
         map(() => {
@@ -93,6 +100,7 @@ export function platformCalibrationModels(): CalibrationModelChoice {
       );
       undoing = revert;
       revert.subscribe();
+      return 'reverted';
     },
   };
 }

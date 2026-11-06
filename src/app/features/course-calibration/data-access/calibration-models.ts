@@ -44,10 +44,16 @@ export interface CalibrationModelChoice {
   apply(id: string): Observable<{ deployment_id?: string }>;
   /**
    * Undoes what `apply` changed on the server when the confirmation was refused (nothing was
-   * created). A no-op when `apply` changed nothing.
+   * created).
+   *
+   * @returns `none` when `apply` changed nothing, `reverted` when the previous model is put back,
+   *   `kept` when there was none to put back and the chosen model stays selected
    */
-  undo(): void;
+  undo(): ModelUndo;
 }
+
+/** What {@link CalibrationModelChoice.undo} could do with the model `apply` selected. */
+export type ModelUndo = 'none' | 'reverted' | 'kept';
 
 /**
  * @param candidate a model of the picker
