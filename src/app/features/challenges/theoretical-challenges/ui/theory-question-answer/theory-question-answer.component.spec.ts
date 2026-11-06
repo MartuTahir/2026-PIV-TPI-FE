@@ -19,12 +19,14 @@ describe('TheoryQuestionAnswerComponent', () => {
       disabled: boolean;
       response: unknown;
       reveal: unknown;
+      toggleSelected: boolean;
     }>,
   ): {
     fixture: ComponentFixture<TheoryQuestionAnswerComponent>;
     component: TheoryQuestionAnswerComponent;
   } => {
     const fixture = TestBed.createComponent(TheoryQuestionAnswerComponent);
+    fixture.componentRef.setInput('toggleSelected', inputs.toggleSelected ?? false);
     fixture.componentRef.setInput('index', inputs.index ?? 1);
     fixture.componentRef.setInput('statement', inputs.statement ?? 'Sample question');
     fixture.componentRef.setInput('type', inputs.type ?? 'MULTIPLE_CHOICE');
@@ -177,6 +179,27 @@ describe('TheoryQuestionAnswerComponent', () => {
       expect(clearButton(locked.fixture.nativeElement as HTMLElement)).toBeNull();
     });
   });
+
+  it.each(['MULTIPLE_CHOICE', 'TRUE_FALSE'])(
+    'clears a selected %s with space without adding a clear button in toggle mode',
+    type => {
+      const { fixture } = render({
+        type,
+        payload: { options: ['Uno', 'Dos'] },
+        response: type === 'TRUE_FALSE' ? { value: true } : { selectedIndex: 0 },
+        toggleSelected: true,
+      });
+      const host = fixture.nativeElement as HTMLElement;
+      const selected = host.querySelector<HTMLInputElement>('input[type="radio"]:checked');
+      expect(selected).not.toBeNull();
+      expect(host.textContent).not.toContain('Quitar respuesta');
+      selected?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }),
+      );
+      fixture.detectChanges();
+      expect(fixture.componentInstance.response()).toBeUndefined();
+    },
+  );
 
   it('renders generic-multiple-choice when multipleAnswers is false or omitted', () => {
     const { fixture } = render({

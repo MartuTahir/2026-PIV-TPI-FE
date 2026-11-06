@@ -158,6 +158,8 @@ export const COURSE_IMPORT_LIMITS = {
   maxQuestions: 1000,
   /** Options of one question (the backend OPTIONS_MAX). */
   maxOptions: 10,
+  /** Tags of one cohort (the backend's tag list limit). */
+  maxTags: 20,
   refPattern: /^[A-Za-z0-9_-]{1,32}$/,
 } as const;
 
@@ -204,6 +206,13 @@ export type CourseImportIssueCode =
   | 'UNKNOWN_KEY'
   | 'FORBIDDEN_FIELD'
   | 'REQUIRED'
+  | 'BLANK'
+  | 'TOO_FEW_OPTIONS'
+  | 'MULTIPLE_DOCUMENTS'
+  | 'INVALID_CHARACTERS'
+  | 'NAME_TAKEN'
+  | 'DUPLICATE_OPTION'
+  | 'URL_WITH_CREDENTIALS'
   | 'INVALID_TYPE'
   | 'NOT_INTEGER'
   | 'INVALID_COLOR'
