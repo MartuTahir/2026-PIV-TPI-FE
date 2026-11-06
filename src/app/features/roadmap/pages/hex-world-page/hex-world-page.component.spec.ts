@@ -1,3 +1,5 @@
+import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attempt-life-outcome.service';
+import { AttemptLifeOutcomeState } from '../../../challenges/data-access/attempt-life-outcome.models';
 import { Injectable, Type, computed, signal } from '@angular/core';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -100,6 +102,22 @@ async function mountWorldForFeedback(): Promise<ComponentFixture<HexWorldPageCom
   await TestBed.configureTestingModule({
     imports: [HexWorldPageComponent],
     providers: [
+      {
+        provide: AttemptLifeOutcomeService,
+        useValue: {
+          resolve: (attemptId: string): Observable<AttemptLifeOutcomeState> =>
+            of({
+              kind: 'confirmed',
+              attemptId,
+              status: 'CONFIRMED_NO_LOSS',
+              outcome: 'no-loss',
+              lifeDelta: 0,
+              reason: null,
+              resultRevision: 1,
+              confirmedAt: null,
+            }),
+        },
+      },
       provideSpanishI18n(),
       provideRouter([]),
       { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
@@ -691,6 +709,22 @@ describe('PlayComponent', () => {
           provideRouter([]),
           provideHttpClient(),
           provideHttpClientTesting(),
+          {
+            provide: AttemptLifeOutcomeService,
+            useValue: {
+              resolve: (attemptId: string): Observable<AttemptLifeOutcomeState> =>
+                of({
+                  kind: 'confirmed',
+                  attemptId,
+                  status: 'CONFIRMED_NO_LOSS',
+                  outcome: 'no-loss',
+                  lifeDelta: 0,
+                  reason: null,
+                  resultRevision: 1,
+                  confirmedAt: null,
+                }),
+            },
+          },
           { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
           // No equipped items: the attempt opens without the entry question.
           {
@@ -4010,6 +4044,49 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       expect(navigate).toHaveBeenCalledWith(['/attempts', 'attempt-1', 'review'], {
         queryParams: { challengeId: 'challenge-1', courseId: comp.aid() },
       });
+      fixture.destroy();
+    });
+
+    it('waits for explicit life confirmation before showing a score or findings and cancels on close', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = { moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: 'tower-1',
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 82,
+          verdict: 'PASSED',
+          attemptsLeft: 1,
+        }),
+      );
+      const outcome = new Subject<
+        import('../../../challenges/data-access/attempt-life-outcome.models').AttemptLifeOutcomeState
+      >();
+      vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve').mockReturnValue(outcome);
+      const pending = comp.viewFeedback(tower);
+      await Promise.resolve();
+      fixture.detectChanges();
+      expect(comp.feedback()?.status).toBe('loading');
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('82');
+      comp.closeFeedback();
+      outcome.next({
+        kind: 'confirmed',
+        attemptId: 'attempt-1',
+        status: 'CONFIRMED_NO_LOSS',
+        outcome: 'no-loss',
+        lifeDelta: 0,
+        reason: null,
+        resultRevision: 1,
+        confirmedAt: null,
+      });
+      await pending;
+      expect(comp.feedback()).toBeNull();
       fixture.destroy();
     });
 

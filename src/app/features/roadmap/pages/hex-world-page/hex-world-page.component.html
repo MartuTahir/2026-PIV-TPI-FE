@@ -475,7 +475,11 @@
           </div>
         } @else if (fb.status === 'error') {
           <generic-callout tone="danger" [title]="'hexWorld.feedback.error' | t" />
-          <generic-button variant="secondary" size="sm" (click)="viewFeedback(fb.tower)">
+          <generic-button
+            variant="secondary"
+            size="sm"
+            (click)="viewFeedback(fb.tower, fb.recapAttemptId)"
+          >
             {{ 'hexWorld.feedback.retryRead' | t }}
           </generic-button>
         } @else if (fb.counted; as counted) {
