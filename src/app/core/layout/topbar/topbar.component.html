@@ -46,7 +46,7 @@
           [open]="chatPanel.isOpen()"
           (openChange)="onChatOpenChange($event)"
         >
-          <span popoverTrigger class="chat-trigger">
+          <span popoverTrigger class="app-icon-trigger">
             <generic-icon name="chat" [size]="18" />
             @if (unreadTotal() > 0) {
               <generic-badge tone="danger" size="sm" appCountBubble corner>

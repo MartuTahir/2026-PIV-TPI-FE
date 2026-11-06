@@ -8,7 +8,7 @@
   [open]="service.isPanelOpen()"
   (openChange)="onOpenChange($event)"
 >
-  <span popoverTrigger class="bell-trigger" [class.bell-trigger-active]="service.isPanelOpen()">
+  <span popoverTrigger class="app-icon-trigger" [class.is-active]="service.isPanelOpen()">
     <generic-icon name="bell" [size]="18" />
     @if (service.unreadCount() > 0) {
       <generic-badge tone="danger" size="sm" appCountBubble corner>

@@ -225,6 +225,18 @@ describe('NotificationBellComponent', () => {
     expect(panel().textContent).toContain('Sin notificaciones');
   });
 
+  it('marks its shared trigger frame as active only while the panel is open', async () => {
+    await create();
+    const frame = (): Element | null => host().querySelector('.app-icon-trigger');
+    expect(frame()).not.toBeNull();
+    expect(frame()?.classList.contains('is-active')).toBe(false);
+
+    await clickTrigger();
+
+    expect(frame()?.classList.contains('is-active')).toBe(true);
+    expect(host().querySelector('[class*="tpi-btn"]')).toBeNull();
+  });
+
   it('announces panel updates politely', async () => {
     await create();
     await clickTrigger();

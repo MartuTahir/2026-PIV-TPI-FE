@@ -506,3 +506,46 @@ app-professor-home .stats a:hover .tpi-v {
   background: var(--bg-surface-alt);
   border-color: var(--border-subtle);
 }
+
+/* Trigger of a kit popover that looks like the kit ghost icon button: the chat of the topbar and
+   the notification bell share it. The popover owns the real button (focus ring, keyboard, ARIA),
+   so genericButton cannot style it; this gives the projected content the frame, hover and press of
+   that button, with kit tokens. 38px is the height of the kit buttons, which has no token yet. The
+   unread bubble pins on the corner of the frame.
+   TODO(ui-kit): replace with a trigger appearance of GenericPopover. */
+.app-icon-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  transition:
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease,
+    transform var(--duration-fast) ease;
+}
+
+.app-icon-trigger:hover {
+  background: var(--bg-surface-alt);
+  border-color: var(--border-highlight);
+}
+
+/* The press of the kit buttons: 1px down, and the --press-y of the sober appearance. */
+.app-icon-trigger:active {
+  transform: translateY(1px);
+}
+
+:root[data-appearance='sober'] .app-icon-trigger:active {
+  transform: translateY(var(--press-y));
+}
+
+/* Its panel is open. Also under the pointer: the open colour wins over the hover one. */
+.app-icon-trigger.is-active,
+.app-icon-trigger.is-active:hover {
+  border-color: var(--tpi-primary);
+  color: var(--tpi-primary);
+}

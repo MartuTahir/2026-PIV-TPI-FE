@@ -350,30 +350,6 @@ button.menu-item.character-btn:active {
   height: min(640px, 70vh);
 }
 
-/* The chat trigger looks like the bell: a ghost icon button. The kit popover owns the real button
-   (focus ring, keyboard, ARIA), so `genericButton` cannot style it: this gives the projected content
-   that shape with kit tokens, without the kit's own `tpi-btn` classes. The unread bubble pins on
-   the corner of this frame. */
-.chat-trigger {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-control);
-  color: var(--text-primary);
-  transition:
-    background-color var(--duration-fast) ease,
-    border-color var(--duration-fast) ease;
-}
-
-.chat-trigger:hover {
-  background: var(--bg-surface-alt);
-  border-color: var(--border-highlight);
-}
-
 /* At 200% zoom the bar is ~190px wide and the actions alone need ~130px; tighten the gaps and
    drop the decorative chevron so nothing overflows. The account button keeps its accessible name. */
 @container (width <= 240px) {

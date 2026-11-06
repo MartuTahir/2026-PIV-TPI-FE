@@ -119,7 +119,7 @@ describe('TopbarComponent', () => {
     fixture.detectChanges();
 
     expect(host().querySelector('app-notification-bell')).toBeNull();
-    expect(host().querySelector('.chat-trigger')).toBeNull();
+    expect(host().querySelector('.app-icon-trigger')).toBeNull();
     expect(createPolling).not.toHaveBeenCalled();
     expect(polling.start).not.toHaveBeenCalled();
 
@@ -331,8 +331,8 @@ describe('TopbarComponent', () => {
 
     it('frames the chat trigger like the bell, without hand-written kit button classes', () => {
       // The kit popover owns the trigger button, so `genericButton` cannot style it: the frame is
-      // local CSS with kit tokens, never the kit's own `tpi-btn` classes.
-      const frame = chatTrigger()?.querySelector('.chat-trigger');
+      // the shared app-icon-trigger class, never the kit's own `tpi-btn` classes.
+      const frame = chatTrigger()?.querySelector('.app-icon-trigger');
 
       expect(frame).not.toBeNull();
       expect(frame?.querySelector('generic-icon')).not.toBeNull();
@@ -343,7 +343,7 @@ describe('TopbarComponent', () => {
       unreadTotal.set(4);
       fixture.detectChanges();
 
-      expect(chatTrigger()?.querySelector('.chat-trigger generic-badge')).not.toBeNull();
+      expect(chatTrigger()?.querySelector('.app-icon-trigger generic-badge')).not.toBeNull();
     });
 
     it('shows no badge when nothing is unread', () => {
