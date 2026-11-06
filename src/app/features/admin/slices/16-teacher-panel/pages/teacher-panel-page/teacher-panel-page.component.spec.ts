@@ -1265,6 +1265,256 @@ describe('TeacherPanelPageComponent', () => {
       expect(lookups.length).toBe(10);
     });
 
+    /**
+     * Four students that every column orders differently, in the urgency order the page gives them
+     * (red, yellow, green, not computed):
+     *
+     *   student   name (last, first)  email  attempts  gamification  status
+     *   red       Zapata, Carla       a@     5         2.1           RED
+     *   yellow    Mendez, Bruno       d@     20        5.5           YELLOW
+     *   green     Lopez, Alba         c@     1         1.9           GREEN
+     *   none      Alonso, Dora        b@     12        no level      not computed
+     */
+    const fourStudents = (): TeacherPanel =>
+      panel({
+        students: [
+          student({
+            studentId: 'red',
+            riskLevel: 'RED',
+            attempts: 5,
+            level: 2,
+            currentXp: 10,
+            levelXp: 100,
+          }),
+          student({
+            studentId: 'yellow',
+            riskLevel: 'YELLOW',
+            attempts: 20,
+            level: 5,
+            currentXp: 50,
+            levelXp: 100,
+          }),
+          student({
+            studentId: 'green',
+            riskLevel: 'GREEN',
+            attempts: 1,
+            level: 1,
+            currentXp: 90,
+            levelXp: 100,
+          }),
+          student({ studentId: 'none', riskLevel: null, attempts: 12, level: null }),
+        ],
+        riskDistribution: { RED: 1, YELLOW: 1, GREEN: 1 },
+      });
+
+    const fourAccounts: AdminUser[] = [
+      { ...account('red', 'Carla', 'Zapata'), email: 'a@alumnos.frc.utn.edu.ar' },
+      { ...account('yellow', 'Bruno', 'Mendez'), email: 'd@alumnos.frc.utn.edu.ar' },
+      { ...account('green', 'Alba', 'Lopez'), email: 'c@alumnos.frc.utn.edu.ar' },
+      { ...account('none', 'Dora', 'Alonso'), email: 'b@alumnos.frc.utn.edu.ar' },
+    ];
+
+    const URGENCY_ORDER = ['Zapata, Carla', 'Mendez, Bruno', 'Lopez, Alba', 'Alonso, Dora'];
+
+    /** The header the table says is sorted, with its direction, or null when none is. */
+    const sortState = (): string | null => {
+      const header = element().querySelector('generic-table thead th[aria-sort]');
+      return header ? `${header.textContent?.trim()}:${header.getAttribute('aria-sort')}` : null;
+    };
+
+    /** Clicks a header, once for ascending and twice for descending, and reads the rows. */
+    async function sortBy(title: string, times: number): Promise<string[]> {
+      for (let click = 0; click < times; click++) {
+        clickHeader(title);
+      }
+      await settle(fourAccounts);
+      return listedNames();
+    }
+
+    it('should list the table in the urgency order, with no column sorted, before any click', async () => {
+      // GIVEN / WHEN
+      openCourse();
+      await answer(fourStudents(), fourAccounts);
+
+      // THEN
+      expect(listedNames()).toEqual(URGENCY_ORDER);
+      expect(sortState()).toBeNull();
+    });
+
+    it('should list "Last names, First names" and put the email in its own column after it', async () => {
+      // GIVEN / WHEN
+      openCourse();
+      await answer(fourStudents(), fourAccounts);
+
+      // THEN
+      expect(fixture.componentInstance.columns().map(column => column.key)).toEqual([
+        'student',
+        'email',
+        'challenges',
+        'status',
+        'gamification',
+      ]);
+      const email = columnIndex('email');
+      const emails = Array.from(
+        element().querySelectorAll(`generic-table tbody tr td:nth-child(${email})`),
+      ).map(cell => cell.textContent?.trim());
+      expect(emails).toEqual([
+        'a@alumnos.frc.utn.edu.ar',
+        'd@alumnos.frc.utn.edu.ar',
+        'c@alumnos.frc.utn.edu.ar',
+        'b@alumnos.frc.utn.edu.ar',
+      ]);
+    });
+
+    it('should sort by the last names and then the first names, in both directions', async () => {
+      // GIVEN
+      openCourse();
+      await answer(fourStudents(), fourAccounts);
+
+      // WHEN / THEN: ascending
+      expect(await sortBy('Alumno', 1)).toEqual([
+        'Alonso, Dora',
+        'Lopez, Alba',
+        'Mendez, Bruno',
+        'Zapata, Carla',
+      ]);
+      expect(sortState()).toBe('Alumno:ascending');
+
+      // AND WHEN / THEN: descending
+      expect(await sortBy('Alumno', 1)).toEqual([
+        'Zapata, Carla',
+        'Mendez, Bruno',
+        'Lopez, Alba',
+        'Alonso, Dora',
+      ]);
+      expect(sortState()).toBe('Alumno:descending');
+    });
+
+    it('should sort by the email, not by the name, in both directions', async () => {
+      // GIVEN
+      openCourse();
+      await answer(fourStudents(), fourAccounts);
+
+      // WHEN / THEN
+      expect(await sortBy('Email', 1)).toEqual([
+        'Zapata, Carla',
+        'Alonso, Dora',
+        'Lopez, Alba',
+        'Mendez, Bruno',
+      ]);
+      expect(sortState()).toBe('Email:ascending');
+      expect(await sortBy('Email', 1)).toEqual([
+        'Mendez, Bruno',
+        'Lopez, Alba',
+        'Alonso, Dora',
+        'Zapata, Carla',
+      ]);
+      expect(sortState()).toBe('Email:descending');
+    });
+
+    it('should sort by the academic status from the most severe, and back, in both directions', async () => {
+      // GIVEN
+      openCourse();
+      await answer(fourStudents(), fourAccounts);
+
+      // WHEN / THEN: ascending is the severity order, with the not computed last
+      expect(await sortBy('Estado académico', 1)).toEqual(URGENCY_ORDER);
+      expect(sortState()).toBe('Estado académico:ascending');
+
+      // AND WHEN / THEN: descending reverses it
+      expect(await sortBy('Estado académico', 1)).toEqual([
+        'Alonso, Dora',
+        'Lopez, Alba',
+        'Mendez, Bruno',
+        'Zapata, Carla',
+      ]);
+      expect(sortState()).toBe('Estado académico:descending');
+    });
+
+    it('should sort by the attempts as numbers, in both directions', async () => {
+      // GIVEN
+      openCourse();
+      await answer(fourStudents(), fourAccounts);
+
+      // WHEN / THEN: 1, 5, 12 and 20 (as text, 20 would come before 5)
+      expect(await sortBy('Intentos', 1)).toEqual([
+        'Lopez, Alba',
+        'Zapata, Carla',
+        'Alonso, Dora',
+        'Mendez, Bruno',
+      ]);
+      expect(sortState()).toBe('Intentos:ascending');
+      expect(await sortBy('Intentos', 1)).toEqual([
+        'Mendez, Bruno',
+        'Alonso, Dora',
+        'Zapata, Carla',
+        'Lopez, Alba',
+      ]);
+      expect(sortState()).toBe('Intentos:descending');
+    });
+
+    it('should sort by the level and the progress in it, with no level first, in both directions', async () => {
+      // GIVEN
+      openCourse();
+      await answer(fourStudents(), fourAccounts);
+
+      // WHEN / THEN: no level, then level 1 at 90 %, level 2 at 10 %, level 5
+      expect(await sortBy('Gamificación', 1)).toEqual([
+        'Alonso, Dora',
+        'Lopez, Alba',
+        'Zapata, Carla',
+        'Mendez, Bruno',
+      ]);
+      expect(sortState()).toBe('Gamificación:ascending');
+      expect(await sortBy('Gamificación', 1)).toEqual([
+        'Mendez, Bruno',
+        'Zapata, Carla',
+        'Lopez, Alba',
+        'Alonso, Dora',
+      ]);
+      expect(sortState()).toBe('Gamificación:descending');
+    });
+
+    it('should sort the legajo as numbers when it is only digits, on the panel of the platform', async () => {
+      // GIVEN: as text "200000" would come before "99999"; the names order them the other way
+      const accounts: AdminUser[] = [
+        { ...account('red-0001', 'Rosa', 'Rojo'), legajo: '99999' },
+        { ...account('yellow01', 'Yago', 'Amarillo'), legajo: '200000' },
+      ];
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      fixture.detectChanges();
+      answerMyCourses([cohort({ id: 'CURS-1' })]);
+      fixture.detectChanges();
+      http.expectOne('/api/backoffice/reports/platform/teacher').flush(
+        panel({
+          courseId: null,
+          students: [
+            student({ courseId: 'CURS-1', studentId: 'yellow01', riskLevel: 'YELLOW' }),
+            student({ courseId: 'CURS-1', studentId: 'red-0001', riskLevel: 'RED' }),
+          ],
+        }),
+      );
+      await settle(accounts);
+      const legajos = (): (string | undefined)[] =>
+        Array.from(
+          element().querySelectorAll(
+            `generic-table tbody tr td:nth-child(${columnIndex('legajo')})`,
+          ),
+        ).map(cell => cell.textContent?.trim());
+
+      // WHEN / THEN: ascending, 99999 before 200000
+      clickHeader('Legajo');
+      await settle(accounts);
+      expect(legajos()).toEqual(['99999', '200000']);
+      expect(sortState()).toBe('Legajo:ascending');
+
+      // AND WHEN / THEN: descending
+      clickHeader('Legajo');
+      await settle(accounts);
+      expect(legajos()).toEqual(['200000', '99999']);
+      expect(sortState()).toBe('Legajo:descending');
+    });
+
     /** One account per student of `manyStudents`, so every lookup is answered. */
     const everyAccount: AdminUser[] = ids.map(id => account(id, 'Gabriela', id));
 
