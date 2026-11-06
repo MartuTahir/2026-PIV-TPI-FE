@@ -375,7 +375,7 @@
                       <generic-input
                         type="number"
                         inputmode="numeric"
-                        [label]="'entityEditor.timeLimitMinutes' | t"
+                        [label]="'entityEditor.timeLimit' | t"
                         [error]="countError()"
                         [(value)]="nodeTimeLimit"
                       />
@@ -547,7 +547,15 @@
                   {{ 'challengeNodeCreate.content.publishRequiredBody' | t }}
                 </generic-callout>
               }
-              @if (contentTiming() === 'later') {
+              @if (nodeId() && form.type() === 'PRACTICAL') {
+                <generic-button
+                  variant="secondary"
+                  [disabled]="saving()"
+                  (click)="editPracticalContent()"
+                >
+                  {{ 'challengeNodeCreate.content.practical.openEditor' | t }}
+                </generic-button>
+              } @else if (contentTiming() === 'later') {
                 <generic-section-card
                   [title]="'challengeNodeCreate.content.laterTitle' | t"
                   [description]="'challengeNodeCreate.content.laterDescription' | t"
@@ -1143,4 +1151,24 @@
     (confirmed)="confirmLeave()"
     (cancelled)="cancelLeave()"
   />
+}
+
+@if (pendingTurnOff()) {
+  <generic-confirm-modal
+    destructive
+    [open]="true"
+    [title]="'roadmapNodes.turnOff.title' | t: { name: node()?.name }"
+    [message]="'roadmapNodes.turnOff.lead' | t"
+    [confirmLabel]="'roadmapNodes.turnOff.confirm' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    (confirmed)="confirmTurnOff()"
+    (cancelled)="pendingTurnOff.set(false)"
+  >
+    <ul>
+      @for (item of store.requirersOf(nodeId() ?? ''); track item.id) {
+        <li>{{ item.name }}</li>
+      }
+    </ul>
+    <p>{{ 'roadmapNodes.turnOff.note' | t }}</p>
+  </generic-confirm-modal>
 }
