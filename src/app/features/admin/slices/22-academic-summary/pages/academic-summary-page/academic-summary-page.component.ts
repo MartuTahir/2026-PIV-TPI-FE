@@ -30,13 +30,9 @@ import { defaultPeriodStartIsoDate, todayIsoDate } from '../../../../utils/date-
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
   REPORT_CONFIG_ERROR_MESSAGES,
-  validateReportConfig,
+  validateReportPeriod,
 } from '../../../15-report-builder/data-access/report-config.validation';
-import {
-  ACADEMIC_SUMMARY_METRICS,
-  AcademicCourseRow,
-  filterAndSortCourses,
-} from '../../data-access/academic-summary.models';
+import { AcademicCourseRow, filterAndSortCourses } from '../../data-access/academic-summary.models';
 import { AcademicSummaryService } from '../../data-access/academic-summary.service';
 import { ACADEMIC_SUMMARY_HELP_TOPICS } from '../../help-topics';
 import { AcademicCourseCardComponent } from '../../ui/academic-course-card/academic-course-card.component';
@@ -104,15 +100,8 @@ export class AcademicSummaryPageComponent implements OnInit {
   });
 
   readonly periodError = computed(() => {
-    const config = {
-      courseId: null,
-      metrics: [...ACADEMIC_SUMMARY_METRICS],
-      groupBy: ['COURSE' as const],
-      riskLevels: [],
-      from: this.fromDate(),
-      to: this.toDate(),
-    };
-    const errors = validateReportConfig(config, todayIsoDate());
+    // Its metrics and grouping are fixed: the only thing the user can get wrong is the period.
+    const errors = validateReportPeriod(this.fromDate(), this.toDate(), todayIsoDate());
     if (errors.length === 0) return null;
     return REPORT_CONFIG_ERROR_MESSAGES[errors[0]];
   });

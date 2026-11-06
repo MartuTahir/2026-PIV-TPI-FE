@@ -26,13 +26,14 @@
             [gates]="level.gates"
             [busy]="store.busy()"
             (resetRequested)="store.requestReset()"
+            (moveRequested)="move($event)"
           />
         }
       }
     }
     @default {
       <div class="state">
-        <h1 class="state-title">{{ 'sokoban.title' | t }}</h1>
+        <generic-title [level]="1">{{ 'sokoban.title' | t }}</generic-title>
         <generic-page-loading
           [title]="'sokoban.loading' | t"
           [level]="2"

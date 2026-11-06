@@ -1,16 +1,29 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 
 import {
   CourseBaseCourse,
+  CourseBasePageResponse,
   CourseBaseResponse,
   UpdateCourseBaseRequest,
 } from './course-base.models';
 
 const COURSE_BASE_PATH = '/course/course-base';
+const PAGE_SIZE_ALL = 100;
+/** Maximum number of pages traversed concurrently to prevent unbounded memory usage. */
+const MAX_PAGES = 50;
+
+function totalPagesOf(response: unknown): number {
+  if (!response || typeof response !== 'object' || Array.isArray(response)) {
+    return 1;
+  }
+  const page = response as { totalPages?: number; total_pages?: number };
+  const total = page.totalPages ?? page.total_pages;
+  return typeof total === 'number' && Number.isFinite(total) ? total : 1;
+}
 
 /**
  * Subject (Course Base) management: the full catalogue of an institution, its edition and its
@@ -25,12 +38,56 @@ export class CourseBasesService {
   /**
    * Every subject of the institution, inactive ones included —
    * GET /course-base/institution/{id}?include_inactive=true.
+   * Traverses all available pages concurrently (up to a safety cap of 50 pages / 5,000 subjects).
    * @param institutionId institution that owns the subjects
    */
   listAll(institutionId: string): Observable<CourseBaseResponse[]> {
-    return this.http.get<CourseBaseResponse[]>(
+    const fetchPage = (page: number): Observable<CourseBasePageResponse> =>
+      this.http.get<CourseBasePageResponse>(
+        `${COURSE_BASE_PATH}/institution/${encodeURIComponent(institutionId)}`,
+        {
+          params: { include_inactive: true, page, size: PAGE_SIZE_ALL },
+          context: skipErrorToast(),
+        },
+      );
+
+    return fetchPage(0).pipe(
+      switchMap((first: CourseBasePageResponse): Observable<CourseBaseResponse[]> => {
+        const total = totalPagesOf(first);
+        if (total <= 1) {
+          return of(first.content ?? []);
+        }
+        const pagesToFetch = Math.min(total, MAX_PAGES);
+        const rest = Array.from({ length: pagesToFetch - 1 }, (_, index) => fetchPage(index + 1));
+        return forkJoin(rest).pipe(
+          map((others: CourseBasePageResponse[]): CourseBaseResponse[] =>
+            [first, ...others].flatMap(p => p.content ?? []),
+          ),
+        );
+      }),
+    );
+  }
+
+  /**
+   * Paginated subjects of the institution —
+   * GET /course-base/institution/{id}.
+   * @param institutionId institution that owns the subjects
+   * @param query pagination and filter options
+   */
+  listPage(
+    institutionId: string,
+    query: { page?: number; size?: number; includeInactive?: boolean } = {},
+  ): Observable<CourseBasePageResponse> {
+    return this.http.get<CourseBasePageResponse>(
       `${COURSE_BASE_PATH}/institution/${encodeURIComponent(institutionId)}`,
-      { params: { include_inactive: true }, context: skipErrorToast() },
+      {
+        params: {
+          include_inactive: query.includeInactive ?? true,
+          page: query.page ?? 0,
+          size: query.size ?? 20,
+        },
+        context: skipErrorToast(),
+      },
     );
   }
 

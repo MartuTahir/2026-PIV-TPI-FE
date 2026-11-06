@@ -84,7 +84,9 @@ import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.compone
           </strong>
         </span>
         @if (account.hasValue() && account.value().reservedLives > 0) {
-          <!-- La vida es suya pero está retenida: el candado lo dice, no el color. -->
+          <!-- The life is still the student's but an open attempt holds it: the lock and the text
+               say it, never the colour alone. It is a row of its own; the stats are top-aligned,
+               so it does not move the others. -->
           <span class="world-menu-profile-stat">
             <span>
               <generic-icon name="lock" [size]="16" />

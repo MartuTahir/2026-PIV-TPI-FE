@@ -139,6 +139,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
    * screen read "Guardado".
    */
   readonly saveRequested = output<(saved: boolean) => void>();
+  /** Embedded in a screen that owns the save bar: the bottom bar would duplicate its actions. */
+  readonly showSaveBar = input(true);
 
   /** Parse error the last limits patch hit, or `null` when it applied. */
   readonly patchError = signal<GradingYamlParseError | null>(null);
@@ -745,6 +747,18 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       if (saved) onSettled();
       else onFailed();
     });
+  }
+
+  /**
+   * Header save path of this tab when the challenge editor owns the single action bar: settles
+   * the CI choice first and tells the caller whether the rest of the save may go out.
+   * @param settled true when nothing else was pending or the choice was saved, false when it failed
+   */
+  applyPendingTarget(settled: (saved: boolean) => void): void {
+    this.applyTarget(
+      () => settled(true),
+      () => settled(false),
+    );
   }
 
   onProfileChange(profileId: string): void {

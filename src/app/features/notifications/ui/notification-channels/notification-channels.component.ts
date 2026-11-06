@@ -16,7 +16,7 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericIcon,
-  GenericSpinner,
+  GenericPageLoading,
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
@@ -55,7 +55,7 @@ function sameSet(a: ReadonlySet<string>, b: readonly string[]): boolean {
     GenericCallout,
     GenericConfirmModal,
     GenericIcon,
-    GenericSpinner,
+    GenericPageLoading,
     GenericSwitch,
     NotificationGuideDrawerComponent,
     NotificationMuteComponent,
@@ -85,7 +85,10 @@ export class NotificationChannelsComponent {
     () => this.preferences()?.telegram_chat_id_masked ?? null,
   );
 
-  /** The seven personal categories, always in the same order. */
+  /**
+   * The seven personal categories, always in the same order. On the web, Mensajes goes to the chat
+   * button instead of the bell, so its row has no bell mute switch.
+   */
   readonly categories = computed<readonly NotificationCategory[]>(
     () => ALL_NOTIFICATION_CATEGORIES,
   );

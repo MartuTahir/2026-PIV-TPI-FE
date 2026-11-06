@@ -25,6 +25,7 @@ import {
   GenericSegmentedOption,
   GenericSelect,
   GenericSelectOption,
+  GenericSpinner,
   GenericTabItem,
   GenericTabs,
   GenericTextarea,
@@ -88,6 +89,7 @@ export interface SubmitPostEvent extends CreatePostRequest {
     GenericTitle,
     GenericSegmented,
     GenericSelect,
+    GenericSpinner,
     GenericInput,
     GenericTextarea,
     GenericTabs,
@@ -373,6 +375,10 @@ export class PostEditorComponent {
       return this.i18n.t(key);
     }
     if (!this.hasAttemptedSubmit()) return '';
+    // Text still typed in the tags field would be lost on publish, so it blocks the submit.
+    if (field === 'tags' && this.tagsField()?.pendingText().trim()) {
+      return this.i18n.t('community.postEditor.tagPending');
+    }
     const error = this.validationErrors()[field];
     return error ? this.i18n.t(`community.questionEditor.validation.${error}`) : '';
   }

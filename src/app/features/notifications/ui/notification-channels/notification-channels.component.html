@@ -1,7 +1,10 @@
+<generic-page-loading
+  [title]="'notifications.loading' | t"
+  [level]="2"
+  [loading]="preferencesResource.isLoading() && !preferences()"
+/>
 @if (preferencesResource.isLoading() && !preferences()) {
-  <div class="channels-loading">
-    <generic-spinner size="md" [label]="'notifications.loading' | t" />
-  </div>
+  <!-- The page loading above covers the first load and a retry after a failure. -->
 } @else if (preferencesResource.error() && !preferences()) {
   <generic-callout tone="danger" [title]="'notifications.channels.loadError' | t">
     <generic-button
@@ -174,14 +177,20 @@
               <span class="category-text">
                 <span class="category-name">
                   {{ categoryLabel(category) }}
-                  <app-notification-mute [category]="category" />
+                  @if (category !== 'CHAT') {
+                    <app-notification-mute [category]="category" />
+                  }
                 </span>
                 <span class="category-hint">{{ categoryHint(category) }}</span>
               </span>
             </span>
             <span class="prefs-cell prefs-always" role="cell">
               <span class="status-dot is-on" aria-hidden="true"></span>
-              {{ 'notifications.personalPreferences.matrix.webAlwaysActive' | t }}
+              @if (category === 'CHAT') {
+                {{ 'notifications.personalPreferences.matrix.webInChat' | t }}
+              } @else {
+                {{ 'notifications.personalPreferences.matrix.webAlwaysActive' | t }}
+              }
             </span>
             <span class="prefs-cell" role="cell">
               <generic-switch

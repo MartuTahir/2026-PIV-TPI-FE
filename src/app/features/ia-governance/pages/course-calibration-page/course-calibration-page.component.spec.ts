@@ -172,15 +172,15 @@ describe('CourseCalibrationPageComponent', () => {
 
   it('renders the calibration status and the projected lifecycle status', () => {
     expect(fixture.componentInstance.statusLabel()).toBe('Sin calibrar');
-    expect(fixture.componentInstance.statusTone()).toBe('red');
+    expect(fixture.componentInstance.statusView().tone).toBe('danger');
     expect(textOf(fixture)).toContain('En preparación');
   });
 
-  it('shows an approved calibration in green', () => {
+  it('shows an approved calibration as a success', () => {
     serviceStub.valueSignal.set({ ...CALIBRATION, status: 'APROBADA' });
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.statusTone()).toBe('green');
+    expect(fixture.componentInstance.statusView().tone).toBe('success');
     expect(fixture.componentInstance.statusLabel()).toBe('Aprobada');
   });
 
@@ -223,6 +223,24 @@ describe('CourseCalibrationPageComponent', () => {
     fixture.componentInstance.onRetry();
 
     expect(serviceStub.reloadCalled).toBe(true);
+  });
+
+  it('keeps the old failure out of sight under the page loading while a retry runs', () => {
+    // Angular keeps error() during the retry until the new read settles.
+    serviceStub.errorSignal.set(httpError(500));
+    serviceStub.valueSignal.set(undefined);
+    serviceStub.isLoadingSignal.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(host.querySelector('generic-page-loading')!.textContent).toContain(
+      'Cargando el estado de calibración...',
+    );
+
+    serviceStub.isLoadingSignal.set(false);
+    fixture.detectChanges();
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
   });
 });
 

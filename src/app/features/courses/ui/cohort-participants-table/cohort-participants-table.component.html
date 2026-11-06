@@ -1,295 +1,129 @@
-<div class="table-container" role="region" [attr.aria-label]="'courses.participantsTable.aria' | t">
+<div class="table-container">
   @if (participants().length === 0) {
     <generic-empty-state [title]="emptyTitle() | t" [description]="emptyDescription() | t" />
   } @else {
-    <div class="table-wrapper">
-      <table class="participants-table">
-        <colgroup>
-          <col class="name-col" />
-          <col class="role-col" />
-          <col class="group-col" />
-          <col class="status-col" />
-          <col class="connection-col" />
-          @if (showActions()) {
-            <col class="actions-col" />
-          }
-        </colgroup>
-        <thead>
-          <tr>
-            <th scope="col" class="name-col tpi-sortable-th" [attr.aria-sort]="ariaSort('name')">
-              <!-- ui-kit#55: sortable header button in custom table matching users-list-page pattern -->
-              <button type="button" class="tpi-th-content sort" (click)="toggleSort('name')">
-                {{ 'courses.participantsTable.name' | t }}
-                <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </button>
-            </th>
-            <th scope="col" class="role-col tpi-sortable-th" [attr.aria-sort]="ariaSort('role')">
-              <!-- ui-kit#55: sortable header button in custom table matching users-list-page pattern -->
-              <button type="button" class="tpi-th-content sort" (click)="toggleSort('role')">
-                {{ 'courses.participantsTable.role' | t }}
-                <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </button>
-            </th>
-            <th scope="col" class="group-col tpi-sortable-th" [attr.aria-sort]="ariaSort('group')">
-              <!-- ui-kit#55: sortable header button in custom table matching users-list-page pattern -->
-              <button type="button" class="tpi-th-content sort" (click)="toggleSort('group')">
-                {{ 'courses.participantsTable.group' | t }}
-                <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </button>
-            </th>
-            <th
-              scope="col"
-              class="status-col tpi-sortable-th"
-              [attr.aria-sort]="ariaSort('status')"
-            >
-              <!-- ui-kit#55: sortable header button in custom table matching users-list-page pattern -->
-              <button type="button" class="tpi-th-content sort" (click)="toggleSort('status')">
-                {{ 'courses.participantsTable.status' | t }}
-                <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </button>
-            </th>
-            <th
-              scope="col"
-              class="connection-col tpi-sortable-th"
-              [attr.aria-sort]="ariaSort('lastConnection')"
-            >
-              <!-- ui-kit#55: sortable header button in custom table matching users-list-page pattern -->
-              <button
-                type="button"
-                class="tpi-th-content sort"
-                (click)="toggleSort('lastConnection')"
+    <generic-table
+      [caption]="'courses.participantsTable.aria' | t"
+      [emptyMessage]="emptyTitle() | t"
+      [columns]="columns()"
+      [rows]="rows()"
+      rowKey="id"
+      [searchable]="false"
+      [pageSize]="tablePageSize()"
+      [selectedRowKey]="editingRowKey()"
+    >
+      <ng-template genericTableCell="name" let-row>
+        @if (participantOf(row); as participant) {
+          <span class="name-cell" [class.is-inactive]="isInactive(participant)">
+            @if (participant.userId) {
+              <app-user-mini-profile
+                [userId]="participant.userId"
+                [openOnHover]="true"
+                [name]="getDisplayName(participant)"
               >
-                {{ 'courses.participantsTable.lastConnection' | t }}
-                <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </button>
-            </th>
-            @if (showActions()) {
-              <th scope="col" class="actions-col">
-                <span class="tpi-sr-only">{{ 'courses.participantsTable.actions' | t }}</span>
-              </th>
+                <generic-tooltip [text]="getDisplayName(participant)" position="top">
+                  <span class="user-fullname">{{ getDisplayName(participant) }}</span>
+                </generic-tooltip>
+              </app-user-mini-profile>
+            } @else {
+              <generic-tooltip [text]="getDisplayName(participant)" position="top">
+                <span class="user-fullname">{{ getDisplayName(participant) }}</span>
+              </generic-tooltip>
             }
-          </tr>
-        </thead>
-        <tbody>
-          @for (participant of participants(); track participant.id) {
-            <tr
-              class="participant-row"
-              [class.editing-row]="isRowEditing(participant)"
-              [class.inactive-row]="isInactive(participant)"
-            >
-              <td class="name-cell">
-                @if (participant.userId) {
-                  <app-user-mini-profile
-                    [userId]="participant.userId"
-                    [openOnHover]="true"
-                    [name]="getDisplayName(participant)"
-                  >
-                    <generic-tooltip [text]="getDisplayName(participant)" position="top">
-                      <span class="user-fullname">
-                        {{ getDisplayName(participant) }}
-                      </span>
-                    </generic-tooltip>
-                  </app-user-mini-profile>
-                } @else {
-                  <generic-tooltip [text]="getDisplayName(participant)" position="top">
-                    <span class="user-fullname">
-                      {{ getDisplayName(participant) }}
-                    </span>
+            <!-- Name and email identify the person together: one column. -->
+            <generic-tooltip [text]="participant.email" position="top">
+              <span class="email-text">{{ participant.email }}</span>
+            </generic-tooltip>
+          </span>
+        }
+      </ng-template>
+
+      <ng-template genericTableCell="role" let-row>
+        @if (participantOf(row); as participant) {
+          <span class="role-cell">
+            @if (isRowEditing(participant)) {
+              <generic-select
+                [ariaLabel]="
+                  'courses.participantsTable.selectRoleAria'
+                    | t: { name: getDisplayName(participant) }
+                "
+                [options]="roleOptionsFor(participant)"
+                [value]="participant.role"
+                [disabled]="!canManage(participant)"
+                (valueChange)="onSelectRole(participant, $event)"
+              />
+            } @else {
+              <generic-badge [tone]="getRoleTone(participant.role)" size="sm">
+                {{ getRoleLabel(participant.role) }}
+              </generic-badge>
+            }
+          </span>
+        }
+      </ng-template>
+
+      <ng-template genericTableCell="group" let-row>
+        @if (participantOf(row); as participant) {
+          <span class="group-cell">
+            @if (!isStudent(participant)) {
+              <span class="no-group" aria-hidden="true">—</span>
+              <span class="tpi-sr-only">{{ 'courses.participantsTable.noGroup' | t }}</span>
+            } @else if (isRowEditing(participant)) {
+              <app-participant-groups-menu
+                [groups]="availableGroups()"
+                [memberOf]="getParticipantGroups(participant)"
+                [participantName]="getDisplayName(participant)"
+                (groupToggle)="toggleGroupOption(participant, $event)"
+              />
+            } @else if (getParticipantGroups(participant).length > 0) {
+              <span class="groups-tag-list">
+                @for (grp of getParticipantGroups(participant); track grp.id) {
+                  <generic-tooltip [text]="grp.name" position="top">
+                    <generic-badge tone="neutral" appearance="outline" size="sm">
+                      {{ grp.name }}
+                    </generic-badge>
                   </generic-tooltip>
                 }
-                <!-- Name and email identify the person together: one column. -->
-                <generic-tooltip [text]="participant.email" position="top">
-                  <span class="email-text">{{ participant.email }}</span>
-                </generic-tooltip>
-              </td>
-              <td class="role-cell">
-                @if (isRowEditing(participant)) {
-                  <div class="inline-dropdown-container">
-                    <button
-                      type="button"
-                      class="editable-trigger-btn role-trigger"
-                      [class.open]="isDropdownOpen('role', participant.id)"
-                      (click)="toggleDropdown('role', participant.id, $event)"
-                      [attr.aria-label]="
-                        'courses.participantsTable.selectRoleAria'
-                          | t: { name: getDisplayName(participant) }
-                      "
-                      aria-haspopup="menu"
-                      [attr.aria-expanded]="isDropdownOpen('role', participant.id)"
-                    >
-                      <generic-badge [tone]="getRoleTone(participant.role)">
-                        {{ getRoleLabel(participant.role) }}
-                      </generic-badge>
-                      <svg
-                        class="dropdown-chevron"
-                        [class.rotated]="isDropdownOpen('role', participant.id)"
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        width="12"
-                        height="12"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2.5"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="m6 9 6 6 6-6" />
-                      </svg>
-                    </button>
+              </span>
+            } @else {
+              <span class="no-group" aria-hidden="true">—</span>
+              <span class="tpi-sr-only">{{ 'courses.participantsTable.noGroup' | t }}</span>
+            }
+          </span>
+        }
+      </ng-template>
 
-                    @if (isDropdownOpen('role', participant.id)) {
-                      <div
-                        class="dropdown-backdrop"
-                        (click)="closeDropdown()"
-                        tabindex="-1"
-                        aria-hidden="true"
-                      ></div>
-                      <div class="inline-dropdown-menu" role="menu" [ngStyle]="dropdownStyle()">
-                        @for (opt of assignableRoles(); track opt.value) {
-                          <button
-                            type="button"
-                            class="dropdown-menu-item"
-                            role="menuitem"
-                            [class.active]="participant.role === opt.value"
-                            (click)="onSelectRole(participant, opt.value)"
-                          >
-                            <span>{{ opt.label | t }}</span>
-                            @if (participant.role === opt.value) {
-                              <span class="check-icon">✓</span>
-                            }
-                          </button>
-                        }
-                      </div>
-                    }
-                  </div>
-                } @else {
-                  <generic-badge [tone]="getRoleTone(participant.role)">
-                    {{ getRoleLabel(participant.role) }}
-                  </generic-badge>
-                }
-              </td>
-              <td class="group-cell">
-                @if (isStudent(participant)) {
-                  @if (isRowEditing(participant)) {
-                    <div class="inline-dropdown-container">
-                      <button
-                        type="button"
-                        class="editable-trigger-btn group-trigger"
-                        [class.open]="isDropdownOpen('group', participant.id)"
-                        (click)="toggleDropdown('group', participant.id, $event)"
-                        [attr.aria-label]="
-                          'courses.participantsTable.manageGroupsAria'
-                            | t: { name: getDisplayName(participant) }
-                        "
-                        aria-haspopup="menu"
-                        [attr.aria-expanded]="isDropdownOpen('group', participant.id)"
-                      >
-                        @if (getParticipantGroups(participant).length > 0) {
-                          <span class="group-summary">
-                            {{
-                              getParticipantGroups(participant).length === 1
-                                ? getParticipantGroups(participant)[0].name
-                                : ('courses.participantsTable.groupsCount'
-                                  | t: { count: getParticipantGroups(participant).length })
-                            }}
-                          </span>
-                        } @else {
-                          <span class="group-tag no-group-tag">
-                            {{ 'courses.participantsTable.noGroup' | t }}
-                          </span>
-                        }
-                        <svg
-                          class="dropdown-chevron"
-                          [class.rotated]="isDropdownOpen('group', participant.id)"
-                          xmlns="http://www.w3.org/2000/svg"
-                          viewBox="0 0 24 24"
-                          width="12"
-                          height="12"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="2.5"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          aria-hidden="true"
-                        >
-                          <path d="m6 9 6 6 6-6" />
-                        </svg>
-                      </button>
+      <ng-template genericTableCell="status" let-row>
+        @if (participantOf(row); as participant) {
+          <generic-badge [tone]="getStatusTone(participant.status)" size="sm">
+            {{ getStatusLabel(participant.status) }}
+          </generic-badge>
+        }
+      </ng-template>
 
-                      @if (isDropdownOpen('group', participant.id)) {
-                        <div
-                          class="dropdown-backdrop"
-                          (click)="closeDropdown()"
-                          tabindex="-1"
-                          aria-hidden="true"
-                        ></div>
-                        <app-participant-groups-menu
-                          [groups]="availableGroups()"
-                          [memberOf]="getParticipantGroups(participant)"
-                          [menuStyle]="dropdownStyle()"
-                          (groupToggle)="toggleGroupOption(participant, $event)"
-                        />
-                      }
-                    </div>
-                  } @else {
-                    @if (getParticipantGroups(participant).length > 0) {
-                      <div class="groups-tag-list">
-                        @for (grp of getParticipantGroups(participant); track grp.id) {
-                          <generic-tooltip [text]="grp.name" position="top">
-                            <span class="group-tag">{{ grp.name }}</span>
-                          </generic-tooltip>
-                        }
-                      </div>
-                    } @else {
-                      <span class="no-group">—</span>
-                    }
-                  }
-                } @else {
-                  <span class="no-group">—</span>
-                }
-              </td>
-              <td class="status-cell">
-                <generic-badge [tone]="getStatusTone(participant.status)">
-                  {{ getStatusLabel(participant.status) }}
-                </generic-badge>
-              </td>
-              <td class="connection-cell">
-                <span class="connection-time">
-                  {{ formatTime(participant) }}
-                </span>
-              </td>
-              @if (showActions()) {
-                <td class="actions-cell">
-                  <app-participant-row-actions
-                    [name]="getDisplayName(participant)"
-                    [canEdit]="canEdit() && !isSelf(participant)"
-                    [canViewProgress]="canViewProgress(participant) && !isSelf(participant)"
-                    [editing]="isRowEditing(participant)"
-                    [inactive]="isInactive(participant)"
-                    [canWithdraw]="canManage(participant) && !isSelf(participant)"
-                    (viewProgress)="viewProgress.emit(participant)"
-                    (toggleEdit)="toggleEditRow(participant)"
-                    (withdraw)="onDeactivateClick(participant)"
-                    (reactivate)="onReactivateClick(participant)"
-                  />
-                </td>
-              }
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
+      <ng-template genericTableCell="lastConnection" let-row>
+        @if (participantOf(row); as participant) {
+          <span class="connection-time">{{ formatTime(participant) }}</span>
+        }
+      </ng-template>
+
+      <!-- TODO(ui-kit#K3): the kit's [actions] are the same on every row; these depend on it. -->
+      <ng-template genericTableCell="actions" let-row>
+        @if (participantOf(row); as participant) {
+          <app-participant-row-actions
+            [name]="getDisplayName(participant)"
+            [canEdit]="canEdit() && !isSelf(participant)"
+            [canViewProgress]="canViewProgress(participant) && !isSelf(participant)"
+            [editing]="isRowEditing(participant)"
+            [inactive]="isInactive(participant)"
+            [canWithdraw]="canManage(participant) && !isSelf(participant)"
+            (viewProgress)="viewProgress.emit(participant)"
+            (toggleEdit)="toggleEditRow(participant)"
+            (withdraw)="onDeactivateClick(participant)"
+            (reactivate)="onReactivateClick(participant)"
+          />
+        }
+      </ng-template>
+    </generic-table>
 
     @if (totalPages() > 1) {
       <div class="table-pagination">
@@ -297,6 +131,7 @@
           appAnnouncePagination
           [page]="page()"
           [pageSize]="pageSize()"
+          [pageSizeOptions]="[]"
           [total]="total()"
           (pageChange)="onPageChange($event)"
           [noun]="'courses.participantsTable.paginationNoun' | t"

@@ -140,7 +140,8 @@ interface ParticipantOption {
           </generic-button>
           <generic-button
             class="remove-action"
-            variant="secondary"
+            variant="ghost"
+            destructive
             size="sm"
             [disabled]="!canWrite() || busy() || selectedMemberIds().size === 0"
             (click)="askRemove()"

@@ -14,13 +14,7 @@ import {
   type WritableSignal,
 } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericButtonStyle,
-  GenericInput,
-  GenericSpinner,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericButtonStyle, GenericInput } from '@2026-p4-fe/ui';
 
 import { AppDateTimePipe } from '../../../../core/format';
 import { TPipe } from '../../../../core/i18n';
@@ -38,11 +32,9 @@ import { telegramAppHref } from '../../data-access/telegram-app-link';
   standalone: true,
   imports: [
     AppDateTimePipe,
-    GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericInput,
-    GenericSpinner,
     HelpHintComponent,
     TPipe,
   ],

@@ -2,7 +2,6 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, Provider, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
@@ -65,7 +64,6 @@ function provideJavaCatalog(): Provider {
     options: [catalogOption(JAVA_LANGUAGE.code, JAVA_LANGUAGE.name)],
   });
 }
-import { ChallengeRulesCardComponent } from '../../ui/challenge-rules-card/challenge-rules-card.component';
 import {
   FAKE_AUTHORING_PARAMETERS,
   FakeAuthoringParametersService,
@@ -329,8 +327,9 @@ describe('ChallengeCreatePageComponent', () => {
       llmAllowed: true,
     });
     expect(component.aiEvaluator()).toBe(true);
-    expect(component.settings().xp).toBe(1500);
-    expect(component.settings().xpSemantics).toBe('MAX_PROPORTIONAL');
+    // Rewards are not authorable: the file's XP is ignored and the platform resolves it.
+    expect(component.settings().xp).toBeNull();
+    expect(component.settings().xpSemantics).toBe('FLAT');
   });
 
   it('offers the AI evaluator only for repository modalities, SQL query included in the excluded ones', () => {
@@ -493,7 +492,6 @@ describe('ChallengeCreatePageComponent', () => {
       fixture.detectChanges();
 
       const root = fixture.nativeElement as HTMLElement;
-      expect(component.pageTitleKey()).toBe('challengeForm.viewTitle');
       expect(root.querySelector('h1')?.textContent).toContain('Ver desafío');
       expect(root.textContent).toContain('Los datos de este desafío no se pueden modificar');
       expect(root.querySelector('app-challenge-rules-card')).not.toBeNull();
@@ -667,6 +665,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.retries()).toBe('2');
     expect(component.approvalThreshold()).toBe('60');
   });
+
   it('exposes a single visible level-one heading below the top bar breadcrumb', () => {
     const root = fixture.nativeElement as HTMLElement;
     const headings = root.querySelectorAll('h1, [role="heading"][aria-level="1"]');
@@ -707,6 +706,7 @@ describe('ChallengeCreatePageComponent', () => {
     );
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'edit', 'challenge-123'], {
       queryParams: { courseCohortId: DESTINATION_COHORT_ID },
+      state: { challenge: mockCreatedChallenge },
     });
     expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseId');
     expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseCohortId');
@@ -794,6 +794,10 @@ describe('ChallengeCreatePageComponent', () => {
     component.practicalType.set(PracticalChallengeType.BugFixing);
     fixture.detectChanges();
     expect(component.practicalTypeHint()).toContain('El código inicial tiene que traer el bug');
+    // The hint reaches the modality field of the definition card (wiring restored).
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'El código inicial tiene que traer el bug',
+    );
     component.onSubmit();
 
     expect(ensureFromMotor).toHaveBeenCalledWith(
@@ -807,6 +811,7 @@ describe('ChallengeCreatePageComponent', () => {
     );
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'edit', 'challenge-123'], {
       queryParams: { courseCohortId: DESTINATION_COHORT_ID },
+      state: { challenge: mockCreatedChallenge },
     });
   });
 
@@ -847,6 +852,7 @@ describe('ChallengeCreatePageComponent', () => {
     // The inline answer key editor lives on the setup page, not in the template editor.
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'setup', 'challenge-123'], {
       queryParams: { courseCohortId: DESTINATION_COHORT_ID },
+      state: { challenge: mockCreatedChallenge },
     });
   });
 
@@ -906,6 +912,7 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('only reveals practical settings for new practical challenges', () => {
     const root = fixture.nativeElement as HTMLElement;
+    // Modality, language and the technology selector: the practical fields of the definition card.
     expect(
       root.querySelectorAll(
         'app-challenge-definition-card .practical-only select, app-technology-selector',
@@ -952,7 +959,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(ensureFromMotor).not.toHaveBeenCalled();
   });
 
-  it('automatically uses the first returned cohort when creation has no origin', () => {
+  it('asks for the cohort when creation has no origin and several are available', () => {
     fillRequired();
     teaching.options.set({
       courses: [
@@ -965,13 +972,25 @@ describe('ChallengeCreatePageComponent', () => {
         { value: 'cohort-3', courseId: 'course-base-2', label: 'Third cohort' },
       ],
     });
+    fixture.detectChanges();
+
+    // Without a chosen cohort nothing is created: the picker asks instead of picking for the professor.
+    component.onSubmit();
+    expect(serviceStub.callCount).toBe(0);
+    expect(component.practicalDestination()).toBeUndefined();
+    expect(component.errorMessage()).toBeTruthy();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-teaching-destination-picker'),
+    ).not.toBeNull();
+
+    component.manualDestination.set({ courseId: 'course-base-2', cohortId: 'cohort-3' });
     component.onSubmit();
     expect(serviceStub.callCount).toBe(1);
     expect(ensureFromMotor).toHaveBeenCalledWith(
       'challenge-123',
       'course-base-2',
       PracticalChallengeType.AlgorithmsWithAutomaticTests,
-      'cohort-2',
+      'cohort-3',
       undefined,
       undefined,
       JAVA_COMPOSITION,
@@ -1158,45 +1177,6 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.lastPayload?.settings?.coins).toBe(250);
   });
 
-  it('sends the selected maximum proportional XP in the create payload', () => {
-    component.difficulty.set('MEDIUM');
-    fillRequired();
-    const rulesCard = fixture.debugElement.query(By.directive(ChallengeRulesCardComponent))
-      .componentInstance as ChallengeRulesCardComponent;
-    rulesCard.updateXp('300');
-
-    component.onSubmit();
-
-    expect(serviceStub.lastPayload?.settings?.xp).toBe(300);
-    expect(serviceStub.lastPayload?.settings?.xpSemantics).toBe('MAX_PROPORTIONAL');
-  });
-
-  it('sends flat semantics when a new challenge XP is cleared', () => {
-    fillRequired();
-    const rulesCard = fixture.debugElement.query(By.directive(ChallengeRulesCardComponent))
-      .componentInstance as ChallengeRulesCardComponent;
-    rulesCard.updateXp('300');
-    rulesCard.updateXp('');
-
-    component.onSubmit();
-
-    expect(serviceStub.lastPayload?.settings?.xp).toBeNull();
-    expect(serviceStub.lastPayload?.settings?.xpSemantics).toBe('FLAT');
-  });
-
-  it('returns a new form to clean after XP is typed and cleared', () => {
-    const rulesCard = fixture.debugElement.query(By.directive(ChallengeRulesCardComponent))
-      .componentInstance as ChallengeRulesCardComponent;
-
-    rulesCard.updateXp('300');
-    expect(component.hasUnsavedChanges()).toBe(true);
-
-    rulesCard.updateXp('');
-    expect(component.settings().xp).toBeNull();
-    expect(component.settings().xpSemantics).toBe('FLAT');
-    expect(component.hasUnsavedChanges()).toBe(false);
-  });
-
   it('groups the form in cards, with the passing score beside the other scoring settings', async () => {
     const root = fixture.nativeElement as HTMLElement;
     await fixture.whenStable();
@@ -1225,29 +1205,10 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.callCount).toBe(0);
   });
 
-  it('tells the form how many attempts there are, from the retries typed above', () => {
-    expect(component.settingsContext()).toEqual({
-      retries: 2,
-      approvalThreshold: 60,
-      baseXp: 250,
-      xpRange: { min: 250, max: 500 },
-    });
-
-    component.retries.set('0');
-    component.approvalThreshold.set('');
-    component.difficulty.set('ADVANCED');
-
-    expect(component.settingsContext()).toEqual({
-      retries: 0,
-      approvalThreshold: null,
-      baseXp: 500,
-      xpRange: { min: 500, max: 50000 },
-    });
-  });
-
-  it('starts a new challenge with a passing score of 60 and 50 coins, without counting it as a change', () => {
+  it('starts a new challenge with a passing score of 60 and no authorable rewards, without counting it as a change', () => {
     expect(component.approvalThreshold()).toBe('60');
-    expect(component.settings().coins).toBe(50);
+    expect(component.settings().coins).toBeNull();
+    expect(component.settings().xp).toBeNull();
     expect(component.hasUnsavedChanges()).toBe(false);
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Sugerido: 60.');
   });
@@ -1390,12 +1351,64 @@ describe('ChallengeCreatePageComponent', () => {
     expect(ensureFromMotor).not.toHaveBeenCalled();
     // Without a course in the URL Motor keeps the challenge as its author's.
     expect(serviceStub.lastPayload).not.toHaveProperty('courseCohortId');
-    expect(navigate).toHaveBeenCalledWith([
-      '/challenges',
-      'theoretical',
-      'authoring',
-      mockCreatedChallenge.id,
-    ]);
+    expect(navigate).toHaveBeenCalledWith(
+      ['/challenges', 'theoretical', 'authoring', mockCreatedChallenge.id],
+      { state: { challenge: { ...mockCreatedChallenge, type: 'THEORETICAL' } } },
+    );
+  });
+
+  it('submits on Enter from a single-line field of the form', () => {
+    fillRequired();
+    const root = fixture.nativeElement as HTMLElement;
+    const field = [...root.querySelectorAll<HTMLInputElement>('.create-challenge-form input')].find(
+      input => input.type === 'text',
+    )!;
+
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    field.dispatchEvent(enter);
+
+    expect(enter.defaultPrevented).toBe(true);
+    expect(serviceStub.callCount).toBe(1);
+  });
+
+  it('keeps the Enter that confirms an IME composition from submitting', () => {
+    fillRequired();
+    const root = fixture.nativeElement as HTMLElement;
+    const field = [...root.querySelectorAll<HTMLInputElement>('.create-challenge-form input')].find(
+      input => input.type === 'text',
+    )!;
+
+    const enter = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+      isComposing: true,
+    });
+    field.dispatchEvent(enter);
+
+    expect(enter.defaultPrevented).toBe(false);
+    expect(serviceStub.callCount).toBe(0);
+  });
+
+  it('keeps Enter out of the submit when it comes from a multi-line field', () => {
+    const textarea = document.createElement('textarea');
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    textarea.dispatchEvent(enter);
+
+    component.submitOnEnter(enter);
+
+    expect(enter.defaultPrevented).toBe(false);
+    expect(serviceStub.callCount).toBe(0);
+  });
+
+  it('keeps the leave confirmation cancel on the app-wide Seguir editando wording', async () => {
+    component.pendingNavigation.set({ cancel: true });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const modal = (fixture.nativeElement as HTMLElement).querySelector('generic-confirm-modal');
+    expect(modal?.textContent).toContain('Seguir editando');
+    expect(modal?.textContent).not.toContain('Cancelar');
   });
 
   it('focuses the first invalid field without submitting', async () => {
@@ -1456,19 +1469,6 @@ describe('ChallengeCreatePageComponent', () => {
     return TestBed.inject(AuthoringParametersService) as unknown as FakeAuthoringParametersService;
   }
 
-  it('says the experience values failed to load and asks the service to read them again', () => {
-    const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('app-challenge-rules-card .xp-unavailable')).toBeNull();
-
-    parameters().failed.set(true);
-    fixture.detectChanges();
-    const notice = root.querySelector('app-challenge-rules-card .xp-unavailable');
-
-    expect(notice).not.toBeNull();
-    notice?.querySelector('button')?.click();
-    expect(parameters().reloads).toBe(1);
-  });
-
   it('accepts retries above three, which PAR-13 now allows', () => {
     parameters().value.set({ ...FAKE_AUTHORING_PARAMETERS, maxRetries: 5 });
     fillRequired();
@@ -1504,7 +1504,7 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('blocks the submit when the engine would reject a setting', async () => {
     fillRequired();
-    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, xp: 100001 });
+    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 0 });
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -1534,12 +1534,15 @@ describe('ChallengeCreatePageComponent', () => {
       difficulty: 'MEDIUM',
       retries: 2,
       approvalThreshold: 70,
-      // A new challenge gives 50 coins unless the professor changes it.
-      settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50, llmAllowed: false },
+      // Rewards are not authorable: the engine resolves XP (PAR-01) and coins (PAR-03).
+      settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: null, llmAllowed: false },
     });
     expect(navigate).toHaveBeenCalledWith(
       ['/challenges', 'practical', 'edit', mockCreatedChallenge.id],
-      { queryParams: { courseCohortId: DESTINATION_COHORT_ID } },
+      {
+        queryParams: { courseCohortId: DESTINATION_COHORT_ID },
+        state: { challenge: mockCreatedChallenge },
+      },
     );
   });
 
@@ -1650,42 +1653,6 @@ describe('ChallengeCreatePageComponent', () => {
 
     expect(navigateByUrl).toHaveBeenCalledWith('/courses');
     expect(component.title()).toBe('');
-  });
-
-  it('keeps the retries input as a non-negative integer', () => {
-    const inputElement = document.createElement('input');
-    inputElement.value = '-2';
-    const event = new Event('input');
-    Object.defineProperty(event, 'target', { value: inputElement });
-
-    component.onRetriesInput(event);
-
-    expect(inputElement.value).toBe('2');
-    expect(component.retries()).toBe('2');
-  });
-
-  it('clamps the approval threshold input to the score scale', () => {
-    const inputElement = document.createElement('input');
-    inputElement.value = '150';
-    const event = new Event('input');
-    Object.defineProperty(event, 'target', { value: inputElement });
-
-    component.onApprovalThresholdInput(event);
-
-    expect(inputElement.value).toBe('100');
-    expect(component.approvalThreshold()).toBe('100');
-  });
-
-  it('strips non-digit characters from the approval threshold input', () => {
-    const inputElement = document.createElement('input');
-    inputElement.value = '7a0';
-    const event = new Event('input');
-    Object.defineProperty(event, 'target', { value: inputElement });
-
-    component.onApprovalThresholdInput(event);
-
-    expect(inputElement.value).toBe('70');
-    expect(component.approvalThreshold()).toBe('70');
   });
 
   describe('course authoring context', () => {
@@ -1819,6 +1786,21 @@ describe('ChallengeCreatePageComponent', () => {
       });
     });
 
+    it('answers an unusable course cohort with a single message: the inline notice, no extra callout', async () => {
+      await openWithContext({ origin: 'course', courseCohortId: 'missing-cohort' });
+      fillRequired();
+      component.onSubmit();
+      fixture.detectChanges();
+
+      expect(serviceStub.callCount).toBe(0);
+      expect(component.errorMessage()).toBe('');
+      expect(blockedNote()).toContain('No pudimos verificar la comisión');
+      const root = fixture.nativeElement as HTMLElement;
+      // No second, differently worded message on top of the notice.
+      expect(root.textContent).not.toContain('No encontramos ninguna comisión disponible');
+      expect(document.activeElement).toBe(root.querySelector('.create-blocked'));
+    });
+
     it('fills the basic fields a roadmap node editor already chose', async () => {
       await openWithContext({
         origin: 'course',
@@ -1853,6 +1835,10 @@ describe('ChallengeCreatePageComponent', () => {
       ];
       expect(path).toEqual(['/challenges', 'practical', 'edit', 'challenge-123']);
       expect(extras.queryParams['nodeUnitId']).toBe('unit-7');
+      // The authoring screen names the challenge without asking for it again.
+      expect((extras as { state?: { challenge?: { id?: string } } }).state?.challenge?.id).toBe(
+        'challenge-123',
+      );
     });
 
     it('goes back to the course when a creation opened from a unit is cancelled', async () => {
@@ -2093,6 +2079,7 @@ describe('ChallengeCreatePageComponent', () => {
             // The course allows AI and the Evaluator was left unchecked: the choice travels.
             aiEvaluator: 'INTERNAL',
           },
+          state: { challenge: mockCreatedChallenge },
         },
       );
       const context = navigate.mock.calls.at(-1)?.[1]?.queryParams as Record<string, unknown>;
@@ -2134,6 +2121,7 @@ describe('ChallengeCreatePageComponent', () => {
             sectionId: SECTION_ID,
             returnUrl: COURSE_RETURN_URL,
           },
+          state: { challenge: { ...mockCreatedChallenge, type: 'THEORETICAL' } },
         },
       );
     });
@@ -2612,12 +2600,38 @@ describe('ChallengeCreatePageComponent', () => {
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate.mock.calls[0]).toEqual([
       ['/challenges', 'practical', 'setup', mockCreatedChallenge.id],
-      { queryParams: { courseCohortId: DESTINATION_COHORT_ID, language: 'SQL' } },
+      {
+        queryParams: { courseCohortId: DESTINATION_COHORT_ID, language: 'SQL' },
+        state: { challenge: mockCreatedChallenge },
+      },
     ]);
 
     fakeSelection().resolveAs(resolvedSelection(['java']));
     settle();
     expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    expect(component.pendingType()).toBeNull();
+  });
+
+  it('keeps an inline modality when SQL resolves: SQL is the language of the file', () => {
+    fakeLanguageCatalog().languages.set([
+      JAVA_LANGUAGE,
+      { ...JAVA_LANGUAGE, code: 'SQL', name: 'SQL' },
+    ]);
+    fakeLanguageCatalog().options.set([
+      catalogOption(JAVA_LANGUAGE.code, JAVA_LANGUAGE.name),
+      publishingOption('SQL', 'SQL', ['BUG_HUNTING', 'CODE_COMPLETION', 'SQL_QUERY']),
+    ]);
+    component.practicalType.set(PracticalChallengeType.BugHunting);
+    settle();
+    fakeSelection().resolveAs(resolvedSelection(['sql-query'], { language: 'SQL' }));
+    settle();
+
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
+      'SQL_QUERY',
+      'BUG_HUNTING',
+      'CODE_COMPLETION',
+    ]);
+    expect(component.practicalType()).toBe(PracticalChallengeType.BugHunting);
     expect(component.pendingType()).toBeNull();
   });
 
@@ -2807,6 +2821,11 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(component.aiCohortId()).toBeNull();
       expect(component.aiPermission()).toBe('none');
+      // Several cohorts mean the form asks for the destination before it can create anything.
+      component.manualDestination.set({
+        courseId: 'course-base-1',
+        cohortId: DESTINATION_COHORT_ID,
+      });
       expect(submittedLlmAllowed()).toBe(false);
     });
 

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import type { ItemLedgerEntry } from '../../data-access/item-ledger';
-import { ItemLedgerComponent } from './item-ledger.component';
+import { ITEM_LEDGER_ROWS, ItemLedgerComponent } from './item-ledger.component';
 
 const PURCHASE: ItemLedgerEntry = {
   id: 'm-1',
@@ -14,6 +14,7 @@ const PURCHASE: ItemLedgerEntry = {
   art: { kind: 'shield', tier: 2 },
   amount: 1,
   unit: 'unit',
+  orderId: 'o-1',
   usesLeft: 2,
   maxUses: 2,
   occurredAt: new Date('2026-10-27T10:15:00Z'),
@@ -34,7 +35,15 @@ describe('ItemLedgerComponent', () => {
     await fixture.whenStable();
     expect(host().querySelector('.name')?.textContent).toContain('Escudo');
     expect(host().querySelector('.ico')?.classList).toContain('purchase');
-    expect(host().querySelector('generic-coin-delta')).not.toBeNull();
+    expect(host().querySelector('app-resource-amount')).not.toBeNull();
+  });
+
+  it('lists the ten latest movements only, so the card never scrolls nor grows', async () => {
+    const many = Array.from({ length: 14 }, (_, index) => ({ ...PURCHASE, id: `m-${index}` }));
+    fixture.componentRef.setInput('entries', many);
+    await fixture.whenStable();
+    expect(host().querySelectorAll('.row').length).toBe(ITEM_LEDGER_ROWS);
+    expect(host().querySelector('.list')?.hasAttribute('tabindex')).toBe(false);
   });
 
   it('leads to the full list filtered by items of the course', async () => {
@@ -47,7 +56,7 @@ describe('ItemLedgerComponent', () => {
     fixture.componentRef.setInput('entries', [{ ...PURCHASE, purchase: false, amount: null }]);
     await fixture.whenStable();
     expect(host().querySelector('.name')).not.toBeNull();
-    expect(host().querySelector('generic-coin-delta')).toBeNull();
+    expect(host().querySelector('app-resource-amount')).toBeNull();
   });
 
   it('shows the loading state instead of the list', async () => {

@@ -1,11 +1,14 @@
 <section class="history-page">
   <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-  <header class="title-row">
-    <generic-title [level]="1">
-      <generic-badge tone="secondary" size="sm">{{ key() }}</generic-badge>
-      {{ 'admin.backoffice.parameters.history.pageTitle' | t }}
-    </generic-title>
-    <app-help-hint [topic]="help.versionHistory" />
+  <header class="page-title">
+    <div class="title-row">
+      <generic-title [level]="1">
+        <generic-badge tone="secondary" size="sm">{{ key() }}</generic-badge>
+        {{ 'admin.backoffice.parameters.history.pageTitle' | t }}
+      </generic-title>
+      <app-help-hint [topic]="help.versionHistory" />
+    </div>
+    <generic-subtitle>{{ 'admin.backoffice.parameters.history.subtitle' | t }}</generic-subtitle>
   </header>
 
   @if (historyResource.isLoading() && !historyResource.hasValue()) {
