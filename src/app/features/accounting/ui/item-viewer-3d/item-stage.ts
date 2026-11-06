@@ -46,16 +46,24 @@ export const FLAP_NAME = 'stash-flap';
 export const MOUTH_NAME = 'stash-mouth';
 
 /**
- * Name of the part of a model that shows a short text, e.g. the plate on the backpack pocket.
- * Its `userData` holds a {@link PlateWriter} under {@link PLATE_WRITER}.
+ * Draws a text on a plate in place, with no new model, so an animation running goes on. `null`
+ * draws the plate's own text again, the one its model started with.
  */
-export const PLATE_NAME = 'text-plate';
+export type PlateWriter = (text: string | null) => void;
 
-/** Key of the {@link PlateWriter} in the `userData` of the plate. */
-export const PLATE_WRITER = 'writeText';
-
-/** Draws a new text on a plate in place, with no new model: an animation running goes on. */
-export type PlateWriter = (text: string) => void;
+/**
+ * Part of a model that shows a short text, e.g. the plate on the backpack pocket. The stage
+ * finds it by its class and writes on it with {@link TextPlate.writeText}.
+ */
+export class TextPlate extends THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
+  constructor(
+    geometry: THREE.BufferGeometry,
+    material: THREE.Material,
+    readonly writeText: PlateWriter,
+  ) {
+    super(geometry, material);
+  }
+}
 
 /** Whether an item goes into the model or comes out of it. */
 export type StashDirection = 'in' | 'out';
@@ -110,7 +118,9 @@ export class ItemStage {
   private flap: THREE.Object3D | null = null;
   /** Where the stored item drops in, when the model has such a point. */
   private mouth: THREE.Object3D | null = null;
-  /** Text for the plate of the model, kept for the next model; `null` keeps the model's own. */
+  /** Plate of the model shown, when it has one. */
+  private plate: TextPlate | null = null;
+  /** Text for the plate, kept for the next model; `null` keeps the model's own. */
   private plateText: string | null = null;
   /** Glowing gem that stands for the stored item while it drops in; the stage owns it. */
   private readonly drop: THREE.Mesh;
@@ -192,14 +202,14 @@ export class ItemStage {
   }
 
   /**
-   * Writes a text on the plate of the model ({@link PLATE_NAME}), now and on every model shown
+   * Writes a text on the plate of the model ({@link TextPlate}), now and on every model shown
    * later. A model with no plate ignores it.
-   * @param text the text, or `null` to leave the plate as the model draws it
+   * @param text the text, or `null` to bring back the text the model started with
    */
   setPlateText(text: string | null): void {
     if (text === this.plateText) return;
     this.plateText = text;
-    this.writePlate();
+    this.plate?.writeText(text);
     this.draw();
   }
 
@@ -273,7 +283,9 @@ export class ItemStage {
     this.model = object;
     this.flap = object.getObjectByName(FLAP_NAME) ?? null;
     this.mouth = object.getObjectByName(MOUTH_NAME) ?? null;
-    this.writePlate();
+    this.plate = findPlate(object);
+    // A new model starts with its own text: only a text set before is written on it.
+    if (this.plateText !== null) this.plate?.writeText(this.plateText);
     fitModel(object);
     object.traverse(child => {
       if (child instanceof THREE.Mesh) {
@@ -287,13 +299,6 @@ export class ItemStage {
     this.draw();
   }
 
-  /** Writes the kept text on the plate of the model shown, when both are there. */
-  private writePlate(): void {
-    if (this.plateText === null) return;
-    const write: unknown = this.model?.getObjectByName(PLATE_NAME)?.userData[PLATE_WRITER];
-    if (typeof write === 'function') (write as PlateWriter)(this.plateText);
-  }
-
   private clearModel(): void {
     if (!this.model) return;
     // The gem belongs to the stage, not to the model: out before the model is freed.
@@ -303,6 +308,7 @@ export class ItemStage {
     this.model = null;
     this.flap = null;
     this.mouth = null;
+    this.plate = null;
     this.stashStart = null;
     this.pivot.scale.set(1, 1, 1);
     this.controls?.removeEventListener('change', this.draw);
@@ -554,4 +560,13 @@ function disposeObject(root: THREE.Object3D): void {
       material.dispose();
     }
   });
+}
+
+/** The first text plate of a model, or `null` when it has none. */
+function findPlate(object: THREE.Object3D): TextPlate | null {
+  let plate: TextPlate | null = null;
+  object.traverse(child => {
+    if (!plate && child instanceof TextPlate) plate = child;
+  });
+  return plate;
 }

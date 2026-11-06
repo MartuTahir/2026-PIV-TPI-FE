@@ -73,14 +73,20 @@ describe('InventorySuitcaseComponent', () => {
     expect(host.querySelectorAll('.slot-meter i.on').length).toBe(1);
   });
 
-  it('has the 3D backpack show how many items are equipped, not the course initials', () => {
+  it('has the backpack show how many items are equipped, not the course initials', () => {
     const viewer = fixture.debugElement.query(By.directive(ItemViewer3dComponent))
       .componentInstance as ItemViewer3dComponent;
+    // The picture shown while the 3D model loads, or with no WebGL, says the same.
+    const picture = (): string =>
+      host.querySelector('app-accounting-backpack .emblem')?.textContent?.trim() ?? '';
     expect(viewer.plateText()).toBe('1');
+    expect(picture()).toBe('1');
 
     fixture.componentRef.setInput('used', 3);
     fixture.detectChanges();
     expect(viewer.plateText()).toBe('3');
+    expect(picture()).toBe('3');
+    expect(picture()).not.toContain('AN');
   });
 
   it('puts the title with the help of the items a challenge uses first, the meter with the equip help next and the slots in use last', () => {
