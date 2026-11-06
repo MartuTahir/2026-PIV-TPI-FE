@@ -902,6 +902,14 @@
       "hidden": {
         "title": "Disponible cuando cierre el desafío",
         "body": "Este desafío muestra las notas y el detalle de la corrección una vez que cierra. Volvé a mirar después del cierre."
+      },
+      "lifePending": {
+        "title": "Confirmando el resultado de tus vidas",
+        "body": "La nota, las correcciones y el resumen se muestran juntos apenas se confirme si este intento descontó vidas."
+      },
+      "lifeUnconfirmed": {
+        "title": "Todavía no pudimos confirmar el resultado de tus vidas",
+        "body": "Para no mostrar información parcial, la devolución completa aparece cuando se confirme el estado de tus vidas. Reintentá en unos instantes."
       }
     },
     "metrics": {
@@ -14781,6 +14789,7 @@
       "columns": {
         "legajo": "Legajo",
         "student": "Alumno",
+        "email": "Email",
         "challenges": "Intentos",
         "status": "Estado académico",
         "gamification": "Gamificación",
@@ -14857,6 +14866,8 @@
         "loadingNames": "Cargando los nombres de los alumnos.",
         "searchMissingOne": "La búsqueda no incluye a 1 alumno cuyo nombre no se pudo leer.",
         "searchMissingMany": "La búsqueda no incluye a {{ count }} alumnos cuyos nombres no se pudieron leer.",
+        "sortMissingOne": "1 alumno sin datos de cuenta se ordena como si no tuviera nombre, correo ni legajo.",
+        "sortMissingMany": "{{ count }} alumnos sin datos de cuenta se ordenan como si no tuvieran nombre, correo ni legajo.",
         "loadingPanel": "Cargando el panel del curso.",
         "statusRefreshFailed": "No se pudo actualizar el panel. Se muestran los últimos datos.",
         "statusLoaded": "Panel cargado. Mostrando {{ shown }} de {{ total }} alumnos.",
@@ -17010,6 +17021,13 @@
         "UNKNOWN_KEY": "Esta clave no está permitida en esta parte del documento.",
         "FORBIDDEN_FIELD": "No incluyas credenciales, tokens ni contraseñas en el archivo.",
         "REQUIRED": "Falta un campo obligatorio.",
+        "BLANK": "No puede estar vacío ni tener solo espacios.",
+        "TOO_FEW_OPTIONS": "Necesita al menos {{ min }} opciones.",
+        "MULTIPLE_DOCUMENTS": "El texto tiene {{ count }} bloques JSON. Cada archivo crea un solo curso: importá uno por vez.",
+        "INVALID_CHARACTERS": "Contiene caracteres de control o Unicode inválido.",
+        "NAME_TAKEN": "Ya existe una cursada con ese nombre. Cambiá «nombreVisible».",
+        "DUPLICATE_OPTION": "Esta opción repite el texto de la opción {{ duplicateOf }}.",
+        "URL_WITH_CREDENTIALS": "El link no puede incluir usuario ni contraseña.",
         "INVALID_TYPE": "El valor no tiene el tipo esperado.",
         "NOT_INTEGER": "El valor debe ser un número entero, sin decimales.",
         "INVALID_COLOR": "El color debe tener el formato #RRGGBB, por ejemplo #1E88E5.",
@@ -26020,6 +26038,7 @@
   "attemptRewards": {
     "lives": "Vidas",
     "lifeLost": "Perdiste 1 vida",
+    "lifeLostUnknownAmount": "Perdiste vidas",
     "lifeKept": "No perdiste vidas",
     "lifeLoading": "Revisando si el intento te costó una vida",
     "lifeUnknown": "No pudimos revisar si el intento te costó una vida"
@@ -26897,6 +26916,7 @@
       "unconfirmed": "No pudimos confirmar tus monedas ni tus vidas de este intento. Revisalas en tu economía.",
       "timeoutCoins": "Tus monedas todavía no llegaron. Se suman a tu cuenta apenas se procesen.",
       "unconfirmedCoins": "No pudimos confirmar tus monedas de este intento. Revisalas en tu economía.",
+      "unverified": "Este resultado es final: el intento es anterior al registro de vidas y no informa sus efectos sobre tus vidas.",
       "notConfirmed": "Todavía sin confirmar."
     },
     "manuallyAdjusted": "Nota ajustada por el profesor"
