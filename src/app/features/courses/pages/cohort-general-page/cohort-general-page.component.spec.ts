@@ -1079,6 +1079,63 @@ describe('CohortGeneralPageComponent', () => {
     expect(navigateSpy).not.toHaveBeenCalled();
   });
 
+  describe('renaming a section the sync refused for its short title', () => {
+    it('opens the settings drawer of that section', () => {
+      const component = fixture.componentInstance;
+      const section = component.sections()[0];
+
+      component.renameShortTitleSection(section.id);
+
+      expect(component.drawerSection()).toBe(section);
+    });
+
+    it('reads the sections again instead of opening nothing when it is not on screen', () => {
+      const component = fixture.componentInstance;
+      const reload = vi.spyOn(component.sectionsResource, 'reload');
+
+      component.renameShortTitleSection('missing-section');
+
+      expect(component.drawerSection()).toBeNull();
+      expect(reload).toHaveBeenCalled();
+    });
+
+    it('syncs the units again after saving while the sync is in error', () => {
+      const roadmapStore = TestBed.inject(RoadmapStore);
+      vi.spyOn(roadmapStore, 'sectionSync').mockReturnValue({
+        status: 'error',
+        message: 'La sección «a» (posición 1) tiene un título de menos de 3 caracteres',
+        retryable: false,
+        shortTitles: [{ courseSectionId: 'section-1', title: 'a', position: 1 }],
+      });
+      const syncSpy = vi.spyOn(roadmapStore, 'syncSections').mockImplementation(() => undefined);
+
+      fixture.componentInstance.onSectionSettingsSaved();
+
+      expect(syncSpy).toHaveBeenCalledWith({ quiet: true });
+    });
+
+    it('only reads the sections again after saving when the sync is fine', () => {
+      const roadmapStore = TestBed.inject(RoadmapStore);
+      vi.spyOn(roadmapStore, 'sectionSync').mockReturnValue({ status: 'idle' });
+      const syncSpy = vi.spyOn(roadmapStore, 'syncSections').mockImplementation(() => undefined);
+      const reload = vi.spyOn(fixture.componentInstance.sectionsResource, 'reload');
+
+      fixture.componentInstance.onSectionSettingsSaved();
+
+      expect(reload).toHaveBeenCalled();
+      expect(syncSpy).not.toHaveBeenCalled();
+    });
+
+    it('lets the course status offer «Renombrar» on the primary roadmap', () => {
+      const status = fixture.debugElement.query(
+        debug => debug.name === 'app-roadmap-course-status',
+      );
+
+      const instance = status?.componentInstance as { renameAvailable: () => boolean } | undefined;
+      expect(instance?.renameAvailable()).toBe(true);
+    });
+  });
+
   it('groups a subsection under its parent and never offers a third nesting level', () => {
     const subsection: SectionResponse = {
       ...sectionsService.section,

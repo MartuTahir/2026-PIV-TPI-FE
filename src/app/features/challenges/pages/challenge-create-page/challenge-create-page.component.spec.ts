@@ -1371,6 +1371,25 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.callCount).toBe(1);
   });
 
+  it('keeps the Enter that confirms an IME composition from submitting', () => {
+    fillRequired();
+    const root = fixture.nativeElement as HTMLElement;
+    const field = [...root.querySelectorAll<HTMLInputElement>('.create-challenge-form input')].find(
+      input => input.type === 'text',
+    )!;
+
+    const enter = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+      isComposing: true,
+    });
+    field.dispatchEvent(enter);
+
+    expect(enter.defaultPrevented).toBe(false);
+    expect(serviceStub.callCount).toBe(0);
+  });
+
   it('keeps Enter out of the submit when it comes from a multi-line field', () => {
     const textarea = document.createElement('textarea');
     const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
