@@ -73,7 +73,11 @@ import type { BackendXpMovement } from '../../data-access/roadmap-http/roadmap-x
 import { courseSwitcherNames } from './course-switcher-names';
 import { toItemLedgerEntries, withItemOrigins } from '../../data-access/item-ledger';
 import { MovementChallengeService, toChallengeTitles } from '../../data-access/movement-challenge';
-import { MovementItemService, toMovementItem } from '../../data-access/movement-item';
+import {
+  MovementItemService,
+  orderReadFailed,
+  toMovementItem,
+} from '../../data-access/movement-item';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import {
@@ -713,6 +717,8 @@ export class AccountingPageComponent {
     return order ? toMovementItem(order) : null;
   });
   protected readonly openItemLoading = computed(() => this.openOrder.isLoading());
+  /** The order of the open purchase could not be read, so its detail says it. */
+  protected readonly openItemFailed = computed(() => orderReadFailed(this.openOrder.error()));
 
   protected onMovementOpened(movement: WalletMovement | null): void {
     this.openMovement.set(movement);

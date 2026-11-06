@@ -84,6 +84,7 @@ let nextId = 0;
         <div class="bar">
           <button
             genericIconButton
+            class="hide-button"
             size="sm"
             type="button"
             [attr.aria-label]="'attemptItems.hide' | t"

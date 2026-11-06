@@ -45,7 +45,7 @@ import {
   normalizeText,
   rowMatches,
 } from '../../data-access/report-table-filter';
-import { hasSurveyMetric } from '../../data-access/survey-metrics';
+import { hasSurveyMetric } from '../../data-access/cohort-metrics';
 import { REPORT_BUILDER_HELP_TOPICS } from '../../help-topics';
 
 /** Shown in a cell when the backend has no value for that metric and group. */
