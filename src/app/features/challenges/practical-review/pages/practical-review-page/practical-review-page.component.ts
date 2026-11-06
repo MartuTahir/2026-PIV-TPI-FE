@@ -1098,15 +1098,21 @@ export class PracticalReviewPageComponent {
   /** A feedback write is in flight; the panel waits for it. */
   readonly feedbackBusy = signal(false);
   readonly feedbackError = signal<ReviewError | null>(null);
-  // ---- teacher only: "what if" re-grades of the last published round ----
+  // ---- teacher only: "what if" re-grades of the newest published round with suggestions ----
   /** Not toasted: with the feature off the routes answer 404 and there is simply no result. */
   readonly regrades = this.reviews.regrades(() =>
     this.isTeacher && this.codeOpen() && this.gitDelivery() ? this.projectId() : undefined,
   );
-  /** The last published round, when it has a suggestion to apply; the only one worth re-grading. */
+  /**
+   * The newest published round that has a suggestion to apply; the only one worth re-grading. A
+   * later round without suggestions (one published only to put a grade on the attempt) does not
+   * hide it, and the back accepts any published round of the attempt.
+   */
   readonly regradeRound = computed(() => {
-    const round = this.codeReviews.hasValue() ? this.codeReviews.value()?.published[0] : undefined;
-    return round?.comments.some(comment => comment.suggestion !== null) ? round : null;
+    const rounds = this.codeReviews.hasValue() ? this.codeReviews.value()?.published : undefined;
+    return (
+      rounds?.find(round => round.comments.some(comment => comment.suggestion !== null)) ?? null
+    );
   });
   /**
    * The last list read. A failed poll leaves the resource in error, where `hasValue()` is false,
@@ -1162,6 +1168,13 @@ export class PracticalReviewPageComponent {
 
   /** A save, publish or delete is in flight; the viewer waits for it. */
   readonly reviewBusy = signal(false);
+  /**
+   * The teacher's draft was read and no read is pending. Publishing waits for it: the server
+   * publishes the stored draft, which may hold comments the screen has not shown yet.
+   */
+  readonly reviewReady = computed(
+    () => this.codeReviews.hasValue() && !this.codeReviews.isLoading(),
+  );
   readonly reviewError = signal<ReviewError | null>(null);
 
   saveComment(draft: CodeCommentDraft): void {
@@ -1182,7 +1195,7 @@ export class PracticalReviewPageComponent {
   /** Publishes the draft and, when the teacher also set a grade, confirms it for that round. */
   publishReview(request: PublishRequest): void {
     const attemptId = this.attemptId();
-    if (!attemptId) return;
+    if (!attemptId || !this.reviewReady()) return;
     const { summary, adjustment } = request;
     const published = this.reviews.publish(attemptId, summary);
     this.runReview(
