@@ -151,7 +151,7 @@ export class ReportBuilderPageComponent {
    * The export tab runs it again to build the file.
    */
   readonly displayedConfig = computed(() =>
-    this.result() ? (this.runRequest()?.config ?? null) : null,
+    !this.running() && this.result() ? (this.runRequest()?.config ?? null) : null,
   );
 
   /**

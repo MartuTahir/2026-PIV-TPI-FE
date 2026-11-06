@@ -966,12 +966,22 @@ describe('ReportExportPanelComponent', () => {
 
     it('filters by the day the export was created, both ends included', () => {
       withJobs(sessionJobs());
+      const dateInput = (label: string): GenericInput =>
+        fixture.debugElement
+          .queryAll(By.directive(GenericInput))
+          .map(debug => debug.componentInstance as GenericInput)
+          .find(input => input.label() === label)!;
+
+      expect(dateInput('Creado desde').max()).toBeUndefined();
+      expect(dateInput('Creado hasta').min()).toBeUndefined();
 
       setDate('Creado desde', '2026-11-04');
       expect(shown()).toEqual(['b', 'c']);
+      expect(dateInput('Creado hasta').min()).toBe('2026-11-04');
 
       setDate('Creado hasta', '2026-11-04');
       expect(shown()).toEqual(['b']);
+      expect(dateInput('Creado desde').max()).toBe('2026-11-04');
     });
 
     it('counts the filters, clears them and brings every export back', () => {

@@ -344,6 +344,25 @@ describe('ReportBuilderPageComponent', () => {
       expect(exportedReport()).toBeNull();
     });
 
+    it('displayedConfig_reRunInFlightWithPreviousResult_isNullUntilItFinishes', async () => {
+      // GIVEN a report already on screen
+      await render(true);
+      component.onConfigSubmitted(CONFIG);
+      service.run.value.set(RESPONSE);
+      fixture.detectChanges();
+      expect(component.displayedConfig()).toEqual(CONFIG);
+
+      // WHEN a new run starts while the previous result is still in value()
+      const other: ReportConfig = { ...CONFIG, courseId: null, metrics: ['ACTIVE_STUDENTS'] };
+      component.onConfigSubmitted(other);
+      service.run.isLoading.set(true);
+      fixture.detectChanges();
+
+      // THEN displayedConfig is null while running so it does not pair the new config with old rows
+      expect(component.displayedConfig()).toBeNull();
+      expect(exportedReport()).toBeNull();
+    });
+
     it('displayedConfig_successfulRun_isTheConfigOfThatRun', async () => {
       // GIVEN
       await render(true);

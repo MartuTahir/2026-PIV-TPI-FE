@@ -180,12 +180,14 @@
         <generic-input
           type="date"
           [label]="'admin.reportExport.filters.from' | t"
+          [max]="jobFilters().to || undefined"
           [value]="jobFilters().from"
           (valueChange)="onJobFromChange($event)"
         />
         <generic-input
           type="date"
           [label]="'admin.reportExport.filters.to' | t"
+          [min]="jobFilters().from || undefined"
           [value]="jobFilters().to"
           (valueChange)="onJobToChange($event)"
         />

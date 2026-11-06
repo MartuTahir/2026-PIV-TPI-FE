@@ -95,8 +95,8 @@ describe('ReportDownloadSectionComponent', () => {
   };
 
   /** The server finishes the file. */
-  const finishTheFile = (): void => {
-    tracking.next(job({ status: 'COMPLETED' }));
+  const finishTheFile = (completedAt: string | null = null): void => {
+    tracking.next(job({ status: 'COMPLETED', completedAt }));
     fixture.detectChanges();
     TestBed.tick();
     fixture.detectChanges();
@@ -140,7 +140,7 @@ describe('ReportDownloadSectionComponent', () => {
     api.download.mockReturnValueOnce(saved.asObservable());
     askForThePdf();
 
-    finishTheFile();
+    finishTheFile('2026-11-05T05:07:30Z');
 
     expect(api.download).toHaveBeenCalledExactlyOnceWith('job-1');
     expect(bar().state()).toBe('downloading');
@@ -150,7 +150,7 @@ describe('ReportDownloadSectionComponent', () => {
 
     expect(files.saveBlob).toHaveBeenCalledExactlyOnceWith(
       blob,
-      'metricas-dinamicas-programacion-iv.pdf',
+      'metricas-dinamicas-programacion-iv-05-11-2026_02-07.pdf',
     );
     expect(bar().state()).toBe('idle');
   });
@@ -235,6 +235,33 @@ describe('ReportDownloadSectionComponent', () => {
     expect(bar().state()).toBe('idle');
     expect(bar().saved()).toBe(false);
     expect(files.saveBlob).not.toHaveBeenCalled();
+  });
+
+  it('saved_previousJobExpired_announcesSubsequentSuccessfulDownload', async () => {
+    await render();
+    api.download.mockReturnValueOnce(
+      new Observable<Blob>(subscriber => subscriber.error(new HttpErrorResponse({ status: 410 }))),
+    );
+    askForThePdf();
+    finishTheFile();
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(bar().saved()).toBe(false);
+
+    // Ask for a second file after the first one expired
+    const saved = new Subject<Blob>();
+    api.download.mockReturnValueOnce(saved.asObservable());
+    bar().downloadRequested.emit('CSV');
+    requests.next(job({ jobId: 'job-2', format: 'CSV' }));
+    fixture.detectChanges();
+    tracking.next(job({ jobId: 'job-2', format: 'CSV', status: 'COMPLETED' }));
+    fixture.detectChanges();
+    TestBed.tick();
+    saved.next(new Blob(['a,b']));
+    fixture.detectChanges();
+
+    expect(bar().state()).toBe('idle');
+    expect(bar().saved()).toBe(true);
   });
 
   it('requestRefusedForHavingNoRows_showsTheMessageOfTheBackendAndAllowsAskingAgain', async () => {

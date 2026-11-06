@@ -105,6 +105,19 @@ describe('ReportDownloadBarComponent', () => {
     expect(downloadRequested).not.toHaveBeenCalled();
   });
 
+  it('ready_formatChanged_asksForTheNewFormatInsteadOfSavingTheReadyOne', () => {
+    setState('ready');
+    expect(button().textContent).toContain('Descargar ahora');
+
+    pickFormat('XLSX');
+    expect(button().textContent).toContain('Descargar reporte');
+
+    button().click();
+
+    expect(downloadRequested).toHaveBeenCalledExactlyOnceWith('XLSX');
+    expect(readyDownloadRequested).not.toHaveBeenCalled();
+  });
+
   it('hint_saysTheFileHoldsEveryRowWithoutTheSearchNorTheFilters', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'todas las filas del reporte, sin la búsqueda ni los filtros de la tabla',

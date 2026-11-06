@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
 
@@ -55,11 +63,33 @@ export class ReportDownloadBarComponent {
 
   protected readonly format = signal<ReportExportFormat>('CSV');
 
+  /**
+   * Format of the file that is currently ready to save; changing the dropdown to another format
+   * switches the button back to requesting a new file in that format.
+   */
+  private readonly readyFormat = linkedSignal<ReportDownloadState, ReportExportFormat | null>({
+    source: this.state,
+    computation: (state, previous) => {
+      if (state !== 'ready') {
+        return null;
+      }
+      return previous?.source === 'ready' ? (previous.value ?? this.format()) : this.format();
+    },
+  });
+
+  protected readonly effectiveState = computed<ReportDownloadState>(() => {
+    const current = this.state();
+    if (current === 'ready' && this.readyFormat() !== this.format()) {
+      return 'idle';
+    }
+    return current;
+  });
+
   protected readonly busy = computed(
     () => this.state() === 'generating' || this.state() === 'downloading',
   );
 
-  protected readonly buttonKey = computed(() => BUTTON_KEYS[this.state()]);
+  protected readonly buttonKey = computed(() => BUTTON_KEYS[this.effectiveState()]);
 
   protected onFormatChange(value: string | undefined): void {
     const known = REPORT_EXPORT_FORMATS.find(option => option.format === value && option.available);
@@ -72,7 +102,7 @@ export class ReportDownloadBarComponent {
     if (this.busy()) {
       return;
     }
-    if (this.state() === 'ready') {
+    if (this.effectiveState() === 'ready') {
       this.readyDownloadRequested.emit();
     } else {
       this.downloadRequested.emit(this.format());

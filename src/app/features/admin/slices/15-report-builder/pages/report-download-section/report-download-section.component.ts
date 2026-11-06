@@ -75,8 +75,7 @@ export class ReportDownloadSectionComponent {
       }
       if (previous?.source === 'downloading') {
         return (
-          this.reportExports.error() === null &&
-          !this.reportExports.jobs().some(job => job.status === 'EXPIRED')
+          this.reportExports.error() === null && this.reportExports.jobs()[0]?.status !== 'EXPIRED'
         );
       }
       return previous?.value ?? false;
@@ -105,6 +104,7 @@ export class ReportDownloadSectionComponent {
   }
 
   protected request(format: ReportExportFormat): void {
+    this.reportExports.dismissReady();
     this.reportExports.request({
       exportType: 'DYNAMIC_METRICS',
       format,
