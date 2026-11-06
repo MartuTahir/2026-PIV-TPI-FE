@@ -118,6 +118,11 @@
   text-align: left;
 }
 
+.node-card-locked .node-status-badge {
+  width: min(100%, 36rem);
+  box-sizing: border-box;
+}
+
 /* The title is the link of the row: it reads as the title, and shows focus for the keyboard. */
 .node-title-link {
   color: inherit;
