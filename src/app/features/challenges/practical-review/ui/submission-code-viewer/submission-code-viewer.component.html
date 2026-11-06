@@ -24,7 +24,7 @@
   <section class="review-bar" [attr.aria-label]="'practicalReview.code.review.label' | t">
     @if (draftCount() > 0) {
       <p class="review-state">{{ pendingLabel(draftCount()) }}</p>
-    } @else {
+    } @else if (reviewReady()) {
       <p class="review-state muted">{{ 'practicalReview.code.review.none' | t }}</p>
     }
     @if (gradeLine(); as line) {

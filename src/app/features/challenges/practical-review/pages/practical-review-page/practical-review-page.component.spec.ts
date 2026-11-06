@@ -22,7 +22,10 @@ import { EvidencePanelPageComponent } from '../../../practical-challenges/eviden
 import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
 import { GradingFeedbackComponent } from '../../ui/grading-feedback/grading-feedback.component';
 import { GradeAdjustActionComponent } from '../../ui/grade-adjust-action/grade-adjust-action.component';
-import { CODE_TOKENIZER } from '../../ui/submission-code-viewer/submission-code-viewer.component';
+import {
+  CODE_TOKENIZER,
+  SubmissionCodeViewerComponent,
+} from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import {
   BreadcrumbService,
   ParentCrumb,
@@ -1937,6 +1940,39 @@ describe('PracticalReviewPageComponent', () => {
       expect(reread.request.method).toBe('GET');
       reread.flush(gradesBody());
       await tick();
+    });
+
+    it('does not publish while the draft is still being read', async () => {
+      await openTeacher();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      fixture.componentInstance.codeOpen.set(true);
+      await tick();
+      const reviews = http.expectOne(REVIEWS);
+      http.expectOne(REGRADES).flush({ regrades: [] });
+      http.expectOne(GRADES).flush(gradesBody());
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      await tick();
+      const viewer = (): SubmissionCodeViewerComponent =>
+        fixture.debugElement.query(By.directive(SubmissionCodeViewerComponent))
+          .componentInstance as SubmissionCodeViewerComponent;
+
+      expect(fixture.componentInstance.reviewReady()).toBe(false);
+      expect(viewer().canPublish()).toBe(false);
+      viewer().openPublish();
+      expect(viewer().publishOpen()).toBe(false);
+      fixture.componentInstance.publishReview({ summary: null, adjustment: null });
+      http.expectNone(PUBLISH);
+
+      reviews.flush({
+        published: [],
+        draft: { ...round(null), state: 'DRAFT', published_at: null },
+      });
+      await tick();
+      expect(fixture.componentInstance.reviewReady()).toBe(true);
+      expect(viewer().draftCount()).toBe(1);
+      expect(viewer().canPublish()).toBe(true);
     });
 
     it('confirms a grade for the newest published round without publishing', async () => {

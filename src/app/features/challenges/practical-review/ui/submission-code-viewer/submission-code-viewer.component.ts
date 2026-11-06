@@ -255,6 +255,11 @@ export class SubmissionCodeViewerComponent {
   readonly adjustAvailable = input(false);
   /** A review request is in flight; the composer and the modal wait for it. */
   readonly reviewBusy = input(false);
+  /**
+   * The teacher's draft was read and is current. Until then the draft may hold comments the bar
+   * does not know about yet, and publishing would send them out under an "empty review" notice.
+   */
+  readonly reviewReady = input(false);
   /** Failure of the last review request, if any; the page clears it when a request starts. */
   readonly reviewError = input<ReviewError | null>(null);
 
@@ -329,8 +334,13 @@ export class SubmissionCodeViewerComponent {
   private readonly gradeBlocked = computed(
     () => this.gradeDraft().touched && this.gradeDraft().change === null,
   );
-  /** Comments are optional: a review can be published with only a summary, a grade, or nothing. */
-  readonly canPublish = computed(() => !this.reviewBusy() && !this.gradeBlocked());
+  /**
+   * Comments are optional: a review can be published with only a summary, a grade, or nothing.
+   * It still waits for the draft to be read, so the modal states what is really published.
+   */
+  readonly canPublish = computed(
+    () => this.reviewReady() && !this.reviewBusy() && !this.gradeBlocked(),
+  );
   readonly canAdjust = computed(() => this.gradeDraft().change !== null && !this.reviewBusy());
   readonly currentQuality = computed(() => toNumber(this.gradeAdjustments()?.currentQuality));
   readonly regradeQuality = computed(() => {

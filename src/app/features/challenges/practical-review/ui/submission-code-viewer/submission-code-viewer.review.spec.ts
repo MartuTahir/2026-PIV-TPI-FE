@@ -164,6 +164,7 @@ describe('SubmissionCodeViewerComponent review', () => {
   ): void {
     fixture.componentRef.setInput('reviewable', reviewable);
     fixture.componentRef.setInput('review', list);
+    fixture.componentRef.setInput('reviewReady', reviewable);
     fixture.componentRef.setInput('diff', diff);
     fixture.componentRef.setInput('files', files);
     fixture.componentRef.setInput('selectedPath', PATH);
@@ -962,6 +963,28 @@ describe('SubmissionCodeViewerComponent review', () => {
       expect(text()).toContain('practicalReview.code.review.none');
       expect(text()).not.toContain('practicalReview.code.review.pendingMany');
       expect(component().canPublish()).toBe(true);
+    });
+
+    it('waits for the draft to be read before offering to publish', () => {
+      setup(true, null);
+      fixture.componentRef.setInput('reviewReady', false);
+      flush();
+      const published: PublishRequest[] = [];
+      component().reviewPublish.subscribe(value => published.push(value));
+
+      expect(component().canPublish()).toBe(false);
+      expect(text()).not.toContain('practicalReview.code.review.none');
+      component().openPublish();
+      component().confirmPublish();
+      flush();
+      expect(component().publishOpen()).toBe(false);
+      expect(published).toEqual([]);
+
+      fixture.componentRef.setInput('review', withDraft);
+      fixture.componentRef.setInput('reviewReady', true);
+      flush();
+      expect(component().canPublish()).toBe(true);
+      expect(text()).toContain('practicalReview.code.review.pendingOne');
     });
 
     it('publishes without comments or a draft, saying the review goes out empty', () => {

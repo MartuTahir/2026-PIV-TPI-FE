@@ -1154,6 +1154,13 @@ export class PracticalReviewPageComponent {
 
   /** A save, publish or delete is in flight; the viewer waits for it. */
   readonly reviewBusy = signal(false);
+  /**
+   * The teacher's draft was read and no read is pending. Publishing waits for it: the server
+   * publishes the stored draft, which may hold comments the screen has not shown yet.
+   */
+  readonly reviewReady = computed(
+    () => this.codeReviews.hasValue() && !this.codeReviews.isLoading(),
+  );
   readonly reviewError = signal<ReviewError | null>(null);
 
   saveComment(draft: CodeCommentDraft): void {
@@ -1174,7 +1181,7 @@ export class PracticalReviewPageComponent {
   /** Publishes the draft and, when the teacher also set a grade, confirms it for that round. */
   publishReview(request: PublishRequest): void {
     const attemptId = this.attemptId();
-    if (!attemptId) return;
+    if (!attemptId || !this.reviewReady()) return;
     const { summary, adjustment } = request;
     const published = this.reviews.publish(attemptId, summary);
     this.runReview(
