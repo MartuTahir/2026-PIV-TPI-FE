@@ -43,12 +43,26 @@
               (courseChange)="onCourseChange($event)"
             />
           }
-          <generic-segmented
-            [options]="sectionOptions()"
-            [value]="economySection()"
-            [label]="'accounting.nav.label' | t"
-            (valueChange)="switchSection($event)"
-          />
+          <generic-nav-tabs
+            [items]="sectionItems()"
+            [activeId]="economySection()"
+            [navLabel]="'accounting.nav.label' | t"
+          >
+            <!-- Real links, so each section opens in a new tab and reads as navigation; the
+                 current one is the filled button. -->
+            <ng-template genericNavTabLink let-item let-active="active">
+              <a
+                genericButton
+                size="sm"
+                [variant]="active ? 'primary' : 'ghost'"
+                [routerLink]="item.link"
+                [queryParams]="item.queryParams"
+                [attr.aria-current]="active ? 'page' : null"
+              >
+                {{ item.label }}
+              </a>
+            </ng-template>
+          </generic-nav-tabs>
         </div>
       }
     </div>

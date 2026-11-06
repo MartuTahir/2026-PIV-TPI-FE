@@ -23,11 +23,12 @@ import {
   GenericItemIcon,
   GenericSectionCard,
   GenericPageLoading,
-  GenericSegmented,
+  GenericNavTabLink,
+  GenericNavTabs,
   GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
-import type { GenericSegmentedOption } from '@2026-p4-fe/ui';
+import type { GenericNavTabItem } from '@2026-p4-fe/ui';
 
 import { map } from 'rxjs';
 
@@ -179,7 +180,8 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     AccountingLoadErrorComponent,
     CourseSwitcherComponent,
     GenericPageLoading,
-    GenericSegmented,
+    GenericNavTabLink,
+    GenericNavTabs,
     GenericSkeleton,
     GenericTitle,
     EconomyInventoryComponent,
@@ -219,11 +221,27 @@ export class AccountingPageComponent {
   });
   protected readonly movementsPath = computed(() => economyPath(this.base(), 'movements'));
 
-  /** The two sections the switch next to the title leads to (the full list belongs to the wallet). */
-  protected readonly sectionOptions = computed((): GenericSegmentedOption[] => [
-    { value: 'wallet', label: this.label('accounting.nav.wallet') },
-    { value: 'inventory', label: this.label('accounting.nav.inventory') },
-  ]);
+  /**
+   * The two sections the links next to the title lead to (the full list belongs to the wallet).
+   * In the global hub the course travels in `?course=`, so the student keeps looking at the same
+   * one; inside a course it is already in the path.
+   */
+  protected readonly sectionItems = computed((): GenericNavTabItem[] => {
+    const course = this.selected()?.courseId;
+    const queryParams = course && !this.base() ? { course } : undefined;
+    return (['wallet', 'inventory'] as const).map(section => {
+      const link = economyPath(this.base(), section);
+      return {
+        id: section,
+        label: this.label(
+          section === 'wallet' ? 'accounting.nav.wallet' : 'accounting.nav.inventory',
+        ),
+        href: link,
+        link,
+        queryParams,
+      };
+    });
+  });
   protected readonly walletPath = computed(() => economyPath(this.base(), 'wallet'));
 
   /** Cohorts of the student in Course: the list of courses the page offers. */
@@ -828,21 +846,6 @@ export class AccountingPageComponent {
           this.accounting.reloadItems();
         },
       });
-  }
-
-  /**
-   * Moves to the other section of Economía. In the global hub the course travels in `?course=`,
-   * so the student keeps looking at the same one; inside a course it is already in the path.
-   */
-  protected switchSection(section: string): void {
-    if (section === this.economySection()) return;
-    const course = this.selected()?.courseId;
-    void this.router.navigate(
-      [economyPath(this.base(), section === 'inventory' ? 'inventory' : 'wallet')],
-      {
-        queryParams: course && !this.base() ? { course } : undefined,
-      },
-    );
   }
 
   /** Shortcut of the stats strip of the wallet: opens the full list filtered by the resource. */
