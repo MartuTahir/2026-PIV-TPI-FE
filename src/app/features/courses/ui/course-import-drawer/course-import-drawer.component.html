@@ -94,7 +94,8 @@
                 </li>
               }
               @if (hiddenErrorCount() > 0) {
-                <li class="issue issue-more">
+                <!-- A plain list item, not an issue: no issue class, so no issue layout or path -->
+                <li class="issue-more">
                   {{ 'courses.import.ui.report.moreIssues' | t: { count: hiddenErrorCount() } }}
                 </li>
               }

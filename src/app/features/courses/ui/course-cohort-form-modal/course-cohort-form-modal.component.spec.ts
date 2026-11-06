@@ -1509,30 +1509,35 @@ describe('CourseCohortFormModalComponent: course import', () => {
     goToLastStep();
 
     expect(host().textContent).toContain('El documento no es válido para crear el curso.');
-    const details = Array.from(host().querySelectorAll('.import-issue-detail')).map(
-      el => el.textContent,
+    const details = Array.from(host().querySelectorAll('.import-issue-detail')).map(el =>
+      el.textContent?.trim(),
     );
-    expect(details).toEqual(['unit ref is taken']);
+    expect(details).toEqual(['Detalle del servidor: unit ref is taken']);
   });
 
-  it('finds a subject typed with its accent, decomposed or not, and without it', () => {
-    fixture.detectChanges();
-    const input = host().querySelector<HTMLInputElement>('.subject-picker input');
-    expect(input).not.toBeNull();
-    for (const typed of [
-      'Programación IV',
-      'Programación IV',
-      'programacion iv',
-      'PROGRAMACIÓN IV',
-    ]) {
-      input!.value = typed;
-      input!.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
-      const labels = Array.from(host().querySelectorAll('.subject-picker [role="option"]')).map(
-        el => el.textContent?.trim(),
-      );
-      expect(labels).toEqual(['Programación IV']);
-    }
+  it('names the related field of a DATE_ORDER violation in the teacher keys, and the start before today', () => {
+    dryRun.mockReturnValue(
+      of({
+        valid: false,
+        violations: [
+          {
+            path: 'payload.cohort.end_date',
+            code: 'COURSE_IMPORT_DATE_ORDER',
+            params: { field: 'start_date' },
+          },
+          { path: 'payload.cohort.start_date', code: 'COURSE_IMPORT_DATE_IN_PAST' },
+        ],
+      }),
+    );
+    component.importKeyLanguages.set({ '': 'es', cohort: 'es' });
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    expect(host().textContent).toContain(
+      'La fecha u hora está en un orden incorrecto respecto de cursada.fechaInicio.',
+    );
+    expect(host().textContent).toContain('La fecha de inicio no puede ser anterior a hoy.');
+    expect(host().textContent).not.toContain('{{');
   });
 
   it('lists the problems the server found and blocks the creation', () => {

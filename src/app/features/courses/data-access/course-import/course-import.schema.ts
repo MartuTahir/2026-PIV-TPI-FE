@@ -212,6 +212,7 @@ export type CourseImportIssueCode =
   | 'INVALID_DATE'
   | 'INVALID_TIME'
   | 'DATE_ORDER'
+  | 'DATE_IN_PAST'
   | 'TOO_LONG'
   | 'TOO_SHORT'
   | 'INVALID_REF'

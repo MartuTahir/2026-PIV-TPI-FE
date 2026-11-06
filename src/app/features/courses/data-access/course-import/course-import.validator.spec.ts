@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { containsHtml, validateCourseImport } from './course-import.validator';
 import {
@@ -334,7 +334,22 @@ describe('validateCourseImport', () => {
         undefined,
         today + DAY,
       );
-      expectIssue(later, 'cohort.startDate', 'DATE_ORDER');
+      expectIssue(later, 'cohort.startDate', 'DATE_IN_PAST');
+      expect(later.filter(issue => issue.code === 'DATE_ORDER')).toEqual([]);
+    });
+
+    it('takes today in Cordoba, not in the zone of the browser', () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        // 02:30 UTC on 1 March is still 23:30 on 28 February in Cordoba (UTC-3).
+        vi.setSystemTime(new Date('2027-03-01T02:30:00Z'));
+        const startingOn = (startDate: string): CourseImportIssue[] =>
+          change('cohort.startDate', startDate).filter(issue => issue.path === 'cohort.startDate');
+        expect(startingOn('2027-02-28')).toEqual([]);
+        expectIssue(startingOn('2027-02-27'), 'cohort.startDate', 'DATE_IN_PAST');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('refuses an enrollment deadline after the end date', () => {
@@ -343,6 +358,47 @@ describe('validateCourseImport', () => {
         'cohort.enrollmentDeadline',
         'DATE_ORDER',
       );
+    });
+
+    it('names the related field in a DATE_ORDER issue, in the keys of the document', () => {
+      expect(change('cohort.endDate', '2027-03-01')).toEqual([
+        expect.objectContaining({
+          path: 'cohort.endDate',
+          code: 'DATE_ORDER',
+          params: { field: 'cohort.startDate' },
+        }),
+      ]);
+      expect(change('cohort.endTime', '19:00')).toEqual([
+        expect.objectContaining({
+          path: 'cohort.endTime',
+          code: 'DATE_ORDER',
+          params: { field: 'cohort.startTime' },
+        }),
+      ]);
+      expect(change('cohort.enrollmentStartDate', '2027-03-01')).toEqual([
+        expect.objectContaining({
+          path: 'cohort.enrollmentDeadline',
+          code: 'DATE_ORDER',
+          params: { field: 'cohort.enrollmentStartDate' },
+        }),
+      ]);
+      expect(change('cohort.enrollmentDeadline', '2027-08-01')).toEqual([
+        expect.objectContaining({
+          path: 'cohort.enrollmentDeadline',
+          code: 'DATE_ORDER',
+          params: { field: 'cohort.endDate' },
+        }),
+      ]);
+    });
+
+    it('gives the start-before-today issue no related field', () => {
+      const doc = JSON.parse(JSON.stringify(VALID)) as Record<string, unknown>;
+      (doc['cohort'] as Record<string, unknown>)['startDate'] = '2020-01-01';
+      const issues = validateCourseImport(doc as unknown as CourseImportDocument);
+      expect(issues).toEqual([
+        expect.objectContaining({ path: 'cohort.startDate', code: 'DATE_IN_PAST' }),
+      ]);
+      expect(issues[0].params).toBeUndefined();
     });
 
     it('refuses more than ten options, with the maximum as its param', () => {
@@ -664,6 +720,22 @@ describe('validateCourseImport', () => {
         change('units[0].challenges[0].retries', -1),
         'units[0].challenges[0].retries',
         'OUT_OF_RANGE',
+      );
+    });
+
+    it('refuses an approval threshold that is not an integer', () => {
+      expectIssue(
+        change('units[0].challenges[0].approvalThreshold', 70.5),
+        'units[0].challenges[0].approvalThreshold',
+        'NOT_INTEGER',
+      );
+    });
+
+    it('refuses an approval threshold sent as text', () => {
+      expectIssue(
+        change('units[0].challenges[0].approvalThreshold', '70'),
+        'units[0].challenges[0].approvalThreshold',
+        'INVALID_TYPE',
       );
     });
 

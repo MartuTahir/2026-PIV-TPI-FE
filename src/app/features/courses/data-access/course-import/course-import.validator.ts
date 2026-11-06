@@ -71,21 +71,29 @@ export const childPath = (parent: string, key: string): string =>
 /** Path of an item inside an array. */
 export const itemPath = (parent: string, index: number): string => `${parent}[${index}]`;
 
+/** Time zone the backend computes "today" in, for the cohort start date. */
+const TODAY_TIME_ZONE = 'America/Argentina/Cordoba';
+
+/**
+ * Today's calendar date in Cordoba, as UTC milliseconds the way `date` reads a YYYY-MM-DD value.
+ * The browser's own zone does not matter: a teacher elsewhere gets the same "today" as the backend.
+ */
+function cordobaToday(): number {
+  const formatter = new Intl.DateTimeFormat('en-CA', { timeZone: TODAY_TIME_ZONE });
+  const [year, month, day] = formatter.format(new Date()).split('-').map(Number);
+  return Date.UTC(year, month - 1, day);
+}
+
 /**
  * Checks a canonical import document and returns every problem. The input may be a document the
  * normalizer built from malformed JSON, so every field is checked at runtime, whatever its type.
  * Issue paths go through `pathOf`, which the parser uses to return the teacher's own keys.
+ * `today` is injectable for specs; it defaults to today in Cordoba.
  */
-/** Today's calendar date as UTC milliseconds, the way `date` reads a YYYY-MM-DD value. */
-function localToday(): number {
-  const now = new Date();
-  return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-}
-
 export function validateCourseImport(
   doc: CourseImportDocument,
   pathOf: CourseImportPathOf = path => path,
-  today: number = localToday(),
+  today: number = cordobaToday(),
 ): CourseImportIssue[] {
   const validation = new CourseImportValidation(pathOf, today);
   validation.document(doc);
@@ -131,6 +139,11 @@ class CourseImportValidation {
     const units = this.array('units', raw['units'], false) ?? [];
     this.totals(units);
     units.forEach((unit, index) => this.unit(unit, itemPath('units', index)));
+  }
+
+  /** A DATE_ORDER issue names the related field, in the teacher's keys, that the value must follow. */
+  private dateOrder(path: string, relatedPath: string): void {
+    this.report(path, 'DATE_ORDER', { field: this.pathOf(relatedPath) });
   }
 
   private report(path: string, code: CourseImportIssueCode, params?: Params): void {
@@ -402,19 +415,18 @@ class CourseImportValidation {
     const start = this.date('cohort.startDate', cohort['startDate'], true);
     const end = this.date('cohort.endDate', cohort['endDate'], true);
     if (start !== undefined && end !== undefined && end <= start) {
-      this.report('cohort.endDate', 'DATE_ORDER');
+      this.dateOrder('cohort.endDate', 'cohort.startDate');
     }
-    // The backend refuses a start before today (it answers COURSE_IMPORT_INVALID; the front has no
-    // code for it, so the date-order code carries it, and its text names the date).
+    // The backend refuses a start before today (Cordoba's today), with its own code.
     if (start !== undefined && start < this.today) {
-      this.report('cohort.startDate', 'DATE_ORDER');
+      this.report('cohort.startDate', 'DATE_IN_PAST');
     }
     this.enumValue('cohort.modality', cohort['modality'], 'modality', true);
 
     const startTime = this.time('cohort.startTime', cohort['startTime'], false);
     const endTime = this.time('cohort.endTime', cohort['endTime'], false);
     if (startTime !== undefined && endTime !== undefined && endTime <= startTime) {
-      this.report('cohort.endTime', 'DATE_ORDER');
+      this.dateOrder('cohort.endTime', 'cohort.startTime');
     }
     this.text('cohort.classroom', cohort['classroom'], { max: limits.classroom });
     this.number('cohort.maxStudents', cohort['maxStudents'], {
@@ -430,10 +442,10 @@ class CourseImportValidation {
     );
     const enrollEnd = this.date('cohort.enrollmentDeadline', cohort['enrollmentDeadline'], false);
     if (enrollStart !== undefined && enrollEnd !== undefined && enrollStart > enrollEnd) {
-      this.report('cohort.enrollmentDeadline', 'DATE_ORDER');
+      this.dateOrder('cohort.enrollmentDeadline', 'cohort.enrollmentStartDate');
     }
     if (enrollEnd !== undefined && end !== undefined && enrollEnd > end) {
-      this.report('cohort.enrollmentDeadline', 'DATE_ORDER');
+      this.dateOrder('cohort.enrollmentDeadline', 'cohort.endDate');
     }
 
     const color = cohort['color'];
@@ -612,6 +624,7 @@ class CourseImportValidation {
     });
     this.number(childPath(path, 'approvalThreshold'), challenge['approvalThreshold'], {
       required: true,
+      integer: true,
       min: 0,
       max: 100,
     });

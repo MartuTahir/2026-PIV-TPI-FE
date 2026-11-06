@@ -186,6 +186,23 @@ function scalarParams(params: CourseImportViolation['params']): Record<string, s
   );
 }
 
+/**
+ * The params a violation's text shows. A related field (the `field` of DATE_ORDER) is a snake_case
+ * key of the same object as the violation path: it goes through the same path mapping as the path,
+ * so the text names the field in the teacher's keys.
+ */
+function violationParams(
+  violation: CourseImportViolation,
+  languages: Readonly<Record<string, CourseImportKeyLanguage>>,
+): Record<string, string | number> {
+  const params = scalarParams(violation.params);
+  const field = params['field'];
+  if (typeof field !== 'string') return params;
+  const cut = violation.path.lastIndexOf('.');
+  const related = cut === -1 ? field : `${violation.path.slice(0, cut)}.${field}`;
+  return { ...params, field: courseImportServerPath(related, languages) };
+}
+
 /** Year of an ISO start date (YYYY-MM-DD), or the current year when there is none yet. */
 function cohortYear(startDate: string): number {
   const year = Number(startDate.slice(0, 4));
@@ -1313,7 +1330,12 @@ function cohortYear(startDate: string): number {
                         <code class="import-issue-path">{{ issue.path }}</code>
                         <span class="import-issue-message">{{ issue.message }}</span>
                         @if (issue.detail) {
-                          <span class="import-issue-detail">{{ issue.detail }}</span>
+                          <span class="import-issue-detail">
+                            {{
+                              'courses.import.ui.content.serverDetail'
+                                | t: { message: issue.detail }
+                            }}
+                          </span>
                         }
                       </li>
                     }
@@ -2275,7 +2297,9 @@ export class CourseCohortFormModalComponent {
       // The server's own text is never shown as the message, only the agreed text of its code,
       // filled with the params the violation carries. A text still holding a placeholder gets the
       // generic text.
-      const agreed = this.i18n.has(key) ? this.i18n.t(key, scalarParams(violation.params)) : '';
+      const agreed = this.i18n.has(key)
+        ? this.i18n.t(key, violationParams(violation, languages))
+        : '';
       const translated = agreed !== '' && !agreed.includes('{{');
       // The generic code says nothing about the problem: its text is shown with the server's
       // message as a secondary detail (plain text, untranslated).
