@@ -13442,12 +13442,14 @@
             "title": "Parámetros globales",
             "step1": "Son las reglas configurables de la plataforma, como XP, vidas o intentos; cada una tiene su clave (por ejemplo, PAR-01).",
             "step2": "El Backoffice los administra y los demás módulos de la plataforma usan el valor vigente.",
-            "step3": "Cada cambio crea una versión nueva y vale desde que se guarda: no recalcula lo ya registrado."
+            "step3": "Cada cambio crea una versión nueva y vale desde que se guarda: no recalcula lo ya registrado.",
+            "staff": "Las reglas configurables de la plataforma (XP, vidas, intentos), cada una con su clave (PAR-01). Cada cambio crea una versión y no recalcula lo ya registrado."
           },
           "validationRules": {
             "title": "Restricciones de validación",
             "step1": "Son límites opcionales que el valor tiene que cumplir para poder guardarse.",
-            "step2": "En los números se fija un mínimo y un máximo; en los textos, el largo y un patrón; en las listas, la cantidad de elementos; en los objetos, reglas en formato JSON; los sí/no no llevan restricciones."
+            "step2": "En los números se fija un mínimo y un máximo; en los textos, el largo y un patrón; en las listas, la cantidad de elementos; en los objetos, reglas en formato JSON; los sí/no no llevan restricciones.",
+            "staff": "Límites opcionales que el valor debe cumplir para guardarse: mínimo y máximo en números; largo y patrón en textos; cantidad en listas; JSON en objetos."
           },
           "difficultiesAndLevels": {
             "title": "Dificultades y niveles",
@@ -13459,7 +13461,8 @@
           "systemCatalog": {
             "title": "Parámetros de sistema",
             "step1": "Ajustes internos de la plataforma y de los otros servicios, que ninguna cohorte puede cambiar.",
-            "step2": "Se crean solo desde la plataforma. Cada organización puede tener su propio valor, salvo los marcados como de plataforma."
+            "step2": "Se crean solo desde la plataforma. Cada organización puede tener su propio valor, salvo los marcados como de plataforma.",
+            "staff": "Ajustes internos de la plataforma y de otros servicios, que ninguna cohorte puede cambiar. Cada organización puede tener su valor, salvo los de plataforma."
           }
         },
         "restore": {
@@ -13504,31 +13507,36 @@
             "title": "Riesgo académico",
             "step1": "Evaluación del rendimiento y la actividad de los alumnos del curso seleccionado.",
             "step2": "Se agrupan en riesgo alto, medio o bajo según días de inactividad y desafíos no aprobados.",
-            "step3": "El botón lleva al panel docente para profundizar en la situación de cada estudiante."
+            "step3": "El botón lleva al panel docente para profundizar en la situación de cada estudiante.",
+            "staff": "Rendimiento y actividad de los alumnos del curso elegido, agrupados en riesgo alto, medio o bajo según días de inactividad y desafíos no aprobados."
           },
           "attentionQueue": {
             "title": "Alertas para atender",
             "step1": "Incidentes y eventos prioritarios que requieren la atención inmediata del administrador.",
             "step2": "Cada tarjeta detalla el indicador desalineado, el curso afectado y el nivel de urgencia.",
-            "step3": "El botón al lado de la urgencia redirige de forma directa a la sección para resolverlo."
+            "step3": "El botón al lado de la urgencia redirige de forma directa a la sección para resolverlo.",
+            "staff": "Incidentes prioritarios que requieren atención inmediata: cada tarjeta indica el indicador, el curso afectado y la urgencia, con un botón para resolverlo."
           },
           "recentChanges": {
             "title": "Últimos cambios",
             "step1": "Registro breve de los cambios más recientes en los parámetros de tu organización.",
             "step2": "Informa la fecha, hora y el tipo de acción o parámetro modificado.",
-            "step3": "El botón 'Ver auditoría' abre el historial completo con filtros y detalle de cambios."
+            "step3": "El botón 'Ver auditoría' abre el historial completo con filtros y detalle de cambios.",
+            "staff": "Cambios más recientes en los parámetros de tu organización, con fecha, hora y tipo de acción. «Ver auditoría» abre el historial completo."
           },
           "courseSatisfaction": {
             "title": "Satisfacción por curso",
             "step1": "Mide el porcentaje de respuestas positivas (4 y 5 estrellas) en encuestas de retroalimentación.",
             "step2": "Permite monitorear la percepción estudiantil sobre el dictado y contenidos de cada curso.",
-            "step3": "El botón 'Ver encuestas' conduce al tablero detallado de indicadores CSAT y detractores."
+            "step3": "El botón 'Ver encuestas' conduce al tablero detallado de indicadores CSAT y detractores.",
+            "staff": "Porcentaje de respuestas positivas (4 y 5 estrellas) en las encuestas de satisfacción de cada curso. «Ver encuestas» lleva al tablero de CSAT y detractores."
           },
           "dataFreshness": {
             "title": "Frescura de datos",
             "step1": "Indica el tiempo transcurrido desde el último evento recibido de cada microservicio.",
             "step2": "Las barras resaltan en dorado cuando una fuente supera el umbral esperado sin novedades.",
-            "step3": "Asegura la visibilidad en tiempo real del estado de sincronización de la plataforma."
+            "step3": "Asegura la visibilidad en tiempo real del estado de sincronización de la plataforma.",
+            "staff": "Tiempo desde el último evento recibido de cada microservicio. Las barras se resaltan en dorado cuando una fuente supera el umbral esperado sin novedades."
           }
         },
         "title": "Resumen",
@@ -15201,17 +15209,20 @@
         "overview": {
           "title": "Configuración del sistema",
           "step1": "Son los ajustes que valen para toda la plataforma: idioma, zona horaria, formatos y período de los reportes.",
-          "step2": "Solo un administrador puede cambiarlos, y los cambios se aplican apenas se guardan."
+          "step2": "Solo un administrador puede cambiarlos, y los cambios se aplican apenas se guardan.",
+          "staff": "Ajustes que valen para toda la plataforma: idioma, zona horaria, formatos y período de los reportes. Solo un administrador los cambia, y rigen al guardar."
         },
         "organization": {
           "title": "Organización",
           "step1": "El logotipo identifica a la organización en la barra lateral y en la barra superior; se aceptan archivos SVG, PNG o WebP de hasta 512 KB.",
-          "step2": "Los dominios institucionales son los correos que la plataforma acepta al registrarse; deben ser dominios válidos (por ejemplo, institucion.edu)."
+          "step2": "Los dominios institucionales son los correos que la plataforma acepta al registrarse; deben ser dominios válidos (por ejemplo, institucion.edu).",
+          "staff": "Logotipo: se ve en la barra lateral y la superior (SVG, PNG o WebP, hasta 512 KB). Dominios: los correos aceptados al registrarse; deben ser válidos."
         },
         "region": {
           "title": "Idioma y región",
           "step1": "El idioma predeterminado es el idioma en el que se abre la plataforma; cada persona puede cambiarlo y su elección queda guardada en su navegador.",
-          "step2": "La zona horaria oficial es la zona en la que la plataforma muestra las fechas y horas."
+          "step2": "La zona horaria oficial es la zona en la que la plataforma muestra las fechas y horas.",
+          "staff": "Idioma predeterminado: en el que se abre la plataforma (cada persona puede cambiarlo). Zona horaria oficial: la que usa para mostrar fechas y horas."
         },
         "formats": {
           "title": "Formatos",
@@ -15221,13 +15232,15 @@
         "reportPeriod": {
           "title": "Período de los reportes",
           "step1": "El período de un reporte es la cantidad de días que abarcan sus datos.",
-          "step2": "El mínimo no puede superar al período por defecto, ni este al máximo; cada uno va de 1 a 366 días."
+          "step2": "El mínimo no puede superar al período por defecto, ni este al máximo; cada uno va de 1 a 366 días.",
+          "staff": "Cantidad de días que abarcan los datos de un reporte. El mínimo no puede superar al período por defecto, ni este al máximo; cada uno va de 1 a 366 días."
         },
         "gitLink": {
           "title": "Vinculación de repositorios",
           "step1": "Define si cada estudiante tiene que vincular su cuenta de GitHub o Bitbucket para terminar el onboarding.",
           "step2": "Si la apagás, el onboarding termina con el recorrido y cada estudiante puede vincular su cuenta más tarde desde el perfil.",
-          "step3": "Viene encendida por defecto, y si no hay ningún proveedor configurado nadie está obligado a vincular."
+          "step3": "Viene encendida por defecto, y si no hay ningún proveedor configurado nadie está obligado a vincular.",
+          "staff": "Define si cada estudiante tiene que vincular su GitHub o Bitbucket para terminar el onboarding. Si la apagás, puede vincularla después desde el perfil."
         },
         "globalGit": {
           "step1": "Esta vinculación conecta una organización de GitHub para las plantillas globales de desafíos.",
@@ -15238,7 +15251,8 @@
           "title": "Integración con GitHub",
           "step1": "La integración con GitHub conecta la instalación de la GitHub App de esta organización con Backoffice.",
           "step2": "Backoffice usa esa instalación para resolver las plantillas de desafíos de la institución.",
-          "step3": "Cada organización tiene su propia instalación; no se comparte con otras."
+          "step3": "Cada organización tiene su propia instalación; no se comparte con otras.",
+          "staff": "Conecta la instalación de la GitHub App de esta organización con Backoffice, que la usa para resolver las plantillas de desafíos. No se comparte con otras."
         }
       },
       "gitLink": {

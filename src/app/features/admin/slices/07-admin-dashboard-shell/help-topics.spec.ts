@@ -44,7 +44,7 @@ describe('ADMIN_DASHBOARD_HELP_TOPICS', () => {
   for (const topic of topics) {
     it(`has the title and each step of "${topic.id}" written in Spanish and in English`, () => {
       // GIVEN
-      const keys = [topic.titleKey, ...topic.stepKeys];
+      const keys = [topic.titleKey, ...topic.stepKeys, ...(topic.staffKey ? [topic.staffKey] : [])];
 
       // WHEN
       const missingSpanish = keys.filter(key => textOf(es, key) === '');

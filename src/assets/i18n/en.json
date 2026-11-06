@@ -13442,12 +13442,14 @@
             "title": "Global parameters",
             "step1": "They are the configurable rules of the platform, such as XP, lives or attempts; each one has its key (for example, PAR-01).",
             "step2": "The Backoffice manages them and the other modules of the platform use the current value.",
-            "step3": "Every change creates a new version and applies from the moment it is saved: it does not recalculate what was already recorded."
+            "step3": "Every change creates a new version and applies from the moment it is saved: it does not recalculate what was already recorded.",
+            "staff": "The platform's configurable rules (XP, lives, attempts), each with a key (PAR-01). Every change creates a new version; it does not recalculate past data."
           },
           "validationRules": {
             "title": "Validation constraints",
             "step1": "They are optional limits the value must meet before it can be saved.",
-            "step2": "For numbers you set a minimum and a maximum; for texts, the length and a pattern; for lists, the number of items; for objects, rules in JSON format; yes/no values take no restrictions."
+            "step2": "For numbers you set a minimum and a maximum; for texts, the length and a pattern; for lists, the number of items; for objects, rules in JSON format; yes/no values take no restrictions.",
+            "staff": "Optional limits the value must meet to be saved: minimum and maximum for numbers; length and pattern for texts; item count for lists; JSON for objects."
           },
           "difficultiesAndLevels": {
             "title": "Difficulties and levels",
@@ -13459,7 +13461,8 @@
           "systemCatalog": {
             "title": "System parameters",
             "step1": "Internal settings of the platform and other services, which no cohort can modify.",
-            "step2": "They are created only from the platform. Each organization can have its own value, except those marked as platform scope."
+            "step2": "They are created only from the platform. Each organization can have its own value, except those marked as platform scope.",
+            "staff": "Internal settings of the platform and other services, which no cohort can change. Organizations can have their own value, except platform-scope ones."
           }
         },
         "restore": {
@@ -13504,31 +13507,36 @@
             "title": "Academic risk",
             "step1": "Evaluation of student performance and engagement for the selected course.",
             "step2": "Students are grouped into high, medium, or low risk based on inactivity and failed challenges.",
-            "step3": "The button opens the teacher panel to follow up with individual students."
+            "step3": "The button opens the teacher panel to follow up with individual students.",
+            "staff": "Performance and activity of the chosen course's students, grouped into high, medium or low risk by inactivity and failed challenges."
           },
           "attentionQueue": {
             "title": "Action items",
             "step1": "Priority incidents and events that require immediate administrator intervention.",
             "step2": "Each row describes the triggered indicator, affected course, and severity level.",
-            "step3": "The action button beside the badge navigates directly to the screen to resolve it."
+            "step3": "The action button beside the badge navigates directly to the screen to resolve it.",
+            "staff": "Priority incidents needing immediate attention: each card shows the indicator, the affected course and the urgency, with a button to resolve it."
           },
           "recentChanges": {
             "title": "Recent changes",
             "step1": "Short log of the most recent changes to the parameters of your organization.",
             "step2": "Displays the timestamp and type of action or parameter modified.",
-            "step3": "The 'View audit' button opens the full audit log with filters and detailed diffs."
+            "step3": "The 'View audit' button opens the full audit log with filters and detailed diffs.",
+            "staff": "Most recent changes to your organization's parameters, with date, time and type of action. “View audit” opens the full log."
           },
           "courseSatisfaction": {
             "title": "Course satisfaction",
             "step1": "Measures the share of positive responses (4 and 5 stars) from student feedback surveys.",
             "step2": "Helps track student perception regarding classes and learning materials.",
-            "step3": "The 'View surveys' button links to the complete CSAT and detractor reports."
+            "step3": "The 'View surveys' button links to the complete CSAT and detractor reports.",
+            "staff": "Share of positive responses (4 and 5 stars) in each course's satisfaction surveys. “View surveys” opens the CSAT and detractors dashboard."
           },
           "dataFreshness": {
             "title": "Data freshness",
             "step1": "Tracks the time elapsed since the last event received from each microservice.",
             "step2": "Progress bars highlight in gold when a source exceeds its expected interval without events.",
-            "step3": "Ensures real-time visibility into platform synchronization status."
+            "step3": "Ensures real-time visibility into platform synchronization status.",
+            "staff": "Time since the last event received from each microservice. Bars turn gold when a source exceeds its expected interval without events."
           }
         },
         "title": "Overview",
@@ -15201,17 +15209,20 @@
         "overview": {
           "title": "System settings",
           "step1": "These are the settings for the whole platform: language, time zone, formats and report period.",
-          "step2": "Only an administrator can change them, and changes apply as soon as they are saved."
+          "step2": "Only an administrator can change them, and changes apply as soon as they are saved.",
+          "staff": "Settings for the whole platform: language, time zone, formats and report period. Only an administrator can change them, and they apply once saved."
         },
         "organization": {
           "title": "Organization",
           "step1": "The logo identifies the organization in the sidebar and the top bar; SVG, PNG or WebP files up to 512 KB are accepted.",
-          "step2": "Institutional domains are the emails the platform accepts at sign-up; they must be valid domains (for example, institucion.edu)."
+          "step2": "Institutional domains are the emails the platform accepts at sign-up; they must be valid domains (for example, institucion.edu).",
+          "staff": "Logo: shown in the sidebar and top bar (SVG, PNG or WebP, up to 512 KB). Institutional domains: the emails accepted at sign-up; they must be valid."
         },
         "region": {
           "title": "Language and region",
           "step1": "The default language is the language the platform opens in; each person can change it and their choice is saved in their browser.",
-          "step2": "The official time zone is the zone in which the platform shows dates and times."
+          "step2": "The official time zone is the zone in which the platform shows dates and times.",
+          "staff": "Default language: the one the platform opens in (each person can change it). Official time zone: the one it uses to show dates and times."
         },
         "formats": {
           "title": "Formats",
@@ -15221,13 +15232,15 @@
         "reportPeriod": {
           "title": "Report period",
           "step1": "A report's period is the number of days its data covers.",
-          "step2": "The minimum cannot exceed the default period, nor the default the maximum; each one goes from 1 to 366 days."
+          "step2": "The minimum cannot exceed the default period, nor the default the maximum; each one goes from 1 to 366 days.",
+          "staff": "Number of days a report's data covers. The minimum cannot exceed the default, nor the default the maximum; each goes from 1 to 366 days."
         },
         "gitLink": {
           "title": "Repository linking",
           "step1": "Sets whether every student has to link their GitHub or Bitbucket account to finish onboarding.",
           "step2": "If you turn it off, onboarding ends with the tour and each student can link their account later from their profile.",
-          "step3": "It is on by default, and while no provider is configured nobody has to link."
+          "step3": "It is on by default, and while no provider is configured nobody has to link.",
+          "staff": "Sets whether every student must link their GitHub or Bitbucket to finish onboarding. If you turn it off, they can link it later from their profile."
         },
         "globalGit": {
           "step1": "This connection links a GitHub organization for global challenge templates.",
@@ -15238,7 +15251,8 @@
           "title": "GitHub integration",
           "step1": "The GitHub integration connects this organization's GitHub App installation to Backoffice.",
           "step2": "Backoffice uses that installation to resolve the institution's challenge templates.",
-          "step3": "Each organization has its own installation; it is not shared with others."
+          "step3": "Each organization has its own installation; it is not shared with others.",
+          "staff": "Connects this organization's GitHub App installation to Backoffice, which uses it to resolve challenge templates. It is not shared with others."
         }
       },
       "gitLink": {

@@ -38,7 +38,7 @@ describe('PARAMETER_CATALOG_HELP_TOPICS', () => {
   for (const topic of topics) {
     it(`has the title and each step of "${topic.id}" written in Spanish and in English`, () => {
       // GIVEN
-      const keys = [topic.titleKey, ...topic.stepKeys];
+      const keys = [topic.titleKey, ...topic.stepKeys, ...(topic.staffKey ? [topic.staffKey] : [])];
 
       // WHEN
       const missingSpanish = keys.filter(key => textOf(es, key) === '');
@@ -74,7 +74,11 @@ describe('PARAMETER_CATALOG_HELP_TOPICS', () => {
   it('does not repeat the id or the keys of another topic', () => {
     // GIVEN
     const uniqueIds = new Set(topics.map(topic => topic.id));
-    const allKeys = topics.flatMap(topic => [topic.titleKey, ...topic.stepKeys]);
+    const allKeys = topics.flatMap(topic => [
+      topic.titleKey,
+      ...topic.stepKeys,
+      ...(topic.staffKey ? [topic.staffKey] : []),
+    ]);
     const uniqueKeys = new Set(allKeys);
 
     // THEN
