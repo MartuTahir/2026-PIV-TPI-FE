@@ -14,7 +14,6 @@ import {
   courseAuthoringScope,
 } from '../../data-access/authoring-scope';
 import {
-  CalibrationModelChoice,
   CalibrationModelsService,
   CourseCalibrationModels,
 } from '../../data-access/calibration-models';
@@ -934,7 +933,7 @@ describe('AuthoringFlowPageComponent (model for the calibration)', () => {
   });
 
   describe('for the platform', () => {
-    const platformScope = (apply: ReturnType<typeof vi.fn>): AuthoringScope => ({
+    const platformScope = (): AuthoringScope => ({
       id: signal('platform').asReadonly(),
       platform: true,
       rubrics: resource({ items: [] }),
@@ -946,12 +945,11 @@ describe('AuthoringFlowPageComponent (model for the calibration)', () => {
         loading: signal(false),
         failed: signal(false),
         reload: vi.fn(),
-        apply: apply as unknown as CalibrationModelChoice['apply'],
       },
     });
 
     it('still starts, without a model, when the list of models could not be read', () => {
-      const scope = platformScope(vi.fn());
+      const scope = platformScope();
       const { page } = mount(twoModels, {
         ...scope,
         models: {
@@ -959,7 +957,6 @@ describe('AuthoringFlowPageComponent (model for the calibration)', () => {
           options: signal([]),
           defaultId: signal(''),
           failed: signal(true),
-          apply: (id: string) => of(id ? { deployment_id: id } : {}),
         },
       });
       page.start();
@@ -967,35 +964,12 @@ describe('AuthoringFlowPageComponent (model for the calibration)', () => {
       expect(api['confirm'].mock.calls[0][1]).not.toHaveProperty('deployment_id');
     });
 
-    it('selects the model first and then confirms', () => {
-      const order: string[] = [];
-      const apply = vi.fn((_id: string) => {
-        order.push('select');
-        return of({});
-      });
-      const { page } = mount(twoModels, platformScope(apply));
-      api['confirm'].mockImplementation(() => {
-        order.push('confirm');
-        return of({
-          rubric_version_id: 'p9',
-          golden_set_version_id: 'g9',
-          calibration_run_id: 'r9',
-        });
-      });
+    it('sends the chosen model as deployment_id in the confirmation', () => {
+      const { page } = mount(twoModels, platformScope());
+      page.modelId.set('d1');
       page.start();
-      expect(apply).toHaveBeenCalledWith('d1');
-      expect(order).toEqual(['select', 'confirm']);
-    });
-
-    it('does not confirm when the model could not be selected', () => {
-      const apply = vi.fn((_id: string) =>
-        throwError(() => new HttpErrorResponse({ status: 409 })),
-      );
-      const { page } = mount(twoModels, platformScope(apply));
-      page.start();
-      expect(api['confirm']).not.toHaveBeenCalled();
-      expect(page.confirmError()).toContain('No se pudo dejar elegido el modelo');
-      expect(page.confirmUncertain()).toBe(false);
+      expect(api['confirm']).toHaveBeenCalledOnce();
+      expect(api['confirm'].mock.calls[0][1]).toMatchObject({ deployment_id: 'd1' });
     });
   });
 });

@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, finalize, interval, Observable, switchMap, throwError } from 'rxjs';
+import { catchError, finalize, interval, Observable, throwError } from 'rxjs';
 
 import {
   GenericBadge,
@@ -802,16 +802,12 @@ export class AuthoringFlowPageComponent {
       this.store.confirmKey.set(crypto.randomUUID());
     }
     this.lastModelSent = model;
-    let selecting = true;
-    this.models
-      .apply(model)
-      .pipe(
-        switchMap(chosen => {
-          selecting = false;
-          return this.confirmRequest(courseId, { ...body, ...chosen }, this.store.confirmKey());
-        }),
-        finalize(() => this.confirming.set(false)),
-      )
+    this.confirmRequest(
+      courseId,
+      { ...body, ...(model ? { deployment_id: model } : {}) },
+      this.store.confirmKey(),
+    )
+      .pipe(finalize(() => this.confirming.set(false)))
       .subscribe({
         next: confirmation => {
           this.pendingConfirmation = null;
@@ -823,20 +819,8 @@ export class AuthoringFlowPageComponent {
             queryParams: { run: confirmation.calibration_run_id },
           });
         },
-        error: (failure: unknown) =>
-          selecting ? this.selectionFailed() : this.confirmFailed(failure),
+        error: (failure: unknown) => this.confirmFailed(failure),
       });
-  }
-
-  /** The model could not be set: nothing was confirmed, so the teacher may try again. */
-  private selectionFailed(): void {
-    this.pendingConfirmation = null;
-    this.confirmUncertain.set(false);
-    this.confirmError.set(
-      this.i18n.t('calibrationFlow.model.errors.selectFailed') +
-        ' ' +
-        this.i18n.t('calibrationFlow.confirm.nothingSaved'),
-    );
   }
 
   /**

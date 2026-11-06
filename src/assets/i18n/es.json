@@ -36637,8 +36637,7 @@
       "needChoice": "Elegí un modelo para poder iniciar la calibración.",
       "errors": {
         "unavailable": "No hay un modelo listo para calibrar, o el elegido no está disponible. Elegí otro o avisale al administrador.",
-        "invalid": "El modelo elegido no sirve para calibrar. Elegí otro de la lista.",
-        "selectFailed": "No se pudo dejar elegido el modelo para la calibración. No se inició nada."
+        "invalid": "El modelo elegido no sirve para calibrar. Elegí otro de la lista."
       }
     },
     "newCases": {

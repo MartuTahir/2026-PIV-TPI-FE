@@ -365,16 +365,14 @@ export class NewCasesPageComponent {
     this.saving.set(true);
     this.error.set('');
     const key = this.lastSent.key;
-    let selecting = true;
-    this.models
-      .apply(model)
-      .pipe(
-        switchMap(chosen => {
-          selecting = false;
-          return this.api.confirmCases(courseId, rubric.id, { ...body, ...chosen }, key);
-        }),
-        finalize(() => this.saving.set(false)),
+    this.api
+      .confirmCases(
+        courseId,
+        rubric.id,
+        { ...body, ...(model ? { deployment_id: model } : {}) },
+        key,
       )
+      .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: confirmation => {
           this.toast.success(this.i18n.t('calibrationFlow.confirm.started'));
@@ -383,10 +381,6 @@ export class NewCasesPageComponent {
           });
         },
         error: (failure: unknown) => {
-          if (selecting) {
-            this.error.set(this.i18n.t('calibrationFlow.model.errors.selectFailed'));
-            return;
-          }
           const code = authoringErrorCode(failure);
           if (code === 'LLM_IDEMPOTENCY_KEY_REUSED') this.lastSent = null;
           const modelKey = modelFailureKey(failure);

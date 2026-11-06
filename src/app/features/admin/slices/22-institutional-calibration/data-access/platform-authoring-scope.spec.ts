@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom, of } from 'rxjs';
+import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CalibrationModelChoice } from '../../../../course-calibration/data-access/calibration-models';
@@ -68,10 +68,9 @@ describe('platformCalibrationModels', () => {
     expect(mount(null).choice.defaultId()).toBe('');
   });
 
-  it('sends the chosen model in the confirmation without touching the calibration target', async () => {
+  it('only lists models: the choice travels in the confirmation, never through the target', () => {
     const { choice, selectForCalibration, reloadTarget } = mount({ id: 'd1' });
-    await expect(firstValueFrom(choice.apply('d2'))).resolves.toEqual({ deployment_id: 'd2' });
-    await expect(firstValueFrom(choice.apply('d1'))).resolves.toEqual({ deployment_id: 'd1' });
+    expect(choice).not.toHaveProperty('apply');
     expect(selectForCalibration).not.toHaveBeenCalled();
     expect(reloadTarget).not.toHaveBeenCalled();
   });
