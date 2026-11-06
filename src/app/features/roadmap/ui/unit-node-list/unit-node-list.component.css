@@ -109,6 +109,15 @@
   color: var(--tpi-text-secondary);
 }
 
+/* Keep the lock explanation under the status column instead of starting at the icon. */
+.node-card-locked .node-reason,
+.node-card-locked .node-pending,
+.node-card-locked .node-fog {
+  align-self: flex-end;
+  width: min(100%, 36rem);
+  text-align: left;
+}
+
 /* The title is the link of the row: it reads as the title, and shows focus for the keyboard. */
 .node-title-link {
   color: inherit;
