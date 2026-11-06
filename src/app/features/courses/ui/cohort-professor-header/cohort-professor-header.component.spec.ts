@@ -164,6 +164,33 @@ describe('CohortProfessorHeaderComponent', () => {
     expect(compiled().querySelector('.top-nav-bar.top-nav-bar-student')).not.toBeNull();
   });
 
+  describe('course description', () => {
+    const withDescription = (): void => {
+      fixture.componentRef.setInput('cohort', {
+        ...mockCohort,
+        settings: { longDescription: 'Materia Base de Datos' },
+      });
+    };
+
+    it('leaves it out of the teacher header: the title and the metadata are enough', () => {
+      withDescription();
+      fixture.detectChanges();
+
+      expect(compiled().querySelector('.course-description')).toBeNull();
+      expect(compiled().textContent).not.toContain('Materia Base de Datos');
+    });
+
+    it('keeps it for the student', () => {
+      withDescription();
+      fixture.componentRef.setInput('isStudent', true);
+      fixture.detectChanges();
+
+      expect(compiled().querySelector('.course-description')?.textContent).toContain(
+        'Materia Base de Datos',
+      );
+    });
+  });
+
   it('has no back button: the breadcrumb goes up to Cursos', () => {
     expect(compiled().textContent).not.toContain('Volver a Mis Cursos');
     expect(

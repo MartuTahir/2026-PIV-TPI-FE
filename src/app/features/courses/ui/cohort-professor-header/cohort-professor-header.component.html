@@ -65,7 +65,8 @@
 
   <div class="header-main">
     <div class="header-identity">
-      @if (longDescription()) {
+      <!-- Only the student reads it: the teacher knows the course, and it pushed the content down. -->
+      @if (isStudent() && longDescription()) {
         <p class="course-description">{{ longDescription() }}</p>
       }
 
