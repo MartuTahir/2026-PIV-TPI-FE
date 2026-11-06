@@ -93,6 +93,10 @@ describe('AttendanceQrPageComponent', () => {
     >();
   const resolveAlert = vi.fn<(...args: unknown[]) => Observable<void>>(() => of(undefined));
   const closeClass = vi.fn<(id: string) => Observable<AttendanceClass>>();
+  const reopenClass = vi.fn((id: string): Observable<AttendanceClass> => {
+    void id;
+    return of({ id: 'class-1', status: 'OPEN' } as AttendanceClass);
+  });
   const qrToken = vi.fn(() => of({ token: 'abcd', expiresInSeconds: 4 }));
   const saveRecords = vi.fn((classId: string, records: unknown[]) => {
     void classId;
@@ -138,7 +142,7 @@ describe('AttendanceQrPageComponent', () => {
             live: liveCall,
             resolveAlert,
             closeClass,
-            reopenClass: vi.fn(() => of({ id: 'class-1', status: 'OPEN' } as AttendanceClass)),
+            reopenClass,
             saveRecords,
             qrToken,
           },
@@ -181,6 +185,7 @@ describe('AttendanceQrPageComponent', () => {
     resolveAlert.mockClear();
     saveRecords.mockClear();
     closeClass.mockReset();
+    reopenClass.mockClear();
   });
 
   it('keeps the leave confirmation from being cancelled while the class is closing', async () => {
@@ -409,6 +414,25 @@ describe('AttendanceQrPageComponent', () => {
 
       expect(closeClass).toHaveBeenCalledTimes(1);
       expect(closeClass).toHaveBeenCalledWith('class-1');
+    });
+
+    it('does nothing, and never reopens it, when the class was closed meanwhile', async () => {
+      create();
+      await advance(0);
+      button('Cerrar clase').click();
+      fixture.detectChanges();
+      expect(dialog()).not.toBeNull();
+
+      // Another teacher closes the class while the question is open: the next poll says so.
+      liveCall.mockReturnValue(of(live({ classStatus: 'CLOSED' })));
+      await advance(3000);
+
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      await advance(0);
+
+      expect(closeClass).not.toHaveBeenCalled();
+      expect(reopenClass).not.toHaveBeenCalled();
     });
 
     it('keeps the class open when the closing is cancelled', async () => {

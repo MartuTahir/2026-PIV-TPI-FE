@@ -396,7 +396,7 @@ interface PollKey {
       [confirmLabel]="'courses.attendance.qr.closeConfirm.confirm' | t"
       [cancelLabel]="'courses.common.cancel' | t"
       [destructive]="true"
-      (confirmed)="toggleClass()"
+      (confirmed)="closeClass()"
     />
   `,
   styles: `
@@ -968,6 +968,15 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
   protected requestToggleClass(): void {
     if (this.isOpen()) this.closeConfirmOpen.set(true);
     else this.toggleClass();
+  }
+
+  /**
+   * The confirmed close only closes. The poll keeps running while the question is open: if the
+   * class was closed meanwhile (by another teacher, or on its own), confirming must not reopen it.
+   */
+  protected closeClass(): void {
+    if (!this.isOpen()) return;
+    this.toggleClass();
   }
 
   protected toggleClass(): void {
