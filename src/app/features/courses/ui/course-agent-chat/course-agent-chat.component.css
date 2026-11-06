@@ -18,10 +18,12 @@
   }
 }
 
-/* Above the bottom navigation of narrow screens (60px high). */
+/* Above the bottom navigation of narrow screens. */
 @media (width <= 820px) {
   .agent-chat {
-    inset-block-end: calc(60px + var(--space-3) + env(safe-area-inset-bottom, 0px));
+    inset-block-end: calc(
+      var(--shell-bottom-nav-height) + var(--space-3) + env(safe-area-inset-bottom, 0px)
+    );
   }
 }
 

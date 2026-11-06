@@ -97,6 +97,9 @@ h6 {
   --shell-pad-top: 22px;
   --shell-pad-inline: 32px;
   --shell-pad-bottom: 32px;
+
+  /* Height of the bottom navigation of narrow screens; floating controls sit above it. */
+  --shell-bottom-nav-height: 60px;
 }
 
 @media (width <= 820px) {

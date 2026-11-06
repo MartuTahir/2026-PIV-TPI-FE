@@ -135,7 +135,12 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           [canViewTeacherPanel]="canViewTeacherPanel()"
         />
 
-        <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
+        <main
+          class="cohort-main-body"
+          id="cohort-main-content"
+          tabindex="-1"
+          [class.has-agent-chat]="showAgentChat()"
+        >
           <div class="cohort-inner-content">
             @if (isArchived()) {
               <generic-callout
@@ -236,6 +241,11 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
     .cohort-main-body {
       flex-grow: 1;
       padding-block-start: 1.25rem;
+    }
+
+    /* Room for the floating agent chat launcher, so it never covers the end of the material. */
+    .cohort-main-body.has-agent-chat {
+      padding-block-end: 4.5rem;
     }
 
     /* Room between the notice and the title/controls of the tab below it. */
