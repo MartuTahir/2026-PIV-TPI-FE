@@ -112,7 +112,6 @@ describe('SectionResourcesContainerComponent', () => {
           provide: ChallengeAttemptService,
           useValue: {
             opening: attemptOpening,
-            checkingEntry: signal(false),
             open: vi.fn(),
             isLocked: (): boolean => attemptOpening(),
             canReattach: (): boolean => false,
@@ -1372,7 +1371,6 @@ describe('SectionResourcesContainerComponent counted attempts', () => {
           provide: ChallengeAttemptService,
           useValue: {
             opening: signal(false),
-            checkingEntry: signal(false),
             isLocked: (): boolean => false,
             canReattach: (): boolean => false,
             entryConfirmation: signal(null),
@@ -1452,7 +1450,6 @@ describe('SectionResourcesContainerComponent · counted attempt of the viewer', 
           provide: ChallengeAttemptService,
           useValue: {
             opening: signal(false),
-            checkingEntry: signal(false),
             open: vi.fn(),
             isLocked: (): boolean => false,
             canReattach: (): boolean => false,
