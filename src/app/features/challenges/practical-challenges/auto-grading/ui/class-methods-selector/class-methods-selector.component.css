@@ -16,15 +16,22 @@
   right: 0;
 }
 
+/*
+ * The combobox has no `[label]` of its own, so this wrapper stands in for the kit field
+ * (`.tpi-field` of generic-input/generic-select): a column with a 5px gap between the label and the
+ * control. Without that gap the combobox sat 5px above its row siblings. The kit has no token for
+ * that gap, and --space-1 (4px) would still leave it 1px off.
+ */
 .class-combobox-wrapper {
   display: flex;
   flex-direction: column;
+  gap: 5px;
   width: 100%;
 }
 
 .class-combobox-label {
   font-size: var(--fs-small);
-  font-weight: 500;
+  font-weight: 600;
   color: var(--tpi-text);
 }
 
