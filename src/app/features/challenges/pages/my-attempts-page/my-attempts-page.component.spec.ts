@@ -1,7 +1,9 @@
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
 
+import { GenericIcon } from '@2026-p4-fe/ui';
 import { BehaviorSubject, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -169,6 +171,19 @@ describe('MyAttemptsPageComponent', () => {
     expect(text()).toContain('80');
     expect(text()).toContain('myAttempts.review');
     expect(storage.setItem).toHaveBeenCalledWith('tpi.view.challenges.myAttempts', 'cards');
+  });
+
+  it('shows the state with the icon of its family, not by color alone, in both views', () => {
+    // ownAttempt passed: the done family, with its check icon.
+    const badgeIcon = (): string | undefined =>
+      (
+        fixture.debugElement.query(By.css('generic-badge generic-icon'))?.componentInstance as
+          GenericIcon | undefined
+      )?.name();
+    expect(badgeIcon()).toBe('check');
+    fixture.componentInstance.setMode('cards');
+    fixture.detectChanges();
+    expect(badgeIcon()).toBe('check');
   });
 
   it('shows an error with retry instead of an empty history', () => {
