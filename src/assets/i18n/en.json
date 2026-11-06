@@ -4437,8 +4437,7 @@
       "fabio": "Sober"
     },
     "login": {
-      "title": "Sign in to TPI 2026",
-      "subtitle": "Continue with your institutional email.",
+      "title": "Aulaquest",
       "email": "Institutional email",
       "emailPlaceholder": "name.surname@frc.utn.edu.ar",
       "password": "Password",
