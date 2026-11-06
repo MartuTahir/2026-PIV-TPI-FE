@@ -19,6 +19,19 @@
     <p class="intro">{{ 'courses.calibration.shadow.intro' | t }}</p>
   </header>
 
+  <!-- Everyone sees it: the title of each run names its rubric, so a failed read matters to a reader too. -->
+  @if (rubrics.error()) {
+    <generic-callout
+      tone="danger"
+      [title]="'courses.calibration.shadow.rubricsLoadError.title' | t"
+    >
+      <p>{{ 'courses.calibration.shadow.rubricsLoadError.body' | t }}</p>
+      <generic-button action variant="ghost" size="sm" (click)="rubrics.reload()">
+        {{ 'courses.calibration.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  }
+
   @if (canWrite()) {
     <section class="block" aria-labelledby="shadow-start-title">
       <h3 id="shadow-start-title">{{ 'courses.calibration.shadow.startTitle' | t }}</h3>
@@ -27,18 +40,10 @@
           {{ 'courses.calibration.shadow.needsActive' | t }}
         </generic-callout>
       }
-      @if (rubrics.error() && rubricOptions().length === 0) {
-        <generic-callout
-          tone="danger"
-          [title]="'courses.calibration.shadow.rubricsLoadError.title' | t"
-        >
-          <p>{{ 'courses.calibration.shadow.rubricsLoadError.body' | t }}</p>
-          <generic-button action variant="ghost" size="sm" (click)="rubrics.reload()">
-            {{ 'courses.calibration.retry' | t }}
-          </generic-button>
-        </generic-callout>
-      } @else if (rubricOptions().length === 0) {
-        <p class="muted">{{ 'courses.calibration.shadow.noCandidate' | t }}</p>
+      @if (rubricOptions().length === 0) {
+        @if (!rubrics.error()) {
+          <p class="muted">{{ 'courses.calibration.shadow.noCandidate' | t }}</p>
+        }
       } @else {
         <div class="form">
           <generic-select

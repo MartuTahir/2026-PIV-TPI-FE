@@ -170,6 +170,32 @@ describe('ShadowRunsPageComponent', () => {
     expect(rubricList.reload).toHaveBeenCalled();
   });
 
+  it('saysItToAReadOnlyTeacherToo, since the run titles name the rubrics', () => {
+    const host = render([run('r-1', 'COMPLETED')], { canWrite: false });
+    rubricList.value.set(undefined);
+    rubricList.error.set(new HttpErrorResponse({ status: 503 }));
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('courses.calibration.shadow.rubricsLoadError.title');
+    const retry = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(item =>
+      item.textContent?.includes('courses.calibration.retry'),
+    );
+    retry!.click();
+    expect(rubricList.reload).toHaveBeenCalled();
+  });
+
+  it('showsTheRubricsErrorOnlyOnce, not in the form and in the list', () => {
+    const host = render([run('r-1', 'COMPLETED')]);
+    rubricList.value.set(undefined);
+    rubricList.error.set(new HttpErrorResponse({ status: 503 }));
+    fixture.detectChanges();
+
+    const shown = (host.textContent ?? '').split(
+      'courses.calibration.shadow.rubricsLoadError.title',
+    );
+    expect(shown.length - 1).toBe(1);
+  });
+
   it('offersEveryRubricOfTheCourseNewestFirstWithItsState', () => {
     render();
 
