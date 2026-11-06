@@ -1,5 +1,5 @@
 import { computed, inject, Provider, signal } from '@angular/core';
-import { finalize, map, of, tap } from 'rxjs';
+import { catchError, finalize, map, Observable, of, shareReplay, switchMap, tap } from 'rxjs';
 
 import {
   AUTHORING_SCOPE,
@@ -36,38 +36,63 @@ export function platformCalibrationModels(): CalibrationModelChoice {
   const defaultId = computed(() => (list().some(item => item.id === targetId()) ? targetId() : ''));
   /** The target before the last change, to put it back when the confirmation is refused. */
   let previous: string | null = null;
+  /**
+   * The target as this screen last set it, ahead of the reread of the server's one; null to trust
+   * that reread.
+   */
+  let selected: string | null = null;
+  /** The revert on its way: a new choice waits for it, so both selections arrive in order. */
+  let undoing: Observable<null> | null = null;
   return {
     options: computed(() => list().map(item => ({ id: item.id, label: candidateLabel(item) }))),
     defaultId,
     loading: computed(() => candidates.isLoading() || target.isLoading()),
     failed: computed(() => !!candidates.error() || !!target.error()),
     reload: () => {
+      selected = null;
       candidates.reload();
       target.reload();
     },
-    apply: modelId => {
-      const before = targetId();
-      if (modelId === before) {
-        previous = null;
-        return of({});
-      }
-      return runs.selectForCalibration(modelId).pipe(
-        tap(() => {
-          previous = before || null;
-          target.reload();
+    apply: modelId =>
+      (undoing ?? of(null)).pipe(
+        switchMap(() => {
+          const before = selected ?? targetId();
+          if (modelId === before) {
+            previous = null;
+            return of({});
+          }
+          return runs.selectForCalibration(modelId).pipe(
+            tap(() => {
+              previous = before || null;
+              selected = modelId;
+              target.reload();
+            }),
+            map(() => ({})),
+          );
         }),
-        map(() => ({})),
-      );
-    },
+      ),
     undo: () => {
       const back = previous;
       previous = null;
       if (!back) return;
       // error-toast-exempt: best effort; the target shown is read again either way.
-      runs
-        .selectForCalibration(back)
-        .pipe(finalize(() => target.reload()))
-        .subscribe({ error: () => undefined });
+      const revert = runs.selectForCalibration(back).pipe(
+        map(() => {
+          selected = back;
+          return null;
+        }),
+        catchError(() => {
+          selected = null;
+          return of(null);
+        }),
+        finalize(() => {
+          undoing = null;
+          target.reload();
+        }),
+        shareReplay(1),
+      );
+      undoing = revert;
+      revert.subscribe();
     },
   };
 }

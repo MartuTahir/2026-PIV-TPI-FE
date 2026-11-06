@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom, of } from 'rxjs';
+import { firstValueFrom, of, Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CalibrationModelChoice } from '../../../../course-calibration/data-access/calibration-models';
@@ -70,6 +70,22 @@ describe('platformCalibrationModels', () => {
     selectForCalibration.mockClear();
     choice.undo();
     expect(selectForCalibration).not.toHaveBeenCalled();
+  });
+
+  it('waits for the revert before a new choice, and selects that choice again', async () => {
+    const { choice, selectForCalibration } = mount({ id: 'd1' });
+    await firstValueFrom(choice.apply('d2'));
+    const revert = new Subject<unknown>();
+    selectForCalibration.mockReturnValueOnce(revert);
+    choice.undo();
+    selectForCalibration.mockClear();
+    const retry = firstValueFrom(choice.apply('d2'));
+    // The target shown still reads d2, but the revert to d1 is on its way: nothing is sent yet.
+    expect(selectForCalibration).not.toHaveBeenCalled();
+    revert.next({});
+    revert.complete();
+    await expect(retry).resolves.toEqual({});
+    expect(selectForCalibration).toHaveBeenCalledWith('d2');
   });
 
   it('has nothing to undo when the model already was the target', async () => {
