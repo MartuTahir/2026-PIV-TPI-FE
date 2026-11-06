@@ -86,8 +86,6 @@ import {
 } from '../../../../core/layout/economy-nav/economy-nav.component';
 import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.component';
 import { StudentWalletHeroComponent } from '../../ui/student-wallet-hero/student-wallet-hero.component';
-import { firstNameOf } from '../../data-access/first-name';
-import { AuthService } from '../../../../core/auth/auth.service';
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { ResourceAmountComponent } from '../../ui/resource-amount/resource-amount.component';
@@ -211,10 +209,6 @@ export class AccountingPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly logger = inject(LoggerService);
   private readonly storage = inject(OrganizationScopedStorageService);
-  private readonly auth = inject(AuthService);
-
-  /** First name of the user, for the greeting of the wallet; `null` leaves the plain title. */
-  protected readonly firstName = computed(() => firstNameOf(this.auth.currentUser()?.firstName));
 
   /**
    * The course, when the page is embedded in a course (`/courses/:id/inventory`):

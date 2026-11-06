@@ -16264,7 +16264,6 @@
     },
     "page": {
       "title": "Economy",
-      "greeting": "Hello, {{ name }}",
       "walletSubtitle": "Review your coins, lives and movements in one place.",
       "inventorySubtitle": "Your items in each course: available and equipped to use in challenges.",
       "wallet": "Resources",

@@ -44,7 +44,6 @@ import { AccountingPageComponent } from './accounting-page.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { todayDateValue } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { AuthService } from '../../../../core/auth/auth.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
 
 interface State {
@@ -167,8 +166,6 @@ interface Options {
   courses?: CourseAccounting[];
   /** Answer of the equipment save; it succeeds with nothing rejected when unset. */
   equipAnswer?: Observable<BackendEquipSelection>;
-  /** Given names of the signed-in user; there is no user when unset. */
-  firstName?: string;
 }
 
 type LogCall = (message: string, data?: unknown) => void;
@@ -305,12 +302,6 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
         },
       },
       { provide: LoggerService, useValue: logger },
-      {
-        provide: AuthService,
-        useValue: {
-          currentUser: signal(options.firstName ? { firstName: options.firstName } : null),
-        },
-      },
     ],
   });
   const harness = await RouterTestingHarness.create();
@@ -750,25 +741,19 @@ describe('AccountingPageComponent', () => {
       ]);
     });
 
-    describe('the greeting and the coins card of the wallet', () => {
+    describe('the coins card of the wallet', () => {
       const title = (host: HTMLElement): string =>
         (host.querySelector('generic-title')?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-      it('greets the user by the first name', async () => {
-        const { host } = await open('/accounting', { firstName: 'Valentina Del Valle' });
-
-        expect(title(host)).toBe('Hola, Valentina');
-        expect(host.textContent).toContain('Revisá tus monedas, vidas y movimientos');
-      });
-
-      it('keeps the plain title when there is no name to greet', async () => {
+      it('keeps the title of each view next to the new subtitle of the wallet', async () => {
         const { host } = await open('/accounting');
 
         expect(title(host)).toBe('Recursos');
+        expect(host.textContent).toContain('Revisá tus monedas, vidas y movimientos');
       });
 
-      it('keeps the title of the equipment, with no greeting', async () => {
-        const { host } = await open('/accounting/inventory', { firstName: 'Valentina' });
+      it('keeps the title of the equipment', async () => {
+        const { host } = await open('/accounting/inventory');
 
         expect(title(host)).toBe('Equipamiento');
       });

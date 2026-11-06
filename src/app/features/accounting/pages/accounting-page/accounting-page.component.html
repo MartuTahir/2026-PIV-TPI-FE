@@ -18,12 +18,8 @@
                   | t
               }}
             </span>
-          } @else if (isInventory()) {
-            {{ 'accounting.page.inventory' | t }}
-          } @else if (firstName(); as name) {
-            {{ 'accounting.page.greeting' | t: { name } }}
           } @else {
-            {{ 'accounting.page.wallet' | t }}
+            {{ (isInventory() ? 'accounting.page.inventory' : 'accounting.page.wallet') | t }}
           }
         </generic-title>
         <!-- Drawn in every view, unseen and out of reach outside the movements, so the slot is
