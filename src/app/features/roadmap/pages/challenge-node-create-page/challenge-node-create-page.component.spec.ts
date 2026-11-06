@@ -45,6 +45,7 @@ import { dateTimeFieldValue } from '../../ui/entity-editor-dialog/editor-mappers
 import type {
   Challenge,
   CreateChallengeRequest,
+  UpdateChallengeRequest,
 } from '../../../challenges/types/challenge-response';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { SectionsService } from '../../../courses/data-access/sections.service';
@@ -120,9 +121,16 @@ class RoadmapStoreStub {
   readonly reload = vi.fn((onOk?: () => void) => onOk?.());
   readonly requirersOf = vi.fn((_id: string): Activity[] => []);
   readonly saveNodeEdit = vi.fn(
-    (_unit: string, _node: Activity, _dto: NewActivity, _changes: unknown, onOk: () => void) =>
-      onOk(),
+    (
+      _unit: string,
+      _node: Activity,
+      _dto: NewActivity,
+      _changes: unknown,
+      onOk: () => void,
+      _onError: (error: unknown) => void,
+    ) => onOk(),
   );
+  readonly failureMessage = (_error: unknown, fallback: string): string => fallback;
   /** Spied to prove the page enables the created node and never turns it off. */
   readonly updateAvailability = vi.fn(
     (_nodeId: string, _available: boolean, onOk?: () => void, _onError?: () => void) => onOk?.(),
@@ -160,7 +168,9 @@ const ensureFromMotor = vi.fn(() => of({ courseCohortId: COHORT_ID }));
 const provisioningStatus = vi.fn(() => of({ status: 'READY' }));
 const publishChallenge = vi.fn<(id: string, status: string) => Observable<Challenge>>();
 const getChallenge = vi.fn();
-const updateChallenge = vi.fn(() => of(CREATED));
+const updateChallenge = vi.fn((_id: string, _payload: UpdateChallengeRequest, _options: unknown) =>
+  of(CREATED),
+);
 const urls = new DefaultUrlSerializer();
 const success = vi.fn();
 const poolEnable = vi.fn();
@@ -444,6 +454,14 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(store.saveNodeEdit).not.toHaveBeenCalled();
   });
 
+  it('jumps to the course step if its node overrides are invalid', () => {
+    page.goTo(4);
+    page.nodeRetries.set('-1');
+    page.submit();
+    expect(page.step()).toBe('course');
+    expect(store.saveNodeEdit).not.toHaveBeenCalled();
+  });
+
   it('saves the node and returns with selection without updating an unchanged challenge', async () => {
     page.submit();
     await settle();
@@ -458,6 +476,20 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     await settle();
     expect(store.saveNodeEdit).toHaveBeenCalledOnce();
     expect(updateChallenge).toHaveBeenCalledOnce();
+    expect(updateChallenge.mock.calls[0][0]).toBe(CREATED.id);
+    expect(updateChallenge.mock.calls[0][1].retries).toBe(3);
+    expect(updateChallenge.mock.calls[0][1].baseVersion).toBe(1);
+  });
+
+  it('keeps the page and reports a node-save error', () => {
+    store.saveNodeEdit.mockImplementation((_unit, _node, _dto, _changes, _ok, onError) =>
+      onError(new Error('rejected')),
+    );
+    page.submit();
+    expect(page.errorMessage()).not.toBe('');
+    expect(page.saving()).toBe(false);
+    expect(updateChallenge).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
   });
 
   it('asks before turning off a required node and saves only after confirmation', async () => {
