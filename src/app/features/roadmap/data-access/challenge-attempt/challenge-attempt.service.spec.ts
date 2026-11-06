@@ -382,6 +382,25 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       sessionStorage.clear();
     });
 
+    it('says a refusal already known instead of opening the attempt to resume', () => {
+      const entering = vi.fn();
+      hasOpenAttempt.mockReturnValue(of(true));
+
+      service.open({ ...command, entering });
+      httpTesting.expectOne(gateUrl).flush({
+        data: { eligible: false, reason: 'no_lives', challenge_id: null, attempt_type: 'NORMAL' },
+        success: true,
+        timestamp: '2026-10-11T00:00:00Z',
+      });
+
+      // No preparing screen opened only to be left at once.
+      expect(entering).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('vidas'));
+      expect(service.opening()).toBe(false);
+      httpTesting.expectNone('/api/engine-challenge/challenges/chal-1/intentos');
+    });
+
     it('passes on that the items could not be read, instead of saying there are none', () => {
       entryItems.mockReturnValue(of(null));
 
@@ -696,6 +715,24 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(toastInfo).toHaveBeenCalledWith(
         expect.stringContaining(
           'Tenés 2 vidas, pero 1 está reservada por un intento que espera corrección',
+        ),
+      );
+    });
+
+    it('says the lives are reserved on the click too, before asking', () => {
+      balances = { courses: [{ courseId: 'c-1', lives: 2, reservedLives: 2 }] };
+
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush({
+        data: { eligible: false, reason: 'no_lives', challenge_id: null, attempt_type: 'NORMAL' },
+        success: true,
+        timestamp: '2026-10-11T00:00:00Z',
+      });
+
+      expect(service.entryConfirmation()).toBeNull();
+      expect(toastInfo).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Tenés 2 vidas, pero 2 están reservadas por intentos que esperan corrección',
         ),
       );
     });

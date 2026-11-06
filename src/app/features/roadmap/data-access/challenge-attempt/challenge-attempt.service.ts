@@ -358,12 +358,14 @@ export class ChallengeAttemptService {
         }),
       )
       .subscribe(({ gate, entry, resuming }) => {
-        if (resuming) {
+        // A refusal already known is said first, even for an attempt to resume: opening the
+        // preparing screen only to leave it at once would just flash it.
+        if (this.refusedBeforeAsking(command, gate)) {
+          this.entryCommand = undefined;
+        } else if (resuming) {
           this.entryCommand = undefined;
           // Nothing was asked in between: the gate's answer is still the one to follow.
           this.begin(command, studentId, [], { eligibility: gate });
-        } else if (this.refusedBeforeAsking(command, gate)) {
-          this.entryCommand = undefined;
         } else
           this._entryConfirmation.set({
             command,
@@ -415,7 +417,7 @@ export class ChallengeAttemptService {
     gate: ChallengeEligibility | null,
   ): boolean {
     if (gate && !gate.eligible) {
-      this.showBlocked(gate.reason);
+      this.showBlocked(gate.reason, command.courseId);
       return true;
     }
     if (!gate && asksGateFirst(command)) {
