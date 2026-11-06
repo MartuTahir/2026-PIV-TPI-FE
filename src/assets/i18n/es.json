@@ -30401,7 +30401,29 @@
     "chat": {
       "thinking": "El agente está preparando una respuesta…",
       "noticeTitle": "El agente no respondió",
-      "dismiss": "Entendido"
+      "dismiss": "Entendido",
+      "widget": {
+        "open": "Preguntale al agente",
+        "close": "Cerrar el chat del agente",
+        "title": "Agente del curso",
+        "placeholder": "Tu pregunta",
+        "send": "Enviar",
+        "thinking": "Pensando…",
+        "retry": "Reintentar",
+        "remaining": "Te quedan {{ count }} preguntas hoy",
+        "empty": {
+          "title": "Todavía no le preguntaste nada",
+          "body": "El agente responde con el material del curso que tenés disponible."
+        },
+        "quotaExceeded": "Llegaste al límite de preguntas de hoy. Mañana vas a poder seguir.",
+        "balanceExhausted": "Te quedaste sin créditos de IA en este curso.",
+        "balanceLink": "Ver mis créditos",
+        "unavailable": "El agente no está disponible en este curso.",
+        "blocked": "No puedo responder esa pregunta. Probá escribirla de otra forma.",
+        "failed": "No pude responder ahora. Probá de nuevo.",
+        "you": "Vos",
+        "agent": "Agente"
+      }
     },
     "unavailable": {
       "BLOCKED": "Su respuesta no pasó la moderación del curso.",

@@ -1,0 +1,170 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericEmptyState,
+  GenericIcon,
+  GenericIconButton,
+  GenericTextarea,
+} from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../core/i18n';
+import { stripInlineCitations } from '../../../../shared/agent/agent.models';
+import { AgentSourcesComponent } from '../../../../shared/ui/agent-sources/agent-sources.component';
+import { AGENT_CHAT_MAX_LENGTH, AgentChatMessage } from '../../data-access/agent-chat.models';
+import { AgentChatService } from '../../data-access/agent-chat.service';
+import { AgentChatState, agentChatFailure } from './course-agent-chat.state';
+
+let nextId = 0;
+
+/**
+ * Private chat of the student with the course agent: a launcher at the bottom right and a
+ * non-modal panel, so the student keeps reading the material next to it. It only shows when the
+ * server says the chat is available; any other answer leaves the page as it was.
+ */
+@Component({
+  selector: 'app-course-agent-chat',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(keydown.escape)': 'close()' },
+  imports: [
+    RouterLink,
+    GenericBadge,
+    GenericButton,
+    GenericButtonStyle,
+    GenericCallout,
+    GenericEmptyState,
+    GenericIcon,
+    GenericIconButton,
+    GenericTextarea,
+    TPipe,
+    AgentSourcesComponent,
+  ],
+  templateUrl: './course-agent-chat.component.html',
+  styleUrl: './course-agent-chat.component.css',
+})
+export class CourseAgentChatComponent {
+  readonly cohortId = input.required<string>();
+
+  private readonly service = inject(AgentChatService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  readonly maxLength = AGENT_CHAT_MAX_LENGTH;
+  readonly panelId = `agent-chat-panel-${++nextId}`;
+  readonly titleId = `${this.panelId}-title`;
+
+  readonly state = new AgentChatState();
+  // error-toast-exempt: the widget just does not show when its chat cannot be read.
+  readonly chat = this.service.chat(() => this.cohortId());
+  /** The server answered 403: this person is not an active student of the course. */
+  private readonly forbidden = signal(false);
+
+  readonly visible = computed(() => !this.forbidden() && this.chat.value()?.available === true);
+  readonly creditsLink = computed(() => ['/courses', this.cohortId(), 'my-ai-credits']);
+
+  constructor() {
+    effect(() => {
+      this.cohortId();
+      untracked(() => {
+        this.state.reset();
+        this.forbidden.set(false);
+      });
+    });
+    effect(() => {
+      const chat = this.chat.value();
+      if (chat) untracked(() => this.state.load(chat));
+    });
+  }
+
+  /** Text of an agent answer without the inline source references its sources already show. */
+  answerText(message: AgentChatMessage): string {
+    return message.role === 'agent'
+      ? stripInlineCitations(message.text, message.citations)
+      : message.text;
+  }
+
+  toggle(): void {
+    if (this.state.open()) this.close();
+    else this.openPanel();
+  }
+
+  openPanel(): void {
+    this.state.open.set(true);
+    afterNextRender(
+      () => {
+        this.scrollToEnd();
+        this.query<HTMLTextAreaElement>('textarea')?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  close(): void {
+    if (!this.state.open()) return;
+    this.state.open.set(false);
+    afterNextRender(() => this.query<HTMLElement>('.agent-chat-launcher')?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  /** Enter sends; Shift+Enter (or an IME composition) keeps writing. */
+  onComposerKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    this.send();
+  }
+
+  /** Sends the draft, or retries the pending question with its key. */
+  send(): void {
+    const pending = this.state.begin();
+    if (!pending) return;
+    this.afterRender(() => this.scrollToEnd());
+    this.service
+      .ask(this.cohortId(), pending.text, pending.key)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: turn => {
+          this.state.succeed(turn);
+          this.afterRender(() => this.scrollToEnd());
+        },
+        error: (error: unknown) => {
+          const failure = agentChatFailure(error);
+          this.state.fail(failure);
+          if (failure === 'forbidden') this.forbidden.set(true);
+          if (failure === 'unavailable') this.chat.reload();
+        },
+      });
+  }
+
+  private afterRender(fn: () => void): void {
+    afterNextRender(fn, { injector: this.injector });
+  }
+
+  private scrollToEnd(): void {
+    const log = this.query<HTMLElement>('.agent-chat-log');
+    if (log) log.scrollTop = log.scrollHeight;
+  }
+
+  private query<T extends Element>(selector: string): T | null {
+    return this.host.nativeElement.querySelector<T>(selector);
+  }
+}

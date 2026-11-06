@@ -30401,7 +30401,29 @@
     "chat": {
       "thinking": "The agent is preparing an answer…",
       "noticeTitle": "The agent did not answer",
-      "dismiss": "Got it"
+      "dismiss": "Got it",
+      "widget": {
+        "open": "Ask the agent",
+        "close": "Close the agent chat",
+        "title": "Course agent",
+        "placeholder": "Your question",
+        "send": "Send",
+        "thinking": "Thinking…",
+        "retry": "Retry",
+        "remaining": "You have {{ count }} questions left today",
+        "empty": {
+          "title": "You have not asked anything yet",
+          "body": "The agent answers with the course material available to you."
+        },
+        "quotaExceeded": "You reached today's question limit. You can keep going tomorrow.",
+        "balanceExhausted": "You ran out of AI credits in this course.",
+        "balanceLink": "See my credits",
+        "unavailable": "The agent is not available in this course.",
+        "blocked": "I can't answer that question. Try writing it another way.",
+        "failed": "I couldn't answer right now. Try again.",
+        "you": "You",
+        "agent": "Agent"
+      }
     },
     "unavailable": {
       "BLOCKED": "Its answer did not pass the course moderation.",

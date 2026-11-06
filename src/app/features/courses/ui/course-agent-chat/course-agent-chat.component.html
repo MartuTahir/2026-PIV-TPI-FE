@@ -1,0 +1,141 @@
+@if (visible()) {
+  <div class="agent-chat">
+    @if (state.open()) {
+      <aside class="agent-chat-panel" [id]="panelId" [attr.aria-labelledby]="titleId">
+        <header class="agent-chat-header">
+          <h2 class="agent-chat-title" [id]="titleId">{{ 'agent.chat.widget.title' | t }}</h2>
+          <generic-badge tone="neutral" size="sm">
+            {{ 'agent.chat.widget.remaining' | t: { count: state.remaining() } }}
+          </generic-badge>
+          <button
+            genericIconButton
+            type="button"
+            size="sm"
+            class="agent-chat-close"
+            [attr.aria-label]="'agent.chat.widget.close' | t"
+            (click)="close()"
+          >
+            <generic-icon name="close" aria-hidden="true" />
+          </button>
+        </header>
+
+        <ol class="agent-chat-log" role="log" aria-live="polite" tabindex="-1">
+          @for (message of state.messages(); track message.id) {
+            <li class="agent-chat-message" [class.is-student]="message.role === 'student'">
+              <span class="visually-hidden">
+                {{
+                  (message.role === 'student' ? 'agent.chat.widget.you' : 'agent.chat.widget.agent')
+                    | t
+                }}:
+              </span>
+              <p class="agent-chat-text">{{ answerText(message) }}</p>
+              @if (message.kind === 'material' && message.citations.length > 0) {
+                <app-agent-sources [citations]="message.citations" />
+              }
+            </li>
+          } @empty {
+            @if (!state.sending()) {
+              <li class="agent-chat-empty">
+                <generic-empty-state
+                  [title]="'agent.chat.widget.empty.title' | t"
+                  [description]="'agent.chat.widget.empty.body' | t"
+                />
+              </li>
+            }
+          }
+          @if (state.sending() && state.pending(); as pending) {
+            <li class="agent-chat-message is-student">
+              <span class="visually-hidden">{{ 'agent.chat.widget.you' | t }}:</span>
+              <p class="agent-chat-text">{{ pending.text }}</p>
+            </li>
+          }
+        </ol>
+
+        <p class="agent-chat-status" role="status">
+          @if (state.sending()) {
+            {{ 'agent.chat.widget.thinking' | t }}
+          }
+        </p>
+
+        @switch (state.failure()) {
+          @case ('quotaExceeded') {
+            <generic-callout tone="warning" density="compact">
+              {{ 'agent.chat.widget.quotaExceeded' | t }}
+            </generic-callout>
+          }
+          @case ('balanceExhausted') {
+            <generic-callout tone="warning" density="compact">
+              {{ 'agent.chat.widget.balanceExhausted' | t }}
+              <a action genericButton variant="link" size="sm" [routerLink]="creditsLink()">
+                {{ 'agent.chat.widget.balanceLink' | t }}
+              </a>
+            </generic-callout>
+          }
+          @case ('unavailable') {
+            <generic-callout tone="info" density="compact">
+              {{ 'agent.chat.widget.unavailable' | t }}
+            </generic-callout>
+          }
+          @case ('blocked') {
+            <generic-callout tone="warning" density="compact">
+              {{ 'agent.chat.widget.blocked' | t }}
+            </generic-callout>
+          }
+          @case ('failed') {
+            <generic-callout tone="danger" density="compact">
+              {{ 'agent.chat.widget.failed' | t }}
+              @if (state.canRetry()) {
+                <generic-button action variant="secondary" size="sm" (click)="send()">
+                  {{ 'agent.chat.widget.retry' | t }}
+                </generic-button>
+              }
+            </generic-callout>
+          }
+          @default {
+            @if (state.outOfQuestions()) {
+              <generic-callout tone="warning" density="compact">
+                {{ 'agent.chat.widget.quotaExceeded' | t }}
+              </generic-callout>
+            }
+          }
+        }
+
+        <div class="agent-chat-composer">
+          <generic-textarea
+            class="agent-chat-input"
+            [label]="'agent.chat.widget.placeholder' | t"
+            [rows]="2"
+            [maxLength]="maxLength"
+            [showCount]="true"
+            [disabled]="state.sending() || state.outOfQuestions()"
+            [value]="state.draft()"
+            (valueChange)="state.setDraft($event)"
+            (keydown)="onComposerKeydown($event)"
+          />
+          <generic-button
+            variant="primary"
+            size="sm"
+            [disabled]="!state.canSend()"
+            (click)="send()"
+          >
+            {{ 'agent.chat.widget.send' | t }}
+          </generic-button>
+        </div>
+      </aside>
+    }
+
+    <button
+      genericButton
+      type="button"
+      variant="primary"
+      class="agent-chat-launcher"
+      [attr.aria-expanded]="state.open()"
+      [attr.aria-controls]="panelId"
+      (click)="toggle()"
+    >
+      <generic-icon name="bot" aria-hidden="true" />
+      {{ (state.open() ? 'agent.chat.widget.close' : 'agent.chat.widget.open') | t }}
+      <span class="agent-chat-launcher-count">({{ state.remaining() }})</span>
+    </button>
+  </div>
+}

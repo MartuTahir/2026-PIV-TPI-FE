@@ -9,9 +9,9 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
-import { Router, RouterOutlet } from '@angular/router';
-import { catchError, finalize, forkJoin, map, of, throwError } from 'rxjs';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { catchError, filter, finalize, forkJoin, map, of, throwError } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
 
@@ -23,6 +23,7 @@ import { UserCapabilitiesService } from '../../../../core/services/user-capabili
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { agentChatVisibleAt } from '../../data-access/agent-chat.models';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { isCohortGitConfigured } from '../../data-access/cohort-git.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
@@ -34,6 +35,7 @@ import {
   ProfessorCandidate,
   toCourseCohortProfessorsPaginatedResponse,
 } from '../../data-access/professor-assignment.models';
+import { CourseAgentChatComponent } from '../../ui/course-agent-chat/course-agent-chat.component';
 import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
 import { EditedChallengeNoticeComponent } from '../../ui/edited-challenge-notice/edited-challenge-notice.component';
@@ -82,6 +84,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
     GenericCallout,
     GenericPageLoading,
     ErrorStateComponent,
+    CourseAgentChatComponent,
     TPipe,
   ],
   template: `
@@ -155,6 +158,10 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
             <router-outlet />
           </div>
         </main>
+
+        @if (showAgentChat()) {
+          <app-course-agent-chat [cohortId]="currentCohort.id" />
+        }
 
         @if (isAssignModalOpen()) {
           <app-professor-assignment-modal
@@ -311,6 +318,17 @@ export class CohortLayoutPageComponent {
    */
   readonly lacksWriteRole = computed(() => !this.facade.hasWriteRole());
   readonly isArchived = this.facade.isArchived;
+
+  /** Current router URL, kept in step with every finished navigation. */
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(event => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+  /** The student's agent chat, only on the course material pages. */
+  readonly showAgentChat = computed(() => this.isStudent() && agentChatVisibleAt(this.url()));
 
   /**
    * Whether the course works with GitHub. Without an organization no practical challenge can
