@@ -32816,7 +32816,7 @@
     "unknown": "Unknown",
     "unknownHint": "There is insufficient evidence; this does not mean zero.",
     "exactAmount": "Exact amount: {{ value }} credits",
-    "asOf": "Balance observed: {{ date }} UTC",
+    "asOf": "Balance observed: {{ date }}",
     "disabled": {
       "title": "AI is not enabled for this course",
       "description": "You can keep using the other course sections."
@@ -32907,7 +32907,7 @@
       "emptyPage": "This page is empty, but a continuation is available. Select Load more.",
       "empty": "There are no records in this view yet.",
       "loaded": "Loaded records: {{ count }}.",
-      "asOf": "Last page observed: {{ date }} UTC. Pages may reflect different moments.",
+      "asOf": "Last page observed: {{ date }}. Pages may reflect different moments.",
       "more": "Load more",
       "late": "Later evidence"
     },
@@ -32921,7 +32921,7 @@
       "title": "Reservation details",
       "description": "The reservation is not added to consumption.",
       "unknownRelease": "The released amount is not fully recorded. It is neither reconstructed nor treated as zero.",
-      "closed": "Recorded closure: {{ date }} UTC."
+      "closed": "Recorded closure: {{ date }}."
     },
     "reservationStates": {
       "OPEN": "Open",

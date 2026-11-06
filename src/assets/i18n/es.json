@@ -32816,7 +32816,7 @@
     "unknown": "Sin datos",
     "unknownHint": "No hay evidencia suficiente; no significa cero.",
     "exactAmount": "Detalle exacto: {{ value }} créditos",
-    "asOf": "Saldo consultado: {{ date }} UTC",
+    "asOf": "Saldo consultado: {{ date }}",
     "disabled": {
       "title": "Este curso no tiene IA habilitada",
       "description": "Podés seguir usando las demás secciones del curso."
@@ -32907,7 +32907,7 @@
       "emptyPage": "Esta página está vacía, pero hay una continuación disponible. Usá Ver más.",
       "empty": "Todavía no hay registros en esta vista.",
       "loaded": "Registros cargados: {{ count }}.",
-      "asOf": "Última página consultada: {{ date }} UTC. Las páginas pueden reflejar momentos distintos.",
+      "asOf": "Última página consultada: {{ date }}. Las páginas pueden reflejar momentos distintos.",
       "more": "Ver más",
       "late": "Evidencia posterior"
     },
@@ -32921,7 +32921,7 @@
       "title": "Detalle de la reserva",
       "description": "La reserva no se suma al consumo.",
       "unknownRelease": "El importe liberado no está registrado de forma completa. No se reconstruye ni se interpreta como cero.",
-      "closed": "Cierre registrado: {{ date }} UTC."
+      "closed": "Cierre registrado: {{ date }}."
     },
     "reservationStates": {
       "OPEN": "Abierta",

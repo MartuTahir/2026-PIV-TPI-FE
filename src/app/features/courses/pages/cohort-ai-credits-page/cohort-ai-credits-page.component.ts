@@ -375,15 +375,17 @@ export class CohortAiCreditsPageComponent {
       const administration = this.administration();
       if (!requested || !administration?.editable()) return;
       untracked(() => {
-        administration.choose(requested);
         this.requestedStudent.set(null);
-        // Used once: a reload of the page does not choose the student again.
-        void this.router.navigate([], {
-          relativeTo: this.route,
-          queryParams: { student: null },
-          queryParamsHandling: 'merge',
-          replaceUrl: true,
-        });
+        // Used once: a reload of the page does not choose the student again. The student is chosen
+        // after that navigation, which moves the focus to the page content, so the amount keeps it.
+        void this.router
+          .navigate([], {
+            relativeTo: this.route,
+            queryParams: { student: null },
+            queryParamsHandling: 'merge',
+            replaceUrl: true,
+          })
+          .finally(() => administration.choose(requested));
       });
     });
     loadAllCourseCreditStudents(this.cursor, () => this.studentsCurrent());
