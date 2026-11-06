@@ -45,7 +45,6 @@ import {
   GenericPageLoading,
   GenericSegmented,
   GenericSegmentedOption,
-  GenericSpinner,
   GenericTabs,
   type GenericTabItem,
   GenericTooltip,
@@ -255,7 +254,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     GenericModal,
     GenericSegmented,
     GenericPageLoading,
-    GenericSpinner,
     GenericTabs,
     GenericTooltip,
     AttemptReviewPageComponent,
@@ -462,27 +460,32 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
            the screen reader announces. Once the delivery is in, the wait for the items can be
            skipped: the result shows without their recap. In the arcade it sits over the scene. -->
       <ng-template #deliveryStatus>
-        @if (delivering()) {
-          <div class="delivery-status">
-            <div class="delivery-status-message" role="status">
-              @if (delivery() === 'sent') {
-                <app-sent-check size="4rem" />
-                <p>{{ 'theoretical.attempt.sent.title' | t }}</p>
-              } @else if (waitingForItems()) {
-                <generic-spinner size="lg" [label]="'theoretical.attempt.sent.waitingItems' | t" />
-                <p>{{ 'theoretical.attempt.sent.waitingItems' | t }}</p>
-              } @else {
-                <generic-spinner size="lg" [label]="'theoretical.attempt.sent.sending' | t" />
-                <p>{{ 'theoretical.attempt.sent.sending' | t }}</p>
-              }
-            </div>
-            @if (waitingForItems()) {
-              <generic-button variant="ghost" (click)="skipItemWait()">
-                {{ 'theoretical.attempt.sent.seeResult' | t }}
-              </generic-button>
+        <!-- Always mounted, so its live regions exist before the delivery starts and its text is
+             announced. While nothing is on its way it leaves the page grid: an empty item there would
+             take the row of the stage. -->
+        <div class="delivery-status" [class.delivery-status-idle]="!delivering()">
+          <generic-page-loading
+            [title]="
+              (waitingForItems()
+                ? 'theoretical.attempt.sent.waitingItems'
+                : 'theoretical.attempt.sent.sending'
+              ) | t
+            "
+            [level]="2"
+            [loading]="delivery() === 'sending'"
+          />
+          <div class="delivery-status-message" role="status">
+            @if (delivery() === 'sent') {
+              <app-sent-check size="4rem" />
+              <p>{{ 'theoretical.attempt.sent.title' | t }}</p>
             }
           </div>
-        }
+          @if (waitingForItems()) {
+            <generic-button variant="ghost" (click)="skipItemWait()">
+              {{ 'theoretical.attempt.sent.seeResult' | t }}
+            </generic-button>
+          }
+        </div>
       </ng-template>
 
       @if (!shownArcade()) {
@@ -1241,6 +1244,13 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         justify-items: center;
         gap: 1rem;
         text-align: center;
+      }
+
+      /* Nothing on its way: out of the page grid and with no size, so it takes no row and covers nothing. */
+      .delivery-status-idle {
+        position: absolute;
+        min-height: 0;
+        gap: 0;
       }
 
       .delivery-status-message {

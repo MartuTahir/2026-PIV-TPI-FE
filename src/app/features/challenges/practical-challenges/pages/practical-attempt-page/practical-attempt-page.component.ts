@@ -103,7 +103,7 @@ const problemSlug = (error: unknown): string | undefined =>
       [title]="'inlineAttempt.loading' | t"
       [loading]="
         !launchJourney() &&
-        ((!attemptDetail() && !attemptMissing()) ||
+        ((!attemptDetail() && !attemptResource.error()) ||
           (!notInline() && viewResource.isLoading() && !view()))
       "
     />

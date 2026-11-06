@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, output, untracked } from '@angular/core';
 
 import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
@@ -32,6 +32,34 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
     @if (sync.status === 'error') {
       <generic-callout class="sync-error" tone="danger" [title]="'courseEditor.syncErrorTitle' | t">
         <p>{{ sync.message }}</p>
+        @if (sync.shortTitles?.length) {
+          <p class="short-titles-label">{{ 'courseEditor.shortTitlesLabel' | t }}</p>
+          <ul class="short-titles">
+            @for (section of sync.shortTitles; track section.courseSectionId) {
+              <li class="short-title">
+                <span class="short-title-name">
+                  {{
+                    'courseEditor.shortTitleItem'
+                      | t: { title: section.title, position: section.position }
+                  }}
+                </span>
+                @if (renameAvailable()) {
+                  <generic-button
+                    action
+                    variant="secondary"
+                    size="sm"
+                    [attr.aria-label]="
+                      'courseEditor.renameSectionAria' | t: { title: section.title }
+                    "
+                    (click)="renameSection.emit(section.courseSectionId)"
+                  >
+                    {{ 'courseEditor.renameSection' | t }}
+                  </generic-button>
+                }
+              </li>
+            }
+          </ul>
+        }
         @if (sync.retryable) {
           <generic-button action variant="ghost" size="sm" (click)="store.syncSections()">
             {{ 'courseEditor.retry' | t }}
@@ -85,6 +113,15 @@ export class RoadmapCourseStatusComponent {
    * off: each of its tabs that draws the roadmap shows that failure in place, with a retry.
    */
   readonly reportLoadError = input(true);
+
+  /**
+   * Whether the page can rename a Courses section from here. When the sync is refused for short
+   * titles, each listed section then gets a «Renombrar» button that emits `renameSection`.
+   */
+  readonly renameAvailable = input(false);
+
+  /** Id of the Courses section the teacher wants to rename to unblock the sync. */
+  readonly renameSection = output<string>();
 
   /** Units as Courses pairs them (id and name): the materials are read again when they change. */
   private readonly unitsKey = computed(() =>

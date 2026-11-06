@@ -107,6 +107,21 @@ describe('CourseImportDrawerComponent', () => {
     expect(root().querySelector('#applyImport')).toBeNull();
   });
 
+  it('ends the issue list with the hidden count as a plain list item, not an issue', () => {
+    setup();
+    const many = { ...VALID_DOCUMENT, units: Array.from({ length: 60 }, () => ({})) };
+
+    component.onJsonChange(JSON.stringify(many));
+    component.review();
+    fixture.detectChanges();
+
+    const more = root().querySelector('.issues > li.issue-more');
+    expect(more).not.toBeNull();
+    expect(more?.classList.contains('issue')).toBe(false);
+    expect(more?.querySelector('.issue-path')).toBeNull();
+    expect(more?.textContent?.trim()).toMatch(/\d+/);
+  });
+
   it('reads a document wrapped in a Markdown code fence', () => {
     setup();
     const fenced = '```json\n' + JSON.stringify(VALID_DOCUMENT) + '\n```';

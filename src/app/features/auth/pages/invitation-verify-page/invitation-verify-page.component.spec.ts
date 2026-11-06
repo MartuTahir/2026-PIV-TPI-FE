@@ -107,22 +107,17 @@ describe('InvitationVerifyPageComponent', () => {
     fixture.detectChanges();
   }
 
-  it('verifies the six digits on the explicit click', () => {
-    const { fixture, host, router, component } = setup();
+  it('verifies the six digits by itself, without pressing the button', () => {
+    const { fixture, router, component } = setup();
 
     component.updateCode('123456');
-    fixture.detectChanges();
-
-    expect(service.verifyCalls.length).toBe(0);
-
-    buttonByText(host, 'Verificar código')?.click();
     fixture.detectChanges();
 
     expect(service.verifyCalls).toEqual([{ token: 'abc123', code: '123456' }]);
     expect(router.navigateByUrl).toHaveBeenCalledWith('/invitation/redeem');
   });
 
-  it('waits for the explicit click after six digits are typed or pasted', () => {
+  it('verifies as soon as six digits are typed or pasted, and not before', () => {
     const { fixture, host, router } = setup();
     const input = host.querySelector('input');
     expect(input).not.toBeNull();
@@ -131,16 +126,27 @@ describe('InvitationVerifyPageComponent', () => {
     // The first box takes a pasted code and spreads it over the six boxes.
     enterCode(input, '12345', fixture);
     expect(service.verifyCalls.length).toBe(0);
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
 
     enterCode(input, '123456', fixture);
 
-    expect(service.verifyCalls.length).toBe(0);
-    expect(router.navigateByUrl).not.toHaveBeenCalled();
+    expect(service.verifyCalls).toEqual([{ token: 'abc123', code: '123456' }]);
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/invitation/redeem');
+  });
 
+  it('keeps the verify button as a way to send the code again after a failed try', () => {
+    const { fixture, host } = setup();
+    service.verifyResult = throwError(() => apiError('invalid-code', 400));
+    const component = fixture.componentInstance as unknown as { updateCode(value: string): void };
+    component.updateCode('123456');
+    fixture.detectChanges();
+    expect(service.verifyCalls.length).toBe(1);
+
+    service.verifyResult = of(undefined);
     buttonByText(host, 'Verificar código')?.click();
     fixture.detectChanges();
 
-    expect(service.verifyCalls).toEqual([{ token: 'abc123', code: '123456' }]);
+    expect(service.verifyCalls.length).toBe(2);
   });
 
   it('goes back to the invitation without registering again', () => {

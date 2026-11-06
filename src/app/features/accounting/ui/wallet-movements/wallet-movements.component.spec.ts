@@ -7,7 +7,11 @@ import type {
   BackendCoinsMovement,
   BackendLivesMovement,
 } from '../../data-access/accounting-http/backend-accounting.dto';
-import { itemsToWalletMovements, toWalletMovements } from '../../data-access/accounting-movements';
+import {
+  itemsToWalletMovements,
+  joinWalletTransactions,
+  toWalletMovements,
+} from '../../data-access/accounting-movements';
 import type { CustomRangeProblem, WalletMovement } from '../../data-access/accounting-movements';
 import { WalletMovementsComponent } from './wallet-movements.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -58,6 +62,7 @@ describe('WalletMovementsComponent', () => {
           art: { kind: 'shield', tier: 2 },
           amount: -1,
           unit: 'use',
+          orderId: null,
           usesLeft: 1,
           maxUses: 2,
           occurredAt: new Date(),
@@ -76,7 +81,9 @@ describe('WalletMovementsComponent', () => {
       await fixture.whenStable();
 
       expect(element.querySelector('.ico.items')).not.toBeNull();
-      expect(element.querySelector('.amount small')?.textContent).toContain('uso');
+      expect(element.querySelector('.amount .tpi-sr-only')?.textContent).toContain('uso');
+      // The unit is read, not written: the sprite of the item says what moved.
+      expect(element.querySelector('.amount generic-item-icon')).not.toBeNull();
       expect(element.querySelector('.detail')?.textContent).toContain('Escudo');
     });
 
@@ -443,6 +450,68 @@ describe('WalletMovementsComponent', () => {
       expect(field('Ítem adquirido')).toBeUndefined();
     });
 
+    it('says the item could not be read instead of leaving the row out', () => {
+      show([{ ...coin('p', -150, 'Compra'), sourceReferenceId: 'order-1' }]);
+      fixture.componentRef.setInput('openItemFailed', true);
+      open();
+
+      expect(field('Ítem adquirido')).toBe('No pudimos leer el ítem');
+    });
+
+    it('keeps showing the item when it was read, even if a later read failed', () => {
+      show([{ ...coin('p', -150, 'Compra'), sourceReferenceId: 'order-1' }]);
+      fixture.componentRef.setInput('openItem', { name: 'Escudo épico', kind: 'shield' });
+      fixture.componentRef.setInput('openItemFailed', true);
+      open();
+
+      expect(field('Ítem adquirido')).toBe('Escudo épico');
+    });
+
+    it('shows a purchase joined with its item as one row, with both amounts', () => {
+      const debit = toWalletMovements(
+        [{ ...coin('p', -150, 'Compra'), sourceReferenceId: 'order-1' }],
+        [],
+        translateEs,
+      );
+      const item = itemsToWalletMovements(
+        [
+          {
+            id: 'i-1',
+            kindKey: 'accounting.itemLedger.kinds.ACQUIRED',
+            purchase: true,
+            itemName: 'Escudo',
+            art: { kind: 'shield', tier: 2 },
+            amount: 1,
+            unit: 'unit',
+            orderId: 'ORDER-1',
+            transactionRef: 'order:order-1',
+            usesLeft: 2,
+            maxUses: 2,
+            occurredAt: new Date(AT),
+          },
+        ],
+        translateEs,
+      );
+      fixture.componentRef.setInput(
+        'movements',
+        joinWalletTransactions([...debit, ...item], translateEs),
+      );
+      fixture.detectChanges();
+
+      expect(host.querySelectorAll('li.row').length).toBe(1);
+      expect(host.querySelector('.name')?.textContent).toContain('Compra en Mercado - Escudo');
+      const parts = Array.from(host.querySelectorAll('.line .amount .part')).map(part =>
+        part.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+      expect(parts).toEqual(['−150 monedas', '+1 unidad']);
+
+      open();
+
+      // The item comes from the ledger: no Mercado answer is needed to name it.
+      expect(field('Ítem adquirido')).toBe('Escudo');
+      expect(host.querySelectorAll('.amount-field dd').length).toBe(2);
+    });
+
     it('shows no item for a movement that bought nothing', () => {
       show([coin('credit', 30, 'Quiz')]);
       fixture.componentRef.setInput('openItem', { name: 'Escudo épico', kind: 'shield' });
@@ -455,16 +524,21 @@ describe('WalletMovementsComponent', () => {
       show([coin('credit', 30, 'Quiz')]);
       open();
 
-      expect(host.querySelector('.detail .num')?.classList.contains('up')).toBe(true);
+      expect(
+        host.querySelector('.detail app-resource-amount .amount')?.classList.contains('up'),
+      ).toBe(true);
     });
 
-    it('colors the amount of the detail soft red for a debit, and not the one of the row', () => {
+    it('colors every debit red, coins included, in the row and in the detail', () => {
       show([coin('debit', -150, 'Compra')]);
       open();
 
-      expect(host.querySelector('.detail .num')?.classList.contains('loss')).toBe(true);
-      // The amount of the row keeps the text color: only credits and lost lives are tinted there.
-      expect(Array.from(host.querySelector('li.row .amount')?.classList ?? [])).toEqual(['amount']);
+      expect(
+        host.querySelector('.detail app-resource-amount .amount')?.classList.contains('down'),
+      ).toBe(true);
+      expect(
+        host.querySelector('li.row .line app-resource-amount .amount')?.classList.contains('down'),
+      ).toBe(true);
     });
 
     it('marks the row as open, so its own amount gives way to the one in the detail', () => {

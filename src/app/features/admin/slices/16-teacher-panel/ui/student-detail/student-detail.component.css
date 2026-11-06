@@ -6,13 +6,14 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
+  padding-bottom: var(--space-4);
 }
 
 /* The dialog is wide, so its blocks sit in two columns instead of one long scrolling column. */
 @media (width >= 40rem) {
   .detail {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--space-6);
+    column-gap: var(--space-4);
   }
 
   .wide {
@@ -21,9 +22,25 @@
 }
 
 .block h3 {
-  margin: 0 0 var(--space-2);
-  text-transform: uppercase;
-  color: var(--accent-secondary);
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-small, 0.875rem);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--tpi-text-secondary);
+}
+
+/* A panel groups one question the teacher asks of the student: how is the risk, who is it, how are the
+   challenges going. The activity timeline and the notice stay open on the drawer surface instead. */
+.panel {
+  padding: var(--space-4);
+  border-radius: var(--tpi-radius-md, 0.5rem);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+}
+
+/* The risk is the block that asks the teacher to act: its title keeps the text colour, the others are secondary. */
+.risk h3 {
+  color: inherit;
 }
 
 .block p {
@@ -32,33 +49,36 @@
 
 .who {
   display: flex;
-  align-items: center;
-  gap: var(--space-4);
+  align-items: flex-start;
+  gap: var(--space-3);
 }
 
 dl {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-2);
   margin: 0;
+  min-width: 0;
 }
 
 dl div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  display: grid;
+  gap: 0;
 }
 
 dt {
+  font-size: var(--fs-small, 0.875rem);
   color: var(--tpi-text-secondary);
-}
-
-dt::after {
-  content: ':';
 }
 
 dd {
   margin: 0;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-link {
+  display: block;
+  margin-top: var(--space-4);
 }
 
 .chips {
@@ -84,11 +104,12 @@ dd {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--space-3);
-  margin-top: var(--space-2);
+  gap: var(--space-2) var(--space-3);
 }
 
+/* The date of the measurement is a footnote: it takes its own line instead of trailing the badges. */
 .risk-computed {
+  flex-basis: 100%;
   margin: 0;
   font-size: var(--fs-small, 0.875rem);
 }
@@ -113,8 +134,11 @@ dd {
 }
 
 .factors {
-  margin: var(--space-2) 0 0;
-  padding-left: var(--space-4);
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) 0 0 var(--space-4);
+  border-top: 1px solid var(--tpi-border);
+  display: grid;
+  gap: var(--space-1);
 }
 
 .gamification-row {
@@ -134,8 +158,7 @@ dd {
 }
 
 .notice-section {
-  border-top: 1px solid var(--tpi-border);
-  padding-top: var(--space-4);
+  padding-top: var(--space-2);
 }
 
 .notice-header {
@@ -204,17 +227,19 @@ dd {
 .action-timeline {
   list-style: none;
   padding: 0;
-  margin: var(--space-2) 0 0;
+  margin: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
 }
 
+/* Rows split by a hairline: a list of events reads as a timeline, not as a stack of cards. */
 .action-item {
-  padding: var(--space-3);
-  border-radius: var(--tpi-radius-md, 0.5rem);
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--tpi-border);
+}
+
+.action-item:last-child {
+  border-bottom: 1px solid var(--tpi-border);
 }
 
 .action-meta {
@@ -227,6 +252,8 @@ dd {
 
 .action-time {
   color: var(--tpi-text-secondary);
+  font-size: var(--fs-small, 0.875rem);
+  font-variant-numeric: tabular-nums;
 }
 
 .action-detail {

@@ -2,8 +2,11 @@ import {
   canonicalEnumValue,
   canonicalIdValue,
   CourseImportEnumName,
+  courseImportDisplayKey,
   courseImportKeyOf,
   CourseImportKey,
+  CourseImportKeyLanguage,
+  courseImportLanguageOf,
   FORBIDDEN_FIELD_KEYS,
   normalizeImportKey,
 } from './course-import.aliases';
@@ -28,12 +31,67 @@ type Obj = Record<string, unknown>;
 /** Containers (objects and arrays) may nest twice the object depth limit; more is refused. */
 const MAX_CONTAINER_DEPTH = COURSE_IMPORT_LIMITS.maxDepth * 2;
 
+/** A Markdown code block, the way an AI assistant wraps JSON; the first one in the text wins. */
+const FENCE_BLOCK = /```(?:json)?[ \t]*\r?\n?([\s\S]*?)```/i;
+const FENCE_OPEN = /^```(?:json)?\s*/i;
+const FENCE_CLOSE = /\s*```$/;
+
+/** The JSON inside the pasted text, and where it starts in that text (for line and column). */
+interface CourseImportSource {
+  readonly text: string;
+  readonly offset: number;
+}
+
+/**
+ * Finds the JSON in the pasted text. A fenced block is taken even with prose before or after it
+ * (a typical AI answer); an unclosed fence or none is only trimmed of its marks.
+ */
+function sourceOf(text: string): CourseImportSource {
+  const leading = text.length - text.trimStart().length;
+  const trimmed = text.trim();
+  const block = FENCE_BLOCK.exec(trimmed);
+  if (block) {
+    const body = block[1] ?? '';
+    const bodyStart = block.index + block[0].length - 3 - body.length;
+    const lead = body.length - body.trimStart().length;
+    return { text: body.trim(), offset: leading + bodyStart + lead };
+  }
+  const open = FENCE_OPEN.exec(trimmed);
+  const start = open ? open[0].length : 0;
+  const close = FENCE_CLOSE.exec(trimmed);
+  const end = close && close.index >= start ? close.index : trimmed.length;
+  return { text: trimmed.slice(start, end), offset: leading + start };
+}
+
 /** Removes a Markdown code fence an AI assistant may have wrapped the JSON in. */
 export function stripCourseImportFence(text: string): string {
-  return text
-    .trim()
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/, '');
+  return sourceOf(text).text;
+}
+
+/** 1-based line and column of a character index of the text. */
+function lineAndColumn(text: string, index: number): { line: number; column: number } {
+  let line = 1;
+  let column = 1;
+  for (let i = 0; i < index && i < text.length; i += 1) {
+    if (text[i] === '\n') {
+      line += 1;
+      column = 1;
+    } else {
+      column += 1;
+    }
+  }
+  return { line, column };
+}
+
+/** The position V8 and other engines put in a JSON.parse message: `... at position 12 ...`. */
+const JSON_POSITION = /position (\d+)/;
+
+/** Invalid JSON, with the line and column of the error when the engine gives a position. */
+function invalidJson(text: string, message: string, offset: number): CourseImportIssue {
+  const match = JSON_POSITION.exec(message);
+  if (!match) return { path: '', code: 'INVALID_JSON' };
+  const { line, column } = lineAndColumn(text, offset + Number(match[1]));
+  return { path: '', code: 'INVALID_JSON_AT', params: { line, column } };
 }
 
 /**
@@ -45,7 +103,7 @@ export function parseCourseImport(text: string): CourseImportParseResult {
   if (new TextEncoder().encode(text).length > COURSE_IMPORT_LIMITS.maxBytes) {
     return failure([{ path: '', code: 'DOCUMENT_TOO_LARGE' }]);
   }
-  const source = stripCourseImportFence(text);
+  const { text: source, offset } = sourceOf(text);
 
   // JSON.parse keeps the last of two equal keys without a word, so the source is scanned first.
   const duplicates = findDuplicateKeys(source);
@@ -56,8 +114,9 @@ export function parseCourseImport(text: string): CourseImportParseResult {
   let raw: unknown;
   try {
     raw = JSON.parse(source);
-  } catch {
-    return failure([{ path: '', code: 'INVALID_JSON' }]);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    return failure([invalidJson(text, message, offset)]);
   }
   if (!isPlainObject(raw)) return failure([{ path: '', code: 'INVALID_TYPE' }]);
 
@@ -68,9 +127,10 @@ export function parseCourseImport(text: string): CourseImportParseResult {
     errors: walk.forbidden.map(path => issue(path, 'FORBIDDEN_FIELD')),
     warnings: [],
     origin: new Map([['', '']]),
+    lang: new Map(),
   };
   const canonical = normalizeDocument(raw, state);
-  const pathOf: CourseImportPathOf = path => originalPath(state.origin, path);
+  const pathOf: CourseImportPathOf = path => displayPath(state, path);
   const issues = validateCourseImport(canonical as unknown as CourseImportDocument, pathOf);
   const errors = [...state.errors, ...issues];
   if (errors.length > 0) {
@@ -81,13 +141,14 @@ export function parseCourseImport(text: string): CourseImportParseResult {
     document: canonical as unknown as CourseImportDocument,
     errors: [],
     warnings: state.warnings,
+    keyLanguages: Object.fromEntries(state.lang),
   };
 }
 
 function issue(
   path: string,
   code: CourseImportIssueCode,
-  params?: Readonly<Record<string, string>>,
+  params?: Readonly<Record<string, string | number>>,
 ): CourseImportIssue {
   return params ? { path, code, params } : { path, code };
 }
@@ -234,6 +295,8 @@ interface NormalizeState {
   readonly warnings: CourseImportIssue[];
   /** Canonical path -> path the teacher wrote, for every key and array item that was read. */
   readonly origin: Map<string, string>;
+  /** Canonical object path -> language of the keys the teacher wrote in that object. */
+  readonly lang: Map<string, CourseImportKeyLanguage>;
 }
 
 const ROOT_KEYS = keysOf('format', 'schemaVersion', 'subject', 'cohort', 'units');
@@ -326,6 +389,7 @@ function normalizeDocument(raw: Obj, state: NormalizeState): Obj {
   }
   if (doc['subject'] !== undefined) doc['subject'] = subjectOf(doc['subject'], 'subject', state);
   if (doc['cohort'] !== undefined) doc['cohort'] = cohortOf(doc['cohort'], 'cohort', state);
+  withDefault(doc, 'units', []);
   mapField(doc, 'units', '', state, (value, path) => unitOf(value, path, state));
   return doc;
 }
@@ -357,6 +421,8 @@ function pick(
     out[key] = raw[rawKey];
     state.origin.set(childPath(canonicalPath, key), path);
   }
+  const language = courseImportLanguageOf(Object.keys(raw));
+  if (language !== undefined) state.lang.set(canonicalPath, language);
   return out;
 }
 
@@ -513,12 +579,22 @@ function challengeOf(value: unknown, path: string, state: NormalizeState): unkno
   return challenge;
 }
 
-/** Canonical path of the nearest key or item that was read, for an issue of a missing key. */
-function originalPath(origin: ReadonlyMap<string, string>, canonicalPath: string): string {
+/**
+ * The path the teacher reads for a canonical path. A key that was read has its own path. A key
+ * that is missing (REQUIRED) takes the path of its parent plus the key's name in the parent's
+ * language, e.g. `cursada.fechaInicio` for a document written in Spanish.
+ */
+function displayPath(state: NormalizeState, canonicalPath: string): string {
   let current = canonicalPath;
   for (;;) {
-    const found = origin.get(current);
-    if (found !== undefined) return found;
+    const found = state.origin.get(current);
+    if (found !== undefined) {
+      if (current === canonicalPath) return found;
+      const rest = canonicalPath.slice(current.length);
+      const key = current === '' ? rest : rest.startsWith('.') ? rest.slice(1) : '';
+      if (!/^[A-Za-z]+$/.test(key)) return found + rest;
+      return childPath(found, courseImportDisplayKey(key, state.lang.get(current)));
+    }
     if (current === '') return canonicalPath;
     current = parentPath(current);
   }

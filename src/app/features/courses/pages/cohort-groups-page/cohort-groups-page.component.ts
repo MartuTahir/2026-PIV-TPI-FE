@@ -122,11 +122,24 @@ const DELETE_GROUP_ACTION = 'delete';
       >
         <app-help-hint titleExtra [topic]="help.groups" />
         @if (canWrite()) {
-          <generic-button actions variant="primary" size="sm" (click)="openCreateModal()">
+          <generic-button
+            actions
+            variant="primary"
+            size="sm"
+            [disabled]="isDraft()"
+            (click)="openCreateModal()"
+          >
             {{ 'courses.groups.create' | t }}
           </generic-button>
         }
       </app-course-tab-header>
+
+      <!-- A draft course has no students yet: groups are created once it is activated. -->
+      @if (canWrite() && isDraft()) {
+        <generic-callout tone="info" [title]="'courses.groups.draft.title' | t">
+          <p>{{ 'courses.groups.draft.body' | t }}</p>
+        </generic-callout>
+      }
 
       <p class="tpi-sr-only" role="status">
         {{ groupsResource.isLoading() ? ('courses.groups.loading' | t) : '' }}
@@ -153,7 +166,13 @@ const DELETE_GROUP_ACTION = 'delete';
             <generic-icon name="user" [size]="20" label="" />
           </span>
           @if (canWrite()) {
-            <generic-button action variant="primary" size="sm" (click)="openCreateModal()">
+            <generic-button
+              action
+              variant="primary"
+              size="sm"
+              [disabled]="isDraft()"
+              (click)="openCreateModal()"
+            >
               {{ 'courses.groups.createFirst' | t }}
             </generic-button>
           }
@@ -366,6 +385,8 @@ export class CohortGroupsPageComponent {
   readonly cohortId = input<string>();
   readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
   readonly canWrite = this.facade.canWrite;
+  /** A draft course can't have groups yet: the backend only accepts them once it is active. */
+  readonly isDraft = computed(() => this.facade.cohort()?.status === 'DRAFT');
 
   /** Help of the groups, beside the page title. */
   protected readonly help = COURSES_HELP_TOPICS;
@@ -508,7 +529,7 @@ export class CohortGroupsPageComponent {
   }
 
   openCreateModal(): void {
-    if (!this.canWrite()) return;
+    if (!this.canWrite() || this.isDraft()) return;
     this.createError.set('');
     this.nameError.set('');
     this.isCreateModalOpen.set(true);

@@ -45,6 +45,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { errorStatus } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import {
@@ -96,10 +97,15 @@ import {
   type CourseImportFormMapping,
 } from '../../data-access/course-import/course-import.mapper';
 import type { CourseImportSubmission } from '../../data-access/course-import/course-import-submission';
-import type {
-  CourseImportDocument,
-  ImportUnit,
+import {
+  courseImportIssueKey,
+  type CourseImportDocument,
+  type ImportUnit,
 } from '../../data-access/course-import/course-import.schema';
+import {
+  courseImportServerPath,
+  type CourseImportKeyLanguage,
+} from '../../data-access/course-import/course-import.aliases';
 import { CourseImportDrawerComponent } from '../course-import-drawer/course-import-drawer.component';
 import {
   normalize as normalizeSearch,
@@ -146,6 +152,12 @@ const MODALITIES: readonly CohortModality[] = ['PRESENTIAL', 'VIRTUAL', 'HYBRID'
 const CONTENT_STEP_ID = 'content';
 
 /**
+ * Why the server's dry run did not answer: the endpoint is not there (404, 501), the teacher may not
+ * use it (403), the server failed (5xx), the network is down (status 0), or any other failure.
+ */
+type ImportUnavailableReason = 'notFound' | 'forbidden' | 'server' | 'network' | 'other';
+
+/**
  * The server's dry run of an imported document. `unavailable` when the endpoint did not answer
  * (it may not exist yet): the teacher can still create the course.
  */
@@ -154,7 +166,42 @@ type ImportCheck =
   | { readonly status: 'checking' }
   | { readonly status: 'valid' }
   | { readonly status: 'invalid'; readonly violations: readonly CourseImportViolation[] }
-  | { readonly status: 'unavailable' };
+  | { readonly status: 'unavailable'; readonly reason: ImportUnavailableReason };
+
+/** Maps the HTTP status of a failed dry run to the reason the teacher is shown. */
+function importUnavailableReason(status: number): ImportUnavailableReason {
+  if (status === 404 || status === 501) return 'notFound';
+  if (status === 403) return 'forbidden';
+  if (status === 0) return 'network';
+  if (status >= 500) return 'server';
+  return 'other';
+}
+
+/** The scalar values of a violation's params, the only ones a translated text can show. */
+function scalarParams(params: CourseImportViolation['params']): Record<string, string | number> {
+  return Object.fromEntries(
+    Object.entries(params ?? {}).filter(
+      ([, value]) => typeof value === 'string' || typeof value === 'number',
+    ),
+  );
+}
+
+/**
+ * The params a violation's text shows. A related field (the `field` of DATE_ORDER) is a snake_case
+ * key of the same object as the violation path: it goes through the same path mapping as the path,
+ * so the text names the field in the teacher's keys.
+ */
+function violationParams(
+  violation: CourseImportViolation,
+  languages: Readonly<Record<string, CourseImportKeyLanguage>>,
+): Record<string, string | number> {
+  const params = scalarParams(violation.params);
+  const field = params['field'];
+  if (typeof field !== 'string') return params;
+  const cut = violation.path.lastIndexOf('.');
+  const related = cut === -1 ? field : `${violation.path.slice(0, cut)}.${field}`;
+  return { ...params, field: courseImportServerPath(related, languages) };
+}
 
 /** Year of an ISO start date (YYYY-MM-DD), or the current year when there is none yet. */
 function cohortYear(startDate: string): number {
@@ -211,6 +258,7 @@ function cohortYear(startDate: string): number {
         <app-course-import-drawer
           [open]="true"
           (openChange)="importOpen.set($event)"
+          (applyLanguages)="importKeyLanguages.set($event)"
           (apply)="onImportApply($event)"
         />
       }
@@ -1281,6 +1329,14 @@ function cohortYear(startDate: string): number {
                       <li class="import-issue">
                         <code class="import-issue-path">{{ issue.path }}</code>
                         <span class="import-issue-message">{{ issue.message }}</span>
+                        @if (issue.detail) {
+                          <span class="import-issue-detail">
+                            {{
+                              'courses.import.ui.content.serverDetail'
+                                | t: { message: issue.detail }
+                            }}
+                          </span>
+                        }
                       </li>
                     }
                   </ul>
@@ -1292,7 +1348,7 @@ function cohortYear(startDate: string): number {
                   tone="warning"
                   [title]="'courses.import.ui.content.unavailableTitle' | t"
                 >
-                  <p>{{ 'courses.import.ui.content.unavailable' | t }}</p>
+                  <p>{{ unavailableMessageKey() | t }}</p>
                   <generic-button
                     action
                     type="button"
@@ -1479,6 +1535,7 @@ function cohortYear(startDate: string): number {
                 submitting() ||
                 importCheck().status === 'checking' ||
                 importCheck().status === 'invalid' ||
+                importBlocked() ||
                 (creationMode() === 'NEW' &&
                   courseBases().length === 0 &&
                   !importCreatesSubject()) ||
@@ -1579,6 +1636,9 @@ function cohortYear(startDate: string): number {
     }
     .clone-content-picker {
       padding-top: var(--space-2);
+      /* Section and material names can be one long word: break it instead of overflowing the
+         drawer. The rule is inherited, so it also reaches the section titles of the kit. */
+      overflow-wrap: anywhere;
     }
     .clone-section-choice {
       display: block;
@@ -1859,6 +1919,11 @@ function cohortYear(startDate: string): number {
     }
     .import-issue-message {
       overflow-wrap: anywhere;
+    }
+    .import-issue-detail {
+      overflow-wrap: anywhere;
+      font-size: var(--fs-small);
+      color: var(--tpi-text-secondary);
     }
 
     /* Course import, content step: the document read as a tree (unit, section, items). */
@@ -2154,6 +2219,8 @@ export class CourseCohortFormModalComponent {
   readonly importOpen = signal(false);
   /** The document the form was filled from; null when the course is typed by hand. */
   readonly importedDocument = signal<CourseImportDocument | null>(null);
+  /** Language the teacher wrote each object's keys in, to name the server's paths in their keys. */
+  readonly importKeyLanguages = signal<Readonly<Record<string, CourseImportKeyLanguage>>>({});
   /** How the document matched the subjects and professors the form offers. */
   readonly importMapping = signal<CourseImportFormMapping | null>(null);
   readonly importCheck = signal<ImportCheck>({ status: 'idle' });
@@ -2222,23 +2289,31 @@ export class CourseCohortFormModalComponent {
     const check = this.importCheck();
     if (check.status !== 'invalid') return [];
     this.i18n.lang();
+    const languages = this.importKeyLanguages();
     return check.violations.map(violation => {
       // Import texts are keyed by the code without its COURSE_IMPORT_ prefix; a code without one
-      // falls back to the central dictionary of backend codes (errors.byCode).
-      const importKey = `courses.import.errors.${violation.code.replace(/^COURSE_IMPORT_/, '')}`;
+      // falls back to the central dictionary of backend codes (errors.byCode). OUT_OF_RANGE picks
+      // its text by the bounds the violation carries.
+      const code = violation.code.replace(/^COURSE_IMPORT_/, '');
+      const importKey = courseImportIssueKey(code, violation.params);
       const key = this.i18n.has(importKey) ? importKey : `errors.byCode.${violation.code}`;
-      // The server's own text is never shown, only the agreed text of its code. A text with a
-      // placeholder needs params the dry run does not send, so it gets the generic text too.
-      const agreed = this.i18n.has(key) ? this.i18n.t(key) : '';
+      // The server's own text is never shown as the message, only the agreed text of its code,
+      // filled with the params the violation carries. A text still holding a placeholder gets the
+      // generic text.
+      const agreed = this.i18n.has(key)
+        ? this.i18n.t(key, violationParams(violation, languages))
+        : '';
+      const translated = agreed !== '' && !agreed.includes('{{');
+      // The generic code says nothing about the problem: its text is shown with the server's
+      // message as a secondary detail (plain text, untranslated).
+      const serverMessage = violation.message?.trim() ?? '';
       return {
         path:
           violation.path === ''
             ? this.i18n.t('courses.import.ui.content.rootPath')
-            : violation.path,
-        message:
-          agreed && !agreed.includes('{{')
-            ? agreed
-            : this.i18n.t('courses.import.ui.content.issueUnknown'),
+            : courseImportServerPath(violation.path, languages),
+        message: translated ? agreed : this.i18n.t('courses.import.ui.content.issueUnknown'),
+        detail: code === 'INVALID' && serverMessage !== '' ? serverMessage : null,
       };
     });
   });
@@ -3330,6 +3405,7 @@ export class CourseCohortFormModalComponent {
   clearImport(): void {
     this.importCheckSubscription?.unsubscribe();
     this.importedDocument.set(null);
+    this.importKeyLanguages.set({});
     this.importMapping.set(null);
     this.importCheck.set({ status: 'idle' });
     if (this.currentStep() > 2) this.currentStep.set(2);
@@ -3359,8 +3435,34 @@ export class CourseCohortFormModalComponent {
               : { status: 'invalid', violations: result.violations },
           ),
         // The endpoint may not exist yet (404) or be unreachable (0): the import can still go on.
-        error: () => this.importCheck.set({ status: 'unavailable' }),
+        error: (error: unknown) =>
+          this.importCheck.set({
+            status: 'unavailable',
+            reason: importUnavailableReason(errorStatus(error)),
+          }),
       });
+  }
+
+  /**
+   * Whether the dry run could not run for a reason the create would hit too (the import endpoint is
+   * not on this server, or the user may not import here): the course cannot be created from this
+   * import. Transient reasons (5xx, network, other) keep submit enabled: the create validates again,
+   * atomically and idempotently.
+   */
+  readonly importBlocked = computed(() => {
+    const check = this.importCheck();
+    return (
+      check.status === 'unavailable' &&
+      (check.reason === 'notFound' || check.reason === 'forbidden')
+    );
+  });
+
+  /** Text of the unavailable dry run, by its reason. Submit stays enabled whatever the reason. */
+  unavailableMessageKey(): string {
+    this.i18n.lang();
+    const check = this.importCheck();
+    const reason = check.status === 'unavailable' ? check.reason : 'other';
+    return `courses.import.ui.content.unavailable.${reason}`;
   }
 
   /** Length of a unit in the content step: its sections, materials and challenges. */
@@ -3460,7 +3562,7 @@ export class CourseCohortFormModalComponent {
     if (importDocument && importSubject) {
       // The creation waits for the server's dry run and is blocked when it found problems.
       const status = this.importCheck().status;
-      if (status === 'checking' || status === 'invalid') return;
+      if (status === 'checking' || status === 'invalid' || this.importBlocked()) return;
       this.importSubmitted.emit({
         document: importDocument,
         subject: importSubject,
