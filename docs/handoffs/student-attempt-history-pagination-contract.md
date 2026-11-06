@@ -13,14 +13,14 @@ stop and tell the human/coordinator; do not diverge silently.
 
 ### Query parameters
 
-| Param         | Type   | Default | Rules                                                                                   |
-| ------------- | ------ | ------- | --------------------------------------------------------------------------------------- |
-| `page`        | int    | `0`     | Zero-based. Negative -> 400 validation error.                                           |
-| `pageSize`    | int    | `8`     | 1..50 (frontend uses 8 for table, 6 for cards). Above the cap -> 400 validation error.  |
+| Param         | Type   | Default | Rules                                                                                      |
+| ------------- | ------ | ------- | ------------------------------------------------------------------------------------------ |
+| `page`        | int    | `0`     | Zero-based. Negative -> 400 validation error.                                              |
+| `pageSize`    | int    | `8`     | 1..50 (frontend uses 8 for table, 6 for cards). Above the cap -> 400 validation error.     |
 | `search`      | string | none    | Challenge title; case-insensitive and diacritic-insensitive `contains`. Blank = no filter. |
-| `state`       | enum   | none    | `passed` \| `failed` \| `pendingCorrection` \| `inProgress`. Unknown value -> 400.      |
-| `type`        | enum   | none    | `THEORETICAL` \| `PRACTICAL`. Unknown value -> 400.                                     |
-| `challengeId` | uuid   | none    | Focus target, see "Deep link" below.                                                    |
+| `state`       | enum   | none    | `passed` \| `failed` \| `pendingCorrection` \| `inProgress`. Unknown value -> 400.         |
+| `type`        | enum   | none    | `THEORETICAL` \| `PRACTICAL`. Unknown value -> 400.                                        |
+| `challengeId` | uuid   | none    | Focus target, see "Deep link" below.                                                       |
 
 `state` values are exactly the frontend `GradeCellState` derived by `gradeCellState(challenge)` in
 `src/app/features/courses/data-access/cohort-grades.view.ts`. Backend must reproduce that derivation
@@ -45,7 +45,9 @@ Backend's established envelope for collections: `PaginatedResponse<T>`
 
 ```json
 {
-  "data": [ /* CourseGradeChallenge-shaped items, only this page, attempts included for the drawer */ ],
+  "data": [
+    /* CourseGradeChallenge-shaped items, only this page, attempts included for the drawer */
+  ],
   "pagination": { "page": 0, "pageSize": 8, "totalItems": 23, "totalPages": 3 },
   "summary": {
     "grade": 7.5,
@@ -74,7 +76,7 @@ Backend's established envelope for collections: `PaginatedResponse<T>`
   `pageSize`, same filters) that **contains** that challenge, and `pagination.page` tells the
   frontend which page that is.
 - Additional field in the response when `challengeId` was sent: `"focus": { "found": true|false,
-  "page": <int>, "index": <int> }`. `found:false` means the challenge is not in the filtered
+"page": <int>, "index": <int> }`. `found:false` means the challenge is not in the filtered
   attempted set (not attempted, filtered out, or not in the course); in that case behave like a
   normal request for `page`, and the frontend decides what to show (it may retry without filters).
 - Adjacent navigation across page boundaries is done by the frontend with ordinary page requests:
