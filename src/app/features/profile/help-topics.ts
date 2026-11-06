@@ -28,6 +28,7 @@ export const PROFILE_HELP_TOPICS: Readonly<
       'profile.help.password.step2',
       'profile.help.password.step3',
     ],
+    staffKey: 'profile.help.password.staff',
   },
   google: {
     id: 'google',
@@ -37,6 +38,7 @@ export const PROFILE_HELP_TOPICS: Readonly<
       'profile.help.google.step2',
       'profile.help.google.step3',
     ],
+    staffKey: 'profile.help.google.staff',
   },
   secondaryEmail: {
     id: 'secondaryEmail',
@@ -46,11 +48,13 @@ export const PROFILE_HELP_TOPICS: Readonly<
       'profile.help.secondaryEmail.step2',
       'profile.help.secondaryEmail.step3',
     ],
+    staffKey: 'profile.help.secondaryEmail.staff',
   },
   totp: {
     id: 'totp',
     titleKey: 'profile.help.totp.title',
     stepKeys: ['profile.help.totp.step1', 'profile.help.totp.step2', 'profile.help.totp.step3'],
+    staffKey: 'profile.help.totp.staff',
   },
   colorblind: {
     id: 'colorblind',

@@ -14,6 +14,7 @@ export const BADGES_CATALOG_HELP_TOPICS: Readonly<
     id: 'teacherBadges',
     titleKey: 'badges.catalog.help.purpose.title',
     stepKeys: ['badges.catalog.help.purpose.step1', 'badges.catalog.help.purpose.step2'],
+    staffKey: 'badges.catalog.help.purpose.staff',
   },
   // What the badges are for, shown beside the title of «Mis insignias».
   studentBadges: {

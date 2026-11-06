@@ -5,7 +5,8 @@
         "title": "Node name",
         "step1": "The node name is what your students see on the course map.",
         "step2": "Changing it affects only this node; it does not rename the challenge in the catalog.",
-        "step3": "For a challenge node, the name starts with the title of the challenge you link; you can change it later."
+        "step3": "For a challenge node, the name starts with the title of the challenge you link; you can change it later.",
+        "staff": "What your students see on the course map. Changing it only affects this node, not the challenge in the catalog; a challenge node starts with its title."
       }
     },
     "sectionNodes": {
@@ -4035,7 +4036,8 @@
         "purpose": {
           "title": "What badges are for",
           "step1": "Badges recognise what students achieve in the course: making progress, playing well or completing certain nodes.",
-          "step2": "They break ties in the ranking: if two students have the same XP, the one with more badges ranks higher; after that, whoever lost fewer lives."
+          "step2": "They break ties in the ranking: if two students have the same XP, the one with more badges ranks higher; after that, whoever lost fewer lives.",
+          "staff": "Badges recognise what students achieve: progress, good play or completed nodes. They break ranking ties: with equal XP, whoever has more ranks higher."
         }
       },
       "categoryExplanation": {
@@ -5419,25 +5421,29 @@
         "title": "Password",
         "step1": "Manage the password of your institutional account.",
         "step2": "It is the key you use to sign in to the platform with your institutional email.",
-        "step3": "Change it if you suspect someone else knows it."
+        "step3": "Change it if you suspect someone else knows it.",
+        "staff": "The password of your institutional account, which you use to sign in. Change it if you suspect someone else knows it."
       },
       "google": {
         "title": "Google account",
         "step1": "Link your Google account to sign in without a password.",
         "step2": "When you link it we send a code to your institutional email: enter it on the card and confirm to finish.",
-        "step3": "Once linked you can sign in with Continue with Google. That email also becomes your secondary email."
+        "step3": "Once linked you can sign in with Continue with Google. That email also becomes your secondary email.",
+        "staff": "Link your Google account to sign in without a password; confirm with a code sent to your institutional email. The Google email becomes your secondary."
       },
       "secondaryEmail": {
         "title": "Secondary email",
         "step1": "Add a backup email.",
         "step2": "It is an alternative email where you can also receive platform notices. If you link Google, its email becomes your secondary email.",
-        "step3": "We send you a link or a code to verify it; it stays Pending until you use it. Once verified, at sign-in you can ask for the code and the password reset there if you cannot reach the institutional mailbox."
+        "step3": "We send you a link or a code to verify it; it stays Pending until you use it. Once verified, at sign-in you can ask for the code and the password reset there if you cannot reach the institutional mailbox.",
+        "staff": "An alternative email to receive platform notices. It is verified with a link or code (Pending until then) and helps you recover access."
       },
       "totp": {
         "title": "Two-step verification",
         "step1": "Use an app such as Google Authenticator to get your sign-in code without relying on e-mail.",
         "step2": "It asks for a code from your authenticator app besides the password when you sign in, instead of mailing it.",
-        "step3": "Keep the recovery codes: they work if you lose access to the app. If you are running low, generate new ones before you run out."
+        "step3": "Keep the recovery codes: they work if you lose access to the app. If you are running low, generate new ones before you run out.",
+        "staff": "Use an app such as Google Authenticator to get your sign-in code without relying on e-mail. Keep the recovery codes in case you lose the app."
       },
       "sessions": {
         "title": "Active sessions",
@@ -16042,7 +16048,8 @@
         "title": "Promotion requirements",
         "step1": "Be in the top XP decile of the course (P90 zone). With the same XP, the place goes by more badges, fewer lost lives, more passed exercises and who reached that XP first, in that order.",
         "step2": "Have 100% of the assigned mandatory activities completed.",
-        "step3": "Have 0 lost lives in challenges with attempt limits."
+        "step3": "Have 0 lost lives in challenges with attempt limits.",
+        "staff": "Be in the top XP decile of the course, complete 100% of the mandatory activities and have lost no lives in challenges with attempt limits."
       }
     },
     "cinematic": {
@@ -16827,7 +16834,8 @@
           "title": "Spent",
           "step1": "These are the coins students spent in the selected period.",
           "step2": "They add up store purchases, won auctions and what was put into group goals.",
-          "step3": "If a purchase is reversed, it is taken off this total."
+          "step3": "If a purchase is reversed, it is taken off this total.",
+          "staff": "Coins students spent in the period: store purchases, won auctions and contributions to group goals. Reversed purchases are taken off."
         },
         "reserved": {
           "title": "Reserved",
@@ -25876,13 +25884,15 @@
         "title": "Unlock prerequisites",
         "step1": "Prerequisites are previous nodes or units that students must complete before accessing this content.",
         "step2": "You can select map elements and require all of them or set alternative branches.",
-        "step3": "If you do not assign any prerequisites, the content is unlocked right away upon entering."
+        "step3": "If you do not assign any prerequisites, the content is unlocked right away upon entering.",
+        "staff": "Nodes or units a student must complete before accessing this content, all of them or via alternative paths. With none, it is unlocked."
       },
       "combine": {
         "title": "Combine conditions",
         "step1": "Allows you to build advanced logic by grouping prerequisites with «AND» or «OR» operators.",
         "step2": "Helpful for branch requirements, like requiring Unit 1 AND (Unit 2 OR Unit 3).",
-        "step3": "Each created group can include its own minimum experience (XP) requirement."
+        "step3": "Each created group can include its own minimum experience (XP) requirement.",
+        "staff": "Groups prerequisites with «AND» or «OR», for example: Unit 1 AND (Unit 2 OR Unit 3). Each group can have its own minimum experience (XP) requirement."
       }
     }
   },
@@ -30860,13 +30870,15 @@
       "community": {
         "title": "Community",
         "step1": "The cohort community is a space for discussion and questions between students and teachers.",
-        "step2": "You can participate in official forums, ask questions, and share solutions following community guidelines."
+        "step2": "You can participate in official forums, ask questions, and share solutions following community guidelines.",
+        "staff": "The space for discussion and questions between students and teachers of the course: official forums, questions and shared solutions."
       },
       "moderators": {
         "title": "Moderators",
         "step1": "A moderator is a student of the cohort to whom the teaching team gives permissions to help look after the community.",
         "step2": "They can hide and restore content, resolve reports, close questions, mark them as duplicates and fix titles and tags.",
-        "step3": "They cannot assign other moderators or give the official seal; their assignment can expire or be revoked and stays in the history."
+        "step3": "They cannot assign other moderators or give the official seal; their assignment can expire or be revoked and stays in the history.",
+        "staff": "A cohort student the teaching team gives permissions to look after the community: hides content, resolves reports and closes questions."
       },
       "answers": {
         "title": "Community answers",
@@ -30886,13 +30898,15 @@
         "title": "Reports",
         "step1": "Each report points at a question, answer or comment someone in the cohort finds inappropriate, with its reason.",
         "step2": "The arrow on the left of each row expands the detail: the whole content, the description of the report, its status, the author and, once decided, who reviewed it, when and why.",
-        "step3": "From the ⋮ menu you can open the thread, hide the content, restore it or reject the report; hiding and restoring are recorded in Audit."
+        "step3": "From the ⋮ menu you can open the thread, hide the content, restore it or reject the report; hiding and restoring are recorded in Audit.",
+        "staff": "Each report flags inappropriate content, with its reason. From the ⋮ menu you can open the thread, hide or restore the content, or reject the report."
       },
       "audit": {
         "title": "Audit",
         "step1": "Every moderation action on content (hide, restore, close, lock, feature or edit) is recorded and cannot be deleted.",
         "step2": "It shows who did it, with which role, whether they acted as a student moderator and the reason they wrote.",
-        "step3": "Teachers, managers and administrators see it; student moderators do not."
+        "step3": "Teachers, managers and administrators see it; student moderators do not.",
+        "staff": "Every moderation action is recorded and cannot be deleted: who did it, with which role and why. Teachers, managers and administrators see it."
       }
     },
     "moderation": {

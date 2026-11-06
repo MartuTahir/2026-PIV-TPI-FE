@@ -5,7 +5,8 @@
         "title": "Nombre del nodo",
         "step1": "El nombre del nodo es lo que ven tus estudiantes en el mapa del curso.",
         "step2": "Cambiarlo solo afecta a este nodo: no renombra el desafío del catálogo.",
-        "step3": "En un nodo de desafío, el nombre arranca con el título del desafío que enlazás; después podés cambiarlo."
+        "step3": "En un nodo de desafío, el nombre arranca con el título del desafío que enlazás; después podés cambiarlo.",
+        "staff": "Lo que ven tus estudiantes en el mapa del curso. Cambiarlo solo afecta a este nodo, no renombra el desafío del catálogo; en un nodo de desafío arranca con su título."
       }
     },
     "sectionNodes": {
@@ -4035,7 +4036,8 @@
         "purpose": {
           "title": "Para qué sirven las insignias",
           "step1": "Las insignias reconocen lo que logran los alumnos en el curso: avanzar, jugar bien o completar ciertos nodos.",
-          "step2": "Sirven para desempatar en el ranking: si dos alumnos tienen el mismo XP, queda arriba quien tiene más insignias; después se mira quién perdió menos vidas."
+          "step2": "Sirven para desempatar en el ranking: si dos alumnos tienen el mismo XP, queda arriba quien tiene más insignias; después se mira quién perdió menos vidas.",
+          "staff": "Las insignias reconocen lo que logran los alumnos: avanzar, jugar bien o completar nodos. Desempatan en el ranking: con igual XP, gana quien tiene más."
         }
       },
       "categoryExplanation": {
@@ -5419,25 +5421,29 @@
         "title": "Contraseña",
         "step1": "Gestioná la contraseña de tu cuenta institucional.",
         "step2": "Es la clave con la que entrás a la plataforma con tu mail institucional.",
-        "step3": "Cambiala si sospechás que alguien más la conoce."
+        "step3": "Cambiala si sospechás que alguien más la conoce.",
+        "staff": "La contraseña de tu cuenta institucional, con la que entrás a la plataforma. Cambiala si sospechás que alguien más la conoce."
       },
       "google": {
         "title": "Cuenta de Google",
         "step1": "Vinculá tu cuenta de Google para entrar sin contraseña.",
         "step2": "Al vincularla te mandamos un código al correo institucional: ingresalo en la tarjeta y confirmá para terminar.",
-        "step3": "Una vez vinculada podés entrar con Continuar con Google. Ese correo también pasa a ser tu correo secundario."
+        "step3": "Una vez vinculada podés entrar con Continuar con Google. Ese correo también pasa a ser tu correo secundario.",
+        "staff": "Vinculá tu cuenta de Google para entrar sin contraseña; confirmás con un código enviado al correo institucional. El correo de Google pasa a ser tu secundario."
       },
       "secondaryEmail": {
         "title": "Correo secundario",
         "step1": "Agregá un correo de respaldo.",
         "step2": "Es un correo alternativo donde también podés recibir avisos de la plataforma. Si vinculás Google, su correo pasa a ser tu correo secundario.",
-        "step3": "Te mandamos un enlace o un código para verificarlo; hasta que lo uses queda Pendiente. Ya verificado, en el inicio de sesión podés pedir ahí el código y el restablecimiento si no entrás al institucional."
+        "step3": "Te mandamos un enlace o un código para verificarlo; hasta que lo uses queda Pendiente. Ya verificado, en el inicio de sesión podés pedir ahí el código y el restablecimiento si no entrás al institucional.",
+        "staff": "Un correo alternativo para recibir avisos de la plataforma. Se verifica con un enlace o código (hasta entonces, Pendiente) y sirve para recuperar el acceso."
       },
       "totp": {
         "title": "Verificación en dos pasos",
         "step1": "Usá una app como Google Authenticator para recibir el código de acceso sin depender del correo.",
         "step2": "Pide un código de tu app además de la contraseña al iniciar sesión, en lugar de enviarlo por correo.",
-        "step3": "Guardá los códigos de recuperación: sirven si perdés el acceso a la app. Si te quedan pocos, generá códigos nuevos antes de quedarte sin ninguno."
+        "step3": "Guardá los códigos de recuperación: sirven si perdés el acceso a la app. Si te quedan pocos, generá códigos nuevos antes de quedarte sin ninguno.",
+        "staff": "Usá una app como Google Authenticator para recibir el código de acceso sin depender del correo. Guardá los códigos de recuperación por si perdés la app."
       },
       "sessions": {
         "title": "Sesiones activas",
@@ -16042,7 +16048,8 @@
         "title": "Requisitos de promoción",
         "step1": "Ubicarse en el decil superior de XP del curso (zona P90). Con el mismo XP, el puesto se define por más insignias, menos vidas perdidas, más ejercicios superados y quién llegó primero a ese XP, en ese orden.",
         "step2": "Haber completado el 100% de las actividades obligatorias asignadas.",
-        "step3": "No haber perdido vidas en los desafíos con límite de intentos."
+        "step3": "No haber perdido vidas en los desafíos con límite de intentos.",
+        "staff": "Estar en el decil superior de XP del curso, completar el 100 % de las actividades obligatorias y no haber perdido vidas en desafíos con límite de intentos."
       }
     },
     "cinematic": {
@@ -16827,7 +16834,8 @@
           "title": "Gastadas",
           "step1": "Son las monedas que los alumnos gastaron en el período elegido.",
           "step2": "Suman las compras en la tienda, las subastas ganadas y lo aportado a metas colectivas.",
-          "step3": "Si una compra se revierte, se descuenta de este total."
+          "step3": "Si una compra se revierte, se descuenta de este total.",
+          "staff": "Monedas que los alumnos gastaron en el período: compras en la tienda, subastas ganadas y aportes a metas colectivas. Lo revertido se descuenta."
         },
         "reserved": {
           "title": "Reservadas",
@@ -25876,13 +25884,15 @@
         "title": "Prerrequisitos de desbloqueo",
         "step1": "Los prerrequisitos son los nodos o unidades previas que el alumno debe completar antes de acceder a este contenido.",
         "step2": "Podés marcar elementos del mapa y definir si se exigen todos juntos o por caminos alternativos.",
-        "step3": "Si no asignás ningún requisito, el contenido queda desbloqueado automáticamente desde el inicio."
+        "step3": "Si no asignás ningún requisito, el contenido queda desbloqueado automáticamente desde el inicio.",
+        "staff": "Nodos o unidades que el alumno debe completar antes de acceder al contenido, todos o por caminos alternativos. Sin prerrequisitos, queda desbloqueado."
       },
       "combine": {
         "title": "Combinar condiciones",
         "step1": "Te permite armar estructuras lógicas avanzadas agrupando requisitos con operadores «Y» u «O».",
         "step2": "Es útil para crear bifurcaciones, por ejemplo exigir: Unidad 1 Y (Unidad 2 O Unidad 3).",
-        "step3": "Cada grupo creado puede incluir su propio requisito de nivel o experiencia mínima (XP)."
+        "step3": "Cada grupo creado puede incluir su propio requisito de nivel o experiencia mínima (XP).",
+        "staff": "Agrupa requisitos con «Y» u «O», por ejemplo: Unidad 1 Y (Unidad 2 O Unidad 3). Cada grupo puede tener su propio requisito de experiencia mínima (XP)."
       }
     }
   },
@@ -30860,13 +30870,15 @@
       "community": {
         "title": "Comunidad",
         "step1": "La comunidad de la cohorte es el espacio de intercambio y consulta entre alumnos y docentes del curso.",
-        "step2": "Podés participar en los foros oficiales, hacer preguntas y compartir soluciones respetando las normas de convivencia."
+        "step2": "Podés participar en los foros oficiales, hacer preguntas y compartir soluciones respetando las normas de convivencia.",
+        "staff": "El espacio de intercambio y consulta entre alumnos y docentes del curso: foros oficiales, preguntas y soluciones compartidas."
       },
       "moderators": {
         "title": "Moderadores",
         "step1": "Un moderador es un alumno de la cohorte al que el equipo docente le da permisos para ayudar a cuidar la comunidad.",
         "step2": "Puede ocultar y restaurar contenido, resolver reportes, cerrar preguntas, marcarlas como duplicadas y corregir títulos y etiquetas.",
-        "step3": "No puede asignar otros moderadores ni dar el sello oficial; su designación puede vencer o revocarse y queda en el historial."
+        "step3": "No puede asignar otros moderadores ni dar el sello oficial; su designación puede vencer o revocarse y queda en el historial.",
+        "staff": "Alumno de la cohorte al que el equipo docente da permisos para cuidar la comunidad: oculta contenido, resuelve reportes y cierra preguntas."
       },
       "answers": {
         "title": "Respuestas de la comunidad",
@@ -30886,13 +30898,15 @@
         "title": "Reportes",
         "step1": "Cada reporte señala una pregunta, respuesta o comentario que alguien de la cohorte considera inapropiado, con su motivo.",
         "step2": "La flecha a la izquierda de cada fila despliega el detalle: el contenido completo, la descripción del reporte, el estado, el autor y, si ya se decidió, quién lo revisó, cuándo y por qué.",
-        "step3": "Desde el menú ⋮ podés ver el hilo, ocultar el contenido, restaurarlo o rechazar el reporte; ocultar y restaurar quedan registrados en Auditoría."
+        "step3": "Desde el menú ⋮ podés ver el hilo, ocultar el contenido, restaurarlo o rechazar el reporte; ocultar y restaurar quedan registrados en Auditoría.",
+        "staff": "Cada reporte señala contenido inapropiado, con su motivo. Desde el menú ⋮ podés ver el hilo, ocultar o restaurar el contenido, o rechazar el reporte."
       },
       "audit": {
         "title": "Auditoría",
         "step1": "Cada acción de moderación sobre el contenido (ocultar, restaurar, cerrar, bloquear, destacar o editar) queda registrada y no se puede borrar.",
         "step2": "Muestra quién la hizo, con qué rol, si actuó como alumno moderador y el motivo que escribió.",
-        "step3": "La ven docentes, gestores y administradores; los alumnos moderadores no."
+        "step3": "La ven docentes, gestores y administradores; los alumnos moderadores no.",
+        "staff": "Cada acción de moderación queda registrada y no se borra: quién la hizo, con qué rol y el motivo. La ven docentes, gestores y administradores."
       }
     },
     "moderation": {
