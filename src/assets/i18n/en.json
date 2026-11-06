@@ -17385,30 +17385,35 @@
         "title": "Access restrictions",
         "step1": "Access restrictions are conditions a student must meet to enter this section; teachers can always enter.",
         "step2": "You choose whether they must meet all of them or just one, and whether the section is shown locked or hidden while they do not meet them.",
-        "step3": "If you add no conditions, the section is available according to its visibility."
+        "step3": "If you add no conditions, the section is available according to its visibility.",
+        "staff": "Conditions a student must meet to enter the section; teachers always enter. With no conditions, it follows the section's visibility."
       },
       "conditions": {
         "title": "Conditions",
         "step1": "Each condition is a date, a group or a previous section, and you can add up to 10.",
         "step2": "With a date, the section opens within that range; with a group, only the students in that group can enter.",
-        "step3": "With a previous section, the student must have completed that other section first."
+        "step3": "With a previous section, the student must have completed that other section first.",
+        "staff": "Each condition is a date, a group or a previous section (up to 10). A date opens it within that range; a group lets only its students in."
       },
       "importMetrics": {
         "title": "Metrics",
         "step1": "Processed are the rows of the file that had content, not counting the header or empty rows.",
-        "step2": "Added are the emails that joined the roster; duplicated and rejected rows are not loaded."
+        "step2": "Added are the emails that joined the roster; duplicated and rejected rows are not loaded.",
+        "staff": "Processed: rows with content, not counting header or empty rows. Added: emails that joined the roster; duplicates and rejected rows are not loaded."
       },
       "skippedRows": {
         "title": "Skipped rows",
         "step1": "Skipped rows are the ones that were not added to the roster, each with its row number in the file.",
         "step2": "A row is a duplicate if the email was already in the roster or repeats in the file, and rejected if the email is empty or not valid.",
-        "step3": "Fix the rejected rows and upload only those again."
+        "step3": "Fix the rejected rows and upload only those again.",
+        "staff": "Rows not added to the roster, with their number. Duplicate: repeated email; rejected: empty or invalid email. Fix the rejected ones and upload them again."
       },
       "cohortStatus": {
         "title": "Course status",
         "step1": "The course status tells which stage it is in: Draft, Active or Archived.",
         "step2": "A Draft course is prepared before it starts; activating it creates its invitation code and students can enroll.",
-        "step3": "An Archived course is read-only: it can be consulted but no longer changed."
+        "step3": "An Archived course is read-only: it can be consulted but no longer changed.",
+        "staff": "Course stage: Draft, Active or Archived. Activating it creates the invitation code; archived is read-only."
       },
       "studentCohortStatus": {
         "title": "Your course status",
@@ -17419,7 +17424,8 @@
         "title": "Section visibility",
         "step1": "Each section is Visible or Hidden: students only see the visible ones and the teaching team sees all of them.",
         "step2": "A new section is created hidden, unless you turn on “Visible to students” when you create it.",
-        "step3": "“Not in the index” only changes how the section is presented; it does not take access away from anyone."
+        "step3": "“Not in the index” only changes how the section is presented; it does not take access away from anyone.",
+        "staff": "Visible or Hidden: students only see visible ones, the teaching team sees all. A new section is created hidden unless you turn on “Visible to students”."
       },
       "studentCourseContent": {
         "title": "Course content",
@@ -17437,54 +17443,63 @@
         "title": "Participants",
         "step1": "Participants are the people of the course, each with a role: Manager, Professor, Read-only professor or Student.",
         "step2": "The Manager and the Professor can change the course; the Read-only professor and the Student can only consult it.",
-        "step3": "A Pending student enrolled with the code but is not on the roster, and an Inactive one was withdrawn and their record is kept."
+        "step3": "A Pending student enrolled with the code but is not on the roster, and an Inactive one was withdrawn and their record is kept.",
+        "staff": "The people of the course, each with a role: Manager, Professor, Read-only professor or Student. Manager and Professor can change the course."
       },
       "invitationCode": {
         "title": "Invitation code",
         "step1": "The invitation code is what a student enters, together with their student ID, to enroll in the course.",
         "step2": "If they are on the roster they are enrolled; otherwise their enrollment stays Pending.",
-        "step3": "If you regenerate or customize it, the previous code stops working; students already enrolled are not affected."
+        "step3": "If you regenerate or customize it, the previous code stops working; students already enrolled are not affected.",
+        "staff": "The student enters it, with their student ID, to enroll. On the roster: enrolled; otherwise Pending. Regenerating it voids the previous code."
       },
       "groups": {
         "title": "Groups",
         "step1": "A group brings together students of this course, and a student can be in several groups.",
         "step2": "It is used to restrict sections: you can make a section open only for the students of a group.",
-        "step3": "Groups can only be created while the course is active, and a group used by a restriction cannot be deleted."
+        "step3": "Groups can only be created while the course is active, and a group used by a restriction cannot be deleted.",
+        "staff": "Brings together students of this course (one can be in several) and restricts sections. A group used by a restriction cannot be deleted."
       },
       "enrollment": {
         "title": "Enrollment",
         "step1": "The enrollment period is the dates when a student can enroll with the invitation code.",
         "step2": "The maximum number of students limits how many take a place: enrolled and pending students count.",
-        "step3": "If you leave a field empty, that limit does not apply; the maximum cannot go below the students the course already has."
+        "step3": "If you leave a field empty, that limit does not apply; the maximum cannot go below the students the course already has.",
+        "staff": "Period: dates when students can enroll with the code. Maximum: enrolled and pending students count. An empty field applies no limit."
       },
       "invitations": {
         "title": "Invitations",
         "step1": "The link lifetime is how many hours the invitation link that roster students receive by email works; the default is 72.",
-        "step2": "The days to notify the professor are how long to wait before emailing them the invited students who have not finished enrolling yet."
+        "step2": "The days to notify the professor are how long to wait before emailing them the invited students who have not finished enrolling yet.",
+        "staff": "Lifetime: hours the emailed invitation link works (72 by default). Days to notify: wait before emailing the professor the invitees who have not finished."
       },
       "archiveCohort": {
         "title": "Archive course",
         "step1": "Archiving closes the course: it becomes read-only and it cannot be undone.",
         "step2": "An archived course can be consulted, but nobody can change it or enroll with a code.",
-        "step3": "A blocking quiz is one that every student has to submit before the course can be archived."
+        "step3": "A blocking quiz is one that every student has to submit before the course can be archived.",
+        "staff": "Closes the course: it becomes read-only and it cannot be undone. Nobody can change it or enroll with a code."
       },
       "attendancePercent": {
         "title": "Attendance percentage",
         "step1": "It is calculated by dividing the classes where you were marked present by the total number of closed classes in the course.",
         "step2": "Each closed class where you are not marked present counts as one absence.",
-        "step3": "QR code classes only start counting toward your percentage once the instructor closes attendance for that session."
+        "step3": "QR code classes only start counting toward your percentage once the instructor closes attendance for that session.",
+        "staff": "Classes marked present over all closed classes. Each closed class without a present mark adds an absence. QR classes count once attendance is closed."
       },
       "attendanceStatuses": {
         "title": "Attendance statuses",
         "step1": "In each class the student is Present or Absent; if nobody marked them, it counts as Absent.",
         "step2": "The other statuses, such as “Arrived late”, are tags that go with the mark and do not change the absences or the percentage.",
-        "step3": "You can have up to 6 statuses counting Present and Absent, which cannot be removed."
+        "step3": "You can have up to 6 statuses counting Present and Absent, which cannot be removed.",
+        "staff": "Each student is Present or Absent (unmarked counts as Absent). Other statuses, like “Arrived late”, are tags that do not change absences or percentage."
       },
       "absenceAlert": {
         "title": "Absence alert",
         "step1": "A student is on alert when their absences reach the course limit, measured as a number of absences or a percentage of classes.",
         "step2": "The limit starts at 3 absences and is changed in the attendance settings.",
-        "step3": "The note you write on each alert is shown to the student."
+        "step3": "The note you write on each alert is shown to the student.",
+        "staff": "Triggers when absences reach the course limit (number or percentage); it starts at 3 and is changed in settings. The student sees your note."
       },
       "studentAttendanceHistory": {
         "title": "Attendance statuses and absence alert",
@@ -17496,19 +17511,22 @@
         "title": "Attendance ranking",
         "step1": "Orders enrolled students from highest to lowest by attendance percentage.",
         "step2": "If you tie on percentage with a classmate, you share the position; anyone without a percentage yet goes last.",
-        "step3": "Only closed classes are included in the calculation."
+        "step3": "Only closed classes are included in the calculation.",
+        "staff": "Orders enrolled students by attendance percentage, highest first. Ties share the position; only closed classes count."
       },
       "qrAttendance": {
         "title": "QR attendance",
         "step1": "With the QR, each student scans the projected code and confirms from their phone with their account; only then are they Present.",
         "step2": "The code changes every few seconds and each scan works for a single student.",
-        "step3": "If the teacher already gave them another mark, confirming does not change it."
+        "step3": "If the teacher already gave them another mark, confirming does not change it.",
+        "staff": "The student scans the projected code and confirms from their phone; only then are they Present. It changes every few seconds and works for one student."
       },
       "suspicionAlerts": {
         "title": "Suspicion alerts",
         "step1": "Suspicion alerts warn when a student confirmed the QR from another network or from an unusual device; they never stop the student from registering.",
         "step2": "Each type has a level and you can hide it; hidden alerts are still recorded.",
-        "step3": "“Confirm present” only marks it as reviewed; “Set absent” changes their mark."
+        "step3": "“Confirm present” only marks it as reviewed; “Set absent” changes their mark.",
+        "staff": "Warn when the QR was confirmed from another network or unusual device; they do not block. “Confirm present” reviews it; “Set absent” changes the mark."
       },
       "studentCourses": {
         "title": "Your courses and view modes",
@@ -17520,7 +17538,8 @@
         "title": "Available credits",
         "step1": "Credits the student can use now.",
         "step2": "Consumed and reserved credits are already deducted.",
-        "step3": "Seeing 0 does not always mean AI is blocked: it is checked each time it is used."
+        "step3": "Seeing 0 does not always mean AI is blocked: it is checked each time it is used.",
+        "staff": "Credits the student can use now, consumed and reserved ones already deducted. Seeing 0 does not always mean AI is blocked."
       },
       "aiReservedCredits": {
         "title": "Reserved credits",
@@ -17531,13 +17550,15 @@
         "title": "Student progress",
         "step1": "Here you see how this student is doing in the course: their progress on the map, level, coins and lives, grade, attendance and ranking.",
         "step2": "Each section opens with the arrow and shows a line with the essentials; you also get attendance class by class and their practical deliveries.",
-        "step3": "Only the professor of the course can open the delivery and the evidence of each attempt."
+        "step3": "Only the professor of the course can open the delivery and the evidence of each attempt.",
+        "staff": "How this student is doing in the course: progress, level, coins and lives, grade, attendance and ranking. Only the course professor opens the delivery and evidence."
       },
       "aiStudentCreditColumns": {
         "title": "Student credit columns",
         "step1": "Allocated: the total credits the student received, top-ups included. Consumed: what they already spent using AI.",
         "step2": "Available: what they can still use; consumed and reserved credits are already deducted.",
-        "step3": "Status: shown only when something needs attention. \"Blocked\" means they cannot use AI until it is solved; \"Activates on first use\" does not stop them."
+        "step3": "Status: shown only when something needs attention. \"Blocked\" means they cannot use AI until it is solved; \"Activates on first use\" does not stop them.",
+        "staff": "Allocated: what it received, top-ups included. Consumed: what it spent. Available: what it can use. \"Blocked\": cannot use AI until solved."
       },
       "myAiCredits": {
         "title": "Your AI credits",

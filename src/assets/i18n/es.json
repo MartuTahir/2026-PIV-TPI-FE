@@ -17385,30 +17385,35 @@
         "title": "Restricciones de acceso",
         "step1": "Las restricciones de acceso son condiciones que el estudiante tiene que cumplir para entrar a esta sección; los docentes entran siempre.",
         "step2": "Elegís si tiene que cumplir todas o alcanza con una, y si la sección se le muestra bloqueada o se le oculta mientras no las cumpla.",
-        "step3": "Si no agregás condiciones, la sección queda disponible según su visibilidad."
+        "step3": "Si no agregás condiciones, la sección queda disponible según su visibilidad.",
+        "staff": "Condiciones que el estudiante tiene que cumplir para entrar a la sección; los docentes entran siempre. Sin condiciones, queda según su visibilidad."
       },
       "conditions": {
         "title": "Condiciones",
         "step1": "Cada condición es una fecha, un grupo o una sección previa, y podés agregar hasta 10.",
         "step2": "Con una fecha, la sección se habilita dentro de ese rango; con un grupo, solo entran los estudiantes de ese grupo.",
-        "step3": "Con una sección previa, el estudiante tiene que haber completado antes esa otra sección."
+        "step3": "Con una sección previa, el estudiante tiene que haber completado antes esa otra sección.",
+        "staff": "Cada condición es una fecha, un grupo o una sección previa (hasta 10). Con una fecha se habilita en ese rango; con un grupo, solo entran sus estudiantes."
       },
       "importMetrics": {
         "title": "Métricas",
         "step1": "Procesados son las filas del archivo que tenían contenido, sin contar el encabezado ni las filas vacías.",
-        "step2": "Agregados son los emails que se sumaron al padrón; los duplicados y los rechazados no se cargan."
+        "step2": "Agregados son los emails que se sumaron al padrón; los duplicados y los rechazados no se cargan.",
+        "staff": "Procesados: filas con contenido, sin encabezado ni vacías. Agregados: emails sumados al padrón; duplicados y rechazados no se cargan."
       },
       "skippedRows": {
         "title": "Filas omitidas",
         "step1": "Las filas omitidas son las que no se sumaron al padrón, cada una con su número de fila en el archivo.",
         "step2": "Una fila es duplicada si el email ya estaba en el padrón o se repite en el archivo, y rechazada si el email está vacío o no es válido.",
-        "step3": "Corregí las filas rechazadas y volvé a subir solo esas."
+        "step3": "Corregí las filas rechazadas y volvé a subir solo esas.",
+        "staff": "Filas que no se sumaron al padrón, con su número. Duplicada: email repetido; rechazada: email vacío o inválido. Corregí las rechazadas y volvé a subirlas."
       },
       "cohortStatus": {
         "title": "Estado del curso",
         "step1": "El estado del curso indica en qué etapa está: Borrador, Activo o Archivado.",
         "step2": "Un curso en Borrador se prepara antes de empezar; al activarlo se genera su código de invitación y los alumnos pueden inscribirse.",
-        "step3": "Un curso Archivado queda en solo lectura: se puede consultar, pero ya no se modifica."
+        "step3": "Un curso Archivado queda en solo lectura: se puede consultar, pero ya no se modifica.",
+        "staff": "Etapa del curso: Borrador, Activo o Archivado. Al activarlo se genera el código de invitación; archivado queda en solo lectura."
       },
       "studentCohortStatus": {
         "title": "Estado de tu cursada",
@@ -17419,7 +17424,8 @@
         "title": "Visibilidad de las secciones",
         "step1": "Cada sección está Visible u Oculta: los alumnos solo ven las visibles y el equipo docente ve todas.",
         "step2": "Una sección nueva se crea oculta, salvo que actives «Visible para estudiantes» al crearla.",
-        "step3": "«Fuera del índice» solo cambia cómo se presenta la sección; no le quita el acceso a nadie."
+        "step3": "«Fuera del índice» solo cambia cómo se presenta la sección; no le quita el acceso a nadie.",
+        "staff": "Visible u Oculta: los alumnos ven solo las visibles, el equipo docente todas. Una sección nueva se crea oculta salvo que actives «Visible para estudiantes»."
       },
       "studentCourseContent": {
         "title": "Contenido del curso",
@@ -17437,54 +17443,63 @@
         "title": "Participantes",
         "step1": "Los participantes son las personas del curso, cada una con un rol: Gestor, Profesor, Profesor de solo lectura o Estudiante.",
         "step2": "El Gestor y el Profesor pueden modificar el curso; el Profesor de solo lectura y el Estudiante solo pueden consultarlo.",
-        "step3": "Un alumno Pendiente se inscribió con el código pero no figura en el padrón, y uno Inactivo fue dado de baja y su registro se conserva."
+        "step3": "Un alumno Pendiente se inscribió con el código pero no figura en el padrón, y uno Inactivo fue dado de baja y su registro se conserva.",
+        "staff": "Las personas del curso, cada una con un rol: Gestor, Profesor, Profesor de solo lectura o Estudiante. Gestor y Profesor pueden modificar el curso."
       },
       "invitationCode": {
         "title": "Código de invitación",
         "step1": "El código de invitación es el que el alumno ingresa, junto con su legajo, para inscribirse en el curso.",
         "step2": "Si figura en el padrón queda inscripto; si no, su inscripción queda Pendiente.",
-        "step3": "Si lo regenerás o lo personalizás, el código anterior deja de funcionar; los alumnos ya inscriptos no se ven afectados."
+        "step3": "Si lo regenerás o lo personalizás, el código anterior deja de funcionar; los alumnos ya inscriptos no se ven afectados.",
+        "staff": "Lo ingresa el alumno, con su legajo, para inscribirse. Si figura en el padrón queda inscripto; si no, Pendiente. Regenerarlo invalida el anterior."
       },
       "groups": {
         "title": "Grupos",
         "step1": "Un grupo reúne a alumnos de este curso, y un alumno puede estar en varios grupos.",
         "step2": "Sirve para restringir secciones: podés hacer que una sección solo la abran los alumnos de un grupo.",
-        "step3": "Solo se crean grupos con el curso activo, y no se puede eliminar un grupo que usa una restricción."
+        "step3": "Solo se crean grupos con el curso activo, y no se puede eliminar un grupo que usa una restricción.",
+        "staff": "Reúne alumnos de este curso (uno puede estar en varios) y sirve para restringir secciones. No se puede eliminar un grupo que usa una restricción."
       },
       "enrollment": {
         "title": "Inscripción",
         "step1": "El período de inscripción son las fechas en que un alumno puede inscribirse con el código de invitación.",
         "step2": "El cupo máximo limita cuántos alumnos ocupan lugar: cuentan los inscriptos y los pendientes.",
-        "step3": "Si dejás un campo vacío, ese límite no se aplica; el cupo no puede quedar por debajo de los alumnos que ya tiene el curso."
+        "step3": "Si dejás un campo vacío, ese límite no se aplica; el cupo no puede quedar por debajo de los alumnos que ya tiene el curso.",
+        "staff": "Período: fechas en que se puede inscribir con el código. Cupo máximo: cuentan inscriptos y pendientes. Un campo vacío no aplica ese límite."
       },
       "invitations": {
         "title": "Invitaciones",
         "step1": "La vigencia del link es cuántas horas sirve el link de invitación que reciben por email los alumnos del padrón; por defecto son 72.",
-        "step2": "Los días para avisar al profesor son los que se esperan antes de mandarle un email con los invitados que todavía no terminaron de inscribirse."
+        "step2": "Los días para avisar al profesor son los que se esperan antes de mandarle un email con los invitados que todavía no terminaron de inscribirse.",
+        "staff": "Vigencia: horas que sirve el link de invitación por email (72 por defecto). Días para avisar: espera antes de avisar al profesor de los invitados sin terminar."
       },
       "archiveCohort": {
         "title": "Archivar curso",
         "step1": "Archivar cierra la cursada: el curso queda en solo lectura y no se puede deshacer.",
         "step2": "Un curso archivado se puede consultar, pero nadie puede modificarlo ni inscribirse con un código.",
-        "step3": "Un cuestionario bloqueante es uno que todos los alumnos tienen que entregar antes de poder archivar el curso."
+        "step3": "Un cuestionario bloqueante es uno que todos los alumnos tienen que entregar antes de poder archivar el curso.",
+        "staff": "Cierra la cursada: el curso queda en solo lectura y no se puede deshacer. Nadie puede modificarlo ni inscribirse con un código."
       },
       "attendancePercent": {
         "title": "Porcentaje de asistencia",
         "step1": "Se calcula dividiendo las clases en las que estuviste presente sobre el total de clases cerradas del curso.",
         "step2": "Cada clase cerrada en la que no figurás presente suma una falta.",
-        "step3": "Las clases con código QR empiezan a contar en tu porcentaje recién cuando el docente cierra la toma de asistencia."
+        "step3": "Las clases con código QR empiezan a contar en tu porcentaje recién cuando el docente cierra la toma de asistencia.",
+        "staff": "Clases con presente sobre el total de clases cerradas. Cada clase cerrada sin presente suma una falta. Las de QR cuentan al cerrarse la toma."
       },
       "attendanceStatuses": {
         "title": "Estados de asistencia",
         "step1": "En cada clase el alumno queda Presente o Ausente; si nadie lo marcó, cuenta como Ausente.",
         "step2": "Los demás estados, como «Llegó tarde», son etiquetas que acompañan la marca y no cambian las faltas ni el porcentaje.",
-        "step3": "Podés tener hasta 6 estados contando Presente y Ausente, que no se pueden quitar."
+        "step3": "Podés tener hasta 6 estados contando Presente y Ausente, que no se pueden quitar.",
+        "staff": "Cada alumno queda Presente o Ausente (sin marca, Ausente). Los demás estados, como «Llegó tarde», son etiquetas que no cambian faltas ni porcentaje."
       },
       "absenceAlert": {
         "title": "Alerta por faltas",
         "step1": "Un alumno queda en alerta cuando sus faltas llegan al límite del curso, medido en cantidad de faltas o en porcentaje de clases.",
         "step2": "El límite empieza en 3 faltas y se cambia en la configuración de asistencias.",
-        "step3": "La observación que escribís en cada alerta la ve el alumno."
+        "step3": "La observación que escribís en cada alerta la ve el alumno.",
+        "staff": "Salta cuando las faltas llegan al límite del curso (cantidad o porcentaje); empieza en 3 y se cambia en la configuración. El alumno ve tu observación."
       },
       "studentAttendanceHistory": {
         "title": "Estados y alerta de faltas",
@@ -17496,19 +17511,22 @@
         "title": "Ranking de asistencias",
         "step1": "Ordena a los inscriptos de mayor a menor según su porcentaje de asistencia.",
         "step2": "Si empatás en porcentaje con otro compañero, comparten el puesto; quien todavía no tiene porcentaje va al final.",
-        "step3": "Solo entran en el cálculo las clases que ya fueron cerradas."
+        "step3": "Solo entran en el cálculo las clases que ya fueron cerradas.",
+        "staff": "Ordena a los inscriptos por porcentaje de asistencia, de mayor a menor. Los empates comparten puesto; solo cuentan las clases ya cerradas."
       },
       "qrAttendance": {
         "title": "Asistencia con QR",
         "step1": "Con el QR, cada alumno escanea el código proyectado y confirma desde su celular con su cuenta; recién ahí queda Presente.",
         "step2": "El código cambia cada pocos segundos y cada escaneo sirve para un solo alumno.",
-        "step3": "Si el docente ya le puso otra marca, confirmar no la cambia."
+        "step3": "Si el docente ya le puso otra marca, confirmar no la cambia.",
+        "staff": "El alumno escanea el código proyectado y confirma desde su celular; recién ahí queda Presente. Cambia cada pocos segundos y sirve para un solo alumno."
       },
       "suspicionAlerts": {
         "title": "Alertas de sospecha",
         "step1": "Las alertas de sospecha avisan si un alumno confirmó el QR desde otra red o desde un dispositivo poco habitual; nunca le impiden registrarse.",
         "step2": "Cada tipo tiene un nivel y lo podés ocultar; las alertas ocultas se siguen registrando.",
-        "step3": "«Confirmar presente» solo la da por revisada; «Pasar a ausente» le cambia la marca."
+        "step3": "«Confirmar presente» solo la da por revisada; «Pasar a ausente» le cambia la marca.",
+        "staff": "Avisan si confirmó el QR desde otra red o dispositivo inusual; no impiden registrarse. «Confirmar presente» la revisa; «Pasar a ausente» cambia la marca."
       },
       "studentCourses": {
         "title": "Tus cursos y modos de vista",
@@ -17520,7 +17538,8 @@
         "title": "Créditos disponibles",
         "step1": "Créditos que el alumno puede usar ahora.",
         "step2": "Ya descuentan lo consumido y lo reservado.",
-        "step3": "Ver 0 no siempre significa que no pueda usar IA: se verifica cada vez que la usa."
+        "step3": "Ver 0 no siempre significa que no pueda usar IA: se verifica cada vez que la usa.",
+        "staff": "Créditos que el alumno puede usar ahora, ya descontados lo consumido y lo reservado. Ver 0 no siempre significa que no pueda usar IA."
       },
       "aiReservedCredits": {
         "title": "Créditos reservados",
@@ -17531,13 +17550,15 @@
         "title": "Progreso del alumno",
         "step1": "Acá ves cómo va este alumno en el curso: su avance en el mapa, su nivel, sus monedas y vidas, su nota, su asistencia y su ranking.",
         "step2": "Cada sección se abre con la flecha y muestra una línea con lo principal; además tenés la asistencia clase por clase y sus entregas prácticas.",
-        "step3": "Solo el profesor del curso puede abrir la entrega y la evidencia de cada intento."
+        "step3": "Solo el profesor del curso puede abrir la entrega y la evidencia de cada intento.",
+        "staff": "Cómo va este alumno en el curso: avance, nivel, monedas y vidas, nota, asistencia y ranking. Solo el profesor del curso abre la entrega y la evidencia."
       },
       "aiStudentCreditColumns": {
         "title": "Columnas de créditos por alumno",
         "step1": "Asignados: el total de créditos que recibió el alumno, recargas incluidas. Consumidos: lo que ya gastó usando IA.",
         "step2": "Disponibles: lo que todavía puede usar; ya descuenta lo consumido y lo reservado.",
-        "step3": "Estado: aparece solo si hay algo que atender. \"Bloqueado\" significa que no puede usar la IA hasta resolverlo; \"Se activa en su primer uso\" no lo frena."
+        "step3": "Estado: aparece solo si hay algo que atender. \"Bloqueado\" significa que no puede usar la IA hasta resolverlo; \"Se activa en su primer uso\" no lo frena.",
+        "staff": "Asignados: lo recibido, con recargas. Consumidos: lo gastado. Disponibles: lo que puede usar. «Bloqueado»: no puede usar IA hasta resolverlo."
       },
       "myAiCredits": {
         "title": "Tus créditos de IA",
