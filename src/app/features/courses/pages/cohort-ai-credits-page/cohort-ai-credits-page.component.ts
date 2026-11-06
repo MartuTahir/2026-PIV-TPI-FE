@@ -403,7 +403,8 @@ export class CohortAiCreditsPageComponent {
             if (live?.editable()) live.choose(requested);
             // Not editable right now: ask again so the effect chooses the student once it is.
             else this.requestedStudent.set(requested);
-          });
+          })
+          .catch((error: unknown) => this.logger.error('Could not choose the student', error));
       });
     });
     loadAllCourseCreditStudents(this.cursor, () => this.studentsCurrent());
