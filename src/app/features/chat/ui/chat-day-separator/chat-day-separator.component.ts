@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 /**
- * Names the day of the messages below it. It stays at the top of the feed while its day is on
- * screen, so whoever scrolls always sees which day they are reading, and the next day pushes it out.
+ * Names a day: the one of the messages below it in the feed, or the one being read in the header.
  */
 @Component({
   selector: 'app-chat-day-separator',

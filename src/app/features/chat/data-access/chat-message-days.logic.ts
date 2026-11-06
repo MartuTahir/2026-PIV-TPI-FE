@@ -53,6 +53,14 @@ export function chatMessageDays<T extends { readonly createdAt?: string | null |
   }));
 }
 
+/**
+ * Finds the day being read: the last one whose start already reached the top of the feed. The first
+ * day counts until then, because the padding of the feed keeps it just below the top.
+ */
+export function indexOfDayOnTop(dayTops: readonly number[], feedTop: number): number {
+  return dayTops.reduce((onTop, top, index) => (top <= feedTop ? index : onTop), 0);
+}
+
 function labelKeyOf(
   day: string,
   today: string,

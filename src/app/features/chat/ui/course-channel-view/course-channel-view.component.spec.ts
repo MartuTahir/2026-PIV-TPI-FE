@@ -663,6 +663,15 @@ describe('CourseChannelViewComponent', () => {
     });
   });
 
+  it('keeps the typing indicator closed while nobody else writes', () => {
+    fixture.detectChanges();
+
+    const indicator = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-chat-typing-indicator',
+    );
+    expect(indicator?.classList.contains('chat-typing-active')).toBe(false);
+  });
+
   describe('days of the feed', () => {
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-06T15:00:00Z') });
@@ -697,6 +706,35 @@ describe('CourseChannelViewComponent', () => {
         { label: 'Ayer', messages: 2 },
         { label: 'Hoy', messages: 1 },
       ]);
+    });
+
+    it('names next to the header controls the day on top of the feed while scrolling', () => {
+      const host = fixture.nativeElement as HTMLElement;
+      const shownDay = () =>
+        host.querySelector('.channel__controls app-chat-day-separator')?.textContent?.trim();
+      const scrollToDay = (index: number) => {
+        host.querySelectorAll('.channel__day').forEach((day, i) => {
+          day.getBoundingClientRect = () => ({ top: (i - index) * 100 }) as DOMRect;
+        });
+        const feed = host.querySelector<HTMLElement>('[role="log"]')!;
+        feed.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+        feed.dispatchEvent(new Event('scroll'));
+        fixture.detectChanges();
+      };
+
+      fixture.componentRef.setInput('messages', [
+        { ...message, id: 'old', createdAt: '2026-11-01T15:00:00Z' },
+        { ...message, id: 'y', createdAt: '2026-11-05T15:00:00Z' },
+        { ...message, id: 't', createdAt: '2026-11-06T14:00:00Z' },
+      ]);
+      fixture.detectChanges();
+
+      scrollToDay(2);
+      expect(shownDay()).toBe('Hoy');
+      scrollToDay(1);
+      expect(shownDay()).toBe('Ayer');
+      scrollToDay(0);
+      expect(shownDay()).toBe('01/11/2026');
     });
 
     it('names no day when the messages carry no date', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { chatMessageDays, ChatMessageDaysFormat } from './chat-message-days.logic';
+import { chatMessageDays, ChatMessageDaysFormat, indexOfDayOnTop } from './chat-message-days.logic';
 
 interface Message {
   readonly id: string;
@@ -74,5 +74,19 @@ describe('chatMessageDays', () => {
 
   it('has no days without messages', () => {
     expect(chatMessageDays<Message>([], format)).toEqual([]);
+  });
+});
+
+describe('indexOfDayOnTop', () => {
+  it('picks the last day that already reached the top of the feed', () => {
+    expect(indexOfDayOnTop([-300, -20, 150], 0)).toBe(1);
+  });
+
+  it('counts a day that starts exactly at the top', () => {
+    expect(indexOfDayOnTop([-300, 0, 150], 0)).toBe(1);
+  });
+
+  it('stays on the first day while none reached the top', () => {
+    expect(indexOfDayOnTop([12, 300], 0)).toBe(0);
   });
 });

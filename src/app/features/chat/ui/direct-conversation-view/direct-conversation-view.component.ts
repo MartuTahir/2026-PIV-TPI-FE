@@ -27,7 +27,7 @@ import {
 import { RegionalFormatService } from '../../../../core/format/regional-format.service';
 import { TPipe } from '../../../../core/i18n';
 import { stripUnsupportedEmoji } from '../../data-access/chat-emoji.logic';
-import { chatMessageDays } from '../../data-access/chat-message-days.logic';
+import { chatMessageDays, indexOfDayOnTop } from '../../data-access/chat-message-days.logic';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import {
   lastSeenOwnId,
@@ -58,6 +58,7 @@ import {
   ChatRecordedAudio,
 } from '../chat-audio-recorder/chat-audio-recorder.component';
 import { ChatDaySeparatorComponent } from '../chat-day-separator/chat-day-separator.component';
+import { ChatTypingIndicatorComponent } from '../chat-typing-indicator/chat-typing-indicator.component';
 import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
 
 /**
@@ -82,6 +83,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
     GenericSpinner,
     ChannelMessageItemComponent,
     ChatDaySeparatorComponent,
+    ChatTypingIndicatorComponent,
     ChatReplyBarComponent,
     ChatMuteToggleComponent,
     ChatAudioRecorderComponent,
@@ -93,12 +95,16 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
       <header class="conversation__header">
         <div class="conversation__identity">
           <h2 class="conversation__title">{{ title() }}</h2>
-          @if (peerTyping()) {
-            <span class="conversation__typing" role="status">{{ 'chat.receipt.typing' | t }}</span>
-          }
+          <app-chat-typing-indicator [active]="peerTyping()" />
         </div>
         <app-presence-dot [status]="peerPresence()" [showLabel]="true" />
         <div class="conversation__controls">
+          @if (dayOnTop(); as day) {
+            <app-chat-day-separator
+              class="conversation__current-day"
+              [label]="day.labelKey ? (day.labelKey | t) : day.date"
+            />
+          }
           @if (!readOnly()) {
             <button
               genericIconButton
@@ -177,6 +183,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
           aria-live="polite"
           aria-relevant="additions"
           [attr.aria-busy]="isLoading()"
+          (scroll)="syncDayOnTop()"
         >
           @if (messages().length === 0) {
             <generic-empty-state
@@ -366,12 +373,13 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
     }
 
     /* The clear, block and mute controls sit together at the end of the header, after the peer
-       name, whichever of them the room shows. */
+       name, whichever of them the room shows. The day takes the free space at the start. */
     .conversation__controls {
       display: flex;
+      flex: 1 1 auto;
       align-items: center;
+      justify-content: flex-end;
       gap: 0.25rem;
-      margin-inline-start: auto;
     }
 
     /* The presence state sits next to the title, and inside the chat panel this
@@ -384,16 +392,28 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
       min-width: 0;
     }
 
-    .conversation__typing {
-      color: var(--tpi-success);
-      font-size: var(--fs-small);
-      font-style: italic;
-    }
-
     .conversation__title {
       margin: 0;
       min-width: 0;
       overflow-wrap: anywhere;
+    }
+
+    .conversation__current-day {
+      margin-inline-end: auto;
+    }
+
+    /* In the dropdown the name is hidden and an unknown state renders nothing: neither may keep a
+       gap of the header, so the day starts at the edge of the feed. */
+    :host-context(.panel-conversation) .conversation__identity {
+      display: contents;
+    }
+
+    :host-context(.panel-conversation) app-chat-typing-indicator {
+      --chat-typing-closed-margin: -0.75rem;
+    }
+
+    .conversation__header app-presence-dot:empty {
+      display: none;
     }
 
     .conversation__day {
@@ -576,6 +596,14 @@ export class DirectConversationViewComponent {
   private readonly regional = inject(RegionalFormatService);
   /** The feed split by the day each message was sent. */
   protected readonly messageDays = computed(() => chatMessageDays(this.messages(), this.regional));
+
+  private readonly dayOnTopIndex = signal(0);
+
+  /** The day being read, named in the header; `null` when its messages carry no date. */
+  protected readonly dayOnTop = computed(() => {
+    const day = this.messageDays()[this.dayOnTopIndex()];
+    return day?.day ? day : null;
+  });
   readonly institutional = input(false);
   readonly readOnly = input(false);
   readonly sending = input(false);
@@ -680,6 +708,18 @@ export class DirectConversationViewComponent {
     () => this.readOnly() || this.blockState() !== 'NONE' || this.requestStatus() !== null,
   );
 
+  protected syncDayOnTop(): void {
+    const feed = this.feed()?.nativeElement;
+    if (feed === undefined) {
+      return;
+    }
+    const tops = Array.from(
+      feed.querySelectorAll('.conversation__day'),
+      day => day.getBoundingClientRect().top,
+    );
+    this.dayOnTopIndex.set(indexOfDayOnTop(tops, feed.getBoundingClientRect().top));
+  }
+
   private readonly composer = viewChild<ElementRef<HTMLElement>>('composer');
   private readonly feed = viewChild<ElementRef<HTMLElement>>('feed');
   private readonly injector = inject(Injector);
@@ -738,6 +778,14 @@ export class DirectConversationViewComponent {
         },
         { injector: this.injector },
       );
+    });
+
+    // New messages move the days without any scroll, so the header follows them too.
+    effect(() => {
+      this.messageDays();
+      if (this.feed() !== undefined) {
+        afterNextRender(() => this.syncDayOnTop(), { injector: this.injector });
+      }
     });
 
     effect(() => {
