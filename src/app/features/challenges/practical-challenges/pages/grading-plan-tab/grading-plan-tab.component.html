@@ -204,11 +204,16 @@
             >
               <p>{{ 'rubricAuthoring.gradingPlan.conflictBody' | t }}</p>
               <div action class="conflict-actions">
-                <generic-button variant="secondary" size="sm" (click)="loadCurrent()">
-                  {{ 'rubricAuthoring.gradingPlan.conflictLoad' | t }}
-                </generic-button>
-                <generic-button variant="quiet" size="sm" (click)="keepEditing()">
+                <generic-button variant="ghost" size="sm" (click)="keepEditing()">
                   {{ 'rubricAuthoring.gradingPlan.conflictKeep' | t }}
+                </generic-button>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [destructive]="true"
+                  (click)="loadCurrent()"
+                >
+                  {{ 'rubricAuthoring.gradingPlan.conflictLoad' | t }}
                 </generic-button>
               </div>
             </generic-callout>
