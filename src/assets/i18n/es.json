@@ -16711,6 +16711,20 @@
       },
       "inPeriod": "En este período:",
       "coinsUnit": "monedas",
+      "directionLabel": "Tipo de operación",
+      "direction": {
+        "all": "Todos",
+        "credit": "Acreditaciones",
+        "debit": "Usos"
+      },
+      "stats": {
+        "credited": "Acreditados",
+        "spent": "Gastados",
+        "reserved": "Reservados",
+        "periodHint": "En el período elegido",
+        "nowHint": "Hoy"
+      },
+      "balanceAfter": "Saldo total {{ balance }}",
       "truncated": "Mostramos solo los {{ count }} movimientos más recientes de cada tipo, así que los totales y la lista pueden estar incompletos. Elegí un período más corto para ver el detalle.",
       "loading": "Cargando movimientos...",
       "loadErrorTitle": "No pudimos cargar tus movimientos",
