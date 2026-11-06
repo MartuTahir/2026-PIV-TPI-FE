@@ -99,6 +99,8 @@ export interface StudentCourse {
   readonly tags?: readonly string[];
   /** Gamification stats (lives, XP, coins, level). */
   readonly stats?: StudentCourseStats;
+  /** The account of the course could not be read, so there are no stats to show. */
+  readonly balanceUnavailable?: boolean;
   /** Teaching staff / professors. */
   readonly professors?: readonly StudentProfessor[];
   /** Visible sections and modules of the course. */

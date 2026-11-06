@@ -202,6 +202,99 @@ describe('RoadmapCourseStatusComponent (opens and syncs the roadmap of a page)',
     });
   });
 
+  describe('sections with a title too short for a unit', () => {
+    function failWithShortTitles(
+      sections: { sectionId: string; title: string; position: number }[],
+    ): void {
+      vi.spyOn(port(), 'syncSections').mockReturnValue(
+        throwError(() =>
+          Object.assign(new Error('sync failed'), {
+            status: 400,
+            code: 'ROADMAP_COURSES_SECTION_TITLE_TOO_SHORT',
+            params: { min: '3', count: sections.length, sections },
+          }),
+        ),
+      );
+    }
+
+    function openWithRename(courseId: string): void {
+      fixture = TestBed.createComponent(RoadmapCourseStatusComponent);
+      fixture.componentRef.setInput('courseCohortId', courseId);
+      fixture.componentRef.setInput('renameAvailable', true);
+      fixture.detectChanges();
+    }
+
+    function items(): string[] {
+      return Array.from(root().querySelectorAll('.short-title-name')).map(
+        item => item.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      );
+    }
+
+    it('names the section to rename instead of sending the teacher to support', () => {
+      failWithShortTitles([{ sectionId: 's-1', title: 'a', position: 1 }]);
+
+      openWithRename(COURSE_SEED_ID);
+
+      expect(text()).toContain('No se actualizaron las unidades desde Materias');
+      expect(text()).toContain('La sección «a» (posición 1)');
+      expect(text()).not.toContain('soporte');
+      expect(text()).toContain('Secciones a renombrar');
+      expect(items()).toEqual(['«a» · posición 1']);
+      expect(button('Reintentar')).toBeUndefined();
+    });
+
+    it('lists every section, each with its own «Renombrar»', () => {
+      failWithShortTitles([
+        { sectionId: 's-1', title: 'a', position: 1 },
+        { sectionId: 's-2', title: 'bb', position: 3 },
+      ]);
+
+      openWithRename(COURSE_SEED_ID);
+
+      expect(text()).toContain('2 secciones');
+      expect(items()).toEqual(['«a» · posición 1', '«bb» · posición 3']);
+      const renames = Array.from(root().querySelectorAll('.short-title generic-button'));
+      expect(renames).toHaveLength(2);
+      expect(renames[1].getAttribute('aria-label')).toBe('Renombrar la sección «bb»');
+    });
+
+    it('emits the Courses section to rename', () => {
+      failWithShortTitles([
+        { sectionId: 's-1', title: 'a', position: 1 },
+        { sectionId: 's-2', title: 'bb', position: 3 },
+      ]);
+      openWithRename(COURSE_SEED_ID);
+      const renamed: string[] = [];
+      fixture.componentInstance.renameSection.subscribe(id => renamed.push(id));
+
+      const second = root().querySelectorAll<HTMLElement>('.short-title generic-button')[1];
+      second.click();
+
+      expect(renamed).toEqual(['s-2']);
+    });
+
+    it('lists the sections without a button when the page cannot rename them', () => {
+      failWithShortTitles([{ sectionId: 's-1', title: 'a', position: 1 }]);
+
+      open(COURSE_SEED_ID);
+
+      expect(items()).toEqual(['«a» · posición 1']);
+      expect(button('Renombrar')).toBeUndefined();
+    });
+
+    it('clears the list once a later sync goes through', () => {
+      failWithShortTitles([{ sectionId: 's-1', title: 'a', position: 1 }]);
+      openWithRename(COURSE_SEED_ID);
+
+      vi.mocked(port().syncSections).mockRestore();
+      store().syncSections({ quiet: true });
+      fixture.detectChanges();
+
+      expect(root().querySelector('.short-titles')).toBeNull();
+      expect(text()).not.toContain('No se actualizaron las unidades');
+    });
+  });
+
   describe('units retired in Courses (T-37.3)', () => {
     const NOTICE = 'Unidades dadas de baja en Materias';
 

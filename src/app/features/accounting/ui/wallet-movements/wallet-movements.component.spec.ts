@@ -450,6 +450,23 @@ describe('WalletMovementsComponent', () => {
       expect(field('Ítem adquirido')).toBeUndefined();
     });
 
+    it('says the item could not be read instead of leaving the row out', () => {
+      show([{ ...coin('p', -150, 'Compra'), sourceReferenceId: 'order-1' }]);
+      fixture.componentRef.setInput('openItemFailed', true);
+      open();
+
+      expect(field('Ítem adquirido')).toBe('No pudimos leer el ítem');
+    });
+
+    it('keeps showing the item when it was read, even if a later read failed', () => {
+      show([{ ...coin('p', -150, 'Compra'), sourceReferenceId: 'order-1' }]);
+      fixture.componentRef.setInput('openItem', { name: 'Escudo épico', kind: 'shield' });
+      fixture.componentRef.setInput('openItemFailed', true);
+      open();
+
+      expect(field('Ítem adquirido')).toBe('Escudo épico');
+    });
+
     it('shows a purchase joined with its item as one row, with both amounts', () => {
       const debit = toWalletMovements(
         [{ ...coin('p', -150, 'Compra'), sourceReferenceId: 'order-1' }],

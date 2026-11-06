@@ -17,13 +17,17 @@
 }
 
 <div class="panel-tools">
-  <generic-search-field
-    [label]="'myQuiz.bank.searchLabel' | t"
-    [placeholder]="'myQuiz.bank.searchPlaceholder' | t"
-    [clearLabel]="'myQuiz.bank.clearSearch' | t"
-    [value]="searchInput()"
-    (valueChange)="searchChange.emit($event)"
-  />
+  <div class="panel-search-row">
+    <generic-search-field
+      class="panel-search"
+      [label]="'myQuiz.bank.searchLabel' | t"
+      [placeholder]="'myQuiz.bank.searchPlaceholder' | t"
+      [clearLabel]="'myQuiz.bank.clearSearch' | t"
+      [value]="searchInput()"
+      (valueChange)="searchChange.emit($event)"
+    />
+    <app-help-hint [topic]="helpTopics.quizBankPicker" />
+  </div>
   <generic-select
     [label]="'myQuiz.bank.typeLabel' | t"
     [options]="typeOptions()"
