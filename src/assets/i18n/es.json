@@ -21317,6 +21317,7 @@
         "discardConfirm": {
           "title": "Descartar correcciones",
           "body": "Se pierden las {{ count }} correcciones pendientes y sus motivos.",
+          "bodyOne": "Se pierde la corrección pendiente y su motivo.",
           "confirm": "Descartar"
         },
         "newerVersion": "Este Golden Set ya tiene la versión {{ version }}, más nueva que la que usó esta corrida. Las correcciones se hacen sobre la última versión: calibrá con ella o editala desde la pestaña Golden Set.",

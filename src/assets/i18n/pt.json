@@ -21317,6 +21317,7 @@
         "discardConfirm": {
           "title": "Descartar correções",
           "body": "As {{ count }} correções pendentes e seus motivos são perdidos.",
+          "bodyOne": "A correção pendente e o seu motivo são perdidos.",
           "confirm": "Descartar"
         },
         "newerVersion": "Este Golden Set já tem a versão {{ version }}, mais nova que a usada nesta execução. As correções são feitas sobre a última versão: calibre com ela ou edite-a na aba Golden Set.",

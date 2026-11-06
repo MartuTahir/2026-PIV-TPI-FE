@@ -21317,6 +21317,7 @@
         "discardConfirm": {
           "title": "Discard corrections",
           "body": "The {{ count }} pending corrections and their reasons are lost.",
+          "bodyOne": "The pending correction and its reason are lost.",
           "confirm": "Discard"
         },
         "newerVersion": "This Golden Set already has version {{ version }}, newer than the one this run used. Corrections are made on the latest version: calibrate with it or edit it from the Golden Set tab.",

@@ -577,6 +577,36 @@ describe('CalibrationRunPageComponent', () => {
       expect(page.pending()).toHaveLength(0);
     });
 
+    it('asks in the singular when only one correction is pending', () => {
+      const element = setUp();
+
+      press(element);
+
+      expect(discardModal().message()).toContain('discardConfirm.bodyOne');
+    });
+
+    it('asks in the plural when several corrections are pending', () => {
+      const element = render(FINISHED);
+      for (const caseId of ['a1', 'a2']) {
+        page.review(page.metricRows()[0]);
+        page.addCorrection({
+          case_id: caseId,
+          dimension: 'AUTONOMY',
+          from: 80,
+          to: 65,
+          reason: 'pidió la solución',
+        });
+      }
+      versionsResource.value.set({ items: [LATEST, { ...LATEST, id: 'gs2', version: 2 }] });
+      fixture.detectChanges();
+      expect(page.pending()).toHaveLength(2);
+
+      press(element);
+
+      expect(discardModal().message()).toContain('discardConfirm.body');
+      expect(discardModal().message()).not.toContain('bodyOne');
+    });
+
     it('keeps the corrections when the discard is cancelled', () => {
       const element = setUp();
 
