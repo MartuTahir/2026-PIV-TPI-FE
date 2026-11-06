@@ -19,6 +19,7 @@ import {
   RetestChange,
   awaitsAiAuthorization,
   canConfirm,
+  canRetry,
   isInProgress,
 } from '../../data-access/challenge-retest.models';
 
@@ -153,6 +154,16 @@ const CHANGE_TONES: Readonly<Record<RetestChange, 'success' | 'danger' | 'neutra
         @if (row['detail']) {
           <span class="retest-batch__detail">{{ row['detail'] }}</span>
         }
+        @if (row['retryable']) {
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [disabled]="retryingId() === row['id']"
+            (click)="retry.emit(row['id'] + '')"
+          >
+            {{ 'challengeRetest.batch.retry' | t }}
+          </generic-button>
+        }
       </ng-template>
       <ng-template genericTableCell="exclude" let-row>
         @if (row['excludable']) {
@@ -205,8 +216,14 @@ export class RetestBatchComponent {
   /** Whether the batch is being confirmed. */
   readonly confirming = input(false);
 
+  /** The attempt whose retry is in flight, if any. */
+  readonly retryingId = input<string | null>(null);
+
   /** The professor authorizes the spend of the AI evaluator. */
   readonly authorize = output<void>();
+
+  /** The professor sends a failed attempt back to the queue. */
+  readonly retry = output<string>();
 
   /** The professor asks to confirm the batch. */
   readonly confirm = output<void>();
@@ -259,6 +276,7 @@ export class RetestBatchComponent {
       reason: item.reasonCode,
       ai: item.aiState,
       detail: item.failureDetail,
+      retryable: this.batch().confirmedAt === null && canRetry(item),
       excludable: this.batch().confirmedAt === null && item.proposedQuality !== null,
     })),
   );

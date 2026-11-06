@@ -36268,6 +36268,8 @@
       "heading": "Resultado de la reevaluación",
       "running": "Corrigiendo los intentos… Esta pantalla se actualiza sola.",
       "loadFailed": "No pudimos leer el lote.",
+      "retry": "Volver a correr",
+      "retryFailed": "No pudimos volver a encolar el intento.",
       "confirmedBy": "Confirmado el {{ date }}.",
       "summary": {
         "total": "Intentos",

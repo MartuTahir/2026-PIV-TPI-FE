@@ -36268,6 +36268,8 @@
       "heading": "Resultado da reavaliação",
       "running": "Corrigindo as tentativas… Esta tela se atualiza sozinha.",
       "loadFailed": "Não conseguimos ler o lote.",
+      "retry": "Tentar novamente",
+      "retryFailed": "Não conseguimos reenfileirar a tentativa.",
       "confirmedBy": "Confirmado em {{ date }}.",
       "summary": {
         "total": "Tentativas",

@@ -113,6 +113,21 @@ export class ChallengeRetestService {
   }
 
   /**
+   * Puts a failed attempt of a batch back in the queue, when the failure is one a retry can change.
+   * @param challengeId challenge identifier
+   * @param batchId batch identifier
+   * @param attemptId attempt of the failed item
+   * @returns the batch with the item queued again
+   */
+  retry(challengeId: string, batchId: string, attemptId: string): Observable<RetestBatch> {
+    return this.httpService.post<RetestBatch, Record<string, never>>(
+      `${retestBatchesEndpoint(challengeId)}/${encodeURIComponent(batchId)}/attempts/${encodeURIComponent(attemptId)}/retry`,
+      {},
+      { context: this.ownErrors() },
+    );
+  }
+
+  /**
    * Authorizes the spend of the AI evaluator for the attempts whose AI criteria must be scored again.
    * @param challengeId challenge identifier
    * @param batchId batch identifier

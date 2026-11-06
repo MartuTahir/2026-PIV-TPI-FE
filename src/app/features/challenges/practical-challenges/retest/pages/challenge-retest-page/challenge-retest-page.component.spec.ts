@@ -96,6 +96,7 @@ interface PageInternals {
   clearSelection(): void;
   request(): void;
   authorizeAi(): void;
+  retryItem(attemptId: string): void;
   confirm(): void;
 }
 
@@ -108,6 +109,7 @@ describe('ChallengeRetestPageComponent', () => {
     request: ReturnType<typeof vi.fn>;
     batch: ReturnType<typeof vi.fn>;
     authorizeAi: ReturnType<typeof vi.fn>;
+    retry: ReturnType<typeof vi.fn>;
     confirm: ReturnType<typeof vi.fn>;
     gradeReview: ReturnType<typeof vi.fn>;
   };
@@ -162,6 +164,7 @@ describe('ChallengeRetestPageComponent', () => {
       request: vi.fn(() => of(batch({ summary: null }))),
       batch: vi.fn(() => of(batch())),
       authorizeAi: vi.fn(() => of(batch())),
+      retry: vi.fn(() => of(batch())),
       confirm: vi.fn(() => of(batch({ confirmedAt: '2026-10-30T13:00:00Z' }))),
       gradeReview: vi.fn(),
     };
@@ -322,6 +325,15 @@ describe('ChallengeRetestPageComponent', () => {
     page.authorizeAi();
 
     expect(service.authorizeAi).toHaveBeenCalledWith(CHALLENGE, 'batch-1');
+  });
+
+  it('retries a failed attempt of the batch and keeps watching it', () => {
+    create();
+    page.batch.set(batch());
+
+    page.retryItem('a1');
+
+    expect(service.retry).toHaveBeenCalledWith(CHALLENGE, 'batch-1', 'a1');
   });
 
   it('confirms once, leaving out the attempts the professor excluded, and says so', () => {

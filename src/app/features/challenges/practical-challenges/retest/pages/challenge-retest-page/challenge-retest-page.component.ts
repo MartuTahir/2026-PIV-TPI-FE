@@ -55,6 +55,7 @@ type FailureKey =
   | 'challengeRetest.request.conflict'
   | 'challengeRetest.request.notFound'
   | 'challengeRetest.batch.loadFailed'
+  | 'challengeRetest.batch.retryFailed'
   | 'challengeRetest.ai.failed'
   | 'challengeRetest.confirm.failed';
 
@@ -114,8 +115,10 @@ type FailureKey =
             [excludedIds]="excluded()"
             [authorizing]="authorizing()"
             [confirming]="confirming()"
+            [retryingId]="retryingId()"
             (excludedChange)="excluded.set($event)"
             (authorize)="authorizeAi()"
+            (retry)="retryItem($event)"
             (confirm)="confirmOpen.set(true)"
           />
         </section>
@@ -229,6 +232,7 @@ export class ChallengeRetestPageComponent {
   protected readonly requesting = signal(false);
   protected readonly authorizing = signal(false);
   protected readonly confirming = signal(false);
+  protected readonly retryingId = signal<string | null>(null);
   protected readonly confirmOpen = signal(false);
   protected readonly failure = signal<FailureKey | null>(null);
   protected readonly reasonError = signal('');
@@ -495,6 +499,33 @@ export class ChallengeRetestPageComponent {
         error: () => {
           this.authorizing.set(false);
           this.failure.set('challengeRetest.ai.failed');
+        },
+      });
+  }
+
+  /**
+   * Sends a failed attempt back to the queue, for a failure a retry can change, and keeps watching the batch.
+   * @param attemptId the attempt of the failed item
+   */
+  protected retryItem(attemptId: string): void {
+    const current = this.batch();
+    if (current === null || this.retryingId() !== null) {
+      return;
+    }
+    this.retryingId.set(attemptId);
+    this.failure.set(null);
+    this.service
+      .retry(this.challengeId(), current.batchId, attemptId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: updated => {
+          this.retryingId.set(null);
+          this.batch.set(updated);
+          this.watch(updated.batchId);
+        },
+        error: () => {
+          this.retryingId.set(null);
+          this.failure.set('challengeRetest.batch.retryFailed');
         },
       });
   }

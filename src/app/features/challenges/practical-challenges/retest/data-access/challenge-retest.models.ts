@@ -184,6 +184,17 @@ export const isOutdated = (candidate: RetestCandidate, includeRubric: boolean): 
   candidate.eligible && (candidate.outdated || (includeRubric && candidate.rubricOutdated));
 
 /**
+ * Tells whether a failed item can be sent back to the queue: only a transient failure changes with a retry.
+ * @param item the item of a batch
+ * @returns true when the backend accepts a retry
+ */
+export const canRetry = (item: RetestItem): boolean =>
+  item.status === 'FAILED' &&
+  (item.reasonCode === 'DISPATCH_FAILED' ||
+    item.reasonCode === 'RUN_FAILED' ||
+    item.reasonCode === 'AI_UNAVAILABLE');
+
+/**
  * Tells whether the batch is waiting for the professor to authorize the spend of the AI evaluator.
  * @param batch the batch
  * @returns true when at least one attempt waits for that authorization

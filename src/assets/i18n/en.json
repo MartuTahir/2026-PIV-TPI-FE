@@ -36268,6 +36268,8 @@
       "heading": "Result of the retest",
       "running": "Grading the attempts… This screen updates by itself.",
       "loadFailed": "We could not read the batch.",
+      "retry": "Run again",
+      "retryFailed": "We could not queue the attempt again.",
       "confirmedBy": "Confirmed on {{ date }}.",
       "summary": {
         "total": "Attempts",
