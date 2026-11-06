@@ -36340,7 +36340,8 @@
     "notice": {
       "title": "Some attempts were graded with earlier versions",
       "body": "{{ count }} submitted attempts were graded with tests or a rubric the challenge no longer has. You can grade them again; nothing changes until you confirm.",
-      "action": "Retest attempts"
+      "action": "Retest attempts",
+      "open": "Retest attempts"
     }
   },
   "calibrationFlow": {

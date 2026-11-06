@@ -36340,7 +36340,8 @@
     "notice": {
       "title": "Há tentativas corrigidas com versões anteriores",
       "body": "{{ count }} tentativas entregues foram corrigidas com testes ou uma rubrica que o desafio não tem mais. Você pode corrigi-las de novo; nada muda até você confirmar.",
-      "action": "Reavaliar tentativas"
+      "action": "Reavaliar tentativas",
+      "open": "Reavaliar tentativas"
     }
   },
   "calibrationFlow": {
