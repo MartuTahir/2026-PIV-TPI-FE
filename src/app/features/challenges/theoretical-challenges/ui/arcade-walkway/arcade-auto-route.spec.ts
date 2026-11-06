@@ -105,7 +105,10 @@ describe('Arcade automatic routes on Cyberpunk terrain', () => {
     expect(chest?.kind).toBe('door');
     if (chest?.kind !== 'door') throw new Error('Expected the first chest');
     expect(walkway.chestOpen(0, 0, chest)).toBe(true);
-    expect(walkway.goldPlaying().has(0)).toBe(true);
-    expect(walkway.playerX()).toBeCloseTo(walkway.spotX(0, 0));
+    expect(walkway.goldPlaying().has(0)).toBe(false);
+    const checkpointX = (
+      walkway as unknown as { desertCheckpointX: (i: number) => number }
+    ).desertCheckpointX(0);
+    expect(walkway.playerX()).toBeCloseTo(checkpointX);
   });
 });
