@@ -8863,8 +8863,12 @@
     }
   },
   "chat": {
+    "day": {
+      "today": "Today",
+      "yesterday": "Yesterday"
+    },
     "receipt": {
-      "typing": "typing…",
+      "typing": "typing",
       "seen": "seen"
     },
     "notes": {
