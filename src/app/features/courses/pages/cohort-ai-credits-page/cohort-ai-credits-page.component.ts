@@ -393,8 +393,10 @@ export class CohortAiCreditsPageComponent {
           })
           .catch((error: unknown) => {
             this.logger.error('Could not clear the student parameter from the URL', error);
+            return null;
           })
-          .then(() => {
+          .then(cleared => {
+            if (cleared === false) this.logger.warn('The student parameter stays in the URL');
             if (this.destroyed) return;
             // The administration may have been recreated while navigating: use the live one.
             const live = this.administration();
