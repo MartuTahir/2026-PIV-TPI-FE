@@ -171,18 +171,6 @@ export const HELP_GUIDES: readonly HelpGuide[] = [
     screen: { route: '/admin/llm/golden-set', areas: 4 },
   },
   {
-    id: 'golden-set-cases',
-    category: 'ai',
-    capabilities: [BACKOFFICE, 'viewInstitutionalGoldenSet'],
-    screen: { route: '/admin/llm/golden-set/cases', areas: 3 },
-  },
-  {
-    id: 'rubric-templates',
-    category: 'ai',
-    capabilities: [BACKOFFICE, 'viewAiRubricTemplates'],
-    screen: { route: '/admin/llm/golden-set/rubric-templates', areas: 2 },
-  },
-  {
     id: 'ai-usage-summary',
     category: 'ai-usage',
     capabilities: [BACKOFFICE, 'viewAiConsumption'],

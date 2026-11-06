@@ -37610,6 +37610,13 @@
       "format": "File format",
       "download": "Download"
     },
+    "screen": {
+      "purpose": "What it is for:",
+      "location": "Where it is:",
+      "open": "Open {{ screen }}",
+      "areas": "What you will find",
+      "actions": "What you can do"
+    },
     "categories": {
       "courses": {
         "title": "Courses and content"
@@ -37624,10 +37631,22 @@
         "title": "Roles and access"
       },
       "reports": {
-        "title": "Reports"
+        "title": "Reports and audit"
       },
       "challenges": {
         "title": "Challenges"
+      },
+      "monitoring": {
+        "title": "Overview and monitoring"
+      },
+      "settings": {
+        "title": "Configuration"
+      },
+      "ai": {
+        "title": "Artificial intelligence"
+      },
+      "ai-usage": {
+        "title": "AI usage"
       }
     },
     "guides": {
@@ -37727,21 +37746,44 @@
         }
       },
       "export-report": {
-        "title": "How to export a report",
-        "goal": "prepare a report and download its results.",
-        "tip": "Check the scope and filters before exporting. Share the file only with people who should access that information.",
-        "steps": {
+        "title": "Report builder",
+        "goal": "build a report with the metrics you need and export it to a file.",
+        "location": "Backoffice › Reports and audit › Report builder",
+        "tip": "By default the period goes from 7 to 180 days, with no future dates, and starts with the last 30. Share the file only with the people who should see that information.",
+        "areas": {
           "0": {
-            "title": "Open the report builder",
-            "body": "In the Backoffice, open the report builder and prepare the report you need."
+            "title": "Dynamic builder",
+            "body": "You choose the period, the metrics (the columns), the course and how to group the rows, and generate the report on screen."
           },
           "1": {
-            "title": "Choose export settings",
-            "body": "Open the export tab. Review the configuration and select an available format."
+            "title": "Results",
+            "body": "The report table, with search, filters on the metric values and pagination."
           },
           "2": {
-            "title": "Download the file",
-            "body": "Start the export and wait for its result. If the screen reports a problem, correct the indicated details before trying again."
+            "title": "Templates",
+            "body": "They keep the definition of a report so you can generate it again. Only their author sees them."
+          },
+          "3": {
+            "title": "Export files",
+            "body": "Generates the file on the server and keeps it available for download for 24 hours."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Define the report",
+            "body": "Choose the period, the metrics and the course; an administrator can keep all courses. «Group by» splits the rows by week, challenge, risk level or course."
+          },
+          "1": {
+            "title": "Generate it and review it",
+            "body": "Generate the report and review the table. You can search and filter by the metric values."
+          },
+          "2": {
+            "title": "Save it as a template",
+            "body": "If you will repeat it, save the definition as a template to generate it again without building it from scratch."
+          },
+          "3": {
+            "title": "Export it",
+            "body": "In «Export files», choose the format. The report you generated is exported, and when the file is ready it appears for download."
           }
         }
       },
@@ -37921,6 +37963,714 @@
           "label": "Choose the challenge type",
           "previous": "Previous challenge",
           "next": "Next challenge"
+        }
+      },
+      "backoffice-home": {
+        "title": "Backoffice overview",
+        "goal": "see at a glance how the platform is doing and what needs your attention.",
+        "location": "Backoffice › Overview",
+        "tip": "The screen refreshes on its own every 5 minutes. If a refresh fails, it keeps showing the latest data and says «Not updated».",
+        "areas": {
+          "0": {
+            "title": "Platform status",
+            "body": "Four indicators: open alerts, students at high risk, satisfaction and data up to date."
+          },
+          "1": {
+            "title": "Needs attention",
+            "body": "The alerts outside their threshold, the students at high risk and the sources that send no events."
+          },
+          "2": {
+            "title": "Academic risk",
+            "body": "How the students of the chosen course are split between high, medium and low risk."
+          },
+          "3": {
+            "title": "Satisfaction and freshness",
+            "body": "The share of positive survey answers per course, and how long ago the last event of each service arrived."
+          },
+          "4": {
+            "title": "Latest changes and dashboards",
+            "body": "The most recent changes to the parameters of your organization, and shortcuts to the dashboards."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the course",
+            "body": "The «Course» selector changes the academic risk block. If your account sees the whole platform, you can also choose «All courses»."
+          },
+          "1": {
+            "title": "Handle what is urgent",
+            "body": "In «Needs attention», each item leads to its screen: an alert opens Alerts, a student opens the teacher panel and a source opens the data monitor."
+          },
+          "2": {
+            "title": "Open the detail of each block",
+            "body": "Use «View teacher panel», «View surveys», «View data monitor», «View audit» or «View all» to go to the full screen."
+          }
+        }
+      },
+      "alerts": {
+        "title": "Alerts and thresholds",
+        "goal": "set the acceptable range of each indicator and find out when a course goes outside it.",
+        "location": "Backoffice › Monitoring › Alerts and thresholds",
+        "tip": "Enabled thresholds are measured every 15 minutes. Without a duration, the alert fires on the first measurement outside the range; with a duration, only when the value stays outside after that time.",
+        "areas": {
+          "0": {
+            "title": "Alerts",
+            "body": "The ones the thresholds fired. An alert stays Active while the value is outside the range and turns Inactive on its own when it comes back."
+          },
+          "1": {
+            "title": "Configured thresholds",
+            "body": "The rules that create the alerts: indicator, course or the whole platform, minimum, maximum and duration."
+          },
+          "2": {
+            "title": "Manual alerts",
+            "body": "The notices a professor or an administrator sent by hand to students of a course."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Create a threshold",
+            "body": "In «Configured thresholds», tap «New threshold». Choose the indicator and the course, and set the minimum, the maximum and, if you want, the duration."
+          },
+          "1": {
+            "title": "Review the active alerts",
+            "body": "In «Alerts», an alert of a course offers «Notify students» to let the affected students know."
+          },
+          "2": {
+            "title": "Send a manual alert",
+            "body": "In «Manual alerts», «New alert» sends a notice to the students of a course you choose."
+          },
+          "3": {
+            "title": "Remove an alert from the list",
+            "body": "«Delete alert» removes it from the lists but keeps its record. If the indicator is still outside the range, monitoring can create another one."
+          }
+        }
+      },
+      "data-monitor": {
+        "title": "Data monitor",
+        "goal": "check that the events the other systems send arrive and are stored correctly, and see what failed.",
+        "location": "Backoffice › Monitoring › Data monitor",
+        "tip": "The screen refreshes on its own every 10 seconds. A source with «No events» is connected and has no errors: it sent nothing in the period, and that is not a problem by itself.",
+        "areas": {
+          "0": {
+            "title": "Event sources",
+            "body": "Each system that sends data to the Backoffice, with its status: Working, Failing, No events, Disconnected or Turned off."
+          },
+          "1": {
+            "title": "Received events",
+            "body": "The events that arrived in the period, with the detail of each one."
+          },
+          "2": {
+            "title": "Errors",
+            "body": "The events that could not be stored. An error stays unresolved until the same event arrives correctly."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the period",
+            "body": "The figures belong to the chosen period, except the ones marked as total."
+          },
+          "1": {
+            "title": "Review the sources",
+            "body": "Look for the ones marked «Disconnected» or «Failing»: those are the ones that need attention."
+          },
+          "2": {
+            "title": "Look into an event",
+            "body": "In «Received events» or «Errors», open an event to see its detail and, if it failed, the reason."
+          }
+        }
+      },
+      "academic-summary": {
+        "title": "Academic summary",
+        "goal": "compare the academic indicators of the courses without seeing data of each student.",
+        "location": "Backoffice › Monitoring › Academic summary",
+        "tip": "These are figures aggregated by course: the screen never shows individual information about the students.",
+        "areas": {
+          "0": {
+            "title": "Filters",
+            "body": "Course, period («From» and «To») and a search by course or by indicator."
+          },
+          "1": {
+            "title": "Indicators by course",
+            "body": "Pass, fail, promotion, dropout and late submissions of each course, as a table or as cards."
+          },
+          "2": {
+            "title": "Calculation date",
+            "body": "When the data you are looking at was calculated."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Narrow the period and the courses",
+            "body": "Choose the dates and, if you want, a course. Without a course, all of them are shown."
+          },
+          "1": {
+            "title": "Search for what you need",
+            "body": "Type the name of a course or of an indicator to filter the list."
+          },
+          "2": {
+            "title": "Choose how to see it",
+            "body": "«Table» is for comparing courses with each other; «Cards», for reading them one at a time."
+          }
+        }
+      },
+      "teacher-panel": {
+        "title": "Teacher panel",
+        "goal": "know which students of a course to support first, by their academic risk.",
+        "location": "Backoffice › Monitoring › Teacher panel",
+        "tip": "Risk goes up with the days without activity (from 5, medium; more than 10, high) and with the failed challenges (from 40 %, medium; more than 60 %, high). Professors see this same panel in the «Teacher panel» tab of their course.",
+        "areas": {
+          "0": {
+            "title": "Course",
+            "body": "The course whose students you see or, if your account allows it, the whole platform."
+          },
+          "1": {
+            "title": "Risk summary",
+            "body": "How many students are at high, medium and low risk."
+          },
+          "2": {
+            "title": "Students of the course",
+            "body": "Sorted by urgency: highest risk first and, within each level, whoever has gone longest without activity. «Trend» compares with the previous measurement."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the course",
+            "body": "The panel lists the students of that course with their risk level."
+          },
+          "1": {
+            "title": "Filter and search",
+            "body": "Use the «Risk» and «Trend» filters, or search by first or last name with at least 2 letters."
+          },
+          "2": {
+            "title": "Look at a student in detail",
+            "body": "Open their detail to see their attempts and their activity, and from there their progress in the course."
+          },
+          "3": {
+            "title": "Notify the students",
+            "body": "Send a reminder to one student, or use «Notify the list» with the ones left by the filters. «Compare students» shows them side by side."
+          }
+        }
+      },
+      "survey-kpis": {
+        "title": "Survey KPIs",
+        "goal": "know how satisfied the students are with each course from their surveys.",
+        "location": "Backoffice › Monitoring › Survey KPIs",
+        "tip": "Answers are anonymous. A course hides its percentages if it received fewer answers than the minimum (5 by default) or if its survey has not closed yet.",
+        "areas": {
+          "0": {
+            "title": "Indicators",
+            "body": "Satisfaction (4 and 5 stars), Detractors (1 and 2), NPS, Responses, Participation and Abstentions."
+          },
+          "1": {
+            "title": "Distributions",
+            "body": "How many answers each score received, from 1 to 5 stars, and how promoters, passives and detractors are split."
+          },
+          "2": {
+            "title": "Courses",
+            "body": "The KPIs of each course, to compare them with each other."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the course and the period",
+            "body": "You can see one course or the whole platform, between the «From» and «To» dates."
+          },
+          "1": {
+            "title": "Read the indicators",
+            "body": "Satisfaction and Detractors are calculated on the answers given; abstentions are reported separately."
+          },
+          "2": {
+            "title": "Download the KPIs",
+            "body": "«Download» creates a file with the KPIs of the chosen course."
+          }
+        }
+      },
+      "audit": {
+        "title": "Audit",
+        "goal": "know who changed what and when in your organization.",
+        "location": "Backoffice › Reports and audit › Audit",
+        "tip": "The audit is read inside an organization. What the system itself writes, rather than a person, shows as «System».",
+        "areas": {
+          "0": {
+            "title": "Parameters",
+            "body": "Each value saved in a parameter of your organization, with who did it, the date and the change."
+          },
+          "1": {
+            "title": "Users and access",
+            "body": "The actions on the accounts and the access of the organization."
+          },
+          "2": {
+            "title": "Before and after",
+            "body": "The detail of each change: the previous value and the one that stayed. If the value is an object, each field that changed is marked."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the tab",
+            "body": "«Parameters» or «Users and access», depending on what you want to review."
+          },
+          "1": {
+            "title": "Filter the records",
+            "body": "Narrow them by period, author, affected account or module, depending on the tab."
+          },
+          "2": {
+            "title": "Review the change",
+            "body": "Each record shows the before and the after. In a creation, or in the first value loaded, only the «Initial value» appears."
+          },
+          "3": {
+            "title": "Export the audit",
+            "body": "Export it as a PDF with the filters applied. If there are too many records, the first ones are exported and it asks you to narrow the filters."
+          }
+        }
+      },
+      "dashboards": {
+        "title": "Dashboards",
+        "goal": "see the general indicators of the platform about users, courses, economy and market.",
+        "location": "Backoffice › Reports and audit › Dashboards",
+        "tip": "The period cannot include future dates. The data comes from the Users, Courses, Accounting and Market services.",
+        "areas": {
+          "0": {
+            "title": "Users",
+            "body": "Registered and active accounts, the split by role and by status, and the activity of the last 24 hours, 7 days and 30 days."
+          },
+          "1": {
+            "title": "Courses",
+            "body": "Active, planned and finished courses, enrollments and students per professor."
+          },
+          "2": {
+            "title": "Economy",
+            "body": "The coins in circulation, issued and spent, and the lives of the students, compared by course."
+          },
+          "3": {
+            "title": "Market",
+            "body": "The coins spent on purchases, the confirmed and failed orders, and the courses with sales."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the tab",
+            "body": "Each tab gathers the indicators of one area of the platform."
+          },
+          "1": {
+            "title": "Adjust the period",
+            "body": "Change «From» and «To» to analyze other dates. «Reset to one week» goes back to the initial period."
+          },
+          "2": {
+            "title": "Narrow by course",
+            "body": "Where the «Course» filter appears, choose one to see only its indicators."
+          }
+        }
+      },
+      "parameters": {
+        "title": "Parameters",
+        "goal": "look up and change the configurable rules of the platform, such as XP, lives or attempts.",
+        "location": "Backoffice › Configuration › Parameters",
+        "tip": "Each change creates a new version and applies from the moment it is saved: it does not recalculate what was already recorded. Only an administrator can edit parameters.",
+        "areas": {
+          "0": {
+            "title": "Global course parameters",
+            "body": "The rules the courses use, each with its key (for example, PAR-01) and its current value."
+          },
+          "1": {
+            "title": "System parameters",
+            "body": "Internal settings of the platform and of the other services, which no cohort can change."
+          },
+          "2": {
+            "title": "History",
+            "body": "Every version of a parameter: when and who loaded it, the reason and what changed from the previous one."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Find the parameter",
+            "body": "Search by key, name or description, and filter by «Active», «Inactive» or «All»."
+          },
+          "1": {
+            "title": "Edit its value",
+            "body": "In the actions menu of the row, choose «Edit». The value has to meet its validation rules to be saved."
+          },
+          "2": {
+            "title": "Review its history",
+            "body": "«History» shows all its versions. The one on top, «Current», is the one in use today."
+          },
+          "3": {
+            "title": "Create, export or retire",
+            "body": "«Create parameter» adds a new definition and «Export» downloads the catalog as JSON or CSV. Depending on the parameter, the row menu offers «Delete» or «Restore shared value»; both tell you first which services depend on it."
+          }
+        }
+      },
+      "system-settings": {
+        "title": "System settings",
+        "goal": "set the options that apply to the whole platform: language, time zone, formats and more.",
+        "location": "Backoffice › Configuration › System settings",
+        "tip": "Only an administrator can change the settings, and the changes apply as soon as they are saved. If the settings do not load, the platform uses the default values.",
+        "areas": {
+          "0": {
+            "title": "Language and region",
+            "body": "The language the platform opens in and the official time zone it shows dates and times in."
+          },
+          "1": {
+            "title": "Formats",
+            "body": "How dates, times and numbers are written, with an example of each option."
+          },
+          "2": {
+            "title": "Organization",
+            "body": "The logo and the favicon of the organization, and the email domains accepted at sign-up."
+          },
+          "3": {
+            "title": "Report period",
+            "body": "The minimum, default and maximum number of days of a report, from 1 to 366."
+          },
+          "4": {
+            "title": "Repositories and devices",
+            "body": "Whether each student has to link their GitHub or Bitbucket account during onboarding, the GitHub integration of the organization and the trusted devices."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Open the group",
+            "body": "Each group expands on its own, so you work only with what you need."
+          },
+          "1": {
+            "title": "Change the value",
+            "body": "Choose the new option. In the formats, the example shows how it will look."
+          },
+          "2": {
+            "title": "Save or discard",
+            "body": "When you save, the screen shows you the before and the after, and asks you to confirm the change for the whole platform. «Discard changes» goes back to the saved values."
+          }
+        }
+      },
+      "llm-providers": {
+        "title": "LLM providers",
+        "goal": "connect the companies that offer the AI models the platform uses, such as OpenAI, Anthropic or Groq.",
+        "location": "Backoffice › AI › LLM providers",
+        "tip": "Keys are kept in a secure vault and loaded only once: after that, only part of them is shown. If the vault does not respond, you can see the providers but not add or change keys.",
+        "areas": {
+          "0": {
+            "title": "Providers",
+            "body": "Each connection with its API key, as a list or as cards."
+          },
+          "1": {
+            "title": "Key status",
+            "body": "Whether the secure key vault responds («Keys active») and how many providers and keys are loaded."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Add a provider",
+            "body": "Tap «Add provider» and load its key. When you save it, the screen tells you how many models it found."
+          },
+          "1": {
+            "title": "Rotate or remove a key",
+            "body": "When you rotate a key, the features keep the same models. When you remove a provider, its key is deleted from the vault."
+          },
+          "2": {
+            "title": "Assign the models",
+            "body": "Which model each feature uses is chosen in LLM models."
+          }
+        }
+      },
+      "llm-models": {
+        "title": "LLM models",
+        "goal": "choose which model each AI feature of the platform uses.",
+        "location": "Backoffice › AI › LLM models",
+        "tip": "Changes are used from the next answer, without restarting anything. A provider can have up to 3 registered models.",
+        "areas": {
+          "0": {
+            "title": "Models by feature",
+            "body": "Each feature with its model: the Tutor, the evaluators, the classifier, the Agent, the RAG and the challenge generators."
+          },
+          "1": {
+            "title": "Chat moderator",
+            "body": "The classifier that reviews the messages of the chat between people, and the one that answers if it fails."
+          },
+          "2": {
+            "title": "Evaluator candidates",
+            "body": "Up to three models proposed to evaluate. A new model has to pass calibration before it is activated."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the feature",
+            "body": "Each card, or each row in the list view, explains what that feature does."
+          },
+          "1": {
+            "title": "Assign the model",
+            "body": "Choose one of the models of the providers you loaded. If the Agent has no model of its own, it uses the Tutor's."
+          },
+          "2": {
+            "title": "Propose an evaluator",
+            "body": "For the evaluator, save a candidate and calibrate it in Calibration: it starts evaluating only once it passes."
+          }
+        }
+      },
+      "ai-calibration": {
+        "title": "Calibration",
+        "goal": "test the AI evaluator with sample conversations and see whether it gives the grades a professor would give.",
+        "location": "Backoffice › AI › Calibration",
+        "tip": "If your role can only read, you see the calibrations but cannot launch them. What you load in a new rubric is not saved until you start the calibration: if you leave before, it is lost.",
+        "areas": {
+          "0": {
+            "title": "Evaluator in use",
+            "body": "The model that evaluates on the platform today."
+          },
+          "1": {
+            "title": "How to build the rubric",
+            "body": "By hand, with the platform AI or with an external AI you copy a text into."
+          },
+          "2": {
+            "title": "Launch calibration",
+            "body": "To calibrate with a rubric that is already ready."
+          },
+          "3": {
+            "title": "Current calibration",
+            "body": "The rubric used in the last calibration and whether it is still active."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Build the rubric",
+            "body": "Choose how: by hand, with the platform AI or with an external AI. You load the criteria (the weights add up to 100) and review the three levels of each one and the test cases, with the score you would give them."
+          },
+          "1": {
+            "title": "Launch the calibration",
+            "body": "Choose a template, its test cases and the model to calibrate. Calibration takes a few minutes."
+          },
+          "2": {
+            "title": "Review the result",
+            "body": "If it passes, that model starts evaluating every course that has no calibration of its own."
+          }
+        }
+      },
+      "ai-usage-summary": {
+        "title": "AI usage summary",
+        "goal": "know how much the AI spent in a month and how much of the monthly limit is left.",
+        "location": "Backoffice › AI usage › Summary",
+        "tip": "Amounts are estimated from the tokens and a price table, so they may differ from the provider's invoice. Reaching the monthly limit does not stop usage.",
+        "areas": {
+          "0": {
+            "title": "Month data",
+            "body": "The cost, the calls, the input and output tokens and, in the current month, the projected close."
+          },
+          "1": {
+            "title": "Monthly limit usage",
+            "body": "How much of the limit was used: normal, warning from 70 %, critical from 90 % and reached from 100 %."
+          },
+          "2": {
+            "title": "Total provider balance",
+            "body": "What was funded, what was spent and what is left, adding up the providers with usage."
+          },
+          "3": {
+            "title": "Usage by feature",
+            "body": "Which parts of the platform used the AI the most in the month."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the month",
+            "body": "You can see the current month or any of the previous eleven. The current month is partial: it counts from day 1 to today."
+          },
+          "1": {
+            "title": "Check the limit",
+            "body": "The bar fills up to 100 %, even if usage is higher: look at the percentage to know how far over you went."
+          },
+          "2": {
+            "title": "Dig deeper",
+            "body": "The other AI usage views detail the balance per provider, the features, the cost trend, the courses, the credits and the systems."
+          }
+        }
+      },
+      "ai-provider-balance": {
+        "title": "Balance per provider",
+        "goal": "track how much was loaded and how much was spent on each provider and on each key.",
+        "location": "Backoffice › AI usage › Balance per provider",
+        "tip": "Amounts are estimated from the tokens and a price table, so they may differ from what the provider charges. They do not include the courses with AI turned off.",
+        "areas": {
+          "0": {
+            "title": "Balance per provider",
+            "body": "Each provider adds up its global and course keys. «% Consumed» is what was spent over what was funded."
+          },
+          "1": {
+            "title": "Balance per key",
+            "body": "What was loaded on each key minus the cost of the tokens it used."
+          },
+          "2": {
+            "title": "Spending in the period",
+            "body": "What each key spent between the chosen dates. Usage without a key has no balance and is shown separately."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the period",
+            "body": "The spending of the period is calculated between the dates you choose."
+          },
+          "1": {
+            "title": "Add funds",
+            "body": "«Add funds» adds an amount to a key, for example when you loaded credit with the provider."
+          },
+          "2": {
+            "title": "Correct a balance",
+            "body": "«Correct balance» sets what the key has now, and usage starts counting from there."
+          }
+        }
+      },
+      "ai-features": {
+        "title": "Features",
+        "goal": "see which parts of the platform use the AI the most and how much they cost.",
+        "location": "Backoffice › AI usage › Features",
+        "tip": "«From» and «To» are full days in UTC; by default, the last 7 days. Costs are estimated and the courses with AI turned off are not counted.",
+        "areas": {
+          "0": {
+            "title": "Usage by feature",
+            "body": "The ranking of the parts of the platform that used the AI, such as the tutor or the evaluator. «Platform» is the usage without a course, such as calibration."
+          },
+          "1": {
+            "title": "Detail of a feature",
+            "body": "Its usage metrics, the errors and the models it used."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the period",
+            "body": "Change «From» and «To» to compare other dates."
+          },
+          "1": {
+            "title": "Compare the features",
+            "body": "Look at the cost, the calls and the error rate of each one: errors are the calls that did not finish well."
+          },
+          "2": {
+            "title": "Open a feature",
+            "body": "Its detail shows which models it used and how the usage was split."
+          }
+        }
+      },
+      "ai-cost-trend": {
+        "title": "Cost trend",
+        "goal": "see how the cost of the AI changes over time.",
+        "location": "Backoffice › AI usage › Cost trend",
+        "tip": "Costs are estimated: they are calculated from the tokens and a price table, so they may differ from the provider's invoice.",
+        "areas": {
+          "0": {
+            "title": "Cost over time",
+            "body": "The cost of the AI per day, per week or per month, in total or for one feature."
+          },
+          "1": {
+            "title": "Range totals",
+            "body": "The summary of the chosen period."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the period",
+            "body": "Set the dates you want to analyze."
+          },
+          "1": {
+            "title": "Group and filter",
+            "body": "In «Group by», choose «Day», «Week» or «Month». In «Feature», choose one to see only its cost."
+          },
+          "2": {
+            "title": "Choose how to see it",
+            "body": "With «View as» you change how the results are shown."
+          }
+        }
+      },
+      "ai-course-usage": {
+        "title": "Usage by course",
+        "goal": "know how much AI each course and each professor uses.",
+        "location": "Backoffice › AI usage › Usage by course",
+        "tip": "Costs are calculated from the tokens and a price table, so they may differ from the provider's invoice.",
+        "areas": {
+          "0": {
+            "title": "Courses",
+            "body": "The AI usage of each course in the period."
+          },
+          "1": {
+            "title": "Professors",
+            "body": "The usage of each professor, with its detail by course."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose what to see",
+            "body": "Switch between «Courses» and «Professors»."
+          },
+          "1": {
+            "title": "Narrow the search",
+            "body": "Choose the period and, if you want, a course."
+          },
+          "2": {
+            "title": "Open the detail",
+            "body": "Open a course or a professor to see how their usage is split."
+          }
+        }
+      },
+      "ai-credits": {
+        "title": "Credits",
+        "goal": "authorize the AI budget for the students of each course and follow how it is used.",
+        "location": "Backoffice › AI usage › Credits",
+        "tip": "The administrator authorizes the budget of each course and the professors share it out as Credits among their students.",
+        "areas": {
+          "0": {
+            "title": "Student budget of the course",
+            "body": "The budget authorized for the AI assistance of the students of the course."
+          },
+          "1": {
+            "title": "Student credits",
+            "body": "Available is what they have left; Assigned, what they received; Consumed, what was already charged; Reserved, what is set aside while a request is resolved; Debt, what was overspent."
+          },
+          "2": {
+            "title": "AI usage in the period",
+            "body": "The tokens, the cost the provider recorded and the usage by feature."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the course",
+            "body": "The screen shows the budget and the credits of that course."
+          },
+          "1": {
+            "title": "Configure the budget",
+            "body": "Tap «Configure budget», enter the new total in dollars, review the change and confirm it."
+          },
+          "2": {
+            "title": "Follow the usage",
+            "body": "Review the amounts and the AI usage of the period to know whether the budget is enough."
+          }
+        }
+      },
+      "ai-systems": {
+        "title": "Systems",
+        "goal": "see the technical metrics of the AI: tokens per provider and per model, and latency per domain.",
+        "location": "Backoffice › AI usage › Systems",
+        "tip": "This view shows no students, professors or courses. «From» and «To» are full days in UTC; by default, the last 7 days.",
+        "areas": {
+          "0": {
+            "title": "Tokens per provider",
+            "body": "The input and output tokens each provider processed."
+          },
+          "1": {
+            "title": "Tokens per model",
+            "body": "The tokens of each model, adding up all the domains."
+          },
+          "2": {
+            "title": "Latency per domain",
+            "body": "p50 is the median time of the calls; p95, the time that 95 % of them did not exceed, in milliseconds."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the period",
+            "body": "The metrics are calculated between the dates you choose."
+          },
+          "1": {
+            "title": "Compare providers and models",
+            "body": "See which ones process the most tokens to understand where the usage comes from."
+          },
+          "2": {
+            "title": "Check the latency",
+            "body": "A high p95 means that some calls take a long time. Domains without calls do not appear."
+          }
         }
       }
     }

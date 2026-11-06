@@ -38409,7 +38409,7 @@
         "title": "Calibración",
         "goal": "probar al evaluador de IA con conversaciones de ejemplo y ver si pone las notas que pondría un docente.",
         "location": "Backoffice › IA › Calibración",
-        "tip": "Si un rol solo puede consultar, ve las calibraciones pero no las lanza. Al publicar una versión nueva de los casos de prueba, las calibraciones que usaban la anterior vencen y hay que volver a calibrar.",
+        "tip": "Si tu rol solo puede consultar, ves las calibraciones pero no las lanzás. Lo que cargás en una rúbrica nueva no se guarda hasta que iniciás la calibración: si salís antes, se pierde.",
         "areas": {
           "0": {
             "title": "Evaluador en uso",
@@ -38424,14 +38424,14 @@
             "body": "Para calibrar con una rúbrica que ya está lista."
           },
           "3": {
-            "title": "Accesos relacionados",
-            "body": "Casos de prueba y Plantillas de rúbrica."
+            "title": "Calibración actual",
+            "body": "La rúbrica con la que se calibró por última vez y si sigue activa."
           }
         },
         "steps": {
           "0": {
-            "title": "Prepará la rúbrica",
-            "body": "Elegí una de las tres formas de armarla. Con la IA de la plataforma, vos revisás los niveles y los casos que propone."
+            "title": "Armá la rúbrica",
+            "body": "Elegí cómo: a mano, con la IA de la plataforma o con una IA externa. Cargás los criterios (los pesos suman 100) y revisás los tres niveles de cada uno y los casos de prueba, con el puntaje que les darías vos."
           },
           "1": {
             "title": "Lanzá la calibración",
@@ -38440,70 +38440,6 @@
           "2": {
             "title": "Revisá el resultado",
             "body": "Si aprueba, ese modelo pasa a evaluar todos los cursos que no tienen una calibración propia."
-          }
-        }
-      },
-      "golden-set-cases": {
-        "title": "Casos de prueba",
-        "goal": "cargar las conversaciones de ejemplo con las que se calibra el evaluador de la plataforma.",
-        "location": "Backoffice › IA › Calibración › Casos de prueba",
-        "tip": "Una versión publicada no se edita: para cambiarla, sacá la siguiente. Solo se puede borrar un borrador que ninguna calibración usó.",
-        "areas": {
-          "0": {
-            "title": "Golden sets institucionales",
-            "body": "Cada conjunto de casos de prueba con sus versiones. Cada curso puede copiar una versión publicada como base."
-          },
-          "1": {
-            "title": "Versión",
-            "body": "Los casos de una versión: publicada, en borrador o reemplazada por una más nueva."
-          },
-          "2": {
-            "title": "Caso",
-            "body": "La conversación entre el alumno y el tutor, y la nota de referencia en cada una de las cinco dimensiones institucionales."
-          }
-        },
-        "steps": {
-          "0": {
-            "title": "Creá un borrador",
-            "body": "Tocá «Nuevo golden set», ponele un nombre y «Crear borrador». Empieza vacío."
-          },
-          "1": {
-            "title": "Cargá los casos",
-            "body": "Cargale entre 3 y 5 casos, cada uno con sus cinco notas y su justificación."
-          },
-          "2": {
-            "title": "Publicá la versión",
-            "body": "Al publicar, las calibraciones institucionales que usaban la versión anterior vencen. Para cambiar una versión publicada, usá «Nueva versión»."
-          }
-        }
-      },
-      "rubric-templates": {
-        "title": "Plantillas de rúbrica",
-        "goal": "definir las rúbricas institucionales de las que parte cada curso.",
-        "location": "Backoffice › IA › Calibración › Plantillas de rúbrica",
-        "tip": "Un curso solo ve las plantillas publicadas. Publicar no cambia las rúbricas que los cursos ya crearon: conservan su copia.",
-        "areas": {
-          "0": {
-            "title": "Plantillas",
-            "body": "Las plantillas con su versión, en lista o en tarjetas. Las publicadas se conservan para auditoría."
-          },
-          "1": {
-            "title": "Editor",
-            "body": "Cinco criterios fijos. De cada uno definís qué mira, su peso y sus tres niveles."
-          }
-        },
-        "steps": {
-          "0": {
-            "title": "Creá una plantilla",
-            "body": "Tocá «Nueva plantilla», ponele un nombre y «Crear borrador». Empieza con los cinco criterios al 20 % cada uno."
-          },
-          "1": {
-            "title": "Completá los criterios",
-            "body": "Escribí qué mira cada criterio y su peso: son enteros y suman exactamente 100. En cada nivel, contá qué hace el estudiante y con qué puntaje."
-          },
-          "2": {
-            "title": "Guardá y publicá",
-            "body": "«Guardar borrador» conserva los cambios y «Publicar» la deja disponible para los cursos. Para cambiar una publicada, usá «Nueva versión»."
           }
         }
       },
