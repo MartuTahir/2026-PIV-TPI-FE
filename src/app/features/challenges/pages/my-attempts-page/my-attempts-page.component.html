@@ -111,9 +111,12 @@
           [searchable]="false"
         >
           <ng-template genericTableCell="status" let-row>
-            @let view = stateView(row.state);
-            <generic-badge size="sm" [tone]="view.tone" [appearance]="view.appearance">
-              @if (view.icon; as icon) {
+            <generic-badge
+              size="sm"
+              [tone]="stateView(row.state).tone"
+              [appearance]="stateView(row.state).appearance"
+            >
+              @if (stateView(row.state).icon; as icon) {
                 <generic-icon [name]="icon" [size]="14" />
               }
               {{ row.status }}
@@ -151,9 +154,12 @@
             <generic-card>
               <div class="attempt-card">
                 <generic-title [level]="2">{{ row['title'] }}</generic-title>
-                @let view = stateView(row['state']);
-                <generic-badge size="sm" [tone]="view.tone" [appearance]="view.appearance">
-                  @if (view.icon; as icon) {
+                <generic-badge
+                  size="sm"
+                  [tone]="stateView(row['state']).tone"
+                  [appearance]="stateView(row['state']).appearance"
+                >
+                  @if (stateView(row['state']).icon; as icon) {
                     <generic-icon [name]="icon" [size]="14" />
                   }
                   {{ row['status'] }}
