@@ -35,7 +35,7 @@ interface XpBarPart {
 
 /** What the breakdown shows once the settlement has answered. */
 interface RewardView {
-  /** Null when the wait ended before the coins were confirmed: the line says so. */
+  /** Null when the coins are unknown: the line says so instead of an amount. */
   coins: number | null;
   /** Null when Motor did not say yet: the line says so. */
   xp: number | null;
@@ -628,7 +628,7 @@ export class AttemptRewardComponent {
     const step = this.step();
     if (step?.kind === 'timeout') {
       return {
-        coins: null,
+        coins: step.coins ?? null,
         xp: step.xp ?? null,
         xpLines: [],
         xpBar: [],
@@ -681,10 +681,14 @@ export class AttemptRewardComponent {
   /**
    * The status of a late answer, naming only what is missing: the coins are never confirmed then,
    * and the lives only when their line cannot say what happened. A 404 (`unconfirmed`) will not
-   * heal by waiting, so it says they could not be confirmed instead of "not arrived yet".
+   * heal by waiting, so it says they could not be confirmed instead of "not arrived yet"; an
+   * attempt from before lives tracking (`unverified`) is final, so it says so instead.
    */
   readonly timeoutStatus = computed(() => {
     const step = this.step();
+    if (step?.kind === 'timeout' && step.reason === 'unverified') {
+      return 'attemptResult.reward.unverified';
+    }
     const base =
       step?.kind === 'timeout' && step.reason === 'unconfirmed' ? 'unconfirmed' : 'timeout';
     const livesKnown = this.view()?.lifeOutcome !== 'unknown';

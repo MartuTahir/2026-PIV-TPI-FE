@@ -53,6 +53,11 @@ import { AccountingApiService } from '../../../../accounting/data-access/account
 import { itemArt } from '../../../../accounting/data-access/item-art';
 import { AttemptLifeComponent } from '../../../../accounting/pages/attempt-life/attempt-life.component';
 
+import {
+  AttemptLifeOutcomeState,
+  canRetryLifeOutcome,
+} from '../../../data-access/attempt-life-outcome.models';
+import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { consumedItemsFromLedger } from '../../../data-access/consumed-item-ledger';
 import { ITEM_RECAP_KINDS } from '../../../data-access/node-feedback.service';
 import { durationParts } from '../../../theoretical-challenges/data-access/attempt-summary';
@@ -145,7 +150,15 @@ import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.
 const REGRADE_POLL_MS = 5000;
 
 /** What the screen shows as a whole, decided by Motor's answer before anything from Practical. */
-export type ReviewView = 'unavailable' | 'loading' | 'error' | 'notCorrected' | 'hidden' | 'ready';
+export type ReviewView =
+  | 'unavailable'
+  | 'loading'
+  | 'error'
+  | 'notCorrected'
+  | 'hidden'
+  | 'lifePending'
+  | 'lifeUnconfirmed'
+  | 'ready';
 
 /** Route ids are opaque tokens; anything else is treated as "not available". */
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -293,6 +306,7 @@ export class PracticalReviewPageComponent {
   readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
   private readonly session = inject(TokenStoreService);
+  private readonly lifeOutcomeService = inject(AttemptLifeOutcomeService);
 
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
@@ -707,6 +721,54 @@ export class PracticalReviewPageComponent {
     ),
   );
 
+  private readonly lifeOutcomeReloadNonce = signal(0);
+  readonly expectedResultRevision = computed(
+    () => this.current()?.rectification?.resultRevision ?? this.current()?.resultRevision ?? null,
+  );
+  private readonly lifeOutcomeTarget = computed(() => {
+    const attemptId = this.attemptId();
+    if (this.isTeacher || !attemptId || this.gate() !== 'visible') {
+      return undefined;
+    }
+    return {
+      attemptId,
+      expectedRevision: this.expectedResultRevision(),
+      nonce: this.lifeOutcomeReloadNonce(),
+    };
+  });
+  readonly lifeOutcomeResource = rxResource<
+    AttemptLifeOutcomeState | null,
+    | {
+        readonly attemptId: string;
+        readonly expectedRevision: number | null;
+        readonly nonce: number;
+      }
+    | undefined
+  >({
+    params: () => this.lifeOutcomeTarget(),
+    stream: ({ params }) =>
+      params
+        ? this.lifeOutcomeService.resolve(params.attemptId, {
+            expectedRevision: params.expectedRevision,
+          })
+        : of(null),
+  });
+  readonly lifeOutcomeState = computed<AttemptLifeOutcomeState | null>(() => {
+    const target = this.lifeOutcomeTarget();
+    if (!target) return null;
+    if (this.lifeOutcomeResource.error()) {
+      return { kind: 'error', statusCode: null, retryable: true };
+    }
+    if (!this.lifeOutcomeResource.hasValue()) return null;
+    const value = this.lifeOutcomeResource.value();
+    if (!value) return null;
+    if ('attemptId' in value && value.attemptId && value.attemptId !== target.attemptId) {
+      return null;
+    }
+    return value;
+  });
+  readonly canRetryLife = computed(() => canRetryLifeOutcome(this.lifeOutcomeState()));
+
   readonly view = computed<ReviewView>(() => {
     if (!this.attemptId()) return 'unavailable';
     if (this.review.error()) {
@@ -714,8 +776,14 @@ export class PracticalReviewPageComponent {
     }
     if (!this.current()) return 'loading';
     switch (this.gate()) {
-      case 'visible':
-        return 'ready';
+      case 'visible': {
+        if (this.isTeacher) return 'ready';
+        if (this.lifeOutcomeResource.isLoading()) return 'lifePending';
+        const outcome = this.lifeOutcomeState();
+        if (!outcome || outcome.kind === 'pending') return 'lifePending';
+        if (outcome.kind === 'confirmed') return 'ready';
+        return 'lifeUnconfirmed';
+      }
       case 'hidden':
         return 'hidden';
       default:
@@ -1657,6 +1725,8 @@ export class PracticalReviewPageComponent {
       error: 'practicalReview.states.error.title',
       notCorrected: 'practicalReview.states.notCorrected.title',
       hidden: 'practicalReview.states.hidden.title',
+      lifePending: 'practicalReview.states.lifePending.title',
+      lifeUnconfirmed: 'practicalReview.states.lifeUnconfirmed.title',
       ready: 'practicalReview.states.ready',
     }[this.view()];
     return this.i18n.t(key);
@@ -1678,8 +1748,13 @@ export class PracticalReviewPageComponent {
     inject(BreadcrumbService).bindParentCrumb(() => this.parentCrumb());
   }
 
+  retryLifeOutcome(): void {
+    this.lifeOutcomeReloadNonce.update(value => value + 1);
+  }
+
   reloadResult(): void {
     this.service.clearCache();
+    this.retryLifeOutcome();
     this.review.reload();
     this.attempts.reload();
     this.teacherAttempts.reload();

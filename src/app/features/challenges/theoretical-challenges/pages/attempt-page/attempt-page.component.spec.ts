@@ -1,3 +1,5 @@
+import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
+import { AttemptLifeOutcomeState } from '../../../data-access/attempt-life-outcome.models';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
@@ -10,7 +12,17 @@ import {
   convertToParamMap,
   provideRouter,
 } from '@angular/router';
-import { BehaviorSubject, EMPTY, Observable, map, of, Subject, throwError, timer } from 'rxjs';
+import {
+  BehaviorSubject,
+  EMPTY,
+  Observable,
+  map,
+  of,
+  ReplaySubject,
+  Subject,
+  throwError,
+  timer,
+} from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
@@ -151,6 +163,22 @@ describe('AttemptPageComponent', () => {
     service.saveDraft.mockReturnValue(of({ savedAt: '2026-09-26T15:00:00Z' }));
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: AttemptLifeOutcomeService,
+          useValue: {
+            resolve: (attemptId: string): Observable<AttemptLifeOutcomeState> =>
+              of({
+                kind: 'confirmed',
+                attemptId,
+                status: 'CONFIRMED_NO_LOSS',
+                outcome: 'no-loss',
+                lifeDelta: 0,
+                reason: null,
+                resultRevision: 1,
+                confirmedAt: null,
+              }),
+          },
+        },
         // These specs cover the arcade (HU74), which the app ships turned off.
         { provide: ARCADE_ENABLED, useFactory: (): boolean => arcadeEnabled },
         { provide: StudentAttemptService, useValue: service },
@@ -218,6 +246,83 @@ describe('AttemptPageComponent', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  for (const status of ['CONFIRMED_NO_LOSS', 'CONFIRMED_LOSS'] as const) {
+    it(`keeps the entire result hidden while waiting and reveals it for ${status}`, async () => {
+      const reply = new ReplaySubject<
+        import('../../../data-access/attempt-life-outcome.models').AttemptLifeOutcomeState
+      >();
+      vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve').mockReturnValue(reply);
+      service.result.mockReturnValue(of({ ...open, status: 'GRADED', submitted: true, grade: 73 }));
+      const page = render();
+      expect(page.feedbackConfirmed()).toBe(false);
+      expect(page.gradeLabel()).toBeNull();
+      expect(pageText()).not.toContain('73');
+      reply.next({
+        kind: 'confirmed',
+        attemptId: ATTEMPT,
+        status,
+        outcome: status === 'CONFIRMED_LOSS' ? 'loss' : 'no-loss',
+        lifeDelta: status === 'CONFIRMED_LOSS' ? -1 : 0,
+        reason: null,
+        resultRevision: 1,
+        confirmedAt: null,
+      });
+      await Promise.resolve();
+      TestBed.tick();
+      fixture.detectChanges();
+      expect(page.feedbackConfirmed()).toBe(true);
+      expect(page.gradeLabel()).toContain('73');
+    });
+  }
+
+  it('marks the reward of an attempt from before lives tracking as final, with no lives data', async () => {
+    vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve').mockReturnValue(
+      of({
+        kind: 'confirmed',
+        attemptId: ATTEMPT,
+        status: 'UNVERIFIED',
+        outcome: 'unknown',
+        lifeDelta: null,
+        reason: null,
+        resultRevision: 1,
+        confirmedAt: null,
+      }),
+    );
+    service.result.mockReturnValue(of({ ...open, status: 'GRADED', submitted: true, grade: 73 }));
+    const page = render();
+    page.reward.set({
+      kind: 'settled',
+      coins: 40,
+      lives: -1,
+      xp: 10,
+      adjusted: false,
+      passed: false,
+      verdict: 'failed',
+      facts: { attemptNumber: 1, submittedAt: null, durationSeconds: 10, courseId: null },
+      lifeOutcome: 'lost',
+      livesNow: 2,
+      maxLives: 3,
+    });
+    await Promise.resolve();
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(page.feedbackConfirmed()).toBe(true);
+    // The result is final but carries no lives data: a timeout step that says so, keeping the
+    // coins and XP the ledgers confirmed instead of calling them unconfirmed.
+    expect(page.confirmedReward()).toEqual({
+      kind: 'timeout',
+      reason: 'unverified',
+      facts: { attemptNumber: 1, submittedAt: null, durationSeconds: 10, courseId: null },
+      verdict: 'failed',
+      lifeOutcome: 'unknown',
+      livesNow: 2,
+      maxLives: 3,
+      coins: 40,
+      xp: 10,
+    });
   });
 
   describe('the student picks the view when the attempt opens (HU97)', () => {
@@ -952,7 +1057,7 @@ describe('AttemptPageComponent', () => {
         expect(pageHost().querySelector('app-attempt-item-recap')).toBeNull();
       });
 
-      it('tells the shield protected the life from the items, when the ledgers could not', () => {
+      it('does not attribute confirmed no loss to the shield without an explicit reason', () => {
         service.result.mockReturnValue(of(delivered('GRADED')));
 
         render();
@@ -960,7 +1065,7 @@ describe('AttemptPageComponent', () => {
 
         // The page translates the attemptResult texts (spanishSubset), so the text is the Spanish one.
         expect(pageHost().querySelector('app-attempt-reward li.item .hint')?.textContent).toContain(
-          'No perdiste una vida: el escudo la protegió.',
+          'Se usó en este intento.',
         );
       });
 
@@ -1947,6 +2052,30 @@ describe('AttemptPageComponent', () => {
       { itemVersionId: 101, pointsObtained: 33.33, pointsPossible: 50 },
       { itemVersionId: 102, pointsObtained: 0, pointsPossible: 50 },
     ]);
+  }, 15_000);
+
+  it('removes the open arcade question when time expires and the result is submitted', async () => {
+    const id = 'dev-arcade-pirate-island';
+    sessionStorage.setItem(`tc.attempt-mode.${id}`, 'ARCADE');
+    const fixture = TestBed.createComponent(AttemptPageComponent);
+    fixture.componentRef.setInput('attemptId', id);
+    fixture.detectChanges();
+    TestBed.tick();
+    await settleDevAttempts();
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    const walkway = fixture.debugElement.query(By.directive(ArcadeWalkwayComponent))
+      .componentInstance as ArcadeWalkwayComponent;
+    walkway.openIndex.set(0);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.question-dialog')).not.toBeNull();
+
+    page.timeUp();
+    fixture.detectChanges();
+    expect(page.submitted()).toBe(true);
+    expect(host.querySelector('.question-dialog')).toBeNull();
+    expect(walkway.openIndex()).toBeNull();
   }, 15_000);
 
   it('keeps the stress attempt editable and submits selections made through the rendered controls', async () => {
