@@ -60,16 +60,11 @@ describe('platformCalibrationModels', () => {
     expect(mount(null).choice.defaultId()).toBe('d1');
   });
 
-  it('selects another model for the calibration before confirming', async () => {
+  it('sends the chosen model in the confirmation without touching the calibration target', async () => {
     const { choice, selectForCalibration, reloadTarget } = mount({ id: 'd1' });
-    await expect(firstValueFrom(choice.apply('d2'))).resolves.toEqual({});
-    expect(selectForCalibration).toHaveBeenCalledWith('d2');
-    expect(reloadTarget).toHaveBeenCalledOnce();
-  });
-
-  it('does not select again the model that already is the target', async () => {
-    const { choice, selectForCalibration } = mount({ id: 'd1' });
-    await expect(firstValueFrom(choice.apply('d1'))).resolves.toEqual({});
+    await expect(firstValueFrom(choice.apply('d2'))).resolves.toEqual({ deployment_id: 'd2' });
+    await expect(firstValueFrom(choice.apply('d1'))).resolves.toEqual({ deployment_id: 'd1' });
     expect(selectForCalibration).not.toHaveBeenCalled();
+    expect(reloadTarget).not.toHaveBeenCalled();
   });
 });

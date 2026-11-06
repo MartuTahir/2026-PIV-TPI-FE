@@ -1,5 +1,5 @@
 import { computed, inject, Provider, signal } from '@angular/core';
-import { map, of, tap } from 'rxjs';
+import { of } from 'rxjs';
 
 import {
   AUTHORING_SCOPE,
@@ -16,8 +16,9 @@ import { RubricTemplatesService } from '../../21-rubric-templates/data-access/ru
 import { candidateLabel, INSTITUTIONAL_CALIBRATION_PATH } from './institutional-calibration-view';
 
 /**
- * The models the admin can calibrate (the evaluator candidates). The platform has one calibration
- * target: choosing another one selects it first, then the calibration is confirmed.
+ * The models the admin can calibrate (the evaluator candidates). The chosen one travels in the
+ * confirmation as `deployment_id`, like the course's; the platform's global calibration target is
+ * only the model the picker starts on, and it is never changed from here.
  *
  * @returns the platform's picker of models
  */
@@ -41,13 +42,7 @@ export function platformCalibrationModels(): CalibrationModelChoice {
     loading: computed(() => candidates.isLoading()),
     failed: computed(() => !!candidates.error()),
     reload: () => void candidates.reload(),
-    apply: modelId =>
-      modelId === targetId()
-        ? of({})
-        : runs.selectForCalibration(modelId).pipe(
-            tap(() => target.reload()),
-            map(() => ({})),
-          ),
+    apply: modelId => of({ deployment_id: modelId }),
   };
 }
 

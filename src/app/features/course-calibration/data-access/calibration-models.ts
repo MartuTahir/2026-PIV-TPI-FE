@@ -26,7 +26,7 @@ export interface CourseCalibrationModels {
 
 /**
  * Which model launches the calibration of a scope, and how the choice reaches the server: the
- * course sends it as `deployment_id` in the confirmation; the platform selects it first.
+ * course and the platform send it as `deployment_id` in the confirmation.
  */
 export interface CalibrationModelChoice {
   readonly options: Signal<readonly CalibrationModelOption[]>;
@@ -39,7 +39,7 @@ export interface CalibrationModelChoice {
    * Applies the choice before the calibration is confirmed.
    *
    * @param id the chosen model
-   * @returns the part of the confirmation body that carries the choice (empty when already set)
+   * @returns the part of the confirmation body that carries the choice
    */
   apply(id: string): Observable<{ deployment_id?: string }>;
 }
