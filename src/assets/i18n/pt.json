@@ -13241,7 +13241,8 @@
               "title": "Histórico de versões",
               "step1": "Cada versão é um valor que foi salvo para o parâmetro; a de cima, «Vigente», é a usada hoje.",
               "step2": "Cada versão indica quando e quem a carregou e por quê. Quando o valor pode ser comparado, também mostra o que mudou em relação ao anterior.",
-              "step3": "A primeira versão mostra o «Valor inicial»; as versões não são editadas nem apagadas."
+              "step3": "A primeira versão mostra o «Valor inicial»; as versões não são editadas nem apagadas.",
+              "staff": "Cada versão é um valor salvo do parâmetro; «Vigente» é a de hoje. Indica quando, quem e por quê. As versões não são editadas nem apagadas."
             }
           }
         },
@@ -13755,13 +13756,15 @@
             "title": "Auditoria",
             "step1": "Por enquanto ele registra apenas os parâmetros da sua organização: cada valor salvo nela.",
             "step2": "“Atualização de parâmetro” é cada valor salvo na sua organização.",
-            "step3": "O que o próprio sistema escreve, e não uma pessoa, é listado como “Sistema”."
+            "step3": "O que o próprio sistema escreve, e não uma pessoa, é listado como “Sistema”.",
+            "staff": "Por enquanto registra apenas os parâmetros da sua organização: cada valor salvo. O que o sistema escreve, e não uma pessoa, aparece como “Sistema”."
           },
           "beforeAfter": {
             "title": "Antes e depois",
             "step1": "“Antes” é o valor anterior e “Depois” é o que ficou.",
             "step2": "Se o valor for um objeto, cada campo vai na sua linha e os que mudaram dizem «Mudou».",
-            "step3": "Quando não há valor anterior, como em um cadastro ou no primeiro valor carregado, a tabela não tem coluna “Antes” e mostra apenas o “Valor inicial”; em uma atualização, um campo sem valor anterior diz “Sem valor anterior”."
+            "step3": "Quando não há valor anterior, como em um cadastro ou no primeiro valor carregado, a tabela não tem coluna “Antes” e mostra apenas o “Valor inicial”; em uma atualização, um campo sem valor anterior diz “Sem valor anterior”.",
+            "staff": "“Antes” é o valor anterior e “Depois”, o que ficou. Um objeto vai campo a campo («Mudou»). Sem valor anterior, só aparece o “Valor inicial”."
           }
         },
         "page": {
@@ -14143,6 +14146,7 @@
         "courseTitle": "Chaves do curso",
         "courseLede": "Chaves de API próprias do curso. Com uma chave própria, o provedor cobra da conta do curso.",
         "courseBudget": "O consumo com essas chaves também é deduzido do orçamento de IA do curso.",
+        "courseStaff": "Chaves de API próprias do curso: o provedor cobra da conta do curso, e o consumo também é deduzido do orçamento de IA do curso.",
         "add": "Adicionar fornecedor",
         "insideService": "dentro do llm-service",
         "notConfigured": "não configurado",
@@ -14170,12 +14174,14 @@
           "global": {
             "step1": "Um provedor é a empresa que oferece os modelos de IA que a plataforma usa, como OpenAI, Anthropic ou Groq.",
             "step2": "Para conectá-lo, você carrega a chave que essa empresa te dá. Depois, em Modelos LLM, escolhe qual modelo cada função usa (por exemplo, o Tutor ou o Avaliador).",
-            "step3": "O que você configura aqui vale para toda a plataforma. Cada curso pode carregar suas próprias chaves na sua configuração."
+            "step3": "O que você configura aqui vale para toda a plataforma. Cada curso pode carregar suas próprias chaves na sua configuração.",
+            "staff": "Empresa que oferece os modelos de IA (OpenAI, Anthropic, Groq). Conecta-se com sua chave e vale para toda a plataforma; cada curso pode ter as suas."
           },
           "vault": {
             "step1": "As chaves dos provedores ficam guardadas em um depósito seguro da plataforma, separado do resto dos dados.",
             "step2": "Elas são carregadas uma única vez. Depois ninguém pode vê-las completas de novo, nem você: só aparece uma parte, por exemplo gsk_…a91f.",
-            "step3": "Se o depósito não responder, você continua vendo os provedores, mas não pode adicionar nem trocar chaves até que volte."
+            "step3": "Se o depósito não responder, você continua vendo os provedores, mas não pode adicionar nem trocar chaves até que volte.",
+            "staff": "As chaves ficam em um depósito seguro e nunca são mostradas completas de novo, nem para você. Se o depósito não responder, não dá para alterá-las."
           }
         },
         "view": {
@@ -14330,6 +14336,7 @@
         "mineTitle": "Minhas chaves",
         "mineLede": "Suas chaves de API pessoais. Só você as vê e as administra, e são usadas apenas nos cursos onde você as ativar.",
         "mineNote": "Se você rotacionar uma chave, ela muda em todos os cursos onde está ativada. O que você gastar com suas chaves não conta contra o orçamento de IA do curso.",
+        "mineStaff": "Suas chaves de API pessoais: só você as vê e são usadas nos cursos onde as ativar. O gasto não conta contra o orçamento de IA do curso.",
         "emptyMineTitle": "Você ainda não carregou chaves",
         "emptyMine": "Carregue uma chave sua se quiser que o provedor cobre da sua conta nos cursos em que você a usar."
       },
@@ -14776,7 +14783,8 @@
           "title": "Painel docente",
           "step1": "O painel lista os alunos do curso com seu nível de risco acadêmico, para saber quem acompanhar primeiro.",
           "step2": "O risco sobe por dias sem atividade (a partir de 5, médio; mais de 10, alto) e desafios reprovados (a partir de 40%, médio; mais de 60%, alto).",
-          "step3": "Evolução compara o risco atual com o da medição anterior; se não houver uma anterior, diz «Primeira medição»."
+          "step3": "Evolução compara o risco atual com o da medição anterior; se não houver uma anterior, diz «Primeira medição».",
+          "staff": "Alunos do curso com seu risco acadêmico (sobe com dias sem atividade e desafios reprovados). Evolução o compara com a medição anterior."
         }
       },
       "actions": {
@@ -15408,31 +15416,36 @@
           "title": "Painéis gerais",
           "step1": "Os painéis consolidam os indicadores da plataforma sobre cursos, usuários e economia institucional.",
           "step2": "Você pode restringir as métricas usando o filtro de datas para analisar um período específico.",
-          "step3": "Os dados são atualizados de forma reativa integrando os serviços de catálogo, identidades e balanços."
+          "step3": "Os dados são atualizados de forma reativa integrando os serviços de catálogo, identidades e balanços.",
+          "staff": "Consolida os indicadores da plataforma sobre cursos, usuários e economia institucional. O filtro de datas restringe as métricas a um período."
         },
         "coursesOverview": {
           "title": "Métricas de cursos",
           "step1": "Reflete o status dos cursos e turmas da plataforma (ativos, planejados e concluídos).",
           "step2": "Permite avaliar a distribuição acadêmica para planejar a oferta docente e vagas.",
-          "step3": "Os dados são fornecidos pelo catálogo administrativo de cursos e atualizados automaticamente."
+          "step3": "Os dados são fornecidos pelo catálogo administrativo de cursos e atualizados automaticamente.",
+          "staff": "Status dos cursos e turmas da plataforma (ativos, planejados e concluídos), para planejar a oferta docente e as vagas."
         },
         "usersOverview": {
           "title": "Métricas de usuários",
           "step1": "Mostra o volume total e ativo de contas na plataforma institucional.",
           "step2": "Detraha a participação por funções (estudantes, professores, gestores) e status da conta.",
-          "step3": "Os dados são fornecidos pelo serviço central de identidades e usuários."
+          "step3": "Os dados são fornecidos pelo serviço central de identidades e usuários.",
+          "staff": "Volume total e ativo de contas da plataforma, detalhado por funções (estudantes, professores, gestores) e status da conta."
         },
         "accountingOverview": {
           "title": "Métricas de economia",
           "step1": "Consolida a circulação total de moedas e o saldo de vidas atribuídas na plataforma.",
           "step2": "Compara os saldos por curso para monitorar a saúde do modelo de recompensas.",
-          "step3": "Integra as transações do razão geral e carteiras administrativas."
+          "step3": "Integra as transações do razão geral e carteiras administrativas.",
+          "staff": "Circulação total de moedas e saldo de vidas atribuídas na plataforma. Compara os saldos por curso para monitorar o modelo de recompensas."
         },
         "marketOverview": {
           "title": "Métricas de mercado",
           "step1": "Mostra as moedas gastas em compras confirmadas, quantos pedidos foram confirmados ou falharam e quantos cursos venderam algo no período.",
           "step2": "Permite monitorar a taxa de sucesso entre pedidos confirmados e falhos para detectar anomalias.",
-          "step3": "Os dados vêm do serviço central de mercado e são atualizados com o período selecionado."
+          "step3": "Os dados vêm do serviço central de mercado e são atualizados com o período selecionado.",
+          "staff": "Moedas gastas em compras confirmadas, pedidos confirmados ou falhos e cursos que venderam algo no período. Permite monitorar a taxa de sucesso dos pedidos."
         }
       },
       "market": {
@@ -15557,7 +15570,8 @@
           "title": "Resumo acadêmico",
           "step1": "Oferece uma visão consolidada e em tempo real dos principais indicadores de desempenho acadêmico de cada curso no período selecionado.",
           "step2": "Permite comparar taxas de aprovação, reprovação, promoção, evasão e entregas em atraso sem expor dados individuais dos alunos.",
-          "step3": "Os dados são sincronizados periodicamente por sondagem automática a cada 5 segundos."
+          "step3": "Os dados são sincronizados periodicamente por sondagem automática a cada 5 segundos.",
+          "staff": "Indicadores de desempenho acadêmico por curso no período: aprovação, reprovação, promoção, evasão e entregas em atraso, sem dados individuais."
         }
       }
     }

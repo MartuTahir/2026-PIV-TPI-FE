@@ -16,5 +16,6 @@ export const PARAMETER_HISTORY_HELP_TOPICS: Readonly<Record<'versionHistory', He
       'admin.backoffice.parameters.history.help.versionHistory.step2',
       'admin.backoffice.parameters.history.help.versionHistory.step3',
     ],
+    staffKey: 'admin.backoffice.parameters.history.help.versionHistory.staff',
   },
 };

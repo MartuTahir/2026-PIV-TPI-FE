@@ -15,5 +15,6 @@ export const TEACHER_PANEL_HELP_TOPICS: Readonly<Record<'teacherPanel', HelpTopi
       'admin.teacherPanel.help.teacherPanel.step2',
       'admin.teacherPanel.help.teacherPanel.step3',
     ],
+    staffKey: 'admin.teacherPanel.help.teacherPanel.staff',
   },
 };

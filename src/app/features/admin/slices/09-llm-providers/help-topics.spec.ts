@@ -21,7 +21,11 @@ function textOf(dictionary: unknown, key: string): string {
 describe('LLM_PROVIDERS_HELP_TOPICS', () => {
   for (const [name, topic] of Object.entries(LLM_PROVIDERS_HELP_TOPICS)) {
     it(`has the title and each step of "${topic.id}" in es and en`, () => {
-      for (const key of [topic.titleKey, ...topic.stepKeys]) {
+      for (const key of [
+        topic.titleKey,
+        ...topic.stepKeys,
+        ...(topic.staffKey ? [topic.staffKey] : []),
+      ]) {
         expect(textOf(es, key)).not.toBe('');
         expect(textOf(en, key)).not.toBe('');
       }

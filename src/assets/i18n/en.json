@@ -13241,7 +13241,8 @@
               "title": "Version history",
               "step1": "Each version is a value saved for the parameter; the top one, “Current”, is the one in use today.",
               "step2": "Each version shows when and who loaded it and the reason. When its value can be compared, it also shows what changed from the previous one.",
-              "step3": "The first version shows the “Initial value”; versions are never edited or deleted."
+              "step3": "The first version shows the “Initial value”; versions are never edited or deleted.",
+              "staff": "Each version is a value saved for the parameter; “Current” is today's. It shows when, who and why. Versions are never edited or deleted."
             }
           }
         },
@@ -13755,13 +13756,15 @@
             "title": "Audit",
             "step1": "For now it only records the parameters of your organization: every value saved in it.",
             "step2": "“Parameter update” is every value saved in your organization.",
-            "step3": "What the system writes itself, rather than a person, shows as “System”."
+            "step3": "What the system writes itself, rather than a person, shows as “System”.",
+            "staff": "For now it only records your organization's parameters: every value saved. What the system writes rather than a person shows as “System”."
           },
           "beforeAfter": {
             "title": "Before and after",
             "step1": "“Before” is the previous value and “After”, the one that stayed.",
             "step2": "If the value is an object, each field gets its own row, and the ones that changed say “Changed”.",
-            "step3": "When there is no previous value, as in a new parameter or the first value loaded, the table has no “Before” column and shows only the “Initial value”; in an update, a field with no previous value says “No previous value”."
+            "step3": "When there is no previous value, as in a new parameter or the first value loaded, the table has no “Before” column and shows only the “Initial value”; in an update, a field with no previous value says “No previous value”.",
+            "staff": "“Before” is the previous value and “After”, the one that stayed. An object goes field by field (“Changed”). With no previous value, only “Initial value” shows."
           }
         },
         "page": {
@@ -14143,6 +14146,7 @@
         "courseTitle": "Course keys",
         "courseLede": "API keys of this course. With its own key, the provider bills the course's account.",
         "courseBudget": "Usage with these keys also counts against the course's AI budget.",
+        "courseStaff": "API keys of this course: the provider bills the course's account, and usage also counts against the course's AI budget.",
         "add": "Add provider",
         "insideService": "inside llm-service",
         "notConfigured": "not configured",
@@ -14170,12 +14174,14 @@
           "global": {
             "step1": "A provider is the company that offers the AI models the platform uses, such as OpenAI, Anthropic or Groq.",
             "step2": "To connect it, you add the key that company gives you. Then, in LLM models, you choose which model each function uses (for example, the Tutor or the Evaluator).",
-            "step3": "What you set here applies to the whole platform. Each course can add its own keys from its settings."
+            "step3": "What you set here applies to the whole platform. Each course can add its own keys from its settings.",
+            "staff": "Company that offers the AI models (OpenAI, Anthropic, Groq). It connects with its key and applies to the whole platform; each course can have its own."
           },
           "vault": {
             "step1": "Provider keys are kept in a secure store of the platform, separate from the rest of the data.",
             "step2": "They are entered only once. After that nobody can see them in full again, not even you: only a part is shown, for example gsk_…a91f.",
-            "step3": "If the store does not respond, you can still see the providers, but you cannot add or change keys until it is back."
+            "step3": "If the store does not respond, you can still see the providers, but you cannot add or change keys until it is back.",
+            "staff": "Keys are kept in a secure store and are never shown in full again, not even to you. If the store does not respond, you cannot add or change keys."
           }
         },
         "view": {
@@ -14330,6 +14336,7 @@
         "mineTitle": "My keys",
         "mineLede": "Your personal API keys. Only you see and manage them, and they are used only in the courses where you turn them on.",
         "mineNote": "Rotating a key changes it in every course where it is on. What you spend with your keys does not count against the course AI budget.",
+        "mineStaff": "Your personal API keys: only you see them and they are used in the courses where you turn them on. Their spending does not count against the course AI budget.",
         "emptyMineTitle": "You have not added keys yet",
         "emptyMine": "Add a key of yours if you want the provider to bill your account in the courses where you use it."
       },
@@ -14776,7 +14783,8 @@
           "title": "Teacher panel",
           "step1": "The panel lists the students of the course with their academic risk level, to know who to support first.",
           "step2": "Risk rises with days without activity (from 5, medium; over 10, high) and failed challenges (from 40%, medium; over 60%, high).",
-          "step3": "Trend compares the current risk with the one of the previous measurement; if there is none, it says \"First measurement\"."
+          "step3": "Trend compares the current risk with the one of the previous measurement; if there is none, it says \"First measurement\".",
+          "staff": "Course students with their academic risk (rises with days without activity and failed challenges). Trend compares it with the previous measurement."
         }
       },
       "actions": {
@@ -15408,31 +15416,36 @@
           "title": "General dashboards",
           "step1": "Dashboards consolidate platform indicators regarding courses, users, and institutional economy.",
           "step2": "You can narrow the metrics using the date filter to analyze a specific time period.",
-          "step3": "Data updates reactively integrating catalog, identity, and balance services."
+          "step3": "Data updates reactively integrating catalog, identity, and balance services.",
+          "staff": "Consolidates platform indicators on courses, users and institutional economy. The date filter narrows the metrics to a period."
         },
         "coursesOverview": {
           "title": "Course metrics",
           "step1": "Reflects the status of platform courses and cohorts (active, planned, and finished).",
           "step2": "Allows evaluating academic distribution to plan teaching capacity and spots.",
-          "step3": "Data is provided by the administrative course catalog and updates automatically."
+          "step3": "Data is provided by the administrative course catalog and updates automatically.",
+          "staff": "Status of the platform's courses and cohorts (active, planned and finished), to plan teaching capacity and spots."
         },
         "usersOverview": {
           "title": "User metrics",
           "step1": "Shows the total and active volume of accounts across the institutional platform.",
           "step2": "Breaks down participation by roles (students, professors, managers) and account statuses.",
-          "step3": "Data is provided by the central identity and users service."
+          "step3": "Data is provided by the central identity and users service.",
+          "staff": "Total and active volume of platform accounts, broken down by roles (students, professors, managers) and account statuses."
         },
         "accountingOverview": {
           "title": "Economy metrics",
           "step1": "Consolidates the total circulation of coins and assigned lives across the platform.",
           "step2": "Compares balances across courses to monitor the health of the reward model.",
-          "step3": "Integrates transactions from the general ledger and administrative wallets."
+          "step3": "Integrates transactions from the general ledger and administrative wallets.",
+          "staff": "Total circulation of coins and balance of assigned lives across the platform. Compares balances by course to monitor the reward model."
         },
         "marketOverview": {
           "title": "Market metrics",
           "step1": "Shows the coins spent on confirmed purchases, how many orders were confirmed or failed and how many courses sold something in the period.",
           "step2": "Tracks success rates between confirmed and failed orders to detect operational anomalies.",
-          "step3": "Data is retrieved from the centralized market service and filtered by the selected date range."
+          "step3": "Data is retrieved from the centralized market service and filtered by the selected date range.",
+          "staff": "Coins spent on confirmed purchases, confirmed or failed orders and courses that sold something in the period. Lets you watch the order success rate."
         }
       },
       "market": {
@@ -15557,7 +15570,8 @@
           "title": "Academic summary",
           "step1": "Provides a consolidated, real-time view of key academic performance metrics for each course during the selected period.",
           "step2": "Allows comparing approval, failure, promotion, dropout, and late submission rates without exposing individual student data.",
-          "step3": "Data synchronizes periodically through automatic polling every 5 seconds."
+          "step3": "Data synchronizes periodically through automatic polling every 5 seconds.",
+          "staff": "Academic performance indicators per course in the period: approval, failure, promotion, dropout and late submissions, with no individual data."
         }
       }
     }
