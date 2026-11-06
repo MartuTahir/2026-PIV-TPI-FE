@@ -1,7 +1,7 @@
 import { AbstractControl, ValidationErrors } from '@angular/forms';
 
 /** Same limits as users-service (`AccountFieldLimits`). Client-side checks are UX only. */
-export const NAMES_MAX_LENGTH = 100;
+export const NAMES_MAX_LENGTH = 25;
 export const LEGAJO_MAX_LENGTH = 20;
 
 /** BCrypt stops at 72 bytes (`PasswordPolicy`), and an accented letter takes more than one. */

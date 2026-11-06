@@ -36,6 +36,7 @@ import {
 import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { ImageCropDialogComponent } from '../../../../core/ui/image-crop-dialog/image-crop-dialog.component';
 import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
 import { VERIFICATION_CODE_LENGTH } from '../../../../core/utils/verification-code';
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
@@ -100,6 +101,7 @@ function isTransientFailure(error: unknown): boolean {
     AuthCardHead,
     AuthSteps,
     ErrorStateComponent,
+    ImageCropDialogComponent,
     ReactiveFormsModule,
     RouterLink,
     GenericAvatar,
@@ -155,6 +157,8 @@ export class StaffInvitationComponent {
   protected readonly registerPhase = signal<RegisterPhase>('data');
   /** The account exists and its code was sent: going back only reviews, it never registers again. */
   protected readonly registered = signal(false);
+  /** Photo key the staged registration was sent with: changing it needs another registration. */
+  private readonly registeredAvatarKey = signal<string | null>(null);
   protected readonly codeLength = VERIFICATION_CODE_LENGTH;
   protected readonly namesMaxLength = NAMES_MAX_LENGTH;
   /** A lost verification response may arrive after the account was already activated. */
@@ -163,8 +167,8 @@ export class StaffInvitationComponent {
   protected readonly resendFailed = signal(false);
   protected readonly form = this.fb.nonNullable.group(
     {
-      firstNames: ['', Validators.required],
-      lastNames: ['', Validators.required],
+      firstNames: ['', [Validators.required, Validators.maxLength(NAMES_MAX_LENGTH)]],
+      lastNames: ['', [Validators.required, Validators.maxLength(NAMES_MAX_LENGTH)]],
       password: [
         '',
         [
@@ -186,6 +190,10 @@ export class StaffInvitationComponent {
 
   protected readonly uploadingPhoto = signal(false);
   protected readonly photoError = signal<string | null>(null);
+  /** The picked image waiting to be adjusted in the crop dialog. */
+  protected readonly photoDraft = signal<File | null>(null);
+  /** Upload failure shown inside the crop dialog, which stays open to retry. */
+  protected readonly photoUploadError = signal<string | null>(null);
   protected readonly photoPreview = signal<string | null>(null);
   protected readonly avatarKey = signal<string | null>(null);
 
@@ -269,9 +277,18 @@ export class StaffInvitationComponent {
     }
   });
 
+  /** Tells the limit once a name field is full, since the input stops accepting letters. */
+  protected nameLimitHint(value: string): string {
+    return value.length >= NAMES_MAX_LENGTH
+      ? this.i18n.t('auth.staffInvitation.namesLimitReached', { max: NAMES_MAX_LENGTH })
+      : '';
+  }
+
   protected fieldError(control: 'firstNames' | 'lastNames' | 'password'): string {
     const field = this.form.controls[control];
     if (!field.invalid || !field.touched) return '';
+    if (control !== 'password' && field.hasError('maxlength'))
+      return this.i18n.t('auth.staffInvitation.errors.namesTooLong', { max: NAMES_MAX_LENGTH });
     if (control === 'firstNames') return this.i18n.t('auth.staffInvitation.errors.firstNames');
     if (control === 'lastNames') return this.i18n.t('auth.staffInvitation.errors.lastNames');
     if (field.hasError('passwordTooLong'))
@@ -333,7 +350,10 @@ export class StaffInvitationComponent {
     this.go(() => this.registerPhase.set('data'));
   }
 
-  /** From the code screen: review the photo screen; nothing is sent again. */
+  /**
+   * From the code screen: the photo can still change. Nothing is sent now; it is sent again
+   * only if the photo differs from the one the registration went with.
+   */
   protected backToPhoto(): void {
     if (this.busy()) return;
     this.message.set('');
@@ -342,6 +362,11 @@ export class StaffInvitationComponent {
       this.state.set('register');
     });
   }
+
+  /** The photo screen has a different photo than the registration went with. */
+  protected readonly photoChangedSinceRegistration = computed(
+    () => this.registered() && this.avatarKey() !== this.registeredAvatarKey(),
+  );
 
   /** Registers without a photo. */
   protected skipPhoto(): void {
@@ -366,6 +391,14 @@ export class StaffInvitationComponent {
     }
 
     this.photoError.set(null);
+    this.photoUploadError.set(null);
+    this.photoDraft.set(file);
+  }
+
+  /** Uploads the photo the person adjusted in the crop dialog. */
+  protected applyPhoto(file: File): void {
+    if (this.uploadingPhoto()) return;
+    this.photoUploadError.set(null);
     this.uploadingPhoto.set(true);
     this.invitationService
       .uploadAvatar(this.token, file)
@@ -377,13 +410,20 @@ export class StaffInvitationComponent {
           this.avatarKey.set(key);
           this.photoPreview.set(URL.createObjectURL(file));
           this.uploadingPhoto.set(false);
+          this.photoDraft.set(null);
           this.stage?.react('happy', OOPS_MS * 2);
         },
         error: () => {
           this.uploadingPhoto.set(false);
-          this.photoError.set(this.i18n.t('auth.staffInvitation.photoUploadFailed'));
+          this.photoUploadError.set(this.i18n.t('auth.staffInvitation.photoUploadFailed'));
         },
       });
+  }
+
+  protected cancelPhotoAdjust(): void {
+    if (this.uploadingPhoto()) return;
+    this.photoDraft.set(null);
+    this.photoUploadError.set(null);
   }
 
   protected removePhoto(): void {
@@ -392,6 +432,8 @@ export class StaffInvitationComponent {
     this.photoPreview.set(null);
     this.avatarKey.set(null);
     this.photoError.set(null);
+    this.photoDraft.set(null);
+    this.photoUploadError.set(null);
   }
 
   /** Peek only after a click, so a mail scanner cannot spend the rate limit. */
@@ -436,7 +478,8 @@ export class StaffInvitationComponent {
   }
 
   protected submitRegistration(): void {
-    if (this.registered()) {
+    if (this.registered() && !this.photoChangedSinceRegistration()) {
+      // Same data and photo as the code that was sent: it stays valid.
       this.go(() => this.state.set('otp'));
       return;
     }
@@ -474,6 +517,7 @@ export class StaffInvitationComponent {
         next: () => {
           this.busy.set(false);
           this.registered.set(true);
+          this.registeredAvatarKey.set(avatarKey);
           this.form.disable();
           this.go(() => this.state.set('otp'));
         },

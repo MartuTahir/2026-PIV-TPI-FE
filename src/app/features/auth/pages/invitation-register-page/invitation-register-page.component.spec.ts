@@ -286,6 +286,27 @@ describe('InvitationRegisterPageComponent', () => {
     expect(host.textContent).toContain('no puede pesar más de 5 MB');
   });
 
+  it('warns that continuing without a photo still creates the account', () => {
+    const { fixture, host } = setup();
+    showPhoto(fixture);
+
+    expect(host.textContent).toContain('creamos tu cuenta igual');
+  });
+
+  it('limits the first and last names to 25 characters', () => {
+    const { form } = setup();
+
+    form.controls['firstNames'].setValue('a'.repeat(25));
+    form.controls['lastNames'].setValue('b'.repeat(25));
+    expect(form.controls['firstNames'].valid).toBe(true);
+    expect(form.controls['lastNames'].valid).toBe(true);
+
+    form.controls['firstNames'].setValue('a'.repeat(26));
+    form.controls['lastNames'].setValue('b'.repeat(26));
+    expect(form.controls['firstNames'].valid).toBe(false);
+    expect(form.controls['lastNames'].valid).toBe(false);
+  });
+
   it('uploads a valid picture and sends its storage key on registration', () => {
     const { fixture, host, form } = setup();
     const handler = fixture.componentInstance as unknown as {
@@ -293,10 +314,19 @@ describe('InvitationRegisterPageComponent', () => {
     };
 
     showPhoto(fixture);
-    handler.onPhotoSelected([new File(['x'], 'ana.png', { type: 'image/png' })]);
+    const file = new File(['x'], 'ana.png', { type: 'image/png' });
+    handler.onPhotoSelected([file]);
+    fixture.detectChanges();
+
+    // The picture is adjusted first: nothing is uploaded until the crop is confirmed.
+    expect(service.uploadCalls).toBe(0);
+    expect(host.querySelector('app-image-crop-dialog')).not.toBeNull();
+
+    (fixture.componentInstance as unknown as { applyPhoto(file: File): void }).applyPhoto(file);
     fixture.detectChanges();
 
     expect(service.uploadCalls).toBe(1);
+    expect(host.querySelector('app-image-crop-dialog')).toBeNull();
     expect(host.textContent).toContain('Quitar');
     expect(URL.createObjectURL).toHaveBeenCalledWith(expect.any(File));
 

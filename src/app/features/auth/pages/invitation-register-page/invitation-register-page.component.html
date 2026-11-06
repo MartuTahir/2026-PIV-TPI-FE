@@ -55,11 +55,8 @@
         [value]="form.controls.firstNames.value"
         (valueChange)="form.controls.firstNames.setValue($event)"
         (focusout)="form.controls.firstNames.markAsTouched()"
-        [error]="
-          form.controls.firstNames.invalid && form.controls.firstNames.touched
-            ? ('invitation.register.firstNamesRequired' | t)
-            : ''
-        "
+        [hint]="nameLimitHint(form.controls.firstNames.value)"
+        [error]="nameError('firstNames')"
       />
       <generic-input
         [label]="'invitation.register.lastNames' | t"
@@ -68,11 +65,8 @@
         [value]="form.controls.lastNames.value"
         (valueChange)="form.controls.lastNames.setValue($event)"
         (focusout)="form.controls.lastNames.markAsTouched()"
-        [error]="
-          form.controls.lastNames.invalid && form.controls.lastNames.touched
-            ? ('invitation.register.lastNamesRequired' | t)
-            : ''
-        "
+        [hint]="nameLimitHint(form.controls.lastNames.value)"
+        [error]="nameError('lastNames')"
       />
     </div>
 
@@ -172,7 +166,26 @@
           </generic-button>
         }
       </div>
+      @if (!avatarKey()) {
+        <p class="hint">{{ 'invitation.register.noPhotoNotice' | t }}</p>
+      }
     </div>
+
+    @if (photoDraft(); as draft) {
+      <app-image-crop-dialog
+        [source]="draft"
+        [aspectRatio]="1"
+        [outputWidth]="512"
+        [maxFrameWidth]="300"
+        [round]="true"
+        fileName="avatar.jpg"
+        keyPrefix="profile.photo"
+        [uploading]="uploadingPhoto()"
+        [uploadError]="photoUploadError()"
+        (applied)="applyPhoto($event)"
+        (cancelled)="cancelPhotoAdjust()"
+      />
+    }
 
     @if (photoError()) {
       <div class="alert alert-danger" role="alert">{{ photoError() }}</div>
