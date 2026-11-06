@@ -102,10 +102,9 @@ import {
 } from '../../../roadmap/ui/entity-editor-dialog/entity-editor-dialog.component';
 import { newNodeFromEditor } from '../../../roadmap/ui/entity-editor-dialog/editor-mappers';
 import {
-  NodeCreationWizardComponent,
-  type NodeWizardResult,
-  type SectionWizardResult,
-} from '../../../roadmap/ui/node-creation-wizard/node-creation-wizard.component';
+  CreateTypeChooserComponent,
+  type CreateChoice,
+} from '../../../roadmap/ui/create-type-chooser/create-type-chooser.component';
 import { RegionalFormatService } from '../../../../core/format';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
@@ -171,7 +170,7 @@ const STUDENT_REVALIDATION_MS = 45_000;
     SectionFormModalComponent,
     GeneralSectionCardComponent,
     RoadmapCourseStatusComponent,
-    NodeCreationWizardComponent,
+    CreateTypeChooserComponent,
     HelpHintComponent,
     TPipe,
   ],
@@ -457,16 +456,10 @@ const STUDENT_REVALIDATION_MS = 45_000;
       />
     }
     @if (assistantOpen()) {
-      <app-node-creation-wizard
+      <app-create-type-chooser
         [sections]="roadmapStore.sections()"
-        [challengePool]="challengePoolStore.catalog()"
-        [materialsOf]="materialsOf"
-        [saving]="assistantSaving()"
         (cancelled)="closeAssistant()"
-        (retryChallengePool)="challengePoolStore.reload()"
-        (retryMaterials)="roadmapStore.loadMaterials()"
-        (completed)="onAssistantSave($event)"
-        (sectionCompleted)="onAssistantSectionSave($event)"
+        (chosen)="onAssistantChosen($event)"
       />
     }
   `,
@@ -768,7 +761,6 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   /** Whether this user may author challenges on the Motor. */
   readonly canAuthorChallenges = computed(() => this.permissions.can('authorChallenges'));
   /** A node is being created from the assistant: a second click must not create it again. */
-  readonly assistantSaving = signal(false);
   readonly cohort = this.facade.cohort;
   /** Whether the session may edit this course. */
   readonly canWrite = this.facade.canWrite;
@@ -1721,7 +1713,6 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   /** Closes the node assistant without saving. */
   closeAssistant(): void {
     this.assistantOpen.set(false);
-    this.assistantSaving.set(false);
   }
 
   /**
@@ -1737,30 +1728,46 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     });
   }
 
-  /** Saves the assistant node once, in the unit chosen in the stepper; a second click is ignored. */
-  onAssistantSave(result: NodeWizardResult): void {
-    if (this.assistantSaving()) return;
-    this.assistantSaving.set(true);
-    this.roadmapStore.addActivityAt(
-      result.sectionId,
-      result.node,
-      result.position,
-      () => this.closeAssistant(),
-      () => this.assistantSaving.set(false),
+  onAssistantChosen(choice: CreateChoice): void {
+    if (choice.kind === 'section') {
+      this.closeAssistant();
+      this.openCreateSection();
+      return;
+    }
+    const cohortId = this.cohortId();
+    const unit = this.roadmapStore.sectionById(choice.sectionId);
+    if (!cohortId || !unit) return;
+    const kind =
+      choice.kind === 'theory'
+        ? 'content'
+        : choice.kind === 'subsection'
+          ? 'subsection'
+          : 'challenge';
+    const type =
+      choice.kind === 'practical-challenge'
+        ? 'PRACTICAL'
+        : choice.kind === 'theoretical-challenge'
+          ? 'THEORETICAL'
+          : undefined;
+    void this.router.navigate(
+      [
+        '/courses',
+        cohortId,
+        'general',
+        ...(unit.courseSectionId ? ['sections', unit.courseSectionId] : []),
+        kind,
+        'new',
+      ],
+      {
+        queryParams: {
+          nodeUnitId: unit.id,
+          roadmapId: this.roadmapStore.roadmapId(),
+          group: this.roadmapStore.selectedGroupId(),
+          type,
+          returnUrl: this.router.url,
+        },
+      },
     );
-  }
-
-  /** Saves the unit (section) the assistant asked for, then its prerequisites; closes on success. */
-  onAssistantSectionSave(result: SectionWizardResult): void {
-    this.roadmapStore.addSection(result.section, result.position, created => {
-      if (result.ruleIds.length === 0) {
-        this.closeAssistant();
-        return;
-      }
-      this.roadmapStore.updateSectionRules(created.id, result.ruleMode, result.ruleIds, () =>
-        this.closeAssistant(),
-      );
-    });
   }
 
   /**
