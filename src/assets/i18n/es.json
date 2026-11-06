@@ -7976,6 +7976,7 @@
         },
         "detail": {
           "titleFallback": "Detalle de subasta",
+          "cohortFailed": "Sin eso no sabemos si podés editar, cerrar o cancelar la subasta acá.",
           "lot": "Lote",
           "winning": "Oferta ganadora",
           "best": "Mejor oferta",
@@ -16341,6 +16342,7 @@
         "item": "Ítem adquirido",
         "itemFallback": "Ítem del Mercado",
         "itemLoading": "Cargando el ítem adquirido",
+        "itemFailed": "No pudimos leer el ítem",
         "movedItem": "Ítem",
         "usesLeft": "Usos restantes"
       },
@@ -16784,10 +16786,6 @@
         "position": "Puesto",
         "percentile": "Percentil",
         "ofTotal": "{{ position }} de {{ total }}"
-      },
-      "agenda": {
-        "title": "Próximos desafíos",
-        "soon": "Muy pronto vas a poder ver acá tus fechas límite y entregas."
       },
       "staff": {
         "routeTitle": "Progreso del alumno",
@@ -17511,6 +17509,7 @@
       "roadmap": "Modo Aventura",
       "roadmapAria": "Abrir {{ name }} en Modo Aventura (Roadmap 3D)",
       "readOnly": "Solo lectura",
+      "clone": "Clonar",
       "periodAria": "Período de cursada",
       "period": "Período",
       "duration": "Duración: {{ value }}",
@@ -17579,6 +17578,7 @@
       }
     },
     "studentCard": {
+      "balanceUnavailable": "Saldo no disponible",
       "fullDescription": "Descripción completa: {{ name }}",
       "currentCohort": "Estás acá",
       "inProgress": "En curso",
@@ -29165,7 +29165,8 @@
       "description": "Cuando haya avisos nuevos, van a aparecer acá.",
       "filteredTitle": "Ninguna notificación coincide",
       "filteredDescription": "Probá con otros filtros o borralos para ver todo.",
-      "unreadOnly": "No tienen notificaciones sin leer"
+      "unreadOnly": "No tienen notificaciones sin leer",
+      "clearFilters": "Limpiar filtros"
     },
     "errors": {
       "load": "No se pudieron cargar las notificaciones.",
@@ -29792,6 +29793,11 @@
       "sectionTitle": "Pruebas",
       "defaultName": "Prueba {{ n }}",
       "unnamed": "Sin nombre",
+      "removeConfirm": {
+        "title": "¿Eliminar la prueba «{{ name }}»?",
+        "message": "La prueba se quita del conjunto. Después podés deshacerlo mientras no edites otra cosa.",
+        "confirm": "Eliminar"
+      },
       "copySuffix": " (copia)",
       "add": "Agregar prueba",
       "addMaxReached": "Máximo 100 pruebas",

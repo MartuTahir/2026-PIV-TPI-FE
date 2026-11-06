@@ -7976,6 +7976,7 @@
         },
         "detail": {
           "titleFallback": "Auction details",
+          "cohortFailed": "Without it we do not know whether you can edit, close or cancel the auction here.",
           "lot": "Lot",
           "winning": "Winning bid",
           "best": "Best bid",
@@ -16341,6 +16342,7 @@
         "item": "Item bought",
         "itemFallback": "Mercado item",
         "itemLoading": "Loading the item bought",
+        "itemFailed": "We could not read the item",
         "movedItem": "Item",
         "usesLeft": "Uses left"
       },
@@ -16784,10 +16786,6 @@
         "position": "Place",
         "percentile": "Percentile",
         "ofTotal": "{{ position }} of {{ total }}"
-      },
-      "agenda": {
-        "title": "Upcoming challenges",
-        "soon": "Soon you will see your deadlines and submissions here."
       },
       "staff": {
         "routeTitle": "Student progress",
@@ -17511,6 +17509,7 @@
       "roadmap": "Adventure Mode",
       "roadmapAria": "Open {{ name }} in Adventure Mode (3D Roadmap)",
       "readOnly": "Read only",
+      "clone": "Clone",
       "periodAria": "Course period",
       "period": "Period",
       "duration": "Duration: {{ value }}",
@@ -17579,6 +17578,7 @@
       }
     },
     "studentCard": {
+      "balanceUnavailable": "Balance not available",
       "fullDescription": "Full description: {{ name }}",
       "currentCohort": "You are here",
       "inProgress": "In progress",
@@ -29165,7 +29165,8 @@
       "description": "New notices will show up here.",
       "filteredTitle": "No notifications match",
       "filteredDescription": "Try other filters or clear them to see everything.",
-      "unreadOnly": "You have no unread notifications"
+      "unreadOnly": "You have no unread notifications",
+      "clearFilters": "Clear filters"
     },
     "errors": {
       "load": "Notifications could not be loaded.",
@@ -29792,6 +29793,11 @@
       "sectionTitle": "Tests",
       "defaultName": "Test {{ n }}",
       "unnamed": "Unnamed",
+      "removeConfirm": {
+        "title": "Delete the test «{{ name }}»?",
+        "message": "The test leaves the set. You can undo it until you edit something else.",
+        "confirm": "Delete"
+      },
       "copySuffix": " (copy)",
       "add": "Add test",
       "addMaxReached": "At most 100 tests",

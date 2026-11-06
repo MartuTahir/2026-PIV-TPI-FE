@@ -7976,6 +7976,7 @@
         },
         "detail": {
           "titleFallback": "Detalhe do leilão",
+          "cohortFailed": "Sem isso não sabemos se você pode editar, encerrar ou cancelar o leilão aqui.",
           "lot": "Lote",
           "winning": "Lance vencedor",
           "best": "Melhor oferta",
@@ -16341,6 +16342,7 @@
         "item": "Item comprado",
         "itemFallback": "Item de mercado",
         "itemLoading": "Carregando o item adquirido",
+        "itemFailed": "Não foi possível ler o item",
         "movedItem": "Item",
         "usesLeft": "Usos restantes"
       },
@@ -16784,10 +16786,6 @@
         "position": "Posição",
         "percentile": "Percentil",
         "ofTotal": "{{ position }} de {{ total }}"
-      },
-      "agenda": {
-        "title": "Próximos desafios",
-        "soon": "Muito em breve você poderá ver aqui seus prazos e entregas."
       },
       "staff": {
         "routeTitle": "Progresso do aluno",
@@ -17511,6 +17509,7 @@
       "roadmap": "Modo Aventura",
       "roadmapAria": "Abrir {{ name }} no Modo Aventura (Roadmap 3D)",
       "readOnly": "Somente leitura",
+      "clone": "Clonar",
       "periodAria": "Período do curso",
       "period": "Período",
       "duration": "Duração: {{ value }}",
@@ -17579,6 +17578,7 @@
       }
     },
     "studentCard": {
+      "balanceUnavailable": "Saldo indisponível",
       "fullDescription": "Descrição completa: {{ name }}",
       "currentCohort": "Você está aqui",
       "inProgress": "Em andamento",
@@ -29297,7 +29297,8 @@
       "description": "Quando houver novos avisos, eles aparecerão aqui.",
       "filteredTitle": "Nenhuma notificação corresponde",
       "filteredDescription": "Experimente outros filtros ou exclua-os para ver tudo.",
-      "unreadOnly": "Você não tem notificações não lidas"
+      "unreadOnly": "Você não tem notificações não lidas",
+      "clearFilters": "Limpar filtros"
     },
     "errors": {
       "load": "Não foi possível carregar as notificações.",
@@ -29924,6 +29925,11 @@
       "sectionTitle": "Testes",
       "defaultName": "Teste {{ n }}",
       "unnamed": "Sem nome",
+      "removeConfirm": {
+        "title": "Excluir o teste «{{ name }}»?",
+        "message": "O teste sai do conjunto. Você pode desfazer enquanto não editar outra coisa.",
+        "confirm": "Excluir"
+      },
       "copySuffix": "(cópia)",
       "add": "Adicionar teste",
       "addMaxReached": "Máximo de 100 testes",
