@@ -12,6 +12,7 @@ import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortCapabilityGuard } from './data-access/cohort-capability.guard';
 import { cohortDashboardGuard } from './data-access/cohort-dashboard-access.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
+import { roadmapCreationGuard } from './data-access/roadmap-creation.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
 import { subjectsManagerGuard } from './data-access/subjects-manager.guard';
@@ -213,8 +214,8 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'general/sections/:sectionId/challenge/new',
         title: titleOf('challengeNodeCreate.title'),
-        canMatch: [permissionGuard('authorChallenges')],
-        canActivate: [cohortProfessorGuard],
+        canMatch: [permissionGuard('editRoadmap')],
+        canActivate: [roadmapCreationGuard],
         canDeactivate: [unsavedChangesGuard],
         providers: provideRoadmapEditor(),
         loadComponent: () =>
@@ -226,8 +227,8 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'general/challenge/new',
         title: titleOf('challengeNodeCreate.title'),
-        canMatch: [permissionGuard('authorChallenges')],
-        canActivate: [cohortProfessorGuard],
+        canMatch: [permissionGuard('editRoadmap')],
+        canActivate: [roadmapCreationGuard],
         canDeactivate: [unsavedChangesGuard],
         providers: provideRoadmapEditor(),
         loadComponent: () =>
@@ -238,8 +239,9 @@ export const COURSES_ROUTES: Routes = [
       // «Añadir a la sección → Subsección»: the form of the side sheet as a page, like the challenge.
       {
         path: 'general/sections/:sectionId/subsection/new',
+        canMatch: [permissionGuard('editRoadmap')],
         title: titleOf('courses.sectionForm.titles.newSubsection'),
-        canActivate: [cohortProfessorGuard],
+        canActivate: [roadmapCreationGuard],
         canDeactivate: [unsavedChangesGuard],
         providers: provideRoadmapEditor(),
         loadComponent: () =>
@@ -249,8 +251,9 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'general/subsection/new',
+        canMatch: [permissionGuard('editRoadmap')],
         title: titleOf('courses.sectionForm.titles.newSubsection'),
-        canActivate: [cohortProfessorGuard],
+        canActivate: [roadmapCreationGuard],
         canDeactivate: [unsavedChangesGuard],
         providers: provideRoadmapEditor(),
         loadComponent: () =>
@@ -261,8 +264,9 @@ export const COURSES_ROUTES: Routes = [
       // «Añadir contenido → Actividad o recurso»: the node editor as a page, like the challenge.
       {
         path: 'general/sections/:sectionId/content/new',
+        canMatch: [permissionGuard('editRoadmap')],
         title: titleOf('roadmapNodes.newContentHeading'),
-        canActivate: [cohortProfessorGuard],
+        canActivate: [roadmapCreationGuard],
         canDeactivate: [unsavedChangesGuard],
         providers: provideRoadmapEditor(),
         loadComponent: () =>
@@ -273,8 +277,9 @@ export const COURSES_ROUTES: Routes = [
       // The same page for a unit that exists only in its roadmap.
       {
         path: 'general/content/new',
+        canMatch: [permissionGuard('editRoadmap')],
         title: titleOf('roadmapNodes.newContentHeading'),
-        canActivate: [cohortProfessorGuard],
+        canActivate: [roadmapCreationGuard],
         canDeactivate: [unsavedChangesGuard],
         providers: provideRoadmapEditor(),
         loadComponent: () =>

@@ -30,6 +30,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { scrollPageToTop } from '../../../../core/utils/scroll-to-top';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
@@ -120,6 +121,7 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
   private readonly toast = inject(ToastService);
   private readonly sectionsService = inject(SectionsService);
   private readonly facade = inject(CohortContextFacade);
+  readonly permissions = inject(PermissionsService);
   readonly store = inject(RoadmapStore);
 
   /** Route `:cohortId`. */
@@ -142,7 +144,15 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
   /** The form hosted by the page: it owns the fields, its tabs are this page's steps. */
   protected readonly form = viewChild(SectionFormModalComponent);
 
-  readonly canWrite = this.facade.canWrite;
+  readonly canWrite = computed(
+    () =>
+      this.facade.canWrite() ||
+      (this.permissions.can('editRoadmap') &&
+        !!this.facade.cohort() &&
+        !this.facade.isLoading() &&
+        !this.facade.error() &&
+        !this.facade.isArchived()),
+  );
   private readonly parentResource = this.sectionsService.getSectionById(() =>
     this.roadmapOnly() ? undefined : this.sectionId(),
   );

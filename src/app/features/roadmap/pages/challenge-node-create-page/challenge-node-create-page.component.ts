@@ -61,6 +61,7 @@ import { I18nPort, type I18nParams, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { SearchableSelectComponent } from '../../../../shared/ui/searchable-select/searchable-select.component';
@@ -416,6 +417,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private readonly challenges = inject(ChallengesService);
   private readonly practicalAuthoring = inject(ChallengeAuthoringService);
   private readonly facade = inject(CohortContextFacade);
+  readonly permissions = inject(PermissionsService);
   readonly teaching = inject(TeachingOptionsService);
   readonly store = inject(RoadmapStore);
   readonly pool = inject(ChallengePoolStore);
@@ -448,7 +450,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     () => this.store.roadmapStatus() !== 'ready' && this.store.roadmapStatus() !== 'error',
   );
   readonly unitMissing = computed(() => !this.loading() && !this.unit());
-  readonly canWrite = this.facade.canWrite;
+  readonly canWrite = computed(
+    () =>
+      this.facade.canWrite() ||
+      (this.permissions.can('editRoadmap') &&
+        !!this.facade.cohort() &&
+        !this.facade.isLoading() &&
+        !this.facade.error() &&
+        !this.facade.isArchived()),
+  );
   readonly exitUrl = computed(
     () => safeReturnUrl(this.returnUrl() ?? null) ?? `/courses/${this.cohortId()}/general`,
   );
@@ -485,7 +495,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly sourceOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     const locked = this.identityLocked();
-    return (['new', 'existing'] as const).map(value => ({
+    const choices: readonly ChallengeSource[] = this.permissions.can('authorChallenges')
+      ? ['new', 'existing']
+      : ['existing'];
+    return choices.map(value => ({
       value,
       label: this.i18n.t('challengeNodeCreate.source.' + value),
       // Once something is saved, the other source would describe a different challenge.
@@ -1493,6 +1506,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * the editor saved the content, goes on and saves by itself.
    */
   ngOnInit(): void {
+    if (!this.permissions.can('authorChallenges')) this.source.set('existing');
     const type = this.type();
     if (type === 'PRACTICAL' || type === 'THEORETICAL') this.form.type.set(type);
     const prerequisiteId = this.prerequisiteId();

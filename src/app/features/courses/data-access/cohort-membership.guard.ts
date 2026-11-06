@@ -3,6 +3,7 @@ import { CanActivateFn, Router, UrlTree } from '@angular/router';
 import { Observable, catchError, map, of } from 'rxjs';
 
 import { LoggerService } from '../../../core/logger/logger.service';
+import { PermissionsService } from '../../../core/services/permissions.service';
 import { CohortContextFacade } from './cohort-context.facade';
 import { CohortMembershipService } from './cohort-membership.service';
 import { errorStatus } from './http-error.utils';
@@ -40,11 +41,21 @@ export const cohortMembershipGuard: CanActivateFn = route => {
   const cohortFacade = inject(CohortContextFacade);
   const router = inject(Router);
   const logger = inject(LoggerService);
+  const permissions = inject(PermissionsService);
 
   const cohortId = route.paramMap.get(COHORT_ID_PARAM);
   if (!cohortId) {
     logger.warn('Cohort membership guard activated without a cohort id route param');
     return router.parseUrl(ACCESS_DENIED_PATH);
+  }
+
+  const childPath = route.firstChild?.routeConfig?.path ?? '';
+  if (
+    /^general\/(?:sections\/:sectionId\/)?(?:content|challenge|subsection)\/new$/.test(childPath) &&
+    permissions.can('editRoadmap')
+  ) {
+    cohortFacade.loadCohort(cohortId);
+    return true;
   }
 
   return membershipService.getMembership(cohortId).pipe(

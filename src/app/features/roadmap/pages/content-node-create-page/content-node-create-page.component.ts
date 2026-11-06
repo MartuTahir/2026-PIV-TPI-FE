@@ -32,6 +32,7 @@ import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.g
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { scrollPageToTop } from '../../../../core/utils/scroll-to-top';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -91,6 +92,7 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly facade = inject(CohortContextFacade);
+  readonly permissions = inject(PermissionsService);
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly marketCatalog = inject(CatalogManageService);
@@ -134,7 +136,15 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
       this.store.sectionSync().status === 'syncing',
   );
   readonly unitMissing = computed(() => !this.loading() && !this.unit());
-  readonly canWrite = this.facade.canWrite;
+  readonly canWrite = computed(
+    () =>
+      this.facade.canWrite() ||
+      (this.permissions.can('editRoadmap') &&
+        !!this.facade.cohort() &&
+        !this.facade.isLoading() &&
+        !this.facade.error() &&
+        !this.facade.isArchived()),
+  );
   readonly aiEnabled = computed(() => this.facade.cohort()?.aiEnabled !== false);
   readonly currentUserId = computed(() => this.auth.currentUser()?.id ?? null);
   readonly isAdmin = this.tokenStore.isAdmin;
