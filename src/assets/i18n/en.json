@@ -28095,11 +28095,18 @@
         "unavailable": "This technology cannot be scaffolded right now. Try another one or come back later.",
         "legacy": "This challenge uses the original layout and cannot receive components yet. Your draft was not changed.",
         "notRepresentable": "This challenge stack (for example SQL or standalone TypeScript) cannot be described as components yet. Your draft was not changed.",
+        "stackUnavailable": "The chosen stack is not available right now, so this component cannot be generated. It cannot be fixed from this dialog: try again later or choose another stack.",
+        "multiServiceUnavailable": "This composition already has another HTTP service, and the component you are adding would be one too. Remove the second service or change its function, then try again.",
         "initialPathExists": "The first composition would replace files your draft already has with other content. Nothing was changed: rename or remove those files and try again.",
         "draftChanged": "Your draft changed while the component was being prepared, so the proposal was discarded. Nothing was changed; add the component again.",
         "generic": "The component could not be added. Your draft was not changed; check the values and try again.",
         "requestFailed": "The request failed. Your draft and the values you entered were kept; try again."
       }
+    },
+    "compositionWarnings": {
+      "title": "Some components do not score",
+      "componentNotScored": "Component “{{ component }}” is selected for evaluation but has no hidden tests (only visible ones, or none), so it does not score. You can still save.",
+      "unknownComponent": "a selected component"
     },
     "validatingSave": "Validating and saving…",
     "commitMessageLabel": "Commit message (required)",
@@ -28116,7 +28123,11 @@
         "stale": "The challenge was not saved because the content changed during validation. Review the files and save again to validate them afresh.",
         "misplaced": "The challenge was not saved because some tests are outside the supported folders. Review the test folders for the challenge language and save again.",
         "compilationFailed": "The challenge was not saved because the code or tests do not compile. Fix them and save again.",
-        "incomplete": "The challenge was not saved because required content is missing. Review the project, private tests and tests/grading.yml before saving again."
+        "incomplete": "The challenge was not saved because required content is missing. Review the project, private tests and tests/grading.yml before saving again.",
+        "suiteSpansComponents": "The challenge was not saved because a suite in tests/grading.yml has classes in more than one component. Move those classes or split the suite into one per component, then save again.",
+        "suiteWithoutComponent": "The challenge was not saved because a suite in tests/grading.yml selects classes that are not inside any component folder. Move them into the component hidden-tests folder and save again.",
+        "suiteInSupportComponent": "The challenge was not saved because a suite in tests/grading.yml has its classes in a component that is not selected for evaluation. Select that component or move the classes, then save again.",
+        "suiteMapUnwritable": "The challenge was not saved because the suite-to-component map in tests/grading.yml could not be written safely. Leave it as a plain top-level block, remove the one written in another shape, and save again."
       },
       "errors": {
         "noTests": "The execution returned no tests. Review the suites and selectors in tests/grading.yml and validate again.",

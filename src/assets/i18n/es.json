@@ -28095,11 +28095,18 @@
         "unavailable": "Esta tecnología no se puede generar ahora. Probá con otra o volvé más tarde.",
         "legacy": "Este desafío usa el diseño original y todavía no admite componentes. Tu borrador no cambió.",
         "notRepresentable": "El stack de este desafío (por ejemplo SQL o TypeScript independiente) todavía no se puede describir como componentes. Tu borrador no cambió.",
+        "stackUnavailable": "El stack elegido no está disponible en este momento, así que no se puede generar este componente. No se puede corregir desde este diálogo: probá más tarde o elegí otro stack.",
+        "multiServiceUnavailable": "Esta composición ya tiene otro servicio HTTP, y el componente que querés agregar también lo sería. Quitá el segundo servicio o cambiá su función, y volvé a intentar.",
         "initialPathExists": "La primera composición reemplazaría archivos que tu borrador ya tiene con otro contenido. No se cambió nada: renombrá o quitá esos archivos y probá de nuevo.",
         "draftChanged": "Tu borrador cambió mientras se preparaba el componente, así que se descartó la propuesta. No se cambió nada: agregá el componente de nuevo.",
         "generic": "No se pudo agregar el componente. Tu borrador no cambió; revisá los valores y probá de nuevo.",
         "requestFailed": "La solicitud falló. Se conservaron tu borrador y los valores ingresados; probá de nuevo."
       }
+    },
+    "compositionWarnings": {
+      "title": "Hay componentes que no puntúan",
+      "componentNotScored": "El componente “{{ component }}” está seleccionado para evaluación pero no tiene tests ocultos (solo visibles o ninguno), así que no puntúa. Podés guardar igual.",
+      "unknownComponent": "un componente seleccionado"
     },
     "validatingSave": "Validando y guardando…",
     "commitMessageLabel": "Mensaje del commit (obligatorio)",
@@ -28116,7 +28123,11 @@
         "stale": "No se guardó el desafío porque el contenido cambió durante la validación. Revisá los archivos y volvé a guardar para validarlos nuevamente.",
         "misplaced": "No se guardó el desafío porque hay tests fuera de las carpetas admitidas. Revisá las carpetas de tests del lenguaje del desafío y volvé a guardar.",
         "compilationFailed": "No se guardó el desafío porque el código o los tests no compilan. Corregilos y volvé a guardar.",
-        "incomplete": "No se guardó el desafío porque falta contenido obligatorio. Revisá el proyecto, los tests privados y tests/grading.yml antes de volver a guardar."
+        "incomplete": "No se guardó el desafío porque falta contenido obligatorio. Revisá el proyecto, los tests privados y tests/grading.yml antes de volver a guardar.",
+        "suiteSpansComponents": "No se guardó el desafío porque una suite de tests/grading.yml tiene clases en más de un componente. Mové esas clases o dividí la suite en una por componente, y volvé a guardar.",
+        "suiteWithoutComponent": "No se guardó el desafío porque una suite de tests/grading.yml selecciona clases que no están en la carpeta de ningún componente. Movelas a la carpeta de tests ocultos del componente y volvé a guardar.",
+        "suiteInSupportComponent": "No se guardó el desafío porque una suite de tests/grading.yml tiene sus clases en un componente que no está seleccionado para evaluación. Seleccioná ese componente o mové las clases, y volvé a guardar.",
+        "suiteMapUnwritable": "No se guardó el desafío porque no se pudo escribir con seguridad el mapa de suites a componentes en tests/grading.yml. Dejalo como un bloque simple de primer nivel, quitá el que tenga otra forma, y volvé a guardar."
       },
       "errors": {
         "noTests": "La ejecución no devolvió ningún test. Revisá las suites y los selectores de tests/grading.yml y volvé a validar.",

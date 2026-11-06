@@ -28232,11 +28232,18 @@
         "unavailable": "Esta tecnologia não pode ser gerada agora. Tente outra ou volte mais tarde.",
         "legacy": "Este desafio usa o layout original e ainda não aceita componentes. Seu rascunho não foi alterado.",
         "notRepresentable": "O stack deste desafio (por exemplo SQL ou TypeScript independente) ainda não pode ser descrito como componentes. Seu rascunho não foi alterado.",
+        "stackUnavailable": "O stack escolhido não está disponível no momento, então este componente não pode ser gerado. Não é possível corrigir isso neste diálogo: tente mais tarde ou escolha outro stack.",
+        "multiServiceUnavailable": "Esta composição já tem outro serviço HTTP, e o componente que você quer adicionar também seria um. Remova o segundo serviço ou mude a função dele e tente novamente.",
         "initialPathExists": "A primeira composição substituiria arquivos que seu rascunho já tem com outro conteúdo. Nada foi alterado: renomeie ou remova esses arquivos e tente de novo.",
         "draftChanged": "Seu rascunho mudou enquanto o componente era preparado, então a proposta foi descartada. Nada foi alterado: adicione o componente de novo.",
         "generic": "Não foi possível adicionar o componente. Seu rascunho não foi alterado; confira os valores e tente de novo.",
         "requestFailed": "A solicitação falhou. Seu rascunho e os valores digitados foram mantidos; tente novamente."
       }
+    },
+    "compositionWarnings": {
+      "title": "Alguns componentes não pontuam",
+      "componentNotScored": "O componente “{{ component }}” está selecionado para avaliação, mas não tem testes ocultos (apenas visíveis ou nenhum), então não pontua. Você pode salvar mesmo assim.",
+      "unknownComponent": "um componente selecionado"
     },
     "validatingSave": "Validando e salvando…",
     "commitMessageLabel": "Mensagem do commit (obrigatória)",
@@ -28253,7 +28260,11 @@
         "stale": "O desafio não foi salvo porque o conteúdo mudou durante a validação. Revise os arquivos e salve de novo para validá-los outra vez.",
         "misplaced": "O desafio não foi salvo porque há testes fora das pastas permitidas. Revise as pastas de testes da linguagem do desafio e salve novamente.",
         "compilationFailed": "O desafio não foi salvo porque o código ou os testes não compilam. Corrija-os e salve novamente.",
-        "incomplete": "O desafio não foi salvo porque falta conteúdo obrigatório. Revise o projeto, os testes privados e tests/grading.yml antes de salvar de novo."
+        "incomplete": "O desafio não foi salvo porque falta conteúdo obrigatório. Revise o projeto, os testes privados e tests/grading.yml antes de salvar de novo.",
+        "suiteSpansComponents": "O desafio não foi salvo porque uma suíte de tests/grading.yml tem classes em mais de um componente. Mova essas classes ou divida a suíte em uma por componente e salve novamente.",
+        "suiteWithoutComponent": "O desafio não foi salvo porque uma suíte de tests/grading.yml seleciona classes que não estão na pasta de nenhum componente. Mova-as para a pasta de testes ocultos do componente e salve novamente.",
+        "suiteInSupportComponent": "O desafio não foi salvo porque uma suíte de tests/grading.yml tem as classes em um componente que não está selecionado para avaliação. Selecione esse componente ou mova as classes e salve novamente.",
+        "suiteMapUnwritable": "O desafio não foi salvo porque o mapa de suítes para componentes em tests/grading.yml não pôde ser gravado com segurança. Deixe-o como um bloco simples de primeiro nível, remova o que estiver em outro formato e salve novamente."
       },
       "retryStored": "Tentar novamente a validação salva",
       "status": {
