@@ -113,6 +113,7 @@ describe('AdminAuditPageComponent', () => {
   let resource: FakeResource<AuditPage>;
   let capturedQuery: (() => AuditQuery | undefined) | undefined;
   let exportFilters: AuditFilters[];
+  let exportSorts: (string | undefined)[];
   let exportResult: Observable<AuditExport>;
   let exportService: {
     exportToJson: ReturnType<typeof vi.fn>;
@@ -148,6 +149,7 @@ describe('AdminAuditPageComponent', () => {
     };
     resource = stubResource(state);
     exportFilters = [];
+    exportSorts = [];
     exportResult = of({ entries: [entry], truncated: false });
     exportService = { exportToJson: vi.fn(), exportToCsv: vi.fn(), saveBlob: vi.fn() };
     reportExports = {
@@ -162,8 +164,9 @@ describe('AdminAuditPageComponent', () => {
         capturedQuery = query;
         return resource as unknown as HttpResourceRef<AuditPage | undefined>;
       },
-      fetchForExport: (filters: AuditFilters): Observable<AuditExport> => {
+      fetchForExport: (filters: AuditFilters, sort?: string): Observable<AuditExport> => {
         exportFilters.push(filters);
+        exportSorts.push(sort);
         return exportResult;
       },
     };
@@ -1087,6 +1090,20 @@ describe('AdminAuditPageComponent', () => {
     expect(exportService.exportToCsv).not.toHaveBeenCalled();
     expect(fixture.componentInstance.exporting()).toBe(false);
   });
+
+  for (const format of ['json', 'csv'] as const) {
+    it(`exportHistory_${format}_withACustomSort_asksTheBackendForThatOrder`, async () => {
+      // GIVEN a history ordered from a header
+      await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+      fixture.componentInstance.setSort('entity_name,desc');
+
+      // WHEN the admin exports it
+      fixture.componentInstance.exportHistory(format);
+
+      // THEN the file follows the order on screen
+      expect(exportSorts).toEqual(['entity_name,desc']);
+    });
+  }
 
   it('exportHistory_csv_downloadsTheTableColumnsWithThePayloadAtTheSys02Hour', async () => {
     // GIVEN
