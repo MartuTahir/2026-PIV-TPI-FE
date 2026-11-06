@@ -64,16 +64,16 @@ function storedValue(container: unknown, field: string | null): unknown {
         <span class="value" [class.muted]="row.noPrevious">{{ row.before }}</span>
       </ng-template>
       <ng-template genericTableCell="after" let-row>
-        <span class="after-cell">
-          <span class="value">{{ row.after }}</span>
-          @if (row.changed) {
-            <!-- Read as "5, Cambió" and not "5Cambió" by a screen reader -->
-            <span class="tpi-sr-only">,</span>
-            <generic-badge tone="gold" size="sm">
-              {{ 'admin.backoffice.audit.diff.changed' | t }}
-            </generic-badge>
-          }
-        </span>
+        <span class="value">{{ row.after }}</span>
+      </ng-template>
+      <ng-template genericTableCell="changeStatus" let-row>
+        <generic-badge
+          [tone]="row.changed ? 'primary' : 'neutral'"
+          [appearance]="row.changed ? 'soft' : 'outline'"
+          size="sm"
+        >
+          {{ row.changeStatus }}
+        </generic-badge>
       </ng-template>
     </generic-table>
   `,
@@ -107,7 +107,11 @@ export class AuditDiffComponent {
     }
     const before = { key: 'before', header: this.i18n.t(`${DIFF_KEYS}.before`) };
     const after = { key: 'after', header: this.i18n.t(`${DIFF_KEYS}.after`) };
-    return this.hasFields() ? [field, before, after] : [before, after];
+    const status = {
+      key: 'changeStatus',
+      header: this.i18n.t('admin.backoffice.audit.detail.changeStatus'),
+    };
+    return this.hasFields() ? [field, before, after, status] : [before, after, status];
   });
 
   readonly rows = computed<GenericTableRow[]>(() => {
@@ -148,6 +152,15 @@ export class AuditDiffComponent {
           (labelsHideChange ? line.after : afterText) ??
           (isCreation || hasAfterField ? MISSING_VALUE : removed),
         changed: line.changed,
+        changeStatus: this.i18n.t(
+          !line.changed
+            ? 'admin.backoffice.audit.detail.unchanged'
+            : !hadPreviousField && field !== null
+              ? 'admin.backoffice.audit.detail.added'
+              : (field !== null && !hasAfterField) || (field === null && after == null)
+                ? 'admin.backoffice.audit.detail.removed'
+                : `${DIFF_KEYS}.changed`,
+        ),
       };
     });
   });

@@ -13426,6 +13426,14 @@
         "updatedAt": "Actualizado {{ time }}"
       },
       "audit": {
+        "detail": {
+          "eventInformation": "Información del evento",
+          "changes": "Qué cambió",
+          "changeStatus": "Estado del cambio",
+          "added": "Agregado",
+          "removed": "Quitado",
+          "unchanged": "Sin cambios"
+        },
         "errors": {
           "invalidFilter": "Algún filtro de la búsqueda no es válido. Revisá las fechas y los demás filtros, y volvé a buscar.",
           "invalidSession": "Tu sesión no es válida. Volvé a iniciar sesión.",
@@ -13670,7 +13678,7 @@
           "field": "Campo",
           "before": "Antes",
           "after": "Después",
-          "changed": "Cambió",
+          "changed": "Cambiado",
           "initialValue": "Valor inicial",
           "initialNote": "Registro nuevo: estos son los valores con los que se creó.",
           "noPreviousValue": "Sin valor previo",
