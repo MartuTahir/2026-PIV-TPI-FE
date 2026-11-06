@@ -12,7 +12,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { provideFakeI18n } from '../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
-import { CourseGradeBreakdown, GradebookSnapshot } from './cohort-grades.models';
+import {
+  AttemptHistoryQuery,
+  CourseGradeBreakdown,
+  GradebookSnapshot,
+} from './cohort-grades.models';
 import { CohortGradesService } from './cohort-grades.service';
 
 const roadmapUrl = '/api/roadmap/courses/cohort-1';
@@ -86,6 +90,94 @@ describe('CohortGradesService', () => {
       .expectOne('/api/engine-challenge/courses/cohort-2/students/me/grade/breakdown')
       .flush({ student_id: 'own-student', challenges: [] });
     resource.destroy();
+  });
+
+  const historyUrl = '/api/engine-challenge/courses/cohort-1/students/me/grade/attempt-history';
+  const historyPage = {
+    data: [],
+    pagination: { page: 0, page_size: 8, total_items: 0, total_pages: 0 },
+    summary: {
+      student_id: 'own-student',
+      final_score: 75,
+      status: 'APPROVED',
+      rule: 'BEST',
+      approval_threshold: 60,
+      calculated_at: null,
+      xp: 1200,
+      coins: 340,
+    },
+    success: true,
+    timestamp: '2026-11-06T10:00:00Z',
+  };
+
+  describe('ownAttemptHistory', () => {
+    it('waits for a course, then asks the first page quietly with only page and page size', async () => {
+      const query = signal<AttemptHistoryQuery | undefined>({
+        courseId: undefined,
+        page: 0,
+        pageSize: 8,
+      });
+      const resource = TestBed.runInInjectionContext(() => service.ownAttemptHistory(query));
+      TestBed.tick();
+      http.expectNone(request => request.url.includes('/attempt-history'));
+      query.set({ courseId: 'cohort-1', page: 0, pageSize: 8, search: '   ' });
+      TestBed.tick();
+      const request = http.expectOne(request => request.url === historyUrl);
+      expect(request.request.params.keys().sort()).toEqual(['page', 'page_size']);
+      expect(request.request.params.get('page')).toBe('0');
+      expect(request.request.params.get('page_size')).toBe('8');
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush(historyPage);
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(resource.value()?.summary.finalScore).toBe(75);
+      expect(resource.value()?.pagination.totalPages).toBe(0);
+      resource.destroy();
+    });
+
+    it('sends the filters exactly as the contract expects and refetches when they change', () => {
+      const query = signal<AttemptHistoryQuery>({ courseId: 'cohort-1', page: 0, pageSize: 8 });
+      const resource = TestBed.runInInjectionContext(() => service.ownAttemptHistory(query));
+      TestBed.tick();
+      http.expectOne(request => request.url === historyUrl).flush(historyPage);
+      query.set({
+        courseId: 'cohort-1',
+        page: 2,
+        pageSize: 6,
+        search: ' bucles ',
+        state: 'pendingCorrection',
+        type: 'THEORETICAL',
+      });
+      TestBed.tick();
+      const request = http.expectOne(request => request.url === historyUrl);
+      const params = request.request.params;
+      expect(params.get('page')).toBe('2');
+      expect(params.get('page_size')).toBe('6');
+      expect(params.get('search')).toBe('bucles');
+      expect(params.get('state')).toBe('pendingCorrection');
+      expect(params.get('type')).toBe('THEORETICAL');
+      expect(params.has('challenge_id')).toBe(false);
+      request.flush(historyPage);
+      resource.destroy();
+    });
+
+    it('sends the deep-link challenge and exposes the focus answer', async () => {
+      const query = signal<AttemptHistoryQuery>({
+        courseId: 'cohort-1',
+        page: 0,
+        pageSize: 8,
+        challengeId: 'c-42',
+      });
+      const resource = TestBed.runInInjectionContext(() => service.ownAttemptHistory(query));
+      TestBed.tick();
+      const request = http.expectOne(request => request.url === historyUrl);
+      expect(request.request.params.get('challenge_id')).toBe('c-42');
+      expect(request.request.params.has('state')).toBe(false);
+      expect(request.request.params.has('type')).toBe(false);
+      request.flush({ ...historyPage, focus: { found: true, page: 1, index: 3 } });
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(resource.value()?.focus).toEqual({ found: true, page: 1, index: 3 });
+      resource.destroy();
+    });
   });
 
   const participantsPage = (page: number): TestRequest =>
