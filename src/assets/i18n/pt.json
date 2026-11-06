@@ -14789,6 +14789,7 @@
       "columns": {
         "legajo": "Registro acadêmico",
         "student": "Aluno",
+        "email": "E-mail",
         "challenges": "Tentativas",
         "status": "Status acadêmico",
         "gamification": "Gamificação",
@@ -14865,6 +14866,8 @@
         "loadingNames": "Carregando os nomes dos alunos.",
         "searchMissingOne": "A busca não inclui 1 aluno cujo nome não pôde ser lido.",
         "searchMissingMany": "A busca não inclui {{ count }} alunos cujos nomes não puderam ser lidos.",
+        "sortMissingOne": "1 aluno sem dados de conta é ordenado como se não tivesse nome, e-mail nem matrícula.",
+        "sortMissingMany": "{{ count }} alunos sem dados de conta são ordenados como se não tivessem nome, e-mail nem matrícula.",
         "loadingPanel": "Carregando o painel do curso.",
         "statusRefreshFailed": "Não foi possível atualizar o painel. Os últimos dados são exibidos.",
         "statusLoaded": "Painel carregado. Exibindo {{ shown }} de {{ total }} alunos.",
