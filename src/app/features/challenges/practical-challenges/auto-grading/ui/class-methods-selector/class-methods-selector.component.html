@@ -23,6 +23,8 @@
         <div class="field-message-line" aria-live="polite">
           @if (shownClassError(); as err) {
             <span class="class-methods-selector-error">{{ err }}</span>
+          } @else if (componentText(); as component) {
+            <span class="class-methods-selector-component">{{ component }}</span>
           }
         </div>
       }
@@ -35,7 +37,7 @@
         <div class="field-with-help">
           <generic-input
             [label]="'autoGrading.testTree.classLabel' | t"
-            [hint]="'autoGrading.testTree.classManualHint' | t"
+            [hint]="classHint()"
             [value]="className()"
             [error]="shownClassError()"
             [required]="true"
@@ -147,16 +149,29 @@
       }
       @default {
         @if (selectsMethods()) {
-          <generic-input
-            [label]="'autoGrading.testTree.methodsLabel' | t"
-            [hint]="'autoGrading.testTree.methodsManualHint' | t"
-            [value]="methodsText()"
-            [error]="shownMethodsError()"
-            [required]="true"
-            autocomplete="off"
-            (valueChange)="onMethodsTyped($event)"
-            (focusout)="markTouched('methods')"
-          />
+          @if (selectorKind() === 'vitest') {
+            <generic-textarea
+              [label]="'autoGrading.testTree.methodsLabel' | t"
+              [hint]="methodsHint()"
+              [value]="methodsText()"
+              [error]="shownMethodsError()"
+              [required]="true"
+              [rows]="3"
+              (valueChange)="onMethodsTyped($event)"
+              (focusout)="markTouched('methods')"
+            />
+          } @else {
+            <generic-input
+              [label]="'autoGrading.testTree.methodsLabel' | t"
+              [hint]="methodsHint()"
+              [value]="methodsText()"
+              [error]="shownMethodsError()"
+              [required]="true"
+              autocomplete="off"
+              (valueChange)="onMethodsTyped($event)"
+              (focusout)="markTouched('methods')"
+            />
+          }
         }
       }
     }

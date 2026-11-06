@@ -24,16 +24,13 @@
   <section class="review-bar" [attr.aria-label]="'practicalReview.code.review.label' | t">
     @if (draftCount() > 0) {
       <p class="review-state">{{ pendingLabel(draftCount()) }}</p>
-    } @else {
+    } @else if (reviewReady()) {
       <p class="review-state muted">{{ 'practicalReview.code.review.none' | t }}</p>
     }
     @if (gradeLine(); as line) {
       <p class="grade-line">{{ line }}</p>
     }
     <div class="review-action">
-      @if (draftCount() === 0) {
-        <p class="status">{{ 'practicalReview.code.review.publishHint' | t }}</p>
-      }
       @if (!regradeHidden()) {
         <generic-button
           variant="secondary"
@@ -82,6 +79,22 @@
       | t
   }}
 </p>
+
+@if (roundSummaries().length > 0) {
+  <section class="round-summaries">
+    <h3 class="round-summaries-title">{{ 'practicalReview.code.review.summaries' | t }}</h3>
+    @for (round of roundSummaries(); track $index) {
+      <article class="round-summary">
+        <header class="thread-head">
+          <generic-avatar [name]="reviewerName()" size="sm" />
+          <span class="thread-author">{{ reviewerName() }}</span>
+          <span class="thread-meta">{{ publishedLabel(round.publishedAt) }}</span>
+        </header>
+        <p class="thread-body">{{ round.summary }}</p>
+      </article>
+    }
+  </section>
+}
 
 <p class="tpi-sr-only" role="status">
   @if (state() === 'loading') {
@@ -458,7 +471,11 @@
     (closed)="cancelPublish()"
   >
     <p class="status">
-      {{ 'practicalReview.code.review.publishConfirm' | t: { count: draftCount() } }}
+      @if (draftCount() > 0) {
+        {{ 'practicalReview.code.review.publishConfirm' | t: { count: draftCount() } }}
+      } @else {
+        {{ 'practicalReview.code.review.publishConfirmEmpty' | t }}
+      }
     </p>
     <generic-textarea
       [label]="'practicalReview.code.review.summaryLabel' | t"

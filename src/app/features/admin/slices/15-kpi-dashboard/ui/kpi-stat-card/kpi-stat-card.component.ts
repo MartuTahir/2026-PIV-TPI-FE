@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-import { GenericStat } from '@2026-p4-fe/ui';
+import { GenericStat, type Tone } from '@2026-p4-fe/ui';
 
 /**
  * Presentational stat card of the KPI dashboard, wrapping the institutional
@@ -11,7 +11,7 @@ import { GenericStat } from '@2026-p4-fe/ui';
   standalone: true,
   imports: [GenericStat],
   template: `
-    <generic-stat [label]="label()" [value]="value()" [hint]="hint()" />
+    <generic-stat [label]="label()" [value]="value()" [hint]="hint()" [tone]="tone()" />
   `,
   styleUrl: './kpi-stat-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,4 +25,7 @@ export class KpiStatCardComponent {
 
   /** Optional clarification shown under the value. */
   readonly hint = input('');
+
+  /** Semantic color tone applied to the metric value. */
+  readonly tone = input<Tone>('neutral');
 }

@@ -7,6 +7,8 @@
  * case-converter interceptor.
  */
 
+import { PaginatedResponse } from '../../../core/models';
+
 /** Motor grades every challenge and the course on a 0-100 scale. */
 export const GRADE_SCALE_MAX = 100;
 
@@ -73,7 +75,7 @@ export interface CourseGradeMatrixRow {
   cells: CourseGradeMatrixCell[];
 }
 
-/** `GET /engine-challenge/courses/{courseId}/grades/matrix` response. */
+/** `POST /engine-challenge/courses/{courseId}/grades/matrix` response (scope in the body). */
 export interface CourseGradeMatrix {
   courseId: string;
   calculatedAt: string | null;
@@ -118,7 +120,7 @@ export interface CourseGradeChallenge extends CourseGradeMatrixChallenge {
   coinsReward?: number | null;
 }
 
-/** `GET /engine-challenge/courses/{courseId}/students/{studentId}/grade/breakdown` response. */
+/** `POST /engine-challenge/courses/{courseId}/students/{studentId}/grade/breakdown` response (scope in the body). */
 export interface CourseGradeBreakdown {
   studentId: string;
   finalScore: number | null;
@@ -127,6 +129,52 @@ export interface CourseGradeBreakdown {
   approvalThreshold: number;
   calculatedAt: string | null;
   challenges: CourseGradeChallenge[];
+}
+
+/** Challenge-level state filter of the attempt history (the `GradeCellState` values with attempts). */
+export type AttemptHistoryState = 'passed' | 'failed' | 'pendingCorrection' | 'inProgress';
+
+/** Challenge type filter of the attempt history. */
+export type AttemptHistoryType = 'THEORETICAL' | 'PRACTICAL';
+
+/** Inputs of one attempt history page; empty `search` and undefined filters are not sent. */
+export interface AttemptHistoryQuery {
+  courseId: string | undefined;
+  /** Zero-based; ignored by the backend when `challengeId` is present. */
+  page: number;
+  pageSize: number;
+  search?: string;
+  state?: AttemptHistoryState;
+  type?: AttemptHistoryType;
+  /** Deep-link target: the backend answers the page that contains it. */
+  challengeId?: string;
+}
+
+/**
+ * Course-wide totals of the attempt history, independent of page and filters: the course-level
+ * fields of `CourseGradeBreakdown` plus the earned XP and coins.
+ */
+export interface AttemptHistorySummary extends Omit<CourseGradeBreakdown, 'challenges'> {
+  challengesTotal: number;
+  challengesPassed: number;
+  mandatoryTotal: number;
+  mandatoryPassed: number;
+  pendingCorrection: number;
+  xp: number;
+  coins: number;
+}
+
+/** Where the deep-linked challenge landed; `found: false` means it is not in the filtered set. */
+export interface AttemptHistoryFocus {
+  found: boolean;
+  page: number;
+  index: number;
+}
+
+/** `GET /engine-challenge/courses/{courseId}/students/me/grade/attempt-history` response. */
+export interface AttemptHistoryResponse extends PaginatedResponse<CourseGradeChallenge> {
+  summary: AttemptHistorySummary;
+  focus?: AttemptHistoryFocus;
 }
 
 /** Roadmap node fields the gradebook needs; the rest of the editor contract is ignored. */
@@ -245,3 +293,6 @@ export const GRADEBOOK_ROADMAP_ENDPOINT = '/roadmap/courses/{cohortId}';
 export const GRADEBOOK_MATRIX_ENDPOINT = '/engine-challenge/courses/{cohortId}/grades/matrix';
 export const GRADEBOOK_BREAKDOWN_ENDPOINT =
   '/engine-challenge/courses/{cohortId}/students/{studentId}/grade/breakdown';
+/** Paged own attempt history ("Mis intentos"); the student comes from the session. */
+export const OWN_ATTEMPT_HISTORY_ENDPOINT =
+  '/engine-challenge/courses/{cohortId}/students/me/grade/attempt-history';

@@ -340,7 +340,7 @@ const RULES = {
   readCohortAiConsumption: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /**
    * Approval, score distribution and challenge difficulty of the cohort summary tab. Computed from
-   * Motor's `GET /courses/{id}/grades/matrix` (`engine-challenge.grade-roster.read`, legacy roles
+   * Motor's `POST /courses/{id}/grades/matrix` (`engine-challenge.grade-roster.read`, legacy roles
    * PROFESSOR, ADMIN and GESTOR), plus the Roadmap graph and the Courses roster the gradebook
    * already reads. Re-check it when the block moves to `grades/summary` (E1).
    */

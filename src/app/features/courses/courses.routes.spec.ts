@@ -46,6 +46,7 @@ import { CohortParametersPageComponent } from './pages/cohort-parameters-page/co
 import { CohortSettingsPageComponent } from './pages/cohort-settings-page/cohort-settings-page.component';
 import { CohortGradesPageComponent } from './pages/cohort-grades-page/cohort-grades-page.component';
 import { SectionSettingsPageComponent } from './pages/section-settings-page/section-settings-page.component';
+import { AuctionDetailStudentPageComponent } from '../marketplace/pages/auction-detail-student-page/auction-detail-student-page.component';
 import { OfferDetailPageComponent } from '../marketplace/pages/offer-detail-page/offer-detail-page.component';
 import { AppealQueuePageComponent } from '../challenges/theoretical-challenges/pages/appeal-queue-page/appeal-queue-page.component';
 import { ManualCorrectionPageComponent } from '../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component';
@@ -524,6 +525,19 @@ describe('COURSES_ROUTES', () => {
     // The student market is skipped for whoever manages the catalog, who falls through to the other.
     expect(market?.canMatch?.length).toBe(1);
     expect(markets[0]?.canActivate).toEqual([cohortStudentGuard]);
+  });
+
+  it('opens one auction of the student market on its own page, under the same student guard', async () => {
+    const markets = (routeAt(':cohortId').children ?? []).filter(child => child.path === 'market');
+    const market = markets.find(child => child.canActivate?.[0] === cohortStudentGuard);
+    const detail = market?.children?.find(child => child.path === 'auctions/:auctionId');
+    if (!detail?.loadComponent) {
+      throw new Error('the student auction detail is not lazy loaded');
+    }
+
+    expect(detail.canActivate).toBeUndefined();
+    expect(detail.title).toBeDefined();
+    expect((await detail.loadComponent()) as Type<unknown>).toBe(AuctionDetailStudentPageComponent);
   });
 
   it('keeps the unsaved-changes guard on the course list route', () => {

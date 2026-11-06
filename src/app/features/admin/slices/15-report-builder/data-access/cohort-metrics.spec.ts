@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { ReportMetric } from '../../../data-access/reports.models';
 import {
+  ASSIGNMENT_METRICS,
   COHORT_GROUP_BY,
   OUTCOME_METRICS,
   SURVEY_METRICS,
+  hasAssignmentMetric,
   hasCohortMetric,
   hasOutcomeMetric,
   hasSurveyMetric,
@@ -25,6 +27,25 @@ describe('cohort metrics', () => {
   it('OUTCOME_METRICS_promotionAndDropout_areListed', () => {
     // GIVEN / WHEN / THEN: the two rates the backend computes from the archived cohorts
     expect([...OUTCOME_METRICS]).toEqual(['PROMOTION_RATE', 'DROPOUT_RATE']);
+  });
+
+  it('ASSIGNMENT_METRICS_lateSubmissions_isListed', () => {
+    // GIVEN / WHEN / THEN: the count the backend keeps from the attempt summary of Practicals
+    expect([...ASSIGNMENT_METRICS]).toEqual(['LATE_SUBMISSIONS']);
+  });
+
+  it('hasAssignmentMetric_lateSubmissions_isDetectedAmongOthers', () => {
+    // GIVEN / WHEN / THEN
+    expect(hasAssignmentMetric(['APPROVAL_RATE', 'LATE_SUBMISSIONS'])).toBe(true);
+  });
+
+  it('hasAssignmentMetric_surveyOutcomeActivityMetricsOrNone_isFalse', () => {
+    // GIVEN
+    const others: ReportMetric[] = ['APPROVAL_RATE', 'CSAT_SATISFIED_PCT', 'DROPOUT_RATE'];
+
+    // WHEN / THEN
+    expect(hasAssignmentMetric(others)).toBe(false);
+    expect(hasAssignmentMetric([])).toBe(false);
   });
 
   it('hasSurveyMetric_eachSurveyMetric_isDetectedAmongOthers', () => {
@@ -70,6 +91,7 @@ describe('cohort metrics', () => {
     expect(hasCohortMetric(['APPROVAL_RATE', 'SURVEY_RESPONSES'])).toBe(true);
     expect(hasCohortMetric(['APPROVAL_RATE', 'DROPOUT_RATE'])).toBe(true);
     expect(hasCohortMetric(['CSAT_DETRACTOR_PCT', 'PROMOTION_RATE'])).toBe(true);
+    expect(hasCohortMetric(['APPROVAL_RATE', 'LATE_SUBMISSIONS'])).toBe(true);
   });
 
   it('hasCohortMetric_activityMetricsOrNone_isFalse', () => {

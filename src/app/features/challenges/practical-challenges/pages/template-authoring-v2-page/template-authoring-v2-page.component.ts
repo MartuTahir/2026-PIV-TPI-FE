@@ -97,6 +97,7 @@ import {
   InitialCompositionClash,
   InitialCompositionRejected,
   ScaffoldPreviewWire,
+  ScaffoldRejection,
   toScaffoldOutcome,
 } from '../../data-access/component-add.wire';
 import { ComponentAddDiagnostic, ComponentAddIntent } from '../../data-access/component-add.models';
@@ -274,6 +275,11 @@ interface CopilotVerifiedSnapshot {
 }
 
 const GRADING_YAML_PATH = 'tests/grading.yml';
+
+/** Dictionary entry of each composition warning the backend publishes; unknown codes are not shown. */
+const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
+  COMPONENT_NOT_SCORED: 'componentNotScored',
+};
 
 /** Isolated v2 authoring screen. Repository paths remain the identity for every edit and save. */
 @Component({
@@ -816,6 +822,20 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               data-testid="empty-frontend-callout"
             >
               <p>{{ warning }}</p>
+            </generic-callout>
+          }
+          @if (compositionWarnings().length > 0) {
+            <generic-callout
+              class="composition-warnings"
+              tone="warning"
+              data-testid="composition-warnings-callout"
+              [title]="'practicalAuthoringV2.compositionWarnings.title' | t"
+            >
+              <ul>
+                @for (warning of compositionWarnings(); track $index) {
+                  <li>{{ warning }}</li>
+                }
+              </ul>
             </generic-callout>
           }
           <generic-page-loading
@@ -2623,25 +2643,23 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       ? this.service.refactoringBaseline.value()
       : null;
     if (!baseline) return false;
-    // The run requested by the last save is current even while the files header catches up.
+    // The run requested by the last save is current even while the files header catches up,
+    // as long as its tests are still the ones the editor is showing.
+    const expectedCommit = this.expectedRefactoringTemplateCommit();
+    const testsCommit = this.templateTestsSha();
     if (
-      this.expectedRefactoringTemplateCommit() &&
-      baseline.templateCommitSha === this.expectedRefactoringTemplateCommit()
+      expectedCommit &&
+      baseline.templateCommitSha === expectedCommit &&
+      testsCommit &&
+      baseline.testsCommitSha === testsCommit
     ) {
       return false;
-    }
-    const savedHash = this.savedRefactoringSourceHash();
-    if (baseline.sourceHash && savedHash) {
-      const testsCommit = this.templateTestsSha();
-      return (
-        baseline.sourceHash !== savedHash ||
-        (!!testsCommit && baseline.testsCommitSha !== testsCommit)
-      );
     }
     return !refactoringBaselineMatchesCommits(
       baseline,
       this.templateMainSha(),
       this.templateTestsSha(),
+      this.savedRefactoringSourceHash(),
     );
   });
   readonly rerunningRefactoringBaseline = signal(false);
@@ -2698,6 +2716,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     () =>
       this.awaitingRefactoringBaseline() ||
       (!this.refactoringBaselineStale() && this.refactoringBaseline()?.status === 'PENDING'),
+  );
+  /** Whether a run is still in flight, even when its freshness cannot be checked yet. */
+  private readonly refactoringBaselinePolling = computed(
+    () => this.awaitingRefactoringBaseline() || this.refactoringBaseline()?.status === 'PENDING',
   );
   /** The run and outcome last told in a toast, so each one is told once. */
   private announcedRefactoringBaseline: string | null = null;
@@ -2770,6 +2792,24 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.hasFrontendFiles()) return null;
     const kindLabel = this.frontendKindLabel() ?? kind;
     return this.i18n.t('practicalFrontend.emptyFolder', { kind: kindLabel });
+  });
+  /**
+   * What the composition warns about before the save that publishes it, one translated line per
+   * warning. A warning never blocks saving: it says what the published challenge will not do.
+   */
+  readonly compositionWarnings = computed<readonly string[]>(() => {
+    this.i18n.lang();
+    return this.componentAdd.warnings().flatMap(warning => {
+      const entry = COMPOSITION_WARNING_KEYS[warning.code];
+      if (!entry) return [];
+      return [
+        this.i18n.t(`practicalAuthoringV2.compositionWarnings.${entry}`, {
+          component:
+            warning.componentId ??
+            this.i18n.t('practicalAuthoringV2.compositionWarnings.unknownComponent'),
+        }),
+      ];
+    });
   });
   readonly treeFiles = computed(() =>
     this.draftFiles()
@@ -3040,6 +3080,15 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     // after this page is gone; the backend operation is not cancelled (no endpoint).
     inject(DestroyRef).onDestroy(() => this.resetCopilot());
     inject(DestroyRef).onDestroy(() => this.variants.select(undefined));
+    // Reads the composition of a component-based challenge on arrival, so the page can tell what
+    // will not score before the save that publishes it. The add-component dialog reuses this read.
+    effect(() => {
+      const id = this.challengeId();
+      const version = this.service.challenge.hasValue()
+        ? this.service.challenge.value()?.compositionVersion
+        : undefined;
+      if (version != null) this.componentAdd.open(id, version);
+    });
     effect(() => {
       const id = this.challengeId();
       this.service.select(id);
@@ -3236,7 +3285,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     effect(onCleanup => {
       // A new save restarts the deadline; repeated reads of an old run do not.
       this.expectedRefactoringTemplateCommit();
-      if (!this.challengeId() || !this.isRefactoring() || !this.refactoringBaselinePending())
+      if (!this.challengeId() || !this.isRefactoring() || !this.refactoringBaselinePolling())
         return;
       const delayed = setTimeout(
         () => this.refactoringBaselineDelayed.set(true),
@@ -3260,7 +3309,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     });
     // Read pending validation until it ends, slower once the backend may still be working.
     effect(onCleanup => {
-      if (!this.isRefactoring() || !this.refactoringBaselinePending()) return;
+      if (!this.isRefactoring() || !this.refactoringBaselinePolling()) return;
       this.pollRefactoringRun(
         this.service.refactoringBaseline,
         onCleanup,
@@ -4784,7 +4833,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           if (first) {
             const outcome = toScaffoldOutcome(first);
             if (outcome.kind === 'rejected') {
-              throw new InitialCompositionRejected(outcome.codes);
+              throw new InitialCompositionRejected(outcome.codes, outcome.repairable);
             }
             if (!this.applyInitialComposition(outcome.files)) {
               throw new InitialCompositionClash();
@@ -4816,9 +4865,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           }
           if (outcome.codes.length > 0 || outcome.diagnostics.length === 0) {
             this.toast.show(
-              stale ? 'warning' : 'error',
+              stale || outcome.repairable ? 'warning' : 'error',
               this.i18n.t('practicalAuthoringV2.componentAdd.notice.title'),
-              this.i18n.t(this.componentAddRejectionKey(outcome.codes, stale)),
+              this.i18n.t(this.componentAddRejectionKey(outcome, stale)),
               8000,
             );
           }
@@ -4827,7 +4876,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           if (!isCurrent()) return;
           this.componentAddBusy.set(false);
           if (error instanceof InitialCompositionRejected) {
-            this.rejectInitialComposition(error.codes);
+            this.rejectInitialComposition(error);
             return;
           }
           if (error instanceof InitialCompositionClash) {
@@ -4879,25 +4928,30 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   /** The backend refused the first composition: keep the draft, refresh what is stale, explain. */
-  private rejectInitialComposition(codes: readonly string[]): void {
-    const stale = codes.some(
+  private rejectInitialComposition(rejection: ScaffoldRejection): void {
+    const stale = rejection.codes.some(
       code => code === 'BASELINE_STALE' || code === 'EXPECTED_REFS_REQUIRED',
     );
     if (stale) this.verifyBaseline();
-    if (stale || codes.includes('COMPOSITION_ALREADY_PRESENT')) this.componentAdd.refresh();
+    if (stale || rejection.codes.includes('COMPOSITION_ALREADY_PRESENT'))
+      this.componentAdd.refresh();
     this.toast.show(
-      stale ? 'warning' : 'error',
+      stale || rejection.repairable ? 'warning' : 'error',
       this.i18n.t('practicalAuthoringV2.componentAdd.notice.title'),
-      this.i18n.t(this.componentAddRejectionKey(codes, stale)),
+      this.i18n.t(this.componentAddRejectionKey(rejection, stale)),
       8000,
     );
   }
 
-  private componentAddRejectionKey(codes: readonly string[], stale: boolean): string {
+  private componentAddRejectionKey(rejection: ScaffoldRejection, stale: boolean): string {
     const prefix = 'practicalAuthoringV2.componentAdd.notice.';
+    const { codes } = rejection;
     if (stale) return `${prefix}stale`;
     if (codes.includes('COMPOSITION_ABSENT_LEGACY')) return `${prefix}legacy`;
     if (codes.includes('STACK_NOT_REPRESENTABLE')) return `${prefix}notRepresentable`;
+    if (codes.includes('STACK_UNAVAILABLE')) return `${prefix}stackUnavailable`;
+    if (codes.includes('STACK_MULTI_SERVICE_UNAVAILABLE'))
+      return `${prefix}multiServiceUnavailable`;
     if (codes.some(code => code.startsWith('TEMPLATE_') || code.endsWith('_UNAVAILABLE'))) {
       return `${prefix}unavailable`;
     }

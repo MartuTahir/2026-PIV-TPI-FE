@@ -7,6 +7,7 @@ import {
   AttemptHistoryRow,
   ChallengeAttempt,
   ChallengeAttemptList,
+  ComponentOutcome,
   Correction,
   CorrectionRubric,
   DIMENSION_TYPES,
@@ -22,6 +23,7 @@ import {
   MotorAttemptReview,
   NodeCountedAttempt,
   RefactoringEvidence,
+  SuiteOutcome,
 } from './attempt-feedback.models';
 
 /** The only place the back button goes to: never a URL taken from the address bar. */
@@ -60,14 +62,28 @@ export function resultGate(result: MotorAttemptResult | undefined): ResultGate {
 }
 
 /** How the engine ended, which decides what the technical block can promise. */
-export type TechnicalState = 'completed' | 'noCompile' | 'error' | 'pending' | 'unknown';
+export type TechnicalState =
+  'completed' | 'noCompile' | 'notScored' | 'error' | 'pending' | 'unknown';
 
+/**
+ * What the attempt status means once the components are read. `NO_COMPILE` is also what an attempt
+ * whose components all lack hidden tests reports, so the status alone never decides that the code
+ * did not compile; the components do. Runs graded before a challenge had several components send
+ * no components and keep the status as is.
+ */
 export function technicalState(correction: Correction): TechnicalState {
   switch (correction.status) {
     case 'COMPLETED':
       return 'completed';
-    case 'NO_COMPILE':
-      return 'noCompile';
+    case 'NO_COMPILE': {
+      const components = runComponents(correction);
+      if (components.length === 0) return 'noCompile';
+      if (components.every(component => component.state === 'failedCompile')) return 'noCompile';
+      if (components.every(component => component.state === 'doesNotScore')) return 'notScored';
+      // A component compiled and scored, so the delivery is not a compile failure as a whole:
+      // each component reports its own state in the breakdown.
+      return 'completed';
+    }
     case 'ERROR':
       return 'error';
     case 'PARTIAL_PENDING':
@@ -244,6 +260,8 @@ export const REFACTORING_METRIC_KEYS = [
   'styleScore',
   'cyclomaticComplexity',
   'maxNestingDepth',
+  'complexityIssueCount',
+  'styleIssueCount',
 ] as const;
 export type RefactoringMetricKey = (typeof REFACTORING_METRIC_KEYS)[number];
 
@@ -606,6 +624,21 @@ export interface BreakdownSuite {
   readonly max: number | null;
 }
 
+/** Where one component of the run stands. */
+export type ComponentState =
+  'scored' | 'doesNotScore' | 'failedCompile' | 'timedOut' | 'outOfMemory' | 'unknown';
+
+/** One component of the run, with its own state, its points and the suites it ran. */
+export interface BreakdownComponent {
+  readonly id: string;
+  readonly state: ComponentState;
+  /** Points the component earned; a null amount is read as 0. */
+  readonly earned: number;
+  /** Points the component could earn; a null amount is read as 0. */
+  readonly max: number;
+  readonly suites: readonly BreakdownSuite[];
+}
+
 /** One evaluation of the result: what it weighs, what it scored, what it added and why. */
 export interface BreakdownRow {
   readonly id: string;
@@ -634,6 +667,8 @@ export interface BreakdownRow {
   readonly testsTotal: number | null;
   readonly failedCases: readonly string[];
   readonly suites: readonly BreakdownSuite[];
+  /** Components of the run, each with its own state and points; empty on single-component runs. */
+  readonly components: readonly BreakdownComponent[];
   readonly avgExecutionTimeMs: number | null;
   readonly avgRamKb: number | null;
   readonly timedOutCount: number | null;
@@ -688,13 +723,71 @@ function rowStateOf(state: string): BreakdownRowState {
   }
 }
 
-function suitesOf(evidence: DimensionEvidence | null): BreakdownSuite[] {
-  return (evidence?.suites ?? []).map(suite => ({
+function suiteViewOf(suite: SuiteOutcome): BreakdownSuite {
+  return {
     id: suite.id,
     approved: suite.approved ?? null,
     earned: toNumber(suite.earned),
     max: toNumber(suite.max),
+  };
+}
+
+/**
+ * Suites no component of the run names: they are the flat list of the row. On a single-component
+ * run that is every suite, exactly as before the grouping existed.
+ */
+function suitesOf(evidence: DimensionEvidence | null): BreakdownSuite[] {
+  const grouped = new Set(
+    (evidence?.components ?? []).flatMap(component =>
+      component.componentId ? [component.componentId] : [],
+    ),
+  );
+  return (evidence?.suites ?? [])
+    .filter(suite => !suite.componentId || !grouped.has(suite.componentId))
+    .map(suiteViewOf);
+}
+
+/**
+ * How the engine ended one component. A timeout or a run out of memory never reached the compiler,
+ * so the compilation status it did not send says nothing about a compile failure.
+ */
+function componentStateOf(component: ComponentOutcome): ComponentState {
+  const status = (component.status ?? '').toUpperCase();
+  if (status === 'TIMEOUT') return 'timedOut';
+  if (status === 'OOM' || status === 'OUT_OF_MEMORY') return 'outOfMemory';
+  switch ((component.compilationStatus ?? '').toUpperCase()) {
+    case 'FAILED':
+      return 'failedCompile';
+    case 'NO_HIDDEN_TESTS':
+      return 'doesNotScore';
+    case 'OK':
+      return 'scored';
+    default:
+      // A component that finished without a compilation status scored whatever it earned; a state
+      // this screen does not know is never guessed as a compile failure.
+      return status === 'COMPLETED' ? 'scored' : 'unknown';
+  }
+}
+
+/** Components of the run with their points and the suites each one ran. */
+function componentsOf(evidence: DimensionEvidence | null): BreakdownComponent[] {
+  const suites = evidence?.suites ?? [];
+  return (evidence?.components ?? []).map(component => ({
+    id: component.componentId,
+    state: componentStateOf(component),
+    earned: toNumber(component.earned) ?? 0,
+    max: toNumber(component.max) ?? 0,
+    suites: suites.filter(suite => suite.componentId === component.componentId).map(suiteViewOf),
   }));
+}
+
+/** Components the correction reports, wherever it attached them; empty on single-component runs. */
+function runComponents(correction: Correction): BreakdownComponent[] {
+  for (const result of correction.dimensions ?? []) {
+    const components = componentsOf(result.evidence ?? null);
+    if (components.length > 0) return components;
+  }
+  return [];
 }
 
 /** Findings of the correction by dimension, errors first. */
@@ -751,6 +844,7 @@ function dimensionBreakdown(
         testsTotal: toNumber(evidence?.testsTotal),
         failedCases: evidence?.failedCases ?? [],
         suites: suitesOf(evidence),
+        components: componentsOf(evidence),
         avgExecutionTimeMs: toNumber(evidence?.avgExecutionTimeMs),
         avgRamKb: toNumber(evidence?.avgRamKb),
         timedOutCount: toNumber(evidence?.timedOutCount),
@@ -849,6 +943,7 @@ function criteriaBreakdown(
       testsTotal: null,
       failedCases: [],
       suites: [],
+      components: [],
       avgExecutionTimeMs: null,
       avgRamKb: null,
       timedOutCount: null,
