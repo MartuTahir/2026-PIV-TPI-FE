@@ -3442,6 +3442,7 @@ describe('EntityEditorDialogComponent — resources already published for a read
     fixture.componentRef.setInput('initialTitle', 'Lectura 1');
     fixture.componentRef.setInput('initialNodeType', 'theory');
     fixture.componentRef.setInput('materials', READY);
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
     fixture.componentRef.setInput('initialContentId', initialContentId);
     await fixture.whenStable();
     fixture.detectChanges();
