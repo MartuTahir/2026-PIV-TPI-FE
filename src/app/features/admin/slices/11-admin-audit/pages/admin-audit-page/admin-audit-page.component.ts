@@ -19,12 +19,12 @@ import {
   GenericEmptyState,
   GenericPagination,
   GenericSkeleton,
-  GenericSubtitle,
   GenericTabItem,
   GenericTabs,
   GenericTitle,
   GenericViewToggle,
   ViewMode,
+  GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
@@ -108,6 +108,7 @@ export class AuditPdfJobError extends Error {
   selector: 'app-admin-audit-page',
   standalone: true,
   imports: [
+    GenericSubtitle,
     AnnouncePaginationDirective,
     GenericSkeleton,
     GenericButton,
@@ -115,7 +116,6 @@ export class AuditPdfJobError extends Error {
     GenericEmptyState,
     GenericPagination,
     GenericTabs,
-    GenericSubtitle,
     GenericTitle,
     GenericViewToggle,
     ErrorStateComponent,

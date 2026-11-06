@@ -116,19 +116,21 @@
     </p>
   }
 
+  <!-- The wrapper is the only live region here: each callout ships with `live=true`,
+       which would announce the same feedback twice to screen readers. -->
   <div class="sharing-feedback" role="status" aria-live="polite">
     @if (sharingFeedback(); as feedback) {
-      <generic-callout [tone]="feedback.tone">
+      <generic-callout [tone]="feedback.tone" [live]="false">
         {{ feedback.key | t: { title: feedback.title } }}
       </generic-callout>
     }
     @if (publishFeedback(); as feedback) {
-      <generic-callout [tone]="feedback.tone">
+      <generic-callout [tone]="feedback.tone" [live]="false">
         {{ feedback.message }}
       </generic-callout>
     }
     @if (archiveFeedback(); as feedback) {
-      <generic-callout [tone]="feedback.tone">
+      <generic-callout [tone]="feedback.tone" [live]="false">
         {{ feedback.message }}
       </generic-callout>
     }
@@ -138,7 +140,7 @@
     <generic-callout tone="warning">{{ 'teacherCatalog.restoreWarning' | t }}</generic-callout>
   }
 
-  <p class="visually-hidden" aria-live="polite">
+  <p class="tpi-sr-only" aria-live="polite">
     @if (!itemsResource.isLoading() && !itemsResource.error()) {
       {{
         'teacherCatalog.rangeSummary'
@@ -158,7 +160,7 @@
     [attr.aria-labelledby]="'challenge-catalog-status-tab-' + activeFilters().status"
     [attr.aria-busy]="itemsResource.isLoading()"
   >
-    <div class="visually-hidden" role="status" aria-live="polite">
+    <div class="tpi-sr-only" role="status" aria-live="polite">
       @if (itemsResource.isLoading()) {
         {{ 'teacherCatalog.loading' | t }}
       }
@@ -166,7 +168,6 @@
 
     <!-- Keep existing rows mounted for normal reloads; replace them while title-search data loads. -->
     @if (itemsResource.isLoading() && (!snapshot() || isSearchLoading())) {
-      <p role="status">{{ 'teacherCatalog.loading' | t }}</p>
       <div class="loading" [class.loading-cards]="viewMode() === 'cards'" aria-hidden="true">
         @for (placeholder of [0, 1, 2, 3]; track placeholder) {
           <generic-skeleton [variant]="viewMode() === 'cards' ? 'card' : 'text'" [lines]="3" />
@@ -218,7 +219,8 @@
               [variantCounts]="variantCounts()"
               [sharingBusyId]="sharingBusyId()"
               [publishingChallengeId]="publishingChallengeId()"
-              (selectChallenge)="openDetail($event)"
+              [archivingChallengeId]="archivingChallengeId()"
+              (selectChallenge)="openDrawerDetails($event)"
               (openHistory)="openDrawerHistory($event)"
               (tracking)="openDrawerTracking($event)"
               (edit)="openPanelEdit($event)"
@@ -258,13 +260,9 @@
               [challenge]="item"
               [variantCount]="variantCounts().get(item.id)"
               [drawerMode]="true"
-              [readOnlyView]="true"
               [xpByDifficulty]="xpByDifficulty()"
               [activeTab]="activeDrawerTab()"
               (activeTabChange)="setDrawerTab($event)"
-              [currentUserId]="currentUserId()"
-              [isAdmin]="isAdmin()"
-              [publishing]="publishingChallengeId() === item.id"
               [versions]="versionsList()"
               [versionsLoading]="versionsResource.isLoading()"
               [versionsError]="versionsResource.error() ? ('challengeHistory.error' | t) : null"
@@ -272,8 +270,6 @@
               (editingChange)="setPanelEditing($event)"
               [saving]="panelSaving()"
               [saveError]="panelSaveError()"
-              [xpUnavailable]="xpUnavailable()"
-              (xpRetry)="retryXpParameters()"
               [canViewTracking]="canViewTracking()"
               [trackingOptions]="trackingOptions()"
               [trackingLoading]="trackingLoading()"
@@ -285,12 +281,8 @@
               (save)="saveFromPanel($event)"
               (closed)="closeDrawer(true)"
               (retryVersions)="versionsResource.reload()"
-              (publish)="requestPublish($event)"
-              (content)="openContent($event)"
               [quizEdit]="selectedQuizEdit()"
               (editQuestions)="openQuestionsEditor($event)"
-              (openFull)="openDetail($event)"
-              (remove)="openDelete($event)"
             />
           </aside>
         </generic-drawer>

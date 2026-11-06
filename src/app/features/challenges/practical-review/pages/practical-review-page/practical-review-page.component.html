@@ -1,4 +1,4 @@
-<main class="review" [attr.aria-busy]="view() === 'loading'">
+<main class="review" [attr.aria-busy]="view() === 'loading' || view() === 'lifePending'">
   <p class="visually-hidden" role="status">{{ announcement() }}</p>
 
   <header class="head">
@@ -26,6 +26,28 @@
       <div class="head-meta">
         @if (late()) {
           <generic-badge tone="gold">{{ 'practicalReview.header.late' | t }}</generic-badge>
+        }
+        @if (attemptNavigation().previous; as previous) {
+          <a
+            genericButton
+            variant="quiet"
+            size="sm"
+            [routerLink]="previous"
+            queryParamsHandling="preserve"
+          >
+            {{ 'practicalReview.previousAttempt' | t }}
+          </a>
+        }
+        @if (attemptNavigation().next; as next) {
+          <a
+            genericButton
+            variant="quiet"
+            size="sm"
+            [routerLink]="next"
+            queryParamsHandling="preserve"
+          >
+            {{ 'practicalReview.nextAttempt' | t }}
+          </a>
         }
         <generic-button variant="quiet" size="sm" (click)="reloadResult()">
           {{ 'practicalReview.refresh' | t }}
@@ -101,11 +123,10 @@
             }
           }
           @case ('review') {
-            <ng-container [ngTemplateOutlet]="summaryDetails" />
-            @if (!isTeacher) {
-              <ng-container [ngTemplateOutlet]="reviewMarkContent" />
-            }
             @if (view() === 'ready') {
+              @if (!isTeacher) {
+                <ng-container [ngTemplateOutlet]="reviewMarkContent" />
+              }
               <ng-container [ngTemplateOutlet]="evaluationContent" />
               @if (showGradingFeedback()) {
                 <app-grading-feedback
@@ -173,6 +194,31 @@
             "
           />
         }
+        @if (view() === 'lifePending' && tab.id !== 'telemetry') {
+          <section
+            role="status"
+            aria-live="polite"
+            [attr.aria-label]="'practicalReview.states.lifePending.title' | t"
+          >
+            <generic-empty-state
+              [title]="'practicalReview.states.lifePending.title' | t"
+              [description]="'practicalReview.states.lifePending.body' | t"
+            />
+          </section>
+        }
+        @if (view() === 'lifeUnconfirmed' && tab.id !== 'telemetry') {
+          <generic-empty-state
+            role="status"
+            [title]="'practicalReview.states.lifeUnconfirmed.title' | t"
+            [description]="'practicalReview.states.lifeUnconfirmed.body' | t"
+          >
+            @if (canRetryLife()) {
+              <generic-button action variant="secondary" (click)="retryLifeOutcome()">
+                {{ 'practicalReview.retry' | t }}
+              </generic-button>
+            }
+          </generic-empty-state>
+        }
       </section>
     }
   }
@@ -225,6 +271,8 @@
     }
     @case ('notCorrected') {}
     @case ('hidden') {}
+    @case ('lifePending') {}
+    @case ('lifeUnconfirmed') {}
     @case ('ready') {}
   }
   <ng-template #scoreSummary>
@@ -275,6 +323,9 @@
                 </strong>
                 / {{ maxScore() ?? 100 }}
               </p>
+              @if (penaltyOriginalScore(); as original) {
+                <p>{{ 'practicalReview.metrics.attempt.penalized' | t: { original } }}</p>
+              }
             } @else {
               <p>{{ 'practicalReview.resultSummary.pending' | t }}</p>
             }
@@ -300,10 +351,12 @@
                 [summary]="true"
                 [courseId]="current()?.courseId ?? null"
                 [attemptId]="id"
-                [ready]="gate() === 'visible'"
+                [ready]="view() === 'ready'"
                 [startedAt]="current()?.startedAt ?? null"
                 [completedAt]="current()?.completedAt ?? null"
                 [approved]="current()?.verdict === 'PASSED'"
+                [expectedRevision]="expectedResultRevision()"
+                [lifeOutcome]="lifeOutcomeState()"
               />
             }
 
@@ -394,9 +447,6 @@
       </div>
     </generic-card>
   </ng-template>
-  <ng-template #summaryDetails>
-    <app-counted-attempt-card [counted]="counted()" />
-  </ng-template>
   <ng-template #feedbackContent>
     @if (inlineResult(); as inline) {
       <div class="block feedback">
@@ -440,6 +490,11 @@
               @case ('noCompile') {
                 <generic-callout tone="warning" [title]="'practicalReview.technical.noCompile' | t">
                   {{ 'practicalReview.technical.noCompileBody' | t }}
+                </generic-callout>
+              }
+              @case ('notScored') {
+                <generic-callout tone="info" [title]="'practicalReview.technical.notScored' | t">
+                  {{ 'practicalReview.technical.notScoredBody' | t }}
                 </generic-callout>
               }
               @case ('error') {
@@ -540,7 +595,7 @@
       } @else if (codeOpen() && isSqlReview()) {
         <section [attr.aria-busy]="sqlAnswerResource.isLoading()" aria-live="polite">
           @if (sqlAnswerResource.isLoading()) {
-            <p role="status">{{ 'practicalReview.sql.loading' | t }}</p>
+            <p class="tpi-sr-only" role="status">{{ 'practicalReview.sql.loading' | t }}</p>
             <generic-skeleton variant="text" [lines]="4" />
           } @else if (sqlAnswerResource.error()) {
             <generic-callout tone="danger" [title]="'practicalReview.sql.failed' | t">
@@ -650,7 +705,7 @@
               (rowHovered)="hoverCriterion($event)"
             />
           } @else if (breakdownLoading() || correctionLoading()) {
-            <p role="status">{{ 'practicalReview.breakdown.loading' | t }}</p>
+            <p class="tpi-sr-only" role="status">{{ 'practicalReview.breakdown.loading' | t }}</p>
             <generic-skeleton variant="text" [lines]="3" />
           } @else if (breakdownFailed() || correctionFailure()) {
             <generic-callout tone="danger" [title]="'practicalReview.breakdown.failed' | t">
@@ -663,7 +718,7 @@
             <p role="status">{{ 'practicalReview.breakdown.unavailable' | t }}</p>
           }
           @if (breakdown() && llmCriteria.isLoading()) {
-            <p role="status">{{ 'practicalReview.breakdown.loading' | t }}</p>
+            <generic-spinner size="sm" [label]="'practicalReview.breakdown.loading' | t" />
           } @else if (breakdown() && llmCriteria.error()) {
             <generic-callout tone="danger" [title]="'practicalReview.breakdown.labelsFailed' | t">
               <generic-button action variant="secondary" size="sm" (click)="llmCriteria.reload()">
@@ -684,7 +739,7 @@
             </div>
             @if (detailsOpen()) {
               @if (aiEvaluation.isLoading()) {
-                <p role="status" class="muted">
+                <p class="tpi-sr-only" role="status">
                   {{ 'practicalReview.aiEvaluation.loading' | t }}
                 </p>
                 <generic-skeleton variant="text" [lines]="3" />

@@ -7,7 +7,7 @@
   @switch (store.profilesStatus()) {
     @case ('loading') {
       <div class="auto-grading-page-loading" role="status" aria-live="polite">
-        <p class="auto-grading-page-loading-text">
+        <p class="tpi-sr-only">
           {{ 'autoGrading.loading' | t }}
         </p>
         <div class="auto-grading-skeleton" aria-hidden="true">
@@ -203,23 +203,25 @@
           </div>
         </generic-drawer>
 
-        @if (javaTestSelectors()) {
-          <app-test-cards-section [testFiles]="testFiles()" />
+        @if (showsTestCards()) {
+          <app-test-cards-section [testFiles]="testFiles()" [language]="selectorLanguage()" />
         } @else {
           <p>{{ 'autoGrading.languageFileTests' | t }}</p>
         }
 
-        <app-save-bar
-          [status]="saveBarStatus()"
-          [dirty]="isDirty()"
-          [blockerKey]="saveBlocker()?.key ?? null"
-          [blockerText]="saveBlocker()?.text ?? ''"
-          [showToTop]="showToTop()"
-          (save)="onSave()"
-          (blockedSave)="onBlockedSave()"
-          (review)="reviewFirstError()"
-          (toTop)="scrollToTop()"
-        />
+        @if (showSaveBar()) {
+          <app-save-bar
+            [status]="saveBarStatus()"
+            [dirty]="isDirty()"
+            [blockerKey]="saveBlocker()?.key ?? null"
+            [blockerText]="saveBlocker()?.text ?? ''"
+            [showToTop]="showToTop()"
+            (save)="onSave()"
+            (blockedSave)="onBlockedSave()"
+            (review)="reviewFirstError()"
+            (toTop)="scrollToTop()"
+          />
+        }
       }
     }
   }

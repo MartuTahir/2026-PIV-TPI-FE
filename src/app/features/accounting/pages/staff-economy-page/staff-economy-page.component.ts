@@ -15,6 +15,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 
 import {
   GenericButton,
+  GenericDrawer,
   GenericEmptyState,
   GenericIcon,
   GenericInput,
@@ -26,6 +27,7 @@ import {
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -44,21 +46,32 @@ import type { BackendHistoryPage } from '../../data-access/accounting-http/backe
 import {
   ECONOMY_PERIODS,
   MAX_STUDENT_IDS,
+  applyFilter,
+  chestOrdersOf,
+  chipOf,
   MOVEMENT_FILTER_NAMES,
   argentinaDay,
   economyWindow,
+  joinStaffTransactions,
   matchingStudentIds,
   matchingStudents,
   periodDays,
-  purchaseLookups,
+  salesWindow,
   toStaffMovements,
   withoutIds,
+  type BackendSale,
   type BackendStaffMovement,
   type EconomyPeriod,
+  type FilteredMovement,
   type MovementFilter,
+  type SalesWindow,
   type StaffMovement,
 } from '../../data-access/staff-economy';
-import { StaffEconomyService } from '../../data-access/staff-economy.service';
+import { isOrderRef } from '../../data-access/movement-transactions';
+import {
+  StaffEconomyService,
+  type StaffMovementsQuery,
+} from '../../data-access/staff-economy.service';
 import {
   StaffEconomySummaryComponent,
   type CatalogFigures,
@@ -70,7 +83,7 @@ import {
 
 type MovementsPage = BackendHistoryPage<BackendStaffMovement>;
 
-/** Rows per page, the standard of a list. */
+/** Transactions per page, the standard of a list. */
 const PAGE_SIZE = 10;
 /** Wait after the last keystroke: the search asks the server, and typing a year emits partial dates. */
 const DEBOUNCE_MS = 300;
@@ -94,6 +107,7 @@ const courseLastDay = (): string => argentinaDay(new Date());
     ErrorStateComponent,
     GenericButton,
     GenericCallout,
+    GenericDrawer,
     GenericEmptyState,
     GenericIcon,
     GenericInput,
@@ -102,6 +116,7 @@ const courseLastDay = (): string => argentinaDay(new Date());
     GenericSelect,
     GenericSkeleton,
     ManageForbiddenStateComponent,
+    OverlayFocusDirective,
     StaffEconomySummaryComponent,
     StaffMovementsTableComponent,
     TPipe,
@@ -212,22 +227,25 @@ export class StaffEconomyPageComponent {
     computation: () => 0,
   });
 
-  protected readonly movements = this.economy.movementsResource(() => {
-    const courseId = this.course();
-    const window = this.window();
-    const searching = !!this.applied().search.trim();
-    if (!courseId || !window || this.nobodyMatched()) return undefined;
-    // The search needs the roster to know which ids to ask for.
-    if (searching && !this.roster.hasValue()) return undefined;
-    return {
-      courseId,
-      window,
-      filter: this.filter(),
-      studentIds: this.studentIds(),
-      page: this.page(),
-      size: PAGE_SIZE,
-    };
-  });
+  /**
+   * What the table reads. Every movement of the period at once: the table joins the movements of
+   * a transaction, so it cuts its own pages, all of the same size. The same query is not read
+   * again when the roster or the language rebuild it.
+   */
+  private readonly query = computed<StaffMovementsQuery | undefined>(
+    () => {
+      const courseId = this.course();
+      const window = this.window();
+      const searching = !!this.applied().search.trim();
+      if (!courseId || !window || this.nobodyMatched()) return undefined;
+      // The search needs the roster to know which ids to ask for.
+      if (searching && !this.roster.hasValue()) return undefined;
+      return { courseId, window, filter: this.filter(), studentIds: this.studentIds() };
+    },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+  );
+
+  protected readonly movements = this.economy.movementsResource(this.query);
 
   /** The last page read: a reload keeps it in place instead of blanking the table. */
   private readonly lastPage = linkedSignal<MovementsPage | undefined, MovementsPage | undefined>({
@@ -235,15 +253,43 @@ export class StaffEconomyPageComponent {
     computation: (value, previous) => value ?? previous?.value,
   });
 
-  protected readonly total = computed(() =>
-    this.nobodyMatched() ? 0 : (this.lastPage()?.totalElements ?? 0),
+  /** Every transaction of the period, one row each. */
+  private readonly transactions = computed<StaffMovement[]>(() =>
+    this.nobodyMatched()
+      ? []
+      : joinStaffTransactions(toStaffMovements(this.lastPage()?.content ?? [])),
   );
 
-  private readonly ledger = computed<StaffMovement[]>(() =>
-    this.nobodyMatched() ? [] : toStaffMovements(this.lastPage()?.content ?? []),
+  /** The transactions the filter shows, with the amounts each one shows. */
+  private readonly filtered = computed(() =>
+    applyFilter(this.transactions(), this.filter(), this.chestOrders()),
   );
 
-  protected readonly loading = computed(() => this.movements.isLoading());
+  protected readonly total = computed(() => this.filtered().length);
+
+  /** Movements the read left out: the period has more than it reads at once. */
+  protected readonly truncatedAt = computed(() => {
+    const read = this.lastPage();
+    return read && read.content.length < read.totalElements ? read.content.length : null;
+  });
+
+  /** The page shown; the last one when a reload left fewer pages than the one open. */
+  protected readonly shownPage = computed(() =>
+    Math.min(this.page(), Math.max(Math.ceil(this.total() / PAGE_SIZE) - 1, 0)),
+  );
+
+  /** Transactions of the page shown. */
+  private readonly ledger = computed(() => {
+    const start = this.shownPage() * PAGE_SIZE;
+    return this.filtered().slice(start, start + PAGE_SIZE);
+  });
+
+  /** The purchases and chests tell each other apart with the sales: the list waits for them. */
+  protected readonly loading = computed(
+    () =>
+      this.movements.isLoading() ||
+      ((this.filter() === 'purchase' || this.filter() === 'chest') && this.sales.isLoading()),
+  );
   protected readonly firstLoad = computed(
     () =>
       !this.nobodyMatched() &&
@@ -273,36 +319,155 @@ export class StaffEconomyPageComponent {
 
   // --- What other services say about the rows ---
 
-  /** The item of each direct purchase on the page, asked to Mercado. */
-  private readonly purchases = rxResource({
-    params: () => {
+  /** Days of the direct purchases of the period, read once from Mercado's sales. */
+  private readonly salesQuery = computed<{ courseId: string; window: SalesWindow } | undefined>(
+    () => {
       const courseId = this.course();
-      const lookups = purchaseLookups(this.ledger());
-      return courseId && lookups.length ? { courseId, lookups } : undefined;
+      const window = salesWindow(this.transactions());
+      return courseId && window ? { courseId, window } : undefined;
     },
-    stream: ({ params }) => this.economy.purchases(params.courseId, params.lookups),
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+  );
+
+  /** What each direct purchase of the period bought, and whether it was a chest. */
+  private readonly sales = rxResource({
+    params: this.salesQuery,
+    stream: ({ params }) => this.economy.sales(params.courseId, params.window),
   });
 
-  protected readonly rows = computed<StaffMovementRow[]>(() => {
-    this.i18n.lang();
-    const students = this.studentById();
-    const sales = valueOr(this.purchases, undefined);
-    return this.ledger().map(movement => {
-      const student = students.get(movement.studentId);
-      const sale = sales?.get(movement.orderRef?.toLowerCase() ?? '') ?? null;
-      return {
-        ...movement,
-        student: student?.name ?? this.i18n.t('accounting.staffEconomy.unknownStudent'),
-        studentNumber: student?.studentNumber ?? null,
-        sale,
-        title: sale?.itemName
-          ? this.i18n.t('accounting.staffEconomy.purchaseTitle', {
-              item: sale.itemName,
-              units: sale.units,
-            })
-          : this.i18n.t(movement.titleKey, { item: movement.itemName ?? '' }),
-      };
-    });
+  /**
+   * The sales could not be read, and the filter depends on them: a chest that gave an item reads
+   * as a purchase, so "Compras" may show it and "Cofres" may leave it out.
+   */
+  protected readonly salesFailed = computed(
+    () => !!this.sales.error() && (this.filter() === 'purchase' || this.filter() === 'chest'),
+  );
+
+  /** The sales of the period by order; empty while they are read or when they failed. */
+  private readonly salesByOrder = computed(
+    () => valueOr(this.sales, undefined)?.byOrder ?? new Map<string, BackendSale>(),
+  );
+
+  /**
+   * The period has more sales than a read takes, and the filter depends on them: the chests
+   * among the rest read as purchases.
+   */
+  protected readonly salesCut = computed(
+    () =>
+      !!valueOr(this.sales, undefined)?.cut &&
+      (this.filter() === 'purchase' || this.filter() === 'chest'),
+  );
+
+  /** Chest orders of the period: Accounting pays a chest as a purchase. */
+  private readonly chestOrders = computed(() => chestOrdersOf(this.salesByOrder()));
+
+  protected readonly rows = computed<StaffMovementRow[]>(() =>
+    this.toRows(this.ledger(), this.salesByOrder(), this.chestOrders()),
+  );
+
+  // --- Every movement of one student, in the side panel ---
+
+  /** The student whose whole history is open; null while the panel is closed. */
+  protected readonly historyStudent = signal<{
+    id: string;
+    name: string;
+    studentNumber: string | null;
+  } | null>(null);
+
+  /**
+   * The whole course of the student, whatever the period and the filters of the page: the panel
+   * answers "what did this student do", and leaves the table behind it as it was.
+   */
+  private readonly historyQuery = computed<StaffMovementsQuery | undefined>(
+    () => {
+      const courseId = this.course();
+      const student = this.historyStudent();
+      return courseId && student
+        ? { courseId, window: {}, filter: 'all', studentIds: [student.id] }
+        : undefined;
+    },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+  );
+
+  protected readonly history = this.economy.movementsResource(this.historyQuery);
+
+  private readonly historyRead = computed(() => valueOr(this.history, undefined));
+
+  private readonly historyTransactions = computed<StaffMovement[]>(() =>
+    joinStaffTransactions(toStaffMovements(this.historyRead()?.content ?? [])),
+  );
+
+  /** What the purchases of the student bought, and which ones were chests. */
+  private readonly historySales = rxResource({
+    params: computed<{ courseId: string; window: SalesWindow } | undefined>(
+      () => {
+        const courseId = this.course();
+        const window = salesWindow(this.historyTransactions());
+        return courseId && window ? { courseId, window } : undefined;
+      },
+      { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+    ),
+    stream: ({ params }) => this.economy.sales(params.courseId, params.window),
+  });
+  private readonly historySalesByOrder = computed(
+    () => valueOr(this.historySales, undefined)?.byOrder ?? new Map<string, BackendSale>(),
+  );
+
+  /** The sales could not be read: some chests of the student may read as purchases. */
+  protected readonly historySalesFailed = computed(() => !!this.historySales.error());
+
+  private readonly historyFiltered = computed(() =>
+    applyFilter(this.historyTransactions(), 'all', chestOrdersOf(this.historySalesByOrder())),
+  );
+
+  protected readonly historyTotal = computed(() => this.historyFiltered().length);
+
+  /** Movements the read left out: the student has more than a read takes. */
+  protected readonly historyTruncatedAt = computed(() => {
+    const read = this.historyRead();
+    return read && read.content.length < read.totalElements ? read.content.length : null;
+  });
+
+  /** Zero-based page of the panel; back to the first one for another student. */
+  protected readonly historyPage = linkedSignal<string | undefined, number>({
+    source: () => this.historyStudent()?.id,
+    computation: () => 0,
+  });
+
+  protected readonly historyShownPage = computed(() =>
+    Math.min(this.historyPage(), Math.max(Math.ceil(this.historyTotal() / PAGE_SIZE) - 1, 0)),
+  );
+
+  protected readonly historyRows = computed<StaffMovementRow[]>(() => {
+    const start = this.historyShownPage() * PAGE_SIZE;
+    const sales = this.historySalesByOrder();
+    return this.toRows(
+      this.historyFiltered().slice(start, start + PAGE_SIZE),
+      sales,
+      chestOrdersOf(sales),
+    );
+  });
+
+  /** The first read of a student: the skeleton, not the list of the one shown before. */
+  protected readonly historyFirstLoad = computed(
+    () => this.history.isLoading() && !this.historyRead(),
+  );
+
+  protected readonly historyErrorDescription = computed(() => {
+    const error = this.history.error();
+    if (!error) return '';
+    const kind = toAccountingLoadError(error).kind;
+    return this.i18n.t(generalErrorMessageKey(kind) ?? 'accounting.movements.loadErrorDescription');
+  });
+
+  protected readonly historySubtitle = computed(() => {
+    const student = this.historyStudent();
+    if (!student) return '';
+    return student.studentNumber
+      ? this.i18n.t('accounting.staffEconomy.history.subtitleWithNumber', {
+          number: student.studentNumber,
+        })
+      : this.i18n.t('accounting.staffEconomy.history.subtitle');
   });
 
   /** Student of the open row, while their breakdown is not read yet. One call per student. */
@@ -408,8 +573,36 @@ export class StaffEconomyPageComponent {
   }
 
   protected onOpened(movement: StaffMovementRow | null): void {
-    const needed = movement?.attemptId && !this.readStudents.has(movement.studentId);
-    this.breakdownStudent.set(needed ? movement.studentId : null);
+    // A row without a challenge leaves the read in flight alone: it may be the one the panel asked.
+    if (movement?.attemptId && !this.readStudents.has(movement.studentId)) {
+      this.breakdownStudent.set(movement.studentId);
+    }
+  }
+
+  /** Opens the side panel with every movement of the student of a row. */
+  protected openHistory(movement: StaffMovementRow): void {
+    this.historyStudent.set({
+      id: movement.studentId,
+      name: movement.student,
+      studentNumber: movement.studentNumber,
+    });
+    // Their challenges name the rows of the panel: read them now, not when a row opens.
+    if (!this.readStudents.has(movement.studentId)) {
+      this.breakdownStudent.set(movement.studentId);
+    }
+  }
+
+  protected closeHistory(): void {
+    this.historyStudent.set(null);
+  }
+
+  protected reloadHistory(): void {
+    this.history.reload();
+    this.historySales.reload();
+  }
+
+  protected reloadSales(): void {
+    this.sales.reload();
   }
 
   protected reload(): void {
@@ -417,5 +610,65 @@ export class StaffEconomyPageComponent {
     this.summary.reload();
     this.catalog.reload();
     this.storeSales.reload();
+  }
+
+  /** The rows of some transactions, with who made them and what they are called. */
+  private toRows(
+    ledger: readonly FilteredMovement[],
+    sales: ReadonlyMap<string, BackendSale>,
+    chests: ReadonlySet<string>,
+  ): StaffMovementRow[] {
+    this.i18n.lang();
+    const students = this.studentById();
+    return ledger.map(({ movement, amounts }) => {
+      const student = students.get(movement.studentId);
+      const sale = sales.get(movement.orderRef?.toLowerCase() ?? '') ?? null;
+      return {
+        ...movement,
+        student: student?.name ?? this.i18n.t('accounting.staffEconomy.unknownStudent'),
+        studentNumber: student?.studentNumber ?? null,
+        sale,
+        chip: chipOf(movement, chests),
+        amounts,
+        title: this.legsTitle(movement) ?? this.saleTitle(sale) ?? this.ownTitle(movement),
+      };
+    });
+  }
+
+  /**
+   * Title of a joined transaction, from what it gave: "Escudo ×2" for the items, or the title of
+   * the life it bought. Null when the movement moved one ledger only.
+   */
+  private legsTitle(movement: StaffMovement): string | null {
+    // A challenge or a reversal keeps its own title: only a purchase is named after what it gave.
+    if (!isOrderRef(movement.transactionRef)) return null;
+    const legs = movement.legs ?? [];
+    const items = legs.flatMap(leg =>
+      leg.resource === 'items' && leg.itemName
+        ? [
+            this.i18n.t('accounting.staffEconomy.purchaseTitle', {
+              item: leg.itemName,
+              units: leg.amount ?? 1,
+            }),
+          ]
+        : [],
+    );
+    if (items.length) return items.join(', ');
+    const life = legs.find(leg => leg.resource === 'lives');
+    return life ? this.ownTitle(life) : null;
+  }
+
+  /** Title of a direct purchase from what Mercado says it sold; null until it answers. */
+  private saleTitle(sale: BackendSale | null): string | null {
+    return sale?.itemName
+      ? this.i18n.t('accounting.staffEconomy.purchaseTitle', {
+          item: sale.itemName,
+          units: sale.units,
+        })
+      : null;
+  }
+
+  private ownTitle(movement: StaffMovement): string {
+    return this.i18n.t(movement.titleKey, { item: movement.itemName ?? '' });
   }
 }

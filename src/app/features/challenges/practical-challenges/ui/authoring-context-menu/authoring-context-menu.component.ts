@@ -39,24 +39,7 @@ import { TPipe } from '../../../../../core/i18n';
       }
     </div>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-      [role='menu'] {
-        display: grid;
-        min-width: 15rem;
-        padding: 0.375rem;
-        background: var(--tpi-surface);
-        border: 1px solid var(--tpi-border);
-        border-radius: 0.5rem;
-      }
-      button {
-        justify-content: flex-start;
-      }
-    `,
-  ],
+  styleUrls: ['./authoring-context-menu.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuthoringContextMenuComponent {

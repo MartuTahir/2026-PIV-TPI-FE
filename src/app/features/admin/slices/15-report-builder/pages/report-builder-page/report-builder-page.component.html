@@ -1,5 +1,5 @@
 <section class="report-builder-page">
-  <div class="titles">
+  <header class="page-title">
     <div class="title-row">
       <generic-title [level]="1">
         {{
@@ -22,7 +22,7 @@
         ) | t
       }}
     </generic-subtitle>
-  </div>
+  </header>
 
   @if (canExportReports) {
     <div class="view-tabs">
@@ -105,7 +105,8 @@
          on the dark theme, so the message carries its own bold heading instead. -->
     <p class="tpi-sr-only" aria-live="polite">{{ runStatus() }}</p>
 
-    @if (running()) {
+    <!-- Generating again or changing page keeps the results on screen, busy. -->
+    @if (running() && !result()) {
       <generic-spinner size="sm" [label]="'admin.reportBuilder.page.running' | t" />
     } @else if (result(); as result) {
       <generic-card padding="md">
@@ -114,8 +115,16 @@
           [loading]="running()"
           [courseNames]="courses.names()"
           [challengeNames]="challenges.names()"
-          (pageRequested)="onPageRequested($event)"
-        />
+        >
+          <!-- The file is the report on screen, so it is offered right under its heading; an empty
+               report has nothing to download. Only an ADMIN asks for files (same rule as the
+               export tab). -->
+          @if (canExportReports && displayedConfig(); as config) {
+            @if (result.rows.length > 0) {
+              <app-report-download-section [definition]="config" />
+            }
+          }
+        </app-report-results>
       </generic-card>
     }
   </div>

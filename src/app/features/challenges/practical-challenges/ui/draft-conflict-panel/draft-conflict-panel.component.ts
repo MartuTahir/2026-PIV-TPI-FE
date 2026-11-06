@@ -23,15 +23,15 @@ import { WorkspaceDiffViewerComponent } from '../workspace-diff-viewer/workspace
   template: `
     <section class="draft-conflict" [attr.aria-label]="'practicalUi.draftConflict.title' | t">
       <generic-callout tone="warning" [title]="'practicalUi.draftConflict.title' | t">
-        <p class="draft-conflict__text">{{ 'practicalUi.draftConflict.subtitle' | t }}</p>
-        <p class="draft-conflict__text">{{ 'practicalUi.draftConflict.lead' | t }}</p>
+        <p class="draft-conflict-text">{{ 'practicalUi.draftConflict.subtitle' | t }}</p>
+        <p class="draft-conflict-text">{{ 'practicalUi.draftConflict.lead' | t }}</p>
       </generic-callout>
 
-      <ul class="draft-conflict__summary">
+      <ul class="draft-conflict-summary">
         @for (change of changes(); track change.path) {
-          <li class="draft-conflict__item draft-conflict__item--{{ change.kind }}">
-            <span class="draft-conflict__path">{{ change.path }}</span>
-            <span class="draft-conflict__kind">{{ kindLabel(change.kind) }}</span>
+          <li class="draft-conflict-item draft-conflict-item-{{ change.kind }}">
+            <span class="draft-conflict-path">{{ change.path }}</span>
+            <span class="draft-conflict-kind">{{ kindLabel(change.kind) }}</span>
           </li>
         }
       </ul>
@@ -42,7 +42,7 @@ import { WorkspaceDiffViewerComponent } from '../workspace-diff-viewer/workspace
         [language]="language()"
       />
 
-      <div class="draft-conflict__actions">
+      <div class="draft-conflict-actions">
         <generic-button variant="primary" size="sm" (click)="keep.emit()">
           {{ 'practicalUi.draftConflict.keep' | t }}
         </generic-button>
@@ -52,63 +52,7 @@ import { WorkspaceDiffViewerComponent } from '../workspace-diff-viewer/workspace
       </div>
     </section>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-
-      .draft-conflict {
-        display: grid;
-        gap: var(--space-4);
-      }
-
-      .draft-conflict__text {
-        margin: 0;
-      }
-
-      .draft-conflict__summary {
-        display: grid;
-        gap: var(--space-1);
-        margin: 0;
-        padding-left: var(--space-5);
-      }
-
-      .draft-conflict__item {
-        display: flex;
-        gap: var(--space-2);
-        align-items: baseline;
-      }
-
-      .draft-conflict__path {
-        word-break: break-all;
-      }
-
-      .draft-conflict__kind {
-        font-size: var(--fs-micro);
-        text-transform: uppercase;
-        letter-spacing: 0.02em;
-      }
-
-      .draft-conflict__item--modified .draft-conflict__kind {
-        color: var(--tpi-warning);
-      }
-
-      .draft-conflict__item--added .draft-conflict__kind {
-        color: var(--tpi-success);
-      }
-
-      .draft-conflict__item--removed .draft-conflict__kind {
-        color: var(--tpi-danger);
-      }
-
-      .draft-conflict__actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-2);
-      }
-    `,
-  ],
+  styleUrls: ['./draft-conflict-panel.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DraftConflictPanelComponent {

@@ -30,7 +30,7 @@ const SECTIONS = [
     :host {
       display: flex;
       flex-direction: column;
-      gap: var(--page-gap);
+      gap: calc(var(--page-gap) / 2);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

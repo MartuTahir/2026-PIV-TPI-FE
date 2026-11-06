@@ -102,6 +102,12 @@ export interface OpenAttemptCommand {
    */
   itemsAllowed?: boolean;
   /**
+   * The place the student came from (a course page or a world), as an address of this app. The
+   * attempt keeps it so its way back returns to the view that opened it instead of guessing
+   * between the list and the 3D world.
+   */
+  returnUrl?: string;
+  /**
    * Runs once the attempt is really asked for: when the student confirms the entry question, or
    * right away when an open attempt is resumed. What a screen records for an attempt (the lives at
    * stake, the way back) goes here, so a declined question leaves nothing behind.

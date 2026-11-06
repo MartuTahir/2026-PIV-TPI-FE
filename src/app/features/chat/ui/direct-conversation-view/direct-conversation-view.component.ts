@@ -155,8 +155,9 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
         </div>
       </header>
 
-      @if (isLoading()) {
-        <generic-spinner [label]="'chat.teacherDirect.loadingConversation' | t" />
+      <!-- The spinner only stands in for an empty feed: a reload keeps the messages, busy. -->
+      @if (isLoading() && messages().length === 0) {
+        <generic-spinner size="sm" [label]="'chat.teacherDirect.loadingConversation' | t" />
       } @else if (loadError(); as message) {
         <generic-callout tone="danger" [title]="'chat.teacherDirect.errorTitle' | t">
           <p>{{ message }}</p>
@@ -171,6 +172,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
           role="log"
           aria-live="polite"
           aria-relevant="additions"
+          [attr.aria-busy]="isLoading()"
         >
           @if (messages().length === 0) {
             <generic-empty-state

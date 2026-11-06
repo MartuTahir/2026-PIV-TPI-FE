@@ -59,7 +59,7 @@
       [student]="filters.student()?.name ?? null"
       (retry)="xpTimeline.reload()"
     />
-    <!-- These four belong to other backends: each one is offered only to who holds its permission. -->
+    <!-- Each of these asks its own permission: it is offered only to who holds it. -->
     @if (canReadRisk()) {
       <app-cohort-risk-summary
         [state]="risk.state()"
@@ -83,6 +83,19 @@
         [cohortId]="cohortId()"
         [forbidden]="survey.forbidden()"
         (retry)="survey.reload()"
+      />
+    }
+    @if (canReadSurveyComments()) {
+      <app-cohort-survey-comments
+        [state]="surveyComments.state()"
+        [pages]="surveyComments.pages()"
+        [seed]="cohortId() ?? ''"
+        [forbidden]="surveyComments.forbidden()"
+        [hasMore]="surveyComments.hasMore()"
+        [loadingMore]="surveyComments.loadingMore()"
+        [moreFailed]="surveyComments.moreFailed()"
+        (retry)="surveyComments.reload()"
+        (loadMore)="surveyComments.loadMore()"
       />
     }
     @if (canReadCommunity()) {

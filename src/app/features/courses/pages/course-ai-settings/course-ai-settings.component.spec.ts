@@ -53,6 +53,7 @@ describe('CourseAiSettingsComponent', () => {
           useValue: {
             cohort,
             canWrite: signal(canWrite),
+            hasWriteRole: signal(canWrite),
             isLoading,
             reload: vi.fn(),
             refresh: refreshContext,
@@ -238,7 +239,13 @@ describe('CourseAiSettingsComponent', () => {
         },
         {
           provide: CohortContextFacade,
-          useValue: { cohort, refresh, canWrite: signal(true), isLoading: signal(false) },
+          useValue: {
+            cohort,
+            refresh,
+            canWrite: signal(true),
+            hasWriteRole: signal(true),
+            isLoading: signal(false),
+          },
         },
         { provide: CohortFacade, useValue: { reload: vi.fn() } },
         { provide: CoursesService, useValue: {} },

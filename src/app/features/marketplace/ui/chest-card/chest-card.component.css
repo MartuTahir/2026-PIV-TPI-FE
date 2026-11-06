@@ -10,20 +10,21 @@
   min-height: 0;
 }
 
+/* The rarity colours of `CHEST_RARITY_TOKENS`: grey, blue, violet and amber in every theme. */
 .rarity-common {
   --rarity: var(--text-muted);
 }
 
 .rarity-rare {
-  --rarity: var(--accent-primary-fill);
+  --rarity: var(--category-1);
 }
 
 .rarity-epic {
-  --rarity: var(--accent-danger-fill);
+  --rarity: var(--category-5);
 }
 
 .rarity-legendary {
-  --rarity: var(--accent-gold-fill);
+  --rarity: var(--category-6);
 }
 
 .tile-body {

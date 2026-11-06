@@ -25,6 +25,8 @@ import {
   CohortParticipantPageResponse,
 } from './cohort-participant.models';
 import {
+  AttemptHistoryQuery,
+  AttemptHistoryResponse,
   CourseGradeBreakdown,
   CourseGradeMatrix,
   GRADEBOOK_BREAKDOWN_ENDPOINT,
@@ -36,6 +38,7 @@ import {
   GradebookRoadmapDto,
   GradebookSnapshot,
   GradebookStudent,
+  OWN_ATTEMPT_HISTORY_ENDPOINT,
 } from './cohort-grades.models';
 import {
   gradebookColumns,
@@ -121,6 +124,48 @@ export class CohortGradesService {
             context: this.quiet(),
           }
         : undefined;
+    });
+  }
+
+  /**
+   * One page of the own attempt history ("Mis intentos"), filtered and sorted by Motor. Refetches
+   * whenever a signal read by `query` changes. Query keys travel in snake_case because the case
+   * converter only rewrites bodies; empty search and undefined filters are not sent. The page shows
+   * `error()` itself, so the request is quiet.
+   */
+  ownAttemptHistory(
+    query: () => AttemptHistoryQuery | undefined,
+  ): HttpResourceRef<AttemptHistoryResponse | undefined> {
+    return this.http.resource<AttemptHistoryResponse>(() => {
+      const current = query();
+      if (!current?.courseId) {
+        return undefined;
+      }
+      const params: Record<string, string | number> = {
+        page: current.page,
+        page_size: current.pageSize,
+      };
+      const search = current.search?.trim();
+      if (search) {
+        params['search'] = search;
+      }
+      if (current.state) {
+        params['state'] = current.state;
+      }
+      if (current.type) {
+        params['type'] = current.type;
+      }
+      if (current.challengeId) {
+        params['challenge_id'] = current.challengeId;
+      }
+      return {
+        url: OWN_ATTEMPT_HISTORY_ENDPOINT.replace(
+          '{cohortId}',
+          encodeURIComponent(current.courseId),
+        ),
+        params,
+        context: this.quiet(),
+      };
     });
   }
 

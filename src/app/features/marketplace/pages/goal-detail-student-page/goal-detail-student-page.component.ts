@@ -517,12 +517,16 @@ export class GoalDetailStudentPageComponent {
     if (!g) return '';
     const date = formatGoalDate(g.closesAt, this.format);
     if (g.status !== 'OPEN') {
-      // A goal cancelled or funded before its date never closed on that day.
+      // A goal cancelled or funded before its date never closed on that day. A cancelled goal
+      // never says "closed on": the API sends no cancellation date, and a settling goal can be
+      // cancelled after its scheduled date.
       const left = goalRemainingMs(g);
-      if (left !== undefined && left > 0) {
-        return this.i18n.t(
-          g.status === 'CANCELLED' ? `${STUDENT}.cancelledEarly` : `${STUDENT}.endedEarly`,
-        );
+      const early = left !== undefined && left > 0;
+      if (g.status === 'CANCELLED') {
+        return this.i18n.t(early ? `${STUDENT}.cancelledEarly` : `${STUDENT}.cancelled`);
+      }
+      if (early) {
+        return this.i18n.t(`${STUDENT}.endedEarly`);
       }
       return this.i18n.t(`${STUDENT}.closedAt`, { date });
     }

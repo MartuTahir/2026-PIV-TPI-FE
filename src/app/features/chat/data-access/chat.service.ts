@@ -17,8 +17,10 @@ import {
   ChannelReadState,
   ChatAudioAttachment,
   ChatPoll,
+  CHAT_CONVERSATIONS_PAGE_SIZE,
   CHAT_ROOMS_PAGE_SIZE,
   chatRoomsOf,
+  conversationsOf,
   CreatePollRequest,
   PinnedMessages,
   SendAudioMessageRequest,
@@ -108,10 +110,14 @@ export class ChatService {
    * The gateway supplies the caller. This client does not send `X-User-Id`.
    * The panel shows its own error state when it fails, so there is no global toast.
    */
-  readonly conversations = this.http.resource<Conversation[]>(() => ({
-    url: `${CHAT_API}/conversations`,
-    context: skipErrorToast(),
-  }));
+  readonly conversations = this.http.resource<Conversation[]>(
+    () => ({
+      url: `${CHAT_API}/conversations`,
+      params: { size: CHAT_CONVERSATIONS_PAGE_SIZE },
+      context: skipErrorToast(),
+    }),
+    { parse: conversationsOf },
+  );
 
   /**
    * The single group channel of a course, with its state and members.

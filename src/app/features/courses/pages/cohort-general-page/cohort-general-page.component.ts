@@ -10,6 +10,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   Injector,
@@ -140,6 +141,13 @@ function errorCode(error: unknown): string | undefined {
     : undefined;
 }
 
+/**
+ * How long the student view keeps its progress before re-reading it when the tab comes back.
+ * Long enough to skip a burst of visibility changes, short enough that a professor's edit lands
+ * without the student reloading the page.
+ */
+const STUDENT_REVALIDATION_MS = 45_000;
+
 /** Professor & Student overview with rich course details, gamification HUD, tutors, and section contents. */
 @Component({
   selector: 'app-cohort-general-page',
@@ -269,9 +277,15 @@ function errorCode(error: unknown): string | undefined {
           (cancelled)="cancelLeaveImport()"
         />
 
-        <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once. -->
+        <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once.
+             Quiet: this page renders the missing roadmap and the failure itself (sheet row 42). -->
         @if (canWrite() && cohortId(); as id) {
-          <app-roadmap-course-status [courseCohortId]="id" [roadmapId]="roadmapId()" />
+          <app-roadmap-course-status
+            [courseCohortId]="id"
+            [roadmapId]="roadmapId()"
+            [renameAvailable]="!isNonPrimaryRoadmap()"
+            (renameSection)="renameShortTitleSection($event)"
+          />
         }
 
         <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
@@ -413,7 +427,8 @@ function errorCode(error: unknown): string | undefined {
     @if (drawerSection(); as section) {
       <app-section-editor-drawer
         [section]="section"
-        (saved)="sectionsResource.reload()"
+        [subsections]="descendantsOf(section.id)"
+        (saved)="onSectionSettingsSaved()"
         (closed)="drawerSection.set(null)"
       />
     }
@@ -584,6 +599,7 @@ function errorCode(error: unknown): string | undefined {
 })
 export class CohortGeneralPageComponent implements LeaveConfirmable {
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly logger = inject(LoggerService);
@@ -600,6 +616,9 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   private readonly courseRoadmaps = inject(CourseRoadmapsService);
   protected readonly roadmapStore = inject(RoadmapStore);
   private readonly sectionLoads = inject(SectionLoadTracker);
+
+  /** Last time the student view revalidated its copy; throttles the visibility handler. */
+  private lastRevalidationAt = 0;
 
   /** Non-primary roadmap opened in the cohort (`?roadmap=<id>`); `null` is the primary one. */
   readonly roadmapId = toSignal(
@@ -620,7 +639,9 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   private readonly roadmapCourseIdSignal = computed(() =>
     this.facade.canWrite() || this.isStudent() ? (this.cohortId() ?? '') : '',
   );
-  readonly roadmapsResource = this.courseRoadmaps.listResource(this.roadmapCourseIdSignal);
+  readonly roadmapsResource = this.courseRoadmaps.listResource(this.roadmapCourseIdSignal, {
+    quiet: true,
+  });
 
   readonly roadmaps = computed<CourseRoadmap[]>(() => {
     if ((!this.facade.canWrite() && !this.isStudent()) || this.roadmapsResource.error()) return [];
@@ -638,12 +659,18 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     () => this.isStudent() || !!this.selectedGroupId(),
   );
 
-  /** Only a successful list can say there is no roadmap; a failed one is an error, not empty. */
+  /** Only the list can say there is no roadmap: its empty answer, or a404 that says so by
+   * definition ("this course has no roadmap"); any other failure stays an error. */
+  private readonly roadmapListMissing = computed(() => {
+    const error = this.roadmapsResource.error();
+    return error != null && errorStatus(error) === 404;
+  });
+
   readonly hasNoVisibleRoadmaps = computed(
     () =>
       this.dependsOnRoadmapList() &&
       !this.roadmapsResource.isLoading() &&
-      !this.roadmapsResource.error() &&
+      (!this.roadmapsResource.error() || this.roadmapListMissing()) &&
       this.visibleRoadmaps().length === 0,
   );
 
@@ -885,7 +912,13 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   });
 
   readonly contentError = computed(() => {
-    if (this.dependsOnRoadmapList() && this.roadmapsResource.error()) return true;
+    if (
+      this.dependsOnRoadmapList() &&
+      this.roadmapsResource.error() &&
+      !this.roadmapListMissing()
+    ) {
+      return true;
+    }
     if (this.isNonPrimaryRoadmap()) {
       return this.roadmapStore.roadmapStatus() === 'error';
     }
@@ -947,6 +980,12 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     return grouped;
   });
   readonly hasSubsections = computed(() => this.subsectionsByParent().size > 0);
+
+  /** Subsections inside a section at any depth, parents before their children. */
+  descendantsOf(sectionId: string): SectionResponse[] {
+    const children = this.subsectionsByParent().get(sectionId) ?? [];
+    return children.flatMap(child => [child, ...this.descendantsOf(child.id)]);
+  }
   readonly groupsResource = this.cohortGroupsService.listGroups(
     () => (this.canListGroups() ? this.cohortId() : undefined),
     { quiet: true },
@@ -1022,7 +1061,31 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   /** The element the address points at (`#section-…`), once the page has been scrolled to it. */
   private landedOnFragment = false;
 
+  /**
+   * Re-reads the student's progress and roadmap when the tab becomes visible again. A professor can
+   * change a node's lives policy or its retries while the student keeps the page open; without
+   * this, the list and the world would keep the old rules and let the student into a node the
+   * Motor now refuses. Throttled: `visibilitychange` fires in bursts and two reads are enough.
+   */
+  private bindStudentRevalidation(): void {
+    if (typeof document === 'undefined') return;
+    const onVisibilityChange = (): void => {
+      if (document.visibilityState !== 'visible') return;
+      if (!this.isStudent() || !this.cohortId()) return;
+      const now = Date.now();
+      if (now - this.lastRevalidationAt < STUDENT_REVALIDATION_MS) return;
+      this.lastRevalidationAt = now;
+      this.roadmapStore.refreshProgress();
+      this.roadmapStore.reload();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    this.destroyRef.onDestroy(() =>
+      document.removeEventListener('visibilitychange', onVisibilityChange),
+    );
+  }
+
   constructor() {
+    this.bindStudentRevalidation();
     // Coming back from a creation page the address names the section the teacher was working in:
     // the page scrolls to it once its card is there (the sections arrive after the page).
     effect(() => {
@@ -1085,7 +1148,13 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     effect(() => {
       const cohortId = this.cohortId();
       if (this.canWrite() || !cohortId || this.roadmapId()) return;
-      untracked(() => this.roadmapStore.ensureOpen(cohortId));
+      untracked(() => {
+        this.roadmapStore.ensureOpen(cohortId);
+        // The store is shared with the world and the attempt, and `ensureOpen` keeps the progress
+        // it read earlier. A life spent or recovered elsewhere would otherwise still read as the
+        // old one here, and the list would offer a recovery the student no longer needs.
+        this.roadmapStore.refreshProgress();
+      });
     });
     effect(() => {
       const cohortId = this.cohortId();
@@ -1822,6 +1891,34 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
 
   openSectionSettings(section: SectionResponse): void {
     this.drawerSection.set(section);
+  }
+
+  /**
+   * «Renombrar» of a section the sync refused for its short title: it opens that section's
+   * settings, where the title is edited. A section no longer on screen means the list is stale,
+   * so it is read again instead of opening nothing.
+   */
+  renameShortTitleSection(courseSectionId: string): void {
+    if (!this.canWrite()) return;
+    const section = this.allSections().find(candidate => candidate.id === courseSectionId);
+    if (!section) {
+      this.sectionsResource.reload();
+      return;
+    }
+    this.openSectionSettings(section);
+  }
+
+  /**
+   * After the settings of a section are saved the list is read again. While the sync is in error
+   * (a title too short, for one) the save may have fixed it, so the units are synced again too:
+   * the error goes away by itself once every title is long enough.
+   */
+  onSectionSettingsSaved(): void {
+    if (this.roadmapStore.sectionSync().status === 'error') {
+      this.reloadSections();
+      return;
+    }
+    this.sectionsResource.reload();
   }
 
   openSectionDetail(section: SectionResponse): void {
