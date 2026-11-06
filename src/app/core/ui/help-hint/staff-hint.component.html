@@ -1,0 +1,14 @@
+<generic-tooltip appearance="surface" [text]="text()" [position]="position()" [disabled]="!text()">
+  <!-- A kit button so the keyboard reaches it: the tooltip opens on focus as well as on hover. -->
+  <button
+    genericButton
+    variant="quiet"
+    size="sm"
+    [iconOnly]="true"
+    type="button"
+    class="trigger"
+    [attr.aria-label]="label()"
+  >
+    <generic-status-icon tone="info" [size]="iconSize()" />
+  </button>
+</generic-tooltip>
