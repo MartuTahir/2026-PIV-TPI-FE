@@ -22,6 +22,7 @@ import {
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { OfferEditorHeadComponent } from '../../ui/offer-editor-head/offer-editor-head.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
@@ -77,6 +78,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
         <app-offer-editor-head
           [title]="'marketplace.manage.editTitle' | t"
           [subtitle]="subtitle()"
+          [helpTopic]="helpTopics.manageOffers"
           [backLink]="link(courseId())"
           [backLabel]="'marketplace.professor.store.backToSection' | t"
         />
@@ -162,6 +164,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EditOfferPageComponent implements LeaveConfirmable {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly manageService = inject(CatalogManageService);
   private readonly router = inject(Router);

@@ -100,6 +100,7 @@ import { TheoryBankCardsComponent } from '../../ui/theory-bank-cards/theory-bank
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
 import { arrowPaging } from '../../ui/arrow-paging';
 import { windowFitHeight } from '../../ui/window-fit';
+import { foldText } from '../../../../../core/utils/fold-text';
 
 /** Select value that stands for "every type". */
 export const ALL_TYPES = 'ALL';
@@ -141,10 +142,6 @@ export const CARDS_FIT = {
   footerHeight: 70,
   maxColumns: 4,
 } as const;
-
-/** Lower case and without accents, to compare a search with a statement. */
-const foldText = (text: string): string =>
-  text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /**
  * The view of the bank the professor chose last.

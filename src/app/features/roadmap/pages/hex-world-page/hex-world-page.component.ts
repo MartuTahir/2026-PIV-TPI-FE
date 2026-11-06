@@ -348,6 +348,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   isChallengeLocked(nodeId: string): boolean {
     return this.challengeAttempts.isLocked(nodeId);
   }
+
+  /** A recovery challenge is intentionally unavailable while the student still has lives. */
+  recoveryChallengeWaitsForNoLives(nodeId: string): boolean {
+    const entry = this.unitEntries().find(candidate => candidate.id === nodeId);
+    return entry?.status === 'locked' && entry.blockReason === 'lives_available';
+  }
   private auth = inject(AuthService);
   /** The charges left of the items an attempt entered with: read only once a recap shows them. */
   private readonly myItems = this.accounting.myItemsResource(() =>
@@ -1449,7 +1455,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // opens its panel. When it cannot go there, a message says why.
     effect(() => {
       const node = this.node();
-      if (this.loading()) return;
+      // The route's node query parameter is also restored on F5. Wait until its current unlock
+      // state is known before asking the 3D world to walk there; otherwise the initial, incomplete
+      // progress snapshot can report a false fog block for content the student already read.
+      const progressIsReady =
+        this.store.roadmapStatus() === 'ready' && this.store.progress() !== null;
+      if (this.loading() || (node && !progressIsReady)) return;
       untracked(() => {
         this.world3d.setSelectedNode(node ?? null);
         if (node) this.goToNode(node);
@@ -2093,7 +2104,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // the student (see `worldUnlockWithProgress`); the derivation alone is the fallback.
     const rowById = new Map((this.store.progress()?.nodes ?? []).map(node => [node.nodeId, node]));
     if (!towerIds.some(id => rowById.has(id))) return derived;
-    return worldUnlockWithProgress(towerIds, rowById, derived);
+    // A counted Motor attempt explains why Roadmap still enables a tower after its rule changed.
+    // Never override a Roadmap lock: a Motor result may arrive before Roadmap records it.
+    const previouslyAttempted = new Set(
+      [...this.countedAttempts()]
+        .filter(([, attempt]) => attempt.countedAttemptId)
+        .map(([id]) => id),
+    );
+    return worldUnlockWithProgress(towerIds, rowById, derived, previouslyAttempted);
   });
 
   /**
@@ -2134,9 +2152,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /**
    * Whether a node's fog is revealed. A tower follows the graph-aware `worldUnlock` (backend status
-   * included); a chest with its own rule follows that rule alone, and a chest without one follows
-   * its tower, so the map never hides a reachable node behind a blocked one. Presentation only: the
-   * backend status remains the authority over what can be read or attempted.
+   * included); a chest already read stays open, and an unread chest follows its own rule. The map
+   * never hides a reachable node behind a blocked one. Presentation only: the backend status
+   * remains the authority over what can be read or attempted.
    */
   isOpenNode(nodeId: string): boolean {
     if (nodeId === '__end') return this.allComplete();
@@ -2145,6 +2163,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const layout = this.currentLayout() ?? this.layout;
     const chest = layout?.attachments.find(a => a.attachmentId === nodeId);
     if (!chest) return this.worldUnlock().open.has(nodeId);
+    if (this.localVisited().includes(nodeId) || this.store.completedNodeIds().has(nodeId))
+      return true;
     const fogNode = fogNodeOf(chest, chest.moduleId);
     if (fogNode === chest.moduleId) return this.worldUnlock().open.has(chest.moduleId);
     return prerequisiteRuleMetOf(nodeId, {
@@ -2350,6 +2370,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private checkNewClearSegment(): void {
+    // The first progress response establishes the baseline. Roadmap's initial empty/loading state
+    // must not look like a newly cleared stretch when the saved progress arrives after F5.
+    if (!this.store.progress() || this.store.roadmapStatus() !== 'ready') return;
     const n = this.unlockedCount();
     if (this.prevUnlocked >= 0 && n > this.prevUnlocked) {
       this.showToast(this.i18n.t('hexWorld.toast.newStretch'));

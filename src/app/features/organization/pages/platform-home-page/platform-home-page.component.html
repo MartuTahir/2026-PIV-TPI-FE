@@ -1,4 +1,5 @@
-<app-page [title]="'organization.platform.title' | t" [subtitle]="summary()">
+<!-- ui-review: `title` here is the input of the component, not the native attribute. -->
+<app-page [title]="'organization.platform.title' | t">
   @if (!canRead()) {
     <generic-empty-state
       [title]="'organization.platform.readDeniedTitle' | t"
@@ -96,6 +97,7 @@
         [rows]="rows()"
         [searchable]="false"
         [pageSize]="pageSize"
+        [pageSizeOptions]="[10, 12, 20]"
         [rowKey]="'id'"
         [emptyMessage]="'organization.platform.emptyTitle' | t"
         [caption]="'organization.platform.listLabel' | t"

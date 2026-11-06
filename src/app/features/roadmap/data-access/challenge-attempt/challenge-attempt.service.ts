@@ -58,6 +58,8 @@ export interface EntryConfirmation {
   blocked: EntryItem[];
   /** Whether the challenge takes some item at all; absent or true when it cannot be told. */
   acceptsItems?: boolean;
+  /** Whether the lists follow the Motor item policy exactly; absent or false when approximated. */
+  exact?: boolean;
 }
 
 /** Business code of the Practical preflight when the student has no Git identity for the provider. */
@@ -342,6 +344,7 @@ export class ChallengeAttemptService {
     this.entryCheck = forkJoin({
       gate: this.evaluateGate(command.courseId, command.nodeId),
       entry: this.entryItems.forChallenge(command.courseId, command.challengeId, command.nodeType, {
+        nodeId: command.nodeId,
         exam: command.isExam === true,
         nodeEffects: command.allowedItemEffects,
         itemsAllowed: command.itemsAllowed,
@@ -367,6 +370,7 @@ export class ChallengeAttemptService {
             items: entry?.items ?? null,
             blocked: entry?.blocked ?? [],
             acceptsItems: entry?.acceptsItems ?? true,
+            exact: entry?.exact ?? false,
           });
       });
   }

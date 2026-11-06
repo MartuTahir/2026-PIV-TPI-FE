@@ -130,10 +130,11 @@ export class CourseAiSettingsComponent {
   );
   readonly readOnlyReason = computed(() => {
     this.i18n.lang();
-    const key = cohortReadOnlyReasonKey(this.facade.cohort()?.status, this.facade.canWrite());
+    const key = cohortReadOnlyReasonKey(this.facade.cohort()?.status, this.facade.hasWriteRole());
     return key ? this.i18n.t(key) : '';
   });
-  readonly readOnly = computed(() => this.readOnlyReason() !== '');
+  /** Whether the form is locked: for a reason it shows, and also while the cohort reloads. */
+  readonly readOnly = computed(() => this.readOnlyReason() !== '' || !this.facade.canWrite());
   readonly locked = computed(() => this.readOnly() || this.saving());
   readonly calibrationHint = computed(() => {
     this.i18n.lang();

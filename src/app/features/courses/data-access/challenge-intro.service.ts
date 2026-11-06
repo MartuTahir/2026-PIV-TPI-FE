@@ -33,6 +33,22 @@ export interface ChallengeIntro {
   llmAllowed: boolean | null;
 }
 
+/**
+ * `GET /engine-challenge/courses/{courseId}/challenges/{challengeId}/item-policy?node_id=`: the item
+ * rules the student's next attempt would follow, the same ones the Motor sends to Accounting when
+ * it reserves (back #489). With an open attempt, the rules frozen in it.
+ */
+export interface ChallengeItemPolicy {
+  /** Whether any item enters the attempt. */
+  itemsAllowed: boolean;
+  /** Accounting effect codes that may enter; empty means every effect when items are allowed. */
+  allowedItemEffects: string[];
+  /** Most items per attempt, null for no limit. */
+  maxItemsPerAttempt: number | null;
+  /** Whether the attempt opens as an exam. */
+  exam: boolean;
+}
+
 /** Path of a challenge introduction, shared by the live read and the one-off read. */
 function challengeIntroUrl(courseId: string, challengeId: string): string {
   return `/engine-challenge/courses/${encodeURIComponent(courseId)}/challenges/${encodeURIComponent(challengeId)}/intro`;
@@ -73,6 +89,23 @@ export class ChallengeIntroService {
     return this.http.get<ChallengeIntro>(challengeIntroUrl(courseId, challengeId), {
       context: skipErrorToast(),
     });
+  }
+
+  /**
+   * One-off read of the item rules the student's next attempt would follow, for the entry question.
+   * Its failures are handled by the caller, so they never raise the global toast.
+   * @param courseId course-cohort of the challenge
+   * @param challengeId challenge to read
+   * @param nodeId roadmap node the attempt opens from; without it only the version rules answer
+   */
+  itemPolicy(
+    courseId: string,
+    challengeId: string,
+    nodeId?: string,
+  ): Observable<ChallengeItemPolicy> {
+    const base = `/engine-challenge/courses/${encodeURIComponent(courseId)}/challenges/${encodeURIComponent(challengeId)}/item-policy`;
+    const url = nodeId ? `${base}?node_id=${encodeURIComponent(nodeId)}` : base;
+    return this.http.get<ChallengeItemPolicy>(url, { context: skipErrorToast() });
   }
 
   /**

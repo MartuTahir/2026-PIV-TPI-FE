@@ -18,6 +18,7 @@ import type { Observable } from 'rxjs';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericConfirmModal,
   GenericEmptyState,
   GenericIcon,
@@ -98,6 +99,7 @@ const TABS_ID_PREFIX = 'notifications';
     AnnouncePaginationDirective,
     ErrorStateComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericConfirmModal,
     GenericEmptyState,
     GenericIcon,

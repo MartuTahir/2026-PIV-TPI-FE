@@ -9,7 +9,6 @@
         </generic-title>
         <app-help-hint [topic]="help.teacherPanel" />
       </div>
-      <p class="context">{{ 'admin.teacherPanel.page.context' | t }}</p>
     </div>
     <!-- Without freshness (or without sources to measure it from) there is nothing true to show. -->
     @if (panel() && hasFreshness()) {
