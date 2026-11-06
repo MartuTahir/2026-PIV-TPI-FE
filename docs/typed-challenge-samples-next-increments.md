@@ -1,0 +1,375 @@
+# Spring Boot samples and creation selector: incremental delivery plan
+
+Updated: 2026-11-04 by Codex. **Planning only. No application implementation started by this task.**
+
+## 1. Source, scope and current authorization
+
+This is the actionable continuation of [typed-challenge-samples-plan.md](typed-challenge-samples-plan.md), including its execution log and the requirements recorded on 2026-11-04. Keep that file as historical evidence; do not restart its already completed Java increments or overwrite their results.
+
+The source now contains three different states:
+
+| Area                            | Evidence in the source                                                             | Treatment in this plan                                                   |
+| ------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Plain Java typed samples        | Implemented; fixture/page tests and teacher/student success reported               | Preserve and use as regression controls                                  |
+| Java + Angular                  | `frontend/` preservation implemented; bug-fixing save and student opening reported | Preserve; no claim that Angular tests or all combinations were evaluated |
+| Spring Boot starter and samples | Initial preview rejected; Java sample uses the wrong project shape                 | Workstream A                                                             |
+| Creation selector               | Modality changes automatically and options depend on selection history             | Independent workstream B                                                 |
+
+The Roadmap locked-node issue was reported resolved by configuration; it is not part of this work. Remaining runtime/accessibility checks from the first delivery remain unproven unless explicitly covered below.
+
+Authorized now: analysis and Markdown planning only. Implementation, application tests, full verify, commits, push, PRs and deployment are not authorized by this request. No messages to other teams or changes to external template repositories/registry are authorized.
+
+Read [checkpoint-handoff](../.claude/skills/checkpoint-handoff/SKILL.md) on every resume. User instructions outrank the real repository state, which outranks this document's claims. Increments below are all **Pending**; a proposed done-condition is not a test result.
+
+## 2. Inspection checkpoint
+
+| Repository        | Worktree                                                                 | Branch                                   | HEAD observed                              |
+| ----------------- | ------------------------------------------------------------------------ | ---------------------------------------- | ------------------------------------------ |
+| Frontend          | `C:/Users/gabi-/orca/workspaces/2026-PIV-TPI-FE/New-types-of-challenges` | `feature/typed-challenge-samples`        | `ff0b3f18b121ff9d9e73dc0f3a053360fefa8d20` |
+| Practical backend | `C:/Users/gabi-/AppData/Local/Temp/tpi-preview-snapshot-transaction`     | `feature/bug-fixing-refactoring-rubrics` | `ba57121d05fcf32b5b401d99303df3c3518e67aa` |
+
+Backend was clean. Frontend had four untracked documents: the source plan, `bug-fixing-refactoring-rubrics-plan.md`, `practical-challenge-types-guidance.md`, and `preview-unification-handoff.md`. Preserve all of them and the TEMP backend worktree. These snapshots are local inspection evidence, not proof of current remote develop or deployed versions.
+
+Skills: TPI readiness and checkpoint-handoff were read. SkillHub synchronization reported all seven installed `.skill-hub` entries current on this date. The sample/Spring Boot search returned no directly applicable convention. Use surrounding verified contracts; do not invent a new institutional layout rule from this plan. Automated readiness, remote PR status and real runtime were not checked in this planning pass.
+
+## 3. Findings that change the original plan
+
+Backend paths below are relative to `src/main/java/ar/edu/utn/frc/tup/p4/`; frontend paths are relative to `src/app/features/challenges/practical-challenges/`.
+
+1. `bugfix/domain/DraftSnapshot.misplacedTests()` accepts Java test paths only under root `src/test/java/` or private `tests/src/test/java/`. A visible test at `components/api/src/test/java/` is rejected. This supports the source document's reported failure; the full Spring Boot execution has not been reproduced here.
+2. `refactoring/domain/RefactoringDraftSnapshot` requires a project descriptor through the language layout. The current preview runners choose profiles from language, not an inspected Spring Boot stack binding. Therefore fixing the one test-path check does not prove module builds, refactoring analysis or profile selection work.
+3. `engine/toolchain/CompositeProjectLayout` documents root Java plus `frontend/`. It is not automatically a layout contract for the different `components/api/` composition shape. Do not treat every occurrence of "composition" as the same format.
+4. `TemplateAuthoringV2PageComponent.sampleAvailable` checks Java language; `importSample` selects by challenge type; `applySample` keeps `frontend/` but does not adapt to Spring Boot module roots. The code already protects against draft changes during lazy import; provisioning/template refresh must also be included in the operation identity.
+5. Selector mutations are concrete, not only a user hypothesis: `technology-selection.store.ts.toggle` can change `challengeType` and restore `previousSqlChallengeType`; `challenge-content-page.component.ts` has an effect that writes the store's type back into the form. Inspect the full flow before deciding which writes are defaults and which violate the user's explicit choice.
+
+## 4. Delivery strategy and boundaries
+
+Use two independently reviewable changes: **A — Spring Boot starter/sample lifecycle**, then **B — selector consistency**. A can use currently creatable combinations without waiting for B. B must not expand backend support just to make the list look consistent. Each implementation session needs its own branch/worktree decision after reconciling current PR status; this plan does not create branches or update previous PRs.
+
+Reuse existing fixtures, snapshot ports, composition metadata, toolchain profiles, Generic controls and authoring orchestration. Do not introduce a general template marketplace, a second stack registry, a new rubric system, a global permissive path validator or a new Sandbox profile without first proving an existing capability cannot satisfy the requirement.
+
+Scope A behavior changes to `BUG_FIXING` and `REFACTORING` with a supported Spring Boot stack. Preserve plain Java, Java + Angular and ordinary challenge behavior. Scope B necessarily covers selection behavior across listed technologies because its reported defects cross modality boundaries; it does not change their grading or runtime semantics.
+
+## 5. Workstream A acceptance contract
+
+### Empty initial Spring Boot starter
+
+- Initial authoritative content is a minimal Spring Boot project that compiles. "Empty" means a bootable skeleton without a prepared exercise, not an empty directory or uncompilable TODO.
+- Add only the minimal test/configuration inputs the real baseline API requires to execute. For example, a deterministic contract assertion against an unfinished behavior may fail and make the baseline INVALID; no missing-class or syntax error may substitute for a content-invalid result.
+- Under healthy infrastructure the baseline execution terminates in READY or INVALID according to each existing domain rule, rather than an unsupported-path rejection, failed compilation or wrong-profile execution failure. Do not require an artificial INVALID if a valid empty skeleton naturally yields READY.
+- An infrastructure outage may still produce FAILED/unavailable; this requirement does not hide real Git, token, worker or build-dependency failures.
+- No temporary plain-Java files should masquerade as the definitive Spring Boot starter while provisioning. A loading state is acceptable until an authoritative stack-specific snapshot is available.
+
+### Prepared Spring Boot examples
+
+| Type        | Starter requirement                                                                                                    | Instructor-only proof                                                                             |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Bug fixing  | Compiles; visible tests pass; private tests detect a deliberate bug; private passing cases protect against regressions | A real fix passes all required tests; a regression fails acceptance                               |
+| Refactoring | Compiles; regression tests pass; real analyzer produces metrics; valid policy with achievable improvement              | A behavior-preserving refactoring meets the declared thresholds; a behavior-breaking one does not |
+
+Run within the actual Spring Boot module/project shape and selected stack. A plain Java library copied to the root beside `components/api/` does not satisfy this requirement. Reuse the shipping/ticket business behavior if useful; adapt the build, entry point, test paths and metadata rather than copying unrelated application complexity.
+
+Reference solutions are test-only evidence, never part of the files loaded into the teacher/student template. Existing `tests/reference` files require an explicit ownership decision: preserve only inputs required by the current runtime contract; remove obsolete reference content when replacing the exercise. Do not distribute a completed solution in a student-visible module or assume a collapsed directory is harmless.
+
+### Canonical layout decision
+
+Choose one stack-root mapping from the persisted, authorized composition/stack metadata after A0. Prefer the existing provisioned Spring Boot shape if the normal runtime already executes it. Frontend, initial provisioning, preview, save, baseline, static analysis and student submission must agree on it.
+
+Build a small mapping table with repository root, backend module root, descriptor, source/visible/private test roots, grading/policy paths, working directory, selected execution profile and student projection. Reuse an existing stack/root abstraction if it already represents those facts.
+
+Never fix misplaced tests with `path.contains("src/test/java")`, arbitrary recursive POM discovery or blanket acceptance of `components/**`. Only roots belonging to declared supported modules are allowed; traversal, duplicate normalized paths, undeclared components and production/private-test collisions remain rejected.
+
+If adapting a tree into a runner workspace, preserve the original repository snapshot/digest for stale-save checks. The adapter's projection must not weaken hidden-test separation or permit a client to choose an arbitrary filesystem root/profile. Do not move only visible tests to root and assume the correct module will execute them.
+
+### Loading and saving
+
+The sample operation must wait for or use a definitive stack-bound template snapshot. Disable it during unresolved provisioning/template loading, and enforce the same guard inside the handler. Keep the existing confirmation for replacing content.
+
+Capture challenge ID, type, stack/composition identity, template observation and draft revision when loading. If any changes before import completes, do not apply the old sample. After successful application, a late template read must reconcile with the draft rather than overwrite the teacher's sample/edits. Avoid a second provisioning state machine; use current store/readiness state.
+
+Define an explicit replacement map before coding: replace the owned backend module and related private tests/manifests; preserve unrelated declared components/frontend files and root composition/build files required for the project to remain coherent. Remove obsolete files through existing deletion accounting. No duplicate root Java project; no automatic rubric or stack change.
+
+Loading does not commit, submit, change official baseline state or certify READY. Save uses the existing exact-snapshot execution and commit workflow. A successful preview alone does not demonstrate saved baseline readiness.
+
+## 6. Workstream B acceptance contract
+
+- The modality remains the user's explicit selection when technologies, SQL or stack change. No silent fallback or restoration from an earlier SQL state.
+- Keep the current selection visible when it becomes incompatible; show a translated reason and prevent submission until the user explicitly corrects modality or technologies.
+- Defaults may be set only for a genuinely uninitialized form. Route/edit hydration is a separate deliberate initialization, not a license for subsequent automatic replacement.
+- A selected SQL option has a directly usable uncheck action. Removing it must not require changing modality first; do not implicitly choose a different modality as an escape route.
+- Derive technology/stack compatibility from current picks plus authoritative backend capabilities, not the order of clicks or a hardcoded Java/C#/TypeScript matrix.
+- Preserve a stable list of modality identities where the API provides them; disable incompatible options with reasons where the current Generic component supports it. Always keep an already selected incompatible value renderable. Do not fabricate support absent from the catalogue.
+- Cancel/ignore stale resolution responses. The result of an earlier selection must not replace the options or validation for a later one. Failed capability loading is unavailable, not permission to submit unchecked combinations.
+- Existing backend validation remains authoritative even if a caller bypasses frontend controls.
+- A failed request is explained once, by the screen or global toast according to the current `skipErrorToast` contract. Do not display raw backend `reason`, `detail` or `title`; map agreed codes/types to es/en/pt messages.
+
+## 7. Increment execution cards
+
+All cards start **Pending**. Each card records owner/date/worktree/branch/HEAD before editing, runs focused checks and closes its tested scope before the next begins. No concurrent agents are planned.
+
+### A0. Reproduce and freeze the layout contract — Pending
+
+- Goal: capture untouched Spring Boot bug-fixing and refactoring trees and trace their execution without changing runtime code.
+- Read: provisioning template resolution/pins, composition planner/manifest, type availability, both preview/save/baseline/attempt runners, static analyzer and existing Sandbox stack contract. Locate the actual external template repository and immutable SHA rather than guessing it.
+- Evidence: symptom/request/response with IDs and paths, no credentials or private bodies; table of canonical paths/profile/working directory; identify which stage rejects and whether refactoring is currently selectable/supported.
+- Checks after implementation authorization: one characterization test for the observed root mismatch and plain-Java controls; read-only TPI readiness against current refs. Record unavailable tools/catalogues instead of claiming success.
+- Done: a single justified layout decision, a list of all affected callers and an explicit ownership map (frontend, Practical, template repo, Sandbox if genuinely required).
+- Safe cutoff: report only; no production mutation. Next: A1.
+
+### A1. Stack-aware preview and baseline execution — Pending
+
+- Depends on A0. Reuse existing composition and runner adapters for declared Spring Boot module roots, descriptors and profiles in both target types. Include saved baseline/student execution if they share the mismatch; do not stop at input acceptance.
+- Tests: declared module accepted; undeclared/traversal roots rejected; visible tests really execute; hidden tests remain private; refactoring metrics use the right sources; profile/working directory and snapshot bindings match. Plain Java and Java + Angular retain current behavior.
+- Done: an executable canonical Spring Boot tree reaches the intended runtime; no permissive validator bypass or fake READY. Pair validation/projection changes in one coherent increment if either alone would break production.
+- Safe cutoff: a complete tested execution path. External contract changes, if required, become a concrete dependency before wiring them. Next: A2.
+
+### A2. Empty initial templates and provisioning consistency — Pending
+
+- Depends on A1. Supply minimal compiling starters for both types at the existing template/provisioning source. If external template content changes, prepare and validate it locally, then obtain authorization before remote modification; update only immutable pins through the existing process.
+- Tests: fresh generated tree compiles/runs under the intended profile; domain response READY/INVALID, never malformed tests/descriptor; old/new template reads do not mix; repository retry/reload uses the same pinned content; private references stay outside student files.
+- Done: both initial starters execute without manual edits in healthy infrastructure. Record exact tree/pin/profile and actual statuses; do not label a mocked execution as proof.
+- Safe cutoff: independently usable initial templates. Next: A3.
+
+### A3. Spring Boot bug-fixing example — Pending
+
+- Depends on A1–A2. Add the dedicated Spring Boot fixture alongside the existing plain Java fixture, isolated from the toolbar until proven.
+- Reuse the business defect if suitable; provide actual application/module build files, runnable visible/private tests and grading metadata. Never ship an instructor solution.
+- Tests: exact exported fixture bytes compile; intended private failures plus passing regressions; real fix removes failures; broken regression remains rejected; limits, path safety and student projection hold.
+- Done: valid bug-fixing baseline through real domain/runtime checks, with counts/logs recorded. Next: A4.
+
+### A4. Spring Boot refactoring example — Pending
+
+- Depends on A1–A2. Add a compiling starter with correct behavior, measurable improvement headroom and policy using the same source set/checks as actual evaluation.
+- Tests: all regression cases executed and passing; real metrics; a test-only reference meets nonzero policy thresholds; unchanged/no-improvement and behavior-breaking submissions fail the appropriate condition. Check the actual selected rubric's analyzer compatibility without changing it automatically.
+- Done: valid baseline plus achievable refactoring, with measured evidence. Next: A5.
+
+### A5. Stack dispatch, replacement and loading races — Pending
+
+- Depends on A2–A4. Update the existing button to select by authoritative type **and stack**, keeping ordinary/plain Java dispatch intact. Use the replacement map from A0, not an indiscriminate wipe or append.
+- Files: existing `template-authoring-v2-page` container/specs and fixture builders; existing data-access models only if missing authoritative stack metadata.
+- Tests: both target stacks, Angular preservation, deletion map, repeated load, cancel, locked state, provisioning -> ready transition, imports finishing after stack/type/challenge/draft changes, late template response after sample application, import rejection. Assert no automatic save/commit and no reused preview evidence.
+- Done: frontend replacement is safe and resulting trees still build. If new copy is necessary, use existing controls, translations and one error channel. Next: A6.
+
+### A6. Spring Boot runtime acceptance and regression closure — Pending
+
+- Depends on A1–A5. On a healthy authorized stack, create both target types, test untouched starters, load prepared examples, preview and save without manual edits, then start student attempts and evaluate real solutions.
+- Confirm official baseline refs/status, deletion commits, private-test/reference separation and no fallback to the plain Java runner. Repeat sample replacement on an existing saved tree.
+- Controls: current Java samples and Java + Angular; compare ordinary sample output/authoring behavior. Record inherited failures independently.
+- Done: all A acceptance rows below have evidence; unsupported combinations remain explicitly unsupported rather than silently downgraded. External-runtime blockers remain documented instead of being marked complete.
+
+### B0. Characterize selector state and capability authority — Pending
+
+- Independent of A; schedule after its focused delivery by default. Read `technology-selection.store.ts`, `technology-selection.models.ts`, `technology-pick`, `ui/technology-selector`, `pages/challenge-content-page` and their specs, plus backend availability/resolution DTOs/services.
+- Tests: reproduce SQL dead end, modality mutation after a technology tick, and history-dependent options using sequences from the source document. Trace form/store writes, defaults, effects, previous-SQL state and catalogue queries.
+- Done: one user-owned modality state identified; exact source of each reproduction recorded. Do not claim backend language support from the screenshot alone. Next: B1.
+
+### B1. Preserve explicit modality and make SQL reversible — Pending
+
+- Depends on B0. Remove the automatic compatibility fallback/SQL restoration writes, preserving deliberate initial route/form hydration. Reuse current store; avoid introducing competing selected-type signals.
+- Tests: toggle SQL on/off while retaining modality; changing Java/C#/JS/TS/Angular never rewrites it; incompatible choice blocks submit and has a direct corrective action; edit and route initialization still work. Test interactions through the real store and form, not only a pure helper.
+- Done: no technology event changes explicit modality, no SQL escape detour. Update any affected hints at the same time so the behavior remains understandable. Next: B2.
+
+### B2. History-independent availability and stale-response handling — Pending
+
+- Depends on B1. Derive options/disabled reasons from current state and authoritative capabilities. Remove cached/history artifacts only after proving they cause the issue; do not hardcode an expanded modality matrix.
+- Tests: permutations leading to the same final picks produce the same options, reasons and submit eligibility; Java removed restores the right current state; SQL and persistence/H2 remain distinct; out-of-order/failed requests cannot revive old combinations; no unavailable combo is submitted.
+- Done: selector is deterministic for its current state, with accurate pending/unavailable behavior. Next: B3.
+
+### B3. Selector copy, accessibility and runtime validation — Pending
+
+- Depends on B1–B2. Reuse current Generic select/options/callouts, with translated reasons and retained selected values. Read design, standardization, accessibility and Impeccable before any UI edits; no new base components or toolkit upgrade unless demonstrably necessary.
+- Tests: keyboard/mobile use, screen-reader labels/reasons, loading/error/empty catalogue, direct SQL uncheck, 200% zoom and a visible incompatible selection. One failure notice per request. Test actual submit payloads against backend capabilities and verify denied combinations cannot be forced via direct HTTP.
+- Done: reported interaction sequences work without hidden selection changes; A's template/sample results remain intact. Next: C0.
+
+### C0. Final verification and review checkpoint — Pending
+
+- Depends on the workstream being delivered. Verify A and B independently; there is no need to delay a complete A fix for unrelated B work.
+- Run focused regression suites for changed callers, snapshot/save/attempt paths, selection store/models/page, fixture execution and mocks. Run real-gateway allow/deny and tenant checks where execution/projection changes affect integration.
+- Only with current authorization run full `mvn.cmd -B verify`, `npm.cmd run verify` and readiness before a PR. Frontend `verify` currently runs lint/commit checks **without tests**; execute relevant `ng test --no-watch --include=...` suites separately. Never run local `ng build`, bypass hooks or silently clean other work.
+- Record new versus inherited failures, exact commands/results/logs, environment versions, tested commits and remaining runtime limitations. No automatic volume deletion, deploy, commit, push or PR.
+- Done: a reviewable checkpoint per workstream with evidence, not just a completed checklist. If a required test fails, status is not Verified OK.
+
+## 8. Required acceptance matrix
+
+| Case                                                   | Expected evidence                                                                 |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| Fresh Spring Boot BUG_FIXING skeleton                  | Correct module builds; preview reaches a domain READY/INVALID outcome             |
+| Fresh Spring Boot REFACTORING skeleton                 | Correct sources analyzed/tested; no pre-run path/descriptor failure               |
+| Spring Boot bug sample                                 | Baseline READY with intentional private failures; correct solution passes         |
+| Spring Boot refactoring sample                         | Baseline READY with actual metrics/policy; genuine improvement can pass           |
+| Undeclared module/test path                            | Rejected safely; no arbitrary path admission                                      |
+| Sample applied before authoritative template read      | Blocked safely or coherently reconciled; no mixed project                         |
+| Sample import races with a late read/edit/route change | Newer draft survives; no obsolete READY or save-operation reuse                   |
+| Existing composed tree replaced                        | Owned exercise replaced, unrelated components kept, deletions committed correctly |
+| Student view/submission                                | No private reference leakage; actual selected stack executes                      |
+| Plain Java and Java + Angular controls                 | Existing successful sample/baseline behavior retained                             |
+| SQL on -> off                                          | Direct uncheck works; explicit modality does not change                           |
+| Same final tech set reached through different orders   | Same modality options, validation and submit eligibility                          |
+| Incompatible modality/stack/technology                 | Selection remains visible, reason explained, submit blocked                       |
+| Slow/failed catalogue resolution                       | No stale replacement or unvalidated submission                                    |
+| Infrastructure outage                                  | Existing actionable unavailable/failed behavior, no fake valid content status     |
+
+## 9. Per-increment checkpoint protocol
+
+Before editing, append this execution entry here; keep long design decisions above and short actual evidence below:
+
+```markdown
+### <A/B/C increment> — In progress
+
+- Agent/date:
+- Worktree / branch / HEAD:
+- Goal / exact done-condition:
+- Files/components in play:
+- Current authorization:
+- Commands -> actual results/counts/log paths:
+- Not checked / failures / blockers:
+- Next single action:
+```
+
+Allowed statuses: `Pending`, `In progress`, `Implemented, unverified`, `Verified OK`, `Verified with errors`, `Blocked`. Update immediately after a focused check and before starting another increment. An interrupted increment stays unverified until the next agent reads its diff and checks it. A fixture is not proven by regex/text assertions alone; a local Maven result is not proof of deployed Sandbox behavior.
+
+Keep incomplete code isolated; never connect half a layout projection or broken selector state to a live path for the sake of finishing a checkpoint. If an increment is too large, split at a callable verified boundary, documenting the dependency before proceeding. No parallel agents unless explicitly authorized.
+
+On resume, inspect only involved worktrees, compare HEAD/status/untracked files with the record, preserve previous work and ask about unknown overlapping changes. Do not reset, reapply or repeat a possible destructive operation blindly. A handoff is not a backup; commit/push require current authorization and normal hooks. Write checkpoints continuously because a final cleanup turn before quota exhaustion is not guaranteed.
+
+## 10. Current execution record and next action
+
+- Agent/date: Codex, 2026-11-04.
+- Completed: source-document analysis, targeted read-only caller/layout/selector inspection, SkillHub current-version check and this plan.
+- Not completed: reproducing the Spring Boot runtime or selector in browser, application tests, automated readiness, remote template ownership/pins, current remote PR state. No feature code was changed.
+- Next single action: **A0 — reconcile the branches, capture the authoritative Spring Boot tree and trace its preview/save execution**, only when implementation is authorized.
+
+Resume prompt:
+
+> Read `docs/typed-challenge-samples-next-increments.md`, the source `docs/typed-challenge-samples-plan.md`, `.claude/skills/checkpoint-handoff/SKILL.md` and repository instructions. Reconcile worktrees with actual HEAD/status and preserve previous work. Only if implementation is authorized, start A0. Keep Spring Boot layout/runtime fixes and selector fixes independently reviewable. Reuse current typed samples, save guards and capability APIs. No full verify, commit, push, PR, external-template changes or deployment without current authorization.
+
+## 11. Execution record
+
+### A0. Reproduce and freeze the layout contract — Verified OK (read-only, static analysis; runtime not re-run)
+
+- Agent/date: Claude, 2026-11-04. Frontend worktree `New-types-of-challenges`, branch `feature/spring-boot-typed-challenge-starter` (from `origin/develop` 628719118 after PR #2261 merged, plus `e40ea2574` that typed three spec providers, the only actionable review observation).
+- Backend inspected read-only through `git show origin/develop:` in the TEMP worktree (HEAD `ba57121d0` of `feature/bug-fixing-refactoring-rubrics`, 303 commits behind `origin/develop`, untouched; only `git fetch`).
+- Findings (backend `origin/develop`, paths under `src/main/java/ar/edu/utn/frc/tup/p4/`):
+  1. `bugfix/domain/DraftSnapshot.misplacedTests()` (line 104) still accepts Java tests only under `src/test/java/` or `tests/src/test/java/`. `BugFixPreviewService.validatedDraft` (line 185) rejects with `PRACTICAL_TEST_SOURCE_MISPLACED` for every DRAFT preview. Confirms the user's error for `components/api/src/test/java/`.
+  2. `grep -i "composition\|components/"` over `bugfix/` and `refactoring/` returns nothing: neither module knows composed layouts. The fix is not an extra path in one validator; preview, baseline, save and attempt runners all assume a root Java project.
+  3. The composed shape is defined elsewhere: `composition/` (`docs/app_doc/composition-v2.md`). A stacked component's `root` must be exactly `components/<id>` (`STACK_ROOT_MISMATCH`); `StackTemplateScaffold` copies the stack template there and stages `examples/` that are copied to the component root only when the authoring request sets `include_examples`. Hidden tests are specified under `tests/components/<component id>/`, and the doc states Sandbox acceptance of that layout is NOT verified.
+  4. Template source: `app.fullstack.stacks.spring-boot.template-repository` = `Plataforma-Unificada-TPI/base-template-java-springboot` (JPA variant `...-springboot-h2`). Template pin/SHA not read in this pass.
+- Canonical layout candidate (to confirm, not decided): repository root `.`; backend module `components/api/`; visible tests `components/api/src/test/java/`; private tests/manifest under `tests/` (the composition doc says `tests/components/<id>/`, the observed tree has `tests/src/test/java/` and `tests/grading.yml`).
+- Ownership: the A1 runtime fix (validation, runner projection, refactoring sources) lives in the **practical backend repo** (`2026-P4-BE/tpi-practical-challenge`); A2 needs the template repo; A3-A5 frontend. The frontend alone cannot make the preview accept the Spring Boot tree.
+- Not checked: runtime reproduction, template pin, Sandbox contract, whether `include_examples` is exposed in the frontend API.
+- Next single action: user decision on A1 ownership (backend change in a new worktree from `origin/develop`, or a dependency owned by another team).
+
+### A1. Stack-aware preview and baseline execution — In progress (mapping done, no code yet)
+
+- Agent/date: Claude, 2026-11-04. User decision: Claude implements the backend change.
+- Worktree / branch / HEAD: backend `C:/Users/gabi-/orca/workspaces/tpi-practical-challenge/spring-boot-typed-starter`, `feature/spring-boot-typed-challenge-layout`, from `origin/develop` `68304d9a1` (no upstream set, nothing pushed). The TEMP worktree `tpi-preview-snapshot-transaction` stays untouched.
+- Authorization: implement and commit locally in the backend worktree; no push, PR or external-template change until the user asks (backend AGENTS.md also requires explicit push authorization).
+- Mapping (backend, `src/main/java/ar/edu/utn/frc/tup/p4/`):
+  - `bugfix/domain/DraftSnapshot.misplacedTests()` (l.104-109) and `problems()` (l.84-96: "test source outside src/test/java") only know root `src/test/java/` and `tests/src/test/java/`. This is the rejection the user saw.
+  - `bugfix/domain/DraftPathClassifier.isTestInput` already treats `/src/test/` at any module depth as a test input, so classification is module-aware but validation is not (inconsistent, a small fix point).
+  - `refactoring/domain/RefactoringDraftSnapshot.of` splits sources from tests by `tests/` prefix only; `RefactoringSourceSet` and `RefactoringAnalyzer` assume root sources.
+  - `engine/toolchain/JavaProjectLayout` holds the root layout (`src/test/java/ar/edu/utn/frc/tup/p4/hidden`, `tests/src/test/java/...`); `workspace/application/WorkspaceService` and `ChallengeTemplateContent` already carry an editor-root prefix, so saved/attempt paths may already handle a component root.
+  - `SandboxBugFixPreviewRunner` publishes a Git snapshot and hands it to Sandbox; whether Sandbox runs the module at `components/api/` (working directory, profile) cannot be known from the backend source. This needs a runtime proof (the earlier user runs never got past the validation).
+- Smallest coherent first slice proposed: (1) accept tests under the root of a declared component (`components/<id>/src/test/java/`), derived from the persisted composition and never from `contains("src/test/java")`; (2) keep rejecting undeclared roots, traversal, duplicates; (3) unit tests for both; (4) runtime check against Sandbox with the Spring Boot tree. Step 4 decides whether a Sandbox/adapter change is needed.
+- Not checked: Sandbox behavior, saved baseline/attempt handling of the component root, refactoring analyzer on `components/api/src/main`, the template pin.
+- Next single action: read how a challenge's persisted composition is available inside `BugFixPreviewService`/`RefactoringPreviewService` (to know the declared roots) and write the first failing test for `components/api/src/test/java/`.
+
+### A1 progress, slice 1 (2026-11-04) — Implemented, partially verified
+
+- Backend worktree `spring-boot-typed-starter`, commit on `feature/spring-boot-typed-challenge-layout` (local only).
+- Change: `DraftSnapshot.misplacedTests()` also accepts tests under `components/<id>/src/test/java/` when the draft's `.tpi/composition.json` declares that component with `stack_id` and root exactly `components/<id>`. Roots come from the parsed composition, never from `contains`.
+- Tests: `DraftSnapshotTest` 11/11 (6 new: declared accepted; undeclared, other component, no stack/different root, unreadable document and path outside the test tree rejected). Command: `mvnw.cmd -q -B test -Dtest=DraftSnapshotTest -Djacoco.skip=true`.
+- Not run: `mvn verify` (Checkstyle/PMD/JaCoCo gate), the rest of the bugfix/refactoring suites, any runtime. A bare `checkstyle:check` reports 27 violations in unrelated `publication` files, which is not the project gate.
+- Open assumption: the Spring Boot draft contains `.tpi/composition.json`. If the real tree has none, this change does not unblock it and the declaration source must change.
+- Not covered yet: `RefactoringDraftSnapshot`/`RefactoringSourceSet` for `components/api/src/main`, Sandbox working directory/profile, saved baseline and attempt paths.
+- Next single action: reproduce on the mesh with a Spring Boot bug-fixing challenge and check whether the editor tree includes `.tpi/composition.json`; then run the bugfix test package.
+
+### A1 progress, slice 2 (2026-11-04) — assumption confirmed, Sandbox gap found
+
+- Confirmed by reading: `InitialCompositionService.withStackTemplate` always returns `.tpi/composition.json` as the first proposed file followed by the stack template under `components/<id>` (stack_id set, root exactly `components/<id>`); the frontend sends every draft file in the preview request (`rerunBugFixBaseline` maps all `draftFiles()`). So slice 1's declaration source exists in the real flow. Not yet seen in a running tree.
+- Backend `bugfix` tests: 231/231 pass with slice 1 (`mvnw.cmd -B test -Dtest=ar.edu.utn.frc.tup.p4.bugfix.**.*Test -Djacoco.skip=true`). Refactoring suites and `mvn verify` not run.
+- **Gap that slice 1 does not close:** `SandboxBugFixPreviewRunner.start` builds a `SandboxExecutionRequest` with only profile id (from the language), source repo/sha, tests repo/sha and testsPath. There is no working directory or module path. `BugFixPreviewSnapshotStore.publishDraft` commits the draft as-is (`components/api/...` on the source branch). A Sandbox `java` profile will look for the build at the repository root, where a Spring Boot tree has no `pom.xml` (it is at `components/api/pom.xml`). The student-session adapter (`ConfiguredChallengeEnvironmentAdapter`, workdir `/workspace/<component.root>`) is a different path (Desktop), not Sandbox grading.
+- Options for the runner input:
+  1. Backend projection before dispatch: publish the declared component's files with the `components/<id>/` prefix removed (visible tests land at root `src/test/java`, `.tpi/` and other components dropped), private tests keep the existing tests-branch overlay; keep the original draft digest for stale-save checks. Backend-only, no Sandbox change; must be done identically in preview, baseline, save and refactoring.
+  2. Sandbox/profile change to accept a module path: cross-team contract, not authorized.
+- Recommendation: option 1, after one runtime check that a root-projected Spring Boot tree really runs on the existing `java` profile.
+- Next single action: user confirms option 1 before touching the runners.
+
+### A1 progress, slice 3 (2026-11-04) — Implemented, partially verified
+
+- User chose option 1 (backend projection). Backend commit on `feature/spring-boot-typed-challenge-layout` (local only).
+- `DraftSnapshot.runnerProject()`: when the draft declares exactly one stack component, the runner project is that component's files with `components/<id>/` removed (`.tpi/`, frontend and root files excluded); otherwise unchanged. `BugFixPreviewSnapshotStore.publishDraft` uses it. Digest still covers the original tree (test).
+- Tests: `DraftSnapshotTest`, `BugFixPreviewSnapshotStoreTest`, `DraftPathClassifierTest` 32/32 (`mvnw.cmd -B test -Dtest=DraftSnapshotTest,BugFixPreviewSnapshotStoreTest,DraftPathClassifierTest -Djacoco.skip=true`).
+- Not covered: SAVED-mode preview and saved baseline (`BugFixPreviewSnapshotStore.publish` commits `run.getFiles()` as given, and the composition file is not among sources), refactoring draft/saved publish (`RefactoringDraftSnapshot`, `RefactoringSourceSet`), whether the private tests overlay resolves with the projected root, and any real Sandbox run. `mvn verify` not run.
+- Next single action: runtime proof, or extend the projection to the saved baseline and refactoring; the runtime proof comes first because it can still invalidate the projection.
+
+### A1 progress, slice 4 (2026-11-05) - proof with a real Spring Boot JPA/H2 tree
+
+- Source: a repo cloned by the user from a freshly created Spring Boot + H2 challenge (`stack_id` `spring-boot-jpa-h2`), `main` + `origin/tests`. Not committed or modified; derived tree only in `%TEMP%/proof-springboot-projected` (scratch).
+- Real layout: `main` has `.tpi/composition.json` (component `api`, root `components/api`, `stack_id`), `components/api/{pom.xml,src,examples,...}` and the visible test in `components/api/src/test/java/ar/edu/utn/visible/`. `origin/tests` has `tests/composition-evaluation.json`, `tests/grading.yml`, `tests/reference/.../StudentService.java` and `tests/src/test/java/ar/edu/utn/hidden/StudentPrefixHiddenTest.java`. The assumption of slice 1 is confirmed with real bytes.
+- Backend `DraftSnapshot` on that tree (throwaway test, deleted): before this slice it reported `misplacedTests=[tests/reference/.../StudentService.java]` (a real second blocker slice 1 did not cover); `problems()` empty once `tests/grading.yml` is read from the right path; private classes `[ar.edu.utn.hidden.StudentPrefixHiddenTest]`.
+- Projection executed on the real bytes, hidden test overlaid under `src/test/java`: `mvn -B test` compiles and runs 7 tests, 3 pass and 4 fail (visible 2/3 and hidden 2/4 fail), the intended behaviour of a starter that ignores the prefix. Maven resolved Spring Boot 4.0.9.
+- Fix: `tests/reference/` is excluded from `misplacedTests()`. Tests 15/15 + store 2/2 (`DraftSnapshotTest,BugFixPreviewSnapshotStoreTest`).
+- Not proven: real Sandbox (profile, overlay, testsPath), the Spring Boot **without** H2 variant (user says it exists), refactoring, SAVED preview and saved baseline, the front against a backend with these commits. `mvn verify` not run. The `examples/` folder is projected into the runner root (not compiled; harmless but untidy).
+
+### A1 progress, slice 5 (2026-11-05) - spring-boot (no DB), bug-fixing and refactoring clones
+
+- User clones (read-only, untouched): `afasf-ramiroreyna421291` (stack `spring-boot`), `vvvvvv-ramiroreyna421291` (bug fixing), `vvvvvvvv-ramiroreyna421291` (refactoring). The three trees are byte-identical on `main` and on `origin/tests` (`cmp` over every file): the refactoring challenge starts from the same bug-fixing starter and has no `tests/refactoring.yml` and no regression test.
+- Variant without DB (real bytes, backend commit `b339aca22`): `misplacedTests=[]`, `problems=[]`, private class `ar.edu.utn.hidden.StudentPrefixHiddenTest`; projected tree compiles at the root and `mvn -B test` runs 7 tests, 3 pass and 4 fail (visible 2/3, hidden 2/4), same as the H2 variant. Pins: `spring-boot` template commit `e4ea75d9...`, `spring-boot-jpa-h2` `695f13db...` (backend `application.properties`).
+- New gap found: the Spring stacks declare `grading-profile-id=java21-spring` (backend `application.properties`, `WebStackContractReader` maps `java/spring_boot` to `java21-spring`, and `grading.yml` of the template says `profile: java21-spring`), while `SandboxBugFixPreviewRunner` takes the profile from the language (`JavaToolchainModule` -> `java21-junit`). The preview would run a Spring tree on the plain JUnit profile. Not changed; needs a decision on where the stack profile is read in preview/baseline.
+- Refactoring: not run. By the file list alone, `RefactoringDraftSnapshot.of` (DRAFT) requires `tests/grading.yml`, `tests/refactoring.yml` and a private regression test, so the untouched refactoring template would be rejected as incomplete before any path rule matters (A2 initial template, not A1). Source split there is by `tests/` prefix only and has no component projection yet.
+- Throwaway test deleted again. `mvn verify` not run. Real Sandbox not run.
+
+### A1 progress, slice 6 (2026-11-05) - stack grading profile in the draft preview
+
+- Backend commit `bb79b7ef8` (pushed to `origin/feature/spring-boot-typed-challenge-layout` together with `b339aca22`). Pushes were authorized by the user in this session.
+- `DraftSnapshot.declaredStackId()` (single declared stack component) and `SandboxBugFixPreviewRunner` take the Sandbox profile from `WebStackProperties.settingsOf(stackId).gradingProfileId()` for a DRAFT preview; not enabled or blank profile ends the preview as failed with an explicit message (no fallback to `java21-junit`); drafts without a stack keep the language profile. Constructor gained `WebStackProperties`.
+- Tests: `SandboxBugFixPreviewRunnerTest` 10 (3 new: stack profile, no fallback x3, plain Java keeps `java21-junit`); package `bugfix` 239/239 (`mvnw.cmd -B test -Dtest=ar.edu.utn.frc.tup.p4.bugfix.**.*Test -Djacoco.skip=true`).
+- Scope: bug-fixing DRAFT preview only. Not done: saved baseline runner and SAVED preview (`SandboxBugFixBaselineRunner`), refactoring runners (same language-based profile; also no projection), and the real Sandbox run. `mvn verify` not run.
+- Next single action: apply the same projection + stack profile to the saved baseline runner (the save flow), then refactoring.
+
+### A1 progress, slice 7 (2026-11-05) - saved baseline: design fork found, no code
+
+- `SandboxBugFixBaselineRunner` sends repo+sha of the real template commit and the tests commit; the Sandbox clones them. The backend never holds the file list there, so slice 3's projection cannot be applied the same way: it would need to read the tree at the SHA, project it and republish it to the platform repo (new Git read + commit step), then dispatch that.
+- Existing platform mechanism: student attempts send `component_stacks` (`component_id`, `stack_id`) from the frozen composition (`ComponentStackDispatch`, `HttpSandboxDispatcher.withStacks`, `RestSandboxExecutionClient.stacksOf`). It is OFF by default (`app.fullstack.dispatch-component-stacks`) because the Sandbox refuses unknown members until its release accepts them. Whether the deployed Sandbox accepts it, and whether it resolves the module workdir and the profile from the stack, is not verifiable from this repo.
+- Fork: (1) keep the projection + profile approach and add republishing for the saved baseline (works on the Sandbox as it is, more backend code); (2) send `component_stacks` in preview and baseline like attempts (aligned with the platform, small code, depends on the Sandbox release and makes slices 3 and 6 partly redundant). Awaiting the user's decision before any further runner change.
+
+### A1 progress, slice 8 (2026-11-05) - deployed flag observed
+
+- User, via ssh on the deployed server: `APP_FULLSTACK_DISPATCH_COMPONENT_STACKS=true` (Practical). Only this was checked; the other flags (`app.publication.freeze-enabled`, `app.challenge.publication-revision.enabled`), the Sandbox release and the Sandbox logs were not.
+- Meaning: Practical already sends `component_stacks` for student attempts, taken from the frozen publication composition (`ComponentStackDispatch`). If the Sandbox did not accept it, every attempt with a stack would be rejected, so it probably does, but that is an inference, not a test. `regrade`, `retest`, bug-fixing and refactoring paths do NOT send it (backend `fullstack-provisioning.md`), and the preview has no publication to derive it from.
+- Decisive test proposed: a student attempt on a Spring Boot challenge (publication frozen), to see whether Sandbox grades it with the right module and profile.
+
+### A1 progress, slice 9 (2026-11-05) - Sandbox deployed commit and the stuck attempts
+
+- Deployed Sandbox commit reported by the user: `ad1a96c4` (merge of PR #733, 2026-11-05 03:44). Read from `2026-P4-BE/tpi-sandbox` (temporary clone, deleted).
+- At that commit: `CreateExecutionRequest` accepts `component_stacks`; `ComponentStackAuthority` decides the runner per component from it; the module of a component comes from `source_root` in the stored `tests/composition-evaluation.json` (Sandbox never reads `.tpi/composition.json`, doc `composition-per-component.md`). Practical has no `source_root` writer (grep), and the user's template repos have an evaluation file without it. Source slicing by `sourceRoot` in the grader agent only landed after the deployed commit (`da083f07`, PR #734, #725 PR-7a): the multi-component delivery is still in progress.
+- `d66be866` (in the deployed commit): a `grading.yml` whose `profile` differs from the profile the job was accepted with is refused ("grading.yml declares profile X but the job was accepted with profile 'Y'"). Practical sends the language toolchain profile for attempts (`HttpSandboxDispatcher.sandboxProfileId`, `java21-junit`), while the Spring template `grading.yml` says `profile: java21-spring`. Hypothesis, not observed: a Spring attempt is refused for this reason.
+- User report: a Spring Boot student attempt stays "pending correction" for a long time; the same happens with C#. C# is not explained by the profile hypothesis (its toolchain profile is the same dotnet profile), so a common cause (Sandbox worker/queue/result delivery) is also possible. Not diagnosed; server logs not seen.
+
+### A1 progress, slice 10 (2026-11-05/06) - real trace of the stuck Spring Boot attempt (reported by Codex from the server)
+
+- Attempt `6132936b-d164-4333-a691-cddeeabb64b1` (challenge "intento spring boot"), Argentine time 5/11: Engine created it 20:43:23 (201, after a first 503 while provisioning); Practical accepted the submission 20:48:32 (200); Sandbox accepted the execution 20:48:32 (202, job 115, execution `0358fb28-631d-4df7-bb8f-538125633c1d`); Sandbox closed the job 20:48:38 as `INFRA_FAILED: invalid composition: COMPOSITION_INCOMPLETE`; Practical received the failure at 20:48:40 and left the attempt ungraded for teacher review. No agent ever took the job.
+- Sandbox received `component_stacks` = `{"api":"spring-boot"}`; deployed Sandbox revision `ad1a96c4f35b`.
+- Consequences: (1) `component_stacks` is sent and accepted in attempts (confirmed); (2) the failure is `COMPOSITION_INCOMPLETE`, matching backend PR #514 (writes `suite_to_component` in `grading.yml`, which Sandbox `CompositionPlanReader` requires together with `composition-evaluation.json`); (3) the profile-mismatch hypothesis is NOT the observed cause (the job failed before profile checks, and `develop` already dispatches the stack profile via `ComponentStackDispatch.profileOf`); (4) `source_root` slicing was never reached, so whether Sandbox finds `components/api` is still unverified.
+- Backend `develop` has moved 77 commits past the base of `feature/spring-boot-typed-challenge-layout` (includes PR #510 `composition-evaluation-source-root`, merged 2026-11-06 00:02 UTC). Next: merge `origin/develop` into the backend branch and re-evaluate which of the four local commits are still needed.
+
+### A1 progress, slice 11 (2026-11-06) - develop merged, PR #514 assumed merged locally
+
+- Backend `feature/spring-boot-typed-challenge-layout`: merged `origin/develop` (9f76b27ef) locally as `314ca3e9c`, not pushed. Conflict only in `SandboxBugFixPreviewRunner` (+ test): `develop` commit `28601c242` (Ibazeta) makes bug-fix preview AND baseline fail closed for a web-stack challenge ("a preview cannot run it without the component stacks of a publication"; Sandbox grades a service only with `component_stacks` of a frozen publication). Took the develop version, removed the unused `DraftSnapshot.declaredStackId`. `bugfix` package 239/239.
+- Consequence: my slice 6 premise (profile alone is enough) was wrong: a web run needs `component_stacks`, and a preview has no publication to derive them from. Slices 1-4 (accept `components/<id>` tests, project the component, tolerate `tests/reference`) are now only reachable if the fail-closed decision is lifted; today a Spring preview is refused before them. Their value depends on that team decision.
+- Local-only branch `local/spring-boot-with-pr514` = the above + `origin/feature/grading-contract-validation` (PR #514, open, by Ibazeta), clean merge. Tests: `bugfix.**` + `workspace.gradingcontract.*` + `DispatchProfileResolverTest` + `GradingContractRuleTest` = 293/293. Never push this branch.
+
+### A3 progress, slice 1 (2026-11-06) - Spring Boot (no DB) bug-fixing sample as pure code, proven on real bytes
+
+- Frontend commit `dabbb7f59` on `feature/spring-boot-typed-challenge-starter` (local, not pushed): `data-access/composed-stack.ts` (`declaredStackComponent`, reads the single stack component from `.tpi/composition.json`) and `data-access/sample-spring-boot-bug-fixing.fixture.ts` (`buildSpringBootBugFixingSample`, `replaceSpringBootExercise`, ownership map). Reuses the plain Java shipping exercise; `grading.yml` uses `profile: java21-spring`, no `image` line, like the template.
+- Real-bytes proof (throwaway export via esbuild, deleted/scratch only): applied to the tree of the user's clone `afasf-ramiroreyna421291` (stack `spring-boot`), projected to the root, `mvn -B test`: starter = visible 2/2 pass, rules 5/5 pass, threshold 2/3 fail (the seeded defect); with `>` changed to `>=` = 10/10 pass. The replacement keeps `.tpi/composition.json`, `tests/composition-evaluation.json`, `pom.xml`, `Application.java`, `application.properties`, `examples/`, and removes the student package, old visible/hidden tests and `tests/reference`.
+- Tests: `composed-stack.spec.ts` + `sample-spring-boot-bug-fixing.fixture.spec.ts` 15/15 (`ng test --include=...`), eslint and prettier clean.
+- Not done: wiring into `template-authoring-v2-page` (`sampleAvailable`, `sampleKind`, `applySample`; today `sampleAvailable` hides the action on any `components/` tree), Spring + H2 (`spring-boot-jpa-h2`) variant, refactoring Spring sample, i18n copy for the Spring README, real Sandbox run (blocked by PR #514 and the preview restriction). `ng build` and full verify not run.
+- Next single action: wire the Spring sample into the page for a draft whose declared stack is `spring-boot`, keeping the existing guards (provisioning, confirmation), and extend `sampleAvailable` instead of the current `components/` exclusion.
+
+### A5 progress, slice 1 (2026-11-06) - Spring Boot sample wired into the load action (bug fixing, `spring-boot` only)
+
+- Frontend commit `618ca6b0c` (local, not pushed). `template-authoring-v2-page`: new `SampleKind` `springBugFixing`; `springSampleRoot` (bug-fixing challenge whose draft composition declares the `spring-boot` stack, via `declaredStackComponent`); `sampleAvailable` stays false over any other `components/` tree; `importSample(kind, draft)` returns the whole new draft from `replaceSpringBootExercise`; guards unchanged (provisioning, confirmation, draft changed while importing). `SPRING_BOOT_STACK_ID` lives in `composed-stack.ts` so the fixture stays lazy-loaded.
+- Tests: page + `composed-stack` + Spring fixture specs 390/390 (`ng test --include=` of the three); 5 new page tests (replace + keep project + open defect; idempotent and confirmation; only `spring-boot` and only bug fixing; composition without stack; provisioning); mutation check (any stack counts as Spring) was caught by the stack/type test and restored. eslint/prettier clean.
+- Not done: `spring-boot-jpa-h2` variant, Spring refactoring sample, Spring-specific README copy (it reuses the bug-fixing README, which says `mvn test` without naming the `components/api` folder), real browser check on the mesh, real Sandbox run (depends on PR #514 and the preview restriction), `ng build` and full verify.
