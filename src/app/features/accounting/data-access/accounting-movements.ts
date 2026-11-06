@@ -73,12 +73,33 @@ export interface WalletMovement {
   kind?: string;
   /** The item that moved; only in a movement of the `items` resource. */
   item?: ItemLedgerEntry;
+  /**
+   * Total coins balance right after this movement, reserved coins included; null for lives, XP
+   * and items. It can differ from the available coins the wallet shows, and a reservation does not
+   * move it: reservations are not ledger entries.
+   */
+  balanceAfter?: number | null;
   occurredAt: Date;
 }
 
 /** The movement and the movements its transaction wrote in other ledgers, in that order. */
 export function movementParts(movement: WalletMovement): readonly WalletMovement[] {
   return movement.legs?.length ? [movement, ...movement.legs] : [movement];
+}
+
+/**
+ * Total coins balance after a transaction: the one of its last coins part, because a chest writes
+ * its debit and then the coins it gave. On a tie the later part wins, as parts go in writing order.
+ * Null when the transaction moved no coins.
+ */
+export function coinsBalanceOf(movement: WalletMovement): number | null {
+  const last = movementParts(movement)
+    .filter(part => part.resource === 'coins')
+    .reduce<WalletMovement | null>(
+      (latest, part) => (!latest || part.occurredAt >= latest.occurredAt ? part : latest),
+      null,
+    );
+  return last?.balanceAfter ?? null;
 }
 
 /** Movements of one calendar day, newest first. */
@@ -438,6 +459,7 @@ export function toWalletMovements(
       orderId: ORDER_KINDS.has(entry.movementType) ? entry.sourceReferenceId : null,
       transactionRef: transactionRef(phaseOf(entry.movementType), entry.sourceReferenceId),
       kind: entry.movementType,
+      balanceAfter: entry.balanceAfter,
       occurredAt: new Date(entry.createdDatetime),
     })),
     ...lives.map(entry => ({
@@ -456,6 +478,7 @@ export function toWalletMovements(
       orderId: null,
       transactionRef: transactionRef(phaseOf(entry.movementType), entry.sourceReferenceId),
       kind: entry.movementType,
+      balanceAfter: null,
       occurredAt: new Date(entry.createdDatetime),
     })),
     // The XP of a roadmap with its own scope does not add to the course total, so listing it
@@ -492,6 +515,7 @@ export function toWalletMovements(
             entry.idAttempt,
           ),
           kind: 'XP',
+          balanceAfter: null,
           occurredAt: new Date(entry.recordedAt),
         };
       }),
@@ -520,6 +544,7 @@ export function itemsToWalletMovements(
     transactionRef: entry.transactionRef ?? null,
     kind: entry.type ?? entry.kindKey,
     item: entry,
+    balanceAfter: null,
     occurredAt: entry.occurredAt,
   }));
 }
