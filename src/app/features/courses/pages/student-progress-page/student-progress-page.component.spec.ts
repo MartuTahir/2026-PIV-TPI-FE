@@ -583,7 +583,7 @@ describe('StudentProgressPageComponent', () => {
       await fixture.whenStable();
 
       const safe = fixture.componentInstance.safeGrade();
-      expect(resolveLifeOutcome).toHaveBeenCalledWith('attempt-1');
+      expect(resolveLifeOutcome).toHaveBeenCalledWith('attempt-1', { retryDelaysMs: [] });
       expect(safe?.finalScore).toBe(75);
       expect(safe?.challenges[0].countedScore).toBe(80);
     });

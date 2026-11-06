@@ -26,6 +26,12 @@ export interface ResolveAttemptLifeOutcomeOptions {
   readonly retryDelaysMs?: readonly number[];
 }
 
+/**
+ * For lists that read many attempts at once: a single read per attempt, no polling. Retrying is
+ * left to the attempt detail page so a long list never fans out into dozens of repeated requests.
+ */
+export const LIST_LIFE_OUTCOME_OPTIONS: ResolveAttemptLifeOutcomeOptions = { retryDelaysMs: [] };
+
 function mapTransportFailure(error: unknown): AttemptLifeOutcomeState {
   const status = httpStatusOf(error);
   if (status === 404) {

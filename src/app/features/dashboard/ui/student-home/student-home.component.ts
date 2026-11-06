@@ -31,7 +31,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { MascotComponent, MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
-import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attempt-life-outcome.service';
+import {
+  AttemptLifeOutcomeService,
+  LIST_LIFE_OUTCOME_OPTIONS,
+} from '../../../challenges/data-access/attempt-life-outcome.service';
 import { MyAttempt, myAttemptAction } from '../../../challenges/data-access/my-attempts.models';
 import { CourseStudentStatsService } from '../../../courses/data-access/course-student-stats.service';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
@@ -148,7 +151,7 @@ export class StudentHomeComponent {
         ? forkJoin(
             params.map(attempt =>
               this.lifeOutcomes
-                .resolve(attempt.detail.attemptId)
+                .resolve(attempt.detail.attemptId, LIST_LIFE_OUTCOME_OPTIONS)
                 .pipe(
                   map(outcome => (outcome.kind === 'confirmed' ? attempt.detail.attemptId : null)),
                 ),

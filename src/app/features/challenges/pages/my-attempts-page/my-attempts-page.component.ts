@@ -48,7 +48,10 @@ import {
   myAttemptState,
 } from '../../data-access/my-attempts.models';
 import { MyAttemptsService } from '../../data-access/my-attempts.service';
-import { AttemptLifeOutcomeService } from '../../data-access/attempt-life-outcome.service';
+import {
+  AttemptLifeOutcomeService,
+  LIST_LIFE_OUTCOME_OPTIONS,
+} from '../../data-access/attempt-life-outcome.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
@@ -156,7 +159,7 @@ export class MyAttemptsPageComponent {
         ? forkJoin(
             params.map(attempt =>
               this.lifeOutcomes
-                .resolve(attempt.detail.attemptId)
+                .resolve(attempt.detail.attemptId, LIST_LIFE_OUTCOME_OPTIONS)
                 .pipe(
                   map(outcome => (outcome.kind === 'confirmed' ? attempt.detail.attemptId : null)),
                 ),

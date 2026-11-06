@@ -18,7 +18,10 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { MembershipRole } from '../../data-access/course-cohort.models';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import { CourseGradeBreakdown } from '../../data-access/cohort-grades.models';
-import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attempt-life-outcome.service';
+import {
+  AttemptLifeOutcomeService,
+  LIST_LIFE_OUTCOME_OPTIONS,
+} from '../../../challenges/data-access/attempt-life-outcome.service';
 import {
   ProgressBlockState,
   StudentProgressBlock,
@@ -171,7 +174,7 @@ export class StudentProgressPageComponent {
         ? forkJoin(
             ids.map(id =>
               this.lifeOutcomes
-                .resolve(id)
+                .resolve(id, LIST_LIFE_OUTCOME_OPTIONS)
                 .pipe(map(outcome => (outcome.kind === 'confirmed' ? id : null))),
             ),
           ).pipe(map(confirmed => confirmed.filter((id): id is string => id !== null)))
