@@ -108,7 +108,6 @@ import {
 } from '../../data-access/course-import/course-import.aliases';
 import { CourseImportDrawerComponent } from '../course-import-drawer/course-import-drawer.component';
 import {
-  normalize as normalizeSearch,
   SearchableSelectComponent,
   SearchableSelectOption,
 } from '../../../../shared/ui/searchable-select/searchable-select.component';
@@ -119,6 +118,7 @@ import {
   type Roadmap,
   type Section,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import { foldText } from '../../../../core/utils/fold-text';
 
 export interface CloneCourseContentSelection {
   readonly sectionIds: readonly string[];
@@ -2075,12 +2075,12 @@ export class CourseCohortFormModalComponent {
     ];
   });
   readonly filteredCloneQuestions = computed(() => {
-    const search = normalizeSearch(this.cloneQuestionSearch());
+    const search = foldText(this.cloneQuestionSearch());
     const type = this.cloneQuestionType();
     return this.originQuestions().filter(
       question =>
         (!type || question.type === type) &&
-        (!search || normalizeSearch(question.statement).includes(search)),
+        (!search || foldText(question.statement).includes(search)),
     );
   });
   readonly pagedCloneQuestions = computed(() => {
@@ -2476,15 +2476,13 @@ export class CourseCohortFormModalComponent {
   readonly filteredOriginCohorts = computed(() => {
     const selected = this.selectedOriginCohort();
     const enteredText = this.originCohortSearch().trim();
-    const normalizedEnteredText = normalizeSearch(enteredText);
-    const normalizedSelectedName = selected
-      ? normalizeSearch(this.getCohortDisplayName(selected))
-      : '';
+    const normalizedEnteredText = foldText(enteredText);
+    const normalizedSelectedName = selected ? foldText(this.getCohortDisplayName(selected)) : '';
     const query =
       selected && normalizedEnteredText === normalizedSelectedName ? '' : normalizedEnteredText;
     return this.existingCohorts().filter(cohort => {
-      const dispName = normalizeSearch(this.getCohortDisplayName(cohort));
-      const baseName = normalizeSearch(cohort.courseBaseName || '');
+      const dispName = foldText(this.getCohortDisplayName(cohort));
+      const baseName = foldText(cohort.courseBaseName || '');
       return !query || dispName.includes(query) || baseName.includes(query);
     });
   });
@@ -2521,7 +2519,7 @@ export class CourseCohortFormModalComponent {
   });
 
   readonly filteredProfessors = computed(() => {
-    const query = normalizeSearch(this.professorSearch().trim());
+    const query = foldText(this.professorSearch().trim());
     const assignedIds = new Set(this.assignedProfessors().map(p => p.id));
     const currentUser = this.authService?.currentUser();
     const currentUserId = currentUser?.id;
@@ -2532,8 +2530,8 @@ export class CourseCohortFormModalComponent {
         (!currentUserId || prof.id !== currentUserId) &&
         (!currentUserEmail || prof.email?.toLowerCase() !== currentUserEmail) &&
         (!query ||
-          normalizeSearch(prof.name).includes(query) ||
-          Boolean(prof.email && normalizeSearch(prof.email).includes(query))),
+          foldText(prof.name).includes(query) ||
+          Boolean(prof.email && foldText(prof.email).includes(query))),
     );
   });
 
