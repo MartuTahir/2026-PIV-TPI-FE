@@ -17062,8 +17062,8 @@
           "blocked": "Fix the JSON and import it again before creating the course.",
           "unavailableTitle": "The server could not validate the content",
           "unavailable": {
-            "notFound": "The server validation is not available on this server. You can continue, but the server may reject the course when it is created.",
-            "forbidden": "You do not have permission to validate this course with the server. You can continue, but the server may reject the course when it is created.",
+            "notFound": "The course cannot be created from this import on this server: the import validation is not available. Retry later.",
+            "forbidden": "The course cannot be created from this import here: you do not have permission to import courses on this server.",
             "server": "The server failed while validating the course. You can continue, but the server may reject the course when it is created. Retry to validate again.",
             "network": "Could not reach the server to validate. Check your connection. You can continue, but the server may reject the course when it is created.",
             "other": "The server did not answer the validation. You can continue, but the server may reject the course when it is created."

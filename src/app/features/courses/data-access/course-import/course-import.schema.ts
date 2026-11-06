@@ -7,6 +7,7 @@ import {
 } from '../cohort-settings.models';
 
 import type { ChallengeType as PracticalModality } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
+import type { CourseImportKeyLanguage } from './course-import.aliases';
 
 /** Value of the `format` key every course import document must carry. */
 export const COURSE_IMPORT_FORMAT = 'tpi.course-create/v1';
@@ -155,6 +156,8 @@ export const COURSE_IMPORT_LIMITS = {
   maxMaterials: 500,
   maxChallenges: 100,
   maxQuestions: 1000,
+  /** Options of one question (the backend OPTIONS_MAX). */
+  maxOptions: 10,
   refPattern: /^[A-Za-z0-9_-]{1,32}$/,
 } as const;
 
@@ -167,8 +170,14 @@ export const COURSE_IMPORT_TEXT_LIMITS = {
   title: 200,
   description: 2000,
   longDescription: 10000,
+  /** Practical challenge statement (the backend STATEMENT_MAX). */
   statement: 20000,
-  option: 1000,
+  /** Quiz question text and theory question statement (the backend QUESTION_TEXT_MAX). */
+  questionText: 1000,
+  /** Option text (the backend OPTION_TEXT_MAX). */
+  option: 500,
+  /** Short answer text: the backend does not check it, the front keeps its own bound. */
+  shortAnswer: 1000,
   code: 100,
   tag: 50,
   cohortDisplayName: DISPLAY_NAME_MAX_LENGTH,
@@ -230,6 +239,8 @@ export interface CourseImportParseResult {
   readonly document: CourseImportDocument | null;
   readonly errors: readonly CourseImportIssue[];
   readonly warnings: readonly CourseImportIssue[];
+  /** Language of the keys of each object, by canonical path (only when the document has aliases). */
+  readonly keyLanguages?: Readonly<Record<string, CourseImportKeyLanguage>>;
 }
 
 /**
@@ -237,7 +248,7 @@ export interface CourseImportParseResult {
  * both (`between`), only `min`, or only `max`.
  */
 export const courseImportIssueKey = (
-  code: CourseImportIssueCode,
+  code: string,
   params?: Readonly<Record<string, string | number>>,
 ): string => {
   if (code === 'OUT_OF_RANGE' && params) {

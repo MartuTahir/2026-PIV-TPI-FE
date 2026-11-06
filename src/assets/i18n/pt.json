@@ -17062,8 +17062,8 @@
           "blocked": "Corrija o JSON e importe de novo antes de criar o curso.",
           "unavailableTitle": "Não foi possível validar com o servidor",
           "unavailable": {
-            "notFound": "A validação do servidor não está disponível neste servidor. Você pode continuar, mas o servidor pode rejeitar o curso ao criá-lo.",
-            "forbidden": "Você não tem permissão para validar o curso com o servidor. Você pode continuar, mas o servidor pode rejeitar o curso ao criá-lo.",
+            "notFound": "Não é possível criar o curso a partir desta importação neste servidor: a validação de importações não está disponível. Tente novamente mais tarde.",
+            "forbidden": "Não é possível criar o curso a partir desta importação aqui: você não tem permissão para importar cursos neste servidor.",
             "server": "O servidor falhou ao validar o curso. Você pode continuar, mas o servidor pode rejeitar o curso ao criá-lo. Tente validar novamente.",
             "network": "Não foi possível conectar ao servidor para validar. Verifique sua conexão. Você pode continuar, mas o servidor pode rejeitar o curso ao criá-lo.",
             "other": "O servidor não respondeu à validação. Você pode continuar, mas o servidor pode rejeitar o curso ao criá-lo."

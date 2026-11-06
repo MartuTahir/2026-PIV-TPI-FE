@@ -26,6 +26,7 @@ import {
   CourseImportAssetsService,
   CourseImportLanguage,
 } from '../../data-access/course-import/course-import-assets.service';
+import type { CourseImportKeyLanguage } from '../../data-access/course-import/course-import.aliases';
 import { parseCourseImport } from '../../data-access/course-import/course-import.parser';
 import {
   CourseImportDocument,
@@ -74,6 +75,8 @@ export class CourseImportDrawerComponent {
   readonly open = input(false);
   readonly openChange = output<boolean>();
   readonly apply = output<CourseImportDocument>();
+  /** Language of the keys of the applied document, sent just before `apply` so the form can name paths. */
+  readonly applyLanguages = output<Readonly<Record<string, CourseImportKeyLanguage>>>();
 
   readonly activeTab = signal<DrawerTab>('load');
   readonly rawJson = signal('');
@@ -163,6 +166,7 @@ export class CourseImportDrawerComponent {
   applyImport(): void {
     const parsed = this.result();
     if (!parsed?.ok || !parsed.document) return;
+    this.applyLanguages.emit(parsed.keyLanguages ?? {});
     this.apply.emit(parsed.document);
     this.openChange.emit(false);
   }

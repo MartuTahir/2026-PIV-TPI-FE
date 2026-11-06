@@ -14,7 +14,7 @@ You will create a JSON file that describes a complete course for the TPI platfor
 2. **Dates**: `YYYY-MM-DD` (for example `2027-03-01`). They must exist in the calendar. `endDate` is after `startDate`. `enrollmentStartDate` is not after `enrollmentDeadline`.
 3. **Times**: `HH:mm` on a 24-hour clock (for example `19:00`). `endTime` is after `startTime`.
 4. **References** (`ref`): short and unique across the whole document, letters, digits, hyphen and underscore only, up to 32 characters. Use `u1` for units, `u1s1` for sections, `m1` for materials, `c1` for quizzes, `qz1` for quiz questions, `d1` for challenges and `tq1` for theoretical questions.
-5. **Materials** (`type`): only `LINK`, `VIDEO_EXTERNAL` or `GITHUB_REPO`. URLs start with `https://`. A `GITHUB_REPO` points to `github.com`.
+5. **Materials** (`type`): only `LINK`, `VIDEO_EXTERNAL` or `GITHUB_REPO`. URLs start with `https://`. A `GITHUB_REPO` points to a **public** `github.com` repository (`https://github.com/owner/repo`); private repositories cannot be imported, the teacher adds them later from the course page.
 6. **Files**: files the teacher will upload later go in the section's `pendingFiles`. Never as a material with a URL.
 7. **Theoretical challenges** (`type`: `THEORETICAL`): at least one question. Each question has a `type`:
    - `MULTIPLE_CHOICE`: at least two `options`, at least one with `"correct": true`.

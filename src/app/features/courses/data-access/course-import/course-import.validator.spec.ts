@@ -209,8 +209,8 @@ describe('validateCourseImport', () => {
       expectIssue(change('cohort', undefined), 'cohort', 'REQUIRED');
     });
 
-    it('requires units', () => {
-      expectIssue(change('units', undefined), 'units', 'REQUIRED');
+    it('treats a missing units key as an empty list: a course with no units is valid', () => {
+      expect(change('units', undefined).filter(issue => issue.path === 'units')).toEqual([]);
     });
 
     it('refuses a value of the wrong type', () => {
@@ -310,6 +310,89 @@ describe('validateCourseImport', () => {
         change('cohort.professors[0]', 'docente'),
         'cohort.professors[0]',
         'INVALID_EMAIL',
+      );
+    });
+  });
+
+  describe('rules the backend also checks', () => {
+    const DAY = 86_400_000;
+
+    it('refuses a cohort start before today and accepts one on today', () => {
+      const doc = JSON.parse(JSON.stringify(VALID)) as Record<string, unknown>;
+      (doc['cohort'] as Record<string, unknown>)['startDate'] = '2027-03-01';
+      const today = Date.UTC(2027, 2, 1);
+
+      const onToday = validateCourseImport(
+        doc as unknown as CourseImportDocument,
+        undefined,
+        today,
+      );
+      expect(onToday.filter(issue => issue.path === 'cohort.startDate')).toEqual([]);
+
+      const later = validateCourseImport(
+        doc as unknown as CourseImportDocument,
+        undefined,
+        today + DAY,
+      );
+      expectIssue(later, 'cohort.startDate', 'DATE_ORDER');
+    });
+
+    it('refuses an enrollment deadline after the end date', () => {
+      expectIssue(
+        change('cohort.enrollmentDeadline', '2027-08-01'),
+        'cohort.enrollmentDeadline',
+        'DATE_ORDER',
+      );
+    });
+
+    it('refuses more than ten options, with the maximum as its param', () => {
+      const options = Array.from({ length: 11 }, (_, i) => ({ text: `Op ${i}`, correct: i === 0 }));
+      expect(change(`units[0].sections[0].quizzes[0].questions[0].options`, options)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            path: `units[0].sections[0].quizzes[0].questions[0].options`,
+            code: 'LIMIT_EXCEEDED',
+            params: { max: 10 },
+          }),
+        ]),
+      );
+    });
+
+    it('limits a quiz question text to 1000 characters', () => {
+      expect(change(`units[0].sections[0].quizzes[0].questions[0].text`, 'x'.repeat(1000))).toEqual(
+        [],
+      );
+      expectIssue(
+        change(`units[0].sections[0].quizzes[0].questions[0].text`, 'x'.repeat(1001)),
+        `units[0].sections[0].quizzes[0].questions[0].text`,
+        'TOO_LONG',
+      );
+    });
+
+    it('limits an option text to 500 characters', () => {
+      const options = [
+        { text: 'x'.repeat(500), correct: true },
+        { text: 'B', correct: false },
+      ];
+      expect(change(`units[0].sections[0].quizzes[0].questions[0].options`, options)).toEqual([]);
+      options[0] = { text: 'x'.repeat(501), correct: true };
+      expectIssue(
+        change(`units[0].sections[0].quizzes[0].questions[0].options`, options),
+        `units[0].sections[0].quizzes[0].questions[0].options[0].text`,
+        'TOO_LONG',
+      );
+    });
+
+    it('limits a theoretical question statement to 1000 and keeps the 20000 of a practical statement', () => {
+      expectIssue(
+        change('units[0].challenges[0].questions[0].statement', 'x'.repeat(1001)),
+        'units[0].challenges[0].questions[0].statement',
+        'TOO_LONG',
+      );
+      expect(withPracticalFields({ statement: 'x'.repeat(1500) })).toEqual(
+        expect.not.arrayContaining([
+          expect.objectContaining({ path: 'units[0].challenges[1].statement' }),
+        ]),
       );
     });
   });

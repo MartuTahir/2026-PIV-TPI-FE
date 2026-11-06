@@ -141,6 +141,7 @@ export function parseCourseImport(text: string): CourseImportParseResult {
     document: canonical as unknown as CourseImportDocument,
     errors: [],
     warnings: state.warnings,
+    keyLanguages: Object.fromEntries(state.lang),
   };
 }
 
@@ -388,6 +389,7 @@ function normalizeDocument(raw: Obj, state: NormalizeState): Obj {
   }
   if (doc['subject'] !== undefined) doc['subject'] = subjectOf(doc['subject'], 'subject', state);
   if (doc['cohort'] !== undefined) doc['cohort'] = cohortOf(doc['cohort'], 'cohort', state);
+  withDefault(doc, 'units', []);
   mapField(doc, 'units', '', state, (value, path) => unitOf(value, path, state));
   return doc;
 }
