@@ -587,7 +587,7 @@
                 @if (row['cut']) {
                   <span class="cut-rule" [class]="'cut-' + row['cut']">
                     {{ 'ranking.page.cut.' + row['cut'] | t }}
-                    @if (row['cutoffValue'] != null) {
+                    @if (row['cutoffValue'] !== null) {
                       ·
                       {{
                         currentOrder() === 'SCORE'
