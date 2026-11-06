@@ -30535,6 +30535,8 @@
     },
     "chat": {
       "widget": {
+        "launcher": "Chat do agente",
+        "usage": "Uso diário",
         "open": "Pergunte ao agente",
         "close": "Fechar o chat do agente",
         "title": "Agente do curso",
