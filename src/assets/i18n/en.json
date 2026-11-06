@@ -16683,6 +16683,15 @@
       "unknownStudent": "Student",
       "purchaseTitle": "{{ item }} ×{{ units }}",
       "truncated": "Only the {{ count }} most recent movements of the period are shown. Pick a shorter period to see the rest.",
+      "history": {
+        "open": "See every movement of {{ student }}",
+        "subtitle": "Every movement in the course",
+        "subtitleWithNumber": "File {{ number }} · every movement in the course",
+        "count": "Transactions: {{ count }}",
+        "truncated": "Only their {{ count }} most recent movements are shown.",
+        "emptyTitle": "No movements yet",
+        "emptyDescription": "When they earn or spend coins, lives or items in the course, they will show up here."
+      },
       "salesFailed": "We could not read the Mercado sales: some chests may show up as purchases.",
       "salesCut": "The period has more sales than can be read: some chests may show up as purchases. Pick a shorter period.",
       "revertedMark": "reversed",
