@@ -643,10 +643,16 @@ export class CatalogPageComponent {
       return this.view() === 'list' ? STORE_LIST_LAYOUT : STORE_CARDS_LAYOUT;
     }
     const { width, height } = this.area();
-    if (width <= 0 || height <= 0) return FIRST_PAGE_LAYOUT;
     // Phones scroll, so the showcase keeps its six offers there.
-    if (this.narrow()) return FIRST_PAGE_LAYOUT;
-    return showcaseLayout(width, height);
+    const fit =
+      width <= 0 || height <= 0 || this.narrow()
+        ? FIRST_PAGE_LAYOUT
+        : showcaseLayout(width, height);
+    // A capped showcase reserves only the rows its offers fill, not an empty one below them.
+    const limit = this.showcaseLimit();
+    return limit === null
+      ? fit
+      : { cols: fit.cols, rows: Math.max(1, Math.ceil(limit / fit.cols)) };
   });
   protected readonly pageSize = computed(
     () => this.showcaseLimit() ?? this.layout().cols * this.layout().rows,
@@ -687,8 +693,8 @@ export class CatalogPageComponent {
   readonly typeFilter = perCourseState<string>(this.courseId, ALL_TYPES);
   readonly searchQuery = perCourseState(this.courseId, '');
   readonly view = signal<ViewMode>('cards');
-  /** The full store in cards view draws `app-shop-card`; the showcase widget and the list view keep `app-shop-offer-card`. */
-  protected readonly usesShopCards = computed(() => !this.showcase() && this.view() === 'cards');
+  /** Cards view and the showcase widget draw `app-shop-card`; only the list view keeps `app-shop-offer-card`. */
+  protected readonly usesShopCards = computed(() => this.showcase() || this.view() === 'cards');
 
   /** The search term the server was asked for: the typed one, once the person stops typing. */
   private readonly appliedSearch = debouncedTerm(() => this.searchQuery());

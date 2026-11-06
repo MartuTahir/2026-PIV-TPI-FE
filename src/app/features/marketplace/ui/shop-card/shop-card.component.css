@@ -113,9 +113,11 @@
   margin-bottom: auto;
 }
 
+/* The page's 1.6 line height would space these short lines far apart; the preview sets none. */
 .notes p {
   margin: 0;
   font-size: var(--fs-small);
+  line-height: normal;
 }
 
 .notes .lack,
@@ -140,6 +142,7 @@
   font-family: var(--font-display);
   font-size: var(--fs-h2);
   font-weight: 700;
+  line-height: normal;
 }
 
 .expiry {
@@ -147,6 +150,7 @@
   align-items: center;
   gap: 6px;
   font-size: var(--fs-small);
+  line-height: normal;
 }
 
 .cta {

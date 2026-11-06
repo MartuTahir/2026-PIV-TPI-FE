@@ -233,13 +233,14 @@
 
 /* Desktop: the widget is as tall as the screen leaves it and never scrolls. It shows only the offers
    that fit at full size (the page measures `--cols` x `--rows`, up to 3 x 2), so the text keeps its
-   size; the link to the full catalog covers the rest. A row grows up to 17rem (the row the
-   dashboard's 41rem cap is made of) and no further: when the area is taller than the rows need
-   (fewer rows, or the order tracking bar above them) the cards keep their size, packed at the top,
-   instead of stretching into tall empty boxes. */
+   size; the link to the full catalog covers the rest. A row is as tall as its tallest card: when
+   the area is taller than the rows need (fewer rows, or the order tracking bar above them) the
+   cards keep their size, packed at the top, instead of stretching into tall empty boxes. */
 @media (width > 900px) and (height > 600px) {
+  /* Clips like `hidden`, but 4px further out: the hover lift of a card goes above its row. */
   .is-showcase {
-    overflow: hidden;
+    overflow: clip;
+    overflow-clip-margin: var(--space-1);
   }
 
   .is-showcase .store-body,
@@ -250,7 +251,7 @@
 
   .is-showcase .offers {
     grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
-    grid-template-rows: repeat(var(--rows, 2), minmax(0, 17rem));
+    grid-template-rows: repeat(var(--rows, 2), auto);
     align-content: start;
     min-height: 0;
   }
@@ -283,7 +284,11 @@
   align-items: stretch;
 }
 
+/* The hover lift of a shop card goes above its row: the scrolling area keeps 4px of room as
+   padding, and the same negative margin leaves the cards where they were. */
 .shop:not(.is-showcase) .offers-area:has(.shop-cards) {
+  padding: var(--space-1);
+  margin: calc(-1 * var(--space-1));
   overflow-y: auto;
 }
 

@@ -5,13 +5,9 @@
 .showcase {
   display: flex;
   flex-direction: column;
-  gap: var(--page-gap);
+  gap: var(--space-5);
   width: 100%;
   container-type: inline-size;
-}
-
-.resources {
-  min-width: 0;
 }
 
 .hero-carousel {
@@ -19,7 +15,6 @@
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
-  margin-bottom: var(--space-5);
 }
 
 .hero {
@@ -28,12 +23,15 @@
   position: relative;
   display: grid;
   grid-template-columns: 1.3fr 1fr;
-  min-height: 16.25rem;
+
+  /* Fixed, so every slide has the size of the tallest one (the goal, with its progress bar);
+     long texts are clamped below. */
+  height: 20rem;
   overflow: hidden;
   border: var(--border-width) solid var(--tpi-border);
   border-radius: var(--radius-card);
-  background: var(--tpi-ink-on-light, var(--tpi-primary));
-  color: var(--tpi-surface);
+  background: var(--bg-surface);
+  color: var(--text-primary);
 }
 
 .hero[data-kind='goal'] {
@@ -53,13 +51,20 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  justify-content: center;
   gap: var(--space-2);
   min-width: 0;
-  padding: var(--space-5);
+  min-height: 0;
+  padding: var(--space-5) var(--space-6);
+}
+
+/* Nothing in the copy shrinks to fit: a text that does not fit is clamped, never squashed. */
+.hero-copy > * {
+  flex: none;
 }
 
 .hero-eyebrow {
-  color: var(--tpi-surface);
+  color: var(--text-primary);
   opacity: 0.82;
 }
 
@@ -76,17 +81,60 @@
 .hero h2 {
   max-width: 24rem;
   margin: 0;
-  color: var(--tpi-surface);
+  color: var(--text-primary);
   font-family: var(--font-display);
   font-size: var(--fs-title-1);
   line-height: 1.25;
   text-wrap: balance;
 }
 
+.hero h2,
+.hero-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .hero p {
-  max-width: 30rem;
+  max-width: 24rem;
   margin: 0;
-  color: var(--tpi-surface);
+  color: var(--text-primary);
+}
+
+/* A new slide brings its text in from the side and its art up from smaller. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-copy {
+    animation: hero-copy-in 0.4s var(--ease-out, ease) both;
+  }
+
+  .hero-media > * {
+    animation: hero-media-in 0.45s var(--ease-out, ease) both;
+  }
+}
+
+@keyframes hero-copy-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--space-5));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes hero-media-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .hero-price {
@@ -103,7 +151,7 @@
   flex-direction: column;
   gap: var(--space-2);
   width: min(100%, 24rem);
-  color: var(--tpi-surface);
+  color: var(--text-primary);
 }
 
 .hero-media {
@@ -126,11 +174,11 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  color: var(--tpi-surface);
+  color: var(--text-primary);
 }
 
 .hero-arrows generic-button {
-  color: var(--tpi-surface);
+  color: var(--text-primary);
 }
 
 .hero-count {
@@ -138,8 +186,12 @@
   opacity: 0.85;
 }
 
-.hero-picker {
-  display: block;
+/* Both headings scroll with the page, like the preview. The kit's header sticks at the top of the
+   viewport with the sticky layer (z-index 30, the shell bar's own); `.showcase` is a flex
+   container, so a static header would still honor that z-index and paint over the bar. */
+generic-page-header {
+  z-index: auto;
+  position: static;
 }
 
 .section-title {
@@ -147,7 +199,6 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin: var(--space-4) 0 var(--space-2);
 }
 
 .section-title generic-page-header {
@@ -158,20 +209,16 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
-  margin-top: var(--space-3);
 }
 
-.mini-grid generic-card {
-  display: block;
-  height: 100%;
-}
-
+/* The cards fill their row (`fill` and `stack` on the card), so both are as tall as the taller one
+   and the link of each sits at the foot. */
 .mini {
   display: flex;
+  flex: 1;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-2);
-  height: 100%;
 }
 
 .mini h3 {
@@ -190,9 +237,13 @@
   width: 100%;
 }
 
+/* The button sits at the foot of the card; the line above it keeps a little air. */
+.mini > :nth-last-child(2) {
+  margin-bottom: var(--space-2);
+}
+
 .mini a {
   margin-top: auto;
-  padding-top: var(--space-2);
 }
 
 @media (width <= 48rem) {

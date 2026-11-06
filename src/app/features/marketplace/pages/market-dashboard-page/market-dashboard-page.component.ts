@@ -15,8 +15,6 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCard,
-  GenericCarousel,
-  GenericCarouselOption,
   GenericEmptyState,
   GenericIcon,
   GenericItemIcon,
@@ -41,7 +39,6 @@ import { formatGoalDate } from '../../data-access/goal-student-display';
 import { itemIconOf } from '../../data-access/item-icon';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
-import { MarketResourcesBarComponent } from '../../ui/market-resources-bar/market-resources-bar.component';
 import { MarketFeaturedItem } from '../../ui/market-section-card/market-section-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
@@ -60,7 +57,6 @@ const CLOCK_TICK_MS = 5000;
     GenericButton,
     GenericButtonStyle,
     GenericCard,
-    GenericCarousel,
     GenericEmptyState,
     GenericIcon,
     GenericItemIcon,
@@ -68,7 +64,6 @@ const CLOCK_TICK_MS = 5000;
     GenericProgress,
     GenericSkeleton,
     RouterLink,
-    MarketResourcesBarComponent,
     CatalogPageComponent,
     MarketHeaderComponent,
   ],
@@ -81,35 +76,6 @@ const CLOCK_TICK_MS = 5000;
       >
         <ng-container [ngTemplateOutlet]="catalog()?.purchaseTracking() ?? null" />
       </app-market-header>
-      @if (showInventory()) {
-        <section
-          class="resources"
-          aria-live="polite"
-          [attr.aria-label]="'marketplace.resources.summary' | t"
-          [attr.aria-busy]="accountLoading() || inventory.isLoading()"
-        >
-          @if (accountLoading() || inventory.isLoading()) {
-            <generic-skeleton variant="text" [lines]="2" aria-hidden="true" />
-            <p class="tpi-sr-only">{{ 'marketplace.misc.inventory.loading' | t }}</p>
-          } @else if (accountError() || inventory.error()) {
-            <generic-empty-state
-              [title]="'marketplace.misc.inventory.loadFailedTitle' | t"
-              [description]="'marketplace.misc.inventory.loadFailedDescription' | t"
-            >
-              <generic-button action variant="ghost" size="sm" (click)="retryResources()">
-                {{ 'marketplace.misc.inventory.retry' | t }}
-              </generic-button>
-            </generic-empty-state>
-          } @else if (account(); as state) {
-            <app-market-resources-bar
-              [lives]="state.currentLives"
-              [maxLives]="state.maxLives"
-              [shields]="shields()"
-              [items]="ownedItems().length"
-            />
-          }
-        </section>
-      }
       @if (auctions.isLoading() || goals.isLoading() || chests.isLoading()) {
         <p class="tpi-sr-only" role="status">{{ 'marketplace.dashboard.loading' | t }}</p>
       }
@@ -128,50 +94,54 @@ const CLOCK_TICK_MS = 5000;
       >
         @if (selectedSlide(); as slide) {
           <article class="hero" [attr.data-kind]="slide.id">
-            <div class="hero-copy">
-              <span class="eyebrow hero-eyebrow">
-                <span class="pulse" aria-hidden="true"></span>
-                {{ slide.kind | t }}
-              </span>
-              <h2>{{ slide.item?.name ?? slide.title }}</h2>
-              @if (slide.item; as item) {
-                <p>{{ item.description ?? slide.description }}</p>
-                @if (slide.id === 'goal' && item.progress !== undefined) {
-                  <div class="hero-progress">
-                    <generic-progress
-                      [value]="item.progress"
-                      [max]="100"
-                      [label]="'marketplace.goals.student.progressLabel' | t"
-                      [valueText]="item.progressValueText ?? null"
-                    />
-                    <span>{{ item.facts[0].text }}</span>
-                  </div>
+            <!-- Tracked by id: a new slide is a new copy and media, so they play the entrance of
+                 the stylesheet. The frame and the arrows stay, so the size and the focus do too. -->
+            @for (current of [slide]; track current.id) {
+              <div class="hero-copy">
+                <span class="eyebrow hero-eyebrow">
+                  <span class="pulse" aria-hidden="true"></span>
+                  {{ slide.kind | t }}
+                </span>
+                <h2>{{ slide.item?.name ?? slide.title }}</h2>
+                @if (slide.item; as item) {
+                  <p class="hero-description">{{ item.description ?? slide.description }}</p>
+                  @if (slide.id === 'goal' && item.progress !== undefined) {
+                    <div class="hero-progress">
+                      <generic-progress
+                        [value]="item.progress"
+                        [max]="100"
+                        [label]="'marketplace.goals.student.progressLabel' | t"
+                        [valueText]="item.progressValueText ?? null"
+                      />
+                      <span>{{ item.facts[0].text }}</span>
+                    </div>
+                  } @else {
+                    <p class="hero-price">
+                      <generic-item-icon kind="coin" [size]="22" aria-hidden="true" />
+                      {{ item.facts[0].text }}
+                    </p>
+                  }
                 } @else {
-                  <p class="hero-price">
-                    <generic-item-icon kind="coin" [size]="22" aria-hidden="true" />
-                    {{ item.facts[0].text }}
-                  </p>
+                  <p class="hero-description">{{ slide.description }}</p>
                 }
-              } @else {
-                <p>{{ slide.description }}</p>
-              }
-              <a genericButton variant="gold" size="md" [routerLink]="slide.link">
-                {{ slide.action | t }}
-                <span aria-hidden="true">→</span>
-              </a>
-            </div>
-            <div class="hero-media" aria-hidden="true">
-              @if (slide.item; as item) {
-                <generic-item-icon
-                  [kind]="item.icon.kind"
-                  [tier]="item.icon.tier"
-                  [variant]="item.icon.variant"
-                  [size]="168"
-                />
-              } @else {
-                <generic-icon [name]="slide.icon" [size]="168" />
-              }
-            </div>
+                <a genericButton variant="gold" size="md" [routerLink]="slide.link">
+                  {{ slide.action | t }}
+                  <span aria-hidden="true">→</span>
+                </a>
+              </div>
+              <div class="hero-media" aria-hidden="true">
+                @if (slide.item; as item) {
+                  <generic-item-icon
+                    [kind]="item.icon.kind"
+                    [tier]="item.icon.tier"
+                    [variant]="item.icon.variant"
+                    [size]="168"
+                  />
+                } @else {
+                  <generic-icon [name]="slide.icon" [size]="168" />
+                }
+              </div>
+            }
             <div class="hero-arrows">
               <generic-button
                 variant="ghost"
@@ -196,18 +166,6 @@ const CLOCK_TICK_MS = 5000;
               </generic-button>
             </div>
           </article>
-          @if (featuredSlides().length > 1) {
-            <generic-carousel
-              class="hero-picker"
-              [label]="'marketplace.dashboard.pickFeatured' | t"
-              [previousLabel]="'marketplace.dashboard.previous' | t"
-              [nextLabel]="'marketplace.dashboard.next' | t"
-              [options]="featuredOptions()"
-              [value]="selectedFeatured()"
-              [loop]="true"
-              (valueChange)="selectedFeatured.set($event)"
-            />
-          }
         } @else if (
           storefront.isLoading() || auctions.isLoading() || goals.isLoading() || chests.isLoading()
         ) {
@@ -223,9 +181,14 @@ const CLOCK_TICK_MS = 5000;
 
       <div class="section-title">
         <generic-page-header [title]="'marketplace.dashboard.recommendations' | t" [level]="2" />
-        <a genericButton variant="link" [routerLink]="marketLink(courseId(), 'catalog')">
+        <a
+          genericButton
+          variant="secondary"
+          size="sm"
+          [routerLink]="marketLink(courseId(), 'catalog')"
+        >
           {{ 'marketplace.dashboard.viewStore' | t }}
-          <span aria-hidden="true">→</span>
+          <generic-icon name="arrow-right" [size]="16" />
         </a>
       </div>
       @if (showInventory()) {
@@ -240,7 +203,7 @@ const CLOCK_TICK_MS = 5000;
         />
       }
       <div class="mini-grid">
-        <generic-card padding="md">
+        <generic-card padding="md" fill stack>
           <div class="mini">
             <span class="eyebrow">{{ 'marketplace.dashboard.goalMiniEyebrow' | t }}</span>
             <h3>{{ featuredGoal()?.name ?? ('marketplace.dashboard.teasers.community' | t) }}</h3>
@@ -258,20 +221,30 @@ const CLOCK_TICK_MS = 5000;
                 [valueText]="featuredGoal()?.progressValueText ?? null"
               />
             }
-            <a genericButton variant="link" [routerLink]="marketLink(courseId(), 'goals')">
+            <a
+              genericButton
+              variant="secondary"
+              size="sm"
+              [routerLink]="marketLink(courseId(), 'goals')"
+            >
               {{ 'marketplace.dashboard.viewGoals' | t }}
-              <span aria-hidden="true">→</span>
+              <generic-icon name="arrow-right" [size]="16" />
             </a>
           </div>
         </generic-card>
-        <generic-card padding="md">
+        <generic-card padding="md" fill stack>
           <div class="mini">
             <span class="eyebrow">{{ 'marketplace.dashboard.chestMiniEyebrow' | t }}</span>
             <h3>{{ 'marketplace.dashboard.chestMiniTitle' | t }}</h3>
             <p>{{ 'marketplace.dashboard.chestMiniDescription' | t }}</p>
-            <a genericButton variant="link" [routerLink]="marketLink(courseId(), 'chests')">
+            <a
+              genericButton
+              variant="secondary"
+              size="sm"
+              [routerLink]="marketLink(courseId(), 'chests')"
+            >
               {{ 'marketplace.dashboard.viewChests' | t }}
-              <span aria-hidden="true">→</span>
+              <generic-icon name="arrow-right" [size]="16" />
             </a>
           </div>
         </generic-card>
@@ -295,18 +268,8 @@ export class MarketDashboardPageComponent {
   private readonly ownCourse = (): string | undefined =>
     this.showInventory() ? this.courseId() : undefined;
   readonly account = computed(() => this.headerData.accountOf(this.ownCourse()));
-  readonly accountLoading = computed(() => this.headerData.accountLoadingOf(this.ownCourse()));
-  readonly accountError = computed(() => this.headerData.accountErrorOf(this.ownCourse()));
   private readonly api = inject(AccountingApiService);
   readonly inventory = this.api.myItemsResource(this.ownCourse);
-  readonly ownedItems = computed(() =>
-    this.inventory.error()
-      ? []
-      : (this.inventory.value()?.items ?? []).filter(item => item.status !== 'CONSUMED'),
-  );
-  readonly shields = computed(
-    () => this.ownedItems().filter(item => item.itemType === 'SHIELD').length,
-  );
 
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
@@ -379,12 +342,6 @@ export class MarketDashboardPageComponent {
         (slide.id === 'chest' && this.chests.isLoading()),
     );
   });
-  readonly featuredOptions = computed<GenericCarouselOption[]>(() =>
-    this.featuredSlides().map(slide => ({
-      value: slide.id,
-      label: slide.item?.name ?? slide.title,
-    })),
-  );
   readonly selectedSlide = computed(
     () =>
       this.featuredSlides().find(slide => slide.id === this.selectedFeatured()) ??

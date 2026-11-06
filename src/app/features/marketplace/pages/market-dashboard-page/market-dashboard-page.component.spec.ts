@@ -4,7 +4,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { MarketSectionCardComponent } from '../../ui/market-section-card/market-section-card.component';
-import { MarketResourcesBarComponent } from '../../ui/market-resources-bar/market-resources-bar.component';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -182,59 +181,17 @@ describe('MarketDashboardPageComponent', () => {
     expect(catalog.showcase()).toBe(true);
   });
 
-  it('counts owned instances, excludes consumed items and uses the account life limit', () => {
-    accountValue.set({ availableBalance: 75, currentLives: 2, maxLives: 8 } as BackendAccountState);
-    inventoryValue.set({
-      items: [
-        {
-          itemInstanceId: 's1',
-          itemType: 'SHIELD',
-          itemName: 'Escudo',
-          status: 'EQUIPPED',
-          createdDatetime: '',
-        },
-        {
-          itemInstanceId: 's2',
-          itemType: 'SHIELD',
-          itemName: 'Escudo',
-          status: 'RESERVED',
-          createdDatetime: '',
-        },
-        {
-          itemInstanceId: 's3',
-          itemType: 'SHIELD',
-          itemName: 'Escudo',
-          status: 'CONSUMED',
-          createdDatetime: '',
-        },
-        {
-          itemInstanceId: 'b1',
-          itemType: 'BOOST_XP',
-          itemName: 'Impulso',
-          status: 'AVAILABLE',
-          createdDatetime: '',
-        },
-      ],
-    });
+  it('does not draw the lives, shields and items summary above the showcase', () => {
+    accountValue.set({ availableBalance: 75, currentLives: 4, maxLives: 5 } as BackendAccountState);
+    inventoryValue.set({ items: [] });
     fixture.detectChanges();
-    const stats = fixture.debugElement.query(By.directive(MarketResourcesBarComponent))
-      .componentInstance as MarketResourcesBarComponent;
-    expect([stats.lives(), stats.shields(), stats.items()]).toEqual([2, 2, 3]);
-    expect(stats.maxLives()).toBe(8);
+    expect(element().querySelector('app-market-resources-bar')).toBeNull();
+    expect(element().querySelector('.resources')).toBeNull();
   });
 
-  it('shows loading and failure instead of invented resource counts, and retries both reads', () => {
-    loading.set(true);
+  it('does not draw the featured picker under the carousel', () => {
     fixture.detectChanges();
-    expect(element().querySelector('generic-skeleton')).not.toBeNull();
-    expect(element().querySelector('app-market-resources-bar')).toBeNull();
-    loading.set(false);
-    error.set(new Error('offline'));
-    fixture.detectChanges();
-    expect(element().querySelector('app-market-resources-bar')).toBeNull();
-    element().querySelector<HTMLButtonElement>('generic-empty-state button')!.click();
-    expect(reloadAccount).toHaveBeenCalledOnce();
-    expect(reloadInventory).toHaveBeenCalledOnce();
+    expect(element().querySelector('generic-carousel')).toBeNull();
   });
 
   it('refreshes Accounting after a purchase settles', () => {
@@ -613,16 +570,6 @@ describe('MarketDashboardPageComponent', () => {
 
     const [auction] = Array.from(element().querySelectorAll('app-market-section-card'));
     expect(auction.querySelector('.featured-name')?.textContent?.trim()).toBe('Escudo');
-  });
-
-  it('shows the resources bar with the lives, shields and items values', () => {
-    accountValue.set({ availableBalance: 75, currentLives: 4, maxLives: 5 } as BackendAccountState);
-    inventoryValue.set({ items: [] });
-    fixture.detectChanges();
-    const bar = element().querySelector('app-market-resources-bar');
-    expect(bar?.querySelector('.lives')?.textContent?.replace(/\s+/g, '')).toBe('4/5');
-    expect(bar?.querySelector('.shields')?.textContent?.trim()).toBe('0');
-    expect(bar?.querySelector('.items')?.textContent?.trim()).toBe('0');
   });
 
   it('does not request a personal account or inventory for staff', () => {

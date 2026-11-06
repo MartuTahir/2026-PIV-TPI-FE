@@ -274,7 +274,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('app-course-market-header')).toBeNull();
       expect(element().querySelector('.showcase-heading a')).toBeNull();
       expect(cards().length).toBe(6);
-      element().querySelector<HTMLButtonElement>('app-shop-offer-card button')!.click();
+      element().querySelector<HTMLButtonElement>('app-shop-card button')!.click();
       fixture.detectChanges();
       expect(component.selectedOffer()?.id).toBe(OFFER.id);
       expect(component.isConfirmOpen()).toBe(true);
@@ -320,7 +320,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.componentRef.setInput('showcase', true);
       fixture.detectChanges();
 
-      cards()[1].querySelector<HTMLButtonElement>('.tpi-offer-name button.open-buy')?.click();
+      cards()[1].click();
       fixture.detectChanges();
 
       expect(fixture.componentInstance.isConfirmOpen()).toBe(true);
