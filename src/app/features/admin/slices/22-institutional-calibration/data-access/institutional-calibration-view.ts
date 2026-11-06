@@ -32,11 +32,11 @@ export function profilePairOf(value: unknown): ProfilePair | null {
     : null;
 }
 
-/** @returns the institutional runs that carry an id and a state, as the history reads them */
 function firstString(...values: unknown[]): string | undefined {
   return values.find((value): value is string => typeof value === 'string');
 }
 
+/** @returns the institutional runs that carry an id and a state, as the history reads them */
 export function historyRunsOf(value: unknown): HistoryRun[] {
   return toCalibrationRuns(value).flatMap(run => {
     const record = run as unknown as Record<string, unknown>;

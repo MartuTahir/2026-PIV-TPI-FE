@@ -40,8 +40,6 @@ const ACTION_TONES: Readonly<Record<UserAuditAction, BadgeTone>> = {
 /** The texts of one entry, as the table row and the card show them. */
 interface UserAuditRowView {
   rowId: string;
-  /** ISO instant: the table sorts the date column by it. */
-  changedAt: string;
   changedAtLabel: string;
   actor: string;
   action: string;
@@ -174,13 +172,15 @@ export class UsersAuditTableComponent {
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (column: string): string => this.i18n.t(`${USERS_KEYS}.table.columns.${column}`);
-    // Sorts the server page on screen only (TODO(ui-kit#K2): sort on the server).
+    // No column sorts: the table holds one server page, so a header would order only the rows on
+    // screen while the person believes the whole history is ordered. The history keeps the backend
+    // order, newest first (TODO(ui-kit#K2): sort on the server).
     return [
-      { key: 'changedAt', header: header('changedAt'), sortable: true },
-      { key: 'actor', header: header('actor'), sortable: true },
-      { key: 'action', header: header('action'), sortable: true },
-      { key: 'kind', header: header('kind'), sortable: true },
-      { key: 'subject', header: header('subject'), sortable: true },
+      { key: 'changedAt', header: header('changedAt') },
+      { key: 'actor', header: header('actor') },
+      { key: 'action', header: header('action') },
+      { key: 'kind', header: header('kind') },
+      { key: 'subject', header: header('subject') },
       // The detail menu remains reachable while the table scrolls horizontally.
       { key: 'actions', header: header('actions'), align: 'right', sticky: 'end', width: '5rem' },
     ];
@@ -194,8 +194,6 @@ export class UsersAuditTableComponent {
       const action = userAuditAction(entry);
       return {
         rowId: entry.rowId,
-        // The instant sorts the column (a formatted day-first date would not); the label is shown.
-        changedAt: entry.changedAt,
         changedAtLabel: this.format.dateTime(entry.changedAt) || MISSING_VALUE,
         actor: userAuditActorLabel(this.i18n, entry, naming),
         action: userAuditActionLabel(this.i18n, entry),

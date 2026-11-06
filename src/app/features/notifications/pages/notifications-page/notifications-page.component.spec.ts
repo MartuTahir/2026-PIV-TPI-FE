@@ -10,7 +10,7 @@ import {
 } from '@angular/router';
 
 import { BehaviorSubject, type Observable, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { GenericPagination, GenericTabs } from '@2026-p4-fe/ui';
 
@@ -262,6 +262,32 @@ describe('NotificationsPageComponent', () => {
       size: HISTORY_PAGE_SIZE,
       from: '2026-10-01',
       to: '2026-10-15',
+    });
+  });
+
+  it('offers to clear the filters from the empty state they cause, and clears them', () => {
+    http.items = [];
+    create({ q: 'parcial' });
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const empty = host.querySelector('generic-empty-state');
+    expect(empty?.textContent).toContain('Ninguna notificación coincide');
+    const clear = Array.from(empty?.querySelectorAll('button') ?? []).find(button =>
+      button.textContent?.includes('Limpiar filtros'),
+    );
+    expect(clear).toBeDefined();
+
+    clear?.click();
+
+    const [, extras] = router.navigate.mock.calls.at(-1) as [unknown[], Record<string, unknown>];
+    expect(extras['queryParams']).toEqual({
+      categories: null,
+      unread: null,
+      from: null,
+      to: null,
+      q: null,
+      page: null,
     });
   });
 
@@ -540,6 +566,62 @@ describe('NotificationsPageComponent', () => {
       expect(host().textContent).not.toContain('Aviso chat');
       expect(host().textContent).toContain('Aviso otro');
       expect(router.navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    /** One of each chat notice, as the backend types them, and a notice of another kind. */
+    function chatNoticesAndOther(): UserNotification[] {
+      const room = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+      return [
+        notification('mensaje', {
+          notificationType: 'CHAT_MESSAGE_SENT',
+          targetUrl: `/chat/${room}`,
+        }),
+        notification('mencion', {
+          notificationType: 'CHAT_MENTION',
+          targetUrl: `/chat/courses/${room}`,
+        }),
+        notification('solicitud', {
+          notificationType: 'CHAT_MESSAGE_REQUEST',
+          targetUrl: '/chat/requests',
+        }),
+        notification('invitacion', {
+          notificationType: 'CHAT_GROUP_INVITATION',
+          targetUrl: '/chat/invitations',
+        }),
+        notification('otro', { category: 'MARKET' }),
+      ];
+    }
+
+    // The topbar turns the chat panel on for students and professors only.
+    it.each(['STUDENT', 'PROFESSOR'])(
+      'lists a %s message requests and invitations, but no messages or mentions',
+      () => {
+        http.items = chatNoticesAndOther();
+        create();
+        TestBed.inject(ChatPanelStateService).setAvailable(true);
+        fixture.detectChanges();
+
+        const text = host().textContent ?? '';
+        expect(text).not.toContain('Aviso mensaje');
+        expect(text).not.toContain('Aviso mencion');
+        expect(text).toContain('Aviso solicitud');
+        expect(text).toContain('Aviso invitacion');
+        expect(text).toContain('Aviso otro');
+      },
+    );
+
+    it.each(['ADMIN', 'GESTOR'])('lists a %s, who has no chat panel, no chat notice at all', () => {
+      http.items = chatNoticesAndOther();
+      create();
+      TestBed.inject(ChatPanelStateService).setAvailable(false);
+      fixture.detectChanges();
+
+      const text = host().textContent ?? '';
+      expect(text).not.toContain('Aviso mensaje');
+      expect(text).not.toContain('Aviso mencion');
+      expect(text).not.toContain('Aviso solicitud');
+      expect(text).not.toContain('Aviso invitacion');
+      expect(text).toContain('Aviso otro');
     });
 
     it('marks it read without navigating when there is no target', () => {

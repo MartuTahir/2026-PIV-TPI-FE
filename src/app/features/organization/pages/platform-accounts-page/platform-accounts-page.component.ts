@@ -5,6 +5,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCard,
   GenericConfirmModal,
   GenericDisclosure,
   GenericDrawer,
@@ -31,6 +32,8 @@ import { LocalDateTimePipe } from '../../../../core/format/local-date.pipes';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
+import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ApiError, httpStatusOf } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -100,6 +103,7 @@ function lifecycleErrorKey(error: unknown): string {
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCard,
     GenericConfirmModal,
     GenericDisclosure,
     GenericDrawer,
@@ -113,6 +117,8 @@ function lifecycleErrorKey(error: unknown): string {
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    HelpHintBesideTitleDirective,
+    HelpHintComponent,
     LocalDateTimePipe,
     PageComponent,
     TPipe,
@@ -191,7 +197,6 @@ export class PlatformAccountsPageComponent {
     this.invitePacks().map(pack => ({
       value: pack.id,
       label: this.packName(pack),
-      description: this.packDescription(pack) || undefined,
       disabled: !this.canGive(pack),
     })),
   );
@@ -305,6 +310,32 @@ export class PlatformAccountsPageComponent {
     return items;
   }
 
+  protected invitationMenuItems(): GenericMenuItem[] {
+    const disabled = this.mutatingInvitationId() !== null;
+    return [
+      {
+        id: 'resend',
+        label: this.i18n.t('organization.platformAccounts.invitations.resend'),
+        disabled,
+      },
+      {
+        id: 'revoke',
+        label: this.i18n.t('organization.platformAccounts.invitations.revoke'),
+        danger: true,
+        disabled,
+      },
+    ];
+  }
+
+  protected invitationMenuLabel(invitation: PlatformAccountInvitation): string {
+    return this.i18n.t('organization.permissions.view.actionsFor', { name: invitation.email });
+  }
+
+  protected runInvitationMenu(invitation: PlatformAccountInvitation, item: GenericMenuItem): void {
+    if (item.id === 'resend') this.resendInvitation(invitation);
+    else if (item.id === 'revoke') this.revokeInvitation(invitation);
+  }
+
   protected menuLabel(account: PlatformAccount): string {
     return this.i18n.t('organization.permissions.view.actionsFor', { name: account.email });
   }
@@ -403,10 +434,6 @@ export class PlatformAccountsPageComponent {
       'organization.platformAccounts.invitations.revoked',
       'revoke',
     );
-  }
-
-  protected invitationActionLabel(key: string, invitation: PlatformAccountInvitation): string {
-    return this.i18n.t(key, { email: invitation.email });
   }
 
   private mutateInvitation(

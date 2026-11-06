@@ -246,6 +246,8 @@ export interface StudentRowView {
   /** False when the users directory does not know the account. */
   hasAccount: boolean;
   legajo: string;
+  /** Photo of the account, when it has one; the avatar shows the initials otherwise. */
+  avatarUrl?: string;
   /** Risk in words only, e.g. "Riesgo alto"; the semaphore emoji is never part of it. */
   riskWords: string;
   riskTone: ArcadeTone;
@@ -452,6 +454,7 @@ export function toStudentRows(
       email: identity?.email ?? '',
       hasAccount: identity !== undefined,
       legajo: identity?.legajo ?? NO_LEGAJO_LABEL,
+      ...(identity?.avatarUrl ? { avatarUrl: identity.avatarUrl } : {}),
       riskWords: riskWords(student.riskLevel, i18n),
       riskTone: student.riskLevel ? (RISK_TONES[student.riskLevel] ?? 'neutral') : 'neutral',
       progressTone: student.riskLevel

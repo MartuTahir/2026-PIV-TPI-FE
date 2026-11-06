@@ -18,6 +18,7 @@ import type { Observable } from 'rxjs';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericConfirmModal,
   GenericEmptyState,
   GenericIcon,
@@ -38,7 +39,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
-import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
+import { bellNotices } from '../../data-access/bell-notices';
 import { organizationPathPrefix } from '../../../../core/organization/organization-route.util';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { NotificationNavigatorService } from '../../data-access/notification-navigator.service';
@@ -98,6 +99,7 @@ const TABS_ID_PREFIX = 'notifications';
     AnnouncePaginationDirective,
     ErrorStateComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericConfirmModal,
     GenericEmptyState,
     GenericIcon,
@@ -212,11 +214,13 @@ export class NotificationsPageComponent implements LeaveConfirmable {
     this.feed.isLoading() ? null : this.feed.total(),
   );
 
-  /** Chat notices are listed only when this role can open them in the panel. */
-  protected readonly visibleItems = computed(() => {
-    const items = this.feed.items();
-    return this.chatPanel.available() ? items : items.filter(item => !isChatUrl(item.targetUrl));
-  });
+  /**
+   * Chat messages and mentions are on the chat button, never here. Requests and invitations are
+   * listed only when this role can open them in the panel.
+   */
+  protected readonly visibleItems = computed(() =>
+    bellNotices(this.feed.items(), this.chatPanel.available()),
+  );
 
   /** The page of notices split by calendar day, newest first. */
   protected readonly dayGroups = computed(() =>

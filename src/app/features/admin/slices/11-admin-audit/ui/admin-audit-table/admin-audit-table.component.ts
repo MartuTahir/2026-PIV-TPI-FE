@@ -103,9 +103,6 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
               <span class="card-date">{{ row.occurredAtText }}</span>
             </div>
             <h3 class="card-subject">{{ row.resource }}</h3>
-            @if (row.resourceKey) {
-              <span class="card-line cell-key">{{ row.resourceKey }}</span>
-            }
             <span class="card-line">
               {{ row.actor }}
               @if (row.role) {
@@ -158,9 +155,6 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
         </ng-template>
         <ng-template genericTableCell="resource" let-row>
           <span class="cell-title">{{ row.resource }}</span>
-        </ng-template>
-        <ng-template genericTableCell="resourceKey" let-row>
-          <span class="cell-key">{{ row.resourceKey }}</span>
         </ng-template>
         <ng-template genericTableCell="change" let-row>
           <span class="change">{{ row.change }}</span>
@@ -234,16 +228,15 @@ export class AdminAuditTableComponent {
     this.i18n.lang();
     const header = (column: string): string => this.i18n.t(`${TABLE_KEYS}.columns.${column}`);
     return [
-      // Every column sorts. The ones the backend can order (AUDIT_SORT_FIELDS) ask it, so the whole
-      // history is ordered; the person, the event, the name and the change are computed on screen,
-      // so the table orders only the page on screen for them.
+      // Only the columns the backend can order (AUDIT_SORT_FIELDS) sort, so a header always orders
+      // the whole history. The person, the event, the name and the change are computed on screen:
+      // sorting them would order only the page on screen (TODO(ui-kit#K2): sort on the server).
       { key: 'occurredAt', header: header('occurredAt'), sortable: true },
-      { key: 'actor', header: header('user'), sortable: true },
-      { key: 'action', header: header('event'), sortable: true },
-      { key: 'resource', header: header('resource'), sortable: true },
-      // The key and the change have their own columns, so the name stays readable at a glance.
-      { key: 'resourceKey', header: header('resourceKey'), width: '12rem', sortable: true },
-      { key: 'change', header: header('change'), width: '12rem', sortable: true },
+      { key: 'actor', header: header('user') },
+      { key: 'action', header: header('event') },
+      { key: 'resource', header: header('resource') },
+      // The change has its own column, so the name stays readable at a glance.
+      { key: 'change', header: header('change'), width: '12rem' },
       // The detail menu remains reachable while the table scrolls horizontally.
       { key: 'actions', header: header('actions'), align: 'right', sticky: 'end', width: '5rem' },
     ];

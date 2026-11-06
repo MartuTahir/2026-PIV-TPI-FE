@@ -1,10 +1,16 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+
+import { vi } from 'vitest';
+
+import { GenericPagination } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { argentinaDay } from '../../data-access/staff-economy';
 import { StaffEconomyPageComponent } from './staff-economy-page.component';
 
 /** Every figure is unique, so finding it on screen proves which answer it came from. */
@@ -196,8 +202,9 @@ describe('StaffEconomyPageComponent', () => {
 
     const buttons = (): HTMLButtonElement[] =>
       Array.from(host().querySelectorAll<HTMLButtonElement>('button.more'));
-    expect(buttons().length).toBe(3);
-    for (let index = 0; index < 3; index++) {
+    // The item shares the order of the purchase, so the two are one row; its name is checked there.
+    expect(buttons().length).toBe(2);
+    for (let index = 0; index < 2; index++) {
       buttons()[index].click();
       await settle();
       const text = host().textContent ?? '';
@@ -274,6 +281,56 @@ describe('StaffEconomyPageComponent', () => {
     expect(table?.textContent).toContain('152');
   });
 
+  it('cuts pages of ten transactions, whatever ledgers each one wrote', async () => {
+    // Twelve purchases, each a coins debit and the item it gave: 24 entries, 12 rows.
+    const at = (index: number): string =>
+      new Date(Date.UTC(2026, 9, 1, 0, 30 - index)).toISOString();
+    const purchases = Array.from({ length: 12 }, (_, index) => [
+      {
+        ...MOVEMENTS.content[0],
+        coins: {
+          ...MOVEMENTS.content[0].coins,
+          id: `c${index}`,
+          sourceReferenceId: `order-${index}`,
+          createdDatetime: at(index),
+        },
+      },
+      {
+        resource: 'ITEMS',
+        studentId: 's1',
+        coins: null,
+        lives: null,
+        item: {
+          id: `i${index}`,
+          itemInstanceId: `inst-${index}`,
+          itemName: 'Escudo',
+          itemType: 'SHIELD',
+          movementType: 'ACQUIRED',
+          remainingUsesAfter: 1,
+          maxCharges: 1,
+          challengeId: null,
+          orderId: `ORDER-${index}`,
+          createdDatetime: at(index),
+        },
+        requestedByRole: null,
+      },
+    ]).flat();
+    await answer(url =>
+      url.endsWith('/economy/movements')
+        ? { content: purchases, page: 0, size: 100, totalElements: 24, totalPages: 1 }
+        : backend(url),
+    );
+    const rows = (): number => host().querySelectorAll('button.more').length;
+    expect(rows()).toBe(10);
+    const pager = fixture.debugElement.query(By.directive(GenericPagination))
+      .componentInstance as GenericPagination;
+    expect(pager.total()).toBe(12);
+
+    pager.page.set(1);
+    await settle();
+    expect(rows()).toBe(2);
+  });
+
   it('does not cancel and repeat its first reads when the debounce applies unchanged filters', async () => {
     await settle();
     const isEconomy = (url: string): boolean =>
@@ -295,9 +352,59 @@ describe('StaffEconomyPageComponent', () => {
     const summary = urls.find(request => request.url.endsWith('/economy/summary'));
     expect(movements?.url).toContain('/courses/c1/');
     // The whole course by default: a screen that opens on this month looks empty when it starts.
+    // It reaches the end of today, the "to" day the bar shows.
+    const tomorrow = new Date(`${argentinaDay(new Date())}T00:00:00Z`);
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
     for (const request of [movements, summary]) {
       expect(request?.params.has('from')).toBe(false);
-      expect(request?.params.has('to')).toBe(false);
+      expect(request?.params.get('to')).toBe(
+        `${tomorrow.toISOString().slice(0, 10)}T00:00:00-03:00`,
+      );
     }
+  });
+
+  describe('default dates', () => {
+    const dateInputs = (): HTMLInputElement[] =>
+      Array.from(host().querySelectorAll<HTMLInputElement>('generic-input input[type="date"]'));
+    const clearButton = (): HTMLButtonElement | null =>
+      host().querySelector<HTMLButtonElement>('generic-empty-state generic-button button');
+    const noMovements = (url: string): object | undefined =>
+      url.endsWith('/economy/movements')
+        ? { ...MOVEMENTS, content: [], totalElements: 0 }
+        : backend(url);
+
+    afterEach(() => vi.useRealTimers());
+
+    it('starts "to" on today in Argentina and leaves "from" empty', async () => {
+      // 22:30 of November 3 in Argentina is already November 4 in UTC.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-11-04T01:30:00Z'));
+      fixture.destroy();
+      fixture = TestBed.createComponent(StaffEconomyPageComponent);
+      fixture.componentRef.setInput('courseId', 'c1');
+      await settle();
+
+      expect(dateInputs().map(input => input.value)).toEqual(['', '2026-11-03']);
+      const movements = http.match(request => request.url.endsWith('/economy/movements'))[0];
+      expect(movements.request.params.has('from')).toBe(false);
+      expect(movements.request.params.get('to')).toBe('2026-11-04T00:00:00-03:00');
+    });
+
+    it('does not count the default days as a filter, and clears back to them', async () => {
+      await answer(noMovements);
+      expect(host().querySelector('generic-empty-state')).not.toBeNull();
+      expect(clearButton()).toBeNull();
+
+      const to = dateInputs()[1];
+      to.value = '2026-10-01';
+      to.dispatchEvent(new Event('input'));
+      await new Promise(resolve => setTimeout(resolve, 350));
+      await answer(noMovements);
+      clearButton()?.click();
+      await settle();
+
+      expect(dateInputs().map(input => input.value)).toEqual(['', argentinaDay(new Date())]);
+      expect(clearButton()).toBeNull();
+    });
   });
 });

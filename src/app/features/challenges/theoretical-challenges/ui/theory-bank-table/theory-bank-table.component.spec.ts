@@ -57,6 +57,33 @@ describe('TheoryBankTableComponent', () => {
     expect(row['version']).toBe('v2 de 3');
   });
 
+  it('lists categories only: a subcategory shows as its category, once', () => {
+    const parentNames = new Map([
+      [3, 'Java'],
+      [4, 'Java'],
+    ]);
+    const [row, onlySub, none] = toBankRows(
+      i18n,
+      [
+        item({
+          categories: [
+            { id: 1, name: 'Java' },
+            { id: 3, name: 'Teoría' },
+            { id: 2, name: 'SQL' },
+          ],
+        }),
+        item({ categories: [{ id: 4, name: 'Práctica' }] }),
+        item({ categories: [] }),
+      ],
+      formatter,
+      parentNames,
+    );
+
+    expect(row['categories']).toBe('Java, SQL');
+    expect(onlySub['categories']).toBe('Java');
+    expect(none['categories']).toBe('Sin categoría');
+  });
+
   it('lists the text of a statement without the code that closes it', () => {
     const [row] = toBankRows(
       i18n,

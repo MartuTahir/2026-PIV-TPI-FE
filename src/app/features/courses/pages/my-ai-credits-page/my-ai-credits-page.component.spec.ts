@@ -7,7 +7,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 
 import { BehaviorSubject } from 'rxjs';
 
-import { RegionalFormatService } from '../../../../core/format';
+import { RegionalFormatService, todayDateValue } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -230,6 +230,23 @@ describe('MyAiCreditsPageComponent', () => {
     expect(text()).not.toContain('Disponibles');
   });
 
+  it('shows the credits the teachers gave before the account opens in a course without limits', async () => {
+    await load(
+      summary(
+        { budget_mode: 'OFF', initialization_status: 'UNINITIALIZED', status: 'NOT_ENFORCED' },
+        {
+          allocated: amount('80000'),
+          consumed: amount('0'),
+          reserved: amount('0'),
+          available: amount('80000'),
+        },
+      ),
+    );
+    expect(text()).toContain('Sin límite de créditos');
+    expect(text()).toContain('Disponibles');
+    expect(text()).toContain('80.000');
+  });
+
   it('warns about missing balance and about debt', async () => {
     await load(
       summary({ status: 'INSUFFICIENT_BUDGET' }, { available: amount('0'), debt: amount('1200') }),
@@ -441,17 +458,54 @@ describe('MyAiCreditsPageComponent', () => {
     expect(dayLabels()).toEqual(['26/10/2026']);
   });
 
+  it('opens Until on today with the recent days, and asks up to today once Since is typed', async () => {
+    await load(
+      summary(),
+      historyPage(onDays('2026-10-26', '2026-10-25', '2026-10-24', '2026-10-20')),
+    );
+    const page = fixture.componentInstance;
+    const [from, to] = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+        'input[type="date"]',
+      ),
+    ];
+    expect(from.value).toBe('');
+    expect(to.value).toBe(todayDateValue());
+    // The default is not a filter: the recent days stay, with nothing to clear.
+    expect(dayLabels()).toEqual(['26/10/2026', '25/10/2026', '24/10/2026']);
+    expect(text()).not.toContain('(1)');
+
+    page.setRangeDay('from', '2026-10-01');
+    await pause();
+    const ranged = http.expectOne(req => req.url === HISTORY_URL);
+    expect(ranged.request.params.get('from')).toBe('2026-10-01');
+    expect(ranged.request.params.get('to')).toBe(todayDateValue());
+    ranged.flush(historyPage(onDays('2026-10-20')));
+    await fixture.whenStable();
+
+    // Emptying Since again goes back to the recent days, Until still on today.
+    page.setRangeDay('from', '');
+    await pause();
+    const recent = http.expectOne(req => req.url === HISTORY_URL);
+    expect(recent.request.params.has('from')).toBe(false);
+    expect(recent.request.params.has('to')).toBe(false);
+    recent.flush(historyPage(onDays('2026-10-26')));
+    await fixture.whenStable();
+    page.clearRange();
+    expect(page.context.to()).toBe(todayDateValue());
+  });
+
   it('waits for both days without an error, and asks for nothing while the range is wrong', async () => {
     await load(
       summary(),
       historyPage(onDays('2026-10-26', '2026-10-25', '2026-10-24', '2026-10-20')),
     );
     const page = fixture.componentInstance;
-    page.setRangeDay('from', '2026-10-21');
+    page.setRangeDay('to', '2026-10-01');
     await pause();
     // Half a range is someone still typing, not a mistake.
     expect(page.context.rangeError()).toBe(false);
-    page.setRangeDay('to', '2026-10-01');
+    page.setRangeDay('from', '2026-10-21');
     await pause();
     expect(page.context.rangeError()).toBe(true);
     expect(http.match(req => req.url === HISTORY_URL)).toHaveLength(0);

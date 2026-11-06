@@ -3,6 +3,7 @@ import { Provider, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ExportService } from '../../../../../../core/services/export.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
@@ -58,6 +59,7 @@ async function mount(i18n: Provider, platform: CsatKpi, courses: CsatKpi[]): Pro
     imports: [KpiDashboardPageComponent],
     providers: [
       i18n,
+      provideSystemSettingsTesting(),
       {
         provide: KpiDashboardService,
         useValue: {

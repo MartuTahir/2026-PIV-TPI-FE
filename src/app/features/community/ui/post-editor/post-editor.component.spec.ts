@@ -472,6 +472,73 @@ describe('PostEditorComponent', () => {
     expect(component.tagsError()).not.toBeNull();
   });
 
+  describe('text left pending in the tags field', () => {
+    const fillValidForm = (): void => {
+      component.forumId.set('f-1');
+      component.title.set('¿Cómo implementar recursión en Java?');
+      component.content.set('Tengo una duda con el caso base...');
+      component.tagsInput.set('java, recursion');
+      fixture.detectChanges();
+    };
+
+    const typeInTagField = (text: string): HTMLInputElement => {
+      const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        'app-community-tag-input input',
+      )!;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      return input;
+    };
+
+    it.each([
+      ['a too long tag', 'x'.repeat(52)],
+      ['a short tag typed without a comma', 'extra'],
+    ])('blocks publishing with %s and sends the person to the field', async (_label, text) => {
+      const submitSpy = vi.fn();
+      component.submitted.subscribe(submitSpy);
+      fillValidForm();
+      const input = typeInTagField(text);
+
+      component.onSubmit();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(submitSpy).not.toHaveBeenCalled();
+      expect(component.errorsList().some(message => message.includes('coma'))).toBe(true);
+      expect(host.querySelector('generic-callout[tone="danger"]')?.textContent).toContain('coma');
+      expect(host.querySelector('app-community-tag-input .field-error')?.textContent).toContain(
+        'coma',
+      );
+      expect(document.activeElement).toBe(input);
+    });
+
+    it('publishes again once the pending text is converted or deleted', () => {
+      const submitSpy = vi.fn();
+      component.submitted.subscribe(submitSpy);
+      fillValidForm();
+      const input = typeInTagField('extra');
+      component.onSubmit();
+      expect(submitSpy).not.toHaveBeenCalled();
+
+      input.value = '';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(component.errorsList()).toEqual([]);
+
+      component.onSubmit();
+      expect(submitSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not complain about the pending text before the first submit', () => {
+      fillValidForm();
+      typeInTagField('extra');
+      expect(component.errorsList()).toEqual([]);
+    });
+  });
+
   it('keeps the destination fixed while the publication request is pending', () => {
     fixture.componentRef.setInput('loading', true);
     fixture.detectChanges();

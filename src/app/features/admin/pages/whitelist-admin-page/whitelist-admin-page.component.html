@@ -3,32 +3,35 @@
     <generic-title [level]="1">{{ 'admin.whitelist.title' | t }}</generic-title>
   </div>
 
-  <div class="command">
+  <!-- Same toolbar as the users list: the search and the filter chips share one wrapping row. -->
+  <div class="toolbar" role="search">
     <generic-search-field
+      class="toolbar-search"
       [label]="'admin.whitelist.search.label' | t"
       [placeholder]="'admin.whitelist.search.placeholder' | t"
       [clearLabel]="'admin.whitelist.search.clear' | t"
       [value]="query()"
       (valueChange)="onQueryChange($event)"
     />
-    <generic-segmented
-      [label]="'admin.whitelist.view' | t"
-      [options]="viewOptions()"
-      [value]="view()"
-      (valueChange)="setView($event)"
-    />
-  </div>
-
-  @if (view() === 'enabled') {
     <generic-filter-chips
-      class="filters"
-      [label]="'admin.whitelist.columns.role' | t"
-      [multiple]="true"
-      [options]="roleOptions()"
-      [value]="roles()"
-      (valueChange)="setRoles($event)"
+      class="toolbar-filter"
+      [label]="'admin.whitelist.view' | t"
+      [multiple]="false"
+      [options]="viewOptions()"
+      [value]="[view()]"
+      (valueChange)="setView($event[0] ?? view())"
     />
-  }
+    @if (view() === 'done' && resultOptions().length > 1) {
+      <generic-filter-chips
+        class="toolbar-filter"
+        [label]="'admin.whitelist.columns.result' | t"
+        [multiple]="true"
+        [options]="resultOptions()"
+        [value]="results()"
+        (valueChange)="results.set($event)"
+      />
+    }
+  </div>
 
   @if (proposedEmail(); as email) {
     <div class="propose" role="group" [attr.aria-label]="'admin.whitelist.proposeGroup' | t">
@@ -104,6 +107,9 @@
                 (sortChange)="onSort($event)"
                 (actionClick)="onEnabledAction($event.row)"
               >
+                <ng-template genericTableCell="reason" let-row>
+                  <span class="reason">{{ row['reason'] || '—' }}</span>
+                </ng-template>
                 <ng-template genericTableCell="createdAt" let-row>
                   <span class="date" [title]="row['createdAt'] | localDateTime">
                     {{ row['createdAt'] | localDay }}
@@ -187,12 +193,16 @@
           [rows]="pendingRows()"
           [searchable]="false"
           [pageSize]="pageSize"
+          [pageSizeOptions]="pageSizeOptions"
           [actionsHeader]="'admin.whitelist.columns.actions' | t"
           [actions]="pendingActions()"
           [paginationLabels]="requestsPagination()"
           [rangeLabel]="requestsRange"
           (actionClick)="onPendingAction($event.row, $event.action.id)"
         >
+          <ng-template genericTableCell="reason" let-row>
+            <span class="reason">{{ row['reason'] || '—' }}</span>
+          </ng-template>
           <ng-template genericTableCell="createdAt" let-row>
             <span class="date">{{ row['createdAt'] | localDateTime }}</span>
           </ng-template>
@@ -229,9 +239,13 @@
           [rows]="doneRows()"
           [searchable]="false"
           [pageSize]="pageSize"
+          [pageSizeOptions]="pageSizeOptions"
           [paginationLabels]="requestsPagination()"
           [rangeLabel]="requestsRange"
         >
+          <ng-template genericTableCell="reason" let-row>
+            <span class="reason">{{ row['reason'] || '—' }}</span>
+          </ng-template>
           <ng-template genericTableCell="result" let-row>
             <generic-badge
               size="sm"
@@ -255,7 +269,10 @@
       } @else {
         <generic-empty-state
           [title]="
-            (searching() ? 'admin.whitelist.noMatchRequests' : 'admin.whitelist.noneDone') | t
+            (searching() || results().length
+              ? 'admin.whitelist.noMatchRequests'
+              : 'admin.whitelist.noneDone'
+            ) | t
           "
         />
       }

@@ -19,6 +19,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
@@ -37,6 +38,14 @@ import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
 import { EditedChallengeNoticeComponent } from '../../ui/edited-challenge-notice/edited-challenge-notice.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
+
+/** Candidate role of a directory user; the backend sends it in upper case (`GESTOR`). */
+function candidateRole(role: string | undefined): ProfessorCandidate['role'] {
+  const normalized = role?.toLowerCase();
+  if (normalized === 'student') return 'student';
+  if (normalized === 'gestor' || normalized === 'manager') return 'manager';
+  return 'teacher';
+}
 
 /**
  * Message for a failed professor assignment: the text of the backend `code` when it has one,
@@ -101,7 +110,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           [studentStats]="studentStats()"
           [canWrite]="canWrite()"
           [isStudent]="isStudent()"
-          [isGestor]="isGestor()"
+          [isGestor]="canAssignProfessors()"
           [isArchived]="isArchived()"
           [hasGitOrganization]="hasGitOrganization()"
           (assignProfessors)="openAssignModal()"
@@ -120,16 +129,25 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           [hiddenTabs]="hiddenTabs()"
           [isArchived]="isArchived()"
           [canViewDashboard]="canViewDashboard()"
+          [canViewTeacherPanel]="canViewTeacherPanel()"
         />
 
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
           <div class="cohort-inner-content">
             @if (isArchived()) {
-              <generic-callout tone="info" [title]="'courses.layout.archivedTitle' | t">
+              <generic-callout
+                class="cohort-banner"
+                tone="info"
+                [title]="'courses.layout.archivedTitle' | t"
+              >
                 <p>{{ 'courses.layout.archivedBody' | t }}</p>
               </generic-callout>
-            } @else if (isReadOnly() && !isStudent()) {
-              <generic-callout tone="info" [title]="'courses.layout.readOnlyTitle' | t">
+            } @else if (lacksWriteRole() && !isStudent()) {
+              <generic-callout
+                class="cohort-banner"
+                tone="info"
+                [title]="'courses.layout.readOnlyTitle' | t"
+              >
                 <p>{{ 'courses.layout.readOnlyBody' | t }}</p>
               </generic-callout>
             }
@@ -141,6 +159,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
         @if (isAssignModalOpen()) {
           <app-professor-assignment-modal
             [candidates]="candidates()"
+            [canGrantManager]="canAssignProfessors()"
             [assignedIds]="assignedIds()"
             [selectedIds]="selectedCandidateIds()"
             [submitting]="isSubmittingAssignment()"
@@ -212,6 +231,12 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
       padding-block-start: 1.25rem;
     }
 
+    /* Room between the notice and the title/controls of the tab below it. */
+    .cohort-banner {
+      display: block;
+      margin-bottom: 1.5rem;
+    }
+
     /* Focused mode hides the tabs, so the gap that separates the content from them goes too. */
     :host:has([data-focus-task]) .cohort-main-body {
       padding-block-start: 0;
@@ -266,6 +291,7 @@ export class CohortLayoutPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
+  private readonly capabilities = inject(UserCapabilitiesService);
 
   /** Cohort ID input bound from route parameter `:cohortId` or `:courseId`. */
   readonly cohortId = input<string>();
@@ -276,8 +302,14 @@ export class CohortLayoutPageComponent {
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
   readonly canViewDashboard = this.facade.canViewDashboard;
+  /** The teacher panel tab: the panel code; the route also asks the teaching membership. */
+  readonly canViewTeacherPanel = computed(() => this.permissions.can('viewTeacherPanel'));
   readonly isStudent = this.facade.isStudent;
-  readonly isReadOnly = this.facade.isReadOnly;
+  /**
+   * The read-only notice follows the role, not `canWrite()`: that one is also false while the
+   * cohort reloads, and a reload is not a lack of access (same rule as `cohortReadOnlyReasonKey`).
+   */
+  readonly lacksWriteRole = computed(() => !this.facade.hasWriteRole());
   readonly isArchived = this.facade.isArchived;
 
   /**
@@ -306,7 +338,7 @@ export class CohortLayoutPageComponent {
     const hidden: string[] = [];
     if (!this.permissions.can('readCourseContent')) hidden.push('general');
     if (!this.permissions.can('readCourseAttendance')) hidden.push('attendance');
-    if (!this.permissions.can('configureCohortStreaks')) hidden.push('parameters');
+    if (!this.permissions.can('configureCohortParameters')) hidden.push('parameters');
     return hidden;
   });
 
@@ -323,9 +355,25 @@ export class CohortLayoutPageComponent {
     return this.cohort()?.professorRole === 'GESTOR';
   });
 
+  /**
+   * Assigning staff and listing who is assigned are decided by the permission the backend asks for
+   * (`course.professor-invitation.write`, `course.cohort-professors.read`), not by the role. Until
+   * the snapshot arrives the manager of the course keeps both, as before.
+   */
+  readonly canAssignProfessors = computed(() =>
+    this.capabilities.state() === 'ready'
+      ? this.capabilities.has('course.professor-invitation.write')
+      : this.isGestor(),
+  );
+  readonly canReadProfessors = computed(() =>
+    this.capabilities.state() === 'ready'
+      ? this.capabilities.has('course.cohort-professors.read')
+      : this.isGestor(),
+  );
+
   readonly rosterResource = this.coursesService.listCourseCohortProfessors(() => {
     this.facade.participantsRefreshTrigger();
-    return this.isGestor() ? this.cohort()?.id : undefined;
+    return this.canReadProfessors() ? this.cohort()?.id : undefined;
   });
 
   // `value()` throws while the resource is in error: no assigned ids are known then.
@@ -349,7 +397,7 @@ export class CohortLayoutPageComponent {
     return (directory ?? []).map(p => ({
       id: p.id,
       fullName: p.name,
-      role: p.role === 'student' ? 'student' : 'teacher',
+      role: candidateRole(p.role),
     }));
   });
   readonly selectedCandidateIds = signal<string[]>([]);
@@ -427,7 +475,7 @@ export class CohortLayoutPageComponent {
   }
 
   openAssignModal(): void {
-    if (!this.isGestor() || this.isArchived() || !this.cohort()?.id) return;
+    if (!this.canAssignProfessors() || this.isArchived() || !this.cohort()?.id) return;
     this.assignmentError.set('');
     this.selectedCandidateIds.set([]);
     this.isAssignModalOpen.set(true);
@@ -442,7 +490,12 @@ export class CohortLayoutPageComponent {
 
   assignProfessor(payload: MultiInviteProfessorRequest): void {
     const cohortId = this.cohort()?.id;
-    if (!this.isGestor() || this.isArchived() || !cohortId || payload.professorIds.length === 0)
+    if (
+      !this.canAssignProfessors() ||
+      this.isArchived() ||
+      !cohortId ||
+      payload.professorIds.length === 0
+    )
       return;
     this.isSubmittingAssignment.set(true);
     this.assignmentError.set('');

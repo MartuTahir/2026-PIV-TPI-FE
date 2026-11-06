@@ -30,8 +30,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { RegionalFormatService } from '../../../../core/format';
+import { endOfTodayDateTimeValue, RegionalFormatService } from '../../../../core/format';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   BaseTemplate,
   CourseCatalogManageOffer,
@@ -68,6 +69,7 @@ import {
   MARKET_FIELD_LENGTH,
 } from '../../data-access/market-input-limits';
 import { publicationState } from '../../data-access/offer-publication';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 
 let nextGoalFormId = 0;
 
@@ -89,6 +91,7 @@ function parseAmount(raw: string): number | undefined {
   selector: 'app-goal-form',
   standalone: true,
   imports: [
+    HelpHintComponent,
     CodeFieldDirective,
     GenericButton,
     GenericCallout,
@@ -112,9 +115,10 @@ function parseAmount(raw: string): number | undefined {
 
       <!-- Step 1: Goal Information -->
       <generic-card class="form-section">
-        <fieldset class="pane">
+        <fieldset class="pane" [attr.aria-labelledby]="legendId('1')">
           <legend class="pane-title">
-            {{ 'marketplace.goals.manage.form.legend' | t }}
+            <span [id]="legendId('1')">{{ 'marketplace.goals.manage.form.legend' | t }}</span>
+            <app-help-hint [topic]="helpTopics.goalInfo" />
           </legend>
 
           <generic-input
@@ -162,8 +166,11 @@ function parseAmount(raw: string): number | undefined {
 
       <!-- Step 2: Benefit Type & Details -->
       <generic-card class="form-section">
-        <fieldset class="pane">
-          <legend class="pane-title">{{ 'marketplace.goals.manage.form.benefitType' | t }}</legend>
+        <fieldset class="pane" [attr.aria-labelledby]="legendId('2')">
+          <legend class="pane-title">
+            <span [id]="legendId('2')">{{ 'marketplace.goals.manage.form.benefitType' | t }}</span>
+            <app-help-hint [topic]="helpTopics.goalBenefit" />
+          </legend>
 
           <!-- The kit control has no description input: the wrapper group carries it. -->
           <div
@@ -587,6 +594,14 @@ function parseAmount(raw: string): number | undefined {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoalFormComponent {
+  private readonly legendPrefix = 'goal-form-legend-' + nextGoalFormId++;
+
+  /** Id of the title of a group that has a help button: the group is named by it, not by the whole legend. */
+  protected legendId(key: string): string {
+    return this.legendPrefix + '-' + key;
+  }
+
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
 
@@ -663,8 +678,12 @@ export class GoalFormComponent {
   readonly maxPerStudentStr = signal('');
   readonly fixedAmountStr = signal('');
   readonly onFailure = signal<string>('REFUND');
-  /** Closing time as the `datetime-local` input holds it: the browser's local time. */
-  readonly closesAt = signal('');
+  /**
+   * Closing time as the `datetime-local` input holds it: the browser's local time. It is required,
+   * so a new goal starts closing at the end of today (well inside the two-month limit); the loaded
+   * goal replaces it when editing.
+   */
+  readonly closesAt = signal(endOfTodayDateTimeValue());
 
   // Initial bounds for restricted edit (D12)
   readonly initialMinContribution = computed(

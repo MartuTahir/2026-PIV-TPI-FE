@@ -272,8 +272,9 @@ let nextMentionListId = 0;
         </generic-callout>
       }
 
-      @if (isLoading()) {
-        <generic-spinner [label]="'chat.courseChannel.loading' | t" />
+      <!-- The spinner only stands in for an empty feed: a reload keeps the messages, busy. -->
+      @if (isLoading() && messages().length === 0) {
+        <generic-spinner size="sm" [label]="'chat.courseChannel.loading' | t" />
       } @else if (loadError(); as message) {
         <generic-callout tone="danger" [title]="'chat.courseChannel.errorTitle' | t">
           <p>{{ message }}</p>
@@ -282,7 +283,14 @@ let nextMentionListId = 0;
           </generic-button>
         </generic-callout>
       } @else {
-        <div #feed class="channel__feed" role="log" aria-live="polite" aria-relevant="additions">
+        <div
+          #feed
+          class="channel__feed"
+          role="log"
+          aria-live="polite"
+          aria-relevant="additions"
+          [attr.aria-busy]="isLoading()"
+        >
           @if (messages().length === 0) {
             <generic-empty-state
               [title]="'chat.courseChannel.emptyTitle' | t"

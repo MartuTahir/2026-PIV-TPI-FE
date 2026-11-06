@@ -18,10 +18,11 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericConfirmModal,
+  GenericContentCard,
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
-  GenericSelect,
   GenericSpinner,
   GenericTabItem,
   GenericTabs,
@@ -30,6 +31,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -39,7 +41,9 @@ import {
   getCourseAccessTimestamps,
   recordCourseAccess,
 } from '../../data-access/course-access.util';
-import { cohortDisplayName } from '../../data-access/cohort-settings.models';
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
+import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
+import { courseTermLabel } from '../../data-access/course-term';
 import { cohortTeachingTeam, isTutorCurrentUser } from '../../data-access/cohort-tutors.util';
 import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
@@ -72,6 +76,9 @@ import {
 import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { StudentCourseTab, toStudentCourse } from '../../data-access/student-courses.models';
+import type { CourseImportSubmission } from '../../data-access/course-import/course-import-submission';
+import type { CourseImportRunState } from '../../data-access/course-import/course-import.orchestrator';
+import { CourseImportRunComponent } from '../../ui/course-import-run/course-import-run.component';
 import { CohortCardComponent } from '../../ui/cohort-card/cohort-card.component';
 import { CourseBaseFormModalComponent } from '../../ui/course-base-form-modal/course-base-form-modal.component';
 import {
@@ -93,7 +100,9 @@ import { TheoryBankService } from '../../../challenges/theoretical-challenges/da
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
 /** Server page size for the student course cards. */
-const STUDENT_COHORTS_PAGE_SIZE = 12;
+const STUDENT_COHORTS_PAGE_SIZE = 8;
+/** Two rows of four minimal cards. */
+const COHORTS_PAGE_SIZE = 8;
 
 /**
  * Home page "Mis Cursos".
@@ -106,18 +115,21 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
   selector: 'app-course-list-page',
   standalone: true,
   imports: [
+    VisionColorPipe,
     CohortCardComponent,
+    GenericContentCard,
     CourseBaseFormModalComponent,
     CourseCohortFormModalComponent,
+    CourseImportRunComponent,
     StudentCoursesComponent,
     SurveyModalComponent,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
-    GenericSelect,
     GenericSpinner,
     GenericTabs,
     GenericViewToggle,
@@ -229,21 +241,9 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
                 {{ 'courses.list.manageSubjects' | t }}
               </a>
             }
-            @if (canCreateSubject()) {
-              <generic-button
-                variant="primary"
-                [disabled]="isLoadingInstitution()"
-                (click)="openCreateModal()"
-              >
-                {{
-                  (isLoadingInstitution() ? 'courses.common.loading' : 'courses.list.createSubject')
-                    | t
-                }}
-              </generic-button>
-            }
             @if (canCreateCohort()) {
               <generic-button
-                variant="gold"
+                variant="primary"
                 [disabled]="isLoadingCohortData()"
                 (click)="openCreateCohortModal()"
               >
@@ -274,14 +274,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
               [clearLabel]="'courses.list.searchClear' | t"
               [(value)]="search"
             />
-            <div class="toolbar-sort" role="group" [attr.aria-label]="'courses.list.sortAria' | t">
-              <generic-select
-                [ariaLabel]="'courses.list.sortAria' | t"
-                [options]="sortOptions()"
-                [value]="sort()"
-                (valueChange)="onSortChange($event)"
-              />
-            </div>
           </div>
           <generic-view-toggle
             [groupLabel]="'courses.list.view.group' | t"
@@ -327,7 +319,9 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
                   [cohort]="cohort"
                   [currentUser]="currentUser()"
                   [view]="view()"
+                  [canClone]="canCreateCohort()"
                   (viewCohort)="onViewCohort($event)"
+                  (cloneCohort)="openCreateCohortModal($event)"
                   (openRoadmap)="onOpenRoadmap($event)"
                 />
               }
@@ -335,12 +329,14 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
           } @else {
             <div class="cohorts-grid" role="region" [attr.aria-label]="'courses.list.gridAria' | t">
               @for (cohort of visibleCohorts(); track cohort.id) {
-                <app-cohort-card
-                  [cohort]="cohort"
-                  [currentUser]="currentUser()"
-                  [view]="view()"
-                  (viewCohort)="onViewCohort($event)"
-                  (openRoadmap)="onOpenRoadmap($event)"
+                <generic-content-card
+                  [headingLevel]="2"
+                  [title]="cohort.courseBaseName"
+                  [subtitle]="periodOf(cohort)"
+                  [color]="(cohortColor(cohort) | visionColor) ?? 'var(--tpi-primary)'"
+                  cover
+                  [href]="'/courses/' + cohort.id"
+                  (opened)="openCohortCard($event, cohort)"
                 />
               }
             </div>
@@ -390,11 +386,30 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
           (createCourseBaseRequested)="openCreateModal()"
           (loadRetried)="retryCloneOriginLoad()"
           (submitted)="createCourseCohort($event)"
+          (importSubmitted)="startImport($event)"
           (cloneSubmitted)="cloneCourseCohort($event)"
           (originCohortSelected)="loadCloneOriginRoadmap($event)"
           (cancelled)="closeCreateCohortModal()"
         />
       }
+
+      @if (importSubmission(); as submission) {
+        <app-course-import-run
+          [submission]="submission"
+          (finished)="onImportFinished($event)"
+          (closed)="onImportClosed()"
+        />
+      }
+
+      <generic-confirm-modal
+        [(open)]="leaveImportConfirmOpen"
+        [title]="'courses.import.run.leaveTitle' | t"
+        [message]="'courses.import.run.routeLeaveMessage' | t"
+        [confirmLabel]="'courses.import.run.routeLeaveConfirm' | t"
+        [cancelLabel]="'courses.import.run.leaveCancel' | t"
+        (confirmed)="confirmLeaveImport()"
+        (cancelled)="cancelLeaveImport()"
+      />
 
       <!-- After the cohort form so it stacks on top when opened from its subject picker. -->
       @if (isCreateModalOpen()) {
@@ -516,10 +531,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
       max-width: 20rem;
     }
 
-    .toolbar-sort {
-      flex: 0 1 15rem;
-    }
-
     .cohorts-rows {
       display: grid;
       gap: 0.75rem;
@@ -571,7 +582,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class CourseListPageComponent {
+export class CourseListPageComponent implements LeaveConfirmable {
   readonly facade = inject(CohortFacade);
   private readonly permissions = inject(PermissionsService);
   private readonly service = inject(CoursesService);
@@ -596,6 +607,12 @@ export class CourseListPageComponent {
   readonly cloneOriginRoadmapError = signal('');
   readonly cloneOriginCohortId = signal('');
   readonly isCreateCohortModalOpen = signal(false);
+  /** Document handed over by the cohort form; set while its import run drawer is mounted. */
+  readonly importSubmission = signal<CourseImportSubmission | null>(null);
+  /** True from the start of an import until its run stops, so leaving the page asks first. */
+  readonly importRunning = signal(false);
+  readonly leaveImportConfirmOpen = signal(false);
+  private leaveImportDecision: ((leave: boolean) => void) | null = null;
   readonly cloneOriginContents = this.courseContentService?.listContents(
     () => this.cloneOriginCohortId() || undefined,
     () => undefined,
@@ -719,7 +736,7 @@ export class CourseListPageComponent {
           this.facade.reset('ACTIVE', STUDENT_COHORTS_PAGE_SIZE);
           this.checkPendingSurveys();
         } else {
-          this.facade.reset('ACTIVE', 10);
+          this.facade.reset('ACTIVE', COHORTS_PAGE_SIZE);
         }
       });
     });
@@ -794,8 +811,9 @@ export class CourseListPageComponent {
   readonly isGestor = this.facade.isGestor;
   readonly isAdmin = this.facade.isAdmin;
   /**
-   * Creating, editing and deactivating subjects need the same permission the backend asks for, so
-   * "Crear materia" and "Materias" show together, whatever the role.
+   * Creating, editing and deactivating subjects need the same permission the backend asks for. The
+   * header only links to "Materias", where subjects are created; the cohort form can still open the
+   * subject form.
    */
   readonly canCreateSubject = computed(() => this.permissions.can('createSubject'));
   readonly canManageSubjects = this.canCreateSubject;
@@ -818,14 +836,6 @@ export class CourseListPageComponent {
   readonly search = this.facade.search;
   readonly sort = signal<'recent' | 'name'>('recent');
   readonly view = signal<ViewMode>('cards');
-
-  readonly sortOptions = computed(() => {
-    this.i18n.lang();
-    return [
-      { value: 'recent', label: this.i18n.t('courses.list.sortRecent') },
-      { value: 'name', label: this.i18n.t('courses.list.sortName') },
-    ];
-  });
 
   private readonly filteredCohorts = computed(() => {
     const list = this.facade.cohorts();
@@ -852,10 +862,23 @@ export class CourseListPageComponent {
 
   readonly visibleCohorts = this.filteredCohorts;
 
-  onSortChange(value: string): void {
-    if (value === 'recent' || value === 'name') {
-      this.sort.set(value);
+  protected cohortColor(cohort: CourseCohortItem): string {
+    return readCohortSettings(cohort.settings).color;
+  }
+
+  protected periodOf(cohort: CourseCohortItem): string {
+    return courseTermLabel(cohort.startDate, cohort.endDate, this.i18n);
+  }
+
+  /** A plain click opens the course in the app; a click with a modifier key opens a new tab. */
+  protected openCohortCard(event: MouseEvent, cohort: CourseCohortItem): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      // A new tab still counts as a visit, so the "recent" order sees it.
+      recordCourseAccess(cohort.id);
+      return;
     }
+    event.preventDefault();
+    this.onViewCohort(cohort);
   }
 
   // Modal & Course Base state
@@ -1014,11 +1037,15 @@ export class CourseListPageComponent {
       });
   }
 
-  openCreateCohortModal(): void {
+  /**
+   * Opens the creation modal. With a course it opens ready to clone that one.
+   * @param originCohort course to clone, when the person asked from its card
+   */
+  openCreateCohortModal(originCohort?: CourseCohortItem): void {
     if (!this.canCreateCohort()) {
       return;
     }
-    this.selectedCohortToClone.set(null);
+    this.selectedCohortToClone.set(originCohort ?? null);
     this.newCourseBaseId.set('');
     this.cohortRequestError.set('');
     this.cohortNameConflict.set(false);
@@ -1096,6 +1123,56 @@ export class CourseListPageComponent {
       this.isCreateCohortModalOpen.set(false);
       this.selectedCohortToClone.set(null);
     }
+  }
+
+  /** The cohort form handed over a document to import: the form closes and the run takes over. */
+  startImport(submission: CourseImportSubmission): void {
+    this.isCreateCohortModalOpen.set(false);
+    this.selectedCohortToClone.set(null);
+    this.importSubmission.set(submission);
+    this.importRunning.set(true);
+  }
+
+  /** The run stopped (completed, incomplete or interrupted): its cohort is listed from now on. */
+  onImportFinished(_state: CourseImportRunState): void {
+    this.importRunning.set(false);
+    this.reloadCohorts();
+  }
+
+  /** The report was closed; a run closed early leaves its cohort listed and its import open. */
+  onImportClosed(): void {
+    this.importRunning.set(false);
+    this.importSubmission.set(null);
+    this.reloadCohorts();
+  }
+
+  /**
+   * Leaving the list while an import runs asks first. The import stays incomplete and can be
+   * resumed from its cohort, so the answer is the user's choice in the confirmation.
+   */
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.importRunning()) {
+      return true;
+    }
+    this.resolveLeaveImport(false);
+    return new Promise<boolean>(resolve => {
+      this.leaveImportDecision = resolve;
+      this.leaveImportConfirmOpen.set(true);
+    });
+  }
+
+  confirmLeaveImport(): void {
+    this.resolveLeaveImport(true);
+  }
+
+  cancelLeaveImport(): void {
+    this.resolveLeaveImport(false);
+  }
+
+  private resolveLeaveImport(leave: boolean): void {
+    const decide = this.leaveImportDecision;
+    this.leaveImportDecision = null;
+    decide?.(leave);
   }
 
   createCourseCohort(payload: CreateCourseCohortRequest): void {

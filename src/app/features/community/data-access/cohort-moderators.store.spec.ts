@@ -266,6 +266,29 @@ describe('CohortModeratorsStore', () => {
     ]);
   });
 
+  it('offers only validated students with an account', () => {
+    const store = setup();
+    participants.set(
+      pageOf([
+        { ...student('student-1', 'Ana'), status: 'VALIDATED' },
+        { ...student('student-2', 'Beto'), status: 'PENDING' },
+        // An invited student who has not signed up yet: pending, no user id and no name.
+        {
+          ...student('', ''),
+          userId: null as unknown as string,
+          fullName: undefined,
+          status: 'PENDING',
+        },
+        { ...student('student-3', 'Carla'), status: 'REJECTED' },
+      ]),
+    );
+
+    TestBed.tick();
+    store.load();
+
+    expect(store.studentOptions().map(o => o.value)).toEqual(['student-1']);
+  });
+
   it('parses Spring content pagination and derives activeStudentIds', () => {
     moderators.list.mockReturnValue(
       of({

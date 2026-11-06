@@ -299,7 +299,6 @@ describe('AdminAuditTableComponent', () => {
       'Responsable',
       'Tipo de evento',
       'Registro afectado',
-      'Clave',
       'Cambio',
       'Acciones',
     ]);
@@ -308,23 +307,37 @@ describe('AdminAuditTableComponent', () => {
       'actor',
       'action',
       'resource',
-      'resourceKey',
       'change',
       'actions',
     ]);
   });
 
-  it('columns_everyDataColumn_isSortableAndTheActionsColumnIsNot', () => {
+  it('columns_onlyTheColumnsTheBackendOrders_areSortable', () => {
     // GIVEN / WHEN
     fixture.componentRef.setInput('entries', [entry]);
 
-    // THEN: the backend orders some of them; the rest are ordered on the page on screen
-    expect(
-      component
-        .columns()
-        .filter(column => column.sortable)
-        .map(column => column.key),
-    ).toEqual(['occurredAt', 'actor', 'action', 'resource', 'resourceKey', 'change']);
+    // THEN: a column computed on screen would order only the page on screen, so it does not sort
+    const sortable = component
+      .columns()
+      .filter(column => column.sortable)
+      .map(column => column.key);
+    expect(sortable).toEqual(['occurredAt']);
+  });
+
+  it('template_computedColumns_renderNoSortButton', () => {
+    // GIVEN
+    fixture.componentRef.setInput('entries', [entry]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN: only the date header sorts; the others are plain headers
+    const headers = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('thead th'),
+    );
+    const sortableHeaders = headers.filter(th => th.querySelector('button') !== null);
+    expect(sortableHeaders.length).toBe(1);
+    expect(sortableHeaders[0].textContent).toContain('Fecha y hora');
   });
 
   it('cardsView_showsOneCardPerEntryWithItsDetailButton', () => {
@@ -427,20 +440,20 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
     expect(element.querySelector('.change')?.textContent?.trim()).toBe('3 → 5');
   });
 
-  it('record_isSplitIntoNameKeyAndChangeCells', () => {
+  it('record_isSplitIntoNameAndChangeCells', () => {
     // GIVEN an entry with a name, a key and a change of one value
     // WHEN
     const element = render([change]);
 
     // THEN each one has its own cell, in order, between the event and the action
     const [cells] = bodyCells(element);
-    expect(cells.slice(3, 6)).toEqual(['Intentos por desafío', 'PAR-13', '3 → 5']);
+    expect(cells.slice(3, 5)).toEqual(['Intentos por desafío', '3 → 5']);
     // AND the name cell holds the name only
     expect(cells[3]).not.toContain('PAR-13');
     expect(cells[3]).not.toContain('→');
   });
 
-  it('record_withALongKey_keepsItWholeInItsOwnCell', () => {
+  it('record_withALongKey_keepsItWholeInItsDetail', () => {
     // GIVEN a dotted key of an organization parameter
     const dotted: AuditEntry = {
       ...change,
@@ -453,21 +466,20 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
     // WHEN
     const element = render([dotted]);
 
-    // THEN the key is not cut: wrapping is left to the cell
-    expect(bodyCells(element)[0].slice(3, 6)).toEqual([
+    // THEN the change cell shows the value transition
+    expect(bodyCells(element)[0].slice(3, 5)).toEqual([
       'Días de vencimiento de la solicitud',
-      't01.whitelist.request_expiration_days',
       '3 → 4',
     ]);
   });
 
-  it('record_titledByItsKey_hasNoSeparateKeyAndNoChange', () => {
+  it('record_titledByItsKey_hasNoSeparateChange', () => {
     // GIVEN an entry the backend sent with no name: the first cell already is the key
     // WHEN
     const element = render([entry]);
 
-    // THEN the key and change cells are empty, not repeating or inventing anything
-    expect(bodyCells(element)[0].slice(3, 6)).toEqual(['PAR-13', '', '']);
+    // THEN the change cell is empty
+    expect(bodyCells(element)[0].slice(3, 5)).toEqual(['PAR-13', '']);
   });
 
   it('record_createdObject_putsTheFieldCountInTheChangeCell', () => {
@@ -482,9 +494,8 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
     const element = render([created]);
 
     // THEN
-    expect(bodyCells(element)[0].slice(3, 6)).toEqual([
+    expect(bodyCells(element)[0].slice(3, 5)).toEqual([
       'Intentos por desafío',
-      'PAR-13',
       'Campos del nuevo registro: 9',
     ]);
   });
@@ -571,20 +582,19 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
     expect(element.querySelector('.change')?.textContent?.trim()).toBe('Campos quitados: 2');
   });
 
-  it('entryTitledByItsName_showsItsKeyBesideTheName', () => {
+  it('entryTitledByItsName_retainsKeyInRowData', () => {
     // GIVEN an entry with a name (summaryLabel) and a key (entityKey)
     const named: AuditEntry = { ...change };
 
     // WHEN
     const element = render([named]);
 
-    // THEN: the key the "Recurso" filter and the CSV use is on screen too
+    // THEN: the key is kept in row data for detail view and filters
     expect(fixture.componentInstance.rows()[0]['resourceKey']).toBe('PAR-13');
     const titles = [...element.querySelectorAll('.cell-title')].map(title =>
       title.textContent?.trim(),
     );
     expect(titles).toContain('Intentos por desafío');
-    expect(element.querySelector('.cell-key')?.textContent?.trim()).toBe('PAR-13');
   });
 
   it('entryWithoutAMoment_showsTheMissingValueInsteadOfAnEmptyCell', () => {
@@ -690,7 +700,6 @@ describe('AdminAuditTableComponent in English', () => {
       'Responsible',
       'Event type',
       'Affected record',
-      'Key',
       'Change',
       'Actions',
     ]);

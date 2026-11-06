@@ -9,6 +9,7 @@ import {
   TeacherPanelResponse,
 } from '../../../data-access/reports.models';
 import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
+import { foldText } from '../../../../../core/utils/fold-text';
 
 /** Endpoint of the teacher panel of one course (HU12); the id goes encoded into the path. */
 export const teacherPanelEndpoint = (courseId: string): string =>
@@ -40,6 +41,8 @@ export interface StudentIdentity {
   /** Null when users-service does not show the email of that account to the caller. */
   email: string | null;
   legajo: string | null;
+  /** Photo of the account, when users-service has one. */
+  avatarUrl?: string;
 }
 
 /**
@@ -57,6 +60,7 @@ export function toIdentityMap(
       name: `${user.firstNames} ${user.lastNames}`.trim(),
       email: user.email,
       legajo: user.legajo ?? null,
+      ...(user.avatarUrl ? { avatarUrl: user.avatarUrl } : {}),
     });
   }
   return identities;
@@ -154,13 +158,6 @@ export function mergeLiveFreshness(
   return own.map(stats => liveByTeam.get(stats.sourceTeam) ?? stats);
 }
 
-/** Lowercase and without accents, so "María" and "maria" are the same thing to a search. */
-const forSearch = (text: string): string =>
-  text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-
 /**
  * Students whose name matches what the teacher typed. Every word typed has to be in the name, in
  * any order and without caring for case or accents ("rojo ros" finds "Rosa Rojo"). A student whose
@@ -172,7 +169,7 @@ export function filterByName<T extends StudentActivitySummary>(
   identities: ReadonlyMap<string, StudentIdentity>,
   search: string,
 ): T[] {
-  const words = forSearch(search)
+  const words = foldText(search)
     .split(/\s+/)
     .filter(word => word !== '');
   if (words.length === 0) {
@@ -183,7 +180,7 @@ export function filterByName<T extends StudentActivitySummary>(
     if (!name) {
       return false;
     }
-    const haystack = forSearch(name);
+    const haystack = foldText(name);
     return words.every(word => haystack.includes(word));
   });
 }

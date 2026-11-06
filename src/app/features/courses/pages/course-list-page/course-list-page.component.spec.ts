@@ -41,6 +41,9 @@ import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-da
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import { TheoryBankService } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
+import { CourseImportApi } from '../../data-access/course-import/course-import.api';
+import { CourseImportOrchestrator } from '../../data-access/course-import/course-import.orchestrator';
+import type { CourseImportSubmission } from '../../data-access/course-import/course-import-submission';
 import { CourseListPageComponent } from './course-list-page.component';
 
 const es = spanishI18n();
@@ -335,6 +338,11 @@ describe('CourseListPageComponent', () => {
         { provide: PermissionsService, useValue: permissions },
         { provide: AccountingService, useValue: accountingService },
         { provide: ExternalGroupsService, useValue: quietGroups() },
+        { provide: CourseImportApi, useValue: { get: vi.fn(() => new Subject()) } },
+        {
+          provide: CourseImportOrchestrator,
+          useValue: { start: vi.fn(() => new Subject()), resume: vi.fn(() => new Subject()) },
+        },
       ],
     }).compileComponents();
 
@@ -435,13 +443,13 @@ describe('CourseListPageComponent', () => {
       expect(component.newCourseBaseId()).toBe('course-1');
     });
 
-    it('renders "Crear materia" to a gestor with the subjects permission', () => {
+    it('has no "Crear materia" button in the header: subjects are created from "Materias"', () => {
       expect(component.isGestor()).toBe(true);
 
       const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
         btn => btn.textContent?.includes('Crear materia'),
       );
-      expect(createBtn).toBeTruthy();
+      expect(createBtn).toBeFalsy();
     });
 
     it('links whoever may write subjects to the subjects screen', () => {
@@ -509,7 +517,7 @@ describe('CourseListPageComponent', () => {
       expect(component.isCreateModalOpen()).toBe(false);
     });
 
-    it('shows "Crear materia" to a non-gestor whose permission snapshot grants course base write', () => {
+    it('keeps "Crear materia" out of the header even when the permission snapshot grants course base write', () => {
       authService.currentUser.set({
         id: 'user-admin',
         email: 'admin@utn.edu.ar',
@@ -524,7 +532,7 @@ describe('CourseListPageComponent', () => {
       const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
         btn => btn.textContent?.includes('Crear materia'),
       );
-      expect(createBtn).toBeTruthy();
+      expect(createBtn).toBeFalsy();
     });
 
     it('blocks createCourseBase if user is not a gestor', () => {
@@ -592,7 +600,7 @@ describe('CourseListPageComponent', () => {
 
     it('renders the student courses mapped from the user cohorts', () => {
       expect(studentEl.querySelector('app-student-courses')).not.toBeNull();
-      expect(studentEl.querySelectorAll('app-student-course-card').length).toBe(1);
+      expect(studentEl.querySelectorAll('generic-content-card').length).toBe(1);
       expect(studentEl.textContent).toContain('Legislación');
       expect(studentEl.textContent).not.toContain('Fabio');
     });
@@ -605,7 +613,7 @@ describe('CourseListPageComponent', () => {
       const facade = studentFixture.componentInstance.facade;
 
       expect(facade.selectedTab()).toBe('ACTIVE');
-      expect(facade.pageSize()).toBe(12);
+      expect(facade.pageSize()).toBe(8);
     });
 
     it('can navigate beyond the first hundred courses even when a search hides the page', () => {
@@ -666,7 +674,7 @@ describe('CourseListPageComponent', () => {
         return Promise.resolve(true);
       };
 
-      studentEl.querySelector<HTMLElement>('app-student-course-card .course-name')!.click();
+      studentEl.querySelector<HTMLElement>('generic-content-card a')!.click();
 
       expect(navigated).toEqual(['/courses', 'cohort-201']);
     });
@@ -709,10 +717,10 @@ describe('CourseListPageComponent', () => {
     });
 
     it('renders cohort cards inside the grid', () => {
-      const cards = compiled.querySelectorAll('app-cohort-card');
+      const cards = compiled.querySelectorAll('generic-content-card');
       expect(cards.length).toBe(2);
 
-      const firstCardName = cards[0].querySelector('.course-name')?.textContent;
+      const firstCardName = cards[0].textContent;
       expect(firstCardName).toContain('Programación IV');
     });
 
@@ -739,7 +747,6 @@ describe('CourseListPageComponent', () => {
     it('renders the toolbar with search field, sort dropdown, and view toggle', () => {
       expect(compiled.querySelector('.toolbar')).toBeTruthy();
       expect(compiled.querySelector('generic-search-field')).toBeTruthy();
-      expect(compiled.querySelector('generic-select')).toBeTruthy();
       expect(compiled.querySelector('generic-view-toggle')).toBeTruthy();
     });
 
@@ -759,14 +766,6 @@ describe('CourseListPageComponent', () => {
 
       expect(component.visibleCohorts().length).toBe(1);
       expect(component.visibleCohorts()[0].courseBaseName).toBe('Bases de Datos');
-    });
-
-    it('sorts visible cohorts alphabetically by name', () => {
-      component.onSortChange('name');
-      fixture.detectChanges();
-
-      const sortedNames = component.visibleCohorts().map(c => c.courseBaseName);
-      expect(sortedNames).toEqual(['Bases de Datos', 'Programación IV']);
     });
 
     it('toggles between cards grid and rows list view', () => {
@@ -886,7 +885,7 @@ describe('CourseListPageComponent', () => {
       expect(component.page()).toBe(0);
       expect(component.totalElements()).toBe(25);
       component.search.set('');
-      component.onSortChange('name');
+      component.sort.set('name');
       fixture.detectChanges();
       expect(component.visibleCohorts()[0].id).toBe('24');
       expect(compiled.querySelector('generic-pagination')).not.toBeNull();
@@ -940,6 +939,19 @@ describe('CourseListPageComponent', () => {
         'cohort-archived-origin',
         'cohort-draft-origin',
       ]);
+    });
+
+    it('opens the creation modal with the course picked as the origin to clone', () => {
+      component.openCreateCohortModal();
+      const origin = component.cloneableCohorts()[0];
+
+      component.openCreateCohortModal(origin);
+
+      expect(component.selectedCohortToClone()?.id).toBe(origin.id);
+      expect(component.isCreateCohortModalOpen()).toBe(true);
+
+      component.openCreateCohortModal();
+      expect(component.selectedCohortToClone()).toBeNull();
     });
 
     it('explains when clone origins fail to load and retries the list', () => {
@@ -1309,6 +1321,79 @@ describe('CourseListPageComponent', () => {
     });
   });
 
+  describe('Course import hand-off', () => {
+    const submission = {
+      document: {
+        format: 'tpi.course-create/v1',
+        subject: { name: 'Programación IV' },
+        cohort: {
+          displayName: 'Cohorte 2026',
+          startDate: '2026-03-01',
+          endDate: '2026-07-15',
+          modality: 'VIRTUAL',
+          tags: [],
+          visibility: 'PRIVATE',
+          aiEnabled: false,
+          professors: [],
+        },
+        units: [],
+      },
+      subject: { id: 'base-1' },
+      cohort: { displayName: 'Cohorte 2026' },
+    } as unknown as CourseImportSubmission;
+
+    it('closes the cohort form and opens the import run when the form hands a document over', () => {
+      component.isCreateCohortModalOpen.set(true);
+      fixture.detectChanges();
+
+      fixture.debugElement
+        .query(By.css('app-course-cohort-form-modal'))
+        .triggerEventHandler('importSubmitted', submission);
+      fixture.detectChanges();
+
+      expect(component.isCreateCohortModalOpen()).toBe(false);
+      expect(component.importSubmission()).toBe(submission);
+      expect(component.importRunning()).toBe(true);
+      expect(fixture.debugElement.query(By.css('app-course-import-run'))).not.toBeNull();
+    });
+
+    it('refreshes the cohort list when the run finishes', () => {
+      const reload = vi.spyOn(component.facade, 'reload');
+      component.startImport(submission);
+      fixture.detectChanges();
+
+      fixture.debugElement
+        .query(By.css('app-course-import-run'))
+        .triggerEventHandler('finished', { phase: 'completed', importId: 'imp-1', elements: [] });
+
+      expect(reload).toHaveBeenCalled();
+      expect(component.importRunning()).toBe(false);
+    });
+
+    it('asks before leaving while the import runs, and leaves once the user confirms', async () => {
+      component.startImport(submission);
+
+      const decision = component.canLeave();
+      expect(component.leaveImportConfirmOpen()).toBe(true);
+
+      component.confirmLeaveImport();
+      expect(await decision).toBe(true);
+    });
+
+    it('stays on the page when the user keeps the import open', async () => {
+      component.startImport(submission);
+
+      const decision = component.canLeave();
+      component.cancelLeaveImport();
+
+      expect(await decision).toBe(false);
+    });
+
+    it('leaves without asking when no import runs', () => {
+      expect(component.canLeave()).toBe(true);
+    });
+  });
+
   describe('Template event wiring & edge paths', () => {
     let navigatedUrl: unknown[];
 
@@ -1329,14 +1414,6 @@ describe('CourseListPageComponent', () => {
       button.triggerEventHandler('click', undefined);
       fixture.detectChanges();
     }
-
-    it('opens the create modal through the template button click', () => {
-      component.institutionId.set('institution-1');
-
-      clickButtonByText('Crear materia');
-
-      expect(component.isCreateModalOpen()).toBe(true);
-    });
 
     it('switches the tab through the tabs component event', () => {
       fixture.debugElement
@@ -1359,6 +1436,8 @@ describe('CourseListPageComponent', () => {
     });
 
     it('navigates when cohort card view and manage events fire', () => {
+      fixture.componentInstance.view.set('list');
+      fixture.detectChanges();
       const card = fixture.debugElement.query(By.css('app-cohort-card'));
       const mockCohort: CourseCohortItem = {
         id: 'cohort-101',

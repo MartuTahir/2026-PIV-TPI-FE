@@ -207,19 +207,44 @@ describe('ProfileDetailsCardComponent', () => {
       expect(emitted).toEqual([{ city: 'Villa María', emailVisibleToCourse: false }]);
     });
 
-    /** The kit's select at that position: 0 is the country, 1 the time zone. */
-    function kitSelect(root: HTMLElement, index: number): HTMLElement {
-      const select = root.querySelectorAll<HTMLElement>('generic-select')[index];
-      if (!select) throw new Error(`No kit select at ${index}`);
+    /** The kit's searchable combobox of a field: the country is the first, the time zone the second. */
+    function combobox(root: HTMLElement, field: 'country' | 'timeZone'): HTMLElement {
+      const found =
+        root.querySelectorAll<HTMLElement>('generic-combobox')[field === 'country' ? 0 : 1];
+      if (!found) throw new Error(`No combobox for ${field}`);
+      return found;
+    }
+
+    /** The text field of a combobox: it carries the name, shows the selection and filters. */
+    function comboboxField(root: HTMLElement, field: 'country' | 'timeZone'): HTMLInputElement {
+      const input = combobox(root, field).querySelector<HTMLInputElement>('input');
+      if (!input) throw new Error(`No text field in the ${field} combobox`);
+      return input;
+    }
+
+    /** The province list, the kit's select, drawn only while the country is Argentina. */
+    function provinceSelect(root: HTMLElement): HTMLElement {
+      const select = root.querySelector<HTMLElement>('generic-select');
+      if (!select) throw new Error('No province select');
       return select;
     }
 
-    /** Opens the listbox of a kit select and picks the option that contains the text. */
-    function pick(root: HTMLElement, index: number, text: string): void {
-      const select = kitSelect(root, index);
-      select.querySelector<HTMLElement>('button')?.click();
+    /** Opens a kit picker's listbox with a click, like a person would. */
+    function open(picker: HTMLElement): void {
+      picker.querySelector<HTMLElement>('input, button')?.click();
       fixture.detectChanges();
-      const option = Array.from(select.querySelectorAll<HTMLElement>('[role="option"]')).find(
+    }
+
+    function optionTexts(picker: HTMLElement): string[] {
+      return Array.from(picker.querySelectorAll('[role="option"]')).map(
+        option => option.textContent?.trim() ?? '',
+      );
+    }
+
+    /** Opens the listbox of a kit picker and picks the option that contains the text. */
+    function pickIn(picker: HTMLElement, text: string): void {
+      open(picker);
+      const option = Array.from(picker.querySelectorAll<HTMLElement>('[role="option"]')).find(
         candidate => candidate.textContent?.includes(text),
       );
       if (!option) throw new Error(`No option with "${text}"`);
@@ -229,17 +254,12 @@ describe('ProfileDetailsCardComponent', () => {
 
     it('offers the short list of zones, each with its GMT offset', () => {
       const root = setUp(ABROAD, true);
-      const zone = kitSelect(root, 1);
+      const zone = combobox(root, 'timeZone');
 
-      zone.querySelector<HTMLElement>('button')?.click();
-      fixture.detectChanges();
+      open(zone);
 
-      const all = Array.from(zone.querySelectorAll('[role="option"]')).map(
-        option => option.textContent?.trim() ?? '',
-      );
-      // The first entry is the empty "Elegí una zona horaria" placeholder.
-      expect(all[0]).toBe('Elegí una zona horaria');
-      const labels = all.slice(1);
+      // No empty entry: a zone can only be changed, never cleared.
+      const labels = optionTexts(zone);
       expect(labels.length).toBe(34);
       expect(labels[0]).toMatch(/^GMT-03:00 · Argentina$/);
       // Chile changes its offset with daylight saving time, so only the shape is fixed.
@@ -254,9 +274,9 @@ describe('ProfileDetailsCardComponent', () => {
       fixture.componentInstance.saved.subscribe(body => emitted.push(body));
       const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
 
-      const trigger = kitSelect(root, 1).querySelector('button')?.textContent ?? '';
-      expect(trigger).toContain('GMT-03:00 · Argentina');
-      expect(trigger).not.toContain('America');
+      const shown = comboboxField(root, 'timeZone').value;
+      expect(shown).toContain('GMT-03:00 · Argentina');
+      expect(shown).not.toContain('America');
 
       form.controls.city.setValue('Rosario');
       root.querySelector('form')?.dispatchEvent(new Event('submit'));
@@ -265,54 +285,92 @@ describe('ProfileDetailsCardComponent', () => {
       expect(emitted).toEqual([{ city: 'Rosario' }]);
     });
 
-    it('saves the zone picked in the kit select', () => {
+    it('saves the zone picked in the combobox', () => {
       const root = setUp(ABROAD, true);
       const emitted: UpdateProfileDetailsRequest[] = [];
       fixture.componentInstance.saved.subscribe(body => emitted.push(body));
 
-      pick(root, 1, 'Perú');
+      pickIn(combobox(root, 'timeZone'), 'Perú');
       root.querySelector('form')?.dispatchEvent(new Event('submit'));
 
       expect(emitted).toEqual([{ timeZone: 'America/Lima' }]);
     });
 
-    it('marks the field the user picked in the kit select as edited and touched', () => {
+    it('filters the countries while typing and saves the one picked with Enter', () => {
+      const root = setUp(ABROAD, true);
+      const emitted: UpdateProfileDetailsRequest[] = [];
+      fixture.componentInstance.saved.subscribe(body => emitted.push(body));
+      const field = comboboxField(root, 'country');
+
+      typeInto(root, 'generic-combobox input', 'chil');
+
+      expect(optionTexts(combobox(root, 'country'))).toEqual(['Chile']);
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      fixture.detectChanges();
+      root.querySelector('form')?.dispatchEvent(new Event('submit'));
+
+      expect(field.value).toBe('Chile');
+      expect(emitted).toEqual([{ country: 'CL', city: '' }]);
+    });
+
+    it('says so when no country matches what was typed, and keeps the stored one', () => {
+      const root = setUp(ABROAD, true);
+      const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
+
+      typeInto(root, 'generic-combobox input', 'zzzz');
+
+      const country = combobox(root, 'country');
+      expect(optionTexts(country)).toEqual([]);
+      expect(country.textContent).toContain('Ningún país coincide con lo que escribiste.');
+      expect(form.controls.country.value).toBe('UY');
+    });
+
+    it('shows the placeholder in the empty search field of a profile never filled', () => {
+      const root = setUp(NEVER_SET, true);
+
+      expect(comboboxField(root, 'country').value).toBe('');
+      expect(comboboxField(root, 'country').placeholder).toBe('Elegí un país');
+      expect(comboboxField(root, 'timeZone').value).toBe('');
+      expect(comboboxField(root, 'timeZone').placeholder).toBe('Elegí una zona horaria');
+    });
+
+    it('marks the field the user picked in the combobox as edited and touched', () => {
       const root = setUp(ABROAD, true);
       const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
       expect(form.controls.timeZone.dirty).toBe(false);
       expect(form.controls.timeZone.touched).toBe(false);
 
-      pick(root, 1, 'Perú');
+      pickIn(combobox(root, 'timeZone'), 'Perú');
 
       expect(form.controls.timeZone.dirty).toBe(true);
       expect(form.controls.timeZone.touched).toBe(true);
       expect(form.controls.country.dirty).toBe(false);
     });
 
-    it('leaves the field pristine when the select re-emits the value it already holds', () => {
+    it('leaves the field pristine when the combobox re-emits the value it already holds', () => {
       const root = setUp(ABROAD, true);
       const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
 
       // Argentina is the stored zone: picking it again is not an edit.
-      pick(root, 1, 'Argentina');
+      pickIn(combobox(root, 'timeZone'), 'Argentina');
 
       expect(form.controls.timeZone.dirty).toBe(false);
       expect(form.controls.timeZone.value).toBe('America/Argentina/Cordoba');
     });
 
-    it('marks the field touched when focus leaves the select, not when it moves inside it', () => {
+    it('marks the field touched when focus leaves the combobox, not when it moves inside it', () => {
       const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
       const root = setUp(ABROAD, true);
       const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
-      const select = kitSelect(root, 1);
-      const trigger = select.querySelector('button') as HTMLElement;
+      const zone = combobox(root, 'timeZone');
+      const field = comboboxField(root, 'timeZone');
 
-      // From the trigger to something inside the same select (its listbox): still in it.
-      select.dispatchEvent(new FocusEvent('focusout', { relatedTarget: trigger, bubbles: true }));
+      // From the field to something inside the same combobox (its listbox): still in it.
+      zone.dispatchEvent(new FocusEvent('focusout', { relatedTarget: field, bubbles: true }));
       expect(form.controls.timeZone.touched).toBe(false);
 
       // To nothing, or to another field: it left.
-      select.dispatchEvent(new FocusEvent('focusout', { relatedTarget: null, bubbles: true }));
+      zone.dispatchEvent(new FocusEvent('focusout', { relatedTarget: null, bubbles: true }));
       expect(form.controls.timeZone.touched).toBe(true);
       expect(form.controls.country.touched).toBe(false);
       hasFocus.mockRestore();
@@ -323,8 +381,8 @@ describe('ProfileDetailsCardComponent', () => {
       const root = setUp(FILLED, true);
       const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
 
-      // The browser fires focusout with no related target, but the focus never left the select.
-      kitSelect(root, 1).dispatchEvent(
+      // The browser fires focusout with no related target, but the focus never left the combobox.
+      combobox(root, 'timeZone').dispatchEvent(
         new FocusEvent('focusout', { relatedTarget: null, bubbles: true }),
       );
 
@@ -332,18 +390,25 @@ describe('ProfileDetailsCardComponent', () => {
       hasFocus.mockRestore();
     });
 
-    it('still draws the classes the card restyles, and a combobox trigger to focus', () => {
+    it('still draws the classes the card restyles on the province select', () => {
       // These are the kit's internals the card's `.kit-select` rules reach (ui-kit#194): if a kit
       // upgrade renames them the styling would stop applying silently, so this fails instead.
+      const select = provinceSelect(setUp(FILLED, true));
+
+      expect(select.querySelector('.tpi-field')).not.toBeNull();
+      expect(select.querySelector('.tpi-field > label')).not.toBeNull();
+      expect(select.querySelector('.tpi-control')).not.toBeNull();
+      expect(select.querySelector('.tpi-messages')).not.toBeNull();
+    });
+
+    it('gives each combobox a text field with the combobox role to focus', () => {
       const root = setUp(FILLED, true);
 
-      for (const select of [kitSelect(root, 0), kitSelect(root, 1)]) {
-        expect(select.querySelector('.tpi-field')).not.toBeNull();
-        expect(select.querySelector('.tpi-field > label')).not.toBeNull();
-        expect(select.querySelector('.tpi-control')).not.toBeNull();
-        expect(select.querySelector('.tpi-messages')).not.toBeNull();
-        // The focus after a failed save goes to the trigger by its role.
-        expect(select.querySelector('[role="combobox"]')).toBe(select.querySelector('button'));
+      // The focus after a failed save goes to the country's field by its role.
+      for (const field of ['country', 'timeZone'] as const) {
+        expect(combobox(root, field).querySelector('[role="combobox"]')).toBe(
+          comboboxField(root, field),
+        );
       }
     });
 
@@ -389,12 +454,10 @@ describe('ProfileDetailsCardComponent', () => {
 
       fixture.componentRef.setInput('editing', true);
       fixture.detectChanges();
-      const country = kitSelect(root, 0);
-      country.querySelector<HTMLElement>('button')?.click();
-      fixture.detectChanges();
-      const names = Array.from(country.querySelectorAll('[role="option"]')).map(option =>
-        option.textContent?.trim(),
-      );
+      const country = combobox(root, 'country');
+      expect(comboboxField(root, 'country').value).toBe('Brazil');
+      open(country);
+      const names = optionTexts(country);
       expect(names).toContain('Brazil');
       expect(names).not.toContain('Brasil');
     });
@@ -404,15 +467,12 @@ describe('ProfileDetailsCardComponent', () => {
         const root = setUp(FILLED, true);
 
         expect(root.querySelector('#profile-city')).toBeNull();
-        const province = kitSelect(root, 1);
+        const province = provinceSelect(root);
         expect(province.textContent).toContain('Provincia');
         expect(province.textContent).not.toContain('Ciudad');
         expect(province.querySelector('button')?.textContent).toContain('Córdoba');
-        province.querySelector<HTMLElement>('button')?.click();
-        fixture.detectChanges();
-        const names = Array.from(province.querySelectorAll('[role="option"]')).map(o =>
-          o.textContent?.trim(),
-        );
+        open(province);
+        const names = optionTexts(province);
         expect(names).toContain('Tucumán');
         expect(names).toContain('Ciudad Autónoma de Buenos Aires');
         // Provinces only: no city is offered.
@@ -421,14 +481,10 @@ describe('ProfileDetailsCardComponent', () => {
       });
 
       it('lists the 24 provinces A to Z, each once', () => {
-        const root = setUp(FILLED, true);
-        const province = kitSelect(root, 1);
-        province.querySelector<HTMLElement>('button')?.click();
-        fixture.detectChanges();
+        const province = provinceSelect(setUp(FILLED, true));
+        open(province);
 
-        const names = Array.from(province.querySelectorAll('[role="option"]'))
-          .map(option => option.textContent?.trim() ?? '')
-          .filter(name => name && !name.startsWith('Elegí'));
+        const names = optionTexts(province).filter(name => name && !name.startsWith('Elegí'));
 
         expect(names.length).toBe(24);
         expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'es')));
@@ -440,7 +496,7 @@ describe('ProfileDetailsCardComponent', () => {
         const emitted: UpdateProfileDetailsRequest[] = [];
         fixture.componentInstance.saved.subscribe(body => emitted.push(body));
 
-        pick(root, 1, 'Mendoza');
+        pickIn(provinceSelect(root), 'Mendoza');
         root.querySelector('form')?.dispatchEvent(new Event('submit'));
 
         expect(emitted).toEqual([{ city: 'Mendoza' }]);
@@ -449,7 +505,7 @@ describe('ProfileDetailsCardComponent', () => {
       it('keeps a stored place that is not a province (a city from before), so editing does not hide it', () => {
         const root = setUp({ ...FILLED, city: 'Rosario' }, true);
 
-        expect(kitSelect(root, 1).querySelector('button')?.textContent).toContain('Rosario');
+        expect(provinceSelect(root).querySelector('button')?.textContent).toContain('Rosario');
       });
 
       it('keeps the free-text field, named City, for any other country', () => {
@@ -463,7 +519,7 @@ describe('ProfileDetailsCardComponent', () => {
         const root = setUp(FILLED, true);
         const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
 
-        pick(root, 0, 'Uruguay');
+        pickIn(combobox(root, 'country'), 'Uruguay');
 
         const input = root.querySelector<HTMLInputElement>('#profile-city');
         expect(input?.tagName).toBe('INPUT');
@@ -474,20 +530,20 @@ describe('ProfileDetailsCardComponent', () => {
         const root = setUp(ABROAD, true);
         const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
 
-        pick(root, 0, 'Argentina');
+        pickIn(combobox(root, 'country'), 'Argentina');
 
         expect(root.querySelector('#profile-city')).toBeNull();
         expect(form.controls.city.value).toBe('');
       });
     });
 
-    it('shows the stored country in the kit select and saves the one picked', () => {
+    it('shows the stored country in the combobox and saves the one picked', () => {
       const root = setUp(FILLED, true);
       const emitted: UpdateProfileDetailsRequest[] = [];
       fixture.componentInstance.saved.subscribe(body => emitted.push(body));
 
-      expect(kitSelect(root, 0).querySelector('button')?.textContent).toContain('Argentina');
-      pick(root, 0, 'Uruguay');
+      expect(comboboxField(root, 'country').value).toBe('Argentina');
+      pickIn(combobox(root, 'country'), 'Uruguay');
       root.querySelector('form')?.dispatchEvent(new Event('submit'));
 
       // The city belonged to the old country, so it is cleared with it.
@@ -544,7 +600,7 @@ describe('ProfileDetailsCardComponent', () => {
       expect(root.textContent).not.toContain('Descripción');
     });
 
-    it('locks the selects while the save is in flight', () => {
+    it('locks the pickers while the save is in flight', () => {
       TestBed.configureTestingModule({
         imports: [ProfileDetailsCardComponent],
         providers: [provideSpanishI18n()],
@@ -555,10 +611,11 @@ describe('ProfileDetailsCardComponent', () => {
       fixture.componentRef.setInput('saving', true);
       fixture.detectChanges();
 
-      // Country, city (a list in Argentina) and time zone are the kit's selects: their own control locks.
+      // Country and time zone are the kit's comboboxes and the city (a list in Argentina) its
+      // select: their own control locks.
       const controls = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
-          'generic-select button',
+          'generic-combobox input, generic-select button',
         ),
       );
       expect(controls.length).toBe(3);
@@ -592,11 +649,16 @@ describe('ProfileDetailsCardComponent', () => {
       const labelOf = (id: string): string | undefined =>
         root.querySelector(`label[for="${id}"]`)?.textContent?.trim();
       expect(labelOf('profile-city')).toBe('Ciudad');
-      // Country and time zone are the kit's selects, which draw and link their own label.
-      const selectLabels = Array.from(root.querySelectorAll('generic-select label')).map(label =>
-        label.textContent?.trim(),
-      );
-      expect(selectLabels).toEqual(['País', 'Zona horaria']);
+      // Country and time zone are the kit's comboboxes: the visible label above each one names
+      // its text field through `ariaLabel`, since the kit's own label would sit inside the field.
+      for (const [field, name] of [
+        ['country', 'País'],
+        ['timeZone', 'Zona horaria'],
+      ] as const) {
+        const label = combobox(root, field).parentElement?.querySelector('.label');
+        expect(label?.textContent?.trim()).toBe(name);
+        expect(comboboxField(root, field).getAttribute('aria-label')).toBe(name);
+      }
       expect(labelOf('profile-linkedin')).toBe('LinkedIn');
       expect(labelOf('profile-github')).toBe('GitHub');
       expect(labelOf('profile-instagram')).toBe('Instagram');
@@ -663,8 +725,8 @@ describe('ProfileDetailsCardComponent', () => {
       fixture.componentRef.setInput('errorMessage', 'No pudimos guardar los cambios.');
       fixture.detectChanges();
 
-      // The country is the first field: focus lands on the button that opens its listbox.
-      expect(document.activeElement).toBe(root.querySelector('generic-select button'));
+      // The country is the first field: focus lands on its combobox text field.
+      expect(document.activeElement).toBe(root.querySelector('generic-combobox input'));
       root.remove();
     });
 

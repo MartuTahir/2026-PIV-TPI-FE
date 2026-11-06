@@ -11,7 +11,10 @@ const dateFormatter = (
 function course(partial: Partial<StudentCourse> & { id: string }): StudentCourse {
   return {
     name: partial.id,
+    subject: partial.id,
     period: '01/03/2026 – 30/06/2026',
+    startDate: '2026-03-01',
+    endDate: '2026-06-30',
     active: true,
     status: 'ACTIVE',
     ...partial,
@@ -52,7 +55,10 @@ describe('toStudentCourse', () => {
     ).toEqual({
       id: 'c-1',
       name: 'Programación IV',
+      subject: 'Programación IV',
       period: '01/03/2026 – 30/06/2026',
+      startDate: '2026-03-01',
+      endDate: '2026-06-30',
       active: true,
       status: 'ACTIVE',
       description: undefined,

@@ -63,6 +63,7 @@ class CoursesServiceStub {
     this.requestFns = { cohortId, search, page, size, status };
     return {
       value: this.rosterValue,
+      hasValue: () => this.rosterError() === undefined && this.rosterValue() !== undefined,
       isLoading: this.rosterLoading,
       error: this.rosterError,
       reload: () => {
@@ -75,6 +76,7 @@ class CoursesServiceStub {
   getInvitationSummaryResource(): HttpResourceRef<InvitationSummary | undefined> {
     return {
       value: this.summaryValue,
+      hasValue: () => this.summaryError() === undefined && this.summaryValue() !== undefined,
       isLoading: this.summaryLoading,
       error: this.summaryError,
       reload: () => true,
@@ -478,6 +480,23 @@ describe('CohortInvitationsPageComponent', () => {
     expect(host.textContent).toContain('No encontramos lo que buscabas.');
     buttonByText(host, 'Reintentar')?.click();
     expect(service.reloadCalls).toBeGreaterThan(0);
+  });
+
+  it('keeps the list when only the summary fails, and says so with a retry', () => {
+    const { fixture, host } = setup();
+    service.rosterValue.set(roster());
+    // A failed resource throws on value(); the page must not read it.
+    service.summaryValue.set(undefined);
+    service.summaryError.set(new Error('summary down'));
+    fixture.detectChanges();
+
+    expect(host.querySelector('.summary-line')).toBeNull();
+    expect(host.textContent).toContain('No pudimos cargar el resumen de invitaciones.');
+    expect(host.querySelector('.loading-skeleton')).toBeNull();
+    expect(host.querySelector('generic-table')).not.toBeNull();
+    const reloadsBefore = service.reloadCalls;
+    buttonByText(host, 'Reintentar')?.click();
+    expect(service.reloadCalls).toBe(reloadsBefore + 1);
   });
 
   it('leaves a failed bulk send to the global toast and frees the actions', () => {

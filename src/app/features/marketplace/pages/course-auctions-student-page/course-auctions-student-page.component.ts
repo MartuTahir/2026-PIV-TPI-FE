@@ -35,10 +35,13 @@ import {
   StudentAuctionItem,
 } from '../../data-access/course-auctions-student.models';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { FitToWindowDirective } from '../../ui/fit-to-window/fit-to-window.directive';
 import { StudentAuctionCardComponent } from '../../ui/student-auction-card/student-auction-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 
 type ScopeFilter = 'ALL' | 'MINE';
 type ModeFilter = 'ALL' | 'VISIBLE' | 'BLIND';
@@ -51,6 +54,12 @@ const PARTICIPATING_STATUSES: ReadonlySet<string> = new Set([
 ]);
 
 const CONFIRMED_STATUSES: ReadonlySet<string> = new Set(['ACTIVE', 'OUTBID', 'WINNING']);
+
+/**
+ * Bids whose coins Accounting still holds: an outbid one keeps its hold until closing. WINNING is
+ * left out: tpi-market sets it at settlement, together with the charge, so those coins are spent.
+ */
+const HELD_STATUSES: ReadonlySet<string> = new Set(['ACTIVE', 'OUTBID']);
 
 /**
  * Determines whether an auction is already closed.
@@ -119,6 +128,7 @@ function writeViewPref(view: ViewMode): void {
     GenericSkeleton,
     GenericViewToggle,
     MarketHeaderComponent,
+    HelpHintComponent,
     StudentAuctionCardComponent,
     TPipe,
   ],
@@ -137,16 +147,21 @@ function writeViewPref(view: ViewMode): void {
     >
       <div class="page-head">
         <div class="head-text">
-          <h2 class="page-title">{{ 'marketplace.studentAuctions.title' | t }}</h2>
-          <p class="subtitle">{{ 'marketplace.studentAuctions.subtitle' | t }}</p>
+          <div class="title-with-hint">
+            <h2 class="page-title">{{ 'marketplace.studentAuctions.title' | t }}</h2>
+            <app-help-hint [topic]="helpTopics.auctions" />
+          </div>
         </div>
 
         <div class="head-actions">
           <div class="head-stats">
-            <div class="stat-chip" [class.active]="myBidsCount() > 0">
+            <div class="stat-chip" [class.active]="reservedInBids() > 0">
               <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
               <span>
-                {{ 'marketplace.studentAuctions.stats.myBids' | t: { count: myBidsCount() } }}
+                {{
+                  'marketplace.studentAuctions.stats.reservedInBids'
+                    | t: { amount: reservedInBidsText() }
+                }}
               </span>
             </div>
             <div class="stat-chip">
@@ -313,6 +328,7 @@ function writeViewPref(view: ViewMode): void {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseAuctionsStudentPageComponent {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly context = inject(CourseMarketContextService);
@@ -352,6 +368,8 @@ export class CourseAuctionsStudentPageComponent {
 
   protected readonly submittingId = signal<string | null>(null);
   protected readonly ownBids = signal<Record<string, number | undefined>>({});
+  /** Own bids whose coins Accounting holds: an outbid bid keeps its hold until the auction closes. */
+  private readonly heldBids = signal<Record<string, number>>({});
   private readonly bidKeys = new Map<string, string>();
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
   private pollSub: Subscription | null = null;
@@ -371,6 +389,14 @@ export class CourseAuctionsStudentPageComponent {
   private readonly now = signal(Date.now());
 
   protected readonly myBidsCount = computed(() => Object.keys(this.ownBids()).length);
+
+  /** Coins still held by the student's bids across the listed auctions. */
+  protected readonly reservedInBids = computed(() =>
+    Object.values(this.heldBids()).reduce((sum, amount) => sum + amount, 0),
+  );
+  protected readonly reservedInBidsText = computed(() =>
+    formatCoinAmount(this.i18n, this.reservedInBids()),
+  );
 
   protected readonly closingSoonCount = computed(() => {
     const now = this.now();
@@ -510,6 +536,7 @@ export class CourseAuctionsStudentPageComponent {
       const cid = this.courseId();
       if (!cid || items.length === 0) {
         this.ownBids.set({});
+        this.heldBids.set({});
         return;
       }
 
@@ -517,12 +544,17 @@ export class CourseAuctionsStudentPageComponent {
       const sub = this.auctionService.fetchOwnBids(cid, ids).subscribe({
         next: ({ bids, hasErrors }) => {
           const mapped: Record<string, number | undefined> = {};
+          const held: Record<string, number> = {};
           for (const [id, bidRes] of Object.entries(bids)) {
             if (bidRes && PARTICIPATING_STATUSES.has(bidRes.status)) {
               mapped[id] = bidRes.amount;
             }
+            if (bidRes && HELD_STATUSES.has(bidRes.status)) {
+              held[id] = bidRes.amount;
+            }
           }
           this.ownBids.set(mapped);
+          this.heldBids.set(held);
           if (hasErrors) {
             this.toast.error(
               this.i18n.t('marketplace.studentAuctions.loadBidsPartialTitle'),
@@ -596,6 +628,7 @@ export class CourseAuctionsStudentPageComponent {
             this.i18n.t('marketplace.studentAuctions.bidSuccessDetail', { amount }),
           );
           this.ownBids.update(current => ({ ...current, [auction.id]: amount }));
+          this.heldBids.update(current => ({ ...current, [auction.id]: amount }));
           this.bidKeys.delete(auction.id);
           this.submittingId.set(null);
           this.headerData.reloadAccount();
@@ -610,6 +643,8 @@ export class CourseAuctionsStudentPageComponent {
           );
           this.bidKeys.delete(auction.id);
           this.submittingId.set(null);
+          this.headerData.reloadAccount();
+          this.auctionsResource.reload();
           return;
         }
 
@@ -637,6 +672,7 @@ export class CourseAuctionsStudentPageComponent {
                   }),
                 );
                 this.ownBids.update(current => ({ ...current, [auction.id]: bid.amount }));
+                this.heldBids.update(current => ({ ...current, [auction.id]: bid.amount }));
                 this.bidKeys.delete(auction.id);
                 this.submittingId.set(null);
                 this.headerData.reloadAccount();
@@ -704,6 +740,11 @@ export class CourseAuctionsStudentPageComponent {
           this.i18n.t('marketplace.studentAuctions.withdrawSuccessDetail'),
         );
         this.ownBids.update(current => {
+          const updated = { ...current };
+          delete updated[auction.id];
+          return updated;
+        });
+        this.heldBids.update(current => {
           const updated = { ...current };
           delete updated[auction.id];
           return updated;
