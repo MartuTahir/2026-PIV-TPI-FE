@@ -103,38 +103,6 @@
   margin: 0 0 0.75rem;
 }
 
-.section-summary {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.85rem;
-  padding: 0.95rem 3.75rem 0.95rem 1.1rem;
-  background-color: var(--summary-tint, transparent);
-  background-image: var(--summary-image, none);
-  cursor: pointer;
-  min-width: 0;
-  max-width: 100%;
-  list-style: none;
-  user-select: none;
-}
-
-.locked-node .section-summary,
-.section-summary.not-collapsible {
-  cursor: default;
-}
-
-.section-summary:not(.has-menu) {
-  padding-right: 0.9rem;
-}
-
-.section-summary::-webkit-details-marker {
-  display: none;
-}
-
-.section-summary:focus-visible {
-  outline: 2px solid var(--section-accent);
-  outline-offset: -3px;
-}
-
 /* The only place a drag starts: a 44 × 44 touch target around the 16px grip. The negative margins
    take back the 1.65rem the wider box adds, so the row keeps the 1.1rem it used before. */
 .drag-handle {
@@ -161,35 +129,14 @@
   fill: currentcolor;
 }
 
-.section-summary.can-drag:hover .drag-handle {
+.section-disclosure:hover .drag-handle {
   opacity: 1;
 }
 
-.section-summary-copy {
-  min-width: 0;
-  max-width: 100%;
-  flex: 1;
-}
-
-/* Right column of the header: stats and biome on the title line, the unlock rule under them. */
-.section-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-1);
-  flex-shrink: 0;
-}
-
-.section-side-top {
-  display: flex;
+.section-header-actions {
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
-}
-
-.section-unit-settings {
-  flex-shrink: 0;
-  cursor: default;
-  user-select: auto;
+  gap: var(--space-2);
 }
 
 .section-stats {
@@ -202,37 +149,9 @@
   white-space: nowrap;
 }
 
-/* The locked header has no right column: its stats stay centered on their own. */
-.locked-node .section-stats {
-  align-self: center;
-}
-
 .stat-separator {
   color: var(--tpi-text-secondary);
   opacity: 0.6;
-}
-
-.section-chevron {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: var(--tpi-text-secondary);
-  stroke-width: 2.25;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition:
-    transform 0.2s ease,
-    stroke 0.15s ease;
-  flex-shrink: 0;
-  align-self: center;
-}
-
-.section-summary:hover .section-chevron {
-  stroke: var(--tpi-primary);
-}
-
-.section-disclosure[open] .section-chevron {
-  transform: rotate(180deg);
 }
 
 .section-expanded {
@@ -244,10 +163,6 @@
 .section-body {
   padding: 0.5rem 0.9rem 0.6rem 3.5rem;
   background: var(--body-tint, transparent);
-}
-
-.section-card.compact .section-summary {
-  padding-block: 0.55rem;
 }
 
 .section-card.compact .section-body {
@@ -300,15 +215,6 @@
   font-size: var(--fs-small);
 }
 
-/* A collapsed header shows one line of the description; opening the section shows it whole. */
-.section-disclosure:not([open]) .section-summary .section-description {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
-}
-
 .section-content {
   margin: 0;
   color: var(--tpi-text-secondary);
@@ -355,14 +261,6 @@
   border-top: 1px solid var(--tpi-border);
 }
 
-/* Centered on the header row: lines up with the biome picker, also when the unit is expanded. */
-.section-menu-slot {
-  position: absolute;
-  top: 1.25rem;
-  right: 0.5rem;
-  z-index: 5;
-}
-
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-appearance='sober']) .section-card {
     transition:
@@ -377,11 +275,6 @@
 }
 
 @media (width <= 560px) {
-  .section-summary {
-    gap: 0.5rem;
-  }
-
-  .section-index,
   .section-stats {
     display: none;
   }

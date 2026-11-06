@@ -2062,16 +2062,21 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   onSectionKeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || !event.altKey || !this.canWrite()) return;
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-    const summary = event.target instanceof HTMLElement ? event.target : null;
-    const item = summary?.closest<HTMLElement>('.section-item');
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    const item = target?.closest<HTMLElement>('.section-item');
+    const disclosureToggle = item?.querySelector<HTMLElement>(
+      'app-general-section-card .section-disclosure .toggle',
+    );
     // The node shortcuts and other controls inside an expanded section belong to that control.
-    if (!summary || summary !== item?.querySelector('summary.section-summary')) return;
+    if (!target || target !== disclosureToggle) return;
     event.preventDefault();
     const from = this.sections().findIndex(section => section.id === item?.dataset['sectionId']);
     const to = from + (event.key === 'ArrowUp' ? -1 : 1);
     if (from < 0 || to < 0 || to >= this.sections().length) return;
     this.moveSection(from, to);
-    afterNextRender(() => summary.focus({ preventScroll: true }), { injector: this.injector });
+    afterNextRender(() => disclosureToggle.focus({ preventScroll: true }), {
+      injector: this.injector,
+    });
   }
 
   private moveSection(from: number, to: number): void {

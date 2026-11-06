@@ -5,7 +5,7 @@
       [title]="section().title"
       [order]="section().isCompleted || isLocked(section()) ? undefined : position() + 1"
       [open]="sectionExpanded()"
-      (openChange)="setStudentExpanded($event)"
+      (openChange)="setSectionExpanded($event)"
     >
       @if (section().isCompleted) {
         <generic-icon disclosureLead name="check" [size]="16" />
@@ -67,63 +67,88 @@
     [class.painted]="section().settings.presentation.displayStyle === 'PAINTED'"
     [style.--section-accent]="section().settings.presentation.accentColor | visionColor"
   >
-    <!-- ui-review: native <details> kept, its <summary> handles the pointer drag that reorders sections and holds the section menu, which GenericDisclosure does not support. -->
-    <details
-      #disclosure
+    <!-- ui-kit#397: Forward the Alt+Arrow reorder shortcut metadata to the focusable toggle. -->
+    <generic-disclosure
       class="section-disclosure"
+      flush
+      [title]="section().title"
+      [order]="position() + 1"
       [open]="sectionExpanded()"
-      [attr.open]="sectionExpanded() ? '' : null"
-      (toggle)="setSectionExpanded($event)"
+      (openChange)="setSectionExpanded($event)"
     >
-      <summary
-        class="section-summary"
-        [attr.aria-keyshortcuts]="
-          canWrite() && !section().parentSectionId ? 'Alt+ArrowUp Alt+ArrowDown' : null
-        "
-        [class.can-drag]="canWrite()"
-        [class.has-menu]="canWrite()"
-        [class.not-collapsible]="!section().settings.presentation.collapsible"
-        (pointerdown)="onSummaryPointerDown($event)"
-        (pointermove)="onSummaryPointerMove($event)"
-        (pointerup)="onSummaryPointerUp()"
-        (pointercancel)="onSummaryPointerUp()"
-        (click)="onSummaryClick($event)"
-      >
-        @if (canWrite()) {
-          <span class="drag-handle" cdkDragHandle aria-hidden="true">
-            <!-- ui-review: decorative handle (aria-hidden); the kit has no grip/drag icon yet. -->
-            <svg viewBox="0 0 24 24">
-              <circle cx="9" cy="6" r="1.7" />
-              <circle cx="15" cy="6" r="1.7" />
-              <circle cx="9" cy="12" r="1.7" />
-              <circle cx="15" cy="12" r="1.7" />
-              <circle cx="9" cy="18" r="1.7" />
-              <circle cx="15" cy="18" r="1.7" />
-            </svg>
-          </span>
-        }
-        <span class="section-index tpi-num" aria-hidden="true">
-          {{ (position() + 1).toString().padStart(2, '0') }}
+      @if (canWrite()) {
+        <span
+          disclosureLead
+          class="drag-handle"
+          cdkDragHandle
+          aria-hidden="true"
+          (pointerdown)="onSummaryPointerDown($event)"
+          (pointermove)="onSummaryPointerMove($event)"
+          (pointerup)="onSummaryPointerUp()"
+          (pointercancel)="onSummaryPointerUp()"
+          (click)="onSummaryClick($event)"
+        >
+          <!-- ui-review: decorative handle; the kit has no grip/drag icon yet. -->
+          <svg viewBox="0 0 24 24">
+            <circle cx="9" cy="6" r="1.7" />
+            <circle cx="15" cy="6" r="1.7" />
+            <circle cx="9" cy="12" r="1.7" />
+            <circle cx="15" cy="12" r="1.7" />
+            <circle cx="9" cy="18" r="1.7" />
+            <circle cx="15" cy="18" r="1.7" />
+          </svg>
         </span>
-        <div class="section-summary-copy">
-          <span class="section-heading">
-            <h3 class="section-title">{{ section().title }}</h3>
-            @if (section().settings.presentation.collapsible) {
-              <svg class="section-chevron" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m6 9 6 6 6-6" />
-              </svg>
+      }
+      @if (!studentView()) {
+        <generic-badge disclosureBadges [tone]="visibilityConfig(section()).tone" size="sm">
+          {{ visibilityConfig(section()).label | t }}
+        </generic-badge>
+      }
+      @if (!roadmapOnly() && !section().settings.navigation.displayInCourseIndex) {
+        <generic-badge disclosureBadges tone="gold" appearance="outline" size="sm">
+          {{ 'courses.sectionCard.outOfIndex' | t }}
+        </generic-badge>
+      }
+      @if (section().settings.presentation.showActivityCount && statsList().length > 0) {
+        <span disclosureStats class="section-stats">
+          @for (stat of statsList(); track stat; let isLast = $last) {
+            <span class="stat">{{ stat }}</span>
+            @if (!isLast) {
+              <span class="stat-separator" aria-hidden="true">&middot;</span>
             }
-            @if (!studentView()) {
-              <generic-badge [tone]="visibilityConfig(section()).tone" size="sm">
-                {{ visibilityConfig(section()).label | t }}
-              </generic-badge>
-            }
-            @if (!roadmapOnly() && !section().settings.navigation.displayInCourseIndex) {
-              <generic-badge tone="gold" appearance="outline" size="sm">
-                {{ 'courses.sectionCard.outOfIndex' | t }}
-              </generic-badge>
-            }
-          </span>
+          }
+        </span>
+      }
+      @if (canWrite()) {
+        <div
+          disclosureActions
+          class="section-header-actions"
+          (click)="$event.stopPropagation()"
+          (keydown)="$event.stopPropagation()"
+          (pointerdown)="$event.stopPropagation()"
+          (mousedown)="$event.stopPropagation()"
+        >
+          <app-roadmap-unit-settings
+            part="biome"
+            [sectionTitle]="section().title"
+            [canWrite]="canWrite()"
+          />
+          <app-roadmap-unit-settings
+            part="rule"
+            [sectionTitle]="section().title"
+            [canWrite]="canWrite()"
+          />
+          <generic-dropdown
+            iconOnly
+            [label]="'courses.sectionCard.sectionActions' | t: { title: section().title }"
+            align="right"
+            [items]="sectionActionItems(section())"
+            (itemSelect)="onSectionAction(section(), $event)"
+          />
+        </div>
+      }
+      @if (sectionExpanded()) {
+        <div class="section-expanded">
           @if (section().settings.presentation.showDescription) {
             <app-rich-content
               class="section-description"
@@ -151,81 +176,10 @@
               </ul>
             </section>
           }
-        </div>
-
-        <!-- Right of the header: stats and biome on the title line, the unlock condition under
-             them. The biome picker's clicks and keys must not open or close the section nor
-             start the drag that reorders it. -->
-        <div class="section-side">
-          <div class="section-side-top">
-            @if (section().settings.presentation.showActivityCount && statsList().length > 0) {
-              <span
-                class="section-stats"
-                [attr.aria-label]="'courses.sectionCard.statsAria' | t: { title: section().title }"
-              >
-                @for (stat of statsList(); track stat; let isLast = $last) {
-                  <span class="stat">{{ stat }}</span>
-                  @if (!isLast) {
-                    <span class="stat-separator" aria-hidden="true">·</span>
-                  }
-                }
-              </span>
-            }
-            @if (canWrite()) {
-              <app-roadmap-unit-settings
-                class="section-unit-settings"
-                part="biome"
-                [sectionTitle]="section().title"
-                [canWrite]="canWrite()"
-                (click)="$event.preventDefault(); $event.stopPropagation()"
-                (keydown)="$event.stopPropagation()"
-                (keyup)="$event.preventDefault(); $event.stopPropagation()"
-                (pointerdown)="$event.stopPropagation()"
-                (mousedown)="$event.stopPropagation()"
-              />
-            }
-          </div>
-          @if (canWrite()) {
-            <app-roadmap-unit-settings
-              part="rule"
-              [sectionTitle]="section().title"
-              [canWrite]="canWrite()"
-              (click)="$event.preventDefault(); $event.stopPropagation()"
-              (keydown)="$event.stopPropagation()"
-              (keyup)="$event.preventDefault(); $event.stopPropagation()"
-              (pointerdown)="$event.stopPropagation()"
-              (mousedown)="$event.stopPropagation()"
-            />
-          }
-        </div>
-      </summary>
-
-      @if (sectionExpanded()) {
-        <div
-          class="section-expanded"
-          (pointerdown)="$event.stopPropagation()"
-          (mousedown)="$event.stopPropagation()"
-          (dragstart)="$event.stopPropagation()"
-        >
           <ng-container [ngTemplateOutlet]="sectionBody" />
         </div>
       }
-    </details>
-    @if (canWrite()) {
-      <div
-        class="section-menu-slot"
-        (pointerdown)="$event.stopPropagation()"
-        (mousedown)="$event.stopPropagation()"
-      >
-        <generic-dropdown
-          iconOnly
-          [label]="'courses.sectionCard.sectionActions' | t: { title: section().title }"
-          align="right"
-          [items]="sectionActionItems(section())"
-          (itemSelect)="onSectionAction(section(), $event)"
-        />
-      </div>
-    }
+    </generic-disclosure>
   </article>
 }
 
