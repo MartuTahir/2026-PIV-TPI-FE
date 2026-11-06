@@ -14,7 +14,6 @@ import { finalize, map } from 'rxjs';
 import {
   GenericBadge,
   GenericAvatar,
-  GenericBackLink,
   GenericButton,
   GenericCard,
   GenericSegmented,
@@ -27,6 +26,7 @@ import {
   type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
@@ -53,7 +53,7 @@ interface Settings {
   imports: [
     GenericBadge,
     GenericAvatar,
-    GenericBackLink,
+    PageComponent,
     GenericButton,
     GenericCard,
     GenericSegmented,

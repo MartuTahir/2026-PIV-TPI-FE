@@ -5,15 +5,9 @@
   padding-block: var(--space-3) var(--space-6);
 }
 
-.page-heading,
 .panel {
   display: grid;
   gap: var(--space-4);
-}
-
-.page-heading {
-  justify-items: start;
-  margin-block-end: var(--space-5);
 }
 
 .settings-layout {
