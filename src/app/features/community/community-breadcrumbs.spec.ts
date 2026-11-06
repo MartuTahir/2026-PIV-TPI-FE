@@ -12,7 +12,6 @@ import { BreadcrumbService } from '../../core/layout/breadcrumb/breadcrumb.servi
 import { PermissionsService } from '../../core/services/permissions.service';
 import { TokenStoreService } from '../../core/services/token-store.service';
 import { ToastService } from '../../core/services/toast.service';
-import { AgentAvailabilityService } from '../../shared/agent/agent-availability.service';
 import { MyAttemptsService } from '../challenges/data-access/my-attempts.service';
 import { CohortChallengesService } from './data-access/cohort-challenges.service';
 import { CommunityCohortLoader } from './data-access/community-cohort-loader';
@@ -96,10 +95,6 @@ describe('Community breadcrumb trails inside the course layout', () => {
         { provide: MyAttemptsService, useValue: { listAll: vi.fn().mockReturnValue(of({})) } },
         { provide: CohortChallengesService, useValue: { list: vi.fn().mockReturnValue(of([])) } },
         { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
-        {
-          provide: AgentAvailabilityService,
-          useValue: { availability: () => (): boolean => false },
-        },
         CommunityStore,
       ],
     });
