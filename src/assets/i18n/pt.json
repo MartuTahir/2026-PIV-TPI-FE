@@ -21313,7 +21313,6 @@
         "publishDraftLeft": "Não foi possível publicar e ficou um rascunho (versão {{ version }}) que não pôde ser excluído. Exclua-o na aba Golden Set e tente de novo.",
         "publishUnconfirmed": "Não foi possível confirmar se a versão {{ version }} foi lançada. Verifique a guia Golden Set antes de tentar novamente.",
         "discardPending": "Descartar as {{ count }} correções",
-
         "discardPendingOne": "Descartar a correção",
         "discardConfirm": {
           "title": "Descartar correções",

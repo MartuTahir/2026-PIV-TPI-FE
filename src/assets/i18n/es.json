@@ -21313,7 +21313,6 @@
         "publishDraftLeft": "No se pudo publicar y quedó un borrador (versión {{ version }}) que no se pudo eliminar. Eliminalo desde la pestaña Golden Set y volvé a intentar.",
         "publishUnconfirmed": "No se pudo confirmar si la versión {{ version }} se publicó. Revisá la pestaña Golden Set antes de volver a intentar.",
         "discardPending": "Descartar las {{ count }} correcciones",
-
         "discardPendingOne": "Descartar la corrección",
         "discardConfirm": {
           "title": "Descartar correcciones",
