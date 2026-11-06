@@ -1151,8 +1151,8 @@ describe('toTableRows', () => {
     ]);
   });
 
-  it('buildStudentTableColumns_withoutLegajo_leavesOutTheFileIdColumn', () => {
-    // GIVEN: the users directory keeps the file id from a PROFESSOR
+  it('buildStudentTableColumns_withoutAccountData_leavesOutTheFileIdAndEmailColumns', () => {
+    // GIVEN: the users directory keeps the file id and the email from a PROFESSOR
     const fakeEn = new FakeI18nPort({
       'admin.teacherPanel.columns.legajo': 'File ID',
       'admin.teacherPanel.columns.student': 'Student',
@@ -1168,21 +1168,19 @@ describe('toTableRows', () => {
     // THEN
     expect(columns.map(column => column.header)).toEqual([
       'Student',
-      'Email',
       'Attempts',
       'Academic status',
       'Gamification',
     ]);
   });
 
-  it('buildStudentTableColumns_withoutLegajoAndWithCourse_keepsTheCourseAfterTheStudent', () => {
+  it('buildStudentTableColumns_withoutAccountDataAndWithCourse_keepsTheCourseAfterTheStudent', () => {
     // GIVEN / WHEN
     const columns = buildStudentTableColumns(undefined, true, false);
 
     // THEN
     expect(columns.map(column => column.key)).toEqual([
       'student',
-      'email',
       'course',
       'challenges',
       'status',

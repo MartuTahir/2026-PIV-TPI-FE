@@ -590,13 +590,14 @@ export const STUDENT_TABLE_COLUMNS: GenericTableColumn[] = [
  * Returns localized student table columns when an i18n dictionary is active.
  *
  * @param withCourse adds the course of each row, for the panel of the whole platform
- * @param withLegajo shows the student file id; the users directory keeps the file id from a
- *   PROFESSOR, so the column is left out for them instead of a column full of dashes
+ * @param withAccountData shows the student file id and the email; users-service only gives both to an
+ *   ADMIN (the same role that reads the panel of the whole platform), so for a PROFESSOR the two
+ *   columns are left out instead of being columns full of dashes
  */
 export function buildStudentTableColumns(
   i18n?: I18nPort,
   withCourse = false,
-  withLegajo = true,
+  withAccountData = true,
 ): GenericTableColumn[] {
   const localized = i18n?.has('admin.teacherPanel.columns.challenges') === true;
   const header = (column: GenericTableColumn): GenericTableColumn =>
@@ -613,9 +614,9 @@ export function buildStudentTableColumns(
   const base = STUDENT_TABLE_COLUMNS.map(header);
   // Legajo, student and email come first, then the course on the platform panel, then the metrics.
   return [
-    ...(withLegajo ? [base[0]] : []),
+    ...(withAccountData ? [base[0]] : []),
     base[1],
-    base[2],
+    ...(withAccountData ? [base[2]] : []),
     ...(withCourse ? [course] : []),
     ...base.slice(3),
   ];

@@ -588,9 +588,22 @@ export class TeacherPanelPageComponent {
     return this.rows().find(r => this.rowIdOf(r) === id);
   }
 
+  /**
+   * Users-service gives the legajo and the email only to an ADMIN, the role that may read the panel of
+   * the whole platform, so those two columns follow that permission (known from the start, so they
+   * do not flicker while the accounts load) and a PROFESSOR gets no column of dashes.
+   */
   readonly columns = computed(() => {
     this.i18n.lang();
     return buildStudentTableColumns(this.i18n, this.isPlatform(), this.canSeePlatform());
+  });
+
+  /** A sort on a column that is no longer offered (e.g. the email after losing the role) is dropped. */
+  private readonly dropTheSortOfAMissingColumn = effect(() => {
+    const column = this.sortedColumn();
+    if (column !== null && !this.columns().some(candidate => candidate.key === column)) {
+      untracked(() => this.sortedColumn.set(null));
+    }
   });
   readonly actions = computed(() => {
     this.i18n.lang();

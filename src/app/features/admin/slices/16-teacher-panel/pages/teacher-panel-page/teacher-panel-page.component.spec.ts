@@ -542,16 +542,29 @@ describe('TeacherPanelPageComponent', () => {
     expect(element().textContent).toContain('Panel cargado. Mostrando 3 de 3 alumnos.');
   });
 
-  it('should list the students most urgent first with their name and email, not their id', async () => {
+  it('should list the students most urgent first with their name, not their id, and no email for a PROFESSOR', async () => {
     openCourse();
 
     await answer(panel());
 
     expect(listedNames()).toEqual(['Rojo, Rosa', 'Amarillo, Yago', 'Verde, Gabriela']);
     const text = element().textContent ?? '';
-    expect(text).toContain('red-0001@alumnos.frc.utn.edu.ar');
-    // A PROFESSOR does not get the file id of the students, so the column is not even there.
+    // A PROFESSOR gets neither the email nor the file id, so those columns are not even there.
+    expect(text).not.toContain('red-0001@alumnos.frc.utn.edu.ar');
     expect(text).not.toContain('L-red-0001');
+    expect(text).toContain('Riesgo alto');
+    expect(text).not.toContain('Más de 10 días sin actividad');
+  });
+
+  it('should show an ADMIN the email and the legajo of every student', async () => {
+    TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+    openCourse();
+
+    await answer(panel());
+
+    const text = element().textContent ?? '';
+    expect(text).toContain('red-0001@alumnos.frc.utn.edu.ar');
+    expect(text).toContain('L-red-0001');
     expect(text).toContain('Riesgo alto');
     expect(text).not.toContain('Más de 10 días sin actividad');
   });
@@ -1341,13 +1354,57 @@ describe('TeacherPanelPageComponent', () => {
       expect(sortState()).toBeNull();
     });
 
+    /** An ADMIN: the role users-service gives the email and the legajo to. */
+    function asAdmin(): void {
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+    }
+
+    it('should leave out the email and legajo columns for a PROFESSOR, who gets neither', async () => {
+      // GIVEN / WHEN: users-service keeps both from a PROFESSOR
+      openCourse();
+      await answer(fourStudents(), fourAccounts);
+
+      // THEN: no column of dashes, from the first render
+      expect(fixture.componentInstance.columns().map(column => column.key)).toEqual([
+        'student',
+        'challenges',
+        'status',
+        'gamification',
+      ]);
+      expect(element().querySelector('generic-table thead')?.textContent).not.toContain('Email');
+    });
+
+    it('should drop the sort by email when the email column goes away', async () => {
+      // GIVEN: an ADMIN sorted by the email
+      asAdmin();
+      openCourse();
+      await answer(fourStudents(), fourAccounts);
+      clickHeader('Email');
+      await settle(fourAccounts);
+      expect(sortState()).toBe('Email:ascending');
+      expect(orderNote()).toBeNull();
+
+      // WHEN: the account stops being an ADMIN, so the column is no longer offered
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
+      fixture.detectChanges();
+      await settle(fourAccounts);
+
+      // THEN: the page no longer believes in that sort
+      expect(fixture.componentInstance.columns().some(column => column.key === 'email')).toBe(
+        false,
+      );
+      expect(fixture.componentInstance.sortedByHeader()).toBe(false);
+    });
+
     it('should list "Last names, First names" and put the email in its own column after it', async () => {
       // GIVEN / WHEN
+      asAdmin();
       openCourse();
       await answer(fourStudents(), fourAccounts);
 
       // THEN
       expect(fixture.componentInstance.columns().map(column => column.key)).toEqual([
+        'legajo',
         'student',
         'email',
         'challenges',
@@ -1392,6 +1449,7 @@ describe('TeacherPanelPageComponent', () => {
 
     it('should sort by the email, not by the name, in both directions', async () => {
       // GIVEN
+      asAdmin();
       openCourse();
       await answer(fourStudents(), fourAccounts);
 
