@@ -57,6 +57,7 @@ import { CatalogOfferView } from '../../../catalog-offer/catalog-offer-view';
 import { chestRarityLabelKey } from '../../../chest-rarity';
 import { ManageMarketFrameComponent } from '../../../manage-market-frame/manage-market-frame.component';
 import { CHEST_EDITOR_HELP_TOPICS } from '../../chest-editor-help';
+import { foldText } from '../../../../../../core/utils/fold-text';
 
 /** One course offer of the prize grid: the prize rule and the catalog card. */
 export interface ChestPickerOffer {
@@ -86,16 +87,6 @@ const VIEW_STORAGE_KEY = 'tpi.view.marketplace.chestPrizes';
 const ITEM_TYPES: readonly ItemType[] = ['LIFE', 'SHIELD', 'BOOST_XP', 'BOOST_COINS'];
 
 let nextKeysHintId = 0;
-
-/** Lower case and without accents, so "Escúdo" finds "escudo". */
-function normalized(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
-}
-
 /**
  * Step 2 (Premios) of the chest editor wizard (Taiga #14154).
  * A grid of the course offers, filtered by type and name and paginated on the client: a click adds
@@ -214,11 +205,11 @@ export class ChestStepPrizesComponent {
 
   private readonly filtered = computed<readonly ChestPickerOffer[]>(() => {
     const type = this.typeFilter();
-    const query = normalized(this.search());
+    const query = foldText(this.search());
     return this.offers().filter(
       offer =>
         (!type || offer.option.itemType === type) &&
-        (!query || normalized(offer.option.name).includes(query)),
+        (!query || foldText(offer.option.name).includes(query)),
     );
   });
 

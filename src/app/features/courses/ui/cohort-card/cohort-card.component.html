@@ -94,6 +94,10 @@
         <div class="row-action">
           @if (!canMutate()) {
             <span class="read-only-indicator">{{ 'courses.card.readOnly' | t }}</span>
+          } @else if (canClone()) {
+            <generic-button variant="ghost" size="sm" type="button" (click)="onCloneCohort()">
+              {{ 'courses.card.clone' | t }}
+            </generic-button>
           }
         </div>
       </div>
@@ -155,6 +159,16 @@
         <div class="actions">
           <div class="actions-end">
             <span class="read-only-indicator">{{ 'courses.card.readOnly' | t }}</span>
+          </div>
+        </div>
+      </footer>
+    } @else if (canClone()) {
+      <footer class="tile-foot">
+        <div class="actions">
+          <div class="actions-end">
+            <generic-button variant="ghost" size="sm" type="button" (click)="onCloneCohort()">
+              {{ 'courses.card.clone' | t }}
+            </generic-button>
           </div>
         </div>
       </footer>
