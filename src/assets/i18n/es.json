@@ -7167,6 +7167,8 @@
       "noun": "subastas",
       "noResults": "No hay subastas con esos filtros",
       "noResultsHint": "Probá con otra modalidad o mostrá todas las subastas.",
+      "emptyTitle": "Todavía no hay subastas en este curso",
+      "emptyHint": "Cuando el profesor publique una, la vas a ver acá.",
       "loadFailedTitle": "No pudimos cargar las subastas",
       "loadFailedDescription": "Ocurrió un error al consultar las subastas abiertas del curso.",
       "loadBidsFailedTitle": "No pudimos cargar tus pujas",

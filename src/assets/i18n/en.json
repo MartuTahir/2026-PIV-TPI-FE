@@ -7167,6 +7167,8 @@
       "noun": "auctions",
       "noResults": "No auctions match these filters",
       "noResultsHint": "Try another mode or show all auctions.",
+      "emptyTitle": "There are no auctions in this course yet",
+      "emptyHint": "When the professor publishes one, you will see it here.",
       "loadFailedTitle": "Could not load auctions",
       "loadFailedDescription": "An error occurred while loading open course auctions.",
       "loadBidsFailedTitle": "Could not load your bids",
