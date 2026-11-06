@@ -45,6 +45,7 @@ import { MarketResourcesBarComponent } from '../../ui/market-resources-bar/marke
 import { MarketFeaturedItem } from '../../ui/market-section-card/market-section-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 
 /** How often the clock moves, so a deadline that passes is noticed within seconds. */
 const CLOCK_TICK_MS = 5000;
@@ -281,6 +282,7 @@ const CLOCK_TICK_MS = 5000;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MarketDashboardPageComponent {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   protected readonly catalog = viewChild(CatalogPageComponent);
   readonly marketLink = injectStudentMarketLink();
   private readonly headerData = inject(MarketHeaderDataService);

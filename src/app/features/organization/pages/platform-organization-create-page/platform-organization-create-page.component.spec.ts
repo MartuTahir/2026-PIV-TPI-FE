@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { By } from '@angular/platform-browser';
 import { ComponentFixture } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { Router, provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -44,8 +45,11 @@ describe('PlatformOrganizationCreatePageComponent', () => {
   let navigate: ReturnType<typeof vi.spyOn>;
   const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
   let fixture: ComponentFixture<PlatformOrganizationCreatePageComponent>;
+  /** The organizations that already exist, as the page reads them to flag a repeated name or slug. */
+  const existing = signal<PlatformOrganization[]>([]);
 
   beforeEach(() => {
+    existing.set([]);
     toast.success.mockClear();
     toast.error.mockClear();
     create = vi.fn((_: CreatePlatformOrganizationRequest): Observable<PlatformOrganization> =>
@@ -60,7 +64,20 @@ describe('PlatformOrganizationCreatePageComponent', () => {
         provideRouter([]),
         provideSpanishI18n(),
         { provide: ToastService, useValue: toast },
-        { provide: PlatformOrganizationsService, useValue: { create, uploadLogoFile } },
+        {
+          provide: PlatformOrganizationsService,
+          useValue: {
+            create,
+            uploadLogoFile,
+            all: (): {
+              hasValue: () => boolean;
+              value: () => { items: PlatformOrganization[] };
+            } => ({
+              hasValue: (): boolean => true,
+              value: (): { items: PlatformOrganization[] } => ({ items: existing() }),
+            }),
+          },
+        },
       ],
     });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -95,6 +112,7 @@ describe('PlatformOrganizationCreatePageComponent', () => {
       name: 'Engineering',
       initialAdminEmail: 'admin@example.com',
       allowedEmailDomains: [],
+      gitLinkRequired: false,
     });
     expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('quedó registrada'));
     expect(navigate).toHaveBeenCalledWith(['/platform']);
@@ -118,17 +136,18 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ primaryColor: '#10b981' }));
   });
 
-  it('requires the Git link by default and sends the choice only when it is turned off', () => {
+  it('does not require the Git link by default and always sends the choice', () => {
+    expect(fixture.componentInstance.gitLinkRequired()).toBe(false);
     fillForm();
     submitForm();
 
-    expect(create.mock.calls[0][0]).not.toHaveProperty('gitLinkRequired');
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ gitLinkRequired: false }));
 
     create.mockClear();
-    fixture.componentInstance.gitLinkRequired.set(false);
+    fixture.componentInstance.gitLinkRequired.set(true);
     submitForm();
 
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ gitLinkRequired: false }));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ gitLinkRequired: true }));
   });
 
   it('keeps the Git link switch with its help inside the organization data card', () => {
@@ -189,6 +208,73 @@ describe('PlatformOrganizationCreatePageComponent', () => {
       .queryAll(By.directive(GenericInput))
       .map(element => element.componentInstance as GenericInput);
     expect(fields[0]?.value()).toBe(' engineering ');
+  });
+
+  it('flags a name and an identifier that another organization already has, and does not create', () => {
+    existing.set([{ ...createdOrganization, slug: 'engineering', name: 'ENGINEERING' }]);
+    fillForm();
+    submitForm();
+
+    expect(create).not.toHaveBeenCalled();
+    expect(fieldInputs()[0]?.error()).toBe(
+      'Ya existe una organización con ese identificador (URL). Elegí otro.',
+    );
+    expect(fieldInputs()[1]?.error()).toBe(
+      'Ya existe una organización con ese nombre. Elegí otro.',
+    );
+  });
+
+  it('compares names ignoring case, accents and extra spaces', () => {
+    existing.set([{ ...createdOrganization, slug: 'ingenieria', name: 'Ingeniería  Civil' }]);
+    fixture.debugElement
+      .queryAll(By.directive(GenericInput))[1]
+      ?.triggerEventHandler('valueChange', ' ingenieria civil ');
+    fixture.detectChanges();
+
+    const page = fixture.componentInstance as unknown as {
+      nameTaken: () => boolean;
+      slugTaken: () => boolean;
+    };
+    expect(page.nameTaken()).toBe(true);
+    expect(page.slugTaken()).toBe(false);
+  });
+
+  it('does not flag a name or identifier that nobody has', () => {
+    existing.set([{ ...createdOrganization, slug: 'other', name: 'Other' }]);
+    fillForm();
+    submitForm();
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(fieldInputs()[0]?.error()).toBe('');
+    expect(fieldInputs()[1]?.error()).toBe('');
+  });
+
+  it('puts a 409 about a taken name or identifier on its own field', () => {
+    create.mockReturnValueOnce(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: '/errors/organization-name-taken',
+              title: 'Organization name taken',
+              status: 409,
+              detail: 'Another organization already has that name.',
+              instance: '/api/users/platform/organizations',
+              requestId: 'request-3',
+              errors: [{ field: 'name', code: 'USERS_ORGANIZATION_NAME_TAKEN', params: {} }],
+            },
+            null,
+          ),
+      ),
+    );
+    fillForm();
+    submitForm();
+
+    expect(fieldInputs()[1]?.error()).toBe(
+      'Ya existe una organización con ese nombre. Elegí otro.',
+    );
+    expect(fieldInputs()[0]?.error()).toBe('');
+    expect(toast.error).toHaveBeenCalledWith('Revisá los campos marcados e intentá de nuevo.');
   });
 
   it('shows a permission message when the create action returns 403', () => {
@@ -260,6 +346,7 @@ describe('PlatformOrganizationCreatePageComponent', () => {
       name: 'Engineering',
       initialAdminEmail: 'admin@frc.utn.edu.ar',
       allowedEmailDomains: ['frc.utn.edu.ar', 'engineering.example'],
+      gitLinkRequired: false,
     });
   });
 
@@ -305,6 +392,7 @@ describe('PlatformOrganizationCreatePageComponent', () => {
       name: 'Engineering',
       initialAdminEmail: 'admin@example.com',
       allowedEmailDomains: [],
+      gitLinkRequired: false,
     });
   });
 

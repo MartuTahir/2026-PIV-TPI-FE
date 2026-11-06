@@ -81,3 +81,9 @@
     min-height: 0;
   }
 }
+
+.title-with-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}

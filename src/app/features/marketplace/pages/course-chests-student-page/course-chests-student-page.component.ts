@@ -37,6 +37,8 @@ import { MarketHeaderDataService } from '../../data-access/market-header-data.se
 import { ChestSpinRound } from '../../ui/chest-roulette/chest-roulette.component';
 import { ChestsViewComponent } from '../../ui/chests-view/chests-view.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 
 /**
  * When the account is read again after a coins prize, counted from the roulette stop: Accounting
@@ -66,6 +68,7 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
     GenericPagination,
     GenericSkeleton,
     MarketHeaderComponent,
+    HelpHintComponent,
     TPipe,
   ],
   template: `
@@ -78,8 +81,10 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
     <section class="chests-page" [attr.aria-label]="'marketplace.chests.student.title' | t">
       <header class="page-head">
         <div class="head-text">
-          <h2 class="page-title">{{ 'marketplace.chests.student.title' | t }}</h2>
-          <p class="subtitle">{{ 'marketplace.chests.student.subtitle' | t }}</p>
+          <div class="title-with-hint">
+            <h2 class="page-title">{{ 'marketplace.chests.student.title' | t }}</h2>
+            <app-help-hint [topic]="helpTopics.chests" />
+          </div>
         </div>
       </header>
 
@@ -149,6 +154,7 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseChestsStudentPageComponent {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly chestsService = inject(ChestStudentService);
   private readonly headerData = inject(MarketHeaderDataService);
   private readonly context = inject(CourseMarketContextService);

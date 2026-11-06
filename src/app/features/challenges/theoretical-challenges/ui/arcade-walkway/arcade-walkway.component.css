@@ -188,6 +188,10 @@
   image-rendering: pixelated;
 }
 
+.cyberpunk-platform .platform-top {
+  background-repeat: repeat-x;
+}
+
 .finale,
 .helm {
   position: absolute;
@@ -659,6 +663,7 @@
   padding: 1.75rem 1.25rem 1.25rem;
   gap: 1rem 1.5rem;
   background: var(--sign-board);
+  background-clip: padding-box;
   border-width: 60px 36px 30px;
   border-image: var(--sign-art-board) 80 48 40 48 fill / 1 stretch round;
 }
@@ -1325,4 +1330,78 @@
   .scene[data-scene='JAPAN'] .question-dialog.art.japan-compact {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Lunar regolith follows the world and meets the existing collision floor. */
+.lunar-ground {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--floor);
+  background: url('/assets/theoretical-challenges/arcade/space/props/lunar-ground-pixel.png') left
+    top / auto 20cqh repeat-x;
+  image-rendering: pixelated;
+}
+
+.lava-ground {
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  bottom: 0;
+  height: var(--floor);
+  background-image:
+    url('/assets/theoretical-challenges/arcade/lava/props/platform-top.png'),
+    url('/assets/theoretical-challenges/arcade/lava/props/platform-fill.png');
+  background-position: left top;
+  background-repeat: repeat-x, repeat;
+  background-size: auto 26.7cqh;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.lava-floor-layer {
+  visibility: hidden;
+}
+
+.lava-finale-sea {
+  position: absolute;
+  z-index: -2;
+  inset: 0 0 0 auto;
+  background: url('/assets/theoretical-challenges/arcade/lava/background/layer-3.png') left bottom /
+    auto 100% repeat-x;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.japan-checkpoint {
+  position: absolute;
+  width: 38cqh;
+  height: 38cqh;
+
+  /* The torii artwork has transparent padding below its stone feet. */
+  transform: translate(-50%, 1.2cqh);
+  pointer-events: none;
+}
+
+.cyberpunk-checkpoint {
+  position: absolute;
+  width: 32cqh;
+  height: 30cqh;
+  transform: translate(-50%, 1.8cqh);
+  pointer-events: none;
+}
+
+.snow-checkpoint {
+  position: absolute;
+  width: 31cqh;
+  height: 38cqh;
+  transform: translate(-50%, 0.8cqh);
+  pointer-events: none;
+}
+
+.lava-checkpoint {
+  position: absolute;
+  width: 46cqh;
+  height: 35cqh;
+  transform: translate(-50%, 7.6cqh);
+  pointer-events: none;
 }

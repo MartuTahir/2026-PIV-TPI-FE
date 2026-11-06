@@ -40,6 +40,7 @@ import {
   Section,
   SectionMaterials,
   SectionSyncState,
+  type ShortTitleSection,
   sortOrderOf,
   withSubsections,
   zonesOf,
@@ -116,6 +117,79 @@ function statusOf(err: unknown): number | undefined {
  */
 const SECTION_ORDER_INVALID_CODE = 'ROADMAP_COURSES_SECTION_ORDER_INVALID';
 
+/**
+ * `RoadmapErrorCode.ROADMAP_COURSES_SECTION_TITLE_TOO_SHORT` of the backend: a Courses section has
+ * a title shorter than a unit accepts. The teacher can fix it by renaming the section, so the sync
+ * failure names the sections instead of sending them to support.
+ */
+export const SECTION_TITLE_TOO_SHORT_CODE = 'ROADMAP_COURSES_SECTION_TITLE_TOO_SHORT';
+
+/** Minimum title of a unit when the backend does not say it (`GraphValidation.NAME_MIN_LENGTH`). */
+const DEFAULT_TITLE_MIN = 3;
+
+/** The `params` of a port error, read structurally like the status. Empty when absent. */
+function paramsOf(err: unknown): Record<string, unknown> {
+  if (typeof err !== 'object' || err === null || !('params' in err)) return {};
+  const { params } = err as { params?: unknown };
+  return typeof params === 'object' && params !== null && !Array.isArray(params)
+    ? (params as Record<string, unknown>)
+    : {};
+}
+
+/** A positive whole number from a param that may come as text (`"3"`) or as a number. */
+function positiveIntOf(value: unknown): number | undefined {
+  const parsed = typeof value === 'string' ? Number(value) : value;
+  return typeof parsed === 'number' && Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+/**
+ * The sections a `ROADMAP_COURSES_SECTION_TITLE_TOO_SHORT` names. The interceptor camelCases the
+ * body, so each one carries `sectionId`; `section_id` is read too in case a body skips it. An
+ * older backend only names the first section on the top level: that one is used then.
+ */
+export function shortTitlesOf(err: unknown): ShortTitleSection[] {
+  const params = paramsOf(err);
+  const raw = Array.isArray(params['sections']) ? (params['sections'] as unknown[]) : [params];
+  const sections: ShortTitleSection[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'object' || item === null) continue;
+    const entry = item as Record<string, unknown>;
+    const id = entry['sectionId'] ?? entry['section_id'];
+    const position = positiveIntOf(entry['position']);
+    if (typeof id !== 'string' || typeof entry['title'] !== 'string' || position === undefined) {
+      continue;
+    }
+    sections.push({ courseSectionId: id, title: entry['title'], position });
+  }
+  return sections;
+}
+
+/**
+ * A sync refused for short titles: the message says which section (or how many) and what to do,
+ * and the state lists them so the editor can offer to rename each one. Asking again cannot help
+ * until they are renamed, so there is no retry.
+ */
+function shortTitleFailure(i18n: I18nPort, err: unknown): SectionSyncState {
+  const params = paramsOf(err);
+  const min = positiveIntOf(params['min']) ?? DEFAULT_TITLE_MIN;
+  const shortTitles = shortTitlesOf(err);
+  const count = positiveIntOf(params['count']) ?? shortTitles.length;
+  const first = shortTitles[0];
+  let message: string;
+  if (count > 1) {
+    message = i18n.t('roadmapStore.syncTitleTooShortMany', { count, min });
+  } else if (first) {
+    message = i18n.t('roadmapStore.syncTitleTooShortOne', {
+      title: first.title,
+      position: first.position,
+      min,
+    });
+  } else {
+    message = i18n.t('roadmapStore.syncRejected');
+  }
+  return { status: 'error', message, retryable: false, shortTitles };
+}
+
 /** The `code` of a port error, read structurally like the status (see `traceIdOf`). */
 function codeOf(err: unknown): string | undefined {
   return typeof err === 'object' && err !== null && 'code' in err && typeof err.code === 'string'
@@ -173,6 +247,7 @@ function syncFailure(i18n: I18nPort, err: unknown): SectionSyncState {
     // validation or the gateway — gets a generic message instead of blaming the subject. Neither
     // is worth a retry: asking again would fail the same way.
     case 400:
+      if (codeOf(err) === SECTION_TITLE_TOO_SHORT_CODE) return shortTitleFailure(i18n, err);
       return {
         status: 'error',
         message:

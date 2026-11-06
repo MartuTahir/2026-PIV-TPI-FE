@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { SystemSettingsService } from '../../../../core/config/system-settings';
@@ -85,6 +86,10 @@ describe('CohortSettingsFormComponent', () => {
     component = fixture.componentInstance;
     emitted = [];
     component.saved.subscribe(changes => emitted.push(changes));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('explains the enrollment and the invitations inside their section', () => {
@@ -246,6 +251,8 @@ describe('CohortSettingsFormComponent', () => {
   });
 
   it('emits the modality and the enrollment rules that changed', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 2, 10, 12));
     render();
     component.modality.set('HYBRID');
     component.enrollmentDeadline.set('2026-03-31');
@@ -349,6 +356,91 @@ describe('CohortSettingsFormComponent', () => {
       'El cierre de la inscripción no puede ser anterior a su apertura.',
     );
     expect(emitted).toEqual([]);
+  });
+
+  describe('enrollment deadline in the past', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 2, 25, 12));
+    });
+
+    it('blocks moving the deadline to a day that already passed', () => {
+      render();
+      component.enrollmentDeadline.set('2026-03-24');
+
+      submit();
+
+      expect(component.enrollmentDatesError()).toBe(
+        'El cierre de la inscripción no puede ser una fecha que ya pasó.',
+      );
+      expect(emitted).toEqual([]);
+    });
+
+    it('keeps a saved deadline that already passed valid so other settings still save', () => {
+      render();
+      component.modality.set('HYBRID');
+
+      submit();
+
+      expect(component.enrollmentDatesError()).toBe('');
+      expect(emitted).toEqual([{ settings: { modality: 'HYBRID' } }]);
+    });
+
+    /** The text input of the deadline field, the one the teacher types into and leaves. */
+    function deadlineInput(): HTMLInputElement {
+      component.toggleSection('enrollment', true);
+      fixture.detectChanges();
+      const field = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll('generic-date-field'),
+      ].find(candidate =>
+        candidate.querySelector('label')?.textContent?.includes('Fecha límite de inscripción'),
+      );
+      const input = field?.querySelector<HTMLInputElement>('input.tpi-control');
+      if (!input) throw new Error('deadline input not found');
+      return input;
+    }
+
+    it('does not mark an untouched saved deadline that already passed as out of range', () => {
+      render();
+      const input = deadlineInput();
+
+      input.dispatchEvent(new Event('focus'));
+      input.dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+
+      expect(component.enrollmentDeadlineMin()).toBe('2026-03-20');
+      expect(input.getAttribute('aria-invalid')).toBeNull();
+      expect(component.enrollmentDatesError()).toBe('');
+    });
+
+    it('offers today as the earliest deadline once the saved one is changed', () => {
+      render();
+      component.enrollmentDeadline.set('2026-04-10');
+
+      expect(component.enrollmentDeadlineMin()).toBe('2026-03-25');
+    });
+
+    it('still refuses another past day typed over a saved deadline that passed', () => {
+      render();
+      component.enrollmentDeadline.set('2026-03-22');
+      const input = deadlineInput();
+
+      input.dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(component.enrollmentDatesError()).toBe(
+        'El cierre de la inscripción no puede ser una fecha que ya pasó.',
+      );
+    });
+
+    it('keeps the enrollment opening as the floor when it is later than today', () => {
+      render();
+      component.enrollmentStartDate.set('2026-04-01');
+      component.enrollmentDeadline.set('2026-04-10');
+
+      expect(component.enrollmentDeadlineMin()).toBe('2026-04-01');
+    });
   });
 
   it('blocks an enrollment period that closes after the cohort ends', () => {

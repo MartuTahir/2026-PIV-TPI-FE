@@ -1,3 +1,4 @@
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import {
   ChangeDetectionStrategy,
@@ -18,7 +19,6 @@ import {
 
 import {
   GenericButton,
-  GenericCallout,
   GenericCheckbox,
   GenericDropdown,
   GenericEmptyState,
@@ -49,6 +49,8 @@ import { marketErrorMessage } from '../../data-access/market-api-error';
 import { FitToWindowDirective } from '../../ui/fit-to-window/fit-to-window.directive';
 import { GoalStudentCardComponent } from '../../ui/goal-student-card/goal-student-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const PAGE_SIZE = 3;
@@ -92,7 +94,7 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
     AnnouncePaginationDirective,
     ManageMarketFrameComponent,
     GenericButton,
-    GenericCallout,
+    ErrorStateComponent,
     GenericCheckbox,
     GenericDropdown,
     GenericEmptyState,
@@ -104,6 +106,7 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
     GoalStudentCardComponent,
     FitToWindowDirective,
     MarketHeaderComponent,
+    HelpHintComponent,
     TPipe,
   ],
   template: `
@@ -117,8 +120,10 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
       <div class="head-block">
         <header class="page-head">
           <div class="head-text">
-            <h2 class="page-title">{{ 'marketplace.goals.student.title' | t }}</h2>
-            <p class="subtitle">{{ 'marketplace.goals.student.subtitle' | t }}</p>
+            <div class="title-with-hint">
+              <h2 class="page-title">{{ 'marketplace.goals.student.title' | t }}</h2>
+              <app-help-hint [topic]="helpTopics.communityGoals" />
+            </div>
           </div>
         </header>
       </div>
@@ -202,15 +207,12 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
             </div>
             <p class="tpi-sr-only" role="status">{{ 'marketplace.goals.student.loading' | t }}</p>
           } @else if (errorMessage(); as message) {
-            <generic-callout
-              tone="danger"
+            <app-error-state
               [title]="'marketplace.goals.student.loadFailedTitle' | t"
-            >
-              <p>{{ message }}</p>
-              <generic-button variant="ghost" size="sm" (click)="goalsResource.reload()">
-                {{ 'marketplace.goals.student.retry' | t }}
-              </generic-button>
-            </generic-callout>
+              [description]="message"
+              [retryLabel]="'marketplace.goals.student.retry' | t"
+              (retry)="goalsResource.reload()"
+            />
           } @else if (statusTotal() === 0) {
             <generic-empty-state
               [title]="'marketplace.goals.student.empty.' + statusFilter() + 'Title' | t"
@@ -278,6 +280,7 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseGoalsStudentPageComponent {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly goalsService = inject(CourseGoalsStudentService);
   private readonly context = inject(CourseMarketContextService);
   private readonly i18n = inject(I18nPort);
