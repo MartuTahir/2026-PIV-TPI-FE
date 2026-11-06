@@ -940,15 +940,26 @@ describe('SubmissionCodeViewerComponent review', () => {
 
       expect(text()).toContain('practicalReview.code.review.none');
       expect(text()).not.toContain('practicalReview.code.review.pendingMany');
-      expect(component().canPublish()).toBe(false);
+      expect(component().canPublish()).toBe(true);
     });
 
-    it('explains why there is nothing to publish without a draft', () => {
+    it('publishes without comments or a draft, saying the review goes out empty', () => {
       setup(true, { draft: null, published: [] });
+      const published: PublishRequest[] = [];
+      component().reviewPublish.subscribe(value => published.push(value));
 
       expect(text()).toContain('practicalReview.code.review.none');
-      expect(component().canPublish()).toBe(false);
-      expect(text()).toContain('practicalReview.code.review.publishHint');
+      expect(component().canPublish()).toBe(true);
+
+      component().openPublish();
+      flush();
+      expect(document.body.textContent).toContain(
+        'practicalReview.code.review.publishConfirmEmpty',
+      );
+
+      component().setPublishSummary('Aprobado');
+      component().confirmPublish();
+      expect(published).toEqual([{ summary: 'Aprobado', adjustment: null }]);
     });
 
     it('publishes with the trimmed summary and closes the modal once the request ends', () => {

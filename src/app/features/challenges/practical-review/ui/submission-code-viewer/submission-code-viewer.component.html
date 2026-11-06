@@ -31,9 +31,6 @@
       <p class="grade-line">{{ line }}</p>
     }
     <div class="review-action">
-      @if (draftCount() === 0) {
-        <p class="status">{{ 'practicalReview.code.review.publishHint' | t }}</p>
-      }
       @if (!regradeHidden()) {
         <generic-button
           variant="secondary"
@@ -458,7 +455,11 @@
     (closed)="cancelPublish()"
   >
     <p class="status">
-      {{ 'practicalReview.code.review.publishConfirm' | t: { count: draftCount() } }}
+      @if (draftCount() > 0) {
+        {{ 'practicalReview.code.review.publishConfirm' | t: { count: draftCount() } }}
+      } @else {
+        {{ 'practicalReview.code.review.publishConfirmEmpty' | t }}
+      }
     </p>
     <generic-textarea
       [label]="'practicalReview.code.review.summaryLabel' | t"

@@ -319,9 +319,8 @@ export class SubmissionCodeViewerComponent {
   private readonly gradeBlocked = computed(
     () => this.gradeDraft().touched && this.gradeDraft().change === null,
   );
-  readonly canPublish = computed(
-    () => this.draftCount() > 0 && !this.reviewBusy() && !this.gradeBlocked(),
-  );
+  /** Comments are optional: a review can be published with only a summary, a grade, or nothing. */
+  readonly canPublish = computed(() => !this.reviewBusy() && !this.gradeBlocked());
   readonly canAdjust = computed(() => this.gradeDraft().change !== null && !this.reviewBusy());
   readonly currentQuality = computed(() => toNumber(this.gradeAdjustments()?.currentQuality));
   readonly regradeQuality = computed(() => {
