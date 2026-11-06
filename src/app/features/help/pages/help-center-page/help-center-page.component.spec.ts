@@ -75,14 +75,55 @@ describe('HelpCenterPageComponent', () => {
     search.dispatchEvent(new Event('input', { bubbles: true }));
     render();
     expect(host().querySelectorAll('.tasks li')).toHaveLength(1);
-    button('Cursos y contenido').click();
+    fixture.componentInstance.filters.set({ category: ['courses'] });
     render();
     expect(host().querySelectorAll('.tasks li')).toHaveLength(0);
     expect(host().textContent).toContain('No encontramos una guía');
-    button('Mostrar todas las guías').click();
+    // The bar counts the search and the category as two active filters
+    button('Limpiar filtros (2)').click();
     render();
     expect(search.value).toBe('');
+    expect(fixture.componentInstance.filters()).toEqual({});
     expect(host().querySelectorAll('.tasks li')).toHaveLength(3);
+  });
+
+  it('lists the tasks under the title of their category, in catalog order', () => {
+    // GIVEN: an account with guides of two categories
+    grants.set(
+      new Set([
+        'authorChallenges',
+        'listOwnCohorts',
+        'readCourseContent',
+        'configureCohortParameters',
+      ]),
+    );
+
+    // WHEN
+    render();
+
+    // THEN: each title is followed by its own list
+    const groups = Array.from(host().querySelectorAll('.task-group'));
+    expect(groups.map(group => group.querySelector('h3')?.textContent?.trim())).toEqual([
+      'Cursos y contenido',
+      'Alumnos',
+      'Desafíos',
+    ]);
+    expect(groups[2].querySelector('.tasks')?.textContent).toContain('Cómo crear un desafío');
+  });
+
+  it('offers the categories of the guides in the filter of the search bar, with no cards', () => {
+    // GIVEN
+    grants.set(new Set(['authorChallenges', 'openBackoffice', 'manageAlertThresholds']));
+
+    // WHEN
+    render();
+
+    // THEN
+    expect(host().querySelector('generic-card')).toBeNull();
+    expect(host().querySelector('app-list-filter-bar generic-filter')).not.toBeNull();
+    expect(fixture.componentInstance.filterGroups()[0].options.map(option => option.label)).toEqual(
+      ['Desafíos', 'Resumen y monitoreo'],
+    );
   });
 
   it('shows an unavailable state for an unknown or unauthorized article', () => {

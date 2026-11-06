@@ -17,8 +17,10 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericDataList,
-  GenericCard,
   GenericEmptyState,
+  GenericFilter,
+  GenericFilterGroup,
+  GenericFilterSelection,
   GenericIcon,
   GenericSearchField,
   GenericSegmented,
@@ -30,6 +32,7 @@ import {
   scopeOrganizationPath,
 } from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
 
 import {
   availableHelpGuides,
@@ -40,6 +43,9 @@ import {
 } from '../../data-access/help-guides';
 import { HelpPreviewComponent } from '../../ui/help-preview/help-preview.component';
 
+/** Key of the category group in the filter of the bar. */
+const CATEGORY_FILTER = 'category';
+
 @Component({
   selector: 'app-help-center-page',
   imports: [
@@ -49,13 +55,14 @@ import { HelpPreviewComponent } from '../../ui/help-preview/help-preview.compone
     GenericButtonStyle,
     GenericCallout,
     GenericDataList,
-    GenericCard,
     GenericEmptyState,
+    GenericFilter,
     GenericIcon,
     GenericSearchField,
     GenericSegmented,
     TPipe,
     HelpPreviewComponent,
+    ListFilterBarComponent,
   ],
   templateUrl: './help-center-page.component.html',
   styleUrl: './help-center-page.component.css',
@@ -73,7 +80,8 @@ export class HelpCenterPageComponent {
   private previousArticle: string | null = null;
 
   readonly query = signal('');
-  readonly category = signal<string | null>(null);
+  /** What the filter of the bar has selected, by group: only categories for now. */
+  readonly filters = signal<GenericFilterSelection>({});
   readonly challengeGuideSteps = [0, 1, 2, 3, 4] as const;
   readonly commonRuleSteps = [0, 1, 2, 3, 4, 5, 6, 7] as const;
   readonly challengeSubsteps = {
@@ -117,6 +125,24 @@ export class HelpCenterPageComponent {
       : [];
   });
   readonly categories = computed(() => [...new Set(this.guides().map(guide => guide.category))]);
+  /** Categories the filter keeps; none means every category. */
+  readonly selectedCategories = computed(() => this.filters()[CATEGORY_FILTER] ?? []);
+  /** The filter offers the categories of the guides the account can read, in catalog order. */
+  readonly filterGroups = computed<GenericFilterGroup[]>(() => [
+    {
+      key: CATEGORY_FILTER,
+      label: this.i18n.t('helpCenter.filters.category'),
+      options: this.categories().map(category => ({
+        value: category,
+        label: this.i18n.t(`helpCenter.categories.${category}.title`),
+      })),
+    },
+  ]);
+  /** Search and each selected category count as one active filter of the bar. */
+  readonly activeFilterCount = computed(
+    () => this.selectedCategories().length + (this.query().trim() ? 1 : 0),
+  );
+  readonly isFiltering = computed(() => this.activeFilterCount() > 0);
   readonly results = computed(() => {
     const query = normalizeHelpSearch(this.query());
     return this.guides().filter(guide => {
@@ -162,12 +188,22 @@ export class HelpCenterPageComponent {
         .map(key => this.i18n.t(`helpCenter.guides.${guide.id}.${key}`))
         .concat(this.i18n.t(`helpCenter.categories.${guide.category}.title`))
         .join(' ');
+      const categories = this.selectedCategories();
       return (
-        (!this.category() || guide.category === this.category()) &&
+        (!categories.length || categories.includes(guide.category)) &&
         normalizeHelpSearch(text).includes(query)
       );
     });
   });
+  /** The results under the title of their category, in catalog order; empty categories go away. */
+  readonly resultGroups = computed(() =>
+    this.categories()
+      .map(category => ({
+        category,
+        guides: this.results().filter(guide => guide.category === category),
+      }))
+      .filter(group => group.guides.length > 0),
+  );
 
   constructor() {
     afterRenderEffect(() => {
@@ -192,6 +228,6 @@ export class HelpCenterPageComponent {
 
   clearFilters(): void {
     this.query.set('');
-    this.category.set(null);
+    this.filters.set({});
   }
 }

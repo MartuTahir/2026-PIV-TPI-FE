@@ -59,7 +59,6 @@ p {
   margin-block: var(--space-2) var(--space-4);
 }
 
-.categories,
 .tasks,
 .steps {
   list-style: none;
@@ -67,41 +66,15 @@ p {
   padding: 0;
 }
 
-.categories {
+/* The results, and each group of tasks under the title of its category. */
+.results {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: var(--space-4);
+  gap: var(--space-6);
 }
 
-.categories li {
-  min-width: 0;
-}
-
-.categories generic-card {
-  display: block;
-  height: 100%;
-}
-
-.categories h3 {
-  margin-bottom: var(--space-2);
-}
-
-.categories button {
-  white-space: normal;
-  text-align: start;
-  padding-inline: 0;
-}
-
-.categories p {
-  color: var(--tpi-text-secondary);
-}
-
-.results-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-4);
+.task-group {
+  display: grid;
+  gap: var(--space-2);
 }
 
 .tasks {
@@ -230,11 +203,6 @@ p {
 :where(a, button, h1):focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: 4px;
-}
-
-button[aria-pressed='true'] {
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
 }
 
 @media (width <= 35rem) {

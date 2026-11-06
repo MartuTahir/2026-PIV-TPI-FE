@@ -194,74 +194,71 @@
       <h1 #heading tabindex="-1">{{ 'helpCenter.question' | t }}</h1>
       <p class="lead">{{ 'helpCenter.subtitle' | t }}</p>
     </header>
-    <generic-search-field
-      [label]="'helpCenter.searchLabel' | t"
-      [showLabel]="true"
-      [placeholder]="'helpCenter.searchPlaceholder' | t"
-      [clearLabel]="'helpCenter.clearSearch' | t"
-      [value]="query()"
-      (valueChange)="query.set($event)"
-    />
     @if (guides().length) {
-      <section aria-labelledby="help-categories">
-        <h2 id="help-categories">{{ 'helpCenter.browse' | t }}</h2>
-        <p class="muted">{{ 'helpCenter.personalized' | t }}</p>
-        <ul class="categories">
-          @for (item of categories(); track item) {
-            <li>
-              <generic-card padding="md">
-                <h3>
-                  <button
-                    genericButton
-                    variant="link"
-                    [attr.aria-pressed]="category() === item"
-                    (click)="category.set(category() === item ? null : item)"
-                  >
-                    {{ 'helpCenter.categories.' + item + '.title' | t }}
-                  </button>
-                </h3>
-                <p>{{ 'helpCenter.categories.' + item + '.description' | t }}</p>
-              </generic-card>
-            </li>
+      <p class="muted">{{ 'helpCenter.personalized' | t }}</p>
+      <!-- One bar above the list, as the UI standard asks: search, then the filter, then the count. -->
+      <app-list-filter-bar
+        [label]="'helpCenter.filters.label' | t"
+        [activeCount]="activeFilterCount()"
+        [total]="results().length"
+        (cleared)="clearFilters()"
+      >
+        <generic-search-field
+          search
+          [label]="'helpCenter.searchLabel' | t"
+          [placeholder]="'helpCenter.searchPlaceholder' | t"
+          [clearLabel]="'helpCenter.clearSearch' | t"
+          [value]="query()"
+          (valueChange)="query.set($event)"
+        />
+        <generic-filter
+          filters
+          showLabel
+          [label]="'helpCenter.filters.button' | t"
+          [groups]="filterGroups()"
+          [value]="filters()"
+          [clearLabel]="'common.filters.clearSelection' | t"
+          (valueChange)="filters.set($event)"
+        />
+      </app-list-filter-bar>
+      <section class="results" aria-labelledby="help-tasks">
+        <h2 id="help-tasks">
+          {{ (isFiltering() ? 'helpCenter.results' : 'helpCenter.tasks') | t }}
+        </h2>
+        @if (resultGroups().length) {
+          <!-- Each group of tasks goes under the title of its category, in the order of the catalog. -->
+          @for (group of resultGroups(); track group.category) {
+            <section class="task-group" [attr.aria-labelledby]="'help-group-' + group.category">
+              <h3 [id]="'help-group-' + group.category">
+                {{ 'helpCenter.categories.' + group.category + '.title' | t }}
+              </h3>
+              <ul class="tasks">
+                @for (guide of group.guides; track guide.id) {
+                  <li>
+                    <a
+                      genericButton
+                      variant="ghost"
+                      [routerLink]="[]"
+                      [queryParams]="{ article: guide.id }"
+                      queryParamsHandling="merge"
+                    >
+                      <span>{{ 'helpCenter.guides.' + guide.id + '.title' | t }}</span>
+                      <generic-icon name="chevron" [size]="20" />
+                    </a>
+                  </li>
+                }
+              </ul>
+            </section>
           }
-        </ul>
-      </section>
-      <section aria-labelledby="help-tasks">
-        <div class="results-heading">
-          <h2 id="help-tasks">
-            {{ (query() || category() ? 'helpCenter.results' : 'helpCenter.tasks') | t }}
-          </h2>
-          @if (query() || category()) {
-            <generic-button variant="ghost" size="sm" (click)="clearFilters()">
-              {{ 'helpCenter.clearFilters' | t }}
-            </generic-button>
-          }
-        </div>
-        <p class="muted" role="status">
-          {{ 'helpCenter.resultCount' | t: { count: results().length } }}
-        </p>
-        @if (results().length) {
-          <ul class="tasks">
-            @for (guide of results(); track guide.id) {
-              <li>
-                <a
-                  genericButton
-                  variant="ghost"
-                  [routerLink]="[]"
-                  [queryParams]="{ article: guide.id }"
-                  queryParamsHandling="merge"
-                >
-                  <span>{{ 'helpCenter.guides.' + guide.id + '.title' | t }}</span>
-                  <generic-icon name="chevron" [size]="20" />
-                </a>
-              </li>
-            }
-          </ul>
         } @else {
           <generic-empty-state
             [title]="'helpCenter.noResultsTitle' | t"
             [description]="'helpCenter.noResultsBody' | t"
-          />
+          >
+            <generic-button action variant="secondary" (click)="clearFilters()">
+              {{ 'helpCenter.clearFilters' | t }}
+            </generic-button>
+          </generic-empty-state>
         }
       </section>
     } @else {

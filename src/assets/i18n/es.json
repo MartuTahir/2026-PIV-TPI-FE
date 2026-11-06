@@ -37090,12 +37090,15 @@
     "searchLabel": "Buscar en el centro de ayuda",
     "searchPlaceholder": "Buscá una tarea, por ejemplo: invitar alumnos",
     "clearSearch": "Borrar búsqueda",
-    "browse": "Explorá las guías",
     "personalized": "Estas guías corresponden a las funciones habilitadas para tu cuenta.",
+    "filters": {
+      "label": "Filtros del centro de ayuda",
+      "button": "Categorías",
+      "category": "Categoría"
+    },
     "tasks": "Tareas para empezar",
     "results": "Resultados de la búsqueda",
     "clearFilters": "Mostrar todas las guías",
-    "resultCount": "{{ count }} guías disponibles",
     "back": "Volver al centro de ayuda",
     "goal": "Qué vas a lograr:",
     "tip": "Para tener en cuenta",
@@ -37124,44 +37127,34 @@
     },
     "categories": {
       "courses": {
-        "title": "Cursos y contenido",
-        "description": "Encontrá tus cursos y recorré su contenido."
+        "title": "Cursos y contenido"
       },
       "students": {
-        "title": "Alumnos",
-        "description": "Compartí el código de invitación de tu curso."
+        "title": "Alumnos"
       },
       "users": {
-        "title": "Usuarios",
-        "description": "Invitá docentes y personal de la institución."
+        "title": "Usuarios"
       },
       "roles": {
-        "title": "Roles y acceso",
-        "description": "Revisá el rol de una persona antes de cambiarlo."
+        "title": "Roles y acceso"
       },
       "reports": {
-        "title": "Reportes y auditoría",
-        "description": "Armá reportes, mirá los tableros generales y revisá quién cambió qué."
+        "title": "Reportes y auditoría"
       },
       "challenges": {
-        "title": "Desafíos",
-        "description": "Creá desafíos y definí su contenido."
+        "title": "Desafíos"
       },
       "monitoring": {
-        "title": "Resumen y monitoreo",
-        "description": "Seguí el estado de la plataforma, las alertas y el avance de los cursos."
+        "title": "Resumen y monitoreo"
       },
       "settings": {
-        "title": "Configuración",
-        "description": "Ajustá los parámetros y la configuración que usa toda la plataforma."
+        "title": "Configuración"
       },
       "ai": {
-        "title": "Inteligencia artificial",
-        "description": "Conectá proveedores, elegí los modelos y calibrá al evaluador."
+        "title": "Inteligencia artificial"
       },
       "ai-usage": {
-        "title": "Consumo de IA",
-        "description": "Seguí el gasto de la IA, los saldos de los proveedores y los créditos de los alumnos."
+        "title": "Consumo de IA"
       }
     },
     "guides": {

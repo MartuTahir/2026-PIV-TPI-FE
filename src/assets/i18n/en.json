@@ -37090,12 +37090,15 @@
     "searchLabel": "Search the help center",
     "searchPlaceholder": "Search for a task, such as inviting students",
     "clearSearch": "Clear search",
-    "browse": "Explore the guides",
     "personalized": "These guides cover the features enabled for your account.",
+    "filters": {
+      "label": "Help center filters",
+      "button": "Categories",
+      "category": "Category"
+    },
     "tasks": "Tasks to get started",
     "results": "Search results",
     "clearFilters": "Show all guides",
-    "resultCount": "{{ count }} guides available",
     "back": "Back to the help center",
     "goal": "What you will achieve:",
     "tip": "Keep in mind",
@@ -37117,28 +37120,22 @@
     },
     "categories": {
       "courses": {
-        "title": "Courses and content",
-        "description": "Find your courses and explore their content."
+        "title": "Courses and content"
       },
       "students": {
-        "title": "Students",
-        "description": "Share your course invitation code."
+        "title": "Students"
       },
       "users": {
-        "title": "Users",
-        "description": "Invite teachers and staff to your institution."
+        "title": "Users"
       },
       "roles": {
-        "title": "Roles and access",
-        "description": "Review a person’s role before changing it."
+        "title": "Roles and access"
       },
       "reports": {
-        "title": "Reports",
-        "description": "Prepare a report and export its results."
+        "title": "Reports"
       },
       "challenges": {
-        "title": "Challenges",
-        "description": "Create challenges and define their content."
+        "title": "Challenges"
       }
     },
     "guides": {

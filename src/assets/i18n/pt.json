@@ -37101,12 +37101,15 @@
     "searchLabel": "Buscar na central de ajuda",
     "searchPlaceholder": "Busque uma tarefa, por exemplo: convidar alunos",
     "clearSearch": "Limpar busca",
-    "browse": "Explore os guias",
     "personalized": "Estes guias correspondem às funções habilitadas para sua conta.",
+    "filters": {
+      "label": "Filtros da central de ajuda",
+      "button": "Categorias",
+      "category": "Categoria"
+    },
     "tasks": "Tarefas para começar",
     "results": "Resultados da busca",
     "clearFilters": "Mostrar todos os guias",
-    "resultCount": "{{ count }} guias disponíveis",
     "back": "Voltar à central de ajuda",
     "goal": "O que você vai conseguir:",
     "tip": "Lembre-se",
@@ -37128,28 +37131,22 @@
     },
     "categories": {
       "courses": {
-        "title": "Cursos e conteúdo",
-        "description": "Encontre seus cursos e explore o conteúdo."
+        "title": "Cursos e conteúdo"
       },
       "students": {
-        "title": "Alunos",
-        "description": "Compartilhe o código de convite do seu curso."
+        "title": "Alunos"
       },
       "users": {
-        "title": "Usuários",
-        "description": "Convide professores e funcionários para a instituição."
+        "title": "Usuários"
       },
       "roles": {
-        "title": "Papéis e acesso",
-        "description": "Revise o papel de uma pessoa antes de alterá-lo."
+        "title": "Papéis e acesso"
       },
       "reports": {
-        "title": "Relatórios",
-        "description": "Prepare um relatório e exporte seus resultados."
+        "title": "Relatórios"
       },
       "challenges": {
-        "title": "Desafios",
-        "description": "Crie desafios e defina seu conteúdo."
+        "title": "Desafios"
       }
     },
     "guides": {
