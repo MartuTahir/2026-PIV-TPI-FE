@@ -6036,7 +6036,6 @@
         }
       },
       "splitEvenlyTitle": "Redistribui o total em partes iguais e remove as pontuações fixas",
-      "splitEvenlyHelp": "O que faz “Distribuir por igual”?",
       "automaticHint": "Pontuação automática: é distribuída sozinha. Toque para fixá-la",
       "fixedHint": "Pontuação fixa. Toque para devolvê-la à distribuição automática",
       "steps": {
@@ -6317,6 +6316,37 @@
       "edit": "Editar",
       "blockedTitle": "Ainda não é possível salvar",
       "modes": {}
+    },
+    "help": {
+      "quizComposer": {
+        "title": "Criação do questionário",
+        "step1": "É a avaliação teórica associada ao desafio deste nó.",
+        "step2": "Você pode adicionar perguntas existentes do banco, redigir novas ou gerá-las com IA.",
+        "step3": "Cada pergunta tem uma pontuação e o total deve somar exatamente 100 pontos para salvar."
+      },
+      "quizBankPicker": {
+        "title": "Banco de perguntas",
+        "step1": "É o repositório de perguntas teóricas reutilizáveis da disciplina.",
+        "step2": "Você pode filtrar por tipo (múltipla escolha, V/F, aberta) e categoria temática.",
+        "step3": "Marque as caixas de seleção de várias perguntas para adicioná-las juntas ao questionário."
+      },
+      "quizNavigationMode": {
+        "title": "Navegação entre perguntas",
+        "step1": "Define como o estudante navega pelas perguntas durante a tentativa.",
+        "step2": "No modo Livre, pode avançar, retroceder e alterar respostas antes de enviar.",
+        "step3": "No modo Sequencial, cada resposta fica fixa ao avançar e não é possível voltar."
+      },
+      "quizRandomOrder": {
+        "title": "Ordem aleatória",
+        "step1": "Determina se a sequência de perguntas varia para cada aluno.",
+        "step2": "Quando ativado, cada tentativa gera e salva uma ordem própria e aleatória.",
+        "step3": "Quando desativado, todos os alunos veem as perguntas na mesma ordem em que foram organizadas."
+      },
+      "quizSplitPoints": {
+        "title": "Distribuir pontos",
+        "step1": "Divide automaticamente os 100 pontos totais em partes iguais entre as perguntas do questionário.",
+        "step2": "Libera as pontuações fixadas manualmente e ajusta decimais para completar o total."
+      }
     }
   },
   "marketplace": {
@@ -8594,6 +8624,90 @@
             "saveChanges": "Você salvou as alterações de “{{ name }}”."
           }
         }
+      }
+    },
+    "help": {
+      "reservedCoins": {
+        "title": "Moedas reservadas",
+        "step1": "As moedas reservadas são fundos retidos temporariamente durante operações pendentes.",
+        "step2": "Elas ficam bloqueadas enquanto você tem uma compra em andamento ou um lance aberto em um leilão.",
+        "step3": "Elas voltam a ficar disponíveis automaticamente se a compra falhar ou se alguém superar seu lance."
+      },
+      "auctions": {
+        "title": "Leilões do curso",
+        "step1": "Dê lances de moedas por itens exclusivos antes que o tempo acabe.",
+        "step2": "Cada lance retém suas moedas temporariamente até o término ou alguém cobrir sua oferta.",
+        "step3": "Quem tiver o maior lance quando o relógio zerar leva o item."
+      },
+      "communityGoals": {
+        "title": "Metas do curso",
+        "step1": "Junte moedas com seu curso para desbloquear um benefício compartilhado.",
+        "step2": "Cada aluno decide livremente se contribui e quanto antes do prazo final.",
+        "step3": "Ao atingir o valor total exigido, a recompensa é desbloqueada para toda a turma."
+      },
+      "chests": {
+        "title": "Baús de recompensas",
+        "step1": "Abra baús do curso para obter itens e recompensas exclusivas.",
+        "step2": "Ao abri-los, você gira uma roleta com probabilidades variadas de acordo com a raridade do item.",
+        "step3": "Os itens obtidos são salvos diretamente no seu inventário prontos para serem equipados."
+      },
+      "manageOffers": {
+        "title": "Publicar ofertas na loja",
+        "step1": "Configure o preço em moedas e o estoque disponível para os alunos da turma.",
+        "step2": "Você pode definir limites de compra por aluno e períodos de reposição automática.",
+        "step3": "Ao publicar, a oferta ficará imediatamente disponível na loja do curso."
+      },
+      "manageAuctions": {
+        "title": "Criar leilões do curso",
+        "step1": "Escolha o item do catálogo a ser leiloado e defina o lance inicial mínimo.",
+        "step2": "Defina a data e hora de encerramento; cada lance retém temporariamente as moedas do aluno.",
+        "step3": "Ao fim do prazo, o maior lance recebe o item automaticamente."
+      },
+      "manageGoals": {
+        "title": "Criar metas comunitárias",
+        "step1": "Defina o montante total em moedas e a recompensa coletiva desbloqueada para toda a turma.",
+        "step2": "Escolha entre contribuições livres ou valores fixos por estudante até o prazo final.",
+        "step3": "Se a meta for atingida no prazo, o benefício é concedido a todos os alunos do curso."
+      },
+      "offerPick": {
+        "title": "Escolha o que vender",
+        "step1": "Cada tipo traz sua mecânica. Você pode ajustar nome, preço e efeito depois."
+      },
+      "offerGeneral": {
+        "title": "Como os alunos veem",
+        "step1": "O nome e a descrição aparecem na loja exatamente como digitados."
+      },
+      "offerPricing": {
+        "title": "Preço e disponibilidade",
+        "step1": "Defina o preço em moedas e o estoque ou prazo da oferta."
+      },
+      "offerDuration": {
+        "title": "Duração da publicação",
+        "step1": "Opcional. Se deixar em branco, a publicação dura até o fim da turma."
+      },
+      "auctionType": {
+        "title": "Escolha o que leiloar",
+        "step1": "O lote vem de um modelo base ativo. Vidas não podem ser leiloadas."
+      },
+      "auctionInfo": {
+        "title": "Informações e mecânica",
+        "step1": "Nome, descrição e efeito do lote. As alterações valem apenas para este leilão."
+      },
+      "auctionRules": {
+        "title": "Como dar lances",
+        "step1": "A modalidade define o que os alunos veem enquanto o leilão estiver aberto."
+      },
+      "auctionLaunch": {
+        "title": "Quando abre",
+        "step1": "Você pode salvar como rascunho, agendar a abertura ou abrir agora."
+      },
+      "goalInfo": {
+        "title": "Informações da meta",
+        "step1": "Defina o título, descrição e total de moedas necessárias para completá-la."
+      },
+      "goalBenefit": {
+        "title": "Tipo de benefício",
+        "step1": "Escolha se a meta concede benefício livre, itens da loja ou coringa para todos."
       }
     }
   },
@@ -12723,7 +12837,6 @@
           }
         },
         "monitor": {
-          "pageDescription": "Mostra se os eventos que os demais sistemas da plataforma enviam chegam e são guardados corretamente, o que falhou e o que fazer.",
           "close": "Fechar",
           "updatedAt": "Atualizado às {{ time }}",
           "overviewStale": "Não foi possível atualizar. Os dados são das {{ time }}.",
@@ -14754,8 +14867,7 @@
         "platformDetail": "Os alunos de todos os cursos. Um aluno inscrito em dois cursos aparece uma vez por curso."
       },
       "courseForm": {
-        "course": "Curso",
-        "pickedHint": "O painel é aberto ao escolher o curso."
+        "course": "Curso"
       },
       "summary": {
         "label": "Resumo do curso",
@@ -24992,6 +25104,13 @@
         "assignment": "Novo roteiro atribuído ao grupo",
         "sharedRoadmaps": "Os roteiros compartilhados foram restringidos"
       }
+    },
+    "help": {
+      "multiple": {
+        "title": "Permitir vários roadmaps",
+        "step1": "Para criar outro roadmap, ative «Permitir vários roadmaps».",
+        "step2": "Desativar não apaga os existentes: apenas impede criar novos."
+      }
     }
   },
   "courseBuilder": {
@@ -25615,6 +25734,20 @@
       "rootAll": "Deve concluir TODAS:",
       "rootAny": "Deve concluir QUALQUER UMA DE:",
       "apply": "Aplicar regra"
+    },
+    "help": {
+      "requirements": {
+        "title": "Pré-requisitos de desbloqueio",
+        "step1": "Os pré-requisitos são os nós ou unidades que o aluno deve concluir antes de acessar este conteúdo.",
+        "step2": "Você pode marcar elementos do mapa e exigir todos juntos ou por caminhos alternativos.",
+        "step3": "Se você não definir nenhum requisito, o conteúdo fica liberado automaticamente desde o início."
+      },
+      "combine": {
+        "title": "Combinar condições",
+        "step1": "Permite criar estruturas lógicas avançadas agrupando requisitos com operadores «E» ou «OU».",
+        "step2": "Útil para criar ramificações, por exemplo: Unidade 1 E (Unidade 2 OU Unidade 3).",
+        "step3": "Cada grupo criado pode ter sua própria exigência de experiência mínima (XP)."
+      }
     }
   },
   "inventoryRm": {

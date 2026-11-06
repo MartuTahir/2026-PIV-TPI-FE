@@ -653,6 +653,16 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     expect(text()).toContain('Funcionalidad: Todas las funcionalidades');
   });
 
+  it('explains the page in a help button instead of a subtitle under the title', async () => {
+    await respond(WEEK_BODY);
+
+    const helpButton = host().querySelector<HTMLButtonElement>(
+      'app-help-hint button[aria-haspopup]',
+    );
+    expect(helpButton?.getAttribute('aria-label')).toBe('Ayuda: Evolución del costo');
+    expect(host().querySelector('.page-subtitle')).toBeNull();
+  });
+
   it('keeps the last answer on screen, marked as stale, while new filters load', async () => {
     await respond(WEEK_BODY);
 

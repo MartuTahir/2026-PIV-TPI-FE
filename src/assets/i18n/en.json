@@ -6036,7 +6036,6 @@
         }
       },
       "splitEvenlyTitle": "Splits the total evenly again and drops the fixed scores",
-      "splitEvenlyHelp": "What does “Split evenly” do?",
       "automaticHint": "Automatic score: it splits itself. Click to fix it",
       "fixedHint": "Fixed score. Click to return it to the automatic split",
       "steps": {
@@ -6317,6 +6316,37 @@
       "edit": "Edit",
       "blockedTitle": "It cannot be saved yet",
       "modes": {}
+    },
+    "help": {
+      "quizComposer": {
+        "title": "Quiz builder",
+        "step1": "This is the theoretical assessment linked to this node's challenge.",
+        "step2": "You can add existing questions from the bank, write new ones, or generate them with AI.",
+        "step3": "Each question has a point value and the total must equal 100 points to save."
+      },
+      "quizBankPicker": {
+        "title": "Question bank",
+        "step1": "This is the repository of reusable theoretical questions for the course.",
+        "step2": "You can filter by question type (multiple choice, T/F, open) and topic category.",
+        "step3": "Tick the checkboxes of multiple questions to add them together to your quiz."
+      },
+      "quizNavigationMode": {
+        "title": "Question navigation",
+        "step1": "Defines how the student moves through questions during their attempt.",
+        "step2": "In Free mode, they can advance, go back, and change answers before submitting.",
+        "step3": "In Sequential mode, each answer is fixed upon moving forward and they cannot return."
+      },
+      "quizRandomOrder": {
+        "title": "Random order",
+        "step1": "Determines whether the question order varies for each student.",
+        "step2": "When enabled, each attempt generates and saves its own randomized sequence.",
+        "step3": "When disabled, all students see the questions in the exact order you arranged."
+      },
+      "quizSplitPoints": {
+        "title": "Distribute points",
+        "step1": "Automatically splits the 100 total points equally among all questions in the quiz.",
+        "step2": "Releases any manually locked scores and rounds decimals to complete the total."
+      }
     }
   },
   "marketplace": {
@@ -8594,6 +8624,90 @@
             "saveChanges": "You saved the changes to “{{ name }}”."
           }
         }
+      }
+    },
+    "help": {
+      "reservedCoins": {
+        "title": "Reserved coins",
+        "step1": "Reserved coins are funds held temporarily while operations are pending.",
+        "step2": "They are held while you have a purchase in progress or an open bid in an auction.",
+        "step3": "They become available again automatically if the purchase fails or someone outbids you."
+      },
+      "auctions": {
+        "title": "Course auctions",
+        "step1": "Bid coins for exclusive items before the time runs out.",
+        "step2": "Each bid temporarily holds your coins until the auction ends or someone outbids you.",
+        "step3": "Whoever holds the highest bid when the clock runs out wins the item."
+      },
+      "communityGoals": {
+        "title": "Course goals",
+        "step1": "Pool coins with your course to unlock a shared benefit.",
+        "step2": "Each student freely decides whether to contribute and how much before the deadline.",
+        "step3": "Once the total target is reached, the reward is unlocked for the entire cohort."
+      },
+      "chests": {
+        "title": "Reward chests",
+        "step1": "Open course chests to get exclusive items and rewards.",
+        "step2": "When opening them, you spin a roulette with different probabilities according to item rarity.",
+        "step3": "Obtained items are directly saved in your inventory ready to be equipped."
+      },
+      "manageOffers": {
+        "title": "Publish store offers",
+        "step1": "Set the coin price and available stock for enrolled students of the course.",
+        "step2": "You can configure purchase limits per student and automatic replenishment intervals.",
+        "step3": "Once published, the offer becomes immediately available in the course shop."
+      },
+      "manageAuctions": {
+        "title": "Create course auctions",
+        "step1": "Choose an item from the catalog to auction and set the starting reserve price.",
+        "step2": "Set the closing deadline; each bid temporarily holds the bidding student coins.",
+        "step3": "When the timer expires, the highest bidder automatically receives the won item."
+      },
+      "manageGoals": {
+        "title": "Create community goals",
+        "step1": "Set the total coin target and the collective reward unlocked for the entire cohort.",
+        "step2": "Choose between free contributions or fixed increments per student until the deadline.",
+        "step3": "If the goal is reached on time, the reward is granted to all students in the course."
+      },
+      "offerPick": {
+        "title": "Choose what to sell",
+        "step1": "Each type has its own mechanics. You can adjust name, price and effect afterwards."
+      },
+      "offerGeneral": {
+        "title": "How students see it",
+        "step1": "The name and description appear in the store exactly as typed."
+      },
+      "offerPricing": {
+        "title": "Price and availability",
+        "step1": "Set the coin price and stock or duration limit for the offer."
+      },
+      "offerDuration": {
+        "title": "Publication duration",
+        "step1": "Optional. Leaving it blank keeps the offer active until the end of the cohort."
+      },
+      "auctionType": {
+        "title": "Choose what to auction",
+        "step1": "The lot comes from an active base template. Lives cannot be auctioned."
+      },
+      "auctionInfo": {
+        "title": "Information and mechanics",
+        "step1": "Lot name, description and effect. Changes apply only to this auction."
+      },
+      "auctionRules": {
+        "title": "Bidding rules",
+        "step1": "The modality defines what students see while the auction is running."
+      },
+      "auctionLaunch": {
+        "title": "Opening schedule",
+        "step1": "You can save as draft, schedule opening or open immediately."
+      },
+      "goalInfo": {
+        "title": "Goal information",
+        "step1": "Define the title, description and total coins needed to reach the goal."
+      },
+      "goalBenefit": {
+        "title": "Benefit type",
+        "step1": "Choose whether the goal gives a custom perk, store items or a wildcard for everyone."
       }
     }
   },
@@ -12723,7 +12837,6 @@
           }
         },
         "monitor": {
-          "pageDescription": "Shows whether the events the other systems of the platform send arrive and are stored correctly, what failed and what to do.",
           "close": "Close",
           "updatedAt": "Updated at {{ time }}",
           "overviewStale": "Could not refresh. The data is from {{ time }}.",
@@ -14754,8 +14867,7 @@
         "platformDetail": "The students of every course. A student enrolled in two courses shows up once per course."
       },
       "courseForm": {
-        "course": "Course",
-        "pickedHint": "The panel opens when you pick the course."
+        "course": "Course"
       },
       "summary": {
         "label": "Course summary",
@@ -24992,6 +25104,13 @@
         "assignment": "New roadmap assigned to the group",
         "sharedRoadmaps": "Previously shared roadmaps restricted"
       }
+    },
+    "help": {
+      "multiple": {
+        "title": "Allow multiple roadmaps",
+        "step1": "To create another roadmap, turn on «Allow multiple roadmaps».",
+        "step2": "Turning it off won't delete existing ones: it only prevents creating new ones."
+      }
     }
   },
   "courseBuilder": {
@@ -25615,6 +25734,20 @@
       "rootAll": "Must complete ALL:",
       "rootAny": "Must complete ANY OF:",
       "apply": "Apply rule"
+    },
+    "help": {
+      "requirements": {
+        "title": "Unlock prerequisites",
+        "step1": "Prerequisites are previous nodes or units that students must complete before accessing this content.",
+        "step2": "You can select map elements and require all of them or set alternative branches.",
+        "step3": "If you do not assign any prerequisites, the content is unlocked right away upon entering."
+      },
+      "combine": {
+        "title": "Combine conditions",
+        "step1": "Allows you to build advanced logic by grouping prerequisites with «AND» or «OR» operators.",
+        "step2": "Helpful for branch requirements, like requiring Unit 1 AND (Unit 2 OR Unit 3).",
+        "step3": "Each created group can include its own minimum experience (XP) requirement."
+      }
     }
   },
   "inventoryRm": {
