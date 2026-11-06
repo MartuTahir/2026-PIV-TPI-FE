@@ -292,6 +292,23 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
       expect(walkway.openIndex()).toBe(1);
     });
 
+    it('waits at the door, not stuck, when nothing is left to go back to: E asks again', () => {
+      render('FREE', { 1: { value: true }, 2: { value: true }, 3: { value: true } });
+      reachTheDoor();
+
+      walkway.cancelExit();
+
+      expect(walkway.confirmingExit()).toBe(false);
+      expect(walkway.openIndex()).toBeNull();
+      expect(walkway.waitingAtDoor()).toBe(true);
+      expect(walkway.promptLabel()).not.toBeNull();
+
+      walkway.onKeyDown(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+
+      expect(walkway.confirmingExit()).toBe(true);
+      expect(walkway.waitingAtDoor()).toBe(false);
+    });
+
     it('goes through the door, then the result may show once the scene is closed', () => {
       render('FREE', { 1: { value: true }, 2: { value: true }, 3: { value: true } });
       const submitted = vi.fn();
