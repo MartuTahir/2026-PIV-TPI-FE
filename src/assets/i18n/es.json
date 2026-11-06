@@ -839,13 +839,15 @@
         "title": "Cómo interpretar tu nota",
         "step1": "La nota del intento muestra el resultado después de la penalización por reintentos, cuando está disponible; si solo se conoce la nota original, se identifica como tal.",
         "step2": "La nota que cuenta para el desafío aparece en «Más detalles» y puede ser distinta de la del intento seleccionado.",
-        "step3": "La calidad técnica es otro indicador, de 0 a 100, cuyo desglose muestra el puntaje, el peso y el aporte de cada dimensión evaluada."
+        "step3": "La calidad técnica es otro indicador, de 0 a 100, cuyo desglose muestra el puntaje, el peso y el aporte de cada dimensión evaluada.",
+        "staff": "Nota del intento, con penalización por reintentos. La que cuenta para el desafío está en «Más detalles» y puede diferir. Calidad técnica: otro indicador (0 a 100)."
       },
       "review": {
         "title": "Qué muestra esta revisión",
         "step1": "Esta revisión corresponde al intento seleccionado y muestra su nota, veredicto y devolución cuando están disponibles.",
         "step2": "En «Tu entrega» podés consultar el código disponible y en «Más detalles», el desglose técnico, las pruebas y los criterios de evaluación informados.",
-        "step3": "Si el intento sigue pendiente o su resultado todavía no está publicado, se indica ese estado sin mostrar una nota."
+        "step3": "Si el intento sigue pendiente o su resultado todavía no está publicado, se indica ese estado sin mostrar una nota.",
+        "staff": "Revisión del intento seleccionado: nota, veredicto y devolución. En «Tu entrega» está el código; en «Más detalles», el desglose técnico, las pruebas y los criterios."
       },
       "technicalRubric": {
         "title": "Rúbrica técnica",
@@ -1827,7 +1829,8 @@
         "title": "Qué registra la evidencia",
         "step1": "La evidencia reúne los registros disponibles de la actividad durante este intento.",
         "step2": "Según la fuente, puede incluir cambios en archivos, actividad del editor y la terminal, ejecuciones, entregas e interacciones con el tutor, informados por el agente, el editor y los servicios de la plataforma.",
-        "step3": "Una interrupción, un pegado o una pérdida de foco no demuestran por sí solos una conducta indebida."
+        "step3": "Una interrupción, un pegado o una pérdida de foco no demuestran por sí solos una conducta indebida.",
+        "staff": "Registros de la actividad del intento: archivos, editor, terminal, ejecuciones, entregas y tutor. Un pegado o perder el foco no prueba por sí solo una conducta indebida."
       }
     },
     "telemetry": {
@@ -23315,7 +23318,8 @@
     "help": {
       "title": "Corrección de preguntas abiertas",
       "step1": "Las respuestas abiertas están agrupadas por cuestionario. Al entrar se muestra una respuesta por vez, con su pregunta y los criterios de evaluación disponibles.",
-      "step2": "Las sugerencias de la IA solo las ves vos: el alumno ve únicamente la nota y la devolución que le escribas."
+      "step2": "Las sugerencias de la IA solo las ves vos: el alumno ve únicamente la nota y la devolución que le escribas.",
+      "staff": "Respuestas abiertas agrupadas por cuestionario; al entrar ves una por vez, con su pregunta y criterios. Las sugerencias de la IA solo las ves vos."
     },
     "title": "Corrección de preguntas abiertas",
     "expiredTitle": "Venció el plazo de corrección",
@@ -26491,7 +26495,8 @@
         "title": "Categorías",
         "step1": "Las categorías agrupan tus preguntas por tema. Cada pregunta puede tener hasta 20.",
         "step2": "Antes de escribir te mostramos las 4 que más usás. Escribí para buscar entre todas, sin importar tildes ni mayúsculas.",
-        "step3": "Si cambiás solo las categorías, la pregunta no pasa a una versión nueva."
+        "step3": "Si cambiás solo las categorías, la pregunta no pasa a una versión nueva.",
+        "staff": "Agrupan tus preguntas por tema (hasta 20 por pregunta). Escribí para buscar entre todas; cambiar solo las categorías no genera una versión nueva."
       },
       "draftVersion": {
         "title": "Versión",
@@ -29851,25 +29856,29 @@
         "title": "Título del desafío",
         "step1": "El título del desafío es su nombre en el catálogo de desafíos.",
         "step2": "Un mismo desafío puede usarse en varios nodos y cursos, y cada nodo tiene su propio nombre.",
-        "step3": "Si venís desde un nodo, el título llega con el nombre del nodo. Al crear el desafío, el nodo toma este título; si editás uno ya enlazado, el nodo conserva su nombre."
+        "step3": "Si venís desde un nodo, el título llega con el nombre del nodo. Al crear el desafío, el nodo toma este título; si editás uno ya enlazado, el nodo conserva su nombre.",
+        "staff": "Nombre del desafío en el catálogo; cada nodo tiene el suyo. Al crearlo, el nodo toma este título; al editar uno enlazado, el nodo conserva su nombre."
       },
       "catalog": {
         "title": "Catálogo de desafíos",
         "step1": "El catálogo de desafíos reúne los desafíos teóricos y prácticos que gestionás, junto con sus reglas, recompensas y estado.",
         "step2": "Un desafío empieza como borrador, necesita tener su contenido confirmado para publicarse y, si se elimina tras publicarse, pasa a archivado.",
-        "step3": "Desde las acciones de cada fila podés editarlo, consultar su historial de versiones, ver los intentos por cohorte o compartirlo en el catálogo compartido según su tipo y estado."
+        "step3": "Desde las acciones de cada fila podés editarlo, consultar su historial de versiones, ver los intentos por cohorte o compartirlo en el catálogo compartido según su tipo y estado.",
+        "staff": "Los desafíos teóricos y prácticos que gestionás. Empiezan como borrador, necesitan contenido confirmado para publicarse y, si se eliminan, pasan a archivado."
       },
       "challengeForm": {
         "title": "Formulario de creación del desafío",
         "step1": "Este formulario define las reglas generales, las fechas y los parámetros de evaluación de un desafío teórico o práctico.",
         "step2": "Al crearlo se guarda como borrador y, si luego editás un desafío existente, cada cambio confirmado genera una nueva versión.",
-        "step3": "Cuando un desafío está archivado o se abre en modo consulta, el formulario queda en solo lectura."
+        "step3": "Cuando un desafío está archivado o se abre en modo consulta, el formulario queda en solo lectura.",
+        "staff": "Define reglas generales, fechas y parámetros de evaluación del desafío. Se guarda como borrador; cada cambio confirmado en uno existente genera una versión."
       },
       "advancedSettings": {
         "title": "Configuración avanzada",
         "step1": "La configuración avanzada permite personalizar el tiempo por intento, la calificación, las recompensas, el uso de ítems, la asistencia de IA y la visibilidad de resultados.",
         "step2": "Todos estos bloques son opcionales: mientras no los modifiques, el desafío aplica los valores estándar de la plataforma.",
-        "step3": "Podés restablecer cualquier bloque a sus valores estándar de forma individual o desactivar el modo avanzado para volver todo al estándar."
+        "step3": "Podés restablecer cualquier bloque a sus valores estándar de forma individual o desactivar el modo avanzado para volver todo al estándar.",
+        "staff": "Personaliza tiempo por intento, calificación, recompensas, ítems, asistencia de IA y visibilidad. Es opcional: sin cambios, rige el estándar de la plataforma."
       },
       "myAttempts": {
         "title": "Mis intentos",
@@ -29881,19 +29890,22 @@
         "title": "Catálogo compartido",
         "step1": "El catálogo compartido reúne los desafíos que otros profesores publicaron para reutilizar en la plataforma, identificando su tipo y dificultad.",
         "step2": "Cada publicación muestra la versión congelada al momento de compartirse y permite abrir su vista previa de configuración y contenido según corresponda.",
-        "step3": "Al copiar un desafío se crea un borrador independiente en tu propio catálogo para que lo edites sin afectar el original."
+        "step3": "Al copiar un desafío se crea un borrador independiente en tu propio catálogo para que lo edites sin afectar el original.",
+        "staff": "Desafíos que otros profesores publicaron para reutilizar, en la versión congelada al compartirse. Al copiar uno se crea un borrador independiente en tu catálogo."
       },
       "marketplacePreviewQuestions": {
         "title": "Preguntas",
         "step1": "Son las preguntas visibles para el alumno en la versión compartida del desafío, con su tipo, puntaje y opciones.",
         "step2": "La vista previa muestra solo el enunciado y las opciones de respuesta, sin exponer las respuestas correctas.",
-        "step3": "Si el autor modificó el contenido después de compartirlo, las preguntas se ocultan hasta que vuelva a publicar el desafío."
+        "step3": "Si el autor modificó el contenido después de compartirlo, las preguntas se ocultan hasta que vuelva a publicar el desafío.",
+        "staff": "Preguntas que ve el alumno en la versión compartida, sin las respuestas correctas. Si el autor cambia el contenido, se ocultan hasta republicar."
       },
       "studentAttempts": {
         "title": "Intentos de alumnos",
         "step1": "Muestra el registro de todos los intentos iniciados y entregados por los estudiantes en este desafío.",
         "step2": "Detalla el resultado obtenido, el tiempo empleado, el número de intento y las fechas de apertura y entrega.",
-        "step3": "Usá el buscador y el selector de estado para encontrar alumnos por nombre o legajo y filtrar según el resultado de la entrega."
+        "step3": "Usá el buscador y el selector de estado para encontrar alumnos por nombre o legajo y filtrar según el resultado de la entrega.",
+        "staff": "Registro de los intentos iniciados y entregados por los estudiantes: resultado, tiempo, número de intento y fechas. Se filtra por nombre o legajo y por estado."
       }
     }
   },
@@ -29933,7 +29945,8 @@
         "title": "Pruebas",
         "step1": "Una prueba agrupa tests del desafío que se corrigen juntos y valen una parte de los 100 puntos.",
         "step2": "En cada entrega, el Sandbox corre las pruebas sobre el código del alumno y suma el puntaje que obtuvo en cada una.",
-        "step3": "Los puntajes de todas las pruebas tienen que sumar exactamente 100."
+        "step3": "Los puntajes de todas las pruebas tienen que sumar exactamente 100.",
+        "staff": "Una prueba agrupa tests del desafío que se corrigen juntos y valen parte de los 100 puntos. En cada entrega el Sandbox las corre; los puntajes deben sumar 100."
       },
       "scoring": {
         "title": "Modo de puntaje",

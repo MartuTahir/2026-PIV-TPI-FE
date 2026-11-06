@@ -55,6 +55,7 @@ export const THEORY_HELP_TOPICS: Readonly<
     id: 'correctionQueue',
     titleKey: 'manualCorrection.help.title',
     stepKeys: ['manualCorrection.help.step1', 'manualCorrection.help.step2'],
+    staffKey: 'manualCorrection.help.staff',
   },
   integrityQueue: {
     id: 'integrityQueue',
@@ -69,6 +70,7 @@ export const THEORY_HELP_TOPICS: Readonly<
       'theoryBankUi.help.categories.step2',
       'theoryBankUi.help.categories.step3',
     ],
+    staffKey: 'theoryBankUi.help.categories.staff',
   },
   draftVersion: {
     id: 'draftVersion',

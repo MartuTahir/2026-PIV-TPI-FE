@@ -12,6 +12,7 @@ export const PRACTICAL_REVIEW_HELP_TOPICS: Readonly<
       'practicalReview.help.grade.step2',
       'practicalReview.help.grade.step3',
     ],
+    staffKey: 'practicalReview.help.grade.staff',
   },
   review: {
     id: 'practicalReviewContents',
@@ -21,6 +22,7 @@ export const PRACTICAL_REVIEW_HELP_TOPICS: Readonly<
       'practicalReview.help.review.step2',
       'practicalReview.help.review.step3',
     ],
+    staffKey: 'practicalReview.help.review.staff',
   },
   technicalRubric: {
     id: 'practicalReviewTechnicalRubric',

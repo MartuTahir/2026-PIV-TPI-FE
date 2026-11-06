@@ -24,6 +24,7 @@ export const AUTO_GRADING_HELP_TOPICS: Readonly<Record<AutoGradingHelpTopicId, H
       'autoGrading.help.tests.step2',
       'autoGrading.help.tests.step3',
     ],
+    staffKey: 'autoGrading.help.tests.staff',
   },
   scoring: {
     id: 'scoring',

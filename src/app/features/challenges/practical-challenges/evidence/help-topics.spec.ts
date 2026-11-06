@@ -35,7 +35,11 @@ describe('evidence help topics', () => {
       expect(topic.stepKeys.length).toBeLessThanOrEqual(3);
       expect(new Set(topic.stepKeys).size).toBe(topic.stepKeys.length);
       for (const dictionary of [es, en]) {
-        for (const key of [topic.titleKey, ...topic.stepKeys]) {
+        for (const key of [
+          topic.titleKey,
+          ...topic.stepKeys,
+          ...(topic.staffKey ? [topic.staffKey] : []),
+        ]) {
           expect(typeof lookup(dictionary, key)).toBe('string');
           expect(lookup(dictionary, key)).not.toBe('');
         }

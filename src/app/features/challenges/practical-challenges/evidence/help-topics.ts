@@ -10,6 +10,7 @@ export const EVIDENCE_HELP_TOPICS: Readonly<Record<'capture' | 'reviewMarks', He
       'evidencePanel.help.capture.step2',
       'evidencePanel.help.capture.step3',
     ],
+    staffKey: 'evidencePanel.help.capture.staff',
   },
   reviewMarks: {
     id: 'attemptReviewMarks',

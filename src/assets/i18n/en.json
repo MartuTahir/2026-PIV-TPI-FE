@@ -839,13 +839,15 @@
         "title": "How to interpret your grade",
         "step1": "The attempt grade shows the result after the retry penalty when available; if only the original grade is known, it is labeled accordingly.",
         "step2": "The grade that counts toward the challenge appears under “More details” and may differ from the selected attempt’s grade.",
-        "step3": "Technical quality is a separate indicator from 0 to 100, with a breakdown showing each evaluated dimension’s score, weight and contribution."
+        "step3": "Technical quality is a separate indicator from 0 to 100, with a breakdown showing each evaluated dimension’s score, weight and contribution.",
+        "staff": "Attempt grade, after the retry penalty. The one that counts is under “More details” and may differ. Technical quality is a separate 0–100 indicator."
       },
       "review": {
         "title": "What this review shows",
         "step1": "This review belongs to the selected attempt and shows its grade, verdict and feedback when available.",
         "step2": "Under “Your submission” you can inspect the available code; “More details” contains the reported technical breakdown, tests and evaluation criteria.",
-        "step3": "If the attempt is still pending or its result has not been published, that status is shown without a grade."
+        "step3": "If the attempt is still pending or its result has not been published, that status is shown without a grade.",
+        "staff": "Review of the selected attempt: grade, verdict and feedback. “Your submission” has the code; “More details” has the technical breakdown, tests and criteria."
       },
       "technicalRubric": {
         "title": "Technical rubric",
@@ -1827,7 +1829,8 @@
         "title": "What evidence records",
         "step1": "Evidence brings together the available activity records for this attempt.",
         "step2": "Depending on the source, it may include file changes, editor and terminal activity, runs, submissions and tutor interactions reported by the agent, editor and platform services.",
-        "step3": "An interruption, a paste action or a loss of focus does not, by itself, demonstrate misconduct."
+        "step3": "An interruption, a paste action or a loss of focus does not, by itself, demonstrate misconduct.",
+        "staff": "Activity records during the attempt: files, editor, terminal, runs, submissions and tutor. A paste or a loss of focus does not, by itself, prove misconduct."
       }
     },
     "telemetry": {
@@ -23315,7 +23318,8 @@
     "help": {
       "title": "Open answer grading",
       "step1": "Open answers are grouped by quiz. Open a quiz to grade one answer at a time, with its question and the available grading criteria.",
-      "step2": "Only you see the AI suggestions: the student only sees the grade and the feedback you write."
+      "step2": "Only you see the AI suggestions: the student only sees the grade and the feedback you write.",
+      "staff": "Open answers grouped by quiz; open one to grade a single answer at a time, with its question and criteria. Only you see the AI suggestions."
     },
     "title": "Open answer grading",
     "expiredTitle": "The grading deadline passed",
@@ -26491,7 +26495,8 @@
         "title": "Categories",
         "step1": "Categories group your questions by topic. Each question can have up to 20.",
         "step2": "Before you type, we show the 4 you use most. Type to search all of them, ignoring accents and capitals.",
-        "step3": "If you change only the categories, the question does not get a new version."
+        "step3": "If you change only the categories, the question does not get a new version.",
+        "staff": "They group your questions by topic (up to 20 per question). Type to search them all; changing only the categories does not create a new version."
       },
       "draftVersion": {
         "title": "Version",
@@ -29851,25 +29856,29 @@
         "title": "Challenge title",
         "step1": "The challenge title is its name in the challenge catalog.",
         "step2": "The same challenge can be used in several nodes and courses, and each node has its own name.",
-        "step3": "If you come from a node, the title starts with the node name. Creating the challenge gives the node this title; editing an already linked one preserves the node name."
+        "step3": "If you come from a node, the title starts with the node name. Creating the challenge gives the node this title; editing an already linked one preserves the node name.",
+        "staff": "Name of the challenge in the catalog; each node has its own. On creation the node takes this title; editing a linked one keeps the node name."
       },
       "catalog": {
         "title": "Challenge catalog",
         "step1": "The challenge catalog gathers the theoretical and practical challenges you manage, along with their rules, rewards, and status.",
         "step2": "A challenge starts as a draft, needs confirmed content to be published, and moves to archived if removed after publication.",
-        "step3": "From each row's actions you can edit it, check its version history, view attempts by cohort, or share it in the shared catalog depending on its type and status."
+        "step3": "From each row's actions you can edit it, check its version history, view attempts by cohort, or share it in the shared catalog depending on its type and status.",
+        "staff": "The theoretical and practical challenges you manage. They start as drafts, need confirmed content to be published and, if removed, move to archived."
       },
       "challengeForm": {
         "title": "Challenge creation form",
         "step1": "This form defines the general rules, dates, and grading parameters of a theoretical or practical challenge.",
         "step2": "When created it is saved as a draft, and if you later edit an existing challenge, each confirmed change creates a new version.",
-        "step3": "When a challenge is archived or opened in view mode, the form remains read-only."
+        "step3": "When a challenge is archived or opened in view mode, the form remains read-only.",
+        "staff": "Defines the general rules, dates and grading parameters of the challenge. It is saved as a draft; each confirmed change to an existing one creates a version."
       },
       "advancedSettings": {
         "title": "Advanced settings",
         "step1": "Advanced settings let you customize the time per attempt, grading, rewards, item usage, AI assistance, and results visibility.",
         "step2": "All of these sections are optional: as long as you do not change them, the challenge uses the platform's standard values.",
-        "step3": "You can reset any section to its standard values individually or turn off advanced mode to restore everything to standard."
+        "step3": "You can reset any section to its standard values individually or turn off advanced mode to restore everything to standard.",
+        "staff": "Customizes time per attempt, grading, rewards, items, AI assistance and visibility. It is optional: without changes, the platform standard applies."
       },
       "myAttempts": {
         "title": "My attempts",
@@ -29881,19 +29890,22 @@
         "title": "Shared catalog",
         "step1": "The shared catalog gathers the challenges that other professors published for reuse on the platform, identifying their type and difficulty.",
         "step2": "Each publication shows the version frozen when it was shared and lets you preview its settings and content as applicable.",
-        "step3": "Copying a challenge creates an independent draft in your own catalog so you can edit it without affecting the original."
+        "step3": "Copying a challenge creates an independent draft in your own catalog so you can edit it without affecting the original.",
+        "staff": "Challenges other professors published for reuse, in the version frozen when shared. Copying one creates an independent draft in your own catalog."
       },
       "marketplacePreviewQuestions": {
         "title": "Questions",
         "step1": "These are the student-visible questions in the shared version of the challenge, with their type, points, and options.",
         "step2": "The preview shows only the statement and answer options, without exposing the correct answers.",
-        "step3": "If the author modified the content after sharing it, the questions stay hidden until the challenge is republished."
+        "step3": "If the author modified the content after sharing it, the questions stay hidden until the challenge is republished.",
+        "staff": "Questions students see in the shared version, with type, points and options, no correct answers. If the author changes the content, they stay hidden until republished."
       },
       "studentAttempts": {
         "title": "Student attempts",
         "step1": "Displays the record of all attempts started and submitted by students for this challenge.",
         "step2": "Details the score obtained, time spent, attempt number, and opened and submitted dates.",
-        "step3": "Use the search bar and status selector to find students by name or student ID and filter by submission result."
+        "step3": "Use the search bar and status selector to find students by name or student ID and filter by submission result.",
+        "staff": "Record of the attempts started and submitted by students: score, time, attempt number and dates. Filter by name or student ID and by status."
       }
     }
   },
@@ -29933,7 +29945,8 @@
         "title": "Tests",
         "step1": "A test groups challenge tests that are graded together and are worth a part of the 100 points.",
         "step2": "On each submission, the Sandbox runs the tests on the student's code and adds up the score earned in each one.",
-        "step3": "The scores of all the tests must add up to exactly 100."
+        "step3": "The scores of all the tests must add up to exactly 100.",
+        "staff": "A test groups challenge tests graded together, worth part of the 100 points. On each submission the Sandbox runs them; the scores must add up to 100."
       },
       "scoring": {
         "title": "Scoring mode",
