@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { TEST_SOURCE_ROOTS, testTreeFromFiles } from './test-tree-from-files';
+import { COMPONENT_TESTS_ROOT, TEST_SOURCE_ROOTS, testTreeFromFiles } from './test-tree-from-files';
 
 const DIJKSTRA_TEST = `package ar.edu.utn.dijkstra;
 
@@ -115,5 +115,82 @@ describe('testTreeFromFiles', () => {
     ]);
 
     expect(tree).toEqual([{ name: 'a.EmptyTest', methods: [] }]);
+  });
+});
+
+describe('testTreeFromFiles with composition components', () => {
+  const VITEST_SUITE = `import { describe, it } from 'vitest';
+describe('sum', () => {
+  it('sums two numbers', () => {});
+  it('keeps the sign', () => {});
+});
+`;
+
+  it('reads the component folder of the hidden tests', () => {
+    expect(COMPONENT_TESTS_ROOT).toBe('tests/components/');
+  });
+
+  it('groups each component test class under the id of its folder', () => {
+    const tree = testTreeFromFiles([
+      {
+        path: 'tests/components/orders/src/test/java/ar/edu/utn/OrdersTest.java',
+        content: 'class OrdersTest { @Test void placesOrder() {} }',
+      },
+      {
+        path: 'tests/components/web/src/sum.spec.ts',
+        content: VITEST_SUITE,
+      },
+      { path: 'tests/src/test/java/ar/edu/utn/LegacyTest.java', content: 'class LegacyTest {}' },
+    ]);
+
+    expect(tree).toEqual([
+      { name: 'ar.edu.utn.LegacyTest', methods: [] },
+      { name: 'ar.edu.utn.OrdersTest', methods: ['placesOrder'], component: 'orders' },
+      {
+        name: 'src/sum.spec.ts',
+        methods: ['sums two numbers', 'keeps the sign'],
+        component: 'web',
+      },
+    ]);
+  });
+
+  it('names a component test file by its path below the component, the selector the Sandbox reads', () => {
+    const tree = testTreeFromFiles([
+      { path: 'tests/components/web/tests/deep/sum.spec.ts', content: VITEST_SUITE },
+    ]);
+
+    expect(tree).toEqual([
+      {
+        name: 'tests/deep/sum.spec.ts',
+        methods: ['sums two numbers', 'keeps the sign'],
+        component: 'web',
+      },
+    ]);
+  });
+
+  it('ignores component sources that are not tests', () => {
+    const tree = testTreeFromFiles([
+      { path: 'tests/components/web/src/sum.ts', content: 'export const sum = 1;' },
+      {
+        path: 'tests/components/orders/src/main/java/ar/edu/utn/Solution.java',
+        content: 'class X {}',
+      },
+      { path: 'tests/components/web/README.md', content: "it('not a test', () => {})" },
+    ]);
+
+    expect(tree).toEqual([]);
+  });
+
+  it('leaves the tree of a challenge without a composition exactly as before', () => {
+    const tree = testTreeFromFiles([
+      {
+        path: 'tests/src/test/java/ar/edu/utn/OrdersTest.java',
+        content: 'class OrdersTest { @Test void one() {} }',
+      },
+      { path: 'tests/grading.yml', content: 'schemaVersion: 1' },
+    ]);
+
+    expect(tree).toEqual([{ name: 'ar.edu.utn.OrdersTest', methods: ['one'] }]);
+    expect('component' in tree[0]).toBe(false);
   });
 });

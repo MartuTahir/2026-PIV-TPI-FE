@@ -31,6 +31,10 @@ import { AutoGradingPageComponent } from './auto-grading-page.component';
 @Component({ selector: 'app-test-cards-section', template: '' })
 class TestCardsSectionStubComponent {
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+  readonly language = input<{
+    readonly javaTestSelectors: boolean;
+    readonly gradingProfile: string | null;
+  } | null>(null);
 }
 
 /** Stands in for the YAML panel, which has its own spec and loads Monaco lazily. */
@@ -1253,7 +1257,7 @@ suites: []
     });
   });
 
-  it('renders the test cards section with the template files', () => {
+  it('renders the test cards section with the template files and the language of the challenge', () => {
     const files: WorkspaceFileDto[] = [
       { path: 'tests/src/test/java/a/HiddenTest.java', content: 'class HiddenTest {}' },
     ];
@@ -1265,7 +1269,10 @@ suites: []
     const section = fixture.debugElement.query(
       element => element.componentInstance instanceof TestCardsSectionStubComponent,
     );
-    expect((section.componentInstance as TestCardsSectionStubComponent).testFiles()).toEqual(files);
+    const stub = section.componentInstance as TestCardsSectionStubComponent;
+    expect(stub.testFiles()).toEqual(files);
+    expect(stub.language()?.javaTestSelectors).toBe(true);
+    expect(stub.language()?.gradingProfile).toBe('java21-junit');
   });
 
   describe('yaml panel (HU-9.3-T3)', () => {

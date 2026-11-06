@@ -301,6 +301,72 @@ describe('ClassMethodsSelectorComponent', () => {
   });
 });
 
+describe('ClassMethodsSelectorComponent with composition components', () => {
+  let fixture: ComponentFixture<ClassMethodsSelectorComponent>;
+  let host: HTMLElement;
+
+  const COMPONENT_CLASSES = [
+    { name: 'ar.edu.utn.dijkstra.BasicDijkstraTest', methods: ['testGrafoVacio'] },
+    { name: 'ar.edu.utn.OrdersTest', methods: ['placesOrder'], component: 'orders' },
+    { name: 'src/sum.spec.ts', methods: ['sums two numbers', 'keeps the sign'], component: 'web' },
+  ] as const;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [ClassMethodsSelectorComponent],
+      providers: [provideFakeI18n(spanishSubset('autoGrading', 'core.helpHint'))],
+    });
+    fixture = TestBed.createComponent(ClassMethodsSelectorComponent);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('treeStatus', 'tree');
+    fixture.componentRef.setInput('classes', COMPONENT_CLASSES);
+    fixture.componentRef.setInput('selectsMethods', true);
+    fixture.componentRef.setInput('className', '');
+    fixture.componentRef.setInput('methods', []);
+    fixture.detectChanges();
+  });
+
+  function optionTexts(): string[] {
+    host.querySelector<HTMLElement>('[data-testid="class-combobox"] input')?.click();
+    fixture.detectChanges();
+    return Array.from(host.querySelectorAll<HTMLElement>('.tpi-combobox-option')).map(
+      option => option.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    );
+  }
+
+  it('lists the classes grouped by the component that holds them', () => {
+    const options = optionTexts();
+
+    expect(options).toHaveLength(3);
+    expect(options[0]).toBe('ar.edu.utn.dijkstra.BasicDijkstraTest');
+    expect(options[1]).toContain('ar.edu.utn.OrdersTest');
+    expect(options[1]).toContain('orders');
+    expect(options[2]).toContain('src/sum.spec.ts');
+    expect(options[2]).toContain('web');
+  });
+
+  it('shows the component of the chosen class and the Vitest rule when one is typed', () => {
+    fixture.componentRef.setInput('selectorKind', 'vitest');
+    fixture.componentRef.setInput('className', 'src/sum.spec.ts');
+    fixture.componentRef.setInput('methods', ['sums two numbers']);
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Componente: web');
+    expect(host.textContent).toContain('sums two numbers');
+    expect(host.textContent).not.toContain('no es un nombre de método válido');
+  });
+
+  it('refuses a typed path that is not a component test file', () => {
+    fixture.componentRef.setInput('treeStatus', 'manual');
+    fixture.componentRef.setInput('selectorKind', 'vitest');
+    fixture.componentRef.setInput('className', 'src/sum.ts');
+    fixture.componentRef.setInput('methods', []);
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('La ruta del archivo de test no es válida');
+  });
+});
+
 describe('ClassMethodsSelectorComponent when the language changes', () => {
   it('rewrites its errors and hint in the new language', () => {
     TestBed.configureTestingModule({

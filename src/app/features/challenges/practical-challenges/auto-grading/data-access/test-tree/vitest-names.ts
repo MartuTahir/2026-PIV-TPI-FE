@@ -1,0 +1,211 @@
+/**
+ * Vitest selectors and test titles of a composition component. The Sandbox reads `select.classes`
+ * as the path of the test file below the component folder (`tests/components/<id>/`), and
+ * `select.methods` as the titles of the tests inside it. The rules are enforced here as well, so
+ * the form refuses a name before the Sandbox does.
+ */
+
+import { MAX_METHODS_PER_CARD, MethodListError } from './java-names';
+
+/** Longest selector or test title the Sandbox accepts, like the Java names. */
+export const MAX_VITEST_NAME_LENGTH = 256;
+
+/** File names the owner of a component test suite writes: `sum.spec.ts`, `sum.test.mjs`. */
+export const VITEST_TEST_FILE_PATTERN = /\.(?:test|spec)\.[cm]?[jt]s$/i;
+
+/** A call to `it` or `test` at the position the scanner is at. */
+const TEST_CALL = /^(?:it|test)(?:\.[\w$]+)*\s*\(/;
+
+/** Words that can precede a call and must stop the match: `habit(`, `object.it(`. */
+const CALL_PREFIX = /[\w$.]/;
+
+/**
+ * Reads the titles of the `it` and `test` calls of a Vitest file, in source order and without
+ * repeats. Comments, strings and interpolated titles are skipped. Pure; never throws.
+ * @param content source of the test file
+ * @returns the titles the Sandbox can select by name
+ */
+export function vitestTestNames(content: string): string[] {
+  const names: string[] = [];
+  const seen = new Set<string>();
+  let index = 0;
+  while (index < content.length) {
+    const char = content[index];
+    if (char === '/' && content[index + 1] === '/') {
+      index = lineEnd(content, index);
+      continue;
+    }
+    if (char === '/' && content[index + 1] === '*') {
+      index = blockEnd(content, index);
+      continue;
+    }
+    if (char === '"' || char === "'" || char === '`') {
+      index = skipString(content, index);
+      continue;
+    }
+    if (CALL_PREFIX.test(content[index - 1] ?? '') || !TEST_CALL.test(content.slice(index))) {
+      index++;
+      continue;
+    }
+    const call = TEST_CALL.exec(content.slice(index))![0];
+    const after = skipChainedArguments(content, index + call.length, call);
+    const title = readTitle(content, after);
+    if (title !== null) {
+      if (!seen.has(title.title)) {
+        seen.add(title.title);
+        names.push(title.title);
+      }
+      index = title.end;
+    } else {
+      index++;
+    }
+  }
+  return names;
+}
+
+/**
+ * Whether `name` is a test file the Sandbox can select inside a component: a path relative to the
+ * component folder, without `..`, ending in a Vitest test file name.
+ * @param name selector written by the form
+ * @returns true when the Sandbox can match it against a file of the component
+ */
+export function isValidVitestSelector(name: string): boolean {
+  if (name.length === 0 || name.length > MAX_VITEST_NAME_LENGTH) {
+    return false;
+  }
+  if (name.startsWith('/') || name.includes('\\') || !VITEST_TEST_FILE_PATTERN.test(name)) {
+    return false;
+  }
+  return name.split('/').every(segment => segment !== '' && segment !== '.' && segment !== '..');
+}
+
+/**
+ * Whether `name` is a test title of a Vitest file. A title is bare text: spaces, commas and
+ * accents are part of it, so only a blank one is refused.
+ * @param name title of an `it` or `test` call
+ * @returns true when the Sandbox can select it
+ */
+export function isValidVitestTestName(name: string): boolean {
+  return name.trim() !== '' && name.length <= MAX_VITEST_NAME_LENGTH;
+}
+
+/**
+ * Parses the comma-separated titles of a card typed by hand. Entries are trimmed and empty ones
+ * dropped. Reports each invalid title, each title repeated within the card (once) and more than
+ * {@link MAX_METHODS_PER_CARD} titles. A title written by hand cannot carry a comma.
+ * @param input text typed in the methods field
+ * @returns the titles in order and their problems
+ */
+export function parseVitestTestList(input: string): {
+  methods: string[];
+  errors: MethodListError[];
+} {
+  const methods = input
+    .split(',')
+    .map(entry => entry.trim())
+    .filter(entry => entry.length > 0);
+
+  const errors: MethodListError[] = [];
+  const seen = new Set<string>();
+  const reported = new Set<string>();
+
+  for (const name of methods) {
+    if (!isValidVitestTestName(name)) {
+      errors.push({ code: 'invalidName', name });
+    } else if (seen.has(name) && !reported.has(name)) {
+      errors.push({ code: 'duplicate', name });
+      reported.add(name);
+    }
+    seen.add(name);
+  }
+
+  if (methods.length > MAX_METHODS_PER_CARD) {
+    errors.push({ code: 'tooMany' });
+  }
+
+  return { methods, errors };
+}
+
+/** Index of the line break after `from`. */
+function lineEnd(content: string, from: number): number {
+  const end = content.indexOf('\n', from);
+  return end < 0 ? content.length : end + 1;
+}
+
+/**
+ * Skips the case table of `it.each(...)` and `it.for(...)`, which sits between the call and its
+ * title, and the opening parenthesis of the title call.
+ * @param content source of the file
+ * @param from index after the opening parenthesis of the call
+ * @param call the matched call, which names its modifiers
+ * @returns index where the title literal is expected
+ */
+function skipChainedArguments(content: string, from: number, call: string): number {
+  if (!call.includes('.each') && !call.includes('.for')) {
+    return from;
+  }
+  const end = skipParens(content, from - 1);
+  const parenthesis = content.indexOf('(', end);
+  return parenthesis < 0 ? end : parenthesis + 1;
+}
+
+/** Index right after the parenthesis that closes the one at `open`, or the end of the content. */
+function skipParens(content: string, open: number): number {
+  let depth = 0;
+  for (let index = open; index < content.length; index++) {
+    if (content[index] === '(') {
+      depth++;
+    } else if (content[index] === ')') {
+      depth--;
+      if (depth === 0) {
+        return index + 1;
+      }
+    }
+  }
+  return content.length;
+}
+
+/** Index right after the block comment that starts at `from`. */
+function blockEnd(content: string, from: number): number {
+  const end = content.indexOf('*/', from + 2);
+  return end < 0 ? content.length : end + 2;
+}
+
+/** Index right after the string literal that starts at `from`. */
+function skipString(content: string, from: number): number {
+  const quote = content[from];
+  for (let index = from + 1; index < content.length; index++) {
+    if (content[index] === '\\') {
+      index++;
+    } else if (content[index] === quote) {
+      return index + 1;
+    }
+  }
+  return content.length;
+}
+
+/**
+ * Reads the title literal that starts at `from`.
+ * @param content source of the file
+ * @param from index after the opening parenthesis of the call
+ * @returns the title and the index where it ends, or null when there is no plain literal
+ */
+function readTitle(content: string, from: number): { title: string; end: number } | null {
+  let index = from;
+  while (index < content.length && /\s/.test(content[index])) {
+    index++;
+  }
+  const quote = content[index];
+  if (quote !== '"' && quote !== "'" && quote !== '`') {
+    return null;
+  }
+  const end = skipString(content, index);
+  if (end > content.length || content[end - 1] !== quote) {
+    return null;
+  }
+  const title = content.slice(index + 1, end - 1);
+  if (title.includes('${') || title.includes('\\')) {
+    return null;
+  }
+  return { title, end };
+}

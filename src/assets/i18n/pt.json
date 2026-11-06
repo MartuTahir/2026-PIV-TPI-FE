@@ -29898,9 +29898,11 @@
     },
     "testTree": {
       "classLabel": "Classe de teste (obrigatório)",
+      "componentHint": "Componente: {{ id }}",
       "classPlaceholder": "Escolha uma classe",
       "manualNotice": "O template não tem classes de teste privadas (tests/src/test/java); escreva os nomes à mão.",
       "classManualHint": "Nome binário, por exemplo ar.edu.utn.GrafoTest",
+      "classManualHintVitest": "Caminho do arquivo desde a pasta do componente, por exemplo src/sum.spec.ts",
       "methodsLabel": "Métodos",
       "methodsManualHint": "Separados por vírgula, por exemplo testUno, testDos",
       "methodGone": "{{ name }} (não está mais na aula)",
@@ -29912,7 +29914,8 @@
         "methodsRequired": "Escolha pelo menos um método",
         "invalidName": "\"{{ name }}\" não é um nome de método válido.",
         "duplicate": "\"{{ name }}\" está repetido.",
-        "tooMany": "Máximo de 100 métodos por teste."
+        "tooMany": "Máximo de 100 métodos por teste.",
+        "classInvalidVitest": "O caminho do arquivo de teste não é válido: deve ser relativo à pasta do componente e terminar em .test.ts ou .spec.ts."
       }
     },
     "cards": {

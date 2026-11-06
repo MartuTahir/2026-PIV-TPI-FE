@@ -25,10 +25,12 @@ import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint
 import { METHODS_CARD_TYPE_ID, TestCard } from '../../data-access/cards/test-card.model';
 import {
   MethodsError,
+  SelectorKind,
   validateClassMethods,
 } from '../../data-access/test-tree/class-methods-validation';
 import { parseMethodList } from '../../data-access/test-tree/java-names';
 import { TestClass, TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
+import { parseVitestTestList } from '../../data-access/test-tree/vitest-names';
 import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 
 let nextSelectorId = 0;
@@ -65,6 +67,8 @@ export class ClassMethodsSelectorComponent {
   readonly showManualNotice = input(true);
   readonly treeStatus = input<TestTreeStatus>('manual');
   readonly classes = input<readonly TestClass[]>([]);
+  /** How the card names its class and methods: Java binary names, or Vitest file paths and titles. */
+  readonly selectorKind = input<SelectorKind>('java');
   /** Whether the card selects specific methods; otherwise it selects the whole class. */
   readonly selectsMethods = input(false);
   readonly className = input('');
@@ -124,20 +128,47 @@ export class ClassMethodsSelectorComponent {
         methods: this.methods(),
       },
       { status: this.treeStatus(), classes: this.classes() },
+      this.selectorKind(),
     ),
   );
 
-  /** Combobox options for the class searchable selector. */
+  /**
+   * Combobox options for the class searchable selector. Each class of a composition component
+   * says which one holds it, so the list reads grouped by component.
+   */
   readonly comboboxOptions = computed<GenericComboboxOption[]>(() => {
     const options: GenericComboboxOption[] = this.classes().map(testClass => ({
       value: testClass.name,
       label: testClass.name,
+      ...(testClass.component !== undefined ? { description: testClass.component } : {}),
     }));
     const current = this.className();
     if (current !== '' && !options.some(option => option.value === current)) {
       options.push({ value: current, label: current });
     }
     return options;
+  });
+
+  /** Component that holds the chosen class, or '' when the form has not chosen one of a component. */
+  readonly selectedComponent = computed(
+    () => this.classes().find(testClass => testClass.name === this.className())?.component ?? '',
+  );
+
+  /** "Componente: web", shown under the class field when the chosen class belongs to a component. */
+  readonly componentText = computed(() => {
+    this.i18n.lang();
+    const component = this.selectedComponent();
+    return component === ''
+      ? ''
+      : this.i18n.t('autoGrading.testTree.componentHint', { id: component });
+  });
+
+  /** Hint of the class field typed by hand; a component test file is a path, not a class name. */
+  readonly classHint = computed(() => {
+    this.i18n.lang();
+    return this.selectorKind() === 'vitest'
+      ? this.i18n.t('autoGrading.testTree.classManualHintVitest')
+      : this.i18n.t('autoGrading.testTree.classManualHint');
   });
 
   /** Methods of the chosen class in the tree. */
@@ -185,7 +216,11 @@ export class ClassMethodsSelectorComponent {
     if (error === null || (error === 'required' && !this.isTouched('className'))) {
       return '';
     }
-    const key = { required: 'classRequired', invalid: 'classInvalid', notInTree: 'classNotInTree' };
+    const key = {
+      required: 'classRequired',
+      invalid: this.selectorKind() === 'vitest' ? 'classInvalidVitest' : 'classInvalid',
+      notInTree: 'classNotInTree',
+    };
     return this.i18n.t(`autoGrading.testTree.errors.${key[error]}`);
   });
 
@@ -210,7 +245,7 @@ export class ClassMethodsSelectorComponent {
   readonly methodsText = linkedSignal<readonly string[], string>({
     source: this.methods,
     computation: (methods, previous) =>
-      previous && sameList(parseMethodList(previous.value).methods, methods)
+      previous && sameList(this.parseMethods(previous.value), methods)
         ? previous.value
         : methods.join(', '),
   });
@@ -324,7 +359,19 @@ export class ClassMethodsSelectorComponent {
   onMethodsTyped(text: string): void {
     this.markTouched('methods');
     this.methodsText.set(text);
-    this.methodsChange.emit(parseMethodList(text).methods);
+    this.methodsChange.emit(this.parseMethods(text));
+  }
+
+  /**
+   * Splits the text of the methods field with the rules of the language: Java identifiers, or the
+   * titles of a Vitest file, which may hold spaces.
+   * @param input text of the field
+   * @returns the method names in order
+   */
+  private parseMethods(input: string): readonly string[] {
+    return this.selectorKind() === 'vitest'
+      ? parseVitestTestList(input).methods
+      : parseMethodList(input).methods;
   }
 
   private methodsErrorText(error: MethodsError): string {

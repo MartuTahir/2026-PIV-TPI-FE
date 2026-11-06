@@ -120,6 +120,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly javaTestSelectors = computed(
     () => languageDefinition(this.languageCode()).javaTestSelectors,
   );
+  /** Language whose rules the card selectors validate: Java names, or the Vitest paths and titles. */
+  readonly selectorLanguage = computed(() => languageDefinition(this.languageCode()));
   readonly gradingYaml = input<string | null>(null);
   /**
    * `tests/grading.yml` as the branch already has it committed, or null when the challenge

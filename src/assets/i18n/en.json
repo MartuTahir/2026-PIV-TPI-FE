@@ -29766,9 +29766,11 @@
     },
     "testTree": {
       "classLabel": "Test class (required)",
+      "componentHint": "Component: {{ id }}",
       "classPlaceholder": "Choose a class",
       "manualNotice": "The template has no private test classes (tests/src/test/java); type the names by hand.",
       "classManualHint": "Binary name, for example ar.edu.utn.GraphTest",
+      "classManualHintVitest": "Path of the file from the component folder, for example src/sum.spec.ts",
       "methodsLabel": "Methods",
       "methodsManualHint": "Comma separated, for example testOne, testTwo",
       "methodGone": "{{ name }} (no longer in the class)",
@@ -29780,7 +29782,8 @@
         "methodsRequired": "Choose at least one method",
         "invalidName": "\"{{ name }}\" is not a valid method name.",
         "duplicate": "\"{{ name }}\" is repeated.",
-        "tooMany": "At most 100 methods per test."
+        "tooMany": "At most 100 methods per test.",
+        "classInvalidVitest": "The test file path is not valid: it must be relative to the component folder and end in .test.ts or .spec.ts."
       }
     },
     "cards": {

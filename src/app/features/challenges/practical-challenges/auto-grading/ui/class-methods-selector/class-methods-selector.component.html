@@ -23,6 +23,8 @@
         <div class="field-message-line" aria-live="polite">
           @if (shownClassError(); as err) {
             <span class="class-methods-selector-error">{{ err }}</span>
+          } @else if (componentText(); as component) {
+            <span class="class-methods-selector-component">{{ component }}</span>
           }
         </div>
       }
@@ -35,7 +37,7 @@
         <div class="field-with-help">
           <generic-input
             [label]="'autoGrading.testTree.classLabel' | t"
-            [hint]="'autoGrading.testTree.classManualHint' | t"
+            [hint]="classHint()"
             [value]="className()"
             [error]="shownClassError()"
             [required]="true"

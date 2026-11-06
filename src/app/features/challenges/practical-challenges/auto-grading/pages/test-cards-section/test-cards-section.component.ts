@@ -43,6 +43,10 @@ import {
   TestCardVisibility,
 } from '../../data-access/cards/test-card.model';
 import { ImportRow } from '../../data-access/import/parse-import';
+import {
+  SelectorKind,
+  selectorKindForLanguage,
+} from '../../data-access/test-tree/class-methods-validation';
 import { testTreeFromFiles } from '../../data-access/test-tree/test-tree-from-files';
 import { TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
 import { computeTotals, MAX_TESTS } from '../../data-access/totals/grading-totals';
@@ -128,6 +132,17 @@ export class TestCardsSectionComponent {
 
   /** Working copy of the template files; its private tests provide the classes and methods. */
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+  /** Language of the challenge, which decides how a card names its class and methods. */
+  readonly language = input<{
+    readonly javaTestSelectors: boolean;
+    readonly gradingProfile: string | null;
+  } | null>(null);
+
+  /** Java binary names, or the Vitest paths and titles of the Node profiles. */
+  readonly selectorKind = computed<SelectorKind>(() => {
+    const language = this.language();
+    return language === null ? 'java' : selectorKindForLanguage(language);
+  });
 
   readonly treeClasses = computed(() => testTreeFromFiles(this.testFiles()));
 
