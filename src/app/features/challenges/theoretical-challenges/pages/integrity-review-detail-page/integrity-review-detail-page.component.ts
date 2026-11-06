@@ -191,7 +191,7 @@ const isQuiet = (view: QuestionView): boolean =>
             [title]="'integrity.errorTitle' | t"
             [description]="'integrity.detailErrorDescription' | t"
           >
-            <generic-button action variant="ghost" (click)="detail.reload()">
+            <generic-button action variant="ghost" size="sm" (click)="detail.reload()">
               {{ 'integrity.retry' | t }}
             </generic-button>
           </generic-empty-state>

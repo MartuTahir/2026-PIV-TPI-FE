@@ -154,7 +154,7 @@ const savedViewMode = (): ViewMode => {
             [title]="'integrity.errorTitle' | t"
             [description]="'integrity.errorDescription' | t"
           >
-            <generic-button action variant="ghost" (click)="service.list.reload()">
+            <generic-button action variant="ghost" size="sm" (click)="service.list.reload()">
               {{ 'integrity.retry' | t }}
             </generic-button>
           </generic-empty-state>
