@@ -77,7 +77,7 @@ describe('CohortStudentPanelComponent', () => {
   it('opens the backpack of this course and the badges of this course', () => {
     const [backpack, badges] = links();
 
-    expect(backpack.getAttribute('href')).toBe('/accounting/inventory?course=cohort-1');
+    expect(backpack.getAttribute('href')).toBe('/courses/cohort-1/inventory/equipment');
     expect(badges.getAttribute('href')).toBe('/roadmap/badges/cohort-1');
   });
 
@@ -103,6 +103,18 @@ describe('CohortStudentPanelComponent', () => {
     settings.settings.update(current => ({ ...current, numberLocale: 'en-US' }));
     fixture.detectChanges();
     expect(coins()).toBe('1,250');
+  });
+
+  it('keeps a held life on its own line, without moving the other stats', () => {
+    fixture.componentRef.setInput('stats', { ...stats, reservedLives: 1 });
+    fixture.detectChanges();
+
+    const lives = host().querySelector('.hud-item');
+    const hearts = lives?.querySelector('.hud-hearts');
+
+    expect(lives?.querySelector('.hud-reserved')?.textContent).toContain('1');
+    // Its own row: the panel top-aligns the items, so the stats beside it do not move.
+    expect(hearts?.querySelector('.hud-reserved')).toBeNull();
   });
 
   it('keeps the links while the course economy has not answered yet', () => {

@@ -10,6 +10,7 @@ import {
   Observable,
   of,
   reduce,
+  startWith,
   switchMap,
   throwError,
 } from 'rxjs';
@@ -20,6 +21,7 @@ import { I18nPort } from '../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
 import {
+  CourseBasePageResponse,
   CourseBaseResponse,
   CreateCourseBaseRequest,
   InstitutionResponse,
@@ -112,14 +114,39 @@ export class CoursesService {
     });
   }
 
-  /** Retrieves the list of active Course Bases for a given institution. */
+  /**
+   * Retrieves the list of active Course Bases for a given institution.
+   * Traverses all available pages concurrently (up to a safety cap of 50 pages / 5,000 course bases).
+   */
   getCourseBasesByInstitution(
     institutionId: string,
     options: { quiet?: boolean } = {},
   ): Observable<CourseBaseResponse[]> {
-    return this.httpService.get<CourseBaseResponse[]>(
-      `/course/course-base/institution/${institutionId}`,
-      options.quiet ? inlineErrorOptions() : undefined,
+    const pageSizeAll = 100;
+    const maxPages = 50;
+    const fetchPage = (page: number): Observable<CourseBasePageResponse> =>
+      this.httpService.get<CourseBasePageResponse>(
+        `/course/course-base/institution/${encodeURIComponent(institutionId)}`,
+        {
+          params: { page, size: pageSizeAll },
+          ...(options.quiet ? inlineErrorOptions() : {}),
+        },
+      );
+
+    return fetchPage(0).pipe(
+      switchMap((first: CourseBasePageResponse): Observable<CourseBaseResponse[]> => {
+        const total = first.totalPages ?? first.total_pages ?? 1;
+        if (total <= 1) {
+          return of(first.content ?? []);
+        }
+        const pagesToFetch = Math.min(total, maxPages);
+        const rest = Array.from({ length: pagesToFetch - 1 }, (_, index) => fetchPage(index + 1));
+        return forkJoin(rest).pipe(
+          map((others: CourseBasePageResponse[]): CourseBaseResponse[] =>
+            [first, ...others].flatMap(p => p.content ?? []),
+          ),
+        );
+      }),
     );
   }
 
@@ -141,6 +168,9 @@ export class CoursesService {
       ...(payload.professorId ? { professorId: payload.professorId } : {}),
       ...(payload.professorIds && payload.professorIds.length > 0
         ? { professorIds: payload.professorIds }
+        : {}),
+      ...(payload.professors && payload.professors.length > 0
+        ? { professors: payload.professors }
         : {}),
       ...(payload.organization ? { organization: payload.organization } : {}),
       ...(payload.settings ? { settings: payload.settings } : {}),
@@ -482,6 +512,22 @@ export class CoursesService {
    * fallback does not find the cohort either, the original error (403, 404...) reaches the caller.
    */
   getCohortById(id: string, options: { quiet?: boolean } = {}): Observable<CourseCohortDetail> {
+    return this.fetchCohortById(id, options, false);
+  }
+
+  /** Emits the base cohort immediately, followed by its enriched detail when available. */
+  getCohortByIdProgressively(
+    id: string,
+    options: { quiet?: boolean } = {},
+  ): Observable<CourseCohortDetail> {
+    return this.fetchCohortById(id, options, true);
+  }
+
+  private fetchCohortById(
+    id: string,
+    options: { quiet?: boolean },
+    progressive: boolean,
+  ): Observable<CourseCohortDetail> {
     return this.httpService
       .get<CourseCohortDetail>(`/course/course-cohorts/${id}`, quietOptions(options.quiet))
       .pipe(
@@ -502,7 +548,10 @@ export class CoursesService {
 
           // The settings only hold the professors chosen when the cohort was created:
           // the participants endpoint also lists the ones assigned afterwards.
-          return forkJoin({ name: nameObs$, staff: this.getCohortTeachingStaff(id) }).pipe(
+          const enriched$ = forkJoin({
+            name: nameObs$,
+            staff: this.getCohortTeachingStaff(id),
+          }).pipe(
             map(({ name, staff }) => {
               const profs = cohortTeachingTeam(cohort.settings, staff);
               const staffChanged = staff.active.length > 0 || staff.withdrawn.length > 0;
@@ -522,6 +571,12 @@ export class CoursesService {
               };
             }),
           );
+          return progressive
+            ? enriched$.pipe(
+                catchError(() => EMPTY),
+                startWith(cohort),
+              )
+            : enriched$;
         }),
         catchError((originalError: unknown) => {
           // Fallback for tpi-course environments where GET /course-cohorts/{id} (US-07)

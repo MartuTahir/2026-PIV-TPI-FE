@@ -518,13 +518,41 @@ describe('HttpRoadmapAdapter', () => {
     expect(failure?.code).toBe('ROADMAP_COURSES_SECTION_ORDER_INVALID');
   });
 
-  it('saves rules through PATCH /rules with mode and ids', () => {
+  it('carries the sections a sync refused for short titles, so the editor can offer to rename them', () => {
+    const sections = [
+      { sectionId: 's-1', title: 'a', position: 1 },
+      { sectionId: 's-2', title: 'bb', position: 3 },
+    ];
+    httpService.post = <T>(): Observable<T> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              title: 'Bad Request',
+              detail:
+                'La sección «a» (posición 1) de Materias tiene un título de menos de 3 caracteres.',
+              code: 'ROADMAP_COURSES_SECTION_TITLE_TOO_SHORT',
+              params: { min: '3', title: 'a', sectionId: 's-1', position: 1, count: 2, sections },
+            },
+          }),
+      );
+    let failure: RoadmapApiError | undefined;
+    adapter.syncSections('c-1').subscribe({ error: (err: RoadmapApiError) => (failure = err) });
+
+    expect(failure?.status).toBe(400);
+    expect(failure?.code).toBe('ROADMAP_COURSES_SECTION_TITLE_TOO_SHORT');
+    expect(failure?.params['count']).toBe(2);
+    expect(failure?.params['sections']).toEqual(sections);
+  });
+
+  it('saves rules through PATCH /rules as a one-level tree', () => {
     adapter.updateRules('c-1', 'n-2', 'OR', ['n-1']).subscribe(rules => {
       expect(rules).toEqual({ nodeId: 'n-2', mode: 'OR', prerequisiteNodeIds: ['n-1'] });
     });
 
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2/rules');
-    expect(httpService.lastBody).toEqual({ mode: 'OR', prerequisiteNodeIds: ['n-1'] });
+    expect(httpService.lastBody).toEqual({ rule: { op: 'OR', operands: [{ elementId: 'n-1' }] } });
   });
 
   it('saves a rule with groups through PATCH /rules with { rule } and reads the tree back', () => {
@@ -1246,7 +1274,7 @@ describe('HttpRoadmapAdapter', () => {
     });
 
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2/rules');
-    expect(httpService.lastBody).toEqual({ mode: 'OR', prerequisiteNodeIds: [] });
+    expect(httpService.lastBody).toEqual({ rule: { op: 'OR', operands: [] } });
     expect(completed).toBe(true);
   });
 

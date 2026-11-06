@@ -1,3 +1,8 @@
+/* The port controls are siblings of the card, outside this containment boundary. */
+.card {
+  contain: layout style;
+}
+
 /* ---------------------------------------------------------------------------------------- */
 
 /* Relations: hierarchy by weight and pattern, never by colour alone                         */
@@ -385,4 +390,11 @@
     visibility: visible;
     opacity: 1;
   }
+}
+
+/* Avoid animating every card and region while the pointer moves a node. */
+.viewport.is-node-moving .card,
+.viewport.is-node-moving .region,
+.viewport.is-node-moving .edge-label {
+  transition: none;
 }

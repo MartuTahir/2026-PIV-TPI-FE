@@ -1,5 +1,9 @@
 import { NodeMenuDetailComponent } from '../../ui/unit-node-list/node-menu-detail.component';
 import { WorldSettingsComponent } from '../../ui/world-settings/world-settings.component';
+import type { AnimationClip } from 'three';
+
+import { AvatarEmotesComponent } from '../../ui/avatar-emotes/avatar-emotes.component';
+import { AvatarRunLoaderComponent } from '../../ui/avatar-run-loader/avatar-run-loader.component';
 import { WorldUiSoundDirective } from '../../ui/world-ui-sound.directive';
 import {
   AfterViewInit,
@@ -19,21 +23,21 @@ import {
   viewChild,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { HttpContext } from '@angular/common/http';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { type Observable, Subscription, catchError, firstValueFrom, of, throwError } from 'rxjs';
 import type { Section as WorldSection } from '../../domain/world-gen/world-types';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { VisitService } from '../../data-access/roadmap/visit.service';
+import { nearestVisibleBlocker } from '../../data-access/roadmap/fog-blocker';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import {
   defaultIconKeyOf,
+  freeLivesOf,
   isEditableActivity,
   prerequisiteModeOf,
   type Activity,
   type Connection,
-  type IconKey,
   type MissingRule,
   type NodeDetail,
   type Roadmap,
@@ -48,6 +52,7 @@ import {
   zonesOf,
 } from '../../data-access/roadmap/roadmap.models';
 import type { PortalState } from '../../engine/zone-portal';
+import type { TowerMarkState } from '../../engine/tower-state-marks';
 import { RoadmapStore, groupChoicesOf } from '../../data-access/roadmap/roadmap.store';
 import { UnlockBaselineStore } from '../../data-access/roadmap/unlock-baseline.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
@@ -109,16 +114,19 @@ import type { View } from '../../engine/camera-controller';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
 import { nextAttemptRisksLife } from '../../data-access/challenge-attempt/challenge-attempt.models';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
+import { ChallengeIntroService } from '../../../courses/data-access/challenge-intro.service';
 import { ChallengeEntryConfirmComponent } from '../../ui/challenge-entry-confirm/challenge-entry-confirm.component';
-import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import { ReservedLivesService } from '../../data-access/lives/reserved-lives.service';
 import {
   NodeFeedbackService,
+  itemRecapItems,
   type AttemptFeedbackSummary,
   type NodeCountedAttempt,
-} from '../../data-access/challenge-attempt/node-feedback.service';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+} from '../../../challenges/data-access/node-feedback.service';
+import { AttemptItemRecapComponent } from '../../../challenges/ui/attempt-item-recap/attempt-item-recap.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
+import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -130,11 +138,19 @@ import { pollEvery } from '../../../../core/utils/poll-every';
 const MARKET_ROUTE = '/marketplace';
 
 import { MarketAccessComponent } from '../../ui/market-access/market-access.component';
+import { ChestGameComponent } from '../../ui/chest-game/chest-game.component';
+import { CHEST_GAME } from '../../data-access/chest-game/chest-game.port';
+import type { StudentChestStatus } from '../../domain/chest-game';
 import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
 import {
   NpcDialogueComponent,
   type NpcDialogueFrame,
 } from '../../ui/npc-dialogue/npc-dialogue.component';
+import {
+  ProfessorCharacterService,
+  type ProfessorCharacter,
+} from '../../data-access/professor-character/professor-character.service';
+import type { AvatarModularConfig } from '../../../harbor/data-access/avatar-config';
 import { HexNpcPromptComponent } from '../../ui/hex-npc-prompt/hex-npc-prompt.component';
 import {
   afterReadingLine,
@@ -155,6 +171,7 @@ type TalkStep = number | { read: string } | 'going';
 import { MaterialAccessComponent } from '../../ui/material-access/material-access.component';
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
+import type { RoadmapIconKey } from '../../ui/icon-3d/icon-3d-geometries';
 import {
   isDone,
   UnitNodeListComponent,
@@ -239,6 +256,7 @@ function isLookupFailure(err: unknown): boolean {
     TPipe,
     MarketAccessComponent,
     ShopInteriorComponent,
+    ChestGameComponent,
     NpcDialogueComponent,
     HexNpcPromptComponent,
     GenericButton,
@@ -255,6 +273,7 @@ function isLookupFailure(err: unknown): boolean {
     GenericEmptyState,
     ErrorStateComponent,
     GenericIcon,
+    AttemptItemRecapComponent,
     NodeDetailComponent,
     MaterialAccessComponent,
     UnitNodeListComponent,
@@ -263,6 +282,8 @@ function isLookupFailure(err: unknown): boolean {
     UnlockBannerComponent,
     ChallengeEntryConfirmComponent,
     OutOfLivesModalComponent,
+    AvatarEmotesComponent,
+    AvatarRunLoaderComponent,
   ],
   providers: [World3dService, AssetCacheService],
   templateUrl: './hex-world-page.component.html',
@@ -286,6 +307,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
   private port = inject(RoadmapDataPort);
   private readonly visits = inject(VisitService);
+  /** Vidas que un intento abierto retiene: el contador muestra current, el gate usa free. */
+  private readonly reservedLives = inject(ReservedLivesService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private syncChannel = inject(SyncChannelService);
@@ -296,13 +319,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private avatarModular = inject(AvatarModularService);
   public theme = inject(ThemeService);
   private challengeAttempts = inject(ChallengeAttemptService);
-  private challenges = inject(ChallengesService);
+  /** Modality of an exam node, which the roadmap types as `boss` and a student may only read here. */
+  private readonly challengeIntro = inject(ChallengeIntroService);
   private readonly nodeFeedback = inject(NodeFeedbackService);
+  private readonly accounting = inject(AccountingApiService);
   /** True while the gate and the Motor open an attempt: the tower button waits and says so. */
   readonly opening = this.challengeAttempts.opening;
   /** The challenge being opened would reserve equipped items: the student is asked first. */
   readonly entryConfirmation = this.challengeAttempts.entryConfirmation;
   readonly entryItems = this.challengeAttempts.entryConfirmationItems;
+  readonly entryBlocked = this.challengeAttempts.entryConfirmationBlocked;
   /** The student enters with the items the challenge reserves. */
   confirmEntry(): void {
     this.challengeAttempts.confirmEntry();
@@ -317,13 +343,27 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   isChallengeLocked(nodeId: string): boolean {
     return this.challengeAttempts.isLocked(nodeId);
   }
+
+  /** A recovery challenge is intentionally unavailable while the student still has lives. */
+  recoveryChallengeWaitsForNoLives(nodeId: string): boolean {
+    const entry = this.unitEntries().find(candidate => candidate.id === nodeId);
+    return entry?.status === 'locked' && entry.blockReason === 'lives_available';
+  }
   private auth = inject(AuthService);
+  /** The charges left of the items an attempt entered with: read only once a recap shows them. */
+  private readonly myItems = this.accounting.myItemsResource(() =>
+    this.auth.roles() === 'student' && this.feedback()?.recapSummary?.result?.reservedItems?.length
+      ? this.aid()
+      : undefined,
+  );
   private toastService = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
+  private readonly professorCharacterService = inject(ProfessorCharacterService);
   private readonly document = inject(DOCUMENT);
   private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
 
   readonly aid = signal('');
+  protected readonly courseProfessors = signal<ProfessorCharacter[]>([]);
   readonly activeUnitId = signal('');
   readonly title = signal('');
   readonly missing = signal(false);
@@ -498,11 +538,33 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** The line the dialogue box shows, with who says it. */
   protected readonly dialogue = computed(
-    (): { character: NpcCharacter; frame: NpcDialogueFrame } | null => {
+    (): {
+      character: NpcCharacter;
+      avatarConfig?: AvatarModularConfig | null;
+      frame: NpcDialogueFrame;
+    } | null => {
       const talk = this.talk();
       if (!talk) return null;
       this.i18n.lang();
       const { npc, step } = talk;
+      if (npc.role === 'professor') {
+        const text = npc.currentLine ?? this.i18n.t('courses.harbor.hud.defaultGreeting');
+        const profName = npc.professor?.professorName ?? npc.character.displayName;
+        const displayName = profName
+          ? this.i18n.t('courses.harbor.hud.professorPrefix', { name: profName })
+          : this.i18n.t(npc.character.name);
+        return {
+          character: {
+            ...npc.character,
+            displayName,
+          },
+          avatarConfig: npc.professor?.avatar ?? null,
+          frame: {
+            text,
+            options: [{ id: 'close', label: this.i18n.t('common.actions.close') }],
+          },
+        };
+      }
       if (npc.role === 'librarian') {
         const lines = librarianTalk(this.i18n, this.libraryContext(npc.character));
         const at = typeof step === 'number' ? step : lines.length - 1;
@@ -522,6 +584,118 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Character who hands a stretch's annexes: its keeper, or the librarian if it has none. */
   readonly reading = signal<AttachmentMarker | null>(null);
   readonly inShop = signal(false);
+  protected readonly nearRewardChest = signal(false);
+  protected readonly chestCourseId = signal<string | null>(null);
+  private chestOpener: HTMLElement | null = null;
+
+  private readonly chestGame = inject(CHEST_GAME);
+  protected readonly chestStatus = signal<StudentChestStatus | null>(null);
+
+  private async refreshChestStatus(courseId: string): Promise<void> {
+    try {
+      const status = await this.chestGame.getStatus(courseId);
+      if (!this.worldPageDestroyed && this.aid() === courseId) {
+        this.chestStatus.set(status);
+        this.scheduleChestRefresh(courseId, status);
+      }
+    } catch {
+      if (!this.worldPageDestroyed && this.aid() === courseId) {
+        this.chestStatus.set(null);
+      }
+    }
+  }
+
+  private chestRefreshTimer: ReturnType<typeof setTimeout> | undefined;
+  private chestTickTimer: ReturnType<typeof setInterval> | undefined;
+  private readonly chestFetchedAt = signal(Date.now());
+  private readonly chestNow = signal(Date.now());
+
+  /** Refetches the status when the cooldown or active window ends, and ticks the countdown while cooling down. */
+  private scheduleChestRefresh(courseId: string, status: StudentChestStatus): void {
+    clearTimeout(this.chestRefreshTimer);
+    clearInterval(this.chestTickTimer);
+    const now = Date.now();
+    this.chestFetchedAt.set(now);
+    this.chestNow.set(now);
+    if (!status.enabled) return;
+    if (status.available) {
+      if (!status.expiresAt) return;
+      const expiresMs = Date.parse(status.expiresAt);
+      if (Number.isNaN(expiresMs) || expiresMs <= now) return;
+      this.chestRefreshTimer = setTimeout(
+        () => {
+          if (!this.worldPageDestroyed) void this.refreshChestStatus(courseId);
+        },
+        expiresMs - now + 500,
+      );
+      return;
+    }
+    if (status.cooldownRemainingSeconds <= 0) return;
+    this.chestTickTimer = setInterval(() => this.chestNow.set(Date.now()), 15_000);
+    this.chestRefreshTimer = setTimeout(
+      () => {
+        clearInterval(this.chestTickTimer);
+        if (!this.worldPageDestroyed) void this.refreshChestStatus(courseId);
+      },
+      status.cooldownRemainingSeconds * 1000 + 500,
+    );
+  }
+
+  /** True when the E key / the panel button can actually open the chest right now. */
+  protected readonly chestOpenable = computed(() => {
+    const status = this.chestStatus();
+    return (
+      this.nearRewardChest() &&
+      this.isStudentSession() &&
+      !(status && (!status.enabled || !status.available))
+    );
+  });
+
+  protected readonly formattedCooldownTime = computed(() => {
+    const status = this.chestStatus();
+    if (!status || status.cooldownRemainingSeconds <= 0) return '';
+    const elapsed = Math.floor((this.chestNow() - this.chestFetchedAt()) / 1000);
+    const totalSec = Math.max(0, status.cooldownRemainingSeconds - elapsed);
+    const hours = Math.floor(totalSec / 3600);
+    const minutes = Math.floor((totalSec % 3600) / 60);
+    if (hours > 0) {
+      return `${hours}h ${minutes}m`;
+    }
+    return `${Math.max(1, minutes)}m`;
+  });
+
+  protected openRewardChest(): void {
+    const status = this.chestStatus();
+    if (
+      !this.nearRewardChest() ||
+      !this.isStudentSession() ||
+      this.chestCourseId() ||
+      this.inShop() ||
+      (status && (!status.enabled || !status.available))
+    )
+      return;
+    const courseId = this.aid();
+    if (!courseId) return;
+    this.chestOpener =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.world3d.resetRewardChest();
+    this.chestCourseId.set(courseId);
+  }
+
+  protected closeRewardChest(): void {
+    this.chestCourseId.set(null);
+    const courseId = this.aid();
+    if (courseId && this.isStudentSession()) {
+      void this.refreshChestStatus(courseId);
+    }
+    const opener = this.chestOpener;
+    this.chestOpener = null;
+    if (opener?.isConnected) opener.focus();
+  }
+
+  protected celebrateChest(): void {
+    this.world3d.revealRewardChest();
+  }
 
   /** Element that opened the shop (market banner or the E key), to return focus on close. */
   private shopOpener: HTMLElement | null = null;
@@ -753,6 +927,34 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly isStudentSession = computed(() => this.auth.roles() === 'student');
 
   /**
+   * Why a challenge cannot be played although the counter shows lives: one of them is held by an
+   * open attempt. It names the challenge the attempt list reports, so the student knows where to go.
+   */
+  protected readonly reservedLifeNotice = computed<string | null>(() => {
+    this.i18n.lang();
+    const count = this.reservedLives.reserved();
+    // Only when the reservation is what blocks the student: with another free life, nothing is.
+    if (count === 0 || this.reservedLives.free() > 0 || !this.isStudentSession()) return null;
+    const title = this.reservedLives.holders()[0]?.title?.trim() ?? '';
+    if (title) {
+      return this.i18n.t(count === 1 ? 'hexWorld.reservedLifeOne' : 'hexWorld.reservedLifeMany', {
+        count,
+        title,
+      });
+    }
+    return this.i18n.t(
+      count === 1 ? 'hexWorld.reservedLifeUnknownOne' : 'hexWorld.reservedLifeUnknownMany',
+      { count },
+    );
+  });
+
+  /** Takes the student to the attempt that holds the life. */
+  protected openMyAttempts(): void {
+    this.audio.playClick();
+    void this.router.navigate(['/attempts']);
+  }
+
+  /**
    * Refs used to move the focus back to the toggle of the unit's node list, without ever pulling
    * it into the world: Enter or Esc closes the list (T-05.4).
    */
@@ -816,13 +1018,20 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const missingByNode = new Map(
       (this.store.progress()?.nodes ?? []).map(node => [node.nodeId, node.missing] as const),
     );
+    const previousOf = (nodeId: string): string | undefined =>
+      firstMissingNodeId(missingByNode.get(nodeId)) ??
+      this.prerequisiteIdsByNode()
+        .get(nodeId)
+        ?.find(id => !done.has(id));
     for (const entry of this.unitEntries()) {
       if (this.isOpenNode(entry.id)) continue;
-      const blockerId =
-        firstMissingNodeId(missingByNode.get(entry.id)) ??
-        this.prerequisiteIdsByNode()
-          .get(entry.id)
-          ?.find(id => !done.has(id));
+      // The requirement right behind the node can be locked itself, and a locked node has no
+      // name for the student: the one to name is the first the student can see along the chain.
+      const blockerId = nearestVisibleBlocker(
+        previousOf(entry.id),
+        id => names.has(id),
+        previousOf,
+      );
       result.set(entry.id, {
         blockerId,
         blockerName: blockerId ? names.get(blockerId) : undefined,
@@ -845,6 +1054,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.unitLocked() &&
       this.unitEntries().every(entry => 'blockReason' in entry && entry.blockReason === 'no_lives'),
   );
+  /** Lives the student can put in play now, or null while the progress is not known. */
+  protected readonly freeLives = computed(() => {
+    const progress = this.store.progress();
+    return progress ? freeLivesOf(progress) : null;
+  });
   /**
    * What the unit still waits for in words (HU-58, T-58.4): the units to complete and the XP missing,
    * for the node list. Null when the student can enter it, or for a teacher preview.
@@ -975,9 +1189,20 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly feedback = signal<{
     tower: ModulePlaced;
     status: 'loading' | 'ready' | 'error';
+    step: 'items' | 'summary';
     counted?: NodeCountedAttempt;
     summary?: AttemptFeedbackSummary;
+    /** The attempt just finished, for its item recap: the counted one may be an older attempt. */
+    recapSummary?: AttemptFeedbackSummary;
   } | null>(null);
+  protected readonly feedbackItems = computed(() => {
+    const fb = this.feedback();
+    if (fb?.status !== 'ready') return [];
+    return itemRecapItems(
+      fb.recapSummary,
+      this.myItems.hasValue() ? (this.myItems.value()?.items ?? []) : null,
+    );
+  });
   protected readonly countedAttempts = signal(new Map<string, NodeCountedAttempt>());
   private readonly countedAttemptReads = new Set<string>();
   private countedAttemptPollBusy = false;
@@ -1053,6 +1278,31 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     void this.world3d.refreshAvatar();
   }
 
+  /** Overlays and the emote wheel hold the character still. */
+  private readonly emoteWheelOpen = signal(false);
+  private readonly controlsLocked = computed(
+    () =>
+      this.settingsOpen() ||
+      this.contentsOpen() ||
+      this.nodeMenuDetail() !== null ||
+      this.emoteWheelOpen() ||
+      this.chestCourseId() !== null,
+  );
+
+  /** Where the wheel of emotes floats: above the character's head. */
+  protected readonly headPoint = (): { x: number; y: number } | null =>
+    this.world3d.headScreenPoint?.() ?? null;
+
+  protected holdEmoteWheel(open: boolean): void {
+    this.emoteWheelOpen.set(open);
+    // At once, not on the next effect run: the emote is played right after the wheel closes.
+    this.world3d.setControlsBlocked(this.controlsLocked());
+  }
+
+  protected playEmote(clip: AnimationClip): void {
+    this.world3d.playEmote(clip);
+  }
+
   protected openSettings(): void {
     this.settingsOpen.set(true);
   }
@@ -1117,14 +1367,32 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       const notice = untracked(() => this.livesNotice.observe(courseId, lives));
       if (notice) untracked(() => this.outOfLives.set(notice));
     });
-    effect(() =>
-      this.world3d.setControlsBlocked(
-        this.settingsOpen() || this.contentsOpen() || this.nodeMenuDetail() !== null,
-      ),
-    );
+    // A life held by an open attempt is not playable: the screen names the attempt holding it,
+    // reading the reservation from the progress, which may arrive after the world opens.
+    effect(() => {
+      const courseId = this.aid();
+      const progress = this.store.progress();
+      if (!courseId || !progress) return;
+      void this.reservedLives.load(courseId, progress.reservedLives ?? 0, freeLivesOf(progress));
+    });
+    effect(() => this.world3d.setControlsBlocked(this.controlsLocked()));
     pollEvery(() => void this.refreshPendingCountedAttempts(), {
       intervalMs: 15_000,
       isBusy: () => this.countedAttemptPollBusy,
+    });
+    effect(() => {
+      const courseId = this.isStudentSession() ? this.aid() : '';
+      if (!courseId) {
+        untracked(() => this.chestStatus.set(null));
+        return;
+      }
+      void this.refreshChestStatus(courseId);
+    });
+    effect(() => {
+      const active = this.chestCourseId();
+      if (active && active !== this.aid()) {
+        this.closeRewardChest();
+      }
     });
     document.addEventListener('visibilitychange', this.onVisibility);
     if (document.visibilityState !== 'visible') this.celebrations.suspend();
@@ -1156,6 +1424,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (this.loading()) return;
       untracked(() => this.world3d.setPortalStates?.(states));
     });
+    // The result of each node shows on it: a dashed line, a flag and a symbol that tell passed from failed
+    // (towers), tell an attempt waiting for its correction apart, and read from unread (content),
+    // without walking up to it. Untouched nodes have no mark.
+    effect(() => {
+      const states = new Map<string, TowerMarkState>();
+      for (const id of this.visitedIds()) states.set(id, 'passed');
+      for (const id of this.towerIds()) {
+        const state = this.towerDisplayState(id);
+        if (state === 'passed' || state === 'failed' || state === 'pending') states.set(id, state);
+      }
+      if (this.loading()) return;
+      untracked(() => this.world3d.setNodeStates?.(states));
+    });
     effect(() => {
       const hovered = this.hoveredNode();
       const objective = this.nextObjective();
@@ -1169,7 +1450,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // opens its panel. When it cannot go there, a message says why.
     effect(() => {
       const node = this.node();
-      if (this.loading()) return;
+      // The route's node query parameter is also restored on F5. Wait until its current unlock
+      // state is known before asking the 3D world to walk there; otherwise the initial, incomplete
+      // progress snapshot can report a false fog block for content the student already read.
+      const progressIsReady =
+        this.store.roadmapStatus() === 'ready' && this.store.progress() !== null;
+      if (this.loading() || (node && !progressIsReady)) return;
       untracked(() => {
         this.world3d.setSelectedNode(node ?? null);
         if (node) this.goToNode(node);
@@ -1244,6 +1530,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** Tears the current world down and builds it again from the route inputs (param/biome change). */
   private rebuildWorld(): void {
+    this.closeRewardChest();
+    this.nearRewardChest.set(false);
     // The ring and the camera trip belong to the world that is going away.
     this.cancelCelebrations();
     this.world3d.destroy();
@@ -1314,6 +1602,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // Coming back from a challenge attempt in this same tab reuses the store, which keeps its
     // progress unless asked again; refresh it so the completed node's fog and towers update.
     this.store.refreshProgress();
+
     this.activeUnitId.set(u.id);
     // A zone says which unit it belongs to: «Unidad 2 › Bosque de práctica» (HU-58)
     this.title.set(u.parentTitle ? `${u.parentTitle} › ${u.title}` : u.title);
@@ -1352,6 +1641,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
             this.nearTower.set(tower);
           },
           onNearMarket: market => this.nearMarket.set(market),
+          onNearRewardChest: near => this.nearRewardChest.set(near),
           onNearPortal: portal => this.nearPortal.set(portal),
           onAtCastle: atCastle => {
             this.atCastle.set(atCastle);
@@ -1377,7 +1667,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         }
         this.loading.set(false);
         this.worldReady.set(true);
-        if (isCurrent()) this.stageMusic.select(this.currentBiome());
+        if (isCurrent()) {
+          this.stageMusic.select(this.currentBiome());
+          void this.loadCourseProfessors(id);
+        }
+        if (savedPos?.challengeNodeId) {
+          const tower = this.layout?.modules.find(
+            module => module.moduleId === savedPos.challengeNodeId,
+          );
+          if (tower) void this.recapReturn(tower, savedPos.challengeAttemptId);
+        }
       },
       (e: unknown) => {
         if (!isCurrent()) return;
@@ -1432,6 +1731,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   protected onKeyDown(e: KeyboardEvent): void {
+    if (this.chestCourseId()) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this.closeRewardChest();
+      }
+      return;
+    }
     if (this.nodeMenuDetail()) {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -1458,6 +1764,24 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       return;
     // Enter on a link or a button belongs to that control (a node of the unit list), not to the market.
     const onControl = tag === 'A' || tag === 'BUTTON';
+    if (
+      !onControl &&
+      !e.repeat &&
+      !e.altKey &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      (e.key.toLowerCase() === 'e' || e.key === 'Enter') &&
+      this.chestOpenable() &&
+      !this.inShop() &&
+      !this.reading() &&
+      !this.challenge() &&
+      !this.talk() &&
+      !this.chestCourseId()
+    ) {
+      e.preventDefault();
+      this.openRewardChest();
+      return;
+    }
     // The unlock sign sits above every panel: Escape drops it (and the rest of the queue) first.
     if (e.key === 'Escape' && this.cancelCelebrations()) {
       e.preventDefault();
@@ -1665,9 +1989,22 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   /** Icon the teacher chose for the tower's node, or its type's default (HU-43, T-43.4, CA4). */
-  towerIcon(moduleId: string): IconKey {
+  towerIcon(moduleId: string): RoadmapIconKey {
     const activity = this.activityOf(moduleId);
+    // The recovery node always wears the heart: the policy decides it, not the stored icon.
+    if (activity?.livesPolicy === 'RECOVERY') return 'recovery-heart';
     return activity?.iconKey ?? defaultIconKeyOf(activity?.type ?? 'theoretical-challenge');
+  }
+
+  /**
+   * Challenge a teacher can open straight from the tower, without the detail panel in between.
+   * @returns the node behind the tower when the roadmap knows its challenge and the session may
+   *          preview it; `undefined` keeps the read-only detail panel as the way in
+   */
+  protected previewableChallengeOf(moduleId: string): Activity | undefined {
+    if (!this.canPreviewChallenges()) return undefined;
+    const activity = this.activityOf(moduleId);
+    return activity?.challengeId ? activity : undefined;
   }
 
   allComplete(): boolean {
@@ -1762,7 +2099,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // the student (see `worldUnlockWithProgress`); the derivation alone is the fallback.
     const rowById = new Map((this.store.progress()?.nodes ?? []).map(node => [node.nodeId, node]));
     if (!towerIds.some(id => rowById.has(id))) return derived;
-    return worldUnlockWithProgress(towerIds, rowById, derived);
+    // A counted Motor attempt explains why Roadmap still enables a tower after its rule changed.
+    // Never override a Roadmap lock: a Motor result may arrive before Roadmap records it.
+    const previouslyAttempted = new Set(
+      [...this.countedAttempts()]
+        .filter(([, attempt]) => attempt.countedAttemptId)
+        .map(([id]) => id),
+    );
+    return worldUnlockWithProgress(towerIds, rowById, derived, previouslyAttempted);
   });
 
   /**
@@ -1770,7 +2114,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * boundary (HU-64), which is system bookkeeping and never a node the student completes.
    */
   private readonly worldConnections = computed(() =>
-    drawableConnections(this.store.sections(), this.store.connections()),
+    drawableConnections(this.store.sections(), this.store.connections(), this.isStudentSession()),
   );
 
   /**
@@ -1803,9 +2147,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /**
    * Whether a node's fog is revealed. A tower follows the graph-aware `worldUnlock` (backend status
-   * included); a chest with its own rule follows that rule alone, and a chest without one follows
-   * its tower, so the map never hides a reachable node behind a blocked one. Presentation only: the
-   * backend status remains the authority over what can be read or attempted.
+   * included); a chest already read stays open, and an unread chest follows its own rule. The map
+   * never hides a reachable node behind a blocked one. Presentation only: the backend status
+   * remains the authority over what can be read or attempted.
    */
   isOpenNode(nodeId: string): boolean {
     if (nodeId === '__end') return this.allComplete();
@@ -1814,6 +2158,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const layout = this.currentLayout() ?? this.layout;
     const chest = layout?.attachments.find(a => a.attachmentId === nodeId);
     if (!chest) return this.worldUnlock().open.has(nodeId);
+    if (this.localVisited().includes(nodeId) || this.store.completedNodeIds().has(nodeId))
+      return true;
     const fogNode = fogNodeOf(chest, chest.moduleId);
     if (fogNode === chest.moduleId) return this.worldUnlock().open.has(chest.moduleId);
     return prerequisiteRuleMetOf(nodeId, {
@@ -2019,6 +2365,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private checkNewClearSegment(): void {
+    // The first progress response establishes the baseline. Roadmap's initial empty/loading state
+    // must not look like a newly cleared stretch when the saved progress arrives after F5.
+    if (!this.store.progress() || this.store.roadmapStatus() !== 'ready') return;
     const n = this.unlockedCount();
     if (this.prevUnlocked >= 0 && n > this.prevUnlocked) {
       this.showToast(this.i18n.t('hexWorld.toast.newStretch'));
@@ -2101,7 +2450,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const lives = this.store.progress()?.currentLives ?? null;
     // Recorded only once the student really enters, not when they decline the entry question.
     const entering = (): void => {
-      if (pose) saveReturnPosition(courseId, unitId, pose);
+      if (pose) {
+        saveReturnPosition(
+          courseId,
+          unitId,
+          activity.type === 'practical-challenge' ? { ...pose, challengeNodeId: t.moduleId } : pose,
+        );
+      }
       this.countedAttempts.update(current => {
         const next = new Map(current);
         next.delete(t.moduleId);
@@ -2111,6 +2466,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       // Until the student comes back we do not know the lives; this is the one that may be spent.
       this.livesNotice.markAttemptOpened(courseId, unitId, lives);
     };
+    // The recap back from a practical shows this attempt's items, not the counted attempt's.
+    const opened = (attemptId: string): void => {
+      if (pose && activity.type === 'practical-challenge') {
+        saveReturnPosition(courseId, unitId, {
+          ...pose,
+          challengeNodeId: t.moduleId,
+          challengeAttemptId: attemptId,
+        });
+      }
+    };
     const open = (nodeType: 'theoretical-challenge' | 'practical-challenge'): void => {
       this.challengeAttempts.open({
         courseId,
@@ -2119,28 +2484,47 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         nodeType,
         sectionId: unitId,
         livesPolicy: activity.livesPolicy,
+        // The world is the origin: the attempt offers the way back here and not to the course list.
+        returnUrl: this.router.url,
         ...(activity.type === 'boss' ? { isExam: true } : {}),
+        ...(activity.allowedItemEffects ? { allowedItemEffects: activity.allowedItemEffects } : {}),
         entering,
+        opened,
       });
     };
     if (activity.type === 'theoretical-challenge' || activity.type === 'practical-challenge') {
       open(activity.type);
       return;
     }
-    // The modality of an exam is only on the Motor, behind a staff permission: a student cannot
-    // read it. Guessing would open a practical exam as theoretical, so the attempt is refused.
-    this.challenges
-      .getChallenge(activity.challengeId!, {
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-      })
-      .subscribe({
-        next: challenge =>
-          open(challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge'),
-        error: error => {
-          this.logger.warn('Could not read the challenge type; the attempt is not opened', error);
-          this.toastService.error(this.i18n.t('challengePool.modalityUnknown'));
-        },
-      });
+    // The roadmap types an exam node as `boss`, so its modality only lives in the Motor: the
+    // catalog lookup is staff-only and answers 403 to a student, while the introduction is the one
+    // challenge read they may make. Guessing would open a practical exam as theoretical.
+    this.challengeIntro.modality(courseId, activity.challengeId!).subscribe({
+      next: type => open(type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge'),
+      error: error => {
+        this.logger.warn('Could not read the challenge modality; the attempt is not opened', error);
+        this.toastService.error(this.i18n.t('challengePool.modalityUnknown'));
+      },
+    });
+  }
+
+  /** Why the node cannot start right now for lack of lives, in words; empty when it can. */
+  protected livesRefusalOf(moduleId: string): string {
+    const activity = this.activityOf(moduleId);
+    const free = this.freeLives();
+    if (!activity || free === null) return '';
+    if (activity.type !== 'practical-challenge' && activity.type !== 'theoretical-challenge')
+      return '';
+    if (activity.livesPolicy === 'LLM') return '';
+    if (activity.livesPolicy === 'RECOVERY') {
+      return free > 0 ? this.i18n.t('roadmapLabels.blockReason.lives_available') : '';
+    }
+    return free <= 0 ? this.i18n.t('roadmapLabels.blockReason.no_lives') : '';
+  }
+
+  /** Whether the node can start right now with the lives the student has. */
+  protected canOpenWithLives(moduleId: string): boolean {
+    return !this.livesRefusalOf(moduleId);
   }
 
   openChallenge(t: ModulePlaced): void {
@@ -2151,6 +2535,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // A teacher preview shows the challenge detail read-only, but never starts an attempt.
     if (!this.isStudentSession()) {
       this.challenge.set(t);
+      return;
+    }
+    // The same lives rule the gate applies: a normal challenge needs a free life, a recovery
+    // challenge is offered only without one, and an exam always starts.
+    const refusal = this.livesRefusalOf(t.moduleId);
+    if (refusal) {
+      this.showToast(refusal);
       return;
     }
     const activity = this.activityOf(t.moduleId);
@@ -2170,14 +2561,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Reads a completed practical result without ever creating or opening an attempt. Both reads are
+   * Reads a completed practical result without ever creating or opening an attempt. Every read is
    * quiet: the panel shows a failure as its own error.
+   * @param recapAttemptId the attempt just finished, back from it: its items are recapped first.
+   *   It is not the counted attempt, which follows the challenge's rule and may be an older one.
    */
-  async viewFeedback(tower: ModulePlaced): Promise<void> {
+  async viewFeedback(tower: ModulePlaced, recapAttemptId?: string): Promise<void> {
     const activity = this.activityOf(tower.moduleId);
     if (activity?.type !== 'practical-challenge' || !activity.challengeId) return;
     this.audio.playClick();
-    this.feedback.set({ tower, status: 'loading' });
+    this.feedback.set({ tower, status: 'loading', step: 'summary' });
     try {
       const counted = await firstValueFrom(
         this.nodeFeedback.countedAttempt(this.aid(), tower.moduleId, activity.challengeId, {
@@ -2185,17 +2578,50 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         }),
       );
       if (counted.state !== 'COUNTED' || !counted.countedAttemptId) {
-        this.feedback.set({ tower, status: 'ready', counted });
+        this.feedback.set({ tower, status: 'ready', step: 'summary', counted });
         return;
       }
       this.countedAttempts.update(current => new Map(current).set(tower.moduleId, counted));
-      const summary = await firstValueFrom(
-        this.nodeFeedback.summary(counted.countedAttemptId, { quiet: true }),
-      );
-      this.feedback.set({ tower, status: 'ready', counted, summary });
+      // Right after the attempt, its items may still be settling: the recap waits for them.
+      const recapSummary = recapAttemptId
+        ? await firstValueFrom(this.nodeFeedback.settledSummary(recapAttemptId))
+        : undefined;
+      const summary =
+        recapSummary && recapAttemptId === counted.countedAttemptId
+          ? recapSummary
+          : await firstValueFrom(
+              this.nodeFeedback.summary(counted.countedAttemptId, { quiet: true }),
+            );
+      this.feedback.set({
+        tower,
+        status: 'ready',
+        step: 'summary',
+        counted,
+        summary,
+        recapSummary,
+      });
+      if (recapSummary && this.feedbackItems().length > 0) {
+        this.feedback.update(current => (current ? { ...current, step: 'items' } : current));
+      }
     } catch {
-      this.feedback.set({ tower, status: 'error' });
+      this.feedback.set({ tower, status: 'error', step: 'summary' });
     }
+  }
+
+  /**
+   * Back from a practical: its result and items show only when the student delivered that attempt.
+   * Entering and leaving without handing anything in (or an attempt never created) opens nothing,
+   * never the result of an older attempt.
+   * @param attemptId the attempt opened at the tower, when the Motor created it
+   */
+  async recapReturn(tower: ModulePlaced, attemptId: string | undefined): Promise<void> {
+    if (!attemptId) return;
+    const delivered = await firstValueFrom(this.nodeFeedback.attemptDelivered(attemptId));
+    if (delivered) await this.viewFeedback(tower, attemptId);
+  }
+
+  continueFeedback(): void {
+    this.feedback.update(current => (current ? { ...current, step: 'summary' } : current));
   }
 
   closeFeedback(): void {
@@ -2377,6 +2803,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (this.talk()) return;
     const npc = this.world3d.startDialogue();
     if (!npc) return;
+    if (npc.role === 'professor') {
+      const prof = npc.professor;
+      const rawDialogues = prof?.dialogues?.filter(d => Boolean(d.trim())) ?? [];
+      const defaultDialogue = prof?.professorName
+        ? this.i18n.t('courses.harbor.hud.defaultGreetingWithName', { name: prof.professorName })
+        : this.i18n.t('courses.harbor.hud.defaultGreeting');
+      const dialogues = rawDialogues.length > 0 ? rawDialogues : [defaultDialogue];
+      const currentLine = dialogues[Math.floor(Math.random() * dialogues.length)];
+      npc.currentLine = currentLine;
+    }
     this.audio.playClick();
     this.handedAnnex.set(null);
     this.talk.set({ npc, step: 0 });
@@ -2391,6 +2827,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected onTalkChoice(id: string): void {
     const talk = this.talk();
     if (!talk || talk.step === 'going') return;
+    if (talk.npc?.role === 'professor') {
+      this.closeTalk();
+      return;
+    }
     const annexId = annexIdOf(id);
     const annex = annexId && this.layout?.attachments.find(x => x.attachmentId === annexId);
     if (id === 'next' && typeof talk.step === 'number') {
@@ -2433,6 +2873,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     clearTimeout(this.departureTimer);
     this.talk.set(null);
     this.world3d.finishDialogue();
+  }
+
+  private async loadCourseProfessors(courseCohortId: string): Promise<void> {
+    if (!courseCohortId) return;
+    try {
+      const list = await firstValueFrom(
+        this.professorCharacterService.getCourseProfessors(courseCohortId),
+      );
+      this.courseProfessors.set(list || []);
+      await this.world3d.spawnProfessors(list || []);
+    } catch (err) {
+      this.logger.warn('Could not load course professors for 3D world', err);
+    }
   }
 
   /**
@@ -2611,7 +3064,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         section:
           path.length === 1
             ? this.worldUnitOf(section, exact.connections)
-            : worldZoneOf(section, path.slice(0, -1), { connections: exact.connections }),
+            : worldZoneOf(section, path.slice(0, -1), {
+                connections: exact.connections,
+                hideUnavailable: this.isStudentSession(),
+              }),
       };
     }
     // Opening another unit instead (by its number, an id prefix or the first one) would show the
@@ -2625,7 +3081,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    */
   private worldUnitOf(section: Section, connections: readonly Connection[]): WorldSection {
     const portals = zonePortalsOf(section);
-    return { ...worldSectionOf(section, { connections }), ...(portals.length ? { portals } : {}) };
+    const world = worldSectionOf(section, {
+      connections,
+      hideUnavailable: this.isStudentSession(),
+    });
+    return { ...world, ...(portals.length ? { portals } : {}) };
   }
 
   /** Sends the student to the archipelago of the course to pick a group there (T-33.1). */
@@ -2640,6 +3100,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.stageMusic.stop();
     this.worldPageDestroyed = true;
+    clearTimeout(this.chestRefreshTimer);
+    clearInterval(this.chestTickTimer);
     this.worldInitializationGeneration++;
     document.removeEventListener('visibilitychange', this.onVisibility);
     clearTimeout(this.departureTimer);

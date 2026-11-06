@@ -1,15 +1,24 @@
+import {
+  CdkDrag,
+  CdkDragDrop,
+  CdkDragHandle,
+  CdkDropList,
+  moveItemInArray,
+} from '@angular/cdk/drag-drop';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
   input,
   linkedSignal,
   output,
   signal,
   TemplateRef,
+  viewChildren,
 } from '@angular/core';
 
 import {
@@ -24,7 +33,6 @@ import {
   GenericPopover,
   GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
   GenericStatusIcon,
 } from '@2026-p4-fe/ui';
 
@@ -71,6 +79,8 @@ export interface CourseFunctionState {
   readonly currentRef?: string | null;
   /** Who assigned it and when ("Asignado por vos el 16/10/2026"), or empty when GLOBAL. */
   readonly assignedLabel?: string;
+  /** Whose personal key answers, when one does; absent when the platform does. */
+  readonly keyOwner?: 'mine' | 'other';
 }
 
 /** The platform evaluator: the one in use and the candidate waiting for calibration. */
@@ -90,6 +100,9 @@ export interface EvaluatorState {
 @Component({
   selector: 'app-llm-function-card',
   imports: [
+    CdkDrag,
+    CdkDragHandle,
+    CdkDropList,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -99,7 +112,6 @@ export interface EvaluatorState {
     GenericDrawer,
     GenericPopover,
     GenericSelect,
-    GenericSpinner,
     GenericStatusIcon,
     NgTemplateOutlet,
     OverlayFocusDirective,
@@ -112,6 +124,7 @@ export interface EvaluatorState {
 })
 export class LlmFunctionCardComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly dragHandles = viewChildren('dragHandle', { read: ElementRef });
 
   readonly spec = input.required<FunctionSpec>();
   readonly scopeKind = input<'global' | 'course' | 'mine'>('global');
@@ -147,6 +160,13 @@ export class LlmFunctionCardComponent {
   readonly inheritedLabel = input('');
   /** The open administrator chat of this function, or null when it is closed. */
   readonly chat = input<FunctionChatState | null>(null);
+
+  /** Cards or list: in a list the card is one row. */
+  readonly layout = input<'card' | 'row'>('card');
+  /** Whether the card shows its drag handle (the panel lets the person reorder the cards). */
+  readonly sortable = input(false);
+  /** The handle was used with the keyboard: the panel moves the card one place. */
+  readonly moveRequested = output<-1 | 1>();
 
   readonly saveRequested = output<FunctionDraft>();
   readonly testRequested = output<string>();
@@ -479,12 +499,65 @@ export class LlmFunctionCardComponent {
     );
   }
 
+  /**
+   * Keyboard alternative to dragging a card.
+   *
+   * @param event the arrow key
+   * @param offset -1 to move the card earlier, 1 later
+   */
+  onMoveKey(event: Event, offset: -1 | 1): void {
+    event.preventDefault();
+    this.moveRequested.emit(offset);
+  }
+
   /** @param index backup number (1 or 2) */
   removeBackup(index: number): void {
     this.draft.update(draft => ({
       ...draft,
       backups: draft.backups.filter((_, i) => i !== index - 1),
     }));
+  }
+
+  /** The chain can be reordered while there are two models or more and nothing is saving. */
+  readonly canReorder = computed(() => this.slots().length > 1 && !this.busy() && !this.saving());
+
+  /**
+   * Moves a model along the chain: the one on top is the principal, the next ones the backups in
+   * order. The labels stay with the position, so a model dragged up becomes "Principal".
+   *
+   * @param from its position now (0 = principal)
+   * @param to its new position
+   */
+  reorder(from: number, to: number): void {
+    const draft = this.draft();
+    const chain = [draft.principal, ...draft.backups];
+    if (from === to || to < 0 || to >= chain.length) {
+      return;
+    }
+    moveItemInArray(chain, from, to);
+    this.draft.set({ principal: chain[0], backups: chain.slice(1) });
+  }
+
+  /** @param event a model dropped in the chain */
+  dropSlot(event: CdkDragDrop<unknown>): void {
+    this.reorder(event.previousIndex, event.currentIndex);
+  }
+
+  /**
+   * Keyboard alternative to dragging: arrow up or down on the handle moves the model one place
+   * and keeps the focus on it.
+   *
+   * @param event the arrow key
+   * @param index its position now
+   * @param offset -1 to move it up, 1 down
+   */
+  moveWithKeyboard(event: Event, index: number, offset: -1 | 1): void {
+    event.preventDefault();
+    const target = index + offset;
+    this.reorder(index, target);
+    // The slots are tracked by position, so the handle of the target place is already there.
+    // Focusing it now (not after the next render) keeps a quick second arrow on the moved model.
+    (this.dragHandles()[target]?.nativeElement as HTMLElement | undefined)?.focus();
   }
 
   private chatTrigger: HTMLElement | null = null;

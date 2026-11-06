@@ -184,6 +184,7 @@ import {
           }
           @case ('SHORT_ANSWER') {
             <generic-input
+              [ariaLabel]="'theoryQuestion.answerShort' | t"
               [placeholder]="'theoryQuestion.answerShort' | t"
               [disabled]="disabled()"
               [value]="textValue('answer')"
@@ -195,6 +196,7 @@ import {
               <p class="open-answer-instructions">{{ openInstructions() }}</p>
             }
             <generic-textarea
+              [label]="'theoryQuestion.answerShort' | t"
               [placeholder]="'theoryQuestion.answerOpen' | t"
               [rows]="6"
               [disabled]="disabled()"
@@ -204,6 +206,7 @@ import {
           }
           @case ('NUMERIC') {
             <generic-input
+              [ariaLabel]="'theoryQuestion.answerNumeric' | t"
               type="text"
               inputmode="decimal"
               [placeholder]="'theoryQuestion.answerNumeric' | t"
@@ -214,6 +217,7 @@ import {
           }
           @case ('CALCULATED') {
             <generic-input
+              [ariaLabel]="'theoryQuestion.answerNumeric' | t"
               type="text"
               inputmode="decimal"
               [placeholder]="'theoryQuestion.answerNumeric' | t"
@@ -224,6 +228,7 @@ import {
           }
           @case ('CALCULATED_SIMPLE') {
             <generic-input
+              [ariaLabel]="'theoryQuestion.answerNumeric' | t"
               type="text"
               inputmode="decimal"
               [placeholder]="'theoryQuestion.answerNumeric' | t"
@@ -329,7 +334,7 @@ import {
                       <generic-input
                         class="cloze-blank"
                         [placeholder]="'theoryQuestion.answerShort' | t"
-                        [attr.aria-label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                        [ariaLabel]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
                         [disabled]="disabled()"
                         [value]="clozeField(segment.blankIndex, 'answer')"
                         (valueChange)="setClozeText(segment.blankIndex, $event)"
@@ -341,7 +346,7 @@ import {
                         type="text"
                         inputmode="decimal"
                         [placeholder]="'theoryQuestion.number' | t"
-                        [attr.aria-label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                        [ariaLabel]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
                         [disabled]="disabled()"
                         [value]="clozeField(segment.blankIndex, 'value')"
                         (valueChange)="setClozeNumber(segment.blankIndex, $event)"
@@ -380,149 +385,12 @@ import {
       }
     </generic-card>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-
-      /* The statement only names the group for assistive technology: the header shows it. */
-      .named-choice ::ng-deep .question,
-      .named-choice ::ng-deep legend {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-
-      .question-header {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 0.75rem;
-        margin-bottom: 1rem;
-      }
-
-      .question-statement {
-        margin: 0;
-        font-weight: 600;
-      }
-
-      .question-meta {
-        display: flex;
-        gap: 0.5rem;
-        flex-shrink: 0;
-      }
-
-      .ordering-list {
-        display: grid;
-        gap: 0.5rem;
-        margin: 0;
-        padding-left: 1.25rem;
-      }
-
-      .ordering-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 0.75rem;
-        overflow-wrap: anywhere;
-      }
-
-      .ordering-actions {
-        display: flex;
-        gap: 0.25rem;
-      }
-
-      generic-select {
-        min-width: 0;
-        max-width: 100%;
-        overflow-wrap: anywhere;
-      }
-
-      .matching-row {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        align-items: start;
-        gap: 0.75rem;
-        overflow-wrap: anywhere;
-      }
-
-      .missing-word-text > generic-select {
-        flex: 1 1 18rem;
-      }
-
-      @media (max-width: 40rem) {
-        .matching-row {
-          grid-template-columns: minmax(0, 1fr);
-        }
-      }
-
-      .matching-rows {
-        display: grid;
-        gap: 0.75rem;
-      }
-
-      .missing-word-text {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.5rem;
-      }
-
-      /* The blank reads as one sentence: text and controls share the line, and each control is narrow. */
-      .cloze-text {
-        line-height: 2.2;
-      }
-
-      /* The kit's select and input are full-width blocks; here they sit in the text, at their own width. */
-      .cloze-text .cloze-blank {
-        display: inline-block;
-        width: 14ch;
-        max-width: 100%;
-        vertical-align: middle;
-      }
-
-      .cloze-text .cloze-blank.cloze-number {
-        width: 11ch;
-      }
-
-      .cloze-unavailable {
-        color: var(--tpi-muted, #6b7280);
-        font-style: italic;
-      }
-
-      .open-answer-instructions {
-        margin: 0 0 0.75rem;
-        white-space: pre-line;
-      }
-
-      .multiple-choice-checkboxes {
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-      }
-
-      .checkbox-option-row {
-        padding: 0.25rem 0;
-      }
-
-      .calculated-values {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-        margin-bottom: 0.75rem;
-      }
-    `,
-  ],
   host: {
     '(pointerdown)': 'rememberPressed($event)',
     '(click)': 'clearRepeated($event)',
     '(keydown)': 'clearSelectedWithKeyboard($event)',
   },
+  styleUrls: ['./theory-question-answer.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryQuestionAnswerComponent {

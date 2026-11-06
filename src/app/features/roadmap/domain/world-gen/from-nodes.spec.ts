@@ -340,3 +340,58 @@ describe('worldBiomeOf', () => {
     expect(worldBiomeOf(undefined)).toBe('meadow');
   });
 });
+
+describe('recovery node (livesPolicy RECOVERY)', () => {
+  it('marks the module of the node that gives a life back', () => {
+    const world = worldSectionOf(
+      section([
+        node('recover', 'practical-challenge', { livesPolicy: 'RECOVERY' }),
+        node('normal', 'practical-challenge'),
+      ]),
+    );
+
+    expect(world.modules.map(m => [m.id, m.recovery])).toEqual([
+      ['recover', true],
+      ['normal', undefined],
+    ]);
+  });
+
+  it('carries the flag into the placed world that the engine draws', () => {
+    const world = worldSectionOf(
+      section([node('recover', 'practical-challenge', { livesPolicy: 'RECOVERY' })]),
+    );
+    const placed = genSectionWorld(world, 'u1');
+    const tower = placed.modules.find(module => module.moduleId === 'recover');
+
+    expect(tower?.recovery).toBe(true);
+  });
+});
+
+describe('what the student does not see (hideUnavailable)', () => {
+  const off = node('off', 'practical-challenge', { available: false });
+  const archived = node('arch', 'theoretical-challenge', { challengeUnavailable: true });
+  const next = node('next', 'practical-challenge');
+  const unit = section([off, archived, next]);
+  const edges = [edge('off', 'next'), edge('arch', 'next')];
+
+  it('draws every node for the teacher', () => {
+    const world = worldSectionOf(unit, { connections: edges });
+    expect(world.modules.map(module => module.id)).toEqual(['off', 'arch', 'next']);
+  });
+
+  it('leaves out a node switched off and one with an archived challenge for the student', () => {
+    const world = worldSectionOf(unit, { connections: edges, hideUnavailable: true });
+    expect(world.modules.map(module => module.id)).toEqual(['next']);
+  });
+
+  it('does not let a node the student cannot see fog the next one', () => {
+    const world = worldSectionOf(unit, { connections: edges, hideUnavailable: true });
+    const tower = world.modules.find(module => module.id === 'next');
+    expect(tower?.prerequisites).toBeUndefined();
+  });
+
+  it('drops the edges that touch a hidden node, and only for the student', () => {
+    expect(drawableConnections([unit], edges)).toHaveLength(2);
+    expect(drawableConnections([unit], edges, true)).toHaveLength(0);
+  });
+});

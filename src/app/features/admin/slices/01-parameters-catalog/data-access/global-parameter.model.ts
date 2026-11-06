@@ -77,11 +77,14 @@ export function isDynamicParameterKey(key: string | null | undefined): boolean {
 }
 
 /**
- * Parameters edited in the system settings screen (`/admin/settings`) instead of the catalog, so
- * the catalog does not list them twice: PAR-26, institutional email domains, and PAR-27, the
- * maximum of trusted devices per user.
+ * Parameters the catalog does not list because the system settings screen (`/admin/settings`)
+ * covers them: PAR-26, institutional email domains.
+ *
+ * PAR-27 stays in the catalog: it is the platform default of the maximum of trusted devices, and
+ * the settings screen now edits the organization's own value in Users instead. The catalog is
+ * where anyone who reads the parameters sees that default, read-only outside a platform session.
  */
-export const PARAMETERS_EDITED_IN_SETTINGS: readonly string[] = ['PAR-26', 'PAR-27'];
+export const PARAMETERS_EDITED_IN_SETTINGS: readonly string[] = ['PAR-26'];
 
 /**
  * External parameters not seeded by Backoffice, shown with default references
@@ -96,6 +99,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     version: 1,
     status: 'CONFIRMED',
     category: 'ECONOMY',
+    parameterType: 'COURSE',
     sourceTeam: 'Tema 09 (Mercado)',
   },
   {
@@ -106,6 +110,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     version: 1,
     status: 'CONFIRMED',
     category: 'ECONOMY',
+    parameterType: 'SYSTEM',
     sourceTeam: 'Tema 09 (Mercado)',
   },
   {
@@ -116,6 +121,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     version: 1,
     status: 'CONFIRMED',
     category: 'ECONOMY',
+    parameterType: 'SYSTEM',
     sourceTeam: 'Tema 09 (Mercado)',
   },
   {
@@ -127,6 +133,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     version: 1,
     status: 'CONFIRMED',
     category: 'ECONOMY',
+    parameterType: 'COURSE',
     sourceTeam: 'Tema 08 (Banco)',
   },
   {
@@ -137,6 +144,7 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     version: 1,
     status: 'CONFIRMED',
     category: 'SECURITY',
+    parameterType: 'SYSTEM',
     sourceTeam: 'Tema 01 (Usuarios)',
   },
 ];

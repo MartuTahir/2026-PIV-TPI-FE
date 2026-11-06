@@ -25,6 +25,7 @@ import {
   PROFESSOR_COURSE_TABS,
   STUDENT_COURSE_TABS,
 } from '../../../features/courses/ui/cohort-professor-nav/cohort-professor-nav.component';
+import { RegionalFormatService } from '../../format';
 import { I18nPort, TPipe } from '../../i18n';
 import {
   scopeOrganizationPath,
@@ -84,6 +85,7 @@ export class QuickSearchComponent {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly router = inject(Router);
   private readonly url = injectCurrentUrl();
   private readonly permissions = inject(PermissionsService);
@@ -109,6 +111,7 @@ export class QuickSearchComponent {
     );
     const names = courseSwitcherNames(
       this.i18n,
+      this.regionalFormat,
       cohorts.map(cohort => ({
         courseId: cohort.id,
         courseName: cohortDisplayName(cohort),
@@ -154,6 +157,7 @@ export class QuickSearchComponent {
     const canWrite = hasCohortWriteRole(null, cohort, role);
     const allowed: Partial<Record<string, boolean>> = {
       dashboard: canWrite || canViewCohortDashboard(null, role),
+      'teacher-panel': this.permissions.can('viewTeacherPanel'),
       attendance: this.permissions.can('readCourseAttendance'),
       integrity: this.permissions.can('viewAttemptEvidence'),
       market: canWrite,

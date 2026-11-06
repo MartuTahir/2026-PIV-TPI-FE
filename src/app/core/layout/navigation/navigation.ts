@@ -81,14 +81,11 @@ export const CHAT_ITEM: NavItem = {
   icon: 'chat',
 };
 
-/** Roles that get the chat shortcut in the top bar. */
-/** Gestor has no conversations, so the chat icon stays hidden for that role. */
-export const ROLES_WITH_CHAT: readonly Role[] = ['STUDENT', 'PROFESSOR', 'ADMIN'];
-const marketplace: NavItem = {
-  path: '/marketplace',
-  labelKey: 'navbar.items.marketplace',
-  icon: 'bag',
-};
+/**
+ * Roles that get the chat shortcut in the top bar. Admins and gestores have no chat: the backend
+ * refuses them every chat route, so the icon, the panel and its polling stay off for them.
+ */
+export const ROLES_WITH_CHAT: readonly Role[] = ['STUDENT', 'PROFESSOR'];
 
 /**
  * Navigation of the Backoffice roles: the overview, then one rail item per group of sections the
@@ -136,6 +133,7 @@ export function platformNavigation(can: (capability: Capability) => boolean): Ro
           '/platform/accounts',
           '/platform/permissions',
           '/platform/base-packs',
+          '/platform/legal/terms',
           '/platform/access-denied',
         ],
       },
@@ -159,6 +157,14 @@ export function platformNavigation(can: (capability: Capability) => boolean): Ro
       },
       capability: 'readPlatformAccess',
     },
+    {
+      item: {
+        path: '/platform/legal/terms',
+        labelKey: 'organization.platform.navigation.legalTerms',
+        icon: 'report',
+      },
+      capability: 'manageTerms',
+    },
   ];
 
   return {
@@ -180,18 +186,14 @@ function withManagerRanking(navigation: RoleNavigation): RoleNavigation {
  * the mock's sidebar, the secondary ones keep the rest of each role's features reachable.
  */
 export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
+  // Ranking, market and inventory live in each course: these roles only need the home and the
+  // courses, so the shell drops the rail for them.
   STUDENT: {
-    primary: [
-      dashboard,
-      courses,
-      ranking,
-      { path: '/accounting', labelKey: 'navbar.items.wallet', icon: 'wallet' },
-      marketplace,
-    ],
+    primary: [dashboard, courses],
     secondary: [],
   },
   PROFESSOR: {
-    primary: [dashboard, courses, ranking, marketplace],
+    primary: [dashboard, courses],
     secondary: [],
   },
   GESTOR: withManagerRanking(ADMIN_NAVIGATION),

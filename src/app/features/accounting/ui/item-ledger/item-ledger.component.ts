@@ -4,7 +4,6 @@ import { RouterLink } from '@angular/router';
 import {
   GenericButton,
   GenericButtonStyle,
-  GenericCoinDelta,
   GenericEmptyState,
   GenericItemIcon,
   GenericSectionCard,
@@ -12,7 +11,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import type { ItemLedgerEntry } from '../../data-access/item-ledger';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ResourceAmountComponent } from '../resource-amount/resource-amount.component';
+
+/** Movements the card lists: the latest ones, so it never scrolls nor grows. */
+export const ITEM_LEDGER_ROWS = 10;
 
 /**
  * Ledger of item movements beside the equipment: purchases, charges spent or given back and
@@ -23,11 +27,11 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
   imports: [
     GenericButton,
     GenericButtonStyle,
-    GenericCoinDelta,
     GenericEmptyState,
     GenericItemIcon,
     GenericSectionCard,
     GenericSkeleton,
+    ResourceAmountComponent,
     RouterLink,
     TPipe,
   ],
@@ -37,6 +41,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 })
 export class ItemLedgerComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly entries = input.required<readonly ItemLedgerEntry[]>();
   /** Course whose full list of item movements "Ver más" opens. */
@@ -47,24 +52,17 @@ export class ItemLedgerComponent {
   /** Asks to read the ledger again after a failure. */
   readonly retry = output<void>();
 
+  /** The latest {@link ITEM_LEDGER_ROWS} movements; "Ver más" opens the full list. */
+  protected readonly latest = computed(() => this.entries().slice(0, ITEM_LEDGER_ROWS));
+
   protected readonly moreParams = computed(() => ({
     course: this.courseId(),
     resource: 'items',
   }));
 
-  private readonly shortDate = computed(
-    () =>
-      new Intl.DateTimeFormat(this.i18n.locale(), {
-        day: 'numeric',
-        month: 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-  );
-
   protected meta(entry: ItemLedgerEntry): string {
     this.i18n.lang();
-    return `${this.i18n.t(entry.kindKey)} · ${this.shortDate().format(entry.occurredAt)}`;
+    return `${this.i18n.t(entry.kindKey)} · ${this.regionalFormat.dateTime(entry.occurredAt)}`;
   }
 
   protected unitLabel(entry: ItemLedgerEntry): string {

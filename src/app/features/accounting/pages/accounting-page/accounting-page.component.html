@@ -1,4 +1,7 @@
 <section class="page">
+  @if (returnTo(); as back) {
+    <app-back-link [to]="back" [label]="'accounting.page.backToChallenge' | t" />
+  }
   <header class="page-header">
     <!-- The course picker sits on the row of the title; the subtitle goes below both. In the full
          list of movements the way back takes the place of the title and its subtitle on purpose:
@@ -23,12 +26,15 @@
              the same width everywhere and the course picker wraps at the same point. -->
         <app-back-link
           [class.reserved]="!isMovements()"
-          to="/accounting"
+          [to]="walletPath()"
           [queryParams]="movementsParams('all')"
           [label]="'accounting.page.backToWallet' | t"
         />
       </div>
-      @if (!cohorts.isLoading() && !coursesError() && selected(); as current) {
+      @if (
+        !embeddedCourseId() && !cohorts.isLoading() && !coursesError() && selected();
+        as current
+      ) {
         <app-course-switcher
           [courses]="switchableCourses()"
           [courseId]="current.courseId"
@@ -58,6 +64,7 @@
     <app-economy-nav
       [current]="isInventory() ? 'inventory' : 'wallet'"
       [course]="current.courseId"
+      [base]="base()"
     />
 
     @if (courseError(); as failure) {
@@ -84,6 +91,7 @@
           [rangeProblem]="rangeProblem()"
           [openItem]="openItem()"
           [openItemLoading]="openItemLoading()"
+          [openItemFailed]="openItemFailed()"
           (opened)="onMovementOpened($event)"
           [(resource)]="resourceFilter"
           [(period)]="period"
@@ -153,11 +161,16 @@
                       <p class="recent-name">{{ movement.title }}</p>
                       <p class="recent-meta">{{ movementMeta(movement) }}</p>
                     </div>
-                    <generic-coin-delta
-                      class="recent-amount"
-                      [amount]="movement.amount"
-                      [unit]="movementUnit(movement)"
-                    />
+                    <!-- Every resource the transaction moved: a challenge is its XP, coins and life. -->
+                    <span class="recent-amount">
+                      @for (part of parts(movement); track part.id) {
+                        <app-resource-amount
+                          [amount]="part.amount"
+                          [resource]="part.resource"
+                          [unit]="movementUnit(part)"
+                        />
+                      }
+                    </span>
                   </li>
                 }
               </ul>
@@ -185,7 +198,7 @@
                 variant="link"
                 size="sm"
                 class="see-more"
-                routerLink="/accounting/movements"
+                [routerLink]="movementsPath()"
                 [queryParams]="movementsParams('auctions')"
                 [attr.aria-label]="'accounting.recent.seeMoreAuctions' | t"
               >
@@ -231,7 +244,7 @@
               variant="link"
               size="sm"
               class="see-more"
-              routerLink="/accounting/movements"
+              [routerLink]="movementsPath()"
               [queryParams]="movementsParams('all')"
               [attr.aria-label]="'accounting.recent.seeMoreMovements' | t"
             >

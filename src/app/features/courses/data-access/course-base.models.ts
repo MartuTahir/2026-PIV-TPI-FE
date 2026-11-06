@@ -1,10 +1,10 @@
 import { CalibrationStatus, CourseCohortItem } from './course-cohort.models';
 
 /** Maximum character length allowed for a course base short name / sigla. */
-export const COURSE_BASE_SHORT_NAME_MAX_LENGTH = 50;
+export const COURSE_BASE_SHORT_NAME_MAX_LENGTH = 10;
 
 /** Maximum character length allowed for a course base full name. */
-export const COURSE_BASE_NAME_MAX_LENGTH = 100;
+export const COURSE_BASE_NAME_MAX_LENGTH = 45;
 
 /** Payload accepted by the Course Base creation endpoint. */
 export interface CreateCourseBaseRequest {
@@ -40,8 +40,22 @@ export interface CourseBaseResponse {
   active?: boolean;
 }
 
+/** Paginated Course Bases for an institution. */
+export interface CourseBasePageResponse {
+  content: CourseBaseResponse[];
+  page: number;
+  size: number;
+  totalElements?: number;
+  totalPages?: number;
+  total_elements?: number;
+  total_pages?: number;
+}
+
 /** Which subjects the management screen shows. */
 export type CourseBaseStatusFilter = 'ACTIVE' | 'INACTIVE' | 'ALL';
+
+/** Criteria to sort the subjects list. */
+export type CourseBaseSortOrder = 'NAME' | 'NEWEST' | 'OLDEST';
 
 /**
  * Course of a subject as GET /course-base/{id}/course-cohorts lists it: any status but removed,
@@ -78,13 +92,25 @@ export function filterCourseBases(
   });
 }
 
-/** Active subjects first, then by name, so a reactivated one does not jump around. */
-export function sortCourseBases(courseBases: readonly CourseBaseResponse[]): CourseBaseResponse[] {
-  return [...courseBases].sort(
-    (a, b) =>
-      Number(isCourseBaseActive(b)) - Number(isCourseBaseActive(a)) ||
-      a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }),
-  );
+/** Active subjects first, then by name or creation date, so a reactivated one does not jump around. */
+export function sortCourseBases(
+  courseBases: readonly CourseBaseResponse[],
+  sortOrder: CourseBaseSortOrder = 'NAME',
+): CourseBaseResponse[] {
+  return [...courseBases].sort((a, b) => {
+    const activeDiff = Number(isCourseBaseActive(b)) - Number(isCourseBaseActive(a));
+    if (activeDiff !== 0) return activeDiff;
+
+    if (sortOrder === 'NEWEST') {
+      const timeDiff = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      if (!isNaN(timeDiff) && timeDiff !== 0) return timeDiff;
+    } else if (sortOrder === 'OLDEST') {
+      const timeDiff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      if (!isNaN(timeDiff) && timeDiff !== 0) return timeDiff;
+    }
+
+    return a.name.localeCompare(b.name, 'es', { sensitivity: 'base' });
+  });
 }
 
 /** Lower case without accents, so "Programación" matches "programacion". */

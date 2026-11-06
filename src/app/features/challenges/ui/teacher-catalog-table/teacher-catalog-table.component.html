@@ -10,6 +10,7 @@
                 variant="quiet"
                 type="button"
                 class="title-toggle"
+                [disabled]="rowInFlight(item)"
                 [attr.aria-expanded]="item.id === selectedChallengeId()"
                 aria-controls="challenge-side-panel"
                 [attr.data-challenge-trigger]="item.id"
@@ -19,10 +20,16 @@
               </button>
             </h3>
             <div class="table-actions">
+              @if (canEdit(item)) {
+                <generic-button variant="secondary" size="sm" (click)="edit.emit(item)">
+                  {{ 'teacherCatalog.edit' | t }}
+                </generic-button>
+              }
               <generic-dropdown
                 iconOnly
                 align="right"
-                [label]="'teacherCatalog.columns.actions' | t"
+                [disabled]="rowInFlight(item)"
+                [label]="'teacherCatalog.actionsOf' | t: { title: item.title }"
                 [items]="rowActionsFor(item)"
                 (itemSelect)="onActionSelect(item, $event.id)"
               />
@@ -64,7 +71,7 @@
               <dt>{{ 'teacherCatalog.columns.dueDate' | t }}</dt>
               <dd>
                 @if (item.dueDate) {
-                  <time [attr.datetime]="item.dueDate">{{ formatDate(item.dueDate) }}</time>
+                  <time [attr.datetime]="item.dueDate">{{ dateTimeLabel(item.dueDate) }}</time>
                 } @else {
                   {{ 'teacherCatalog.noDueDate' | t }}
                 }
@@ -109,6 +116,7 @@
               variant="quiet"
               type="button"
               class="title-toggle"
+              [disabled]="rowInFlight(item)"
               [class.is-selected]="item.id === selectedChallengeId()"
               [attr.aria-expanded]="item.id === selectedChallengeId()"
               aria-controls="challenge-side-panel"
@@ -154,7 +162,7 @@
         <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
         @let dueItem = rowFor(row);
         @if (dueItem.dueDate) {
-          <time [attr.datetime]="dueItem.dueDate">{{ formatDate(dueItem.dueDate) }}</time>
+          <time [attr.datetime]="dueItem.dueDate">{{ dateTimeLabel(dueItem.dueDate) }}</time>
         } @else {
           <span class="fact-note" aria-hidden="true">—</span>
           <span class="visually-hidden">{{ 'teacherCatalog.noDueDate' | t }}</span>
@@ -201,10 +209,16 @@
         <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
         @let item = rowFor(row);
         <div class="table-actions">
+          @if (canEdit(item)) {
+            <generic-button variant="secondary" size="sm" (click)="edit.emit(item)">
+              {{ 'teacherCatalog.edit' | t }}
+            </generic-button>
+          }
           <generic-dropdown
             iconOnly
             align="right"
-            [label]="'teacherCatalog.columns.actions' | t"
+            [disabled]="rowInFlight(item)"
+            [label]="'teacherCatalog.actionsOf' | t: { title: item.title }"
             [items]="rowActionsFor(item)"
             (itemSelect)="onActionSelect(item, $event.id)"
           />

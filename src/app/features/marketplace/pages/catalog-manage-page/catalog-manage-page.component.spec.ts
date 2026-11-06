@@ -59,6 +59,8 @@ describe('CatalogManagePageComponent', () => {
   const readOnlyProfessor = signal(false);
   const courseName = signal<string | null>('Programación IV');
   const contextResolved = signal(true);
+  const contextFailed = signal(false);
+  const retryCourse = vi.fn();
 
   /** What the fake tpi-market holds; every read of the catalog is answered from it. */
   let served: FakeOffer[] = [];
@@ -70,6 +72,8 @@ describe('CatalogManagePageComponent', () => {
     readOnlyProfessor.set(false);
     courseName.set('Programación IV');
     contextResolved.set(true);
+    contextFailed.set(false);
+    retryCourse.mockClear();
     served = [];
     answered = [];
   });
@@ -94,6 +98,8 @@ describe('CatalogManagePageComponent', () => {
           name: courseName,
           readOnly: readOnlyProfessor,
           resolved: contextResolved,
+          failed: contextFailed,
+          retry: retryCourse,
         }),
       ],
     }).compileComponents();
@@ -797,12 +803,19 @@ describe('CatalogManagePageComponent', () => {
   });
 
   describe('quick toggle', () => {
+    /** Accepts the pause confirmation the card asks before the request goes out. */
+    function confirmPause(): void {
+      fixture.detectChanges();
+      buttonNamed('Pausar oferta')?.click();
+      fixture.detectChanges();
+    }
+
     it('pauses an active offer, keeping its current values, and reloads the catalog', async () => {
       await renderOffers();
       const toast = TestBed.inject(ToastService);
       const info = vi.spyOn(toast, 'info');
       buttonNamed('Pausar', cardOf('Escudo Arcano'))?.click();
-      fixture.detectChanges();
+      confirmPause();
 
       const request = http.expectOne(`${CATALOG_URL}/101`);
       expect(request.request.method).toBe('PATCH');
@@ -830,10 +843,31 @@ describe('CatalogManagePageComponent', () => {
       expect(buttonNamed('Activar', cardOf('Escudo Arcano'))?.disabled).toBe(false);
     });
 
+    it('asks for confirmation before pausing and leaves the offer untouched when cancelled', async () => {
+      await renderOffers();
+      buttonNamed('Pausar', cardOf('Escudo Arcano'))?.click();
+      fixture.detectChanges();
+
+      const dialog = Array.from(element().querySelectorAll<HTMLElement>('generic-confirm-modal'))
+        .map(item => item.textContent ?? '')
+        .join(' ');
+      expect(dialog).toContain('¿Pausar "Escudo Arcano"?');
+      expect(dialog).toContain('saca de la tienda para los alumnos');
+      http.expectNone(`${CATALOG_URL}/101`);
+
+      buttonNamed('Cancelar')?.click();
+      fixture.detectChanges();
+
+      http.expectNone(`${CATALOG_URL}/101`);
+      expect(buttonNamed('Pausar', cardOf('Escudo Arcano'))).toBeDefined();
+      expect(buttonNamed('Pausar oferta')).toBeUndefined();
+    });
+
     it('reloads the status counts too, so the filter chips follow the change', async () => {
       await renderOffers();
       expect(filterLabels('Estado')).toContain('Activas (1)');
       buttonNamed('Pausar', cardOf('Escudo Arcano'))?.click();
+      confirmPause();
       served = [{ ...managementOffers[0], active: false }, ...managementOffers.slice(1)];
       http.expectOne(`${CATALOG_URL}/101`).flush({ ...managementOffers[0], active: false });
       fixture.detectChanges();
@@ -850,6 +884,7 @@ describe('CatalogManagePageComponent', () => {
     it('keeps the offer busy until the reloaded catalog reflects the change', async () => {
       await renderOffers();
       buttonNamed('Pausar', cardOf('Escudo Arcano'))?.click();
+      confirmPause();
       http.expectOne(`${CATALOG_URL}/101`).flush({ ...managementOffers[0], active: false });
       fixture.detectChanges();
 
@@ -900,6 +935,7 @@ describe('CatalogManagePageComponent', () => {
       await renderOffers();
       const error = vi.spyOn(TestBed.inject(ToastService), 'error');
       buttonNamed('Pausar', cardOf('Escudo Arcano'))?.click();
+      confirmPause();
 
       http
         .expectOne(`${CATALOG_URL}/101`)
@@ -941,6 +977,25 @@ describe('CatalogManagePageComponent', () => {
       expect(offerCards().length).toBe(3);
       offerCards().forEach(card => expect(card.querySelector('button')).toBeNull());
       expect(text()).not.toContain('Curso cerrado');
+    });
+
+    it('says why the actions are missing when the course lookup failed, and retries it', async () => {
+      contextFailed.set(true);
+      contextResolved.set(false);
+      await renderOffers();
+
+      expect(text()).toContain('No pudimos cargar el curso');
+      expect(text()).toContain(
+        'Sin eso no sabemos si podés publicar, pausar o editar ofertas acá.',
+      );
+      buttonNamed('Reintentar', element().querySelector('.course-failed') ?? element())?.click();
+      expect(retryCourse).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows no lookup failure while the course answers', async () => {
+      await renderOffers();
+
+      expect(text()).not.toContain('No pudimos cargar el curso');
     });
 
     it('treats the cohort as read-only until its context resolves', async () => {

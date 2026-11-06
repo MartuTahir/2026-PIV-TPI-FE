@@ -6,6 +6,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
@@ -24,6 +25,7 @@ import {
   spanishSubset,
 } from '../../../../../../core/i18n/i18n-testing';
 import { I18nPort } from '../../../../../../core/i18n';
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
@@ -38,11 +40,12 @@ import { SourceFreshness, StudentActivitySummary } from '../../../../data-access
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import { BackofficeStatusService } from '../../../07-admin-dashboard-shell/data-access/backoffice-status.service';
-import { Alert } from '../../../14-alerts/data-access/alerts.models';
+import { Alert, ManualAlertRequest } from '../../../14-alerts/data-access/alerts.models';
 import { CsatKpi } from '../../../15-kpi-dashboard/data-access/csat-kpi.models';
 import { KpiDashboardService } from '../../../15-kpi-dashboard/data-access/kpi-dashboard.service';
 import { SourceIngestionStats } from '../../../06-ingestion-monitor/data-access/ingestion-event.model';
 import { TeacherPanel } from '../../data-access/teacher-panel.models';
+import { StudentRowView } from '../../data-access/teacher-panel.view';
 import {
   FRESHNESS_REFRESH_MS,
   PANEL_REFRESH_MS,
@@ -156,6 +159,8 @@ describe('TeacherPanelPageComponent', () => {
   let fixture: ComponentFixture<TeacherPanelPageComponent>;
   let http: HttpTestingController;
   let navigate: ReturnType<typeof vi.fn>;
+  /** The URL the router is on: the platform root, or inside an organization (`/o/:slug`). */
+  let routerUrl: string;
   /** Every account lookup the page sent, in order. */
   let lookups: TestRequest[];
   /** Every read of the freshness of the sources the page sent, in order. */
@@ -169,6 +174,7 @@ describe('TeacherPanelPageComponent', () => {
     // Only the timer of the refresh is faked: requests and rendering keep their real clock.
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     navigate = vi.fn();
+    routerUrl = '/admin/reports/teacher';
     lookups = [];
     freshnessReads = [];
     freshness = [];
@@ -193,7 +199,16 @@ describe('TeacherPanelPageComponent', () => {
             'common',
           ),
         ),
-        { provide: Router, useValue: { navigate } },
+        provideSystemSettingsTesting(),
+        {
+          provide: Router,
+          useValue: {
+            navigate,
+            get url(): string {
+              return routerUrl;
+            },
+          },
+        },
         { provide: BackofficeStatusService, useValue: { alerts: dashboardAlerts } },
         { provide: KpiDashboardService, useValue: { courseKpis: dashboardKpis } },
       ],
@@ -398,10 +413,31 @@ describe('TeacherPanelPageComponent', () => {
       return `${label}: ${chosen}`;
     });
 
-  /** Clicks the Detail button of the student listed at `position` (0-based). */
+  /** The ⋮ button of the row listed at `position` (0-based). */
+  const rowMenuTrigger = (position: number): HTMLElement =>
+    element().querySelectorAll<HTMLElement>('tbody tr generic-dropdown button')[position];
+
+  /** Items of the open row menu: the kit renders it in a CDK overlay, outside the table. */
+  const rowMenuItems = (): HTMLElement[] =>
+    Array.from(
+      TestBed.inject(OverlayContainer)
+        .getContainerElement()
+        .querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    );
+
+  /** Opens the ⋮ menu of the student listed at `position` (0-based). */
+  function openRowMenu(position: number): void {
+    rowMenuTrigger(position).click();
+    fixture.detectChanges();
+  }
+
+  /** Opens the ⋮ menu of the student listed at `position` (0-based) and picks Detail. */
   function openDetailOf(position: number): void {
-    const buttons = element().querySelectorAll<HTMLElement>('tbody button.action');
-    buttons[position].click();
+    openRowMenu(position);
+    const detail = fixture.componentInstance.actions()[0].label;
+    rowMenuItems()
+      .find(item => item.textContent?.trim() === detail)!
+      .click();
     fixture.detectChanges();
   }
 
@@ -856,6 +892,68 @@ describe('TeacherPanelPageComponent', () => {
       ['/courses', 'CURS-1', 'students', 'red-0001', 'progress'],
       { queryParams: { returnTo: '/admin/reports/teacher/CURS-1' } },
     );
+  });
+
+  it('should come back to the tab of the course from the progress when the panel is that tab', async () => {
+    // GIVEN: the panel as the teacher-panel tab of the course of a professor
+    fixture.componentRef.setInput('inCourse', true);
+    openCourse();
+    await answer(
+      panel({
+        students: [student({ studentId: 'red-0001', riskLevel: 'RED' })],
+        riskDistribution: { RED: 1 },
+      }),
+    );
+    openDetailOf(0);
+    navigate.mockClear();
+
+    // WHEN
+    fixture.componentInstance.openSelectedProgress();
+
+    // THEN: "back" returns to the tab, not to the Backoffice
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', 'CURS-1', 'students', 'red-0001', 'progress'],
+      { queryParams: { returnTo: '/courses/CURS-1/teacher-panel' } },
+    );
+  });
+
+  it('should show no course picker and an h2 heading when the panel is the tab of a course', async () => {
+    // GIVEN / WHEN
+    fixture.componentRef.setInput('inCourse', true);
+    openCourse();
+    await answer(panel());
+
+    // THEN: the course is the one of the tab, named by the course layout, which owns the h1
+    expect(element().querySelector('.course-selection-bar')).toBeNull();
+    expect(element().querySelector('app-teacher-panel-course-form')).toBeNull();
+    const heading = element().querySelector('.title-row generic-title [role="heading"]');
+    expect(heading?.getAttribute('aria-level')).toBe('2');
+    expect(heading?.textContent).toContain('Panel docente');
+    expect(element().querySelectorAll('[aria-level="1"]').length).toBe(0);
+    expect(fixture.componentInstance.isPlatform()).toBe(false);
+  });
+
+  it('should open the tab of the course a professor picks', () => {
+    // GIVEN: the picker of `/admin/reports/teacher` for a professor
+    fixture.componentRef.setInput('pickerOpensCourseTab', true);
+
+    // WHEN
+    fixture.componentInstance.onCourseSelected('CURS-9');
+
+    // THEN: their panel lives in the course
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'CURS-9', 'teacher-panel']);
+  });
+
+  it('should open the tab of the course inside the organization of the URL', () => {
+    // GIVEN: the picker reached as `/o/tup/admin/reports/teacher`
+    routerUrl = '/o/tup/admin/reports/teacher';
+    fixture.componentRef.setInput('pickerOpensCourseTab', true);
+
+    // WHEN
+    fixture.componentInstance.onCourseSelected('CURS-9');
+
+    // THEN: the professor does not leave their organization
+    expect(navigate).toHaveBeenCalledWith(['/o/tup/courses', 'CURS-9', 'teacher-panel']);
   });
 
   it('should not go anywhere when no student is open', async () => {
@@ -1564,7 +1662,7 @@ describe('TeacherPanelPageComponent', () => {
     expect(
       element().querySelector('app-teacher-panel-course-form app-course-picker'),
     ).not.toBeNull();
-    expect(pickerOptions()).toEqual(['Toda la plataforma', 'Programación IV']);
+    expect(pickerOptions()).toEqual(['Todos los cursos', 'Programación IV']);
   });
 
   /** The input of the course picker, where the course on screen is shown by its name. */
@@ -2915,6 +3013,434 @@ describe('TeacherPanelPageComponent', () => {
     });
   });
 
+  describe('manual notice drawer', () => {
+    beforeEach(() => {
+      // A PROFESSOR may send notices (`backoffice.alerts.write` by its role while there is no snapshot).
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
+    });
+
+    const testRow = (overrides: Partial<StudentRowView> = {}): StudentRowView => ({
+      courseId: 'CURS-1',
+      studentId: 'stu-1',
+      name: 'Ana Pérez',
+      email: 'ana@example.com',
+      hasAccount: true,
+      legajo: 'L-1234',
+      riskWords: 'Riesgo bajo',
+      riskTone: 'success',
+      progressTone: 'success',
+      factorList: [],
+      evolution: {
+        trend: 'SAME',
+        words: 'Sin cambios',
+        symbol: '=',
+        from: null,
+        to: 'Riesgo bajo',
+      },
+      computedAt: '2026-10-16 20:00',
+      lastActivity: '2026-10-16 20:00',
+      attempts: 5,
+      passed: 5,
+      passedText: '5 aprobados',
+      progressMax: 5,
+      failed: 0,
+      failedText: '0 fallidos',
+      livesExhausted: 0,
+      livesExhaustedText: '0 veces',
+      level: 1,
+      currentXp: 500,
+      levelXp: 500,
+      lives: 5,
+      maxLives: 5,
+      livesSource: 'COHORT',
+      coins: 125,
+      actions: [],
+      ...overrides,
+    });
+
+    it('openRemindDrawer_whenTriggeredByDetail_opensTheDrawerAndSetsStudent', async () => {
+      // GIVEN
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      const testStudent = testRow();
+
+      // WHEN
+      comp.openRemindDrawer([testStudent]);
+
+      // THEN
+      expect(comp.remindDrawerOpen()).toBe(true);
+      expect(comp.remindStudents()).toEqual([testStudent]);
+    });
+
+    it('closeRemindDrawer_whenNotSending_closesTheDrawer', () => {
+      // GIVEN
+      const comp = fixture.componentInstance;
+      comp.remindDrawerOpen.set(true);
+
+      // WHEN
+      comp.closeRemindDrawer();
+
+      // THEN
+      expect(comp.remindDrawerOpen()).toBe(false);
+    });
+
+    it('closeRemindDrawer_whenSending_keepsTheDrawerOpen', () => {
+      // GIVEN
+      const comp = fixture.componentInstance;
+      comp.remindDrawerOpen.set(true);
+      comp.remindSending.set(true);
+
+      // WHEN
+      comp.closeRemindDrawer();
+
+      // THEN
+      expect(comp.remindDrawerOpen()).toBe(true);
+    });
+
+    it('confirmRemindNotice_whenSuccessful_dispatchesNoticeAndClosesTheDrawer', async () => {
+      // GIVEN
+      const toastService = TestBed.inject(ToastService);
+      const toastSpy = vi.spyOn(toastService, 'success');
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      const testStudent = testRow();
+      comp.openRemindDrawer([testStudent]);
+      const keyBeforeSend = comp.remindIdempotencyKey();
+
+      // WHEN
+      comp.confirmRemindNotice('Por favor completar la entrega');
+
+      // THEN
+      const req = http.expectOne('/api/backoffice/reports/alerts/manual');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.headers.get('Idempotency-Key')).toBe(keyBeforeSend);
+      expect(req.request.body).toEqual({
+        courseId: 'CURS-1',
+        title: 'Aviso del docente',
+        message: 'Por favor completar la entrega',
+        recipients: 'SELECTED',
+        studentIds: ['stu-1'],
+      });
+
+      req.flush({
+        id: 'not-1',
+        courseId: 'CURS-1',
+        title: 'Aviso del docente',
+        message: 'Aviso',
+        recipients: 'SELECTED',
+        noticesCount: 1,
+        createdBy: 'prof-1',
+        createdAt: '2026-10-16T20:00:00Z',
+        replayed: false,
+      });
+
+      expect(comp.remindSending()).toBe(false);
+      expect(comp.remindDrawerOpen()).toBe(false);
+      expect(comp.remindIdempotencyKey()).toBe('');
+      expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sent');
+    });
+
+    it('confirmRemindNotice_whenFailed_reusesIdempotencyKeyAndShowsError', async () => {
+      // GIVEN
+      const toastService = TestBed.inject(ToastService);
+      const toastErrorSpy = vi.spyOn(toastService, 'error');
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      const testStudent = testRow();
+      comp.openRemindDrawer([testStudent]);
+      const initialKey = comp.remindIdempotencyKey();
+
+      // WHEN - first try fails
+      comp.confirmRemindNotice('Error test');
+      const req1 = http.expectOne('/api/backoffice/reports/alerts/manual');
+      req1.flush({ message: 'Internal Server Error' }, { status: 500, statusText: 'Error' });
+
+      // THEN
+      expect(comp.remindSending()).toBe(false);
+      expect(comp.remindDrawerOpen()).toBe(true);
+      expect(comp.remindIdempotencyKey()).toBe(initialKey);
+      expect(String(toastErrorSpy.mock.calls[0][0])).toContain('admin.teacherPanel.notice.failed');
+
+      // WHEN - retry within the same drawer session
+      comp.confirmRemindNotice('Error test');
+      const req2 = http.expectOne('/api/backoffice/reports/alerts/manual');
+
+      // THEN
+      expect(req2.request.headers.get('Idempotency-Key')).toBe(initialKey);
+      req2.flush({
+        id: 'not-1',
+        courseId: 'CURS-1',
+        title: 'Aviso del docente',
+        message: 'Aviso',
+        recipients: 'SELECTED',
+        noticesCount: 1,
+        createdBy: 'prof-1',
+        createdAt: '2026-10-16T20:00:00Z',
+        replayed: false,
+      });
+      expect(comp.remindSending()).toBe(false);
+      expect(comp.remindDrawerOpen()).toBe(false);
+      expect(comp.remindIdempotencyKey()).toBe('');
+    });
+
+    it('closeDetail_whenTheRemindDrawerIsOpen_keepsTheDetailOpen', async () => {
+      // GIVEN
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      const testStudent = testRow();
+      comp.selectedStudentId.set('stu-1');
+      comp.openRemindDrawer([testStudent]);
+
+      // WHEN
+      comp.closeDetail();
+
+      // THEN
+      expect(comp.selectedStudentId()).toBe('stu-1');
+    });
+
+    const FLUSHED_ALERT = {
+      id: 'not-1',
+      courseId: 'CURS-1',
+      title: 'Aviso del docente',
+      message: 'Aviso',
+      recipients: 'SELECTED',
+      noticesCount: 3,
+      createdBy: 'prof-1',
+      createdAt: '2026-10-16T20:00:00Z',
+      replayed: false,
+    };
+
+    it('table_whenTheAccountCanNotify_offersTheReminderOnEveryRow', async () => {
+      // GIVEN: an ADMIN of an organization, who may send notices
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      openCourse();
+      await answer(panel());
+
+      // WHEN
+      const actionIds = fixture.componentInstance.actions().map(action => action.id);
+
+      // THEN
+      expect(actionIds).toEqual(['detail', 'remind']);
+    });
+
+    it('rowMenu_whenTheAccountCanNotify_offersTheDetailAndTheReminder', async () => {
+      // GIVEN
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      openCourse();
+      await answer(panel());
+
+      // WHEN
+      openRowMenu(0);
+
+      // THEN
+      expect(rowMenuItems().map(item => item.textContent?.trim())).toEqual(
+        fixture.componentInstance.actions().map(action => action.label),
+      );
+      expect(rowMenuItems().length).toBe(2);
+    });
+
+    it('rowMenu_whenTheAccountCannotNotify_offersOnlyTheDetail', async () => {
+      // GIVEN
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('GESTOR'));
+      openCourse();
+      await answer(panel());
+
+      // WHEN
+      openRowMenu(0);
+
+      // THEN
+      expect(rowMenuItems().map(item => item.textContent?.trim())).toEqual([
+        fixture.componentInstance.actions()[0].label,
+      ]);
+    });
+
+    it('rowMenu_everyRow_isNamedAfterItsStudent', async () => {
+      // GIVEN
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      openCourse();
+      await answer(panel());
+
+      // THEN: a screen reader hears whose menu each ⋮ opens, not ten times the same name
+      const rows = fixture.componentInstance.tableRows();
+      const triggers = element().querySelectorAll<HTMLElement>('tbody tr generic-dropdown button');
+      expect(triggers.length).toBeGreaterThan(1);
+      triggers.forEach((trigger, index) => {
+        expect(trigger.getAttribute('aria-label')).toContain(String(rows[index]['student']));
+      });
+    });
+
+    it('table_whenTheAccountCannotNotify_hidesTheReminderAndTheListNotice', async () => {
+      // GIVEN: a GESTOR, whom the backend refuses on the manual alerts
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('GESTOR'));
+      openCourse();
+      await answer(panel());
+
+      // THEN
+      const comp = fixture.componentInstance;
+      expect(comp.actions().map(action => action.id)).toEqual(['detail']);
+      expect(comp.canNoticeList()).toBe(false);
+    });
+
+    it('onTableAction_remindOnARow_opensTheDrawerForThatStudentOnly', async () => {
+      // GIVEN
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      const row = comp.tableRows()[0];
+
+      // WHEN
+      comp.onTableAction({ row, action: { id: 'remind', label: 'Enviar recordatorio' } });
+
+      // THEN
+      expect(comp.remindDrawerOpen()).toBe(true);
+      expect(comp.remindStudents().map(student => student.studentId)).toEqual([String(row['id'])]);
+    });
+
+    it('confirmRemindNotice_forTheWholeList_sendsOneAlertWithEveryStudentOfTheList', async () => {
+      // GIVEN: the list on screen holds three students
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'success');
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      const listed = comp.rows().map(row => row.studentId);
+      expect(comp.canNoticeList()).toBe(true);
+      comp.openRemindDrawer(comp.rows());
+
+      // WHEN
+      comp.confirmRemindNotice('Recordatorio para todos');
+
+      // THEN: one call, all the ids, and the toast says how many
+      const req = http.expectOne('/api/backoffice/reports/alerts/manual');
+      const body = req.request.body as ManualAlertRequest;
+      expect(body.studentIds).toEqual(listed);
+      expect(body.recipients).toBe('SELECTED');
+      expect(body.message).toBe('Recordatorio para todos');
+      req.flush(FLUSHED_ALERT);
+      expect(comp.remindDrawerOpen()).toBe(false);
+      expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sentMany');
+    });
+
+    it('confirmRemindNotice_lostResponseThenEditedReason_sendsTheEditedNoticeWithANewKey', async () => {
+      // GIVEN: the first notice may have been stored, but its answer was lost
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      comp.openRemindDrawer([comp.rows()[0]]);
+      comp.confirmRemindNotice('Primer texto');
+      const first = http.expectOne('/api/backoffice/reports/alerts/manual');
+      const firstKey = first.request.headers.get('Idempotency-Key');
+      first.error(new ProgressEvent('error'));
+      expect(comp.remindDrawerOpen()).toBe(true);
+
+      // WHEN: the teacher edits the text and sends again
+      comp.confirmRemindNotice('Texto corregido');
+
+      // THEN: another body travels with another key, so the backend does not answer 409
+      const second = http.expectOne('/api/backoffice/reports/alerts/manual');
+      expect((second.request.body as ManualAlertRequest).message).toBe('Texto corregido');
+      expect(second.request.headers.get('Idempotency-Key')).not.toBe(firstKey);
+      second.error(new ProgressEvent('error'));
+
+      // WHEN: the same edited notice is retried
+      const secondKey = comp.remindIdempotencyKey();
+      comp.confirmRemindNotice('Texto corregido');
+
+      // THEN: an unchanged retry keeps its key
+      const third = http.expectOne('/api/backoffice/reports/alerts/manual');
+      expect(third.request.headers.get('Idempotency-Key')).toBe(secondKey);
+      third.flush(FLUSHED_ALERT);
+    });
+
+    it('confirmRemindNotice_afterAnotherCourseIsRequested_sendsNothingForTheOldStudents', async () => {
+      // GIVEN: the drawer opened on CURS-1 with its students
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      comp.openRemindDrawer(comp.rows());
+
+      // WHEN: the browser history takes the page to CURS-2 with the drawer open
+      fixture.componentRef.setInput('courseId', 'CURS-2');
+      fixture.detectChanges();
+      comp.confirmRemindNotice('Recordatorio para todos');
+
+      // THEN: the drawer is closed and no notice of CURS-1 students goes to CURS-2
+      expect(comp.remindDrawerOpen()).toBe(false);
+      expect(comp.remindStudents()).toEqual([]);
+      http.expectNone('/api/backoffice/reports/alerts/manual');
+      http
+        .expectOne('/api/backoffice/reports/courses/CURS-2/teacher')
+        .flush(panel({ courseId: 'CURS-2' }));
+    });
+
+    it('confirmRemindNotice_whenTheCourseChangedButTheStudentsWereKept_sendsNothing', async () => {
+      // GIVEN: the drawer opened on CURS-1
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      const students = comp.rows();
+      comp.openRemindDrawer(students);
+      fixture.componentRef.setInput('courseId', 'CURS-2');
+      fixture.detectChanges();
+
+      // WHEN: something puts the old selection back without reopening the drawer
+      comp.remindStudents.set(students);
+      comp.confirmRemindNotice('Recordatorio');
+
+      // THEN: the course it was opened on is no longer on screen, so nothing is sent
+      http.expectNone('/api/backoffice/reports/alerts/manual');
+      expect(comp.remindDrawerOpen()).toBe(false);
+      http
+        .expectOne('/api/backoffice/reports/courses/CURS-2/teacher')
+        .flush(panel({ courseId: 'CURS-2' }));
+    });
+
+    it('canNoticeList_whenTheListIsOverWhatOneAlertNames_isNotOffered', async () => {
+      // GIVEN: more students on screen than the 500 one alert can name
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      openCourse();
+      await answer(
+        panel({
+          students: Array.from({ length: 501 }, (_, index) =>
+            student({ studentId: `stu-${index}`, riskLevel: 'GREEN' }),
+          ),
+        }),
+      );
+
+      // THEN
+      expect(fixture.componentInstance.canNoticeList()).toBe(false);
+      expect(fixture.componentInstance.noticeListTooLong()).toBe(true);
+      fixture.detectChanges();
+      expect(element().textContent).toContain('llega hasta 500 estudiantes');
+    });
+
+    it('confirmRemindNotice_sameStudentsInAnotherOrder_keepsTheKeyOfTheRetry', async () => {
+      // GIVEN: a notice to the whole list whose answer was lost
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      comp.openRemindDrawer(comp.rows());
+      comp.confirmRemindNotice('Recordatorio');
+      const first = http.expectOne('/api/backoffice/reports/alerts/manual');
+      const firstKey = first.request.headers.get('Idempotency-Key');
+      first.error(new ProgressEvent('error'));
+
+      // WHEN: the same students come back in another order and the notice is retried
+      comp.remindStudents.set([...comp.remindStudents()].reverse());
+      comp.confirmRemindNotice('Recordatorio');
+
+      // THEN: it is still the same notice, so the key does not change
+      const retry = http.expectOne('/api/backoffice/reports/alerts/manual');
+      expect(retry.request.headers.get('Idempotency-Key')).toBe(firstKey);
+      retry.flush(FLUSHED_ALERT);
+    });
+  });
+
   describe('detail notices and comparator', () => {
     it('table_rendersGenericProgressAndGenericBadge_forChallengesAndStatusColumns', async () => {
       // GIVEN: course opened with students
@@ -3110,6 +3636,7 @@ describe('TeacherPanelPageComponent', () => {
 
     it('onInlineSendNotice_whenRequestFails_preservesSameIdempotencyKeyOnRetry', async () => {
       // GIVEN
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
       openCourse();
       await answer(panel());
       const toastService = TestBed.inject(ToastService);
@@ -3129,7 +3656,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(toastErrorSpy).toHaveBeenCalledWith(
         'admin.teacherPanel.notice.failed admin.backoffice.errors.messages.server',
       );
-      expect(comp.remindSending()).toBe(false);
+      expect(comp.inlineNoticeSending()).toBe(false);
       expect(comp.inlineNoticeIdempotencyKey()).toBe(key1!);
 
       // WHEN - Retry with the same call
@@ -3150,12 +3677,13 @@ describe('TeacherPanelPageComponent', () => {
         createdAt: '2026-10-20T12:00:00Z',
         replayed: false,
       });
-      expect(comp.remindSending()).toBe(false);
+      expect(comp.inlineNoticeSending()).toBe(false);
       expect(comp.inlineNoticeIdempotencyKey()).toBe('');
     });
 
     it('onInlineSendNotice_regeneratesIdempotencyKeyWhenPayloadChangesAfterFailure', async () => {
       // GIVEN
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
       openCourse();
       await answer(panel());
       const comp = fixture.componentInstance;
@@ -3192,8 +3720,39 @@ describe('TeacherPanelPageComponent', () => {
       expect(comp.inlineNoticeIdempotencyKey()).toBe('');
     });
 
+    it('onInlineSendNotice_whileItsNoticeIsInFlight_doesNotSendItTwice', async () => {
+      // GIVEN
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      const testStudent = comp.rows()[0];
+
+      // WHEN: the form is sent twice before the first answer
+      comp.onInlineSendNotice({ student: testStudent, reason: 'Doble envio' });
+      comp.onInlineSendNotice({ student: testStudent, reason: 'Doble envio' });
+
+      // THEN: one request, and the drawer keeps its own state
+      const req = http.expectOne('/api/backoffice/reports/alerts/manual');
+      expect(comp.inlineNoticeSending()).toBe(true);
+      expect(comp.remindSending()).toBe(false);
+      req.flush({
+        id: 'notice-once',
+        courseId: 'CURS-1',
+        title: 'Aviso del docente',
+        message: 'Aviso',
+        recipients: 'SELECTED',
+        noticesCount: 1,
+        createdBy: 'prof-1',
+        createdAt: '2026-10-20T12:00:00Z',
+        replayed: false,
+      });
+      expect(comp.inlineNoticeSending()).toBe(false);
+    });
+
     it('onInlineSendNotice_sendsNoticeAndShowsSuccessToast', async () => {
       // GIVEN
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
       openCourse();
       await answer(panel());
       const toastService = TestBed.inject(ToastService);
@@ -3226,7 +3785,9 @@ describe('TeacherPanelPageComponent', () => {
 
       // THEN
       expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sent');
-      expect(comp.remindSending()).toBe(false);
+      expect(comp.inlineNoticeSending()).toBe(false);
+      // The inline send leaves the drawer untouched: still closed, and only one request went out.
+      expect(comp.remindDrawerOpen()).toBe(false);
     });
 
     it('openComparator_opensComparatorDrawer', async () => {
@@ -3415,6 +3976,65 @@ describe('TeacherPanelPageComponent', () => {
         createdAt: '2026-10-27T12:00:00Z',
         replayed: false,
       });
+    });
+
+    it('confirmRemindNotice_onThePlatform_sendsToTheCourseOfTheRow', async () => {
+      // GIVEN
+      await openPlatformAsAdmin();
+      const page = fixture.componentInstance;
+      const row = page
+        .tableRows()
+        .find(
+          candidate =>
+            candidate['course'] === 'Redes' && page.studentRow(candidate)?.studentId === 'red-0001',
+        );
+
+      // WHEN
+      page.onTableAction({ row: row!, action: { id: 'remind', label: 'Enviar recordatorio' } });
+      page.confirmRemindNotice('Recordatorio');
+
+      // THEN: one notice, to CURS-2 and only that student
+      const request = http.expectOne('/api/backoffice/reports/alerts/manual');
+      const body = request.request.body as ManualAlertRequest;
+      expect(body.courseId).toBe('CURS-2');
+      expect(body.studentIds).toEqual(['red-0001']);
+      request.flush({
+        id: 'not-1',
+        courseId: 'CURS-2',
+        title: 'Aviso del docente',
+        message: 'Recordatorio',
+        recipients: 'SELECTED',
+        noticesCount: 1,
+        createdBy: 'admin-1',
+        createdAt: '2026-10-27T12:00:00Z',
+        replayed: false,
+      });
+      expect(page.remindDrawerOpen()).toBe(false);
+    });
+
+    it('canNoticeList_whenThePanelMixesCourses_isNotOfferedAndExplainsWhy', async () => {
+      // WHEN
+      await openPlatformAsAdmin();
+
+      // THEN: one alert names one course, so the platform only offers the notice per row
+      const page = fixture.componentInstance;
+      expect(page.canSendNotices()).toBe(true);
+      expect(page.canNoticeList()).toBe(false);
+      expect(page.actions().map(action => action.id)).toContain('remind');
+      expect(element().textContent).toContain('el aviso a la lista se ofrece al elegir un curso');
+    });
+
+    it('does not open one reminder for students of two courses', async () => {
+      // GIVEN
+      await openPlatformAsAdmin();
+      const page = fixture.componentInstance;
+
+      // WHEN
+      page.openRemindDrawer(page.rows());
+
+      // THEN
+      expect(page.remindDrawerOpen()).toBe(false);
+      http.expectNone('/api/backoffice/reports/alerts/manual');
     });
 
     it('offers no comparator: it picks students by id and a student repeats per course', async () => {

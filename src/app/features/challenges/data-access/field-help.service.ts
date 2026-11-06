@@ -20,8 +20,6 @@ export type HelpField =
   | 'scoreRounding'
   | 'countedAttempt'
   | 'retryPenaltyPercent'
-  | 'coins'
-  | 'xp'
   | 'qualityVariationEnabled'
   | 'aiAdjustmentEnabled'
   | 'itemsAllowed'
@@ -34,8 +32,7 @@ export type HelpField =
   | 'frontend'
   | 'description'
   | 'challengeCard'
-  | 'rulesCard'
-  | 'hiddenFormat';
+  | 'rulesCard';
 
 /** Dictionary key of the label each field already shows, used to name its help button. */
 const LABEL_KEYS: Record<HelpField, string> = {
@@ -54,8 +51,6 @@ const LABEL_KEYS: Record<HelpField, string> = {
   scoreRounding: 'challengeSettings.grading.scoreRounding',
   countedAttempt: 'challengeSettings.grading.countedAttempt',
   retryPenaltyPercent: 'challengeSettings.grading.retryPenaltyPercent',
-  coins: 'challengeSettings.rewards.coins',
-  xp: 'challengeSettings.rewards.xpHelpName',
   qualityVariationEnabled: 'challengeSettings.rewards.qualityVariationEnabled',
   aiAdjustmentEnabled: 'challengeSettings.rewards.aiAdjustmentEnabled',
   itemsAllowed: 'challengeSettings.items.itemsAllowed',
@@ -69,7 +64,6 @@ const LABEL_KEYS: Record<HelpField, string> = {
   description: 'challengeCreate.richText.descriptionLabel',
   challengeCard: 'challengeCreate.ui.definition.title',
   rulesCard: 'challengeCreate.rules.title',
-  hiddenFormat: 'challengeCreate.richText.hiddenFormat',
 };
 
 /**

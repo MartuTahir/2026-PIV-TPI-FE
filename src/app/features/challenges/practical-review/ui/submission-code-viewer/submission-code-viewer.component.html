@@ -83,9 +83,16 @@
   }}
 </p>
 
+<p class="tpi-sr-only" role="status">
+  @if (state() === 'loading') {
+    {{ loadingKey() | t }}
+  }
+</p>
 @switch (state()) {
   @case ('loading') {
-    <p class="status" role="status">{{ loadingKey() | t }}</p>
+    <div aria-busy="true">
+      <generic-skeleton variant="text" [lines]="6" />
+    </div>
   }
   @case ('ready') {
     @if (view() === 'changes' && diff()?.truncated) {
@@ -206,7 +213,13 @@
             </header>
 
             @if (!isFolded(entry.box.path)) {
-              <div class="box-body" [id]="bodyId(index)">
+              <div
+                class="box-body"
+                [id]="bodyId(index)"
+                tabindex="0"
+                role="region"
+                [attr.aria-label]="entry.box.path"
+              >
                 @for (item of entry.items; track $index) {
                   @switch (item.kind) {
                     @case ('hunk') {

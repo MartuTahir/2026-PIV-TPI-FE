@@ -20,7 +20,7 @@ import {
   Tone,
 } from '@2026-p4-fe/ui';
 
-import { LOCAL_DATE_TIME_OPTIONS } from '../../../../../core/format/local-date.pipes';
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { statementText } from '../../data-access/statement-code';
 import {
@@ -39,17 +39,20 @@ const ROWS_PER_SCREEN = 50;
 const NARROW_QUERY = '(max-width: 80rem)';
 
 /**
- * Formats an ISO instant as a local date with a 24-hour clock (`dd/mm/yyyy hh:mm`), never AM/PM.
+ * Formats an ISO instant with the active system date-time settings.
  * @param iso the instant sent by the backend, always UTC
- * @param locale the locale of the active language
+ * @param formatter regional formatter backed by SYS-02..04
  * @returns the formatted date, or the raw value when it cannot be parsed
  */
-export const formatBankDate = (iso: string, locale = 'es-AR'): string => {
+export const formatBankDate = (
+  iso: string,
+  formatter: Pick<RegionalFormatService, 'dateTime'>,
+): string => {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
     return iso;
   }
-  return date.toLocaleString(locale, LOCAL_DATE_TIME_OPTIONS);
+  return formatter.dateTime(iso);
 };
 
 /**
@@ -68,14 +71,22 @@ export const formatUsage = (i18n: I18nPort, count: number): string => {
 };
 
 /**
- * HU110: the categories of a question as text, so they never depend on a color.
+ * HU110: the categories of a question as text, so they never depend on a color. The list shows
+ * categories only: a subcategory is shown as the category it belongs to, once.
  * @param i18n translation port, read in the active language
  * @param item the question
- * @returns its category names by name, or "Sin categoría"
+ * @param parentNames the name of the parent of each subcategory, by the subcategory id
+ * @returns its category names, or "Sin categoría"
  */
-export const formatCategories = (i18n: I18nPort, item: TheoryItemSummary): string =>
+export const formatCategories = (
+  i18n: I18nPort,
+  item: TheoryItemSummary,
+  parentNames: ReadonlyMap<number, string> = new Map(),
+): string =>
   item.categories?.length
-    ? item.categories.map(category => category.name).join(', ')
+    ? [
+        ...new Set(item.categories.map(category => parentNames.get(category.id) ?? category.name)),
+      ].join(', ')
     : i18n.t('theoryBankUi.categories.none');
 
 /**
@@ -126,20 +137,24 @@ export const typeTone = (type: TheoryItemType): Tone => {
  * column shows it: the professor recognizes a question by its statement.
  * @param i18n translation port, read in the active language
  * @param items the questions to show
+ * @param formatter the date format of the region
+ * @param parentNames the name of the parent of each subcategory, by the subcategory id
  * @returns one row per question
  */
 export const toBankRows = (
   i18n: I18nPort,
   items: readonly TheoryItemSummary[],
+  formatter: Pick<RegionalFormatService, 'dateTime'>,
+  parentNames: ReadonlyMap<number, string> = new Map(),
 ): GenericTableRow[] =>
   items.map(item => ({
     itemId: item.itemId,
     statement: statementText(item.statement),
     type: theoryItemTypeLabel(i18n, item.type),
     version: formatVersion(i18n, item),
-    categories: formatCategories(i18n, item),
+    categories: formatCategories(i18n, item, parentNames),
     usage: formatUsage(i18n, item.usedInContents),
-    createdAt: formatBankDate(item.createdAt, i18n.locale()),
+    createdAt: formatBankDate(item.createdAt, formatter),
   }));
 
 /** One action chosen on the row of a question. */
@@ -205,37 +220,17 @@ export interface BankRowAction {
       </generic-table>
     </generic-card>
   `,
-  styles: [
-    `
-      :host,
-      generic-card,
-      generic-table {
-        display: block;
-        min-width: 0;
-        max-width: 100%;
-      }
-
-      .nowrap-cell {
-        white-space: nowrap;
-      }
-
-      .one-line {
-        display: -webkit-box;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 1;
-        line-clamp: 1;
-        overflow: hidden;
-        overflow-wrap: anywhere;
-      }
-    `,
-  ],
+  styleUrls: ['./theory-bank-table.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryBankTableComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Questions of the current page, in the order the backend sent them. */
   readonly items = input.required<readonly TheoryItemSummary[]>();
+  /** The name of the parent of each subcategory, by its id: the column lists categories only. */
+  readonly parentNames = input<ReadonlyMap<number, string>>(new Map());
 
   /** Accessible name of the table. */
   readonly caption = input('');
@@ -303,7 +298,7 @@ export class TheoryBankTableComponent {
   /** Questions flattened into table rows. */
   readonly rows = computed(() => {
     this.i18n.lang();
-    return toBankRows(this.i18n, this.items());
+    return toBankRows(this.i18n, this.items(), this.regionalFormat, this.parentNames());
   });
 
   /**

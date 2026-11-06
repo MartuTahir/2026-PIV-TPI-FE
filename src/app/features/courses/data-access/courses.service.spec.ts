@@ -44,6 +44,15 @@ class HttpGenericServiceStub {
     if (this.getResponses.has(endpoint)) {
       return this.getResponses.get(endpoint) as Observable<T>;
     }
+    if (endpoint.includes('/course-base/institution')) {
+      return of({
+        content: [],
+        page: 0,
+        size: 100,
+        totalElements: 0,
+        totalPages: 0,
+      } as T);
+    }
     if (endpoint.includes('/users')) {
       return of([
         {
@@ -187,6 +196,38 @@ describe('CoursesService', () => {
     service.getCourseBasesByInstitution('inst-1').subscribe();
 
     expect(httpService.getEndpoint).toBe('/course/course-base/institution/inst-1');
+  });
+
+  it('walks all pages when institution has multiple pages of course bases', async () => {
+    const base1 = {
+      id: 'cb-1',
+      institutionId: 'inst-1',
+      name: 'Base 1',
+      createdAt: '2026-01-01T00:00:00Z',
+    };
+    const base2 = {
+      id: 'cb-2',
+      institutionId: 'inst-1',
+      name: 'Base 2',
+      createdAt: '2026-01-01T00:00:00Z',
+    };
+
+    let callCount = 0;
+    httpService.get = vi.fn().mockImplementation((endpoint: string, options?: RequestOptions) => {
+      httpService.getEndpoint = endpoint;
+      httpService.getOptions = options;
+      callCount++;
+      return of({
+        content: callCount === 1 ? [base1] : [base2],
+        page: callCount - 1,
+        size: 100,
+        totalElements: 2,
+        totalPages: 2,
+      });
+    });
+
+    const result = await firstValueFrom(service.getCourseBasesByInstitution('inst-1'));
+    expect(result).toEqual([base1, base2]);
   });
 
   it('sends the Course Cohort payload as an object for the interceptor to convert', () => {
@@ -374,6 +415,20 @@ describe('CoursesService', () => {
     expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
   });
 
+  it('skips the global error toast in getMyCohortsResource only when asked to be quiet', () => {
+    service.getMyCohortsResource(() => 'ALL');
+    expect(httpService.resourceContext).toBeUndefined();
+
+    service.getMyCohortsResource(
+      () => 'ALL',
+      () => 0,
+      () => 10,
+      { quiet: true },
+    );
+    expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
+    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
   it('loads every page of my cohorts without a status filter', async () => {
     const pageZero: CourseCohortPageResponse = {
       content: [
@@ -413,20 +468,6 @@ describe('CoursesService', () => {
     expect(cohorts.map(cohort => cohort.id)).toEqual(['cohort-active', 'cohort-archived']);
     expect(httpService.getEndpoint).toBe('/course/course-cohorts/me?page=1&size=1');
     expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
-  });
-
-  it('skips the global error toast in getMyCohortsResource only when asked to be quiet', () => {
-    service.getMyCohortsResource(() => 'ALL');
-    expect(httpService.resourceContext).toBeUndefined();
-
-    service.getMyCohortsResource(
-      () => 'ALL',
-      () => 0,
-      () => 10,
-      { quiet: true },
-    );
-    expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
-    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('builds the roster resource with pagination and search parameters', () => {

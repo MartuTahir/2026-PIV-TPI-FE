@@ -3,7 +3,10 @@ import { afterEach, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
-import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
+import {
+  AttemptSettlementDetails,
+  AttemptSettlementStep,
+} from '../../data-access/attempt-settlement.service';
 import { RoadmapWorld, ROADMAP_WORLDS } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
 import { PET_KINDS, StudentPet } from '../../data-access/student-pet';
@@ -2933,11 +2936,11 @@ describe('ArcadeWalkwayComponent', () => {
       };
 
       /** Shows the walkway submitted and waiting for the professor, under reduced motion. */
-      const renderUnderReview = (hasRoadmap = false): HTMLElement => {
+      const renderUnderReview = (hasCourse = false): HTMLElement => {
         setReducedMotion(true);
         const host = render();
         fixture.componentRef.setInput('awaitingReview', true);
-        fixture.componentRef.setInput('hasRoadmap', hasRoadmap);
+        fixture.componentRef.setInput('hasCourse', hasCourse);
         fixture.componentRef.setInput('submitted', true);
         fixture.componentRef.setInput('outcomes', underReview);
         fixture.detectChanges();
@@ -2961,7 +2964,7 @@ describe('ArcadeWalkwayComponent', () => {
         expect(bubbles(host)).toContain('…');
       });
 
-      it('always offers the way out: the roadmap when the attempt came from there, else the home', () => {
+      it('always offers the way out: the course when the attempt knows it, else the home', () => {
         const without = renderUnderReview(false);
         expect(without.querySelector('.finish-back')?.textContent).toContain('Ir al inicio');
 
@@ -2969,7 +2972,7 @@ describe('ArcadeWalkwayComponent', () => {
         const host = renderUnderReview(true);
         const emitted = vi.fn();
         walkway.leave.subscribe(emitted);
-        expect(host.querySelector('.finish-back')?.textContent).toContain('Volver al roadmap');
+        expect(host.querySelector('.finish-back')?.textContent).toContain('Volver al curso');
 
         host.querySelector<HTMLButtonElement>('.finish-back')?.click();
 
@@ -3484,6 +3487,14 @@ describe('ArcadeWalkwayComponent: the coins rain, only for a pass', () => {
     payload: { multipleAnswers: true, options: ['a', 'b'] },
   }));
 
+  /** What the settlement also tells for the summary card; the walkway does not read it. */
+  const details: AttemptSettlementDetails = {
+    facts: { attemptNumber: 1, submittedAt: null, durationSeconds: null, courseId: null },
+    lifeOutcome: 'unchanged',
+    livesNow: 3,
+    maxLives: 3,
+  };
+
   /** Renders the walkway with the reward and the tour already done, so the rain may show. */
   const renderWithReward = (reward: AttemptSettlementStep): HTMLElement => {
     const fixture = TestBed.createComponent(ArcadeWalkwayComponent);
@@ -3506,6 +3517,7 @@ describe('ArcadeWalkwayComponent: the coins rain, only for a pass', () => {
       adjusted: false,
       passed: true,
       verdict: 'passed',
+      ...details,
     });
 
     expect(host.querySelector('app-arcade-coin-rain')).not.toBeNull();
@@ -3519,6 +3531,7 @@ describe('ArcadeWalkwayComponent: the coins rain, only for a pass', () => {
       adjusted: false,
       passed: false,
       verdict: 'failed',
+      ...details,
     });
 
     expect(host.querySelector('app-arcade-coin-rain')).toBeNull();

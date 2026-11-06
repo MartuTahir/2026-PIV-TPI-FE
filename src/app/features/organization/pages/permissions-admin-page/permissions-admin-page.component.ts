@@ -194,6 +194,7 @@ export class PermissionsAdminPageComponent {
   protected readonly deleteTarget = signal<PermissionPack | null>(null);
   protected readonly deleteConfirmationOpen = signal(false);
   protected readonly deletingPack = signal(false);
+  protected readonly resetConfirmationOpen = signal(false);
   protected readonly defaultTarget = signal<PermissionPack | null>(null);
   protected readonly defaultTargetRole = signal<PermissionRole>(
     this.scope === 'platform' ? 'PLATFORM_SUPER_ADMIN' : 'STUDENT',
@@ -326,11 +327,16 @@ export class PermissionsAdminPageComponent {
     const pack = this.editingPack();
     return pack && this.isFactoryPack(pack) ? pack : null;
   });
+  /**
+   * What the editor offers: only permissions the signed-in account holds. The rest are not shown at
+   * all (no disabled rows, no notice), because this account could neither add nor remove them.
+   */
   protected readonly editorItems = computed(() => {
     const hideGovernance = this.editingFactoryPack()?.key.toUpperCase() === 'ADMIN';
-    return this.browserItems()
-      .filter(item => !(hideGovernance && ADMIN_GOVERNANCE.has(item.code)))
-      .map(item => ({ ...item, locked: !this.capabilities.has(item.code) }));
+    return this.browserItems().filter(
+      item =>
+        !(hideGovernance && ADMIN_GOVERNANCE.has(item.code)) && this.capabilities.has(item.code),
+    );
   });
   private readonly nameTaken = computed(() => {
     const name = comparableName(this.packNameInput().trim());
@@ -351,10 +357,6 @@ export class PermissionsAdminPageComponent {
     { value: '', label: this.i18n.t('organization.permissions.view.none') },
     ...this.roleOptions(),
   ]);
-  /** True when some permission of the catalogue is not held by the signed-in account. */
-  protected readonly hasLockedPermissions = computed(() =>
-    this.editorItems().some(item => item.locked),
-  );
   protected readonly createFromOptions = computed<GenericSelectOption[]>(() => [
     { value: '', label: this.i18n.t('organization.permissions.view.createdFromEmpty') },
     ...this.visiblePacks().map(pack => ({ value: pack.id, label: this.packName(pack) })),
@@ -381,6 +383,12 @@ export class PermissionsAdminPageComponent {
     return [...groups.values()].sort((a, b) => a.label.localeCompare(b.label));
   });
 
+  protected readonly resetTitle = computed(() => {
+    const pack = this.editingFactoryPack();
+    return this.i18n.t('organization.permissions.resetPackTitle', {
+      name: pack ? this.packName(pack) : '',
+    });
+  });
   protected readonly deleteTitle = computed(() => {
     const pack = this.deleteTarget();
     return this.i18n.t('organization.permissions.deletePackTitle', {
@@ -609,7 +617,7 @@ export class PermissionsAdminPageComponent {
 
   protected togglePermission(change: PermissionToggle): void {
     if (!this.scopedCodes().has(change.code)) return;
-    // A permission the signed-in account does not hold is shown locked: it can be neither added nor removed.
+    // A permission the signed-in account does not hold is not offered: it can be neither added nor removed.
     if (!this.capabilities.has(change.code)) return;
     this.selectedCodes.update(current => {
       const next = new Set(current);
@@ -712,6 +720,12 @@ export class PermissionsAdminPageComponent {
     });
   }
 
+  /** Restoring drops the customization for good, so it asks first. */
+  protected requestResetFactoryPack(): void {
+    if (!this.canManage() || this.savingPack() || !this.editingFactoryPack()) return;
+    this.resetConfirmationOpen.set(true);
+  }
+
   protected resetFactoryPack(): void {
     const pack = this.editingFactoryPack();
     if (!this.canManage() || this.savingPack() || !pack) return;
@@ -719,11 +733,16 @@ export class PermissionsAdminPageComponent {
     this.service.resetPackPermissions(pack.id).subscribe({
       next: () => {
         this.savingPack.set(false);
+        this.resetConfirmationOpen.set(false);
         this.toast.success(this.i18n.t('organization.permissions.toasts.packReset'));
         this.leaveEditor();
         this.packs.reload();
       },
-      error: (error: unknown) => this.fail(error, () => this.savingPack.set(false)),
+      error: (error: unknown) =>
+        this.fail(error, () => {
+          this.savingPack.set(false);
+          this.resetConfirmationOpen.set(false);
+        }),
     });
   }
 

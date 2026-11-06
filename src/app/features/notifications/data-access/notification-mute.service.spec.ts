@@ -22,6 +22,7 @@ describe('NotificationMuteService', () => {
       DESAFIOS: true,
       NOTAS: true,
       SUBASTAS: true,
+      COMUNIDAD: true,
       SISTEMA: true,
     });
 
@@ -69,6 +70,29 @@ describe('NotificationMuteService', () => {
     expect(mockPreferences.setCategoryEnabled).toHaveBeenCalledWith('DESAFIOS', false);
     expect(mockPreferences.updatePreferences).toHaveBeenCalledWith({
       categories: { DESAFIOS: false },
+    });
+  });
+
+  it('mutes the COMMUNITY tab when COMUNIDAD is off, not when SISTEMA is (issue #379)', () => {
+    categoriesSignal.set({ ...categoriesSignal(), SISTEMA: false, COMUNIDAD: true });
+    TestBed.flushEffects();
+
+    expect(service.isMuted('SYSTEM')).toBe(true);
+    expect(service.isMuted('COMMUNITY')).toBe(false);
+
+    categoriesSignal.set({ ...categoriesSignal(), SISTEMA: true, COMUNIDAD: false });
+    TestBed.flushEffects();
+
+    expect(service.isMuted('COMMUNITY')).toBe(true);
+    expect(service.isMuted('SYSTEM')).toBe(false);
+  });
+
+  it('saves COMUNIDAD when the COMMUNITY tab is toggled', () => {
+    service.toggle('COMMUNITY');
+
+    expect(mockPreferences.setCategoryEnabled).toHaveBeenCalledWith('COMUNIDAD', false);
+    expect(mockPreferences.updatePreferences).toHaveBeenCalledWith({
+      categories: { COMUNIDAD: false },
     });
   });
 

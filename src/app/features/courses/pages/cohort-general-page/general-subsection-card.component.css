@@ -1,61 +1,71 @@
 :host {
   display: block;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .subsection-card {
-  /* Follows the appearance like the unit around it: square in arcade, rounded in sober. */
+  /* Each subsection paints only with its own color: without this a subsection with none would
+     inherit the color of the section or subsection around it. The inline binding overrides it. */
+  --section-accent: initial;
+
+  /* The chosen color; without one (removed with the cross) the designs tint with a neutral. */
+  --subsection-tint: var(--section-accent, var(--tpi-text));
+
+  /* As on a section: light needs about twice the tint dark does to read on its background. */
+  --tint-banner: 45%;
+  --tint-body: 26%;
+  --tint-node: 38%;
+
+  /* Scrolled to from a creation page: the sticky header of the course must not cover its title. */
+  scroll-margin-top: 9rem;
+
+  /* Flat like the unit around it: no box, only a guide line on the left and a hairline between
+     siblings. The depth fades the guide so nested levels read as children. */
+  position: relative;
   display: grid;
   gap: 0.65rem;
-  padding: 0.95rem 1rem;
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--tpi-text) 3%, var(--tpi-surface));
-  border-left: 3px solid
-    color-mix(in srgb, var(--tpi-primary) calc(100% - (var(--depth, 2) - 2) * 15%), transparent);
+  padding: 0.85rem 0 0.85rem 1rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
-.subsection-card.locked-node {
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--tpi-border) 80%, transparent);
-  background: color-mix(in srgb, var(--tpi-text) 2%, var(--tpi-surface));
+:host-context([data-theme='dark']) .subsection-card {
+  --tint-banner: 16%;
+  --tint-body: 8%;
+  --tint-node: 14%;
 }
 
+/* The guide takes the color of the subsection, or the primary one when it has none. It is shorter
+   than the card, so it never touches the one of the next subsection. */
+.subsection-card::before {
+  content: '';
+  position: absolute;
+  inset-block: 1.1rem;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: color-mix(
+    in srgb,
+    var(--section-accent, var(--tpi-primary)) calc(100% - (var(--depth, 2) - 2) * 15%),
+    transparent
+  );
+}
+
+.subsection-card.locked-node::before {
+  background: color-mix(in srgb, var(--tpi-border) 80%, transparent);
+}
+
+/* Smaller and quieter than the unit title: no display font, no capitals. */
 .subsection-title {
   margin: 0;
   color: var(--tpi-text);
   font-size: var(--fs-lead);
   font-weight: 600;
   line-height: 1.3;
-}
-
-:root:not([data-appearance='sober']) .subsection-card {
-  border-width: var(--border-width);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-}
-
-:root:not([data-appearance='sober']) .subsection-title {
-  font-family: var(--font-display);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-appearance='sober']) .subsection-card {
-    transition:
-      transform 120ms var(--ease-out),
-      box-shadow 120ms var(--ease-out);
-  }
-
-  :root:not([data-appearance='sober']) .subsection-card:hover {
-    box-shadow: 4px 4px 0 var(--tpi-text);
-    transform: translate(-1px, -1px);
-  }
-}
-
-.subsection-card.locked-node:hover {
-  transform: none;
-  box-shadow: none;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .subsection-header {
@@ -63,18 +73,24 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 0.75rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* The icon keeps its size and the title block takes what is left, so the title stays on the left
    whether the header holds two things (student) or three (professor, with the actions menu). */
 .subsection-icon {
   display: inline-flex;
+
+  /* As the number of a section card: the only place the color shows in the card design. */
+  color: var(--section-accent, currentcolor);
   flex-shrink: 0;
   padding-top: 0.1rem;
 }
 
 .subsection-copy {
   min-width: 0;
+  max-width: 100%;
   flex: 1;
 }
 
@@ -83,6 +99,8 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .subsection-desc {
@@ -130,10 +148,12 @@
 
 .nested-subsections-list {
   display: grid;
-  gap: 0.65rem;
   margin-top: 0.5rem;
   padding-left: 0.85rem;
-  border-left: 1px dashed var(--tpi-border);
+}
+
+.nested-subsections-list > app-general-subsection-card + app-general-subsection-card {
+  border-top: 1px solid var(--tpi-border);
 }
 
 .subsection-stats {
@@ -161,4 +181,89 @@
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+/* Same designs as a section, scaled to the flat subsection. */
+.subsection-card.compact {
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+}
+
+/* The featured banner paints the header (title row) only, as on a section. The child combinator
+   keeps it off the headers of the nested subsections, which share this component's styles. */
+.subsection-card.banner > .subsection-header {
+  margin-inline-start: -0.5rem;
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--subsection-tint) var(--tint-banner), var(--tpi-bg)),
+    var(--tpi-bg)
+  );
+}
+
+/* The painted subsection carries the color on the whole block and on the rows of its nodes. */
+.subsection-card.painted {
+  padding-inline-end: var(--space-3);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--subsection-tint) var(--tint-body), var(--tpi-bg));
+}
+
+.subsection-card.painted > .subsection-body > app-section-resources-container {
+  --tpi-surface: color-mix(in srgb, var(--subsection-tint) var(--tint-node), var(--tpi-bg));
+}
+
+/* A bare chevron as on a section header: the kit icon button without its box. */
+.subsection-toggle.tpi-icon-btn,
+.subsection-toggle.tpi-icon-btn:hover {
+  width: auto;
+  height: auto;
+  padding: var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--tpi-text-secondary);
+}
+
+.subsection-toggle.tpi-icon-btn:hover {
+  color: var(--tpi-primary);
+}
+
+.subsection-toggle.tpi-icon-btn:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+/* The kit chevron points right: turned down when closed and up when open, as on a section. */
+.subsection-toggle generic-icon {
+  display: inline-flex;
+  transform: rotate(90deg);
+  transition: transform 0.2s ease;
+}
+
+.subsection-toggle.is-open generic-icon {
+  transform: rotate(-90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .subsection-toggle generic-icon {
+    transition: none;
+  }
+}
+
+.subsection-body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.subsection-content {
+  display: block;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.subsection-content.plain-text {
+  white-space: pre-wrap;
 }

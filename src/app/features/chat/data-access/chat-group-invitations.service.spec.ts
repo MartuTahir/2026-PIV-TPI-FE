@@ -55,6 +55,22 @@ describe('ChatGroupInvitationsService', () => {
     expect(service.invitations()).toHaveLength(2);
   });
 
+  it('says the read failed and clears it on the next good read', () => {
+    service.load();
+    expect(service.failed()).toBe(false);
+    const good = chat.invitations;
+    chat.invitations = throwError(() => new Error('nope'));
+
+    service.load();
+
+    expect(service.failed()).toBe(true);
+
+    chat.invitations = good;
+    service.load();
+
+    expect(service.failed()).toBe(false);
+  });
+
   it('accepting drops the invitation and reloads the rooms so the group is listed', () => {
     service.load();
 

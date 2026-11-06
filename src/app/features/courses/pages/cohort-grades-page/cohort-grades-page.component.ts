@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   effect,
@@ -11,6 +12,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import {
@@ -29,11 +31,14 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { userErrorMessage } from '../../../../core/http';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ExportService } from '../../../../core/services/export.service';
+import { SubmissionTrackingService } from '../../../challenges/data-access/submission-tracking.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import {
@@ -53,6 +58,10 @@ import {
 } from '../../data-access/cohort-grades.view';
 import { readGradesView, storeGradesView } from '../../data-access/grades-view-preference';
 import {
+  AttemptAnnulmentModalComponent,
+  type AttemptAnnulmentTarget,
+} from '../../ui/attempt-annulment-modal/attempt-annulment-modal.component';
+import {
   BreakdownLoadState,
   CohortGradeBreakdownComponent,
 } from '../../ui/cohort-grade-breakdown/cohort-grade-breakdown.component';
@@ -61,10 +70,6 @@ import { CohortGradesTableComponent } from '../../ui/cohort-grades-table/cohort-
 import { CohortGradesToolbarComponent } from '../../ui/cohort-grades-toolbar/cohort-grades-toolbar.component';
 
 const PAGE_SIZE = 10;
-
-/** The professor's manual correction queue, mounted inside the course shell. */
-const correctionsUrl = (cohortId: string): string =>
-  '/courses/' + encodeURIComponent(cohortId) + '/grades/corrections';
 
 const COURSE_STATUSES: CourseGradeStatus[] = ['APPROVED', 'FAILED', 'IN_PROGRESS', 'NOT_STARTED'];
 const CELL_STATES: GradeCellState[] = [
@@ -101,6 +106,7 @@ function isArrowKeyField(target: EventTarget | null): boolean {
   imports: [
     AnnouncePaginationDirective,
     ErrorStateComponent,
+    AttemptAnnulmentModalComponent,
     CohortGradeBreakdownComponent,
     GenericButton,
     GenericButtonStyle,
@@ -128,6 +134,7 @@ function isArrowKeyField(target: EventTarget | null): boolean {
 export class CohortGradesPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly gradesService = inject(CohortGradesService);
+  private readonly attempts = inject(SubmissionTrackingService);
   private readonly groupsService = inject(CohortGroupsService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
@@ -136,6 +143,7 @@ export class CohortGradesPageComponent {
   private readonly permissions = inject(PermissionsService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
 
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
 
@@ -274,24 +282,19 @@ export class CohortGradesPageComponent {
     ];
   });
 
-  /**
-   * TEMPORARY, while the challenges screen is retired: correcting stays reachable from here.
-   * The submissions of each challenge follow the authoring capability; the queue, the one its route asks for.
-   */
-  private readonly canCorrect = computed(() => this.permissions.can('authorChallenges'));
-
   readonly canCorrectTheory = computed(() => this.permissions.can('correctTheoreticalAnswers'));
 
-  readonly correctionsLink = computed(() => {
-    const cohortId = this.cohortId();
-    return this.canCorrectTheory() && cohortId ? correctionsUrl(cohortId) : null;
-  });
+  /** Cancelling an open attempt: the Motor checks the reason and the staff role on its side. */
+  readonly canAnnulAttempts = computed(() => this.permissions.can('annulAttempts'));
 
-  /** The submissions to review of the course, for who may read the evidence of the attempts. */
-  readonly reviewQueueLink = computed(() => {
+  /**
+   * TEMPORARY, while the challenges screen is retired: correcting stays reachable from here. The submissions
+   * page lists every challenge with its counts and follows the authoring capability, like its route.
+   */
+  readonly submissionsLink = computed(() => {
     const cohortId = this.cohortId();
-    return cohortId && this.permissions.can('viewAttemptEvidence')
-      ? '/courses/' + encodeURIComponent(cohortId) + '/review-queue'
+    return cohortId && this.permissions.can('authorChallenges')
+      ? '/courses/' + encodeURIComponent(cohortId) + '/grades/submissions'
       : null;
   });
 
@@ -431,7 +434,13 @@ export class CohortGradesPageComponent {
    * keys mean nothing here.
    */
   onDrawerKeydown(event: KeyboardEvent): void {
-    if (this.selectedStudentId() === null || event.altKey || event.ctrlKey || event.metaKey) {
+    if (
+      this.annulTarget() !== null ||
+      this.selectedStudentId() === null ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey
+    ) {
       return;
     }
     if (isArrowKeyField(event.target)) {
@@ -458,6 +467,51 @@ export class CohortGradesPageComponent {
 
   retryBreakdown(): void {
     this.breakdown.reload();
+  }
+
+  /** Attempt the professor chose to cancel; the modal owns the reason until it confirms. */
+  readonly annulTarget = signal<AttemptAnnulmentTarget | null>(null);
+  readonly annulSaving = signal(false);
+  readonly annulError = signal('');
+
+  openAnnulAttempt(target: AttemptAnnulmentTarget): void {
+    this.annulError.set('');
+    this.annulTarget.set(target);
+  }
+
+  closeAnnulAttempt(): void {
+    if (this.annulSaving()) return;
+    this.annulTarget.set(null);
+    this.annulError.set('');
+  }
+
+  confirmAnnulAttempt(reason: string): void {
+    const target = this.annulTarget();
+    const cohortId = this.cohortId();
+    if (!target || !cohortId || this.annulSaving()) return;
+    this.annulSaving.set(true);
+    this.annulError.set('');
+    this.attempts
+      .annul({ challengeId: target.challengeId, cohortId }, target.attemptId, reason)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.annulSaving.set(false);
+          this.annulTarget.set(null);
+          this.toast.success(this.i18n.t('courses.grades.annul.done'));
+          // The attempt stays in the history as CANCELLED.
+          this.breakdown.reload();
+          this.gradebook.reload();
+        },
+        error: (err: unknown) => {
+          this.annulSaving.set(false);
+          this.annulError.set(
+            userErrorMessage(err, this.i18n, this.i18n.t('courses.grades.annul.failed')),
+          );
+          // A 409 means the attempt closed meanwhile: the stale Cancel button must go away.
+          if (httpStatusOf(err) === 409) this.breakdown.reload();
+        },
+      });
   }
 
   /** Downloads what the professor is looking at: every page of the current filters. */

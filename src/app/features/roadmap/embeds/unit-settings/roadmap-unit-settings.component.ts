@@ -6,8 +6,8 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { Biome } from '../../data-access/roadmap/biomes';
 import { sectionPath, withSubsections } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-import { describeRuleTree, isNestedRule } from '../../domain/rule-tree';
-import { BIOME_LABEL } from '../../ui/labels';
+import { describeRuleTree, isNestedRule, ruleLeavesTyped } from '../../domain/rule-tree';
+import { BIOME_LABEL, SELECTABLE_BIOMES } from '../../ui/labels';
 import { describeUnitRule } from '../../ui/rules-wizard/rules-wizard.component';
 
 /** Which piece of the unit settings a header slot shows. */
@@ -42,10 +42,10 @@ export class RoadmapUnitSettingsComponent {
   /** Biome of a unit that never chose one, as the worlds draw it. */
   protected readonly defaultBiome: Biome = 'Forest';
 
-  /** Every biome the roadmap draws, with its name. */
+  /** Every biome a teacher can choose, with its name. */
   readonly biomeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return (Object.keys(BIOME_LABEL) as Biome[]).map(biome => ({
+    return SELECTABLE_BIOMES.map(biome => ({
       value: biome,
       label: this.i18n.t(BIOME_LABEL[biome].label),
     }));
@@ -69,7 +69,8 @@ export class RoadmapUnitSettingsComponent {
   readonly isOpenUnit = computed(() => {
     const unit = this.unit();
     if (!unit) return true;
-    if (unit.rule && isNestedRule(unit.rule)) return false;
+    if (unit.rule && (isNestedRule(unit.rule) || ruleLeavesTyped(unit.rule, 'section').length > 0))
+      return false;
     return (unit.prerequisiteSectionIds ?? []).length === 0 && !unit.rule?.minXp;
   });
 
@@ -84,13 +85,22 @@ export class RoadmapUnitSettingsComponent {
       sectionPath(sections, id)
         .map(pathSection => pathSection.name)
         .join(' › ');
-    if (unit.rule && isNestedRule(unit.rule)) {
+    if (
+      unit.rule &&
+      (isNestedRule(unit.rule) ||
+        ruleLeavesTyped(unit.rule, 'section').some(ref => ref.kind === 'node'))
+    ) {
       const unitNames = new Map(
         withSubsections(sections).map(section => [section.id, pathName(section.id)]),
       );
+      const nodeNames = new Map(
+        withSubsections(sections).flatMap(section =>
+          section.activities.map(node => [node.id, node.name] as const),
+        ),
+      );
       return describeRuleTree(
         unit.rule,
-        id => unitNames.get(id) ?? id,
+        id => unitNames.get(id) ?? nodeNames.get(id) ?? id,
         (key, params) => this.i18n.t(key, params),
         'unit',
       );

@@ -20,6 +20,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { chestIconOf } from '../../data-access/chest-icon';
 import { ChestStudentService } from '../../data-access/chest-student.service';
@@ -40,6 +41,7 @@ import {
 } from '../../ui/market-section-card/market-section-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 
 /** How often the clock moves, so a deadline that passes is noticed within seconds. */
 const CLOCK_TICK_MS = 5000;
@@ -137,6 +139,7 @@ const CLOCK_TICK_MS = 5000;
           [description]="'marketplace.dashboard.auctionDescription' | t"
           [link]="marketLink(courseId(), 'auctions')"
           [linkLabel]="'marketplace.dashboard.viewAuctions' | t"
+          [helpTopic]="helpTopics.auctions"
           [featured]="featuredAuction()"
           [loading]="auctions.isLoading()"
           [error]="!!auctions.error()"
@@ -148,6 +151,7 @@ const CLOCK_TICK_MS = 5000;
           [description]="'marketplace.dashboard.communityDescription' | t"
           [link]="marketLink(courseId(), 'goals')"
           [linkLabel]="'marketplace.dashboard.viewGoals' | t"
+          [helpTopic]="helpTopics.communityGoals"
           buttonVariant="primary"
           [featured]="featuredGoal()"
           [loading]="goals.isLoading()"
@@ -160,6 +164,7 @@ const CLOCK_TICK_MS = 5000;
           [description]="'marketplace.dashboard.chestsDescription' | t"
           [link]="marketLink(courseId(), 'chests')"
           [linkLabel]="'marketplace.dashboard.viewChests' | t"
+          [helpTopic]="helpTopics.chests"
           [featured]="featuredChest()"
           [loading]="chests.isLoading()"
           [error]="!!chests.error()"
@@ -172,6 +177,7 @@ const CLOCK_TICK_MS = 5000;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MarketDashboardPageComponent {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   protected readonly catalog = viewChild(CatalogPageComponent);
   readonly marketLink = injectStudentMarketLink();
   private readonly headerData = inject(MarketHeaderDataService);
@@ -198,6 +204,7 @@ export class MarketDashboardPageComponent {
   );
 
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   protected readonly auctions = inject(CourseAuctionsStudentService).openAuctions(this.ownCourse);
   // tpi-market sorts server-side: PROGRESS puts the goal closest to its target first, so one is enough.
   protected readonly goals = inject(CourseGoalsStudentService).list(this.ownCourse, () => ({
@@ -309,7 +316,7 @@ export class MarketDashboardPageComponent {
 
   private closes(value: string): string {
     return this.i18n.t('marketplace.dashboard.closes', {
-      date: formatGoalDate(value, this.i18n.locale()),
+      date: formatGoalDate(value, this.format),
     });
   }
 

@@ -41,7 +41,9 @@ import {
   sameIds,
   studentIdOfRowKey,
   DETAIL_ACTION,
+  REMIND_ACTION,
   STUDENT_TABLE_ACTIONS,
+  buildStudentTableActions,
   STUDENT_TABLE_COLUMNS,
   toRiskFilter,
   toStudentRows,
@@ -176,6 +178,15 @@ describe('activityText', () => {
     // THEN: the exact hour depends on the time zone of the machine running the test
     expect(text).toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
   });
+
+  it('activityText_usesTheRegionalFormatterSuppliedByThePage', () => {
+    const formatter = {
+      date: (): string => '03/10/2026',
+      dateTime: (): string => '03/10/2026 07:00',
+    };
+
+    expect(activityText('2026-10-03T10:00:00Z', undefined, formatter)).toBe('03/10/2026 07:00');
+  });
 });
 
 describe('toStudentRows', () => {
@@ -191,6 +202,28 @@ describe('toStudentRows', () => {
     expect(row.email).toBe('ana@alumnos.frc.utn.edu.ar');
     expect(row.legajo).toBe('100001');
     expect(row.hasAccount).toBe(true);
+  });
+
+  it('toStudentRows_accountWithPhoto_copiesTheAvatarUrlToTheRow', () => {
+    // GIVEN
+    const directory = identities([['stu-1', identity({ avatarUrl: 'https://storage/ana.png' })]]);
+
+    // WHEN
+    const [row] = toStudentRows([student()], directory);
+
+    // THEN
+    expect(row.avatarUrl).toBe('https://storage/ana.png');
+  });
+
+  it('toStudentRows_accountWithoutPhoto_leavesTheAvatarUrlOutOfTheRow', () => {
+    // GIVEN
+    const directory = identities([['stu-1', identity()]]);
+
+    // WHEN
+    const [row] = toStudentRows([student()], directory);
+
+    // THEN
+    expect('avatarUrl' in row).toBe(false);
   });
 
   it('toStudentRows_accountMissingFromTheDirectory_saysSoWithoutShowingTheId', () => {
@@ -400,7 +433,7 @@ describe('toStudentRows', () => {
     // GIVEN
     const [row] = toStudentRows([student({ passed: 4, livesExhausted: 2 })], identities());
 
-    // THEN: never fabricate XP, level, lives or coins when omitted by backend (Luciano review)
+    // THEN: never fabricate XP, level, lives or coins the backend omitted
     expect(row.level).toBeNull();
     expect(row.currentXp).toBeNull();
     expect(row.levelXp).toBeNull();
@@ -1099,6 +1132,20 @@ describe('toTableRows', () => {
     expect(STUDENT_TABLE_ACTIONS).toEqual([{ id: DETAIL_ACTION, label: 'Detalle' }]);
   });
 
+  it('buildStudentTableActions_withoutPermissionToNotify_offersOnlyTheDetail', () => {
+    // GIVEN / WHEN / THEN
+    expect(buildStudentTableActions().map(action => action.id)).toEqual([DETAIL_ACTION]);
+  });
+
+  it('buildStudentTableActions_withPermissionToNotify_addsTheReminderAfterTheDetail', () => {
+    // GIVEN / WHEN
+    const actions = buildStudentTableActions(undefined, true);
+
+    // THEN
+    expect(actions.map(action => action.id)).toEqual([DETAIL_ACTION, REMIND_ACTION]);
+    expect(actions[1].label).toBe('Enviar recordatorio');
+  });
+
   it('studentTableColumns_everyColumn_isPlainTextAndNotSortable', () => {
     // GIVEN / WHEN / THEN: the order is the urgency, sorting by text would break it
     expect(STUDENT_TABLE_COLUMNS.some(column => column.sortable)).toBe(false);
@@ -1577,6 +1624,17 @@ describe('course on screen', () => {
 
     // THEN
     expect(text).toBe('Finalizado · 03/08/2026 – 27/11/2026');
+  });
+
+  it('cohortStatusAndDates_usesTheRegionalFormatterForCalendarDays', () => {
+    const formatter = {
+      date: (value: string): string => (value === '2026-08-03' ? '03/08/2026' : '27/11/2026'),
+      dateTime: (): string => '03/10/2026 07:00',
+    };
+
+    expect(cohortStatusAndDates(cohort(), LOCALE, undefined, formatter)).toBe(
+      'En curso · 03/08/2026 – 27/11/2026',
+    );
   });
 
   it('toCourseHeading_aNamedCohort_showsTheNameAndItsStatusAndDates', () => {

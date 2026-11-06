@@ -15,9 +15,12 @@ import {
 
 import {
   GenericButton,
+  GenericConfirmModal,
   GenericCallout,
+  GenericDateField,
   GenericIconName,
   GenericInput,
+  GenericTimeField,
   GenericRadioGroup,
   GenericRadioOption,
   GenericSelect,
@@ -33,6 +36,7 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import {
   CLASSROOM_MAX_LENGTH,
   COHORT_MODALITY_OPTIONS,
+  COHORT_TAGS_MAX_LENGTH,
   COHORT_VISIBILITY_OPTIONS,
   CohortSettings,
   CourseGeneralLink,
@@ -46,6 +50,7 @@ import {
   MIN_INVITATION_LINK_TTL_HOURS,
   MIN_REGISTRATION_ALERT_DAYS,
   SHORT_DESCRIPTION_MAX_LENGTH,
+  validateCohortTags,
   UpdateCohortConfigurationRequest,
 } from '../../data-access/cohort-settings.models';
 import { toLocalIsoDate } from '../../data-access/cohort-archive.models';
@@ -61,7 +66,14 @@ import {
 
 /** Collapsible sections of the settings screen, in display order. */
 export type CohortSettingsSection =
-  'general' | 'appearance' | 'schedule' | 'enrollment' | 'links' | 'integrations' | 'danger';
+  | 'general'
+  | 'appearance'
+  | 'schedule'
+  | 'enrollment'
+  | 'links'
+  | 'streaks'
+  | 'integrations'
+  | 'danger';
 
 /** Icon shown next to the title of each section. */
 const SECTION_ICONS: Readonly<Record<CohortSettingsSection, GenericIconName>> = {
@@ -70,6 +82,7 @@ const SECTION_ICONS: Readonly<Record<CohortSettingsSection, GenericIconName>> = 
   schedule: 'calendar',
   enrollment: 'users',
   links: 'chat',
+  streaks: 'trending-up',
   integrations: 'link',
   danger: 'alert',
 };
@@ -105,7 +118,9 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
  * Presentational form to edit the configurable data of a Course Cohort, split in
  * collapsible sections of which only one stays open. It only emits the fields
  * that changed, so untouched settings are never overwritten. The page projects
- * the integrations panel (`[settingsIntegrations]`) and destructive actions (`[settingsDanger]`).
+ * the goals and streaks panel (`[settingsStreaks]`, shown with `showStreaks`), the integrations
+ * panel (`[settingsIntegrations]`) and destructive actions (`[settingsDanger]`). The streaks
+ * panel saves on its own, so it never marks this form as modified.
  *
  * The container is not a `<form>`: the projected integrations panel has its own
  * form, and nesting them would submit this one too.
@@ -115,8 +130,11 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
   standalone: true,
   imports: [
     GenericButton,
+    GenericConfirmModal,
     GenericCallout,
+    GenericDateField,
     GenericInput,
+    GenericTimeField,
     GenericRadioGroup,
     GenericSelect,
     GenericTextarea,
@@ -230,6 +248,9 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               <generic-input
                 [label]="'courses.settingsForm.tags' | t"
                 [placeholder]="'courses.settingsForm.tagsPlaceholder' | t"
+                [maxlength]="tagsMaxLength"
+                [hint]="tagsHint()"
+                [error]="tagsError()"
                 [disabled]="locked()"
                 [(value)]="tags"
               />
@@ -275,6 +296,8 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               <generic-input
                 [label]="'courses.settingsForm.classroom' | t"
                 [placeholder]="'courses.settingsForm.classroomPlaceholder' | t"
+                [maxlength]="classroomMaxLength"
+                [hint]="classroomHint()"
                 [error]="classroomError()"
                 [disabled]="locked()"
                 [(value)]="classroom"
@@ -282,28 +305,25 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             </div>
 
             <div class="four-columns">
-              <generic-input
+              <generic-date-field
                 [label]="'courses.settingsForm.startDate' | t"
-                type="date"
                 [disabled]="locked()"
                 [(value)]="startDate"
               />
-              <generic-input
+              <generic-date-field
                 [label]="'courses.settingsForm.endDate' | t"
-                type="date"
                 [error]="datesError()"
+                [min]="startDate()"
                 [disabled]="locked()"
                 [(value)]="endDate"
               />
-              <generic-input
+              <generic-time-field
                 [label]="'courses.settingsForm.startTime' | t"
-                type="time"
                 [disabled]="locked()"
                 [(value)]="startTime"
               />
-              <generic-input
+              <generic-time-field
                 [label]="'courses.settingsForm.endTime' | t"
-                type="time"
                 [error]="timesError()"
                 [disabled]="locked()"
                 [(value)]="endTime"
@@ -335,16 +355,15 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             </div>
 
             <div class="two-columns">
-              <generic-input
+              <generic-date-field
                 [label]="'courses.settingsForm.enrollmentStart' | t"
-                type="date"
                 [disabled]="locked()"
                 [(value)]="enrollmentStartDate"
               />
-              <generic-input
+              <generic-date-field
                 [label]="'courses.settingsForm.enrollmentDeadline' | t"
-                type="date"
                 [error]="enrollmentDatesError()"
+                [min]="enrollmentDeadlineMin()"
                 [disabled]="locked()"
                 [(value)]="enrollmentDeadline"
               />
@@ -419,6 +438,21 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
           </div>
         </app-cohort-settings-section>
 
+        @if (showStreaks()) {
+          <app-cohort-settings-section
+            data-section="streaks"
+            [icon]="icons.streaks"
+            [title]="'courses.streaks.settings.title' | t"
+            [summary]="'courses.streaks.settings.disclosureSummary' | t"
+            [open]="openSection() === 'streaks'"
+            (openChange)="toggleSection('streaks', $event)"
+          >
+            <div class="group">
+              <ng-content select="[settingsStreaks]" />
+            </div>
+          </app-cohort-settings-section>
+        }
+
         <app-cohort-settings-section
           data-section="integrations"
           [state]="sectionState('integrations')"
@@ -474,8 +508,9 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             <div class="actions">
               <generic-button
                 variant="ghost"
+                destructive
                 [disabled]="locked() || !hasChanges()"
-                (click)="discard()"
+                (click)="confirmingDiscard.set(true)"
               >
                 {{ 'courses.settingsForm.discard' | t }}
               </generic-button>
@@ -493,6 +528,17 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
         </div>
       }
     </div>
+
+    <!-- Discarding drops every change of the form at once and cannot be undone. -->
+    <generic-confirm-modal
+      destructive
+      [(open)]="confirmingDiscard"
+      [title]="'courses.settingsForm.discardConfirm.title' | t"
+      [message]="'courses.settingsForm.discardConfirm.message' | t"
+      [confirmLabel]="'courses.settingsForm.discardConfirm.confirm' | t"
+      [cancelLabel]="'courses.settingsForm.discardConfirm.cancel' | t"
+      (confirmed)="discard()"
+    />
   `,
   styleUrl: './cohort-settings-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -521,6 +567,8 @@ export class CohortSettingsFormComponent {
   readonly connectedGroups = input(0);
   /** Whether the cohort has a GitHub organization linked (canonical GET state). */
   readonly gitConnected = input(false);
+  /** Shows the goals and streaks section, for who may configure the streaks of the cohort. */
+  readonly showStreaks = input(false);
   /** Message of the last failed save, shown in the save bar. */
   readonly saveError = input('');
   /** Whether the last save succeeded, shown in the save bar until something changes. */
@@ -540,6 +588,8 @@ export class CohortSettingsFormComponent {
   readonly shortDescriptionMaxLength = SHORT_DESCRIPTION_MAX_LENGTH;
   readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
   readonly maxStudentsLimit = MAX_STUDENTS_LIMIT;
+  readonly classroomMaxLength = CLASSROOM_MAX_LENGTH;
+  readonly tagsMaxLength = COHORT_TAGS_MAX_LENGTH;
   readonly defaultInvitationLinkTtlHours = DEFAULT_INVITATION_LINK_TTL_HOURS;
 
   /** Help of the enrollment and invitation fields, beside their legends. */
@@ -625,6 +675,8 @@ export class CohortSettingsFormComponent {
   );
 
   readonly submitHint = signal('');
+  /** Whether «Descartar cambios» is asking before it drops every change of the form. */
+  readonly confirmingDiscard = signal(false);
 
   /**
    * GenericSelect binds the native value before rendering its options, so the
@@ -686,6 +738,15 @@ export class CohortSettingsFormComponent {
       : '';
   });
 
+  readonly classroomHint = computed(
+    () => `${this.classroom().length} / ${this.classroomMaxLength}`,
+  );
+  readonly tagsHint = computed(() => `${this.tags().length} / ${this.tagsMaxLength}`);
+  readonly tagsError = computed(() => {
+    this.i18n.lang();
+    return validateCohortTags(this.tags(), (k, p) => this.i18n.t(k, p));
+  });
+
   readonly enrollmentDatesError = computed(() => {
     this.i18n.lang();
     const start = this.enrollmentStartDate();
@@ -696,7 +757,37 @@ export class CohortSettingsFormComponent {
     if (end && this.endDate() && end > this.endDate()) {
       return this.i18n.t('courses.cohortForm.errors.deadlineAfterEnd');
     }
+    if (this.deadlineMovedToPast()) {
+      return this.i18n.t('courses.cohortForm.errors.deadlineInPast');
+    }
     return '';
+  });
+
+  /**
+   * A new enrollment deadline can't be a day that already passed. A saved deadline that has
+   * already passed stays valid untouched, so the rest of the settings of a course whose
+   * enrollment closed can still be saved.
+   */
+  private readonly deadlineMovedToPast = computed(() => {
+    const end = this.enrollmentDeadline();
+    return (
+      Boolean(end) && end !== this.settings().enrollmentDeadline && end < toLocalIsoDate(new Date())
+    );
+  });
+
+  /**
+   * Earliest day the deadline picker offers: today or the enrollment opening, whichever is later.
+   * While the deadline is still the saved one and it already passed, the floor goes down to it:
+   * the date field marks any value under its minimum as out of range, and an untouched saved
+   * deadline is valid ({@link deadlineMovedToPast} keeps refusing any other past day).
+   */
+  readonly enrollmentDeadlineMin = computed(() => {
+    const today = toLocalIsoDate(new Date());
+    const start = this.enrollmentStartDate();
+    const floor = start && start > today ? start : today;
+    const saved = this.settings().enrollmentDeadline;
+    const untouched = Boolean(saved) && this.enrollmentDeadline() === saved;
+    return untouched && saved < floor ? saved : floor;
   });
 
   /** Student limit typed by the user: null when empty, NaN when it is not a valid number. */
@@ -756,7 +847,7 @@ export class CohortSettingsFormComponent {
   /** Sections that hold at least one field with an error. */
   readonly invalidSections = computed<ReadonlySet<CohortSettingsSection>>(() => {
     const invalid = new Set<CohortSettingsSection>();
-    if (this.displayNameError()) invalid.add('general');
+    if (this.displayNameError() || this.tagsError()) invalid.add('general');
     if (this.classroomError() || this.datesError() || this.timesError()) invalid.add('schedule');
     if (
       this.enrollmentDatesError() ||
@@ -893,7 +984,9 @@ export class CohortSettingsFormComponent {
   }
 
   /** One-line description of each section, shown while it is closed. */
-  readonly summaries = computed<Record<Exclude<CohortSettingsSection, 'danger'>, string>>(() => {
+  readonly summaries = computed<
+    Record<Exclude<CohortSettingsSection, 'danger' | 'streaks'>, string>
+  >(() => {
     this.i18n.lang();
     const withPending = (section: CohortSettingsSection, parts: string[]): string => {
       const state = this.sectionState(section);
@@ -1010,7 +1103,7 @@ export class CohortSettingsFormComponent {
 
   /** Formats an ISO date (`yyyy-MM-dd`) with the platform date format (SYS-03/SYS-04). */
   private formatDate(isoDate: string): string {
-    return this.regionalFormat.date(isoDate);
+    return this.regionalFormat.date(isoDate, 'UTC');
   }
 
   submit(): void {

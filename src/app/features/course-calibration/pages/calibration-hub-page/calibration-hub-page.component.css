@@ -6,9 +6,6 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-
-  /* Room for the fixed save bar of the AI choices. */
-  padding-bottom: 4.5rem;
 }
 
 .header {
@@ -74,6 +71,9 @@ h3 {
 .options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  /* Every row as tall as the tallest card, so the four cards are the same size. */
+  grid-auto-rows: 1fr;
   gap: 0.75rem;
   margin: 0;
   padding: 0;
@@ -85,8 +85,14 @@ h3 {
   gap: 0.5rem;
 }
 
+/* Every card of a row as tall as the tallest: the kit's card inside stretches as a grid item, so
+   a card with the "not yet" line does not stand out, and the buttons line up at the bottom. */
+.options li {
+  display: grid;
+}
+
 .option {
-  display: block;
+  display: grid;
   height: 100%;
 }
 

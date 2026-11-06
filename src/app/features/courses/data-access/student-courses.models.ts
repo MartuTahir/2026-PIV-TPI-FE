@@ -1,4 +1,5 @@
 import { formatIsoDay } from '../../../core/format';
+import type { RegionalFormatService } from '../../../core/format';
 import { CourseStats } from '../../../core/ui/course-card/course-card.component';
 import { readCohortSettings } from './cohort-settings.models';
 import { CurrentUserIdentity, extractTutorsList } from './cohort-tutors.util';
@@ -70,10 +71,16 @@ export interface StudentCourse {
   readonly id: string;
   /** Display name of the course (the base course name or cohort override). */
   readonly name: string;
+  /** Name of the subject, without the name of the cohort. */
+  readonly subject: string;
   /** Long or short description of the course. */
   readonly description?: string;
   /** Cohort period as a readable date range. */
   readonly period: string;
+  /** ISO start date of the cohort. */
+  readonly startDate: string;
+  /** ISO end date of the cohort. */
+  readonly endDate: string;
   /** In `En curso` when true, in `Historial` when false. */
   readonly active: boolean;
   /** Underlying lifecycle status. */
@@ -92,13 +99,21 @@ export interface StudentCourse {
   readonly tags?: readonly string[];
   /** Gamification stats (lives, XP, coins, level). */
   readonly stats?: StudentCourseStats;
+  /** The account of the course could not be read, so there are no stats to show. */
+  readonly balanceUnavailable?: boolean;
   /** Teaching staff / professors. */
   readonly professors?: readonly StudentProfessor[];
   /** Visible sections and modules of the course. */
   readonly sections?: readonly StudentSectionPreview[];
 }
 
-function formatDate(value: string, locale: string): string {
+function formatDate(
+  value: string,
+  locale: string,
+  regionalFormat?: Pick<RegionalFormatService, 'date'>,
+): string {
+  const formatted = regionalFormat?.date(value, 'UTC');
+  if (formatted) return formatted;
   return formatIsoDay(value, locale) ?? value;
 }
 
@@ -106,6 +121,7 @@ function formatDate(value: string, locale: string): string {
 export interface CourseStatsSource {
   readonly lives: number;
   readonly maxLives: number;
+  readonly reservedLives?: number;
   readonly coins: number;
   readonly xp?: number | null;
   readonly level?: number;
@@ -121,6 +137,7 @@ export function toStudentCourse(
   sections?: readonly StudentSectionPreview[],
   currentUser?: CurrentUserIdentity | null,
   locale = 'es-AR',
+  regionalFormat?: Pick<RegionalFormatService, 'date'>,
 ): StudentCourse {
   const parsedSettings = readCohortSettings(cohort.settings);
   const rawCohort: Record<string, unknown> = cohort;
@@ -153,6 +170,9 @@ export function toStudentCourse(
     ? {
         lives: accounting.lives,
         maxLives: accounting.maxLives,
+        ...(accounting.reservedLives === undefined
+          ? {}
+          : { reservedLives: accounting.reservedLives }),
         coins: accounting.coins,
         xp: accounting.xp ?? null,
         ...(accounting.level !== undefined ? { level: accounting.level } : {}),
@@ -184,7 +204,10 @@ export function toStudentCourse(
     id: cohort.id,
     name: displayName,
     description,
-    period: `${formatDate(cohort.startDate, locale)} – ${formatDate(cohort.endDate, locale)}`,
+    subject: cohort.courseBaseName,
+    startDate: cohort.startDate,
+    endDate: cohort.endDate,
+    period: `${formatDate(cohort.startDate, locale, regionalFormat)} – ${formatDate(cohort.endDate, locale, regionalFormat)}`,
     active: cohort.status === 'ACTIVE',
     status: cohort.status,
     color,

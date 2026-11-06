@@ -13,9 +13,9 @@ export type CardIdError =
   'required' | 'tooLong' | 'format' | 'trailingDot' | 'duplicate' | 'retired';
 
 /**
- * Error code of the points: missing, a decimal, or below 1.
+ * Error code of the points: missing, or below 1. Decimals are valid.
  */
-export type CardPointsError = 'required' | 'notInteger' | 'min';
+export type CardPointsError = 'required' | 'min';
 
 /**
  * Error code of the scoring mode.
@@ -123,14 +123,11 @@ function idError(id: string, duplicated: boolean, retired: boolean): CardIdError
 /**
  * First error of the points.
  * @param points points of the card
- * @returns the error code, or undefined when the points are an integer of at least 1
+ * @returns the error code, or undefined when the weight is at least 1 (decimals are valid)
  */
 function pointsError(points: number | null): CardPointsError | undefined {
   if (points === null) {
     return 'required';
-  }
-  if (!Number.isInteger(points)) {
-    return 'notInteger';
   }
   return points < 1 ? 'min' : undefined;
 }

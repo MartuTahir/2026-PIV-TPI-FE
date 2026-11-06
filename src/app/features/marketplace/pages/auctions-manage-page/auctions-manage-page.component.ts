@@ -32,6 +32,7 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { nowDateTimeValue, RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -73,6 +74,13 @@ const PAGE_SIZE = 8;
 const VIEW_KEY = 'tpi.view.marketplace.auctions';
 /** Staff lists are read whole (bounded per course) and filtered on the page. */
 const LIST_SIZE = 100;
+/** Minutes between the time options of the schedule dialog. */
+const SCHEDULE_MINUTE_STEP = 5;
+/**
+ * Margin of the suggested opening, so it is still in the future when the dialog is confirmed:
+ * tpi-market refuses a start that is not (MARKET_AUCTION_START_NOT_IN_FUTURE).
+ */
+const SCHEDULE_LEAD_MINUTES = 10;
 const MODES = ['ALL', 'VISIBLE', 'BLIND'] as const;
 const SORTS = ['schedule', 'updated', 'created'] as const;
 
@@ -132,6 +140,18 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
 
         @if (courseClosed()) {
           <app-course-closed-notice audience="professor" />
+        } @else if (contextFailed()) {
+          <!-- Without the course the page cannot tell what the user may do, so it offers no action. -->
+          <generic-callout
+            class="course-failed"
+            tone="danger"
+            [title]="'marketplace.manage.cohortFailedTitle' | t"
+          >
+            <p>{{ 'marketplace.manage.cohortFailedAuctions' | t }}</p>
+            <generic-button variant="ghost" size="sm" (click)="retryContext()">
+              {{ 'marketplace.manage.retry' | t }}
+            </generic-button>
+          </generic-callout>
         }
 
         @if (loadingFirstTime()) {
@@ -348,6 +368,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
             [required]="true"
             [label]="'marketplace.professor.auctions.modals.scheduleLabel' | t"
             [min]="minStart()"
+            [minuteStep]="scheduleMinuteStep"
             [error]="scheduleError()"
             [(value)]="scheduleAt"
           />
@@ -381,6 +402,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
 })
 export class AuctionsManagePageComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly service = inject(AuctionManageService);
   private readonly permissions = inject(PermissionsService);
   private readonly context = inject(CourseMarketContextService);
@@ -394,6 +416,13 @@ export class AuctionsManagePageComponent {
   readonly courseClosed = this.context.courseClosed(() => this.courseId());
   private readonly canMutate = this.context.canMutate(() => this.courseId());
   readonly readOnly = computed(() => !this.canMutate());
+
+  /** The course lookup failed: the page cannot say what the user may do, so it says so. */
+  protected readonly contextFailed = this.context.courseFailed(() => this.courseId());
+
+  protected retryContext(): void {
+    this.context.retryCourse(this.courseId());
+  }
   private readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
   private readonly course = (): string | undefined =>
     this.canEdit() ? this.courseId() : undefined;
@@ -530,7 +559,7 @@ export class AuctionsManagePageComponent {
           (status === 'ALL' || auctionStatusGroup(auction.status) === status) &&
           (!query || searchable(auction.lot?.name).includes(query)),
       )
-      .map(auction => toAuctionCardView(this.i18n, auction));
+      .map(auction => toAuctionCardView(this.i18n, this.format, auction));
   });
 
   readonly requestedPage = linkedSignal({
@@ -586,6 +615,18 @@ export class AuctionsManagePageComponent {
     source: this.scheduleOpen,
     computation: () => localDateTimeValue(new Date()),
   });
+  protected readonly scheduleMinuteStep = SCHEDULE_MINUTE_STEP;
+
+  /**
+   * Opening the dialog suggests: today, `SCHEDULE_LEAD_MINUTES` ahead and on the next time option,
+   * never before `minStart`. The professor only moves what differs.
+   */
+  private suggestedScheduleAt(): string {
+    const lead = new Date(Date.now() + SCHEDULE_LEAD_MINUTES * 60_000);
+    const suggested = nowDateTimeValue(lead, SCHEDULE_MINUTE_STEP);
+    const min = this.minStart();
+    return suggested < min ? min : suggested;
+  }
 
   detailLink(id: string): readonly unknown[] {
     return this.link(this.courseId(), 'auctions', id);
@@ -626,10 +667,11 @@ export class AuctionsManagePageComponent {
         this.openNowOpen.set(true);
         break;
       case 'schedule':
-        this.scheduleAt.set('');
         this.scheduleTried.set(false);
         this.scheduleFailure.set(null);
         this.scheduleOpen.set(true);
+        // Read after opening, so `minStart` is already the one of this open.
+        this.scheduleAt.set(this.suggestedScheduleAt());
         break;
       case 'cancel':
         this.cancelOpen.set(true);
@@ -684,7 +726,7 @@ export class AuctionsManagePageComponent {
         ),
       () =>
         this.i18n.t('marketplace.professor.auctions.toasts.scheduled', {
-          date: formatAuctionDateTime(start),
+          date: formatAuctionDateTime(start, this.format),
         }),
       () => this.scheduleOpen.set(false),
       message => this.scheduleFailure.set(message),

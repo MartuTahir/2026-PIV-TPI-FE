@@ -73,6 +73,8 @@ export interface FeedPost {
   excerpt?: string | null;
   /** Always sent by the backend; missing on older backends, read as none. */
   attachments?: FeedAttachment[];
+  /** A teacher validated this post (a challenge resolution); missing on older backends, read as false. */
+  isTeacherValidated?: boolean;
 }
 
 /** One page of the feed. `page` is zero based and `total` counts every match, not only the page. */

@@ -33,9 +33,6 @@ const ALLOWED_ARROW = ['offer-form.component.ts'];
  */
 const UNMIGRATED_APP_BACK_LINKS = new Set([
   'features/accounting/pages/accounting-page/accounting-page.component.html',
-  'features/admin/slices/12-golden-set-cases/pages/golden-set-case-page/golden-set-case-page.component.html',
-  'features/admin/slices/12-golden-set-cases/pages/golden-set-version-page/golden-set-version-page.component.html',
-  'features/admin/slices/21-rubric-templates/pages/rubric-template-editor-page/rubric-template-editor-page.component.html',
   'features/challenges/pages/submission-tracking-page/submission-tracking-page.component.html',
   'features/challenges/practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component.ts',
   'features/challenges/practical-review/pages/practical-review-page/practical-review-page.component.html',
@@ -46,9 +43,7 @@ const UNMIGRATED_APP_BACK_LINKS = new Set([
   'features/course-calibration/pages/challenge-rubric-overlay-editor-page/challenge-rubric-overlay-editor-page.component.html',
   'features/course-calibration/pages/challenge-rubric-overlays-page/challenge-rubric-overlays-page.component.html',
   'features/course-calibration/pages/golden-set-editor-page/golden-set-editor-page.component.html',
-  'features/course-calibration/pages/presets-page/presets-page.component.html',
   'features/course-calibration/pages/rubric-editor-page/rubric-editor-page.component.html',
-  'features/course-calibration/pages/rubric-packs-page/rubric-packs-page.component.html',
   'features/courses/pages/content-preview-page/content-preview-page.component.ts',
   'features/courses/pages/course-html-page-view-page/course-html-page-view-page.component.ts',
   'features/courses/pages/section-html-page-editor-page/section-html-page-editor-page.component.html',

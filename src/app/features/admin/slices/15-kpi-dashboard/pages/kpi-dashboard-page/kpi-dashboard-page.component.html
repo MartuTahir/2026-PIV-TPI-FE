@@ -6,6 +6,7 @@
         <generic-title [level]="1">{{ 'admin.kpiDashboard.title' | t }}</generic-title>
         <app-help-hint [topic]="help.satisfactionKpis" />
       </div>
+      <generic-subtitle>{{ 'admin.kpiDashboard.subtitle' | t }}</generic-subtitle>
     </div>
   </header>
 
@@ -175,6 +176,13 @@
               </generic-title>
               <app-help-hint [topic]="help.starDistribution" />
             </div>
+            <!-- ui-kit#360: in the donut view the kit clips the fifth legend entry (fixed viewBox). -->
+            <app-dashboard-accessible-chart
+              chartType="bar"
+              [caption]="'admin.kpiDashboard.distribution.chartCaption' | t"
+              [chartData]="starChartPoints()"
+              [height]="chartHeight"
+            />
             <dl class="star-distribution">
               @for (star of stars; track star) {
                 <div class="star-row">
@@ -191,6 +199,24 @@
               }
             </dl>
           </div>
+
+          @if (npsChartPoints().length > 0) {
+            <div class="kpi-nps">
+              <generic-title [level]="2">
+                {{ 'admin.kpiDashboard.npsChart.title' | t }}
+              </generic-title>
+              <app-dashboard-accessible-chart
+                chartType="donut"
+                [caption]="'admin.kpiDashboard.npsChart.caption' | t"
+                [chartData]="npsChartPoints()"
+                [height]="chartHeight"
+              />
+            </div>
+          }
+
+          @if (commentsCohortId(); as cohortId) {
+            <app-survey-comments-block [cohortId]="cohortId" />
+          }
         }
       } @else {
         <generic-empty-state

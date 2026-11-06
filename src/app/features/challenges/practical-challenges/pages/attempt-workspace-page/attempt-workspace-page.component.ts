@@ -8,7 +8,6 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { DatePipe } from '@angular/common';
 
 import { Subscription } from 'rxjs';
 
@@ -66,6 +65,7 @@ import { AttemptTutorPanelComponent } from '../../ui/attempt-tutor-panel/attempt
 import { WorkspaceDiffViewerComponent } from '../../ui/workspace-diff-viewer/workspace-diff-viewer.component';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /**
@@ -99,7 +99,6 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
   selector: 'app-attempt-workspace-page',
   imports: [
     OverlayFocusDirective,
-    DatePipe,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
@@ -177,9 +176,9 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
             @if (draftConflict(); as conflict) {
               <!-- Blocking decision shown inline: the editor stays out until it is taken. -->
               <section class="workspace workspace--conflict">
-                <header class="workspace__header">
-                  <h1 class="workspace__title">{{ attemptData.challengeTitle }}</h1>
-                  <div class="workspace__header-actions">
+                <header class="workspace-header">
+                  <h1 class="workspace-title">{{ attemptData.challengeTitle }}</h1>
+                  <div class="workspace-header-actions">
                     <app-attempt-status-badge [status]="attemptData.status" />
                   </div>
                 </header>
@@ -193,9 +192,9 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
               </section>
             } @else {
               <section class="workspace">
-                <header class="workspace__header">
-                  <h1 class="workspace__title">{{ attemptData.challengeTitle }}</h1>
-                  <div class="workspace__header-actions">
+                <header class="workspace-header">
+                  <h1 class="workspace-title">{{ attemptData.challengeTitle }}</h1>
+                  <div class="workspace-header-actions">
                     <app-attempt-status-badge [status]="attemptData.status" />
                   </div>
                 </header>
@@ -253,15 +252,14 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
                         'attemptWorkspace.lastSaved'
                           | t
                             : {
-                                time:
-                                  (savedAt | date: 'HH:mm:ss' : undefined : i18n.locale()) ?? '',
+                                time: regionalFormat.timeWithSeconds(savedAt),
                               }
                       }}
                     </p>
                   </generic-callout>
                 }
                 @if (hasUnsavedChanges() && attemptData.status !== AttemptStatus.Submitted) {
-                  <div class="workspace__dirty">
+                  <div class="workspace-dirty">
                     <generic-callout tone="warning" [title]="'attemptWorkspace.unsavedTitle' | t">
                       <p>{{ 'attemptWorkspace.unsavedBody' | t }}</p>
                     </generic-callout>
@@ -271,7 +269,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
                   </div>
                 }
 
-                <div class="workspace__main" [class.workspace__main--tutor-open]="tutorOpen()">
+                <div class="workspace-main" [class.workspace-main-tutor-open]="tutorOpen()">
                   <app-resolution-space
                     [files]="workingFiles()"
                     [language]="monacoLanguageIds[challengeData.language]"
@@ -288,7 +286,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
                   />
 
                   <app-attempt-tutor-panel
-                    [class.workspace__tutor-panel--hidden]="!tutorOpen()"
+                    [class.workspace-tutor-panel-hidden]="!tutorOpen()"
                     [messages]="tutorMessages()"
                     [error]="tutorError()"
                     [disabled]="attemptData.status === AttemptStatus.Submitted"
@@ -302,7 +300,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
                   />
 
                   @if (!tutorOpen()) {
-                    <div class="workspace__tutor-launcher">
+                    <div class="workspace-tutor-launcher">
                       <generic-button variant="secondary" size="sm" (click)="tutorOpen.set(true)">
                         {{ 'attemptWorkspace.openTutor' | t }}
                       </generic-button>
@@ -361,69 +359,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
       />
     }
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        padding: 1.5rem;
-      }
-
-      .workspace {
-        display: grid;
-        gap: 1rem;
-      }
-
-      .workspace__header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-      }
-
-      .workspace__title {
-        margin: 0;
-      }
-
-      .workspace__header-actions {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-      }
-
-      .workspace__dirty {
-        display: grid;
-        gap: 0.5rem;
-        justify-items: start;
-      }
-
-      .workspace__main {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: stretch;
-        gap: 1rem;
-        min-width: 0;
-      }
-
-      .workspace__main--tutor-open {
-        grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem);
-      }
-
-      .workspace__tutor-launcher {
-        display: flex;
-        align-items: flex-start;
-      }
-
-      .workspace__tutor-panel--hidden {
-        display: none;
-      }
-
-      @media (max-width: 72rem) {
-        .workspace__main--tutor-open {
-          grid-template-columns: minmax(0, 1fr) 20rem;
-        }
-      }
-    `,
-  ],
+  styleUrls: ['./attempt-workspace-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptWorkspacePageComponent {
@@ -431,6 +367,7 @@ export class AttemptWorkspacePageComponent {
   private readonly viewport = inject(ViewportService);
   private readonly draftStorage = inject(DRAFT_STORAGE);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly regionalFormat = inject(RegionalFormatService);
   /** Broadcasts a roadmap progress refresh when the delivery freezes or its evaluation passes. */
   private readonly syncChannel = inject(SyncChannelService);
   protected readonly i18n = inject(I18nPort);
@@ -843,6 +780,7 @@ export class AttemptWorkspacePageComponent {
         return;
       }
       this.initializedTutorAttemptId = attemptId;
+      // error-toast-exempt: a background step the student did not ask for; the next question retries it.
       this.service.ensureTutorSession().subscribe({
         error: () => {
           // A transient failure will be retried when the student submits a question.

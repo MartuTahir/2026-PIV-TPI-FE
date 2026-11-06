@@ -1,4 +1,5 @@
 import { GoalMyContribution, GoalStatus, GoalStudentView } from './course-goals-student.models';
+import type { RegionalFormatService } from '../../../core/format';
 import { parseMarketDateTime } from './offer-publication';
 
 /** Tabs of the student goals list (US-9481). */
@@ -25,9 +26,12 @@ export function studentGoalTab(status: GoalStatus): StudentGoalTab {
  * @param locale the active locale
  * @returns the formatted date, or the raw value when it cannot be parsed
  */
-export function formatGoalDate(value: string, locale: string): string {
+export function formatGoalDate(
+  value: string,
+  format: Pick<RegionalFormatService, 'dateTime'>,
+): string {
   const date = parseMarketDateTime(value);
-  return date ? date.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) : value;
+  return date ? format.dateTime(date) : value;
 }
 
 /**

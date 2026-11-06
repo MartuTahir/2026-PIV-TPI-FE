@@ -56,7 +56,7 @@ import {
   withSubsections,
 } from '../roadmap/roadmap.models';
 import type { Biome } from '../roadmap/biomes';
-import { needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
+import { flatRule, needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
 import {
   RoadmapDataPort,
   type NewTypedRelation,
@@ -95,7 +95,6 @@ import {
   effectiveModeOf,
   toBackendNodeBody,
   toBackendNodePatchBody,
-  toBackendRulesBody,
   toBackendRuleTreeBody,
   toBackendSectionRulesBody,
   fromBackendBiome,
@@ -697,6 +696,9 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           {
             ...toBackendNodeBody(dto, sortOrder ?? section.activities.length + 1),
             ...(rule ? toBackendRuleTreeBody(rule) : {}),
+            // Read only on the create, in the same transaction as the rule: a node that has to
+            // wait is never startable, not even between two requests.
+            ...(dto.available !== undefined ? { available: dto.available } : {}),
           },
           quietRequest(),
         );
@@ -1414,7 +1416,9 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     return this.http
       .patch<ApiResponse<BackendRulesResponse>>(
         `${ROADMAP_API_PREFIX}/nodes/${nodeId}/rules`,
-        toBackendRulesBody(mode, prerequisiteNodeIds),
+        // The live backend rejects the flat body (`ROADMAP_RULE_REQUEST_INCOMPLETE`); the same
+        // rule is accepted as a one-level tree, which is what the flat rule is.
+        toBackendRuleTreeBody(flatRule(mode, prerequisiteNodeIds)),
         quietRequest(),
       )
       .pipe(

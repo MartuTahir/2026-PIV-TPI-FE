@@ -243,11 +243,8 @@ const TYPE_FILTERS = ['THEORETICAL', 'PRACTICAL'] as const;
             >
               <generic-icon name="arrow-left" [size]="16" label="" />
             </button>
-            <span class="drawer-counter">
-              {{
-                'courses.attempts.drawer.counter'
-                  | t: { index: selectedIndex() + 1, total: filtered().length }
-              }}
+            <span class="drawer-counter" aria-live="polite">
+              {{ selected()?.title?.trim() || ('myAttempts.unknownTitle' | t) }}
             </span>
             <button
               type="button"

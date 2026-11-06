@@ -198,13 +198,57 @@ describe('NotificationChannelsComponent', () => {
     expect(reloads).toBe(1);
   });
 
+  describe('when the sound preferences could not be read', () => {
+    function renderFailing(): void {
+      mockWebPreferences.loadPreferences.mockReturnValue(
+        throwError(() => new Error('Network error')),
+      );
+      fixture = TestBed.createComponent(NotificationChannelsComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    }
+
+    const notice = (): Element | null => host().querySelector('.web-preferences-failed');
+
+    it('says so, blocks the sound switch and reads them again, instead of showing defaults as saved', () => {
+      renderFailing();
+
+      expect(notice()?.textContent).toContain('No pudimos leer tus preferencias de sonido');
+      const soundSwitch = Array.from(host().querySelectorAll('.sound-rows generic-switch input'));
+      expect(soundSwitch.length).toBeGreaterThan(0);
+      expect(soundSwitch.every(input => (input as HTMLInputElement).disabled)).toBe(true);
+
+      mockWebPreferences.loadPreferences.mockReturnValue(of({}));
+      notice()?.querySelector('button')?.click();
+      fixture.detectChanges();
+
+      expect(mockWebPreferences.loadPreferences).toHaveBeenCalledTimes(3);
+      expect(notice()).toBeNull();
+    });
+
+    it('says nothing when they were read', () => {
+      expect(notice()).toBeNull();
+    });
+  });
+
   describe('HU2/29 Web Preferences & Sound Alert Toggles', () => {
-    it('renders the web column as always active for each category', () => {
-      const alwaysActiveCells = host().querySelectorAll('.prefs-always');
+    it('renders the web column as always active, Mensajes on the chat button', () => {
+      const alwaysActiveCells = [...host().querySelectorAll('.prefs-always')];
       expect(alwaysActiveCells.length).toBe(ALL_NOTIFICATION_CATEGORIES.length);
-      for (const cell of alwaysActiveCells) {
-        expect(cell.textContent).toContain('Siempre activa');
-      }
+      ALL_NOTIFICATION_CATEGORIES.forEach((category, index) => {
+        expect(alwaysActiveCells[index]?.textContent?.trim()).toBe(
+          category === 'CHAT' ? 'En el botón del chat' : 'Siempre activa',
+        );
+      });
+    });
+
+    it('offers no bell mute switch on the Mensajes row, which never reaches the bell', () => {
+      const rows = [...host().querySelectorAll('.prefs-row:not(.prefs-head)')];
+      ALL_NOTIFICATION_CATEGORIES.forEach((category, index) => {
+        expect(rows[index]?.querySelector('app-notification-mute') === null).toBe(
+          category === 'CHAT',
+        );
+      });
     });
 
     it('calls updatePreferences on sound toggle and notifies success (CA4)', () => {

@@ -65,6 +65,42 @@ describe('CorrectionGradeFormComponent', () => {
     expect(settled).toBe(0);
   });
 
+  it('labels the grade field visibly with its range', () => {
+    const label = host().querySelector('.grade-field label')!;
+
+    expect(label.textContent).toContain('Nota');
+    expect(label.textContent).toContain('40,00');
+  });
+
+  it('puts the grade first, then the shortcuts, the feedback, the reason and the save button', () => {
+    fixture.componentRef.setInput('settled', true);
+    fixture.componentRef.setInput('historyAvailable', true);
+    fixture.detectChanges();
+    const follows = (a: string, b: string): boolean =>
+      !!(
+        host().querySelector(a)!.compareDocumentPosition(host().querySelector(b)!) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+      );
+
+    expect(follows('.grade-field input', '.grade-presets')).toBe(true);
+    expect(follows('.grade-presets', '.feedback-row textarea')).toBe(true);
+    expect(follows('.feedback-row textarea', '.reason-row textarea')).toBe(true);
+    expect(follows('.reason-row textarea', '.save-button')).toBe(true);
+    expect(follows('.save-button', '.history-button')).toBe(true);
+  });
+
+  it('saves with the primary button, full width, and offers the history as a ghost one', () => {
+    fixture.componentRef.setInput('historyAvailable', true);
+    fixture.detectChanges();
+
+    const save = host().querySelector('.save-button button')!;
+    const history = host().querySelector('.history-button button')!;
+
+    expect(save.classList.contains('tpi-btn-primary')).toBe(true);
+    expect(save.classList.contains('tpi-btn-block')).toBe(true);
+    expect(history.classList.contains('tpi-btn-ghost')).toBe(true);
+  });
+
   it('asks for a reason only when the answer already has a grade', () => {
     expect(host().textContent).not.toContain('Motivo');
 

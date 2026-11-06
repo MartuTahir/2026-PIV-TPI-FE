@@ -50,6 +50,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewOwnInventory',
     'viewOwnWallet',
     'respondSurveys',
+    'markContentRead',
     'viewOwnAttempts',
     'answerTheoreticalAttempts',
     'reviewOwnTheoreticalAttempts',
@@ -59,6 +60,7 @@ const EXPECTED: Record<Role, Capability[]> = {
   ],
   PROFESSOR: [
     'editRoadmap',
+    'sendStudentNotices',
     'readCourseContent',
     'readCourseAttendance',
     'configureCohortParameters',
@@ -77,6 +79,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readChallengePool',
     'previewChallenges',
     'correctAttempts',
+    'annulAttempts',
     'readTheoreticalChallenges',
     'writeTheoreticalQuizzes',
     'correctTheoreticalAnswers',
@@ -99,6 +102,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortCommunityStats',
     'readCohortRiskSummary',
     'readCohortSurveyKpis',
+    'readCohortSurveyComments',
     'readCohortAiConsumption',
     'readCohortGradesSummary',
     'readCohortPracticalSummary',
@@ -139,17 +143,20 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewCohortEconomy',
     'viewCourseStats',
     'readCohortCommunityStats',
+    'readCohortSurveyComments',
     'readCohortAiConsumption',
     'readCohortGradesSummary',
     'readCohortPracticalSummary',
   ],
   ADMIN: [
     'editRoadmap',
+    'sendStudentNotices',
     'readUsers',
     'manageUsers',
     'openBackoffice',
     'createStaffInvitations',
     'previewChallenges',
+    'annulAttempts',
     'readTheoreticalChallenges',
     'createUsers',
     'inviteUsers',
@@ -175,6 +182,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewInstitutionalGoldenSet',
     // `manageInstitutionalGoldenSet` has no role fallback: see 'institutional GoldenSet permissions'.
     'viewAiRubricTemplates',
+    'authorInstitutionalRubric',
     'manageAiProviders',
     'manageAiModels',
     'manageAiFunds',
@@ -182,7 +190,6 @@ const EXPECTED: Record<Role, Capability[]> = {
     'startInstitutionalCalibration',
     'manageBadges',
     'readGoalContributors',
-    'manageTerms',
     'readAdministrativeAudit',
     'readUsersAudit',
     'editCourseCatalog',
@@ -195,6 +202,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortCommunityStats',
     'readCohortRiskSummary',
     'readCohortSurveyKpis',
+    'readCohortSurveyComments',
     'readCohortAiConsumption',
     'readCohortGradesSummary',
     'readCohortPracticalSummary',
@@ -217,6 +225,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCourseRubrics',
     'readCourseGoldenSets',
     'manageOrganizationGitLinkSettings',
+    'manageOrganizationTrustedDevices',
   ],
 };
 
@@ -304,6 +313,32 @@ describe('PermissionsService · settings entry', () => {
   it('keeps the capability scoped to an organization session', () => {
     expect(
       permissionsFor('ADMIN', 'ready', ['backoffice.git.write'], null).can('openSystemSettings'),
+    ).toBe(false);
+  });
+});
+
+describe('PermissionsService · organization trusted-devices setting', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('follows users.organization.write inside an organization', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['users.organization.write']).can(
+        'manageOrganizationTrustedDevices',
+      ),
+    ).toBe(true);
+  });
+
+  it('stays closed inside an organization without the code', () => {
+    expect(permissionsFor('ADMIN', 'ready', []).can('manageOrganizationTrustedDevices')).toBe(
+      false,
+    );
+  });
+
+  it('stays closed for a platform account, even with the code', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['users.organization.write'], null).can(
+        'manageOrganizationTrustedDevices',
+      ),
     ).toBe(false);
   });
 });
@@ -766,6 +801,26 @@ describe('PermissionsService · resource-level rules', () => {
     expect(platform.can('managePlatformAccess')).toBe(true);
   });
 
+  it('gives the terms screen to a platform account holding either legal terms code', () => {
+    for (const code of ['users.legal-terms.read', 'users.legal-terms.write']) {
+      expect(permissionsFor('STUDENT', 'ready', [code], null).can('manageTerms')).toBe(true);
+      TestBed.resetTestingModule();
+    }
+    expect(
+      permissionsFor('STUDENT', 'ready', ['platform.account.read'], null).can('manageTerms'),
+    ).toBe(false);
+  });
+
+  it('keeps the terms screen away from an organization admin even holding the codes', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['users.legal-terms.read', 'users.legal-terms.write']).can(
+        'manageTerms',
+      ),
+    ).toBe(false);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('ADMIN', 'error', []).can('manageTerms')).toBe(false);
+  });
+
   it('does not expose platform capabilities from an organization context', () => {
     expect(
       permissionsFor('ADMIN', 'ready', ['platform.account.read'], 'org-tup').can(
@@ -795,6 +850,7 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['manageParameters', 'backoffice.parameters.write'],
     ['manageSystemSettings', 'backoffice.settings.write'],
     ['manageAlertThresholds', 'backoffice.alerts.write'],
+    ['sendStudentNotices', 'backoffice.alerts.write'],
     ['useReportBuilder', 'backoffice.reports.read'],
     ['saveReportTemplates', 'backoffice.reports.write'],
     ['manageNotificationTriggers', 'notifications.triggers.write'],
@@ -809,6 +865,7 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['writeTheoreticalQuizzes', 'theoretical-challenge.content.write'],
     ['viewOwnWallet', 'course.enrollment.self'],
     ['respondSurveys', 'course.surveys.respond'],
+    ['markContentRead', 'roadmap.student-progress.write'],
     ['viewOwnAttempts', 'engine-challenge.my-attempt.read'],
     ['viewAttemptEvidence', 'practical-challenge.assessment-evidence.read'],
     ['configureAutoGrading', 'sandbox.grading-profile.read'],
@@ -834,6 +891,7 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['readCohortCommunityStats', 'community.audit.read'],
     ['readCohortRiskSummary', 'backoffice.reports.read'],
     ['readCohortSurveyKpis', 'backoffice.csat.read'],
+    ['readCohortSurveyComments', 'course.surveys.read'],
     ['readCohortAiConsumption', 'llm.budget.read'],
     ['readCohortGradesSummary', 'engine-challenge.grade-roster.read'],
     ['readCohortPracticalSummary', 'practical-challenge.course-attempt-summary.read'],
@@ -937,7 +995,7 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['manageAiFunds', 'llm.consumption.write'],
     ['startInstitutionalCalibration', 'llm.calibration-admin.write'],
     ['viewAiRubricTemplates', 'llm.rubric-template.read'],
-    ['manageTerms', 'users.legal-terms.write'],
+    ['authorInstitutionalRubric', 'llm.rubric-template.write'],
     // GESTOR holds the code in its pack, develop keeps the organization-wide scope to ADMIN.
     ['editGlobalConfig', 'backoffice.org-reports.read'],
     // The panel of every course of the organization rides on the same organization-wide scope.
@@ -1252,6 +1310,7 @@ describe('PermissionsService · cohort summary blocks', () => {
     ['readCohortCommunityStats', 'community.audit.read'],
     ['readCohortRiskSummary', 'backoffice.reports.read'],
     ['readCohortSurveyKpis', 'backoffice.csat.read'],
+    ['readCohortSurveyComments', 'course.surveys.read'],
     ['readCohortAiConsumption', 'llm.budget.read'],
     ['readCohortGradesSummary', 'engine-challenge.grade-roster.read'],
     ['readCohortPracticalSummary', 'practical-challenge.course-attempt-summary.read'],
@@ -1288,6 +1347,30 @@ describe('PermissionsService · cohort summary blocks', () => {
       expect(permissionsFor('PROFESSOR', 'error').can(capability)).toBe(true);
       TestBed.resetTestingModule();
     }
+  });
+
+  it('offers the survey comments to the roles Courses answers by legacy role while the snapshot is not ready', () => {
+    // `legacyRoles = {"ADMIN", "GESTOR", "PROFESSOR"}` on `/survey/analytics/comments`.
+    for (const role of ['PROFESSOR', 'GESTOR', 'ADMIN'] as const) {
+      expect(permissionsFor(role, 'error').can('readCohortSurveyComments')).toBe(true);
+      TestBed.resetTestingModule();
+    }
+    expect(permissionsFor('STUDENT', 'error').can('readCohortSurveyComments')).toBe(false);
+  });
+
+  it('decides the survey comments by the surveys read code once the snapshot is ready', () => {
+    expect(
+      permissionsFor('GESTOR', 'ready', ['course.surveys.read']).can('readCohortSurveyComments'),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('ADMIN', 'ready', []).can('readCohortSurveyComments')).toBe(false);
+    TestBed.resetTestingModule();
+    // The answering code of a student never opens the staff reading.
+    expect(
+      permissionsFor('STUDENT', 'ready', ['course.surveys.respond']).can(
+        'readCohortSurveyComments',
+      ),
+    ).toBe(false);
   });
 
   it('opens the risk block to a GESTOR whose pack holds the reports code', () => {

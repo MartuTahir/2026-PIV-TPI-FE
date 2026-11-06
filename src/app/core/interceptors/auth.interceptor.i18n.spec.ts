@@ -70,7 +70,7 @@ describe('authInterceptor global toast localization', () => {
     configure({});
 
     httpClient.get('/api/x').subscribe({ error: () => undefined });
-    flushProblem('validation', 400, 'bad field');
+    flushProblem('duplicate-email', 409, 'duplicate key');
 
     expect(toastSpy.error).not.toHaveBeenCalled();
   });

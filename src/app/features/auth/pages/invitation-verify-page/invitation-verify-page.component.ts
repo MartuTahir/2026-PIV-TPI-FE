@@ -150,9 +150,10 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** Keeps the code typed or pasted; the field only lets digits in. The user submits explicitly. */
+  /** Keeps the code typed or pasted (the field only lets digits in) and verifies it once complete. */
   updateCode(value: string): void {
     this.code.set(value);
+    if (VERIFICATION_CODE.test(value)) this.submit();
   }
 
   submit(): void {

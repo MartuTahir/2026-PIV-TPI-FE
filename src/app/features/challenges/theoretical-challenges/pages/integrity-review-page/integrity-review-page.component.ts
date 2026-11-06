@@ -13,10 +13,11 @@ import {
   GenericPagination,
   GenericSelect,
   type GenericSelectOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
@@ -77,7 +78,7 @@ const savedViewMode = (): ViewMode => {
     GenericFitPage,
     GenericPagination,
     GenericSelect,
-    GenericSpinner,
+    GenericSkeleton,
     GenericViewToggle,
     IntegrityReviewTableComponent,
     PageComponent,
@@ -133,8 +134,21 @@ const savedViewMode = (): ViewMode => {
         [maxColumns]="fit().maxColumns"
         (capacityChange)="onCapacity($event)"
       >
+        <p class="tpi-sr-only" role="status">
+          @if (service.list.isLoading()) {
+            {{ 'integrity.loading' | t }}
+          }
+        </p>
         @if (service.list.isLoading() && !service.list.value()) {
-          <generic-spinner [label]="'integrity.loading' | t" />
+          <div
+            class="reviews"
+            aria-busy="true"
+            [style.grid-template-columns]="'repeat(' + columns() + ', minmax(0, 1fr))'"
+          >
+            @for (placeholder of [0, 1, 2, 3]; track placeholder) {
+              <generic-skeleton variant="card" />
+            }
+          </div>
         } @else if (service.list.error()) {
           <generic-empty-state
             [title]="'integrity.errorTitle' | t"
@@ -357,6 +371,7 @@ const savedViewMode = (): ViewMode => {
 })
 export class IntegrityReviewPageComponent {
   protected readonly service = inject(IntegrityReviewService);
+  private readonly regionalFormat = inject(RegionalFormatService);
   protected readonly helpTopic = THEORY_HELP_TOPICS.integrityQueue;
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
@@ -376,7 +391,7 @@ export class IntegrityReviewPageComponent {
   );
   /**
    * Back to where the professor came from: the tracking of the challenge in that course, or the
-   * corrections of the course; opened on its own, the crumb above decides. A tree, not a path: the
+   * gradebook of the course; opened on its own, the crumb above decides. A tree, not a path: the
    * tracking carries its course in the query.
    */
   protected readonly backLink = computed(() => {
@@ -387,12 +402,12 @@ export class IntegrityReviewPageComponent {
       ? this.router.createUrlTree(['/challenges', challengeId, 'tracking'], {
           queryParams: { cohortId },
         })
-      : this.router.createUrlTree(['/courses', cohortId, 'grades', 'corrections']);
+      : this.router.createUrlTree(['/courses', cohortId, 'grades']);
   });
   protected readonly backLabel = computed(() => {
     if (!this.cohortId()) return undefined;
     return this.i18n.t(
-      this.originChallengeId() ? 'submissionTracking.title' : 'manualCorrection.title',
+      this.originChallengeId() ? 'submissionTracking.title' : 'courses.routes.grades.title',
     );
   });
   /** The queue takes what the window leaves, so the pager stays at the bottom however many attempts. */
@@ -406,7 +421,7 @@ export class IntegrityReviewPageComponent {
 
   constructor() {
     // Opened from a course, the crumb above the page goes back to where the professor came from: the
-    // tracking of the challenge in that course, or the corrections of the course.
+    // tracking of the challenge in that course, or the gradebook of the course.
     inject(BreadcrumbService).bindParentCrumb(() => {
       const cohortId = this.cohortId();
       if (!cohortId) return null;
@@ -417,8 +432,8 @@ export class IntegrityReviewPageComponent {
             path: `/challenges/${challengeId}/tracking?cohortId=${cohortId}`,
           }
         : {
-            label: this.i18n.t('manualCorrection.title'),
-            path: `/courses/${cohortId}/grades/corrections`,
+            label: this.i18n.t('courses.routes.grades.title'),
+            path: `/courses/${cohortId}/grades`,
           };
     });
     // The service outlives the page: every visit says which course and challenge it is about.
@@ -494,7 +509,7 @@ export class IntegrityReviewPageComponent {
     return this.i18n.t(`${key}.${count === 1 ? 'one' : 'many'}`, { count });
   }
   protected formatDate(value: string): string {
-    return new Date(value).toLocaleString(this.i18n.locale());
+    return this.regionalFormat.dateTime(value);
   }
   /** The student's name, or `null` when the back could not resolve it. */
   protected studentName(value: string | null): string | null {

@@ -239,7 +239,7 @@ describe('StudentProgressViewComponent', () => {
         return child.querySelector('.standing') ? 'coursework' : 'agenda';
       })
       .filter(block => block !== 'other');
-    expect(blocks).toEqual(['game', 'activity', 'coursework', 'agenda']);
+    expect(blocks).toEqual(['game', 'activity', 'coursework']);
   });
 
   it('render_whenEverySectionIsReady_showsTheGameCard', () => {
@@ -492,9 +492,9 @@ describe('StudentProgressViewComponent', () => {
 
     expect(links()).toEqual([
       '/courses/cohort-1/general',
-      '/courses/cohort-1/my-attempts',
-      '/courses/cohort-1/my-attendance',
-      '/courses/cohort-1/my-attendance/ranking',
+      '/courses/cohort-1/progress/attempts',
+      '/courses/cohort-1/progress/attendance',
+      '/courses/cohort-1/progress/attendance/ranking',
     ]);
     for (const link of Array.from(root().querySelectorAll('a'))) {
       expect(link.classList).toContain('tpi-btn');
@@ -512,13 +512,11 @@ describe('StudentProgressViewComponent', () => {
     expect(standingRow(2).querySelector('.row-action a')?.textContent).toContain('Ver ranking');
   });
 
-  it('render_forAStudent_showsTheAgendaAndHidesTheStaffOnlyDetails', () => {
+  it('render_forAStudent_hidesTheAgendaUntilItExistsAndTheStaffOnlyDetails', () => {
     create(buildView());
 
-    expect(text()).toContain('Próximos desafíos');
-    expect(text(root().querySelector('div.agenda generic-callout')!)).toContain(
-      'Muy pronto vas a poder ver acá tus fechas límite y entregas.',
-    );
+    expect(text()).not.toContain('Próximos desafíos');
+    expect(root().querySelector('div.agenda')).toBeNull();
     expect(gameParts()).toHaveLength(2);
     expect(root().querySelector('.game')?.classList).not.toContain('with-economy');
     expect(root().querySelector('generic-coin-counter')).toBeNull();
@@ -530,7 +528,7 @@ describe('StudentProgressViewComponent', () => {
     expect(text()).not.toContain('Loops');
   });
 
-  it('render_forStaff_hidesTheLinksTheTitleAndTheAgenda', () => {
+  it('render_forStaff_hidesTheLinksAndTheTitle', () => {
     create(buildView(), { audience: 'staff' });
 
     expect(links()).toEqual([]);
@@ -588,9 +586,9 @@ describe('StudentProgressViewComponent', () => {
     expect(root().querySelector('.row-head generic-badge')).toBeNull();
     // The links to the tabs stay: they do not depend on the reads.
     expect(links()).toEqual([
-      '/courses/cohort-1/my-attempts',
-      '/courses/cohort-1/my-attendance',
-      '/courses/cohort-1/my-attendance/ranking',
+      '/courses/cohort-1/progress/attempts',
+      '/courses/cohort-1/progress/attendance',
+      '/courses/cohort-1/progress/attendance/ranking',
     ]);
   });
 

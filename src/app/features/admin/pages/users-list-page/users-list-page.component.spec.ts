@@ -112,16 +112,42 @@ describe('UsersListPageComponent', () => {
     expect(host().querySelector('.toolbar-new')).not.toBeNull();
   });
 
+  it('shows one skeleton line per row of a page while the first load is on its way', async () => {
+    // The request is still pending (whenStable would wait for it), so render what is there now.
+    fixture.detectChanges();
+
+    const busy = host().querySelector('[aria-busy="true"]');
+    expect(busy?.querySelectorAll('generic-skeleton').length).toBe(10);
+    expect(busy?.querySelector('table')).toBeNull();
+    expect(host().querySelector('[role="status"]')?.textContent?.trim()).toBe('Cargando usuarios…');
+
+    await load(buildUsers(3));
+    expect(host().querySelector('[aria-busy="true"]')).toBeNull();
+    expect(host().querySelector('[role="status"]')?.textContent?.trim()).toBe('3 usuarios');
+  });
+
+  it('lists the users in the kit table, named by the screen title', async () => {
+    await load(buildUsers(3));
+    const table = host().querySelector('generic-table table');
+    expect(table).not.toBeNull();
+    expect(table?.querySelector('caption')?.textContent?.trim()).toBe('Usuarios');
+    expect(
+      Array.from(table?.querySelectorAll('thead th') ?? []).map(th => th.textContent?.trim()),
+    ).toEqual(['Usuario', 'Email', 'Rol', 'Estado', 'Alta', 'Acciones']);
+  });
+
   it('renders one page of 10 rows out of 25 users', async () => {
     await load(buildUsers(25));
     expect(rows().length).toBe(10);
     expect(host().textContent).toContain('25 usuarios');
   });
 
-  it('hides the pager when exactly 10 users fit in one page', async () => {
+  it('shows the pager with its summary even when all users fit in one page', async () => {
     await load(buildUsers(10));
     expect(rows().length).toBe(10);
-    expect(host().querySelector('generic-pagination')).toBeNull();
+    expect(host().querySelector('generic-pagination')).not.toBeNull();
+    const summary = host().querySelector('.tpi-pager-summary')?.textContent ?? '';
+    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–10 de 10 usuarios');
   });
 
   it('shows the pager once there are 11 users', async () => {
@@ -171,8 +197,9 @@ describe('UsersListPageComponent', () => {
     fixture.componentRef.setInput('role', 'FOO,ADMIN');
     await fixture.whenStable();
     expect(rows().length).toBe(5);
-    // Five results fit in one page, so there is nothing to paginate.
-    expect(host().querySelector('generic-pagination')).toBeNull();
+    // Five results fit in one page: the pager still tells how many there are.
+    const summary = host().querySelector('.tpi-pager-summary')?.textContent ?? '';
+    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–5 de 5 usuarios');
   });
 
   it('ignores unknown status values from the URL', async () => {
@@ -396,7 +423,10 @@ describe('UsersListPageComponent', () => {
     const panel = host().querySelector('generic-drawer');
     expect(panel?.textContent).toContain('Nombre4 Apellido');
     expect(panel?.querySelector('input[type="radio"]:checked')).not.toBeNull();
-    expect(rows()[0].classList.contains('is-editing')).toBe(true);
+    // The table marks the row whose role is open, for sight and for assistive technology.
+    expect(rows()[0].getAttribute('aria-current')).toBe('true');
+    expect(rows()[0].classList.contains('tpi-row-selected')).toBe(true);
+    expect(rows()[1].getAttribute('aria-current')).toBeNull();
 
     const close = panel?.querySelector<HTMLButtonElement>('[aria-label="Cerrar panel de rol"]');
     expect(close).not.toBeNull();
@@ -425,13 +455,19 @@ describe('UsersListPageComponent', () => {
   });
 
   describe('sorting', () => {
-    it('lists the newest accounts first by default and says so in the header', async () => {
+    const sortSelect = (): HTMLSelectElement =>
+      host().querySelector<HTMLSelectElement>('.toolbar-sort select')!;
+    const selectedSortLabel = (): string =>
+      sortSelect().selectedOptions[0]?.textContent?.trim() ?? '';
+
+    it('lists the newest accounts first by default and says so in the sort control', async () => {
       await load(buildUsers(25));
       expect(firstCells()[0]).toContain('Nombre24');
-      const sorted = host().querySelectorAll('th[aria-sort]');
-      expect(sorted.length).toBe(1);
-      expect(sorted[0].getAttribute('aria-sort')).toBe('descending');
-      expect(sorted[0].textContent).toContain('Alta');
+      expect(sortSelect().value).toBe('createdAt:desc');
+      expect(selectedSortLabel()).toBe('Alta: más recientes primero');
+      // The headers only get the page on screen, so none of them claims to sort the list.
+      expect(host().querySelectorAll('th[aria-sort]').length).toBe(0);
+      expect(host().querySelectorAll('thead th button').length).toBe(0);
     });
 
     it('sorts by name when the route asks for it', async () => {
@@ -440,7 +476,63 @@ describe('UsersListPageComponent', () => {
       fixture.componentRef.setInput('dir', 'asc');
       await fixture.whenStable();
       expect(firstCells()[0]).toContain('Nombre0');
-      expect(host().querySelector('th[aria-sort]')?.textContent).toContain('Usuario');
+      expect(sortSelect().value).toBe('name:asc');
+      expect(selectedSortLabel()).toBe('Usuario: de la A a la Z');
+    });
+
+    it('offers every column in both directions', async () => {
+      await load(buildUsers(3));
+      expect(Array.from(sortSelect().options).map(option => option.value)).toEqual([
+        'createdAt:desc',
+        'createdAt:asc',
+        'name:asc',
+        'name:desc',
+        'email:asc',
+        'email:desc',
+        'role:asc',
+        'role:desc',
+        'status:asc',
+        'status:desc',
+      ]);
+    });
+
+    it('writes the picked order to the URL and returns to the first page', async () => {
+      await load(buildUsers(25));
+      const select = sortSelect();
+
+      select.value = 'email:desc';
+      select.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+
+      expect(routerNavigateSpy).toHaveBeenCalledTimes(1);
+      const [url, patch] = routerNavigateSpy.mock.calls[0];
+      expect(url).toEqual([]);
+      expect(patch?.queryParams).toEqual({ sort: 'email', dir: 'desc', page: null });
+    });
+
+    it('omits the defaults from the URL when the ADMIN goes back to the default order', async () => {
+      await load(buildUsers(25));
+      fixture.componentRef.setInput('sort', 'name');
+      await fixture.whenStable();
+      const select = sortSelect();
+
+      select.value = 'createdAt:desc';
+      select.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+
+      const [, patch] = routerNavigateSpy.mock.calls[0];
+      expect(patch?.queryParams).toEqual({ sort: null, dir: null, page: null });
+    });
+
+    it('does not navigate when the picked order is already in effect', async () => {
+      await load(buildUsers(25));
+      const select = sortSelect();
+
+      select.value = 'createdAt:desc';
+      select.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+
+      expect(routerNavigateSpy).not.toHaveBeenCalled();
     });
 
     it('puts the accounts without a creation date last in both directions', async () => {

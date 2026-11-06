@@ -8,10 +8,10 @@
 >
   @if (row(); as student) {
     <div class="detail">
-      <section class="block" aria-labelledby="detail-identity">
+      <section class="block panel identity" aria-labelledby="detail-identity">
         <h3 id="detail-identity">{{ 'admin.teacherPanel.detail.studentSection' | t }}</h3>
         <div class="who">
-          <generic-avatar [name]="student.name" size="md" />
+          <generic-avatar [name]="student.name" [src]="avatarSrc()" size="md" />
           <dl>
             <div>
               <dt>{{ 'admin.teacherPanel.detail.legajo' | t }}</dt>
@@ -40,7 +40,7 @@
         }
       </section>
 
-      <section class="block" aria-labelledby="detail-challenges">
+      <section class="block panel" aria-labelledby="detail-challenges">
         <h3 id="detail-challenges">{{ 'admin.teacherPanel.detail.challengesSection' | t }}</h3>
         <generic-progress
           size="md"
@@ -102,7 +102,7 @@
         }
       </section>
 
-      <section class="block wide" aria-labelledby="detail-risk">
+      <section class="block wide panel risk" aria-labelledby="detail-risk">
         <h3 id="detail-risk">{{ 'admin.teacherPanel.detail.riskSection' | t }}</h3>
         <div class="risk-meta-row">
           <generic-badge [tone]="student.riskTone">{{ student.riskWords }}</generic-badge>
@@ -143,7 +143,7 @@
         student.coins !== null ||
         (student.currentXp !== null && student.levelXp !== null && student.level !== null)
       ) {
-        <section class="block wide" aria-labelledby="detail-gamification">
+        <section class="block wide panel" aria-labelledby="detail-gamification">
           <h3 id="detail-gamification">
             {{ 'admin.teacherPanel.detail.gamificationSection' | t }}
           </h3>
@@ -206,64 +206,66 @@
         }
       </section>
 
-      <!-- Inline Pedagogical Notice (Taiga #11596: no modal) -->
-      <section class="block wide notice-section" aria-labelledby="detail-notice-heading">
-        <div class="notice-header">
-          <h3 id="detail-notice-heading">{{ 'admin.teacherPanel.detail.noticeSection' | t }}</h3>
-          @if (!showNoticeForm()) {
-            <generic-button
-              variant="secondary"
-              size="sm"
-              type="button"
-              (click)="toggleNoticeForm()"
-            >
-              <generic-icon name="edit" tone="primary" />
-              {{ 'admin.teacherPanel.detail.composeNotice' | t }}
-            </generic-button>
-          }
-        </div>
-
-        @if (showNoticeForm()) {
-          <div class="notice-inline-form">
-            <p class="muted">
-              {{ 'admin.teacherPanel.detail.noticeHelp' | t }}
-            </p>
-            <generic-textarea
-              [label]="'admin.teacherPanel.detail.noticeReasonLabel' | t"
-              [maxLength]="500"
-              [showCount]="true"
-              [rows]="3"
-              [disabled]="sendingNotice()"
-              [value]="noticeReason()"
-              (valueChange)="onReasonInput($event)"
-            />
-            <div class="notice-form-actions">
+      <!-- Inline Pedagogical Notice (Taiga #11596: no modal); only for who may send it -->
+      @if (canNotify()) {
+        <section class="block wide notice-section" aria-labelledby="detail-notice-heading">
+          <div class="notice-header">
+            <h3 id="detail-notice-heading">{{ 'admin.teacherPanel.detail.noticeSection' | t }}</h3>
+            @if (!showNoticeForm()) {
               <generic-button
-                variant="ghost"
+                variant="secondary"
                 size="sm"
                 type="button"
-                [disabled]="sendingNotice()"
-                (click)="cancelNotice()"
+                (click)="toggleNoticeForm()"
               >
-                {{ 'admin.teacherPanel.detail.cancel' | t }}
+                <generic-icon name="edit" tone="primary" />
+                {{ 'admin.teacherPanel.detail.composeNotice' | t }}
               </generic-button>
-              <generic-button
-                variant="primary"
-                size="sm"
-                type="button"
-                [disabled]="!canSendNotice()"
-                (click)="submitNotice()"
-              >
-                @if (sendingNotice()) {
-                  {{ 'admin.teacherPanel.detail.sending' | t }}
-                } @else {
-                  {{ 'admin.teacherPanel.detail.confirmSend' | t }}
-                }
-              </generic-button>
-            </div>
+            }
           </div>
-        }
-      </section>
+
+          @if (showNoticeForm()) {
+            <div class="notice-inline-form">
+              <p class="muted">
+                {{ 'admin.teacherPanel.detail.noticeHelp' | t }}
+              </p>
+              <generic-textarea
+                [label]="'admin.teacherPanel.detail.noticeReasonLabel' | t"
+                [maxLength]="noticeMaxLength"
+                [showCount]="true"
+                [rows]="3"
+                [disabled]="sendingNotice()"
+                [value]="noticeReason()"
+                (valueChange)="onReasonInput($event)"
+              />
+              <div class="notice-form-actions">
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  [disabled]="sendingNotice()"
+                  (click)="cancelNotice()"
+                >
+                  {{ 'admin.teacherPanel.detail.cancel' | t }}
+                </generic-button>
+                <generic-button
+                  variant="primary"
+                  size="sm"
+                  type="button"
+                  [disabled]="!canSendNotice()"
+                  (click)="submitNotice()"
+                >
+                  @if (sendingNotice()) {
+                    {{ 'admin.teacherPanel.detail.sending' | t }}
+                  } @else {
+                    {{ 'admin.teacherPanel.detail.confirmSend' | t }}
+                  }
+                </generic-button>
+              </div>
+            </div>
+          }
+        </section>
+      }
     </div>
   }
 </generic-drawer>

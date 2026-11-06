@@ -42,6 +42,7 @@ interface World3dInternals {
   spinners: unknown[];
   floaters: unknown[];
   iconFloaters: unknown[];
+  recoveryRings: { ring: THREE.Mesh; phase: number }[];
   fogWall: unknown[];
   attachmentFogBounds: Map<string, unknown>;
   groups: Map<string, unknown>;
@@ -49,6 +50,8 @@ interface World3dInternals {
   walk: Set<string>;
   roadKeys: Set<string>;
   zombieOwned: Set<{ dispose: () => void }>;
+  professorNpcs: unknown[];
+  professorGen: number;
   avatarModular: { resetCaches: () => void };
   stopPirateSeas: () => void;
   resetJapanState: () => void;
@@ -214,6 +217,7 @@ describe('Character Navigation Guide (Floor Ring & Arrow)', () => {
       internals.spinners = [];
       internals.floaters = [];
       internals.iconFloaters = [];
+      internals.recoveryRings = [];
       internals.fogWall = [];
       internals.attachmentFogBounds = new Map();
       internals.groups = new Map();
@@ -221,6 +225,8 @@ describe('Character Navigation Guide (Floor Ring & Arrow)', () => {
       internals.walk = new Set();
       internals.roadKeys = new Set();
       internals.zombieOwned = new Set();
+      internals.professorNpcs = [];
+      internals.professorGen = 0;
       internals.avatarModular = { resetCaches: noop };
       internals.stopPirateSeas = noop;
       internals.resetJapanState = noop;

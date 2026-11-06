@@ -1,4 +1,12 @@
-import { beforeEach } from 'vitest';
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
+import { beforeAll, beforeEach } from 'vitest';
+import { SystemSettingsService } from '../../../../../core/config/system-settings';
+import {
+  SystemSettingsStub,
+  provideSystemSettingsTesting,
+} from '../../../../../core/config/system-settings/system-settings.testing';
+import { RegionalFormatService } from '../../../../../core/format';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { spanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { TestBed } from '@angular/core/testing';
@@ -29,14 +37,19 @@ const item = (overrides: Partial<TheoryItemSummary> = {}): TheoryItemSummary => 
 });
 
 const i18n = spanishI18n();
+const formatter = { dateTime: (value: string): string => `formatted:${value}` };
 
 describe('TheoryBankTableComponent', () => {
+  beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
+
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    TestBed.configureTestingModule({
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
+    });
   });
 
   it('turns each question into a row with a readable type and version', () => {
-    const [row] = toBankRows(i18n, [item()]);
+    const [row] = toBankRows(i18n, [item()], formatter);
 
     expect(row['itemId']).toBe(7);
     expect(row['statement']).toBe('¿Capital de Francia?');
@@ -44,16 +57,45 @@ describe('TheoryBankTableComponent', () => {
     expect(row['version']).toBe('v2 de 3');
   });
 
-  it('lists the text of a statement without the code that closes it', () => {
-    const [row] = toBankRows(i18n, [
-      item({ statement: '¿Qué imprime?\n\n```java\nprint(1);\n```' }),
+  it('lists categories only: a subcategory shows as its category, once', () => {
+    const parentNames = new Map([
+      [3, 'Java'],
+      [4, 'Java'],
     ]);
+    const [row, onlySub, none] = toBankRows(
+      i18n,
+      [
+        item({
+          categories: [
+            { id: 1, name: 'Java' },
+            { id: 3, name: 'Teoría' },
+            { id: 2, name: 'SQL' },
+          ],
+        }),
+        item({ categories: [{ id: 4, name: 'Práctica' }] }),
+        item({ categories: [] }),
+      ],
+      formatter,
+      parentNames,
+    );
+
+    expect(row['categories']).toBe('Java, SQL');
+    expect(onlySub['categories']).toBe('Java');
+    expect(none['categories']).toBe('Sin categoría');
+  });
+
+  it('lists the text of a statement without the code that closes it', () => {
+    const [row] = toBankRows(
+      i18n,
+      [item({ statement: '¿Qué imprime?\n\n```java\nprint(1);\n```' })],
+      formatter,
+    );
 
     expect(row['statement']).toBe('¿Qué imprime?');
   });
 
   it('never shows the correction key or the payload in the listing', () => {
-    const [row] = toBankRows(i18n, [item()]);
+    const [row] = toBankRows(i18n, [item()], formatter);
 
     expect(Object.keys(row)).toEqual([
       'itemId',
@@ -67,7 +109,11 @@ describe('TheoryBankTableComponent', () => {
   });
 
   it('shows in how many quizzes each question was copied (HU50)', () => {
-    const [used, unused] = toBankRows(i18n, [item(), item({ itemId: 8, usedInContents: 0 })]);
+    const [used, unused] = toBankRows(
+      i18n,
+      [item(), item({ itemId: 8, usedInContents: 0 })],
+      formatter,
+    );
 
     expect(used['usage']).toBe('Usada en 2 cuestionarios');
     expect(unused['usage']).toBe('Sin usar');
@@ -79,22 +125,27 @@ describe('TheoryBankTableComponent', () => {
   });
 
   it('keeps an unparseable date as it came instead of showing "Invalid Date"', () => {
-    expect(formatBankDate('not-a-date')).toBe('not-a-date');
-    expect(formatBankDate('2026-09-24T15:30:00Z')).not.toBe('Invalid Date');
+    expect(formatBankDate('not-a-date', formatter)).toBe('not-a-date');
+    expect(formatBankDate('2026-09-24T15:30:00Z', formatter)).toBe(
+      'formatted:2026-09-24T15:30:00Z',
+    );
   });
 
-  it('uses a 24-hour clock in every locale, never AM or PM', () => {
-    // Built from local components, so the expected hour does not depend on the time zone.
-    const afternoon = new Date(2026, 8, 24, 15, 30).toISOString();
-    const midnight = new Date(2026, 8, 24, 0, 5).toISOString();
-    for (const locale of ['es-AR', 'en-US', 'pt-BR']) {
-      const pm = formatBankDate(afternoon, locale);
-      const am = formatBankDate(midnight, locale);
-      expect(pm).toContain('15:30');
-      expect(am).toContain('00:05');
-      expect(am).not.toContain('24:');
-      expect(pm + am).not.toMatch(/\b[ap]\.?\s?m\b\.?/i);
-    }
+  it('follows SYS-03: 24-hour clock by default, 12-hour when the pattern says so', () => {
+    const afternoon = '2026-09-24T18:30:00Z';
+    const midnight = '2026-09-24T03:05:00Z';
+    const real = TestBed.inject(RegionalFormatService);
+    const settings = TestBed.inject(SystemSettingsService) as unknown as SystemSettingsStub;
+    settings.settings.update(current => ({ ...current, timeZone: 'America/Argentina/Cordoba' }));
+
+    const pm = formatBankDate(afternoon, real);
+    const am = formatBankDate(midnight, real);
+    expect(pm).toBe('24/09/2026 15:30');
+    expect(am).toBe('24/09/2026 00:05');
+    expect(pm + am).not.toMatch(/\b[ap]\.?\s?m\b\.?/i);
+
+    settings.settings.update(current => ({ ...current, dateTimeFormat: 'dd/MM/yyyy hh:mm a' }));
+    expect(formatBankDate(afternoon, real)).toContain('03:30');
   });
 
   it('renders one row per question', () => {

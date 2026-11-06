@@ -86,7 +86,13 @@ export class AiEvaluationComponent {
 
   private nameOf(dimension: AiEvaluationDimension): string {
     if (dimension.label.trim() !== '' && dimension.label !== dimension.key) return dimension.label;
-    return KNOWN_DIMENSIONS.has(dimension.key)
+    // Institutional labels are an opt-in: only an absent kind (old backends do not send the field)
+    // or exactly DEFAULT_INSTITUTIONAL may use them. Any other value (MODULAR_CUSTOM, a future
+    // kind, other casing, empty) has free keys, and one colliding with an institutional name
+    // must not borrow the institutional translation.
+    const kind = this.evaluation().rubricKind;
+    const institutional = kind == null || kind === 'DEFAULT_INSTITUTIONAL';
+    return institutional && KNOWN_DIMENSIONS.has(dimension.key)
       ? this.i18n.t(`practicalReview.aiEvaluation.dimensions.${dimension.key}`)
       : humanizeCriterionId(dimension.key);
   }

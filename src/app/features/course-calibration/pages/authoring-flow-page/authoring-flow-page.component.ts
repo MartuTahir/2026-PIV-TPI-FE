@@ -9,13 +9,12 @@ import {
   untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, finalize, interval, Observable, throwError } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
   GenericSegmented,
@@ -32,7 +31,6 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import {
   criteriaSignature,
   criterionKeys,
@@ -45,12 +43,11 @@ import {
   AuthoringStep,
   RubricStart,
 } from '../../data-access/authoring-flow.store';
+import { AUTHORING_SCOPE } from '../../data-access/authoring-scope';
 import { AUTHORING_SERVER_SUPPORT } from '../../data-access/authoring-server-support';
 import { bundleFromDraft, DraftProblem, I18nText } from '../../data-access/bundle-draft';
 import { describeBundleError } from '../../data-access/bundle-errors';
 import { failureAnswer } from '../../data-access/calibration.models';
-import { CourseRubricPacksService } from '../../data-access/catalogs-api';
-import { CourseRubricsService } from '../../data-access/course-calibration-api';
 import { clearPendingJob, pendingJobStorage } from '../../data-access/pending-job';
 import { PlatformAiRequest } from '../../data-access/platform-ai-request';
 import {
@@ -60,6 +57,7 @@ import {
 } from '../../data-access/rubric-authoring-api';
 import {
   AUTHORING_LIMITS,
+  AuthoringErrorCode,
   RubricBundleConfirmation,
   RubricBundleConfirmationInput,
 } from '../../data-access/rubric-authoring.models';
@@ -90,6 +88,15 @@ const STEP_TEXT: Record<AuthoringStep, { title: string; help: CalibrationHelpId 
 /** How many problems the bottom bar names before "y N más". */
 const SHOWN_PROBLEMS = 2;
 
+/** What the teacher reads when the confirmation is refused with a known code. */
+const CONFIRM_ERRORS: Partial<Record<AuthoringErrorCode, string>> = {
+  AUTHORING_CALIBRATION_UNAVAILABLE: 'calibrationFlow.confirm.unavailable',
+  EVALUATION_AUTHORING_BLOCKED: 'calibrationFlow.confirm.blocked',
+  LLM_RUBRIC_NAME_TAKEN: 'calibrationFlow.confirm.nameTaken',
+  LLM_RUBRIC_DUPLICATE_CONTENT: 'calibrationFlow.confirm.duplicate',
+  LLM_GOLDEN_SET_NAME_TAKEN: 'calibrationFlow.confirm.nameTaken',
+};
+
 /**
  * Creating a rubric with the platform AI or with another AI, in focused mode (the course tabs step
  * aside): criteria → request (prompt dialog or copy and paste) → levels → test cases → start the
@@ -105,7 +112,6 @@ const SHOWN_PROBLEMS = 2;
     ErrorStateComponent,
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericConfirmModal,
     GenericSegmented,
@@ -116,7 +122,6 @@ const SHOWN_PROBLEMS = 2;
     LevelsEditorComponent,
     PageComponent,
     PromptDialogComponent,
-    RouterLink,
     RubricNameFieldComponent,
     TPipe,
   ],
@@ -131,7 +136,8 @@ export class AuthoringFlowPageComponent {
   readonly store = inject(AuthoringFlowStore);
   readonly request = inject(PlatformAiRequest);
   private readonly api = inject(RubricAuthoringService);
-  private readonly facade = inject(CohortContextFacade);
+  /** The course, or the platform for the admin: same screens, other endpoints. */
+  readonly scope = inject(AUTHORING_SCOPE);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
@@ -142,24 +148,24 @@ export class AuthoringFlowPageComponent {
   protected readonly help = CALIBRATION_HELP;
   protected readonly limits = AUTHORING_LIMITS;
   protected readonly shownProblems = SHOWN_PROBLEMS;
-  readonly courseId = computed(() => this.facade.cohort()?.id);
-  readonly mode = computed<AuthoringMode>(() =>
-    this.query().get('mode') === 'external' ? 'external' : 'ai',
-  );
+  readonly courseId = this.scope.id;
+  readonly mode = computed<AuthoringMode>(() => {
+    const mode = this.query().get('mode');
+    return mode === 'external' || mode === 'manual' ? mode : 'ai';
+  });
 
-  private readonly packs = inject(CourseRubricPacksService).packsResource(this.courseId);
-  private readonly templates = inject(CourseRubricsService).templatesResource(
-    () => !!this.courseId(),
-  );
+  private readonly packs = this.scope.rubrics;
+  /** Platform templates a new course rubric may start from; the admin has none. */
+  private readonly templates = this.scope.templates;
   private readonly publishedPacks = computed(() =>
     (this.packs.value()?.items ?? []).filter(item => item.state === 'PUBLISHED'),
   );
 
-  readonly catalogError = computed(() => !!this.packs.error() || !!this.templates.error());
+  readonly catalogError = computed(() => !!this.packs.error() || !!this.templates?.error());
 
   retryCatalogs(): void {
     if (this.packs.error()) this.packs.reload();
-    if (this.templates.error()) this.templates.reload();
+    if (this.templates?.error()) this.templates.reload();
   }
 
   /** Ready once the course and its rubrics are known and the flow has started. */
@@ -194,7 +200,7 @@ export class AuthoringFlowPageComponent {
       if (
         !courseId ||
         !this.packs.value() ||
-        !this.templates.value() ||
+        (this.templates && !this.templates.value()) ||
         this.catalogError() ||
         untracked(this.ready)
       ) {
@@ -235,7 +241,7 @@ export class AuthoringFlowPageComponent {
   /** The latest published platform template: the admin proposes it to every new rubric. */
   readonly proposal = computed(
     () =>
-      [...(this.templates.value()?.items ?? [])].sort((a, b) => b.version - a.version)[0] ?? null,
+      [...(this.templates?.value()?.items ?? [])].sort((a, b) => b.version - a.version)[0] ?? null,
   );
   readonly proposalOpen = signal(false);
 
@@ -259,7 +265,11 @@ export class AuthoringFlowPageComponent {
 
   // ---- Steps -----------------------------------------------------------------------------
 
-  readonly stepIndex = computed(() => AUTHORING_STEPS.indexOf(this.store.step()));
+  /** By hand there is nothing to ask an AI: the flow goes from the criteria to the levels. */
+  private readonly visibleSteps = computed(() =>
+    AUTHORING_STEPS.filter(step => step !== 'request' || this.mode() !== 'manual'),
+  );
+  readonly stepIndex = computed(() => this.visibleSteps().indexOf(this.store.step()));
 
   readonly steps = computed<GenericStep[]>(() => {
     this.i18n.lang();
@@ -269,7 +279,7 @@ export class AuthoringFlowPageComponent {
       if (step === 'request') return this.mode() === 'external' && !this.store.block();
       return this.store.draftReady();
     };
-    return AUTHORING_STEPS.map((step, index) => ({
+    return this.visibleSteps().map((step, index) => ({
       id: step,
       label: this.i18n.t(
         step === 'request'
@@ -297,18 +307,13 @@ export class AuthoringFlowPageComponent {
   readonly stepTitle = computed(() => STEP_TEXT[this.store.step()].title);
   readonly stepHelp = computed(() => this.help[STEP_TEXT[this.store.step()].help]);
 
-  readonly hubLink = computed(() => [
-    '/courses',
-    this.courseId() ?? '',
-    'ai-consumption',
-    'calibration',
-  ]);
+  readonly hubLink = this.scope.hubLink;
 
   // ---- Criteria --------------------------------------------------------------------------
 
   readonly templateOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    const platform = (this.templates.value()?.items ?? []).map(item => ({
+    const platform = (this.templates?.value()?.items ?? []).map(item => ({
       value: PLATFORM_TEMPLATE + item.id,
       label: this.i18n.t('calibrationFlow.criteria.platformTemplate', {
         name: item.name,
@@ -334,7 +339,7 @@ export class AuthoringFlowPageComponent {
     const platform = value.startsWith(PLATFORM_TEMPLATE);
     if (platform) {
       const found = this.templates
-        .value()
+        ?.value()
         ?.items.find(item => item.id === value.slice(PLATFORM_TEMPLATE.length));
       start = found ? rubricStartOf(found) : null;
     } else if (value.startsWith(COURSE_TEMPLATE)) {
@@ -402,6 +407,11 @@ export class AuthoringFlowPageComponent {
     if (this.store.block()) return;
     if (this.store.changes().length && !this.store.changesAccepted()) {
       this.changesOpen.set(true);
+      return;
+    }
+    if (this.mode() === 'manual') {
+      this.store.startManualDraft();
+      this.store.step.set('levels');
       return;
     }
     if (this.mode() === 'ai') {
@@ -601,17 +611,18 @@ export class AuthoringFlowPageComponent {
     const draft = this.store.draft();
     if (!courseId || !draft || !this.store.draftReady() || this.store.problems().length) return;
     if (this.confirming()) return;
-    if (this.store.base()) {
-      // P2: the server cannot save a next version yet; the flow never gets here meanwhile.
-      this.confirmError.set(this.i18n.t('calibrationFlow.common.notYet'));
-      return;
-    }
     this.confirming.set(true);
     this.confirmError.set('');
+    const base = this.store.base();
+    const prompt = this.store.userPrompt().trim();
     const body: RubricBundleConfirmationInput = this.pendingConfirmation ?? {
       origin: this.store.origin(),
-      rubric_name: this.store.rubricName().trim(),
-      user_prompt: this.store.userPrompt(),
+      // A next version (P2) keeps the family's name; a new rubric names itself.
+      ...(base
+        ? { base_rubric_version_id: base.id }
+        : { rubric_name: this.store.rubricName().trim() }),
+      // By hand there may be no prompt: the server takes MANUAL without one.
+      ...(prompt ? { user_prompt: prompt } : {}),
       bundle: bundleFromDraft(this.store.criteria(), draft),
     };
     this.pendingConfirmation = body;
@@ -674,11 +685,7 @@ export class AuthoringFlowPageComponent {
     }
     this.confirmError.set(
       this.i18n.t(
-        code === 'AUTHORING_CALIBRATION_UNAVAILABLE'
-          ? 'calibrationFlow.confirm.unavailable'
-          : code === 'EVALUATION_AUTHORING_BLOCKED'
-            ? 'calibrationFlow.confirm.blocked'
-            : 'calibrationFlow.confirm.failed',
+        code && CONFIRM_ERRORS[code] ? CONFIRM_ERRORS[code] : 'calibrationFlow.confirm.failed',
       ) +
         ' ' +
         this.i18n.t('calibrationFlow.confirm.nothingSaved'),

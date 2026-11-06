@@ -36,7 +36,7 @@
     <generic-button variant="ghost" (click)="open.set(false)">
       {{ 'calibrationFlow.common.cancel' | t }}
     </generic-button>
-    <generic-button variant="primary" [disabled]="!available()">
+    <generic-button variant="primary" [disabled]="!canBegin()" (click)="start()">
       {{ 'calibrationFlow.start.begin' | t }}
     </generic-button>
   </div>

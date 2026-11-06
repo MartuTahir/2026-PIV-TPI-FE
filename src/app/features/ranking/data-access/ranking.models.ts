@@ -8,6 +8,7 @@
 // component would trim.
 
 import { AvatarConfig } from '../../roadmap/data-access/avatar/avatar.models';
+import type { AvatarDanceId } from '../../harbor/data-access/avatar-dances';
 
 export type Zone = 'none' | 'p90' | 'p10';
 
@@ -18,12 +19,19 @@ export type RankingOrder = 'XP' | 'SCORE';
 export type TiebreakCriterion =
   'badges' | 'lostLives' | 'completedExercises' | 'reachedFirst' | 'shared';
 
+/** Look of a podium character as the backend publishes it: catalog ids, colors and switches. */
+export type CelebrationLook = Readonly<Record<string, string | boolean>>;
+
 /**
  * Identified row. Only received by: PROFESOR (all of them, RF-RNK-10) or the ALUMNO
  * themselves regarding THEIR row (RF-RNK-03/07). `coins` and the profile (name/file number/avatar)
  * are fields that in production the BFF consolidates from other services — here they are stubs.
  */
 export interface RankingRow {
+  /** Public cosmetic choice; contains no student identity. Absent on older backends. */
+  celebrationDance?: AvatarDanceId;
+  /** Look of the student's character, only on the podium; null when they saved none. */
+  celebrationAvatar?: CelebrationLook | null;
   studentId: string;
   position: number;
   name: string;

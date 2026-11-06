@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -22,7 +21,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { AppDateTimePipe, todayDateValue } from '../../../../../../core/format';
 import { PAGE_SIZE as PAGE_SIZES } from '../../../../../../core/pagination';
+import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { Role } from '../../../../../../core/models/auth.model';
 import { HelpHintBesideTitleDirective } from '../../../../../../core/ui/help-hint/help-hint-beside-title.directive';
@@ -42,6 +43,9 @@ const PAGE_SIZE = PAGE_SIZES.list;
 
 /** How long the typing has to rest before the text filters ask again. */
 const TYPING_PAUSE_MS = 350;
+
+/** How often the open log is read again: the same pace as the other audit screens. */
+const AUDIT_POLL_MS = 10_000;
 
 /** The roles the list can be narrowed to, in the order the rest of the terms screens show them. */
 const ROLES: readonly Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
@@ -76,7 +80,7 @@ const TONES: Record<TermsAuditAction, BadgeTone> = {
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
-    DatePipe,
+    AppDateTimePipe,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -102,8 +106,12 @@ export class TermsAuditComponent {
   protected readonly open = signal(false);
   protected readonly page = signal(0);
 
+  /** The day "Hasta" opens on, fixed for the life of the panel. */
+  private readonly today = todayDateValue();
+  /** The filters the panel opens with: no filter, with "Hasta" showing today. */
+  private readonly defaults: TermsAuditFilters = { ...NO_AUDIT_FILTERS, to: this.today };
   /** What is typed in the text boxes, right now. */
-  protected readonly typed = signal<TermsAuditFilters>(NO_AUDIT_FILTERS);
+  protected readonly typed = signal<TermsAuditFilters>(this.defaults);
   /** What the list is asking for: the typed filters, once the typing rested. */
   private readonly applied = signal<TermsAuditFilters>(NO_AUDIT_FILTERS);
   private pause: ReturnType<typeof setTimeout> | null = null;
@@ -115,11 +123,22 @@ export class TermsAuditComponent {
   protected readonly total = computed(() => this.auditResource.value()?.totalElements);
   protected readonly hasFilters = computed(() => {
     const t = this.typed();
-    return !!(t.action || t.role || t.version || t.user || t.from || t.to);
+    // "Hasta" on today, as the panel opens, is the whole log up to now: not a filter.
+    return !!(t.action || t.role || t.version || t.user || t.from || (t.to && t.to !== this.today));
   });
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.clearPause());
+    // No service pushes audit events, and people accept or withdraw from their own sessions (often
+    // another tab): while the log is open, read it again so new entries show without a reload.
+    // Newest first, so new entries only land on the first page: a later page is left alone, its
+    // rows never shift under the reader, and neither is a filter still being typed.
+    pollEvery(
+      () => {
+        if (this.open() && this.page() === 0 && this.pause === null) this.auditResource.reload();
+      },
+      { intervalMs: AUDIT_POLL_MS, isBusy: () => this.auditResource.isLoading() },
+    );
   }
 
   protected actionOptions(): GenericSelectOption[] {
@@ -162,7 +181,7 @@ export class TermsAuditComponent {
 
   protected clearFilters(): void {
     this.clearPause();
-    this.typed.set(NO_AUDIT_FILTERS);
+    this.typed.set(this.defaults);
     this.apply();
   }
 
@@ -175,7 +194,9 @@ export class TermsAuditComponent {
   /** Applies what is typed and goes back to the first page: another filter is another list. */
   private apply(): void {
     this.clearPause();
-    this.applied.set(this.typed());
+    // Left on today, "Hasta" asks for no end, so a panel open past midnight still sees new entries.
+    const typed = this.typed();
+    this.applied.set(typed.to === this.today ? { ...typed, to: '' } : typed);
     this.page.set(0);
   }
 

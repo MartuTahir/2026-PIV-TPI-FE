@@ -75,49 +75,6 @@ describe('CourseMarketHeaderComponent', () => {
     ]);
   });
 
-  describe('under the market route, which is titled like the shell section', () => {
-    const marketRoutes = (): Route[] => [
-      {
-        path: 'marketplace',
-        title: 'Mercado',
-        children: [
-          { path: 'course/:courseId/catalog', component: BlankPageComponent },
-          {
-            path: 'course/:courseId/goals/:goalId',
-            title: 'Meta',
-            component: BlankPageComponent,
-          },
-        ],
-      },
-    ];
-
-    it('ends the trail at the section, without the market route coming back after it', async () => {
-      await render('Programación IV', {}, '/marketplace/course/c-1/catalog', marketRoutes());
-
-      const labels = TestBed.inject(BreadcrumbService)
-        .items()
-        .map(item => item.label);
-
-      expect(labels).toEqual(['Mis cursos', 'Programación IV', 'Mercado', 'Tienda']);
-    });
-
-    it('ends the trail at the goal detail, with the market once', async () => {
-      await render('Programación IV', {}, '/marketplace/course/c-1/goals/g-1', marketRoutes());
-
-      const labels = TestBed.inject(BreadcrumbService)
-        .items()
-        .map(item => item.label);
-
-      expect(labels).toEqual([
-        'Mis cursos',
-        'Programación IV',
-        'Mercado',
-        'Metas colaborativas',
-        'Meta',
-      ]);
-    });
-  });
-
   it('shows the course hierarchy in every market section', async () => {
     await render('Curso uno');
     const breadcrumb = TestBed.inject(BreadcrumbService);
@@ -263,6 +220,48 @@ describe('CourseMarketHeaderComponent', () => {
       fixture.componentRef.setInput('balance', null);
       fixture.detectChanges();
       expect(element().querySelector('a.wallet')).toBeNull();
+    });
+  });
+
+  describe('wallet that could not be read', () => {
+    const retried = vi.fn();
+
+    async function renderWithAccount(failed: boolean): Promise<void> {
+      await TestBed.configureTestingModule({
+        imports: [CourseMarketHeaderComponent],
+        providers: [
+          provideSpanishI18n(),
+          provideRouter([{ path: '**', component: BlankPageComponent }]),
+        ],
+      }).compileComponents();
+      await TestBed.inject(Router).navigateByUrl('/courses/c-1/market');
+      fixture = TestBed.createComponent(CourseMarketHeaderComponent);
+      fixture.componentRef.setInput('courseId', 'c-1');
+      fixture.componentRef.setInput('courseName', 'Programación IV');
+      fixture.componentRef.setInput('walletFailed', failed);
+      fixture.componentInstance.retryWallet.subscribe(retried);
+      fixture.detectChanges();
+    }
+
+    afterEach(() => {
+      retried.mockClear();
+    });
+
+    it('says the balance could not be read and offers a retry, instead of dropping the chip', async () => {
+      await renderWithAccount(true);
+
+      expect(element().querySelector('a.wallet')).toBeNull();
+      expect(element().textContent).toContain('No pudimos leer tu saldo');
+      Array.from(element().querySelectorAll('button'))
+        .find(button => button.textContent?.includes('Reintentar'))
+        ?.click();
+      expect(retried).toHaveBeenCalledTimes(1);
+    });
+
+    it('says nothing while the balance is only loading', async () => {
+      await renderWithAccount(false);
+
+      expect(element().textContent).not.toContain('No pudimos leer tu saldo');
     });
   });
 

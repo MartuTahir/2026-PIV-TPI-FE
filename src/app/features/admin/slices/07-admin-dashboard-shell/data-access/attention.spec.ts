@@ -40,6 +40,51 @@ const input = (overrides: Partial<AttentionInput> = {}): AttentionInput => ({
   ...overrides,
 });
 
+describe('buildAttentionItems links', () => {
+  it('buildAttentionItems_alert_opensTheAlertsTabInsideTheOrganization', () => {
+    // GIVEN: the overview of an organization, under /o/acme
+    const scope = (path: string): string => `/o/acme${path}`;
+
+    // WHEN
+    const queue = buildAttentionItems(input({ alerts: [alert('a1', 5)], scope }), t, NOW);
+
+    // THEN: the alert lands on the list of alerts of that organization, not on the thresholds
+    expect(queue.items[0].route).toBe('/o/acme/admin/alerts');
+    expect(queue.items[0].queryParams).toEqual({ tab: 'alerts' });
+  });
+
+  it('buildAttentionItems_riskAndStaleSource_stayInsideTheOrganization', () => {
+    // GIVEN
+    const scope = (path: string): string => `/o/acme${path}`;
+
+    // WHEN
+    const queue = buildAttentionItems(
+      input({
+        highRiskStudents: 2,
+        riskCourseId: 'C-1',
+        sources: [source('T02', true, 90)],
+        scope,
+      }),
+      t,
+      NOW,
+    );
+
+    // THEN
+    const routes = queue.items.map(item => item.route);
+    expect(routes).toContain('/o/acme/admin/reports/teacher/C-1');
+    expect(routes).toContain('/o/acme/admin/ingestion');
+    expect(queue.items.every(item => item.queryParams === undefined)).toBe(true);
+  });
+
+  it('buildAttentionItems_withoutScope_keepsThePlainRoutes', () => {
+    // GIVEN / WHEN
+    const queue = buildAttentionItems(input({ alerts: [alert('a1', 5)] }), t, NOW);
+
+    // THEN
+    expect(queue.items[0].route).toBe('/admin/alerts');
+  });
+});
+
 describe('buildAttentionItems', () => {
   it('returns an empty queue when nothing needs attention', () => {
     expect(buildAttentionItems(input(), t, NOW)).toEqual({ items: [], total: 0, hidden: 0 });

@@ -16,6 +16,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericIcon,
   GenericItemIcon,
@@ -120,6 +121,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
     ErrorStateComponent,
     GenericButton,
     GenericButtonStyle,
+    GenericConfirmModal,
     GenericCallout,
     GenericEmptyState,
     GenericIcon,
@@ -150,6 +152,18 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
         } @else if (professorReadOnly()) {
           <generic-callout tone="info" [live]="false">
             <p>{{ 'marketplace.manage.readOnlySubtitle' | t }}</p>
+          </generic-callout>
+        } @else if (contextFailed()) {
+          <!-- Without the course the page cannot tell what the user may do, so it offers no action. -->
+          <generic-callout
+            class="course-failed"
+            tone="danger"
+            [title]="'marketplace.manage.cohortFailedTitle' | t"
+          >
+            <p>{{ 'marketplace.manage.cohortFailedStore' | t }}</p>
+            <generic-button variant="ghost" size="sm" (click)="retryContext()">
+              {{ 'marketplace.manage.retry' | t }}
+            </generic-button>
           </generic-callout>
         }
 
@@ -291,6 +305,18 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
           </app-manage-market-frame>
         }
       </section>
+
+      @if (pauseCandidate(); as offer) {
+        <generic-confirm-modal
+          [open]="true"
+          [title]="'marketplace.manage.pauseConfirm.title' | t: { name: offer.customName }"
+          [message]="'marketplace.manage.pauseConfirm.message' | t"
+          [confirmLabel]="'marketplace.manage.pauseConfirm.confirm' | t"
+          [cancelLabel]="'marketplace.manage.cancel' | t"
+          (confirmed)="confirmPause()"
+          (cancelled)="dismissPause()"
+        />
+      }
     }
   `,
   styleUrl: './catalog-manage-page.component.css',
@@ -314,6 +340,13 @@ export class CatalogManagePageComponent {
 
   /** Fails closed: nothing can be changed until the cohort context says so. */
   private readonly canMutate = this.context.canMutate(() => this.courseId());
+
+  /** The course lookup failed: the page cannot say what the user may do, so it says so. */
+  protected readonly contextFailed = this.context.courseFailed(() => this.courseId());
+
+  protected retryContext(): void {
+    this.context.retryCourse(this.courseId());
+  }
 
   /** The professor holds read-only access to this cohort. */
   protected readonly professorReadOnly = this.context.professorReadOnly(() => this.courseId());
@@ -534,8 +567,39 @@ export class CatalogManagePageComponent {
     void this.router.navigate(this.link(this.courseId(), 'edit', offerId));
   }
 
-  /** Pauses or activates an offer in place, then reloads the catalog and says what happened. */
+  /** The offer waiting for the pause confirmation, with the name the dialog shows. */
+  readonly pauseCandidate = signal<{ id: number; customName: string } | null>(null);
+
+  /**
+   * Activating restores the offer right away; pausing takes it out of the students' view,
+   * so it asks for confirmation first (sheet row 70).
+   */
   toggleOffer(offerId: number): void {
+    const offer = this.offers().find(candidate => candidate.id === offerId);
+    if (!offer || this.readOnly() || this.toggling().has(offerId)) {
+      return;
+    }
+    if (offer.active) {
+      this.pauseCandidate.set({ id: offer.id, customName: offer.customName });
+      return;
+    }
+    this.applyToggle(offerId);
+  }
+
+  confirmPause(): void {
+    const offer = this.pauseCandidate();
+    this.pauseCandidate.set(null);
+    if (offer) {
+      this.applyToggle(offer.id);
+    }
+  }
+
+  dismissPause(): void {
+    this.pauseCandidate.set(null);
+  }
+
+  /** Pauses or activates an offer in place, then reloads the catalog and says what happened. */
+  private applyToggle(offerId: number): void {
     const offer = this.offers().find(candidate => candidate.id === offerId);
     if (!offer || this.readOnly() || this.toggling().has(offerId)) {
       return;

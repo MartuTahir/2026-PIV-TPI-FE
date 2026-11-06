@@ -12,13 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 
-import {
-  GenericAvatar,
-  GenericBadge,
-  GenericButton,
-  GenericImportButton,
-  GenericInput,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericInput } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
@@ -33,6 +27,7 @@ import { InvitationService } from '../../data-access/invitation.service';
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
 import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
 import { AuthSteps } from '../../ui/auth-steps/auth-steps';
+import { InvitationPhotoComponent } from '../../ui/invitation-photo/invitation-photo.component';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
 import { TermsAcceptanceComponent } from '../../ui/terms-acceptance/terms-acceptance.component';
 
@@ -49,9 +44,6 @@ type RegisterPhase = 'data' | 'photo';
 
 /** How long the mascot stays startled after a mistake. */
 const OOPS_MS = 600;
-
-const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 
 function passwordsMatch(group: {
   value: { password: string; confirmPassword: string };
@@ -75,11 +67,10 @@ function passwordsMatch(group: {
     ReactiveFormsModule,
     AuthCardHead,
     AuthSteps,
-    GenericAvatar,
     GenericBadge,
     GenericButton,
-    GenericImportButton,
     GenericInput,
+    InvitationPhotoComponent,
     TPipe,
     PasswordStrength,
     TermsAcceptanceComponent,
@@ -103,6 +94,22 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
   protected readonly courseName = computed(() => this.peek()?.courseName ?? '');
 
   protected readonly namesMaxLength = NAMES_MAX_LENGTH;
+
+  /** Tells the limit once a name field is full, since the input stops accepting letters. */
+  protected nameLimitHint(value: string): string {
+    return value.length >= NAMES_MAX_LENGTH
+      ? this.i18n.t('invitation.register.namesLimitReached', { max: NAMES_MAX_LENGTH })
+      : '';
+  }
+
+  /** Why a name field is invalid: too long, or empty. */
+  protected nameError(control: 'firstNames' | 'lastNames'): string {
+    const field = this.form.controls[control];
+    if (!field.invalid || !field.touched) return '';
+    if (field.hasError('maxlength'))
+      return this.i18n.t('invitation.register.namesTooLong', { max: NAMES_MAX_LENGTH });
+    return this.i18n.t(`invitation.register.${control}Required`);
+  }
   protected readonly legajoMaxLength = LEGAJO_MAX_LENGTH;
 
   protected readonly phase = signal<RegisterPhase>('data');
@@ -110,6 +117,8 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
   protected readonly uploadingPhoto = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly photoError = signal<string | null>(null);
+  /** Upload failure shown inside the crop dialog, which stays open to retry. */
+  protected readonly photoUploadError = signal<string | null>(null);
   protected readonly photoPreview = signal<string | null>(null);
   protected readonly avatarKey = signal<string | null>(null);
   /** `versionCode` the shared terms widget resolved; null while it is unknown/unavailable. */
@@ -117,8 +126,8 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
 
   protected readonly form = this.fb.nonNullable.group(
     {
-      firstNames: ['', Validators.required],
-      lastNames: ['', Validators.required],
+      firstNames: ['', [Validators.required, Validators.maxLength(NAMES_MAX_LENGTH)]],
+      lastNames: ['', [Validators.required, Validators.maxLength(NAMES_MAX_LENGTH)]],
       legajo: ['', Validators.required],
       password: ['', PASSWORD_VALIDATORS],
       confirmPassword: ['', Validators.required],
@@ -182,22 +191,9 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
     this.submit();
   }
 
-  /** Client-side checks are UX only; users-service is the authority. */
-  onPhotoSelected(files: File[]): void {
-    const file = files[0];
-    if (!file || this.uploadingPhoto()) return;
-
-    if (!AVATAR_TYPES.includes(file.type)) {
-      this.photoError.set(this.i18n.t('invitation.register.invalidPhotoType'));
-      this.startled();
-      return;
-    }
-    if (file.size > AVATAR_MAX_BYTES) {
-      this.photoError.set(this.i18n.t('invitation.register.photoTooLarge'));
-      this.startled();
-      return;
-    }
-
+  /** Uploads the photo the person adjusted in the crop dialog. */
+  applyPhoto(file: File): void {
+    if (this.uploadingPhoto()) return;
     const token = this.flow.token();
     if (!token) {
       void this.router.navigateByUrl(authScopedPath(this.router, 'invitation'));
@@ -205,6 +201,7 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
     }
 
     this.photoError.set(null);
+    this.photoUploadError.set(null);
     this.uploadingPhoto.set(true);
     this.invitationService
       .uploadAvatar(token, file)
@@ -220,7 +217,7 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
         },
         error: () => {
           this.uploadingPhoto.set(false);
-          this.photoError.set(this.i18n.t('invitation.register.photoUploadFailed'));
+          this.photoUploadError.set(this.i18n.t('invitation.register.photoUploadFailed'));
           this.startled();
         },
       });
@@ -232,6 +229,12 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
     this.photoPreview.set(null);
     this.avatarKey.set(null);
     this.photoError.set(null);
+    this.photoUploadError.set(null);
+  }
+
+  /** A picked file the picker refused: the mascot reacts, the picker shows why. */
+  photoRejected(): void {
+    this.startled();
   }
 
   submit(): void {

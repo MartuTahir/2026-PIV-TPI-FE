@@ -9,6 +9,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, Observable, of, Subscription } from 'rxjs';
 import { AdminUsersService } from '../../data-access/admin-users.service';
+import { BackofficeStatusService } from '../../slices/07-admin-dashboard-shell/data-access/backoffice-status.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
@@ -34,8 +35,6 @@ import {
   GenericModal,
   GenericPagination,
   GenericSearchField,
-  GenericSegmented,
-  GenericSegmentedOption,
   GenericSkeleton,
   GenericTable,
   GenericTableAction,
@@ -88,7 +87,6 @@ const STATUS_TONES: Record<string, 'success' | 'danger' | 'neutral'> = {
     GenericModal,
     GenericPagination,
     GenericSearchField,
-    GenericSegmented,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
@@ -107,6 +105,7 @@ export class WhitelistAdminPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly perms = inject(PermissionsService);
+  private readonly backofficeStatus = inject(BackofficeStatusService, { optional: true });
   private entriesRequest?: Subscription;
   private searchTimer?: ReturnType<typeof setTimeout>;
   /** A deadline rejection is authoritative even before the scheduler updates stored status. */
@@ -118,11 +117,15 @@ export class WhitelistAdminPageComponent {
 
   protected readonly skeletonLines = SKELETON_LINES;
   protected readonly pageSize = 10;
+  /** A non-empty list keeps the kit pager (with its "x of y" summary) visible on a single page. */
+  protected readonly pageSizeOptions = [10, 12, 20];
 
   protected readonly view = signal<WhitelistView>('enabled');
   protected readonly query = signal('');
   /** Roles the enabled list is narrowed to by the backend; empty means every role. */
   protected readonly roles = signal<WhitelistableRole[]>([]);
+  /** Results the resolved requests are narrowed to, in the page bar; empty means every result. */
+  protected readonly results = signal<string[]>([]);
   /** Order the backend sorts the enabled list by; `null` keeps its default (newest first). */
   private readonly entrySort = signal<Pick<WhitelistListQuery, 'sort' | 'direction'> | null>(null);
 
@@ -163,23 +166,22 @@ export class WhitelistAdminPageComponent {
     () => this.requests()?.filter(r => r.status !== 'PENDING') ?? [],
   );
 
-  protected readonly viewOptions = computed<GenericSegmentedOption[]>(() => {
+  protected readonly viewOptions = computed<GenericFilterChipOption[]>(() => {
     this.i18n.lang();
     return [
       {
         value: 'enabled',
         label: this.i18n.t('admin.whitelist.views.enabled'),
-        count: this.entries() ? this.totalElements() : undefined,
       },
       {
         value: 'pending',
         label: this.i18n.t('admin.whitelist.views.pending'),
-        count: this.requests() ? this.pending().length : undefined,
+        // The number only shows while something waits for review.
+        count: this.pending().length > 0 ? this.pending().length : undefined,
       },
       {
         value: 'done',
         label: this.i18n.t('admin.whitelist.views.done'),
-        count: this.requests() ? this.resolved().length : undefined,
       },
     ];
   });
@@ -187,9 +189,20 @@ export class WhitelistAdminPageComponent {
   protected readonly visiblePending = computed(() =>
     this.pending().filter(request => this.matches(request.email)),
   );
-  protected readonly visibleResolved = computed(() =>
-    this.resolved().filter(request => this.matches(request.email)),
-  );
+  protected readonly visibleResolved = computed(() => {
+    const results = this.results();
+    return this.resolved().filter(
+      request =>
+        this.matches(request.email) && (!results.length || results.includes(request.status)),
+    );
+  });
+
+  /** The results present among the resolved requests, as filter chips of the page bar. */
+  protected readonly resultOptions = computed<GenericFilterChipOption[]>(() => {
+    this.i18n.lang();
+    const statuses = [...new Set(this.resolved().map(request => request.status))];
+    return statuses.map(status => ({ value: status, label: this.statusLabel(status) }));
+  });
 
   /**
    * Rows of the enabled view: the backend page, already filtered by the last search. While the
@@ -224,7 +237,7 @@ export class WhitelistAdminPageComponent {
   });
 
   protected readonly showPager = computed(
-    () => this.view() === 'enabled' && !!this.entries() && this.totalPages() > 1,
+    () => this.view() === 'enabled' && !!this.entries() && this.totalElements() > 0,
   );
 
   protected readonly roleOptions = computed<GenericFilterChipOption[]>(() => {
@@ -259,16 +272,33 @@ export class WhitelistAdminPageComponent {
     this.i18n.lang();
     return [
       { key: 'email', header: this.i18n.t('admin.whitelist.columns.email'), sortable: true },
+      { key: 'reason', header: this.i18n.t('admin.whitelist.columns.reason') },
       { key: 'role', header: this.i18n.t('admin.whitelist.columns.role') },
       { key: 'createdAt', header: this.i18n.t('admin.whitelist.columns.added'), sortable: true },
     ];
   });
 
+  /**
+   * The whitelist entry has no description of its own: the reason lives on the request that got
+   * it approved, so it is matched by email. Entries added directly have none.
+   */
+  private readonly approvedReasons = computed(() => {
+    const reasons = new Map<string, string>();
+    for (const request of this.requests() ?? []) {
+      if (request.status === 'APPROVED' && request.reason) {
+        reasons.set(request.email.toLowerCase(), request.reason);
+      }
+    }
+    return reasons;
+  });
+
   protected readonly enabledRows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
+    const reasons = this.approvedReasons();
     return this.visibleEntries().map(entry => ({
       id: entry.id,
       email: entry.email,
+      reason: reasons.get(entry.email.toLowerCase()) ?? null,
       role: this.i18n.t(`navbar.roles.${entry.role}`),
       createdAt: entry.createdAt ?? null,
     }));
@@ -315,7 +345,8 @@ export class WhitelistAdminPageComponent {
     this.i18n.lang();
     return [
       { key: 'email', header: this.i18n.t('admin.whitelist.columns.email'), sortable: true },
-      { key: 'result', header: this.i18n.t('admin.whitelist.columns.result'), filterable: true },
+      { key: 'reason', header: this.i18n.t('admin.whitelist.columns.reason') },
+      { key: 'result', header: this.i18n.t('admin.whitelist.columns.result') },
       { key: 'detail', header: this.i18n.t('admin.whitelist.columns.detail') },
       { key: 'date', header: this.i18n.t('admin.whitelist.columns.date'), sortable: true },
     ];
@@ -328,6 +359,7 @@ export class WhitelistAdminPageComponent {
       email: request.email,
       status: request.status,
       result: this.statusLabel(request.status),
+      reason: request.reason ?? null,
       expiresAt: request.expiresAt ?? null,
       rejectionReason: request.rejectionReason ?? null,
       detail: request.rejectionReason ?? '',
@@ -614,6 +646,8 @@ export class WhitelistAdminPageComponent {
           );
           if (this.view() === 'pending' && this.pending().length === 0) this.view.set('enabled');
           this.restoreScrollPosition(scrollPosition);
+          // Keep the tab's pending counter in step with the review that just landed.
+          this.backofficeStatus?.reloadPendingWhitelist();
           if (body.approve) {
             this.page.set(0);
             this.loadEntries(false, true);

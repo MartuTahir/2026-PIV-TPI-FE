@@ -1,3 +1,4 @@
+import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -231,6 +232,24 @@ describe('DashboardAccessibleChartComponent', () => {
       showTable();
       expect(root().querySelector('.dashboard-horizontal-chart')).toBeNull();
       expect(root().querySelector('generic-table')).not.toBeNull();
+    });
+  });
+
+  describe('value axis', () => {
+    const kitChart = (): GenericChart =>
+      fixture.debugElement.query(By.directive(GenericChart)).componentInstance as GenericChart;
+
+    it('keeps the kit default, so charts that do not ask for the axis do not change', () => {
+      render();
+
+      expect(kitChart().valueAxis()).toBe(false);
+    });
+
+    it('passes valueAxis to the kit chart, also when it is a line', () => {
+      render({ chartType: 'line', valueAxis: true });
+
+      expect(kitChart().type()).toBe('line');
+      expect(kitChart().valueAxis()).toBe(true);
     });
   });
 

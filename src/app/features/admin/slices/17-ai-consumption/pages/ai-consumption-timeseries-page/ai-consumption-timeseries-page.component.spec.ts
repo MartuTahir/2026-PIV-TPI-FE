@@ -61,13 +61,30 @@ const ZERO_BODY = {
   })),
 };
 
-/** Twelve whole weeks, from 2026-07-20 to 2026-10-11: more than one page of eight. */
+/** Twelve whole weeks, from 2026-07-20 to 2026-10-11: one page of twelve. */
 const TWELVE_WEEKS_BODY = {
   ...WEEK_BODY,
   period: { from: '2026-07-20', to: '2026-10-11' },
   points: Array.from({ length: 12 }, (_, index) => {
     const start = new Date(Date.UTC(2026, 6, 20 + index * 7));
     const end = new Date(Date.UTC(2026, 6, 26 + index * 7));
+    return {
+      ...WEEK_BODY.points[0],
+      period_start: start.toISOString().slice(0, 10),
+      period_end: end.toISOString().slice(0, 10),
+      cost_usd: `${index + 1}.0000`,
+      is_partial: false,
+    };
+  }),
+};
+
+/** Fifteen whole weeks, from 2026-07-06 to 2026-10-11: a page of twelve and a page of three. */
+const FIFTEEN_WEEKS_BODY = {
+  ...WEEK_BODY,
+  period: { from: '2026-07-06', to: '2026-10-11' },
+  points: Array.from({ length: 15 }, (_, index) => {
+    const start = new Date(Date.UTC(2026, 6, 6 + index * 7));
+    const end = new Date(Date.UTC(2026, 6, 12 + index * 7));
     return {
       ...WEEK_BODY.points[0],
       period_start: start.toISOString().slice(0, 10),
@@ -380,20 +397,36 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     });
   });
 
-  /** Opens the detail of the period in row index of the chart and returns its text. */
+  /** Columns of the chart: the button of each period. */
+  const columns = (): HTMLButtonElement[] =>
+    Array.from(host().querySelectorAll<HTMLButtonElement>('app-timeseries-chart .col-button'));
+
+  /** Full name of each period on screen (with its state), without its amount. */
+  const periodNames = (): string[] =>
+    columns().map(column => column.getAttribute('aria-label')?.split(',')[0] ?? '');
+
+  /** Short label under each column. */
+  const columnLabels = (): string[] =>
+    Array.from(host().querySelectorAll('app-timeseries-chart .col-label')).map(
+      label => label.textContent?.trim() ?? '',
+    );
+
+  /** Picks the column of the period at index and returns the text of its open figures. */
   function openDetail(index: number): string {
-    const row = host().querySelectorAll('app-timeseries-chart .bar-row')[index];
-    row.querySelector<HTMLButtonElement>('.bar-toggle button')?.click();
+    columns()[index].click();
     fixture!.detectChanges();
-    return host().querySelectorAll('app-timeseries-chart .bar-row')[index].textContent ?? '';
+    return host().querySelector('app-timeseries-chart .detail')?.textContent ?? '';
   }
+
+  /** What the info button says, in one text. */
+  const helpText = (): string => page().helpSteps().join(' ');
 
   it('opens on the chart with no table: the periods are listed once', async () => {
     await respond(WHOLE_WEEKS_BODY);
 
     expect(host().querySelector('table')).toBeNull();
     expect(text()).not.toContain('Detalle por período');
-    expect(host().querySelector('.bar-detail')).toBeNull();
+    expect(host().querySelector('.detail')).toBeNull();
   });
 
   describe('table view', () => {
@@ -431,8 +464,8 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
       expect(host().querySelector('app-timeseries-chart')).toBeNull();
       // Period, exact cost, calls, input tokens and state.
       expect(tableCells([0, 1, 2, 4, 6])).toEqual([
-        ['28/09', 'US$ 1,8000', '150', '70.000', 'Cerrado'],
         ['05/10', 'US$ 3,2000', '262', '113.200', 'Parcial'],
+        ['28/09', 'US$ 1,8000', '150', '70.000', 'Cerrado'],
       ]);
     });
 
@@ -443,17 +476,17 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
       pickView('Gráfico');
 
       expect(host().querySelector('app-timeseries-table')).toBeNull();
-      expect(host().querySelectorAll('app-timeseries-chart .bar-row')).toHaveLength(2);
+      expect(columns()).toHaveLength(2);
     });
 
-    it('pages with the pager of the chart and names the table after the periods on screen', async () => {
-      await respond(TWELVE_WEEKS_BODY);
+    it('shows five rows a page, the newest first, so the table fits one screen, and names it after them', async () => {
+      await respond(FIFTEEN_WEEKS_BODY);
       pickView('Tabla');
 
       const caption = (): string =>
         host().querySelector('app-timeseries-table caption')?.textContent?.trim() ?? '';
-      expect(tableCells([0])).toHaveLength(8);
-      expect(caption()).toBe('Costo por semana. Períodos 1 a 8 de 12');
+      expect(tableCells([0])).toEqual([['12/10'], ['05/10'], ['28/09'], ['21/09'], ['14/09']]);
+      expect(caption()).toBe('Costo por semana. Períodos 1 a 5 de 15');
       expect(host().querySelectorAll('generic-pagination')).toHaveLength(1);
 
       host()
@@ -461,8 +494,8 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
         .click();
       fixture!.detectChanges();
 
-      expect(tableCells([0])).toEqual([['14/09'], ['21/09'], ['28/09'], ['05/10']]);
-      expect(caption()).toBe('Costo por semana. Períodos 9 a 12 de 12');
+      expect(tableCells([0])[0]).toEqual(['07/09']);
+      expect(caption()).toBe('Costo por semana. Períodos 6 a 10 de 15');
     });
 
     it('keeps the table when new filters arrive', async () => {
@@ -483,19 +516,29 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
         item => item.textContent?.replace(/\s+/g, ' ').trim() ?? '',
       );
 
-    it('names only the states the periods of the range are in, with their meaning', async () => {
+    it('names only the states the periods of the range are in, with one word each', async () => {
       await respond(WEEK_BODY);
 
-      const items = legendItems();
-      expect(items).toHaveLength(2);
-      expect(items[0]).toMatch(/^Parcial el período sigue en curso/);
-      expect(items[1]).toMatch(/^Recortado el período empieza o termina fuera del rango/);
+      expect(legendItems()).toEqual(['Parcial', 'Recortado']);
+      expect(
+        host().querySelectorAll(
+          'app-timeseries-chart .col.tone-clipped, app-timeseries-chart .col.tone-partial',
+        ),
+      ).toHaveLength(2);
     });
 
     it('lists the closed periods too, so every color on screen is named', async () => {
       await respond(WHOLE_WEEKS_BODY);
 
-      expect(legendItems().map(item => item.split(' ')[0])).toEqual(['Cerrado', 'Parcial']);
+      expect(legendItems()).toEqual(['Cerrado', 'Parcial']);
+    });
+
+    it('keeps what each state means in the info button, not on the chart', async () => {
+      await respond(WEEK_BODY);
+
+      expect(helpText()).toContain('Parcial el período sigue en curso');
+      expect(helpText()).toContain('Recortado el período empieza o termina fuera del rango');
+      expect(text()).not.toContain('sigue en curso');
     });
 
     it('is a labelled list', async () => {
@@ -507,58 +550,50 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     });
   });
 
-  it('opens the exact figures of one period under its row, with UTC dates', async () => {
+  it('opens the exact figures of one period under the chart, with UTC dates', async () => {
     await respond(WHOLE_WEEKS_BODY);
 
-    const first = openDetail(0);
+    const first = openDetail(1);
     expect(first).toContain('28/09/2026');
     expect(first).toContain('04/10/2026');
     expect(first).toContain('US$ 1,8000');
     expect(first).toContain('150');
     expect(first).toContain('70.000');
     expect(first).toContain('Cerrado');
-    expect(host().querySelectorAll('.bar-detail')).toHaveLength(1);
+    expect(host().querySelectorAll('.detail')).toHaveLength(1);
 
-    expect(openDetail(1)).toContain('Parcial');
+    expect(openDetail(0)).toContain('Parcial');
+    expect(host().querySelectorAll('.detail')).toHaveLength(1);
   });
 
-  it('marks incomplete periods in the chart labels, not only with color', async () => {
+  it('marks incomplete periods in the chart, in words and not only with color', async () => {
     await respond(WEEK_BODY);
 
-    const rows = Array.from(host().querySelectorAll('app-timeseries-chart .bar-row')).map(row => [
-      row.querySelector('.bar-label')?.textContent?.trim(),
-      row.querySelector('.bar-amount')?.textContent?.trim(),
+    expect(periodNames()).toEqual(['05/10 (parcial)', '28/09 (recortado)']);
+    expect(columns().map(column => column.getAttribute('aria-label'))).toEqual([
+      '05/10 (parcial), US$ 3,20',
+      '28/09 (recortado), US$ 1,80',
     ]);
-    expect(rows).toEqual([
-      ['28/09 (recortado)', 'US$ 1,80'],
-      ['05/10 (parcial)', 'US$ 3,20'],
-    ]);
+    expect(columnLabels()).toEqual(['05/10', '28/09']);
   });
 
   it('marks a closed period the range cuts as clipped and says what that means', async () => {
     await respond(WEEK_BODY);
 
-    expect(openDetail(0)).toContain('Recortado');
-    expect(text()).toContain('solo suma los días de adentro');
+    expect(openDetail(1)).toContain('Recortado');
+    expect(helpText()).toContain('solo suma los días de adentro');
   });
 
   it('marks a period after today as upcoming, not as a closed period in zero', async () => {
     await respond(FUTURE_WEEKS_BODY);
 
-    const labels = Array.from(host().querySelectorAll('app-timeseries-chart .bar-label')).map(
-      label => label.textContent?.trim(),
-    );
-    expect(labels).toEqual(['12/10 (parcial)', '19/10 (por venir)']);
-    const upcoming = openDetail(1);
+    expect(periodNames()).toEqual(['19/10 (por venir)', '12/10 (parcial)']);
+    const upcoming = openDetail(0);
     expect(upcoming).toContain('Por venir');
     expect(upcoming).not.toContain('Cerrado');
   });
 
   describe('edges of an incomplete period', () => {
-    const labels = (): (string | undefined)[] =>
-      Array.from(host().querySelectorAll('app-timeseries-chart .bar-label')).map(label =>
-        label.textContent?.trim(),
-      );
     const closedWeek = WEEK_BODY.points[0];
 
     it('takes a closed period that starts today as current, not as upcoming', async () => {
@@ -569,7 +604,7 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
         points: [{ ...closedWeek, period_start: '2026-10-12', period_end: '2026-10-12' }],
       });
 
-      expect(labels()).toEqual(['12/10']);
+      expect(periodNames()).toEqual(['12/10']);
     });
 
     it('marks as clipped a period that only ends after the range', async () => {
@@ -579,7 +614,7 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
         points: [closedWeek],
       });
 
-      expect(labels()).toEqual(['28/09 (recortado)']);
+      expect(periodNames()).toEqual(['28/09 (recortado)']);
     });
 
     it('marks as clipped a period that only starts before the range', async () => {
@@ -589,7 +624,7 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
         points: [closedWeek],
       });
 
-      expect(labels()).toEqual(['28/09 (recortado)']);
+      expect(periodNames()).toEqual(['28/09 (recortado)']);
     });
 
     it('leaves unmarked a period that matches the range exactly', async () => {
@@ -599,17 +634,33 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
         points: [closedWeek],
       });
 
-      expect(labels()).toEqual(['28/09']);
+      expect(periodNames()).toEqual(['28/09']);
     });
   });
 
-  it('tells that amounts are estimated and how, the UTC dates and the domain shown', async () => {
+  it('keeps what the screen explained in lines in its info button, and the UTC note and domain on screen', async () => {
     await respond(WEEK_BODY);
 
-    expect(text()).toContain('Importes estimados');
-    expect(text()).toContain('tabla de precios');
+    expect(host().querySelector('.page-subtitle')).toBeNull();
+    expect(host().querySelector('app-estimated-amounts-note')).toBeNull();
+    expect(host().querySelector('app-help-hint button')?.getAttribute('aria-label')).toBe(
+      'Ayuda: Evolución del costo',
+    );
+    expect(helpText()).toContain('Importes estimados');
+    expect(helpText()).toContain('tabla de precios');
+    expect(text()).not.toContain('tabla de precios');
     expect(text()).toContain('Fecha en UTC.');
     expect(text()).toContain('Funcionalidad: Todas las funcionalidades');
+  });
+
+  it('explains the page in a help button instead of a subtitle under the title', async () => {
+    await respond(WEEK_BODY);
+
+    const helpButton = host().querySelector<HTMLButtonElement>(
+      'app-help-hint button[aria-haspopup]',
+    );
+    expect(helpButton?.getAttribute('aria-label')).toBe('Ayuda: Evolución del costo');
+    expect(host().querySelector('.page-subtitle')).toBeNull();
   });
 
   it('keeps the last answer on screen, marked as stale, while new filters load', async () => {
@@ -683,128 +734,111 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
   });
 
   describe('pagination', () => {
-    const chartLabels = (): string[] =>
-      Array.from(host().querySelectorAll('app-timeseries-chart .bar-label')).map(
-        label => label.textContent?.trim() ?? '',
-      );
-
-    /** Clicks "Página siguiente" in the pager under the chart. */
-    function nextPage(): void {
-      host()
-        .querySelector<HTMLButtonElement>('.pagination button[aria-label="Página siguiente"]')!
-        .click();
+    /** Clicks a button of the pager under the chart ("Página anterior" or "Página siguiente"). */
+    function turnPage(label: 'Página anterior' | 'Página siguiente'): void {
+      host().querySelector<HTMLButtonElement>(`.pagination button[aria-label="${label}"]`)!.click();
       fixture!.detectChanges();
       // The focus moves after the next render, as in the browser.
       TestBed.tick();
     }
 
-    it('shows at most 8 periods, with one pager under them', async () => {
-      await respond(TWELVE_WEEKS_BODY);
+    it('opens on the latest periods, newest first, at most 12 a page, with one pager under them', async () => {
+      await respond(FIFTEEN_WEEKS_BODY);
 
-      expect(chartLabels()).toHaveLength(8);
-      expect(page().pageBars()).toHaveLength(8);
-      expect(chartLabels()[0]).toBe('20/07');
+      expect(columnLabels()).toHaveLength(12);
+      expect(columnLabels()[0]).toBe('12/10');
+      expect(page().pageBars()).toHaveLength(12);
+      expect(page().page()).toBe(0);
       const pagers = host().querySelectorAll('.pagination generic-pagination');
       expect(pagers).toHaveLength(1);
       expect(pagers[0].textContent).toContain('Mostrando');
-      expect(pagers[0].textContent).toContain('12');
+      expect(pagers[0].textContent).toContain('15');
       expect(pagers[0].textContent).toContain('períodos');
     });
 
     it('moves to the next page from the pager and focuses the chart heading, which says the range', async () => {
-      await respond(TWELVE_WEEKS_BODY);
+      await respond(FIFTEEN_WEEKS_BODY);
       const before = announcement();
       // What a screen reader reads is the text the heading has when it takes the focus.
       const heading = host().querySelector<HTMLElement>('#h-chart [role="heading"]')!;
       let readOnFocus = '';
       heading.addEventListener('focus', () => (readOnFocus = heading.textContent ?? ''));
 
-      nextPage();
+      turnPage('Página siguiente');
 
-      expect(chartLabels()).toEqual(['14/09', '21/09', '28/09', '05/10']);
+      expect(columnLabels()).toHaveLength(3);
       expect(document.activeElement).toBe(heading);
-      expect(readOnFocus).toContain('Períodos 9 a 12 de 12');
-      expect(readOnFocus).not.toContain('Períodos 1 a 8');
+      expect(readOnFocus).toContain('Períodos 13 a 15 de 15');
+      expect(readOnFocus).not.toContain('Períodos 1 a 12');
       // Only the heading tells the change: the live region does not say it a second time.
       expect(announcement()).toBe(before);
     });
 
-    it('keeps the length of a drawn bar from page to page, measured against the whole range', async () => {
-      await respond(TWELVE_WEEKS_BODY);
-      const bars = (): HTMLElement[] =>
-        Array.from(
-          host().querySelectorAll<HTMLElement>('app-timeseries-chart [role="progressbar"]'),
+    it('keeps the height of a drawn column from page to page, measured against the whole range', async () => {
+      await respond(FIFTEEN_WEEKS_BODY);
+      /** Height of each column, in percent of its track. */
+      const heights = (): number[] =>
+        Array.from(host().querySelectorAll<HTMLElement>('app-timeseries-chart .col-bar')).map(col =>
+          parseFloat(col.style.blockSize),
         );
-      /** Drawn length of each bar, in percent of the track. */
-      const widths = (): number[] =>
-        bars().map(bar => parseFloat(bar.querySelector<HTMLElement>('span')?.style.width ?? ''));
 
-      // First page: US$ 1 to 8 against the most expensive week of the range (US$ 12).
-      expect(bars()[0].getAttribute('aria-valuemax')).toBe('12');
-      expect(widths()[5]).toBeCloseTo(50);
+      // Latest page, newest first: US$ 15 (the most expensive week) down to US$ 4.
+      expect(heights()[0]).toBeCloseTo(100);
+      expect(heights()[11]).toBeCloseTo((4 / 15) * 100);
 
-      nextPage();
+      turnPage('Página siguiente');
 
-      // Second page: US$ 9 to 12, still against US$ 12 and not against the longest bar shown.
-      expect(bars().map(bar => bar.getAttribute('aria-valuemax'))).toEqual([
-        '12',
-        '12',
-        '12',
-        '12',
-      ]);
-      [75, (10 / 12) * 100, (11 / 12) * 100, 100].forEach((expected, index) =>
-        expect(widths()[index]).toBeCloseTo(expected),
+      // Last page: US$ 3, 2 and 1, still against US$ 15 and not against the tallest column shown.
+      [20, (2 / 15) * 100, (1 / 15) * 100].forEach((expected, index) =>
+        expect(heights()[index]).toBeCloseTo(expected),
       );
     });
 
-    it('goes back to the first page when a filter changes', async () => {
-      await respond(TWELVE_WEEKS_BODY);
-      nextPage();
+    it('goes back to the latest page when a filter changes', async () => {
+      await respond(FIFTEEN_WEEKS_BODY);
+      turnPage('Página siguiente');
 
       pickDomain('tutor');
       await settle();
-      lastRequest().flush({ ...TWELVE_WEEKS_BODY, domain: 'tutor' });
+      lastRequest().flush({ ...FIFTEEN_WEEKS_BODY, domain: 'tutor' });
       await afterResponse();
 
       expect(page().page()).toBe(0);
-      expect(chartLabels()[0]).toBe('20/07');
+      expect(columnLabels()[0]).toBe('12/10');
     });
 
-    it('keeps the page and its open detail while new filters load, until their answer arrives', async () => {
-      await respond(TWELVE_WEEKS_BODY);
-      nextPage();
+    it('keeps the page and its open figures while new filters load, until their answer arrives', async () => {
+      await respond(FIFTEEN_WEEKS_BODY);
+      turnPage('Página siguiente');
       openDetail(0);
 
       pickDomain('tutor');
       await settle();
       expect(page().page()).toBe(1);
-      expect(chartLabels()[0]).toBe('14/09');
-      expect(host().querySelector('app-timeseries-chart .bar-detail')).not.toBeNull();
+      expect(host().querySelector('app-timeseries-chart .detail')).not.toBeNull();
 
-      lastRequest().flush({ ...TWELVE_WEEKS_BODY, domain: 'tutor' });
+      lastRequest().flush({ ...FIFTEEN_WEEKS_BODY, domain: 'tutor' });
       await afterResponse();
       expect(page().page()).toBe(0);
-      expect(chartLabels()[0]).toBe('20/07');
+      expect(columnLabels()[0]).toBe('12/10');
     });
 
-    it('closes an open detail when the admin leaves its page, and does not reopen it on return', async () => {
-      await respond(TWELVE_WEEKS_BODY);
+    it('closes open figures when the admin leaves their page, and does not reopen them on return', async () => {
+      await respond(FIFTEEN_WEEKS_BODY);
       openDetail(0);
-      expect(host().querySelector('app-timeseries-chart .bar-detail')).not.toBeNull();
+      expect(host().querySelector('app-timeseries-chart .detail')).not.toBeNull();
 
-      nextPage();
-      host()
-        .querySelector<HTMLButtonElement>('.pagination button[aria-label="Página anterior"]')!
-        .click();
-      fixture!.detectChanges();
+      turnPage('Página siguiente');
+      turnPage('Página anterior');
 
-      expect(chartLabels()[0]).toBe('20/07');
-      expect(host().querySelector('app-timeseries-chart .bar-detail')).toBeNull();
+      expect(columnLabels()[0]).toBe('12/10');
+      expect(host().querySelector('app-timeseries-chart .detail')).toBeNull();
     });
 
     it('shows no pager when every period fits in one page', async () => {
-      await respond(WEEK_BODY);
+      await respond(TWELVE_WEEKS_BODY);
 
+      expect(columnLabels()).toHaveLength(12);
       expect(host().querySelector('generic-pagination')).toBeNull();
     });
   });
@@ -1033,10 +1067,7 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
       period: { from: '2026-10-13', to: '2026-10-13' },
       points: [tomorrow],
     };
-    const labels = (): (string | undefined)[] =>
-      Array.from(host().querySelectorAll('app-timeseries-chart .bar-label')).map(label =>
-        label.textContent?.trim(),
-      );
+    const labels = periodNames;
     await respond(body);
     expect(labels()).toEqual(['13/10 (por venir)']);
 

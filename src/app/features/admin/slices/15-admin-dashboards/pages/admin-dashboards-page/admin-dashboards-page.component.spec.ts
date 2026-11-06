@@ -9,9 +9,12 @@ import {
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GenericChart } from '@2026-p4-fe/ui';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -22,7 +25,18 @@ try {
 import { API } from '../../../../../../core/config/api.config';
 import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
-import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
+import {
+  PERIOD_TOO_LONG_KEY,
+  PERIOD_TOO_SHORT_KEY,
+  defaultPeriodStartIsoDate,
+  todayIsoDate,
+} from '../../../../utils/date-range.util';
+import {
+  DEFAULT_SYSTEM_SETTINGS,
+  SystemSettings,
+  SystemSettingsService,
+} from '../../../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { AdminDashboardsPageComponent } from './admin-dashboards-page.component';
 import { AdminDashboardsService } from '../../data-access/admin-dashboards.service';
 import { HttpAdminAccountingSource } from '../../data-access/http-admin-accounting-source.service';
@@ -51,6 +65,7 @@ describe('AdminDashboardsPageComponent', () => {
   let fixture: ComponentFixture<AdminDashboardsPageComponent>;
   let i18n: I18nPort;
   let catalogStateSignal: ReturnType<typeof signal<'idle' | 'loading' | 'ready' | 'error'>>;
+  let settingsSignal: WritableSignal<SystemSettings>;
 
   // A fresh fake per test: a test that makes a read fail must not leak into the next one.
   const createFakeDashboardsService = (): FakeDashboardsService => ({
@@ -105,12 +120,11 @@ describe('AdminDashboardsPageComponent', () => {
       }),
     getMarketMetrics: (): Observable<MarketMetricsData> =>
       of<MarketMetricsData>({
+        status: 'OK',
         coursesWithSales: 2,
-        totalSales: 10,
+        coinsSpent: 3000,
         confirmedOrders: 9,
         failedOrders: 1,
-        grossRevenue: 3000,
-        activeOffers: 5,
         orderStatusDistribution: [
           { label: 'CONFIRMED', value: 9 },
           { label: 'FAILED', value: 1 },
@@ -122,6 +136,8 @@ describe('AdminDashboardsPageComponent', () => {
   beforeEach(async () => {
     TestBed.resetTestingModule();
     catalogStateSignal = signal<'idle' | 'loading' | 'ready' | 'error'>('ready');
+    const systemSettingsStub = createSystemSettingsStub();
+    settingsSignal = systemSettingsStub.settings;
     fakeDashboardsService = createFakeDashboardsService();
     fakeDashboardsService.courseCatalogState = catalogStateSignal;
     fakeDashboardsService.hasAccountingSource = true;
@@ -137,6 +153,10 @@ describe('AdminDashboardsPageComponent', () => {
           useValue: { snapshot: { queryParamMap: { get: (): null => null } } },
         },
         { provide: AdminDashboardsService, useValue: fakeDashboardsService },
+        {
+          provide: SystemSettingsService,
+          useValue: systemSettingsStub,
+        },
       ],
     }).compileComponents();
 
@@ -219,11 +239,22 @@ describe('AdminDashboardsPageComponent', () => {
     expect(component.selectedTab()).toBe('market');
   });
 
-  it('defaults date filter to one week (from 7 days ago to today)', (): void => {
-    expect(component.fromDate()).toBe(weekAgoIsoDate());
+  it('defaults date filter to the configured SYS-05 default reporting period (30 days)', (): void => {
+    expect(component.fromDate()).toBe(defaultPeriodStartIsoDate());
     expect(component.toDate()).toBe(todayIsoDate());
     expect(component.hasCustomFilter()).toBe(false);
     expect(component.dateRangeError()).toBeNull();
+  });
+
+  it('updates default fromDate reactively without reload when SYS-05 defaultDays changes', (): void => {
+    settingsSignal.set({
+      ...DEFAULT_SYSTEM_SETTINGS,
+      reportLimits: { minDays: 7, defaultDays: 14, maxDays: 180 },
+    });
+    fixture.detectChanges();
+
+    expect(component.fromDate()).toBe(defaultPeriodStartIsoDate(new Date(), 14));
+    expect(component.hasCustomFilter()).toBe(false);
   });
 
   it('renders the filter toolbar with from and to date inputs', (): void => {
@@ -252,13 +283,86 @@ describe('AdminDashboardsPageComponent', () => {
     expect(component.dateRangeError()).toBe(i18n.t('admin.dashboards.filters.future'));
   });
 
-  it('allows resetting dates back to one week default', (): void => {
+  it('blocks dashboard queries and shows error when range is shorter than SYS-05 minDays', (): void => {
+    const courseSpy = vi.spyOn(fakeDashboardsService, 'getCourseMetrics');
+    courseSpy.mockClear();
+
+    component.setFromDate('2026-10-01');
+    component.setToDate('2026-10-06');
+    fixture.detectChanges();
+
+    expect(component.dateRangeError()).toBe(i18n.t(PERIOD_TOO_SHORT_KEY, { min: 7 }));
+    expect(courseSpy).not.toHaveBeenCalled();
+  });
+
+  it('blocks dashboard queries and shows error when range exceeds SYS-05 maxDays', (): void => {
+    const courseSpy = vi.spyOn(fakeDashboardsService, 'getCourseMetrics');
+    courseSpy.mockClear();
+
+    component.setFromDate('2026-01-01');
+    component.setToDate('2026-10-01');
+    fixture.detectChanges();
+
+    expect(component.dateRangeError()).toBe(i18n.t(PERIOD_TOO_LONG_KEY, { max: 180 }));
+    expect(courseSpy).not.toHaveBeenCalled();
+  });
+
+  it('accepts a range equal to SYS-05 maxDays (180 days)', (): void => {
+    component.setFromDate('2026-01-01');
+    component.setToDate('2026-06-29');
+    fixture.detectChanges();
+
+    expect(component.dateRangeError()).toBeNull();
+  });
+
+  it('re-evaluates minDays and maxDays live without reload when SYS-05 limits change', (): void => {
+    component.setFromDate('2026-10-01');
+    component.setToDate('2026-10-10');
+    fixture.detectChanges();
+    expect(component.dateRangeError()).toBeNull();
+
+    settingsSignal.set({
+      ...DEFAULT_SYSTEM_SETTINGS,
+      reportLimits: { minDays: 15, defaultDays: 30, maxDays: 180 },
+    });
+    fixture.detectChanges();
+
+    expect(component.dateRangeError()).toBe(i18n.t(PERIOD_TOO_SHORT_KEY, { min: 15 }));
+  });
+
+  it('preserves both fromDate and toDate when only toDate is edited and SYS-05 defaultDays changes, and re-links after resetFilters', (): void => {
+    const initialFrom = component.fromDate();
+    component.setToDate('2026-10-15');
+
+    settingsSignal.set({
+      ...DEFAULT_SYSTEM_SETTINGS,
+      reportLimits: { minDays: 7, defaultDays: 14, maxDays: 180 },
+    });
+    fixture.detectChanges();
+
+    expect(component.fromDate()).toBe(initialFrom);
+    expect(component.toDate()).toBe('2026-10-15');
+
+    component.resetFilters();
+    expect(component.fromDate()).toBe(defaultPeriodStartIsoDate(new Date(), 14));
+    expect(component.toDate()).toBe(todayIsoDate());
+
+    settingsSignal.set({
+      ...DEFAULT_SYSTEM_SETTINGS,
+      reportLimits: { minDays: 7, defaultDays: 21, maxDays: 180 },
+    });
+    fixture.detectChanges();
+
+    expect(component.fromDate()).toBe(defaultPeriodStartIsoDate(new Date(), 21));
+  });
+
+  it('allows resetting dates back to the configured default period', (): void => {
     component.setFromDate('2026-09-01');
     component.setToDate('2026-09-10');
     expect(component.hasCustomFilter()).toBe(true);
 
     component.resetDates();
-    expect(component.fromDate()).toBe(weekAgoIsoDate());
+    expect(component.fromDate()).toBe(defaultPeriodStartIsoDate());
     expect(component.toDate()).toBe(todayIsoDate());
     expect(component.hasCustomFilter()).toBe(false);
   });
@@ -386,6 +490,43 @@ describe('AdminDashboardsPageComponent', () => {
     const errorContainer = host.querySelector<HTMLElement>('[data-testid="market-error"]');
     expect(errorContainer).not.toBeNull();
     expect(errorContainer?.textContent).toContain('No se pudieron cargar las métricas de mercado.');
+  });
+
+  it('shows the coins spent and the average ticket per confirmed purchase on the market tab', (): void => {
+    component.onTabSelected('market');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const kpis = host.querySelector<HTMLElement>('#admin-dashboards-panel-market .kpi-grid');
+    expect(kpis?.textContent).toContain('Monedas gastadas');
+    // The regional number format groups thousands (develop: system-settings-number-format).
+    expect(kpis?.textContent).toContain('3.000');
+    // Market reports neither total sales, gross revenue nor active offers.
+    expect(kpis?.textContent).not.toContain('Ventas totales');
+    expect(kpis?.textContent).not.toContain('Ingresos brutos');
+    expect(kpis?.textContent).not.toContain('Ofertas activas');
+    // 3000 coins over 9 confirmed purchases.
+    expect(component.avgTicket()).toBe(333.3);
+    expect(component.orderSuccessRate()).toBe(90);
+  });
+
+  it('shows an empty state instead of zero counters when no purchase closed in the period', (): void => {
+    fakeDashboardsService.getMarketMetrics = (): Observable<MarketMetricsData> =>
+      of<MarketMetricsData>({
+        status: 'NO_DATA',
+        coursesWithSales: 0,
+        coinsSpent: 0,
+        confirmedOrders: 0,
+        failedOrders: 0,
+        orderStatusDistribution: [],
+      });
+    component.onTabSelected('market');
+    component.setFromDate('2026-10-01');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[data-testid="market-no-data"]')).not.toBeNull();
+    expect(host.querySelector('#admin-dashboards-panel-market .kpi-grid')).toBeNull();
   });
 
   it('translates user status and role enums in the active language', async (): Promise<void> => {
@@ -591,6 +732,208 @@ describe('AdminDashboardsPageComponent', () => {
         (fixture.nativeElement as HTMLElement).querySelectorAll('.kpi-value'),
       ).map(el => el.textContent?.trim());
       expect(values.at(-1)).toBe('60%');
+    });
+
+    it('stickinessRatio_whenLast30dZeroOrNull_returnsNull', () => {
+      // GIVEN
+      fakeDashboardsService.getUserMetrics = (): Observable<UserMetricsData> =>
+        of<UserMetricsData>({
+          totalUsers: 10,
+          activeUsers: 5,
+          roleDistribution: [
+            { label: 'STUDENT', value: 3 },
+            { label: 'PROFESSOR', value: 2 },
+            { label: 'GESTOR', value: 1 },
+            { label: 'ADMIN', value: 4 },
+          ],
+          statusDistribution: [{ label: 'UNKNOWN_STATUS', value: 5 }],
+          activeLast24h: 0,
+          activeLast7d: 0,
+          activeLast30d: 0,
+          twoFactorEnabledPct: null,
+          signups: [{ period: '2026-11', count: 5 }],
+        });
+
+      // WHEN
+      component.onTabSelected('users');
+      component.setFromDate('2026-10-01');
+      component.setToDate('2026-10-10');
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.stickinessRatio()).toBeNull();
+      expect(component.studentsCount()).toBe(3);
+      expect(component.professorsCount()).toBe(2);
+      expect(component.gestorsCount()).toBe(1);
+      expect(component.adminsCount()).toBe(4);
+    });
+
+    it('userSignupsChart_startsAsALineWithAValueAxisAndTheBarePeriodAsLabel', () => {
+      // GIVEN the default metrics, with the signups of one period
+      // WHEN the users tab is shown
+      component.onTabSelected('users');
+      fixture.detectChanges();
+
+      // THEN the signups are the only chart that starts as a line, with the axis that shows the
+      // count (the kit draws no value labels on a line) and the period alone as the label
+      const line = fixture.debugElement
+        .queryAll(By.directive(GenericChart))
+        .map(chart => chart.componentInstance as GenericChart)
+        .find(chart => chart.type() === 'line');
+      expect(line?.valueAxis()).toBe(true);
+      expect(line?.data()).toEqual([{ label: '2026-10', value: 17 }]);
+      // Its accessible name describes the signups, not the roles chart that shares the tab
+      expect(line?.caption()).toBe(i18n.t('admin.dashboards.users.signupsCaption'));
+      expect(line?.caption()).not.toBe(i18n.t('admin.dashboards.users.caption'));
+    });
+
+    it('userActivityWindowChartPoints_populatesOnlyPositiveValues', () => {
+      // GIVEN
+      fakeDashboardsService.getUserMetrics = (): Observable<UserMetricsData> =>
+        of<UserMetricsData>({
+          totalUsers: 20,
+          activeUsers: 10,
+          roleDistribution: [],
+          statusDistribution: [],
+          activeLast24h: 5,
+          activeLast7d: 0,
+          activeLast30d: 15,
+          twoFactorEnabledPct: null,
+          signups: [{ period: '2026-11', count: 10 }],
+        });
+
+      // WHEN
+      component.onTabSelected('users');
+      component.setFromDate('2026-10-01');
+      component.setToDate('2026-10-10');
+      fixture.detectChanges();
+
+      // THEN
+      const points = component.userActivityWindowChartPoints();
+      expect(points.length).toBe(2);
+      expect(points[0].value).toBe(5);
+      expect(points[1].value).toBe(15);
+    });
+  });
+
+  describe('market and course status branches', () => {
+    it('avgTicketAndOrderSuccessRate_calculatesExpectedRatios', () => {
+      // GIVEN
+      fakeDashboardsService.getMarketMetrics = (): Observable<MarketMetricsData> =>
+        of<MarketMetricsData>({
+          status: 'OK',
+          coursesWithSales: 2,
+          coinsSpent: 75,
+          confirmedOrders: 3,
+          failedOrders: 1,
+          orderStatusDistribution: [
+            { label: 'CONFIRMED', value: 3 },
+            { label: 'UNKNOWN_ORDER_STATUS', value: 1 },
+          ],
+        });
+
+      // WHEN
+      component.onTabSelected('market');
+      component.setFromDate('2026-10-01');
+      component.setToDate('2026-10-10');
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.avgTicket()).toBe(25);
+      expect(component.orderSuccessRate()).toBe(75);
+      const points = component.marketChartPoints();
+      expect(points.length).toBe(2);
+      expect(points[1].label).toBe('UNKNOWN_ORDER_STATUS');
+    });
+
+    it('avgTicketAndOrderSuccessRate_whenZeroTotals_returnNull', () => {
+      // GIVEN
+      fakeDashboardsService.getMarketMetrics = (): Observable<MarketMetricsData> =>
+        of<MarketMetricsData>({
+          status: 'OK',
+          coursesWithSales: 0,
+          coinsSpent: 0,
+          confirmedOrders: 0,
+          failedOrders: 0,
+          orderStatusDistribution: [],
+        });
+
+      // WHEN
+      component.onTabSelected('market');
+      component.setFromDate('2026-10-01');
+      component.setToDate('2026-10-10');
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.avgTicket()).toBeNull();
+      expect(component.orderSuccessRate()).toBeNull();
+    });
+
+    it('courseStatuses_normalizedTranslationsCoverSpanishAndFallback', () => {
+      // GIVEN
+      fakeDashboardsService.getCourseMetrics = (): Observable<CourseMetricsData> =>
+        of<CourseMetricsData>({
+          totalCourses: 10,
+          activeCourses: 0,
+          plannedCourses: 0,
+          finishedCourses: 0,
+          statusDistribution: [
+            { label: 'ACTIVOS', value: 2 },
+            { label: 'PLANIFICADOS', value: 3 },
+            { label: 'FINALIZADOS', value: 4 },
+            { label: 'CUSTOM_STATUS', value: 1 },
+          ],
+          totalEnrollments: 0,
+          activeEnrollments: 0,
+          totalProfessors: 0,
+        });
+
+      // WHEN
+      component.onTabSelected('courses');
+      component.setFromDate('2026-10-01');
+      component.setToDate('2026-10-10');
+      fixture.detectChanges();
+
+      // THEN
+      const points = component.courseChartPoints();
+      expect(points.length).toBe(4);
+      expect(points[3].label).toBe('CUSTOM_STATUS');
+      expect(component.avgEnrollmentsPerCourse()).toBe(0);
+      expect(component.studentsPerProfessor()).toBeNull();
+    });
+
+    it('resetDates_callsResetFiltersAndRestoresDefaults', () => {
+      // GIVEN
+      component.setFromDate('2026-01-01');
+      component.setToDate('2026-01-05');
+      component.setCourseId('c-test');
+
+      // WHEN
+      component.resetDates();
+
+      // THEN
+      expect(component.fromDate()).toBe(defaultPeriodStartIsoDate());
+      expect(component.toDate()).toBe(todayIsoDate());
+      expect(component.selectedCourseId()).toBe('');
+    });
+
+    it('onTabSelected_withInvalidTabId_doesNotChangeSelectedTab', () => {
+      // GIVEN
+      expect(component.selectedTab()).toBe('courses');
+
+      // WHEN
+      component.onTabSelected('invalid-tab-id');
+
+      // THEN
+      expect(component.selectedTab()).toBe('courses');
+    });
+
+    it('refreshToday_updatesTodaySignal', () => {
+      // GIVEN & WHEN
+      component.refreshToday();
+
+      // THEN
+      expect(component.today()).toBe(todayIsoDate());
     });
   });
 });

@@ -265,6 +265,21 @@ describe('SubjectsPageComponent', () => {
       expect(component.status()).toBe('ACTIVE');
       expect(visibleIds()).toEqual(['bd', 'piv']);
     });
+    it('sorts by newest or oldest, updating the visible list', () => {
+      component.subjects.set([
+        subject({ id: 'older', name: 'Materia Antigua', createdAt: '2026-01-01T00:00:00Z' }),
+        subject({ id: 'newer', name: 'Materia Nueva', createdAt: '2026-06-01T00:00:00Z' }),
+      ]);
+      fixture.detectChanges();
+
+      component.onSortChange('NEWEST');
+      fixture.detectChanges();
+      expect(visibleIds()).toEqual(['newer', 'older']);
+
+      component.onSortChange('OLDEST');
+      fixture.detectChanges();
+      expect(visibleIds()).toEqual(['older', 'newer']);
+    });
 
     it('announces how many subjects are on screen', () => {
       expect(page().querySelector('[role="status"]')?.textContent).toContain(
@@ -332,6 +347,33 @@ describe('SubjectsPageComponent', () => {
     });
   });
 
+  describe('deactivation offered only when it can be used', () => {
+    it('hides "Dar de baja" on a subject that has courses, keeping "Editar"', async () => {
+      courseBases.listCourses.mockImplementation(id => of(id === 'piv' ? [commission] : []));
+      await render();
+
+      expect(component.actionsOf(programming).map(a => a.label)).toEqual(['Editar']);
+      expect(component.actionsOf(databases).map(a => a.label)).toEqual(['Editar', 'Dar de baja']);
+    });
+
+    it('hides "Dar de baja" while the courses of the subject are not known yet', async () => {
+      courseBases.listCourses.mockReturnValue(new Subject<CourseBaseCourse[]>());
+      await render(false);
+      fixture.detectChanges();
+
+      expect(component.actionsOf(programming).map(a => a.label)).toEqual(['Editar']);
+    });
+  });
+
+  describe('dates of the courses of a subject', () => {
+    it('writes the start and end dates of each course', async () => {
+      courseBases.listCourses.mockReturnValue(of([commission]));
+      await render();
+
+      expect(component.courseDates(commission)).toBe('01/03/2026 – 31/07/2026');
+    });
+  });
+
   describe('creating a subject', () => {
     beforeEach(async () => {
       await render();
@@ -355,7 +397,7 @@ describe('SubjectsPageComponent', () => {
       expect(component.feedback()).toEqual({
         tone: 'success',
         title: 'Materia creada',
-        message: 'La materia «Análisis Matemático» ya se puede usar para crear cursos.',
+        message: 'La materia Análisis Matemático ya se puede usar para crear cursos.',
       });
     });
 
@@ -653,10 +695,10 @@ describe('SubjectsPageComponent', () => {
       expect(component.courseName(archivedCourse)).toBe('Programación IV');
     });
 
-    it('colours the status of each course and leaves its dates out', async () => {
+    it('colours the status of each course and writes its dates', async () => {
       await render();
 
-      expect(container('piv')).not.toMatch(/\d{2}\/\d{2}\/\d{4}/);
+      expect(container('piv')).toContain('01/03/2026 – 31/07/2026');
       expect(component.courseTone(commission)).toBe('success');
       expect(component.courseTone(course({ status: 'DRAFT' }))).toBe('gold');
       expect(component.courseTone(archivedCourse)).toBe('neutral');

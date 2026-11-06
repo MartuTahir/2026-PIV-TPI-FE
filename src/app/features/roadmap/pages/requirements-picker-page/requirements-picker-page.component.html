@@ -1,7 +1,9 @@
 <header class="page-head">
   <app-back-link [to]="returnUrl()" [label]="backLabel()" />
-  <generic-title [level]="1" class="page-title">{{ heading() }}</generic-title>
-  <p class="subtitle">{{ subtitle() }}</p>
+  <div class="page-title-row">
+    <generic-title [level]="1" class="page-title">{{ heading() }}</generic-title>
+    <app-help-hint [topic]="helpTopics.requirementsPicker" />
+  </div>
 </header>
 
 @if (store.roadmapStatus() === 'loading') {
@@ -31,28 +33,13 @@
     <!-- Left: select (the row) and explore (the chevron) are separate actions. -->
     <section class="candidates" aria-labelledby="requirements-candidates-title">
       <h2 id="requirements-candidates-title" class="section-label">
-        {{
-          (owner() === 'section'
-            ? 'requirementsPicker.candidatesUnits'
-            : 'requirementsPicker.candidatesNodes'
-          ) | t
-        }}
+        {{ 'requirementsPicker.candidatesUnits' | t }}
       </h2>
 
       <generic-search-field
         class="candidate-search"
-        [label]="
-          (owner() === 'section'
-            ? 'requirementsPicker.searchUnit'
-            : 'requirementsPicker.searchNode'
-          ) | t
-        "
-        [placeholder]="
-          (owner() === 'section'
-            ? 'requirementsPicker.searchUnitPlaceholder'
-            : 'requirementsPicker.searchNodePlaceholder'
-          ) | t
-        "
+        [label]="'requirementsPicker.searchUnit' | t"
+        [placeholder]="'requirementsPicker.searchUnitPlaceholder' | t"
         [value]="search()"
         (valueChange)="search.set($event)"
       />
@@ -64,16 +51,6 @@
           [value]="listFilter()"
           (valueChange)="setListFilter($event)"
         />
-        @if (owner() === 'node') {
-          <generic-select
-            variant="native"
-            [inline]="true"
-            [label]="'graphEditor.unlock.unit' | t"
-            [options]="unitOptions()"
-            [value]="unitFilter()"
-            (valueChange)="unitFilter.set($event)"
-          />
-        }
       </div>
 
       @if (!hasCandidates()) {
@@ -87,7 +64,7 @@
             [attr.data-accent]="item.accent"
             [class.is-picked]="item.picked"
             [class.is-refused]="!item.eligible && !item.picked"
-            [class.is-open]="expandedId() === item.id"
+            [class.is-open]="isOpen(item)"
           >
             <button
               type="button"
@@ -107,16 +84,18 @@
               </span>
               <span class="row-icon" aria-hidden="true">{{ item.icon }}</span>
               <span class="row-text">
-                <span class="row-name">{{ item.name }}</span>
+                <!-- ui-review: full name of a truncated label -->
+                <span class="row-name" [attr.title]="item.name">{{ item.name }}</span>
                 @if (!item.eligible && !item.picked) {
-                  <span class="row-sub is-refused">{{ item.short }}</span>
-                } @else if (owner() === 'node') {
-                  <span class="row-sub">{{ item.meta }}</span>
+                  <span class="row-sub is-refused">{{ item.full || item.short }}</span>
                 }
               </span>
-              @if (owner() === 'section') {
-                <span class="row-count">{{ item.meta }}</span>
-              }
+              <span class="row-count">
+                {{ item.meta }}
+                @if (item.pickedNodeCount > 0) {
+                  · {{ 'requirementsPicker.pickedNodeCount' | t: { n: item.pickedNodeCount } }}
+                }
+              </span>
             </button>
             <span class="row-side">
               @if (!item.eligible && item.full) {
@@ -137,34 +116,79 @@
                   genericIconButton
                   size="sm"
                   class="row-chevron"
-                  [attr.aria-expanded]="expandedId() === item.id"
+                  [attr.aria-expanded]="isOpen(item)"
                   [attr.aria-controls]="'contents-' + item.id"
                   [attr.aria-label]="
-                    (expandedId() === item.id
+                    (isOpen(item)
                       ? 'requirementsPicker.card.hideAria'
                       : 'requirementsPicker.card.viewAria'
                     ) | t: { name: item.name }
                   "
                   (click)="toggleExpanded(item.id)"
                 >
-                  {{ expandedId() === item.id ? '⌃' : '⌄' }}
+                  {{ isOpen(item) ? '⌃' : '⌄' }}
                 </button>
               }
             </span>
 
-            @if (expandedId() === item.id) {
+            @if (isOpen(item)) {
               <ul class="contents" [id]="'contents-' + item.id">
                 @for (node of item.contents; track node.id) {
-                  <li class="content-row">
-                    <span class="content-name" [attr.title]="node.name">{{ node.name }}</span>
-                    <span class="content-type">{{ node.type }}</span>
-                    @if (node.requires > 0) {
-                      <span
-                        class="content-lock"
-                        [attr.title]="'requirementsPicker.card.requires' | t: { n: node.requires }"
-                      >
-                        {{ node.requires }}
+                  <li
+                    class="content-row"
+                    [class.is-picked]="node.picked"
+                    [class.is-refused]="!node.eligible && !node.picked"
+                  >
+                    <button
+                      type="button"
+                      genericButton
+                      variant="quiet"
+                      class="row-main content-pick"
+                      [attr.aria-pressed]="node.picked"
+                      [disabled]="!node.eligible && !node.picked"
+                      (click)="toggleCandidate(node.id)"
+                    >
+                      <span class="row-check" aria-hidden="true">
+                        @if (node.picked) {
+                          ✓
+                        } @else if (!node.eligible) {
+                          ⊘
+                        }
                       </span>
+                      <span class="row-text">
+                        <!-- ui-review: full name of a truncated label -->
+                        <span class="content-name" [attr.title]="node.name">{{ node.name }}</span>
+                        @if (!node.eligible && !node.picked) {
+                          <span class="row-sub is-refused">{{ node.full || node.short }}</span>
+                        }
+                      </span>
+                      <span class="content-type">{{ node.type }}</span>
+                      @if (node.requires > 0) {
+                        <generic-tooltip
+                          [text]="'requirementsPicker.card.requires' | t: { n: node.requires }"
+                        >
+                          <span
+                            class="content-lock"
+                            [attr.aria-label]="
+                              'requirementsPicker.card.requires' | t: { n: node.requires }
+                            "
+                          >
+                            {{ node.requires }}
+                          </span>
+                        </generic-tooltip>
+                      }
+                    </button>
+                    @if (!node.eligible && node.full) {
+                      <generic-tooltip [text]="node.full">
+                        <button
+                          type="button"
+                          genericIconButton
+                          size="sm"
+                          [attr.aria-label]="'requirementsPicker.card.why' | t: { name: node.name }"
+                        >
+                          ⓘ
+                        </button>
+                      </generic-tooltip>
                     }
                   </li>
                 }
@@ -186,7 +210,7 @@
           {{ 'requirementsPicker.access.title' | t }}
         </h2>
 
-        <p class="picked-count">{{ pickedText() }}</p>
+        <p class="picked-count" role="status">{{ pickedText() }}</p>
 
         @if (invalidLeafIds().length > 0) {
           <p class="note is-error">
@@ -199,14 +223,7 @@
             <span class="field-label" aria-hidden="true">
               {{ 'requirementsPicker.access.match' | t }}
             </span>
-            <generic-tooltip
-              [text]="
-                (owner() === 'section'
-                  ? 'requirementsPicker.unlock.matchHelpUnit'
-                  : 'requirementsPicker.unlock.matchHelpNode'
-                ) | t
-              "
-            >
+            <generic-tooltip [text]="'requirementsPicker.unlock.matchHelpUnit' | t">
               <generic-segmented
                 size="sm"
                 [label]="'requirementsPicker.access.match' | t"
@@ -278,7 +295,7 @@
               </generic-button>
             }
             @if (showCombine() && !hasGroups()) {
-              <generic-tooltip [text]="'requirementsPicker.combine.hint' | t">
+              <div class="combine-btn-row">
                 <generic-button
                   variant="ghost"
                   size="sm"
@@ -288,7 +305,8 @@
                 >
                   {{ 'requirementsPicker.combine.title' | t }}
                 </generic-button>
-              </generic-tooltip>
+                <app-help-hint [topic]="helpTopics.combineRequirements" />
+              </div>
               <span id="requirements-combine-hint" class="visually-hidden">
                 {{ 'requirementsPicker.combine.hint' | t }}
               </span>
@@ -300,6 +318,7 @@
       <footer class="access-foot">
         <p
           class="foot-status"
+          role="status"
           [class.is-dirty]="dirty()"
           [class.is-error]="!!saveError() || !!ruleProblem()"
         >

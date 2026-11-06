@@ -22,6 +22,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { VoteValue } from '../../data-access/community.models';
 import { FeedTab } from '../../data-access/feed.models';
@@ -106,6 +107,7 @@ export class CommunityFeedComponent {
   protected readonly skeletons = SKELETON_CARDS;
 
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
 
   /** Sorts of «Todas». */
   private static readonly SORTS: readonly FeedTab[] = ['recent', 'popular'];
@@ -132,10 +134,7 @@ export class CommunityFeedComponent {
     try {
       const date = new Date(raw);
       if (isNaN(date.getTime())) return null;
-      return new Intl.DateTimeFormat(this.i18n.locale(), {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      }).format(date);
+      return this.format.dateTime(date);
     } catch {
       return null;
     }

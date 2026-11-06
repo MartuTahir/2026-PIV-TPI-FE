@@ -34,6 +34,7 @@ export class ChatBlockService {
       return;
     }
     this.requested = true;
+    // error-toast-exempt: a background read; a failure lets the next conversation retry it.
     this.http.get<ChatUserBlock[]>(BLOCKS_API, QUIET_FAILURE).subscribe({
       next: blocks =>
         this.blockedState.set(

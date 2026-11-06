@@ -12,6 +12,8 @@ import { provideRouter } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
+import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import {
@@ -74,6 +76,9 @@ describe('AuctionDetailManagePageComponent', () => {
       }),
     );
 
+  const contextFailed = signal(false);
+  const retryCourse = vi.fn();
+
   async function render(
     readOnly = false,
     bidsOrProblemJson: object | boolean = NO_BIDS,
@@ -85,6 +90,7 @@ describe('AuctionDetailManagePageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        provideSystemSettingsTesting(),
         provideHttpClient(
           withInterceptors(
             problemJson ? [asApiError, caseConverterInterceptor] : [caseConverterInterceptor],
@@ -94,6 +100,8 @@ describe('AuctionDetailManagePageComponent', () => {
         courseMarketContextDouble(signal(false), {
           name: signal('Programación II'),
           readOnly: signal(readOnly),
+          failed: contextFailed,
+          retry: retryCourse,
         }),
       ],
     }).compileComponents();
@@ -116,6 +124,8 @@ describe('AuctionDetailManagePageComponent', () => {
     try {
       http.verify();
     } finally {
+      contextFailed.set(false);
+      retryCourse.mockClear();
       TestBed.resetTestingModule();
     }
   });
@@ -123,6 +133,30 @@ describe('AuctionDetailManagePageComponent', () => {
   function text(): string {
     return textOf(fixture);
   }
+
+  it('says why Edit, Close and Cancel are missing when the course lookup failed, and retries it', async () => {
+    contextFailed.set(true);
+    await render(true);
+    http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+    await settle();
+
+    expect(text()).toContain('No pudimos cargar el curso');
+    expect(text()).toContain(
+      'Sin eso no sabemos si podés editar, cerrar o cancelar la subasta acá.',
+    );
+    Array.from(elementOf(fixture).querySelectorAll<HTMLButtonElement>('.course-failed button'))
+      .find(button => button.textContent?.includes('Reintentar'))
+      ?.click();
+    expect(retryCourse).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no lookup failure while the course answers', async () => {
+    await render();
+    http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+    await settle();
+
+    expect(text()).not.toContain('No pudimos cargar el curso');
+  });
 
   it('heads the detail with a way back to Subastas, the lot and the course', async () => {
     await render();
@@ -200,10 +234,10 @@ describe('AuctionDetailManagePageComponent', () => {
         `${textOf(row.querySelector('dt')!).trim()} ${textOf(row.querySelector('dd')!).trim()}`,
     );
     expect(timeline).toEqual([
-      `Apertura ${formatAuctionDateTime('2026-10-19T18:00:00')}`,
+      `Apertura ${formatAuctionDateTime('2026-10-19T18:00:00', TestBed.inject(RegionalFormatService))}`,
       'Duración 3 días',
-      `Fase final desde ${formatAuctionDateTime('2026-10-22T17:30:00')}`,
-      `Cierre ${formatAuctionDateTime('2026-10-22T18:00:00')}`,
+      `Fase final desde ${formatAuctionDateTime('2026-10-22T17:30:00', TestBed.inject(RegionalFormatService))}`,
+      `Cierre ${formatAuctionDateTime('2026-10-22T18:00:00', TestBed.inject(RegionalFormatService))}`,
     ]);
     expect(text()).toContain('Resultado al cierre');
   });

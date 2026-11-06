@@ -90,6 +90,7 @@ export const API = {
   // `git_link_required` of the signed-in organization (Users). The organization comes from the
   // session; there is no platform-wide switch any more.
   myOrganizationGitLinkSettings: `${API_BASE}/api/users/me/organization/settings/git-link`,
+  myOrganizationTrustedDevicesSettings: `${API_BASE}/api/users/me/organization/settings/trusted-devices`,
   // Public cohort invitation flow. The invitation token travels in the URL
   // fragment (`/invitation#token=...`), never as a query parameter.
   invitationPeek: `${API_BASE}/api/users/public/invitations/peek`,
@@ -125,6 +126,8 @@ export const API = {
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}`,
   platformOrganizationEmailDomains: (id: string) =>
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/allowed-email-domains`,
+  platformOrganizationGitLinkSettings: (id: string) =>
+    `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/settings/git-link`,
   platformOrganizationBranding: (id: string) =>
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/branding`,
   platformOrganizationLogoUploadUrl: `${API_BASE}/api/users/platform/organizations/logo/upload-url`,
@@ -256,4 +259,6 @@ export const API = {
   courseCohortsSummary: `${API_BASE}/api/course/course-cohorts/summary`,
   accountingEconomySummary: `${API_BASE}/api/accounting/economy/summary`,
   marketSalesSummary: `${API_BASE}/api/market/sales/summary`,
+  marketCourseSalesSummary: (courseId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/sales/summary`,
 } as const;

@@ -122,7 +122,16 @@ export class ChatDifusionHistoryService {
   /** Shows another page of the messages of the open campaign. */
   showPage(page: number): void {
     const thread = this.threadState();
-    if (!thread || page < 0 || page >= thread.totalPages || page === thread.page) return;
+    if (!thread || page < 0 || page >= thread.totalPages) return;
+    if (page === thread.page) {
+      // Back to the page on screen before another one arrived: drop that read, or it would
+      // land later and move the screen to the page the person left.
+      if (this.threadLoadingState()) {
+        this.threadRequest?.unsubscribe();
+        this.threadLoadingState.set(false);
+      }
+      return;
+    }
     this.loadThreadPage(thread.broadcastId, page);
   }
 

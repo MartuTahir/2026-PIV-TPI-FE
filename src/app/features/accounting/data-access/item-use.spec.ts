@@ -1,6 +1,12 @@
 import type { AccountingItem, ItemScope } from './accounting.models';
 import type { BagLayout, BagRow } from './equip-layout';
-import { spareUnits, unitsForChallenge, type OwnedUnit } from './item-use';
+import {
+  challengeAllowsEffect,
+  spareUnits,
+  unitsBlockedByChallenge,
+  unitsForChallenge,
+  type OwnedUnit,
+} from './item-use';
 
 /** One unit of an item, bought at `bought` with `usesLeft` uses. */
 function unit(
@@ -201,5 +207,145 @@ describe('unitsForChallenge', () => {
     ];
 
     expect(ids(unitsForChallenge(units, 'THEORETICAL'))).toEqual(['a', 'b']);
+  });
+
+  it('leaves out the units whose effect the node does not allow, before keeping one per effect', () => {
+    const units = [
+      owned('old-xp', 'BOOST_XP', 'THEORETICAL', MONDAY),
+      owned('shield', 'ABSORB_FAILURE', 'THEORETICAL', TUESDAY),
+      owned('coins', 'BOOST_COINS', 'EXERCISES_ONLY', MONDAY),
+      owned('plain', null, 'THEORETICAL', MONDAY),
+    ];
+    const rules = { itemsAllowed: true, allowedEffects: ['SHIELD'] };
+
+    expect(ids(unitsForChallenge(units, 'THEORETICAL', false, rules))).toEqual(['shield']);
+    expect(ids(unitsBlockedByChallenge(units, 'THEORETICAL', false, rules))).toEqual([
+      'old-xp',
+      'coins',
+      'plain',
+    ]);
+  });
+
+  it('blocks every unit whose row applies when the challenge takes no items', () => {
+    const units = [
+      owned('theory', 'BOOST_XP', 'THEORETICAL', MONDAY),
+      owned('practical', 'ABSORB_FAILURE', 'PRACTICAL', MONDAY),
+    ];
+    const rules = { itemsAllowed: false };
+
+    expect(unitsForChallenge(units, 'THEORETICAL', false, rules)).toEqual([]);
+    expect(ids(unitsBlockedByChallenge(units, 'THEORETICAL', false, rules))).toEqual(['theory']);
+  });
+
+  describe('with the cap of the item policy', () => {
+    const WEDNESDAY = '2026-10-21T10:00:00Z';
+    const units = [
+      owned('wed', 'BOOST_COINS', 'THEORETICAL', WEDNESDAY),
+      owned('mon', 'ABSORB_FAILURE', 'THEORETICAL', MONDAY),
+      owned('tue', 'BOOST_XP', 'THEORETICAL', TUESDAY),
+    ];
+
+    const cases: [number, string[], string[]][] = [
+      [0, [], ['mon', 'tue', 'wed']],
+      [1, ['mon'], ['tue', 'wed']],
+      [2, ['mon', 'tue'], ['wed']],
+      [3, ['mon', 'tue', 'wed'], []],
+      [10, ['mon', 'tue', 'wed'], []],
+    ];
+    for (const [cap, taken, left] of cases) {
+      it(`with a cap of ${cap} keeps the oldest effects and blocks the rest`, () => {
+        const rules = { itemsAllowed: true, maxItems: cap };
+
+        expect(ids(unitsForChallenge(units, 'THEORETICAL', false, rules))).toEqual(taken);
+        expect(ids(unitsBlockedByChallenge(units, 'THEORETICAL', false, rules))).toEqual(left);
+      });
+    }
+
+    it('has no cap when it is absent or null', () => {
+      expect(unitsForChallenge(units, 'THEORETICAL', false, { maxItems: null }).length).toBe(3);
+      expect(unitsForChallenge(units, 'THEORETICAL', false, {}).length).toBe(3);
+      expect(unitsBlockedByChallenge(units, 'THEORETICAL', false, { maxItems: null })).toEqual([]);
+    });
+
+    it('treats a negative cap as no cap, since Accounting never receives one', () => {
+      expect(unitsForChallenge(units, 'THEORETICAL', false, { maxItems: -1 }).length).toBe(3);
+    });
+
+    it('counts effects: a spare unit of the same effect neither fills the cap nor is blocked', () => {
+      const withSpare = [...units, owned('spare', 'ABSORB_FAILURE', 'THEORETICAL', TUESDAY)];
+      const rules = { maxItems: 2 };
+
+      expect(ids(unitsForChallenge(withSpare, 'THEORETICAL', false, rules))).toEqual([
+        'mon',
+        'tue',
+      ]);
+      expect(ids(unitsBlockedByChallenge(withSpare, 'THEORETICAL', false, rules))).toEqual(['wed']);
+    });
+
+    it('cuts after the effect filter, and lists the units blocked by effect first', () => {
+      const rules = { allowedEffects: ['BOOST_XP', 'BOOST_COINS'], maxItems: 1 };
+
+      expect(ids(unitsForChallenge(units, 'THEORETICAL', false, rules))).toEqual(['tue']);
+      expect(ids(unitsBlockedByChallenge(units, 'THEORETICAL', false, rules))).toEqual([
+        'mon',
+        'wed',
+      ]);
+    });
+
+    it('counts units without effect against the cap, as Accounting does', () => {
+      const plain = [
+        owned('a', null, 'THEORETICAL', MONDAY),
+        owned('b', null, 'THEORETICAL', TUESDAY),
+      ];
+
+      expect(ids(unitsForChallenge(plain, 'THEORETICAL', false, { maxItems: 1 }))).toEqual(['a']);
+      expect(ids(unitsBlockedByChallenge(plain, 'THEORETICAL', false, { maxItems: 1 }))).toEqual([
+        'b',
+      ]);
+    });
+
+    it('does not cut units whose row leaves them out', () => {
+      const mixed = [...units, owned('practical', 'BOOST_TIME', 'PRACTICAL', MONDAY)];
+
+      expect(ids(unitsBlockedByChallenge(mixed, 'THEORETICAL', false, { maxItems: 3 }))).toEqual(
+        [],
+      );
+    });
+
+    it('leaves the exercises-only row out of an exam before the cap', () => {
+      const rows = [
+        owned('x', 'BOOST_COINS', 'EXERCISES_ONLY', MONDAY),
+        owned('t', 'BOOST_XP', 'THEORETICAL', TUESDAY),
+      ];
+
+      expect(ids(unitsForChallenge(rows, 'THEORETICAL', true, { maxItems: 1 }))).toEqual(['t']);
+      expect(ids(unitsForChallenge(rows, 'THEORETICAL', false, { maxItems: 1 }))).toEqual(['x']);
+    });
+  });
+});
+
+describe('challengeAllowsEffect', () => {
+  it('reads the Motor and Accounting names of an effect as the same one', () => {
+    expect(challengeAllowsEffect({ allowedEffects: ['ABSORB_FAILURE'] }, 'ABSORB_FAILURE')).toBe(
+      true,
+    );
+    expect(challengeAllowsEffect({ allowedEffects: ['SHIELD'] }, 'ABSORB_FAILURE')).toBe(true);
+    expect(challengeAllowsEffect({ allowedEffects: ['XP_MULTIPLIER'] }, 'BOOST_XP')).toBe(true);
+    expect(challengeAllowsEffect({ allowedEffects: ['COIN_MULTIPLIER'] }, 'BOOST_COINS')).toBe(
+      true,
+    );
+    expect(challengeAllowsEffect({ allowedEffects: ['XP_MULTIPLIER'] }, 'BOOST_COINS')).toBe(false);
+  });
+
+  it('allows everything without rules, and nothing when the challenge takes no items', () => {
+    expect(challengeAllowsEffect({}, 'BOOST_XP')).toBe(true);
+    expect(challengeAllowsEffect({}, null)).toBe(true);
+    expect(challengeAllowsEffect({ itemsAllowed: null }, 'BOOST_XP')).toBe(true);
+    expect(challengeAllowsEffect({ itemsAllowed: false }, 'BOOST_XP')).toBe(false);
+  });
+
+  it('lets in no unit when the node allows no effect, nor one without effect under a list', () => {
+    expect(challengeAllowsEffect({ allowedEffects: [] }, 'BOOST_XP')).toBe(false);
+    expect(challengeAllowsEffect({ allowedEffects: ['SHIELD'] }, null)).toBe(false);
   });
 });

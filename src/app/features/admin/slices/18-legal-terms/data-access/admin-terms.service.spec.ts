@@ -181,10 +181,22 @@ describe('AdminTermsService', () => {
         version: '1.0.4',
         user: 'sol',
         role: 'STUDENT',
-        from: '2026-10-01T00:00:00Z',
+        // Local midnights, the days the date fields show, whatever the zone the tests run in.
+        from: new Date(2026, 9, 1).toISOString(),
         // The last day counts whole: the log is read up to the start of the next one.
-        to: '2026-11-01T00:00:00Z',
+        to: new Date(2026, 10, 1).toISOString(),
       });
+    });
+
+    it('reads the picked days in local time, not as UTC days', () => {
+      const params = ask({ from: '2026-11-03', to: '2026-11-03' });
+      const from = new Date(params.get('from')!);
+      const to = new Date(params.get('to')!);
+
+      // From the local start of the 3rd: nothing of the evening before.
+      expect([from.getDate(), from.getHours(), from.getMinutes()]).toEqual([3, 0, 0]);
+      // Up to the local start of the 4th: the whole evening of the 3rd is in.
+      expect([to.getDate(), to.getHours(), to.getMinutes()]).toEqual([4, 0, 0]);
     });
 
     it('asks for nothing while the audit is closed', () => {

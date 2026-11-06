@@ -18,6 +18,7 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -133,6 +134,19 @@ function isPendingBidsConflict(error: unknown): boolean {
             (retry)="detail.reload()"
           />
         } @else if (view(); as auction) {
+          @if (contextFailed()) {
+            <!-- Without the course the page cannot tell what the user may do, so it offers no action. -->
+            <generic-callout
+              class="course-failed"
+              tone="danger"
+              [title]="'marketplace.manage.cohortFailedTitle' | t"
+            >
+              <p>{{ 'marketplace.professor.auctions.detail.cohortFailed' | t }}</p>
+              <generic-button variant="ghost" size="sm" (click)="retryContext()">
+                {{ 'marketplace.manage.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          }
           <div class="head-block">
             <header class="page-head">
               <div class="head-text">
@@ -335,6 +349,7 @@ function isPendingBidsConflict(error: unknown): boolean {
 })
 export class AuctionDetailManagePageComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly service = inject(AuctionManageService);
   private readonly permissions = inject(PermissionsService);
   private readonly context = inject(CourseMarketContextService);
@@ -348,6 +363,13 @@ export class AuctionDetailManagePageComponent {
   protected readonly courseName = this.context.courseName(() => this.courseId());
   private readonly canMutate = this.context.canMutate(() => this.courseId());
   readonly readOnly = computed(() => !this.canMutate());
+
+  /** The course lookup failed: the page cannot say what the user may do, so it says so. */
+  protected readonly contextFailed = this.context.courseFailed(() => this.courseId());
+
+  protected retryContext(): void {
+    this.context.retryCourse(this.courseId());
+  }
   private readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
 
   readonly detail = this.service.detail(
@@ -367,7 +389,7 @@ export class AuctionDetailManagePageComponent {
   readonly view = computed(() => {
     this.i18n.lang();
     const auction = this.auction();
-    return auction ? toAuctionCardView(this.i18n, auction) : undefined;
+    return auction ? toAuctionCardView(this.i18n, this.format, auction) : undefined;
   });
 
   protected readonly status = computed(() => statusView(this.view()?.family ?? 'idle'));
@@ -393,23 +415,21 @@ export class AuctionDetailManagePageComponent {
 
   protected readonly description = computed(() => this.auction()?.lot?.description ?? '');
 
-  private readonly number = computed(() => new Intl.NumberFormat(this.i18n.locale()));
-
   protected readonly bidValue = computed(() => {
     const view = this.view();
     if (!view) return '—';
-    if (view.bidAmount !== null) return this.number().format(view.bidAmount);
+    if (view.bidAmount !== null) return this.format.number(view.bidAmount);
     return view.bidHidden ? this.i18n.t('marketplace.professor.auctions.bid.hiddenShort') : '—';
   });
 
   protected readonly baseValue = computed(() => {
     const base = this.auction()?.baseAmount;
-    return base != null ? this.number().format(base) : '—';
+    return base != null ? this.format.number(base) : '—';
   });
 
   protected readonly incrementValue = computed(() => {
     const increment = this.auction()?.minIncrement;
-    return increment ? `+${this.number().format(increment)}` : '—';
+    return increment ? `+${this.format.number(increment)}` : '—';
   });
 
   protected readonly finalPhaseValue = computed(() => {
@@ -431,7 +451,7 @@ export class AuctionDetailManagePageComponent {
       {
         label: label('opens'),
         value: opens
-          ? formatAuctionDateTime(opens)
+          ? formatAuctionDateTime(opens, this.format)
           : this.i18n.t('marketplace.professor.auctions.notScheduled'),
       },
       {
@@ -442,10 +462,16 @@ export class AuctionDetailManagePageComponent {
     if (auction.finalPhaseMinutes && auction.endsAt) {
       rows.push({
         label: label('finalFrom'),
-        value: formatAuctionDateTime(minutesBefore(auction.endsAt, auction.finalPhaseMinutes)),
+        value: formatAuctionDateTime(
+          minutesBefore(auction.endsAt, auction.finalPhaseMinutes),
+          this.format,
+        ),
       });
     }
-    rows.push({ label: label('closes'), value: formatAuctionDateTime(auction.endsAt) || '—' });
+    rows.push({
+      label: label('closes'),
+      value: formatAuctionDateTime(auction.endsAt, this.format) || '—',
+    });
     return rows;
   });
 

@@ -310,6 +310,7 @@ describe('Archipelago3dService teardown and reentrance during boat load', () => 
       compileAsync: vi.fn().mockResolvedValue(undefined),
       render: vi.fn(),
       dispose: vi.fn(),
+      forceContextLoss: vi.fn(),
     } as unknown as THREE.WebGLRenderer;
     engine.renderer = renderer;
     const camera = new THREE.PerspectiveCamera();
@@ -336,6 +337,8 @@ describe('Archipelago3dService teardown and reentrance during boat load', () => 
     expect(addEventListenerSpy).not.toHaveBeenCalledWith('keydown', expect.any(Function));
     expect(addEventListenerSpy).not.toHaveBeenCalledWith('keyup', expect.any(Function));
     expect(addEventListenerSpy).not.toHaveBeenCalledWith('pointerup', expect.any(Function));
+    expect(renderer.forceContextLoss).toHaveBeenCalledOnce();
+    expect(renderer.dispose).toHaveBeenCalledOnce();
   });
 
   it('ignores late boat resolution from a previous initialization after reentrance', async () => {

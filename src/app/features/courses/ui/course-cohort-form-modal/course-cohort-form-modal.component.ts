@@ -2,10 +2,12 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   effect,
   inject,
+  Injector,
   input,
   output,
   linkedSignal,
@@ -14,6 +16,8 @@ import {
   viewChild,
   type WritableSignal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import type { Subscription } from 'rxjs';
 
 import {
   GenericBadge,
@@ -24,21 +28,30 @@ import {
   GenericDateField,
   GenericInput,
   GenericDrawer,
+  GenericPagination,
+  GenericProgress,
   GenericRadioGroup,
   GenericRadioOption,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSelect,
   GenericSelectOption,
+  GenericSearchField,
   GenericStep,
   GenericStepper,
   GenericSwitch,
   GenericTextarea,
+  GenericTimeField,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { errorStatus } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
+import {
+  theoryItemTypeLabel,
+  type TheoryItemSummary,
+} from '../../../challenges/theoretical-challenges/data-access/theory-bank.models';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import type { CourseContent } from '../../data-access/course-content.models';
 import {
@@ -51,20 +64,49 @@ import {
   parseDisplayDate,
 } from '../../data-access/cohort-dates';
 import {
+  CLASSROOM_MAX_LENGTH,
   COHORT_COLOR_OPTIONS,
+  COHORT_TAGS_MAX_LENGTH,
   cohortDisplayName,
   DISPLAY_NAME_MAX_LENGTH,
   LONG_DESCRIPTION_MAX_LENGTH,
+  MAX_STUDENTS_LIMIT,
   readCohortSettings,
   SHORT_DESCRIPTION_MAX_LENGTH,
+  validateCohortTags,
 } from '../../data-access/cohort-settings.models';
 import {
+  CohortRole,
   CloneCourseCohortRequest,
   CohortModality,
   CourseCohortItem,
   CreateCourseCohortRequest,
+  type CohortProfessorRole,
 } from '../../data-access/course-cohort.models';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
+import { CourseImportApi } from '../../data-access/course-import/course-import.api';
+import type {
+  CourseImportSubjectRef,
+  CourseImportViolation,
+} from '../../data-access/course-import/course-import.api.models';
+import { COURSE_JSON_IMPORT_ENABLED } from '../../data-access/course-import/course-import.flag';
+import {
+  buildCourseImportRequest,
+  mapDocumentToForm,
+  type CourseImportFormMapping,
+} from '../../data-access/course-import/course-import.mapper';
+import type { CourseImportSubmission } from '../../data-access/course-import/course-import-submission';
+import {
+  courseImportIssueKey,
+  type CourseImportDocument,
+  type ImportUnit,
+} from '../../data-access/course-import/course-import.schema';
+import {
+  courseImportServerPath,
+  type CourseImportKeyLanguage,
+} from '../../data-access/course-import/course-import.aliases';
+import { CourseImportDrawerComponent } from '../course-import-drawer/course-import-drawer.component';
 import {
   normalize as normalizeSearch,
   SearchableSelectComponent,
@@ -82,6 +124,7 @@ export interface CloneCourseContentSelection {
   readonly sectionIds: readonly string[];
   readonly materialIds: readonly string[];
   readonly activityIds: readonly string[];
+  readonly questionIds: readonly number[];
 }
 
 export interface ProfessorOption {
@@ -105,6 +148,61 @@ type InheritableSetting = (typeof INHERITABLE_SETTINGS)[number];
 
 const MODALITIES: readonly CohortModality[] = ['PRESENTIAL', 'VIRTUAL', 'HYBRID'];
 
+/** Id of the read-only step that shows an imported document's content. */
+const CONTENT_STEP_ID = 'content';
+
+/**
+ * Why the server's dry run did not answer: the endpoint is not there (404, 501), the teacher may not
+ * use it (403), the server failed (5xx), the network is down (status 0), or any other failure.
+ */
+type ImportUnavailableReason = 'notFound' | 'forbidden' | 'server' | 'network' | 'other';
+
+/**
+ * The server's dry run of an imported document. `unavailable` when the endpoint did not answer
+ * (it may not exist yet): the teacher can still create the course.
+ */
+type ImportCheck =
+  | { readonly status: 'idle' }
+  | { readonly status: 'checking' }
+  | { readonly status: 'valid' }
+  | { readonly status: 'invalid'; readonly violations: readonly CourseImportViolation[] }
+  | { readonly status: 'unavailable'; readonly reason: ImportUnavailableReason };
+
+/** Maps the HTTP status of a failed dry run to the reason the teacher is shown. */
+function importUnavailableReason(status: number): ImportUnavailableReason {
+  if (status === 404 || status === 501) return 'notFound';
+  if (status === 403) return 'forbidden';
+  if (status === 0) return 'network';
+  if (status >= 500) return 'server';
+  return 'other';
+}
+
+/** The scalar values of a violation's params, the only ones a translated text can show. */
+function scalarParams(params: CourseImportViolation['params']): Record<string, string | number> {
+  return Object.fromEntries(
+    Object.entries(params ?? {}).filter(
+      ([, value]) => typeof value === 'string' || typeof value === 'number',
+    ),
+  );
+}
+
+/**
+ * The params a violation's text shows. A related field (the `field` of DATE_ORDER) is a snake_case
+ * key of the same object as the violation path: it goes through the same path mapping as the path,
+ * so the text names the field in the teacher's keys.
+ */
+function violationParams(
+  violation: CourseImportViolation,
+  languages: Readonly<Record<string, CourseImportKeyLanguage>>,
+): Record<string, string | number> {
+  const params = scalarParams(violation.params);
+  const field = params['field'];
+  if (typeof field !== 'string') return params;
+  const cut = violation.path.lastIndexOf('.');
+  const related = cut === -1 ? field : `${violation.path.slice(0, cut)}.${field}`;
+  return { ...params, field: courseImportServerPath(related, languages) };
+}
+
 /** Year of an ISO start date (YYYY-MM-DD), or the current year when there is none yet. */
 function cohortYear(startDate: string): number {
   const year = Number(startDate.slice(0, 4));
@@ -116,6 +214,7 @@ function cohortYear(startDate: string): number {
   standalone: true,
   imports: [
     OverlayFocusDirective,
+    CourseImportDrawerComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -124,12 +223,16 @@ function cohortYear(startDate: string): number {
     GenericDateField,
     GenericInput,
     GenericDrawer,
+    GenericPagination,
+    GenericProgress,
     GenericRadioGroup,
     GenericSegmented,
     GenericSelect,
+    GenericSearchField,
     GenericStepper,
     GenericSwitch,
     GenericTextarea,
+    GenericTimeField,
     SearchableSelectComponent,
     TPipe,
   ],
@@ -150,6 +253,15 @@ function cohortYear(startDate: string): number {
           (stepClick)="onStepClick($event.index)"
         />
       </div>
+
+      @if (importEnabledForForm() && importOpen()) {
+        <app-course-import-drawer
+          [open]="true"
+          (openChange)="importOpen.set($event)"
+          (applyLanguages)="importKeyLanguages.set($event)"
+          (apply)="onImportApply($event)"
+        />
+      }
 
       <form class="modal-form" (submit)="submit($event)" novalidate>
         <p class="visually-hidden" role="status">{{ errorSummary() }}</p>
@@ -231,6 +343,9 @@ function cohortYear(startDate: string): number {
               <generic-input
                 [label]="'courses.cohortForm.gitOrg' | t"
                 [placeholder]="'courses.cohortForm.gitOrgPlaceholder' | t: { year: exampleYear() }"
+                [maxlength]="gitOrganizationMaxLength"
+                [hint]="gitOrgHint()"
+                [error]="gitOrgError()"
                 [disabled]="submitting()"
                 [(value)]="gitOrganization"
               />
@@ -441,9 +556,169 @@ function cohortYear(startDate: string): number {
                       </div>
                     </generic-disclosure>
                   }
+                  @if (selectedOriginCohortId()) {
+                    @if (originQuestionsLoading()) {
+                      <p role="status">{{ 'courses.cohortForm.cloneQuestionsLoading' | t }}</p>
+                    } @else if (originQuestionsError()) {
+                      <generic-callout
+                        tone="danger"
+                        [title]="'courses.cohortForm.cloneQuestionsTitle' | t"
+                      >
+                        <p>{{ originQuestionsError() }}</p>
+                        <p>{{ 'courses.cohortForm.cloneQuestionsUnavailable' | t }}</p>
+                        <generic-button
+                          action
+                          variant="ghost"
+                          size="sm"
+                          (click)="loadRetried.emit()"
+                        >
+                          {{ 'common.actions.retry' | t }}
+                        </generic-button>
+                      </generic-callout>
+                    } @else {
+                      <generic-disclosure
+                        [title]="'courses.cohortForm.cloneQuestionsTitle' | t"
+                        [summary]="'courses.cohortForm.cloneQuestionsHelp' | t"
+                        [(open)]="isCloneQuestionsDisclosureOpen"
+                      >
+                        <generic-badge disclosureActions tone="secondary">
+                          {{ cloneQuestionsSelectionSummary() }}
+                        </generic-badge>
+                        @if (selectedCloneQuestionIds().size < originQuestions().length) {
+                          <generic-button
+                            disclosureActions
+                            variant="link"
+                            size="sm"
+                            [disabled]="submitting()"
+                            (click)="selectAllCloneQuestions()"
+                          >
+                            {{ 'courses.cohortForm.cloneContentAll' | t }}
+                          </generic-button>
+                        }
+                        <generic-button
+                          disclosureActions
+                          variant="link"
+                          size="sm"
+                          [disabled]="submitting() || originQuestions().length === 0"
+                          (click)="clearCloneQuestionsSelection()"
+                        >
+                          {{ 'courses.cohortForm.cloneContentNone' | t }}
+                        </generic-button>
+                        @if (originQuestions().length === 0) {
+                          <p>{{ 'courses.cohortForm.cloneQuestionsEmpty' | t }}</p>
+                        } @else {
+                          <div class="clone-question-toolbar">
+                            <generic-search-field
+                              [label]="'courses.cohortForm.cloneQuestionsSearch' | t"
+                              [placeholder]="'courses.cohortForm.cloneQuestionsSearch' | t"
+                              [clearLabel]="'courses.cohortForm.cloneQuestionsClearSearch' | t"
+                              [disabled]="submitting()"
+                              [value]="cloneQuestionSearch()"
+                              (valueChange)="setCloneQuestionSearch($event)"
+                            />
+                            <generic-select
+                              [label]="'courses.cohortForm.cloneQuestionsType' | t"
+                              [labelHidden]="true"
+                              [options]="cloneQuestionTypeOptions()"
+                              [disabled]="submitting()"
+                              [value]="cloneQuestionType()"
+                              (valueChange)="setCloneQuestionType($event)"
+                            />
+                            <p class="clone-question-filter-hint">
+                              {{ 'courses.cohortForm.cloneQuestionsFilterHint' | t }}
+                            </p>
+                          </div>
+                          @if (filteredCloneQuestions().length === 0) {
+                            <p class="clone-question-no-results">
+                              {{ 'courses.cohortForm.cloneQuestionsNoResults' | t }}
+                            </p>
+                          } @else {
+                            <div class="clone-question-picker">
+                              @for (question of pagedCloneQuestions(); track question.itemId) {
+                                <div class="clone-question-row">
+                                  <generic-checkbox
+                                    [label]="question.statement"
+                                    [checked]="isCloneQuestionSelected(question.itemId)"
+                                    [disabled]="submitting()"
+                                    (checkedChange)="
+                                      setCloneQuestionSelected(question.itemId, $event)
+                                    "
+                                  />
+                                  <generic-badge tone="secondary">
+                                    {{ questionTypeLabel(question.type) }}
+                                  </generic-badge>
+                                </div>
+                              }
+                            </div>
+                            @if (filteredCloneQuestions().length > cloneQuestionPageSize) {
+                              <generic-pagination
+                                class="clone-question-pagination"
+                                [(page)]="cloneQuestionPage"
+                                [total]="filteredCloneQuestions().length"
+                                [pageSize]="cloneQuestionPageSize"
+                                [pageSizeOptions]="[]"
+                                [noun]="'courses.cohortForm.cloneQuestionsNoun' | t"
+                                [showingLabel]="'common.pagination.showing' | t"
+                                [ofLabel]="'common.pagination.of' | t"
+                                [navLabel]="'common.pagination.nav' | t"
+                                [previousLabel]="'common.pagination.previous' | t"
+                                [nextLabel]="'common.pagination.next' | t"
+                                [pageLabel]="'common.pagination.page' | t"
+                              />
+                            }
+                          }
+                        }
+                      </generic-disclosure>
+                    }
+                  }
                 </div>
               </div>
             } @else {
+              @if (importEnabledForForm()) {
+                <div class="import-entry">
+                  @if (importedDocument(); as doc) {
+                    <generic-callout
+                      tone="success"
+                      [title]="'courses.import.ui.modal.filled' | t: { count: importFilledCount() }"
+                    >
+                      <p>
+                        {{
+                          'courses.import.ui.modal.importedFrom'
+                            | t: { name: doc.cohort.displayName }
+                        }}
+                      </p>
+                      @if (importReviewText()) {
+                        <p>{{ importReviewText() }}</p>
+                      }
+                    </generic-callout>
+                  }
+                  <div class="import-actions">
+                    <generic-button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      id="openCourseImport"
+                      [disabled]="submitting()"
+                      (click)="importOpen.set(true)"
+                    >
+                      {{ 'courses.import.ui.modal.importButton' | t }}
+                    </generic-button>
+                    @if (importedDocument()) {
+                      <generic-button
+                        type="button"
+                        variant="ghost"
+                        destructive
+                        size="sm"
+                        [disabled]="submitting()"
+                        (click)="clearImport()"
+                      >
+                        {{ 'courses.import.ui.modal.removeImport' | t }}
+                      </generic-button>
+                    }
+                  </div>
+                </div>
+              }
+
               <!-- Searchable Dropdown de Materia -->
               <div class="subject-input-row">
                 <app-searchable-select
@@ -468,6 +743,52 @@ function cohortYear(startDate: string): number {
                   </generic-button>
                 }
               </div>
+
+              @switch (importSubjectNotice()) {
+                @case ('multiple') {
+                  <generic-callout
+                    tone="warning"
+                    [title]="
+                      'courses.import.ui.modal.subjectAmbiguousTitle'
+                        | t: { name: importedSubjectName() }
+                    "
+                  >
+                    <p>
+                      {{
+                        'courses.import.ui.modal.subjectAmbiguous'
+                          | t: { candidates: importSubjectCandidates() }
+                      }}
+                    </p>
+                  </generic-callout>
+                }
+                @case ('create') {
+                  <generic-callout
+                    tone="info"
+                    [title]="
+                      'courses.import.ui.modal.subjectMissingTitle'
+                        | t: { name: importedSubjectName() }
+                    "
+                  >
+                    <p>
+                      {{
+                        'courses.import.ui.modal.subjectWillCreate'
+                          | t: { name: importedSubjectName() }
+                      }}
+                    </p>
+                  </generic-callout>
+                }
+                @case ('missing') {
+                  <generic-callout
+                    tone="warning"
+                    [title]="
+                      'courses.import.ui.modal.subjectMissingTitle'
+                        | t: { name: importedSubjectName() }
+                    "
+                  >
+                    <p>{{ 'courses.import.ui.modal.subjectMissingNoPermission' | t }}</p>
+                  </generic-callout>
+                }
+              }
 
               <!-- Nombre del curso -->
               <div>
@@ -531,21 +852,8 @@ function cohortYear(startDate: string): number {
                 />
               </div>
 
-              <!-- Color, uso de IA y Visibilidad -->
-              <div class="grid-3">
-                <div class="color-select-row">
-                  <generic-select
-                    [label]="'courses.cohortForm.color' | t"
-                    [options]="colorOptions()"
-                    [disabled]="submitting()"
-                    [value]="selectsReady() ? color() : ''"
-                    (valueChange)="color.set($event)"
-                  />
-                  @if (color()) {
-                    <span class="swatch" [style.background]="color()" aria-hidden="true"></span>
-                  }
-                </div>
-
+              <!-- Uso de IA y Visibilidad -->
+              <div class="grid-2">
                 <div class="field-box">
                   <span class="field-label" id="ai-enabled-label">
                     {{ 'courses.cohortForm.aiLabel' | t }}
@@ -580,6 +888,9 @@ function cohortYear(startDate: string): number {
               <generic-input
                 [label]="'courses.cohortForm.tags' | t"
                 [placeholder]="'courses.cohortForm.tagsPlaceholder' | t"
+                [maxlength]="tagsMaxLength"
+                [hint]="tagsHint()"
+                [error]="tagsError()"
                 [disabled]="submitting()"
                 [(value)]="tags"
               />
@@ -588,6 +899,9 @@ function cohortYear(startDate: string): number {
               <generic-input
                 [label]="'courses.cohortForm.gitOrg' | t"
                 [placeholder]="'courses.cohortForm.gitOrgPlaceholder' | t: { year: exampleYear() }"
+                [maxlength]="gitOrganizationMaxLength"
+                [hint]="gitOrgHint()"
+                [error]="gitOrgError()"
                 [disabled]="submitting()"
                 [(value)]="gitOrganization"
               />
@@ -699,20 +1013,16 @@ function cohortYear(startDate: string): number {
               />
 
               <div class="grid-2">
-                <generic-input
-                  type="time"
+                <generic-time-field
                   [label]="'courses.cohortForm.startTime' | t"
                   [hint]="'courses.cohortForm.startTimeHint' | t"
-                  [placeholder]="'courses.cohortForm.startTimePlaceholder' | t"
                   [disabled]="submitting()"
                   [(value)]="startTime"
                 />
 
-                <generic-input
-                  type="time"
+                <generic-time-field
                   [label]="'courses.cohortForm.endTime' | t"
                   [hint]="'courses.cohortForm.endTimeHint' | t"
-                  [placeholder]="'courses.cohortForm.endTimePlaceholder' | t"
                   [disabled]="submitting()"
                   [(value)]="endTime"
                 />
@@ -721,6 +1031,9 @@ function cohortYear(startDate: string): number {
               <generic-input
                 [label]="'courses.cohortForm.classroom' | t"
                 [placeholder]="'courses.cohortForm.classroomPlaceholder' | t"
+                [maxlength]="classroomMaxLength"
+                [hint]="classroomHint()"
+                [error]="classroomError()"
                 [disabled]="submitting()"
                 [(value)]="classroom"
               />
@@ -822,7 +1135,9 @@ function cohortYear(startDate: string): number {
               type="number"
               inputmode="numeric"
               [min]="1"
+              [max]="maxStudentsLimit"
               [step]="1"
+              [hint]="'courses.settingsForm.maxStudentsHint' | t: { max: maxStudentsLimit }"
               [placeholder]="'courses.cohortForm.maxStudentsPlaceholder' | t"
               [error]="maxStudentsError()"
               [disabled]="submitting()"
@@ -971,12 +1286,6 @@ function cohortYear(startDate: string): number {
                     <span class="summary-val">{{ tags() }}</span>
                   </div>
                 }
-                @if (color()) {
-                  <div class="flex-between summary-row">
-                    <span class="summary-key">{{ 'courses.cohortForm.summary.color' | t }}</span>
-                    <span class="summary-val" [style.color]="color()">{{ color() }}</span>
-                  </div>
-                }
                 @if (gitOrganization().trim()) {
                   <div class="flex-between summary-row">
                     <span class="summary-key">{{ 'courses.cohortForm.summary.github' | t }}</span>
@@ -988,7 +1297,215 @@ function cohortYear(startDate: string): number {
           </div>
         }
 
+        <!-- STEP 3 (imports only): read-only content of the document, checked by the server -->
+        @if (currentStep() === 3 && importedDocument(); as doc) {
+          <div class="step-content import-content">
+            <p class="import-lead">{{ 'courses.import.ui.content.description' | t }}</p>
+
+            @switch (importCheck().status) {
+              @case ('checking') {
+                <p class="import-check" role="status">
+                  {{ 'courses.import.ui.content.validating' | t }}
+                </p>
+              }
+              @case ('valid') {
+                <generic-callout
+                  tone="success"
+                  [title]="'courses.import.ui.content.validTitle' | t"
+                >
+                  <p>{{ 'courses.import.ui.content.validOk' | t }}</p>
+                </generic-callout>
+              }
+              @case ('invalid') {
+                <generic-callout
+                  tone="danger"
+                  [title]="'courses.import.ui.content.issuesTitle' | t"
+                >
+                  <ul
+                    class="import-issues"
+                    [attr.aria-label]="'courses.import.ui.content.issuesTitle' | t"
+                  >
+                    @for (issue of serverIssueRows(); track $index) {
+                      <li class="import-issue">
+                        <code class="import-issue-path">{{ issue.path }}</code>
+                        <span class="import-issue-message">{{ issue.message }}</span>
+                        @if (issue.detail) {
+                          <span class="import-issue-detail">
+                            {{
+                              'courses.import.ui.content.serverDetail'
+                                | t: { message: issue.detail }
+                            }}
+                          </span>
+                        }
+                      </li>
+                    }
+                  </ul>
+                  <p>{{ 'courses.import.ui.content.blocked' | t }}</p>
+                </generic-callout>
+              }
+              @case ('unavailable') {
+                <generic-callout
+                  tone="warning"
+                  [title]="'courses.import.ui.content.unavailableTitle' | t"
+                >
+                  <p>{{ unavailableMessageKey() | t }}</p>
+                  <generic-button
+                    action
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    (click)="checkImport()"
+                  >
+                    {{ 'common.actions.retry' | t }}
+                  </generic-button>
+                </generic-callout>
+              }
+            }
+
+            <h4 class="import-title">
+              {{ 'courses.import.ui.content.unitsTitle' | t: { count: doc.units.length } }}
+            </h4>
+            @if (doc.units.length === 0) {
+              <p class="import-text">{{ 'courses.import.ui.content.noUnits' | t }}</p>
+            }
+            @for (unit of doc.units; track unit.ref; let first = $first) {
+              <generic-disclosure [title]="unit.name" [summary]="unitSummary(unit)" [open]="first">
+                @if (unit.description) {
+                  <p class="import-text">{{ unit.description }}</p>
+                }
+                @if (!unit.isVisible) {
+                  <p class="import-text">{{ 'courses.import.ui.content.hiddenUnit' | t }}</p>
+                }
+
+                @if (unit.sections.length > 0) {
+                  <h5 class="import-subtitle">{{ 'courses.import.ui.content.sections' | t }}</h5>
+                  <ul class="import-tree">
+                    @for (section of unit.sections; track section.ref) {
+                      <li>
+                        <div class="import-section-head">
+                          <span class="import-name">{{ section.name }}</span>
+                          <generic-badge tone="neutral" size="sm">
+                            {{
+                              (section.isVisible
+                                ? 'courses.import.ui.content.visible'
+                                : 'courses.import.ui.content.hidden'
+                              ) | t
+                            }}
+                          </generic-badge>
+                        </div>
+                        @if (
+                          section.materials.length +
+                            section.quizzes.length +
+                            section.pendingFiles.length >
+                          0
+                        ) {
+                          <ul class="import-tree import-nested">
+                            @for (material of section.materials; track material.ref) {
+                              <li class="import-item">
+                                <span class="import-line">
+                                  {{
+                                    'courses.import.ui.content.materialType.' + material.type | t
+                                  }}:
+                                  <span class="import-item-title">{{ material.title }}</span>
+                                </span>
+                                <span class="import-sub" [title]="material.url">
+                                  {{ material.url }}
+                                </span>
+                              </li>
+                            }
+                            @for (quiz of section.quizzes; track quiz.ref) {
+                              <li class="import-item">
+                                <span class="import-line">
+                                  {{ 'courses.import.ui.content.quiz' | t }}:
+                                  <span class="import-item-title">{{ quiz.title }}</span>
+                                </span>
+                                <span class="import-sub">
+                                  {{
+                                    'courses.import.ui.content.questionCount'
+                                      | t: { count: quiz.questions.length }
+                                  }}
+                                </span>
+                              </li>
+                            }
+                            @for (file of section.pendingFiles; track file.name) {
+                              <li class="import-item">
+                                <span class="import-line">
+                                  {{ 'courses.import.ui.content.pendingFile' | t }}:
+                                  <span class="import-item-title">{{ file.name }}</span>
+                                </span>
+                              </li>
+                            }
+                          </ul>
+                        }
+                      </li>
+                    }
+                  </ul>
+                }
+
+                @if (unit.challenges.length > 0) {
+                  <h5 class="import-subtitle">{{ 'courses.import.ui.content.challenges' | t }}</h5>
+                  <ul class="import-tree">
+                    @for (challenge of unit.challenges; track challenge.ref) {
+                      <li>
+                        <span class="import-kind">
+                          {{
+                            (challenge.type === 'PRACTICAL'
+                              ? 'courses.import.ui.content.challengeKind.PRACTICAL'
+                              : 'courses.import.ui.content.challengeKind.THEORETICAL'
+                            ) | t
+                          }}
+                        </span>
+                        {{ challenge.title }}
+                        ·
+                        {{ 'courses.import.ui.content.difficulty.' + challenge.difficulty | t }}
+                        ·
+                        @if (challenge.type === 'THEORETICAL') {
+                          {{
+                            'courses.import.ui.content.questionCount'
+                              | t: { count: challenge.questions.length }
+                          }}
+                        } @else {
+                          {{ challenge.language }}
+                        }
+                      </li>
+                    }
+                  </ul>
+                }
+              </generic-disclosure>
+            }
+
+            <h4 class="import-title">{{ 'courses.import.ui.content.aiTitle' | t }}</h4>
+            <ul class="import-tree">
+              <li>
+                {{
+                  (doc.cohort.aiEnabled
+                    ? 'courses.import.ui.content.aiOn'
+                    : 'courses.import.ui.content.aiOff'
+                  ) | t
+                }}
+              </li>
+            </ul>
+          </div>
+        }
+
         <!-- Botones de Acción -->
+        @if (creationMode() === 'CLONE' && submitting() && cloneQuestionsProgress(); as progress) {
+          <div class="clone-progress" role="status" aria-live="polite">
+            <p>
+              {{
+                'courses.cohortForm.cloneQuestionsProgress'
+                  | t: { completed: progress.completed, total: progress.total }
+              }}
+            </p>
+            <generic-progress
+              [value]="progress.completed"
+              [max]="progress.total"
+              [label]="'courses.cohortForm.cloneQuestionsProgressLabel' | t"
+              [showValue]="true"
+              size="sm"
+            />
+          </div>
+        }
         <div class="modal-actions">
           <generic-button
             type="button"
@@ -1001,7 +1518,7 @@ function cohortYear(startDate: string): number {
             }}
           </generic-button>
 
-          @if (currentStep() < (creationMode() === 'CLONE' ? 1 : 2)) {
+          @if (currentStep() < steps().length - 1) {
             <generic-button
               type="button"
               variant="primary"
@@ -1016,9 +1533,15 @@ function cohortYear(startDate: string): number {
               variant="primary"
               [disabled]="
                 submitting() ||
-                (creationMode() === 'NEW' && courseBases().length === 0) ||
+                importCheck().status === 'checking' ||
+                importCheck().status === 'invalid' ||
+                importBlocked() ||
+                (creationMode() === 'NEW' &&
+                  courseBases().length === 0 &&
+                  !importCreatesSubject()) ||
                 (creationMode() === 'CLONE' &&
-                  (originRoadmapLoading() || !!originRoadmapError() || !originRoadmap()))
+                  (originRoadmapLoading() || !!originRoadmapError() || !originRoadmap())) ||
+                (creationMode() === 'CLONE' && originQuestionsLoading())
               "
             >
               {{
@@ -1113,6 +1636,9 @@ function cohortYear(startDate: string): number {
     }
     .clone-content-picker {
       padding-top: var(--space-2);
+      /* Section and material names can be one long word: break it instead of overflowing the
+         drawer. The rule is inherited, so it also reaches the section titles of the kit. */
+      overflow-wrap: anywhere;
     }
     .clone-section-choice {
       display: block;
@@ -1139,6 +1665,62 @@ function cohortYear(startDate: string): number {
     }
     .clone-content-item generic-badge {
       flex: none;
+    }
+    .clone-question-toolbar {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+      align-items: center;
+      gap: var(--space-3);
+      padding-block: var(--space-3);
+      border-bottom: 1px solid var(--tpi-border);
+    }
+    .clone-question-toolbar generic-search-field,
+    .clone-question-toolbar generic-select {
+      min-width: 0;
+    }
+    .clone-question-filter-hint {
+      grid-column: 1 / -1;
+      margin: 0;
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+    }
+    .clone-question-no-results {
+      margin: 0;
+      padding-block: var(--space-4);
+      color: var(--tpi-text-secondary);
+    }
+    .clone-question-picker {
+      display: grid;
+    }
+    .clone-question-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      min-width: 0;
+      padding-block: var(--space-2);
+      border-bottom: 1px solid var(--tpi-border);
+    }
+    .clone-question-row generic-checkbox {
+      min-width: 0;
+    }
+    .clone-question-row generic-badge {
+      flex: none;
+    }
+    .clone-question-pagination {
+      display: block;
+      padding-top: var(--space-4);
+    }
+    @media (max-width: 38rem) {
+      .clone-question-toolbar {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .clone-question-filter-hint {
+        grid-column: 1;
+      }
+      .clone-question-row {
+        flex-wrap: wrap;
+      }
     }
     .inheritance-panel-heading {
       display: grid;
@@ -1174,6 +1756,12 @@ function cohortYear(startDate: string): number {
       gap: 0.75rem;
       padding-top: 0.75rem;
       border-top: var(--line);
+    }
+    .clone-progress {
+      margin-block: 0.75rem;
+    }
+    .clone-progress p {
+      margin: 0 0 0.5rem;
     }
     .assigned-chips-container {
       flex-wrap: wrap;
@@ -1215,6 +1803,12 @@ function cohortYear(startDate: string): number {
     }
     .summary-row {
       font-size: 0.85rem;
+      min-width: 0;
+      align-items: flex-start;
+      gap: 0.75rem;
+    }
+    .summary-key {
+      flex-shrink: 0;
     }
     .summary-key,
     .inheritance-help,
@@ -1226,6 +1820,8 @@ function cohortYear(startDate: string): number {
       color: var(--text-primary);
       font-weight: 600;
       text-align: right;
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
     .field-label {
       display: block;
@@ -1237,6 +1833,9 @@ function cohortYear(startDate: string): number {
     .clone-options-title {
       margin: 0;
       font-size: 0.85rem;
+      min-width: 0;
+      align-items: flex-start;
+      gap: 0.75rem;
       font-weight: 600;
     }
     .inheritance-subtitle {
@@ -1299,6 +1898,92 @@ function cohortYear(startDate: string): number {
         margin-top: 0;
       }
     }
+
+    /* Course import, content step: server issues, path above its message. */
+    .import-issue {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-1);
+    }
+    .import-issue + .import-issue {
+      margin-top: var(--space-2);
+    }
+    .import-issue-path {
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      padding: 0.1em 0.4em;
+      border-radius: var(--radius-card);
+      background: var(--bg-surface-alt, var(--tpi-surface));
+      font-family: inherit;
+    }
+    .import-issue-message {
+      overflow-wrap: anywhere;
+    }
+    .import-issue-detail {
+      overflow-wrap: anywhere;
+      font-size: var(--fs-small);
+      color: var(--tpi-text-secondary);
+    }
+
+    /* Course import, content step: the document read as a tree (unit, section, items). */
+    .import-lead,
+    .import-text {
+      margin: 0;
+      font-size: var(--fs-small);
+      color: var(--tpi-text-secondary);
+    }
+    .import-title,
+    .import-subtitle {
+      margin: 0;
+      font-weight: 600;
+      color: var(--tpi-text);
+    }
+    .import-subtitle {
+      font-size: var(--fs-small);
+    }
+    .import-tree {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      font-size: var(--fs-small);
+      color: var(--tpi-text);
+    }
+    .import-section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .import-name,
+    .import-kind,
+    .import-item-title {
+      font-weight: 600;
+    }
+    .import-nested {
+      margin-block-start: var(--space-1);
+      padding-inline-start: var(--space-3);
+      border-inline-start: 2px solid var(--tpi-border);
+    }
+    .import-item {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .import-line {
+      overflow-wrap: anywhere;
+    }
+    .import-sub {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: var(--fs-micro, var(--fs-small));
+      color: var(--tpi-text-secondary);
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -1314,6 +1999,13 @@ export class CourseCohortFormModalComponent {
   readonly originMaterials = input<CourseContent[]>([]);
   readonly originRoadmapLoading = input(false);
   readonly originRoadmapError = input('');
+  readonly originQuestions = input<TheoryItemSummary[]>([]);
+  readonly originQuestionsLoading = input(false);
+  readonly originQuestionsError = input('');
+  readonly cloneQuestionsProgress = input<{
+    readonly completed: number;
+    readonly total: number;
+  } | null>(null);
   readonly courseBases = input<CourseBaseResponse[]>([]);
   readonly professors = input<ProfessorOption[]>([]);
   readonly initialCourseBaseId = input<string>('');
@@ -1330,6 +2022,8 @@ export class CourseCohortFormModalComponent {
   /** The user asked to load the options of `loadError` again. */
   readonly loadRetried = output<void>();
   readonly submitted = output<CreateCourseCohortRequest>();
+  /** A new course created from an imported document: the host runs the whole import. */
+  readonly importSubmitted = output<CourseImportSubmission>();
   readonly cloneSubmitted = output<{
     originCohortId: string;
     payload: CloneCourseCohortRequest;
@@ -1367,7 +2061,34 @@ export class CourseCohortFormModalComponent {
   readonly selectedCloneSectionIds = signal<ReadonlySet<string>>(new Set());
   readonly selectedCloneMaterialIds = signal<ReadonlySet<string>>(new Set());
   readonly selectedCloneActivityIds = signal<ReadonlySet<string>>(new Set());
+  readonly selectedCloneQuestionIds = signal<ReadonlySet<number>>(new Set());
+  readonly cloneQuestionSearch = signal('');
+  readonly cloneQuestionType = signal('');
+  readonly cloneQuestionPage = signal(0);
+  readonly cloneQuestionPageSize = 6;
+  readonly cloneQuestionTypeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const types = [...new Set(this.originQuestions().map(question => question.type))];
+    return [
+      { value: '', label: this.i18n.t('courses.cohortForm.cloneQuestionsAllTypes') },
+      ...types.map(type => ({ value: type, label: this.questionTypeLabel(type) })),
+    ];
+  });
+  readonly filteredCloneQuestions = computed(() => {
+    const search = normalizeSearch(this.cloneQuestionSearch());
+    const type = this.cloneQuestionType();
+    return this.originQuestions().filter(
+      question =>
+        (!type || question.type === type) &&
+        (!search || normalizeSearch(question.statement).includes(search)),
+    );
+  });
+  readonly pagedCloneQuestions = computed(() => {
+    const first = this.cloneQuestionPage() * this.cloneQuestionPageSize;
+    return this.filteredCloneQuestions().slice(first, first + this.cloneQuestionPageSize);
+  });
   readonly isCloneContentDisclosureOpen = signal(true);
+  readonly isCloneQuestionsDisclosureOpen = signal(false);
   readonly openCloneSections = signal<Readonly<Record<string, boolean>>>({});
   readonly cloneSections = computed(() => {
     const roadmap = this.originRoadmap();
@@ -1429,6 +2150,10 @@ export class CourseCohortFormModalComponent {
           { id: 'basics', label: this.i18n.t('courses.cohortForm.steps.basics') },
           { id: 'schedule', label: this.i18n.t('courses.cohortForm.steps.schedule') },
           { id: 'enrollment', label: this.i18n.t('courses.cohortForm.steps.enrollment') },
+          // Only a course created from an imported document shows what it will contain.
+          ...(this.importedDocument()
+            ? [{ id: CONTENT_STEP_ID, label: this.i18n.t('courses.cohortForm.steps.content') }]
+            : []),
         ];
   });
 
@@ -1446,6 +2171,10 @@ export class CourseCohortFormModalComponent {
   readonly displayNameMaxLength = DISPLAY_NAME_MAX_LENGTH;
   readonly shortDescriptionMaxLength = SHORT_DESCRIPTION_MAX_LENGTH;
   readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
+  readonly classroomMaxLength = CLASSROOM_MAX_LENGTH;
+  readonly maxStudentsLimit = MAX_STUDENTS_LIMIT;
+  readonly gitOrganizationMaxLength = 39;
+  readonly tagsMaxLength = COHORT_TAGS_MAX_LENGTH;
   /** Last descriptions copied from the selected course base, to tell them apart from user edits. */
   private lastBaseDescriptions = { short: '', long: '' };
   readonly color = signal('');
@@ -1479,6 +2208,115 @@ export class CourseCohortFormModalComponent {
   readonly maxStudents = signal('');
   readonly enrollmentDeadline = signal('');
   readonly aiEnabled = signal(true);
+
+  // Course import (new courses only, behind COURSE_JSON_IMPORT_ENABLED). A document fills the
+  // fields above; nothing is created until the submit, which emits `importSubmitted`.
+  private readonly importEnabled = inject(COURSE_JSON_IMPORT_ENABLED);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  private importCheckSubscription: Subscription | null = null;
+  /** Whether the import drawer is open. The drawer is mounted only while it is open. */
+  readonly importOpen = signal(false);
+  /** The document the form was filled from; null when the course is typed by hand. */
+  readonly importedDocument = signal<CourseImportDocument | null>(null);
+  /** Language the teacher wrote each object's keys in, to name the server's paths in their keys. */
+  readonly importKeyLanguages = signal<Readonly<Record<string, CourseImportKeyLanguage>>>({});
+  /** How the document matched the subjects and professors the form offers. */
+  readonly importMapping = signal<CourseImportFormMapping | null>(null);
+  readonly importCheck = signal<ImportCheck>({ status: 'idle' });
+  readonly importEnabledForForm = computed(
+    () => this.importEnabled && this.creationMode() === 'NEW' && !this.initialCohort(),
+  );
+  readonly importedSubjectName = computed(() => this.importedDocument()?.subject.name ?? '');
+  readonly importFilledCount = computed(() => this.importMapping()?.filledFieldCount ?? 0);
+
+  /** What the teacher still has to review after an import, or '' when nothing does. */
+  readonly importReviewText = computed(() => {
+    this.i18n.lang();
+    const emails = this.importMapping()?.unresolvedProfessorEmails ?? [];
+    if (emails.length === 0) return '';
+    const items = this.i18n.t('courses.import.ui.modal.unresolvedProfessors', {
+      emails: emails.join(', '),
+    });
+    return this.i18n.t('courses.import.ui.modal.review', { items });
+  });
+
+  /** Names of the subjects an ambiguous import could mean, to choose from. */
+  readonly importSubjectCandidates = computed(() => {
+    const mapping = this.importMapping();
+    if (mapping?.subject.kind !== 'multiple') return '';
+    const ids = mapping.subject.candidateIds;
+    return this.courseBases()
+      .filter(base => ids.includes(base.id))
+      .map(base => base.name)
+      .join(', ');
+  });
+
+  /**
+   * What the subject step says about the imported subject, null when there is nothing to say:
+   * several subjects match (pick one), none matches (created with the course when the user may
+   * create it, otherwise pick one). A pick of the user always wins.
+   */
+  readonly importSubjectNotice = computed<'multiple' | 'create' | 'missing' | null>(() => {
+    const mapping = this.importMapping();
+    if (!this.importedDocument() || !mapping || this.courseBaseId()) return null;
+    if (mapping.subject.kind === 'multiple') return 'multiple';
+    if (mapping.subject.kind === 'none') return this.canCreateCourseBase() ? 'create' : 'missing';
+    return null;
+  });
+
+  /**
+   * The subject the course is created with: the course base the user picked (or the import
+   * matched), else the document's subject when the import creates it. Null when none is set.
+   */
+  readonly courseImportSubject = computed<CourseImportSubjectRef | null>(() => {
+    const picked = this.courseBaseId();
+    if (picked) return { id: picked };
+    const doc = this.importedDocument();
+    if (doc && this.importMapping()?.subject.kind === 'none' && this.canCreateCourseBase()) {
+      return { create: { ...doc.subject } };
+    }
+    return null;
+  });
+
+  readonly importCreatesSubject = computed(() => {
+    const subject = this.courseImportSubject();
+    return subject !== null && 'create' in subject;
+  });
+
+  /** Problems the server found in the imported document, as rows for the content step. */
+  readonly serverIssueRows = computed(() => {
+    const check = this.importCheck();
+    if (check.status !== 'invalid') return [];
+    this.i18n.lang();
+    const languages = this.importKeyLanguages();
+    return check.violations.map(violation => {
+      // Import texts are keyed by the code without its COURSE_IMPORT_ prefix; a code without one
+      // falls back to the central dictionary of backend codes (errors.byCode). OUT_OF_RANGE picks
+      // its text by the bounds the violation carries.
+      const code = violation.code.replace(/^COURSE_IMPORT_/, '');
+      const importKey = courseImportIssueKey(code, violation.params);
+      const key = this.i18n.has(importKey) ? importKey : `errors.byCode.${violation.code}`;
+      // The server's own text is never shown as the message, only the agreed text of its code,
+      // filled with the params the violation carries. A text still holding a placeholder gets the
+      // generic text.
+      const agreed = this.i18n.has(key)
+        ? this.i18n.t(key, violationParams(violation, languages))
+        : '';
+      const translated = agreed !== '' && !agreed.includes('{{');
+      // The generic code says nothing about the problem: its text is shown with the server's
+      // message as a secondary detail (plain text, untranslated).
+      const serverMessage = violation.message?.trim() ?? '';
+      return {
+        path:
+          violation.path === ''
+            ? this.i18n.t('courses.import.ui.content.rootPath')
+            : courseImportServerPath(violation.path, languages),
+        message: translated ? agreed : this.i18n.t('courses.import.ui.content.issueUnknown'),
+        detail: code === 'INVALID' && serverMessage !== '' ? serverMessage : null,
+      };
+    });
+  });
 
   readonly selectsReady = signal(false);
 
@@ -1736,7 +2574,7 @@ export class CourseCohortFormModalComponent {
 
   readonly courseBaseIdError = computed(() => {
     if (!this.hasSubmitted() && this.currentStep() === 0) return '';
-    if (this.creationMode() === 'NEW' && !this.courseBaseId()) {
+    if (this.creationMode() === 'NEW' && !this.courseImportSubject()) {
       return this.i18n.t('courses.cohortForm.errors.subjectRequired');
     }
     return '';
@@ -1771,12 +2609,44 @@ export class CourseCohortFormModalComponent {
     return '';
   });
 
+  readonly gitOrgHint = computed(
+    () => `${this.gitOrganization().length} / ${this.gitOrganizationMaxLength}`,
+  );
+  readonly gitOrgError = computed(() => {
+    this.i18n.lang();
+    return this.gitOrganization().trim().length > this.gitOrganizationMaxLength
+      ? this.i18n.t('courses.settingsForm.errors.maxLength', { max: this.gitOrganizationMaxLength })
+      : '';
+  });
+
+  readonly tagsHint = computed(() => `${this.tags().length} / ${this.tagsMaxLength}`);
+  readonly tagsError = computed(() => {
+    this.i18n.lang();
+    return validateCohortTags(this.tags(), (k, p) => this.i18n.t(k, p));
+  });
+
+  readonly classroomHint = computed(
+    () => `${this.classroom().length} / ${this.classroomMaxLength}`,
+  );
+  readonly classroomError = computed(() => {
+    this.i18n.lang();
+    return this.classroom().trim().length > this.classroomMaxLength
+      ? this.i18n.t('courses.settingsForm.errors.maxLength', { max: this.classroomMaxLength })
+      : '';
+  });
+
   readonly maxStudentsError = computed(() => {
+    this.i18n.lang();
     const raw = this.maxStudents().trim();
     if (!raw) return '';
     const num = Number(raw);
     if (!Number.isInteger(num) || num <= 0) {
       return this.i18n.t('courses.cohortForm.errors.maxStudents');
+    }
+    if (num > MAX_STUDENTS_LIMIT) {
+      return this.i18n.t('courses.settingsForm.errors.maxStudentsRange', {
+        max: MAX_STUDENTS_LIMIT,
+      });
     }
     return '';
   });
@@ -1846,6 +2716,8 @@ export class CourseCohortFormModalComponent {
       const cloneOrigin = this.cloneOriginCohort();
       if (cloneOrigin) {
         this.creationMode.set('CLONE');
+        // Opened to clone a given cohort: the new one still starts on the usual dates.
+        this.applyScheduleDefaultsOnce();
         this.selectOriginCohort(cloneOrigin);
         return;
       }
@@ -1881,10 +2753,7 @@ export class CourseCohortFormModalComponent {
           this.courseBaseId.set(this.courseBases()[0].id);
         }
 
-        if (!this.scheduleDefaultsApplied) {
-          untracked(() => this.applyScheduleDefaults());
-          this.scheduleDefaultsApplied = true;
-        }
+        this.applyScheduleDefaultsOnce();
 
         if (!this.autoAssignedProfessor) {
           const user = this.authService?.currentUser();
@@ -1931,6 +2800,16 @@ export class CourseCohortFormModalComponent {
             ),
           ),
         );
+      });
+    });
+
+    effect(() => {
+      const questions = this.originQuestions();
+      untracked(() => {
+        this.selectedCloneQuestionIds.set(new Set(questions.map(q => q.itemId)));
+        this.cloneQuestionSearch.set('');
+        this.cloneQuestionType.set('');
+        this.cloneQuestionPage.set(0);
       });
     });
 
@@ -2084,6 +2963,50 @@ export class CourseCohortFormModalComponent {
     return this.selectedCloneActivityIds().has(activityId);
   }
 
+  questionTypeLabel(type: string): string {
+    this.i18n.lang();
+    return theoryItemTypeLabel(this.i18n, type);
+  }
+
+  cloneQuestionsSelectionSummary(): string {
+    this.i18n.lang();
+    return this.i18n.t('courses.cohortForm.cloneQuestionsSelected', {
+      selected: this.selectedCloneQuestionIds().size,
+      total: this.originQuestions().length,
+    });
+  }
+
+  setCloneQuestionSearch(value: string): void {
+    this.cloneQuestionSearch.set(value);
+    this.cloneQuestionPage.set(0);
+  }
+
+  setCloneQuestionType(value: string): void {
+    this.cloneQuestionType.set(value);
+    this.cloneQuestionPage.set(0);
+  }
+
+  isCloneQuestionSelected(questionId: number): boolean {
+    return this.selectedCloneQuestionIds().has(questionId);
+  }
+
+  setCloneQuestionSelected(questionId: number, checked: boolean): void {
+    const selected = new Set(this.selectedCloneQuestionIds());
+    if (checked) selected.add(questionId);
+    else selected.delete(questionId);
+    this.selectedCloneQuestionIds.set(selected);
+  }
+
+  selectAllCloneQuestions(): void {
+    this.selectedCloneQuestionIds.set(
+      new Set(this.originQuestions().map(question => question.itemId)),
+    );
+  }
+
+  clearCloneQuestionsSelection(): void {
+    this.selectedCloneQuestionIds.set(new Set());
+  }
+
   selectAllCloneContent(): void {
     const sections = this.cloneSections();
     this.selectedCloneSectionIds.set(new Set(sections.map(section => section.id)));
@@ -2182,7 +3105,10 @@ export class CourseCohortFormModalComponent {
    * date follows at start + DEFAULT_COHORT_LENGTH_MONTHS while it is empty or still holds that
    * suggestion.
    */
-  /** A new cohort starts tomorrow (one day after today), lasts the usual length and has the usual class hours. */
+  /**
+   * A new cohort starts tomorrow (one day after today), lasts the usual length, has the usual class
+   * hours and opens its enrollment today. The enrollment deadline stays empty: empty means no limit.
+   */
   private applyScheduleDefaults(): void {
     if (!this.startDate()) {
       const tomorrowIso = addDaysIso(this.todayIso, 1);
@@ -2190,6 +3116,14 @@ export class CourseCohortFormModalComponent {
     }
     if (!this.startTime()) this.startTime.set(DEFAULT_CLASS_START_TIME);
     if (!this.endTime()) this.endTime.set(DEFAULT_CLASS_END_TIME);
+    if (!this.enrollmentStartDate()) this.enrollmentStartDate.set(this.todayIso);
+  }
+
+  /** Applies the new-cohort defaults the first time the form opens to create one, never again. */
+  private applyScheduleDefaultsOnce(): void {
+    if (this.scheduleDefaultsApplied) return;
+    untracked(() => this.applyScheduleDefaults());
+    this.scheduleDefaultsApplied = true;
   }
 
   /** Tomorrow in the user's local calendar, represented as an ISO date without UTC conversion. */
@@ -2297,7 +3231,9 @@ export class CourseCohortFormModalComponent {
 
   addProfessor(prof: ProfessorOption): void {
     if (!this.assignedProfessors().some(p => p.id === prof.id)) {
-      this.assignedProfessors.update(list => [...list, prof]);
+      const isGestorRole = (prof.role ?? '').toLowerCase() === 'gestor';
+      const normalizedProf: ProfessorOption = isGestorRole ? { ...prof, role: 'Gestor' } : prof;
+      this.assignedProfessors.update(list => [...list, normalizedProf]);
     }
     this.professorSearch.set('');
   }
@@ -2316,6 +3252,15 @@ export class CourseCohortFormModalComponent {
     });
   }
 
+  private toCohortProfessorRole(role?: string): CohortProfessorRole {
+    const normalizedRole = role?.trim().toUpperCase();
+    if (normalizedRole === CohortRole.Manager) return CohortRole.Manager;
+    if (normalizedRole === CohortRole.ReadOnlyProfessor || normalizedRole === 'READ_ONLY') {
+      return CohortRole.ReadOnlyProfessor;
+    }
+    return CohortRole.Professor;
+  }
+
   /** The logged-in user is the platform Gestor, who joins the courses it creates as GESTOR. */
   private isGestor(): boolean {
     return this.authService?.currentUser()?.role === 'gestor';
@@ -2329,10 +3274,11 @@ export class CourseCohortFormModalComponent {
   }
 
   isStep0Valid(): boolean {
+    if (this.gitOrgError()) return false;
     if (this.creationMode() === 'CLONE') {
       return Boolean(this.selectedOriginCohortId() && this.cohortName().trim());
     }
-    return Boolean(this.courseBaseId());
+    return Boolean(this.courseImportSubject()) && !this.tagsError();
   }
 
   /** A dd/mm/yyyy text that is not a date: flagged once complete or after a submit attempt. */
@@ -2342,6 +3288,7 @@ export class CourseCohortFormModalComponent {
   }
 
   isStep1Valid(): boolean {
+    if (this.classroomError()) return false;
     if (parseDisplayDate(this.startDateText()) === null) return false;
     if (parseDisplayDate(this.endDateText()) === null) return false;
     const start = this.startDate().trim();
@@ -2358,13 +3305,19 @@ export class CourseCohortFormModalComponent {
         this.currentStep.set(0);
         return;
       }
-      if (index === 2 && !this.isStep1Valid()) {
+      if (index >= 2 && !this.isStep1Valid()) {
         this.hasSubmitted.set(true);
         this.currentStep.set(1);
         return;
       }
+      if (index === 3 && !this.isStep2Valid()) {
+        this.hasSubmitted.set(true);
+        this.currentStep.set(2);
+        return;
+      }
     }
     this.currentStep.set(index);
+    this.onStepEntered();
   }
 
   onCancelOrBack(): void {
@@ -2379,7 +3332,8 @@ export class CourseCohortFormModalComponent {
     if (!this.validateCurrentStep()) {
       return;
     }
-    this.currentStep.update(s => Math.min(s + 1, this.creationMode() === 'CLONE' ? 1 : 2));
+    this.currentStep.update(s => Math.min(s + 1, this.steps().length - 1));
+    this.onStepEntered();
   }
 
   private validateCurrentStep(): boolean {
@@ -2393,8 +3347,132 @@ export class CourseCohortFormModalComponent {
         this.hasSubmitted.set(true);
         return false;
       }
+    } else if (this.currentStep() === 2) {
+      if (!this.isStep2Valid()) {
+        this.hasSubmitted.set(true);
+        return false;
+      }
     }
     return true;
+  }
+
+  /** Capacity and enrollment deadline of the last step of a new course. */
+  private isStep2Valid(): boolean {
+    return !this.maxStudentsError() && !this.enrollmentDeadlineError();
+  }
+
+  /** Imported course: the content step asks the server to check the document. */
+  private onStepEntered(): void {
+    if (this.steps()[this.currentStep()]?.id === CONTENT_STEP_ID) this.checkImport();
+  }
+
+  /**
+   * Fills the form from an imported document. Nothing is created: the teacher reviews the fields
+   * (the matches and the missing data are listed on step 0) and then creates the course.
+   */
+  onImportApply(doc: CourseImportDocument): void {
+    const mapping = mapDocumentToForm(doc, {
+      courseBases: this.courseBases(),
+      professors: this.professors(),
+    });
+    const patch = mapping.patch;
+    this.courseBaseId.set(patch.courseBaseId);
+    this.assignedProfessors.set([...mapping.professors]);
+    this.displayName.set(patch.displayName);
+    this.description.set(patch.description);
+    this.longDescription.set(patch.longDescription);
+    this.color.set(patch.color);
+    this.tags.set(patch.tags);
+    this.visibility.set(patch.visibility);
+    this.gitOrganization.set(patch.gitOrganization);
+    this.startDate.set(patch.startDate);
+    this.endDate.set(patch.endDate);
+    this.endDateSuggested = false;
+    this.modality.set(patch.modality);
+    this.startTime.set(patch.startTime);
+    this.endTime.set(patch.endTime);
+    this.classroom.set(patch.classroom);
+    this.enrollmentStartDate.set(patch.enrollmentStartDate);
+    this.maxStudents.set(patch.maxStudents);
+    this.enrollmentDeadline.set(patch.enrollmentDeadline);
+    this.aiEnabled.set(patch.aiEnabled);
+    this.importedDocument.set(doc);
+    this.importMapping.set(mapping);
+    this.importCheck.set({ status: 'idle' });
+  }
+
+  /** Forgets the imported document: the content step goes away, the fields keep what the teacher reviewed. */
+  clearImport(): void {
+    this.importCheckSubscription?.unsubscribe();
+    this.importedDocument.set(null);
+    this.importKeyLanguages.set({});
+    this.importMapping.set(null);
+    this.importCheck.set({ status: 'idle' });
+    if (this.currentStep() > 2) this.currentStep.set(2);
+  }
+
+  /** Asks the server to validate the imported document without creating anything (a dry run). */
+  checkImport(): void {
+    const doc = this.importedDocument();
+    const subject = this.courseImportSubject();
+    if (!doc || !subject) return;
+    this.importCheckSubscription?.unsubscribe();
+    this.importCheck.set({ status: 'checking' });
+    const request = buildCourseImportRequest(doc, {
+      importId: generateUuidV4(),
+      subject,
+      cohort: this.buildCohortRequest(),
+    });
+    this.importCheckSubscription = this.injector
+      .get(CourseImportApi)
+      .create(request, { dryRun: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result =>
+          this.importCheck.set(
+            result.valid
+              ? { status: 'valid' }
+              : { status: 'invalid', violations: result.violations },
+          ),
+        // The endpoint may not exist yet (404) or be unreachable (0): the import can still go on.
+        error: (error: unknown) =>
+          this.importCheck.set({
+            status: 'unavailable',
+            reason: importUnavailableReason(errorStatus(error)),
+          }),
+      });
+  }
+
+  /**
+   * Whether the dry run could not run for a reason the create would hit too (the import endpoint is
+   * not on this server, or the user may not import here): the course cannot be created from this
+   * import. Transient reasons (5xx, network, other) keep submit enabled: the create validates again,
+   * atomically and idempotently.
+   */
+  readonly importBlocked = computed(() => {
+    const check = this.importCheck();
+    return (
+      check.status === 'unavailable' &&
+      (check.reason === 'notFound' || check.reason === 'forbidden')
+    );
+  });
+
+  /** Text of the unavailable dry run, by its reason. Submit stays enabled whatever the reason. */
+  unavailableMessageKey(): string {
+    this.i18n.lang();
+    const check = this.importCheck();
+    const reason = check.status === 'unavailable' ? check.reason : 'other';
+    return `courses.import.ui.content.unavailable.${reason}`;
+  }
+
+  /** Length of a unit in the content step: its sections, materials and challenges. */
+  unitSummary(unit: ImportUnit): string {
+    this.i18n.lang();
+    return this.i18n.t('courses.import.ui.content.unitSummary', {
+      sections: unit.sections.length,
+      materials: unit.sections.reduce((total, section) => total + section.materials.length, 0),
+      challenges: unit.challenges.length,
+    });
   }
 
   submit(event: SubmitEvent): void {
@@ -2406,11 +3484,12 @@ export class CourseCohortFormModalComponent {
         this.currentStep.set(0);
         return;
       }
-      if (!this.cohortName().trim()) {
+      if (!this.cohortName().trim() || this.gitOrgError()) {
         this.currentStep.set(0);
         return;
       }
-      if (this.startDateError() || this.endDateError()) {
+
+      if (this.startDateError() || this.endDateError() || this.classroomError()) {
         this.currentStep.set(1);
         return;
       }
@@ -2433,6 +3512,7 @@ export class CourseCohortFormModalComponent {
           sectionIds: [...this.selectedCloneSectionIds()],
           materialIds: [...this.selectedCloneMaterialIds()],
           activityIds: [...this.selectedCloneActivityIds()],
+          questionIds: this.originQuestionsError() ? [] : [...this.selectedCloneQuestionIds()],
         },
         payload: {
           startDate: this.startDate().trim(),
@@ -2457,12 +3537,19 @@ export class CourseCohortFormModalComponent {
       return;
     }
 
-    if (!this.courseBaseId()) {
+    const importDocument = this.importedDocument();
+    const importSubject = importDocument ? this.courseImportSubject() : null;
+    if (importDocument ? !importSubject : !this.courseBaseId()) {
       this.currentStep.set(0);
       return;
     }
 
-    if (this.startDateError() || this.endDateError()) {
+    if (this.gitOrgError() || this.tagsError()) {
+      this.currentStep.set(0);
+      return;
+    }
+
+    if (this.startDateError() || this.endDateError() || this.classroomError()) {
       this.currentStep.set(1);
       return;
     }
@@ -2472,6 +3559,23 @@ export class CourseCohortFormModalComponent {
       return;
     }
 
+    if (importDocument && importSubject) {
+      // The creation waits for the server's dry run and is blocked when it found problems.
+      const status = this.importCheck().status;
+      if (status === 'checking' || status === 'invalid' || this.importBlocked()) return;
+      this.importSubmitted.emit({
+        document: importDocument,
+        subject: importSubject,
+        cohort: this.buildCohortRequest(),
+      } satisfies CourseImportSubmission);
+      return;
+    }
+
+    this.submitted.emit(this.buildCohortRequest());
+  }
+
+  /** The cohort payload of the form, as a new course sends it. Shared by the submit and the import check. */
+  private buildCohortRequest(): CreateCourseCohortRequest {
     const assigned = this.assignedProfessors();
     const primaryProfId = assigned.length > 0 ? assigned[0].id : undefined;
     const allProfIds = assigned.length > 0 ? assigned.map(p => p.id) : undefined;
@@ -2498,7 +3602,7 @@ export class CourseCohortFormModalComponent {
       id: p.id,
       name: p.name,
       email: p.email,
-      role: p.role ?? 'Profesor',
+      role: this.toCohortProfessorRole(p.role),
     }));
     const settingsPayload: Record<string, unknown> = {
       modality: this.modality(),
@@ -2518,15 +3622,22 @@ export class CourseCohortFormModalComponent {
       ...(profsList.length > 0 ? { professors: profsList } : {}),
     };
 
-    this.submitted.emit({
+    const explicitProfessorsPayload: { professorId: string; role: CohortProfessorRole }[] =
+      profsList.map(p => ({
+        professorId: p.id,
+        role: p.role === 'GESTOR' ? 'GESTOR' : 'PROFESSOR',
+      }));
+
+    return {
       courseBaseId: this.courseBaseId(),
       startDate: this.startDate().trim(),
       endDate: this.endDate().trim(),
       ...(gitOrg ? { organization: gitOrg } : {}),
       ...(primaryProfId ? { professorId: primaryProfId } : {}),
       ...(allProfIds ? { professorIds: allProfIds } : {}),
+      ...(explicitProfessorsPayload.length > 0 ? { professors: explicitProfessorsPayload } : {}),
       settings: settingsPayload,
       aiEnabled: this.aiEnabled(),
-    });
+    };
   }
 }

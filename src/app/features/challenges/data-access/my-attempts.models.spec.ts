@@ -23,9 +23,7 @@ export const ownAttempt: MyAttempt = {
 
 describe('own attempt actions and status', () => {
   it('offers review for a completed theoretical attempt and continuation for an open one', () => {
-    expect(myAttemptAction(ownAttempt)?.url).toBe(
-      '/challenges/theoretical/attempts/attempt-1/review',
-    );
+    expect(myAttemptAction(ownAttempt)?.url).toBe('/challenges/theoretical/attempts/attempt-1');
     expect(
       myAttemptAction({
         ...ownAttempt,
@@ -35,6 +33,11 @@ describe('own attempt actions and status', () => {
     ).toBe('/challenges/practical/attempts/attempt-1');
   });
 
+  it('takes the course along to the summary of a completed theoretical attempt, for "Volver al curso"', () => {
+    expect(myAttemptAction(ownAttempt)?.queryParams).toEqual({ courseId: 'course-1' });
+    expect(myAttemptAction({ ...ownAttempt, courseId: '' })?.queryParams).toBeUndefined();
+  });
+
   describe('resuming an open attempt', () => {
     const open = { ...ownAttempt, detail: { ...ownAttempt.detail, status: 'STARTED' as const } };
 
@@ -42,8 +45,10 @@ describe('own attempt actions and status', () => {
       expect(myAttemptAction(open)?.queryParams).toEqual({ courseId: open.courseId });
     });
 
-    it('leaves the course out of a practical attempt', () => {
-      expect(myAttemptAction({ ...open, type: 'PRACTICAL' })?.queryParams).toBeUndefined();
+    it('carries the Engine challenge id on a practical attempt, for compensation after reload', () => {
+      expect(myAttemptAction({ ...open, type: 'PRACTICAL' })?.queryParams).toEqual({
+        desafioId: open.challengeId,
+      });
     });
 
     it('adds no query when the caller does not know the course', () => {

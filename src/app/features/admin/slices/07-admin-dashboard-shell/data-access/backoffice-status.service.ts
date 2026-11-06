@@ -1,10 +1,12 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, computed, inject } from '@angular/core';
 
-import { HttpGenericService } from '../../../../../core/http';
+import { API } from '../../../../../core/config/api.config';
+import { HttpGenericService, withSkipErrorToast } from '../../../../../core/http';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 
+import { WhitelistRequestPageResponse } from '../../../data-access/admin-users.model';
 import { ALERTS_ENDPOINT, Alert } from '../../14-alerts/data-access/alerts.models';
 import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
 import { SOURCES_FRESHNESS_ENDPOINT } from '../../16-teacher-panel/data-access/teacher-panel.models';
@@ -42,7 +44,10 @@ export class BackofficeStatusService {
   /** Open alerts (`GET /backoffice/alerts?status=ACTIVE`); idle while the person may not read them. */
   readonly activeAlerts: HttpResourceRef<Alert[] | undefined> = this.http.resource<Alert[]>(() => {
     this.session();
-    return this.canReadHealth() ? `${ALERTS_ENDPOINT}?status=ACTIVE` : undefined;
+    // A background read: the banner keeps the last known state when it fails, so no toast.
+    return this.canReadHealth()
+      ? withSkipErrorToast(`${ALERTS_ENDPOINT}?status=ACTIVE`)
+      : undefined;
   });
 
   /** Per-source ingestion counters and freshness; idle while the person may not read them. */
@@ -50,8 +55,24 @@ export class BackofficeStatusService {
     SourceIngestionStats[]
   >(() => {
     this.session();
-    return this.canReadFreshness() ? SOURCES_FRESHNESS_ENDPOINT : undefined;
+    return this.canReadFreshness() ? withSkipErrorToast(SOURCES_FRESHNESS_ENDPOINT) : undefined;
   });
+
+  private readonly canReadWhitelist = computed(() => this.permissions.can('manageWhitelist'));
+
+  /** First page of the pending access requests, only to read their total; idle without permission. */
+  readonly pendingWhitelist: HttpResourceRef<WhitelistRequestPageResponse | undefined> =
+    this.http.resource<WhitelistRequestPageResponse>(() => {
+      this.session();
+      return this.canReadWhitelist()
+        ? withSkipErrorToast(`${API.whitelistRequestsPaged}?status=PENDING&page=0&size=1`)
+        : undefined;
+    });
+
+  private readonly lastPendingWhitelist = lastLoaded(
+    () => this.pendingWhitelist,
+    () => (this.canReadWhitelist() ? this.session() : null),
+  );
 
   private readonly lastAlerts = lastLoaded(
     () => this.activeAlerts,
@@ -81,6 +102,9 @@ export class BackofficeStatusService {
   /** Number of sources that stopped sending events for longer than their threshold. */
   readonly staleSourceCount = computed(() => this.sources().filter(source => source.stale).length);
 
+  /** Number of access requests waiting for review, from the last read that worked. */
+  readonly pendingWhitelistCount = computed(() => this.lastPendingWhitelist()?.totalElements ?? 0);
+
   /** Whether any of the requests is in flight. */
   readonly loading = computed(() => this.activeAlerts.isLoading() || this.freshness.isLoading());
 
@@ -101,9 +125,15 @@ export class BackofficeStatusService {
     this.activeAlerts.reload();
   }
 
+  /** Reloads the pending access requests counter, e.g. after one is approved or rejected. */
+  reloadPendingWhitelist(): void {
+    this.pendingWhitelist.reload();
+  }
+
   /** Reloads every signal; a request still in flight ignores it, so reads never pile up. */
   reload(): void {
     this.reloadAlerts();
     this.freshness.reload();
+    this.reloadPendingWhitelist();
   }
 }

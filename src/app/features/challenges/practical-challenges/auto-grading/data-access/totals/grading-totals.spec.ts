@@ -2,10 +2,11 @@ import { TestCard } from '../cards/test-card.model';
 
 import {
   computeTotals,
+  effectivePercentage,
+  MAX_TESTS,
   methodsCount,
   splitEvenly,
   totalsLimitErrors,
-  totalsStatus,
 } from './grading-totals';
 
 /**
@@ -31,36 +32,33 @@ function card(overrides: Partial<TestCard> = {}): TestCard {
 }
 
 describe('splitEvenly', () => {
-  it('always sums 100 with differences of at most 1', () => {
-    for (const n of [1, 2, 3, 7, 33, 100]) {
-      const points: number[] = splitEvenly(n) ?? [];
-
-      expect(points.length).toBe(n);
-      expect(points.reduce((sum, value) => sum + value, 0)).toBe(100);
-      expect(Math.max(...points) - Math.min(...points)).toBeLessThanOrEqual(1);
-      expect(points.every(Number.isInteger)).toBe(true);
+  it('gives the same weight 1 to every card, for any count', () => {
+    for (const n of [1, 2, 3, 6, 7, 33, 100]) {
+      expect(splitEvenly(n)).toEqual(Array.from({ length: n }, () => 1));
     }
   });
 
-  it('gives the extra points to the first cards', () => {
-    expect(splitEvenly(3)).toEqual([34, 33, 33]);
-    expect(splitEvenly(7)).toEqual([15, 15, 14, 14, 14, 14, 14]);
-    expect(splitEvenly(1)).toEqual([100]);
-    expect(splitEvenly(100)).toEqual(Array.from({ length: 100 }, () => 1));
-  });
-
-  it('returns null for 0 and for more than 100 cards', () => {
+  it('returns null for 0, for non-integers and for more than the tests cap', () => {
     expect(splitEvenly(0)).toBeNull();
-    expect(splitEvenly(101)).toBeNull();
+    expect(splitEvenly(1.5)).toBeNull();
+    expect(splitEvenly(MAX_TESTS + 1)).toBeNull();
   });
 });
 
-describe('totalsStatus', () => {
-  it('reports what is missing, complete or over', () => {
-    expect(totalsStatus(90)).toEqual({ kind: 'missing', amount: 10 });
-    expect(totalsStatus(100)).toEqual({ kind: 'complete', amount: 0 });
-    expect(totalsStatus(120)).toEqual({ kind: 'over', amount: 20 });
-    expect(totalsStatus(NaN)).toEqual({ kind: 'missing', amount: 100 });
+describe('effectivePercentage', () => {
+  it('is weight / total * 100 rounded to 2 decimals', () => {
+    expect(effectivePercentage(1, 3)).toBe(33.33);
+    expect(effectivePercentage(2, 3)).toBe(66.67);
+    expect(effectivePercentage(1, 7)).toBe(14.29);
+    expect(effectivePercentage(50, 100)).toBe(50);
+    expect(effectivePercentage(0.5, 1.5)).toBe(33.33);
+  });
+
+  it('is null without a weight or without a positive total', () => {
+    expect(effectivePercentage(null, 3)).toBeNull();
+    expect(effectivePercentage(NaN, 3)).toBeNull();
+    expect(effectivePercentage(1, 0)).toBeNull();
+    expect(effectivePercentage(1, NaN)).toBeNull();
   });
 });
 
