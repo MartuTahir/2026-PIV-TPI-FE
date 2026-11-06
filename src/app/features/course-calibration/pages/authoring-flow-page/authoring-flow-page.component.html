@@ -199,6 +199,17 @@
               <p>{{ 'calibrationFlow.cases.unchangedFromBase' | t }}</p>
             </generic-callout>
           }
+          <app-calibration-model-select
+            class="model-pick"
+            [options]="models.options()"
+            [value]="modelId()"
+            [defaultId]="models.defaultId()"
+            [loading]="models.loading()"
+            [error]="models.failed()"
+            [disabled]="confirmationLocked()"
+            (valueChange)="modelId.set($event)"
+            (retry)="models.reload()"
+          />
           <footer class="actions">
             <generic-button
               variant="ghost"
@@ -230,9 +241,17 @@
                   {{ 'calibrationFlow.cases.allSet' | t }}
                 </generic-badge>
               }
+              @if (modelPending()) {
+                <span class="more">{{ 'calibrationFlow.model.needChoice' | t }}</span>
+              }
               <generic-button
                 variant="primary"
-                [disabled]="problemTexts().length > 0 || confirming() || store.unchangedFromBase()"
+                [disabled]="
+                  problemTexts().length > 0 ||
+                  confirming() ||
+                  store.unchangedFromBase() ||
+                  !modelReady()
+                "
                 (click)="start()"
               >
                 {{

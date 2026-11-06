@@ -36365,6 +36365,22 @@
         "CALIBRATION_GOLDEN_SET_INCOMPLETE": "Os casos de teste não têm pontuação para todos os critérios da rubrica."
       }
     },
+    "model": {
+      "label": "Modelo para a calibração",
+      "placeholder": "Escolha um modelo",
+      "hintDefault": "Se você não mudar, será usado {{ name }}.",
+      "hintPick": "Escolha com qual modelo a calibração é feita.",
+      "loading": "Buscando os modelos disponíveis…",
+      "loadFailed": "Não foi possível ler os modelos disponíveis.",
+      "noneTitle": "Não há um modelo para calibrar",
+      "none": "Ainda não há nenhum modelo disponível. O administrador da plataforma precisa deixar um pronto.",
+      "needChoice": "Escolha um modelo para poder iniciar a calibração.",
+      "errors": {
+        "unavailable": "Não há um modelo pronto para calibrar, ou o escolhido não está disponível. Escolha outro ou avise o administrador.",
+        "invalid": "O modelo escolhido não serve para calibrar. Escolha outro da lista.",
+        "selectFailed": "Não foi possível deixar escolhido o modelo para a calibração. Nada foi iniciado."
+      }
+    },
     "newCases": {
       "title": "Casos de teste novos",
       "intro": "Casos novos para «{{ name }}». A rubrica não muda.",

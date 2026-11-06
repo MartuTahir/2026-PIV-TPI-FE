@@ -1,0 +1,75 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { firstValueFrom, of } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
+
+import { CalibrationModelChoice } from '../../../../course-calibration/data-access/calibration-models';
+import { CalibrationRunsService } from '../../13-golden-set-runs/data-access/calibration-runs.service';
+import { platformCalibrationModels } from './platform-authoring-scope';
+
+const CANDIDATES = {
+  items: [
+    { id: 'd1', provider_key: 'anthropic', model_id: 'claude-a' },
+    { id: 'd2', provider_key: 'openai', model_id: 'gpt-b' },
+  ],
+};
+
+function mount(target: unknown): {
+  choice: CalibrationModelChoice;
+  selectForCalibration: ReturnType<typeof vi.fn>;
+  reloadTarget: ReturnType<typeof vi.fn>;
+} {
+  const reloadTarget = vi.fn();
+  const selectForCalibration = vi.fn(() => of({}));
+  const runs = {
+    selectForCalibration,
+    candidatesResource: () => ({
+      hasValue: () => true,
+      value: signal(CANDIDATES),
+      isLoading: signal(false),
+      error: signal(undefined),
+      reload: vi.fn(),
+    }),
+    calibrationTargetResource: () => ({
+      hasValue: () => true,
+      value: signal(target),
+      reload: reloadTarget,
+    }),
+  };
+  TestBed.configureTestingModule({
+    providers: [{ provide: CalibrationRunsService, useValue: runs }],
+  });
+  return {
+    choice: TestBed.runInInjectionContext(() => platformCalibrationModels()),
+    selectForCalibration,
+    reloadTarget,
+  };
+}
+
+describe('platformCalibrationModels', () => {
+  it('lists the candidates as "provider · model" and starts on the calibration target', () => {
+    const { choice } = mount({ id: 'd2' });
+    expect(choice.options().map(item => item.label)).toEqual([
+      'anthropic · claude-a',
+      'openai · gpt-b',
+    ]);
+    expect(choice.defaultId()).toBe('d2');
+  });
+
+  it('starts on the first candidate when no target is set', () => {
+    expect(mount(null).choice.defaultId()).toBe('d1');
+  });
+
+  it('selects another model for the calibration before confirming', async () => {
+    const { choice, selectForCalibration, reloadTarget } = mount({ id: 'd1' });
+    await expect(firstValueFrom(choice.apply('d2'))).resolves.toEqual({});
+    expect(selectForCalibration).toHaveBeenCalledWith('d2');
+    expect(reloadTarget).toHaveBeenCalledOnce();
+  });
+
+  it('does not select again the model that already is the target', async () => {
+    const { choice, selectForCalibration } = mount({ id: 'd1' });
+    await expect(firstValueFrom(choice.apply('d1'))).resolves.toEqual({});
+    expect(selectForCalibration).not.toHaveBeenCalled();
+  });
+});

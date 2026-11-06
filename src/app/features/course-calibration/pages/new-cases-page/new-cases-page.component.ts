@@ -24,9 +24,10 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
-import { AUTHORING_SCOPE, PLATFORM_SCOPE } from '../../data-access/authoring-scope';
+import { AUTHORING_SCOPE } from '../../data-access/authoring-scope';
 import { blankDraft, CaseDraft, caseProblemCount, I18nText } from '../../data-access/bundle-draft';
 import { describeBundleError } from '../../data-access/bundle-errors';
+import { modelFailureKey } from '../../data-access/calibration-models';
 import { failureAnswer } from '../../data-access/calibration.models';
 import { isFinishedJob, pollJob } from '../../data-access/job-polling';
 import { authoringErrorCode, RubricAuthoringService } from '../../data-access/rubric-authoring-api';
@@ -40,6 +41,7 @@ import {
   RubricBundleError,
 } from '../../data-access/rubric-authoring.models';
 import { rubricStartOf } from '../../data-access/rubric-start';
+import { CalibrationModelSelectComponent } from '../../ui/calibration-model-select/calibration-model-select.component';
 import { CasesEditorComponent } from '../../ui/cases-editor/cases-editor.component';
 import {
   ExternalAiPanelComponent,
@@ -55,6 +57,7 @@ import {
 @Component({
   selector: 'app-new-cases-page',
   imports: [
+    CalibrationModelSelectComponent,
     CasesEditorComponent,
     GenericButton,
     GenericCallout,
@@ -129,14 +132,21 @@ export class NewCasesPageComponent {
   readonly saving = signal(false);
   readonly error = signal('');
 
+  /** The model the calibration runs with: the scope's default until the teacher picks another. */
+  readonly models = this.scope.models;
+  readonly modelId = linkedSignal(() => this.models.defaultId());
+  readonly modelReady = computed(() =>
+    this.models.options().some(item => item.id === this.modelId()),
+  );
+  /** There are models, but none is chosen: the reason the start is disabled. */
+  readonly modelPending = computed(() => !this.modelReady() && this.models.options().length > 0);
+
   // ---- With AI: ask for the cases first, then review them in the editor -------------------
 
-  /** The institutional rubric (admin) stays by hand. */
+  /** Who writes the cases: the course's teacher and the admin's institutional template alike. */
   readonly who = computed(() => {
     const asked = this.query().get('who');
-    return this.courseId() !== PLATFORM_SCOPE && (asked === 'platform' || asked === 'external')
-      ? asked
-      : 'manual';
+    return asked === 'platform' || asked === 'external' ? asked : 'manual';
   });
   /** Who wrote the cases that are under review. */
   private readonly origin = signal<AuthoringOrigin>('MANUAL');
@@ -326,6 +336,7 @@ export class NewCasesPageComponent {
     const courseId = this.courseId();
     const rubric = this.rubric();
     if (!courseId || !rubric || this.missing() || !this.name().trim() || this.saving()) return;
+    if (!this.modelReady()) return;
     // The scores go under the rubric's own keys, the ones the cases are prepared for.
     const keys = (rubric.dimensions ?? []).map(item => item.key);
     const goldenCases: RubricBundle['golden_cases'] = this.cases().map(item => ({
@@ -341,15 +352,23 @@ export class NewCasesPageComponent {
       name: this.name().trim(),
       golden_cases: goldenCases,
     };
-    const content = JSON.stringify([rubric.id, body]);
+    const content = JSON.stringify([rubric.id, body, this.modelId()]);
     if (this.lastSent?.content !== content) {
       this.lastSent = { content, key: crypto.randomUUID() };
     }
     this.saving.set(true);
     this.error.set('');
-    this.api
-      .confirmCases(courseId, rubric.id, body, this.lastSent.key)
-      .pipe(finalize(() => this.saving.set(false)))
+    const key = this.lastSent.key;
+    let selecting = true;
+    this.models
+      .apply(this.modelId())
+      .pipe(
+        switchMap(chosen => {
+          selecting = false;
+          return this.api.confirmCases(courseId, rubric.id, { ...body, ...chosen }, key);
+        }),
+        finalize(() => this.saving.set(false)),
+      )
       .subscribe({
         next: confirmation => {
           this.toast.success(this.i18n.t('calibrationFlow.confirm.started'));
@@ -358,15 +377,22 @@ export class NewCasesPageComponent {
           });
         },
         error: (failure: unknown) => {
+          if (selecting) {
+            this.error.set(this.i18n.t('calibrationFlow.model.errors.selectFailed'));
+            return;
+          }
           const code = authoringErrorCode(failure);
           if (code === 'LLM_IDEMPOTENCY_KEY_REUSED') this.lastSent = null;
+          const modelKey = modelFailureKey(failure);
+          if (modelKey) this.models.reload();
           this.error.set(
             this.i18n.t(
-              code === 'LLM_GOLDEN_SET_NAME_TAKEN'
-                ? 'calibrationFlow.newCases.nameTaken'
-                : code === 'RUBRIC_BUNDLE_INVALID'
-                  ? 'calibrationFlow.confirm.invalid'
-                  : 'calibrationFlow.confirm.failed',
+              modelKey ??
+                (code === 'LLM_GOLDEN_SET_NAME_TAKEN'
+                  ? 'calibrationFlow.newCases.nameTaken'
+                  : code === 'RUBRIC_BUNDLE_INVALID'
+                    ? 'calibrationFlow.confirm.invalid'
+                    : 'calibrationFlow.confirm.failed'),
             ),
           );
         },

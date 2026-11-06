@@ -5,12 +5,13 @@ import {
   DestroyRef,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, finalize, interval, Observable, throwError } from 'rxjs';
+import { catchError, finalize, interval, Observable, switchMap, throwError } from 'rxjs';
 
 import {
   GenericBadge,
@@ -49,6 +50,7 @@ import { AUTHORING_SCOPE } from '../../data-access/authoring-scope';
 import { AUTHORING_SERVER_SUPPORT } from '../../data-access/authoring-server-support';
 import { bundleFromDraft, DraftProblem, I18nText } from '../../data-access/bundle-draft';
 import { describeBundleError } from '../../data-access/bundle-errors';
+import { modelFailureKey } from '../../data-access/calibration-models';
 import { failureAnswer } from '../../data-access/calibration.models';
 import { clearPendingJob, pendingJobStorage } from '../../data-access/pending-job';
 import { PlatformAiRequest } from '../../data-access/platform-ai-request';
@@ -71,6 +73,7 @@ import {
 } from '../../data-access/institutional-offer-api';
 import { rubricStartOf } from '../../data-access/rubric-start';
 import { CALIBRATION_HELP, CalibrationHelpId } from '../../help-topics';
+import { CalibrationModelSelectComponent } from '../../ui/calibration-model-select/calibration-model-select.component';
 import { CasesEditorComponent } from '../../ui/cases-editor/cases-editor.component';
 import {
   CriteriaEditorComponent,
@@ -115,6 +118,7 @@ const CONFIRM_ERRORS: Partial<Record<AuthoringErrorCode, string>> = {
 @Component({
   selector: 'app-authoring-flow-page',
   imports: [
+    CalibrationModelSelectComponent,
     CasesEditorComponent,
     CriteriaEditorComponent,
     ExternalAiPanelComponent,
@@ -218,6 +222,15 @@ export class AuthoringFlowPageComponent {
   readonly confirmUncertain = signal(false);
   readonly confirmationLocked = computed(() => this.confirming() || this.confirmUncertain());
   private pendingConfirmation: RubricBundleConfirmationInput | null = null;
+
+  /** The model the calibration runs with: the scope's default until the teacher picks another. */
+  readonly models = this.scope.models;
+  readonly modelId = linkedSignal(() => this.models.defaultId());
+  readonly modelReady = computed(() =>
+    this.models.options().some(item => item.id === this.modelId()),
+  );
+  /** There are models, but none is chosen: the reason the start is disabled. */
+  readonly modelPending = computed(() => !this.modelReady() && this.models.options().length > 0);
 
   /** Ticks every second while the prompt dialog is open (elapsed time and countdown). */
   readonly now = signal(Date.now());
@@ -744,6 +757,7 @@ export class AuthoringFlowPageComponent {
     const courseId = this.courseId();
     const draft = this.store.draft();
     if (!courseId || !draft || !this.store.draftReady() || this.store.problems().length) return;
+    if (!this.modelReady()) return;
     if (this.confirming() || this.store.unchangedFromBase()) return;
     this.confirming.set(true);
     this.confirmError.set('');
@@ -760,8 +774,16 @@ export class AuthoringFlowPageComponent {
       bundle: bundleFromDraft(this.store.criteria(), draft),
     };
     this.pendingConfirmation = body;
-    this.confirmRequest(courseId, body, this.store.confirmKey())
-      .pipe(finalize(() => this.confirming.set(false)))
+    let selecting = true;
+    this.models
+      .apply(this.modelId())
+      .pipe(
+        switchMap(chosen => {
+          selecting = false;
+          return this.confirmRequest(courseId, { ...body, ...chosen }, this.store.confirmKey());
+        }),
+        finalize(() => this.confirming.set(false)),
+      )
       .subscribe({
         next: confirmation => {
           this.pendingConfirmation = null;
@@ -773,8 +795,20 @@ export class AuthoringFlowPageComponent {
             queryParams: { run: confirmation.calibration_run_id },
           });
         },
-        error: (failure: unknown) => this.confirmFailed(failure),
+        error: (failure: unknown) =>
+          selecting ? this.selectionFailed() : this.confirmFailed(failure),
       });
+  }
+
+  /** The model could not be set: nothing was confirmed, so the teacher may try again. */
+  private selectionFailed(): void {
+    this.pendingConfirmation = null;
+    this.confirmUncertain.set(false);
+    this.confirmError.set(
+      this.i18n.t('calibrationFlow.model.errors.selectFailed') +
+        ' ' +
+        this.i18n.t('calibrationFlow.confirm.nothingSaved'),
+    );
   }
 
   /**
@@ -810,6 +844,14 @@ export class AuthoringFlowPageComponent {
     this.confirmUncertain.set(false);
     this.store.confirmKey.set(crypto.randomUUID());
     const code = authoringErrorCode(failure);
+    const modelKey = modelFailureKey(failure);
+    if (modelKey) {
+      this.models.reload();
+      this.confirmError.set(
+        this.i18n.t(modelKey) + ' ' + this.i18n.t('calibrationFlow.confirm.nothingSaved'),
+      );
+      return;
+    }
     const errors = bundleErrorsOf(failure);
     if (errors.length) {
       const criteria = this.store.criteria();

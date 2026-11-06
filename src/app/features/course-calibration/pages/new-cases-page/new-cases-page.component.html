@@ -97,13 +97,27 @@
           <p>{{ error() }}</p>
         </generic-callout>
       }
+      <app-calibration-model-select
+        class="model-pick"
+        [options]="models.options()"
+        [value]="modelId()"
+        [defaultId]="models.defaultId()"
+        [loading]="models.loading()"
+        [error]="models.failed()"
+        [disabled]="saving()"
+        (valueChange)="modelId.set($event)"
+        (retry)="models.reload()"
+      />
       <footer class="actions">
         @if (missing()) {
           <span class="hint">{{ 'calibrationFlow.newCases.missing' | t: { n: missing() } }}</span>
         }
+        @if (modelPending()) {
+          <span class="hint">{{ 'calibrationFlow.model.needChoice' | t }}</span>
+        }
         <generic-button
           variant="primary"
-          [disabled]="!!missing() || !name().trim() || saving()"
+          [disabled]="!!missing() || !name().trim() || saving() || !modelReady()"
           (click)="save()"
         >
           {{

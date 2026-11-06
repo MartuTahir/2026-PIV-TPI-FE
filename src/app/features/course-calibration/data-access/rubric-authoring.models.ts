@@ -161,6 +161,8 @@ export interface RubricBundleConfirmationInput {
   bundle: RubricBundle;
   /** A published rubric of the course: the confirmation saves its next version. */
   base_rubric_version_id?: string;
+  /** The model the calibration runs with (a course candidate); the server's default without it. */
+  deployment_id?: string;
 }
 
 /** `GoldenCasesBundle`: only the test cases of a published rubric (no dimensions). */
@@ -196,6 +198,8 @@ export interface GoldenSetConfirmationInput {
   origin: AuthoringOrigin;
   name: string;
   golden_cases: RubricBundle['golden_cases'];
+  /** The model the calibration runs with (a course candidate); the server's default without it. */
+  deployment_id?: string;
 }
 
 /** `GoldenSetConfirmation`. */

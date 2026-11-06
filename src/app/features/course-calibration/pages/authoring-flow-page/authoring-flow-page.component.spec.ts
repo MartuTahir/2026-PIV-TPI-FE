@@ -8,7 +8,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
-import { courseAuthoringScope } from '../../data-access/authoring-scope';
+import {
+  AUTHORING_SCOPE,
+  AuthoringScope,
+  courseAuthoringScope,
+} from '../../data-access/authoring-scope';
+import {
+  CalibrationModelChoice,
+  CalibrationModelsService,
+  CourseCalibrationModels,
+} from '../../data-access/calibration-models';
 import { CourseRubricPacksService } from '../../data-access/catalogs-api';
 import {
   CourseGoldenSetsService,
@@ -99,6 +108,15 @@ function offersApi(): Record<'offer' | 'decide', ReturnType<typeof vi.fn>> {
   };
 }
 
+/** The models of the course: two candidates, the first one by default. */
+const twoModels: CourseCalibrationModels = {
+  default_deployment_id: 'd1',
+  items: [
+    { id: 'd1', provider_key: 'anthropic', credential_name: 'main', model_id: 'claude-a' },
+    { id: 'd2', provider_key: 'openai', credential_name: 'main', model_id: 'gpt-b' },
+  ],
+};
+
 /** Mounts the flow with another AI or the platform AI; `templates` are the published templates. */
 function mountFlow(
   api: Record<string, ReturnType<typeof vi.fn>>,
@@ -108,12 +126,15 @@ function mountFlow(
   catalogs?: { packs: ReturnType<typeof resource>; templates: ReturnType<typeof resource> },
   offers: Record<'offer' | 'decide', ReturnType<typeof vi.fn>> = offersApi(),
   base: { from: string; goldenSets: unknown[]; cases: unknown[] } | null = null,
+  models: CourseCalibrationModels = twoModels,
+  scope: AuthoringScope | null = null,
 ): ComponentFixture<AuthoringFlowPageComponent> {
   TestBed.configureTestingModule({
     imports: [AuthoringFlowPageComponent],
     providers: [
       // The page reads its course through the scope, as the course routes provide it.
-      courseAuthoringScope(),
+      scope ? { provide: AUTHORING_SCOPE, useValue: scope } : courseAuthoringScope(),
+      { provide: CalibrationModelsService, useValue: { modelsResource: () => resource(models) } },
       provideSpanishI18n(),
       provideRouter([]),
       {
@@ -755,5 +776,178 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
     expect(page.store.unchangedFromBase()).toBe(false);
     page.start();
     expect(api.confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthoringFlowPageComponent (model for the calibration)', () => {
+  let api: Record<string, ReturnType<typeof vi.fn>>;
+
+  const mount = (
+    models: CourseCalibrationModels = twoModels,
+    scope: AuthoringScope | null = null,
+  ): {
+    fixture: ComponentFixture<AuthoringFlowPageComponent>;
+    page: AuthoringFlowPageComponent;
+  } => {
+    api = {
+      previewPrompt: vi.fn(() =>
+        of({ user_prompt: 'Armá', template_version: 'v1', case_count: 3 }),
+      ),
+      externalTemplate: vi.fn(() =>
+        of({ schema_version: 1, instructions_text: 'Instrucciones', json_template: bundle }),
+      ),
+      validateExternal: vi.fn(() => of({ valid: true, errors: [], bundle })),
+      confirm: vi.fn(() =>
+        of({
+          rubric_version_id: 'p9',
+          golden_set_version_id: 'g9',
+          calibration_run_id: 'r9',
+          state: 'QUEUED',
+        }),
+      ),
+    };
+    const fixture = mountFlow(
+      api,
+      { success: vi.fn() },
+      [],
+      'external',
+      undefined,
+      undefined,
+      null,
+      models,
+      scope,
+    );
+    const page = fixture.componentInstance;
+    page.store.setName('Entrega TP2');
+    page.store.lockName();
+    page.store.editCriterion(0, 'name', 'Claridad');
+    page.store.editCriterion(0, 'description', 'Explica con sus palabras qué hace.');
+    page.next();
+    page.setPasted('{}');
+    page.validatePasted();
+    page.store.step.set('cases');
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture.detectChanges();
+    return { fixture, page };
+  };
+
+  const picker = (fixture: ComponentFixture<AuthoringFlowPageComponent>): HTMLElement | null =>
+    (fixture.nativeElement as HTMLElement).querySelector('app-calibration-model-select');
+
+  const sentModel = (): string | undefined =>
+    (api['confirm'].mock.calls[0][1] as RubricBundleConfirmationInput).deployment_id;
+
+  it('shows the model picker on the cases, on the default model', () => {
+    const { fixture, page } = mount();
+    expect(picker(fixture)?.textContent).toContain('Modelo para la calibración');
+    expect(page.modelId()).toBe('d1');
+    expect(page.modelReady()).toBe(true);
+  });
+
+  it('sends the default model as deployment_id', () => {
+    const { page } = mount();
+    page.start();
+    expect(sentModel()).toBe('d1');
+  });
+
+  it('sends the model the teacher picked', () => {
+    const { page } = mount();
+    page.modelId.set('d2');
+    page.start();
+    expect(sentModel()).toBe('d2');
+  });
+
+  it('blocks the start, with its reason, when there is no model to use', () => {
+    const { fixture, page } = mount({ default_deployment_id: null, items: [] });
+    expect(picker(fixture)?.textContent).toContain('No hay un modelo para calibrar');
+    page.start();
+    expect(api['confirm']).not.toHaveBeenCalled();
+    expect(page.modelReady()).toBe(false);
+  });
+
+  it('asks to pick a model when the server has no default', () => {
+    const { fixture, page } = mount({ ...twoModels, default_deployment_id: null });
+    expect(page.modelId()).toBe('');
+    page.start();
+    expect(api['confirm']).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Elegí un modelo para poder iniciar la calibración.',
+    );
+  });
+
+  it.each([
+    [
+      'there is no model chosen',
+      new HttpErrorResponse({ status: 409, error: { code: 'CALIBRATION_MODEL_NOT_SELECTED' } }),
+      'No hay un modelo listo para calibrar',
+    ],
+    [
+      'the provider is unavailable',
+      new HttpErrorResponse({ status: 409, error: { code: 'CALIBRATED_PROVIDER_UNAVAILABLE' } }),
+      'No hay un modelo listo para calibrar',
+    ],
+    [
+      'the model is not a valid candidate',
+      new HttpErrorResponse({
+        status: 422,
+        error: { errors: [{ path: 'deployment_id', code: 'INVALID_VALUE', message: 'x' }] },
+      }),
+      'El modelo elegido no sirve para calibrar',
+    ],
+  ])('explains it when %s', (_name, failure, text) => {
+    const { page } = mount();
+    api['confirm'].mockReturnValueOnce(throwError(() => failure));
+    page.start();
+    expect(page.confirmError()).toContain(text);
+    expect(page.store.serverProblems()).toEqual([]);
+  });
+
+  describe('for the platform', () => {
+    const platformScope = (apply: ReturnType<typeof vi.fn>): AuthoringScope => ({
+      id: signal('platform').asReadonly(),
+      platform: true,
+      rubrics: resource({ items: [] }),
+      templates: null,
+      hubLink: signal(['/admin/institutional-calibration']).asReadonly(),
+      models: {
+        options: signal([{ id: 'd1', label: 'anthropic · claude-a' }]),
+        defaultId: signal('d1'),
+        loading: signal(false),
+        failed: signal(false),
+        reload: vi.fn(),
+        apply: apply as unknown as CalibrationModelChoice['apply'],
+      },
+    });
+
+    it('selects the model first and then confirms', () => {
+      const order: string[] = [];
+      const apply = vi.fn((_id: string) => {
+        order.push('select');
+        return of({});
+      });
+      const { page } = mount(twoModels, platformScope(apply));
+      api['confirm'].mockImplementation(() => {
+        order.push('confirm');
+        return of({
+          rubric_version_id: 'p9',
+          golden_set_version_id: 'g9',
+          calibration_run_id: 'r9',
+        });
+      });
+      page.start();
+      expect(apply).toHaveBeenCalledWith('d1');
+      expect(order).toEqual(['select', 'confirm']);
+    });
+
+    it('does not confirm when the model could not be selected', () => {
+      const apply = vi.fn((_id: string) =>
+        throwError(() => new HttpErrorResponse({ status: 409 })),
+      );
+      const { page } = mount(twoModels, platformScope(apply));
+      page.start();
+      expect(api['confirm']).not.toHaveBeenCalled();
+      expect(page.confirmError()).toContain('No se pudo dejar elegido el modelo');
+      expect(page.confirmUncertain()).toBe(false);
+    });
   });
 });

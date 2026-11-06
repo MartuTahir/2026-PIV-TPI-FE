@@ -1,7 +1,14 @@
 import { computed, inject, InjectionToken, Provider, Signal } from '@angular/core';
+import { of } from 'rxjs';
 
 import { SafeResource } from '../../../core/http/safe-resource';
 import { CohortContextFacade } from '../../courses/data-access/cohort-context.facade';
+import {
+  CalibrationModelChoice,
+  CalibrationModelsService,
+  modelOptionLabel,
+  modelOptionsOf,
+} from './calibration-models';
 import { RubricAnchors, VersionState } from './calibration.models';
 import { CourseRubricPacksService } from './catalogs-api';
 import { CourseRubricsService, QUIET_WIRE } from './course-calibration-api';
@@ -44,6 +51,8 @@ export interface AuthoringScope {
   readonly templates: ScopeResource<{ items: ScopeRubric[] }> | null;
   /** The calibration hub of the scope. */
   readonly hubLink: Signal<string[]>;
+  /** The models the calibration can be launched with, and how the choice is applied. */
+  readonly models: CalibrationModelChoice;
 }
 
 export const AUTHORING_SCOPE = new InjectionToken<AuthoringScope>('AUTHORING_SCOPE');
@@ -55,6 +64,7 @@ export function courseAuthoringScope(): Provider {
     useFactory: (): AuthoringScope => {
       const facade = inject(CohortContextFacade);
       const id = computed(() => facade.cohort()?.id);
+      const models = inject(CalibrationModelsService).modelsResource(id);
       return {
         id,
         platform: false,
@@ -62,6 +72,28 @@ export function courseAuthoringScope(): Provider {
         // Quiet like the rubrics: the flow's catalog callout says a failed read (catalogError).
         templates: inject(CourseRubricsService).templatesResource(() => !!id(), QUIET_WIRE),
         hubLink: computed(() => ['/courses', id() ?? '', 'ai-consumption', 'calibration']),
+        models: {
+          options: computed(() =>
+            modelOptionsOf(
+              (models.value()?.items ?? []).map(item => ({
+                id: item.id,
+                label: modelOptionLabel(item),
+                credential: item.credential_name,
+              })),
+            ),
+          ),
+          defaultId: computed(() => {
+            const wanted = models.value()?.default_deployment_id;
+            return (models.value()?.items ?? []).some(item => item.id === wanted)
+              ? (wanted ?? '')
+              : '';
+          }),
+          loading: models.isLoading,
+          failed: computed(() => !!models.error()),
+          reload: () => void models.reload(),
+          // The course sends the choice with the confirmation.
+          apply: modelId => of({ deployment_id: modelId }),
+        },
       };
     },
   };

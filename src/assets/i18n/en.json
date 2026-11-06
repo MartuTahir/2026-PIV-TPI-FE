@@ -36354,6 +36354,22 @@
         "CALIBRATION_GOLDEN_SET_INCOMPLETE": "The test cases do not have a score for every criterion of the rubric."
       }
     },
+    "model": {
+      "label": "Model for the calibration",
+      "placeholder": "Choose a model",
+      "hintDefault": "If you do not change it, {{ name }} is used.",
+      "hintPick": "Choose which model the calibration runs with.",
+      "loading": "Looking for the available models…",
+      "loadFailed": "The available models could not be read.",
+      "noneTitle": "There is no model to calibrate",
+      "none": "There is no model available yet. The platform administrator has to leave one ready.",
+      "needChoice": "Choose a model to be able to start the calibration.",
+      "errors": {
+        "unavailable": "There is no model ready to calibrate, or the chosen one is not available. Choose another or tell the administrator.",
+        "invalid": "The chosen model cannot be used to calibrate. Choose another one from the list.",
+        "selectFailed": "The model for the calibration could not be set. Nothing was started."
+      }
+    },
     "newCases": {
       "title": "New test cases",
       "intro": "New cases for «{{ name }}». The rubric does not change.",
