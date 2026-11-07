@@ -118,7 +118,6 @@
 .node-card-locked .node-status-badge {
   display: flex;
   flex: 0 1 var(--locked-status-width);
-  width: var(--locked-status-width);
   max-width: 100%;
   box-sizing: border-box;
   justify-content: flex-start;
@@ -127,7 +126,6 @@
 @media (width <= 36rem) {
   .node-card-locked .node-status-badge {
     flex-basis: 100%;
-    width: 100%;
   }
 }
 

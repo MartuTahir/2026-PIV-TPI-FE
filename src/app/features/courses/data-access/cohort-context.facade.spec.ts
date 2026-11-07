@@ -10,7 +10,7 @@ import { User } from '../../auth/data-access/auth.models';
 import { CohortContextFacade, isCohortStudent } from './cohort-context.facade';
 import { CohortFacade } from './cohort.facade';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
-import { CourseCohortResponse } from './course-cohort.models';
+import { CohortRole, CourseCohortResponse } from './course-cohort.models';
 import { CoursesService } from './courses.service';
 
 const es = spanishI18n();
@@ -841,16 +841,16 @@ describe('CohortContextFacade', () => {
   });
 });
 
+// Guards the precedence of the caller's teaching assignment over the account role, which this
+// branch once inverted: an assistant (a student account that teaches the course) lost the staff tabs.
 describe('isCohortStudent without a resolved membership', () => {
-  const cohort = { status: 'ACTIVE' } as Parameters<typeof isCohortStudent>[1];
-
   it('treats a student account as a student', () => {
-    expect(isCohortStudent(null, cohort, 'student')).toBe(true);
+    expect(isCohortStudent(null, { status: 'ACTIVE' }, 'student')).toBe(true);
   });
 
   it('keeps the staff view for a student account that teaches the course', () => {
-    expect(
-      isCohortStudent(null, { ...cohort, professorRole: 'PROFESSOR' } as typeof cohort, 'student'),
-    ).toBe(false);
+    const assisted = { status: 'ACTIVE', professorRole: CohortRole.Professor } as const;
+
+    expect(isCohortStudent(null, assisted, 'student')).toBe(false);
   });
 });
