@@ -4,24 +4,37 @@ import { Injectable, inject, signal } from '@angular/core';
 import { AppearanceService } from '@2026-p4-fe/ui';
 
 /** Short effects of the launch wizard. */
-export type LaunchSound = 'tab' | 'ready';
+export type LaunchSound = 'tab' | 'ready' | 'start' | 'shot' | 'kill' | 'file-lost' | 'game-over';
 
 const SOUND_FILES: Readonly<Record<LaunchSound, string>> = {
   tab: 'assets/sounds/launch/tab_click.mp3',
   ready: 'assets/sounds/launch/ready_button.mp3',
+  start: 'assets/sounds/launch/ready_button.mp3',
+  shot: 'assets/sounds/bug-guard/shot.mp3',
+  kill: 'assets/sounds/bug-guard/kill.mp3',
+  'file-lost': 'assets/sounds/bug-guard/file-lost.mp3',
+  'game-over': 'assets/sounds/bug-guard/game-over.mp3',
 };
 
 const VOLUME = 0.5;
 /** Shortest gap between two plays of the same effect, so a burst of clicks is not a burst of sound. */
-const MIN_GAP_MS: Readonly<Record<LaunchSound, number>> = { tab: 60, ready: 150 };
+const MIN_GAP_MS: Readonly<Record<LaunchSound, number>> = {
+  tab: 60,
+  ready: 150,
+  start: 150,
+  shot: 90,
+  kill: 60,
+  'file-lost': 80,
+  'game-over': 250,
+};
 /** Below this share of the peak a sample counts as the silence the MP3 encoder adds in front. */
 const LEAD_THRESHOLD = 0.03;
 const PREFERENCE_KEY = 'tpi.launch.sound';
 
 /**
- * Click effects of the launch wizard. Only a student's own action plays one (never a timer or a
- * background event), the audio context is created on the first of those actions because browsers
- * refuse it earlier, and the Sober appearance stays silent. The student's choice is a per-browser
+ * Launch wizard effects follow student actions. Game sounds play only while the student is actively
+ * playing (the game starts from their click); they never run in the Sober appearance. The audio
+ * context is created on the first student action because browsers refuse it earlier. The student's choice is a per-browser
  * convenience, so a blocked storage only means it is not remembered.
  */
 @Injectable({ providedIn: 'root' })

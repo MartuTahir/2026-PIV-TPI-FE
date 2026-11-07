@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { Component, input, model, output, signal } from '@angular/core';
+import { Component, WritableSignal, input, model, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
@@ -35,6 +35,12 @@ import {
 } from '../../data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { AttemptLifecycleResponse } from '../../../types/challenge-response';
+import { PracticalInstallCommandService } from '../../data-access/practical-install-command.service';
+import {
+  PracticalEnvironment,
+  PracticalEnvironmentService,
+} from '../../data-access/practical-environment.service';
+import { LaunchOs } from '../../ui/launch-short-command/launch-short-command.component';
 import { ViewportService } from '../../data-access/viewport.service';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { provideChallengeRetestStub } from '../../retest/data-access/challenge-retest.testing';
@@ -162,12 +168,15 @@ class FakeResource<T> {
 
 describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
   let fixture: ComponentFixture<AttemptLaunchPageComponent>;
-  let requestCode: ReturnType<typeof vi.fn<(id: string) => Observable<PairingCode>>>;
+  let requestCode: ReturnType<
+    typeof vi.fn<(id: string, runtime?: 'container' | 'vm') => Observable<PairingCode>>
+  >;
   let statusResource: FakeResource<AssessmentSessionStatus>;
   let attemptResource: FakeResource<AttemptDetail>;
   let challengeResource: FakeResource<PracticalChallengeDetail>;
   let lifecycleResource: FakeResource<AttemptLifecycleResponse>;
   let lifecycleChallengeId: string | undefined;
+  let environmentResource: FakeResource<PracticalEnvironment>;
   const isDesktop = signal(true);
 
   beforeEach(() => {
@@ -177,7 +186,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue('Win32');
     vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Win32');
     isDesktop.set(true);
-    requestCode = vi.fn((_id: string) => of(code()));
+    requestCode = vi.fn((_id: string, _runtime?: 'container' | 'vm') => of(code()));
     statusResource = new FakeResource<AssessmentSessionStatus>();
     statusResource.answer.set({ session: 'NONE' });
     attemptResource = new FakeResource<AttemptDetail>();
@@ -186,6 +195,9 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     challengeResource.answer.set(challengeDetail);
     lifecycleResource = new FakeResource<AttemptLifecycleResponse>();
     lifecycleChallengeId = undefined;
+    environmentResource = new FakeResource<PracticalEnvironment>();
+    environmentResource.id = () => 'platform';
+    environmentResource.answer.set({ imageRef: IMAGE });
     TestBed.configureTestingModule({
       imports: [AttemptLaunchPageComponent],
       providers: [
@@ -237,6 +249,14 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
               return lifecycleResource.asRef();
             },
           },
+        },
+        {
+          provide: PracticalInstallCommandService,
+          useValue: { read: () => of('curl -fsSL https://example.test/install | sh') },
+        },
+        {
+          provide: PracticalEnvironmentService,
+          useValue: { environment: environmentResource.asRef(), reload: vi.fn() },
         },
         { provide: ViewportService, useValue: { isDesktop } },
       ],
@@ -348,6 +368,34 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
 
       openStage(2);
       expect(textOf(fixture)).toContain(`docker pull '${IMAGE}'`);
+    });
+
+    it('requests the VM runtime when macOS is selected', () => {
+      render();
+      (
+        fixture.componentInstance as unknown as {
+          selectedOs: WritableSignal<LaunchOs>;
+        }
+      ).selectedOs.set('macos');
+      click('request-command');
+
+      expect(requestCode).toHaveBeenCalledWith(ATTEMPT, 'vm');
+    });
+
+    it('shows the platform docker pull before requesting a pairing code', () => {
+      render();
+      openStage(2);
+
+      expect(textOf(fixture)).toContain(`docker pull '${IMAGE}'`);
+      expect(requestCode).not.toHaveBeenCalled();
+    });
+
+    it('does not invent a docker pull while the public environment has no image', () => {
+      environmentResource.answer.set(undefined);
+      render();
+      openStage(2);
+
+      expect(textOf(fixture)).not.toContain('docker pull');
     });
 
     it('switching the terminal changes both commands', () => {

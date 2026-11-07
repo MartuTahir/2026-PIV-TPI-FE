@@ -21882,6 +21882,17 @@
       "statement": "Statement",
       "noStatement": "The professor did not write a statement for this challenge.",
       "rules": "How the attempt works",
+      "status": "Your status",
+      "yourLives": "Your lives",
+      "yourLevel": "Your level",
+      "nextLevel": "Next level",
+      "levelValue": "Level {{level}}",
+      "xpProgress": "{{current}}/{{max}} XP",
+      "livesPolicy": {
+        "STANDARD": "This challenge requires lives",
+        "RECOVERY": "This challenge is a life recovery one",
+        "LLM": "This challenge uses no lives"
+      },
       "itemsAllowed": "You can use items from your backpack.",
       "llmAllowed": "You can use the AI assistant.",
       "start": "Start challenge",
@@ -21916,6 +21927,53 @@
         "xpValue": "+{{ amount }} XP",
         "coins": "Coins",
         "coinsValue": "+{{ amount }} coins"
+      },
+      "backpack": {
+        "title": "Your backpack",
+        "inside": "Inside your backpack",
+        "back": "Back to summary",
+        "remove": "Remove {{ name }}",
+        "savedTitle": "Saved for later",
+        "help": {
+          "title": "Saved for later",
+          "step1": "When you remove an item from your backpack, it stays here while you are on this screen.",
+          "step2": "Removing it returns it to your inventory: this challenge does not use or consume it.",
+          "step3": "Drag it or tap it to equip it again in its row."
+        },
+        "reapply": "Equip {{ name }} again",
+        "noFreeSlot": "There is no free space in that row.",
+        "blockedTip": "This challenge will not use this item: it stays equipped and will not be spent.",
+        "reservedOne": "{{ count }} item in use in an attempt",
+        "reservedMany": "{{ count }} items in use in an attempt",
+        "loading": "Loading your backpack...",
+        "loadError": "We could not load your backpack.",
+        "mood": {
+          "noneEquipped": "You are not bringing items to this challenge. Equip them in the full backpack.",
+          "idleEmpty": "You do not have any items yet.",
+          "pendingOne": "You have {{ count }} item in your inventory. You can equip it in the full backpack.",
+          "pendingMany": "You have {{ count }} items in your inventory. You can equip them in the full backpack."
+        },
+        "full": "Full backpack",
+        "phrases": {
+          "practical": {
+            "0": "Compiling your gear for the adventure…",
+            "1": "A good dev brings a shield to production.",
+            "2": "git commit -m 'ready for adventure'",
+            "3": "Check your dependencies before setting out.",
+            "4": "May your tests pass and your items shine.",
+            "5": "Your pack is package.json: bring what you need.",
+            "6": "Last-minute hotfix: gear up well.",
+            "7": "Plenty of coffee, few exceptions. Let’s explore!"
+          },
+          "general": {
+            "0": "Every step brings a new discovery.",
+            "1": "The path is part of the adventure.",
+            "2": "Pack your gear and follow the stars.",
+            "3": "The best stories begin when you set out.",
+            "4": "Take a breath: a world awaits.",
+            "5": "Your next adventure is waiting."
+          }
+        }
       }
     },
     "subjects": {
@@ -22176,6 +22234,7 @@
   "attemptLaunch": {
     "wizard": {
       "label": "Challenge stages",
+      "detailUnavailable": "We couldn't load the challenge details. Try again later.",
       "levels": "Levels",
       "level": "LEVEL {{ n }}",
       "levelState": {
@@ -22295,6 +22354,7 @@
       },
       "link": {
         "generate": "Generate pairing code",
+        "waitActivation": "Wait until the attempt is ready before generating the code.",
         "waitRepo": "Wait until the repository is ready (bar above) to generate the code.",
         "preGen": "It links the app to this attempt. It lasts 5 minutes and works once.",
         "generated": {
@@ -22334,6 +22394,22 @@
           "command": "When you run the command, the app opens and links itself.",
           "app": "When you tap Start in the app, the app opens and links itself."
         }
+      },
+      "bugGuard": {
+        "brand": "BUG GUARD",
+        "title": "Protect your code",
+        "play": "Play while it loads",
+        "lost": "The bugs won!",
+        "restarting": "Recompiling… new game in an instant",
+        "paused": "Paused",
+        "continue": "Continue",
+        "pause": "Pause",
+        "restart": "Restart game",
+        "canvasLabel": "Bug Guard. A and D or the left and right arrows to move; W or the up arrow to shoot. P pauses. R restarts.",
+        "controls": "← → / A D move · ↑ / W shoot",
+        "bugs": "BUGS",
+        "best": "BEST",
+        "loading": "Loading…"
       }
     },
     "firstLanguageDownload": "The first run downloads the environment for the challenge language and may take a few minutes.",

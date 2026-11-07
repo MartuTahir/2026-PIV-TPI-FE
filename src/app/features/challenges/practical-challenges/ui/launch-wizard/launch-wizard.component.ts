@@ -27,6 +27,7 @@ import {
   GenericProgress,
   GenericSegmented,
   GenericSkeleton,
+  GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
@@ -45,12 +46,14 @@ import {
   nextPhraseIndex,
 } from '../../data-access/launch-forge';
 import { RunCommandResult, RunCommandShell } from '../../data-access/run-command';
+import { hasOwnBackground } from '../../../utils/challenge-html.util';
 import { ChallengeDescriptionComponent } from '../../../ui/challenge-description/challenge-description.component';
 import { AttemptLaunchBriefComponent } from '../attempt-launch-brief/attempt-launch-brief.component';
 import { IntroFact } from '../../../../courses/data-access/challenge-intro-facts';
 import { LaunchBriefChip } from '../launch-hero/launch-hero.component';
 import { LaunchShellOption } from '../launch-flow/launch-flow.component';
 import { LaunchHelpComponent } from '../launch-help/launch-help.component';
+import { BugGuardComponent } from '../bug-guard/bug-guard.component';
 import { LaunchOs, detectLaunchOs } from '../launch-short-command/launch-short-command.component';
 
 const LEVELS = [1, 2, 3] as const;
@@ -74,6 +77,7 @@ const SPIN_MS = 900;
   selector: 'app-launch-wizard',
   imports: [
     AttemptLaunchBriefComponent,
+    BugGuardComponent,
     ChallengeDescriptionComponent,
     GenericBadge,
     GenericButton,
@@ -87,6 +91,7 @@ const SPIN_MS = 900;
     GenericProgress,
     GenericSegmented,
     GenericSkeleton,
+    GenericSpinner,
     LaunchHelpComponent,
     OverlayFocusDirective,
     TPipe,
@@ -202,7 +207,7 @@ const SPIN_MS = 900;
             />
           }
 
-          <div class="wp">
+          <div class="wp" [class.framed]="framedStatement()">
             <header class="wp-head">
               <h2 id="wizard-title" class="wp-title" tabindex="-1">
                 {{ 'attemptLaunch.wizard.titles.' + stage() | t }}
@@ -219,26 +224,45 @@ const SPIN_MS = 900;
               }
             </header>
 
-            <div class="wp-body" [class.s3]="stage() === lastStage">
+            <div
+              class="wp-body"
+              [class.s3]="stage() === lastStage"
+              [class.framed]="framedStatement()"
+            >
               @switch (stage()) {
                 @case (0) {
-                  <ng-content select="[wizardStatement]">
-                    @if (introStatement(); as consigna) {
-                      <!-- The professor's statement, as the introduction showed it. -->
-                      <div class="consigna" data-testid="wizard-consigna">
-                        <app-challenge-description [description]="consigna" />
-                      </div>
-                    } @else {
-                      <app-attempt-launch-brief
-                        [deadlineText]="null"
-                        [statement]="statement()"
-                        [markdown]="markdown()"
-                        [loading]="statementLoading()"
-                        [failed]="statementFailed()"
-                        [mandatoryKind]="mandatoryKind()"
-                      />
-                    }
-                  </ng-content>
+                  @if (loading()) {
+                    <div class="statement-loading" role="status" data-testid="wizard-loading">
+                      <generic-spinner size="sm" label="" />
+                      <span>{{ 'attemptPreparing.statusTitle' | t }}</span>
+                    </div>
+                  } @else if (failed()) {
+                    <generic-callout tone="danger" data-testid="wizard-detail-failed">
+                      <p>{{ 'attemptLaunch.wizard.detailUnavailable' | t }}</p>
+                    </generic-callout>
+                  } @else {
+                    <ng-content select="[wizardStatement]">
+                      @if (introStatement(); as consigna) {
+                        <!-- The professor's statement, as the introduction showed it. -->
+                        <div
+                          class="consigna"
+                          data-testid="wizard-consigna"
+                          [class.framed]="framedStatement()"
+                        >
+                          <app-challenge-description [description]="consigna" />
+                        </div>
+                      } @else {
+                        <app-attempt-launch-brief
+                          [deadlineText]="null"
+                          [statement]="statement()"
+                          [markdown]="markdown()"
+                          [loading]="statementLoading()"
+                          [failed]="statementFailed()"
+                          [mandatoryKind]="mandatoryKind()"
+                        />
+                      }
+                    </ng-content>
+                  }
                 }
                 @case (1) {
                   <div class="s3c" data-testid="stage-computer">
@@ -382,15 +406,17 @@ const SPIN_MS = 900;
                           <generic-button
                             variant="primary"
                             block
-                            [disabled]="!canGenerate()"
+                            [disabled]="!canGenerate() || waitingForActivation()"
                             (click)="requestCode.emit()"
                             data-testid="request-command"
                             [attr.data-focus-target]="state() === 'expired' ? 'expired' : null"
                           >
                             {{
-                              (state() === 'expired'
-                                ? 'attemptLaunch.requestAnother'
-                                : 'attemptLaunch.wizard.link.generate'
+                              (waitingForActivation()
+                                ? 'attemptLaunch.wizard.link.waitActivation'
+                                : state() === 'expired'
+                                  ? 'attemptLaunch.requestAnother'
+                                  : 'attemptLaunch.wizard.link.generate'
                               ) | t
                             }}
                             <generic-icon name="arrow-right" [size]="16" />
@@ -550,14 +576,21 @@ const SPIN_MS = 900;
                       } @else if (
                         state() === 'empty' || state() === 'live' || state() === 'preparing'
                       ) {
-                        <div class="waiting" role="status" data-testid="waiting">
-                          <div class="pix" aria-hidden="true">
-                            @for (cell of pixels; track cell) {
-                              <i class="pix-cell"></i>
-                            }
+                        <div class="waiting waiting--game" data-testid="waiting">
+                          <div
+                            class="waiting-head"
+                            role="status"
+                            aria-describedby="waiting-game-foot"
+                          >
+                            <div class="pix" aria-hidden="true">
+                              @for (cell of pixels; track cell) {
+                                <i class="pix-cell"></i>
+                              }
+                            </div>
+                            <p class="retro">{{ 'attemptLaunch.wizard.link.waiting' | t }}</p>
                           </div>
-                          <p class="retro">{{ 'attemptLaunch.wizard.link.waiting' | t }}</p>
-                          <p class="small">
+                          <app-bug-guard class="bug-guard" ratio="16 / 9" />
+                          <p id="waiting-game-foot" class="small waiting-foot">
                             {{ 'attemptLaunch.wizard.link.waitingBody.' + guide().launch | t }}
                           </p>
                         </div>
@@ -785,9 +818,22 @@ export class LaunchWizardComponent {
    * introduction; the README of the repository (`statement`) stays in the README drawer.
    */
   readonly introStatement = input<string | null>(null);
+  /**
+   * The statement is a styled page of the professor and the first stage shows it: it fills the
+   * whole panel, so its background does not sit as a box inside the panel's own.
+   */
+  protected readonly framedStatement = computed(
+    () => this.stage() === 0 && hasOwnBackground(this.introStatement()),
+  );
   readonly markdown = input(false);
   readonly statementLoading = input(false);
   readonly statementFailed = input(false);
+  /** Loading state of the challenge details while preparing the attempt. */
+  readonly loading = input(false);
+  /** Whether the challenge details could not be loaded. */
+  readonly failed = input(false);
+  /** The attempt is not activated yet, so the student cannot generate its pairing code. */
+  readonly waitingForActivation = input(false);
   /** The requirement a new attempt of this challenge is pinned to, shown under the statement. */
   readonly mandatoryKind = input<MandatoryConditionKind | null>(null);
   /** Time left until the deadline ("6 días 23 h"), or null without one. */
@@ -826,6 +872,8 @@ export class LaunchWizardComponent {
   readonly requestCode = output<void>();
   readonly codeExpired = output<void>();
   readonly shellChange = output<RunCommandShell>();
+  /** The operating system selected for the launch instructions. */
+  readonly osChange = output<LaunchOs>();
   /** The stage the student moved to, so the next screen of the flow can open on it. */
   readonly stageChange = output<number>();
 
@@ -1053,6 +1101,7 @@ export class LaunchWizardComponent {
     const picked = OS_IDS.find(id => id === value);
     if (picked) {
       this.pickedOs.set(picked);
+      this.osChange.emit(picked);
     }
   }
 
@@ -1095,7 +1144,7 @@ export class LaunchWizardComponent {
   protected onClick(event: MouseEvent): void {
     const target = event.target instanceof Element ? event.target : null;
     const button = target?.closest('button');
-    if (!button || button.disabled) {
+    if (!button || button.disabled || button.closest('app-bug-guard')) {
       return;
     }
     this.sounds.play(button.closest('[data-sound="ready"]') ? 'ready' : 'tab');

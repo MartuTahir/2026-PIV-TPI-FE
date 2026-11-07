@@ -87,6 +87,19 @@ describe('AssessmentPairingService error branches', () => {
     expect(lastPost?.body).toEqual({});
   });
 
+  it('requests the VM runtime only when the caller selects it', async () => {
+    const service = TestBed.inject(AssessmentPairingService);
+    postResult$ = of({
+      code: '7KQ2-M9XP',
+      expiresAt: '2026-10-07T12:05:00Z',
+      launchUri: 'tpi-assessment://open',
+    });
+
+    await firstValueFrom(service.requestCode('attempt-1', 'vm'));
+
+    expect(lastPost?.options?.params).toEqual({ runtime: 'vm' });
+  });
+
   it('does not toast a failed code request or status read: the launch page explains both', () => {
     const service = TestBed.inject(AssessmentPairingService);
 

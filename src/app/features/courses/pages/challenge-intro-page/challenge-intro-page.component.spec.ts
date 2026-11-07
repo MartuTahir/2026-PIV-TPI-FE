@@ -7,6 +7,7 @@ import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { OpenAttemptCommand } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import {
@@ -82,6 +83,9 @@ const own = (
 
 describe('ChallengeIntroPageComponent', () => {
   let fixture: ComponentFixture<ChallengeIntroPageComponent>;
+  const accounting = signal<{
+    courses: { courseId: string; lives: number; maxLives: number; coins: number }[];
+  }>({ courses: [] });
   const intro = signal<ChallengeIntro | undefined>(INTRO);
   const introError = signal<unknown>(undefined);
   const reload = vi.fn();
@@ -132,6 +136,9 @@ describe('ChallengeIntroPageComponent', () => {
   };
 
   beforeEach(async () => {
+    accounting.set({
+      courses: [{ courseId: 'course-1', lives: 2, maxLives: 3, coins: 1250 }],
+    });
     intro.set(INTRO);
     introError.set(undefined);
     history.set(undefined);
@@ -188,6 +195,7 @@ describe('ChallengeIntroPageComponent', () => {
           },
         },
         { provide: LivesNoticeService, useValue: { markAttemptOpened } },
+        { provide: AccountingService, useValue: { userAccounting: { value: accounting } } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(ChallengeIntroPageComponent);
@@ -197,6 +205,36 @@ describe('ChallengeIntroPageComponent', () => {
     fixture.componentRef.setInput('sectionId', 'unit-1');
     fixture.componentRef.setInput('livesPolicy', 'STANDARD');
     fixture.detectChanges();
+  });
+
+  describe('focused task and student status', () => {
+    it('asks the course layout to step the banner and the tabs aside', () => {
+      expect((fixture.nativeElement as HTMLElement).hasAttribute('data-focus-task')).toBe(true);
+    });
+
+    it('shows lives and coins of the student beside the statement', () => {
+      const status = root().querySelector('[data-testid="intro-status"]')!;
+      expect(status.querySelector('[data-fact="status-lives"]')?.textContent).toContain('2/3');
+      expect(status.querySelector('[data-fact="status-coins"] dd')?.textContent).toMatch(/1\D?250/);
+    });
+
+    it('leaves lives and coins out until the economy answers', () => {
+      accounting.set({ courses: [] });
+      fixture.detectChanges();
+      const status = root().querySelector('[data-testid="intro-status"]')!;
+      expect(status.querySelector('[data-fact]')).toBeNull();
+    });
+
+    it('links the backpack and the adventure mode of the course', () => {
+      const backpack = root().querySelector<HTMLAnchorElement>('[data-testid="intro-backpack"]')!;
+      const roadmap = root().querySelector<HTMLAnchorElement>('[data-testid="intro-roadmap"]')!;
+      expect(backpack.getAttribute('href')).toBe('/accounting/inventory?course=course-1');
+      expect(roadmap.getAttribute('href')).toBe('/roadmap/play/course-1');
+    });
+
+    it('does not offer the badges here', () => {
+      expect(root().textContent).not.toContain('Mis insignias');
+    });
   });
 
   describe('statement', () => {

@@ -65,3 +65,16 @@ app-challenge-description .challenge-description-html :is(th, td) {
 app-challenge-description .challenge-description-html a {
   color: var(--tpi-primary);
 }
+
+/*
+ * A box with rounded corners clips what it holds, as the author meant: a square header inside it
+ * must not poke out of the corners. The sanitizer drops `overflow`, so authors cannot say it
+ * themselves. Inline boxes are left alone, because clipping changes where their text sits.
+ */
+app-challenge-description
+  .challenge-description-html
+  :is(div, section, article, aside, header, footer, figure)[style*='border-radius']:not(
+    [style*='inline']
+  ) {
+  overflow: hidden;
+}

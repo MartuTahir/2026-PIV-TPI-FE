@@ -21882,6 +21882,17 @@
       "statement": "Consigna",
       "noStatement": "El profesor no escribió una consigna para este desafío.",
       "rules": "Cómo es el intento",
+      "status": "Tu estado",
+      "yourLives": "Tus vidas",
+      "yourLevel": "Tu nivel",
+      "nextLevel": "Próximo nivel",
+      "levelValue": "Nivel {{level}}",
+      "xpProgress": "{{current}}/{{max}} XP",
+      "livesPolicy": {
+        "STANDARD": "Este desafío exige vidas",
+        "RECOVERY": "Este desafío es de recuperación de vida",
+        "LLM": "Este desafío no usa vidas"
+      },
       "itemsAllowed": "Podés usar ítems de tu mochila.",
       "llmAllowed": "Podés usar el asistente de IA.",
       "start": "Empezar desafío",
@@ -21916,6 +21927,53 @@
         "xpValue": "+{{ amount }} XP",
         "coins": "Monedas",
         "coinsValue": "+{{ amount }} monedas"
+      },
+      "backpack": {
+        "title": "Tu mochila",
+        "inside": "Dentro de tu mochila",
+        "back": "Volver al resumen",
+        "remove": "Quitar {{ name }}",
+        "savedTitle": "Lo guardo para después",
+        "help": {
+          "title": "Lo guardo para después",
+          "step1": "Cuando quitás un ítem de la mochila, queda acá mientras estés en esta pantalla.",
+          "step2": "Quitarlo lo devuelve a tu inventario: este desafío no lo usa ni lo consume.",
+          "step3": "Arrastralo o tocalo para volver a equiparlo en su fila."
+        },
+        "reapply": "Volver a poner {{ name }}",
+        "noFreeSlot": "No queda lugar libre en esa fila.",
+        "blockedTip": "Este desafío no usa este ítem: queda equipado y no se gasta.",
+        "reservedOne": "{{ count }} ítem en uso en un intento",
+        "reservedMany": "{{ count }} ítems en uso en un intento",
+        "loading": "Cargando tu mochila...",
+        "loadError": "No pudimos cargar tu mochila.",
+        "mood": {
+          "noneEquipped": "No llevás ítems a este desafío. Equipalos en la mochila completa.",
+          "idleEmpty": "Todavía no tenés ítems.",
+          "pendingOne": "En tu inventario tenés {{ count }} ítem. Podés equiparlo en la mochila completa.",
+          "pendingMany": "En tu inventario tenés {{ count }} ítems. Podés equiparlos en la mochila completa."
+        },
+        "full": "Mochila completa",
+        "phrases": {
+          "practical": {
+            "0": "Compilando tu equipo para la aventura…",
+            "1": "Un buen dev lleva su escudo a producción.",
+            "2": "git commit -m 'listo para la aventura'",
+            "3": "Revisá tus dependencias antes de partir.",
+            "4": "Que tus tests pasen y tus ítems brillen.",
+            "5": "Tu mochila es tu package.json: llevá lo justo.",
+            "6": "Hotfix de último momento: equipate bien.",
+            "7": "Mucho café, pocas excepciones. ¡A explorar!"
+          },
+          "general": {
+            "0": "Cada paso te acerca a un nuevo descubrimiento.",
+            "1": "El camino también forma parte de la aventura.",
+            "2": "Prepará tu equipo y seguí las estrellas.",
+            "3": "Las mejores historias empiezan al salir.",
+            "4": "Respirá hondo: hay un mundo por explorar.",
+            "5": "Tu próxima aventura te está esperando."
+          }
+        }
       }
     },
     "subjects": {
@@ -22176,6 +22234,7 @@
   "attemptLaunch": {
     "wizard": {
       "label": "Etapas del desafío",
+      "detailUnavailable": "No pudimos cargar los datos del desafío. Volvé a intentarlo más tarde.",
       "levels": "Niveles",
       "level": "NIVEL {{ n }}",
       "levelState": {
@@ -22295,6 +22354,7 @@
       },
       "link": {
         "generate": "Generar código de vinculación",
+        "waitActivation": "Esperá a que el intento esté listo para generar el código.",
         "waitRepo": "Esperá a que el repositorio esté listo (barra de arriba) para generar el código.",
         "preGen": "Vincula la app con este intento. Dura 5 minutos y se usa una sola vez.",
         "generated": {
@@ -22334,6 +22394,22 @@
           "command": "Cuando ejecutes el comando, la app se abre y se vincula sola.",
           "app": "Cuando toques Iniciar en la app, la app se abre y se vincula sola."
         }
+      },
+      "bugGuard": {
+        "brand": "BUG GUARD",
+        "title": "Protegé tu código",
+        "play": "Jugar mientras carga",
+        "lost": "¡Los bugs ganaron!",
+        "restarting": "Recompilando… nueva partida en un instante",
+        "paused": "En pausa",
+        "continue": "Continuar",
+        "pause": "Pausar",
+        "restart": "Reiniciar partida",
+        "canvasLabel": "Bug Guard. A y D o flechas laterales para mover; W o flecha arriba para disparar. P pausa. R reinicia.",
+        "controls": "← → / A D mover · ↑ / W disparar",
+        "bugs": "BUGS",
+        "best": "RÉCORD",
+        "loading": "Cargando…"
       }
     },
     "firstLanguageDownload": "La primera ejecución descarga el entorno del lenguaje del desafío y puede tardar unos minutos.",

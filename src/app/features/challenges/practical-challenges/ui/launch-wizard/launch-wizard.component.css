@@ -525,16 +525,74 @@
 .wp-body {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  min-width: 0;
+  overflow: hidden auto;
   padding: 16px 26px;
+}
+
+.statement-loading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 8rem;
+}
+
+/* A styled statement of the professor fills the whole panel: no padding of ours around it. */
+.wp.framed .wp-head {
+  padding: 0;
+}
+
+.wp-body.framed {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+
+  /* The edges dissolve into the panel, so the professor's background is not a box inside a box. */
+  --feather: 1.75rem;
+
+  mask-image:
+    linear-gradient(
+      to right,
+      transparent,
+      var(--tpi-text) var(--feather),
+      var(--tpi-text) calc(100% - var(--feather)),
+      transparent
+    ),
+    linear-gradient(
+      to bottom,
+      transparent,
+      var(--tpi-text) var(--feather),
+      var(--tpi-text) calc(100% - var(--feather)),
+      transparent
+    );
+  mask-composite: intersect;
+}
+
+.wp-body.framed .consigna,
+.wp-body.framed app-challenge-description,
+.wp-body.framed app-challenge-description ::ng-deep .challenge-description-html {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.wp-body.framed app-challenge-description ::ng-deep .challenge-description-html > :first-child {
+  flex: 1 0 auto;
 }
 
 .s3c {
   display: grid;
   gap: 14px;
   width: 100%;
+  min-width: 0;
   max-width: 860px;
   margin: 0 auto auto;
+}
+
+.s3c-cmd,
+.s3c-cols {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .s2-sec {
@@ -765,6 +823,8 @@
 }
 
 .waiting {
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(100%, 420px));
+  align-items: center;
   display: grid;
   place-content: center;
   gap: 10px;
@@ -780,9 +840,42 @@
   text-align: center;
 }
 
+.waiting-copy {
+  min-width: 0;
+}
+
 .waiting .small {
   max-width: 34ch;
   margin: 0 auto;
+}
+
+.waiting--game {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, auto) auto;
+  justify-items: center;
+  padding-block: 14px;
+}
+
+.waiting-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+}
+
+.waiting--game .retro {
+  white-space: nowrap;
+}
+
+.waiting--game .small {
+  max-width: 60ch;
+}
+
+.waiting-head .pix {
+  flex: none;
+  margin: 0;
 }
 
 .pix {
@@ -1116,5 +1209,33 @@
   .wz:not([data-step='0']) .ws,
   .pix-cell {
     animation: none;
+  }
+}
+
+/* Terminal commands in the download stage must wrap inside the card instead of creating a
+   horizontal scrollbar (notably the long Docker pull commands on Windows and Linux). */
+.wp-body generic-code-block {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.wp-body generic-code-block ::ng-deep .tpi-code-block pre {
+  overflow-x: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bug-guard {
+  width: 100%;
+  max-width: 420px;
+  min-width: 0;
+  justify-self: center;
+}
+
+@media (width <= 760px) {
+  .waiting {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -270,7 +270,8 @@ pre{padding:10px;overflow:auto}
 blockquote{margin-left:0;padding-left:12px;border-left:3px solid GrayText;color:GrayText}
 table{border-collapse:collapse}
 th,td{border:1px solid GrayText;padding:6px 8px}
-hr{border:0;border-top:1px solid GrayText}`;
+hr{border:0;border-top:1px solid GrayText}
+:is(div,section,article,aside,header,footer,figure)[style*="border-radius"]:not([style*="inline"]){overflow:hidden}`;
 
 /**
  * The challenge as the challenges screens show it: a full page with the title and the sanitized
@@ -347,6 +348,40 @@ export function htmlToPlain(html: string): string {
     .join('')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+/**
+ * Whether the professor's HTML is a styled page of its own: its first element sets a background.
+ * Such a statement fills the card or the panel that shows it edge to edge, instead of sitting as a
+ * box inside another box. A plain statement keeps the padding of its container.
+ */
+export function hasOwnBackground(description: string | null | undefined): boolean {
+  return /^\s*<[a-z][a-z0-9]*\b[^>]*\sstyle\s*=\s*["'][^"']*background/i.test(description ?? '');
+}
+
+const SOLID_COLOR = /^(?:#[0-9a-f]{3,8}|(?:rgb|hsl)a?\([\d\s.,%/-]+\)|[a-z]{3,20})$/i;
+
+/**
+ * The solid background color the professor's page sets on its first element, or null when there is
+ * none or it is a gradient or an image. A screen that lets the statement span the whole page paints
+ * this color behind it, so the page and the statement have no seam. The value goes through the
+ * same style sanitizer as the statement itself.
+ */
+export function ownBackgroundColor(description: string | null | undefined): string | null {
+  const style = /^\s*<[a-z][a-z0-9]*\b[^>]*\sstyle\s*=\s*(["'])(.*?)\1/is.exec(
+    description ?? '',
+  )?.[2];
+  if (!style) return null;
+  const safe = sanitizeStyle(style);
+  for (const declaration of safe.split(';')) {
+    const colon = declaration.indexOf(':');
+    const property = declaration.slice(0, colon).trim();
+    const value = declaration.slice(colon + 1).trim();
+    if ((property === 'background' || property === 'background-color') && SOLID_COLOR.test(value)) {
+      return value;
+    }
+  }
+  return null;
 }
 
 export function normalizeDescription(text: string): string {

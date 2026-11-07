@@ -241,6 +241,12 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
       padding-block-start: 0;
     }
 
+    /* A page that hides the tabs and asks for it (the challenge introduction) sits right below the
+       breadcrumb, with only the padding of the shell. Other focused pages keep their gap. */
+    :host:has([data-flush-top]) .cohort-main-body {
+      padding-block-start: 0;
+    }
+
     .cohort-inner-content {
       width: 100%;
       max-width: 100%;

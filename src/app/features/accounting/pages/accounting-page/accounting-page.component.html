@@ -1,8 +1,19 @@
 <section class="page">
-  @if (returnTo(); as back) {
-    <app-back-link [to]="back" [label]="'accounting.page.backToChallenge' | t" />
-  }
   <header class="page-header">
+    @if (returnTo(); as back) {
+      <a
+        genericButton
+        class="return-link"
+        variant="primary"
+        size="sm"
+        data-testid="inventory-return-to-challenge"
+        [routerLink]="back"
+        [attr.aria-label]="'accounting.page.backToChallenge' | t"
+      >
+        <generic-icon name="arrow-left" [size]="16" aria-hidden="true" />
+        {{ 'accounting.page.backToChallenge' | t }}
+      </a>
+    }
     <!-- The course picker sits on the row of the title; the subtitle goes below both. In the full
          list of movements the way back takes the place of the title and its subtitle on purpose:
          both keep their room unseen, so the header measures the same in every view and nothing
@@ -22,8 +33,8 @@
             {{ (isInventory() ? 'accounting.page.inventory' : 'accounting.page.wallet') | t }}
           }
         </generic-title>
-        <!-- Drawn in every view, unseen and out of reach outside the movements, so the slot is
-             the same width everywhere and the course picker wraps at the same point. -->
+        <!-- The wallet link stays in this slot in every view, unseen outside the movements, so the
+             slot is the same width everywhere and the course picker wraps at the same point. -->
         <app-back-link
           [class.reserved]="!isMovements()"
           [to]="walletPath()"

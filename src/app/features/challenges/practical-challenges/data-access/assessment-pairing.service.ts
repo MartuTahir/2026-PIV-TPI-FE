@@ -57,17 +57,26 @@ export class AssessmentPairingService {
    * @param attemptId attempt identifier
    * @returns the code, its expiry and the launch link
    */
-  requestCode(attemptId: string): Observable<PairingCode> {
+  requestCode(attemptId: string, runtime?: 'container' | 'vm'): Observable<PairingCode> {
     const path = pairingCodesEndpoint(attemptId);
-    return this.httpService.post<PairingCode>(path, {}, { context: skipErrorToast() }).pipe(
-      catchError(error => throwError(() => this.toError(error, `POST ${path}`))),
-      map(code => {
-        if (!code?.code || !code.expiresAt || !code.launchUri) {
-          throw new WriteHttpResponseError('empty-body', `POST ${path}`);
-        }
-        return code;
-      }),
-    );
+    return this.httpService
+      .post<PairingCode>(
+        path,
+        {},
+        {
+          context: skipErrorToast(),
+          ...(runtime ? { params: { runtime } } : {}),
+        },
+      )
+      .pipe(
+        catchError(error => throwError(() => this.toError(error, `POST ${path}`))),
+        map(code => {
+          if (!code?.code || !code.expiresAt || !code.launchUri) {
+            throw new WriteHttpResponseError('empty-body', `POST ${path}`);
+          }
+          return code;
+        }),
+      );
   }
 
   /**

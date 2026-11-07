@@ -68,6 +68,9 @@ interface StashPose {
 const STASH_DURATION: Record<StashDirection, number> = { in: 2200, out: 2000 };
 /** Past upright, so the open flap falls back behind the model and the opening shows. */
 const FLAP_OPEN_ANGLE = 2.2;
+const FLAP_OPEN_DURATION = 540;
+const INTRO_TURN_DURATION = 650;
+const INTRO_FLAP_DELAY = 150;
 const DROP_HEIGHT = 0.6;
 const STASH_SQUASH = 0.15;
 
@@ -103,6 +106,12 @@ export class ItemStage {
   /** When the running stash animation started, or `null` when none runs. */
   private stashStart: number | null = null;
   private stashDirection: StashDirection = 'in';
+  private openStart: number | null = null;
+  private openFrom = 0;
+  private openTurnStart: number | null = null;
+  private openTurnFrom = 0;
+  private finishOpen: (() => void) | null = null;
+  private continuous = true;
   private frame = 0;
   private onScreen = true;
   /** Bumped on every load, so a slow load that was replaced never shows. */
@@ -141,8 +150,12 @@ export class ItemStage {
   /** Pauses the animation while the stage is scrolled out of view. */
   setOnScreen(onScreen: boolean): void {
     this.onScreen = onScreen;
-    if (onScreen) this.play();
-    else this.pause();
+    if (onScreen) {
+      this.play();
+      this.draw();
+    } else if (this.openStart !== null) {
+      this.setFlapOpen();
+    } else this.pause();
   }
 
   /**
@@ -190,9 +203,42 @@ export class ItemStage {
     this.mouth?.add(this.drop);
   }
 
+  /** Opens the backpack flap and leaves it open; other models complete immediately. */
+  openFlap(intro = false): Promise<void> {
+    this.cancelOpen();
+    this.stashStart = null;
+    this.drop.removeFromParent();
+    if (!this.flap || !this.motion || !this.onScreen) {
+      this.setFlapOpen();
+      return Promise.resolve();
+    }
+    if (intro) {
+      this.pivot.rotation.y = THREE.MathUtils.degToRad(-150);
+      this.openTurnFrom = this.pivot.rotation.y;
+      this.openTurnStart = performance.now();
+    }
+    this.openFrom = this.flap.rotation.x;
+    this.openStart = performance.now() + (intro ? INTRO_FLAP_DELAY : 0);
+    this.play();
+    return new Promise(resolve => {
+      this.finishOpen = resolve;
+    });
+  }
+
+  /** Restores an already opened model without replaying its animation. */
+  setFlapOpen(): void {
+    this.cancelOpen();
+    this.flap?.rotation.set(-FLAP_OPEN_ANGLE, 0, 0);
+    this.continuous = false;
+    if (this.controls) this.controls.enableDamping = false;
+    this.pause();
+    this.draw();
+  }
+
   /** Frees the renderer, the controls and every geometry, material and texture of the scene. */
   dispose(): void {
     this.loadId++;
+    this.cancelOpen();
     this.pause();
     this.controls?.dispose();
     this.controls = null;
@@ -262,6 +308,7 @@ export class ItemStage {
 
   private clearModel(): void {
     if (!this.model) return;
+    this.cancelOpen();
     // The gem belongs to the stage, not to the model: out before the model is freed.
     this.drop.removeFromParent();
     this.pivot.remove(this.model);
@@ -281,7 +328,9 @@ export class ItemStage {
   }
 
   private play(): void {
-    if (this.frame !== 0 || !this.onScreen || !this.model || !this.motion) return;
+    if (this.frame !== 0 || !this.onScreen || !this.model) return;
+    if (!(this.motion && this.continuous) && this.openStart === null && this.openTurnStart === null)
+      return;
     this.frame = requestAnimationFrame(this.tick);
   }
 
@@ -291,12 +340,44 @@ export class ItemStage {
   }
 
   private readonly tick = (time: number): void => {
-    this.pivot.position.y = FLOAT_AMPLITUDE * Math.sin((time / 1000) * FLOAT_SPEED);
+    if (this.motion && this.continuous) {
+      this.pivot.position.y = FLOAT_AMPLITUDE * Math.sin((time / 1000) * FLOAT_SPEED);
+    }
     this.animateStash(time);
+    const opening = this.openStart !== null;
+    if (opening && this.flap) {
+      const progress = clamp01((time - this.openStart!) / FLAP_OPEN_DURATION);
+      this.flap.rotation.x = this.openFrom + (-FLAP_OPEN_ANGLE - this.openFrom) * easeOut(progress);
+      if (progress === 1) {
+        this.openStart = null;
+        this.continuous = false;
+        if (this.controls) this.controls.enableDamping = false;
+      }
+    }
+    const turning = this.openTurnStart !== null;
+    if (turning) {
+      const progress = clamp01((time - this.openTurnStart!) / INTRO_TURN_DURATION);
+      this.pivot.rotation.y = this.openTurnFrom * (1 - easeOut(progress));
+      if (progress === 1) this.openTurnStart = null;
+    }
     this.controls?.update();
     this.renderer.render(this.scene, this.camera);
-    this.frame = requestAnimationFrame(this.tick);
+    this.frame = 0;
+    this.play();
+    if (opening && this.openStart === null && this.openTurnStart === null) {
+      const finish = this.finishOpen;
+      this.finishOpen = null;
+      finish?.();
+    }
   };
+
+  private cancelOpen(): void {
+    this.openStart = null;
+    this.openTurnStart = null;
+    const finish = this.finishOpen;
+    this.finishOpen = null;
+    finish?.();
+  }
 
   /** One frame of the running stash animation, in the direction it was started with. */
   private animateStash(time: number): void {

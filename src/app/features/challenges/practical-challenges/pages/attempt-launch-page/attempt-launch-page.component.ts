@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet, formatDate } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   ChangeDetectionStrategy,
@@ -42,6 +42,8 @@ import {
   describeSessionStatus,
 } from '../../data-access/assessment-pairing-messages';
 import { AssessmentPairingService } from '../../data-access/assessment-pairing.service';
+import { PracticalInstallCommandService } from '../../data-access/practical-install-command.service';
+import { PracticalEnvironmentService } from '../../data-access/practical-environment.service';
 import { formatTimeLeft, timeLeftUntil } from '../../data-access/deadline-time-left';
 import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
 import { deriveLaunchState, isAppConnected, isInstantPassed } from '../../data-access/launch-state';
@@ -64,6 +66,10 @@ import {
   sessionPollIntervalMs,
 } from '../../data-access/workspace-status';
 import { AttemptLaunchBriefComponent } from '../../ui/attempt-launch-brief/attempt-launch-brief.component';
+import {
+  LaunchOs,
+  detectLaunchOs,
+} from '../../ui/launch-short-command/launch-short-command.component';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
 import { LaunchShellOption } from '../../ui/launch-flow/launch-flow.component';
 import { LaunchBriefChip, challengeBriefChips } from '../../ui/launch-hero/launch-hero.component';
@@ -238,6 +244,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
             [shell]="shell()"
             [shells]="shells()"
             [pullCommand]="pullCommand()"
+            [macosInstallCommand]="macosInstallCommand()"
             [runCommand]="runCommand()"
             [code]="visibleCode()"
             [canRequest]="canRequest()"
@@ -247,6 +254,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
             [pairingCode]="pairingCode()"
             (requestCode)="requestCode()"
             (shellChange)="shell.set($event)"
+            (osChange)="selectedOs.set($event)"
             (codeExpired)="timerExpired.set(true)"
             (stageChange)="wizardProgress.save(challengeIdOfAttempt(), $event)"
           >
@@ -317,6 +325,9 @@ export class AttemptLaunchPageComponent {
   private readonly palette = inject(PaletteService);
   private readonly accent = inject(AccentService);
   private readonly pairing = inject(AssessmentPairingService);
+  private readonly installCommands = inject(PracticalInstallCommandService);
+  private readonly practicalEnvironment = inject(PracticalEnvironmentService);
+  private readonly document = inject(DOCUMENT);
   private readonly handoff = inject(PracticalLaunchHandoff);
   private readonly challenges = inject(PracticalChallengesService);
   private readonly viewport = inject(ViewportService);
@@ -336,6 +347,11 @@ export class AttemptLaunchPageComponent {
   private openingPhase: 'preparing' | 'failed' | null = null;
   /** True while the page was showing a non-terminal state, so only that transition moves focus. */
   private terminalWatched = false;
+  private workspaceWatched = false;
+  protected readonly selectedOs = signal<LaunchOs>(
+    detectLaunchOs(this.document.defaultView?.navigator),
+  );
+  readonly macosInstallCommand = signal<string | null>(null);
 
   /** Attempt id, bound from the `attempts/:attemptId` route parameter. */
   readonly attemptId = input<string>();
@@ -865,7 +881,9 @@ export class AttemptLaunchPageComponent {
   });
   /** The `docker pull` of the image, or null for a local image or no image. */
   readonly pullCommand = computed(() => {
-    const imageRef = this.visibleCode()?.desktopImageRef;
+    const imageRef = this.practicalEnvironment.environment.hasValue()
+      ? this.practicalEnvironment.environment.value().imageRef
+      : null;
     return imageRef ? (buildPullCommand(imageRef, this.shell()) ?? null) : null;
   });
   readonly canRequest = computed(
@@ -880,6 +898,7 @@ export class AttemptLaunchPageComponent {
   );
 
   constructor() {
+    this.installCommands.read().subscribe(command => this.macosInstallCommand.set(command));
     // Reads the desktop session status again every few seconds while the page is open, so the
     // student sees the app connect without reloading (SWF-005). The resource reads it the first
     // time, and each reload cancels a read still in flight. A closed attempt and a failed
@@ -1005,7 +1024,11 @@ export class AttemptLaunchPageComponent {
     }
     this.requesting.set(true);
     this.failure.set(null);
-    this.pairing.requestCode(attemptId).subscribe({
+    const request =
+      this.selectedOs() === 'macos'
+        ? this.pairing.requestCode(attemptId, 'vm')
+        : this.pairing.requestCode(attemptId);
+    request.subscribe({
       next: code => {
         if (this.attemptId() !== attemptId) {
           return;

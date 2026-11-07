@@ -127,13 +127,7 @@ import { challengeBriefChips } from '../../ui/launch-hero/launch-hero.component'
                 <p>{{ 'attemptPreparing.aiUnavailableBody' | t }}</p>
               </generic-callout>
             }
-            <app-launch-flow state="preparing" />
           }
-          <app-launch-help
-            [troubles]="troubles()"
-            [diagnostics]="diagnostics"
-            [showPairing]="true"
-          />
         </app-launch-wizard>
       } @else {
         <generic-callout tone="danger" [title]="'attemptLaunch.notOpenTitle' | t">

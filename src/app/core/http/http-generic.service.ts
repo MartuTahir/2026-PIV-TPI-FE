@@ -109,6 +109,14 @@ export class HttpGenericService {
     return this.http.get<T>(this.resolveUrl(endpoint), options);
   }
 
+  /** GET returning a plain-text response, for public script and command endpoints. */
+  getText(endpoint: string, options?: RequestOptions): Observable<string> {
+    return this.http.get(this.resolveUrl(endpoint), {
+      ...(options ?? {}),
+      responseType: 'text',
+    });
+  }
+
   /**
    * GET returning the full response, so callers can read the headers next to the body.
    */

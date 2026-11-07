@@ -1,11 +1,16 @@
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  effect,
+  ElementRef,
+  afterRenderEffect,
   computed,
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -13,14 +18,23 @@ import {
   GenericButtonStyle,
   GenericCard,
   GenericIcon,
+  GenericProgress,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { RouterLink } from '@angular/router';
+
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { CourseAccountingService } from '../../../accounting/data-access/course-accounting.service';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PageComponent } from '../../../../core/layout/page/page.component';
+import {
+  hasOwnBackground,
+  ownBackgroundColor,
+} from '../../../challenges/utils/challenge-html.util';
 import { ChallengeDescriptionComponent } from '../../../challenges/ui/challenge-description/challenge-description.component';
 import {
   AttemptNodeType,
@@ -37,6 +51,7 @@ import {
   introAttemptsValue,
   introFacts,
 } from '../../data-access/challenge-intro-facts';
+import { ChallengeIntroBackpackComponent } from '../../ui/challenge-intro-backpack/challenge-intro-backpack.component';
 import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
@@ -58,14 +73,21 @@ const UNAVAILABLE_STATUSES = new Set([403, 404]);
     PageComponent,
     ChallengeDescriptionComponent,
     ChallengeEntryConfirmComponent,
+    ChallengeIntroBackpackComponent,
     ErrorStateComponent,
     GenericBadge,
     GenericButtonStyle,
     GenericCard,
     GenericIcon,
+    GenericProgress,
     GenericSkeleton,
+    NgTemplateOutlet,
+    RouterLink,
     TPipe,
   ],
+  // Focused task: the course banner and its tabs step aside (see the course layout); the
+  // breadcrumb and the back link say where the student is and how to leave.
+  host: { 'data-focus-task': '', 'data-flush-top': '', 'data-fit-viewport': '' },
   templateUrl: './challenge-intro-page.component.html',
   styleUrl: './challenge-intro-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,6 +98,27 @@ export class ChallengeIntroPageComponent {
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly attempts = inject(ChallengeAttemptService);
   private readonly livesNotice = inject(LivesNoticeService);
+  private readonly accounting = inject(AccountingService);
+
+  /** Lives and level progress of the student in this course. */
+  readonly economy = computed(() => {
+    const id = this.cohortId();
+    const balance = id
+      ? this.accounting.userAccounting.value()?.courses.find(c => c.courseId === id)
+      : undefined;
+    const course = this.courseAccounting.value();
+    // Default XP values are placeholders when roadmap data is unavailable.
+    const hasLevelData = course !== undefined && !course.xpUnavailable;
+    return balance
+      ? {
+          lives: balance.lives,
+          maxLives: balance.maxLives,
+          level: hasLevelData ? course.level : undefined,
+          currentXp: hasLevelData ? course.currentXp : undefined,
+          levelXp: hasLevelData ? course.levelXp : undefined,
+        }
+      : null;
+  });
 
   /**
    * Entry this page asked for. The question «enter with these items?» lives in a shared service,
@@ -93,6 +136,65 @@ export class ChallengeIntroPageComponent {
   readonly entryBlocked = computed(() =>
     this.entryConfirmation() ? this.attempts.entryConfirmationBlocked() : [],
   );
+  /**
+   * The whole page takes the color of the professor's page while this screen is open: the app
+   * background (layout, breadcrumb row and page header) is repainted and restored on leaving.
+   */
+  private readonly document = inject(DOCUMENT);
+  private readonly paintPage = effect(onCleanup => {
+    const color = this.pageColor();
+    if (!color) return;
+    const root = this.document.documentElement;
+    const previous = root.style.getPropertyValue('--bg-app');
+    root.style.setProperty('--bg-app', color);
+    onCleanup(() => {
+      if (previous) root.style.setProperty('--bg-app', previous);
+      else root.style.removeProperty('--bg-app');
+    });
+  });
+
+  /** The statement area; it gets the height that is left from where it starts to the window edge. */
+  private readonly statementScroll = viewChild<ElementRef<HTMLElement>>('statementScroll');
+  private readonly fitStatement = afterRenderEffect(onCleanup => {
+    const el = this.statementScroll()?.nativeElement;
+    if (!el || typeof window === 'undefined') return;
+    const fit = (): void => {
+      // Only where the stylesheet lets the statement scroll on its own (wide and tall enough).
+      if (getComputedStyle(el).overflowY !== 'auto') {
+        el.style.removeProperty('--statement-max-height');
+        return;
+      }
+      // Full page: the professor's page has its own top padding, which would leave its first line
+      // lower than the top of the column of the attempt. The container goes up by the difference,
+      // so both start at the same height.
+      el.style.removeProperty('margin-block-start');
+      const fullPage = el.closest('.full-page');
+      if (fullPage) {
+        const first = el.querySelector<HTMLElement>('.challenge-description-html > :first-child');
+        const side = fullPage.querySelector<HTMLElement>('.side');
+        const padding = first ? parseFloat(getComputedStyle(first).paddingTop) || 0 : 0;
+        const sideOffset = side ? parseFloat(getComputedStyle(side).marginTop) || 0 : 0;
+        const lift = Math.max(0, Math.round(padding - sideOffset));
+        if (lift > 0) el.style.setProperty('margin-block-start', `-${lift}px`);
+      }
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      const card = el.parentElement ? getComputedStyle(el.parentElement) : null;
+      const below = el.closest('.full-page')
+        ? 0
+        : parseFloat(card?.paddingBottom ?? '0') +
+          parseFloat(card?.borderBottomWidth ?? '0') +
+          parseFloat(
+            getComputedStyle(document.documentElement).getPropertyValue('--shell-pad-bottom') ||
+              '0',
+          );
+      const room = Math.floor(window.innerHeight - top - below);
+      el.style.setProperty('--statement-max-height', `${Math.max(room, 192)}px`);
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    void document.fonts?.ready.then(fit);
+    onCleanup(() => window.removeEventListener('resize', fit));
+  });
   /** A question left open when the page goes would keep every challenge locked. */
   private readonly cancelEntryOnLeave = inject(DestroyRef).onDestroy(() => this.cancelEntry());
 
@@ -113,6 +215,18 @@ export class ChallengeIntroPageComponent {
   readonly itemEffects = input<string>();
 
   readonly cohortId = computed(() => this.facade.cohort()?.id);
+  readonly courseAccounting = inject(CourseAccountingService).courseAccounting(this.cohortId);
+  readonly backpackOpen = signal(false);
+  readonly backpackPendingCount = signal(0);
+  private readonly backpackTrigger = viewChild<ElementRef<HTMLButtonElement>>('backpackTrigger');
+  private previousBackpackOpen = false;
+  private readonly focusBackpackTransition = effect(() => {
+    const isOpen = this.backpackOpen();
+    if (isOpen !== this.previousBackpackOpen) {
+      this.previousBackpackOpen = isOpen;
+      if (!isOpen) this.backpackTrigger()?.nativeElement.focus();
+    }
+  });
   readonly intro = inject(ChallengeIntroService).intro(this.cohortId, this.challengeId);
   /** The student's own history, read only for the attempts used in this challenge. */
   private readonly history = inject(CohortGradesService).ownBreakdown(this.cohortId);
@@ -133,6 +247,22 @@ export class ChallengeIntroPageComponent {
     // `problem.status`: `httpStatusOf` reads it there, from an HttpErrorResponse or from a cause.
     const status = httpStatusOf(this.intro.error());
     return status !== null && UNAVAILABLE_STATUSES.has(status);
+  });
+
+  /**
+   * The professor's HTML brings its own background (a styled page): it fills the card edge to edge
+   * instead of sitting as a box inside another box. Plain statements keep the card's padding.
+   */
+  readonly framed = computed(() => hasOwnBackground(this.data()?.description));
+  /** Solid color of the professor's page: with it the statement spans the whole page. */
+  readonly pageColor = computed(() => ownBackgroundColor(this.data()?.description));
+
+  /** What the lives policy of the challenge asks of the student, in the catalog's own words. */
+  readonly livesCaption = computed(() => {
+    const policy = this.livesPolicy();
+    return policy && (LIVES_POLICIES as readonly string[]).includes(policy)
+      ? `courses.challengeIntro.livesPolicy.${policy}`
+      : null;
   });
 
   /** Way back to the course page the student came from. */
@@ -237,8 +367,12 @@ export class ChallengeIntroPageComponent {
     const effects = nodeItemEffects(this.itemEffects());
     const override =
       effects.allowedItemEffects === undefined ? null : effects.allowedItemEffects.length > 0;
-    return override ?? this.data()?.itemsAllowed === true;
+    return override ?? this.data()?.itemsAllowed ?? null;
   });
+
+  readonly allowedItemEffects = computed(
+    () => nodeItemEffects(this.itemEffects()).allowedItemEffects ?? null,
+  );
 
   /** Whether the attempt can use the AI assistants, under the same node/challenge precedence. */
   readonly llmAllowed = computed(() => {
@@ -396,6 +530,14 @@ export class ChallengeIntroPageComponent {
       ? t('facts.attemptsFreeOf', { used, total: free })
       : t('facts.attemptsFreeUsed');
   }
+
+  /** Close the backpack with Escape and restore focus to its trigger. */
+  closeBackpack(event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.backpackOpen.set(false);
+  }
+
   retry(): void {
     this.intro.reload();
   }
