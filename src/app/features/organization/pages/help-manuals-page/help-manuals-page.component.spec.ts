@@ -158,7 +158,7 @@ describe('HelpManualsPageComponent', () => {
       sampleManual('ADMIN', { status: 'FAILED', failureReason: 'Estructura inválida' }),
     ]);
     expect(root().textContent).toContain('Error al cargar.');
-    expect(root().textContent).not.toContain('Estructura inválida');
+    expect(root().textContent).toContain('Estructura inválida');
     const button = Array.from(root().querySelectorAll('generic-button')).find(b =>
       b.textContent?.includes('Resubir'),
     );

@@ -46,9 +46,21 @@
 }
 
 .file-error {
+  display: grid;
+  gap: var(--space-1);
+  max-inline-size: 28rem;
+}
+
+.file-error-head {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+}
+
+.file-error-detail {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
 }
 
 .file-error-text {

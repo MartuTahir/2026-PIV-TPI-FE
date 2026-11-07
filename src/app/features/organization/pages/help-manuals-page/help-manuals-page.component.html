@@ -56,12 +56,17 @@
           }
           @if (row['failed']) {
             <div class="file-error">
-              <span class="file-error-text" [attr.title]="row['failureHint']">
-                {{ 'organization.helpManuals.file.loadError' | t }}
-              </span>
-              <generic-button variant="secondary" size="sm" (click)="reupload(row)">
-                {{ 'organization.helpManuals.actions.reupload' | t }}
-              </generic-button>
+              <div class="file-error-head">
+                <span class="file-error-text">
+                  {{ 'organization.helpManuals.file.loadError' | t }}
+                </span>
+                <generic-button variant="secondary" size="sm" (click)="reupload(row)">
+                  {{ 'organization.helpManuals.actions.reupload' | t }}
+                </generic-button>
+              </div>
+              @if (row['failureHint']) {
+                <p class="file-error-detail">{{ row['failureHint'] }}</p>
+              }
             </div>
           }
         </div>
