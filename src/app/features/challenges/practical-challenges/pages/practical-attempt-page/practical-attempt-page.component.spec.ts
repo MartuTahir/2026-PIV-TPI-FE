@@ -2,7 +2,7 @@ import { Component, input, signal } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, UrlTree, convertToParamMap, provideRouter } from '@angular/router';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -55,6 +55,7 @@ class EntryStub {
 class SqlStub {
   readonly attemptId = input<string>();
   readonly result = signal<unknown>(undefined);
+  readonly saveThen = vi.fn((leave: () => void) => leave());
 }
 
 @Component({ template: 'login page' })
@@ -607,6 +608,141 @@ describe('PracticalAttemptPageComponent', () => {
 
     expect(textOf(fixture)).toContain('Las líneas que marcaste no coinciden con los bugs.');
     expect(elementOf(fixture).querySelector('a[href="/roadmap/play/c-1/s-1"]')).not.toBeNull();
+  });
+
+  describe('way back to the roadmap while solving', () => {
+    const backButton = (): HTMLElement | undefined =>
+      Array.from(elementOf(fixture).querySelectorAll<HTMLElement>('.back-bar button')).find(
+        button => button.textContent?.includes('Volver al roadmap'),
+      );
+
+    it('offers it while the attempt is solved and goes back to the unit it came from', async () => {
+      await TestBed.inject(Router).navigateByUrl('/?courseId=c-1&sectionId=s-1');
+      await load(bugHunting());
+
+      backButton()?.click();
+
+      expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c-1', 's-1']);
+    });
+
+    it('names the course and goes back to its page when the attempt was opened from there', async () => {
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl(
+        `/?returnUrl=${encodeURIComponent('/courses/c-1/general?sectionId=s-1')}`,
+      );
+      await load(bugHunting());
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      const button = Array.from(
+        elementOf(fixture).querySelectorAll<HTMLElement>('.back-bar button'),
+      ).find(candidate => candidate.textContent?.includes('Volver al curso'));
+
+      button?.click();
+
+      expect(button).toBeDefined();
+      expect(router.serializeUrl(navigateByUrl.mock.calls[0]?.[0] as UrlTree)).toBe(
+        '/courses/c-1/general?sectionId=s-1',
+      );
+    });
+
+    it('does not offer it when the attempt was not opened from a course', async () => {
+      await load(bugHunting());
+
+      expect(backButton()).toBeUndefined();
+    });
+
+    it('saves the last edits before leaving, and leaves once they are saved', async () => {
+      await TestBed.inject(Router).navigateByUrl('/?courseId=c-1&sectionId=s-1');
+      await load(bugHunting());
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      mark({ from: 2, to: 2 });
+      fixture.detectChanges();
+
+      backButton()?.click();
+      const save = http.expectOne(`${BASE}/answer`);
+      expect(navigate).not.toHaveBeenCalled();
+      save.flush({ revision: 1, saved_at: '2026-10-14T12:00:00Z' });
+
+      expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c-1', 's-1']);
+    });
+
+    it('stays on the attempt when the last edits cannot be saved', async () => {
+      await TestBed.inject(Router).navigateByUrl('/?courseId=c-1&sectionId=s-1');
+      await load(bugHunting());
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      mark({ from: 2, to: 2 });
+      fixture.detectChanges();
+
+      backButton()?.click();
+      http
+        .expectOne(`${BASE}/answer`)
+        .flush({ status: 500 }, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.saveState()).toBe('error');
+    });
+
+    it('retries an autosave that failed before leaving, instead of dropping the answer', async () => {
+      await TestBed.inject(Router).navigateByUrl('/?courseId=c-1&sectionId=s-1');
+      await load(bugHunting());
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      mark({ from: 2, to: 2 });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+      http
+        .expectOne(`${BASE}/answer`)
+        .flush({ status: 500 }, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      expect(fixture.componentInstance.saveState()).toBe('error');
+
+      backButton()?.click();
+      const retry = http.expectOne(`${BASE}/answer`);
+      expect(navigate).not.toHaveBeenCalled();
+      retry.flush({ revision: 1, saved_at: '2026-10-14T12:00:00Z' });
+
+      expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c-1', 's-1']);
+    });
+
+    it('sends a single save when the way back is clicked twice', async () => {
+      await TestBed.inject(Router).navigateByUrl('/?courseId=c-1&sectionId=s-1');
+      await load(bugHunting());
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      mark({ from: 2, to: 2 });
+      fixture.detectChanges();
+
+      backButton()?.click();
+      backButton()?.click();
+      http.expectOne(`${BASE}/answer`).flush({ revision: 1, saved_at: '2026-10-14T12:00:00Z' });
+
+      http.expectNone(`${BASE}/answer`);
+      expect(navigate).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves it to the workbench once the inline attempt is submitted', async () => {
+      await TestBed.inject(Router).navigateByUrl('/?courseId=c-1&sectionId=s-1');
+      await load(bugHunting({ status: 'SUBMITTED', submitted_at: '2026-10-14T12:00:00Z' }));
+      http.expectOne(`${BASE}/inline/result`).flush({
+        attempt_id: ATTEMPT,
+        status: 'GRADED',
+        quality: 100,
+        items: [{ item_id: 'bugs', correct: true }],
+      });
+      await settle();
+
+      expect(backButton()).toBeUndefined();
+      expect(elementOf(fixture).querySelector('a[href="/roadmap/play/c-1/s-1"]')).not.toBeNull();
+    });
+
+    it('asks an SQL attempt to save its script before leaving', async () => {
+      await TestBed.inject(Router).navigateByUrl('/?courseId=c-1&sectionId=s-1');
+      await load(bugHunting({ challenge_type: ChallengeType.SqlQuery }));
+      const sql = fixture.debugElement.query(element => element.name === 'app-sql-attempt')
+        .componentInstance as SqlStub;
+
+      backButton()?.click();
+
+      expect(sql.saveThen).toHaveBeenCalledOnce();
+      expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c-1', 's-1']);
+    });
   });
 
   it('shows an attempt that was already submitted, frozen and with its grade', async () => {

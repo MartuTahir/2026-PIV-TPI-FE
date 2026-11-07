@@ -17,6 +17,19 @@
   gap: var(--space-3);
 }
 
+/*
+ * TODO(ui-kit): the labelled trigger of generic-filter (showLabel) reads --control-height,
+ * --control-padding-x and --control-bg, which the kit only defines inside .tpi-tag-box. Without
+ * them it shrinks to its text (22px) and sits below the search bar. These are the values of
+ * generic-search-field, so both controls are 38px high and line up: if the kit changes the height
+ * or the padding of the search field, these two values follow it.
+ */
+generic-filter.categories {
+  --control-height: 38px;
+  --control-padding-x: 12px;
+  --control-bg: var(--bg-app);
+}
+
 h1,
 h2,
 h3,
@@ -59,7 +72,6 @@ p {
   margin-block: var(--space-2) var(--space-4);
 }
 
-.categories,
 .tasks,
 .steps {
   list-style: none;
@@ -67,41 +79,15 @@ p {
   padding: 0;
 }
 
-.categories {
+/* The results, and each group of tasks under the title of its category. */
+.results {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: var(--space-4);
+  gap: var(--space-6);
 }
 
-.categories li {
-  min-width: 0;
-}
-
-.categories generic-card {
-  display: block;
-  height: 100%;
-}
-
-.categories h3 {
-  margin-bottom: var(--space-2);
-}
-
-.categories button {
-  white-space: normal;
-  text-align: start;
-  padding-inline: 0;
-}
-
-.categories p {
-  color: var(--tpi-text-secondary);
-}
-
-.results-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-4);
+.task-group {
+  display: grid;
+  gap: var(--space-2);
 }
 
 .tasks {
@@ -130,6 +116,25 @@ p {
 .guide {
   display: grid;
   gap: var(--space-6);
+}
+
+/* A screen guide says where its screen lives and links to it, under the purpose. */
+.screen-location {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  color: var(--tpi-text-secondary);
+}
+
+.screen-location strong {
+  color: var(--tpi-text);
+}
+
+.screen-areas,
+.screen-actions {
+  display: grid;
+  gap: var(--space-4);
 }
 
 .steps {
@@ -211,11 +216,6 @@ p {
 :where(a, button, h1):focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: 4px;
-}
-
-button[aria-pressed='true'] {
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
 }
 
 @media (width <= 35rem) {

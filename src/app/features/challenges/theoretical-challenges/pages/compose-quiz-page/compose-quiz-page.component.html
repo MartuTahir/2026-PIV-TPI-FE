@@ -559,13 +559,14 @@
     [subtitle]="editorSubtitle()"
     [closeLabel]="'myQuiz.composer.closeEditor' | t"
     [typesLabel]="'myQuiz.composer.chooseType' | t"
-    [typesNoun]="'myQuiz.composer.typesNoun' | t"
     [editorLabel]="editorTitle()"
     [choices]="questionTypeChoices()"
     [value]="state.type"
     [locked]="state.key !== null"
     (picked)="chooseNewType($event)"
     (closed)="requestCloseEditor()"
+    (keydown.control.enter)="addAndNextShortcut($event)"
+    (keydown.meta.enter)="addAndNextShortcut($event)"
   >
     <ng-container ngProjectAs="[editor]">
       @if (state.type && !editorReady()) {
@@ -630,6 +631,15 @@
           </generic-callout>
         }
       }
+      <!--
+        After "Agregar y crear otra" the form is blank: this says the last one went in. The region
+        is always rendered and only its text changes, which is what screen readers announce.
+      -->
+      <p class="editor-status" role="status">
+        @if (addedAndNextCount(); as count) {
+          {{ 'myQuiz.composer.addedAndNext' | t: { count } }}
+        }
+      </p>
       @if (editorProblems().length) {
         <generic-callout tone="danger" [title]="'myQuiz.composer.editorProblems' | t">
           <ul class="editor-problems">
@@ -654,6 +664,20 @@
       <generic-button variant="quiet" (click)="requestCloseEditor()">
         {{ 'myQuiz.composer.cancelEdit' | t }}
       </generic-button>
+      @if (state.key === null && !state.intoBank) {
+        <!-- Many questions in a row: add this one and keep the editor, blank, on the same type. -->
+        <button
+          genericButton
+          variant="secondary"
+          type="button"
+          class="add-and-next"
+          aria-keyshortcuts="Control+Enter Meta+Enter"
+          [disabled]="!editorReady() || editorCourseLoading()"
+          (click)="confirmEditor(true)"
+        >
+          {{ 'myQuiz.composer.addAndNext' | t }}
+        </button>
+      }
       <generic-button
         variant="primary"
         [disabled]="!editorReady() || editorCourseLoading()"

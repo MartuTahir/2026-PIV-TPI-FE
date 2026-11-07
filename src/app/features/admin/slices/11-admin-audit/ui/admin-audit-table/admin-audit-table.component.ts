@@ -196,7 +196,7 @@ export class AdminAuditTableComponent {
   /** Emitted with the `eventId` of the entry whose detail the ADMIN opens. */
   readonly changeRequested = output<string>();
 
-  /** Emitted with the order the ADMIN picked on a header, as the backend names it (`entity_key,asc`). */
+  /** Emitted with the order the ADMIN picked on a header, as the backend names it (`entity_name,asc`). */
   readonly sortRequested = output<string>();
 
   /** Passes the sort of a header on, once it is one the backend can order by. */
@@ -229,12 +229,13 @@ export class AdminAuditTableComponent {
     const header = (column: string): string => this.i18n.t(`${TABLE_KEYS}.columns.${column}`);
     return [
       // Only the columns the backend can order (AUDIT_SORT_FIELDS) sort, so a header always orders
-      // the whole history. The person, the event, the name and the change are computed on screen:
-      // sorting them would order only the page on screen (TODO(ui-kit#K2): sort on the server).
+      // the whole history. The person, the event and the change are computed on screen: sorting
+      // them would order only the page on screen (TODO(ui-kit#K2): sort on the server). The
+      // record name is what the backend stores (`entity_name`), so it sorts there.
       { key: 'occurredAt', header: header('occurredAt'), sortable: true },
       { key: 'actor', header: header('user') },
       { key: 'action', header: header('event') },
-      { key: 'resource', header: header('resource') },
+      { key: 'resource', header: header('resource'), sortable: true },
       // The change has its own column, so the name stays readable at a glance.
       { key: 'change', header: header('change'), width: '12rem' },
       // The detail menu remains reachable while the table scrolls horizontally.

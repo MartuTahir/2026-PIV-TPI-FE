@@ -553,7 +553,7 @@ const BLANK_SEED: FormSeed = {
   openRubricRef: null,
   openCriteria: [],
   openSavedRubricRef: null,
-  aiCorrection: true,
+  aiCorrection: false,
   clozeText: '',
   clozeBlanks: [],
   calcVariables: [newCalculatedVariable()],
