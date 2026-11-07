@@ -16577,6 +16577,7 @@
     "inventory": {
       "uses": "{{ left }} of {{ max }} uses",
       "backpackOf": "{{ course }} backpack",
+      "backpackPicture": "{{ backpack }}: {{ used }}",
       "search": "Search an item",
       "noAvailable": "You have no available items in this course.",
       "emptySlot": "No items equipped in {{ scope }}",
@@ -16855,8 +16856,8 @@
       "seeMore": "See all item movements"
     },
     "staffEconomy": {
-      "title": "Course economy",
-      "subtitle": "All the coin, life and item activity of the cohort",
+      "title": "Coins and movements",
+      "subtitle": "Review every recorded coins, lives and items movement of the course.",
       "period": {
         "month": "This month",
         "week": "This week",
@@ -16898,12 +16899,23 @@
       "salesCut": "The period has more sales than can be read: some chests may show up as purchases. Pick a shorter period.",
       "revertedMark": "reversed",
       "tableCaption": "Course movements",
+      "legajo": "ID {{ number }}",
+      "balanceNone": "No coins balance",
+      "totals": {
+        "movements": "Movements",
+        "earned": "Credited",
+        "spent": "Used",
+        "net": "Net",
+        "failed": "We could not load the totals."
+      },
       "col": {
         "date": "Date",
         "student": "Student",
         "type": "Type",
         "detail": "Detail",
-        "amount": "Amount"
+        "amount": "Amount",
+        "movement": "Movement",
+        "balance": "Balance"
       },
       "chip": {
         "challenge": "Challenge",
@@ -18216,6 +18228,7 @@
         "cloneName": "You need to enter a name for the new course.",
         "originRequired": "You need to pick a source course to clone.",
         "subjectRequired": "You need to pick a subject.",
+        "subjectUnavailable": "The chosen subject is not available. Pick another one.",
         "startBeforeToday": "The start date can't be earlier than today.",
         "startRequired": "The start date is required.",
         "endBeforeStart": "The end date must be after the start date.",
@@ -24995,6 +25008,7 @@
     "materialHintNone": "This unit has no files in Subjects. Upload them in its section to be able to link them.",
     "materialPlaceholder": "Choose the material…",
     "materialRequired": "Choose the material: a reading cannot be left without content.",
+    "materialRequiredToAdvance": "Complete the content to continue.",
     "materialSourceLabel": "Where does the content come from?",
     "materialSourceUnit": "Unit material",
     "materialSourceUnitHint": "Pick a file already uploaded to this unit.",
@@ -25051,6 +25065,7 @@
     },
     "availableFrom": "Available from",
     "availableUntil": "Available until",
+    "alwaysAvailable": "Always available",
     "date": "Date",
     "windowHint": "Outside the availability window the student sees the node but cannot start it.",
     "windowOrder": "\"From\" has to be earlier than \"until\".",
