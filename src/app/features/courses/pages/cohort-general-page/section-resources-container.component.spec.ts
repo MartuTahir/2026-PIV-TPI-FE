@@ -1341,7 +1341,9 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
     });
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('vidas disponibles');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Se habilita cuando te quedes sin vidas',
+    );
   });
 });
 

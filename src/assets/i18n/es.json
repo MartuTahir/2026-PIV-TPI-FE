@@ -24328,7 +24328,7 @@
       "challenge_unavailable": "El desafío de este nodo ya no está disponible",
       "date_restricted": "Se habilita el {{ date }}",
       "exam_date_restricted": "Se habilita el {{ date }} a las {{ time }}",
-      "lives_available": "Ya tenés vidas disponibles: este desafío abre cuando te quedes sin ninguna."
+      "lives_available": "Se habilita cuando te quedes sin vidas."
     },
     "material": {
       "FILE": "Archivo",

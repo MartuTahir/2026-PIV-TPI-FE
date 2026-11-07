@@ -418,3 +418,9 @@ app-section-resources-container {
   --tint-body: 8%;
   --tint-node: 14%;
 }
+
+/* The kit's disclosure title never breaks a long word, so it spills over the status and the
+   chevron (TODO(ui-kit#401): drop once GenericDisclosure wraps its own title). */
+generic-disclosure ::ng-deep .title-text {
+  overflow-wrap: anywhere;
+}
