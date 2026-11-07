@@ -16926,7 +16926,14 @@
         "count": "Transactions: {{ count }}",
         "truncated": "Only their {{ count }} most recent movements are shown.",
         "emptyTitle": "No movements yet",
-        "emptyDescription": "When they earn or spend coins, lives or items in the course, they will show up here."
+        "emptyDescription": "When they earn or spend coins, lives or items in the course, they will show up here.",
+        "figures": {
+          "label": "Student summary",
+          "balance": "Balance",
+          "credited": "Credited",
+          "consumed": "Used",
+          "movements": "Movements"
+        }
       },
       "salesFailed": "We could not read the Mercado sales: some chests may show up as purchases.",
       "salesCut": "The period has more sales than can be read: some chests may show up as purchases. Pick a shorter period.",

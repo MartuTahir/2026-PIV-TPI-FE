@@ -332,6 +332,15 @@ describe('StaffEconomyPageComponent', () => {
     const list = drawer?.querySelector('app-staff-movements-table');
     expect(list?.textContent).toContain('151');
     expect(list?.querySelector('[id="history-more-coins-c1"]')).not.toBeNull();
+    // The figures of the student over the whole course: balance, credited, used, transactions.
+    const figures = Array.from(drawer?.querySelectorAll('.figures generic-stat') ?? []).map(
+      stat => stat.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    );
+    expect(figures.length).toBe(4);
+    expect(figures[0]).toContain('152');
+    expect(figures[1]).toContain('0');
+    expect(figures[2]).toContain('151');
+    expect(figures[3]).toContain('1');
 
     // The close button of the panel takes it away, and the table behind it stays.
     drawer?.querySelector<HTMLButtonElement>('button[aria-label="common.actions.close"]')?.click();

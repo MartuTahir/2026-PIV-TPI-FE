@@ -252,6 +252,34 @@
             [description]="'accounting.staffEconomy.history.emptyDescription' | t"
           />
         } @else {
+          <!-- What the panel read of the student: the whole course, or its most recent part when
+               the notice above says it was cut. -->
+          <div
+            class="figures"
+            role="group"
+            [attr.aria-label]="'accounting.staffEconomy.history.figures.label' | t"
+          >
+            <generic-stat
+              tone="gold"
+              [label]="'accounting.staffEconomy.history.figures.balance' | t"
+              [value]="historyFigures().balance"
+            />
+            <generic-stat
+              tone="success"
+              [label]="'accounting.staffEconomy.history.figures.credited' | t"
+              [value]="historyFigures().credited"
+            />
+            <generic-stat
+              tone="danger"
+              [label]="'accounting.staffEconomy.history.figures.consumed' | t"
+              [value]="historyFigures().consumed"
+            />
+            <generic-stat
+              tone="neutral"
+              [label]="'accounting.staffEconomy.history.figures.movements' | t"
+              [value]="historyFigures().movements"
+            />
+          </div>
           <p class="history-count" aria-hidden="true">
             {{ 'accounting.staffEconomy.history.count' | t: { count: historyTotal() } }}
           </p>

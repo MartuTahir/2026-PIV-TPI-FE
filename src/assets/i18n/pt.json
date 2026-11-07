@@ -16926,7 +16926,14 @@
         "count": "Transações: {{ count }}",
         "truncated": "Mostramos apenas as suas {{ count }} movimentações mais recentes.",
         "emptyTitle": "Ainda não há movimentações",
-        "emptyDescription": "Quando ganhar ou gastar moedas, vidas ou itens no curso, elas vão aparecer aqui."
+        "emptyDescription": "Quando ganhar ou gastar moedas, vidas ou itens no curso, elas vão aparecer aqui.",
+        "figures": {
+          "label": "Resumo do estudante",
+          "balance": "Saldo",
+          "credited": "Creditados",
+          "consumed": "Consumidos",
+          "movements": "Movimentos"
+        }
       },
       "salesFailed": "Não conseguimos ler as vendas do Mercado: alguns baús podem aparecer como compras.",
       "salesCut": "O período tem mais vendas do que é possível ler: alguns baús podem aparecer como compras. Escolha um período mais curto.",

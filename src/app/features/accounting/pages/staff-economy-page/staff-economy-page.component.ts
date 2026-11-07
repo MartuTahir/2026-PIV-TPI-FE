@@ -23,6 +23,7 @@ import {
   GenericSearchField,
   GenericSelect,
   GenericSkeleton,
+  GenericStat,
   GenericCallout,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
@@ -68,6 +69,7 @@ import {
   type StaffMovement,
 } from '../../data-access/staff-economy';
 import { isOrderRef } from '../../data-access/movement-transactions';
+import { studentFigures } from '../../data-access/staff-student-summary';
 import {
   StaffEconomyService,
   type StaffMovementsQuery,
@@ -116,6 +118,7 @@ const courseLastDay = (): string => argentinaDay(new Date());
     GenericSearchField,
     GenericSelect,
     GenericSkeleton,
+    GenericStat,
     ManageForbiddenStateComponent,
     OverlayFocusDirective,
     StaffEconomySummaryComponent,
@@ -453,6 +456,18 @@ export class StaffEconomyPageComponent {
       sales,
       chestOrdersOf(sales),
     );
+  });
+
+  /** Balance, coins credited and used, and transactions of the student, as the panel reads them. */
+  protected readonly historyFigures = computed(() => {
+    const figures = studentFigures(this.historyFiltered().map(({ movement }) => movement));
+    const number = new Intl.NumberFormat(this.i18n.locale());
+    return {
+      balance: figures.balance === null ? '—' : number.format(figures.balance),
+      credited: number.format(figures.credited),
+      consumed: number.format(figures.consumed),
+      movements: number.format(figures.movements),
+    };
   });
 
   /** The first read of a student: the skeleton, not the list of the one shown before. */
