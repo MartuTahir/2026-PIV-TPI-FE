@@ -9,6 +9,11 @@
   height: 100%;
 }
 
+/* Same as the editor: the scrollbars of each side stay inside it, under any sticky page bar. */
+:host ::ng-deep .monaco-editor .overflow-guard {
+  isolation: isolate;
+}
+
 .monaco-diff-fallback {
   margin: 0;
   padding: var(--space-6) var(--space-4);
