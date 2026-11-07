@@ -1,18 +1,23 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { DebugElement } from '@angular/core';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  type TestRequest,
+} from '@angular/common/http/testing';
+import { DebugElement, getDebugNode } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
 
-import { GenericFilter, GenericInput, GenericPagination } from '@2026-p4-fe/ui';
+import { GenericInput, GenericPagination, GenericPopover, GenericSelect } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ExportService } from '../../../../core/services/export.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
+import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import { argentinaDay } from '../../data-access/staff-economy';
 import { StaffEconomyPageComponent } from './staff-economy-page.component';
 
@@ -89,21 +94,39 @@ describe('StaffEconomyPageComponent', () => {
     await settle();
   }
 
-  /** The kit filter button: period, type and credits or debits. */
-  const filterButton = (): DebugElement => fixture.debugElement.query(By.directive(GenericFilter));
-  /** What the filter button picked, as it reports it. */
-  const pick = (selection: Record<string, string[]>): void =>
-    filterButton().triggerEventHandler('valueChange', selection);
-  /** "Desde" and "Hasta" of the days, then of the amount, under "Más filtros". */
-  const moreInputs = (): DebugElement[] =>
-    fixture.debugElement
-      .query(By.directive(ListFilterBarComponent))
-      .queryAll(By.directive(GenericInput));
+  /** The filters panel; it lives in an overlay, outside the page, and only while open. */
+  const panel = (): HTMLElement | null => document.querySelector<HTMLElement>('.filters-panel');
+  /** Opens the filters popover of the bar. */
+  async function openFilters(): Promise<void> {
+    const popover = fixture.debugElement.query(By.directive(GenericPopover))
+      .componentInstance as GenericPopover;
+    // A click outside closes it: a panel still fading out is no open one.
+    if (!popover.open()) popover.open.set(true);
+    await settle();
+  }
+  /** The controls of a kind inside the panel, in their order. */
+  const parts = (tag: string): DebugElement[] =>
+    Array.from(panel()?.querySelectorAll(tag) ?? []).map(
+      element => getDebugNode(element) as DebugElement,
+    );
+  const periodSelect = (): DebugElement => parts('generic-select')[0];
+  const pickPeriod = (value: string): void =>
+    periodSelect().triggerEventHandler('valueChange', value);
+  const pickTypes = (values: string[]): void =>
+    parts('app-multi-select-dropdown')[0].triggerEventHandler('selectionChange', values);
+  const pickDirections = (values: string[]): void =>
+    parts('app-multi-select-dropdown')[1].triggerEventHandler('selectionChange', values);
+  /** "Desde" and "Hasta" of the days, then of the amount. */
+  const fields = (): GenericInput[] =>
+    parts('generic-input').map(input => input.componentInstance as GenericInput);
   const typeAmount = (bound: 'min' | 'max', text: string): void =>
-    moreInputs()[bound === 'min' ? 2 : 3].triggerEventHandler('valueChange', text);
+    parts('generic-input')[bound === 'min' ? 2 : 3].triggerEventHandler('valueChange', text);
   /** "Limpiar filtros (n)" of the bar; null while no filter is on. */
   const clearAll = (): HTMLButtonElement | null =>
     host().querySelector<HTMLButtonElement>('app-list-filter-bar .clear button');
+  /** The count on "Filtros"; empty while no filter is on. */
+  const badge = (): string =>
+    host().querySelector('.filters-trigger generic-badge')?.textContent?.trim() ?? '';
 
   const backend = (url: string): object | undefined => {
     if (url.endsWith('/economy/movements')) return MOVEMENTS;
@@ -462,61 +485,78 @@ describe('StaffEconomyPageComponent', () => {
         ? { ...MOVEMENTS, content: [...MOVEMENTS.content, credit], totalElements: 2 }
         : backend(url);
     const rows = (): number => host().querySelectorAll('button.more').length;
-    const movementReads = (): number =>
-      http.match(request => request.url.endsWith('/economy/movements')).length;
-    const kit = (): GenericFilter => filterButton().componentInstance as GenericFilter;
+    const movementReads = (): TestRequest[] =>
+      http.match(request => request.url.endsWith('/economy/movements'));
+    const multiSelect = (index: number): MultiSelectDropdownComponent =>
+      parts('app-multi-select-dropdown')[index].componentInstance as MultiSelectDropdownComponent;
 
     beforeEach(async () => {
       await answer(twoMovements);
+      await openFilters();
     });
 
-    it('offers the period, the type and credits or debits in the kit filter button', () => {
+    it('puts the period, the dates, the type, credits or debits and the amount in one panel', () => {
       expect(host().querySelector('.head-row generic-select')).toBeNull();
-      const [period, type, direction] = kit().groups();
-      expect(period.options.map(option => option.value)).toEqual([
-        'today',
-        'days7',
-        'days30',
-        'week',
-        'month',
-      ]);
-      // Nothing picked is every type: "Todos" is no option.
-      expect(type.options.map(option => option.value)).not.toContain('all');
-      expect(direction.options.map(option => option.value)).toEqual(['credit', 'debit']);
-      expect(moreInputs().length).toBe(4);
+      expect(
+        (periodSelect().componentInstance as GenericSelect).options().map(option => option.value),
+      ).toEqual(['today', 'days7', 'days30', 'month', 'week', 'course', 'custom']);
+      // Nothing checked is every type: "Todos" is no option.
+      expect(
+        multiSelect(0)
+          .options()
+          .map(option => option.value),
+      ).not.toContain('all');
+      expect(
+        multiSelect(1)
+          .options()
+          .map(option => option.value),
+      ).toEqual(['credit', 'debit']);
+      expect(fields().length).toBe(4);
     });
 
-    it('keeps only the debits without reading the movements again', async () => {
+    it('keeps only the debits without reading the movements again, and both is every one', async () => {
       expect(rows()).toBe(2);
-      pick({ period: [], type: [], direction: ['debit'] });
+      pickDirections(['debit']);
       await settle();
       expect(rows()).toBe(1);
-      expect(movementReads()).toBe(0);
+      expect(movementReads().length).toBe(0);
 
-      // Both checked is every transaction again.
-      pick({ period: [], type: [], direction: ['debit', 'credit'] });
+      pickDirections(['debit', 'credit']);
       await settle();
       expect(rows()).toBe(2);
-      expect(kit().value()['direction']).toEqual(['credit', 'debit']);
+      expect(multiSelect(1).selected()).toEqual(['credit', 'debit']);
     });
 
-    it('keeps one period: checking another replaces it, unchecking goes back to the course', async () => {
-      pick({ period: ['days7'], type: [], direction: [] });
+    it('asks the server for one type, and for every one when several are checked', async () => {
+      pickTypes(['purchase']);
+      await settle();
+      expect(movementReads()[0].request.params.getAll('movement_type')).toContain(
+        'DIRECT_PURCHASE_DEBIT',
+      );
       await answer(twoMovements);
-      pick({ period: ['days7', 'today'], type: [], direction: [] });
-      await answer(twoMovements);
-      expect(kit().value()['period']).toEqual(['today']);
-      const today = argentinaDay(new Date());
-      expect(moreInputs().map(input => (input.componentInstance as GenericInput).value())).toEqual([
-        today,
-        today,
-        '',
-        '',
-      ]);
+      expect(rows()).toBe(1);
 
-      pick({ period: [], type: [], direction: [] });
+      pickTypes(['purchase', 'auction']);
+      await settle();
+      expect(movementReads()[0].request.params.has('movement_type')).toBe(false);
       await answer(twoMovements);
-      expect((moreInputs()[0].componentInstance as GenericInput).value()).toBe('');
+      // The challenge credit is of neither type.
+      expect(rows()).toBe(1);
+      expect(badge()).toBe('1');
+    });
+
+    it('fills the dates from the period, and the whole course is no filter', async () => {
+      pickPeriod('days7');
+      await answer(twoMovements);
+      await openFilters();
+      expect(fields()[1].value()).toBe(argentinaDay(new Date()));
+      expect(fields()[0].value()).not.toBe('');
+      expect(badge()).toBe('1');
+
+      pickPeriod('course');
+      await answer(twoMovements);
+      await openFilters();
+      expect(fields()[0].value()).toBe('');
       expect(clearAll()).toBeNull();
     });
 
@@ -524,22 +564,22 @@ describe('StaffEconomyPageComponent', () => {
       typeAmount('min', '100');
       await settle();
       expect(rows()).toBe(1);
-      expect(movementReads()).toBe(0);
+      expect(movementReads().length).toBe(0);
 
       typeAmount('max', '50');
       await settle();
       expect(rows()).toBe(2);
-      expect((moreInputs()[3].componentInstance as GenericInput).error()).toBe(
-        'accounting.staffEconomy.filters.amountOrder',
-      );
+      expect(fields()[3].error()).toBe('accounting.staffEconomy.filters.amountOrder');
     });
 
-    it('counts the filters in use and clears them all', async () => {
-      expect(clearAll()).toBeNull();
-      pick({ period: ['days7'], type: ['coins'], direction: ['credit'] });
+    it('counts the filters in use on "Filtros" and clears them all', async () => {
+      expect(badge()).toBe('');
+      pickPeriod('days7');
+      pickTypes(['coins']);
+      pickDirections(['credit']);
       typeAmount('min', '1');
       await answer(twoMovements);
-      expect(clearAll()?.textContent).toContain('common.actions.clearFiltersCount');
+      expect(badge()).toBe('4');
       const bar = fixture.debugElement.query(By.directive(ListFilterBarComponent))
         .componentInstance as ListFilterBarComponent;
       expect(bar.activeCount()).toBe(4);
@@ -547,7 +587,7 @@ describe('StaffEconomyPageComponent', () => {
       clearAll()!.click();
       await answer(twoMovements);
       expect(clearAll()).toBeNull();
-      expect(kit().value()).toEqual({ period: [], type: [], direction: [] });
+      expect(badge()).toBe('');
       expect(rows()).toBe(2);
     });
   });
@@ -587,7 +627,8 @@ describe('StaffEconomyPageComponent', () => {
           ? { content: [...purchases, credit], page: 0, size: 100, totalElements: 13 }
           : backend(url),
       );
-      pick({ period: [], type: [], direction: ['debit'] });
+      await openFilters();
+      pickDirections(['debit']);
       await settle();
       expect(host().querySelectorAll('button.more').length).toBe(10);
 
@@ -637,7 +678,7 @@ describe('StaffEconomyPageComponent', () => {
 
   describe('default dates', () => {
     const dateInputs = (): HTMLInputElement[] =>
-      Array.from(host().querySelectorAll<HTMLInputElement>('generic-input input[type="date"]'));
+      Array.from(panel()?.querySelectorAll<HTMLInputElement>('input[type="date"]') ?? []);
     const clearButton = (): HTMLButtonElement | null =>
       host().querySelector<HTMLButtonElement>('generic-empty-state generic-button button');
     const noMovements = (url: string): object | undefined =>
@@ -655,6 +696,7 @@ describe('StaffEconomyPageComponent', () => {
       fixture = TestBed.createComponent(StaffEconomyPageComponent);
       fixture.componentRef.setInput('courseId', 'c1');
       await settle();
+      await openFilters();
 
       expect(dateInputs().map(input => input.value)).toEqual(['', '2026-11-03']);
       const movements = http.match(request => request.url.endsWith('/economy/movements'))[0];
@@ -667,13 +709,14 @@ describe('StaffEconomyPageComponent', () => {
       expect(host().querySelector('generic-empty-state')).not.toBeNull();
       expect(clearButton()).toBeNull();
 
+      await openFilters();
       const to = dateInputs()[1];
       to.value = '2026-10-01';
       to.dispatchEvent(new Event('input'));
       await new Promise(resolve => setTimeout(resolve, 350));
       await answer(noMovements);
       clearButton()?.click();
-      await settle();
+      await openFilters();
 
       expect(dateInputs().map(input => input.value)).toEqual(['', argentinaDay(new Date())]);
       expect(clearButton()).toBeNull();
