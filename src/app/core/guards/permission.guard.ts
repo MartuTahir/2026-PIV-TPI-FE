@@ -2,22 +2,10 @@ import { inject } from '@angular/core';
 import { CanMatchFn, Router } from '@angular/router';
 import { defaultIfEmpty, map } from 'rxjs';
 
+import { attemptedNavigationUrl } from '../auth/auth-navigation.util';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { Capability, PermissionsService } from '../services/permissions.service';
 import { TokenStoreService } from '../services/token-store.service';
-
-/**
- * The capability each guard created here enforces, so the route-coverage spec can inspect the
- * exported route arrays without calling the guards. A `WeakMap` keeps the guard function itself
- * unchanged (the router only needs a callable) and does not leak: the guard lives in its route.
- */
-const PERMISSION_GUARDS = new WeakMap<CanMatchFn, Capability>();
-
-/** The capability a `canMatch` guard enforces, or `null` when it was not built by `permissionGuard`. */
-export function permissionGuardCapability(guard: unknown): Capability | null {
-  if (typeof guard !== 'function') return null;
-  return PERMISSION_GUARDS.get(guard as CanMatchFn) ?? null;
-}
 
 /**
  * Route-level half of the same policy the templates read. Declared as
@@ -28,7 +16,7 @@ export function permissionGuardCapability(guard: unknown): Capability | null {
  * wildcard 404.
  */
 export function permissionGuard(capability: Capability, redirectTo = '/dashboard'): CanMatchFn {
-  const guard: CanMatchFn = () => {
+  return () => {
     const permissions = inject(PermissionsService);
     const tokenStore = inject(TokenStoreService);
     const router = inject(Router);
@@ -53,8 +41,7 @@ export function permissionGuard(capability: Capability, redirectTo = '/dashboard
       // is the one that answers a lost session, with the requested URL as its returnUrl.
       if (!tokenStore.isAuthenticated()) return true;
       if (permissions.can(capability)) return true;
-      const navigation = router.currentNavigation();
-      const attempted = navigation?.finalUrl ?? navigation?.initialUrl;
+      const attempted = attemptedNavigationUrl(router);
       const attemptedUrl = attempted ? router.serializeUrl(attempted) : '';
       const attemptedSegments =
         router.parseUrl(attemptedUrl).root.children['primary']?.segments ?? [];
@@ -74,6 +61,4 @@ export function permissionGuard(capability: Capability, redirectTo = '/dashboard
     // EmptyError and leaves a blank page, so it counts as an unknown snapshot and takes the denial path.
     return capabilities.ensureLoaded().pipe(defaultIfEmpty('error' as const), map(result));
   };
-  PERMISSION_GUARDS.set(guard, capability);
-  return guard;
 }

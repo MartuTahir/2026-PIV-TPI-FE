@@ -35,6 +35,7 @@ describe('authInterceptor', () => {
     navigate: ReturnType<typeof vi.fn>;
     navigateByUrl: ReturnType<typeof vi.fn>;
     parseUrl: ReturnType<typeof vi.fn>;
+    currentNavigation: ReturnType<typeof vi.fn>;
     createUrlTree: ReturnType<typeof vi.fn>;
     url: string;
   };
@@ -54,6 +55,7 @@ describe('authInterceptor', () => {
     routerSpy = {
       navigate: vi.fn().mockResolvedValue(true),
       navigateByUrl: vi.fn().mockResolvedValue(true),
+      currentNavigation: vi.fn(() => null),
       parseUrl: vi.fn((url: string) => {
         const [urlWithoutFragment, fragment] = url.split('#');
         const [path, query = ''] = (urlWithoutFragment ?? '').split('?');
@@ -1384,7 +1386,15 @@ describe('authInterceptor in the language the user picked', () => {
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
-        { provide: Router, useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/x' } },
+        {
+          provide: Router,
+          useValue: {
+            navigate: vi.fn(),
+            navigateByUrl: vi.fn(),
+            currentNavigation: () => null,
+            url: '/x',
+          },
+        },
         { provide: ToastService, useValue: toastSpy },
         provideFakeI18n({ 'errors.byType.edit-conflict': en.errors.byType['edit-conflict'] }),
       ],
@@ -1432,7 +1442,15 @@ describe('authInterceptor in the language the user picked', () => {
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
-        { provide: Router, useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/x' } },
+        {
+          provide: Router,
+          useValue: {
+            navigate: vi.fn(),
+            navigateByUrl: vi.fn(),
+            currentNavigation: () => null,
+            url: '/x',
+          },
+        },
         { provide: ToastService, useValue: toastSpy },
         provideFakeI18n(dictionary),
       ],
@@ -1467,11 +1485,17 @@ describe('authInterceptor gate notices', () => {
   let router: {
     navigate: ReturnType<typeof vi.fn>;
     navigateByUrl: ReturnType<typeof vi.fn>;
+    currentNavigation: () => null;
     url: string;
   };
 
   beforeEach(() => {
-    router = { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/dashboard' };
+    router = {
+      navigate: vi.fn(),
+      navigateByUrl: vi.fn(),
+      currentNavigation: () => null,
+      url: '/dashboard',
+    };
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([authInterceptor])),
@@ -1543,7 +1567,15 @@ describe('authInterceptor with the case converter', () => {
         provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
-        { provide: Router, useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/x' } },
+        {
+          provide: Router,
+          useValue: {
+            navigate: vi.fn(),
+            navigateByUrl: vi.fn(),
+            currentNavigation: () => null,
+            url: '/x',
+          },
+        },
         { provide: ToastService, useValue: toast },
         {
           provide: TokenStoreService,

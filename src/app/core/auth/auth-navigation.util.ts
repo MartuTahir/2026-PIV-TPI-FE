@@ -1,4 +1,4 @@
-import { Router } from '@angular/router';
+import { Router, UrlTree } from '@angular/router';
 
 import {
   organizationSegmentFromPath,
@@ -15,6 +15,16 @@ const ROOT_PLATFORM_PATHS: ReadonlySet<string> = new Set([
   '/change-password',
   '/accept-terms',
 ]);
+
+/**
+ * The URL a navigation that is still in flight is heading to, or `null` when none is. While it runs
+ * `router.url` is still the previous page (or '/' at boot), so a redirect that must keep the
+ * requested destination reads it here instead.
+ */
+export function attemptedNavigationUrl(router: Pick<Router, 'currentNavigation'>): UrlTree | null {
+  const navigation = router.currentNavigation();
+  return navigation?.finalUrl ?? navigation?.initialUrl ?? null;
+}
 
 /** Returns the active auth namespace, including the browser path before router startup. */
 export function isPlatformNamespace(router: Pick<Router, 'url'> | null): boolean {

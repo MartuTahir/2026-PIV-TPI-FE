@@ -24,7 +24,15 @@ describe('authInterceptor global toast localization', () => {
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
-        { provide: Router, useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/p' } },
+        {
+          provide: Router,
+          useValue: {
+            navigate: vi.fn(),
+            navigateByUrl: vi.fn(),
+            currentNavigation: () => null,
+            url: '/p',
+          },
+        },
         { provide: ToastService, useValue: toastSpy },
         provideFakeI18n(dictionary),
       ],

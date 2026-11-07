@@ -1,9 +1,17 @@
-import { CanActivateFn, Route, Routes } from '@angular/router';
+import {
+  EnvironmentInjector,
+  createEnvironmentInjector,
+  runInInjectionContext,
+} from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { CanActivateFn, CanMatchFn, Route, Routes } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 
 import { routes } from '../../app.routes';
 import { authGuard, platformGuard } from '../auth/auth.guard';
-import { permissionGuardCapability } from '../guards/permission.guard';
+import { PermissionsService } from '../services/permissions.service';
+import { TokenStoreService } from '../services/token-store.service';
+import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { organizationSessionGuard } from '../organization/organization-context.guard';
 
 /**
@@ -50,50 +58,83 @@ async function childrenOf(route: Route): Promise<Routes> {
 }
 
 /**
- * Walks the real route tree from `app.routes.ts`, resolving every `loadChildren` the way the
- * router would, and collects each `permissionGuard` that has no authentication guard above it
- * (nor on its own route, where `canActivate` still protects it after `canMatch` matched).
+ * The capability a `canMatch` guard enforces, learned by running it against a stub: a session is
+ * present, the snapshot is settled and `can()` records what it was asked. A guard that is not a
+ * `permissionGuard` never asks, so it yields `null`. Nothing about this lives in production code.
  */
-async function findUnprotectedRoutes(
+function probeCapability(guard: unknown): string | null {
+  if (typeof guard !== 'function') return null;
+  let asked: string | null = null;
+  const injector = createEnvironmentInjector(
+    [
+      { provide: TokenStoreService, useValue: { isAuthenticated: () => true } },
+      { provide: UserCapabilitiesService, useValue: { state: () => 'ready' } },
+      {
+        provide: PermissionsService,
+        useValue: {
+          can: (capability: string) => {
+            asked = capability;
+            return true;
+          },
+        },
+      },
+    ],
+    TestBed.inject(EnvironmentInjector),
+  );
+  try {
+    runInInjectionContext(injector, () => (guard as CanMatchFn)({} as Route, [], {} as never));
+  } catch {
+    return null;
+  }
+  return asked;
+}
+
+interface Walk {
+  readonly unprotected: UnprotectedRoute[];
+  readonly seen: Set<string>;
+}
+
+/**
+ * Walks the real route tree from `app.routes.ts` once, resolving every `loadChildren` the way the
+ * router would. It collects each `permissionGuard` that has no authentication guard above it (nor
+ * on its own route, where `canActivate` still protects it after `canMatch` matched), and every
+ * capability it met so the second test can prove the walk is not vacuous.
+ */
+async function walk(
   candidates: readonly Route[],
   ancestors: readonly string[],
   parentPath: string,
-  found: UnprotectedRoute[] = [],
-): Promise<UnprotectedRoute[]> {
+  into: Walk,
+): Promise<Walk> {
   for (const route of candidates) {
     const path = joinPath(parentPath, route.path ?? '');
     const protection = [...ancestors, ...authenticatedBy(route)];
     for (const guard of route.canMatch ?? []) {
-      const capability = permissionGuardCapability(guard);
-      if (capability !== null && protection.length === 0) {
-        found.push({ path, capability });
-      }
+      const capability = probeCapability(guard);
+      if (capability === null) continue;
+      into.seen.add(capability);
+      if (protection.length === 0) into.unprotected.push({ path, capability });
     }
-    found = await findUnprotectedRoutes(await childrenOf(route), protection, path, found);
+    await walk(await childrenOf(route), protection, path, into);
   }
-  return found;
+  return into;
 }
 
 describe('route authentication coverage', () => {
+  let walking: Promise<Walk> | undefined;
+  // One walk for both tests: every lazy `loadChildren` is resolved once.
+  const walked = (): Promise<Walk> =>
+    (walking ??= walk(routes, [], '/', { unprotected: [], seen: new Set() }));
+
   it('never matches a permissionGuard route without an authentication guard above it', async () => {
-    const unprotected = await findUnprotectedRoutes(routes, [], '/');
+    const { unprotected } = await walked();
 
     expect(unprotected).toEqual([]);
   });
 
   it('actually reaches the capability-guarded routes (guards the test itself)', async () => {
     // If a future refactor stops resolving `loadChildren`, the walk above would pass vacuously.
-    const seen = new Set<string>();
-    const collect = async (candidates: readonly Route[]): Promise<void> => {
-      for (const route of candidates) {
-        for (const guard of route.canMatch ?? []) {
-          const capability = permissionGuardCapability(guard);
-          if (capability !== null) seen.add(capability);
-        }
-        await collect(await childrenOf(route));
-      }
-    };
-    await collect(routes);
+    const { seen } = await walked();
 
     // At least one capability from every route file named by the audit: the shell, admin,
     // platform, courses, challenges (attempts, practical and theoretical), profile, marketplace,
