@@ -39,7 +39,7 @@ tab opens.
       file, and show a loading state instead of hiding the field. Route: delegated (writer; 2+
       non-trivial files: authoring page, auto-grading page, limits form).
 
-- [ ] T3 Build the test tree for plain (non-composition) Vitest and C# challenges from
+- [x] T3 Build the test tree for plain (non-composition) Vitest and C# challenges from
       `tests/hidden/`, so the class is a dropdown and the methods are checkboxes like Java. Vitest:
       class = path relative to `tests/` (`hidden/index.spec.js`), methods = test names. C#: class =
       `Namespace.Class` of each `[TestClass]` (file-scoped and block namespaces), methods = the
@@ -102,6 +102,14 @@ tab opens.
     composition spec in test-tree-from-files.spec.ts failed on the same names until updated.
   - GREEN: vitest-names + test-tree-from-files + class-methods-validation specs: 3 files, 38+ passed.
 
+- T3 done (delegated writer). `testTreeFromFiles` scans `tests/hidden/`: Vitest files by path below
+  `tests/` (`hidden/index.spec.js`), C# through the new `csharp-test-classes.ts` (brace-depth
+  scanner; `[TestClass]` top-level non-generic classes, `<namespace>.<Class>`, `TestMethod` /
+  `DataTestMethod` incl. combined and separate `DataRow` lists). No selectorKind/component set.
+  - RED: `npx ng test --no-watch --include=<test-tree-from-files spec>`: 5 failed | 15 passed
+    (all new hidden-tests specs received `[]`).
+  - GREEN: same command, 20 passed (20).
+
 ## Next step
 
-T3, then T4. Full `npm run test` and `npm run lint:all` run in the pre-push verify (not here: memory limit).
+Final cross-spec run (cards section + auto-grading page), then pre-push verify. Full `npm run test` and `npm run lint:all` run in the pre-push verify (not here: memory limit).
