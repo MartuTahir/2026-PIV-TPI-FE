@@ -141,7 +141,21 @@
             [attr.aria-label]="'agent.chat.widget.send' | t"
             (click)="send()"
           >
-            <generic-icon name="arrow-right" aria-hidden="true" />
+            <!-- The kit has no paper plane icon: drawn here, outlined, in the color of the button. -->
+            <svg
+              class="agent-chat-send-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M21 3 3 10.5l7 3 3 7L21 3Z" />
+              <path d="m10 13.5 4-4" />
+            </svg>
           </button>
         </div>
 

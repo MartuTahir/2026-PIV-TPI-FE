@@ -194,12 +194,13 @@
   block-size: var(--agent-chat-control-size);
   min-inline-size: var(--agent-chat-control-size);
   padding: 0;
-
-  /* The kit sizes the glyph itself (12px inside a button): bigger, so the arrow reads. */
-  --tpi-icon-box: 1.5rem;
-  --tpi-icon-glyph: 1.25rem;
-
+  border-radius: 0.75rem;
   justify-content: center;
+}
+
+.agent-chat-send-icon {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
 }
 
 .agent-chat-input {
