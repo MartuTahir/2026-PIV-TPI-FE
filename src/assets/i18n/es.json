@@ -16895,7 +16895,10 @@
         "month": "Este mes",
         "week": "Esta semana",
         "course": "Toda la cursada",
-        "custom": "Personalizado"
+        "custom": "Personalizado",
+        "today": "Hoy",
+        "days7": "Últimos 7 días",
+        "days30": "Últimos 30 días"
       },
       "reload": "Actualizar",
       "filtersLabel": "Filtros de los movimientos",

@@ -16895,7 +16895,10 @@
         "month": "This month",
         "week": "This week",
         "course": "Whole course",
-        "custom": "Custom"
+        "custom": "Custom",
+        "today": "Today",
+        "days7": "Last 7 days",
+        "days30": "Last 30 days"
       },
       "reload": "Refresh",
       "filtersLabel": "Movement filters",
