@@ -7002,6 +7002,7 @@
         "pausedOne": "paused or expired",
         "pausedMany": "paused or expired",
         "noOffers": "You have not published any offers yet",
+        "noOffersStudent": "No offers in this course yet",
         "summaryUnavailable": "Summary not available",
         "build": "Build storefront",
         "manage": "Manage storefront",

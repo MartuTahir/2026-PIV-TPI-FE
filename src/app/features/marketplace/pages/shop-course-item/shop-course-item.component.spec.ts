@@ -154,4 +154,12 @@ describe('ShopCourseItemComponent', () => {
     expect(fixture.componentInstance.summary()?.activeOffers).toBe(0);
     expect(text('.vit-foot')).toContain('Ver mercado');
   });
+
+  it('tells the student the course has no offers, not that they did not publish any', () => {
+    catalogValue.set(catalogPage([], { size: 1 }));
+    fixture.detectChanges();
+
+    expect(text('.vit-stock')).toContain('Todavía no hay ofertas en este curso');
+    expect(text('.vit-stock')).not.toContain('publicaste');
+  });
 });

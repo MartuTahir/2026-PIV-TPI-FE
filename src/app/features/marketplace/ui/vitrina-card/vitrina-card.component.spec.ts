@@ -197,6 +197,55 @@ describe('VitrinaCardComponent', () => {
     expect(actionOf(el)).toEqual({ text: 'Armar vitrina', describes: true });
   });
 
+  describe('empty vitrina text', () => {
+    const empty: CohortCatalogSummaryState = {
+      courseId: 'c-1',
+      activeOffers: 0,
+      inactiveOffers: 0,
+      lastUpdatedAt: null,
+    };
+
+    it('tells a student there are no offers instead of asking them to publish', () => {
+      fixture.componentRef.setInput('enterMode', true);
+      const el = render(cohort(), empty);
+      const stock = el.querySelector('.vit-stock')?.textContent ?? '';
+
+      expect(stock).toContain('Todavía no hay ofertas en este curso');
+      expect(stock).not.toContain('publicaste');
+    });
+
+    it('tells a student the same in the list layout', () => {
+      fixture.componentRef.setInput('view', 'list');
+      fixture.componentRef.setInput('enterMode', true);
+      const el = render(cohort(), empty);
+      const stock = el.querySelector('.vit-stock')?.textContent ?? '';
+
+      expect(stock).toContain('Todavía no hay ofertas en este curso');
+      expect(stock).not.toContain('publicaste');
+    });
+
+    it('keeps inviting the professor to publish', () => {
+      fixture.componentRef.setInput('enterMode', false);
+      const el = render(cohort(), empty);
+      const stock = el.querySelector('.vit-stock')?.textContent ?? '';
+
+      expect(stock).toContain('Todavía no publicaste ofertas');
+      expect(stock).not.toContain('en este curso');
+    });
+
+    it('counts the active offers for both the student and the professor', () => {
+      for (const enterMode of [true, false]) {
+        fixture.componentRef.setInput('enterMode', enterMode);
+        const el = render(cohort(), { ...empty, activeOffers: 3 });
+        const stock = el.querySelector('.vit-stock')?.textContent ?? '';
+
+        expect(stock).toContain('3');
+        expect(stock).toContain('ofertas activas');
+        expect(stock).not.toContain('Todavía no');
+      }
+    });
+  });
+
   it('summarizes active and paused offers and when it was updated', () => {
     const today = new Date();
     const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
