@@ -174,15 +174,13 @@
                     stack
                   >
                     <div class="cn-stack cn-fill">
-                      @if (nodeId()) {
-                        <generic-select
-                          [label]="'challengeCreate.fields.type' | t"
-                          [options]="challengeTypeOptions()"
-                          [value]="form.type()"
-                          [disabled]="saving() || identityLocked()"
-                          (valueChange)="setChallengeType($event)"
-                        />
-                      }
+                      <generic-select
+                        [label]="'challengeCreate.fields.type' | t"
+                        [options]="challengeTypeOptions()"
+                        [value]="form.type()"
+                        [disabled]="saving() || identityLocked()"
+                        (valueChange)="setChallengeType($event)"
+                      />
                       @if (node()?.challengeUnavailable && existingId() === node()?.challengeId) {
                         <generic-callout
                           tone="danger"
