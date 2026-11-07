@@ -30873,6 +30873,8 @@
         "usage": "Daily usage",
         "open": "Ask the agent",
         "close": "Close the agent chat",
+        "hide": "Hide",
+        "hideAria": "Hide the agent bubble",
         "title": "Agent",
         "placeholder": "Your question",
         "thinking": "Thinking…",

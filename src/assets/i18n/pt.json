@@ -30994,6 +30994,8 @@
         "usage": "Uso diário",
         "open": "Pergunte ao agente",
         "close": "Fechar o chat do agente",
+        "hide": "Ocultar",
+        "hideAria": "Ocultar a bolha do agente",
         "title": "Agente do curso",
         "placeholder": "Sua pergunta",
         "thinking": "Pensando…",

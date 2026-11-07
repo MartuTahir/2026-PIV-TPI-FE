@@ -457,6 +457,57 @@ describe('CourseAgentChatComponent', () => {
       }
     });
 
+    it('moves with Alt + arrows: up and down by a step, left and right to the other edge', async () => {
+      placeBubble(600, 960);
+      const key = (name: string, extra: KeyboardEventInit = { altKey: true }): KeyboardEvent => {
+        const event = new KeyboardEvent('keydown', {
+          key: name,
+          bubbles: true,
+          cancelable: true,
+          ...extra,
+        });
+        launcher().dispatchEvent(event);
+        return event;
+      };
+
+      const up = key('ArrowUp');
+      await render();
+      // The bubble rests 112 px from the bottom of the 768 px window: one step up.
+      expect(fixture.componentInstance.bubbleBottom()).toBe(112 + 48);
+      expect(up.defaultPrevented).toBe(true);
+
+      key('ArrowLeft');
+      await render();
+      expect(fixture.componentInstance.bubbleEdge()).toBe('left');
+      expect(localStorage.getItem('agent-chat-bubble-edge')).toBe('left');
+
+      key('ArrowRight');
+      await render();
+      expect(fixture.componentInstance.bubbleEdge()).toBe('right');
+    });
+
+    it('leaves the arrow keys alone without Alt', async () => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'ArrowUp',
+        bubbles: true,
+        cancelable: true,
+      });
+      launcher().dispatchEvent(event);
+      await render();
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(fixture.componentInstance.bubbleBottom()).toBeNull();
+    });
+
+    it('hides the bubble from the header of the open panel', async () => {
+      await open();
+      host.querySelector<HTMLButtonElement>('.agent-chat-hide')?.click();
+      await render();
+
+      expect(TestBed.inject(AgentChatBubbleService).hidden()).toBe(true);
+      expect(host.querySelector('.agent-chat')).toBeNull();
+    });
+
     it('does not say the panel is expanded while it is out of sight during a drag', async () => {
       await open();
       expect(launcher().getAttribute('aria-expanded')).toBe('true');

@@ -70,6 +70,9 @@ let nextId = 0;
 /** How long a drop waits for the click it may be followed by before giving up on it. */
 const SWALLOW_CLICK_MS = 250;
 
+/** How far one Alt + Up / Down key press moves the bubble, in px at the default font size. */
+const KEYBOARD_STEP = 48;
+
 /**
  * Private chat of the student with the course agent: a launcher at the bottom right and a
  * non-modal panel, so the student keeps reading the material next to it. It only shows when the
@@ -306,12 +309,8 @@ export class CourseAgentChatComponent {
     // Dropped anywhere: it settles on the nearest side edge at the height it was let go.
     const bottom = clampBottom(press.bottom - offset.y, window.innerHeight, this.bubbleSize());
     const edge = snapEdge(dropped.x, window.innerWidth);
-    this.bubbleBottom.set(bottom);
-    this.bubbleEdge.set(edge);
-    saveBubbleBottom(bottom);
-    saveBubbleEdge(edge);
     // An open panel comes back where the bubble now is, on the side that has room.
-    if (this.state.open()) this.updatePanelSide(bottom);
+    this.placeBubble(bottom, edge);
     this.endPress();
     // It keeps its dragged look until the new place is rendered, then glides there.
     this.afterRender(() => {
@@ -321,6 +320,56 @@ export class CourseAgentChatComponent {
         this.focusComposerOrLog();
       }
     });
+  }
+
+  /**
+   * Alt + arrows move the bubble without a pointer: up and down by a step, left and right to the
+   * other edge of the screen. The arrow keys alone keep their usual job.
+   */
+  onBubbleKeydown(event: KeyboardEvent): void {
+    if (!event.altKey || event.ctrlKey || event.metaKey) return;
+    const bubble = event.currentTarget as HTMLElement;
+    const rest = window.innerHeight - bubble.getBoundingClientRect().bottom;
+    let bottom = rest;
+    let edge = this.bubbleEdge();
+    switch (event.key) {
+      case 'ArrowUp':
+        bottom = rest + KEYBOARD_STEP * this.scale();
+        break;
+      case 'ArrowDown':
+        bottom = rest - KEYBOARD_STEP * this.scale();
+        break;
+      case 'ArrowLeft':
+        edge = 'left';
+        break;
+      case 'ArrowRight':
+        edge = 'right';
+        break;
+      default:
+        return;
+    }
+    // Alt + Left / Right would otherwise go back / forward in the history.
+    event.preventDefault();
+    this.placeBubble(clampBottom(bottom, window.innerHeight, this.bubbleSize()), edge);
+  }
+
+  /** Hides the bubble from the panel's header, the way for those who cannot drag it to the target. */
+  hideBubble(): void {
+    this.state.open.set(false);
+    this.bubble.hide();
+    // The launcher is gone: the focus goes to the way back that the course page offers.
+    afterNextRender(() => document.querySelector<HTMLElement>('.hud-agent-slot button')?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  /** Puts the bubble at a height and an edge, remembers it and gives an open panel its side. */
+  private placeBubble(bottom: number, edge: BubbleEdge): void {
+    this.bubbleBottom.set(bottom);
+    this.bubbleEdge.set(edge);
+    saveBubbleBottom(bottom);
+    saveBubbleEdge(edge);
+    if (this.state.open()) this.updatePanelSide(bottom);
   }
 
   /**

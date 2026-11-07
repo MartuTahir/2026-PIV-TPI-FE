@@ -15,6 +15,17 @@
         <header class="agent-chat-header">
           <h2 class="agent-chat-title" [id]="titleId">{{ 'agent.chat.widget.title' | t }}</h2>
           <button
+            genericButton
+            type="button"
+            variant="ghost"
+            size="sm"
+            class="agent-chat-hide"
+            [attr.aria-label]="'agent.chat.widget.hideAria' | t"
+            (click)="hideBubble()"
+          >
+            {{ 'agent.chat.widget.hide' | t }}
+          </button>
+          <button
             genericIconButton
             type="button"
             size="sm"
@@ -165,6 +176,8 @@
         [attr.aria-controls]="state.open() && !dragging() ? panelId : null"
         (click)="toggle($event)"
         (dragstart)="$event.preventDefault()"
+        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
+        (keydown)="onBubbleKeydown($event)"
         (pointerdown)="onBubblePointerDown($event)"
         (pointermove)="onBubblePointerMove($event)"
         (pointerup)="onBubblePointerUp($event)"

@@ -30873,6 +30873,8 @@
         "usage": "Uso diario",
         "open": "Preguntale al agente",
         "close": "Cerrar el chat del agente",
+        "hide": "Ocultar",
+        "hideAria": "Ocultar la burbuja del agente",
         "title": "Agente",
         "placeholder": "Tu pregunta",
         "thinking": "Pensando…",
