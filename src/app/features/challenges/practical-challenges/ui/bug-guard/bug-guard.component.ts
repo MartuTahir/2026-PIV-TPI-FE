@@ -10,6 +10,9 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
+
 import { LaunchSoundsService } from '../../data-access/launch-sounds.service';
 import { TPipe } from '../../../../../core/i18n';
 interface Bug {
@@ -22,7 +25,7 @@ interface Bug {
   selector: 'app-bug-guard',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TPipe],
+  imports: [TPipe, GenericButtonStyle],
   template: `
     <section class="game" [style.aspect-ratio]="ratio()">
       <header>
@@ -58,7 +61,7 @@ interface Bug {
             }}
           </b>
           <span>{{ 'attemptLaunch.wizard.bugGuard.controls' | t }}</span>
-          <button (click)="play()">
+          <button genericButton (click)="play()">
             {{
               (started
                 ? 'attemptLaunch.wizard.bugGuard.continue'
@@ -79,6 +82,7 @@ interface Bug {
         <span class="loading">◌ {{ 'attemptLaunch.wizard.bugGuard.loading' | t }}</span>
         <div>
           <button
+            genericButton
             (click)="toggle()"
             [attr.aria-label]="
               (paused()
@@ -90,6 +94,7 @@ interface Bug {
             {{ paused() ? '▶' : 'Ⅱ' }}
           </button>
           <button
+            genericButton
             (click)="restart()"
             [attr.aria-label]="'attemptLaunch.wizard.bugGuard.restart' | t"
           >
