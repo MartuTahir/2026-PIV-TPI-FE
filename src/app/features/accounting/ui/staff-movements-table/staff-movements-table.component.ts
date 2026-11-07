@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 
 import {
+  GenericAvatar,
   GenericBadge,
   GenericButtonStyle,
   GenericDataList,
@@ -30,6 +31,7 @@ import { formatInstant } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   ARGENTINA_TIME_ZONE,
+  coinsBalanceAfter,
   staffMovementParts,
   staffPartRank,
   type BackendSale,
@@ -62,6 +64,7 @@ const REQUESTERS: ReadonlySet<string> = new Set(['PROFESSOR', 'ADMIN', 'GESTOR']
   selector: 'app-staff-movements-table',
   imports: [
     NgTemplateOutlet,
+    GenericAvatar,
     GenericBadge,
     GenericButtonStyle,
     GenericDataList,
@@ -129,9 +132,9 @@ export class StaffMovementsTableComponent {
     return [
       { key: 'date', header: header('date') },
       ...(this.showStudent() ? [{ key: 'student', header: header('student') }] : []),
-      { key: 'type', header: header('type') },
-      { key: 'detail', header: header('detail') },
+      { key: 'movement', header: header('movement') },
       { key: 'amount', header: header('amount'), align: 'right' },
+      { key: 'balance', header: header('balance'), align: 'right' },
       // The button of each row names itself: the column needs no title on screen.
       { key: 'more', header: '', align: 'right' },
     ];
@@ -279,6 +282,15 @@ export class StaffMovementsTableComponent {
     return movement.studentNumber
       ? `${movement.student} (${movement.studentNumber})`
       : movement.student;
+  }
+
+  /**
+   * Coins of the student right after the transaction, formatted; null when it moved no coins. A
+   * balance of 0 reads "0", so the template can tell it from null.
+   */
+  protected balanceOf(movement: StaffMovementRow): string | null {
+    const balance = coinsBalanceAfter(movement);
+    return balance === null ? null : this.number(balance);
   }
 
   protected signed(value: number): string {

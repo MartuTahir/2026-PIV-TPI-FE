@@ -14,7 +14,6 @@ import {
   AlertPageQuery,
   AlertSummary,
   AlertNotificationRequest,
-  AlertStatus,
   AlertThreshold,
   AlertThresholdRequest,
   MANUAL_ALERTS_ENDPOINT,
@@ -47,38 +46,6 @@ export class AlertsService {
       return course
         ? `${ALERT_THRESHOLDS_ENDPOINT}?courseId=${encodeURIComponent(course)}`
         : ALERT_THRESHOLDS_ENDPOINT;
-    });
-  }
-
-  /**
-   * Reactive resource to list internal alerts, optionally filtered by status and course identifier.
-   * The Backoffice reads it in the background for its counters and the overview block, which shows
-   * a failure itself, so it raises no global toast.
-   *
-   * @param status optional signal providing the alert status filter.
-   * @param courseId optional signal providing the course filter.
-   */
-  alertsResource(
-    status?: Signal<AlertStatus | null>,
-    courseId?: Signal<string | null>,
-  ): HttpResourceRef<Alert[] | undefined> {
-    return this.http.resource<Alert[]>(() => {
-      const params = new URLSearchParams();
-      const currentStatus = status?.();
-      const currentCourse = courseId?.();
-
-      if (currentStatus) {
-        params.set('status', currentStatus);
-      }
-      if (currentCourse) {
-        params.set('courseId', currentCourse);
-      }
-
-      const query = params.toString();
-      return {
-        url: query ? `${ALERTS_ENDPOINT}?${query}` : ALERTS_ENDPOINT,
-        context: skipErrorToast(),
-      };
     });
   }
 
@@ -214,11 +181,6 @@ export class AlertsService {
       headers: { 'Idempotency-Key': idempotencyKey },
       context: skipErrorToast(),
     });
-  }
-
-  /** Every manual alert the admin can see, newest first (#11865). */
-  manualAlertsResource(): HttpResourceRef<ManualAlert[] | undefined> {
-    return this.http.resource<ManualAlert[]>(() => MANUAL_ALERTS_ENDPOINT);
   }
 
   /**

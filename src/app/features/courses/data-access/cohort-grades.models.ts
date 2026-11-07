@@ -8,6 +8,7 @@
  */
 
 import { PaginatedResponse } from '../../../core/models';
+import { CohortParticipantFocus } from './cohort-participant.models';
 
 /** Motor grades every challenge and the course on a 0-100 scale. */
 export const GRADE_SCALE_MAX = 100;
@@ -280,6 +281,43 @@ export const NO_GRADEBOOK_FILTERS: GradebookFilters = {
 /** Inputs of the gradebook load. */
 export interface GradebookContext {
   cohortId: string;
+}
+
+/** Fixed page size of the professor gradebook ("Calificaciones"). */
+export const GRADEBOOK_PAGE_SIZE = 10;
+
+/** Page size used to walk the roster for CSV export (Courses' maximum). */
+export const GRADEBOOK_CSV_BATCH_SIZE = 100;
+
+/** Inputs of one page of the professor gradebook. */
+export interface GradebookPageQuery {
+  cohortId: string | undefined;
+  /** Zero-based page index; Courses ignores it when `focusUserId` is sent. */
+  page: number;
+  size: number;
+  search?: string;
+  groupId?: string | null;
+  /** Deep-link target: Courses answers the page containing this user. */
+  focusUserId?: string;
+}
+
+/** Pagination metadata of a gradebook page. */
+export interface GradebookPagePagination {
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+/** One rendered page of the professor gradebook. */
+export interface GradebookPage {
+  columns: GradebookColumn[];
+  /** Validated students of the page, in Courses' order (no frontend re-sorting). */
+  students: GradebookStudent[];
+  /** Null when the page has no students or the cohort has no challenges, so Motor was skipped. */
+  matrix: CourseGradeMatrix | null;
+  pagination: GradebookPagePagination;
+  focus?: CohortParticipantFocus;
 }
 
 /** Inputs of one student's breakdown. */

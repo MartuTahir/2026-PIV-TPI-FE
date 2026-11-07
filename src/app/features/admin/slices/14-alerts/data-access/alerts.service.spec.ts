@@ -25,7 +25,6 @@ import {
   ALERT_THRESHOLDS_ENDPOINT,
   ALERTS_ENDPOINT,
   AlertPageQuery,
-  AlertStatus,
   AlertThresholdRequest,
   MANUAL_ALERTS_ENDPOINT,
   ManualAlertRequest,
@@ -134,30 +133,6 @@ describe('AlertsService', () => {
       expect(httpStub.capturedResourceFns.length).toBe(1);
       const urlFn = httpStub.capturedResourceFns[0];
       expect(urlFn()).toBe(ALERT_THRESHOLDS_ENDPOINT);
-    });
-  });
-
-  describe('alertsResource', () => {
-    it('configures resource URL without filters', () => {
-      service.alertsResource();
-      expect(httpStub.capturedResourceFns.length).toBe(1);
-      const request = httpStub.capturedResourceFns[0]() as HttpResourceRequest;
-      expect(request.url).toBe(ALERTS_ENDPOINT);
-    });
-
-    it('configures resource URL with status and courseId filters', () => {
-      const statusSig = signal<AlertStatus | null>('ACTIVE');
-      const courseSig = signal<string | null>('CURS-2W2');
-      service.alertsResource(statusSig, courseSig);
-      expect(httpStub.capturedResourceFns.length).toBe(1);
-      const request = httpStub.capturedResourceFns[0]() as HttpResourceRequest;
-      expect(request.url).toBe(`${ALERTS_ENDPOINT}?status=ACTIVE&courseId=CURS-2W2`);
-    });
-
-    it('reads the open alerts of the Backoffice counters without a global toast', () => {
-      service.alertsResource(signal<AlertStatus | null>('ACTIVE'));
-      const request = httpStub.capturedResourceFns[0]() as HttpResourceRequest;
-      expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
   });
 
@@ -332,14 +307,6 @@ describe('AlertsService', () => {
       expect(call.options?.headers).toEqual({ 'Idempotency-Key': 'key-1' });
       // The drawer shows the failure: no toast, no Backoffice banner.
       expect(call.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
-    });
-
-    it('manualAlertsResource_readsTheManualAlertsEndpoint', () => {
-      // GIVEN / WHEN
-      service.manualAlertsResource();
-
-      // THEN
-      expect(httpStub.capturedResourceFns.at(-1)?.()).toBe(MANUAL_ALERTS_ENDPOINT);
     });
 
     it('courseStudentsResource_readsTheTeacherPanelOfTheCourseOnlyOnceOneIsPicked', () => {

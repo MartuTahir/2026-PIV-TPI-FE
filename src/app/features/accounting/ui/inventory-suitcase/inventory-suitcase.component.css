@@ -145,7 +145,9 @@
   outline-offset: 2px;
 }
 
-/* Room kept for the chosen-slot message, so choosing a slot does not grow the suitcase. */
+/* Room kept for the chosen-slot message, so choosing a slot does not grow the suitcase. A longer
+   message (why an item was not equipped) is shown whole: a tooltip would hide it from touch and
+   keyboard users, and the page scrolls anyway inside the course layout. */
 .target {
   min-height: 2lh;
   margin: 0;

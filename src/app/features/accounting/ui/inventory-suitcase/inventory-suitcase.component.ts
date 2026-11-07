@@ -120,4 +120,10 @@ export class InventorySuitcaseComponent {
 
   /** One mark per slot of the backpack, lit for the ones in use. */
   protected readonly marks = computed(() => Array.from({ length: this.capacity() }, (_, n) => n));
+
+  /**
+   * How many items are equipped, on the pocket of the backpack instead of the course initials:
+   * the 3D one, and the picture shown while it loads or where there is no WebGL.
+   */
+  protected readonly plateText = computed(() => String(this.used()));
 }
