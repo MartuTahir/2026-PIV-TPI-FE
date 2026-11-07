@@ -12774,7 +12774,8 @@
             "amountAmbiguous": "Use 2 or 4 decimal places: 3 read as thousands.",
             "maxLength": "Use a reason of up to 500 characters."
           },
-          "distributableHint": "What teachers can distribute among students now."
+          "distributableHint": "What teachers can distribute among students now.",
+          "revision": "Version {{ version }} · updated: {{ date }}"
         }
       }
     },
@@ -33804,6 +33805,7 @@
       "PENDING_COURSE_POOL": "While the course has no budget, the AI assistance will not answer your questions. Let your teaching team know. You can keep working and submit as usual."
     },
     "updated": "Updated: {{ date }}",
+    "settling": "Some of your uses of AI assistance are still being confirmed: your balance may change.",
     "history": {
       "title": "Your movements",
       "reserved": "You have {{ amount }} credits reserved while your AI requests are answered. They are not a use: when each request ends, only what was used is deducted.",

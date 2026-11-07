@@ -281,6 +281,17 @@ export class AiCreditsCoursePageComponent {
         })
       : '';
   });
+  /** Version of the total and when it was set, as the service sent them; the author stays out. */
+  readonly budgetRevision = computed(() => {
+    this.i18n.lang();
+    const value = this.budgetData();
+    return value?.updatedAt && value.version > 0
+      ? this.i18n.t('admin.aiConsumption.credits.budget.revision', {
+          version: value.version,
+          date: this.format.dateTime(value.updatedAt),
+        })
+      : '';
+  });
   readonly budgetDistributable = computed(() => {
     this.i18n.lang();
     return formatCreditDecimal(this.budgetPool()?.distributableCredits ?? '', this.i18n.locale());

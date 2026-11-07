@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, signal } from '@angular/core';
@@ -12,6 +12,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { COURSE_CREDITS_POLL_MS } from '../../data-access/course-ai-credit-context';
 import { MyAiCreditsPageComponent, RANGE_APPLY_DELAY_MS } from './my-ai-credits-page.component';
 
 const COHORT = '11111111-1111-4111-8111-111111111111';
@@ -160,6 +161,14 @@ describe('MyAiCreditsPageComponent', () => {
   function tick(): void {
     fixture.detectChanges();
     TestBed.inject(ApplicationRef).tick();
+  }
+  /**
+   * Lets an answer reach the page while a request it starts stays open: `whenStable` would wait for
+   * that request, which the test answers next.
+   */
+  async function next(): Promise<void> {
+    await new Promise(resolve => setTimeout(resolve));
+    tick();
   }
   /** Lets the typed range apply, as when the student stops typing. */
   async function pause(): Promise<void> {
@@ -589,6 +598,133 @@ describe('MyAiCreditsPageComponent', () => {
     expect(text()).toContain('37.400');
     expect(text()).toContain('Reintentar');
     expect(text()).not.toContain('PRIVATE');
+  });
+
+  it('keeps the last balance when a refresh fails, and updates it once a retry answers', async () => {
+    await load(summary());
+    fixture.componentInstance.summary.reload();
+    tick();
+    http
+      .expectOne(req => req.url === URL)
+      .flush({ detail: 'PRIVATE' }, { status: 503, statusText: 'Unavailable' });
+    await fixture.whenStable();
+    tick();
+    // A failed refresh is not an empty account: the balance stays, with what happened beside it.
+    expect(text()).toContain('37.400');
+    expect(text()).toContain('No pudimos actualizar los créditos');
+    expect(text()).not.toContain('PRIVATE');
+    const retry = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+      button => button.textContent?.includes('Reintentar'),
+    );
+    retry!.click();
+    tick();
+    http.expectOne(req => req.url === URL).flush(summary({}, { available: amount('30000') }));
+    await next();
+    // Another balance than the one kept: the history is read again too.
+    http.expectOne(req => req.url === HISTORY_URL).flush(historyPage());
+    await fixture.whenStable();
+    tick();
+    expect(text()).toContain('30.000');
+    expect(text()).not.toContain('No pudimos actualizar los créditos');
+  });
+
+  it('reads the balance again on its own every poll, silently', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      fixture.destroy();
+      fixture = TestBed.createComponent(MyAiCreditsPageComponent);
+      await load(summary());
+      http.expectNone(req => req.url === URL);
+      vi.advanceTimersByTime(COURSE_CREDITS_POLL_MS);
+      tick();
+      http.expectOne(req => req.url === URL).flush(summary());
+      await fixture.whenStable();
+      tick();
+      // Same balance: the history is not asked for, and nothing on screen says a read happened.
+      http.expectNone(req => req.url === HISTORY_URL);
+      expect(text()).toContain('37.400');
+      expect(text()).not.toContain('Cargando');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reads the history again when an automatic refresh brings another balance, not otherwise', async () => {
+    await load(summary(), historyPage([movement('a', 'TOP_UP', 'CREDIT', '5000')]));
+    // Everything updates on its own: there is nothing to press.
+    expect(text()).not.toContain('Actualizar datos');
+    fixture.componentInstance.summary.reload();
+    tick();
+    http.expectOne(req => req.url === URL).flush(summary());
+    await fixture.whenStable();
+    tick();
+    http.expectNone(req => req.url === HISTORY_URL);
+    fixture.componentInstance.summary.reload();
+    tick();
+    http
+      .expectOne(req => req.url === URL)
+      .flush(summary({}, { consumed: amount('12640'), available: amount('37100') }));
+    await next();
+    const history = http.expectOne(req => req.url === HISTORY_URL);
+    expect(history.request.params.has('cursor')).toBe(false);
+    // The first page replaces the list: the new use comes first and nothing is repeated.
+    history.flush(
+      historyPage([
+        movement('c', 'CONSUMPTION', 'DEBIT', '300'),
+        movement('a', 'TOP_UP', 'CREDIT', '5000'),
+      ]),
+    );
+    await fixture.whenStable();
+    tick();
+    expect(text()).toContain('37.100');
+    expect(text()).toContain('Uso de asistencia');
+    expect(text().split('Recarga')).toHaveLength(2);
+  });
+
+  it('says the balance may still change while some uses are not settled', async () => {
+    const pending = summary();
+    pending['financial_quality'] = {
+      ...(pending['financial_quality'] as Record<string, unknown>),
+      pending_attempts: 1,
+    };
+    await load(pending);
+    expect(text()).toContain('todavía se están confirmando');
+  });
+
+  it('says nothing about unsettled uses when every use is settled', async () => {
+    await load(summary());
+    expect(text()).not.toContain('todavía se están confirmando');
+  });
+
+  it('never offers the kept balance of another course when the new one fails', async () => {
+    await load(summary());
+    params.next(convertToParamMap({ cohortId: OTHER }));
+    tick();
+    http
+      .expectOne(req => req.url === URL && req.params.get('course_cohort_id') === OTHER)
+      .flush({ detail: 'PRIVATE' }, { status: 503, statusText: 'Unavailable' });
+    http
+      .expectOne(req => req.url === HISTORY_URL && req.params.get('course_cohort_id') === OTHER)
+      .flush(historyPage([], { course_cohort_id: OTHER }));
+    await fixture.whenStable();
+    tick();
+    expect(text()).not.toContain('37.400');
+    expect(text()).not.toContain('No pudimos actualizar los créditos');
+    expect(text()).toContain('Reintentar');
+  });
+
+  it('hides the last balance once access is denied', async () => {
+    await load(summary());
+    fixture.componentInstance.summary.reload();
+    tick();
+    http
+      .expectOne(req => req.url === URL)
+      .flush({ detail: 'PRIVATE' }, { status: 403, statusText: 'Denied' });
+    await fixture.whenStable();
+    tick();
+    expect(text()).not.toContain('37.400');
+    expect(text()).toContain('No tenés permiso para hacer esto.');
+    expect(text()).not.toContain('Reintentar');
   });
 
   it('never shows the balance or the history of the previous course after a change', async () => {

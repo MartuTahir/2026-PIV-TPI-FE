@@ -57,6 +57,15 @@ export const MyAiCreditHistoryStore = signalStore(
     retry(): void {
       store.page.reload();
     },
+    /**
+     * Reads the history again from its first page, which replaces the list: a use of the assistance
+     * or a top-up made elsewhere shows up without waiting for a new course or range.
+     */
+    refresh(): void {
+      if (!store.query() || store.page.isLoading()) return;
+      if (store.cursor() === undefined) store.page.reload();
+      else patchState(store, { cursor: undefined });
+    },
   })),
   withHooks({
     onInit(store): void {
@@ -73,7 +82,9 @@ export const MyAiCreditHistoryStore = signalStore(
         // A late page of another course or view is ignored, never mixed into this one.
         if (!page || page.courseCohortId !== query?.cohortId || page.view !== query.view) return;
         untracked(() => {
-          const unique = new Map(store.items().map(item => [item.id, item]));
+          // The first page starts the list again; a later page is added to what was loaded.
+          const first = store.cursor() === undefined;
+          const unique = new Map(first ? [] : store.items().map(item => [item.id, item]));
           for (const item of page.items) unique.set(item.id, item);
           patchState(store, {
             items: [...unique.values()],

@@ -141,6 +141,24 @@ describe('ADMIN course budget workflow', () => {
     expect(text()).not.toContain('admin.aiConsumption.credits.period.title');
   });
 
+  it('tells the version of the total and when it was set, only once the service sends the date', async () => {
+    await setup();
+    expect(text()).not.toContain('admin.aiConsumption.credits.budget.revision');
+    page().reloadBudget();
+    step();
+    http.expectOne(BASE).flush({
+      ...budgetFixture(COURSE, '10.0000', 3),
+      updated_by: '99999999-9999-4999-8999-999999999999',
+      updated_at: '2026-11-07T12:00:00Z',
+    });
+    http.expectOne(`${BASE}/credits`).flush(poolFixture(COURSE, 3));
+    await settle();
+    expect(page().budgetRevision()).toBe('admin.aiConsumption.credits.budget.revision');
+    expect(text()).toContain('admin.aiConsumption.credits.budget.revision');
+    // The author is an id: it stays out until it can be named.
+    expect(text()).not.toContain('99999999-9999');
+  });
+
   it('prioritizes the course, metrics and action before the collapsed detail and policy', async () => {
     await setup();
     const host = fixture.nativeElement as HTMLElement;
