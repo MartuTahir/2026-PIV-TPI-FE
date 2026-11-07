@@ -1708,7 +1708,7 @@ export class OfferFormComponent {
 
   private setPublicationMinutes(minutes: number): void {
     if (minutes < 1) return;
-    this.publicationReference.set(now);
+    this.publicationReference.set(this.now());
     const part = (n: number): string => (n ? String(n) : '');
     this.publicationDays.set(part(Math.floor(minutes / 1440)));
     this.publicationHours.set(part(Math.floor((minutes % 1440) / 60)));

@@ -31,7 +31,26 @@ const MAX_TIER: Readonly<Partial<Record<ItemKind, number>>> = {
  * the sprite is first painted azure, then each azure step is swapped for the same step of the
  * tint's ramp, so the highlights and rims the kit keeps stay as they are.
  */
-const AZURE_RAMP: readonly string[] = ['#0b3564', '#146d9b', '#2a97cf', '#3fafe9', '#a7e1f7'];
+const AZURE_RAMP = kitAzureRamp();
+
+/** Read the kit's five palette slots by comparing two variants of its own tiered sprites. */
+function kitAzureRamp(): readonly string[] {
+  const colours = new Set<string>();
+  for (const [kind, maxTier] of Object.entries(MAX_TIER)) {
+    for (let tier = 1; tier <= maxTier; tier++) {
+      const sprite = ITEM_SPRITES[`${kind}${tier}`];
+      if (!sprite) continue;
+      const azure =
+        applyItemVariant(sprite, kind as ItemKind, 'azure').match(/#[0-9a-f]{6}/gi) ?? [];
+      const contrast =
+        applyItemVariant(sprite, kind as ItemKind, 'crimson').match(/#[0-9a-f]{6}/gi) ?? [];
+      azure.forEach((hex, index) => {
+        if (hex !== contrast[index]) colours.add(hex.toLowerCase());
+      });
+    }
+  }
+  return [...colours].sort((a, b) => hsvOf(a).v - hsvOf(b).v);
+}
 
 /** One run of pixels of the sprite: a filled rectangle of one colour. */
 export interface PixelRun {

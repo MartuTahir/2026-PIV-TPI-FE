@@ -529,7 +529,7 @@ export class CatalogManagePageComponent {
   /** Page the user asked for; the first one again whenever a filter, the search or the order changes. */
   readonly requestedPage = linkedSignal({
     source: () =>
-      `${this.courseId()}|${this.selectedCategory()}|${this.statusFilter()}|${this.appliedSearch()}|${this.sort()}|${this.view()}`,
+      `${this.courseId()}|${this.selectedCategory()}|${this.statusFilter()}|${this.appliedSearch()}|${this.sort()}|${this.view()}|${this.pageSize()}`,
     computation: () => 0,
   });
 
@@ -683,7 +683,14 @@ export class CatalogManagePageComponent {
       const measure = (): void => {
         const style = getComputedStyle(host);
         const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-        const gap = parseFloat(style.getPropertyValue('--space-3')) || 12;
+        const gapValue = style.getPropertyValue('--space-3').trim();
+        const unit = gapValue.endsWith('rem')
+          ? rem
+          : gapValue.endsWith('em')
+            ? parseFloat(style.fontSize) || rem
+            : 1;
+        const parsedGap = parseFloat(gapValue) * unit;
+        const gap = Number.isFinite(parsedGap) ? parsedGap : 0.75 * rem;
         const track = MIN_CARD_REM * rem;
         const fit = Math.floor((host.clientWidth + gap) / (track + gap));
         this.columns.set(Math.max(1, fit));
