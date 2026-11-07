@@ -553,12 +553,23 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.i18n.lang();
     const length = this.nodeName().length;
     if (this.source() !== 'new' || length === 0) return '';
-    return length < NODE_NAME_MIN_LENGTH || length > NODE_NAME_MAX_LENGTH
-      ? this.i18n.t('entityEditor.titleLength', {
-          min: NODE_NAME_MIN_LENGTH,
-          max: NODE_NAME_MAX_LENGTH,
-        })
-      : '';
+    if (length < NODE_NAME_MIN_LENGTH || length > NODE_NAME_MAX_LENGTH) {
+      return this.i18n.t('entityEditor.titleLength', {
+        min: NODE_NAME_MIN_LENGTH,
+        max: NODE_NAME_MAX_LENGTH,
+      });
+    }
+    return this.nodeNameTaken() ? this.i18n.t('challengeNodeCreate.errors.nodeNameTaken') : '';
+  });
+  /**
+   * Another active node of the unit already has this name. The roadmap refuses it (case-insensitive,
+   * per unit) only after the challenge exists, so it is checked before anything is created. Once
+   * something is saved the name is the page's own and no longer a conflict.
+   */
+  private readonly nodeNameTaken = computed(() => {
+    if (this.identityLocked()) return false;
+    const name = this.nodeName().toLowerCase();
+    return (this.unit()?.activities ?? []).some(node => node.name.trim().toLowerCase() === name);
   });
   /** The challenge being written, as plain text: "Crear con IA" of the quiz starts from it. */
   readonly quizChallenge = computed((): AiQuizContext => ({
@@ -1892,6 +1903,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       .subscribe({
         next: challenge => {
           this.progress.update(progress => ({ ...progress, challenge }));
+          // A reload before the node exists must not lose the id of this draft challenge.
+          this.writeDraft();
           this.preparePractical();
         },
         error: (err: unknown) => {
