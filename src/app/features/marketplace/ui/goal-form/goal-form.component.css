@@ -110,11 +110,12 @@
   }
 }
 
-/* The reward's fields in one column, every control as wide as the next, and its card beside
-   them, built up live as the professor sets the item up. */
+/* The reward's fields in one column, every control as wide as the next and no wider than a
+   readable width, with the card beside them, built up live as the professor sets the item up. */
 .reward-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 20rem;
+  grid-template-columns: minmax(0, 32rem) 20rem;
+  justify-content: start;
   gap: var(--space-4);
   align-items: start;
 }
@@ -127,7 +128,7 @@
 
 @media (width <= 61.25rem) {
   .reward-layout {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 32rem);
   }
 
   .reward-card-col {
