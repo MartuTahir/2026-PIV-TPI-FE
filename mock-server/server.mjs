@@ -1041,10 +1041,63 @@ app.get('/api/course/course-cohorts/:cohortId/membership', (req, res, next) => {
   });
 });
 
+// A roster of 25 students in two groups, so the gradebook has several pages to walk.
+const MOCK_ROSTER = Array.from({ length: 25 }, (_, index) => {
+  const n = index + 1;
+  const pad = String(n).padStart(2, '0');
+  const firstName = `Alumno ${pad}`;
+  const lastName = `Apellido ${pad}`;
+  return {
+    id: `participant-${pad}`,
+    user_id: `00000000-0000-4000-8000-0000000030${pad}`,
+    first_name: firstName,
+    last_name: lastName,
+    full_name: `${firstName} ${lastName}`,
+    email: `alumno${pad}@frc.utn.edu.ar`,
+    role: 'STUDENT',
+    status: n % 5 === 0 ? 'PENDING' : 'VALIDATED',
+    group_id: n % 2 === 0 ? 'group-b' : 'group-a',
+    group_name: n % 2 === 0 ? 'Grupo B' : 'Grupo A',
+    student_number: String(412000 + n),
+  };
+});
+
+// Courses pages and filters the roster: status, group_id and search narrow it, and focus_user_id
+// answers on which page and position a student landed (it ignores page).
 app.get('/api/course/course-cohorts/:cohortId/participants', (req, res, next) => {
   if (!sessionOrganization(req)) return next();
   if (!requireSession(req, res)) return;
-  res.status(200).json({ content: [], page: 0, size: 50, total_elements: 0, total_pages: 0 });
+  const { status, group_id: groupId, search, focus_user_id: focusUserId } = req.query;
+  const size = Math.max(1, Number(req.query.size) || 10);
+  const needle = typeof search === 'string' ? search.trim().toLowerCase() : '';
+  const rows = MOCK_ROSTER.filter(
+    row =>
+      (!status || row.status === status) &&
+      (!groupId || row.group_id === groupId) &&
+      (!needle ||
+        row.full_name.toLowerCase().includes(needle) ||
+        row.student_number.includes(needle)),
+  ).sort(
+    (a, b) => a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name),
+  );
+  const index = focusUserId ? rows.findIndex(row => row.user_id === focusUserId) : -1;
+  const page = focusUserId
+    ? Math.max(0, Math.floor(index / size))
+    : Math.max(0, Number(req.query.page) || 0);
+  const body = {
+    content: rows.slice(page * size, (page + 1) * size),
+    page,
+    size,
+    total_elements: rows.length,
+    total_pages: Math.ceil(rows.length / size),
+  };
+  if (focusUserId) {
+    body.focus =
+      index >= 0
+        ? { found: true, page, index: index % size }
+        : { found: false, page: null, index: null };
+  }
+  res.status(200).json(body);
 });
 
 // The bell's history, empty: the unread badge is answered by the authoring mock.

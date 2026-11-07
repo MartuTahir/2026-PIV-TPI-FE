@@ -76,6 +76,7 @@ import {
   StaffEconomySummaryComponent,
   type CatalogFigures,
 } from '../../ui/staff-economy-summary/staff-economy-summary.component';
+import { StaffEconomyTotalsComponent } from '../../ui/staff-economy-totals/staff-economy-totals.component';
 import {
   StaffMovementsTableComponent,
   type StaffMovementRow,
@@ -118,6 +119,7 @@ const courseLastDay = (): string => argentinaDay(new Date());
     ManageForbiddenStateComponent,
     OverlayFocusDirective,
     StaffEconomySummaryComponent,
+    StaffEconomyTotalsComponent,
     StaffMovementsTableComponent,
     TPipe,
   ],
@@ -266,6 +268,11 @@ export class StaffEconomyPageComponent {
   );
 
   protected readonly total = computed(() => this.filtered().length);
+
+  /** Transactions the totals bar counts; null until the movements are first read, never a 0. */
+  protected readonly totalsMovements = computed(() =>
+    this.lastPage() || this.nobodyMatched() ? this.total() : null,
+  );
 
   /** Movements the read left out: the period has more than it reads at once. */
   protected readonly truncatedAt = computed(() => {
@@ -490,6 +497,9 @@ export class StaffEconomyPageComponent {
     return courseId && window ? { courseId, window } : undefined;
   });
   protected readonly summaryValue = computed(() => valueOr(this.summary, undefined));
+  /** Coins of the period from the summary, never added up from the rows: those may be cut. */
+  protected readonly totalsEarned = computed(() => this.summaryValue()?.coins.earned ?? null);
+  protected readonly totalsSpent = computed(() => this.summaryValue()?.coins.spent ?? null);
 
   protected readonly catalog = this.catalogService.catalogResource(this.course);
   protected readonly catalogFailed = computed(

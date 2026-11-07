@@ -33,7 +33,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { appendAgentMention } from '../../../../shared/agent/agent.models';
 import {
   AttachmentUploadItem,
   CreatePostRequest,
@@ -126,9 +125,6 @@ export class PostEditorComponent {
 
   /** Off when the host already shows the heading, as the feed drawer does. */
   readonly showHeader = input(true);
-
-  /** Whether the course @agente can be mentioned: off when the teacher turned it off. */
-  readonly agentAvailable = input(true);
 
   /** Preferred forum preselected on entry, if any. */
   readonly selectedForumId = input<string>('');
@@ -257,12 +253,6 @@ export class PostEditorComponent {
   readonly isBodyDisabled = computed(() => this.isFormDisabled() || this.bodyLocked());
 
   readonly isResolution = computed(() => this.selectedType() === 'CHALLENGE_RESOLUTION');
-
-  /** Adds "@agente" to the post, so the course agent answers it with the course material. */
-  insertAgentMention(): void {
-    if (this.isFormDisabled()) return;
-    this.edit('contentMarkdown', appendAgentMention(this.content()));
-  }
 
   readonly parsedTags = computed<string[]>(() => {
     const list = this.tags();

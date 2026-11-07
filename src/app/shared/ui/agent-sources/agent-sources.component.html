@@ -6,7 +6,11 @@
     (mouseleave)="onMouseLeave()"
   >
     <div class="agent-sources-trigger">
-      <generic-tooltip [text]="'agent.sources.tooltip' | t" position="top">
+      <generic-tooltip
+        [text]="'agent.sources.tooltip' | t"
+        position="bottom"
+        [disabled]="isOpen() || tooltipSuppressed()"
+      >
         <button
           genericIconButton
           type="button"
@@ -15,7 +19,8 @@
           [attr.aria-expanded]="isOpen()"
           [attr.aria-label]="'agent.sources.toggleAria' | t"
           [attr.aria-controls]="isOpen() ? contentId : null"
-          (click)="togglePin()"
+          (click)="togglePin($event)"
+          (mouseleave)="releaseTooltip()"
         >
           <generic-icon
             class="agent-sources-chevron"

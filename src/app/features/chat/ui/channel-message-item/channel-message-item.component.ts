@@ -13,6 +13,7 @@ import {
 
 import { GenericBadge, GenericButtonStyle, GenericIcon, GenericPopover } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format/regional-format.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
@@ -36,6 +37,9 @@ import { ChatPollCardComponent } from '../chat-poll-card/chat-poll-card.componen
 import { ChatBroadcastIconComponent } from '../chat-broadcast-icon/chat-broadcast-icon.component';
 import { InstitutionalMessageBadgeComponent } from '../institutional-message-badge/institutional-message-badge.component';
 import { ResolvedPersonNameComponent } from '../resolved-person-name/resolved-person-name.component';
+
+/** A tap on any of these uses that control: it does not ask for the time of the message. */
+const BUBBLE_CONTROLS = 'a, button, input, select, textarea, audio, [role="button"]';
 
 const SERVER_MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -137,7 +141,10 @@ export interface CourseChannelMessage {
       [class.message--pending]="isPending()"
       [class.message--with-menu]="hasMenu()"
       [class.message--poll]="message().kind === 'POLL'"
+      [class.message--time-shown]="timeShown()"
       [style.--course-accent]="message().courseAccent || '#f59e0b' | visionColor"
+      (click)="toggleTime($event)"
+      (keydown.enter)="toggleTime($event)"
     >
       <div class="message__meta">
         @if (miniProfileUserId(); as userId) {
@@ -311,6 +318,9 @@ export interface CourseChannelMessage {
         </div>
       }
     </article>
+    @if (sentTime(); as time) {
+      <time class="message__time" [attr.datetime]="message().createdAt">{{ time }}</time>
+    }
     @if (isReviewed()) {
       <span
         class="message__reviewed"
@@ -486,6 +496,38 @@ export interface CourseChannelMessage {
       margin-top: var(--space-1);
       padding-top: var(--space-1);
       border-top: 1px solid var(--border-subtle);
+    }
+
+    /* Beside the bubble, with its room always kept: showing it never moves the conversation. */
+    .message__time {
+      flex: none;
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+      font-variant-numeric: tabular-nums;
+      opacity: 0;
+      transition: opacity 120ms ease;
+    }
+
+    :host:has(.message--me) .message__time {
+      order: -1;
+    }
+
+    .message:focus-visible ~ .message__time,
+    .message:has(:focus-visible) ~ .message__time {
+      opacity: 1;
+    }
+
+    @media (hover: hover) {
+      .message:hover ~ .message__time {
+        opacity: 1;
+      }
+    }
+
+    /* No hover on touch screens: a tap on the bubble shows it and a second one hides it. */
+    @media (hover: none) {
+      .message--time-shown ~ .message__time {
+        opacity: 1;
+      }
     }
 
     .message:hover .message__actions,
@@ -770,6 +812,7 @@ export class ChannelMessageItemComponent {
   readonly loadAudio = output<void>();
 
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -837,6 +880,20 @@ export class ChannelMessageItemComponent {
   );
 
   /** Only a delivered, non-reported message has actions. */
+  /** When the message was sent, in the regional format; empty without a readable date. */
+  protected readonly sentTime = computed(() => {
+    const createdAt = this.message().createdAt;
+    return createdAt && this.regional.dayKey(createdAt) ? this.regional.time(createdAt) : '';
+  });
+
+  /** The person tapped the bubble to read its time, since a touch screen has no hover. */
+  protected readonly timeShown = signal(false);
+
+  protected toggleTime(event: Event): void {
+    if (event.target instanceof Element && event.target.closest(BUBBLE_CONTROLS)) return;
+    this.timeShown.update(shown => !shown);
+  }
+
   protected readonly hasMenu = computed(
     () => this.message().status === 'DELIVERED' && !this.isUnderReview(),
   );

@@ -16,6 +16,7 @@ import {
   AttemptHistoryQuery,
   CourseGradeBreakdown,
   GradebookColumn,
+  GradebookPage,
   GradebookSnapshot,
 } from './cohort-grades.models';
 import { CohortGradesService } from './cohort-grades.service';
@@ -517,6 +518,524 @@ describe('CohortGradesService', () => {
       const request = http.expectOne(req => req.url.endsWith('/students/u1/grade/breakdown'));
       expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       request.flush({ student_id: 'u1', challenges: [] });
+    });
+  });
+
+  describe('rosterPage', () => {
+    it('sends exact query parameter names in snake_case and omits empty filters', () => {
+      service
+        .rosterPage({
+          cohortId: 'cohort-1',
+          page: 0,
+          size: 10,
+          search: '   ',
+          groupId: null,
+        })
+        .subscribe();
+
+      const request = http.expectOne(req => req.url === participantsUrl);
+      const params = request.request.params;
+      expect(params.keys().sort()).toEqual(['page', 'role', 'size', 'status']);
+      expect(params.get('page')).toBe('0');
+      expect(params.get('size')).toBe('10');
+      expect(params.get('role')).toBe('STUDENT');
+      expect(params.get('status')).toBe('VALIDATED');
+      expect(params.has('search')).toBe(false);
+      expect(params.has('group_id')).toBe(false);
+      expect(params.has('groupId')).toBe(false);
+      expect(params.has('pageSize')).toBe(false);
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush({ content: [], page: 0, size: 10, total_elements: 0, total_pages: 0 });
+    });
+
+    it('sends search, group_id and focus_user_id when non-blank', () => {
+      service
+        .rosterPage({
+          cohortId: 'cohort-1',
+          page: 1,
+          size: 10,
+          search: 'perez',
+          groupId: 'g-1',
+          focusUserId: 'u-42',
+        })
+        .subscribe();
+
+      const request = http.expectOne(req => req.url === participantsUrl);
+      const params = request.request.params;
+      expect(params.get('search')).toBe('perez');
+      expect(params.get('group_id')).toBe('g-1');
+      expect(params.get('focus_user_id')).toBe('u-42');
+      expect(params.has('groupId')).toBe(false);
+      expect(params.has('focusUserId')).toBe(false);
+      request.flush({
+        content: [],
+        page: 2,
+        size: 10,
+        total_elements: 1,
+        total_pages: 3,
+        focus: { found: true, page: 2, index: 0 },
+      });
+    });
+
+    it('rejects malformed pagination responses', () => {
+      let error: Error | undefined;
+      service.rosterPage({ cohortId: 'cohort-1', page: 0, size: 10 }).subscribe({
+        error: (e: unknown) => {
+          error = e as Error;
+        },
+      });
+
+      http
+        .expectOne(req => req.url === participantsUrl)
+        .flush({ content: [], page: 1, size: 10, total_elements: 10, total_pages: 2 });
+
+      expect(error).toBeDefined();
+      expect(error?.message).toContain('Invalid pagination');
+    });
+
+    it('accepts an empty content when on or past the last page', () => {
+      let result: unknown;
+      service
+        .rosterPage({ cohortId: 'cohort-1', page: 3, size: 10 })
+        .subscribe(val => (result = val));
+
+      http
+        .expectOne(req => req.url === participantsUrl)
+        .flush({ content: [], page: 3, size: 10, total_elements: 25, total_pages: 3 });
+
+      expect(result).toBeDefined();
+    });
+  });
+
+  describe('gradebookPage and loadGradebookPage', () => {
+    it('runs roadmap and roster in parallel, then queries Motor with studentIds and full challenge scope', () => {
+      let result: GradebookPage | undefined;
+      service
+        .loadGradebookPage({ cohortId: 'cohort-1', page: 0, size: 10 })
+        .subscribe(val => (result = val));
+
+      http.expectOne(roadmapUrl).flush(roadmap);
+      http
+        .expectOne(req => req.url === participantsUrl)
+        .flush({
+          content: [participant('u2', 'Zoe'), participant('u1', 'Ana')],
+          page: 0,
+          size: 10,
+          total_elements: 2,
+          total_pages: 1,
+        });
+
+      const matrixRequest = http.expectOne(matrixUrl);
+      expect(matrixRequest.request.body).toEqual({
+        student_ids: ['u2', 'u1'],
+        challenge_ids: ['c1', 'c2'],
+        mandatory_challenge_ids: ['c1'],
+      });
+      matrixRequest.flush({
+        course_id: 'cohort-1',
+        calculated_at: null,
+        rule: 'AVERAGE_MANDATORY',
+        approval_threshold: 60,
+        challenges: [
+          {
+            challenge_id: 'c1',
+            title: 'Loops',
+            content_type: 'PRACTICAL',
+            mandatory: true,
+            weight: 1,
+            approval_threshold: 60,
+          },
+          {
+            challenge_id: 'c2',
+            title: 'Extra',
+            content_type: 'PRACTICAL',
+            mandatory: false,
+            weight: 1,
+            approval_threshold: 60,
+          },
+        ],
+        rows: [
+          { student_id: 'u2', final_score: 90, status: 'APPROVED', cells: [] },
+          { student_id: 'u1', final_score: 50, status: 'FAILED', cells: [] },
+        ],
+      });
+
+      expect(result).toBeDefined();
+      expect(result?.students.map(s => s.userId)).toEqual(['u2', 'u1']);
+      expect(result?.columns.map(c => c.challengeId)).toEqual(['c1', 'c2']);
+      expect(result?.pagination).toEqual({
+        page: 0,
+        size: 10,
+        totalElements: 2,
+        totalPages: 1,
+      });
+    });
+
+    it('does NOT call Motor on an empty roster page', () => {
+      let result: GradebookPage | undefined;
+      service
+        .loadGradebookPage({ cohortId: 'cohort-1', page: 0, size: 10 })
+        .subscribe(val => (result = val));
+
+      http.expectOne(roadmapUrl).flush(roadmap);
+      http
+        .expectOne(req => req.url === participantsUrl)
+        .flush({
+          content: [],
+          page: 0,
+          size: 10,
+          total_elements: 0,
+          total_pages: 0,
+        });
+
+      http.expectNone(matrixUrl);
+      expect(result).toBeDefined();
+      expect(result?.matrix).toBeNull();
+      expect(result?.students).toEqual([]);
+      expect(result?.columns).toHaveLength(2);
+    });
+
+    it('treats 404 roadmap as no columns and does not call Motor', () => {
+      let result: GradebookPage | undefined;
+      service
+        .loadGradebookPage({ cohortId: 'cohort-1', page: 0, size: 10 })
+        .subscribe(val => (result = val));
+
+      http
+        .expectOne(roadmapUrl)
+        .flush({ message: 'Not found' }, { status: 404, statusText: 'Not Found' });
+      http
+        .expectOne(req => req.url === participantsUrl)
+        .flush({
+          content: [participant('u1', 'Ana')],
+          page: 0,
+          size: 10,
+          total_elements: 1,
+          total_pages: 1,
+        });
+
+      http.expectNone(matrixUrl);
+      expect(result?.columns).toEqual([]);
+      expect(result?.matrix).toBeNull();
+    });
+
+    it('caches roadmap per cohort and caches gradebook pages', () => {
+      service.loadGradebookPage({ cohortId: 'cohort-1', page: 0, size: 10 }).subscribe();
+      http.expectOne(roadmapUrl).flush(roadmap);
+      http
+        .expectOne(req => req.url === participantsUrl)
+        .flush({
+          content: [],
+          page: 0,
+          size: 10,
+          total_elements: 0,
+          total_pages: 0,
+        });
+
+      // Second load for page 1: roadmap should not be re-requested
+      service.loadGradebookPage({ cohortId: 'cohort-1', page: 1, size: 10 }).subscribe();
+      http.expectNone(roadmapUrl);
+      http
+        .expectOne(req => req.url === participantsUrl)
+        .flush({
+          content: [],
+          page: 1,
+          size: 10,
+          total_elements: 0,
+          total_pages: 0,
+        });
+
+      // Third load for page 0: served from page cache! No HTTP request at all
+      service.loadGradebookPage({ cohortId: 'cohort-1', page: 0, size: 10 }).subscribe();
+      http.expectNone(req => req.url === participantsUrl);
+
+      // Clearing the pages forces a new page read but keeps the roadmap (search and group changes)
+      service.clearGradebookCache();
+      service.loadGradebookPage({ cohortId: 'cohort-1', page: 0, size: 10 }).subscribe();
+      http.expectNone(roadmapUrl);
+      http
+        .expectOne(req => req.url === participantsUrl)
+        .flush({
+          content: [],
+          page: 0,
+          size: 10,
+          total_elements: 0,
+          total_pages: 0,
+        });
+
+      // Resetting both caches (entering or leaving the screen) reads the roadmap again
+      service.resetGradebookCaches();
+      service.loadGradebookPage({ cohortId: 'cohort-1', page: 0, size: 10 }).subscribe();
+      http.expectOne(roadmapUrl).flush(roadmap);
+      http
+        .expectOne(req => req.url === participantsUrl)
+        .flush({
+          content: [],
+          page: 0,
+          size: 10,
+          total_elements: 0,
+          total_pages: 0,
+        });
+    });
+
+    it('legacy loadGradebook reads the roadmap on every load without cache', () => {
+      service.loadGradebook({ cohortId: 'cohort-1' }).subscribe();
+      http.expectOne(roadmapUrl).flush(roadmap);
+      http
+        .expectOne(req => req.url === participantsUrl)
+        .flush({
+          content: [],
+          page: 0,
+          size: 100,
+          total_elements: 0,
+          total_pages: 0,
+        });
+      http.expectOne(matrixUrl).flush({
+        course_id: 'cohort-1',
+        calculated_at: null,
+        rule: 'AVERAGE_MANDATORY',
+        approval_threshold: 60,
+        challenges: [],
+        rows: [],
+      });
+
+      // Second legacy load: must request roadmap again!
+      service.loadGradebook({ cohortId: 'cohort-1' }).subscribe();
+      http.expectOne(roadmapUrl).flush(roadmap);
+      http
+        .expectOne(req => req.url === participantsUrl)
+        .flush({
+          content: [],
+          page: 0,
+          size: 100,
+          total_elements: 0,
+          total_pages: 0,
+        });
+      http.expectOne(matrixUrl).flush({
+        course_id: 'cohort-1',
+        calculated_at: null,
+        rule: 'AVERAGE_MANDATORY',
+        approval_threshold: 60,
+        challenges: [],
+        rows: [],
+      });
+    });
+
+    it('never caches 404 roadmap result in paged path', () => {
+      service.loadGradebookPage({ cohortId: 'cohort-1', page: 0, size: 10 }).subscribe();
+      http
+        .expectOne(roadmapUrl)
+        .flush({ message: 'Not found' }, { status: 404, statusText: 'Not Found' });
+      http
+        .expectOne(req => req.url === participantsUrl)
+        .flush({
+          content: [],
+          page: 0,
+          size: 10,
+          total_elements: 0,
+          total_pages: 0,
+        });
+
+      // Second paged load for page 1: roadmap 404 was NOT cached, so roadmap is requested again
+      service.loadGradebookPage({ cohortId: 'cohort-1', page: 1, size: 10 }).subscribe();
+      http
+        .expectOne(roadmapUrl)
+        .flush({ message: 'Not found' }, { status: 404, statusText: 'Not Found' });
+      http
+        .expectOne(req => req.url === participantsUrl)
+        .flush({
+          content: [],
+          page: 1,
+          size: 10,
+          total_elements: 0,
+          total_pages: 0,
+        });
+    });
+
+    it('caps the pageCache to max 6 entries, dropping the oldest', () => {
+      // Prime roadmap cache
+      service.loadGradebookPage({ cohortId: 'cohort-1', page: 0, size: 10 }).subscribe();
+      http.expectOne(roadmapUrl).flush(roadmap);
+      http
+        .expectOne(req => req.url === participantsUrl)
+        .flush({
+          content: [],
+          page: 0,
+          size: 10,
+          total_elements: 0,
+          total_pages: 0,
+        });
+
+      // Load pages 1 to 6 (so pages 0 to 6 = 7 distinct pages)
+      for (let p = 1; p <= 6; p++) {
+        service.loadGradebookPage({ cohortId: 'cohort-1', page: p, size: 10 }).subscribe();
+        http
+          .expectOne(req => req.url === participantsUrl)
+          .flush({
+            content: [],
+            page: p,
+            size: 10,
+            total_elements: 0,
+            total_pages: 0,
+          });
+      }
+
+      // Page 6 is still cached: served without HTTP
+      service.loadGradebookPage({ cohortId: 'cohort-1', page: 6, size: 10 }).subscribe();
+      http.expectNone(req => req.url === participantsUrl);
+
+      // Page 0 was the oldest and must have been dropped (cap = 6): requests HTTP
+      service.loadGradebookPage({ cohortId: 'cohort-1', page: 0, size: 10 }).subscribe();
+      http
+        .expectOne(req => req.url === participantsUrl)
+        .flush({
+          content: [],
+          page: 0,
+          size: 10,
+          total_elements: 0,
+          total_pages: 0,
+        });
+    });
+
+    it('drops the least recently used page, not the oldest one read', () => {
+      const emptyPage = (page: number): object => ({
+        content: [],
+        page,
+        size: 10,
+        total_elements: 0,
+        total_pages: 0,
+      });
+      const load = (page: number): void => {
+        service.loadGradebookPage({ cohortId: 'cohort-1', page, size: 10 }).subscribe();
+      };
+
+      load(0);
+      http.expectOne(roadmapUrl).flush(roadmap);
+      http.expectOne(req => req.url === participantsUrl).flush(emptyPage(0));
+      for (let p = 1; p <= 5; p++) {
+        load(p);
+        http.expectOne(req => req.url === participantsUrl).flush(emptyPage(p));
+      }
+
+      // Reading page 0 again makes it the most recently used one, so page 1 is now the oldest
+      load(0);
+      http.expectNone(req => req.url === participantsUrl);
+
+      load(6);
+      http.expectOne(req => req.url === participantsUrl).flush(emptyPage(6));
+
+      load(0);
+      http.expectNone(req => req.url === participantsUrl);
+
+      load(1);
+      http.expectOne(req => req.url === participantsUrl).flush(emptyPage(1));
+    });
+
+    it('stores deep link focus result under plain page key avoiding duplicate requests', () => {
+      service
+        .loadGradebookPage({ cohortId: 'cohort-1', page: 0, size: 10, focusUserId: 'u2' })
+        .subscribe();
+
+      http.expectOne(roadmapUrl).flush(roadmap);
+      http
+        .expectOne(req => req.url === participantsUrl)
+        .flush({
+          content: [participant('u2', 'Bravo')],
+          page: 2,
+          size: 10,
+          total_elements: 25,
+          total_pages: 3,
+          focus: { found: true, page: 2, index: 0 },
+        });
+
+      const matrixReq = http.expectOne(matrixUrl);
+      expect(matrixReq.request.body).toEqual({
+        student_ids: ['u2'],
+        challenge_ids: ['c1', 'c2'],
+        mandatory_challenge_ids: ['c1'],
+      });
+      matrixReq.flush({
+        course_id: 'cohort-1',
+        calculated_at: null,
+        rule: 'AVERAGE_MANDATORY',
+        approval_threshold: 60,
+        challenges: [],
+        rows: [{ student_id: 'u2', final_score: 90, status: 'APPROVED', cells: [] }],
+      });
+
+      // Subsequent request for plain page 2 (after component clears focusUserId): hits cache!
+      let cachedPage: GradebookPage | undefined;
+      service
+        .loadGradebookPage({ cohortId: 'cohort-1', page: 2, size: 10 })
+        .subscribe(val => (cachedPage = val));
+
+      http.expectNone(req => req.url === participantsUrl);
+      http.expectNone(matrixUrl);
+      expect(cachedPage).toBeDefined();
+      expect(cachedPage?.students[0].userId).toBe('u2');
+    });
+
+    it('prefetches next page quietly and ignores failure without error', () => {
+      let prefetched: GradebookPage | null | undefined;
+      service
+        .prefetchGradebookPage({ cohortId: 'cohort-1', page: 1, size: 10 })
+        .subscribe(val => (prefetched = val));
+
+      http.expectOne(roadmapUrl).flush(roadmap);
+      http
+        .expectOne(req => req.url === participantsUrl)
+        .flush({ message: 'Server error' }, { status: 500, statusText: 'Server Error' });
+
+      expect(prefetched).toBeNull();
+    });
+  });
+
+  describe('loadGradebookBatch', () => {
+    it('fetches one roster page with size=100 and reads matrix with studentIds', () => {
+      let batchResult: { rows: unknown[]; page: number; totalPages: number } | undefined;
+      const columns = [
+        {
+          challengeId: 'c1',
+          title: 'Loops',
+          sectionId: 's1',
+          sectionName: 'Unit 1',
+          mandatory: true,
+          approvalThreshold: 60,
+        },
+      ];
+
+      service
+        .loadGradebookBatch({ cohortId: 'cohort-1', page: 0, size: 100, search: 'ana' }, columns)
+        .subscribe(val => (batchResult = val));
+
+      const rosterReq = http.expectOne(req => req.url === participantsUrl);
+      expect(rosterReq.request.params.get('size')).toBe('100');
+      expect(rosterReq.request.params.get('search')).toBe('ana');
+      rosterReq.flush({
+        content: [participant('u1', 'Ana')],
+        page: 0,
+        size: 100,
+        total_elements: 1,
+        total_pages: 1,
+      });
+
+      const matrixReq = http.expectOne(matrixUrl);
+      expect(matrixReq.request.body).toEqual({
+        student_ids: ['u1'],
+        challenge_ids: ['c1'],
+        mandatory_challenge_ids: ['c1'],
+      });
+      matrixReq.flush({
+        course_id: 'cohort-1',
+        calculated_at: null,
+        rule: 'AVERAGE_MANDATORY',
+        approval_threshold: 60,
+        challenges: [],
+        rows: [{ student_id: 'u1', final_score: 80, status: 'APPROVED', cells: [] }],
+      });
+
+      expect(batchResult).toBeDefined();
+      expect(batchResult?.rows).toHaveLength(1);
     });
   });
 });

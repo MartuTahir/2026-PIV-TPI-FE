@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  coinsBalanceAfter,
   economyWindow,
   joinStaffTransactions,
   matchingStudentIds,
@@ -376,5 +377,65 @@ describe('joinStaffTransactions', () => {
         'coins-c4',
       ]);
     });
+  });
+});
+
+describe('coinsBalanceAfter', () => {
+  const [coins] = toStaffMovements([coinsRow({ balanceAfter: 1180 })]);
+  const [lives] = toStaffMovements([
+    {
+      resource: 'LIVES',
+      studentId: 's1',
+      coins: null,
+      item: null,
+      requestedByRole: null,
+      lives: {
+        id: 'l1',
+        quantity: 1,
+        livesAfter: 3,
+        movementType: 'LIFE_PURCHASE_CREDIT',
+        sourceReferenceId: 'o-3',
+        description: null,
+        createdDatetime: '2026-10-08T21:47:00Z',
+        reversionOfId: null,
+        reversedByEntryId: null,
+      },
+    },
+  ]);
+  const [item] = toStaffMovements([
+    {
+      resource: 'ITEMS',
+      studentId: 's1',
+      coins: null,
+      lives: null,
+      requestedByRole: null,
+      item: {
+        id: 'i1',
+        itemInstanceId: 'x-1',
+        itemName: 'Escudo',
+        itemType: 'SHIELD',
+        movementType: 'ACQUIRED',
+        remainingUsesAfter: 1,
+        maxCharges: 1,
+        challengeId: null,
+        orderId: 'order-1',
+        createdDatetime: '2026-10-08T21:47:00Z',
+      },
+    },
+  ]);
+
+  it('takes the balance of a coins movement', () => {
+    expect(coinsBalanceAfter(coins)).toBe(1180);
+  });
+
+  it('takes the balance of the coins part of a transaction, heading it or not', () => {
+    expect(coinsBalanceAfter({ ...coins, legs: [item] })).toBe(1180);
+    expect(coinsBalanceAfter({ ...item, legs: [coins] })).toBe(1180);
+  });
+
+  it('has no coins balance without a coins part', () => {
+    expect(coinsBalanceAfter(lives)).toBeNull();
+    expect(coinsBalanceAfter(item)).toBeNull();
+    expect(coinsBalanceAfter({ ...item, legs: [lives] })).toBeNull();
   });
 });

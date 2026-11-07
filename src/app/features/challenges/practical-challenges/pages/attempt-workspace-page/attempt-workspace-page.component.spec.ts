@@ -11,6 +11,7 @@ import {
   WorkspaceWriteError,
 } from '../../data-access/practical-challenges.service';
 import { ViewportService } from '../../data-access/viewport.service';
+import { AccountingApiService } from '../../../../accounting/data-access/accounting-http/accounting-api.service';
 import {
   DRAFT_STORAGE,
   DRAFT_VERSION,
@@ -133,6 +134,10 @@ describe('AttemptWorkspacePageComponent', () => {
         { provide: PracticalChallengesService, useValue: serviceStub },
         { provide: ViewportService, useValue: { isDesktop } },
         { provide: DRAFT_STORAGE, useValue: storage },
+        {
+          provide: AccountingApiService,
+          useValue: { myItemsResource: (): typeof resourceStub => ({ ...resourceStub }) },
+        },
       ],
     });
     fixture = TestBed.createComponent(AttemptWorkspacePageComponent);
@@ -1000,7 +1005,7 @@ describe('AttemptWorkspacePageComponent', () => {
         makeSubmitted(files);
         fixture.detectChanges();
 
-        vi.advanceTimersByTime(3000 * 40);
+        vi.advanceTimersByTime(15 * 60 * 1000);
         fixture.detectChanges();
 
         expect(nativeText()).toContain('No pudimos obtener el resultado');

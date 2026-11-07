@@ -236,6 +236,59 @@ describe('RoadmapLayoutStore remote saves', () => {
     TestBed.resetTestingModule();
   });
 
+  it('does not resolve a late conflict against the newly configured roadmap', async () => {
+    const firstSave = new Subject<{ document: RoadmapLayoutDocument; etag: string }>();
+    const port = {
+      loadLayout: vi.fn(() => of({ document: region(0), etag: 'e1' })),
+      saveLayout: vi.fn(() => firstSave),
+    };
+    TestBed.configureTestingModule({
+      providers: [RoadmapLayoutStore, { provide: RoadmapDataPort, useValue: port }],
+    });
+    const store = TestBed.inject(RoadmapLayoutStore);
+    store.configure('old-roadmap', key, true, new Map());
+    await vi.advanceTimersByTimeAsync(0);
+    store.setOffsets(new Map([['A', { x: 10, y: 0 }]]));
+    await vi.advanceTimersByTimeAsync(600);
+    expect(port.saveLayout).toHaveBeenCalledTimes(1);
+
+    const nextKey = `${key}.next`;
+    store.configure('new-roadmap', nextKey, true, new Map());
+    await vi.advanceTimersByTimeAsync(0);
+    const loadsBeforeConflict = port.loadLayout.mock.calls.length;
+    firstSave.error({ status: 412 });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(port.loadLayout).toHaveBeenCalledTimes(loadsBeforeConflict);
+    expect(port.saveLayout).toHaveBeenCalledTimes(1);
+    TestBed.resetTestingModule();
+    for (const suffix of ['', '.routes', '.pending', '.synced'])
+      localStorage.removeItem(nextKey + suffix);
+  });
+
+  it('does not start conflict recovery after the editor is destroyed', async () => {
+    const firstSave = new Subject<{ document: RoadmapLayoutDocument; etag: string }>();
+    const port = {
+      loadLayout: vi.fn(() => of({ document: region(0), etag: 'e1' })),
+      saveLayout: vi.fn(() => firstSave),
+    };
+    TestBed.configureTestingModule({
+      providers: [RoadmapLayoutStore, { provide: RoadmapDataPort, useValue: port }],
+    });
+    const store = TestBed.inject(RoadmapLayoutStore);
+    store.configure('roadmap', key, true, new Map());
+    await vi.advanceTimersByTimeAsync(0);
+    store.setOffsets(new Map([['A', { x: 10, y: 0 }]]));
+    await vi.advanceTimersByTimeAsync(600);
+    TestBed.resetTestingModule();
+    const loadsBeforeConflict = port.loadLayout.mock.calls.length;
+    firstSave.error({ status: 412 });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(port.loadLayout).toHaveBeenCalledTimes(loadsBeforeConflict);
+    expect(port.saveLayout).toHaveBeenCalledTimes(1);
+  });
+
   it('backs up remote edits immediately, before the debounce or page destruction', async () => {
     const port = { loadLayout: () => of({ document: region(0), etag: 'e1' }) };
     TestBed.configureTestingModule({
