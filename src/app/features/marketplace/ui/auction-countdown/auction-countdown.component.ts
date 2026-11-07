@@ -45,7 +45,12 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
         [tone]="tone()"
         [ariaLabel]="'marketplace.professor.auctions.elapsed' | t"
       />
-      <span class="phase" role="status" [attr.aria-live]="phase() === 'ended' ? 'off' : 'polite'">
+      <!-- Only the detail announces the phase: a grid of cards would talk over itself. -->
+      <span
+        class="phase"
+        [attr.role]="compact() ? null : 'status'"
+        [attr.aria-live]="compact() || phase() === 'ended' ? 'off' : 'polite'"
+      >
         {{ 'marketplace.professor.auctions.urgency.' + phase() | t }}
       </span>
     </div>

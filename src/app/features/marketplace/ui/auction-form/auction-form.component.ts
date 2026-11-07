@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -617,7 +618,16 @@ export class AuctionFormComponent {
     });
   });
 
+  /** Ticks every 30 s: the duration a picked close makes shrinks while the form sits open. */
+  private readonly clock = signal(Date.now());
+
+  constructor() {
+    const timer = setInterval(() => this.clock.set(Date.now()), 30_000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
   protected readonly previewLeft = computed(() => {
+    this.clock();
     const duration = toLaunchRequest(this.value()).durationMinutes;
     const text = formatAuctionDuration(this.i18n, duration);
     return text ? this.t('previewLeft', { duration: text }) : '';
@@ -696,7 +706,7 @@ export class AuctionFormComponent {
 
   /** How long the picked close makes the auction last, with the allowed range. */
   protected readonly durationSummary = computed(() => {
-    const text = formatAuctionDuration(this.i18n, durationOf(this.value()));
+    const text = formatAuctionDuration(this.i18n, durationOf(this.value(), this.clock()));
     return text ? this.t('closesDuration', { duration: text }) : this.t('durationHint');
   });
 

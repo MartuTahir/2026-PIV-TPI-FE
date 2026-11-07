@@ -34,6 +34,8 @@ import { ChestRouletteComponent, ChestSpinRound } from '../chest-roulette/chest-
 /** Prizes listed per page next to the roulette, so the panel never needs the page to scroll. */
 export const CHESTS_VIEW_PRIZES_PER_PAGE = 6;
 
+import { ItemArtComponent } from '../item-art/item-art.component';
+
 /**
  * Student chest market: a picker of the published chests and, once one is chosen, its opening
  * view (chest, roulette, status and buttons beside the prizes it can drop, best rarity first).
@@ -41,8 +43,6 @@ export const CHESTS_VIEW_PRIZES_PER_PAGE = 6;
  * to show. The live region announces whatever `announcement` says; the page puts the picker's
  * pagination in the content slot.
  */
-import { ItemArtComponent } from '../item-art/item-art.component';
-
 @Component({
   selector: 'app-chests-view',
   imports: [

@@ -394,14 +394,17 @@ describe('CatalogManagePageComponent', () => {
       expect(fixture.componentInstance.pageSize()).toBe(4);
     });
 
-    it('returns to the first card page when resized columns change', async () => {
+    it('keeps the first offer of the page in view when resized columns change', async () => {
       await renderOffers([...managementOffers, ...extraShields(20)]);
       await resize(900);
       fixture.componentInstance.requestedPage.set(2);
       await settle();
       expect(fixture.componentInstance.page()).toBe(2);
+      const firstShown = 2 * fixture.componentInstance.pageSize();
       await resize(588);
-      expect(fixture.componentInstance.page()).toBe(0);
+      const { page, pageSize } = fixture.componentInstance;
+      expect(page() * pageSize()).toBeLessThanOrEqual(firstShown);
+      expect((page() + 1) * pageSize()).toBeGreaterThan(firstShown);
     });
 
     it('does not reset a list page when only card columns change', async () => {

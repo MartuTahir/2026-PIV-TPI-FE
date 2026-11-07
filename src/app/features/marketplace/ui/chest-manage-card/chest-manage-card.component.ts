@@ -78,6 +78,7 @@ const CARD_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
                 <generic-dropdown
                   iconOnly
                   align="right"
+                  [disabled]="busy()"
                   [label]="'marketplace.professor.auctions.moreActions' | t: { name: chest().name }"
                   [items]="menuItems()"
                   (itemSelect)="pick($event)"

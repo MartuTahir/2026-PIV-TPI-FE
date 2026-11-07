@@ -7570,7 +7570,8 @@
             "RELEASED": "Liberado",
             "UNKNOWN": "Estado desconocido"
           },
-          "loadFailedTitle": "No pudimos cargar la meta"
+          "loadFailedTitle": "No pudimos cargar la meta",
+          "contributorsNoun": "aportantes"
         },
         "form": {
           "legend": "Datos de la meta",

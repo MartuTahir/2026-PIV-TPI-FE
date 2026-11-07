@@ -526,11 +526,19 @@ export class CatalogManagePageComponent {
     }));
   });
 
-  /** Page the user asked for; the first one again whenever a filter, the search or the order changes. */
-  readonly requestedPage = linkedSignal({
-    source: () =>
-      `${this.courseId()}|${this.selectedCategory()}|${this.statusFilter()}|${this.appliedSearch()}|${this.sort()}|${this.view()}|${this.pageSize()}`,
-    computation: () => 0,
+  /**
+   * Page the user asked for: the first one again whenever a filter, the search or the order
+   * changes. A new column count (the window was resized) keeps the first offer in view instead.
+   */
+  readonly requestedPage = linkedSignal<{ key: string; size: number }, number>({
+    source: () => ({
+      key: `${this.courseId()}|${this.selectedCategory()}|${this.statusFilter()}|${this.appliedSearch()}|${this.sort()}|${this.view()}`,
+      size: this.pageSize(),
+    }),
+    computation: (source, previous) =>
+      previous?.source.key === source.key
+        ? Math.floor((previous.value * previous.source.size) / source.size)
+        : 0,
   });
 
   /** The page shown; it is pulled back to the last one when the server reports fewer offers. */

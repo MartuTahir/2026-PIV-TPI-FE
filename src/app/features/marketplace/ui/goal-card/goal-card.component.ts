@@ -37,12 +37,12 @@ import { itemIconOf } from '../../data-access/item-icon';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 import { ItemArtComponent } from '../item-art/item-art.component';
 
-/**
- * Presentational card representing a single collective goal in the course listing (US-9480).
- */
 /** Last stretch before a goal closes, shown in the warning colour. */
 const NEAR_DEADLINE_MS = 3 * 24 * 60 * 60 * 1000;
 
+/**
+ * Presentational card representing a single collective goal in the course listing (US-9480).
+ */
 @Component({
   selector: 'app-goal-card',
   standalone: true,

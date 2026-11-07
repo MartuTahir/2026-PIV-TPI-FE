@@ -29,9 +29,14 @@ const MAX_TIER: Readonly<Partial<Record<ItemKind, number>>> = {
 /**
  * The kit's `azure` ramp, darkest first. A free tint is laid through the kit's own palette slots:
  * the sprite is first painted azure, then each azure step is swapped for the same step of the
- * tint's ramp, so the highlights and rims the kit keeps stay as they are.
+ * tint's ramp, so the highlights and rims the kit keeps stay as they are. Read on first use, not
+ * at import, so the kit module (or a test's mock of it) has finished loading.
  */
-const AZURE_RAMP = kitAzureRamp();
+let azureRamp: readonly string[] | undefined;
+function azureRampOf(): readonly string[] {
+  azureRamp ??= kitAzureRamp();
+  return azureRamp;
+}
 
 /** Read the kit's five palette slots by comparing two variants of its own tiered sprites. */
 function kitAzureRamp(): readonly string[] {
@@ -106,8 +111,9 @@ export function itemSpriteMarkup(
   if (MAX_TIER[kind] === undefined) return tintedChest(sprite, kind, color);
   const ramp = tintRamp(color);
   return applyItemVariant(sprite, kind, 'azure').replace(/#[0-9a-f]{6}/gi, hex => {
-    const step = AZURE_RAMP.indexOf(hex.toLowerCase());
-    return step === -1 ? hex : ramp[step];
+    const step = azureRampOf().indexOf(hex.toLowerCase());
+    // A step the tint ramp has no match for (a kit ramp longer than five) keeps the kit colour.
+    return step === -1 ? hex : (ramp[step] ?? hex);
   });
 }
 
@@ -146,7 +152,7 @@ function tintedChest(sprite: string, kind: ItemKind, tint: ItemTint): string {
     match[0].toLowerCase(),
   );
   const target = hsvOf(tint);
-  const reference = hsvOf(AZURE_RAMP[2]);
+  const reference = hsvOf(azureRampOf()[2] ?? tint);
   const recolour = new Map<string, string>();
   source.forEach((hex, index) => {
     const painted = azure[index];

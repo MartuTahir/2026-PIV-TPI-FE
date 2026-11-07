@@ -11,14 +11,14 @@ import {
   chestRarityTone,
 } from '../chest-rarity/chest-rarity';
 
+import { ItemArtComponent } from '../item-art/item-art.component';
+
 /**
  * Presentational card showing a published chest in the student chest selector grid:
  * includes rarity glow derived from its best prize, name, price, remaining purchases, and selection button.
  * A click anywhere on the card picks it; the button is the keyboard and screen reader control (a
  * native button, so Enter and Space click it and the click reaches the card).
  */
-import { ItemArtComponent } from '../item-art/item-art.component';
-
 @Component({
   selector: 'app-chest-card',
   imports: [ItemArtComponent, GenericBadge, GenericButton, GenericCard, GenericItemIcon, TPipe],

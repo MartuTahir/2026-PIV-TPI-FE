@@ -7570,7 +7570,8 @@
             "RELEASED": "Released",
             "UNKNOWN": "Unknown status"
           },
-          "loadFailedTitle": "We could not load the goal"
+          "loadFailedTitle": "We could not load the goal",
+          "contributorsNoun": "contributors"
         },
         "form": {
           "legend": "Goal Details",
