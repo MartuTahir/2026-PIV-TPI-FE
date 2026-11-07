@@ -66,8 +66,11 @@ export type ProviderCardAction =
   templateUrl: './llm-provider-card.component.html',
   styleUrl: './llm-provider-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(pointerdown)': 'rememberSelection()' },
 })
 export class LlmProviderCardComponent {
+  /** The selected text when the current pointer gesture began; null outside a gesture. */
+  private selectionAtPointerDown: string | null = null;
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
@@ -223,12 +226,22 @@ export class LlmProviderCardComponent {
     this.action.emit(item.id as ProviderCardAction);
   }
 
+  /** Called on pointerdown anywhere in the card, so the click can tell what this gesture selected. */
+  rememberSelection(): void {
+    this.selectionAtPointerDown = this.document.getSelection()?.toString() ?? '';
+  }
+
   /**
    * The provider name, or a click anywhere on the card, opens the detail. A click that ends a
-   * text selection does not: the admin was copying, not opening.
+   * text selection made in this same gesture does not: the admin was copying, not opening. An
+   * older selection does not block it (a button click does not clear it, so it would keep every
+   * card shut), and neither does any selection on a keyboard activation.
    */
   openDetail(): void {
-    if (this.document.getSelection()?.toString()) {
+    const before = this.selectionAtPointerDown;
+    this.selectionAtPointerDown = null;
+    const now = this.document.getSelection()?.toString() ?? '';
+    if (before !== null && now !== '' && now !== before) {
       return;
     }
     this.action.emit('detail');

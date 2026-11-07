@@ -313,16 +313,47 @@ describe('LlmProviderCardComponent', () => {
       expect(picked).toEqual([]);
     });
 
-    it('doesNotOpenTheDetailWhenTheClickEndsATextSelection', () => {
-      const host = render(GROQ_CARD);
-      const picked = actions();
+    function selectDestination(host: HTMLElement): void {
       const range = document.createRange();
       range.selectNodeContents(host.querySelector('.mono')!);
       document.getSelection()!.addRange(range);
+    }
+    const pointerDown = (host: HTMLElement): boolean =>
+      host.dispatchEvent(new Event('pointerdown', { bubbles: true }));
 
+    it('doesNotOpenTheDetailWhenTheClickEndsATextSelection', () => {
+      const host = render(GROQ_CARD);
+      const picked = actions();
+
+      // The gesture starts with nothing selected and ends with the destination selected.
+      pointerDown(host);
+      selectDestination(host);
       openButton(host).click();
 
       expect(picked).toEqual([]);
+    });
+
+    it('opensTheDetailWhenASelectionMadeBeforeTheClickIsStillThere', () => {
+      // QA F1: a double click left a word selected and a button click does not clear it, so every
+      // card stayed shut until the person clicked somewhere else.
+      const host = render(GROQ_CARD);
+      const picked = actions();
+      selectDestination(host);
+
+      pointerDown(host);
+      openButton(host).click();
+
+      expect(picked).toEqual(['detail']);
+    });
+
+    it('opensTheDetailFromTheKeyboardDespiteAnOldSelection', () => {
+      const host = render(GROQ_CARD);
+      const picked = actions();
+      selectDestination(host);
+
+      openButton(host).click();
+
+      expect(picked).toEqual(['detail']);
     });
 
     it('givesFocusBackToTheProviderNameWhenItsDetailCloses', async () => {
