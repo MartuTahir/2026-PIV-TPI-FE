@@ -429,6 +429,34 @@ describe('CourseAgentChatComponent', () => {
       expect(fixture.componentInstance.state.open()).toBe(false);
     });
 
+    it('names the launcher by its action, not as closing, while the panel is out of sight', async () => {
+      await open();
+      expect(launcher().getAttribute('aria-label')).toContain('Cerrar');
+
+      await drag({ x: 500, y: 300 });
+
+      expect(launcher().getAttribute('aria-label')).not.toContain('Cerrar');
+    });
+
+    it('measures the root font size again once per frame when the window is resized', async () => {
+      const frame = (): Promise<void> =>
+        new Promise(resolve => requestAnimationFrame(() => resolve()));
+      const root = document.documentElement;
+      const spy = vi.spyOn(window, 'getComputedStyle');
+      try {
+        window.dispatchEvent(new Event('resize'));
+        window.dispatchEvent(new Event('resize'));
+        window.dispatchEvent(new Event('resize'));
+        await frame();
+        await frame();
+
+        const reads = spy.mock.calls.filter(([element]) => element === root).length;
+        expect(reads).toBe(1);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
     it('does not say the panel is expanded while it is out of sight during a drag', async () => {
       await open();
       expect(launcher().getAttribute('aria-expanded')).toBe('true');

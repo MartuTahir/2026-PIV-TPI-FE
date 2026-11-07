@@ -34,11 +34,7 @@ export interface Point {
 }
 
 /** Keeps the bubble fully on screen: the distance from the bottom edge, within the viewport. */
-export function clampBottom(
-  bottom: number,
-  viewportHeight: number,
-  bubbleSize = BUBBLE_SIZE,
-): number {
+export function clampBottom(bottom: number, viewportHeight: number, bubbleSize: number): number {
   const max = Math.max(BUBBLE_MARGIN, viewportHeight - bubbleSize - BUBBLE_MARGIN);
   return Math.min(Math.max(bottom, BUBBLE_MARGIN), max);
 }
@@ -73,7 +69,7 @@ export function hideTargetCenter(viewportWidth: number, viewportHeight: number, 
 }
 
 /** Whether the bubble's center is over the hide target (their circles touch). */
-export function isOverHideTarget(bubbleCenter: Point, targetCenter: Point, scale = 1): boolean {
+export function isOverHideTarget(bubbleCenter: Point, targetCenter: Point, scale: number): boolean {
   const reach = ((BUBBLE_SIZE + HIDE_TARGET_SIZE) / 2) * scale;
   return Math.hypot(bubbleCenter.x - targetCenter.x, bubbleCenter.y - targetCenter.y) <= reach;
 }

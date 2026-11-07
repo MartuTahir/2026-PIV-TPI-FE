@@ -106,10 +106,10 @@ export class CourseAgentChatComponent {
 
   readonly maxLength = AGENT_CHAT_MAX_LENGTH;
   /** Sizes of the bubble and its hide target: the stylesheet takes them from here, so they agree. */
-  private readonly scale = rootScale();
-  protected readonly bubbleSize = BUBBLE_SIZE * this.scale;
-  protected readonly targetSize = HIDE_TARGET_SIZE * this.scale;
-  protected readonly targetOffset = HIDE_TARGET_OFFSET * this.scale;
+  private readonly scale = signal(rootScale());
+  protected readonly bubbleSize = computed(() => BUBBLE_SIZE * this.scale());
+  protected readonly targetSize = computed(() => HIDE_TARGET_SIZE * this.scale());
+  protected readonly targetOffset = computed(() => HIDE_TARGET_OFFSET * this.scale());
   readonly panelId = `agent-chat-panel-${++nextId}`;
   readonly titleId = `${this.panelId}-title`;
 
@@ -152,6 +152,7 @@ export class CourseAgentChatComponent {
   private settledAt = 0;
   /** A drag ends in a click event that must not open or close the panel. */
   private swallowClick = false;
+  private resizeFrame = 0;
   private swallowTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** The course has an agent this student can use, whether or not they hid its bubble. */
@@ -165,6 +166,7 @@ export class CourseAgentChatComponent {
     this.destroyRef.onDestroy(() => {
       clearTimeout(this.tooltipTimer);
       clearTimeout(this.swallowTimer);
+      cancelAnimationFrame(this.resizeFrame);
       this.bubble.available.set(false);
     });
     effect(() => this.bubble.available.set(this.available()));
@@ -239,6 +241,7 @@ export class CourseAgentChatComponent {
   onBubblePointerDown(event: PointerEvent): void {
     // A second finger must not take over a press in progress.
     if (event.button !== 0 || this.press) return;
+    this.scale.set(rootScale());
     const bubble = event.currentTarget as HTMLElement;
     const rect = bubble.getBoundingClientRect();
     this.press = {
@@ -270,8 +273,8 @@ export class CourseAgentChatComponent {
     this.overHideTarget.set(
       isOverHideTarget(
         center,
-        hideTargetCenter(window.innerWidth, window.innerHeight, this.scale),
-        this.scale,
+        hideTargetCenter(window.innerWidth, window.innerHeight, this.scale()),
+        this.scale(),
       ),
     );
   }
@@ -301,7 +304,7 @@ export class CourseAgentChatComponent {
       return;
     }
     // Dropped anywhere: it settles on the nearest side edge at the height it was let go.
-    const bottom = clampBottom(press.bottom - offset.y, window.innerHeight, this.bubbleSize);
+    const bottom = clampBottom(press.bottom - offset.y, window.innerHeight, this.bubbleSize());
     const edge = snapEdge(dropped.x, window.innerWidth);
     this.bubbleBottom.set(bottom);
     this.bubbleEdge.set(edge);
@@ -320,9 +323,18 @@ export class CourseAgentChatComponent {
     });
   }
 
-  /** A resized window changes the room around the bubble: the open panel picks its side again. */
+  /**
+   * A resized window changes the room around the bubble, and may come with another root font size:
+   * the geometry is measured again and the open panel picks its side again. Once per frame, so
+   * dragging the window edge does not recalculate styles on every event.
+   */
   onResize(): void {
-    if (this.state.open()) this.updatePanelSide();
+    if (this.resizeFrame) return;
+    this.resizeFrame = requestAnimationFrame(() => {
+      this.resizeFrame = 0;
+      this.scale.set(rootScale());
+      if (this.state.open()) this.updatePanelSide();
+    });
   }
 
   /** Chooses the side of the bubble with room for the panel, from where the bubble really is. */
@@ -334,9 +346,9 @@ export class CourseAgentChatComponent {
     const top =
       restBottom === undefined
         ? bubble.getBoundingClientRect().top
-        : window.innerHeight - Math.max(restBottom, floor) - this.bubbleSize;
+        : window.innerHeight - Math.max(restBottom, floor) - this.bubbleSize();
     const spaceAbove = top - PANEL_GAP - BUBBLE_MARGIN;
-    const spaceBelow = window.innerHeight - (top + this.bubbleSize) - PANEL_GAP - floor;
+    const spaceBelow = window.innerHeight - (top + this.bubbleSize()) - PANEL_GAP - floor;
     this.panelSide.set(choosePanelSide(spaceAbove, spaceBelow));
   }
 
