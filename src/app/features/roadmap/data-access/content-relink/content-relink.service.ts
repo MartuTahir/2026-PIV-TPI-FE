@@ -11,6 +11,7 @@ import type {
   BackendRoadmapResponse,
 } from '../roadmap-http/backend-roadmap.dto';
 import { backendRoadmapToRoadmap } from '../roadmap-http/roadmap-mapper';
+import { activitiesOf } from '../roadmap/roadmap.models';
 
 /** Same prefix as `HttpRoadmapAdapter`: the gateway routes `/api/roadmap/**` without rewriting. */
 const ROADMAP_API_PREFIX = '/roadmap';
@@ -23,20 +24,20 @@ export interface LinkedNode {
 
 /**
  * Moves the reading nodes of a course from one Courses content to another, for a material that
- * is replaced by a new upload (an edited HTML page): every roadmap of the course is read, not only
- * the one the page shows, so no node is left pointing at the old content.
+ * is replaced by a new upload (an edited HTML page). Listed roadmaps include nested subsections;
+ * a list failure retains the existing primary-route fallback until caller cleanup is revised.
  */
 @Injectable({ providedIn: 'root' })
 export class ContentRelinkService {
   private readonly http = inject(HttpGenericService);
 
-  /** Reading nodes of every roadmap of the course that link this content. */
+  /** Readers in the listed roadmaps, or in the existing primary-route fallback, including subsections. */
   nodesLinking(courseCohortId: string, contentId: string): Observable<LinkedNode[]> {
     return this.roadmapPaths(courseCohortId).pipe(
       concatMap(paths =>
         forkJoin(
           paths.map(path =>
-            // The HTML page editor, its only reader, says a failed replacement itself (saveError).
+            // Content replacement callers render the failure themselves; keep discovery quiet.
             this.http
               .get<ApiResponse<BackendRoadmapResponse>>(path, { context: skipErrorToast() })
               .pipe(map(response => backendRoadmapToRoadmap(courseCohortId, response.data))),
@@ -45,11 +46,9 @@ export class ContentRelinkService {
       ),
       map(roadmaps =>
         roadmaps.flatMap(roadmap =>
-          roadmap.sections.flatMap(section =>
-            section.activities
-              .filter(activity => activity.contentId === contentId)
-              .map(activity => ({ nodeId: activity.id, name: activity.name })),
-          ),
+          activitiesOf(roadmap.sections)
+            .filter(activity => activity.contentId === contentId)
+            .map(activity => ({ nodeId: activity.id, name: activity.name })),
         ),
       ),
     );
@@ -77,10 +76,10 @@ export class ContentRelinkService {
     );
   }
 
-  /** Every roadmap of the course; the course route alone when they cannot be listed. */
+  /** Every roadmap of the course, retaining the existing primary-route fallback on list failure. */
   private roadmapPaths(courseCohortId: string): Observable<string[]> {
     const course = `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseCohortId)}`;
-    // A failure falls back to the course roadmap alone (catchError below): no toast.
+    // Roadmap discovery precedes publishing in HTML replacement to avoid leaving orphaned content.
     return this.http
       .get<ApiResponse<CourseRoadmap[]> | null>(`${course}/roadmaps`, { context: skipErrorToast() })
       .pipe(

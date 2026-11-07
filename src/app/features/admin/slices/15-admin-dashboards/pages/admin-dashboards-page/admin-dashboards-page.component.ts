@@ -7,7 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, filter, of, switchMap, tap } from 'rxjs';
 
 import {
@@ -512,8 +512,29 @@ export class AdminDashboardsPageComponent {
   );
 
   constructor() {
+    const destroyRef = inject(DestroyRef);
     // The courses tab says itself when the courses cannot be read: no toast repeats it.
-    this.dashboardsService.explainCourseFailures(inject(DestroyRef));
+    this.dashboardsService.explainCourseFailures(destroyRef);
+
+    if (this.route.queryParamMap) {
+      this.route.queryParamMap.pipe(takeUntilDestroyed(destroyRef)).subscribe(params => {
+        const tabParam = params.get('tab');
+        if (tabParam === 'accounting' && this.dashboardsService.hasAccountingSource) {
+          if (this.selectedTab() !== 'accounting') {
+            this.selectedTab.set('accounting');
+          }
+        } else if (tabParam === 'users' || tabParam === 'market' || tabParam === 'courses') {
+          if (this.selectedTab() !== tabParam) {
+            this.selectedTab.set(tabParam);
+          }
+        }
+
+        const courseParam = params.get('courseId') ?? '';
+        if (this.selectedCourseId() !== courseParam) {
+          this.selectedCourseId.set(courseParam);
+        }
+      });
+    }
   }
 
   readonly marketChartPoints = computed<GenericChartPoint[]>(() => {

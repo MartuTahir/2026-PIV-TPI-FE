@@ -28,10 +28,11 @@ import {
   type GenericSegmentedOption,
   GenericSkeleton,
   GenericStat,
+  GenericStatusLabel,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { AppDateTimePipe } from '../../../../core/format';
+import { AppDateTimePipe, formatRelativeTime } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import {
@@ -48,6 +49,11 @@ import { AdminCourseCatalogService } from '../../data-access/admin-course-catalo
 import { CourseLookupService } from '../../data-access/course-lookup.service';
 import { RiskLevel } from '../../data-access/reports.models';
 import { teamName } from '../../data-access/team-names';
+import {
+  MONITOR_KEY,
+  SOURCE_STATUS_GUIDE,
+  SOURCE_STATUS_ORDER,
+} from '../06-ingestion-monitor/data-access/ingestion-guidance';
 import { AdminAuditService } from '../11-admin-audit/data-access/admin-audit.service';
 import { AuditEntry } from '../11-admin-audit/data-access/admin-audit.models';
 import { MISSING_VALUE, isUuid, resourceOf } from '../11-admin-audit/data-access/audit-entry.view';
@@ -218,6 +224,7 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
     CoursePickerComponent,
     GenericSkeleton,
     GenericStat,
+    GenericStatusLabel,
     AttentionQueueComponent,
     HelpHintComponent,
     ManagerHomeComponent,
@@ -296,20 +303,28 @@ export class AdminDashboardHomeComponent {
 
   /**
    * A preview of the dashboards: it reads while an ADMIN is signed in and starts again for another
-   * account or organization, and it is back to loading, with no value, when the permission is lost.
+   * account or organization, or when the selected course changes, and it is back to loading, with
+   * no value, when the permission is lost.
    */
   private previewOf<T>(
-    read: (service: AdminDashboardsService) => Observable<T>,
+    read: (service: AdminDashboardsService, courseId?: string) => Observable<T>,
   ): Signal<DashboardPreview<T>> {
-    const source = computed(() => {
-      const service = this.dashboardsService();
-      return service ? { service, session: this.session() } : undefined;
-    });
+    const source = computed(
+      () => {
+        const service = this.dashboardsService();
+        const courseId = this.selectedCourse() ?? undefined;
+        return service ? { service, session: this.session(), courseId } : undefined;
+      },
+      {
+        equal: (a, b) =>
+          a?.service === b?.service && a?.session === b?.session && a?.courseId === b?.courseId,
+      },
+    );
     return toSignal(
       toObservable(source).pipe(
         switchMap(current =>
           current
-            ? dashboardPreviewOf(read(current.service))
+            ? dashboardPreviewOf(read(current.service, current.courseId))
             : of<DashboardPreview<T>>(DASHBOARD_PREVIEW_LOADING),
         ),
       ),
@@ -318,14 +333,14 @@ export class AdminDashboardHomeComponent {
   }
 
   /** User preview distinguishes a pending request from missing or failed data. */
-  private readonly dashboardUserPreview = this.previewOf<UserMetricsData>(service =>
-    service.getUserMetrics(),
+  private readonly dashboardUserPreview = this.previewOf<UserMetricsData>((service, courseId) =>
+    service.getUserMetrics(undefined, undefined, courseId),
   );
   readonly dashboardUserPreviewState = computed(() => this.dashboardUserPreview().status);
 
   /** Course metrics can emit an empty initial catalog while its source is still loading. */
-  private readonly dashboardCoursePreview = this.previewOf<CourseMetricsData>(service =>
-    service.getCourseMetrics(),
+  private readonly dashboardCoursePreview = this.previewOf<CourseMetricsData>((service, courseId) =>
+    service.getCourseMetrics(undefined, undefined, courseId),
   );
   readonly dashboardCoursePreviewState = computed(() => {
     const catalogState = this.dashboardsService()?.courseCatalogState() ?? 'idle';
@@ -617,7 +632,7 @@ export class AdminDashboardHomeComponent {
 
   // ── Status band ───────────────────────────────────────────────────────────────────────────────
   readonly activeAlertCount = this.status.activeAlertCount;
-  readonly staleSourceCount = this.status.staleSourceCount;
+  readonly sourcesNeedingAttention = this.status.sourcesNeedingAttention;
 
   private readonly riskCounts = computed(() => {
     if (this.isPlatformView()) {
@@ -696,15 +711,19 @@ export class AdminDashboardHomeComponent {
       : this.i18n.t('admin.backoffice.home.stats.csat.hint', { count: kpi.responses });
   });
 
-  readonly sourceTotal = computed(() => this.status.sources().length);
-  readonly sourcesUpToDate = computed(() => this.sourceTotal() - this.status.staleSourceCount());
+  /** Sources the Backoffice ingests; a disabled one is off on purpose, as the monitor says. */
+  readonly sourceTotal = this.status.watchedSourceCount;
+  /** Ingested sources the monitor does not flag (working or without events). */
+  readonly sourcesUpToDate = computed(
+    () => this.sourceTotal() - this.status.sourcesNeedingAttention(),
+  );
 
   readonly dataHint = computed(() => {
     this.i18n.lang();
-    const stale = this.status.staleSourceCount();
-    return stale === 0
+    const flagged = this.status.sourcesNeedingAttention();
+    return flagged === 0
       ? this.i18n.t('admin.backoffice.home.stats.data.ok')
-      : this.i18n.t('admin.backoffice.home.stats.data.stale', { count: stale });
+      : this.i18n.t('admin.backoffice.home.stats.data.attention', { count: flagged });
   });
 
   // ── Attention queue ───────────────────────────────────────────────────────────────────────────
@@ -930,19 +949,27 @@ export class AdminDashboardHomeComponent {
       .slice(0, MAX_CSAT_COURSES),
   );
 
-  /** One row per source: how long it has been silent against how long it may be. */
+  /**
+   * One row per source, as the data monitor lists them: its state, with the same words and tone,
+   * and when its last event arrived. The order is the monitor's too: what needs attention first.
+   */
   readonly freshnessRows = computed(() => {
     this.i18n.lang();
-    return this.status.sources().map(source => {
-      const max = Math.max(source.thresholdMinutes * 2, source.minutesSinceLastEvent ?? 0, 1);
-      return {
-        name: teamName(source.sourceTeam, key => this.i18n.t(key)),
-        minutes: source.minutesSinceLastEvent,
-        stale: source.stale,
-        max,
-        value: Math.min(source.minutesSinceLastEvent ?? max, max),
-      };
-    });
+    const now = Date.now();
+    return [...this.status.sources()]
+      .sort((a, b) => SOURCE_STATUS_ORDER[a.status] - SOURCE_STATUS_ORDER[b.status])
+      .map(source => {
+        const guide = SOURCE_STATUS_GUIDE[source.status];
+        return {
+          name: teamName(source.sourceTeam, key => this.i18n.t(key)),
+          status: this.i18n.t(guide.labelKey),
+          tone: guide.tone,
+          lastEvent:
+            source.lastEventAt === null
+              ? this.i18n.t(`${MONITOR_KEY}.sources.neverPublished`)
+              : formatRelativeTime(source.lastEventAt, { locale: this.i18n.locale(), now }),
+        };
+      });
   });
 
   /** Latest audit changes, each named as the audit screen names it (the code when it has no name). */

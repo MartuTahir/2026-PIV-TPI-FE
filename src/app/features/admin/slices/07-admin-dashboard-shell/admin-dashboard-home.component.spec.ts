@@ -32,6 +32,11 @@ import {
   RISK_VIEW_KEY,
 } from './admin-dashboard-home.component';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
+import type { IngestionSourceOverview } from '../06-ingestion-monitor/data-access/ingestion-monitor.model';
+import {
+  overview as ingestionOverview,
+  sourceOverview,
+} from '../06-ingestion-monitor/testing/ingestion-monitor.testing';
 import { ManagerHomeComponent } from '../../../dashboard/ui/manager-home/manager-home.component';
 
 @Component({ selector: 'app-manager-home', template: 'Resumen de gestor' })
@@ -49,7 +54,8 @@ const FORBIDDEN = Symbol('forbidden');
 const ALERTS = '/backoffice/reports/alerts/paged';
 /** The open alerts come in pages of 100; a response is keyed by its page, never by the shared prefix. */
 const ALERTS_PAGE = (page: number): string => `${ALERTS}?status=ACTIVE&page=${page}&size=100`;
-const FRESHNESS = '/backoffice/reports/health/freshness';
+/** The overview reads the sources from the ingestion overview the data monitor opens on. */
+const FRESHNESS = '/backoffice/reports/ingestion/overview';
 const PLATFORM = '/backoffice/reports/platform';
 const AUDIT = '/backoffice/audit';
 const COURSE_CATALOG = '/course/course-cohorts/me?page=0&size=100';
@@ -110,16 +116,14 @@ const alertPage = (items: unknown[], total = items.length): unknown => ({
   totalElements: total,
 });
 
-const source = (name: string, stale: boolean, minutes: number): unknown => ({
-  sourceTeam: name,
-  lastEventAt: null,
-  eventsProcessed: 10,
-  duplicatesDiscarded: 0,
-  deadLettered: 0,
-  stale,
-  minutesSinceLastEvent: minutes,
-  thresholdMinutes: 30,
-});
+/** A source of the ingestion overview: working, or disconnected when `flagged`. */
+const source = (name: string, flagged: boolean, minutes: number): IngestionSourceOverview =>
+  sourceOverview({
+    sourceTeam: name,
+    status: flagged ? 'DISCONNECTED' : 'ACTIVE',
+    eventsProcessed: 10,
+    lastEventAt: new Date(Date.now() - minutes * 60_000).toISOString(),
+  });
 
 const kpi = (courseId: string | null, pct: number | null, insufficient = false): unknown => ({
   courseId,
@@ -184,7 +188,7 @@ const HEALTHY: Responses = {
     alert('a2', 'C-1', 10),
     alert('a3', 'C-2', 5),
   ]),
-  [FRESHNESS]: [source('T02', false, 5), source('T03', true, 47)],
+  [FRESHNESS]: ingestionOverview([source('T02', false, 5), source('T03', true, 47)]),
   [PLATFORM]: [kpi(null, 82), kpi('C-1', 90), kpi('C-2', 70)],
   [COURSE_CATALOG]: courseCatalog([
     { id: 'C-1', name: 'Programación IV' },
@@ -971,41 +975,45 @@ describe('AdminDashboardHomeComponent', () => {
       create('all');
       await settle();
 
-      // 3 open alerts + the students at risk + 1 stale source
+      // 3 open alerts + the students at risk + 1 disconnected source
       expect(text()).toContain('5 cosas necesitan tu atención');
       const rows = Array.from(host().querySelectorAll('app-attention-queue .row'));
       expect(rows.length).toBe(5);
       expect(rows[0].textContent).toContain('Tasa de reprobación fuera del umbral');
-      expect(rows[rows.length - 1].textContent).toContain('Desafíos no envía eventos');
+      expect(rows[rows.length - 1].textContent).toContain('Desafíos está sin conexión');
       expect(
         rows[rows.length - 1].querySelector<HTMLAnchorElement>('a.action')?.getAttribute('href'),
       ).toBe('/admin/ingestion?source=T03');
     });
 
-    it('ignores idle sources that never sent events and have no errors in the attention queue', async () => {
+    it('does not flag a source the data monitor shows without events or turned off', async () => {
       create('all');
       await settle({
         ...HEALTHY,
         [ALERTS_PAGE(0)]: alertPage([]),
-        [FRESHNESS]: [
+        [FRESHNESS]: ingestionOverview([
           source('T02', false, 5),
-          {
-            sourceTeam: 'T05',
-            lastEventAt: null,
-            eventsProcessed: 0,
-            duplicatesDiscarded: 0,
-            deadLettered: 0,
-            stale: true,
-            minutesSinceLastEvent: null,
-            thresholdMinutes: 30,
-          },
-        ],
+          sourceOverview({ sourceTeam: 'T05', status: 'IDLE', lastEventAt: null }),
+          sourceOverview({ sourceTeam: 'T07', status: 'DISABLED', enabled: false }),
+        ]),
         [OVERVIEW]: overview('AVAILABLE', [0, 2, 10]),
       });
 
       expect(text()).toContain('Todo en orden');
       expect(host().querySelector('app-attention-queue .row')).toBeNull();
-      expect(TestBed.inject(BackofficeStatusService).staleSourceCount()).toBe(0);
+      const status = TestBed.inject(BackofficeStatusService);
+      expect(status.sourcesNeedingAttention()).toBe(0);
+      // The turned-off source is not one of the sources the reading counts.
+      expect(statTexts()[3]).toContain('de 2 fuentes');
+      expect(statTexts()[3]).toContain('Ninguna necesita atención');
+    });
+
+    it('reads the same overview as the data monitor: the whole history', async () => {
+      create('all');
+      await settle();
+
+      expect(requested.some(url => url.includes(`${FRESHNESS}?all=true`))).toBe(true);
+      expect(requested.some(url => url.includes('/reports/health/freshness'))).toBe(false);
     });
 
     it('says everything is fine when nothing needs attention', async () => {
@@ -1013,7 +1021,7 @@ describe('AdminDashboardHomeComponent', () => {
       await settle({
         ...HEALTHY,
         [ALERTS_PAGE(0)]: alertPage([]),
-        [FRESHNESS]: [source('T02', false, 5)],
+        [FRESHNESS]: ingestionOverview([source('T02', false, 5)]),
         [PLATFORM]: [kpi(null, 90)],
         [OVERVIEW]: overview('AVAILABLE', [0, 2, 10]),
       });
@@ -1399,13 +1407,17 @@ describe('AdminDashboardHomeComponent', () => {
       expect(rows).toEqual(['Redes70%', 'Programación IV90%']);
     });
 
-    it('shows a stale source with the word that says so', async () => {
+    it('shows each source with the state the data monitor gives it, what needs attention first', async () => {
       create('all');
       await settle();
 
       const rows = Array.from(host().querySelectorAll('.fresh-row'));
-      expect(rows.map(row => row.querySelector('.late') !== null)).toEqual([false, true]);
-      expect(rows[1].textContent).toContain('Atrasada');
+      expect(rows.map(row => row.querySelector('.source')?.textContent?.trim())).toEqual([
+        'Desafíos',
+        'Cursos',
+      ]);
+      expect(rows[0].querySelector('generic-status-label')?.textContent).toContain('Sin conexión');
+      expect(rows[1].querySelector('generic-status-label')?.textContent).toContain('Funcionando');
     });
 
     it('shows a loading state in each block until its data arrives', () => {
@@ -2121,7 +2133,7 @@ describe('AdminDashboardHomeComponent', () => {
         expect(host().querySelector('a.stat')).toBeNull();
         expect(status.activeAlerts.status()).toBe('idle');
         expect(status.activeAlertCount()).toBe(0);
-        expect(status.staleSourceCount()).toBe(0);
+        expect(status.sourcesNeedingAttention()).toBe(0);
         expect(fixture.componentInstance.highRiskStudents()).toBeNull();
         expect(fixture.componentInstance.studentsInCourse()).toBe(0);
         expect(fixture.componentInstance.recentChanges()).toEqual([]);
@@ -2297,6 +2309,70 @@ describe('AdminDashboardHomeComponent', () => {
       expect(fixture.componentInstance.dashboardCourseQueryParams()).toEqual({ tab: 'courses' });
       expect(fixture.componentInstance.dashboardAllQueryParams()).toBeUndefined();
       expect(requested.some(url => url.includes(OVERVIEW))).toBe(true);
+    });
+
+    it('scopes dashboard previews to the selected course and reverts to platform metrics on all courses', async () => {
+      const getCourseMetricsSpy = vi
+        .fn()
+        .mockImplementation((from?: string, to?: string, courseId?: string) =>
+          of({
+            totalCourses: courseId ? 1 : 3,
+            ...COURSE_CONTRACT_FIELDS,
+            activeCourses: 1,
+            plannedCourses: 0,
+            finishedCourses: 0,
+            statusDistribution: [{ label: 'ACTIVE', value: 1 }],
+          }),
+        );
+      const getUserMetricsSpy = vi
+        .fn()
+        .mockImplementation((from?: string, to?: string, courseId?: string) =>
+          of({
+            totalUsers: courseId ? 5 : 17,
+            ...USER_CONTRACT_FIELDS,
+            activeUsers: courseId ? 5 : 16,
+            roleDistribution: [{ label: 'STUDENT', value: courseId ? 5 : 17 }],
+            statusDistribution: [{ label: 'ACTIVE', value: courseId ? 5 : 16 }],
+          }),
+        );
+
+      create('all', {
+        getCourseMetrics: getCourseMetricsSpy,
+        getUserMetrics: getUserMetricsSpy,
+      });
+      await settle();
+
+      // Initial mode: All courses (null) -> calls with undefined
+      expect(fixture.componentInstance.selectedCourse()).toBeNull();
+      expect(getCourseMetricsSpy).toHaveBeenCalledWith(undefined, undefined, undefined);
+      expect(getUserMetricsSpy).toHaveBeenCalledWith(undefined, undefined, undefined);
+
+      // Select course C-1 -> calls with 'C-1'
+      fixture.componentInstance.selectCourse('C-1');
+      fixture.detectChanges();
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
+      expect(getCourseMetricsSpy).toHaveBeenCalledWith(undefined, undefined, 'C-1');
+      expect(getUserMetricsSpy).toHaveBeenCalledWith(undefined, undefined, 'C-1');
+
+      // Select course C-2 -> calls with 'C-2'
+      fixture.componentInstance.selectCourse('C-2');
+      fixture.detectChanges();
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-2');
+      expect(getCourseMetricsSpy).toHaveBeenCalledWith(undefined, undefined, 'C-2');
+      expect(getUserMetricsSpy).toHaveBeenCalledWith(undefined, undefined, 'C-2');
+
+      // Switch back to All courses ('') -> calls with undefined
+      fixture.componentInstance.selectCourse('');
+      fixture.detectChanges();
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBeNull();
+      expect(getCourseMetricsSpy).toHaveBeenCalledWith(undefined, undefined, undefined);
+      expect(getUserMetricsSpy).toHaveBeenCalledWith(undefined, undefined, undefined);
     });
 
     it('performs silent fallback to default view when initial URL courseId is invalid', async () => {
