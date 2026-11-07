@@ -20802,7 +20802,9 @@
         "noStudentsDescription": "Grades show up once students have a validated enrollment.",
         "filteredTitle": "No student matches the filters",
         "filteredDescription": "Try another search or clear the filters.",
-        "clearFilters": "Clear filters"
+        "clearFilters": "Clear filters",
+        "pageErrorTitle": "We could not load this page of grades",
+        "pageErrorDescription": "It may be a connection problem or one of the services. Try again in a few seconds."
       },
       "pagination": {
         "noun": "students",
@@ -20818,6 +20820,21 @@
         "openShort": "Show breakdown",
         "close": "Close breakdown",
         "focused": "Focused challenge",
+        "filters": {
+          "region": "Search and filter challenges",
+          "searchLabel": "Search challenge",
+          "searchPlaceholder": "Search by challenge",
+          "clearSearch": "Clear search",
+          "panelTitle": "Challenge filters",
+          "showUnattempted": "Show challenges without attempts",
+          "typeLabel": "Type",
+          "resultLabel": "Result",
+          "progressLabel": "Status",
+          "finished": "Finished",
+          "count": "Challenges: {{ shown }} of {{ total }}",
+          "noAttemptsTitle": "This student has no attempts yet",
+          "noAttemptsDescription": "Show the challenges without attempts to see each one's detail."
+        },
         "loading": "Loading the breakdown…",
         "errorTitle": "We could not load the breakdown",
         "errorDescription": "Try again in a few seconds.",
@@ -20892,7 +20909,9 @@
       "export": {
         "button": "Export CSV",
         "done": "Downloaded the CSV with {{ count }} students.",
-        "fileName": "grades-course-{{ id }}.csv"
+        "fileName": "grades-course-{{ id }}.csv",
+        "exporting": "Exporting…",
+        "failed": "We could not export the grades. Try again."
       },
       "csv": {
         "studentNumber": "File number"
