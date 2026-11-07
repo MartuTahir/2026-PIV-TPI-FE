@@ -584,6 +584,20 @@
                           <p>{{ 'technologySelector.h2RemovedWithJava' | t }}</p>
                         </generic-callout>
                       }
+                      @if (form.selection.typeMoved(); as moved) {
+                        <generic-callout tone="info" density="compact" [live]="true">
+                          <p>
+                            {{
+                              'technologySelector.typeMoved'
+                                | t
+                                  : {
+                                      from: 'contentPage.type.' + moved.from | t,
+                                      to: 'contentPage.type.' + moved.to | t,
+                                    }
+                            }}
+                          </p>
+                        </generic-callout>
+                      }
 
                       <!-- What the backend still needs that a pick answers, on one line. -->
                       @if (technologyAnswers().length || form.selection.state() === 'error') {

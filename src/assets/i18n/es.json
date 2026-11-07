@@ -10462,6 +10462,7 @@
     "h2Role": "Con Java",
     "h2Description": "Base H2 en memoria dentro de la app Java, cargada con tu schema.sql y data.sql.",
     "h2RemovedWithJava": "Se desmarcó la base H2 porque requiere Java.",
+    "typeMoved": "El tipo de desafío cambió de {{ from }} a {{ to }} porque la tecnología seleccionada no admite {{ from }}.",
     "h2NeedsJava": "H2 se usa dentro de una app Java: marcá Java primero.",
     "legend": "Tecnologías",
     "hint": "Elegí con qué trabaja el alumno. Las apagadas no están habilitadas en este entorno.",
