@@ -82,6 +82,11 @@
                   <p class="notice" role="alert">{{ refusal }}</p>
                 } @else if (exhausted()) {
                   <p class="notice" role="status">{{ 'courses.challengeIntro.exhausted' | t }}</p>
+                } @else if (locatingNode()) {
+                  <!-- Opened by address without its node: the course map is read to find it. -->
+                  <p class="notice" role="status">
+                    {{ 'courses.challengeIntro.locatingNode' | t }}
+                  </p>
                 } @else if (!canStart()) {
                   <p class="notice" role="status">{{ 'courses.challengeIntro.openFromMap' | t }}</p>
                 } @else if (awaitingCorrection()) {
@@ -104,7 +109,7 @@
                     opening() ||
                     entryLocked()
                   "
-                  [attr.aria-busy]="opening() || checkingEntry() || null"
+                  [attr.aria-busy]="opening() || checkingEntry() || locatingNode() || null"
                   (click)="start()"
                 >
                   <generic-icon

@@ -21,6 +21,8 @@ import {
 import type { EntryItem } from '../../../roadmap/data-access/challenge-attempt/challenge-entry-items.service';
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
+import type { Activity, Section } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { ChallengeIntro, ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -115,6 +117,17 @@ describe('ChallengeIntroPageComponent', () => {
     entryConfirmation.set({ command, items, blocked: [] });
     fixture.detectChanges();
   };
+  /** The course map the page reads when its address names no node. */
+  const mapCourse = signal<string | null>('course-1');
+  const mapStatus = signal<'idle' | 'loading' | 'ready'>('ready');
+  const mapSections = signal<Section[]>([]);
+  const openMap = vi.fn((courseId: string) => {
+    mapCourse.set(courseId);
+    mapStatus.set('loading');
+  });
+  /** A unit of the course map holding the given nodes. */
+  const unit = (id: string, activities: Partial<Activity>[]): Section =>
+    ({ id, title: id, order: 0, activities, subsections: [] }) as unknown as Section;
   /** The predicate the service answers `isLocked` with, minus the reattach it cannot model here. */
   const isLocked = (): boolean => checkingEntry() || entryConfirmation() !== null || opening();
 
@@ -157,6 +170,10 @@ describe('ChallengeIntroPageComponent', () => {
     gateAnswer = new BehaviorSubject<ChallengeEligibility | null>(null);
     eligibilityOf.mockClear();
     gateRefusalText.mockClear();
+    mapCourse.set('course-1');
+    mapStatus.set('ready');
+    mapSections.set([]);
+    openMap.mockClear();
     await TestBed.configureTestingModule({
       imports: [ChallengeIntroPageComponent],
       providers: [
@@ -204,6 +221,15 @@ describe('ChallengeIntroPageComponent', () => {
           },
         },
         { provide: LivesNoticeService, useValue: { markAttemptOpened } },
+        {
+          provide: RoadmapStore,
+          useValue: {
+            courseCohortId: mapCourse,
+            roadmapStatus: mapStatus,
+            sections: mapSections,
+            open: openMap,
+          },
+        },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(ChallengeIntroPageComponent);
@@ -1063,6 +1089,86 @@ describe('ChallengeIntroPageComponent', () => {
       intro.set(undefined);
       fixture.detectChanges();
       expect(root().querySelector('generic-title')?.textContent).toContain('Antes de empezar');
+    });
+  });
+
+  describe('opened by address without its node (issue #2435)', () => {
+    const NODE: Partial<Activity> = {
+      id: 'node-7',
+      type: 'theoretical-challenge',
+      challengeId: 'challenge-1',
+      livesPolicy: 'STANDARD',
+      allowedRetries: 0,
+    };
+
+    const openByAddress = (): void => {
+      fixture.componentRef.setInput('nodeId', undefined);
+      fixture.componentRef.setInput('nodeType', undefined);
+      fixture.componentRef.setInput('sectionId', undefined);
+      fixture.componentRef.setInput('livesPolicy', undefined);
+      fixture.detectChanges();
+    };
+
+    it('reads the course map and says it is looking for the node instead of sending to the map', () => {
+      mapCourse.set('other-course');
+      openByAddress();
+
+      expect(openMap).toHaveBeenCalledWith('course-1');
+      expect(page().locatingNode()).toBe(true);
+      expect(root().textContent).toContain('Buscando este desafío en el mapa del curso');
+      expect(root().textContent).not.toContain('Abrí el desafío desde el mapa');
+      expect(startButton().disabled).toBe(true);
+      expect(startButton().getAttribute('aria-busy')).toBe('true');
+    });
+
+    it('takes the parameters of the only node that opens the challenge, keeping the way back', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      fixture.componentRef.setInput('returnUrl', '/courses/course-1/general');
+      mapSections.set([unit('unit-3', [NODE])]);
+      openByAddress();
+
+      expect(openMap).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledTimes(1);
+      const [commands, extras] = navigate.mock.calls[0];
+      expect(commands).toEqual([]);
+      expect(extras?.replaceUrl).toBe(true);
+      expect(extras?.queryParams).toMatchObject({
+        nodeId: 'node-7',
+        nodeType: 'theoretical-challenge',
+        sectionId: 'unit-3',
+        livesPolicy: 'STANDARD',
+        nodeAllowedRetries: 0,
+        returnUrl: '/courses/course-1/general',
+      });
+    });
+
+    it('asks the gate for the found node, so a refusal says why it cannot start', () => {
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      mapSections.set([unit('unit-3', [NODE])]);
+      openByAddress();
+      // The router binds the node's parameters back into the page.
+      fixture.componentRef.setInput('nodeId', 'node-7');
+      fixture.componentRef.setInput('nodeType', 'theoretical-challenge');
+      gateAnswer.next({ eligible: false, reason: 'no_lives' } as ChallengeEligibility);
+      fixture.detectChanges();
+
+      expect(eligibilityOf).toHaveBeenLastCalledWith('course-1', 'node-7');
+      expect(root().textContent).toContain('No te quedan vidas libres.');
+      expect(startButton().disabled).toBe(true);
+    });
+
+    it.each([
+      ['no node opens it', [unit('unit-3', [{ ...NODE, challengeId: 'challenge-2' }])]],
+      ['two nodes open it', [unit('unit-3', [NODE]), unit('unit-4', [{ ...NODE, id: 'node-8' }])]],
+      ['its only node is hidden from students', [unit('unit-3', [{ ...NODE, available: false }])]],
+    ])('sends to the map when %s', (_case, sections) => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      mapSections.set(sections);
+      openByAddress();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(page().locatingNode()).toBe(false);
+      expect(root().textContent).toContain('Abrí el desafío desde el mapa');
     });
   });
 });

@@ -4,9 +4,11 @@ import {
   DestroyRef,
   booleanAttribute,
   computed,
+  effect,
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -20,7 +22,7 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { Router, UrlTree } from '@angular/router';
+import { ActivatedRoute, Router, UrlTree } from '@angular/router';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
@@ -40,7 +42,9 @@ import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
 import { LIVES_POLICIES, LivesPolicy } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { roadmapReturnTarget } from '../../../challenges/data-access/roadmap-return-context';
+import { challengeIntroQueryParams, introNodeOf } from '../../data-access/challenge-intro-route';
 import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
@@ -91,6 +95,8 @@ export class ChallengeIntroPageComponent {
   private readonly attempts = inject(ChallengeAttemptService);
   private readonly livesNotice = inject(LivesNoticeService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly roadmap = inject(RoadmapStore);
 
   /**
    * Entry this page asked for. The question «enter with these items?» lives in a shared service,
@@ -321,6 +327,64 @@ export class ChallengeIntroPageComponent {
 
   /** Whether the route carries what the node needs to open the attempt. */
   readonly canStart = computed(() => !!this.nodeId() && this.attemptNodeType() !== null);
+
+  /**
+   * Whether the address names the challenge but not its node (a bookmark, a shared or typed link):
+   * the page then looks the node up in the course map instead of only asking to open it from there.
+   */
+  private readonly missingNode = computed(
+    () => !this.nodeId() && !!this.cohortId() && !!this.challengeId(),
+  );
+
+  /** Whether the course map this page needs is still being read: the course or its units. */
+  private readonly mapPending = computed(() => {
+    if (this.roadmap.courseCohortId() !== this.cohortId()) return true;
+    const status = this.roadmap.roadmapStatus();
+    return (status === 'idle' || status === 'loading') && this.roadmap.sections().length === 0;
+  });
+
+  /** The page is looking the node up in the course map; the button waits and says so. */
+  readonly locatingNode = computed(() => this.missingNode() && this.mapPending());
+
+  /**
+   * The only node of the course map that opens this challenge for the student, once the map is
+   * read. Null with no such node or with several: then the student opens it from the map.
+   */
+  private readonly nodeFromMap = computed(() => {
+    const challengeId = this.challengeId();
+    if (!this.missingNode() || this.mapPending() || !challengeId) return null;
+    return introNodeOf(this.roadmap.sections(), challengeId);
+  });
+
+  /** Reads the course map when the address names no node, so the node can be looked up in it. */
+  private readonly openMapForNode = effect(() => {
+    const cohortId = this.cohortId();
+    if (!cohortId || !this.missingNode()) return;
+    untracked(() => {
+      if (this.roadmap.courseCohortId() !== cohortId) this.roadmap.open(cohortId);
+    });
+  });
+
+  /**
+   * Once the node is found, the address takes its parameters as if the student came from the
+   * course list: the gate is asked for that node, so a refusal (no free lives, attempts used up)
+   * is said in its own words, and the start opens the attempt like the node does.
+   */
+  private readonly adoptNodeFromMap = effect(() => {
+    const found = this.nodeFromMap();
+    if (!found) return;
+    untracked(() => {
+      const returnUrl = this.returnUrl();
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: {
+          ...challengeIntroQueryParams(found.node, found.sectionId),
+          ...(returnUrl ? { returnUrl } : {}),
+        },
+        replaceUrl: true,
+      });
+    });
+  });
 
   /**
    * The gate's answer for this node, read when the page opens. The list the student came from may
