@@ -2,6 +2,9 @@
   [title]="'organization.helpManuals.title' | t"
   [subtitle]="'organization.helpManuals.subtitle' | t"
 >
+  <generic-button actions variant="primary" size="md" (click)="openUpload(null)">
+    {{ 'organization.helpManuals.actions.upload' | t }}
+  </generic-button>
   @if (manualsResource.error()) {
     <generic-empty-state
       [title]="'organization.helpManuals.empty.title' | t"

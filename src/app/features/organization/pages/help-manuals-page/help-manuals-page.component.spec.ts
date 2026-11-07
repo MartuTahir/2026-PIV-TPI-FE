@@ -184,6 +184,18 @@ describe('HelpManualsPageComponent', () => {
     expect(items.find(item => item.id === 'retire')?.danger).toBe(true);
   });
 
+  it('el botón del encabezado abre el diálogo de subida sin manual previo', () => {
+    manualsValue([]);
+    const button = Array.from(root().querySelectorAll('generic-button')).find(b =>
+      b.textContent?.includes('Subir manual'),
+    );
+    expect(button).toBeDefined();
+    button!.querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(internals().uploadOpen()).toBe(true);
+    expect(internals().uploadAudience()).toBe('STUDENT');
+  });
+
   it('abre el diálogo de subida con la audiencia de la fila preseleccionada y se cierra', () => {
     const instance = internals();
     instance.openUpload(sampleManual('GESTOR'));

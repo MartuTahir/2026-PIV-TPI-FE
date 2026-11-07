@@ -34845,6 +34845,7 @@
         "none": "No file uploaded"
       },
       "actions": {
+        "upload": "Upload manual",
         "preview": "Preview",
         "previewDisabled": "No file to preview",
         "menu": "Actions for {{ audience }}",

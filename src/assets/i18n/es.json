@@ -34845,6 +34845,7 @@
         "none": "Sin archivo cargado"
       },
       "actions": {
+        "upload": "Subir manual",
         "preview": "Vista previa",
         "previewDisabled": "No hay archivo para previsualizar",
         "menu": "Acciones de {{ audience }}",

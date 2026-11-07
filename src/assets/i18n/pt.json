@@ -35812,6 +35812,7 @@
         "none": "Nenhum arquivo carregado"
       },
       "actions": {
+        "upload": "Enviar manual",
         "preview": "Pré-visualizar",
         "previewDisabled": "Não há arquivo para pré-visualizar",
         "menu": "Ações de {{ audience }}",
