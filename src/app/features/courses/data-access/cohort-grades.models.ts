@@ -75,7 +75,7 @@ export interface CourseGradeMatrixRow {
   cells: CourseGradeMatrixCell[];
 }
 
-/** `GET /engine-challenge/courses/{courseId}/grades/matrix` response. */
+/** `POST /engine-challenge/courses/{courseId}/grades/matrix` response (scope in the body). */
 export interface CourseGradeMatrix {
   courseId: string;
   calculatedAt: string | null;
@@ -120,7 +120,7 @@ export interface CourseGradeChallenge extends CourseGradeMatrixChallenge {
   coinsReward?: number | null;
 }
 
-/** `GET /engine-challenge/courses/{courseId}/students/{studentId}/grade/breakdown` response. */
+/** `POST /engine-challenge/courses/{courseId}/students/{studentId}/grade/breakdown` response (scope in the body). */
 export interface CourseGradeBreakdown {
   studentId: string;
   finalScore: number | null;

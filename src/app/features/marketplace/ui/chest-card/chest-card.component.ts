@@ -14,10 +14,13 @@ import {
 /**
  * Presentational card showing a published chest in the student chest selector grid:
  * includes rarity glow derived from its best prize, name, price, remaining purchases, and selection button.
+ * A click anywhere on the card picks it; the button is the keyboard and screen reader control (a
+ * native button, so Enter and Space click it and the click reaches the card).
  */
 @Component({
   selector: 'app-chest-card',
   imports: [GenericBadge, GenericButton, GenericCard, GenericItemIcon, TPipe],
+  host: { '(click)': 'onCard()', '[class.can-pick]': '!isBlocked()' },
   template: `
     <generic-card padding="md" [class]="'chest-card ' + rarityClass()">
       <div class="tile-body">
@@ -54,9 +57,8 @@ import {
 
         <generic-button
           variant="primary"
-          [disabled]="disabled() || isLimitExhausted()"
+          [disabled]="isBlocked()"
           [ariaLabel]="'marketplace.chests.student.pickAria' | t: { name: chest().name }"
-          (click)="selected.emit(chest())"
         >
           {{ 'marketplace.chests.student.pick' | t }}
         </generic-button>
@@ -80,4 +82,10 @@ export class ChestCardComponent {
     const limit = this.chest().purchaseLimit;
     return limit != null && limit.remainingInPeriod <= 0;
   });
+  protected readonly isBlocked = computed(() => this.disabled() || this.isLimitExhausted());
+
+  /** Click anywhere on the card, or on its button: picks it while nothing blocks it. */
+  protected onCard(): void {
+    if (!this.isBlocked()) this.selected.emit(this.chest());
+  }
 }

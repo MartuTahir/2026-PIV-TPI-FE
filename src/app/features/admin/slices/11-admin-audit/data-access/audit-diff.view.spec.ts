@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { AuditEntry } from './admin-audit.models';
 import {
+  changeStatusKey,
   changeSummary,
   changedFieldCount,
   createdFieldCount,
@@ -304,6 +305,24 @@ describe('audit diff view (S3-15)', () => {
 
       // THEN: 23 whole characters and the ellipsis
       expect(summary?.after).toBe(`${'a'.repeat(22)}🎯…`);
+    });
+  });
+
+  describe('changeStatusKey', () => {
+    it.each([
+      { changed: false, added: false, removed: false, key: 'unchanged' },
+      { changed: false, added: true, removed: true, key: 'unchanged' },
+      { changed: true, added: true, removed: false, key: 'added' },
+      { changed: true, added: true, removed: true, key: 'added' },
+      { changed: true, added: false, removed: true, key: 'removed' },
+      { changed: true, added: false, removed: false, key: 'changed' },
+    ])('changeStatusKey_changed added removed', ({ changed, added, removed, key }) => {
+      // GIVEN: the three facts a diff line already computed
+      // WHEN: the status key is picked
+      const result = changeStatusKey(changed, added, removed);
+
+      // THEN: unchanged wins, then added, then removed, all under the detail namespace
+      expect(result).toBe('admin.backoffice.audit.detail.' + key);
     });
   });
 });

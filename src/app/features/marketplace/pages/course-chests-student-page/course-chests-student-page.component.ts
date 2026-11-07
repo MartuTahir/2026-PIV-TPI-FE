@@ -9,16 +9,11 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  GenericBadge,
-  GenericButton,
   GenericEmptyState,
-  GenericIcon,
-  GenericItemIcon,
   GenericPagination,
   GenericSkeleton,
   ItemIconVariant,
   ItemKind,
-  Tone,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -27,11 +22,9 @@ import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
-  ChestRarity,
   ChestStudentPrize,
   ChestStudentView,
   OrderChestReward,
-  compareRarity,
   isCoinsPrize,
   toChestOrderStatusEvent,
 } from '../../data-access/chest.models';
@@ -41,18 +34,8 @@ import { ChestStudentService } from '../../data-access/chest-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { chestErrorMessage, marketErrorMessage } from '../../data-access/market-api-error';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
-import { ChestCardComponent } from '../../ui/chest-card/chest-card.component';
-import { ChestPrizeCardComponent } from '../../ui/chest-prize-card/chest-prize-card.component';
-import {
-  bestPrizeRarity,
-  chestRarityBadgeStyle,
-  chestRarityClass,
-  chestRarityTone,
-} from '../../ui/chest-rarity/chest-rarity';
-import {
-  ChestRouletteComponent,
-  ChestSpinRound,
-} from '../../ui/chest-roulette/chest-roulette.component';
+import { ChestSpinRound } from '../../ui/chest-roulette/chest-roulette.component';
+import { ChestsViewComponent } from '../../ui/chests-view/chests-view.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
@@ -79,15 +62,9 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
   selector: 'app-course-chests-student-page',
   host: { 'data-market-viewport': '' },
   imports: [
-    ChestCardComponent,
-    ChestPrizeCardComponent,
-    ChestRouletteComponent,
+    ChestsViewComponent,
     ErrorStateComponent,
-    GenericBadge,
-    GenericButton,
     GenericEmptyState,
-    GenericIcon,
-    GenericItemIcon,
     GenericPagination,
     GenericSkeleton,
     MarketHeaderComponent,
@@ -111,10 +88,6 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
         </div>
       </header>
 
-      <div class="sr-only" role="status" aria-live="polite">
-        {{ announcement() }}
-      </div>
-
       @if (chestsResource.isLoading() && !chestsResource.hasValue()) {
         <div class="loading-grid">
           @for (_ of [1, 2, 3, 4, 5, 6]; track $index) {
@@ -135,183 +108,45 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
           />
         </div>
       } @else {
-        @if (selected(); as chest) {
-          <section class="open-view" [attr.aria-label]="chest.name">
-            <div class="open-head">
-              <generic-button
-                variant="secondary"
-                size="sm"
-                [disabled]="isBusy()"
-                (click)="closeChest()"
-              >
-                <generic-icon name="chevron" [size]="16" />
-                {{ 'marketplace.chests.student.back' | t }}
-              </generic-button>
-              <h3 class="open-title">{{ chest.name }}</h3>
-              <generic-badge
-                size="md"
-                appearance="soft"
-                [tone]="chestTone(chest)"
-                [style]="chestBadgeStyle(chest)"
-              >
-                {{ 'marketplace.chests.rarity.' + chestBestRarity(chest) | t }}
-              </generic-badge>
+        <app-chests-view
+          [chests]="pageChests()"
+          [selected]="selected()"
+          [balance]="balance()"
+          [round]="round()"
+          [waiting]="purchasing() || tracking()"
+          [busy]="isBusy()"
+          [canOpen]="canOpen()"
+          [wonPrize]="wonPrize()"
+          [lifeNotCredited]="lifeNotCredited()"
+          [coinsCreditLate]="coinsCreditLate()"
+          [confirmedPending]="confirmedPendingPrize() !== null"
+          [announcement]="announcement()"
+          (chestSelected)="selectChest($event)"
+          (closed)="closeChest()"
+          (opened)="openChest($event)"
+          (prizeRetried)="retryLoadPrize()"
+          (stopped)="onRouletteStopped($event)"
+        >
+          @if (totalChests() > pageSize) {
+            <div class="pagination-wrapper">
+              <generic-pagination
+                [page]="page()"
+                [pageSize]="pageSize"
+                [pageSizeOptions]="noPageSizeOptions"
+                [total]="totalChests()"
+                [noun]="'marketplace.chests.student.noun' | t"
+                [showingLabel]="'common.pagination.showing' | t"
+                [ofLabel]="'common.pagination.of' | t"
+                [pageSizeLabel]="'common.pagination.pageSize' | t"
+                [navLabel]="'common.pagination.nav' | t"
+                [previousLabel]="'common.pagination.previous' | t"
+                [nextLabel]="'common.pagination.next' | t"
+                [pageLabel]="'common.pagination.page' | t"
+                (pageChange)="onPageChange($event)"
+              />
             </div>
-
-            <app-chest-roulette
-              [prizes]="chest.prizes"
-              [round]="round()"
-              [waiting]="purchasing() || tracking()"
-              (stopped)="onRouletteStopped($event)"
-            />
-
-            <div class="open-actions">
-              <div class="action-status" role="status">
-                @if (wonPrize(); as prize) {
-                  <div [class]="'won-banner ' + prizeRarityClass(prize.rarity)">
-                    <generic-item-icon
-                      [kind]="prizeKind(prize)"
-                      [tier]="prize.iconShape ?? 1"
-                      [variant]="prizeIconVariant(prize.iconVariant)"
-                      [size]="32"
-                    />
-                    <span class="won-texts">
-                      <span class="won-text">
-                        @if (lifeNotCredited()) {
-                          {{
-                            'marketplace.chests.student.lifeNotCredited'
-                              | t: { name: wonPrizeLabel(prize) }
-                          }}
-                        } @else {
-                          {{
-                            'marketplace.chests.student.youWon' | t: { name: wonPrizeLabel(prize) }
-                          }}
-                        }
-                      </span>
-                      @if (wonCoins()) {
-                        <!-- Accounting credits the coins after the order is confirmed (DEC-034). -->
-                        <span class="won-note">
-                          {{
-                            (coinsCreditLate()
-                              ? 'marketplace.chests.student.coinsCreditLate'
-                              : 'marketplace.chests.student.coinsCreditedSoon'
-                            ) | t
-                          }}
-                        </span>
-                      }
-                    </span>
-                  </div>
-                } @else if (confirmedPendingPrize()) {
-                  <div class="won-banner won-banner-pending">
-                    <generic-icon name="check" [size]="20" />
-                    <span class="won-text">
-                      {{ 'marketplace.chests.student.confirmedPrizePending' | t }}
-                    </span>
-                    <generic-button
-                      variant="secondary"
-                      size="sm"
-                      [disabled]="isBusy()"
-                      (click)="retryLoadPrize()"
-                    >
-                      {{ 'marketplace.chests.student.retryLoadPrize' | t }}
-                    </generic-button>
-                  </div>
-                } @else if (isBusy()) {
-                  <!-- The roulette is the feedback; without motion this text stands in for it. -->
-                  <span class="muted busy-text" aria-hidden="true">
-                    {{ 'marketplace.chests.student.spinning' | t }}
-                  </span>
-                } @else if (!hasEnoughBalance()) {
-                  <span class="muted error-text">
-                    {{
-                      'marketplace.chests.student.insufficientBalance'
-                        | t: { price: chest.coinPrice, balance: balance() }
-                    }}
-                  </span>
-                } @else if (isLimitReached()) {
-                  <span class="muted error-text">
-                    {{ 'marketplace.chests.student.limitReached' | t }}
-                  </span>
-                }
-              </div>
-
-              <div class="buttons-row">
-                @if (wonPrize() || confirmedPendingPrize()) {
-                  <generic-button
-                    variant="primary"
-                    size="md"
-                    [disabled]="!canOpen()"
-                    (click)="openChest(chest)"
-                  >
-                    {{ 'marketplace.chests.student.openAnother' | t: { price: chest.coinPrice } }}
-                  </generic-button>
-                  <generic-button variant="secondary" size="md" (click)="closeChest()">
-                    {{ 'marketplace.chests.student.back' | t }}
-                  </generic-button>
-                } @else {
-                  <generic-button
-                    variant="primary"
-                    size="md"
-                    [disabled]="!canOpen()"
-                    (click)="openChest(chest)"
-                  >
-                    {{ 'marketplace.chests.student.openFor' | t: { price: chest.coinPrice } }}
-                  </generic-button>
-                }
-              </div>
-            </div>
-
-            <div class="prizes-section">
-              <div class="prizes-head">
-                <h4 class="prizes-title">{{ 'marketplace.chests.student.prizesTitle' | t }}</h4>
-                @if (chest.purchaseLimit; as limit) {
-                  <span class="limit-info">
-                    {{
-                      'marketplace.chests.student.remainingInPeriod'
-                        | t: { remaining: limit.remainingInPeriod, max: limit.maxPerStudent }
-                    }}
-                  </span>
-                }
-              </div>
-              <div class="prizes-grid">
-                @for (prize of sortedPrizes(chest.prizes); track prize.prizeId) {
-                  <app-chest-prize-card
-                    [prize]="prize"
-                    [showProbability]="chest.showProbabilities"
-                  />
-                }
-              </div>
-            </div>
-          </section>
-        } @else {
-          <section class="picker-view" [attr.aria-label]="'marketplace.chests.student.title' | t">
-            <div class="grid">
-              @for (chest of pageChests(); track chest.chestId) {
-                <app-chest-card [chest]="chest" (selected)="selectChest($event)" />
-              }
-            </div>
-
-            @if (totalChests() > pageSize) {
-              <div class="pagination-wrapper">
-                <generic-pagination
-                  [page]="page()"
-                  [pageSize]="pageSize"
-                  [pageSizeOptions]="noPageSizeOptions"
-                  [total]="totalChests()"
-                  [noun]="'marketplace.chests.student.noun' | t"
-                  [showingLabel]="'common.pagination.showing' | t"
-                  [ofLabel]="'common.pagination.of' | t"
-                  [pageSizeLabel]="'common.pagination.pageSize' | t"
-                  [navLabel]="'common.pagination.nav' | t"
-                  [previousLabel]="'common.pagination.previous' | t"
-                  [nextLabel]="'common.pagination.next' | t"
-                  [pageLabel]="'common.pagination.page' | t"
-                  (pageChange)="onPageChange($event)"
-                />
-              </div>
-            }
-          </section>
-        }
+          }
+        </app-chests-view>
       }
     </section>
   `,
@@ -648,22 +483,6 @@ export class CourseChestsStudentPageComponent {
     this.page.set(p);
   }
 
-  protected chestBestRarity(chest: ChestStudentView): ChestRarity {
-    return bestPrizeRarity(chest.prizes);
-  }
-
-  protected chestTone(chest: ChestStudentView): Tone {
-    return chestRarityTone(this.chestBestRarity(chest));
-  }
-
-  protected chestBadgeStyle(chest: ChestStudentView): Record<string, string> {
-    return chestRarityBadgeStyle(this.chestBestRarity(chest));
-  }
-
-  protected prizeRarityClass(rarity: ChestRarity): string {
-    return chestRarityClass(rarity);
-  }
-
   /** Sprite of a drawn prize: a coin for a coins prize, its item type's otherwise. */
   protected prizeKind(prize: OrderChestReward): ItemKind {
     return chestPrizeKind(prize);
@@ -676,9 +495,5 @@ export class CourseChestsStudentPageComponent {
 
   protected prizeIconVariant(v?: string | null): ItemIconVariant {
     return (v as ItemIconVariant) || 'default';
-  }
-
-  protected sortedPrizes(prizes: readonly ChestStudentPrize[]): readonly ChestStudentPrize[] {
-    return [...prizes].sort((a, b) => compareRarity(b.rarity, a.rarity));
   }
 }

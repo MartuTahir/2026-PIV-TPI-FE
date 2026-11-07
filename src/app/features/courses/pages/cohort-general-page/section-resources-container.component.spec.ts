@@ -1297,8 +1297,11 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
       sectionId: 'unit-1',
       livesPolicy: undefined,
     });
+    // The gate read next to the items, before the question, lets the student in.
+    http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
     // The student confirms the entry question the introduction asked.
     TestBed.inject(ChallengeAttemptService).confirmEntry();
+    await Promise.resolve();
     expect(navigate).toHaveBeenCalledTimes(1);
     // The preparing screen is reached once that navigation settles, before the student can leave.
     await new Promise<void>(resolve => setTimeout(resolve));

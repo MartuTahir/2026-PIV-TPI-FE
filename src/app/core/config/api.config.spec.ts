@@ -73,3 +73,20 @@ describe('Market chest API paths', () => {
     );
   });
 });
+
+describe('Market auction API paths', () => {
+  it('reads one auction and its ranking under the auction of the course', () => {
+    expect(API.marketAuctionDetail('c-1', 'a-1')).toBe(
+      '/api/market/courses/c-1/auctions/a-1/detail',
+    );
+    expect(API.marketAuctionRanking('c-1', 'a-1')).toBe(
+      '/api/market/courses/c-1/auctions/a-1/ranking',
+    );
+  });
+
+  it('encodes the course and the auction as one path segment each', () => {
+    expect(API.marketAuctionRanking('c/1', 'a 1')).toBe(
+      '/api/market/courses/c%2F1/auctions/a%201/ranking',
+    );
+  });
+});

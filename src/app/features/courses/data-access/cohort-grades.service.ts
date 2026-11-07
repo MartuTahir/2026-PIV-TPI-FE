@@ -272,3 +272,9 @@ export class CohortGradesService {
     );
   }
 }
+
+/** Body of the Motor grade reads; the case converter sends it in snake_case. */
+interface GradebookScopeBody {
+  challengeIds: string[];
+  mandatoryChallengeIds?: string[];
+}

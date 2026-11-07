@@ -41,9 +41,28 @@ describe('AuditDiffComponent (S3-15)', () => {
     const element = render(3, 5, 'Intentos por desafío');
 
     // THEN
-    expect(headers(element)).toEqual(['Antes', 'Después']);
-    expect(cells(element)).toEqual([['3', '5, Cambió']]);
+    expect(headers(element)).toEqual(['Antes', 'Después', 'Estado del cambio']);
+    expect(cells(element)).toEqual([['3', '5', 'Cambiado']]);
     expect(element.querySelector('caption')?.textContent).toContain('Intentos por desafío');
+  });
+
+  it('update_keepsTheChangeStatusSeparateFromTheStoredValues', () => {
+    const element = render({ github_username: null }, { github_username: 'example-user' });
+    expect(headers(element)).toEqual(['Campo', 'Antes', 'Después', 'Estado del cambio']);
+    expect(cells(element)).toEqual([['Usuario de GitHub', '—', 'example-user', 'Cambiado']]);
+    expect(element.querySelectorAll('tbody td')[2].querySelector('generic-badge')).toBeNull();
+  });
+
+  it('columnWidths_keepBeforeAndAfterBalancedAndCreationLabelsCloserToValues', () => {
+    render({ role: 'STUDENT' }, { role: 'PROFESSOR' });
+    expect(fixture.componentInstance.columns().map(column => column.width)).toEqual([
+      '28%',
+      '24%',
+      '24%',
+      '24%',
+    ]);
+    render(null, { role: 'STUDENT' });
+    expect(fixture.componentInstance.columns().map(column => column.width)).toEqual(['40%', '60%']);
   });
 
   it('objectChange_comparesKeyByKeyWithTheReadableNameOfEachKey', () => {
@@ -55,10 +74,10 @@ describe('AuditDiffComponent (S3-15)', () => {
     const element = render(before, after);
 
     // THEN
-    expect(headers(element)).toEqual(['Campo', 'Antes', 'Después']);
+    expect(headers(element)).toEqual(['Campo', 'Antes', 'Después', 'Estado del cambio']);
     expect(cells(element)).toEqual([
-      ['Vidas iniciales', '3', '3'],
-      ['Vidas máximas', '3', '5, Cambió'],
+      ['Vidas iniciales', '3', '3', 'Sin cambios'],
+      ['Vidas máximas', '3', '5', 'Cambiado'],
     ]);
   });
 
@@ -95,7 +114,7 @@ describe('AuditDiffComponent (S3-15)', () => {
 
     // THEN
     expect(element.querySelector('p')).toBeNull();
-    expect(headers(element)).toEqual(['Campo', 'Antes', 'Después']);
+    expect(headers(element)).toEqual(['Campo', 'Antes', 'Después', 'Estado del cambio']);
   });
 
   it('updateAddingAField_saysThatFieldHadNoPreviousValueInMutedText', () => {
@@ -105,8 +124,8 @@ describe('AuditDiffComponent (S3-15)', () => {
 
     // THEN
     expect(cells(element)).toEqual([
-      ['a', '1', '2, Cambió'],
-      ['b', 'Sin valor previo', '3, Cambió'],
+      ['a', '1', '2', 'Cambiado'],
+      ['b', 'Sin valor previo', '3', 'Agregado'],
     ]);
     // AND only that one is muted
     const muted = element.querySelectorAll('.muted');
@@ -151,7 +170,7 @@ describe('AuditDiffComponent (S3-15)', () => {
     const element = render(before, after);
 
     // THEN
-    expect(cells(element)[1]).toEqual(['legacy', '1', '— (quitado), Cambió']);
+    expect(cells(element)[1]).toEqual(['legacy', '1', '— (quitado)', 'Quitado']);
   });
 
   it('nullFieldRemoved_marksTheRemovalWithoutConfusingItWithAnEmptyValue', () => {
@@ -161,7 +180,7 @@ describe('AuditDiffComponent (S3-15)', () => {
     const element = render({ a: null }, {});
 
     // THEN
-    expect(cells(element)).toEqual([['a', '—', '— (quitado), Cambió']]);
+    expect(cells(element)).toEqual([['a', '—', '— (quitado)', 'Quitado']]);
   });
 
   it('nullFieldAdded_showsAnEmptyValueWithoutCallingItRemoved', () => {
@@ -171,7 +190,7 @@ describe('AuditDiffComponent (S3-15)', () => {
     const element = render({}, { a: null });
 
     // THEN
-    expect(cells(element)).toEqual([['a', 'Sin valor previo', '—, Cambió']]);
+    expect(cells(element)).toEqual([['a', 'Sin valor previo', '—', 'Agregado']]);
   });
 
   it('removedObject_listsEveryFieldAsRemovedAndChanged', () => {
@@ -181,10 +200,10 @@ describe('AuditDiffComponent (S3-15)', () => {
     const element = render({ initialLives: 3, maxLives: 5 }, null);
 
     // THEN
-    expect(headers(element)).toEqual(['Campo', 'Antes', 'Después']);
+    expect(headers(element)).toEqual(['Campo', 'Antes', 'Después', 'Estado del cambio']);
     expect(cells(element)).toEqual([
-      ['Vidas iniciales', '3', '— (quitado), Cambió'],
-      ['Vidas máximas', '5', '— (quitado), Cambió'],
+      ['Vidas iniciales', '3', '— (quitado)', 'Quitado'],
+      ['Vidas máximas', '5', '— (quitado)', 'Quitado'],
     ]);
   });
 
@@ -195,7 +214,7 @@ describe('AuditDiffComponent (S3-15)', () => {
     const element = render(3, '3');
 
     // THEN
-    expect(cells(element)).toEqual([['3', '"3", Cambió']]);
+    expect(cells(element)).toEqual([['3', '"3"', 'Cambiado']]);
   });
 
   it('objectChange_everyColumnHoldsItsValueInAWrappingSpan', () => {
@@ -270,13 +289,13 @@ describe('AuditDiffComponent (S3-15)', () => {
     const lines = cells(render({ validation_rules: before }, { validation_rules: after }));
 
     expect(lines).toEqual([
-      ['Límites permitidos', JSON.stringify(before), `${JSON.stringify(after)}, Cambió`],
+      ['Límites permitidos', JSON.stringify(before), JSON.stringify(after), 'Cambiado'],
     ]);
   });
 
   it('keeps a changed code distinct from a literal equal to its translated label', () => {
     expect(cells(render({ status: 'ACTIVE' }, { status: 'Activo' }))).toEqual([
-      ['Estado', 'ACTIVE', 'Activo, Cambió'],
+      ['Estado', 'ACTIVE', 'Activo', 'Cambiado'],
     ]);
   });
 

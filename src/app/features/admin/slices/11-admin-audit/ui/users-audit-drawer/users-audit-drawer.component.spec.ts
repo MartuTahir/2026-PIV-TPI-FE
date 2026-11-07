@@ -1,5 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
+
+import { GenericDataList, GenericDrawer } from '@2026-p4-fe/ui';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -76,6 +79,36 @@ describe('UsersAuditDrawerComponent', () => {
     // THEN
     expect(text).toContain('Se actualizó el rol de «Beto Gómez».');
     expect(text).toContain('Responsable no identificado');
+  });
+
+  it('drawerWidth_matchesTheComparisonShapeWithoutWaitingForPreviousState', () => {
+    const drawer = (): GenericDrawer =>
+      fixture.debugElement.query(By.directive(GenericDrawer)).componentInstance as GenericDrawer;
+    render(ROLE_CHANGE, 'loading', null);
+    expect(drawer().size()).toBe('lg');
+    render(ROLE_CHANGE);
+    expect(drawer().size()).toBe('lg');
+    expect(document.body.querySelector('.comparison app-audit-diff')).not.toBeNull();
+    const context = fixture.debugElement.query(By.directive(GenericDataList))
+      .componentInstance as GenericDataList;
+    expect(context.columns()).toBe(3);
+    // The columns laid out, which would shrink if an item ever became `wide`.
+    expect(context.layoutColumns()).toBe(3);
+    render({ ...ROLE_CHANGE, changedFields: null }, 'loaded', null);
+    expect(drawer().size()).toBe('md');
+  });
+
+  it('eventContext_groupsTheSummaryAndMetadataIntoNamedSections', () => {
+    render(ROLE_CHANGE);
+    const drawer = document.body.querySelector('generic-drawer');
+    expect(drawer?.querySelector('.event-summary generic-card')).not.toBeNull();
+    expect(drawer?.querySelector('.event-summary generic-badge')?.textContent).toContain(
+      'Actualización de rol',
+    );
+    expect(drawer?.querySelector('.event-context')?.textContent).toContain(
+      'Información del evento',
+    );
+    expect(drawer?.querySelector('.event-context generic-data-list')).not.toBeNull();
   });
 
   it('previousStateOnItsWay_saysItIsBeingRead', () => {
