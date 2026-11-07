@@ -32,7 +32,7 @@
 /* The same list as the quiz questions above, so both read as one. */
 .ai-review-list {
   display: grid;
-  gap: 0.4rem;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
