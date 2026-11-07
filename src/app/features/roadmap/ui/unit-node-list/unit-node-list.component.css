@@ -148,8 +148,9 @@
   color: var(--tpi-text-secondary);
 }
 
+/* Semantic gold: --tpi-warning is dark slate in the light theme and would read as plain text. */
 .node-availability-warning {
-  color: var(--tpi-warning);
+  color: var(--accent-gold-semantic);
 }
 
 .node-availability-danger {
@@ -242,10 +243,10 @@
   min-width: 0;
   max-width: 100%;
   padding: 0 var(--space-2);
-  border: var(--border-width) solid var(--border-subtle);
+  border: var(--border-width) solid color-mix(in srgb, var(--tpi-primary) 38%, transparent);
   border-radius: var(--radius-pill);
-  background: var(--bg-surface-alt);
-  color: var(--tpi-text-secondary);
+  background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
+  color: var(--tpi-primary);
   font-size: var(--fs-micro);
   font-weight: 700;
   line-height: 1.5;
@@ -258,12 +259,14 @@
 }
 
 .availability-chip-gold {
-  background: color-mix(in srgb, var(--tpi-warning) 16%, transparent);
-  color: var(--tpi-warning);
+  border-color: color-mix(in srgb, var(--accent-gold-semantic) 50%, transparent);
+  background: color-mix(in srgb, var(--accent-gold-semantic) 14%, transparent);
+  color: var(--accent-gold-semantic);
 }
 
 .availability-chip-danger {
-  background: color-mix(in srgb, var(--tpi-danger) 16%, transparent);
+  border-color: color-mix(in srgb, var(--tpi-danger) 50%, transparent);
+  background: color-mix(in srgb, var(--tpi-danger) 14%, transparent);
   color: var(--tpi-danger);
 }
 
