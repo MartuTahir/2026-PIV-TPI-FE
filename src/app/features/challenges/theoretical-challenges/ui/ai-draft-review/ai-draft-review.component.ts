@@ -281,8 +281,10 @@ export class AiDraftReviewComponent {
         this.setBusy(question.id, false);
         // A regeneration cut by the gateway (504) may still have finished: read the draft again.
         if (httpFailureOf(error)?.status === 504) {
-          this.generator.fetchDraft(cohortId, requestId).subscribe(fresh => {
-            this.draft.update(current => ({ ...current, draft: fresh }));
+          // error-toast-exempt: the 504 is already told below; a draft not read again stays as it was.
+          this.generator.fetchDraft(cohortId, requestId).subscribe({
+            next: fresh => this.draft.update(current => ({ ...current, draft: fresh })),
+            error: () => undefined,
           });
         }
         this.actionError.set(describeDraftError(error, this.t).message);

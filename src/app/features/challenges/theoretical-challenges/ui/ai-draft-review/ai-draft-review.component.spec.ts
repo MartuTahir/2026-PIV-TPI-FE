@@ -56,6 +56,7 @@ describe('AiDraftReviewComponent', () => {
   let fixture: ComponentFixture<AiDraftReviewComponent>;
   let reviewQuestion: Mock<QuestionGeneratorService['reviewQuestion']>;
   let regenerateQuestion: Mock<QuestionGeneratorService['regenerateQuestion']>;
+  let fetchDraft: Mock<QuestionGeneratorService['fetchDraft']>;
   let addApproved: Mock<AiQuizService['addApproved']>;
   let adding: Subject<AiQuizResult>;
   const added = vi.fn();
@@ -70,6 +71,7 @@ describe('AiDraftReviewComponent', () => {
         of({ ...question(Number(questionId.slice(2))), reviewStatus: status }),
     );
     regenerateQuestion = vi.fn<QuestionGeneratorService['regenerateQuestion']>();
+    fetchDraft = vi.fn<QuestionGeneratorService['fetchDraft']>();
     addApproved = vi.fn<AiQuizService['addApproved']>(() => adding);
     TestBed.configureTestingModule({
       imports: [AiDraftReviewComponent],
@@ -77,7 +79,7 @@ describe('AiDraftReviewComponent', () => {
         provideSpanishI18n(),
         {
           provide: QuestionGeneratorService,
-          useValue: { reviewQuestion, regenerateQuestion, editQuestion: vi.fn() },
+          useValue: { reviewQuestion, regenerateQuestion, fetchDraft, editQuestion: vi.fn() },
         },
         { provide: AiQuizService, useValue: { addApproved } },
       ],
@@ -187,6 +189,44 @@ describe('AiDraftReviewComponent', () => {
     button('Ocultar')!.click();
     fixture.detectChanges();
     expect(cards()).toEqual([]);
+  });
+
+  describe('a regeneration cut by the gateway (504)', () => {
+    const regenerateSecond = (): void => {
+      regenerateQuestion.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 504 })));
+      show([question(1), question(2)]);
+      rows()[1]
+        .querySelector<HTMLButtonElement>(
+          '[aria-label="Ver la pregunta 5 generada con IA"] button',
+        )!
+        .click();
+      fixture.detectChanges();
+      cards()[0].action.emit({ kind: 'regenerate' });
+      fixture.detectChanges();
+    };
+
+    it('reads the draft again, since llm-service may have finished it', () => {
+      fetchDraft.mockImplementation(() =>
+        of({
+          ...fixture.componentInstance.draft().draft,
+          questions: [question(1), { ...question(2), statement: '¿Regenerada igual?' }],
+        }),
+      );
+      regenerateSecond();
+
+      expect(fetchDraft).toHaveBeenCalledWith(COHORT, REQUEST);
+      expect(rows()[1].textContent).toContain('¿Regenerada igual?');
+      expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).not.toBeNull();
+    });
+
+    it('keeps the draft as it was when reading it again fails too, and still says what happened', () => {
+      fetchDraft.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+      regenerateSecond();
+
+      expect(fetchDraft).toHaveBeenCalled();
+      expect(rows()[1].textContent).toContain('¿Pregunta 2?');
+      expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).not.toBeNull();
+    });
   });
 
   it('says when an action failed and leaves the question as it was', () => {
