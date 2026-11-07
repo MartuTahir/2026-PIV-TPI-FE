@@ -25,8 +25,9 @@
 
     <!-- Most used first: the professor's work tools, then the course view, then the settings. -->
     <div class="top-nav-bar" [class.top-nav-bar-student]="isStudent()">
-      @if (!isStudent()) {
-        <!-- A daily tool of the professor: it was buried in the admin menu, among the settings. -->
+      @if (!isStudent() && !questionBankOpen()) {
+        <!-- A daily tool of the professor: it was buried in the admin menu, among the settings.
+             Hidden while the bank is on screen, where it would only open the same page. -->
         <generic-button
           class="question-bank-button"
           variant="secondary"

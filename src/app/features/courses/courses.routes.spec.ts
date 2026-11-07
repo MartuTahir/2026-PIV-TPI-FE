@@ -10,6 +10,7 @@ import {
   UrlTree,
 } from '@angular/router';
 import { Observable, of } from 'rxjs';
+import { afterEach, it } from 'vitest';
 
 import { spanishI18n } from '../../core/i18n/i18n-testing';
 import { TokenStoreService } from '../../core/services/token-store.service';
@@ -27,6 +28,7 @@ import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { courseAiUnsavedChangesGuard } from './data-access/course-ai-unsaved-changes.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
+import { courseTeacherPanelGuard } from './data-access/course-teacher-panel.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
 import { subjectsManagerGuard } from './data-access/subjects-manager.guard';
@@ -339,6 +341,99 @@ describe('COURSES_ROUTES', () => {
 
     expect(result).toBeInstanceOf(UrlTree);
     expect((result as UrlTree).toString()).toBe('/dashboard');
+  });
+
+  describe('teacher panel tab', () => {
+    const teacherPanelRoute = (): Route | undefined =>
+      (routeAt(':cohortId').children ?? []).find(child => child.path === 'teacher-panel');
+
+    /** A session of one role, with the snapshot in the given state and these codes granted. */
+    function sessionOf(
+      role: 'PROFESSOR' | 'GESTOR' | 'ADMIN' | 'STUDENT',
+      granted: readonly string[],
+      state: CapabilityLoadState = 'ready',
+      routes: Route[] = [],
+    ): void {
+      const tokenStore = fakeTokenStore();
+      tokenStore.role.set(role);
+      tokenStore.authenticated.set(true);
+      const grants = new Set<string>(granted);
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter(routes),
+          { provide: TokenStoreService, useValue: tokenStore },
+          {
+            provide: UserCapabilitiesService,
+            useValue: {
+              state: signal<CapabilityLoadState>(state),
+              has: (permission: string): boolean => grants.has(permission),
+              ensureLoaded: (): Observable<CapabilityLoadState> => of(state),
+            },
+          },
+        ],
+      });
+    }
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('opens the tab only after the course membership check', () => {
+      expect(teacherPanelRoute()?.canMatch).toEqual([courseTeacherPanelGuard]);
+      expect(teacherPanelRoute()?.canActivate).toEqual([cohortProfessorGuard]);
+    });
+
+    it.each([
+      ['PROFESSOR', ['backoffice.reports.read'], 'ready', true],
+      ['GESTOR', ['backoffice.reports.read'], 'ready', true],
+      // The GESTOR pack without the code: the Backoffice would answer 403, so no tab.
+      ['GESTOR', [], 'ready', false],
+      ['ADMIN', ['backoffice.reports.read'], 'ready', false],
+      // The exclusion of the ADMIN wins over the role fallback while the snapshot loads.
+      ['ADMIN', [], 'loading', false],
+      ['STUDENT', [], 'ready', false],
+    ] as const)(
+      'opens the tab to a %s with %j and a %s snapshot: %s',
+      (role, granted, state, expected) => {
+        sessionOf(role, granted, state);
+
+        expect(runCanMatchGuard(teacherPanelRoute()?.canMatch?.[0]) === true).toBe(expected);
+      },
+    );
+
+    it('sends an ADMIN who follows a link to the tab to the Backoffice panel of that course', async () => {
+      // GIVEN an ADMIN who reads the panel from the Backoffice, inside an organization
+      sessionOf('ADMIN', ['backoffice.reports.read'], 'ready', [
+        {
+          path: 'o/:slug/courses/:cohortId/teacher-panel',
+          canMatch: [courseTeacherPanelGuard],
+          component: AiRouteStub,
+        },
+        { path: 'o/:slug/admin/reports/teacher/:courseId', component: AiRouteStub },
+        { path: 'o/:slug/dashboard', component: AiRouteStub },
+      ]);
+      const router = TestBed.inject(Router);
+
+      // WHEN the link of the course tab is opened
+      await router.navigateByUrl('/o/tup/courses/cohort-1/teacher-panel');
+
+      // THEN the same course opens in the Backoffice panel, never the dashboard
+      expect(router.url).toBe('/o/tup/admin/reports/teacher/cohort-1');
+    });
+
+    it('still sends a student who follows the link to the dashboard', async () => {
+      sessionOf('STUDENT', [], 'ready', [
+        {
+          path: 'o/:slug/courses/:cohortId/teacher-panel',
+          canMatch: [courseTeacherPanelGuard],
+          component: AiRouteStub,
+        },
+        { path: 'o/:slug/dashboard', component: AiRouteStub },
+      ]);
+      const router = TestBed.inject(Router);
+
+      await router.navigateByUrl('/o/tup/courses/cohort-1/teacher-panel');
+
+      expect(router.url).toBe('/o/tup/dashboard');
+    });
   });
 
   for (const path of ['grades/corrections', 'grades/appeals']) {

@@ -770,7 +770,7 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   /** A node is being created from the assistant: a second click must not create it again. */
   readonly assistantSaving = signal(false);
   readonly cohort = this.facade.cohort;
-  /** Whether the session may edit this course. */
+  /** Whether the session may edit this course; never a student (see `hasCohortWriteRole`). */
   readonly canWrite = this.facade.canWrite;
   readonly isStudent = this.facade.isStudent;
   /** The first section a student can open and has not finished. */

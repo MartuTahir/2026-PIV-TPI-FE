@@ -101,7 +101,7 @@ h6 {
      with these variables instead of repeating the numbers. The mobile values below follow the
      shell breakpoint of `main-layout` (820px, defined there too: change both). The variables sit on
      :root, so pages outside the shell (auth) see them too; only shell pages read them. */
-  --shell-pad-top: 22px;
+  --shell-pad-top: 12px;
   --shell-pad-inline: 32px;
   --shell-pad-bottom: 32px;
 
