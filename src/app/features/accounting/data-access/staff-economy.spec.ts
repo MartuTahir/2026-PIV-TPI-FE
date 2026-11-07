@@ -70,6 +70,34 @@ describe('toStaffMovements', () => {
     expect(row.chip).toEqual({ label: 'reversal', tone: 'neutral' });
   });
 
+  it('shows the concept and the author of a manual adjustment, never its grant id', () => {
+    const manual = {
+      ...coinsRow({
+        amount: -10,
+        movementType: 'MANUAL_GRANT_DEBIT',
+        sourceReferenceId: 'grant-1',
+        description: 'Corrección de una acreditación',
+      }),
+      requestedByRole: 'PROFESSOR',
+      requestedBy: 'p-1',
+    };
+    const [row] = toStaffMovements([manual]);
+    expect(row).toMatchObject({
+      amount: -10,
+      reason: 'Corrección de una acreditación',
+      requestedByRole: 'PROFESSOR',
+      requestedBy: 'p-1',
+      attemptId: null,
+      orderRef: null,
+    });
+    expect(row.chip.label).toBe('manual');
+  });
+
+  it('never names the author of a movement that is not a manual adjustment', () => {
+    const [row] = toStaffMovements([{ ...coinsRow({}), requestedBy: 'p-1' }]);
+    expect(row.requestedBy).toBeNull();
+  });
+
   it('keeps the order only of a direct purchase, the one Mercado can name', () => {
     const [direct, auction] = toStaffMovements([
       coinsRow({ movementType: 'DIRECT_PURCHASE_DEBIT', sourceReferenceId: 'order-1' }),

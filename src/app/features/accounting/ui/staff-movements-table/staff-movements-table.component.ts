@@ -35,6 +35,7 @@ import {
   type BackendSale,
   type StaffMovement,
 } from '../../data-access/staff-economy';
+import { MANUAL_GRANT_TYPES } from '../../data-access/without-ids';
 
 /** A movement with what other services say about it: who, and what it is called. */
 export interface StaffMovementRow extends StaffMovement {
@@ -43,6 +44,8 @@ export interface StaffMovementRow extends StaffMovement {
   title: string;
   /** What a direct purchase bought, when Mercado answered. */
   sale: BackendSale | null;
+  /** Name of who made a manual adjustment, when they take part in the course. */
+  requester?: string | null;
   /** The parts the amount column shows; all of them when missing. The detail shows them all. */
   amounts?: readonly StaffMovement[];
 }
@@ -190,10 +193,17 @@ export class StaffMovementsTableComponent {
       });
     }
     if (m.reason) items.push({ label: label('reason'), value: m.reason, wide: true });
-    if (m.requestedByRole && REQUESTERS.has(m.requestedByRole)) {
+    // Who asked a reversal, or made a manual adjustment: their name when they take part in the
+    // course, else their role (an admin outside the cohort). Never their id.
+    const role =
+      m.requestedByRole && REQUESTERS.has(m.requestedByRole)
+        ? label(`role.${m.requestedByRole}`)
+        : null;
+    const author = m.requester ?? role;
+    if (author) {
       items.push({
-        label: label('requestedBy'),
-        value: label(`role.${m.requestedByRole}`),
+        label: label(MANUAL_GRANT_TYPES.has(m.movementType) ? 'madeBy' : 'requestedBy'),
+        value: author,
       });
     }
     // The balance after each ledger the transaction moved: the coins, and the lives it bought.

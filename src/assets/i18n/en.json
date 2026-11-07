@@ -16492,7 +16492,8 @@
         "itemLoading": "Loading the item bought",
         "itemFailed": "We could not read the item",
         "movedItem": "Item",
-        "usesLeft": "Uses left"
+        "usesLeft": "Uses left",
+        "note": "Reason"
       },
       "resource": "Resource",
       "resources": {
@@ -16568,7 +16569,9 @@
           "COLLECTIVE_PURCHASE_DEBIT": "Collective goal contribution",
           "COLLECTIVE_FORFEIT_DEBIT": "Coins lost in a collective goal",
           "COINS_REVERSAL": "Reversal of a movement",
-          "CHEST_REWARD_CREDIT": "Chest reward"
+          "CHEST_REWARD_CREDIT": "Chest reward",
+          "MANUAL_GRANT_CREDIT": "Manual credit",
+          "MANUAL_GRANT_DEBIT": "Manual debit"
         },
         "lives": {
           "INITIAL_CREDIT": "Starting lives",
@@ -16686,7 +16689,8 @@
         "goal": "Group goal",
         "lives": "Lives",
         "items": "Items",
-        "reversal": "Reversals"
+        "reversal": "Reversals",
+        "manual": "Manual adjustments"
       },
       "rosterFailed": "We could not load the roster: student names and the search are not available.",
       "searchCut": "More than 100 students match: narrow the search to see them all.",
@@ -16724,7 +16728,8 @@
         "reversal": "Reversal",
         "life": "Life",
         "item": "Item",
-        "coins": "Coins"
+        "coins": "Coins",
+        "manual": "Manual adjustment"
       },
       "itemTitle": {
         "ACQUIRED": "{{ item }} received",
@@ -16750,7 +16755,8 @@
         },
         "balanceAfter": "Balance after",
         "livesAfter": "Lives after",
-        "active": "In effect"
+        "active": "In effect",
+        "madeBy": "Made by"
       },
       "linked": {
         "reversed": "This movement was reversed.",

@@ -16492,7 +16492,8 @@
         "itemLoading": "Cargando el ítem adquirido",
         "itemFailed": "No pudimos leer el ítem",
         "movedItem": "Ítem",
-        "usesLeft": "Usos restantes"
+        "usesLeft": "Usos restantes",
+        "note": "Motivo"
       },
       "resource": "Recurso",
       "resources": {
@@ -16568,7 +16569,9 @@
           "COLLECTIVE_PURCHASE_DEBIT": "Aporte a una meta colectiva",
           "COLLECTIVE_FORFEIT_DEBIT": "Monedas perdidas en una meta colectiva",
           "COINS_REVERSAL": "Reversión de un movimiento",
-          "CHEST_REWARD_CREDIT": "Recompensa de un cofre"
+          "CHEST_REWARD_CREDIT": "Recompensa de un cofre",
+          "MANUAL_GRANT_CREDIT": "Acreditación manual",
+          "MANUAL_GRANT_DEBIT": "Descuento manual"
         },
         "lives": {
           "INITIAL_CREDIT": "Vidas iniciales",
@@ -16686,7 +16689,8 @@
         "goal": "Meta colectiva",
         "lives": "Vidas",
         "items": "Ítems",
-        "reversal": "Reversiones"
+        "reversal": "Reversiones",
+        "manual": "Ajustes manuales"
       },
       "rosterFailed": "No pudimos cargar el padrón: los nombres de los alumnos y la búsqueda no están disponibles.",
       "searchCut": "Hay más de 100 alumnos que coinciden: afiná la búsqueda para verlos a todos.",
@@ -16724,7 +16728,8 @@
         "reversal": "Reversión",
         "life": "Vida",
         "item": "Ítem",
-        "coins": "Monedas"
+        "coins": "Monedas",
+        "manual": "Ajuste manual"
       },
       "itemTitle": {
         "ACQUIRED": "{{ item }} recibido",
@@ -16750,7 +16755,8 @@
         },
         "balanceAfter": "Saldo después",
         "livesAfter": "Vidas después",
-        "active": "Vigente"
+        "active": "Vigente",
+        "madeBy": "Hecho por"
       },
       "linked": {
         "reversed": "Este movimiento se revirtió.",

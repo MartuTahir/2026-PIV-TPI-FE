@@ -161,6 +161,28 @@ describe('StaffMovementsTableComponent', () => {
     expect(moreButtons(host)[0].getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('names the author of a manual adjustment, or their role when they are not in the course', async () => {
+    const manual = (id: string): BackendStaffMovement => ({
+      ...coins(id, { movementType: 'MANUAL_GRANT_CREDIT', description: 'Participación' }, 'ADMIN'),
+      requestedBy: 'p-1',
+    });
+    const [named, unnamed] = rows([manual('m1'), manual('m2')]);
+    const host = await render([{ ...named, requester: 'Docente, Ana' }, unnamed]);
+    const detail = (index: number): string => {
+      const panel = moreButtons(host)[index].getAttribute('aria-controls') ?? '';
+      return host.querySelector(`[id="${panel}"]`)?.textContent ?? '';
+    };
+
+    await open(host, 0);
+    expect(detail(0)).toContain('Participación');
+    expect(detail(0)).toContain('accounting.staffEconomy.detail.madeBy');
+    expect(detail(0)).toContain('Docente, Ana');
+    expect(detail(0)).not.toContain('p-1');
+
+    await open(host, 1);
+    expect(detail(1)).toContain('accounting.staffEconomy.detail.role.ADMIN');
+  });
+
   it('jumps from a reversal to its original when both are on the page', async () => {
     const host = await render(
       rows([
