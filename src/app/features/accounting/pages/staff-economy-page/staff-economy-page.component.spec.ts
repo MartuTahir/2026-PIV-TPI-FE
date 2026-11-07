@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -11,6 +12,7 @@ import { GenericPagination } from '@2026-p4-fe/ui';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { argentinaDay } from '../../data-access/staff-economy';
+import { StaffFiltersPanelComponent } from '../../ui/staff-filters-panel/staff-filters-panel.component';
 import { StaffEconomyPageComponent } from './staff-economy-page.component';
 
 /** Every figure is unique, so finding it on screen proves which answer it came from. */
@@ -82,6 +84,19 @@ describe('StaffEconomyPageComponent', () => {
         if (body !== undefined && !request.cancelled) request.flush(body);
       }
     }
+    await settle();
+  }
+
+  const filtersButton = (): HTMLButtonElement =>
+    host().querySelector<HTMLButtonElement>('button.filters-button')!;
+  const panel = (): DebugElement | null =>
+    fixture.debugElement.query(By.directive(StaffFiltersPanelComponent));
+  const chips = (): HTMLButtonElement[] =>
+    Array.from(host().querySelectorAll<HTMLButtonElement>('button.active-chip'));
+
+  /** Opens the filters panel, where the period, the dates and the other filters are. */
+  async function openFilters(): Promise<void> {
+    if (!panel()) filtersButton().click();
     await settle();
   }
 
@@ -422,6 +437,124 @@ describe('StaffEconomyPageComponent', () => {
     }
   });
 
+  describe('filters panel', () => {
+    // A purchase of 151 coins and a challenge that gave 40.
+    const credit = {
+      ...MOVEMENTS.content[0],
+      coins: {
+        ...MOVEMENTS.content[0].coins,
+        id: 'c2',
+        amount: 40,
+        balanceAfter: 192,
+        movementType: 'CHALLENGE_CREDIT',
+        sourceReferenceId: 'attempt-1',
+        createdDatetime: '2026-10-09T10:00:00Z',
+      },
+    };
+    const twoMovements = (url: string): object | undefined =>
+      url.endsWith('/economy/movements')
+        ? { ...MOVEMENTS, content: [...MOVEMENTS.content, credit], totalElements: 2 }
+        : backend(url);
+    const rows = (): number => host().querySelectorAll('button.more').length;
+    const movementReads = (): number =>
+      http.match(request => request.url.endsWith('/economy/movements')).length;
+    const badge = (): string =>
+      filtersButton().querySelector('generic-badge')?.textContent?.trim() ?? '';
+
+    beforeEach(async () => {
+      await answer(twoMovements);
+      await openFilters();
+    });
+
+    it('opens and closes from "Filtros", which says so', async () => {
+      expect(filtersButton().getAttribute('aria-expanded')).toBe('true');
+      expect(filtersButton().getAttribute('aria-controls')).toBe('staff-filters-panel');
+      expect(host().querySelector('#staff-filters-panel')).not.toBeNull();
+      filtersButton().click();
+      await settle();
+      expect(filtersButton().getAttribute('aria-expanded')).toBe('false');
+      expect(panel()).toBeNull();
+    });
+
+    it('moves the period out of the header and into the panel', () => {
+      expect(host().querySelector('.head-row generic-select')).toBeNull();
+      expect(host().querySelector('.head-row generic-button')).not.toBeNull();
+      expect(panel()?.query(By.css('generic-filter-chips'))).not.toBeNull();
+    });
+
+    it('keeps only the debits without reading the movements again', async () => {
+      expect(rows()).toBe(2);
+      panel()?.triggerEventHandler('directionPick', 'debit');
+      await settle();
+      expect(rows()).toBe(1);
+      expect(movementReads()).toBe(0);
+    });
+
+    it('filters by amount on what was read, and an invalid range filters nothing', async () => {
+      panel()?.triggerEventHandler('amountChange', { bound: 'min', text: '100' });
+      await settle();
+      expect(rows()).toBe(1);
+      expect(movementReads()).toBe(0);
+
+      panel()?.triggerEventHandler('amountChange', { bound: 'max', text: '50' });
+      await settle();
+      expect(rows()).toBe(2);
+      expect(host().querySelector('#staff-filters-panel')?.textContent).toContain(
+        'accounting.staffEconomy.filters.amountOrder',
+      );
+      expect(chips().length).toBe(0);
+    });
+
+    it('counts the active filters on "Filtros" and lists each one as a chip', async () => {
+      expect(badge()).toBe('');
+      panel()?.triggerEventHandler('directionPick', 'credit');
+      panel()?.triggerEventHandler('periodPick', 'days7');
+      await answer(twoMovements);
+      expect(badge()).toBe('2');
+      expect(filtersButton().textContent).toContain('accounting.staffEconomy.filters.activeCount');
+      expect(chips().map(chip => chip.textContent?.trim())).toEqual([
+        'accounting.staffEconomy.period.days7',
+        'accounting.staffEconomy.filters.direction.credit',
+      ]);
+      expect(chips()[0].getAttribute('aria-label')).toBe(
+        'accounting.staffEconomy.filters.removeOne',
+      );
+    });
+
+    it('removes one filter from its chip and moves the focus to the next one, then to "Filtros"', async () => {
+      panel()?.triggerEventHandler('directionPick', 'debit');
+      panel()?.triggerEventHandler('amountChange', { bound: 'max', text: '500' });
+      await settle();
+      expect(rows()).toBe(1);
+
+      chips()[0].click();
+      await settle();
+      expect(rows()).toBe(2);
+      expect(chips().length).toBe(1);
+      expect(document.activeElement).toBe(chips()[0]);
+
+      chips()[0].click();
+      await settle();
+      expect(chips().length).toBe(0);
+      expect(document.activeElement).toBe(filtersButton());
+    });
+
+    it('clears every filter, and the panel stays open', async () => {
+      panel()?.triggerEventHandler('directionPick', 'debit');
+      panel()?.triggerEventHandler('filterPick', 'coins');
+      panel()?.triggerEventHandler('amountChange', { bound: 'min', text: '1' });
+      await answer(twoMovements);
+      expect(chips().length).toBe(3);
+
+      host().querySelector<HTMLButtonElement>('.active-filters generic-button button')!.click();
+      await answer(twoMovements);
+      expect(chips().length).toBe(0);
+      expect(badge()).toBe('');
+      expect(rows()).toBe(2);
+      expect(panel()).not.toBeNull();
+    });
+  });
+
   describe('default dates', () => {
     const dateInputs = (): HTMLInputElement[] =>
       Array.from(host().querySelectorAll<HTMLInputElement>('generic-input input[type="date"]'));
@@ -442,6 +575,7 @@ describe('StaffEconomyPageComponent', () => {
       fixture = TestBed.createComponent(StaffEconomyPageComponent);
       fixture.componentRef.setInput('courseId', 'c1');
       await settle();
+      await openFilters();
 
       expect(dateInputs().map(input => input.value)).toEqual(['', '2026-11-03']);
       const movements = http.match(request => request.url.endsWith('/economy/movements'))[0];
@@ -454,6 +588,7 @@ describe('StaffEconomyPageComponent', () => {
       expect(host().querySelector('generic-empty-state')).not.toBeNull();
       expect(clearButton()).toBeNull();
 
+      await openFilters();
       const to = dateInputs()[1];
       to.value = '2026-10-01';
       to.dispatchEvent(new Event('input'));

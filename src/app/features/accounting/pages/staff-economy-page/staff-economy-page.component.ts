@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -14,23 +16,23 @@ import {
 import { rxResource } from '@angular/core/rxjs-interop';
 
 import {
+  GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
-  GenericInput,
   GenericPagination,
   GenericSearchField,
-  GenericSelect,
   GenericSkeleton,
   GenericCallout,
-  type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { formatIsoDay } from '../../../../core/format';
 import { valueOr } from '../../../../core/http';
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe, type I18nParams } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { CohortGradesService } from '../../../courses/data-access/cohort-grades.service';
@@ -67,6 +69,12 @@ import {
   type SalesWindow,
   type StaffMovement,
 } from '../../data-access/staff-economy';
+import {
+  amountRangeOf,
+  amountRangeProblem,
+  applyDirectionAndAmount,
+  type MovementDirection,
+} from '../../data-access/staff-filters';
 import { isOrderRef } from '../../data-access/movement-transactions';
 import {
   StaffEconomyService,
@@ -77,12 +85,20 @@ import {
   type CatalogFigures,
 } from '../../ui/staff-economy-summary/staff-economy-summary.component';
 import { StaffEconomyTotalsComponent } from '../../ui/staff-economy-totals/staff-economy-totals.component';
+import { StaffFiltersPanelComponent } from '../../ui/staff-filters-panel/staff-filters-panel.component';
 import {
   StaffMovementsTableComponent,
   type StaffMovementRow,
 } from '../../ui/staff-movements-table/staff-movements-table.component';
 
 type MovementsPage = BackendHistoryPage<BackendStaffMovement>;
+
+/** A filter of the panel that is not at its start value, shown as a chip that removes it. */
+interface ActiveFilter {
+  key: string;
+  label: string;
+  remove: () => void;
+}
 
 /** Transactions per page, the standard of a list. */
 const PAGE_SIZE = 10;
@@ -106,20 +122,21 @@ const courseLastDay = (): string => argentinaDay(new Date());
   imports: [
     AnnouncePaginationDirective,
     ErrorStateComponent,
+    GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericDrawer,
     GenericEmptyState,
     GenericIcon,
-    GenericInput,
     GenericPagination,
     GenericSearchField,
-    GenericSelect,
     GenericSkeleton,
     ManageForbiddenStateComponent,
     OverlayFocusDirective,
     StaffEconomySummaryComponent,
     StaffEconomyTotalsComponent,
+    StaffFiltersPanelComponent,
     StaffMovementsTableComponent,
     TPipe,
   ],
@@ -133,6 +150,7 @@ export class StaffEconomyPageComponent {
   private readonly economy = inject(StaffEconomyService);
   private readonly grades = inject(CohortGradesService);
   private readonly catalogService = inject(CatalogManageService);
+  private readonly injector = inject(Injector);
 
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
   readonly courseId = input.required<string>();
@@ -149,6 +167,13 @@ export class StaffEconomyPageComponent {
   protected readonly toDay = signal(courseLastDay());
   protected readonly search = signal('');
   protected readonly filter = signal<MovementFilter>('all');
+  /** Credits, debits or both: worked out on what was read, never asked to the server. */
+  protected readonly direction = signal<MovementDirection>('all');
+  /** Amount bounds as typed; applied on what was read, like the direction. */
+  protected readonly minAmount = signal('');
+  protected readonly maxAmount = signal('');
+  /** Whether the filters panel is open. */
+  protected readonly panelOpen = signal(false);
 
   /** Search and dates once typing has paused. */
   private readonly applied = signal(
@@ -157,22 +182,6 @@ export class StaffEconomyPageComponent {
     { equal: (a, b) => a.search === b.search && a.from === b.from && a.to === b.to },
   );
 
-  protected readonly periodOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return ECONOMY_PERIODS.map(value => ({
-      value,
-      label: this.i18n.t(`accounting.staffEconomy.period.${value}`),
-    }));
-  });
-
-  protected readonly filterOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return MOVEMENT_FILTER_NAMES.map(value => ({
-      value,
-      label: this.i18n.t(`accounting.staffEconomy.filter.${value}`),
-    }));
-  });
-
   /** Null when "from" is after "to": nothing is asked until it is fixed. */
   private readonly window = computed(() => economyWindow(this.applied().from, this.applied().to));
 
@@ -180,14 +189,76 @@ export class StaffEconomyPageComponent {
     this.window() ? '' : this.i18n.t('accounting.movements.range.invalid'),
   );
 
+  /** What is wrong with the amount bounds; while there is something, they filter nothing. */
+  protected readonly amountProblem = computed(() =>
+    amountRangeProblem(this.minAmount(), this.maxAmount()),
+  );
+  private readonly amountRange = computed(() => amountRangeOf(this.minAmount(), this.maxAmount()));
+
   /** The days of the whole course (no "from", "to" on today) are the start, not a filter. */
+  private readonly customDays = computed(
+    () => this.fromDay() !== '' || this.toDay() !== courseLastDay(),
+  );
+
   protected readonly isFiltered = computed(
     () =>
       this.filter() !== 'all' ||
       this.search().trim() !== '' ||
-      this.fromDay() !== '' ||
-      this.toDay() !== courseLastDay(),
+      this.customDays() ||
+      this.direction() !== 'all' ||
+      this.minAmount().trim() !== '' ||
+      this.maxAmount().trim() !== '',
   );
+
+  /** One chip per filter of the panel that is not at its start value, in the order of the panel. */
+  protected readonly activeFilters = computed<ActiveFilter[]>(() => {
+    this.i18n.lang();
+    const t = (key: string, params?: I18nParams): string =>
+      this.i18n.t(`accounting.staffEconomy.${key}`, params);
+    const chips: ActiveFilter[] = [];
+    const toCourse = (): void => this.pickPeriod('course');
+    const period = this.period();
+    if (period !== 'course' && period !== 'custom') {
+      chips.push({ key: 'period', label: t(`period.${period}`), remove: toCourse });
+    } else if (period === 'custom' && this.customDays()) {
+      chips.push({ key: 'period', label: this.rangeLabel(), remove: toCourse });
+    }
+    const filter = this.filter();
+    if (filter !== 'all') {
+      chips.push({
+        key: 'type',
+        label: t(`filter.${filter}`),
+        remove: () => this.filter.set('all'),
+      });
+    }
+    const direction = this.direction();
+    if (direction !== 'all') {
+      chips.push({
+        key: 'direction',
+        label: t(`filters.direction.${direction}`),
+        remove: () => this.direction.set('all'),
+      });
+    }
+    // Only the bounds that filter: one being typed wrong says so in its field instead.
+    const { min, max } = this.amountRange();
+    if (min !== null) {
+      chips.push({
+        key: 'min',
+        label: t('filters.chip.amountMin', { amount: this.number(min) }),
+        remove: () => this.minAmount.set(''),
+      });
+    }
+    if (max !== null) {
+      chips.push({
+        key: 'max',
+        label: t('filters.chip.amountMax', { amount: this.number(max) }),
+        remove: () => this.maxAmount.set(''),
+      });
+    }
+    return chips;
+  });
+
+  protected readonly activeCount = computed(() => this.activeFilters().length);
 
   // --- Roster ---
 
@@ -219,8 +290,16 @@ export class StaffEconomyPageComponent {
 
   // --- Movements ---
 
+  // Direction and amount go back to the first page too, but `query` leaves them out: they are
+  // worked out on what was read, so changing them does not read again.
   private readonly listKey = computed(() =>
-    JSON.stringify([this.window(), this.filter(), this.studentIds()]),
+    JSON.stringify([
+      this.window(),
+      this.filter(),
+      this.studentIds(),
+      this.direction(),
+      this.amountRange(),
+    ]),
   );
 
   /** Zero-based page; back to the first one when a filter changes. */
@@ -262,9 +341,16 @@ export class StaffEconomyPageComponent {
       : joinStaffTransactions(toStaffMovements(this.lastPage()?.content ?? [])),
   );
 
-  /** The transactions the filter shows, with the amounts each one shows. */
+  /**
+   * The transactions the filters show, with the amounts each one shows: the type first (it decides
+   * which parts the amount column shows), then the direction and the amount of the coins.
+   */
   private readonly filtered = computed(() =>
-    applyFilter(this.transactions(), this.filter(), this.chestOrders()),
+    applyDirectionAndAmount(
+      applyFilter(this.transactions(), this.filter(), this.chestOrders()),
+      this.direction(),
+      this.amountRange(),
+    ),
   );
 
   protected readonly total = computed(() => this.filtered().length);
@@ -524,6 +610,8 @@ export class StaffEconomyPageComponent {
   });
 
   private readonly main = viewChild<ElementRef<HTMLElement>>('main');
+  private readonly filtersButton = viewChild<ElementRef<HTMLButtonElement>>('filtersButton');
+  private readonly activeList = viewChild<ElementRef<HTMLElement>>('activeList');
 
   constructor() {
     effect(onCleanup => {
@@ -570,15 +658,39 @@ export class StaffEconomyPageComponent {
     if (filter) this.filter.set(filter);
   }
 
+  protected setAmount(bound: 'min' | 'max', text: string): void {
+    (bound === 'min' ? this.minAmount : this.maxAmount).set(text);
+  }
+
+  /** Removes one active filter; the focus goes to the chip that takes its place, or to "Filtros". */
+  protected removeFilter(chip: ActiveFilter, index: number): void {
+    chip.remove();
+    afterNextRender(
+      () => {
+        const chips =
+          this.activeList()?.nativeElement.querySelectorAll<HTMLButtonElement>(
+            'button.active-chip',
+          ) ?? [];
+        const next = chips.length ? chips[Math.min(index, chips.length - 1)] : null;
+        (next ?? this.filtersButton()?.nativeElement)?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
   /** A link of a card narrows the table and takes the reader to it. */
   protected pickFromCard(filter: MovementFilter): void {
     this.filter.set(filter);
     this.main()?.nativeElement.scrollIntoView({ block: 'start' });
   }
 
+  /** Every filter back to its start value; the panel stays as it is. */
   protected clearFilters(): void {
     this.filter.set('all');
     this.search.set('');
+    this.direction.set('all');
+    this.minAmount.set('');
+    this.maxAmount.set('');
     this.pickPeriod('course');
   }
 
@@ -680,5 +792,22 @@ export class StaffEconomyPageComponent {
 
   private ownTitle(movement: StaffMovement): string {
     return this.i18n.t(movement.titleKey, { item: movement.itemName ?? '' });
+  }
+
+  /** "Del 01/11/2026 al 05/11/2026", or one side alone when the other is open. */
+  private rangeLabel(): string {
+    const locale = this.i18n.locale();
+    const from = formatIsoDay(this.fromDay(), locale);
+    const to = formatIsoDay(this.toDay(), locale);
+    const key = 'accounting.staffEconomy.filters.chip';
+    if (from && to) return this.i18n.t(`${key}.range`, { from, to });
+    return from
+      ? this.i18n.t(`${key}.rangeFrom`, { from })
+      : this.i18n.t(`${key}.rangeTo`, { to: to ?? '' });
+  }
+
+  // The same format as the table and the cards of this screen.
+  private number(value: number): string {
+    return new Intl.NumberFormat(this.i18n.locale()).format(value);
   }
 }

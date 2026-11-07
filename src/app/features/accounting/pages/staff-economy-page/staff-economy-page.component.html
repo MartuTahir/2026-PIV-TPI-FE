@@ -7,14 +7,7 @@
         <h2>{{ 'accounting.staffEconomy.title' | t }}</h2>
         <p class="sub">{{ 'accounting.staffEconomy.subtitle' | t }}</p>
       </div>
-      <div class="period">
-        <span class="period-label" aria-hidden="true">{{ 'accounting.movements.period' | t }}</span>
-        <generic-select
-          [ariaLabel]="'accounting.movements.period' | t"
-          [options]="periodOptions()"
-          [value]="period()"
-          (valueChange)="pickPeriod($event)"
-        />
+      <div class="head-actions">
         <generic-button
           variant="ghost"
           iconOnly
@@ -49,26 +42,81 @@
             [value]="search()"
             (valueChange)="search.set($event)"
           />
-          <generic-select
-            [ariaLabel]="'accounting.staffEconomy.filterLabel' | t"
-            [options]="filterOptions()"
-            [value]="filter()"
-            (valueChange)="pickFilter($event)"
-          />
-          <generic-input
-            type="date"
-            [ariaLabel]="'accounting.movements.rangeFrom' | t"
-            [value]="fromDay()"
-            (valueChange)="pickDay('from', $event)"
-          />
-          <generic-input
-            type="date"
-            [ariaLabel]="'accounting.movements.rangeTo' | t"
-            [error]="rangeError()"
-            [value]="toDay()"
-            (valueChange)="pickDay('to', $event)"
-          />
+          <button
+            #filtersButton
+            genericButton
+            type="button"
+            variant="secondary"
+            size="md"
+            class="filters-button"
+            aria-controls="staff-filters-panel"
+            [attr.aria-expanded]="panelOpen()"
+            (click)="panelOpen.set(!panelOpen())"
+          >
+            <generic-icon name="filter" [size]="16" />
+            {{ 'accounting.staffEconomy.filters.button' | t }}
+            @if (activeCount() > 0) {
+              <generic-badge size="sm" aria-hidden="true">{{ activeCount() }}</generic-badge>
+              <span class="tpi-sr-only">
+                {{ 'accounting.staffEconomy.filters.activeCount' | t: { count: activeCount() } }}
+              </span>
+            }
+          </button>
         </div>
+
+        @if (panelOpen()) {
+          <app-staff-filters-panel
+            id="staff-filters-panel"
+            [period]="period()"
+            [fromDay]="fromDay()"
+            [toDay]="toDay()"
+            [filter]="filter()"
+            [direction]="direction()"
+            [minAmount]="minAmount()"
+            [maxAmount]="maxAmount()"
+            [rangeError]="rangeError()"
+            [amountProblem]="amountProblem()"
+            (periodPick)="pickPeriod($event)"
+            (dayPick)="pickDay($event.bound, $event.day)"
+            (filterPick)="pickFilter($event)"
+            (directionPick)="direction.set($event)"
+            (amountChange)="setAmount($event.bound, $event.text)"
+            (clear)="clearFilters()"
+          />
+        }
+
+        @if (activeCount() > 0) {
+          <div #activeList class="active-filters">
+            <ul [attr.aria-label]="'accounting.staffEconomy.filters.active' | t">
+              @for (chip of activeFilters(); track chip.key; let index = $index) {
+                <li>
+                  <button
+                    genericButton
+                    type="button"
+                    variant="quiet"
+                    size="sm"
+                    class="active-chip"
+                    [attr.aria-label]="
+                      'accounting.staffEconomy.filters.removeOne' | t: { label: chip.label }
+                    "
+                    (click)="removeFilter(chip, index)"
+                  >
+                    {{ chip.label }}
+                    <generic-icon name="close" [size]="12" />
+                  </button>
+                </li>
+              }
+            </ul>
+            <generic-button variant="link" size="sm" (click)="clearFilters()">
+              {{ 'accounting.staffEconomy.filters.clear' | t }}
+            </generic-button>
+          </div>
+        }
+
+        @if (rangeError() && !panelOpen()) {
+          <!-- The dates live in the closed panel: their error is told here too. -->
+          <generic-callout tone="danger" density="compact" [title]="rangeError()" />
+        }
 
         @if (roster.error()) {
           <generic-callout
@@ -125,7 +173,7 @@
             }
           </p>
           @if (rangeError()) {
-            <!-- The field of the bar already says what to fix. -->
+            <!-- The "to" field of the panel, or the notice above when it is closed, says what to fix. -->
           } @else if (searchUnavailable()) {
             <!-- The notice of the roster above says why the search cannot run. -->
           } @else if (movements.error()) {

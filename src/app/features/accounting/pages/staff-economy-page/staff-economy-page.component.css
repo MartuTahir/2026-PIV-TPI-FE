@@ -29,16 +29,11 @@ h2 {
   font-size: var(--fs-small);
 }
 
-.period {
+.head-actions {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   margin-left: auto;
-}
-
-.period-label {
-  color: var(--text-muted);
-  font-size: var(--fs-small);
 }
 
 .grid {
@@ -65,6 +60,31 @@ h2 {
 .search {
   flex: 1;
   min-width: min(12.5rem, 100%);
+}
+
+.filters-button {
+  gap: var(--space-2);
+}
+
+/* The filters in use, each one a chip that removes it, and "Limpiar filtros" after them. */
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.active-filters ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.active-chip {
+  gap: var(--space-1);
 }
 
 .pager {
