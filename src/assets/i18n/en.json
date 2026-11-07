@@ -17662,7 +17662,7 @@
       },
       "conditions": {
         "title": "Conditions",
-        "step1": "Each condition is a date, a group or a previous section, and you can add up to 10.",
+        "step1": "Each condition is a date, a group or a previous section, and you can add up to {{ max }}.",
         "step2": "With a date, the section opens within that range; with a group, only the students in that group can enter.",
         "step3": "With a previous section, the student must have completed that other section first."
       },

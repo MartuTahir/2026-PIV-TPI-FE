@@ -17662,7 +17662,7 @@
       },
       "conditions": {
         "title": "Condições",
-        "step1": "Cada condição é uma data, um grupo ou uma seção anterior, e você pode adicionar até 10.",
+        "step1": "Cada condição é uma data, um grupo ou uma seção anterior, e você pode adicionar até {{ max }}.",
         "step2": "Com uma data, a seção fica habilitada dentro desse intervalo; com um grupo, apenas os alunos desse grupo entram.",
         "step3": "Com uma seção anterior, o aluno precisa ter concluído antes essa outra seção."
       },

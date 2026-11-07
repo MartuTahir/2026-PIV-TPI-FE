@@ -17662,7 +17662,7 @@
       },
       "conditions": {
         "title": "Condiciones",
-        "step1": "Cada condición es una fecha, un grupo o una sección previa, y podés agregar hasta 10.",
+        "step1": "Cada condición es una fecha, un grupo o una sección previa, y podés agregar hasta {{ max }}.",
         "step2": "Con una fecha, la sección se habilita dentro de ese rango; con un grupo, solo entran los estudiantes de ese grupo.",
         "step3": "Con una sección previa, el estudiante tiene que haber completado antes esa otra sección."
       },
