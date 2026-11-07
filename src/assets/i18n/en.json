@@ -7674,10 +7674,7 @@
             "maxPerStudent": "The most each student can put into this goal, adding up all their contributions. It keeps one student from paying for the whole goal. Empty: no limit.",
             "fixedAmount": "What each student contributes, in one go and all the same. If the goal needs less, the last student puts in only what is missing."
           },
-          "previewTitle": "How your students see it",
-          "previewSub": "The goal reward and what they get.",
-          "previewEmpty": "Pick the reward item to see its card.",
-          "previewExternalPending": "External benefit without a title"
+          "previewEmpty": "Pick the reward item to see its card."
         },
         "cohortFailedCreate": "Without it we can't tell whether you can create goals here.",
         "cohortFailedEdit": "Without it we can't tell whether you can edit goals here.",

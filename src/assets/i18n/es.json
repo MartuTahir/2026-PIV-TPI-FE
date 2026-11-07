@@ -7674,10 +7674,7 @@
             "maxPerStudent": "Lo máximo que puede aportar cada alumno a esta meta, sumando todos sus aportes. Sirve para que la meta no la pague uno solo. Vacío: sin límite.",
             "fixedAmount": "Lo que aporta cada alumno, de una sola vez y todos lo mismo. Si a la meta le falta menos, el último aporta solo lo que falta."
           },
-          "previewTitle": "Así la ven tus alumnos",
-          "previewSub": "La recompensa de la meta, con lo que reciben.",
-          "previewEmpty": "Elegí el ítem de recompensa para ver la tarjeta.",
-          "previewExternalPending": "Beneficio externo sin título"
+          "previewEmpty": "Elegí el ítem de recompensa para ver la tarjeta."
         },
         "cohortFailedCreate": "Sin eso no sabemos si podés crear metas acá.",
         "cohortFailedEdit": "Sin eso no sabemos si podés editar metas acá.",
