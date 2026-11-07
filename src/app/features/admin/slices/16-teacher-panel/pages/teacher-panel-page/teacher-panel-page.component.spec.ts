@@ -4464,7 +4464,9 @@ describe('TeacherPanelPageComponent', () => {
       const page = fixture.componentInstance;
       expect(page.isPlatform()).toBe(true);
       http.expectNone(request => request.url.includes('/teacher') && request.url !== PLATFORM_URL);
-      expect(element().querySelector('.course-heading')?.textContent).toContain(
+      // The heading says what the picker offers, «Todos los cursos», never «Toda la plataforma».
+      expect(element().querySelector('.course-heading')?.textContent).toContain('Todos los cursos');
+      expect(element().querySelector('.course-heading')?.textContent).not.toContain(
         'Toda la plataforma',
       );
       expect(element().textContent).not.toContain('Elegí un curso');

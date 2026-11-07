@@ -122,7 +122,7 @@ describe('TeacherPanelPageComponent · what each permission opens', () => {
     expect(fixture.componentInstance.isPlatform()).toBe(true);
     await flushPanel(PLATFORM_PANEL, null);
     expect(courseForm()).toBeNull();
-    expect(element().textContent).toContain('Toda la plataforma');
+    expect(element().textContent).toContain('Todos los cursos');
     expect(reads().filter(url => url.startsWith(MY_COURSES))).toEqual([]);
   });
 
