@@ -1,5 +1,4 @@
 import '@angular/compiler';
-import { signal, Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
@@ -27,9 +26,7 @@ import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
-import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
 import {
   AgentNote,
   FeedItem,
@@ -45,10 +42,9 @@ import { CommunityStore } from '../../data-access/community.store';
 import { ChallengeResolutionLinkComponent } from '../../ui/challenge-resolution-link/challenge-resolution-link.component';
 import { CommentThreadComponent } from '../../ui/comment-thread/comment-thread.component';
 import { ReportButtonComponent } from '../../ui/report-button/report-button.component';
-import { AGENT_MAX_CHECKS, ThreadPageComponent } from './thread-page.component';
+import { ThreadPageComponent } from './thread-page.component';
 
 describe('ThreadPageComponent', () => {
-  const agentAvailable = signal(true);
   let component: ThreadPageComponent;
   let fixture: ComponentFixture<ThreadPageComponent>;
   let store: CommunityStore;
@@ -332,7 +328,6 @@ describe('ThreadPageComponent', () => {
     vi.unstubAllGlobals();
   });
   beforeEach(async () => {
-    agentAvailable.set(true);
     // The text preview of an attachment reads its file with fetch.
     vi.stubGlobal(
       'fetch',
@@ -400,10 +395,6 @@ describe('ThreadPageComponent', () => {
       imports: [ThreadPageComponent],
       providers: [
         CommunityStore,
-        {
-          provide: AgentAvailabilityService,
-          useValue: { availability: (): Signal<boolean> => agentAvailable.asReadonly() },
-        },
         provideFakeI18n(fakeDictionary),
         provideRouter([]),
         { provide: CommunityService, useValue: communityService },
@@ -480,7 +471,6 @@ describe('ThreadPageComponent', () => {
     // Coordinators are scoped to each component instance
     expect(comp1.attachments).not.toBe(comp2.attachments);
     expect(comp1.reactions).not.toBe(comp2.reactions);
-    expect(comp1.agent).not.toBe(comp2.agent);
     expect(comp1.moderation).not.toBe(comp2.moderation);
 
     // Modifying state in comp1 does not affect comp2
@@ -1841,97 +1831,6 @@ describe('ThreadPageComponent', () => {
       expect(toastService.success).toHaveBeenCalledWith('Respuesta actualizada correctamente.');
     });
 
-    describe('waiting for the agent after an edit', () => {
-      const PENDING = 'community.agentNote.status.PENDING';
-      const agentNote = (triggerType: 'POST' | 'ANSWER', triggerId: string): AgentNote => ({
-        id: 'note-edit',
-        triggerType,
-        triggerId,
-        status: 'READY',
-        contentMarkdown: 'El caso base corta la recursión.',
-        createdAt: '2026-10-22T12:00:00Z',
-      });
-
-      function editAnswer(previous: string, next: string): void {
-        const answer = { ...mockPost.answers[0], contentMarkdown: previous };
-        component.answers.set([answer]);
-        communityService.updateAnswer.mockReturnValue(of({ ...answer, contentMarkdown: next }));
-        component.startEditAnswer(answer);
-        component.editAnswerContent.set(next);
-        component.editAnswerReason.set('Aclaración de la respuesta');
-        component.submitEditAnswer();
-      }
-
-      function readsNotesAgain(): boolean {
-        communityService.getPostThread.mockClear();
-        communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [] }));
-        component.refreshAgentNotes();
-        return communityService.getPostThread.mock.calls.length > 0;
-      }
-
-      it('waits for the note of the answer when an edit adds @agente', () => {
-        editAnswer('Respuesta sin mención', 'Respuesta ahora con @agente');
-
-        expect(component.agentAnnouncement()).toBe(PENDING);
-        communityService.getPostThread.mockReturnValue(
-          of({ ...mockPost, agentNotes: [agentNote('ANSWER', 'answer-1')] }),
-        );
-        component.refreshAgentNotes();
-        expect(component.agentAnnouncement()).toBe('community.agentNote.announce.ready');
-      });
-
-      it('does not wait when the answer already had the mention', () => {
-        editAnswer('Ya con @agente', 'Sigue con @agente y más texto');
-
-        expect(component.agentAnnouncement()).toBe('');
-        expect(readsNotesAgain()).toBe(false);
-      });
-
-      it('does not wait when the edited answer has no mention', () => {
-        editAnswer('Respuesta sin mención', 'Otra respuesta sin mención');
-
-        expect(component.agentAnnouncement()).toBe('');
-        expect(readsNotesAgain()).toBe(false);
-      });
-
-      it('does not wait when the mention added is inside code', () => {
-        editAnswer('Respuesta sin mención', 'Escribí `@agente` para llamarlo');
-
-        expect(component.agentAnnouncement()).toBe('');
-        expect(readsNotesAgain()).toBe(false);
-      });
-
-      it('does not wait on a challenge resolution', () => {
-        component.post.set({ ...mockPost, postType: 'CHALLENGE_RESOLUTION' });
-        const answer = { ...mockPost.answers[0], contentMarkdown: 'Sin mención' };
-        component.answers.set([answer]);
-        communityService.updateAnswer.mockReturnValue(
-          of({ ...answer, contentMarkdown: 'Ahora con @agente' }),
-        );
-        component.startEditAnswer(answer);
-        component.editAnswerContent.set('Ahora con @agente');
-        component.editAnswerReason.set('Aclaración de la respuesta');
-        component.submitEditAnswer();
-
-        expect(communityService.updateAnswer).toHaveBeenCalled();
-        expect(component.agentAnnouncement()).toBe('');
-        expect(readsNotesAgain()).toBe(false);
-      });
-
-      it('does not wait when the answer edit fails', () => {
-        const answer = { ...mockPost.answers[0], contentMarkdown: 'Sin mención' };
-        component.answers.set([answer]);
-        communityService.updateAnswer.mockReturnValue(throwError(() => new Error('boom')));
-        component.startEditAnswer(answer);
-        component.editAnswerContent.set('Ahora con @agente');
-        component.editAnswerReason.set('Aclaración de la respuesta');
-        component.submitEditAnswer();
-
-        expect(component.agentAnnouncement()).toBe('');
-        expect(readsNotesAgain()).toBe(false);
-      });
-    });
-
     it('handles server errors when editing answer', () => {
       communityService.updateAnswer.mockReturnValue(
         throwError(
@@ -2083,319 +1982,10 @@ describe('ThreadPageComponent', () => {
       expect(host.querySelectorAll('app-agent-note.answer-agent-note').length).toBe(1);
     });
 
-    it('reads the notes again while one is pending and stops once it is ready', async () => {
-      await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
-      communityService.getPostThread.mockClear();
-      communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [note({})] }));
+    it('offers no button to mention the agent', async () => {
+      const host = await load({ ...mockPost, agentNotes: [] });
 
-      component.refreshAgentNotes();
-      expect(communityService.getPostThread).toHaveBeenCalledTimes(1);
-      expect(component.agentNotes()[0].status).toBe('READY');
-      expect(component.answers().length).toBe(1);
-
-      component.refreshAgentNotes();
-      expect(communityService.getPostThread).toHaveBeenCalledTimes(1);
-    });
-
-    it('does not read again when nothing was asked to the agent', async () => {
-      await load(mockPost);
-      communityService.getPostThread.mockClear();
-
-      component.refreshAgentNotes();
-
-      expect(communityService.getPostThread).not.toHaveBeenCalled();
-    });
-
-    it('starts waiting for the agent after an answer that mentions it', async () => {
-      await load(mockPost);
-      communityService.createAnswer.mockReturnValue(
-        of({ ...mockPost.answers[0], id: 'answer-2', contentMarkdown: '@agente ¿y el caso base?' }),
-      );
-      component.insertAgentMention();
-      expect(component.answerText()).toBe('@agente ');
-      component.answerText.set('¿y el caso base? @agente');
-      component.onSubmitAnswer();
-      communityService.getPostThread.mockClear();
-      communityService.getPostThread.mockReturnValue(
-        of({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] }),
-      );
-
-      component.refreshAgentNotes();
-      component.refreshAgentNotes();
-
-      expect(communityService.getPostThread).toHaveBeenCalledTimes(2);
-    });
-
-    it('keeps reading when the note of a just-posted mention does not exist yet', async () => {
-      await load(mockPost);
-      communityService.createAnswer.mockReturnValue(
-        of({ ...mockPost.answers[0], id: 'answer-2', contentMarkdown: '@agente ¿y el caso base?' }),
-      );
-      component.answerText.set('¿y el caso base? @agente');
-      component.onSubmitAnswer();
-      communityService.getPostThread.mockClear();
-      communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [] }));
-
-      component.refreshAgentNotes();
-      component.refreshAgentNotes();
-      expect(communityService.getPostThread).toHaveBeenCalledTimes(2);
-
-      communityService.getPostThread.mockReturnValue(
-        of({
-          ...mockPost,
-          agentNotes: [note({ id: 'note-9', triggerType: 'ANSWER', triggerId: 'answer-2' })],
-        }),
-      );
-      component.refreshAgentNotes();
-      component.refreshAgentNotes();
-
-      expect(communityService.getPostThread).toHaveBeenCalledTimes(3);
-      expect(component.agentAnnouncement()).toBe('community.agentNote.announce.ready');
-    });
-
-    it('keeps the agent out when the teacher turned it off', async () => {
-      agentAvailable.set(false);
-      const host = await load(mockPost);
-
-      expect(component.canMentionAgent()).toBe(false);
-      expect(host.querySelector('.agent-hint')).toBeNull();
-    });
-
-    it('keeps the agent out of a challenge resolution', async () => {
-      const host = await load({ ...mockPost, postType: 'CHALLENGE_RESOLUTION' });
-
-      expect(component.canMentionAgent()).toBe(false);
-      expect(host.querySelector('.agent-hint')).toBeNull();
-    });
-
-    it('announces in one live region that the agent is writing and then that it answered', async () => {
-      const host = await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
-      const region = (): string =>
-        host.querySelector('p.visually-hidden[role="status"]')?.textContent?.trim() ?? '';
-      expect(component.agentAnnouncement()).toBe('community.agentNote.status.PENDING');
-      fixture.detectChanges();
-      expect(region()).toBe('community.agentNote.status.PENDING');
-
-      communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [note({})] }));
-      component.refreshAgentNotes();
-      fixture.detectChanges();
-
-      expect(region()).toBe('community.agentNote.announce.ready');
-    });
-
-    it('announces why the agent did not answer, and a status it does not know as a failure', async () => {
-      await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
-      communityService.getPostThread.mockReturnValue(
-        of({ ...mockPost, agentNotes: [note({ status: 'GONE' as AgentNote['status'] })] }),
-      );
-
-      component.refreshAgentNotes();
-
-      expect(component.agentAnnouncement()).toBe('community.agentNote.status.FAILED');
-    });
-
-    it('stops reading after the checks run out, even if the note is still pending', async () => {
-      await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
-      communityService.getPostThread.mockClear();
-
-      for (let check = 0; check < AGENT_MAX_CHECKS + 3; check++) {
-        component.refreshAgentNotes();
-      }
-
-      expect(communityService.getPostThread).toHaveBeenCalledTimes(AGENT_MAX_CHECKS);
-    });
-
-    describe('when the checks run out', () => {
-      const timeoutOf = (host: HTMLElement): HTMLElement | null =>
-        host.querySelector('app-agent-note .agent-note-timeout');
-
-      async function runOutOfChecks(): Promise<HTMLElement> {
-        const host = await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
-        for (let check = 0; check < AGENT_MAX_CHECKS; check++) {
-          component.refreshAgentNotes();
-        }
-        fixture.detectChanges();
-        return host;
-      }
-
-      it('says on the note and in the live region that the agent is taking longer', async () => {
-        const host = await runOutOfChecks();
-
-        expect(timeoutOf(host)?.textContent).toContain('community.agentNote.timeout.message');
-        expect(host.querySelector('app-agent-note generic-spinner')).toBeNull();
-        expect(host.querySelector('p.visually-hidden[role="status"]')?.textContent?.trim()).toBe(
-          'community.agentNote.timeout.message',
-        );
-      });
-
-      it('says so too when the last read fails with the note still pending', async () => {
-        await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
-        vi.spyOn(TestBed.inject(LoggerService), 'warn').mockImplementation(() => undefined);
-        for (let check = 0; check < AGENT_MAX_CHECKS - 1; check++) {
-          component.refreshAgentNotes();
-        }
-        communityService.getPostThread.mockReturnValue(throwError(() => new Error('503')));
-
-        component.refreshAgentNotes();
-
-        expect(component.agentAnnouncement()).toBe('community.agentNote.timeout.message');
-      });
-
-      it('waits again from the note without reloading the page', async () => {
-        const host = await runOutOfChecks();
-        communityService.getPostThread.mockClear();
-
-        timeoutOf(host)?.querySelector<HTMLElement>('generic-button button')?.click();
-        fixture.detectChanges();
-
-        expect(communityService.getPostThread).not.toHaveBeenCalled();
-        expect(component.isLoading()).toBe(false);
-        expect(timeoutOf(host)).toBeNull();
-        expect(host.querySelector('app-agent-note generic-spinner')).not.toBeNull();
-        expect(component.agentAnnouncement()).toBe('community.agentNote.status.PENDING');
-
-        communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [note({})] }));
-        component.refreshAgentNotes();
-
-        expect(communityService.getPostThread).toHaveBeenCalledTimes(1);
-        expect(component.agentAnnouncement()).toBe('community.agentNote.announce.ready');
-      });
-
-      it('does not say it is late when the note arrives on the last read', async () => {
-        const host = await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
-        for (let check = 0; check < AGENT_MAX_CHECKS - 1; check++) {
-          component.refreshAgentNotes();
-        }
-        communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [note({})] }));
-
-        component.refreshAgentNotes();
-        fixture.detectChanges();
-
-        expect(timeoutOf(host)).toBeNull();
-        expect(component.agentAnnouncement()).toBe('community.agentNote.announce.ready');
-      });
-    });
-
-    describe('a comment that mentions the agent', () => {
-      const comment = (id: string, answerId: string | null = null): PostComment => ({
-        id,
-        postId: 'post-1',
-        answerId,
-        authorUserId: 'user-author',
-        author: { userId: 'user-author', displayName: 'Ada Lovelace', avatarUrl: null },
-        contentText: '@agente ¿y el caso base?',
-        isHidden: false,
-        isDeleted: false,
-        createdAt: '2026-10-22T10:00:00Z',
-      });
-
-      it('waits for the note of a comment on the question until it exists', async () => {
-        await load({ ...mockPost, comments: [] });
-        communityService.commentPost.mockReturnValue(of(comment('comment-9')));
-        component.submitComment('post', '@agente ¿y el caso base?');
-        expect(component.agentAnnouncement()).toBe('community.agentNote.status.PENDING');
-        communityService.getPostThread.mockClear();
-        communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [] }));
-
-        component.refreshAgentNotes();
-        component.refreshAgentNotes();
-        expect(communityService.getPostThread).toHaveBeenCalledTimes(2);
-
-        communityService.getPostThread.mockReturnValue(
-          of({
-            ...mockPost,
-            agentNotes: [note({ id: 'note-9', triggerType: 'COMMENT', triggerId: 'comment-9' })],
-          }),
-        );
-        component.refreshAgentNotes();
-        component.refreshAgentNotes();
-
-        expect(communityService.getPostThread).toHaveBeenCalledTimes(3);
-        expect(component.agentAnnouncement()).toBe('community.agentNote.announce.ready');
-      });
-
-      it('says the agent is late, and offers to keep waiting, when its note never appeared', async () => {
-        const host = await load({ ...mockPost, comments: [] });
-        communityService.commentPost.mockReturnValue(of(comment('comment-9')));
-        component.submitComment('post', '@agente ¿y el caso base?');
-        communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [] }));
-
-        for (let check = 0; check < AGENT_MAX_CHECKS; check++) {
-          component.refreshAgentNotes();
-        }
-        fixture.detectChanges();
-
-        expect(component.agentAnnouncement()).toBe('community.agentNote.timeout.message');
-        const keepWaiting = host.querySelector<HTMLElement>(
-          'generic-callout button[genericButton]',
-        );
-        expect(keepWaiting).not.toBeNull();
-
-        communityService.getPostThread.mockClear();
-        keepWaiting?.click();
-        fixture.detectChanges();
-
-        expect(component.agentAnnouncement()).toBe('community.agentNote.status.PENDING');
-        expect(host.querySelector('generic-callout button[genericButton]')).toBeNull();
-        component.refreshAgentNotes();
-        expect(communityService.getPostThread).toHaveBeenCalledTimes(1);
-      });
-
-      it('waits for the note of a comment on an answer', async () => {
-        await load(mockPost);
-        communityService.commentAnswer.mockReturnValue(of(comment('comment-10', 'answer-1')));
-        component.submitComment('answer-1', 'Le pregunto al @agente');
-        communityService.getPostThread.mockClear();
-
-        component.refreshAgentNotes();
-
-        expect(communityService.getPostThread).toHaveBeenCalledTimes(1);
-      });
-
-      it('does not wait after a comment without the mention', async () => {
-        await load({ ...mockPost, comments: [] });
-        communityService.commentPost.mockReturnValue(of(comment('comment-11')));
-        component.submitComment('post', 'Gracias, ya entendí');
-        communityService.getPostThread.mockClear();
-
-        component.refreshAgentNotes();
-
-        expect(communityService.getPostThread).not.toHaveBeenCalled();
-      });
-
-      it('does not wait after a comment in a challenge resolution', async () => {
-        await load({ ...mockPost, postType: 'CHALLENGE_RESOLUTION', comments: [] });
-        communityService.commentPost.mockReturnValue(of(comment('comment-12')));
-        component.submitComment('post', '@agente ¿está bien?');
-        communityService.getPostThread.mockClear();
-
-        component.refreshAgentNotes();
-
-        expect(communityService.getPostThread).not.toHaveBeenCalled();
-      });
-    });
-
-    it('logs a failed read and keeps trying on the next one', async () => {
-      await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
-      const warn = vi
-        .spyOn(TestBed.inject(LoggerService), 'warn')
-        .mockImplementation(() => undefined);
-      communityService.getPostThread.mockReturnValue(throwError(() => new Error('503')));
-
-      component.refreshAgentNotes();
-      component.refreshAgentNotes();
-
-      expect(warn).toHaveBeenCalledTimes(2);
-      expect(component.agentNotes()[0].status).toBe('PENDING');
-    });
-
-    it('adds the mention after the text with one space', async () => {
-      await load(mockPost);
-      component.answerText.set('Pregunto');
-
-      component.insertAgentMention();
-
-      expect(component.answerText()).toBe('Pregunto @agente ');
+      expect(host.textContent).not.toContain('Mencionar al agente');
     });
   });
 

@@ -350,17 +350,21 @@ describe('AdminAuditPageComponent', () => {
       await createFixture({ value: { items: [change], total: 1, nextOffset: null } });
 
       // WHEN
-      element().querySelector<HTMLButtonElement>('button.view-change')?.click();
+      element()
+        .querySelector<HTMLButtonElement>(
+          'app-admin-audit-table generic-dropdown button[aria-haspopup="menu"]',
+        )
+        ?.click();
+      fixture.detectChanges();
+      document.body.querySelector<HTMLButtonElement>('[role="menuitem"]')?.click();
       fixture.detectChanges();
 
       // THEN
       const page = fixture.componentInstance;
       expect(page.openChange()?.eventId).toBe('evt-1');
       expect(page.openChangeTitle()).toBe('Intentos por desafío');
-      // The key goes first: the title is the name, and the filter and the CSV use the key.
-      expect(page.openChangeSubtitle()).toBe(
-        'PAR-13 · Actualización de parámetro · 26/09/2026 12:00',
-      );
+      expect(page.openChangeSubtitle()).toBe('Parámetros');
+      expect(page.openChangeMoment()).toBe('26/09/2026 12:00');
       expect(document.body.querySelector('app-audit-diff')).not.toBeNull();
     });
 
@@ -370,7 +374,13 @@ describe('AdminAuditPageComponent', () => {
       await createFixture({ value: { items: [unnamed], total: 1, nextOffset: null } });
 
       // WHEN
-      element().querySelector<HTMLButtonElement>('button.view-change')?.click();
+      element()
+        .querySelector<HTMLButtonElement>(
+          'app-admin-audit-table generic-dropdown button[aria-haspopup="menu"]',
+        )
+        ?.click();
+      fixture.detectChanges();
+      document.body.querySelector<HTMLButtonElement>('[role="menuitem"]')?.click();
       fixture.detectChanges();
 
       // THEN

@@ -1050,6 +1050,7 @@ describe('ReportConfigFormComponent', () => {
       { metric: 'SURVEY_RESPONSES', sourceTeam: 'T02', availability: 'AVAILABLE', note: null },
       { metric: 'PROMOTION_RATE', sourceTeam: 'T02', availability: 'AVAILABLE', note: null },
       { metric: 'DROPOUT_RATE', sourceTeam: 'T02', availability: 'AVAILABLE', note: null },
+      { metric: 'LATE_SUBMISSIONS', sourceTeam: 'T05', availability: 'AVAILABLE', note: null },
     ];
 
     /** Definition loaded as a template would, so a choice can come ticked from before. */
@@ -1096,7 +1097,7 @@ describe('ReportConfigFormComponent', () => {
         false,
       ]);
       expect(renderedText()).toContain(
-        'Con métricas de encuesta o de promoción y abandono solo se puede agrupar por curso: cada una se calcula sobre la cohorte de un curso.',
+        'Con métricas de encuesta, de promoción y abandono o de entregas tardías solo se puede agrupar por curso: cada una se calcula sobre la cohorte de un curso.',
       );
     });
 
@@ -1157,7 +1158,7 @@ describe('ReportConfigFormComponent', () => {
       expect(emitted).toEqual([]);
       expect(component.activeTab()).toBe('groupBy');
       expect(component.visibleErrors()).toEqual([
-        'Las métricas de encuesta y las de promoción y abandono solo se pueden agrupar por «Curso» o dejar sin agrupar.',
+        'Las métricas de encuesta, de promoción y abandono y de entregas tardías solo se pueden agrupar por «Curso» o dejar sin agrupar.',
       ]);
       expect(
         (fixture.nativeElement as HTMLElement)
@@ -1182,14 +1183,14 @@ describe('ReportConfigFormComponent', () => {
       expect(emitted).toEqual([]);
       expect(component.activeTab()).toBe('risk');
       expect(component.visibleErrors()).toEqual([
-        'Las métricas de encuesta y las de promoción y abandono no admiten filtrar por nivel de riesgo.',
+        'Las métricas de encuesta, de promoción y abandono y de entregas tardías no admiten filtrar por nivel de riesgo.',
       ]);
       const fieldset = (fixture.nativeElement as HTMLElement).querySelector('fieldset');
       expect(fieldset?.getAttribute('aria-describedby')).toBe(
         'report-risk-hint report-config-errors',
       );
       expect(renderedText()).toContain(
-        'Las métricas de encuesta y las de promoción y abandono no se pueden filtrar por nivel',
+        'Las métricas de encuesta, de promoción y abandono y de entregas tardías no se pueden filtrar por nivel',
       );
     });
 
@@ -1225,7 +1226,7 @@ describe('ReportConfigFormComponent', () => {
       expect(emitted).toEqual([]);
       expect(component.activeTab()).toBe('metrics');
       expect(component.visibleErrors()).toEqual([
-        '«Distribución de riesgo» no se puede combinar con métricas de encuesta ni de promoción y abandono: una agrupa por nivel de riesgo y las otras solo por curso.',
+        '«Distribución de riesgo» no se puede combinar con métricas de encuesta, de promoción y abandono ni de entregas tardías: una agrupa por nivel de riesgo y las otras solo por curso.',
       ]);
     });
 
@@ -1244,6 +1245,52 @@ describe('ReportConfigFormComponent', () => {
       expect(emitted[0].metrics).toEqual(['APPROVAL_RATE', 'CSAT_SATISFIED_PCT']);
     });
 
+    describe('late submissions', () => {
+      it('render_lateSubmissionsChosen_onlyTheCourseCanBeGroupedBy', () => {
+        // GIVEN
+        component.toggleMetric('LATE_SUBMISSIONS', true);
+
+        // WHEN
+        const [week, challenge, riskLevel, course] = sectionInputs('groupBy');
+
+        // THEN
+        expect([week.disabled, challenge.disabled, riskLevel.disabled, course.disabled]).toEqual([
+          true,
+          true,
+          true,
+          false,
+        ]);
+        expect(renderedText()).toContain(
+          'Con métricas de encuesta, de promoción y abandono o de entregas tardías solo se puede agrupar por curso',
+        );
+      });
+
+      it('render_lateSubmissionsChosen_noRiskLevelCanBeAdded', () => {
+        // GIVEN
+        component.toggleMetric('LATE_SUBMISSIONS', true);
+
+        // WHEN
+        const inputs = sectionInputs('risk');
+
+        // THEN
+        expect(inputs.map(input => input.disabled)).toEqual([true, true, true]);
+      });
+
+      it('render_metricsTab_lateSubmissionsChosen_saysItComesFromPracticalsAndThePeriodDoesNotApply', () => {
+        // GIVEN
+        const lateHint =
+          'Las entregas tardías se calculan por curso con lo que informa Prácticos y se actualizan cada pocos minutos. El período del reporte no se aplica a ellas.';
+        expect(renderedText()).not.toContain(lateHint);
+
+        // WHEN
+        component.toggleMetric('LATE_SUBMISSIONS', true);
+
+        // THEN
+        expect(renderedText()).toContain(lateHint);
+        expect(renderedText()).not.toContain('Las métricas de encuesta se calculan por curso');
+      });
+    });
+
     describe('promotion and dropout', () => {
       it('render_promotionRateChosen_onlyTheCourseCanBeGroupedBy', () => {
         // GIVEN
@@ -1260,7 +1307,7 @@ describe('ReportConfigFormComponent', () => {
           false,
         ]);
         expect(renderedText()).toContain(
-          'Con métricas de encuesta o de promoción y abandono solo se puede agrupar por curso',
+          'Con métricas de encuesta, de promoción y abandono o de entregas tardías solo se puede agrupar por curso',
         );
       });
 
@@ -1274,7 +1321,7 @@ describe('ReportConfigFormComponent', () => {
         // THEN
         expect(inputs.map(input => input.disabled)).toEqual([true, true, true]);
         expect(renderedText()).toContain(
-          'Las métricas de encuesta y las de promoción y abandono no se pueden filtrar por nivel',
+          'Las métricas de encuesta, de promoción y abandono y de entregas tardías no se pueden filtrar por nivel',
         );
       });
 
@@ -1316,7 +1363,7 @@ describe('ReportConfigFormComponent', () => {
         expect(emitted).toEqual([]);
         expect(component.activeTab()).toBe('groupBy');
         expect(component.visibleErrors()).toEqual([
-          'Las métricas de encuesta y las de promoción y abandono solo se pueden agrupar por «Curso» o dejar sin agrupar.',
+          'Las métricas de encuesta, de promoción y abandono y de entregas tardías solo se pueden agrupar por «Curso» o dejar sin agrupar.',
         ]);
       });
 
@@ -1334,7 +1381,7 @@ describe('ReportConfigFormComponent', () => {
         expect(emitted).toEqual([]);
         expect(component.activeTab()).toBe('risk');
         expect(component.visibleErrors()).toEqual([
-          'Las métricas de encuesta y las de promoción y abandono no admiten filtrar por nivel de riesgo.',
+          'Las métricas de encuesta, de promoción y abandono y de entregas tardías no admiten filtrar por nivel de riesgo.',
         ]);
       });
 
@@ -1353,7 +1400,7 @@ describe('ReportConfigFormComponent', () => {
         expect(emitted).toEqual([]);
         expect(component.activeTab()).toBe('metrics');
         expect(component.visibleErrors()).toEqual([
-          '«Distribución de riesgo» no se puede combinar con métricas de encuesta ni de promoción y abandono: una agrupa por nivel de riesgo y las otras solo por curso.',
+          '«Distribución de riesgo» no se puede combinar con métricas de encuesta, de promoción y abandono ni de entregas tardías: una agrupa por nivel de riesgo y las otras solo por curso.',
         ]);
       });
 

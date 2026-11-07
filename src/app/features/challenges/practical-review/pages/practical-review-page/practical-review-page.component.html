@@ -492,6 +492,11 @@
                   {{ 'practicalReview.technical.noCompileBody' | t }}
                 </generic-callout>
               }
+              @case ('notScored') {
+                <generic-callout tone="info" [title]="'practicalReview.technical.notScored' | t">
+                  {{ 'practicalReview.technical.notScoredBody' | t }}
+                </generic-callout>
+              }
               @case ('error') {
                 <generic-callout tone="warning" [title]="'practicalReview.technical.error' | t">
                   {{ 'practicalReview.technical.errorBody' | t }}
@@ -636,6 +641,7 @@
           [reviewable]="isTeacher"
           [review]="reviewList()"
           [reviewBusy]="reviewBusy()"
+          [reviewReady]="reviewReady()"
           [reviewError]="reviewError()"
           (commentSave)="saveComment($event)"
           (commentDelete)="deleteComment($event)"

@@ -72,6 +72,7 @@ const row = (patch: Partial<BreakdownRow>): BreakdownRow => ({
   testsTotal: null,
   failedCases: [],
   suites: [],
+  components: [],
   avgExecutionTimeMs: null,
   avgRamKb: null,
   timedOutCount: null,

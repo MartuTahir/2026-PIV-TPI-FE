@@ -17,6 +17,7 @@ import type { CohortParticipant } from '../../courses/data-access/cohort-groups.
 import type { MyCohortSummary } from '../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../courses/data-access/courses.service';
 import { ChatPeopleDirectory } from './chat-people-directory';
+import { ChatRecencyService } from './chat-recency.service';
 import type {
   ChatRoom,
   ChatUnreadBreakdown,
@@ -467,6 +468,60 @@ describe('ChatPanelDataService', () => {
     expect(coursesStub.calls).toBe(1);
     expect(httpStub.calls).toEqual([]);
     expect(service.status()).toBe('loading');
+  });
+
+  describe('most recent message first', () => {
+    it('puts the chat with the newest message on top, across courses, and the silent ones last', () => {
+      loadOneCourse();
+      chatStub.setConversations([
+        { ...direct('conv-a', 'c-1', ['me', 'ana']), lastMessageAt: '2026-11-06T10:00:00Z' },
+        { ...direct('conv-silent', null, ['me', 'bruno']), lastMessageAt: null },
+        { ...direct('conv-b', 'c-1', ['me', 'profe']), lastMessageAt: '2026-11-06T12:00:00Z' },
+      ]);
+
+      expect(service.allIndividualRows().map(row => row.key)).toEqual([
+        'direct:conv-b',
+        'direct:conv-a',
+        'direct:conv-silent',
+      ]);
+    });
+
+    it('moves a chat to the top as soon as a message arrives live', () => {
+      loadOneCourse();
+      chatStub.setConversations([
+        { ...direct('conv-a', 'c-1', ['me', 'ana']), lastMessageAt: '2026-11-06T10:00:00Z' },
+        { ...direct('conv-b', 'c-1', ['me', 'profe']), lastMessageAt: '2026-11-06T12:00:00Z' },
+      ]);
+
+      TestBed.inject(ChatRecencyService).touch('conv-a', '2026-11-06T13:00:00Z');
+
+      expect(service.allIndividualRows().map(row => row.key)).toEqual([
+        'direct:conv-a',
+        'direct:conv-b',
+      ]);
+      expect(service.rowsFor('c-1', 'individual').map(row => row.key)).toEqual([
+        'direct:conv-a',
+        'direct:conv-b',
+      ]);
+    });
+
+    it('orders the course room and the friend groups by their newest message too', () => {
+      loadOneCourse();
+      chatStub.setConversations([
+        {
+          ...direct('fg-1', null, ['me', 'ana', 'bruno']),
+          kind: 'FRIEND_GROUP',
+          lastMessageAt: '2026-11-06T09:00:00Z',
+        },
+      ]);
+      chatStub.setRooms([{ id: 'fg-1', name: 'Estudio' }]);
+
+      expect(service.allGroupRows().map(row => row.key)).toEqual(['friend:fg-1', 'course:c-1']);
+
+      TestBed.inject(ChatRecencyService).touch('g-c-1', '2026-11-06T11:00:00Z');
+
+      expect(service.allGroupRows().map(row => row.key)).toEqual(['course:c-1', 'friend:fg-1']);
+    });
   });
 
   it('builds the individual rows of a course from the loaded data', () => {
