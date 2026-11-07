@@ -53,7 +53,10 @@ import { CatalogManageService } from '../../../marketplace/data-access/catalog-m
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import { CourseParametersStore } from '../../data-access/course-parameters/course-parameters.store';
 import { BASE_DIFFICULTY_OPTIONS } from '../../data-access/course-parameters/course-parameters.models';
-import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
+import type {
+  ChallengePoolCatalog,
+  ChallengePoolItem,
+} from '../../data-access/challenge-pool/challenge-pool.models';
 import {
   ITEM_EFFECTS,
   type Activity,
@@ -476,9 +479,9 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     page.step.set('rules');
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('app-challenge-rules-card')).toBeNull();
+    expect(root.querySelector('app-challenge-rules-card')).not.toBeNull();
     expect(root.querySelector('app-allowed-items-picker')).not.toBeNull();
-    expect(root.textContent).toContain('Solo se cambia en la configuración general');
+    expect(page.nodeEditableFields).toEqual(new Set(['retries', 'timeLimit', 'ai']));
   });
 
   it('preserves a saved node item override while editing its own challenge without resending it', async () => {
@@ -490,7 +493,7 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     ).toBeUndefined();
   });
 
-  it('shows item effects only in Rules for an existing linked challenge', () => {
+  it('shows node item effects and the locked challenge rules card in the same Rules grid', () => {
     page.setSource('existing');
     page.step.set('rules');
     fixture.detectChanges();
@@ -499,7 +502,7 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     ).toBe(1);
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-challenge-rules-card'),
-    ).toBeNull();
+    ).not.toBeNull();
   });
 
   it('prefills null as active without an override, an empty list as inactive, and a list as selected', () => {
@@ -570,7 +573,7 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
       },
     });
     page.setSource('existing');
-    page.setChallengeType('PRACTICAL');
+    page.poolFilter.set('PRACTICAL');
     expect(page.poolOptions().map(option => option.value)).toEqual(['practical-1']);
     page.chooseExisting('practical-1');
     page.submit();
@@ -580,6 +583,58 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
       challengeId: 'practical-1',
     });
     expect(updateChallenge).not.toHaveBeenCalled();
+  });
+
+  it('filters the existing pool by challenge type and follows the selected challenge type', () => {
+    const pool = TestBed.inject(ChallengePoolStore) as unknown as {
+      catalog: ReturnType<typeof signal<ChallengePoolCatalog>>;
+    };
+    const theoretical: ChallengePoolItem = {
+      challengeId: 'theory-1',
+      type: 'THEORETICAL',
+      title: 'Teórico',
+      difficulty: 'EASY',
+      authorId: 'author-2',
+    };
+    const practical: ChallengePoolItem = {
+      challengeId: 'practical-1',
+      type: 'PRACTICAL',
+      title: 'Práctico',
+      difficulty: 'MEDIUM',
+      authorId: 'author-2',
+    };
+    pool.catalog.set({
+      ...EMPTY_POOL,
+      THEORETICAL: { status: 'ready', challenges: [theoretical] },
+      PRACTICAL: { status: 'ready', challenges: [practical] },
+    });
+
+    expect(page.poolOptions().map(option => option.value)).toEqual(['theory-1', 'practical-1']);
+    page.poolFilter.set('THEORETICAL');
+    expect(page.poolOptions().map(option => option.value)).toEqual(['theory-1']);
+    page.poolFilter.set('PRACTICAL');
+    expect(page.poolOptions().map(option => option.value)).toEqual(['practical-1']);
+    page.poolFilter.set('ALL');
+    page.chooseExisting('theory-1');
+    expect(page.form.type()).toBe('THEORETICAL');
+  });
+
+  it('shows inherited rule settings and resets node-only rule drafts without editing challenge settings', () => {
+    page.form.retries.set('4');
+    page.form.settings.update(current => ({ ...current, timeLimitMinutes: 40 }));
+    expect(page.effectiveNodeRetries()).toBe('4');
+    expect(page.nodeRuleSettings().timeLimitMinutes).toBe(40);
+
+    page.setNodeRetries('2');
+    page.setNodeRuleSettings({ ...page.nodeRuleSettings(), timeLimitMinutes: 25 });
+    expect(page.nodeRetries()).toBe('2');
+    expect(page.nodeTimeLimit()).toBe('25');
+    expect(page.form.settings().timeLimitMinutes).toBe(40);
+    page.inheritNodeRules();
+    expect(page.nodeRetries()).toBe('');
+    expect(page.nodeTimeLimit()).toBe('');
+    expect(page.nodeRuleSettings().timeLimitMinutes).toBe(40);
+    expect(page.form.settings().timeLimitMinutes).toBe(40);
   });
 
   it('creates a replacement challenge before putting the node with its new type', async () => {

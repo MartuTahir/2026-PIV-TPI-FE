@@ -16,7 +16,7 @@
         [labelHidden]="true"
         [options]="options().gradingMode"
         [value]="settings().gradingMode"
-        [disabled]="disabled() || gradingLocked()"
+        [disabled]="generalFieldDisabled() || gradingLocked()"
         [error]="validationErrors()['gradingMode'] || ''"
         (valueChange)="updateGradingMode($event)"
       />
@@ -24,6 +24,9 @@
         <div class="hint hint-notice" id="gradingLockedNote">
           {{ 'challengeCreate.rules.gradingLockedTheoretical' | t }}
         </div>
+      }
+      @if (editableFields()) {
+        <small>{{ 'challengeNodeCreate.scope.generalOnly' | t }}</small>
       }
     </div>
 
@@ -37,9 +40,12 @@
         [labelHidden]="true"
         [options]="options().scoreRounding"
         [value]="settings().scoreRounding"
-        [disabled]="disabled()"
+        [disabled]="generalFieldDisabled()"
         (valueChange)="updateRounding($event)"
       />
+      @if (editableFields()) {
+        <small>{{ 'challengeNodeCreate.scope.generalOnly' | t }}</small>
+      }
     </div>
 
     <div class="field field-threshold">
@@ -59,11 +65,14 @@
         [labelHidden]="true"
         [required]="true"
         [ariaDescribedBy]="thresholdHintId"
-        [disabled]="disabled()"
+        [disabled]="generalFieldDisabled()"
         [error]="validationErrors()['approvalThreshold'] || ''"
         (valueChange)="updateThreshold($event)"
       />
       <p class="threshold-hint" [id]="thresholdHintId">{{ thresholdHint() }}</p>
+      @if (editableFields()) {
+        <small>{{ 'challengeNodeCreate.scope.generalOnly' | t }}</small>
+      }
     </div>
 
     <div class="field field-retries">
@@ -77,7 +86,7 @@
           [labelHidden]="true"
           [options]="retryOptions()"
           [value]="retries()"
-          [disabled]="disabled()"
+          [disabled]="fieldDisabled('retries')"
           [error]="validationErrors()['retries'] || ''"
           (valueChange)="setRetries($event)"
         />
@@ -93,12 +102,15 @@
           [min]="0"
           [max]="99"
           [value]="retriesNumber()"
-          [disabled]="disabled()"
+          [disabled]="fieldDisabled('retries')"
           (valueChange)="updateRetries($event)"
         />
         @if (validationErrors()['retries']) {
           <p class="err" id="retriesError" role="alert">{{ validationErrors()['retries'] }}</p>
         }
+      }
+      @if (editableFields() && !editableFields()!.has('retries')) {
+        <small>{{ 'challengeNodeCreate.scope.generalOnly' | t }}</small>
       }
     </div>
 
@@ -108,7 +120,7 @@
         <div class="lbl">
           <generic-switch
             [label]="'challengeCreate.rules.timeLimitLabel' | t"
-            [disabled]="disabled()"
+            [disabled]="fieldDisabled('timeLimit')"
             [checked]="timeLimit() !== null"
             (checkedChange)="setTimeLimitOn($event)"
           />
@@ -124,7 +136,7 @@
             [unit]="'challengeCreate.rules.timeHoursUnit' | t"
             [label]="'challengeCreate.rules.timeHours' | t"
             [labelHidden]="true"
-            [disabled]="disabled() || timeLimit() === null"
+            [disabled]="fieldDisabled('timeLimit') || timeLimit() === null"
             (valueChange)="setTimeHours($event)"
           />
           <generic-input
@@ -136,7 +148,7 @@
             [unit]="'challengeCreate.rules.timeMinutesUnit' | t"
             [label]="'challengeCreate.rules.timeMinutes' | t"
             [labelHidden]="true"
-            [disabled]="disabled() || timeLimit() === null"
+            [disabled]="fieldDisabled('timeLimit') || timeLimit() === null"
             (valueChange)="setTimeMinutes($event)"
           />
         </div>
@@ -157,10 +169,13 @@
           [max]="10080"
           [value]="timeLimit()"
           [emptyAllowed]="true"
-          [disabled]="disabled()"
+          [disabled]="fieldDisabled('timeLimit')"
           [placeholder]="'challengeCreate.rules.timeLimitPlaceholder' | t"
           (valueChange)="updateTimeLimit($event)"
         />
+      }
+      @if (editableFields() && !editableFields()!.has('timeLimit')) {
+        <small>{{ 'challengeNodeCreate.scope.generalOnly' | t }}</small>
       }
     </div>
 
@@ -173,7 +188,7 @@
         <generic-switch
           id="itemsSwitch"
           [checked]="settings().itemsAllowed"
-          [disabled]="disabled()"
+          [disabled]="generalFieldDisabled()"
           [hint]="errors()['allowedItemEffects'] || validationErrors()['itemsAllowed'] || ''"
           [label]="
             (settings().itemsAllowed
@@ -197,9 +212,12 @@
         [hint]="timeLimit() === null ? ('challengeCreate.rules.timeLimitActionHint' | t) : ''"
         [options]="options().onTimeLimit"
         [value]="settings().onTimeLimit ?? defaultAction()"
-        [disabled]="disabled() || timeLimit() === null"
+        [disabled]="generalFieldDisabled() || timeLimit() === null"
         (valueChange)="updateTimeLimitAction($event)"
       />
+      @if (editableFields()) {
+        <small>{{ 'challengeNodeCreate.scope.generalOnly' | t }}</small>
+      }
     </div>
 
     @if (!aiHidden()) {
@@ -218,13 +236,13 @@
             <generic-switch
               [label]="'challengeCreate.rules.aiTutor' | t"
               [checked]="aiUses().includes('tutor')"
-              [disabled]="aiDisabled()"
+              [disabled]="aiDisabled() || fieldDisabled('ai')"
               (checkedChange)="setAiUse('tutor', $event)"
             />
             <generic-switch
               [label]="'challengeCreate.rules.aiEvaluator' | t"
               [checked]="aiUses().includes('evaluator')"
-              [disabled]="evaluatorDisabled()"
+              [disabled]="evaluatorDisabled() || fieldDisabled('ai')"
               (checkedChange)="setAiUse('evaluator', $event)"
             />
           </div>
@@ -239,7 +257,7 @@
               [value]="aiUses()"
               (valueChange)="setAiUses($event)"
               [multiple]="true"
-              [disabled]="disabled() || aiLocked()"
+              [disabled]="fieldDisabled('ai') || aiLocked()"
               [attr.aria-describedby]="evaluatorReasonText() ? 'aiEvalReason' : null"
             />
           </div>
@@ -265,6 +283,9 @@
         </div>
         @if (evaluatorReasonText(); as reason) {
           <div class="hint hint-notice" id="aiEvalReason">{{ reason }}</div>
+        }
+        @if (editableFields() && !editableFields()!.has('ai')) {
+          <small>{{ 'challengeNodeCreate.scope.generalOnly' | t }}</small>
         }
       </div>
     }

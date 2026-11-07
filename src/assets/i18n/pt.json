@@ -36865,7 +36865,11 @@
       "noResults": "Nenhum desafio tem esse nome.",
       "loadError": "Não conseguimos carregar seus desafios. Tente de novo.",
       "required": "Escolha o desafio que você vai adicionar.",
-      "pickHint": "Busque pelo nome: ele entra na seção com o ícone que você escolheu."
+      "pickHint": "Busque pelo nome: ele entra na seção com o ícone que você escolheu.",
+      "filterLabel": "Filtrar por tipo",
+      "filters": {
+        "all": "Todos"
+      }
     },
     "icon": {
       "title": "Ícone no mapa",
@@ -37088,7 +37092,8 @@
       "coins": "Moedas",
       "retries": "Tentativas que não consomem vidas",
       "timeLimit": "Tempo por tentativa",
-      "ai": "Uso de IA"
+      "ai": "Uso de IA",
+      "inheritAll": "Usar os valores do desafio"
     }
   },
   "gitLocalClone": {

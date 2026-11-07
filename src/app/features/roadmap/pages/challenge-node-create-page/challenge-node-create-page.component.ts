@@ -30,7 +30,6 @@ import {
   type GenericDataItem,
   GenericDateTimeField,
   GenericIcon,
-  GenericInput,
   type GenericIconName,
   GenericIconPicker,
   type GenericIconPickerOption,
@@ -684,30 +683,66 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const catalog = this.pool.catalog();
     return [...catalog.THEORETICAL.challenges, ...catalog.PRACTICAL.challenges];
   });
+  readonly poolFilter = signal<'ALL' | 'THEORETICAL' | 'PRACTICAL'>('ALL');
+  readonly nodeEditableFields = new Set<'retries' | 'timeLimit' | 'ai'>([
+    'retries',
+    'timeLimit',
+    'ai',
+  ]);
+  readonly poolFilterOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'ALL', label: this.i18n.t('challengeNodeCreate.existing.filters.all') },
+      { value: 'THEORETICAL', label: this.i18n.t('teacherCatalog.types.THEORETICAL') },
+      { value: 'PRACTICAL', label: this.i18n.t('teacherCatalog.types.PRACTICAL') },
+    ];
+  });
+  setPoolFilter(value: string): void {
+    if (value === 'ALL' || value === 'THEORETICAL' || value === 'PRACTICAL') {
+      this.poolFilter.set(value);
+    }
+  }
+  readonly nodeRuleSettings = computed<ChallengeSettings>(() => {
+    const base = this.form.settings();
+    const usesAi = this.nodeAi() === 'inherit' ? base.llmAllowed : this.nodeAi() === 'on';
+    return {
+      ...base,
+      timeLimitMinutes:
+        this.nodeTimeLimit() === '' ? base.timeLimitMinutes : Number(this.nodeTimeLimit()),
+      llmAllowed: this.nodeAi() === 'inherit' ? base.llmAllowed : usesAi,
+    };
+  });
+  readonly effectiveNodeRetries = computed(() =>
+    this.nodeRetries() === '' ? this.form.retries() : this.nodeRetries(),
+  );
+  readonly effectiveNodeEvaluator = computed(() => {
+    if (this.nodeAi() === 'off') return false;
+    const roles = this.nodeAiRoles();
+    return roles === undefined ? this.form.aiEvaluator() : roles.includes('CORRECTOR');
+  });
   readonly poolLoading = computed(() => {
     const catalog = this.pool.catalog();
-    return catalog[this.form.type()].status === 'loading';
+    const filter = this.poolFilter();
+    return filter === 'ALL'
+      ? catalog.THEORETICAL.status === 'loading' || catalog.PRACTICAL.status === 'loading'
+      : catalog[filter].status === 'loading';
   });
   readonly poolFailed = computed(() => {
     const catalog = this.pool.catalog();
-    return catalog[this.form.type()].status === 'error';
+    const filter = this.poolFilter();
+    return filter === 'ALL'
+      ? catalog.THEORETICAL.status === 'error' || catalog.PRACTICAL.status === 'error'
+      : catalog[filter].status === 'error';
   });
   readonly poolOptions = computed(() => {
     this.i18n.lang();
     return this.poolItems()
-      .filter(item => item.type === this.form.type())
+      .filter(item => this.poolFilter() === 'ALL' || item.type === this.poolFilter())
       .map(item => ({
         value: item.challengeId,
         label: item.title,
         description: this.i18n.t('teacherCatalog.types.' + item.type),
       }));
-  });
-  readonly challengeTypeOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return (['THEORETICAL', 'PRACTICAL'] as const).map(value => ({
-      value,
-      label: this.i18n.t('teacherCatalog.types.' + value),
-    }));
   });
   /**
    * The chosen existing challenge, only while that is the source: a pick left behind after going
@@ -2193,6 +2228,42 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       );
   }
 
+  setNodeRuleSettings(settings: ChallengeSettings): void {
+    const inherited = this.form.settings();
+    const inheritedTime = inherited.timeLimitMinutes;
+    this.nodeTimeLimit.set(
+      settings.timeLimitMinutes === inheritedTime ? '' : String(settings.timeLimitMinutes ?? ''),
+    );
+    this.nodeAi.set(
+      settings.llmAllowed === inherited.llmAllowed ? 'inherit' : settings.llmAllowed ? 'on' : 'off',
+    );
+  }
+
+  setNodeRetries(value: string): void {
+    this.nodeRetries.set(value === this.form.retries() ? '' : value);
+  }
+
+  setNodeEvaluator(value: boolean): void {
+    const roles = new Set(
+      this.nodeAiRoles() ?? (this.form.aiEvaluator() ? ['TUTOR', 'CORRECTOR'] : ['TUTOR']),
+    );
+    if (value) roles.add('CORRECTOR');
+    else roles.delete('CORRECTOR');
+    this.nodeAiRoles.set([...roles] as AiRole[]);
+    this.nodeAiRolesReset.set(false);
+  }
+
+  inheritNodeRules(): void {
+    this.nodeRetries.set('');
+    this.nodeTimeLimit.set('');
+    this.nodeAi.set('inherit');
+    this.nodeAiRoles.set(undefined);
+    this.nodeAiRolesReset.set(true);
+    this.nodeEffectsTouched.set(false);
+    this.nodeEffectsReset.set(true);
+    this.nodeEffectsInherited.set(true);
+  }
+
   toggleAiRole(role: AiRole): void {
     this.nodeAiRolesReset.set(false);
     this.nodeAiRoles.update(roles =>
@@ -2266,12 +2337,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.existingId.set(id);
     const challenge = this.poolItems().find(item => item.challengeId === id);
     if (challenge) this.form.type.set(challenge.type);
-  }
-
-  setChallengeType(value: string): void {
-    if (value !== 'PRACTICAL' && value !== 'THEORETICAL') return;
-    this.form.type.set(value);
-    if (this.existing()?.type !== value) this.existingId.set('');
   }
 
   setLivesMode(value: string): void {

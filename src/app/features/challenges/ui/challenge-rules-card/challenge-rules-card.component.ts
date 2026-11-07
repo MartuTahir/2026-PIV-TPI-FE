@@ -104,6 +104,11 @@ export class ChallengeRulesCardComponent {
   readonly aiSwitches = input(false);
   /** Shows the store-items switch; a page that puts it on top of its item list hides it here. */
   readonly itemsField = input(true);
+  /** Limits editing to selected rule groups; null preserves the card's usual behavior. */
+  readonly editableFields = input<ReadonlySet<'retries' | 'timeLimit' | 'ai'> | null>(null);
+  readonly fieldDisabled = (field: 'retries' | 'timeLimit' | 'ai') =>
+    this.disabled() || (this.editableFields() !== null && !this.editableFields()!.has(field));
+  readonly generalFieldDisabled = () => this.disabled() || this.editableFields() !== null;
 
   constructor() {
     let wasSingle: boolean | null = null;

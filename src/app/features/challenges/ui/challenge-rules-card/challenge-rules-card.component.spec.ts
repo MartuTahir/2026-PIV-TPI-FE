@@ -32,6 +32,17 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.retries()).toBe('5');
   });
 
+  it('disables fields outside the editable set and leaves the default unrestricted', () => {
+    expect(component.fieldDisabled('retries')).toBe(false);
+    fixture.componentRef.setInput('editableFields', new Set(['retries', 'timeLimit', 'ai']));
+    fixture.detectChanges();
+    expect(component.fieldDisabled('retries')).toBe(false);
+    expect(component.generalFieldDisabled()).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Solo se cambia en la configuración general.',
+    );
+  });
+
   describe('choices instead of steppers (course challenge page)', () => {
     function labels(): string[] {
       return Array.from(
