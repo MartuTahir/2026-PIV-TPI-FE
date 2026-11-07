@@ -58,7 +58,7 @@ import {
 import { OpenAttemptCommand } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import { isHiddenFromStudent } from '../../../roadmap/domain/node-visibility';
 import {
-  availabilityWindowStateOf,
+  availabilityNoticeOf,
   effectiveAvailabilityWindowOf,
 } from '../../../roadmap/data-access/roadmap/unit-content';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
@@ -805,48 +805,21 @@ export class SectionResourcesContainerComponent {
     return parts.join(' · ');
   }
 
-  /** The effective unit/node window, with a stronger cue as its closing instant approaches. */
+  /** The effective unit/node window, written by the same helper as the node lists and the 3D detail. */
   private availabilityOf(
     node: Activity,
   ): { readonly label: string; readonly tone: 'neutral' | 'gold' | 'danger' } | undefined {
     this.i18n.lang();
     const section = this.unit();
     if (!section) return undefined;
-    const window = effectiveAvailabilityWindowOf(section, node);
-    const state = availabilityWindowStateOf(window);
-    if (state === 'scheduled' && window.availableFrom) {
-      return {
-        label: this.i18n.t('unitNodeList.availability.availableFrom', {
-          dateTime: this.regional.dateTime(window.availableFrom),
-        }),
-        tone: 'neutral',
-      };
-    }
-    if (!window.availableUntil) return undefined;
-    const params = { dateTime: this.regional.dateTime(window.availableUntil) };
-    switch (state) {
-      case 'expired':
-        return {
-          label: this.i18n.t('unitNodeList.availability.expired', params),
-          tone: 'danger',
-        };
-      case 'last-hours':
-        return {
-          label: this.i18n.t('unitNodeList.availability.lastHours', params),
-          tone: 'danger',
-        };
-      case 'expires-soon':
-        return {
-          label: this.i18n.t('unitNodeList.availability.expiresSoon', params),
-          tone: 'gold',
-        };
-      default:
-        return {
-          label: this.i18n.t('unitNodeList.availability.availableUntil', params),
-          tone: 'neutral',
-        };
-    }
+    const notice = availabilityNoticeOf(effectiveAvailabilityWindowOf(section, node), {
+      translate: (key, params) => this.i18n.t(key, params),
+      dateTime: value => this.regional.dateTime(value),
+      date: value => this.regional.date(value),
+    });
+    return notice ? { label: notice.label, tone: notice.tone } : undefined;
   }
+
   /** Map of course content id to formatted obligatoriedad and requirements for reading nodes (#581). */
   readonly resourceRequirements = computed<ReadonlyMap<string, string>>(() => {
     const store = this.store;
