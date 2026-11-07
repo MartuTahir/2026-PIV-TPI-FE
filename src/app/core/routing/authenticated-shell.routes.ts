@@ -42,7 +42,8 @@ function isSystemSettings(segments: readonly UrlSegment[]): boolean {
 /**
  * Entry to the Backoffice. The staff packs open it with `openBackoffice`; the settings screen is
  * the only exception, because the organization Git grant (`backoffice.git.write`) opens it
- * without the users write code. Any other `/admin` path keeps the original gate.
+ * without the users write code. Any other `/admin` path keeps the original gate. A denial does not
+ * match, so the shell's wildcard answers with the 404 instead of revealing the Backoffice.
  */
 export const backofficeEntryGuard: CanMatchFn = (route, segments, currentSnapshot) => {
   const tokenStore = inject(TokenStoreService);
@@ -50,7 +51,7 @@ export const backofficeEntryGuard: CanMatchFn = (route, segments, currentSnapsho
 
   const permissions = inject(PermissionsService);
   const settingsPath = isSystemSettings(segments);
-  const result = permissionGuard('openBackoffice')(route, segments, currentSnapshot);
+  const result = permissionGuard('openBackoffice', null)(route, segments, currentSnapshot);
   const settingsOnly = (): boolean => permissions.can('openSystemSettings') && settingsPath;
 
   if (result === true) return true;

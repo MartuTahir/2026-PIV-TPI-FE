@@ -49,7 +49,7 @@ function routes(): Routes {
         { path: 'dashboard', component: BlankPage },
       ],
     },
-    { path: '**', component: BlankPage },
+    { path: '**', component: BlankPage, data: { where: 'not-found' } },
   ];
 }
 
@@ -134,16 +134,18 @@ describe('backofficeEntryGuard', () => {
     ).toBe('/o/slug-b/admin/settings');
   });
 
-  it('sends a Git-only person away from every other Backoffice child', async () => {
+  it('shows the 404 to a Git-only person on every other Backoffice child', async () => {
     expect(await navigate('/o/slug-a/admin/users', { permissions: ['backoffice.git.write'] })).toBe(
-      '/o/slug-a/dashboard',
+      '/o/slug-a/admin/users',
     );
+    expect(openedIn()).toBe('not-found');
     expect(
       await navigate('/o/slug-b/admin/parameters', {
         organizationId: 'org-b',
         permissions: ['backoffice.git.write'],
       }),
-    ).toBe('/o/slug-b/dashboard');
+    ).toBe('/o/slug-b/admin/parameters');
+    expect(openedIn()).toBe('not-found');
   });
 
   it('does not widen the settings exception to deeper admin paths', async () => {
@@ -151,11 +153,33 @@ describe('backofficeEntryGuard', () => {
       await navigate('/o/slug-a/admin/settings/advanced', {
         permissions: ['backoffice.git.write'],
       }),
-    ).toBe('/o/slug-a/dashboard');
+    ).toBe('/o/slug-a/admin/settings/advanced');
+    expect(openedIn()).toBe('not-found');
   });
 
-  it('sends a person without any Backoffice permission away from settings', async () => {
-    expect(await navigate('/o/slug-a/admin/settings')).toBe('/o/slug-a/dashboard');
+  it('shows the 404 to a person without any Backoffice permission on settings', async () => {
+    expect(await navigate('/o/slug-a/admin/settings')).toBe('/o/slug-a/admin/settings');
+    expect(openedIn()).toBe('not-found');
+  });
+
+  it('shows the 404 to a PROFESSOR who opens the AI providers', async () => {
+    const professor: Account = { roles: ['PROFESSOR'], permissions: ['llm.provider.read'] };
+
+    expect(await navigate('/admin/llm/providers', professor)).toBe('/admin/llm/providers');
+    expect(openedIn()).toBe('not-found');
+    expect(await navigate('/o/slug-a/admin/llm/providers', professor)).toBe(
+      '/o/slug-a/admin/llm/providers',
+    );
+    expect(openedIn()).toBe('not-found');
+  });
+
+  it('shows the 404 once a loading snapshot settles without the Backoffice', async () => {
+    const student: Account = { roles: ['STUDENT'], permissions: [], snapshot: 'loading' };
+
+    expect(await navigate('/o/slug-a/admin/llm/providers', student)).toBe(
+      '/o/slug-a/admin/llm/providers',
+    );
+    expect(openedIn()).toBe('not-found');
   });
 
   it('denies a platform session without organization context', async () => {
@@ -164,7 +188,8 @@ describe('backofficeEntryGuard', () => {
       permissions: ['users.users.write', 'backoffice.settings.write'],
     };
 
-    expect(await navigate('/admin/settings', platform)).toBe('/dashboard');
+    expect(await navigate('/admin/settings', platform)).toBe('/admin/settings');
+    expect(openedIn()).toBe('not-found');
   });
 
   it('keeps the GitHub callback deep link while the session is still hydrating', async () => {
@@ -227,7 +252,7 @@ function teacherPanelRoutes(): Routes {
         },
       ],
     },
-    { path: '**', component: BlankPage },
+    { path: '**', component: BlankPage, data: { where: 'not-found' } },
   ];
 }
 
@@ -327,7 +352,8 @@ describe('teacherPanelOutsideBackofficeGuard', () => {
     // WHEN: any other Backoffice path falls to the Backoffice route
     const url = await navigate('/o/slug-a/admin/users', PROFESSOR, teacherPanelRoutes());
 
-    // THEN: whose guard turns the professor away
-    expect(url).toBe('/o/slug-a/dashboard');
+    // THEN: whose guard answers the professor with the 404
+    expect(url).toBe('/o/slug-a/admin/users');
+    expect(openedIn()).toBe('not-found');
   });
 });

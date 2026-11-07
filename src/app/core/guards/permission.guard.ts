@@ -11,10 +11,17 @@ import { TokenStoreService } from '../services/token-store.service';
  * CanMatchFn on purpose: the router then rejects the route before resolving
  * its loadComponent, so a lazy chunk the person may not open is never
  * downloaded. Returning a UrlTree still redirects — CanMatchFn and
- * CanActivateFn share GuardResult — so this does not fall through to the
- * wildcard 404.
+ * CanActivateFn share GuardResult — so by default this does not fall through
+ * to the wildcard 404.
+ *
+ * `redirectTo: null` hides the route instead: the guard answers `false`, the
+ * router tries the next sibling and lands on the shell's wildcard 404, so the
+ * person does not learn that the screen exists (QA F0, NAV-*.10/11).
  */
-export function permissionGuard(capability: Capability, redirectTo = '/dashboard'): CanMatchFn {
+export function permissionGuard(
+  capability: Capability,
+  redirectTo: string | null = '/dashboard',
+): CanMatchFn {
   return () => {
     const permissions = inject(PermissionsService);
     const tokenStore = inject(TokenStoreService);
@@ -33,8 +40,9 @@ export function permissionGuard(capability: Capability, redirectTo = '/dashboard
      */
     if (!tokenStore.isAuthenticated()) return true;
 
-    const result = (): true | ReturnType<Router['createUrlTree']> => {
+    const result = (): boolean | ReturnType<Router['createUrlTree']> => {
       if (permissions.can(capability)) return true;
+      if (redirectTo === null) return false;
       const navigation = router.currentNavigation();
       const attempted = navigation?.finalUrl ?? navigation?.initialUrl;
       const attemptedUrl = attempted ? router.serializeUrl(attempted) : '';

@@ -15,6 +15,16 @@ import { PROFILE_ROUTES } from './profile.routes';
 @Component({ standalone: true, template: '' })
 class Blank {}
 
+@Component({ standalone: true, template: '' })
+class NotFound {}
+
+/** The component of the deepest route the router activated. */
+function activatedComponent(router: Router): unknown {
+  let snapshot = router.routerState.snapshot.root;
+  while (snapshot.firstChild) snapshot = snapshot.firstChild;
+  return snapshot.component;
+}
+
 /** The real profile routes with the screen chunks swapped for a blank component. */
 function profileRoutes(): Routes {
   const root = PROFILE_ROUTES.find(route => route.path === '');
@@ -29,6 +39,7 @@ function profileRoutes(): Routes {
     { path: 'o/:slug/dashboard', component: Blank },
     { path: 'platform/profile', children },
     { path: 'dashboard', component: Blank },
+    { path: '**', component: NotFound },
   ];
 }
 
@@ -95,5 +106,26 @@ describe('PROFILE_ROUTES · personal Git credentials', () => {
 
     expect(paths).toEqual(['', 'sessions', 'ai-keys', 'git-credentials']);
     expect(root?.children?.find(route => route.path === 'ai-keys')?.canMatch).toHaveLength(1);
+  });
+});
+
+describe('PROFILE_ROUTES · personal AI keys', () => {
+  it('shows the 404 to an ADMIN who opens /profile/ai-keys', async () => {
+    const router = setup('ADMIN', 'org-tup');
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/o/tup/profile/ai-keys');
+
+    expect(router.url).toBe('/o/tup/profile/ai-keys');
+    expect(activatedComponent(router)).toBe(NotFound);
+  });
+
+  it('opens the AI keys of a professor', async () => {
+    const router = setup('PROFESSOR', 'org-tup');
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/o/tup/profile/ai-keys');
+
+    expect(activatedComponent(router)).toBe(Blank);
   });
 });
