@@ -10478,6 +10478,7 @@
       "retry": "Try again"
     },
     "notResolved": "Pick the technologies and wait for the combination to be confirmed before creating the challenge.",
+    "modalityUnavailable": "{{ type }} (not available with these technologies)",
     "typeReplace": {
       "cancel": "Cancel",
       "title": "The modality has to change",

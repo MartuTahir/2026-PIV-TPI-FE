@@ -10460,6 +10460,7 @@
       "retry": "Tentar novamente"
     },
     "notResolved": "Escolha as tecnologias e aguarde a confirmação da combinação antes de criar o desafio.",
+    "modalityUnavailable": "{{ type }} (indisponível com estas tecnologias)",
     "typeReplace": {
       "title": "A modalidade precisa mudar",
       "body": "As tecnologias escolhidas não oferecem a modalidade atual. Nada foi alterado ainda: passe para {{ type }} ou altere as tecnologias.",

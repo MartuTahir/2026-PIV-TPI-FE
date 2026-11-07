@@ -5,12 +5,14 @@ import { TestBed } from '@angular/core/testing';
 
 import { I18nPort } from '../../../core/i18n';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { PermissionsService } from '../../../core/services/permissions.service';
 import {
   fakeLanguageCatalog,
   provideFakeLanguageCatalog,
 } from '../practical-challenges/data-access/language-catalog-testing';
 import { TechnologyOption } from '../practical-challenges/data-access/technology-selection.models';
+import { JAVA_LANGUAGE } from '../practical-challenges/data-access/language-registry';
 import { TechnologySelectionStore } from '../practical-challenges/data-access/technology-selection.store';
 import { createChallengeDraftForm } from './challenge-draft-form';
 
@@ -203,6 +205,201 @@ describe('createChallengeDraftForm with the real selection store', () => {
     settle();
     expect(form.practicalType()).toBe(ALGORITHMS);
     http.match(URL);
+  });
+
+  describe('B2: options and eligibility follow the current state, not the history', () => {
+    const answer = (selection: string[], language: string): object => ({
+      catalog_version: 1,
+      selection,
+      status: 'RESOLVED',
+      language,
+      frontend_kind: 'NONE',
+      composition_version: 1,
+      components: [],
+    });
+    const settleAnswer = async (): Promise<void> => {
+      TestBed.tick();
+      await Promise.resolve();
+      TestBed.tick();
+    };
+    const flushLast = async (selection: string[], language: string): Promise<void> => {
+      const request = http.match(URL).at(-1);
+      request?.flush(answer(selection, language));
+      await settleAnswer();
+    };
+
+    it('offers the same modalities with nothing ticked, whatever was ticked before', async () => {
+      const initial = offered();
+      expect(initial).toContain('REFACTORING');
+
+      tick('csharp');
+      await flushLast(['csharp'], 'CSHARP');
+      expect(offered()).not.toContain('REFACTORING');
+
+      untick('csharp');
+      expect(offered()).toEqual(initial);
+    });
+
+    it('restores the full list when Java is removed instead of keeping a narrower one', async () => {
+      const initial = offered();
+      tick('java');
+      await flushLast(['java'], 'JAVA');
+      untick('java');
+
+      expect(offered()).toEqual(initial);
+    });
+
+    it('gives the same options, reasons and eligibility for the same final pick in any order', async () => {
+      fakeLanguageCatalog().languages.set([JAVA_LANGUAGE]);
+      const snapshots: string[] = [];
+      for (const sequence of [
+        ['java', 'sql-query'],
+        ['java', 'sql-query', 'sql-query', 'sql-query'],
+        ['csharp', 'csharp', 'java', 'sql-query'],
+      ]) {
+        form.selection.replace([]);
+        form.practicalType.set(ALGORITHMS);
+        settle();
+        for (const id of sequence)
+          form.selection.toggle(id, !form.selection.selection().includes(id));
+        settle();
+        await flushLast([...form.selection.selection()], 'JAVA');
+        snapshots.push(
+          JSON.stringify({
+            picked: form.selection.selection(),
+            offered: offered(),
+            blocks: form.selection.technologyBlocks(),
+            valid: form.practicalChoiceValid(),
+          }),
+        );
+      }
+
+      const first = JSON.parse(snapshots[0] ?? '{}') as { picked: string[]; valid: boolean };
+      expect(first.picked).toEqual(['java', 'h2']);
+      expect(first.valid).toBe(true);
+      expect(new Set(snapshots).size).toBe(1);
+    });
+
+    it('keeps SQL and the H2 persistence distinct: SQL alone is a language, next to Java it is the database', () => {
+      tick('java', 'sql-query');
+      expect(form.selection.selection()).toEqual(['java', 'h2']);
+      expect(offered()).toContain('REFACTORING');
+
+      form.selection.replace([]);
+      tick('sql-query');
+      expect(form.selection.selection()).toEqual(['sql-query']);
+      expect(offered()).toContain('SQL_QUERY');
+      expect(offered()).not.toContain('REFACTORING');
+    });
+
+    it('drops the answer of an older pick and never lets it decide the language or the eligibility', async () => {
+      form.selection.replace(['java']);
+      settle();
+      const older = http.match(URL).at(-1);
+      form.selection.replace(['csharp']);
+      settle();
+      const newer = http.match(URL).at(-1);
+
+      expect(older?.cancelled).toBe(true);
+      newer?.flush(answer(['csharp'], 'CSHARP'));
+      await settleAnswer();
+
+      expect(form.selection.selection()).toEqual(['csharp']);
+      expect(form.programmingLanguage()).toBe('CSHARP');
+      expect(form.selection.result()?.selection).toEqual(['csharp']);
+    });
+
+    it('treats a failed request as unavailable, never as permission to submit', async () => {
+      form.selection.replace(['csharp']);
+      settle();
+      http.match(URL).at(-1)?.flush('boom', { status: 500, statusText: 'Server Error' });
+      await settleAnswer();
+
+      expect(form.selection.state()).toBe('error');
+      expect(form.practicalChoiceValid()).toBe(false);
+      expect(offered()).not.toContain('REFACTORING');
+    });
+
+    it('does not submit a technology the catalogue marks unavailable, even if it resolved', async () => {
+      fakeLanguageCatalog().options.set([
+        ...CATALOG.filter(entry => entry.id !== 'csharp'),
+        option('csharp', 'CSHARP', [ALGORITHMS], { available: false, reason: 'Off' }),
+      ]);
+      settle();
+      form.selection.replace(['csharp']);
+      settle();
+      await flushLast(['csharp'], 'CSHARP');
+
+      expect(form.practicalChoiceValid()).toBe(false);
+    });
+  });
+
+  describe('B3: what the author sees and what can be submitted', () => {
+    const settleAnswer = async (): Promise<void> => {
+      TestBed.tick();
+      await Promise.resolve();
+      TestBed.tick();
+    };
+    const labels = (): Record<string, string> =>
+      Object.fromEntries(form.practicalTypeOptions().map(entry => [entry.value, entry.label]));
+
+    it('says in words that a retained modality is not available with the pick, and only that one', () => {
+      form.practicalType.set('REFACTORING');
+      form.selection.replace(['sql-query']);
+      settle();
+
+      const shown = labels();
+      expect(shown['REFACTORING']).toBe('technologySelector.modalityUnavailable');
+      expect(shown['SQL_QUERY']).toBe('contentPage.type.SQL_QUERY');
+      expect(shown['BUG_HUNTING']).toBe('contentPage.type.BUG_HUNTING');
+    });
+
+    it('shows no unavailable mark when the modality is one the pick takes', () => {
+      form.practicalType.set('REFACTORING');
+      form.selection.replace(['java']);
+      settle();
+
+      expect(labels()['REFACTORING']).toBe('contentPage.type.REFACTORING');
+    });
+
+    it('builds no composition to submit while the pick is unresolved, failed or unavailable', async () => {
+      form.selection.replace(['java']);
+      settle();
+      expect(form.composition()).toBeUndefined();
+
+      http.match(URL).at(-1)?.flush('boom', { status: 500, statusText: 'Server Error' });
+      await settleAnswer();
+      expect(form.selection.state()).toBe('error');
+      expect(form.composition()).toBeUndefined();
+      expect(form.practicalChoiceValid()).toBe(false);
+    });
+
+    it('refuses everything while the catalogue is loading, failed or empty', () => {
+      fakeLanguageCatalog().languages.set([JAVA_LANGUAGE]);
+      form.selection.replace(['java']);
+      settle();
+
+      for (const state of ['loading', 'error'] as const) {
+        fakeLanguageCatalog().state.set(state);
+        settle();
+        expect(form.practicalChoiceValid()).toBe(false);
+        expect(form.composition()).toBeUndefined();
+      }
+
+      fakeLanguageCatalog().state.set('ready');
+      fakeLanguageCatalog().options.set([]);
+      settle();
+      expect(form.selection.selection()).toEqual(['java']);
+      expect(form.practicalChoiceValid()).toBe(false);
+    });
+
+    it('asks the resolver without raising a global error toast, so a failure is told once by the screen', () => {
+      form.selection.replace(['java']);
+      settle();
+
+      const request = http.match(URL).at(-1);
+      expect(request?.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
   });
 
   it('still lets a route or an edit start from a modality', () => {

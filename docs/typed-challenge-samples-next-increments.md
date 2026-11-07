@@ -479,3 +479,19 @@ Resume prompt:
 - Not done: browser check; `/impeccable audit` of the roadmap and create screens; the hint texts that mention the old automatic switch (not searched yet, see B3); `npm run verify`.
 - Open question for B2: the real catalogue decides which modalities each language publishes, so whether C# or TypeScript really offer only three modalities is still unverified.
 - Next single action: B2.
+
+### B2 progress (2026-11-07) - Implemented, verified by specs, not committed
+
+- Agent/date: Claude, 2026-11-07, FE worktree `New-types-of-challenges`. Not browser-checked.
+- Cause removed (proven by mutation): `creatableTypes` narrowed the modalities by `programmingLanguage`, which is only written from the LAST RESOLVED answer, so after resolving C# and unticking everything the list stayed narrow. It now narrows by `modalityLanguage`: the one language the ticked technologies stand for, or else the language the resolver answered for exactly the current pick (`selection.resolved()` already guarantees the answer belongs to it). With nothing ticked, or an unresolved mixed pick, it offers every modality the catalogue publishes (no hardcoded matrix).
+- Already history-free and only covered by a test now: the store ignores an answer for an older request (the resource cancels it) and `resolved` needs the answer to match the current pick; `technologyBlocks` and `stackBlocks` are functions of the current pick.
+- Tests (real store and form, `challenge-draft-form.spec.ts`, 7 new cases): same modalities with nothing ticked whatever came before; full list back when Java is removed; same options, blocks and eligibility for the same final pick reached in three orders; SQL alone (language) vs SQL next to Java (H2) stay distinct; an older answer is cancelled and never sets language or eligibility; a failed request is "unavailable" and blocks submit; a technology the catalogue marks unavailable is not submittable even if it resolved. Mutation: restoring the old fallback fails the first case.
+
+### B3 progress (2026-11-07) - Partly done: code and unit checks only
+
+- Done: a retained modality that the pick does not take is labelled in words inside the select (`technologySelector.modalityUnavailable`, es/en/pt), so it never relies on position or colour; the existing `typeReplace` callout (which already says nothing was changed) stays as the corrective action. No new component, no template change, only the option label.
+- Unit checks added (6 cases in `challenge-draft-form.spec.ts`): label only on the retained choice, no mark when the pick takes it, no composition while unresolved/failed/unavailable, everything refused while the catalogue is loading, failed or empty, the resolver call carries `SKIP_ERROR_TOAST` (one failure notice, told by the screen). Direct SQL uncheck is covered by B1.
+- Whole related set (15 spec files): 686 passed; eslint and prettier clean on changed files; the only warning (return type of `createChallengeDraftForm`) predates this work.
+- NOT done, needs a browser, a screen reader or the backend: keyboard and mobile use; screen-reader reading of the select and the callouts; 200% zoom; `/impeccable audit` of the create and roadmap screens; denying a combination forced by direct HTTP (backend authority is assumed, not tested); real catalogue support for C# and TypeScript.
+- Known asymmetry found: the roadmap create page's modality callout has a confirm button but no cancel, the challenge create page has both. Left as is.
+- Next single action: C0 final verification, or A5 loading races if A is to be closed first.

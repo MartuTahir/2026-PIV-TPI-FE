@@ -100,14 +100,30 @@ export function createChallengeDraftForm() {
     return languages.size === 1 ? ([...languages][0] ?? null) : null;
   });
   /**
+   * The language the modalities are narrowed by: the one the ticked technologies stand for, or else the one the
+   * resolver answered for exactly this pick. Never the last answer received for an earlier pick.
+   */
+  const modalityLanguage = computed<string | null>(
+    () =>
+      pickedLanguage() ?? (selection.resolved() ? (selection.result()?.language ?? null) : null),
+  );
+  /**
    * Types the form has a flow for that the technology catalog publishes for the language of the pick
    * (`challenge_types`); which language accepts which type is never decided here. SQL has no
    * project to build: besides the query it only offers the inline modalities (bug hunting and code
    * completion), where SQL is the language of the one file the student reads.
    */
   const creatableTypes = computed<readonly PracticalChallengeType[]>(() => {
-    const language = pickedLanguage() ?? programmingLanguage();
-    const published = publishedChallengeTypes(selection.options(), language);
+    const language = modalityLanguage();
+    // With no language to narrow by (nothing ticked, or an unresolved mixed pick) every modality the
+    // catalog publishes is offered: the list never stays narrowed by a pick that is no longer there.
+    const published = language
+      ? publishedChallengeTypes(selection.options(), language)
+      : new Set(
+          selection
+            .options()
+            .flatMap(option => option.combinations.map(pair => pair.challengeType)),
+        );
     const publishedForForm = FORM_PRACTICAL_TYPES.filter(value => published.has(value));
     return language === String(ProgrammingLanguage.Sql)
       ? publishedForForm.filter(
@@ -127,10 +143,16 @@ export function createChallengeDraftForm() {
     const chosen = practicalType();
     const values: readonly string[] = creatableTypes();
     const offered = chosen && !values.includes(chosen) ? [...values, chosen] : values;
-    return offered.map(value => ({
-      value,
-      label: i18n.t('contentPage.type.' + value),
-    }));
+    return offered.map(value => {
+      const label = i18n.t('contentPage.type.' + value);
+      // The retained choice says in words that the pick does not take it, not only by being last in the list.
+      return {
+        value,
+        label: values.includes(value)
+          ? label
+          : i18n.t('technologySelector.modalityUnavailable', { type: label }),
+      };
+    });
   });
   /** Name of a modality, as the selector shows it. */
   const typeLabel = (value: string): string => i18n.t('contentPage.type.' + value);

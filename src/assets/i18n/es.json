@@ -10478,6 +10478,7 @@
       "retry": "Reintentar"
     },
     "notResolved": "Elegí las tecnologías y esperá a que se confirme la combinación antes de crear el desafío.",
+    "modalityUnavailable": "{{ type }} (no disponible con estas tecnologías)",
     "typeReplace": {
       "cancel": "Cancelar",
       "title": "Hay que cambiar la modalidad",
