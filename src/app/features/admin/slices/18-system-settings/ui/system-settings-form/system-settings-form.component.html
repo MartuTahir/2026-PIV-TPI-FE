@@ -406,6 +406,7 @@
             [summary]="summaries().trustedDevices"
             [(open)]="trustedDevicesOpen"
           >
+            <app-help-hint disclosureBadges [topic]="help().trustedDevices" />
             <div class="group-body">
               <p class="group-description">
                 {{ 'admin.settings.groups.descriptions.trustedDevices' | t }}

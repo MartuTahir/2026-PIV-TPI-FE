@@ -15378,6 +15378,12 @@
           "step2": "Se você desativar, a integração termina com o tour e cada aluno pode vincular sua conta depois pelo perfil.",
           "step3": "Vem ativada por padrão e, se não houver nenhum provedor configurado, ninguém é obrigado a vincular."
         },
+        "trustedDevices": {
+          "title": "Dispositivos confiáveis",
+          "step1": "Um dispositivo confiável é um navegador em que alguém escolheu «Lembrar deste dispositivo» ao entrar: por 10 dias não pedimos o código de verificação. A senha é sempre pedida.",
+          "step2": "Aqui você define quantos cada usuário pode ter, de 0 a 10. Com 0 a função é desativada. Enquanto a sua organização não definir o seu valor, vale o da plataforma.",
+          "step3": "Se você reduzir o máximo, cada usuário perde os seus dispositivos mais antigos. Cada um revisa e revoga os seus pelo perfil."
+        },
         "globalGit": {
           "step1": "Esta vinculação conecta uma organização do GitHub aos modelos globais de desafios.",
           "step2": "Escolha a organização e instale o aplicativo no GitHub; ao terminar, você volta a esta tela.",
