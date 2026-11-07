@@ -225,20 +225,32 @@
     grid-template-rows: minmax(0, 1fr);
   }
 
+  /* The padding and the matching negative margin leave the layout as it was and only move the clip
+     edge away, so the lift and shadow of a hovered card are not cut. */
   .shop:not(.is-showcase) .offers-area {
     flex: 1;
+    padding: var(--space-2);
+    margin: calc(var(--space-2) * -1);
     overflow: hidden;
   }
 }
 
-/* Desktop: the widget is as tall as the screen leaves it and never scrolls. It shows only the offers
-   that fit at full size (the page measures `--cols` x `--rows`, up to 3 x 2), so the text keeps its
-   size; the link to the full catalog covers the rest. A row grows up to 17rem (the row the
-   dashboard's 41rem cap is made of) and no further: when the area is taller than the rows need
-   (fewer rows, or the order tracking bar above them) the cards keep their size, packed at the top,
-   instead of stretching into tall empty boxes. */
+/* Desktop: the showcase shows only the offers that fit its measured area at full size (the page
+   measures `--cols` x `--rows`, up to 3 x 2), so the text keeps its size; the link to the full
+   catalog covers the rest. The dashboard only lives on the course market route
+   (`/courses/:id/market`), where the page scrolls and the main layout drops
+   `.market-fixed-viewport`, so the area's height comes from its content: a row is as tall as its
+   tallest card (a narrow card stacks its footer) and nothing is cut. The cards keep their size,
+   packed at the top, instead of stretching into tall empty boxes. If the
+   `:host-context(.market-fixed-viewport)` rules ever applied here, the area would get a definite
+   height and its `overflow: hidden` could clip a taller row. */
 @media (width > 900px) and (height > 600px) {
+  /* Room for the hover lift above the cards (4px) and the shadow below and at the sides: the
+     padding keeps it inside the clip, the negative margin leaves the cards where they were. */
   .is-showcase {
+    height: calc(100% + var(--space-1) + var(--space-2));
+    padding: var(--space-1) var(--space-2) var(--space-2);
+    margin: calc(var(--space-1) * -1) calc(var(--space-2) * -1) calc(var(--space-2) * -1);
     overflow: hidden;
   }
 
@@ -250,7 +262,7 @@
 
   .is-showcase .offers {
     grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
-    grid-template-rows: repeat(var(--rows, 2), minmax(0, 17rem));
+    grid-template-rows: repeat(var(--rows, 2), auto);
     align-content: start;
     min-height: 0;
   }
@@ -274,6 +286,21 @@
 
 .shop:not(.is-showcase) .offers[data-view='list'] {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* Shop cards: as many 17rem columns as fit, every card the height of the tallest in its row. The
+   cards are taller than the fixed pager layout assumes, so the area scrolls instead of clipping. */
+.shop:not(.is-showcase) .offers.shop-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  align-items: stretch;
+}
+
+/* The scrolling area clips like the desktop one above, so it keeps the same room for the hover
+   lift of a shop card: padding, and the matching negative margin that leaves the cards in place. */
+.shop:not(.is-showcase) .offers-area:has(.shop-cards) {
+  padding: var(--space-2);
+  margin: calc(var(--space-2) * -1);
+  overflow-y: auto;
 }
 
 @media (width <= 900px), (height <= 600px) {

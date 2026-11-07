@@ -1,4 +1,4 @@
-import { GenericOfferFact, ItemIconVariant, ItemKind, Tone } from '@2026-p4-fe/ui';
+import { ItemIconVariant, ItemKind, Tone } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 import { CourseCatalogManageOffer, ItemType } from '../../data-access/catalog-manage.models';
@@ -40,8 +40,6 @@ export interface CatalogOfferView<Price extends number | null = number> {
   readonly sold: string;
   /** Publication expiry line ("Disponible hasta ..."): the shop card sets it, the management catalog leaves it null. */
   readonly publicationExpiry: string | null;
-  /** Stock, sold and publication expiry as the kit's offer card takes them. */
-  readonly facts: GenericOfferFact[];
 }
 
 /**
@@ -104,6 +102,5 @@ export function toCatalogOfferView<Price extends number | null>(
     stock,
     sold,
     publicationExpiry: null,
-    facts: [stock, sold],
   };
 }

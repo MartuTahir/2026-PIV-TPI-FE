@@ -617,6 +617,7 @@ describe('PlayComponent', () => {
       unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
     const opening = signal(false);
+    const checkingEntry = signal(false);
 
     await TestBed.configureTestingModule({
       imports: [HexWorldPageComponent],
@@ -627,8 +628,9 @@ describe('PlayComponent', () => {
           provide: ChallengeAttemptService,
           useValue: {
             opening,
+            checkingEntry,
             open: vi.fn(),
-            isLocked: (): boolean => opening(),
+            isLocked: (): boolean => opening() || checkingEntry(),
             entryConfirmation: signal(null),
             entryConfirmationItems: signal([]),
             entryConfirmationBlocked: signal([]),
@@ -665,13 +667,24 @@ describe('PlayComponent', () => {
     const fixture = TestBed.createComponent(HexWorldPageComponent);
     fixture.detectChanges();
     await settle();
+    // The live region is there before the text, so a screen reader announces it when it comes.
+    const status = html(fixture).querySelector('[data-testid="challenge-opening-status"]');
+    expect(status?.getAttribute('role')).toBe('status');
     expect(html(fixture).querySelector('[data-testid="challenge-opening"]')).toBeNull();
 
     opening.set(true);
     fixture.detectChanges();
 
-    const status = html(fixture).querySelector('[data-testid="challenge-opening"]');
-    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.isConnected).toBe(true);
+    expect(status?.textContent).toContain('Abriendo el desafío');
+
+    // The read of the gate and the items, before any question, says it too.
+    opening.set(false);
+    fixture.detectChanges();
+    expect(status?.textContent).not.toContain('Abriendo el desafío');
+
+    checkingEntry.set(true);
+    fixture.detectChanges();
     expect(status?.textContent).toContain('Abriendo el desafío');
   });
 
@@ -794,6 +807,8 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
 
       towerButton(fixture).click();
+      // The gate read next to the items, before the question, lets the student in.
+      http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
       // The student confirms the entry question.
       TestBed.inject(ChallengeAttemptService).confirmEntry();
       await Promise.resolve();
@@ -827,8 +842,11 @@ describe('PlayComponent', () => {
       comp.nearTower.set(layout.modules.find(m => m.moduleId === 'u1-a3')!);
       fixture.detectChanges();
       towerButton(fixture).click();
+      // The gate read next to the items, before the question, lets the student in.
+      http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
       // The student confirms the entry question.
       TestBed.inject(ChallengeAttemptService).confirmEntry();
+      await Promise.resolve();
       http.expectOne(req => req.url.endsWith('/eligibility'));
       TestBed.inject(PracticalLaunchHandoff).leave();
 

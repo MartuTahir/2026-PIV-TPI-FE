@@ -1,15 +1,9 @@
 <div class="step-prizes">
   <div class="step-head">
-    <generic-badge
-      size="sm"
-      appearance="soft"
-      [tone]="form().prizes.length > 0 ? 'success' : 'neutral'"
-    >
-      {{
-        'marketplace.chests.editor.prizes.count'
-          | t: { count: form().prizes.length, max: maxPrizes }
-      }}
-    </generic-badge>
+    <div class="title-row">
+      <p class="step-intro">{{ 'marketplace.chests.editor.prizes.intro' | t }}</p>
+      <app-help-hint [topic]="help.prizes" />
+    </div>
     @if (full() && !isFrozen()) {
       <p class="full-note">{{ 'marketplace.chests.editor.prizes.full' | t: { max: maxPrizes } }}</p>
     }
@@ -83,115 +77,152 @@
         </generic-callout>
       }
 
-      <div
-        class="filter-bar"
-        role="search"
-        [attr.aria-label]="'marketplace.chests.editor.prizes.filtersLabel' | t"
+      <!-- The same toolbar as the shop: the search, "Filtros" with the type, and the view. -->
+      <app-manage-market-frame
+        [filtersLabel]="'marketplace.chests.editor.prizes.filtersLabel' | t"
+        [resultsLabel]="'marketplace.chests.editor.prizes.gridLabel' | t"
+        [activeFilters]="typeFilter() ? 1 : 0"
+        (filtersCleared)="onTypeFilter('')"
       >
         <generic-search-field
-          class="search"
-          size="sm"
+          search
           [label]="'marketplace.chests.editor.prizes.searchLabel' | t"
           [placeholder]="'marketplace.chests.editor.prizes.searchPlaceholder' | t"
           [clearLabel]="'marketplace.chests.editor.prizes.searchClear' | t"
           [value]="search()"
           (valueChange)="onSearch($event)"
         />
-        <generic-filter-chips
-          [label]="'marketplace.chests.editor.prizes.typeLabel' | t"
-          [options]="typeOptions()"
-          [value]="typeFilter()"
-          (valueChange)="onTypeFilter($event)"
-        />
-      </div>
-
-      @if (total() === 0) {
-        <generic-empty-state
-          [title]="'common.states.filtered.title' | t"
-          [description]="'common.states.filtered.description' | t"
-        >
-          <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
-            {{ 'common.actions.clearFilters' | t }}
-          </generic-button>
-        </generic-empty-state>
-      } @else {
-        <ul class="offer-grid" [attr.aria-label]="'marketplace.chests.editor.prizes.gridLabel' | t">
-          @for (card of cards(); track card.offer.option.id) {
-            <li
-              class="offer"
-              [class.is-selected]="card.count > 0"
-              [class.is-blocked]="card.blocked"
-            >
-              <!-- TODO(ui-kit#pending): GenericOfferCard names the offer with a fixed <h3>. -->
-              <generic-offer-card
-                density="compact"
-                [dealLabel]="'kit.offer.deal' | t"
-                [wasTerm]="'kit.offer.was' | t"
-                [discountTerm]="'kit.offer.discount' | t"
-                [name]="card.offer.view.name"
-                [typeLabel]="card.offer.view.typeLabel"
-                [effect]="card.offer.view.effect"
-                [price]="card.offer.view.price"
-                [facts]="card.facts"
-                [tone]="card.offer.view.tone"
-                [paused]="card.offer.view.paused || card.blocked"
-                [status]="card.offer.view.statusLabel"
-                [hint]="card.hint"
-                [priceTerm]="'marketplace.shop.priceTerm' | t"
-                [factTerm]="'marketplace.shop.factTerm' | t"
-              >
-                <ng-container art>
-                  <generic-item-icon
-                    class="art-icon"
-                    [kind]="card.offer.view.kind"
-                    [tier]="card.offer.view.tier"
-                    [variant]="card.offer.view.variant"
-                    [size]="40"
-                  />
-                </ng-container>
-                <ng-container coin>
-                  <generic-item-icon kind="coin" [size]="16" />
-                </ng-container>
-                <ng-container actions>
-                  <generic-button
-                    size="sm"
-                    [variant]="card.count > 0 ? 'secondary' : 'primary'"
-                    [disabled]="card.locked"
-                    [ariaLabel]="toggleLabel(card)"
-                    (click)="toggle(card)"
-                  >
-                    {{
-                      (card.count > 0
-                        ? 'marketplace.chests.editor.prizes.remove'
-                        : 'marketplace.chests.editor.prizes.add'
-                      ) | t
-                    }}
-                  </generic-button>
-                </ng-container>
-              </generic-offer-card>
-            </li>
-          }
-        </ul>
-
-        @if (total() > pageSize) {
-          <generic-pagination
-            class="pager"
-            [page]="page()"
-            [pageSize]="pageSize"
-            [pageSizeOptions]="[]"
-            [total]="total()"
-            [noun]="'marketplace.chests.editor.prizes.noun' | t"
-            [showingLabel]="'common.pagination.showing' | t"
-            [ofLabel]="'common.pagination.of' | t"
-            [navLabel]="'common.pagination.nav' | t"
-            [previousLabel]="'common.pagination.previous' | t"
-            [nextLabel]="'common.pagination.next' | t"
-            [pageLabel]="'common.pagination.page' | t"
-            [pageSizeLabel]="'common.pagination.pageSize' | t"
-            (pageChange)="page.set($event)"
+        <ng-container filters>
+          <generic-radio-group
+            name="chest-prize-type"
+            [label]="'marketplace.chests.editor.prizes.typeLabel' | t"
+            [options]="typeOptions()"
+            [value]="typeFilter()"
+            (valueChange)="onTypeFilter($event)"
           />
+        </ng-container>
+        <ng-container toolbar>
+          <!-- TODO(ui-kit#392): the toggle has a Tab stop per option and no arrow keys. -->
+          <generic-view-toggle
+            appViewToggleKeys
+            size="control"
+            [mode]="viewMode()"
+            [groupLabel]="'marketplace.chests.editor.prizes.viewToggleGroup' | t"
+            [cardsLabel]="'marketplace.chests.manage.list.viewToggleCards' | t"
+            [listLabel]="'marketplace.chests.manage.list.viewToggleList' | t"
+            [cardsTitle]="'marketplace.chests.manage.list.viewToggleCardsTitle' | t"
+            [listTitle]="'marketplace.chests.manage.list.viewToggleListTitle' | t"
+            (modeChange)="onViewModeChange($event)"
+          />
+        </ng-container>
+
+        @if (total() === 0) {
+          <generic-empty-state
+            [title]="'common.states.filtered.title' | t"
+            [description]="'common.states.filtered.description' | t"
+          >
+            <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+              {{ 'common.actions.clearFilters' | t }}
+            </generic-button>
+          </generic-empty-state>
+        } @else {
+          <!-- One Tab stop for the grid, on the button of the last offer the keyboard was on; the
+               arrow keys go from offer to offer and Enter adds or takes out the one in focus. -->
+          <ul
+            class="offer-grid"
+            [class.is-list]="viewMode() === 'list'"
+            [attr.aria-label]="'marketplace.chests.editor.prizes.gridLabel' | t"
+          >
+            @for (card of cards(); track card.offer.option.id) {
+              <li
+                class="offer"
+                [class.is-selected]="card.count > 0"
+                [class.is-blocked]="card.blocked"
+              >
+                <!-- TODO(ui-kit#pending): GenericOfferCard names the offer with a fixed <h3>. -->
+                <!-- TODO(ui-kit#383): the compact card reserves its empty rows, so it is taller than its content. -->
+                <generic-offer-card
+                  density="compact"
+                  [view]="viewMode()"
+                  [dealLabel]="'kit.offer.deal' | t"
+                  [wasTerm]="'kit.offer.was' | t"
+                  [discountTerm]="'kit.offer.discount' | t"
+                  [name]="card.offer.view.name"
+                  [typeLabel]="card.offer.view.typeLabel"
+                  [effect]="card.offer.view.effect"
+                  [price]="card.offer.view.price"
+                  [facts]="card.facts"
+                  [tone]="card.offer.view.tone"
+                  [paused]="card.offer.view.paused || card.blocked"
+                  [status]="card.offer.view.statusLabel"
+                  [hint]="card.hint"
+                  [priceTerm]="'marketplace.shop.priceTerm' | t"
+                  [factTerm]="'marketplace.shop.factTerm' | t"
+                >
+                  <ng-container art>
+                    <generic-item-icon
+                      class="art-icon"
+                      [kind]="card.offer.view.kind"
+                      [tier]="card.offer.view.tier"
+                      [variant]="card.offer.view.variant"
+                      [size]="40"
+                    />
+                  </ng-container>
+                  <ng-container coin>
+                    <generic-item-icon kind="coin" [size]="16" />
+                  </ng-container>
+                  <ng-container actions>
+                    <button
+                      genericButton
+                      type="button"
+                      size="sm"
+                      [variant]="card.count > 0 ? 'secondary' : 'primary'"
+                      [disabled]="card.locked"
+                      [tabindex]="card.offer.option.id === tabStopId() ? 0 : -1"
+                      [attr.data-offer]="card.offer.option.id"
+                      [attr.aria-label]="toggleLabel(card)"
+                      [attr.aria-describedby]="keysHintId"
+                      (click)="toggle(card)"
+                      (focus)="activeOfferId.set(card.offer.option.id)"
+                      (keydown)="gridKeydown($event)"
+                    >
+                      {{
+                        (card.count > 0
+                          ? 'marketplace.chests.editor.prizes.remove'
+                          : 'marketplace.chests.editor.prizes.add'
+                        ) | t
+                      }}
+                    </button>
+                  </ng-container>
+                </generic-offer-card>
+              </li>
+            }
+          </ul>
+
+          <p class="tpi-sr-only" [id]="keysHintId">
+            {{ 'marketplace.chests.editor.prizes.keysHint' | t }}
+          </p>
+
+          @if (total() > pageSize) {
+            <generic-pagination
+              class="pager"
+              [page]="page()"
+              [pageSize]="pageSize"
+              [pageSizeOptions]="[]"
+              [total]="total()"
+              [noun]="'marketplace.chests.editor.prizes.noun' | t"
+              [showingLabel]="'common.pagination.showing' | t"
+              [ofLabel]="'common.pagination.of' | t"
+              [navLabel]="'common.pagination.nav' | t"
+              [previousLabel]="'common.pagination.previous' | t"
+              [nextLabel]="'common.pagination.next' | t"
+              [pageLabel]="'common.pagination.page' | t"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
+              (pageChange)="page.set($event)"
+            />
+          }
         }
-      }
+      </app-manage-market-frame>
     }
   }
 </div>

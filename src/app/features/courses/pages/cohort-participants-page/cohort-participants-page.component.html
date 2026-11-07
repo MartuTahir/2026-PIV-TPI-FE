@@ -211,7 +211,7 @@
           "
           (pageChange)="onPageChange($event)"
           (changeRole)="onDirectRoleChange($event)"
-          (toggleGroup)="onToggleParticipantGroup($event)"
+          (toggleGroup)="requestParticipantGroupChange($event)"
           (viewProgress)="openProgress($event)"
           (deactivate)="openStatusModal($event)"
           (reactivate)="openReactivateModal($event)"
@@ -361,6 +361,22 @@
       [count]="totalElements()"
       (exported)="exportParticipants($event)"
       (cancelled)="closeExportModal()"
+    />
+  }
+
+  @if (pendingGroupRemoval(); as removal) {
+    <generic-confirm-modal
+      [open]="true"
+      [title]="'courses.participants.groupRemoveConfirm.title' | t"
+      [message]="
+        'courses.participants.groupRemoveConfirm.body'
+          | t: { name: getDisplayName(removal.participant), group: removal.group.name }
+      "
+      [confirmLabel]="'courses.participants.groupRemoveConfirm.confirm' | t"
+      [cancelLabel]="'common.actions.cancel' | t"
+      [destructive]="true"
+      (confirmed)="confirmGroupRemoval()"
+      (cancelled)="cancelGroupRemoval()"
     />
   }
 

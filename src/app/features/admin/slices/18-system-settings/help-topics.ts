@@ -15,7 +15,8 @@ export const SYSTEM_SETTINGS_HELP_TOPICS: Readonly<
     | 'formats'
     | 'reportPeriod'
     | 'gitLink'
-    | 'organizationGit',
+    | 'organizationGit'
+    | 'trustedDevices',
     HelpTopic
   >
 > = {
@@ -52,6 +53,15 @@ export const SYSTEM_SETTINGS_HELP_TOPICS: Readonly<
     id: 'reportPeriod',
     titleKey: 'admin.settings.help.reportPeriod.title',
     stepKeys: ['admin.settings.help.reportPeriod.step1', 'admin.settings.help.reportPeriod.step2'],
+  },
+  trustedDevices: {
+    id: 'trustedDevices',
+    titleKey: 'admin.settings.help.trustedDevices.title',
+    stepKeys: [
+      'admin.settings.help.trustedDevices.step1',
+      'admin.settings.help.trustedDevices.step2',
+      'admin.settings.help.trustedDevices.step3',
+    ],
   },
   gitLink: {
     id: 'gitLink',

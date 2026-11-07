@@ -69,7 +69,7 @@ export function serveStorefront(
       offer =>
         (!type || offer.itemType === type) &&
         (!term ||
-          [offer.name, offer.description, offer.configuration?.effectSummary].some(field =>
+          [offer.name, offer.description].some(field =>
             normalizeCatalogSearch(field ?? '').includes(term),
           )) &&
         (ceiling === undefined ||
@@ -139,7 +139,7 @@ export function fakeStorefront(
   const queries: StorefrontQuery[] = [];
   return {
     queries,
-    catalog: query => {
+    catalog: (query): FakeResource<StorefrontPage> => {
       queries.push(query);
       return resourceOf(() => {
         const all = offers();

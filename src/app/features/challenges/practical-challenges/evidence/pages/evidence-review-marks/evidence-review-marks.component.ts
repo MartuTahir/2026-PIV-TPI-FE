@@ -18,6 +18,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericDisclosure,
   GenericDrawer,
   GenericEmptyState,
@@ -66,6 +67,7 @@ import {
     GenericButton,
     GenericCallout,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericDisclosure,
     GenericDrawer,
     GenericEmptyState,
@@ -365,7 +367,7 @@ import {
                       variant="ghost"
                       size="sm"
                       [disabled]="submitting()"
-                      (click)="move(mark, 'DISMISSED')"
+                      (click)="discardMark.set(mark)"
                     >
                       {{ 'evidencePanel.review.marks.discard' | t }}
                     </generic-button>
@@ -377,6 +379,17 @@ import {
         </ul>
       }
     </section>
+
+    <generic-confirm-modal
+      [open]="discardMark() !== null"
+      [title]="'evidencePanel.review.marks.discardConfirm.title' | t"
+      [message]="'evidencePanel.review.marks.discardConfirm.body' | t"
+      [confirmLabel]="'evidencePanel.review.marks.discardConfirm.confirm' | t"
+      [cancelLabel]="'common.actions.cancel' | t"
+      [destructive]="true"
+      (confirmed)="confirmDiscard()"
+      (cancelled)="discardMark.set(null)"
+    />
   `,
   styles: `
     :host {
@@ -662,6 +675,8 @@ export class EvidenceReviewMarksComponent {
     return [];
   });
   readonly submitting = signal(false);
+  /** The mark waiting for its discard confirmation, or null. */
+  readonly discardMark = signal<ReviewMark | null>(null);
   readonly failed = signal(false);
   /** Set by the first press of "Mark and affirm": from then on the fields say what is missing. */
   readonly attempted = linkedSignal(() => {
@@ -837,6 +852,12 @@ export class EvidenceReviewMarksComponent {
 
   canConfirm(state: string): boolean {
     return state === 'OPEN' || state === 'APPEALED';
+  }
+
+  confirmDiscard(): void {
+    const mark = this.discardMark();
+    this.discardMark.set(null);
+    if (mark) this.move(mark, 'DISMISSED');
   }
 
   canDiscard(state: string): boolean {

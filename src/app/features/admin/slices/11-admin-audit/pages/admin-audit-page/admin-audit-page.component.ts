@@ -58,7 +58,6 @@ import {
   MISSING_VALUE,
   personIdsOf,
   personLabel,
-  resourceKeyOf,
   toAuditExportRow,
 } from '../../data-access/audit-entry.view';
 import { AuditErrorView, describeAuditError } from '../../data-access/audit-error';
@@ -350,19 +349,20 @@ export class AdminAuditPageComponent {
   });
 
   /**
-   * Drawer subtitle: the key of what changed when the title is its name (`PAR-13`), the event by
-   * its name and the moment, in the SYS-03 format.
+   * The drawer subtitle names its area; event, key and time have labelled context rows.
    */
   readonly openChangeSubtitle = computed(() => {
     this.i18n.lang();
+    return this.i18n.t('admin.backoffice.audit.tabs.parameters');
+  });
+
+  /** Event time, following the same regional settings as the rest of the detail. */
+  readonly openChangeMoment = computed(() => {
     const entry = this.openChange();
     if (!entry) {
       return '';
     }
-    const labelKey = eventLabelKey(entry.eventType);
-    const event = labelKey ? this.i18n.t(labelKey) : entry.eventType || MISSING_VALUE;
-    const moment = this.format.dateTime(entry.occurredAt) || MISSING_VALUE;
-    return [resourceKeyOf(entry), event, moment].filter(part => part !== '').join(' · ');
+    return this.format.dateTime(entry.occurredAt) || MISSING_VALUE;
   });
 
   /**

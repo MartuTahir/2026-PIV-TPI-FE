@@ -1,5 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
+
+import { GenericDropdown } from '@2026-p4-fe/ui';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -22,6 +25,20 @@ const ROLE_CHANGE: UserAuditEntry = {
   changedFields: ['role'],
 };
 
+// Selects the detail through the real kit menu, including its CDK overlay.
+function openDetailMenu(
+  fixture: ComponentFixture<UsersAuditTableComponent>,
+): HTMLButtonElement | null {
+  const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+    'generic-table generic-dropdown button[aria-haspopup="menu"]',
+  );
+  trigger?.click();
+  fixture.detectChanges();
+  document.body.querySelector<HTMLButtonElement>('[role="menuitem"]')?.click();
+  fixture.detectChanges();
+  return trigger;
+}
+
 describe('UsersAuditTableComponent', () => {
   let fixture: ComponentFixture<UsersAuditTableComponent>;
 
@@ -37,6 +54,24 @@ describe('UsersAuditTableComponent', () => {
       providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
     });
     fixture = TestBed.createComponent(UsersAuditTableComponent);
+  });
+
+  it('rowMenu_usesTheKitGhostSmallIconTrigger', () => {
+    fixture.componentRef.setInput('entries', [ROLE_CHANGE]);
+    fixture.detectChanges();
+    const menu = fixture.debugElement.query(By.directive(GenericDropdown))
+      .componentInstance as GenericDropdown;
+    expect(menu.iconOnly()).toBe(true);
+    expect(menu.iconOnlyTouchTarget()).toBe(true);
+    expect(menu.variant()).toBe('ghost');
+    expect(menu.size()).toBe('sm');
+    expect(menu.label()).toBe('Acciones: Beto Gómez');
+    expect(menu.items().map(item => item.label)).toEqual(['Ver detalles']);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'button.tpi-btn-ghost.tpi-btn-sm.tpi-btn-icon',
+      ),
+    ).not.toBeNull();
   });
 
   it('roleChange_readsWhoDidWhatToWhomWithoutAnyId', () => {
@@ -96,14 +131,13 @@ describe('UsersAuditTableComponent', () => {
     // GIVEN
     const requested: string[] = [];
     fixture.componentInstance.detailRequested.subscribe((id: string) => requested.push(id));
-    const element = render([ROLE_CHANGE]);
+    render([ROLE_CHANGE]);
 
     // WHEN
-    const button = element.querySelector<HTMLButtonElement>('button.view-detail');
-    button?.click();
+    const button = openDetailMenu(fixture);
 
     // THEN
-    expect(button?.getAttribute('aria-label')).toBe('Ver detalles de Beto Gómez');
+    expect(button?.getAttribute('aria-label')).toBe('Acciones: Beto Gómez');
     expect(requested).toEqual([ROLE_CHANGE.rowId]);
   });
 
@@ -153,7 +187,7 @@ describe('UsersAuditTableComponent', () => {
       header: 'Acciones',
       align: 'right',
       sticky: 'end',
-      width: '8rem',
+      width: '5rem',
     });
   });
 

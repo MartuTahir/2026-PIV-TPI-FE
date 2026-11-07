@@ -1025,6 +1025,7 @@
               <app-compose-quiz-page
                 [embedded]="true"
                 [hostCourseCohortId]="cohortId()"
+                [hostChallenge]="quizChallenge()"
                 (saved)="onContentSaved()"
                 (saveFailed)="onContentFailed()"
               />

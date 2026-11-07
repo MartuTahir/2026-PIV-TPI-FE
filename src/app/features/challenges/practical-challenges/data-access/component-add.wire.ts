@@ -53,6 +53,13 @@ export interface WebStackWire {
   readonly unavailableReason?: string | null;
 }
 
+/** One warning the composition read publishes about what is being published. */
+export interface CompositionWarningWire {
+  readonly code: string;
+  readonly componentId?: string | null;
+  readonly message?: string | null;
+}
+
 /** The part of `GET /challenges/{id}/composition` this screen reads. */
 export interface CompositionReadWire {
   readonly status: 'ABSENT' | 'PRESENT' | 'INVALID';
@@ -62,6 +69,8 @@ export interface CompositionReadWire {
     readonly function: string;
     readonly root: string;
   }[];
+  /** What the professor should know before publishing; empty or absent when there is nothing. */
+  readonly warnings?: readonly CompositionWarningWire[] | null;
 }
 
 export interface ScaffoldDiagnosticWire {
@@ -110,8 +119,11 @@ export interface InitialPreviewRequest {
 }
 
 /** The backend refused to propose the first composition; carries the codes it answered with. */
-export class InitialCompositionRejected extends Error {
-  constructor(readonly codes: readonly string[]) {
+export class InitialCompositionRejected extends Error implements ScaffoldRejection {
+  constructor(
+    readonly codes: readonly string[],
+    readonly repairable: boolean,
+  ) {
     super('Initial composition rejected');
   }
 }
@@ -289,6 +301,27 @@ export type ScaffoldOutcome =
       /** Whether the author can fix it by changing the dialog values. */
       readonly repairable: boolean;
     };
+
+/** A refusal of a composition preview: what the backend answered and whether the author can fix it. */
+export interface ScaffoldRejection {
+  readonly codes: readonly string[];
+  readonly repairable: boolean;
+}
+
+/**
+ * Reads the publish warnings of the composition. The backend message is never shown: the screen
+ * translates each code, so a warning keeps its component and its own copy.
+ * @param wire the composition read, absent while it was not read
+ * @returns one entry per warning, with the component it is about when the backend named one
+ */
+export function toCompositionWarnings(
+  wire: CompositionReadWire | undefined,
+): readonly { readonly code: string; readonly componentId: string | null }[] {
+  return (wire?.warnings ?? []).map(warning => ({
+    code: warning.code,
+    componentId: warning.componentId ?? null,
+  }));
+}
 
 /**
  * Reads a scaffold answer. A proposal that deletes anything, or that has no file, is refused: the

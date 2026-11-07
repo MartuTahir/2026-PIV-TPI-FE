@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
 
 import { GenericButtonStyle, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
@@ -46,25 +46,33 @@ import { PracticalEnvironmentModalComponent } from '../../../challenges/practica
       display: inline-flex;
     }
 
-    /*
-     * A tool, not inventory: the page background (darker than the HUD surface) keeps this button
-     * apart from "Mochila" and "Mis insignias" without inventing a color.
-     */
     .environment-link {
       justify-content: center;
       white-space: nowrap;
+    }
+
+    /*
+     * In the student HUD it is a tool, not inventory: the page background (darker than the HUD
+     * surface) keeps it apart from "Mochila" and "Mis insignias" without inventing a color. In the
+     * teacher header it keeps the plain secondary look, like the bank beside it.
+     */
+    :host(.in-hud) .environment-link {
       background: var(--tpi-bg);
       border-color: var(--tpi-border);
       color: var(--tpi-text);
     }
 
-    .environment-link:hover {
+    :host(.in-hud) .environment-link:hover {
       background: color-mix(in srgb, var(--tpi-text) 8%, var(--tpi-bg));
     }
   `,
+  host: { '[class.in-hud]': 'inHud()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PracticalEnvironmentButtonComponent {
+  /** It sits in the student HUD, among the inventory links, and needs to stand apart from them. */
+  readonly inHud = input(false);
+
   /** The download of the IDE is open. */
   protected readonly environmentOpen = signal(false);
 }

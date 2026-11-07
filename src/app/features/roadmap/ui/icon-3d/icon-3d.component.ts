@@ -99,6 +99,8 @@ export class Icon3dComponent implements AfterViewInit, OnDestroy {
   readonly sparks = input<SparkShape>('gem');
   /** Turns straight up on the stage, without leaning toward the viewer or swaying. */
   readonly upright = input(false);
+  /** Keeps the arcade stage playing instead of resting after one play. */
+  readonly loop = input(false);
 
   private readonly canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private renderer?: THREE.WebGLRenderer;
@@ -273,8 +275,9 @@ export class Icon3dComponent implements AfterViewInit, OnDestroy {
     const stage = this.stage;
     const renderer = this.renderer;
     if (!stage || !renderer) return;
-    // Once it has played, the stage rests in its first pose and the loop ends.
-    const moment = arcadeMoment((now - this.startedAt) / 1000);
+    // Once it has played, the stage rests in its first pose and the loop ends, unless it loops.
+    const elapsed = (now - this.startedAt) / 1000;
+    const moment = this.loop() ? elapsed : arcadeMoment(elapsed);
     animateArcadeStage(stage.arcade, moment ?? 0);
     renderer.render(stage.scene, stage.camera);
     if (moment !== null) this.frame = requestAnimationFrame(this.tick);

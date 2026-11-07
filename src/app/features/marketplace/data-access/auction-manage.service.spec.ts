@@ -44,65 +44,47 @@ describe('AuctionManageService', () => {
   }
 
   describe('queries', () => {
-    it('reads the open auctions of the course without a toast of its own', async () => {
-      const open = inContext(() => service.openAuctions(() => 'C 1'));
-      TestBed.tick();
-
-      const request = http.expectOne(BASE);
-      expect(request.request.method).toBe('GET');
-      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-      request.flush([{ id: 'a1', status: 'OPEN', mode: 'VISIBLE', bestBid: 260 }]);
-      await TestBed.inject(ApplicationRef).whenStable();
-
-      expect(open.value()).toEqual([{ id: 'a1', status: 'OPEN', mode: 'VISIBLE', bestBid: 260 }]);
-    });
-
-    it('stays idle while there is no course', () => {
-      inContext(() => service.openAuctions(() => undefined));
-      TestBed.tick();
-      http.expectNone(() => true);
-    });
-
-    it('pages the drafts and scheduled auctions with the sort and an optional status', () => {
-      const status = signal<'DRAFT' | 'SCHEDULED' | undefined>(undefined);
-      inContext(() =>
-        service.drafts(() => 'C 1', {
+    it('reads one page of every auction of the course, filters left off until set', async () => {
+      const status = signal<'ENDED' | undefined>(undefined);
+      const list = inContext(() =>
+        service.manageList(() => 'C 1', {
           status,
+          mode: () => 'BLIND',
+          q: () => '  escudo ',
           sort: () => 'updated_desc',
           page: () => 1,
-          size: () => 12,
+          size: () => 8,
         }),
       );
       TestBed.tick();
 
-      const all = http.expectOne(request => request.url === `${BASE}/drafts`);
+      const all = http.expectOne(request => request.url === `${BASE}/manage`);
+      expect(all.request.method).toBe('GET');
+      expect(all.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       expect(all.request.params.get('page')).toBe('1');
-      expect(all.request.params.get('size')).toBe('12');
+      expect(all.request.params.get('size')).toBe('8');
       expect(all.request.params.get('sort')).toBe('updated_desc');
+      expect(all.request.params.get('mode')).toBe('BLIND');
+      expect(all.request.params.get('q')).toBe('escudo');
       expect(all.request.params.has('status')).toBe(false);
-      all.flush({ content: [], page: { size: 12, number: 1, total_elements: 0, total_pages: 0 } });
-
-      status.set('SCHEDULED');
-      TestBed.tick();
-      const scheduled = http.expectOne(request => request.url === `${BASE}/drafts`);
-      expect(scheduled.request.params.get('status')).toBe('SCHEDULED');
-      scheduled.flush({
-        content: [],
-        page: { size: 12, number: 0, total_elements: 0, total_pages: 0 },
+      all.flush({
+        content: [{ id: 'a1', status: 'OPEN', mode: 'BLIND' }],
+        page: { size: 8, number: 1, total_elements: 9, total_pages: 2 },
       });
+      await TestBed.inject(ApplicationRef).whenStable();
+      expect(list.value()?.content).toHaveLength(1);
+
+      status.set('ENDED');
+      TestBed.tick();
+      const ended = http.expectOne(request => request.url === `${BASE}/manage`);
+      expect(ended.request.params.get('status')).toBe('ENDED');
+      ended.flush({ content: [], page: { size: 8, number: 0, total_elements: 0, total_pages: 0 } });
     });
 
-    it('asks for the ended and cancelled auctions on the history endpoint the backend still lacks', () => {
-      inContext(() => service.history(() => 'C 1', { page: () => 0, size: () => 12 }));
+    it('stays idle while there is no course', () => {
+      inContext(() => service.manageList(() => undefined));
       TestBed.tick();
-
-      const request = http.expectOne(item => item.url === `${BASE}/history`);
-      expect(request.request.params.get('page')).toBe('0');
-      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-      request.flush({
-        content: [],
-        page: { size: 12, number: 0, total_elements: 0, total_pages: 0 },
-      });
+      http.expectNone(() => true);
     });
 
     it('reads one auction for the detail and the staff copy with its version', () => {

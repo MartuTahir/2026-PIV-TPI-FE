@@ -1,33 +1,39 @@
 :host {
   display: block;
   min-width: 0;
-
-  /* The card art follows the card's own width, as in the student shop card. */
-  container-type: inline-size;
 }
 
-/* The kit card fills its host (height: 100%), so the host must carry the grid row's height.
-   A long word breaks here (inherited), so an unbroken name wraps before the clamp below cuts it. */
-generic-offer-card {
+/* The card shell fills its host, so the cards of a grid row share one height. */
+app-market-item-card {
   height: 100%;
-  overflow-wrap: anywhere;
 }
 
-/* The name always takes two lines: a short one keeps the space and a long one is cut with an
-   ellipsis, so the cards line up. The full name is the title's tooltip (see the component). */
-generic-offer-card ::ng-deep .tpi-offer-name {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  block-size: 2lh;
-}
-
-/* Stock and sold each take a line of their own; the urgent colour stays on its fact. */
-generic-offer-card ::ng-deep .tpi-offer-info {
+/* Price, stock and sold each take a line of their own; the urgent colour stays on its fact. */
+.info {
+  display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.info dd {
+  margin: 0;
+}
+
+.info .urgent {
+  color: var(--urgent);
+  font-weight: 600;
+}
+
+.info-price dd {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--accent-gold);
 }
 
 .icon {
@@ -39,26 +45,6 @@ generic-offer-card ::ng-deep .tpi-offer-info {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-/* The kit card sizes its art with `--offer-art-size` (44px by default): 60px in a wide art column,
-   and 40px with a narrower column on a narrow card. The list row keeps the icon's own size. */
-.art-icon {
-  --offer-art-size: 60px;
-}
-
-generic-offer-card ::ng-deep .tpi-offer-card {
-  grid-template-columns: minmax(5.5rem, 30%) minmax(0, 1fr);
-}
-
-@container (width < 20rem) {
-  .art-icon {
-    --offer-art-size: 40px;
-  }
-
-  generic-offer-card ::ng-deep .tpi-offer-card {
-    grid-template-columns: minmax(4.5rem, 26%) minmax(0, 1fr);
-  }
 }
 
 /* Paused or expired: the art loses its colour, like the mock's paused card. */
@@ -193,18 +179,6 @@ generic-offer-card ::ng-deep .tpi-offer-card {
   justify-content: flex-end;
   gap: var(--space-2);
   padding-right: var(--space-4);
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
 }
 
 @media (width <= 70rem) {

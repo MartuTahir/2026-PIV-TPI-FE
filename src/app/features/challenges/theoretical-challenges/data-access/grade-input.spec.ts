@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { spanishI18n } from '../../../../core/i18n/i18n-testing';
 
-import { gradeError, typedCents } from './grade-input';
+import { gradeError, hasTooManyDecimals, typedCents } from './grade-input';
 
 describe('grade input', () => {
   const i18n = spanishI18n();
@@ -10,6 +10,22 @@ describe('grade input', () => {
   it('reads a grade with a comma or a dot', () => {
     expect(typedCents('2,25')).toBe(225);
     expect(typedCents(' 2.5 ')).toBe(250);
+  });
+
+  it('does not read what is not a plain number: letters, exponents, hex', () => {
+    for (const text of ['abc', '1e2', '0x10', '1,2,3', '--1', '']) {
+      expect(typedCents(text)).toBeNaN();
+    }
+    expect(typedCents('.5')).toBe(50);
+    expect(typedCents('-1')).toBe(-100);
+  });
+
+  it('flags more decimals than the service keeps, instead of rounding them', () => {
+    expect(hasTooManyDecimals('99,999')).toBe(true);
+    expect(hasTooManyDecimals('20.001')).toBe(true);
+    expect(hasTooManyDecimals('99,99')).toBe(false);
+    expect(hasTooManyDecimals('100')).toBe(false);
+    expect(gradeError(i18n, '1e2', { points: 25, gradeScale: 100 })).toBeTruthy();
   });
 
   it('accepts a grade within the maximum of the scale', () => {

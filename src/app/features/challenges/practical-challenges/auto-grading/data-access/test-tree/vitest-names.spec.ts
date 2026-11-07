@@ -1,0 +1,121 @@
+import {
+  isValidVitestSelector,
+  isValidVitestTestName,
+  parseVitestTestList,
+  vitestTestNames,
+} from './vitest-names';
+
+const SUITE = `import { describe, expect, it, test } from 'vitest';
+
+import { sum } from '../src/sum';
+
+describe('sum', () => {
+  it('sums two numbers', () => {
+    expect(sum(1, 2)).toBe(3);
+  });
+
+  test("keeps the sign", () => {
+    expect(sum(-1, 1)).toBe(0);
+  });
+
+  it('adds, but slowly', () => {
+    expect(sum(0, 0)).toBe(0);
+  });
+
+  it.each([1, 2])('adds %i', value => {
+    expect(value).toBeGreaterThan(0);
+  });
+
+  it.only('runs alone', () => {});
+  it.skip('is skipped', () => {});
+});
+
+describe("with a comma, in the title", () => {
+  it('works', () => {});
+});
+
+// it('commented out', () => {});
+/* test('also commented out', () => {}); */
+`;
+
+describe('vitestTestNames', () => {
+  it('reads the describe and it titles of a component test file', () => {
+    expect(vitestTestNames(SUITE)).toEqual([
+      'sums two numbers',
+      'keeps the sign',
+      'adds, but slowly',
+      'adds %i',
+      'runs alone',
+      'is skipped',
+      'works',
+    ]);
+  });
+
+  it('ignores comments, strings and interpolated titles', () => {
+    const content = `
+      // it('line comment', () => {});
+      /* it('block comment', () => {}); */
+      const text = "it('inside a string', () => {})";
+      it(\`interpolated \${name}\`, () => {});
+      it('real one', () => {});
+    `;
+
+    expect(vitestTestNames(content)).toEqual(['real one']);
+  });
+
+  it('reports no titles for a file without tests', () => {
+    expect(vitestTestNames('export const sum = (a: number) => a;')).toEqual([]);
+  });
+});
+
+describe('isValidVitestSelector', () => {
+  it('accepts a test file path relative to the component folder', () => {
+    expect(isValidVitestSelector('src/sum.spec.ts')).toBe(true);
+    expect(isValidVitestSelector('sum.test.ts')).toBe(true);
+    expect(isValidVitestSelector('src/sum.test.mts')).toBe(true);
+    expect(isValidVitestSelector('src/sum.spec.js')).toBe(true);
+  });
+
+  it('refuses a selector that is not a test file under the component', () => {
+    expect(isValidVitestSelector('src/sum.ts')).toBe(false);
+    expect(isValidVitestSelector('src/helper.spec.ts')).toBe(true);
+    expect(isValidVitestSelector('/src/sum.spec.ts')).toBe(false);
+    expect(isValidVitestSelector('../sum.spec.ts')).toBe(false);
+    expect(isValidVitestSelector('')).toBe(false);
+  });
+});
+
+describe('isValidVitestTestName', () => {
+  it('accepts a bare test title, with spaces and commas', () => {
+    expect(isValidVitestTestName('sums two numbers')).toBe(true);
+    expect(isValidVitestTestName('adds, but slowly')).toBe(true);
+  });
+
+  it('refuses a blank title or one that holds the list separator', () => {
+    expect(isValidVitestTestName('')).toBe(false);
+    expect(isValidVitestTestName('   ')).toBe(false);
+    expect(isValidVitestTestName('adds\nbut slowly')).toBe(false);
+  });
+});
+
+describe('parseVitestTestList', () => {
+  it('splits a typed list on line breaks and reports each invalid title', () => {
+    const parsed = parseVitestTestList('sums two numbers\n\nsums two numbers\n');
+
+    expect(parsed.methods).toEqual(['sums two numbers', 'sums two numbers']);
+    expect(parsed.errors).toEqual([{ code: 'duplicate', name: 'sums two numbers' }]);
+  });
+
+  it('keeps a title with a comma whole when the list is edited', () => {
+    const parsed = parseVitestTestList('adds, but slowly\nkeeps the sign');
+
+    expect(parsed.methods).toEqual(['adds, but slowly', 'keeps the sign']);
+    expect(parsed.errors).toEqual([]);
+  });
+
+  it('reports more than 100 titles', () => {
+    const input = Array.from({ length: 101 }, (_, index) => `test ${index}`).join('\n');
+
+    expect(parseVitestTestList(input).errors).toEqual([{ code: 'tooMany' }]);
+  });
+});

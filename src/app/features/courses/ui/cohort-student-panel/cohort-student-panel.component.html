@@ -100,6 +100,6 @@
 
   @if (hasGitOrganization()) {
     <!-- Only a course with a Git organization runs practical challenges, so only it needs the IDE. -->
-    <app-practical-environment-button class="hud-item hud-inventory-item" />
+    <app-practical-environment-button class="hud-item hud-inventory-item" [inHud]="true" />
   }
 </div>

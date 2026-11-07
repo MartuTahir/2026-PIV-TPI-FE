@@ -1,9 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  afterNextRender,
   computed,
   forwardRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   output,
@@ -82,6 +84,7 @@ export class GeneralSubsectionCardComponent {
   readonly action = output<SectionCardAction>();
   readonly completionRequested = output<SectionResponse>();
   private readonly resourcesContainer = viewChild(SectionResourcesContainerComponent);
+  private readonly injector = inject(Injector);
 
   readonly presentation = computed(() => this.subsection().settings.presentation);
   /** Chosen color; null when the professor removed it (the default), so nothing is painted. */
@@ -307,9 +310,23 @@ export class GeneralSubsectionCardComponent {
 
   onSectionAction(section: SectionResponse, item: GenericMenuItem): void {
     if (item.id === 'unit-rules') {
-      this.resourcesContainer()?.openUnitRules();
+      this.openUnitRules();
       return;
     }
     this.action.emit({ section, item });
+  }
+
+  /**
+   * The rules open from the resources container, which only exists while the subsection is open
+   * and drawn: a collapsed one opens first and asks once the container is there.
+   */
+  private openUnitRules(): void {
+    const ask = (): void => this.resourcesContainer()?.openUnitRules();
+    if (this.resourcesContainer()) {
+      ask();
+      return;
+    }
+    this.expanded.set(true);
+    afterNextRender(ask, { injector: this.injector });
   }
 }

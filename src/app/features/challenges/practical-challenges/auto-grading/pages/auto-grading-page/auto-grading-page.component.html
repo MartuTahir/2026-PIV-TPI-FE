@@ -203,8 +203,8 @@
           </div>
         </generic-drawer>
 
-        @if (javaTestSelectors()) {
-          <app-test-cards-section [testFiles]="testFiles()" />
+        @if (showsTestCards()) {
+          <app-test-cards-section [testFiles]="testFiles()" [language]="selectorLanguage()" />
         } @else {
           <p>{{ 'autoGrading.languageFileTests' | t }}</p>
         }

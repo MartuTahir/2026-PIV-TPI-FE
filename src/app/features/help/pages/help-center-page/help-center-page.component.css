@@ -1,0 +1,229 @@
+:host {
+  display: block;
+}
+
+.help-center {
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding: clamp(var(--space-4), 3vw, 3rem);
+  display: grid;
+  gap: var(--space-6);
+  color: var(--tpi-text);
+}
+
+.intro {
+  display: grid;
+  gap: var(--space-3);
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: var(--fs-title-1);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: var(--fs-title-2);
+  line-height: 1.35;
+}
+
+h3 {
+  font-size: var(--fs-title-3);
+}
+
+p {
+  line-height: 1.6;
+}
+
+.lead {
+  color: var(--tpi-text-secondary);
+  max-width: 70ch;
+  font-size: var(--fs-title-3);
+}
+
+.section-label {
+  color: var(--tpi-primary);
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--tpi-text-secondary);
+  margin-block: var(--space-2) var(--space-4);
+}
+
+.categories,
+.tasks,
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.categories {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-4);
+}
+
+.categories li {
+  min-width: 0;
+}
+
+.categories generic-card {
+  display: block;
+  height: 100%;
+}
+
+.categories h3 {
+  margin-bottom: var(--space-2);
+}
+
+.categories button {
+  white-space: normal;
+  text-align: start;
+  padding-inline: 0;
+}
+
+.categories p {
+  color: var(--tpi-text-secondary);
+}
+
+.results-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.tasks {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.tasks li {
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.tasks a {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 3.5rem;
+  gap: var(--space-4);
+  text-align: start;
+  white-space: normal;
+}
+
+.tasks a span {
+  flex: 1;
+}
+
+.guide {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.steps {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.steps > li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.step-number {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.25rem;
+  min-height: 2.25rem;
+  border-radius: 50%;
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  font-weight: 700;
+}
+
+.step-content {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.step-content p {
+  color: var(--tpi-text-secondary);
+}
+
+.guide-substeps {
+  list-style: none;
+  counter-reset: instruction;
+  margin: 0;
+  padding: 0;
+}
+
+.guide-substep {
+  counter-increment: instruction;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.guide-substep::before {
+  content: counter(instruction) '.';
+  color: var(--tpi-text-secondary);
+  font-weight: 600;
+}
+
+.substep-content {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.challenge-options {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  color: var(--tpi-text-secondary);
+}
+
+.challenge-options strong {
+  color: var(--tpi-text);
+}
+
+.guide-substep:last-child {
+  border-bottom: 0;
+}
+
+:where(a, button, h1):focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 4px;
+}
+
+button[aria-pressed='true'] {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+@media (width <= 35rem) {
+  .help-center {
+    gap: var(--space-6);
+  }
+
+  .steps > li {
+    gap: var(--space-2);
+  }
+}

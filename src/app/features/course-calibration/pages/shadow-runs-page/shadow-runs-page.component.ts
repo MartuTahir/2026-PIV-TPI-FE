@@ -101,7 +101,7 @@ export class ShadowRunsPageComponent {
   readonly courseId = computed(() => this.facade.cohort()?.id);
   readonly canWrite = computed(() => this.facade.canWrite());
   readonly runs = this.shadow.runsResource(() => this.courseId());
-  readonly rubrics = this.rubricsApi.rubricsResource(() => this.courseId());
+  readonly rubrics = this.rubricsApi.rubricsResource(() => this.courseId(), QUIET_WIRE);
   /** A 404 is the "no active calibration" state the page explains. */
   readonly active = this.runsApi.activeResource(() => this.courseId(), QUIET_WIRE);
   /** 404 means the course has no active calibration: nothing to compare with yet. */

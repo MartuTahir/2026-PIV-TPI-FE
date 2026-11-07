@@ -93,6 +93,11 @@
           }
 
           <div class="rule-actions">
+            @if (selecting()) {
+              <generic-button variant="ghost" size="sm" (click)="cancelRuleSelection()">
+                {{ 'entityEditor.rulesPicker.cancelSelection' | t }}
+              </generic-button>
+            }
             <generic-button
               size="sm"
               [variant]="selecting() ? 'secondary' : 'primary'"
@@ -105,11 +110,6 @@
                 ) | t
               }}
             </generic-button>
-            @if (selecting()) {
-              <generic-button variant="quiet" size="sm" (click)="cancelRuleSelection()">
-                {{ 'entityEditor.rulesPicker.cancelSelection' | t }}
-              </generic-button>
-            }
           </div>
 
           <app-prerequisite-picker
