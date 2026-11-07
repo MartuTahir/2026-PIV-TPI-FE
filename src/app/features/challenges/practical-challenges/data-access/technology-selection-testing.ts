@@ -47,6 +47,8 @@ export class FakeTechnologySelectionStore {
   private readonly catalog = inject(LanguageCatalogService);
 
   readonly options = this.catalog.options;
+  /** What the chosen modality offers: the fake offers every entry, like a store with no modality chosen. */
+  readonly offeredOptions = computed<readonly TechnologyOption[]>(() => this.options());
   readonly selection = signal<readonly string[]>(['java']);
   readonly result = signal<SelectionResolution | undefined>(resolvedSelection(['java']));
   readonly state = signal<SelectionState>('answered');

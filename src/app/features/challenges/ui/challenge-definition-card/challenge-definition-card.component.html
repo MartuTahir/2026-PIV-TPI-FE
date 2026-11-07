@@ -85,7 +85,7 @@
     @if (type() === 'PRACTICAL' && !hidePracticalFields()) {
       <div class="field practical-only full">
         <app-technology-selector
-          [options]="selection.options()"
+          [options]="selection.offeredOptions()"
           [selection]="selection.selection()"
           [reasons]="reasons()"
           [unavailable]="selection.notStandaloneIds()"

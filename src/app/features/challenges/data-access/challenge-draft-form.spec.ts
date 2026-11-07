@@ -13,6 +13,7 @@ import {
 } from '../practical-challenges/data-access/language-catalog-testing';
 import { TechnologyOption } from '../practical-challenges/data-access/technology-selection.models';
 import { JAVA_LANGUAGE } from '../practical-challenges/data-access/language-registry';
+import { FORM_PRACTICAL_TYPES } from '../practical-challenges/data-access/practical-challenges.models';
 import { TechnologySelectionStore } from '../practical-challenges/data-access/technology-selection.store';
 import { createChallengeDraftForm } from './challenge-draft-form';
 
@@ -143,21 +144,6 @@ describe('createChallengeDraftForm with the real selection store', () => {
     expect(form.practicalType()).toBe('REFACTORING');
   });
 
-  it('offers the query modality as soon as SQL is ticked, so SQL never dead-ends', () => {
-    form.practicalType.set('BUG_FIXING');
-    settle();
-    tick('java');
-    expect(offered()).toContain('REFACTORING');
-
-    form.selection.replace([]);
-    tick('sql-query');
-
-    expect(offered()).toContain('SQL_QUERY');
-    expect(offered()).not.toContain('REFACTORING');
-    // The author's choice stays visible even though SQL does not publish it.
-    expect(offered()).toContain('BUG_FIXING');
-  });
-
   it('derives the offered modalities from the current pick, not from the order it was made in', () => {
     const finals: string[][] = [];
     for (const sequence of [
@@ -234,7 +220,7 @@ describe('createChallengeDraftForm with the real selection store', () => {
 
       tick('csharp');
       await flushLast(['csharp'], 'CSHARP');
-      expect(offered()).not.toContain('REFACTORING');
+      expect(offered()).toEqual(initial);
 
       untick('csharp');
       expect(offered()).toEqual(initial);
@@ -280,18 +266,6 @@ describe('createChallengeDraftForm with the real selection store', () => {
       expect(new Set(snapshots).size).toBe(1);
     });
 
-    it('keeps SQL and the H2 persistence distinct: SQL alone is a language, next to Java it is the database', () => {
-      tick('java', 'sql-query');
-      expect(form.selection.selection()).toEqual(['java', 'h2']);
-      expect(offered()).toContain('REFACTORING');
-
-      form.selection.replace([]);
-      tick('sql-query');
-      expect(form.selection.selection()).toEqual(['sql-query']);
-      expect(offered()).toContain('SQL_QUERY');
-      expect(offered()).not.toContain('REFACTORING');
-    });
-
     it('drops the answer of an older pick and never lets it decide the language or the eligibility', async () => {
       form.selection.replace(['java']);
       settle();
@@ -317,7 +291,6 @@ describe('createChallengeDraftForm with the real selection store', () => {
 
       expect(form.selection.state()).toBe('error');
       expect(form.practicalChoiceValid()).toBe(false);
-      expect(offered()).not.toContain('REFACTORING');
     });
 
     it('does not submit a technology the catalogue marks unavailable, even if it resolved', async () => {
@@ -399,6 +372,192 @@ describe('createChallengeDraftForm with the real selection store', () => {
 
       const request = http.match(URL).at(-1);
       expect(request?.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+  });
+
+  describe('the modality comes first and the technologies follow from it', () => {
+    const offeredIds = (): string[] => form.selection.offeredOptions().map(option => option.id);
+    const choose = (type: string): void => {
+      form.chooseModality(type);
+      settle();
+    };
+
+    it('starts on «Código base + tests» with every modality in the select', () => {
+      expect(form.practicalType()).toBe(ALGORITHMS);
+      expect(offered()).toEqual([...FORM_PRACTICAL_TYPES].map(String));
+    });
+
+    it('keeps every modality in the select whatever is chosen or ticked', () => {
+      const all = [...FORM_PRACTICAL_TYPES].map(String);
+      for (const type of ['SQL_QUERY', 'BUG_HUNTING', 'BUG_FIXING', ALGORITHMS]) {
+        choose(type);
+        expect(offered()).toEqual(all);
+        tick(offeredIds()[0] ?? 'java');
+        expect(offered()).toEqual(all);
+      }
+    });
+
+    it('clears the ticked technologies when the author picks another modality', () => {
+      tick('java');
+      expect(form.selection.selection()).toEqual(['java']);
+
+      choose('BUG_HUNTING');
+
+      expect(form.practicalType()).toBe('BUG_HUNTING');
+      expect(form.selection.selection()).toEqual([]);
+    });
+
+    it('keeps the pick when the author picks the modality that is already chosen', () => {
+      tick('java');
+
+      choose(ALGORITHMS);
+
+      expect(form.selection.selection()).toEqual(['java']);
+    });
+
+    it('forgets the stack and the proposal together with the pick', () => {
+      tick('java');
+      form.pendingType.set('SQL_QUERY');
+
+      choose('BUG_FIXING');
+
+      expect(form.pendingType()).toBeNull();
+      expect(form.selection.chosenStackId()).toBeNull();
+      expect(form.selection.selection()).toEqual([]);
+    });
+
+    it('offers only the technologies the chosen modality takes, as the catalogue publishes it', () => {
+      choose('REFACTORING');
+      expect(offeredIds()).toEqual(['java']);
+
+      choose('SQL_QUERY');
+      expect(offeredIds()).toEqual(['sql-query']);
+
+      choose('BUG_HUNTING');
+      expect(offeredIds()).toEqual(['java', 'csharp', 'typescript', 'sql-query']);
+
+      choose(ALGORITHMS);
+      expect(offeredIds()).toEqual(['java', 'csharp', 'typescript']);
+    });
+
+    it('treats SQL as the technology of the query and of the inline modalities, not of the rest', () => {
+      for (const type of [ALGORITHMS, 'BUG_FIXING', 'REFACTORING']) {
+        choose(type);
+        expect(offeredIds()).not.toContain('sql-query');
+      }
+      for (const type of ['SQL_QUERY', 'BUG_HUNTING', 'CODE_COMPLETION']) {
+        choose(type);
+        expect(offeredIds()).toContain('sql-query');
+      }
+    });
+
+    describe('a frontend framework, which publishes no pairs of its own', () => {
+      const pair = (
+        challengeType: string,
+        frontendKind: string,
+      ): TechnologyOption['combinations'][number] => ({
+        challengeType,
+        frontendKind,
+        persistenceKind: 'none',
+        available: true,
+        reason: null,
+      });
+      const withAngular = (): TechnologyOption[] => [
+        {
+          ...option('java', 'JAVA', []),
+          combinations: [
+            pair(ALGORITHMS, 'none'),
+            pair(ALGORITHMS, 'angular'),
+            pair('BUG_FIXING', 'none'),
+          ],
+        },
+        option('angular', null, [], { kind: 'frontend' }),
+        option('sql-query', 'SQL', ['SQL_QUERY'], { kind: 'neutral' }),
+      ];
+
+      it('is offered only for the modalities some language publishes with that frontend', () => {
+        fakeLanguageCatalog().options.set(withAngular());
+
+        choose(ALGORITHMS);
+        expect(offeredIds()).toEqual(['java', 'angular']);
+
+        choose('BUG_FIXING');
+        expect(offeredIds()).toEqual(['java']);
+
+        choose('SQL_QUERY');
+        expect(offeredIds()).toEqual(['sql-query']);
+      });
+
+      it('never shows under the SQL query, where nothing can serve it', () => {
+        fakeLanguageCatalog().options.set(withAngular());
+
+        choose('SQL_QUERY');
+
+        expect(offeredIds()).not.toContain('angular');
+      });
+
+      it('is not hidden by a catalogue that publishes no pair with that frontend at all', () => {
+        fakeLanguageCatalog().options.set([
+          option('java', 'JAVA', [ALGORITHMS]),
+          option('angular', null, [], { kind: 'frontend' }),
+        ]);
+
+        choose(ALGORITHMS);
+
+        expect(offeredIds()).toEqual(['java', 'angular']);
+      });
+
+      it('stays in the list while it is ticked, so it can be unticked', () => {
+        fakeLanguageCatalog().options.set(withAngular());
+        form.selection.replace(['angular']);
+        choose('BUG_FIXING');
+        form.selection.replace(['angular']);
+        settle();
+
+        expect(offeredIds()).toContain('angular');
+      });
+    });
+
+    it('brings the H2 database in only next to Java, where the SQL entry stands for it', () => {
+      choose(ALGORITHMS);
+      expect(offeredIds()).not.toContain('sql-query');
+      expect(offeredIds()).not.toContain('h2');
+
+      tick('java');
+
+      expect(offeredIds()).toContain('sql-query');
+      expect(offeredIds()).toContain('h2');
+    });
+
+    it('never hides what is ticked, so it can always be unticked, and keeps a platform-unavailable one', () => {
+      choose(ALGORITHMS);
+      fakeLanguageCatalog().options.set([
+        ...CATALOG,
+        option('legacy', 'COBOL', [], { available: false, reason: 'Off' }),
+      ]);
+      settle();
+      form.selection.replace(['sql-query']);
+      settle();
+
+      expect(offeredIds()).toContain('sql-query');
+      expect(offeredIds()).toContain('legacy');
+    });
+
+    it('a saved challenge or a route keeps its technologies with a modality set directly', () => {
+      form.practicalType.set('REFACTORING');
+      form.selection.replace(['java']);
+      settle();
+
+      expect(form.selection.selection()).toEqual(['java']);
+      // Java is ticked, so its database entry is offered next to it.
+      expect(offeredIds()).toEqual(['java', 'sql-query', 'h2']);
+    });
+
+    it('offers every entry while no modality is chosen', () => {
+      form.selection.challengeType.set(undefined);
+      settle();
+
+      expect(offeredIds()).toEqual(CATALOG.map(entry => entry.id));
     });
   });
 

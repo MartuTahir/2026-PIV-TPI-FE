@@ -516,7 +516,7 @@
                             [label]="'challengeCreate.ui.definition.modality' | t"
                             [labelHidden]="true"
                             [value]="form.practicalType()"
-                            (valueChange)="form.practicalType.set($event)"
+                            (valueChange)="form.chooseModality($event)"
                             [options]="practicalTypeOptions()"
                             [disabled]="saving() || challengeLocked()"
                             [required]="true"
@@ -711,6 +711,15 @@
                             'technologySelector.typeReplace.confirm'
                               | t: { type: form.typeLabel(replacement) }
                           }}
+                        </generic-button>
+                        <generic-button
+                          action
+                          variant="ghost"
+                          size="sm"
+                          type="button"
+                          (click)="form.cancelTypeReplacement()"
+                        >
+                          {{ 'technologySelector.typeReplace.cancel' | t }}
                         </generic-button>
                       </generic-callout>
                     }

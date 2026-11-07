@@ -135,25 +135,39 @@ export function createChallengeDraftForm() {
   const isCreatableType = (value: string): value is PracticalChallengeType =>
     (creatableTypes() as readonly string[]).includes(value);
   /**
-   * The modalities the select offers: the creatable ones, plus the one the author chose when the pick does
-   * not take it, so the select never loses or rewrites a deliberate choice (the form then refuses to submit it).
+   * The modalities the select offers: every one the form has a flow for, at all times and in the form's own order.
+   * The modality is chosen first and the technologies follow from it, so the list never narrows with what is
+   * ticked. A modality that the ticked technologies do not take says so in words (this only happens when the
+   * modality was set by something other than the select, such as a saved challenge).
    */
   const practicalTypeOptions = computed<GenericSelectOption[]>(() => {
     i18n.lang();
-    const chosen = practicalType();
-    const values: readonly string[] = creatableTypes();
-    const offered = chosen && !values.includes(chosen) ? [...values, chosen] : values;
-    return offered.map(value => {
+    const taken: readonly string[] = creatableTypes();
+    const hasPick = selection.selection().length > 0;
+    return FORM_PRACTICAL_TYPES.map(value => {
       const label = i18n.t('contentPage.type.' + value);
-      // The retained choice says in words that the pick does not take it, not only by being last in the list.
       return {
         value,
-        label: values.includes(value)
-          ? label
-          : i18n.t('technologySelector.modalityUnavailable', { type: label }),
+        label:
+          !hasPick || taken.includes(value)
+            ? label
+            : i18n.t('technologySelector.modalityUnavailable', { type: label }),
       };
     });
   });
+  /**
+   * The author picks a modality in the select: it becomes the modality and the ticked technologies are cleared,
+   * because the technologies on offer depend on it. Choosing the modality already chosen changes nothing. Loading a
+   * saved challenge or a route sets the modality directly and keeps its technologies, so it does not come here.
+   *
+   * @param value the modality the author chose
+   */
+  const chooseModality = (value: string): void => {
+    if (value === practicalType()) return;
+    practicalType.set(value);
+    selection.replace([]);
+    pendingType.set(null);
+  };
   /** Name of a modality, as the selector shows it. */
   const typeLabel = (value: string): string => i18n.t('contentPage.type.' + value);
   /** What the chosen type asks of the professor beyond the general flow; empty when nothing. */
@@ -453,6 +467,7 @@ export function createChallengeDraftForm() {
     creatableTypes,
     isCreatableType,
     practicalTypeOptions,
+    chooseModality,
     typeLabel,
     composition,
     technologiesFor,

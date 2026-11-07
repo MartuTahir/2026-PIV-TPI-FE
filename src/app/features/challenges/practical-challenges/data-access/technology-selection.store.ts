@@ -32,6 +32,7 @@ import {
   SelectionResolution,
   TechnologyOption,
   WebStackOption,
+  disabledReasonOf,
   isStandaloneLanguage,
   parseSelectionResolution,
   unavailableReasonOf,
@@ -68,6 +69,47 @@ export class TechnologySelectionStore {
 
   /** Technologies the catalog lists, in backend order. */
   readonly options = this.catalog.options;
+
+  /**
+   * The technologies the chosen modality offers, which is what a screen draws: the modality comes first and the
+   * technologies follow from it. The catalog decides per modality (the pairs each entry publishes), so nothing here
+   * is a matrix of languages. What stays in the list:
+   * - what is ticked, so it can always be unticked;
+   * - an entry the platform cannot offer at all, drawn disabled with its reason;
+   * - the SQL entry when the modality publishes it (the query and the inline modalities), or, for a project
+   *   modality, once Java is ticked, where that entry stands for its H2 database;
+   * - the H2 entry only while Java is ticked;
+   * - a frontend framework (it publishes no pairs of its own) only when some language publishes a pair of this
+   *   modality with that frontend, so Angular never shows under a modality no backend serves it for.
+   * Without a chosen modality every entry is offered.
+   */
+  readonly offeredOptions = computed<readonly TechnologyOption[]>(() => {
+    const type = this.challengeType();
+    const options = this.options();
+    if (!type) return options;
+    const ticked = this.picked();
+    const javaTicked = options.some(option => option.language === 'JAVA' && ticked.has(option.id));
+    const hasH2 = options.some(option => option.kind === 'persistence');
+    const takesType = (option: TechnologyOption): boolean =>
+      disabledReasonOf(option, type) === null;
+    const pairs = options.flatMap(option => option.combinations);
+    // A framework has no pairs of its own: the languages say with which modalities they can host it. An old
+    // catalogue that publishes no pair for that frontend at all cannot say, so it is not hidden.
+    const hostedFor = (option: TechnologyOption): boolean => {
+      if (option.kind !== 'frontend' || option.combinations.length > 0) return true;
+      const forFrontend = pairs.filter(pair => pair.frontendKind === option.id.toLowerCase());
+      return (
+        forFrontend.length === 0 ||
+        forFrontend.some(pair => pair.challengeType === type && pair.available)
+      );
+    };
+    return options.filter(option => {
+      if (ticked.has(option.id)) return true;
+      if (option.kind === 'persistence') return javaTicked;
+      if (option.kind === 'neutral') return takesType(option) || (javaTicked && hasH2);
+      return !option.available || (takesType(option) && hostedFor(option));
+    });
+  });
 
   /** The pick in catalog order, whatever order it was made in. */
   readonly selection = computed<readonly string[]>(() => {
