@@ -248,9 +248,12 @@ app-template-picker {
 }
 
 /* The picker and its "remove" button, beside the meaning of the picked time. */
+
+/* The checkbox and its date take at most half the row: the meaning and the cohort limit get the rest. */
 .duration-pick {
   display: flex;
-  flex: none;
+  flex: 0 1 22rem;
+  min-width: 0;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-2);

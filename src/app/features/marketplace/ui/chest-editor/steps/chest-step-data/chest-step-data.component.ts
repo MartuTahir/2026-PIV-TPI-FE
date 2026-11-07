@@ -34,7 +34,7 @@ import {
   chestVariantForShape,
   pickableChestVariants,
 } from '../../../../data-access/chest-icon';
-import { isItemTint, type ItemIconColor } from '../../../../data-access/item-icon';
+import { type ItemIconColor } from '../../../../data-access/item-icon';
 import { ItemIconPickerComponent } from '../../../item-icon-picker/item-icon-picker.component';
 import { CHEST_EDITOR_HELP_TOPICS } from '../../chest-editor-help';
 
@@ -138,9 +138,7 @@ export class ChestStepDataComponent {
     });
   }
 
-  /** Chests keep the kit's palettes: the picker offers no free colour for them. */
   onIconVariantChange(iconVariant: ItemIconColor): void {
-    if (isItemTint(iconVariant)) return;
     this.formChange.emit({
       ...this.form(),
       iconVariant,

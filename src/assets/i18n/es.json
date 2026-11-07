@@ -6710,8 +6710,7 @@
         "cohortDateMissing": "No hay una fecha de fin de cohorte disponible. No se puede guardar la publicación hasta recuperar ese dato.",
         "previewUntilCohort": "Sin vencimiento propio: disponible hasta el fin de la cohorte.",
         "until": "Vence el",
-        "untilHint": "Elegí hasta cuándo está a la venta. Sin fecha, dura hasta el fin de la cohorte.",
-        "clearUntil": "Quitar vencimiento",
+        "untilHint": "Hasta cuándo está a la venta.",
         "checkFields": "Corregí los días, las horas o los minutos para continuar.",
         "previewActive": "Plazo propio: {{ duration }}. Si la publicás ahora vence el {{ date }} (hora de Buenos Aires).",
         "previewInactive": "Plazo propio: {{ duration }}. El plazo empieza a correr solo cuando la actives.",
@@ -6732,7 +6731,9 @@
         "reviewTitle": "Revisá la duración",
         "unavailableTitle": "La cohorte está por finalizar",
         "unavailable": "Queda menos de un minuto de cohorte. Ya no se puede configurar una publicación.",
-        "hint": "Opcional. Si lo dejás en blanco, la publicación dura hasta el fin de la cohorte."
+        "hint": "Opcional. Si lo dejás en blanco, la publicación dura hasta el fin de la cohorte.",
+        "enable": "Ponerle vencimiento",
+        "enableHint": "Sin vencimiento, está a la venta hasta que termina la cohorte. Al activarlo arranca en una semana y lo podés mover."
       },
       "icon": {
         "label": "Ícono",

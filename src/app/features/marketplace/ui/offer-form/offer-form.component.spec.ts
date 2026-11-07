@@ -391,6 +391,18 @@ describe('OfferFormComponent', () => {
         expect(component.publicationUntil()).toBe(picked);
       });
 
+      it('starts the own expiry a week out (or at the cohort limit) and drops it with the checkbox', () => {
+        component.toggleExpiry(true);
+
+        expect(component.publicationDuration()).toBe(
+          Math.min(7 * 1440, component.remainingMinutes()),
+        );
+
+        component.toggleExpiry(false);
+
+        expect(component.publicationDuration()).toBe(0);
+      });
+
       it('goes back to no own expiry when the expiry is removed', () => {
         component.publicationDays.set('3');
 
@@ -873,7 +885,7 @@ describe('OfferFormComponent', () => {
 
       click('Siguiente');
       expect(footerLabels()).toEqual(['Volver a precio y stock', 'Publicar oferta']);
-      expect(host().querySelector('.offer-actions .tpi-btn-success')).not.toBeNull();
+      expect(host().querySelector('.offer-actions .tpi-btn-primary')).not.toBeNull();
     });
 
     it('does not advance without a type and says why in the footer alert', () => {

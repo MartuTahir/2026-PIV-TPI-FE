@@ -6710,8 +6710,7 @@
         "cohortDateMissing": "Não há data de término da coorte disponível. A publicação não pode ser salva até que os dados sejam recuperados.",
         "previewUntilCohort": "Sem vencimento próprio: disponível até o fim da coorte.",
         "until": "Vence em",
-        "untilHint": "Escolha até quando fica à venda. Sem data, dura até o fim da coorte.",
-        "clearUntil": "Remover vencimento",
+        "untilHint": "Até quando fica à venda.",
         "checkFields": "Corrija os dias, horas ou minutos para continuar.",
         "previewActive": "Prazo próprio: {{ duration }}. Se você publicar agora, vence em {{ date }} (horário de Buenos Aires).",
         "previewInactive": "Prazo próprio: {{ duration }}. O prazo só começa a correr quando você ativá-la.",
@@ -6732,7 +6731,9 @@
         "reviewTitle": "Verifique a duração",
         "unavailableTitle": "A coorte está prestes a terminar",
         "unavailable": "Resta menos de um minuto de coorte. Já não é possível configurar uma publicação.",
-        "hint": "Opcional. Se deixar em branco, a publicação dura até o fim da coorte."
+        "hint": "Opcional. Se deixar em branco, a publicação dura até o fim da coorte.",
+        "enable": "Definir vencimento",
+        "enableHint": "Sem vencimento, fica à venda até o fim da coorte. Ao ativar, começa em uma semana e você pode mudar."
       },
       "icon": {
         "label": "Ícone",

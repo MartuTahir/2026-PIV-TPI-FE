@@ -59,7 +59,7 @@ const ROW_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
   template: `
     <article class="chest-row" [attr.data-status]="chest().status">
       <div class="art">
-        <generic-item-icon [kind]="icon().kind" [variant]="icon().variant" [size]="36" />
+        <app-item-art [kind]="icon().kind" [color]="icon().variant" [size]="36" />
       </div>
 
       <div class="main">

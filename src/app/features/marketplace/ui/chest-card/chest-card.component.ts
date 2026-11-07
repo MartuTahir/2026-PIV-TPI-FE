@@ -17,9 +17,11 @@ import {
  * A click anywhere on the card picks it; the button is the keyboard and screen reader control (a
  * native button, so Enter and Space click it and the click reaches the card).
  */
+import { ItemArtComponent } from '../item-art/item-art.component';
+
 @Component({
   selector: 'app-chest-card',
-  imports: [GenericBadge, GenericButton, GenericCard, GenericItemIcon, TPipe],
+  imports: [ItemArtComponent, GenericBadge, GenericButton, GenericCard, GenericItemIcon, TPipe],
   host: { '(click)': 'onCard()', '[class.can-pick]': '!isBlocked()' },
   template: `
     <generic-card padding="md" [class]="'chest-card ' + rarityClass()">
@@ -28,12 +30,7 @@ import {
           {{ 'marketplace.chests.rarity.' + bestRarity() | t }}
         </generic-badge>
 
-        <generic-item-icon
-          class="chest-art"
-          [kind]="icon().kind"
-          [variant]="icon().variant"
-          [size]="96"
-        />
+        <app-item-art class="chest-art" [kind]="icon().kind" [color]="icon().variant" [size]="96" />
 
         <span class="chest-name" [title]="chest().name">{{ chest().name }}</span>
 

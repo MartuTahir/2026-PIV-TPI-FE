@@ -76,7 +76,7 @@ const CARD_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
 
           <div class="identity">
             <span class="chest-art" aria-hidden="true">
-              <generic-item-icon [kind]="icon().kind" [variant]="icon().variant" [size]="40" />
+              <app-item-art [kind]="icon().kind" [color]="icon().variant" [size]="40" />
             </span>
             <div class="identity-text">
               <!-- Stretched link: the whole card opens the detail; the actions stay above it. -->

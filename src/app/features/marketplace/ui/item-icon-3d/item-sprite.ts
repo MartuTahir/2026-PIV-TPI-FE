@@ -1,4 +1,5 @@
 import {
+  ITEM_ICON_CHEST_KINDS,
   ITEM_SPRITES,
   applyItemVariant,
   hexToRgb,
@@ -42,7 +43,9 @@ export interface PixelRun {
 
 /** Item kinds a free tint recolours: the ones the kit paints through its five-step ramps. */
 export function isTintableKind(kind: ItemKind): boolean {
-  return MAX_TIER[kind] !== undefined;
+  return (
+    MAX_TIER[kind] !== undefined || (ITEM_ICON_CHEST_KINDS as readonly ItemKind[]).includes(kind)
+  );
 }
 
 /**
@@ -80,6 +83,7 @@ export function itemSpriteMarkup(
   if (!sprite) return undefined;
   if (!isItemTint(color)) return applyItemVariant(sprite, kind, color);
   if (!isTintableKind(kind)) return sprite;
+  if (MAX_TIER[kind] === undefined) return tintedChest(sprite, kind, color);
   const ramp = tintRamp(color);
   return applyItemVariant(sprite, kind, 'azure').replace(/#[0-9a-f]{6}/gi, hex => {
     const step = AZURE_RAMP.indexOf(hex.toLowerCase());
@@ -106,4 +110,41 @@ export function parsePixelRuns(markup: string): PixelRun[] {
     }
   }
   return runs;
+}
+
+/**
+ * A chest in a free tint. The kit recolours chests by luminance through ramps it does not export,
+ * so the chest is painted `azure` the kit's way and every colour that palette changed (the metal
+ * and the wood's cast) is turned to the tint's hue, scaled by how far the tint is from azure. What
+ * azure left alone (outlines, shine) stays as the kit draws it.
+ */
+function tintedChest(sprite: string, kind: ItemKind, tint: ItemTint): string {
+  const hexes = /#[0-9a-f]{6}/gi;
+  const percent = (value: number): number => Math.min(100, Math.max(0, value));
+  const source = [...sprite.matchAll(hexes)].map(match => match[0].toLowerCase());
+  const azure = [...applyItemVariant(sprite, kind, 'azure').matchAll(hexes)].map(match =>
+    match[0].toLowerCase(),
+  );
+  const target = hsvOf(tint);
+  const reference = hsvOf(AZURE_RAMP[2]);
+  const recolour = new Map<string, string>();
+  source.forEach((hex, index) => {
+    const painted = azure[index];
+    if (!painted || painted === hex || recolour.has(hex)) return;
+    const { s, v } = hsvOf(painted);
+    recolour.set(
+      hex,
+      hsvToHex(
+        target.h,
+        percent((s * target.s) / Math.max(1, reference.s)),
+        percent((v * target.v) / Math.max(1, reference.v)),
+      ).toLowerCase(),
+    );
+  });
+  return sprite.replace(hexes, hex => recolour.get(hex.toLowerCase()) ?? hex);
+}
+
+function hsvOf(hex: string): { h: number; s: number; v: number } {
+  const rgb = hexToRgb(hex) ?? { r: 0, g: 0, b: 0 };
+  return rgbToHsv(rgb.r, rgb.g, rgb.b);
 }

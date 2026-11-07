@@ -132,7 +132,7 @@
               {{ actionLabel(actions().secondary) }}
             </generic-button>
             <generic-button
-              [variant]="actions().primary === 'publish' ? 'success' : 'primary'"
+              variant="primary"
               [disabled]="isBusy()"
               (click)="act(actions().primary)"
             >

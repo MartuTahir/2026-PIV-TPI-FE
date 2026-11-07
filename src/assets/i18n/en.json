@@ -6710,8 +6710,7 @@
         "cohortDateMissing": "No cohort end date is available. The offer cannot be saved until this information is restored.",
         "previewUntilCohort": "No own expiry: available until the cohort ends.",
         "until": "Expires on",
-        "untilHint": "Pick until when it is on sale. With no date, it lasts until the cohort ends.",
-        "clearUntil": "Remove expiry",
+        "untilHint": "Until when it is on sale.",
         "checkFields": "Correct the days, hours or minutes to continue.",
         "previewActive": "Own duration: {{ duration }}. If published now it expires on {{ date }} (Buenos Aires time).",
         "previewInactive": "Own duration: {{ duration }}. The duration starts counting only when you activate it.",
@@ -6732,7 +6731,9 @@
         "reviewTitle": "Review duration",
         "unavailableTitle": "The cohort is about to end",
         "unavailable": "Less than one minute remains in the cohort. A publication can no longer be configured.",
-        "hint": "Optional. Leave it blank and the offer lasts until the cohort ends."
+        "hint": "Optional. Leave it blank and the offer lasts until the cohort ends.",
+        "enable": "Give it an expiry",
+        "enableHint": "With no expiry it is on sale until the cohort ends. Turned on, it starts at one week and you can move it."
       },
       "icon": {
         "label": "Icon",

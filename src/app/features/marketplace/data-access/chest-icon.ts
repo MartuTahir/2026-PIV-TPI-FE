@@ -2,11 +2,10 @@ import {
   ITEM_ICON_CHEST_KINDS,
   ItemIconVariant,
   ItemKind,
-  isItemIconVariant,
   itemIconVariantsFor,
 } from '@2026-p4-fe/ui';
 
-import { StoredItemIcon } from './item-icon';
+import { isItemTint, itemIconColorOf, type ItemIconColor, StoredItemIcon } from './item-icon';
 
 /**
  * Chest drawings the professor picks from. The kit draws each one as its own kind, not as a `tier`
@@ -36,7 +35,8 @@ const LOOKALIKE_VARIANT: Readonly<Partial<Record<ItemKind, ItemIconVariant>>> = 
 export interface ChestIcon {
   readonly shape: number;
   readonly kind: ItemKind;
-  readonly variant: ItemIconVariant;
+  /** A kit palette or a free colour, like an item's. */
+  readonly variant: ItemIconColor;
 }
 
 /**
@@ -54,7 +54,7 @@ export function chestIconOf(stored: StoredItemIcon | null | undefined): ChestIco
   return {
     shape,
     kind: CHEST_ICON_KINDS[shape - 1],
-    variant: isItemIconVariant(variant) ? variant : 'default',
+    variant: itemIconColorOf(variant),
   };
 }
 
@@ -76,6 +76,8 @@ export function pickableChestVariants(shape: number): readonly ItemIconVariant[]
  * @param variant the current colour
  * @returns the colour to keep
  */
-export function chestVariantForShape(shape: number, variant: ItemIconVariant): ItemIconVariant {
+export function chestVariantForShape(shape: number, variant: ItemIconColor): ItemIconColor {
+  // A free colour fits every drawing: only a kit palette may be missing on the new one.
+  if (isItemTint(variant)) return variant;
   return pickableChestVariants(shape).includes(variant) ? variant : 'default';
 }

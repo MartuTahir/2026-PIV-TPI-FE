@@ -25,8 +25,15 @@ describe('item sprite colours', () => {
     expect(tinted.some(run => ramp.includes(run.color))).toBe(true);
     expect(tinted.some(run => run.color === '#2a97cf')).toBe(false);
   });
+});
 
-  it('leaves the chests in their own colours: a free tint is only for the items', () => {
-    expect(itemSpriteMarkup('chest', 1, '#e03131')).toBe(itemSpriteMarkup('chest', 1, 'default'));
+describe('chest in a free tint', () => {
+  it('turns the colours the azure palette changes to the tint, and keeps the rest', () => {
+    const plain = itemSpriteMarkup('chest', 1, 'default') ?? '';
+    const tinted = itemSpriteMarkup('chest', 1, '#22cc88') ?? '';
+    expect(tinted).not.toBe(plain);
+    expect(tinted).not.toBe(itemSpriteMarkup('chest', 1, 'azure') ?? '');
+    // Same artwork: only fills change, never the shapes.
+    expect(tinted.replace(/#[0-9a-f]{6}/gi, '')).toBe(plain.replace(/#[0-9a-f]{6}/gi, ''));
   });
 });

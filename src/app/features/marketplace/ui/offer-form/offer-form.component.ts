@@ -21,6 +21,7 @@ import {
   GenericButton,
   GenericCard,
   GenericCallout,
+  GenericCheckbox,
   GenericDateTimeField,
   GenericIcon,
   GenericInput,
@@ -135,6 +136,9 @@ function toLocalInput(date: Date): string {
   return `${day}T${two(date.getHours())}:${two(date.getMinutes())}`;
 }
 
+/** Expiry an offer gets when the professor turns its own expiry on. */
+const WEEK_MINUTES = 7 * 1440;
+
 /** Mirrors tpi-market: an offer name holds 1 to 50 characters, counted as entered. */
 const MAX_NAME_LENGTH = 50;
 
@@ -217,6 +221,7 @@ let nextLegendGroup = 0;
     GenericCard,
     GenericStepper,
     GenericCallout,
+    GenericCheckbox,
     GenericDateTimeField,
     GenericIcon,
     FieldTipComponent,
@@ -347,19 +352,24 @@ let nextLegendGroup = 0;
                   </legend>
                   <div class="duration-row">
                     <div class="duration-pick">
-                      <generic-date-time-field
-                        [label]="'marketplace.offerForm.duration.until' | t"
-                        [hint]="'marketplace.offerForm.duration.untilHint' | t"
-                        [min]="untilMin()"
-                        [max]="untilMax()"
+                      <!-- Off: on sale until the cohort ends. On: a week from now, then movable. -->
+                      <generic-checkbox
+                        [label]="'marketplace.offerForm.duration.enable' | t"
+                        [description]="'marketplace.offerForm.duration.enableHint' | t"
+                        [checked]="publicationDuration() > 0"
                         [disabled]="durationDisabled()"
-                        [value]="publicationUntil()"
-                        (valueChange)="onUntilChange($event)"
+                        (checkedChange)="toggleExpiry($event)"
                       />
-                      @if (publicationDuration() > 0 && !durationDisabled()) {
-                        <generic-button variant="ghost" size="sm" (click)="clearUntil()">
-                          {{ 'marketplace.offerForm.duration.clearUntil' | t }}
-                        </generic-button>
+                      @if (publicationDuration() > 0) {
+                        <generic-date-time-field
+                          [label]="'marketplace.offerForm.duration.until' | t"
+                          [hint]="'marketplace.offerForm.duration.untilHint' | t"
+                          [min]="untilMin()"
+                          [max]="untilMax()"
+                          [disabled]="durationDisabled()"
+                          [value]="publicationUntil()"
+                          (valueChange)="onUntilChange($event)"
+                        />
                       }
                     </div>
                     <!-- What the picked time means, first, and the cohort limit it has to fit in. -->
@@ -676,12 +686,7 @@ let nextLegendGroup = 0;
           @if (footerError(); as message) {
             <span class="footer-err" role="alert">{{ message }}</span>
           }
-          <generic-button
-            class="next"
-            type="submit"
-            [variant]="isLastStep() ? 'success' : 'primary'"
-            [disabled]="saving()"
-          >
+          <generic-button class="next" type="submit" variant="primary" [disabled]="saving()">
             {{ nextLabel() }}
             @if (!isLastStep()) {
               <!-- ui-kit#103: no arrow-right icon -->
@@ -1681,7 +1686,23 @@ export class OfferFormComponent {
     this.now.set(now);
     const target = value ? new Date(value).getTime() : NaN;
     if (this.durationDisabled() || Number.isNaN(target)) return;
-    const minutes = Math.min(Math.ceil((target - now.getTime()) / 60000), this.remainingMinutes());
+    this.setPublicationMinutes(
+      Math.min(Math.ceil((target - now.getTime()) / 60000), this.remainingMinutes()),
+    );
+  }
+
+  /** The checkbox gives the offer its own expiry, a week from now (or the cohort's limit), or drops it. */
+  toggleExpiry(on: boolean): void {
+    if (!on) {
+      this.clearUntil();
+      return;
+    }
+    this.now.set(new Date());
+    if (this.durationDisabled()) return;
+    this.setPublicationMinutes(Math.min(WEEK_MINUTES, this.remainingMinutes()));
+  }
+
+  private setPublicationMinutes(minutes: number): void {
     if (minutes < 1) return;
     const part = (n: number): string => (n ? String(n) : '');
     this.publicationDays.set(part(Math.floor(minutes / 1440)));

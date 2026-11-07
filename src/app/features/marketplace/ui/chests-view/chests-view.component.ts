@@ -47,9 +47,12 @@ export const CHESTS_VIEW_PRIZES_PER_PAGE = 6;
  * to show. The live region announces whatever `announcement` says; the page puts the picker's
  * pagination in the content slot.
  */
+import { ItemArtComponent } from '../item-art/item-art.component';
+
 @Component({
   selector: 'app-chests-view',
   imports: [
+    ItemArtComponent,
     ChestCardComponent,
     ChestPrizeCardComponent,
     ChestRouletteComponent,
@@ -85,11 +88,7 @@ export const CHESTS_VIEW_PRIZES_PER_PAGE = 6;
             </generic-badge>
 
             <div [class]="'chest-stage ' + bestRarityClass()">
-              <generic-item-icon
-                [kind]="chestIcon().kind"
-                [variant]="chestIcon().variant"
-                [size]="104"
-              />
+              <app-item-art [kind]="chestIcon().kind" [color]="chestIcon().variant" [size]="104" />
             </div>
 
             <h3 class="open-title">{{ chest.name }}</h3>

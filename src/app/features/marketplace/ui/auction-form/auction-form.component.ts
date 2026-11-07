@@ -432,7 +432,7 @@ let nextLegendGroup = 0;
               {{ t(step() === 0 ? 'cancel' : 'back') }}
             </generic-button>
             @if (last()) {
-              <generic-button variant="success" [disabled]="saving()" (click)="submit()">
+              <generic-button variant="primary" [disabled]="saving()" (click)="submit()">
                 {{ saving() ? t('saving') : submitLabel() }}
               </generic-button>
             } @else {
