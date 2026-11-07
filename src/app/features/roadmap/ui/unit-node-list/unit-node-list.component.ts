@@ -486,25 +486,20 @@ export class UnitNodeListComponent {
   private lockReasonOf(node: UnitNodeEntry): string {
     const unitLockReason = this.unitLockReason();
     if (node.blockReason === 'unit_prerequisite_pending' && unitLockReason) return unitLockReason;
-    if (node.blockReason === 'date_restricted' && node.availableAt) {
-      const { date } = this.formatUnlockDate(node.availableAt);
-      return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], { date });
-    }
-    if (node.blockReason === 'exam_date_restricted' && node.availableAt) {
-      const { date, time } = this.formatUnlockDate(node.availableAt);
-      return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], { date, time });
-    }
     if (isDateLocked(node)) {
-      // No unlock instant: never print "Se habilita el" with nothing after it. A node whose window
-      // already closed does not open again, and the availability notice says so.
+      // With the window dates the availability notice already says when it opens or that it
+      // closed: a reason would repeat it, or contradict it when `availableAt` is in the past.
       const state = availabilityWindowStateOf(node);
-      if (state === 'expired') return '';
-      if (state === 'scheduled' && node.availableFrom && node.blockReason) {
-        return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], {
-          date: this.regional.date(node.availableFrom),
-          time: this.regional.time(node.availableFrom),
-        });
+      if (state === 'scheduled' || state === 'expired') return '';
+      if (node.blockReason === 'date_restricted' && node.availableAt) {
+        const { date } = this.formatUnlockDate(node.availableAt);
+        return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], { date });
       }
+      if (node.blockReason === 'exam_date_restricted' && node.availableAt) {
+        const { date, time } = this.formatUnlockDate(node.availableAt);
+        return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], { date, time });
+      }
+      // No unlock instant: never print "Se habilita el" with nothing after it.
       return this.i18n.t('unitNodeList.availability.dateLocked');
     }
     return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason ?? 'unknown']);

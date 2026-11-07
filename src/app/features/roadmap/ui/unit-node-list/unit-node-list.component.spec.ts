@@ -569,6 +569,27 @@ describe('UnitNodeListComponent', () => {
     expect(el.textContent).not.toContain('Se habilita el');
   });
 
+  it('says when a node opens only once, in the availability notice', () => {
+    const opens = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
+    const el = render([
+      { ...locked('later', 'date_restricted'), availableFrom: opens, availableAt: opens },
+    ]);
+    expect(el.textContent).toContain('Se habilitará el');
+    expect(el.textContent).not.toContain('Se habilita el');
+  });
+
+  it('does not print a past unlock date for a node whose window already closed', () => {
+    const el = render([
+      {
+        ...locked('closed-with-date', 'date_restricted'),
+        availableAt: '24/10/2026',
+        availableUntil: '2020-01-01T00:00:00Z',
+      },
+    ]);
+    expect(el.textContent).toContain('Estuvo disponible hasta');
+    expect(el.textContent).not.toContain('Se habilita el');
+  });
+
   it('falls back to a plain date lock when the backend gives no date at all', () => {
     const el = render([locked('undated', 'date_restricted')]);
     expect(el.textContent).toContain('No está disponible por fecha.');
