@@ -117,6 +117,11 @@
   padding-inline: 0.65rem;
 }
 
+/* Takes its space even while empty (see the template); invisible and out of the tab order. */
+.hud-agent-slot.is-reserved {
+  visibility: hidden;
+}
+
 @media (width <= 64rem) {
   .student-hud-panel {
     justify-content: space-between;

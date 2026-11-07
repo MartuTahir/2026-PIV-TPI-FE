@@ -18276,6 +18276,8 @@
       "inventoryTitle": "Abrir tu mochila con los ítems comprados en el curso",
       "myBadges": "Mis insignias",
       "myBadgesTooltip": "Ver las insignias que desbloqueaste en este curso",
+      "showAgent": "Agente",
+      "showAgentTooltip": "Volver a mostrar la burbuja del agente del curso",
       "invitationAria": "Código de invitación del curso",
       "codeAria": "Código {{ code }}",
       "copyAria": "Copiar código de invitación {{ code }}",

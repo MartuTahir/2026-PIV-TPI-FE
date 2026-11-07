@@ -96,6 +96,29 @@
         {{ 'courses.header.myBadges' | t }}
       </a>
     </generic-tooltip>
+
+    @if (agentAvailable()) {
+      <!-- Courses with an agent: always laid out, only shown once the bubble is hidden: the slot is reserved, so bringing
+           the agent back never makes the panel grow or shifts the other controls. -->
+      <generic-tooltip
+        class="hud-item hud-inventory-item hud-agent-slot"
+        [class.is-reserved]="!agentHidden()"
+        [inert]="!agentHidden()"
+        [text]="'courses.header.showAgentTooltip' | t"
+      >
+        <button
+          genericButton
+          type="button"
+          variant="secondary"
+          size="sm"
+          class="hud-inventory-link"
+          [attr.aria-label]="'courses.header.showAgent' | t"
+          (click)="showAgent()"
+        >
+          <generic-icon name="bot" [size]="16" />
+        </button>
+      </generic-tooltip>
+    }
   </div>
 
   @if (hasGitOrganization()) {

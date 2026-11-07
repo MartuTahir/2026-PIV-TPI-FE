@@ -5,6 +5,7 @@ import { GenericButtonStyle, GenericIcon, GenericProgress, GenericTooltip } from
 
 import { RegionalFormatService } from '../../../../core/format';
 import { TPipe } from '../../../../core/i18n';
+import { AgentChatBubbleService } from '../course-agent-chat/agent-chat-bubble.service';
 import { PracticalEnvironmentButtonComponent } from '../practical-environment-button/practical-environment-button.component';
 import {
   StudentCourseStats,
@@ -42,6 +43,16 @@ export class CohortStudentPanelComponent {
   readonly hasGitOrganization = input(false);
 
   private readonly regionalFormat = inject(RegionalFormatService);
+  private readonly agentBubble = inject(AgentChatBubbleService);
+
+  /** The student hid the agent bubble: this panel offers the way back. */
+  protected readonly agentHidden = this.agentBubble.hidden;
+  /** Only a course with an agent for this student has a bubble to bring back. */
+  protected readonly agentAvailable = this.agentBubble.available;
+
+  protected showAgent(): void {
+    this.agentBubble.show();
+  }
 
   protected readonly formattedCoins = computed(() =>
     this.regionalFormat.number(this.stats()?.coins ?? 0),

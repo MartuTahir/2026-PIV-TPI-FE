@@ -10,6 +10,7 @@ import {
 } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PracticalEnvironmentService } from '../../../challenges/practical-challenges/data-access/practical-environment.service';
+import { AgentChatBubbleService } from '../course-agent-chat/agent-chat-bubble.service';
 import { StudentCourseStats } from '../../data-access/student-courses.models';
 import { CohortStudentPanelComponent } from './cohort-student-panel.component';
 
@@ -138,6 +139,50 @@ describe('CohortStudentPanelComponent', () => {
 
     expect(host().querySelector('.xp-item')).toBeNull();
     expect(host().textContent).toContain('1/3');
+  });
+
+  describe('the hidden agent bubble', () => {
+    const slot = (): HTMLElement => host().querySelector<HTMLElement>('.hud-agent-slot')!;
+    const withAgent = (): void => {
+      TestBed.inject(AgentChatBubbleService).available.set(true);
+      fixture.detectChanges();
+    };
+
+    it('offers no way back in a course without an agent, even with the bubble hidden', () => {
+      TestBed.inject(AgentChatBubbleService).hide();
+      fixture.detectChanges();
+
+      expect(host().querySelector('.hud-agent-slot')).toBeNull();
+    });
+
+    const showAgentButton = (): HTMLButtonElement =>
+      slot().querySelector<HTMLButtonElement>('button')!;
+
+    afterEach(() => sessionStorage.clear());
+
+    it('reserves the place of the button while the bubble is shown, so nothing shifts later', () => {
+      withAgent();
+      expect(slot().classList).toContain('is-reserved');
+      expect(slot().inert).toBe(true);
+    });
+
+    it('shows the button once the student hid the bubble, and brings it back', () => {
+      withAgent();
+      const bubble = TestBed.inject(AgentChatBubbleService);
+      bubble.hide();
+      fixture.detectChanges();
+
+      expect(slot().classList).not.toContain('is-reserved');
+      expect(slot().inert).toBe(false);
+      expect(showAgentButton().getAttribute('aria-label')).toBe('Agente');
+      expect(showAgentButton().classList).toContain('tpi-btn-secondary');
+
+      showAgentButton().click();
+      fixture.detectChanges();
+
+      expect(bubble.hidden()).toBe(false);
+      expect(slot().classList).toContain('is-reserved');
+    });
   });
 
   it('offers the IDE download only when the course works with GitHub', () => {

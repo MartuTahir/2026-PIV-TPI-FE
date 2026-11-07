@@ -18276,6 +18276,8 @@
       "inventoryTitle": "Open your backpack with items purchased in this course",
       "myBadges": "My badges",
       "myBadgesTooltip": "View the badges you unlocked in this course",
+      "showAgent": "Agent",
+      "showAgentTooltip": "Show the course agent bubble again",
       "invitationAria": "Course invitation code",
       "codeAria": "Code {{ code }}",
       "copyAria": "Copy invitation code {{ code }}",
