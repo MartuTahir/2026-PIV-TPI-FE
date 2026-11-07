@@ -682,6 +682,41 @@ describe('PracticalAttemptPageComponent', () => {
       expect(fixture.componentInstance.saveState()).toBe('error');
     });
 
+    it('retries an autosave that failed before leaving, instead of dropping the answer', async () => {
+      await TestBed.inject(Router).navigateByUrl('/?courseId=c-1&sectionId=s-1');
+      await load(bugHunting());
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      mark({ from: 2, to: 2 });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+      http
+        .expectOne(`${BASE}/answer`)
+        .flush({ status: 500 }, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      expect(fixture.componentInstance.saveState()).toBe('error');
+
+      backButton()?.click();
+      const retry = http.expectOne(`${BASE}/answer`);
+      expect(navigate).not.toHaveBeenCalled();
+      retry.flush({ revision: 1, saved_at: '2026-10-14T12:00:00Z' });
+
+      expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c-1', 's-1']);
+    });
+
+    it('sends a single save when the way back is clicked twice', async () => {
+      await TestBed.inject(Router).navigateByUrl('/?courseId=c-1&sectionId=s-1');
+      await load(bugHunting());
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      mark({ from: 2, to: 2 });
+      fixture.detectChanges();
+
+      backButton()?.click();
+      backButton()?.click();
+      http.expectOne(`${BASE}/answer`).flush({ revision: 1, saved_at: '2026-10-14T12:00:00Z' });
+
+      http.expectNone(`${BASE}/answer`);
+      expect(navigate).toHaveBeenCalledTimes(1);
+    });
+
     it('leaves it to the workbench once the inline attempt is submitted', async () => {
       await TestBed.inject(Router).navigateByUrl('/?courseId=c-1&sectionId=s-1');
       await load(bugHunting({ status: 'SUBMITTED', submitted_at: '2026-10-14T12:00:00Z' }));

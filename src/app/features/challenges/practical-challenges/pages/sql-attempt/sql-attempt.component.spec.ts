@@ -449,6 +449,21 @@ describe('SqlAttemptComponent', () => {
     expect(leave).not.toHaveBeenCalled();
   });
 
+  it('sends a single save when leaving is asked twice', async () => {
+    await load();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const leave = vi.fn();
+
+    editor().value.set('SELECT 2');
+    fixture.detectChanges();
+    fixture.componentInstance.saveThen(leave);
+    fixture.componentInstance.saveThen(leave);
+    http.expectOne(`${BASE}/answer`).flush({ revision: 2, saved_at: '2026-10-22T10:01:00Z' });
+
+    http.expectNone(`${BASE}/answer`);
+    expect(leave).toHaveBeenCalledOnce();
+  });
+
   it('leaves at once when there is nothing left to save', async () => {
     await load();
     const leave = vi.fn();

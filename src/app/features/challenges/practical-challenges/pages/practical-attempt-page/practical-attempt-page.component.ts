@@ -154,7 +154,7 @@ const activationRetryMs = (error: unknown): number => {
        inline attempt offers it in its own actions instead. -->
     @if (showBackToRoadmap()) {
       <div class="back-bar">
-        <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
+        <generic-button variant="ghost" size="sm" (click)="backToOrigin()">
           {{ backToOriginKey() | t }}
         </generic-button>
       </div>
@@ -666,16 +666,18 @@ export class PracticalAttemptPageComponent {
       : 'practicalAttempt.backToRoadmap';
   }
 
-  /** Goes back to where the attempt was opened from, after saving what is still pending. */
-  backToRoadmap(): void {
+  /**
+   * Goes back to where the attempt was opened from, after saving what is still pending: the
+   * debounced edits, a save in flight, or an autosave that failed and would be lost.
+   */
+  backToOrigin(): void {
     const target = this.returnLink?.target;
-    if (!target) return;
+    if (!target || this.leaveAfterSave) return;
     const go = (): void => goToReturnLink(this.router, target);
     const sql = this.sqlAttempt();
     if (this.isSql() && sql) {
       sql.saveThen(go);
-    } else if (this.saveTimer !== undefined || this.saveInFlight) {
-      // Leaving drops the debounced autosave, so the last edits are saved first.
+    } else if (this.saveTimer !== undefined || this.saveInFlight || this.saveState() === 'error') {
       this.leaveAfterSave = go;
       this.flushSave();
     } else {

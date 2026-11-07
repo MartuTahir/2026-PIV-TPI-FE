@@ -581,6 +581,7 @@ export class SqlAttemptComponent {
    * @param leave what leaving the attempt does
    */
   saveThen(leave: () => void): void {
+    if (this.leaveAfterSave) return;
     if (!this.needsSave()) {
       leave();
       return;
