@@ -12,7 +12,6 @@ import {
 import {
   GenericBadge,
   GenericButton,
-  GenericCard,
   GenericIcon,
   GenericIconName,
   GenericItemIcon,
@@ -23,6 +22,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OfferPublicationState } from '../../data-access/offer-publication';
 import { MarketItemCardComponent } from '../market-item-card/market-item-card.component';
+import { ShopCardComponent } from '../shop-card/shop-card.component';
 import { CatalogOfferView, lackWords } from './catalog-offer-view';
 import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d.component';
 import { ItemArtComponent } from '../item-art/item-art.component';
@@ -52,11 +52,11 @@ const STATUS_MARKERS: Readonly<
     NgTemplateOutlet,
     GenericBadge,
     GenericButton,
-    GenericCard,
     GenericIcon,
     GenericItemIcon,
     ItemIcon3dComponent,
     MarketItemCardComponent,
+    ShopCardComponent,
     TPipe,
     ItemArtComponent,
   ],
@@ -68,7 +68,7 @@ const STATUS_MARKERS: Readonly<
           [kind]="offer().kind"
           [tier]="offer().tier"
           [variant]="offer().variant"
-          [size]="artSize()"
+          [size]="36"
         />
       } @else {
         <app-item-art
@@ -76,7 +76,7 @@ const STATUS_MARKERS: Readonly<
           [kind]="offer().kind"
           [tier]="offer().tier"
           [color]="offer().variant"
-          [size]="artSize()"
+          [size]="36"
         />
       }
     </ng-template>
@@ -199,60 +199,11 @@ const STATUS_MARKERS: Readonly<
         <div class="actions"><ng-container [ngTemplateOutlet]="actions" /></div>
       </article>
     } @else if (!shop()) {
-      <!-- The professor's card: compact. The item keeps its tinted strip at the side, as in the
-           kit offer card, and price and actions share the footer under a divider. -->
-      <generic-card
-        padding="none"
-        fill
-        stack
-        class="manage-card"
-        [attr.data-off]="offer().paused ? '' : null"
-        [topAccent]="offer().stock.urgent ? 'danger' : null"
-      >
-        <article class="mc" [class.is-paused]="offer().paused" [class]="toneClass()">
-          <div class="mc-art"><ng-container [ngTemplateOutlet]="art" /></div>
-          <div class="mc-body">
-            <div class="mc-meta">
-              <generic-badge size="sm" appearance="soft" [tone]="offer().tone">
-                {{ offer().typeLabel }}
-              </generic-badge>
-              <generic-badge
-                size="sm"
-                appearance="outline"
-                [tone]="offer().state === 'ACTIVE' ? 'success' : 'neutral'"
-              >
-                {{ offer().statusLabel }}
-              </generic-badge>
-            </div>
-            <h2 class="mc-name" [attr.title]="offer().name">{{ offer().name }}</h2>
-            <p class="mc-effect" [attr.title]="offer().effect || null">{{ offer().effect }}</p>
-            <dl class="mc-facts">
-              <div>
-                <dt class="visually-hidden">{{ 'marketplace.shop.stockTerm' | t }}</dt>
-                <dd [class.urgent]="offer().stock.urgent">{{ offer().stock.text }}</dd>
-              </div>
-              <div>
-                <dt class="visually-hidden">{{ 'marketplace.shop.salesTerm' | t }}</dt>
-                <dd>{{ offer().sold }}</dd>
-              </div>
-              @if (offer().publicationExpiry; as expiry) {
-                <div class="mc-validity">
-                  <dt class="visually-hidden">{{ 'marketplace.shop.validityTerm' | t }}</dt>
-                  <dd>{{ expiry }}</dd>
-                </div>
-              }
-            </dl>
-            <div class="mc-foot">
-              <p class="mc-price">
-                <span class="visually-hidden">{{ 'marketplace.shop.priceTerm' | t }}</span>
-                <ng-container [ngTemplateOutlet]="coin" />
-                <span class="num">{{ offer().price }}</span>
-              </p>
-              <div class="mc-actions"><ng-container [ngTemplateOutlet]="actions" /></div>
-            </div>
-          </div>
-        </article>
-      </generic-card>
+      <!-- The professor's card is the student's shop card, with the publication facts and the
+           manage actions where the buy button would be. -->
+      <app-shop-card [manage]="true" [shop]="manageCard()">
+        <ng-container actions [ngTemplateOutlet]="actions" />
+      </app-shop-card>
     } @else {
       <app-market-item-card
         [name]="offer().name"
@@ -352,8 +303,13 @@ export class CatalogOfferComponent {
   /** Shop mode: the student wants to buy the offer. */
   readonly buy = output<number>();
 
-  /** List rows 36px; the professor's compact card 44px, next to the name. */
-  protected readonly artSize = computed(() => (this.view() === 'list' ? 36 : 44));
+  /** The professor's card: the offer as the student's shop card draws it, with nothing to buy. */
+  protected readonly manageCard = computed(() => ({
+    view: this.offer(),
+    lack: 0,
+    soldOut: false,
+    unavailable: false,
+  }));
   /** Whether the art is the 3D item on trial or the kit's sprite (see item-icon-3d.component.ts). */
   protected readonly art3d = MARKET_ART_3D;
   protected readonly statusMarker = computed(() => STATUS_MARKERS[this.offer().state]);

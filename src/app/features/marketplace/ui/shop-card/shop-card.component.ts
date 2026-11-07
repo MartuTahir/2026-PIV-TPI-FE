@@ -24,6 +24,10 @@ import { ItemArtComponent } from '../item-art/item-art.component';
  * (a native button, so Enter and Space click it and the click reaches the card). A blocked
  * offer swaps the button's label for the reason and stays inert. Presentational: the purchase
  * itself is the page's.
+ *
+ * In `manage` mode (the professor's catalog) the same card sells nothing: it adds the publication
+ * status chip and the sales count, drops the whole-card click, and shows the projected `[actions]`
+ * (pause, edit) where the buy button would be.
  */
 @Component({
   selector: 'app-shop-card',
@@ -38,7 +42,11 @@ import { ItemArtComponent } from '../item-art/item-art.component';
     RouterLink,
     TPipe,
   ],
-  host: { '(click)': 'onCard()', '[class.can-buy]': '!blocked()' },
+  host: {
+    '(click)': 'onCard()',
+    '[class.can-buy]': '!manage() && !blocked()',
+    '[class.is-off]': 'manage() && shop().view.paused',
+  },
   template: `
     <article class="shop-card">
       <div class="head">
@@ -60,9 +68,20 @@ import { ItemArtComponent } from '../item-art/item-art.component';
           }
         </span>
         <div class="head-text">
-          <generic-badge size="sm" appearance="soft" [tone]="shop().view.tone">
-            {{ shop().view.typeLabel }}
-          </generic-badge>
+          <div class="badges">
+            <generic-badge size="sm" appearance="soft" [tone]="shop().view.tone">
+              {{ shop().view.typeLabel }}
+            </generic-badge>
+            @if (manage()) {
+              <generic-badge
+                size="sm"
+                appearance="outline"
+                [tone]="shop().view.state === 'ACTIVE' ? 'success' : 'neutral'"
+              >
+                {{ shop().view.statusLabel }}
+              </generic-badge>
+            }
+          </div>
           <!-- A blocked offer's name leads to its detail page, which explains why it cannot be
                bought; the card click is inert then, so the link never competes with buying. -->
           <h3 class="name" [title]="shop().view.name">
@@ -98,6 +117,9 @@ import { ItemArtComponent } from '../item-art/item-art.component';
         @if (shop().view.stock.text) {
           <p [class.urgent]="shop().view.stock.urgent">{{ shop().view.stock.text }}</p>
         }
+        @if (manage()) {
+          <p>{{ shop().view.sold }}</p>
+        }
       </div>
 
       <div class="bottom">
@@ -113,14 +135,18 @@ import { ItemArtComponent } from '../item-art/item-art.component';
           </span>
         }
         <div class="cta">
-          <generic-button
-            size="md"
-            [variant]="blocked() ? 'secondary' : 'primary'"
-            [disabled]="!!blocked()"
-            [ariaLabel]="ariaLabel()"
-          >
-            {{ blockedLabel() || ('marketplace.shop.buy' | t) }}
-          </generic-button>
+          @if (manage()) {
+            <ng-content select="[actions]" />
+          } @else {
+            <generic-button
+              size="md"
+              [variant]="blocked() ? 'secondary' : 'primary'"
+              [disabled]="!!blocked()"
+              [ariaLabel]="ariaLabel()"
+            >
+              {{ blockedLabel() || ('marketplace.shop.buy' | t) }}
+            </generic-button>
+          }
         </div>
       </div>
     </article>
@@ -135,7 +161,9 @@ export class ShopCardComponent {
   private readonly regionalFormat = inject(RegionalFormatService);
 
   /** The offer with what decides how it is bought: sold out, off sale, coins missing. */
-  readonly shop = input.required<ShopOffer>();
+  readonly shop = input.required<Pick<ShopOffer, 'view' | 'lack' | 'soldOut' | 'unavailable'>>();
+  /** The professor's catalog: no purchase, with status, sales and the projected actions. */
+  readonly manage = input(false);
   /** The course is archived, so nothing can be bought. */
   readonly courseClosed = input(false);
   /** Student already reached the maximum lives of the course (LIFE offers). */
@@ -186,6 +214,6 @@ export class ShopCardComponent {
 
   /** Click anywhere on the card, or on its button: buys only while nothing blocks it. */
   protected onCard(): void {
-    if (!this.blocked()) this.buy.emit();
+    if (!this.manage() && !this.blocked()) this.buy.emit();
   }
 }

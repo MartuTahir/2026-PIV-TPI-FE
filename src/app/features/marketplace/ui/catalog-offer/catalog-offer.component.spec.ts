@@ -57,13 +57,13 @@ describe('CatalogOfferComponent', () => {
   );
 
   describe('cards view (professor)', () => {
-    it('draws the compact card with the offer facts', () => {
+    it('draws the same shop card as the student, with the offer facts', () => {
       // GIVEN / WHEN
       const root = render();
 
       // THEN
-      expect(root.querySelector('generic-offer-card')).toBeNull();
-      expect(root.querySelector('generic-card .mc')).not.toBeNull();
+      expect(root.querySelector('app-shop-card')).not.toBeNull();
+      expect(root.querySelector('generic-card .mc')).toBeNull();
       const text = root.textContent ?? '';
       expect(text).toContain('Escudo Arcano');
       expect(text).toContain('Escudo');
@@ -72,33 +72,31 @@ describe('CatalogOfferComponent', () => {
       expect(text).toContain('4 de 10 disponibles');
       expect(text).toContain('6 vendidas');
       expect(text).toContain('Activa');
-      const terms = Array.from(root.querySelectorAll('dt')).map(dt => dt.textContent?.trim());
-      expect(terms).toEqual(['Stock', 'Ventas']);
     });
 
-    it('draws the art in the side strip, smaller than in the shop card', () => {
-      // GIVEN / WHEN: the 3D item on trial (MARKET_ART_3D) draws a canvas, or the kit sprite
-      // inside it when the kind has no model; without the trial the kit sprite is the art itself.
-      const art = render().querySelector('.mc-art .art-icon');
-      const canvas = art?.querySelector('canvas');
-      const sprite = art?.matches('generic-item-icon')
-        ? art.querySelector('svg')
-        : art?.querySelector('generic-item-icon svg');
+    it('sells nothing: no buy button and a click on the card does nothing', () => {
+      // GIVEN
+      const root = render();
+      const bought: number[] = [];
+      fixture.componentInstance.buy.subscribe(id => bought.push(id));
+
+      // WHEN
+      root.querySelector<HTMLElement>('app-shop-card')?.click();
 
       // THEN
-      expect(canvas ? canvas.style.width : sprite?.getAttribute('width')).toBe(
-        canvas ? '44px' : '44',
-      );
+      expect(button(root, 'Comprar')).toBeUndefined();
+      expect(root.querySelector('app-shop-card.can-buy')).toBeNull();
+      expect(bought).toEqual([]);
     });
 
     it('puts the price and the actions together in the footer', () => {
       // GIVEN / WHEN
-      const foot = render().querySelector('.mc-foot');
+      const foot = render().querySelector('app-shop-card .bottom');
 
       // THEN
-      expect(foot?.querySelector('.mc-price')?.textContent).toContain('350');
-      expect(foot?.querySelector('.mc-actions')?.textContent).toContain('Pausar');
-      expect(foot?.querySelector('.mc-actions')?.textContent).toContain('Editar');
+      expect(foot?.querySelector('.price')?.textContent).toContain('350');
+      expect(foot?.querySelector('.cta')?.textContent).toContain('Pausar');
+      expect(foot?.querySelector('.cta')?.textContent).toContain('Editar');
     });
 
     it('clamps a long name to two lines and shows it whole only on the title', () => {
@@ -115,9 +113,9 @@ describe('CatalogOfferComponent', () => {
 
       // THEN
       const root = fixture.nativeElement as HTMLElement;
-      const title = root.querySelector<HTMLElement>('.mc-name');
+      const title = root.querySelector<HTMLElement>('app-shop-card .name');
       if (!title) throw new Error('No offer name');
-      expect(title.tagName).toBe('H2');
+      expect(title.tagName).toBe('H3');
       expect(title.textContent?.trim()).toBe(name);
       expect(title.getAttribute('title')).toBe(name);
       expect(root.hasAttribute('title')).toBe(false);
@@ -133,10 +131,15 @@ describe('CatalogOfferComponent', () => {
         ['INACTIVE', 'Pausada'],
         ['EXPIRED', 'Vencida'],
       ] as const) {
-        const status = render(state).querySelectorAll('.mc-meta generic-badge')[1];
+        const status = render(state).querySelectorAll('app-shop-card .badges generic-badge')[1];
 
         expect(status?.textContent?.trim()).toBe(label);
       }
+    });
+
+    it('greys the card of an offer that is not on sale', () => {
+      expect(render('ACTIVE').querySelector('app-shop-card.is-off')).toBeNull();
+      expect(render('INACTIVE').querySelector('app-shop-card.is-off')).not.toBeNull();
     });
 
     it('keeps the title tooltip in step with a renamed offer', () => {
@@ -151,7 +154,7 @@ describe('CatalogOfferComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      const title = (fixture.nativeElement as HTMLElement).querySelector('.mc-name');
+      const title = (fixture.nativeElement as HTMLElement).querySelector('app-shop-card .name');
       expect(title?.getAttribute('title')).toBe('Escudo renombrado');
     });
 
@@ -165,8 +168,8 @@ describe('CatalogOfferComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      const validity = (fixture.nativeElement as HTMLElement).querySelector('.mc-validity');
-      expect(validity?.textContent).toContain('Disponible hasta 30/11/2026');
+      const expiry = (fixture.nativeElement as HTMLElement).querySelector('app-shop-card .expiry');
+      expect(expiry?.textContent).toContain('Disponible hasta 30/11/2026');
     });
   });
 
@@ -195,7 +198,9 @@ describe('CatalogOfferComponent', () => {
 
       fixture.componentRef.setInput('view', 'cards');
       fixture.detectChanges();
-      expect(root.querySelector('.mc-name')?.getAttribute('title')).toBe('Escudo Arcano');
+      expect(root.querySelector('app-shop-card .name')?.getAttribute('title')).toBe(
+        'Escudo Arcano',
+      );
     });
 
     it('draws one compact row with the same content', () => {
