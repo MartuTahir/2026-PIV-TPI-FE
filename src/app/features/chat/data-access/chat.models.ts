@@ -501,6 +501,11 @@ export interface Conversation {
   readonly members?: readonly ConversationMember[];
   /** Whether the signed-in person silenced the notices of this room (HU3/17). */
   readonly muted: boolean;
+  /**
+   * When the newest message every member can read was written, or null while the room has none.
+   * Absent on older payloads. The list puts the most recent room first.
+   */
+  readonly lastMessageAt?: string | null;
 }
 
 /**
