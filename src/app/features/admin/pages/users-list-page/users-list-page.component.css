@@ -11,7 +11,13 @@
 
 .toolbar-search {
   flex: 1 1 16rem;
-  max-width: 28rem;
+}
+
+/* Forces the order, the clear button and "Nuevo usuario" onto their own row. */
+.toolbar-break {
+  flex-basis: 100%;
+  height: 0;
+  margin-block-start: calc(-1 * var(--space-3)); /* the empty line would add a second gap */
 }
 
 .toolbar-sort {

@@ -28,6 +28,8 @@
       [value]="statusFilter()"
       (valueChange)="setStatus($event)"
     />
+    <!-- Line break: the order and "Nuevo usuario" share the second row, whatever the screen. -->
+    <div class="toolbar-break" aria-hidden="true"></div>
     <!-- The order lives here, not on the headers: the table gets one page at a time, and a
          header can neither show the order that comes from the URL nor sort the whole list
          (TODO(ui-kit#K2): controlled sort in GenericTable). -->
@@ -178,10 +180,12 @@
             appAnnouncePagination
             [noun]="'admin.usersList.noun' | t"
             [page]="visiblePageIndex()"
-            [pageSize]="pageSize"
-            [pageSizeOptions]="[]"
+            [pageSizeLabel]="'common.pagination.pageSize' | t"
+            [pageSize]="pageSize()"
+            [pageSizeOptions]="pageSizes"
             [total]="filtered().length"
             (pageChange)="setPage($event)"
+            (pageSizeChange)="setPageSize($event)"
           />
         </div>
       }

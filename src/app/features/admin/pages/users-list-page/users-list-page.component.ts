@@ -64,9 +64,10 @@ const ROLES: readonly Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
 /** How long the search waits before it writes the query to the URL. The local filter reacts to
  *  every keystroke; only the navigate is deferred, so a fast typist never loses the caret. */
 export const SEARCH_DEBOUNCE_MS = 350;
-/** Fixed page size: the paginator lets the ADMIN flip pages but not change the row count.
- *  10 rows per page, the same default as every other Backoffice table. */
+/** Rows per page on first load: 10, the same default as every other Backoffice table. */
 const DEFAULT_PAGE_SIZE = 10;
+/** Choices of the rows-per-page selector of the paginator. */
+const PAGE_SIZES: number[] = [10, 20, 50];
 const SKELETON_ROWS: readonly number[] = Array.from({ length: DEFAULT_PAGE_SIZE }, (_, i) => i);
 
 type SortKey = 'name' | 'email' | 'createdAt' | 'role' | 'status';
@@ -238,7 +239,9 @@ export class UsersListPageComponent {
   protected readonly deleteTarget = signal<UserDeleteTarget | null>(null);
 
   protected readonly skeletonRows = SKELETON_ROWS;
-  protected readonly pageSize = DEFAULT_PAGE_SIZE;
+  /** Rows per page; the ADMIN picks it in the paginator and it resets to the first page. */
+  protected readonly pageSize = signal(DEFAULT_PAGE_SIZE);
+  protected readonly pageSizes = PAGE_SIZES;
   protected readonly statusOptions = computed(() => {
     this.i18n.lang();
     return STATUS_ORDER.map(status => ({
@@ -396,13 +399,14 @@ export class UsersListPageComponent {
 
   /** The page actually shown, clamped so a stale `?page=` never lands past the last page. */
   protected readonly visiblePageIndex = computed(() => {
-    const last = Math.max(0, Math.ceil(this.filtered().length / DEFAULT_PAGE_SIZE) - 1);
+    const last = Math.max(0, Math.ceil(this.filtered().length / this.pageSize()) - 1);
     return Math.min(this.pageIndex(), last);
   });
 
   protected readonly pageRows = computed(() => {
-    const start = this.visiblePageIndex() * DEFAULT_PAGE_SIZE;
-    return this.sorted().slice(start, start + DEFAULT_PAGE_SIZE);
+    const size = this.pageSize();
+    const start = this.visiblePageIndex() * size;
+    return this.sorted().slice(start, start + size);
   });
 
   /** The page on screen as table rows; the cells render the account itself, found by its id. */
@@ -504,6 +508,12 @@ export class UsersListPageComponent {
 
   protected setPage(index: number): void {
     this.updateParams({ page: index > 0 ? String(index + 1) : null });
+  }
+
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.pageIndex.set(0);
+    this.updateParams({ page: null });
   }
 
   protected clearFilters(): void {
