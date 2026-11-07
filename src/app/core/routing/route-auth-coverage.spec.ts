@@ -4,7 +4,13 @@ import {
   runInInjectionContext,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { CanActivateFn, CanMatchFn, Route, Routes } from '@angular/router';
+import {
+  CanActivateFn,
+  CanMatchFn,
+  PartialMatchRouteSnapshot,
+  Route,
+  Routes,
+} from '@angular/router';
 import { describe, expect, it } from 'vitest';
 
 import { routes } from '../../app.routes';
@@ -67,12 +73,12 @@ function probeCapability(guard: unknown): string | null {
   let asked: string | null = null;
   const injector = createEnvironmentInjector(
     [
-      { provide: TokenStoreService, useValue: { isAuthenticated: () => true } },
-      { provide: UserCapabilitiesService, useValue: { state: () => 'ready' } },
+      { provide: TokenStoreService, useValue: { isAuthenticated: (): boolean => true } },
+      { provide: UserCapabilitiesService, useValue: { state: (): string => 'ready' } },
       {
         provide: PermissionsService,
         useValue: {
-          can: (capability: string) => {
+          can: (capability: string): boolean => {
             asked = capability;
             return true;
           },
@@ -82,7 +88,9 @@ function probeCapability(guard: unknown): string | null {
     TestBed.inject(EnvironmentInjector),
   );
   try {
-    runInInjectionContext(injector, () => (guard as CanMatchFn)({} as Route, [], {} as never));
+    runInInjectionContext(injector, () =>
+      (guard as CanMatchFn)({}, [], {} as PartialMatchRouteSnapshot),
+    );
   } catch {
     return null;
   }

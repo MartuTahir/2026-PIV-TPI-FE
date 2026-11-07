@@ -29,7 +29,7 @@ describe('authInterceptor global toast localization', () => {
           useValue: {
             navigate: vi.fn(),
             navigateByUrl: vi.fn(),
-            currentNavigation: () => null,
+            currentNavigation: (): null => null,
             url: '/p',
           },
         },

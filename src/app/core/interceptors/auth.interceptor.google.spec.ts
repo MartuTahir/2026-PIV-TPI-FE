@@ -37,7 +37,7 @@ describe('authInterceptor with the Google types', () => {
     router = {
       navigate: vi.fn().mockResolvedValue(true),
       navigateByUrl: vi.fn().mockResolvedValue(true),
-      currentNavigation: vi.fn(() => null),
+      currentNavigation: vi.fn((): null => null),
       parseUrl: (url: string): UrlTree => new DefaultUrlSerializer().parse(url),
       createUrlTree: vi.fn((commands: readonly string[]): UrlTree =>
         new DefaultUrlSerializer().parse(commands.join('/')),

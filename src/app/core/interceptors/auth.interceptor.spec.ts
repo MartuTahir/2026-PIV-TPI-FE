@@ -55,7 +55,7 @@ describe('authInterceptor', () => {
     routerSpy = {
       navigate: vi.fn().mockResolvedValue(true),
       navigateByUrl: vi.fn().mockResolvedValue(true),
-      currentNavigation: vi.fn(() => null),
+      currentNavigation: vi.fn((): null => null),
       parseUrl: vi.fn((url: string) => {
         const [urlWithoutFragment, fragment] = url.split('#');
         const [path, query = ''] = (urlWithoutFragment ?? '').split('?');
@@ -1391,7 +1391,7 @@ describe('authInterceptor in the language the user picked', () => {
           useValue: {
             navigate: vi.fn(),
             navigateByUrl: vi.fn(),
-            currentNavigation: () => null,
+            currentNavigation: (): null => null,
             url: '/x',
           },
         },
@@ -1447,7 +1447,7 @@ describe('authInterceptor in the language the user picked', () => {
           useValue: {
             navigate: vi.fn(),
             navigateByUrl: vi.fn(),
-            currentNavigation: () => null,
+            currentNavigation: (): null => null,
             url: '/x',
           },
         },
@@ -1493,7 +1493,7 @@ describe('authInterceptor gate notices', () => {
     router = {
       navigate: vi.fn(),
       navigateByUrl: vi.fn(),
-      currentNavigation: () => null,
+      currentNavigation: (): null => null,
       url: '/dashboard',
     };
     TestBed.configureTestingModule({
@@ -1572,7 +1572,7 @@ describe('authInterceptor with the case converter', () => {
           useValue: {
             navigate: vi.fn(),
             navigateByUrl: vi.fn(),
-            currentNavigation: () => null,
+            currentNavigation: (): null => null,
             url: '/x',
           },
         },
