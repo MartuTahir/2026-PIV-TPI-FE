@@ -3,6 +3,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -20,9 +22,13 @@ let nextSourcesId = 0;
 /** Pause before a hover closes, so crossing the gap to the opened sources does not flicker them. */
 const HOVER_CLOSE_DELAY_MS = 150;
 
+/** Pause before the tooltip may show again after a click, covering the layout jump it causes. */
+const TOOLTIP_RELEASE_DELAY_MS = 400;
+
 /**
  * Sources the agent cites under its answer:
- * A compact toggle button (chevron) that reveals cited excerpts on hover or on click (pinned).
+ * A compact toggle button (chevron) that reveals cited excerpts on hover (unless `openOnHover` is
+ * off) or on click (pinned).
  * Shared by the course channel and the forums.
  */
 @Component({
@@ -35,12 +41,18 @@ const HOVER_CLOSE_DELAY_MS = 150;
 export class AgentSourcesComponent {
   /** Sources of the answer, in the order the agent used them. */
   readonly citations = input.required<readonly AgentCitation[]>();
+  /** Whether hovering the sources opens them. Off, only a click (or key) opens them. */
+  readonly openOnHover = input(true);
 
   private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   private closeTimer: ReturnType<typeof setTimeout> | undefined;
+  private tooltipTimer: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly hovered = signal(false);
   protected readonly pinned = signal(false);
+  /** After a pointer click the tooltip stays away until the pointer leaves the toggle. */
+  protected readonly tooltipSuppressed = signal(false);
 
   /** Whether the source excerpts are currently displayed. */
   readonly isOpen = computed(() => this.pinned() || this.hovered());
@@ -48,7 +60,10 @@ export class AgentSourcesComponent {
   protected readonly contentId = `agent-sources-content-${++nextSourcesId}`;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.closeTimer));
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.closeTimer);
+      clearTimeout(this.tooltipTimer);
+    });
 
     // Escape is listened to only while the sources are open, and first (capture): it closes them
     // without also closing the panel or dialog they sit in.
@@ -69,6 +84,9 @@ export class AgentSourcesComponent {
 
   onMouseEnter(): void {
     clearTimeout(this.closeTimer);
+    if (!this.openOnHover()) {
+      return;
+    }
     // Touch screens emulate mouseenter on tap: there only the click (pin) opens the sources.
     if (typeof matchMedia === 'function' && !matchMedia('(hover: hover)').matches) {
       return;
@@ -81,13 +99,46 @@ export class AgentSourcesComponent {
     this.closeTimer = setTimeout(() => this.hovered.set(false), HOVER_CLOSE_DELAY_MS);
   }
 
+  /**
+   * Lets the tooltip come back once the pointer has left the toggle. A little later, not at once:
+   * opening or closing moves the toggle under the pointer, and the enter/leave events of that jump
+   * would flash the tooltip.
+   */
+  releaseTooltip(): void {
+    clearTimeout(this.tooltipTimer);
+    this.tooltipTimer = setTimeout(
+      () => this.tooltipSuppressed.set(false),
+      TOOLTIP_RELEASE_DELAY_MS,
+    );
+  }
+
   /** Toggles pinned open/closed on click/tap/keyboard Enter/Space. */
-  togglePin(): void {
+  togglePin(event?: MouseEvent): void {
+    // A pointer click (detail > 0) leaves the toggle focused, and the tooltip also opens on focus,
+    // so it would stay over the answer. Dropping the focus hides it; keyboard activation (detail
+    // 0) keeps the focus and its tooltip.
+    if (event && event.detail > 0 && event.currentTarget instanceof HTMLElement) {
+      clearTimeout(this.tooltipTimer);
+      this.tooltipSuppressed.set(true);
+      event.currentTarget.blur();
+    }
     if (this.pinned()) {
       this.close();
     } else {
       this.pinned.set(true);
+      this.revealContent();
     }
+  }
+
+  /**
+   * Scrolls the opened excerpts into view: inside a scrolling log (the course chat) they open below
+   * the visible area and would otherwise look like nothing happened.
+   */
+  private revealContent(): void {
+    afterNextRender(
+      () => this.document.getElementById(this.contentId)?.scrollIntoView({ block: 'nearest' }),
+      { injector: this.injector },
+    );
   }
 
   private close(): void {
