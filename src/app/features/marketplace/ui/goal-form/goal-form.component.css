@@ -110,11 +110,12 @@
   }
 }
 
-/* The reward's fields in one column, every control as wide as the next and no wider than a
-   readable width, with the card beside them, built up live as the professor sets the item up. */
+/* The reward's fields two to a row, every control as wide as the next and the whole block no
+   wider than a readable width, with the card beside them, built up live as the professor sets the
+   item up. */
 .reward-layout {
   display: grid;
-  grid-template-columns: minmax(0, 32rem) 20rem;
+  grid-template-columns: minmax(0, 44rem) 20rem;
   justify-content: start;
   gap: var(--space-4);
   align-items: start;
@@ -128,7 +129,7 @@
 
 @media (width <= 61.25rem) {
   .reward-layout {
-    grid-template-columns: minmax(0, 32rem);
+    grid-template-columns: minmax(0, 44rem);
   }
 
   .reward-card-col {
@@ -265,4 +266,25 @@
   color: var(--text-muted);
   border: 1px dashed var(--tpi-border);
   border-radius: var(--tpi-radius-md);
+}
+
+/* Two equal columns: the source choice, the item picker and the description take a whole row. */
+.reward-layout .nested-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-3);
+  align-items: start;
+}
+
+.reward-layout .nested-fields > .control-group,
+.reward-layout .nested-fields > .wide,
+.reward-layout .nested-fields > generic-textarea,
+.reward-layout .nested-fields > generic-callout {
+  grid-column: 1 / -1;
+}
+
+@media (width <= 40rem) {
+  .reward-layout .nested-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

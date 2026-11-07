@@ -7672,7 +7672,16 @@
           "tips": {
             "minContribution": "The least a student must put in on their first contribution; after that they can add any amount. The contribution that completes the goal can be smaller. Empty: no minimum.",
             "maxPerStudent": "The most each student can put into this goal, adding up all their contributions. It keeps one student from paying for the whole goal. Empty: no limit.",
-            "fixedAmount": "What each student contributes, in one go and all the same. If the goal needs less, the last student puts in only what is missing."
+            "fixedAmount": "What each student contributes, in one go and all the same. If the goal needs less, the last student puts in only what is missing.",
+            "selectOffer": "An offer from this course shop. The student gets a copy with its current setup: if you change or pause it later, the reward does not change.",
+            "selectTemplate": "The kind of item you start from. Below you set its mechanics, name and description; it is not published in the shop.",
+            "charges": "How many failures the shield absorbs before it is used up. Each covered failure does not cost the student a life.",
+            "multiplier": "How much what the student earns is multiplied by. For example, 2 doubles the XP or coins of that exam.",
+            "attempts": "How many exam attempts the booster works for before it runs out.",
+            "customName": "The name the student sees the item by in their inventory. Empty: the template name.",
+            "customDescription": "What the item does, in your own words. Empty: the template description.",
+            "fromOffer": "Copies an item you already sell in the shop, with its setup.",
+            "fromTemplate": "Build a new item just for this goal, without publishing it in the shop."
           },
           "previewEmpty": "Pick the reward item to see its card."
         },

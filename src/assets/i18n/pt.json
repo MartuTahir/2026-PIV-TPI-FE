@@ -7672,7 +7672,16 @@
           "tips": {
             "minContribution": "O mínimo que um aluno precisa colocar na primeira contribuição; depois pode somar o valor que quiser. A contribuição que completa a meta pode ser menor. Vazio: sem mínimo.",
             "maxPerStudent": "O máximo que cada aluno pode contribuir para esta meta, somando todas as suas contribuições. Evita que um só aluno pague a meta inteira. Vazio: sem limite.",
-            "fixedAmount": "O que cada aluno contribui, de uma vez e todos o mesmo valor. Se faltar menos para a meta, o último coloca só o que falta."
+            "fixedAmount": "O que cada aluno contribui, de uma vez e todos o mesmo valor. Se faltar menos para a meta, o último coloca só o que falta.",
+            "selectOffer": "Uma oferta da vitrine deste curso. O aluno recebe uma cópia com a configuração atual: se você mudar ou pausar depois, a recompensa não muda.",
+            "selectTemplate": "O tipo de item do qual você parte. Abaixo você ajusta a mecânica, o nome e a descrição; ele não é publicado na loja.",
+            "charges": "Quantas falhas o escudo absorve antes de se gastar. Cada falha coberta não desconta uma vida do aluno.",
+            "multiplier": "Por quanto é multiplicado o que o aluno ganha. Por exemplo, 2 duplica o XP ou as moedas desse exame.",
+            "attempts": "Em quantas tentativas de exame o potenciador funciona antes de acabar.",
+            "customName": "O nome com que o aluno vê o item no inventário. Vazio: usa o do modelo.",
+            "customDescription": "O que o item faz, com suas palavras. Vazio: usa a descrição do modelo.",
+            "fromOffer": "Copia um item que você já vende na vitrine, com a configuração dele.",
+            "fromTemplate": "Monte um item novo só para esta meta, sem publicá-lo na loja."
           },
           "previewEmpty": "Escolha o item de recompensa para ver o cartão."
         },

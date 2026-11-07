@@ -255,13 +255,20 @@ function parseAmount(raw: string): number | undefined {
                       [title]="'marketplace.goals.manage.form.noEligibleOffers' | t"
                     />
                   } @else {
-                    <generic-select
-                      [label]="'marketplace.goals.manage.form.selectOffer' | t"
-                      [options]="offerSelectOptions()"
-                      [hint]="offerSelectHint()"
-                      [disabled]="submitting() || hasContributions()"
-                      [(value)]="selectedOfferIdStr"
-                    />
+                    <div class="tip-field wide">
+                      <app-field-tip
+                        [label]="'marketplace.goals.manage.form.selectOffer' | t"
+                        [tip]="'marketplace.goals.manage.form.tips.selectOffer' | t"
+                      />
+                      <generic-select
+                        [label]="'marketplace.goals.manage.form.selectOffer' | t"
+                        [labelHidden]="true"
+                        [options]="offerSelectOptions()"
+                        [hint]="offerSelectHint()"
+                        [disabled]="submitting() || hasContributions()"
+                        [(value)]="selectedOfferIdStr"
+                      />
+                    </div>
                     @if (offerStatusNotice()) {
                       <generic-callout
                         tone="danger"
@@ -272,35 +279,49 @@ function parseAmount(raw: string): number | undefined {
                     }
                   }
                 } @else {
-                  <generic-select
-                    [label]="'marketplace.goals.manage.form.selectTemplate' | t"
-                    [options]="templateSelectOptions()"
-                    [hint]="
-                      hasContributions()
-                        ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                        : ''
-                    "
-                    [disabled]="submitting() || hasContributions()"
-                    [(value)]="selectedTemplateId"
-                  />
-
-                  @if (selectedTemplateItemType() === 'SHIELD') {
-                    <generic-input
-                      type="text"
-                      inputmode="numeric"
-                      class="tpi-num"
-                      [appCodeField]="digitChar"
-                      [maxlength]="fieldLength.charges"
-                      [label]="'marketplace.goals.manage.form.charges' | t"
-                      [error]="fieldError('rewardCharges')"
+                  <div class="tip-field wide">
+                    <app-field-tip
+                      [label]="'marketplace.goals.manage.form.selectTemplate' | t"
+                      [tip]="'marketplace.goals.manage.form.tips.selectTemplate' | t"
+                    />
+                    <generic-select
+                      [label]="'marketplace.goals.manage.form.selectTemplate' | t"
+                      [labelHidden]="true"
+                      [options]="templateSelectOptions()"
                       [hint]="
                         hasContributions()
                           ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                          : ('marketplace.goals.manage.form.chargesHint' | t)
+                          : ''
                       "
                       [disabled]="submitting() || hasContributions()"
-                      [(value)]="rewardChargesStr"
+                      [(value)]="selectedTemplateId"
                     />
+                  </div>
+
+                  @if (selectedTemplateItemType() === 'SHIELD') {
+                    <div class="tip-field">
+                      <app-field-tip
+                        [label]="'marketplace.goals.manage.form.charges' | t"
+                        [tip]="'marketplace.goals.manage.form.tips.charges' | t"
+                      />
+                      <generic-input
+                        type="text"
+                        inputmode="numeric"
+                        class="tpi-num"
+                        [appCodeField]="digitChar"
+                        [maxlength]="fieldLength.charges"
+                        [label]="'marketplace.goals.manage.form.charges' | t"
+                        [labelHidden]="true"
+                        [error]="fieldError('rewardCharges')"
+                        [hint]="
+                          hasContributions()
+                            ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                            : ('marketplace.goals.manage.form.chargesHint' | t)
+                        "
+                        [disabled]="submitting() || hasContributions()"
+                        [(value)]="rewardChargesStr"
+                      />
+                    </div>
                     <div class="tip-field">
                       <app-field-tip
                         [label]="'marketplace.offerForm.whereTerm' | t"
@@ -318,38 +339,52 @@ function parseAmount(raw: string): number | undefined {
                     selectedTemplateItemType() === 'BOOST_XP' ||
                     selectedTemplateItemType() === 'BOOST_COINS'
                   ) {
-                    <generic-input
-                      type="text"
-                      inputmode="decimal"
-                      class="tpi-num"
-                      [appCodeField]="decimalChar"
-                      [maxlength]="fieldLength.multiplier"
-                      [label]="'marketplace.goals.manage.form.multiplier' | t"
-                      [error]="fieldError('rewardMultiplier')"
-                      [hint]="
-                        hasContributions()
-                          ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                          : ('marketplace.goals.manage.form.multiplierHint' | t)
-                      "
-                      [disabled]="submitting() || hasContributions()"
-                      [(value)]="rewardMultiplierStr"
-                    />
-                    <generic-input
-                      type="text"
-                      inputmode="numeric"
-                      class="tpi-num"
-                      [appCodeField]="digitChar"
-                      [maxlength]="fieldLength.attempts"
-                      [label]="'marketplace.goals.manage.form.attempts' | t"
-                      [error]="fieldError('rewardAttempts')"
-                      [hint]="
-                        hasContributions()
-                          ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                          : ('marketplace.goals.manage.form.attemptsHint' | t)
-                      "
-                      [disabled]="submitting() || hasContributions()"
-                      [(value)]="rewardAttemptsStr"
-                    />
+                    <div class="tip-field">
+                      <app-field-tip
+                        [label]="'marketplace.goals.manage.form.multiplier' | t"
+                        [tip]="'marketplace.goals.manage.form.tips.multiplier' | t"
+                      />
+                      <generic-input
+                        type="text"
+                        inputmode="decimal"
+                        class="tpi-num"
+                        [appCodeField]="decimalChar"
+                        [maxlength]="fieldLength.multiplier"
+                        [label]="'marketplace.goals.manage.form.multiplier' | t"
+                        [labelHidden]="true"
+                        [error]="fieldError('rewardMultiplier')"
+                        [hint]="
+                          hasContributions()
+                            ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                            : ('marketplace.goals.manage.form.multiplierHint' | t)
+                        "
+                        [disabled]="submitting() || hasContributions()"
+                        [(value)]="rewardMultiplierStr"
+                      />
+                    </div>
+                    <div class="tip-field">
+                      <app-field-tip
+                        [label]="'marketplace.goals.manage.form.attempts' | t"
+                        [tip]="'marketplace.goals.manage.form.tips.attempts' | t"
+                      />
+                      <generic-input
+                        type="text"
+                        inputmode="numeric"
+                        class="tpi-num"
+                        [appCodeField]="digitChar"
+                        [maxlength]="fieldLength.attempts"
+                        [label]="'marketplace.goals.manage.form.attempts' | t"
+                        [labelHidden]="true"
+                        [error]="fieldError('rewardAttempts')"
+                        [hint]="
+                          hasContributions()
+                            ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                            : ('marketplace.goals.manage.form.attemptsHint' | t)
+                        "
+                        [disabled]="submitting() || hasContributions()"
+                        [(value)]="rewardAttemptsStr"
+                      />
+                    </div>
                     <div class="tip-field">
                       <app-field-tip
                         [label]="'marketplace.offerForm.ruleLabel' | t"
@@ -366,19 +401,26 @@ function parseAmount(raw: string): number | undefined {
                   }
                   @if (selectedTemplateItemType()) {
                     <!-- The whole item is set up here: its name and description too. -->
-                    <generic-input
-                      [maxlength]="maxTitleLength"
-                      [label]="'marketplace.goals.manage.form.customName' | t"
-                      [placeholder]="rewardPreview()?.name ?? ''"
-                      [error]="fieldError('rewardCustomName')"
-                      [hint]="
-                        hasContributions()
-                          ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                          : ''
-                      "
-                      [disabled]="submitting() || hasContributions()"
-                      [(value)]="rewardCustomName"
-                    />
+                    <div class="tip-field">
+                      <app-field-tip
+                        [label]="'marketplace.goals.manage.form.customName' | t"
+                        [tip]="'marketplace.goals.manage.form.tips.customName' | t"
+                      />
+                      <generic-input
+                        [maxlength]="maxTitleLength"
+                        [label]="'marketplace.goals.manage.form.customName' | t"
+                        [labelHidden]="true"
+                        [placeholder]="rewardPreview()?.name ?? ''"
+                        [error]="fieldError('rewardCustomName')"
+                        [hint]="
+                          hasContributions()
+                            ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                            : ''
+                        "
+                        [disabled]="submitting() || hasContributions()"
+                        [(value)]="rewardCustomName"
+                      />
+                    </div>
                     <generic-textarea
                       [rows]="2"
                       [maxLength]="maxDescriptionLength"
@@ -389,7 +431,7 @@ function parseAmount(raw: string): number | undefined {
                       [hint]="
                         hasContributions()
                           ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                          : ''
+                          : ('marketplace.goals.manage.form.tips.customDescription' | t)
                       "
                       [disabled]="submitting() || hasContributions()"
                       [(value)]="rewardCustomDescription"
@@ -1269,11 +1311,13 @@ export class GoalFormComponent {
       {
         value: 'offer',
         label: this.i18n.t('marketplace.goals.manage.form.fromOffer'),
+        description: this.i18n.t('marketplace.goals.manage.form.tips.fromOffer'),
         disabled,
       },
       {
         value: 'template',
         label: this.i18n.t('marketplace.goals.manage.form.fromTemplate'),
+        description: this.i18n.t('marketplace.goals.manage.form.tips.fromTemplate'),
         disabled,
       },
     ];
