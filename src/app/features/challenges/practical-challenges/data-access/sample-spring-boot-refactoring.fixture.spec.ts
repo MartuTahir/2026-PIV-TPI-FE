@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest';
+
+import { WorkspaceFileDto } from './practical-challenges.models';
+import {
+  buildSpringBootRefactoringSample,
+  replaceSpringBootRefactoringExercise,
+  springBootRefactoringMainPath,
+} from './sample-spring-boot-refactoring.fixture';
+
+const ROOT = 'components/api';
+
+// The tree the Spring Boot (no database) template provisions, as read from a real challenge repository.
+const TEMPLATE: readonly WorkspaceFileDto[] = [
+  '.gitignore',
+  '.tpi/composition.json',
+  `${ROOT}/.gitignore`,
+  `${ROOT}/README.md`,
+  `${ROOT}/examples/EXAMPLES.md`,
+  `${ROOT}/pom.xml`,
+  `${ROOT}/src/main/java/ar/edu/utn/Application.java`,
+  `${ROOT}/src/main/java/ar/edu/utn/student/Student.java`,
+  `${ROOT}/src/main/java/ar/edu/utn/student/StudentService.java`,
+  `${ROOT}/src/main/resources/application.properties`,
+  `${ROOT}/src/test/java/ar/edu/utn/visible/StudentServiceVisibleTest.java`,
+  'tests/composition-evaluation.json',
+  'tests/grading.yml',
+  'tests/reference/ar/edu/utn/student/StudentService.java',
+  'tests/src/test/java/ar/edu/utn/hidden/StudentPrefixHiddenTest.java',
+].map(path => ({ path, content: `template ${path}` }));
+
+const paths = (files: readonly WorkspaceFileDto[]): string[] => files.map(file => file.path);
+
+describe('Spring Boot refactoring sample', () => {
+  it('opens the file the student has to refactor, which the sample ships', () => {
+    const main = springBootRefactoringMainPath(ROOT);
+
+    expect(main).toBe(`${ROOT}/src/main/java/ar/edu/utn/tickets/TicketPricer.java`);
+    expect(paths(buildSpringBootRefactoringSample(ROOT, 'readme'))).toContain(main);
+  });
+
+  it('puts the code under the component, and the tests, the grading and the policy in the tests folder', () => {
+    const sample = paths(buildSpringBootRefactoringSample(ROOT, 'readme'));
+
+    expect(sample).toEqual(
+      expect.arrayContaining([
+        `${ROOT}/README.md`,
+        `${ROOT}/src/main/java/ar/edu/utn/tickets/TicketPricer.java`,
+        `${ROOT}/src/test/java/ar/edu/utn/visible/TicketPricerVisibleTest.java`,
+        'tests/grading.yml',
+        'tests/refactoring.yml',
+        'tests/src/test/java/ar/edu/utn/hidden/TicketPriceTableTest.java',
+        'tests/src/test/java/ar/edu/utn/hidden/TicketCategoryRulesTest.java',
+      ]),
+    );
+    expect(sample.filter(path => path.startsWith('src/'))).toEqual([]);
+    expect(new Set(sample).size).toBe(sample.length);
+  });
+
+  it('grades with the stack profile and selects the private classes it ships', () => {
+    const sample = buildSpringBootRefactoringSample(ROOT, 'readme');
+    const grading = sample.find(file => file.path === 'tests/grading.yml')?.content ?? '';
+
+    expect(grading).toContain('profile: java21-spring');
+    expect(grading).not.toContain('java21-junit');
+    for (const name of ['TicketPriceTableTest', 'TicketCategoryRulesTest']) {
+      expect(grading).toContain(`ar.edu.utn.hidden.${name}`);
+      expect(paths(sample)).toContain(`tests/src/test/java/ar/edu/utn/hidden/${name}.java`);
+    }
+  });
+
+  it('ships a valid policy and no reference refactoring', () => {
+    const sample = buildSpringBootRefactoringSample(ROOT, 'readme');
+    const policy = sample.find(file => file.path === 'tests/refactoring.yml')?.content ?? '';
+
+    expect(policy).toContain('type: REFACTORING');
+    expect(policy).toContain('require_all_regression_tests_pass: true');
+    expect(paths(sample).some(path => path.startsWith('tests/reference/'))).toBe(false);
+  });
+
+  it('replaces the owned exercise of the template, adds the policy and keeps the project around it', () => {
+    const next = paths(replaceSpringBootRefactoringExercise(TEMPLATE, ROOT, 'readme'));
+
+    for (const kept of [
+      '.tpi/composition.json',
+      'tests/composition-evaluation.json',
+      `${ROOT}/pom.xml`,
+      `${ROOT}/src/main/java/ar/edu/utn/Application.java`,
+      `${ROOT}/src/main/resources/application.properties`,
+      `${ROOT}/examples/EXAMPLES.md`,
+      '.gitignore',
+    ]) {
+      expect(next).toContain(kept);
+    }
+    for (const removed of [
+      `${ROOT}/src/main/java/ar/edu/utn/student/Student.java`,
+      `${ROOT}/src/main/java/ar/edu/utn/student/StudentService.java`,
+      `${ROOT}/src/test/java/ar/edu/utn/visible/StudentServiceVisibleTest.java`,
+      'tests/reference/ar/edu/utn/student/StudentService.java',
+      'tests/src/test/java/ar/edu/utn/hidden/StudentPrefixHiddenTest.java',
+    ]) {
+      expect(next).not.toContain(removed);
+    }
+    expect(next).toContain('tests/refactoring.yml');
+    expect(new Set(next).size).toBe(next.length);
+  });
+
+  it('is idempotent and never edits the draft it was given', () => {
+    const before = JSON.stringify(TEMPLATE);
+    const once = replaceSpringBootRefactoringExercise(TEMPLATE, ROOT, 'readme');
+    const twice = replaceSpringBootRefactoringExercise(once, ROOT, 'readme');
+
+    expect(paths(twice).sort()).toEqual(paths(once).sort());
+    expect(JSON.stringify(TEMPLATE)).toBe(before);
+  });
+
+  it('keeps unrelated files of another component untouched', () => {
+    const extra = { path: 'frontend/package.json', content: '{}' };
+
+    expect(
+      replaceSpringBootRefactoringExercise([...TEMPLATE, extra], ROOT, 'readme'),
+    ).toContainEqual(extra);
+  });
+});

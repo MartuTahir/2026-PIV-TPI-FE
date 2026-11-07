@@ -232,7 +232,7 @@ import { isCohortAuthoringAvailable } from '../../../../courses/data-access/cour
 type AuthoringTab = 'content' | 'preview' | 'rubric' | 'execution' | 'variants';
 
 /** The prepared samples the load action can apply; the Spring Boot one belongs to a composed draft. */
-type SampleKind = 'bugFixing' | 'refactoring' | 'library' | 'springBugFixing';
+type SampleKind = 'bugFixing' | 'refactoring' | 'library' | 'springBugFixing' | 'springRefactoring';
 
 /** One confirmed save: its frozen commit message and the challenge/token it was started for. */
 interface SaveRequest {
@@ -2322,11 +2322,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ),
   );
   /**
-   * Folder of the Spring Boot component of a bug-fixing draft whose composition declares the Spring Boot stack
-   * (without a database), the only composed layout a prepared sample exists for; null for any other draft.
+   * Folder of the Spring Boot component of a bug-fixing or refactoring draft whose composition declares the Spring
+   * Boot stack (without a database), the only composed layout a prepared sample exists for; null for any other
+   * draft, so a challenge of another type or stack never gets one.
    */
   private readonly springSampleRoot = computed(() => {
-    if (!this.isBugFixing()) return null;
+    if (!this.isBugFixing() && !this.isRefactoring()) return null;
     const stack = declaredStackComponent(this.draftFiles());
     return stack?.stackId === SPRING_BOOT_STACK_ID ? stack.root : null;
   });
@@ -2359,7 +2360,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * refactoring challenge has its own complete file set; any other Java challenge keeps the library sample.
    */
   private readonly sampleKind = computed<SampleKind>(() => {
-    if (this.springSampleRoot() !== null) return 'springBugFixing';
+    if (this.springSampleRoot() !== null) {
+      return this.isRefactoring() ? 'springRefactoring' : 'springBugFixing';
+    }
     if (this.isBugFixing()) return 'bugFixing';
     return this.isRefactoring() ? 'refactoring' : 'library';
   });
@@ -2369,7 +2372,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (kind === 'bugFixing' || kind === 'springBugFixing') {
       return 'practicalAuthoringV2.loadSample.tooltipBugFixing';
     }
-    return kind === 'refactoring'
+    return kind === 'refactoring' || kind === 'springRefactoring'
       ? 'practicalAuthoringV2.loadSample.tooltipRefactoring'
       : 'practicalAuthoringV2.loadSample.tooltip';
   });
@@ -2379,7 +2382,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (kind === 'bugFixing' || kind === 'springBugFixing') {
       return 'practicalAuthoringV2.loadSample.confirmMessageBugFixing';
     }
-    return kind === 'refactoring'
+    return kind === 'refactoring' || kind === 'springRefactoring'
       ? 'practicalAuthoringV2.loadSample.confirmMessageRefactoring'
       : 'practicalAuthoringV2.loadSample.confirmMessage';
   });
@@ -4762,6 +4765,18 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         mainPath: sample.springBootSampleMainPath(root),
       };
     }
+    if (kind === 'springRefactoring') {
+      const root = declaredStackComponent(draft)?.root;
+      if (!root) throw new Error('The draft declares no stack component');
+      const sample = await import('../../data-access/sample-spring-boot-refactoring.fixture');
+      const readme = this.i18n.t('practicalAuthoringV2.loadSample.refactoringReadme');
+      return {
+        files: sample
+          .replaceSpringBootRefactoringExercise(draft, root, readme)
+          .map(file => ({ ...file })),
+        mainPath: sample.springBootRefactoringMainPath(root),
+      };
+    }
     if (kind === 'bugFixing') {
       const sample = await import('../../data-access/sample-bug-fixing.fixture');
       const readme = this.i18n.t('practicalAuthoringV2.loadSample.bugFixingReadme');
@@ -4796,7 +4811,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.componentAdd.clearAdded();
     // The refactoring preview belongs to the files it ran on; the bug-fixing one is already marked outdated by
     // its snapshot fingerprint as soon as the draft changes.
-    if (kind === 'refactoring') this.service.clearRefactoringPreview();
+    if (kind === 'refactoring' || kind === 'springRefactoring') {
+      this.service.clearRefactoringPreview();
+    }
     // A challenge with a frontend keeps the project under `frontend/`: the sample is the Java side only, and
     // dropping that folder leaves a composition that cannot be saved.
     const samplePaths = new Set(files.map(file => file.path));

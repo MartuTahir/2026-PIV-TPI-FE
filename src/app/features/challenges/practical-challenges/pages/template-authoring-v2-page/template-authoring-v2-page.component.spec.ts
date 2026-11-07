@@ -83,6 +83,10 @@ import {
   springBootSampleMainPath,
 } from '../../data-access/sample-spring-boot-bug-fixing.fixture';
 import {
+  replaceSpringBootRefactoringExercise,
+  springBootRefactoringMainPath,
+} from '../../data-access/sample-spring-boot-refactoring.fixture';
+import {
   SAMPLE_CHALLENGE_MAIN_PATH,
   buildSampleChallenge,
 } from '../../data-access/sample-challenge.fixture';
@@ -6338,11 +6342,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(paths(component.draftFiles()).sort()).toEqual(once);
       });
 
-      it('is offered only for the Spring Boot stack and only for bug fixing', async () => {
+      it('is offered only for the Spring Boot stack and only for bug fixing or refactoring', async () => {
         for (const [stackId, type] of [
           ['spring-boot-jpa-h2', 'BUG_FIXING'],
           ['aspnet-core', 'BUG_FIXING'],
-          ['spring-boot', 'REFACTORING'],
+          ['spring-boot-jpa-h2', 'REFACTORING'],
+          ['aspnet-core', 'REFACTORING'],
+          ['spring-boot', 'ALGORITHMS_WITH_AUTOMATIC_TESTS'],
         ] as const) {
           fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
           render(springDraft(stackId), { type });
@@ -6354,6 +6360,47 @@ describe('TemplateAuthoringV2PageComponent', () => {
           expect(paths(component.draftFiles())).toEqual(paths(springDraft(stackId)));
           fixture.destroy();
         }
+      });
+
+      it('loads the refactoring sample for a refactoring challenge and clears the stale refactoring preview', async () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(springDraft(), { type: 'REFACTORING' });
+        const component = fixture.componentInstance;
+        const readme = TestBed.inject(I18nPort).t(REFACTORING_README);
+
+        expect(component.sampleAvailable()).toBe(true);
+        expect(component.sampleTooltipKey()).toBe(
+          'practicalAuthoringV2.loadSample.tooltipRefactoring',
+        );
+        expect(component.sampleConfirmMessageKey()).toBe(
+          'practicalAuthoringV2.loadSample.confirmMessageRefactoring',
+        );
+        await component.loadSample();
+
+        expect(readme).not.toBe(REFACTORING_README);
+        expect(component.draftFiles()).toEqual(
+          replaceSpringBootRefactoringExercise(springDraft(), 'components/api', readme),
+        );
+        const loaded = paths(component.draftFiles());
+        expect(loaded).toContain('components/api/pom.xml');
+        expect(loaded).toContain('tests/refactoring.yml');
+        expect(loaded).not.toContain(
+          'components/api/src/main/java/ar/edu/utn/student/StudentService.java',
+        );
+        expect(component.selectedPath()).toBe(springBootRefactoringMainPath('components/api'));
+        expect(api.clearRefactoringPreview).toHaveBeenCalled();
+        expect(api.syncTemplate).not.toHaveBeenCalled();
+      });
+
+      it('never gives a bug-fixing challenge the refactoring sample or the other way round', async () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(springDraft(), { type: 'BUG_FIXING' });
+        await fixture.componentInstance.loadSample();
+
+        expect(paths(fixture.componentInstance.draftFiles())).not.toContain(
+          'tests/refactoring.yml',
+        );
+        expect(api.clearRefactoringPreview).not.toHaveBeenCalled();
       });
 
       it('is not offered when the composition does not declare the component stack', () => {

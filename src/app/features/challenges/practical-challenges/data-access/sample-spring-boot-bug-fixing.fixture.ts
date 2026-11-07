@@ -88,8 +88,27 @@ export function replaceSpringBootExercise(
   root: string,
   readme: string,
 ): readonly WorkspaceFileDto[] {
-  const owned = springBootSampleOwnership(root);
-  const sample = buildSpringBootBugFixingSample(root, readme);
+  return replaceOwnedFiles(
+    draft,
+    buildSpringBootBugFixingSample(root, readme),
+    springBootSampleOwnership(root),
+  );
+}
+
+/**
+ * Swaps what a sample owns in a draft: it removes the files the sample owns, adds the sample files and keeps every
+ * other file as it was. Shared by every Spring Boot sample so they all treat the project around the exercise alike.
+ *
+ * @param draft current editor files
+ * @param sample the files the sample adds
+ * @param owned exact paths and folder prefixes the sample owns
+ * @returns the new draft
+ */
+export function replaceOwnedFiles(
+  draft: readonly WorkspaceFileDto[],
+  sample: readonly WorkspaceFileDto[],
+  owned: { readonly exact: readonly string[]; readonly prefixes: readonly string[] },
+): readonly WorkspaceFileDto[] {
   const added = new Set(sample.map(file => file.path));
   const kept = draft.filter(
     file =>
