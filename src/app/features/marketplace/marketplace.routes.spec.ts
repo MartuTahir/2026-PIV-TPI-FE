@@ -227,6 +227,11 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
     ['/marketplace/manage/c-1/goals/publish', '/courses/c-1/market/goals/publish'],
     ['/marketplace/manage/c-1/goals/g-1', '/courses/c-1/market/goals/g-1'],
     ['/marketplace/manage/42/goals/1/edit', '/courses/42/market/goals/1/edit'],
+    ['/marketplace/manage/c-1/chests', '/courses/c-1/market/chests'],
+    ['/marketplace/manage/c-1/chests/new', '/courses/c-1/market/chests/new'],
+    ['/marketplace/manage/c-1/chests/publish', '/courses/c-1/market/chests/new'],
+    ['/marketplace/manage/c-1/chests/ch-1', '/courses/c-1/market/chests/ch-1'],
+    ['/marketplace/manage/c-1/chests/ch-1/edit', '/courses/c-1/market/chests/ch-1/edit'],
     [
       '/marketplace/manage/c-1/sales?period=30d&tab=items#summary',
       '/courses/c-1/market/movements?period=30d&tab=items#summary',
@@ -239,6 +244,14 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
     expect(router.url).toBe(redirectedUrl);
   });
 
+  it('redirects /courses/:cohortId/market/chests/publish to /chests/new', async () => {
+    const router = setup(['PROFESSOR']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/courses/c-1/market/chests/publish');
+
+    expect(router.url).toBe('/courses/c-1/market/chests/new');
+  });
+
   it.each([
     '/courses/c-1/market/publish',
     '/courses/c-1/market/edit/o-1',
@@ -246,6 +259,8 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
     '/courses/c-1/market/auctions/a-1/edit',
     '/courses/c-1/market/goals/publish',
     '/courses/c-1/market/goals/g-1/edit',
+    '/courses/c-1/market/chests/new',
+    '/courses/c-1/market/chests/ch-1/edit',
   ])('protects %s with unsavedChangesGuard', async url => {
     const router = setup(['PROFESSOR']);
     const harness = await RouterTestingHarness.create();
@@ -443,6 +458,7 @@ describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
       ['Mis cursos', 'Mercado', 'Subastas', 'Detalle de subasta', 'Editar subasta'],
     ],
     ['/marketplace/manage/c-1/chests', ['Mis cursos', 'Mercado', 'Cofres']],
+    ['/marketplace/manage/c-1/chests/new', ['Mis cursos', 'Mercado', 'Cofres', 'Crear cofre']],
     ['/marketplace/manage/c-1/chests/publish', ['Mis cursos', 'Mercado', 'Cofres', 'Crear cofre']],
     [
       '/marketplace/manage/c-1/chests/ch-1',

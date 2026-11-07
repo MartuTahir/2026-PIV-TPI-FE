@@ -537,6 +537,98 @@ describe('CalibrationRunPageComponent', () => {
     expect(versionsResource.reload).toHaveBeenCalled();
   });
 
+  describe('discarding the pending corrections from the newer-version notice', () => {
+    const setUp = (): HTMLElement => {
+      const element = render(FINISHED);
+      page.review(page.metricRows()[0]);
+      page.addCorrection({
+        case_id: 'a1',
+        dimension: 'AUTONOMY',
+        from: 80,
+        to: 65,
+        reason: 'pidió la solución',
+      });
+      versionsResource.value.set({ items: [LATEST, { ...LATEST, id: 'gs2', version: 2 }] });
+      fixture.detectChanges();
+      return element;
+    };
+    const press = (element: HTMLElement): void => {
+      const button = Array.from(
+        element.querySelectorAll<HTMLElement>('generic-callout generic-button'),
+      ).find(item => item.textContent?.includes('courses.calibration.runDetail.discardPending'));
+      button!.click();
+      fixture.detectChanges();
+    };
+    const discardModal = (): GenericConfirmModal =>
+      fixture.debugElement.queryAll(By.directive(GenericConfirmModal))[1]
+        .componentInstance as GenericConfirmModal;
+
+    it('asks first and drops the corrections only on confirm', () => {
+      const element = setUp();
+
+      press(element);
+      expect(page.pending()).toHaveLength(1);
+      expect(discardModal().open()).toBe(true);
+      expect(discardModal().destructive()).toBe(true);
+
+      discardModal().confirm();
+      fixture.detectChanges();
+
+      expect(page.pending()).toHaveLength(0);
+    });
+
+    it('names the button in the singular when only one correction is pending', () => {
+      const element = setUp();
+
+      const labels = Array.from(
+        element.querySelectorAll<HTMLElement>('generic-callout generic-button'),
+      ).map(item => item.textContent ?? '');
+
+      expect(labels.some(text => text.includes('runDetail.discardPendingOne'))).toBe(true);
+    });
+
+    it('asks in the singular when only one correction is pending', () => {
+      const element = setUp();
+
+      press(element);
+
+      expect(discardModal().message()).toContain('discardConfirm.bodyOne');
+    });
+
+    it('asks in the plural when several corrections are pending', () => {
+      const element = render(FINISHED);
+      for (const caseId of ['a1', 'a2']) {
+        page.review(page.metricRows()[0]);
+        page.addCorrection({
+          case_id: caseId,
+          dimension: 'AUTONOMY',
+          from: 80,
+          to: 65,
+          reason: 'pidió la solución',
+        });
+      }
+      versionsResource.value.set({ items: [LATEST, { ...LATEST, id: 'gs2', version: 2 }] });
+      fixture.detectChanges();
+      expect(page.pending()).toHaveLength(2);
+
+      press(element);
+
+      expect(discardModal().message()).toContain('discardConfirm.body');
+      expect(discardModal().message()).not.toContain('bodyOne');
+    });
+
+    it('keeps the corrections when the discard is cancelled', () => {
+      const element = setUp();
+
+      press(element);
+      discardModal().cancel();
+      fixture.detectChanges();
+
+      expect(page.pending()).toHaveLength(1);
+      expect(discardModal().open()).toBe(false);
+    });
+  });
+
   it('reads the versions again after a conflict, and lets the corrections be discarded', () => {
     render(FINISHED);
     corrections.publishCorrections.mockReturnValue(

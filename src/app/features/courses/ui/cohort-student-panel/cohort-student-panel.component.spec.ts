@@ -151,6 +151,8 @@ describe('CohortStudentPanelComponent', () => {
     );
     expect(button?.textContent?.trim()).toBe('IDE');
     expect(button?.classList).toContain('tpi-btn-secondary');
+    // In the HUD it keeps its own look, apart from "Mochila" and "Mis insignias".
+    expect(host().querySelector('app-practical-environment-button')?.classList).toContain('in-hud');
   });
 
   it('opens the practical environment with the pinned pull command', () => {

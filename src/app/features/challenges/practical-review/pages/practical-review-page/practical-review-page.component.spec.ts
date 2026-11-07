@@ -22,7 +22,10 @@ import { EvidencePanelPageComponent } from '../../../practical-challenges/eviden
 import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
 import { GradingFeedbackComponent } from '../../ui/grading-feedback/grading-feedback.component';
 import { GradeAdjustActionComponent } from '../../ui/grade-adjust-action/grade-adjust-action.component';
-import { CODE_TOKENIZER } from '../../ui/submission-code-viewer/submission-code-viewer.component';
+import {
+  CODE_TOKENIZER,
+  SubmissionCodeViewerComponent,
+} from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import {
   BreadcrumbService,
   ParentCrumb,
@@ -1334,6 +1337,53 @@ describe('PracticalReviewPageComponent', () => {
     expect(text()).toContain('Texto legado.');
   });
 
+  it('never tells a run that only lacks hidden tests that it failed to compile', async () => {
+    const noHiddenTests = {
+      ...correction(),
+      status: 'NO_COMPILE',
+      technical_quality: null,
+      feedback_items: [],
+      dimensions: [
+        {
+          dimension: 'CORRECTNESS',
+          state: 'COMPLETED',
+          sub_score: 0,
+          weight: 100,
+          contribution: 0,
+          evidence: {
+            components: [
+              {
+                component_id: 'api',
+                status: 'COMPLETED',
+                compilation_status: 'NO_HIDDEN_TESTS',
+                compilation_reason: 'no_hidden_tests',
+                earned: 0,
+                max: 0,
+              },
+              {
+                component_id: 'web',
+                status: 'COMPLETED',
+                compilation_status: 'NO_HIDDEN_TESTS',
+                compilation_reason: 'no_hidden_tests',
+                earned: 0,
+                max: 0,
+              },
+            ],
+          },
+        },
+      ],
+    };
+    await openReady([], review({}, { correction: noHiddenTests }));
+    await answerDelivery();
+
+    expect(fixture.componentInstance.technical()).toBe('notScored');
+    expect(text()).toContain('practicalReview.technical.notScored');
+    expect(text()).toContain('practicalReview.resultBreakdown.components.state.doesNotScore');
+    expect(text()).not.toContain('practicalReview.technical.noCompile');
+    expect(text()).not.toContain('practicalReview.metrics.quality.noCompile');
+    expect(text()).not.toContain('practicalReview.resultBreakdown.components.state.failedCompile');
+  });
+
   for (const namedCriteria of [false, true]) {
     it(`keeps residual findings visible with ${namedCriteria ? 'named criteria' : 'dimension rows'}`, async () => {
       const criteria = namedCriteria
@@ -1575,6 +1625,30 @@ describe('PracticalReviewPageComponent', () => {
       expect(fixture.componentInstance.reviewList()?.published).toHaveLength(1);
     });
 
+    it('shows the student a round published with only a summary', async () => {
+      await openReady();
+      http
+        .expectOne(PRACTICAL('a1', 'submission'))
+        .flush({ attempt_id: 'a1', files_available: true });
+      await tick();
+      fixture.componentInstance.codeOpen.set(true);
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      http.expectOne(STUDENT_REVIEWS).flush({
+        published: [
+          {
+            summary: 'Buen trabajo, revisá los nombres.',
+            published_at: '2026-10-20T12:00:00Z',
+            comments: [],
+          },
+        ],
+      });
+      await tick();
+
+      const summary = (fixture.nativeElement as HTMLElement).querySelector('.round-summary');
+      expect(summary?.textContent).toContain('Buen trabajo, revisá los nombres.');
+    });
+
     it('keeps the code readable when the student cannot read the comments', async () => {
       await openReady();
       http
@@ -1705,6 +1779,26 @@ describe('PracticalReviewPageComponent', () => {
 
       expect(fixture.componentInstance.latestRegrade()?.status).toBe('PENDING');
       expect(fixture.componentInstance.reviewBusy()).toBe(false);
+    });
+
+    it('keeps re-grading the round with suggestions after a newer round without any', async () => {
+      const gradeOnly = { ...round(null), review_id: 'r2', comments: [] };
+      await openTeacherCode(
+        [gradeOnly, round('return total;')],
+        [regradeBody('COMPLETED', { quality: 80 })],
+      );
+
+      expect(fixture.componentInstance.regradeRound()?.reviewId).toBe('r1');
+      expect(fixture.componentInstance.regradeOffered()).toBe(true);
+      expect(fixture.componentInstance.latestRegrade()?.status).toBe('COMPLETED');
+
+      fixture.componentInstance.requestRegrade();
+      const post = http.expectOne(REGRADES);
+      expect(post.request.body).toEqual({ code_review_id: 'r1' });
+      post.flush(regradeBody('PENDING'), { status: 202, statusText: 'Accepted' });
+      await tick();
+      http.expectOne(REGRADES).flush({ regrades: [regradeBody('PENDING')] });
+      await tick();
     });
 
     it('shows only the re-correction of the last published round', async () => {
@@ -1893,6 +1987,39 @@ describe('PracticalReviewPageComponent', () => {
       expect(reread.request.method).toBe('GET');
       reread.flush(gradesBody());
       await tick();
+    });
+
+    it('does not publish while the draft is still being read', async () => {
+      await openTeacher();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      fixture.componentInstance.codeOpen.set(true);
+      await tick();
+      const reviews = http.expectOne(REVIEWS);
+      http.expectOne(REGRADES).flush({ regrades: [] });
+      http.expectOne(GRADES).flush(gradesBody());
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      await tick();
+      const viewer = (): SubmissionCodeViewerComponent =>
+        fixture.debugElement.query(By.directive(SubmissionCodeViewerComponent))
+          .componentInstance as SubmissionCodeViewerComponent;
+
+      expect(fixture.componentInstance.reviewReady()).toBe(false);
+      expect(viewer().canPublish()).toBe(false);
+      viewer().openPublish();
+      expect(viewer().publishOpen()).toBe(false);
+      fixture.componentInstance.publishReview({ summary: null, adjustment: null });
+      http.expectNone(PUBLISH);
+
+      reviews.flush({
+        published: [],
+        draft: { ...round(null), state: 'DRAFT', published_at: null },
+      });
+      await tick();
+      expect(fixture.componentInstance.reviewReady()).toBe(true);
+      expect(viewer().draftCount()).toBe(1);
+      expect(viewer().canPublish()).toBe(true);
     });
 
     it('confirms a grade for the newest published round without publishing', async () => {

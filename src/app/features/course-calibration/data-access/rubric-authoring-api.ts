@@ -142,10 +142,17 @@ export class RubricAuthoringService {
   }
 
   private casesPath(courseId: string, rubricVersionId: string, rest: string): string {
-    return `${coursePath(courseId)}/rubric-packs/${encodeURIComponent(rubricVersionId)}/golden-set-authoring/${rest}`;
+    const version = encodeURIComponent(rubricVersionId);
+    // The admin's institutional template has the same routes under /admin/rubric-templates.
+    return courseId === PLATFORM_SCOPE
+      ? `/llm/admin/rubric-templates/${version}/golden-set-authoring/${rest}`
+      : `${coursePath(courseId)}/rubric-packs/${version}/golden-set-authoring/${rest}`;
   }
 
-  /** New test cases with AI for a published rubric: the prompt already loaded with the rubric. */
+  /**
+   * New test cases with AI for a published rubric (or, for `PLATFORM_SCOPE`, an institutional
+   * template): the prompt already loaded with the rubric.
+   */
   previewCasesPrompt(
     courseId: string,
     rubricVersionId: string,

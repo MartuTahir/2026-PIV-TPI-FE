@@ -845,6 +845,12 @@ export class ArcadeWalkwayComponent {
   /** Whether the door is asking to confirm the submission. */
   readonly confirmingExit = signal(false);
 
+  /**
+   * The autopilot stopped at the door after "Seguir jugando" with no question left to go back to
+   * (one question, or the rest fixed in `FORWARD_ONLY`): E, Enter or Space ask again.
+   */
+  readonly waitingAtDoor = signal(false);
+
   /** The camera position during the tour back, in px; null when there is no tour. */
   readonly tourX = signal<number | null>(null);
 
@@ -1497,6 +1503,9 @@ export class ArcadeWalkwayComponent {
    */
   readonly promptLabel = computed(() => {
     this.i18n.lang();
+    if (this.autopilot() && this.waitingAtDoor() && !this.submitted() && !this.disabled()) {
+      return this.i18n.t('arcadeWalkway.prompt.submit');
+    }
     if (this.autopilot() || this.submitted()) {
       return null;
     }
@@ -2149,7 +2158,11 @@ export class ArcadeWalkwayComponent {
       return;
     }
     if (this.autopilot()) {
-      // The player walks by itself: the arrows and E do nothing, only Escape in a dialog does.
+      // The player walks by itself: the arrows do nothing. Waiting at the door, E asks again.
+      if (TALK_KEYS.has(event.key) && this.waitingAtDoor() && !this.disabled()) {
+        event.preventDefault();
+        this.askToExit();
+      }
       return;
     }
     if (event.key === 'Escape' && this.signIndex() !== null) {
@@ -2732,6 +2745,7 @@ export class ArcadeWalkwayComponent {
 
   /** The door asks whether to submit; the player stops. */
   askToExit(): void {
+    this.waitingAtDoor.set(false);
     this.direction.set(0);
     this.climb.set(0);
     this.stopWalking();
@@ -2935,6 +2949,9 @@ export class ArcadeWalkwayComponent {
       );
       if (unanswered !== -1) {
         this.goToQuestion(unanswered);
+      } else {
+        // Nothing to go back to: the player waits at the door, and the student can ask again.
+        this.waitingAtDoor.set(true);
       }
     }
   }

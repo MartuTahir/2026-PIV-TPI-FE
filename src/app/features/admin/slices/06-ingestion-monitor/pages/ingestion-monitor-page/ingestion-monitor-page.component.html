@@ -4,15 +4,52 @@
       <generic-title [level]="1">{{ 'admin.backoffice.ingestion.pageTitle' | t }}</generic-title>
       <app-help-hint [topic]="help.dataMonitor" />
     </div>
+    <generic-subtitle>
+      {{ 'admin.backoffice.ingestion.pageDescription' | t }}
+    </generic-subtitle>
   </header>
 
   <div class="page-controls">
-    <generic-segmented
-      [label]="'admin.backoffice.ingestion.monitor.period.label' | t"
-      [options]="periodOptions()"
-      [value]="selectedPeriod()"
-      (valueChange)="setPeriod($event)"
-    />
+    <div class="period-controls">
+      <generic-segmented
+        [label]="'admin.backoffice.ingestion.monitor.period.label' | t"
+        [options]="periodOptions()"
+        [value]="selectedPeriod()"
+        (valueChange)="setPeriod($event)"
+      />
+      <div class="date-filters">
+        <generic-date-field
+          class="date-filter"
+          [label]="'admin.backoffice.ingestion.monitor.filters.dateFrom' | t"
+          [placeholder]="'common.dateField.placeholder' | t"
+          [pickerLabel]="'common.dateField.picker' | t"
+          [previousMonthLabel]="'common.dateField.previousMonth' | t"
+          [nextMonthLabel]="'common.dateField.nextMonth' | t"
+          [invalidLabel]="'common.dateField.invalid' | t"
+          [locale]="i18n.locale()"
+          [value]="dateFrom()"
+          (valueChange)="setDateFrom($event)"
+        />
+        <generic-date-field
+          class="date-filter"
+          [label]="'admin.backoffice.ingestion.monitor.filters.dateTo' | t"
+          [placeholder]="'common.dateField.placeholder' | t"
+          [pickerLabel]="'common.dateField.picker' | t"
+          [previousMonthLabel]="'common.dateField.previousMonth' | t"
+          [nextMonthLabel]="'common.dateField.nextMonth' | t"
+          [invalidLabel]="'common.dateField.invalid' | t"
+          [locale]="i18n.locale()"
+          [error]="dateToError()"
+          [value]="dateTo()"
+          (valueChange)="setDateTo($event)"
+        />
+        @if (hasCustomDates()) {
+          <generic-button variant="ghost" size="md" (click)="clearCustomDates()">
+            {{ 'common.actions.clearFilters' | t }}
+          </generic-button>
+        }
+      </div>
+    </div>
     <!-- The page refreshes on its own: only the time of the data on screen is shown. -->
     @if (updatedAt()) {
       <span class="updated-at">
@@ -20,6 +57,12 @@
       </span>
     }
   </div>
+
+  @if (hasCustomDates() && dateRangeProblem() === null) {
+    <p class="custom-period-note">
+      {{ 'admin.backoffice.ingestion.monitor.filters.customRangeReplacesPeriod' | t }}
+    </p>
+  }
 
   @if (refreshFailed()) {
     <generic-callout tone="warning" [title]="'admin.backoffice.ingestion.notUpdatedTitle' | t">

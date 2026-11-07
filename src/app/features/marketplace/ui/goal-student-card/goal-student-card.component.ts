@@ -1,144 +1,148 @@
-import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
-  GenericIcon,
   GenericBadge,
   GenericButtonStyle,
   GenericCard,
   GenericItemIcon,
   GenericProgress,
-  ItemKind,
 } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
-import { MarketplaceOffer } from '../../data-access/marketplace.models';
-import { itemIconOf } from '../../data-access/item-icon';
-import { formatGoalDate } from '../../data-access/goal-student-display';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { auctionStage } from '../../data-access/auction-stage';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalMyContribution, GoalSummary } from '../../data-access/course-goals-student.models';
-import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
+import { goalClock } from '../../data-access/goal-clock';
 import { goalRemainingMs } from '../../data-access/goal-deadline';
-import { remainingTimeText } from '../../data-access/goal-remaining-time';
+import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
+import { formatGoalDate } from '../../data-access/goal-student-display';
+import { injectStudentMarketLink } from '../../data-access/student-market-link';
+import { AuctionTimeComponent } from '../auction-time/auction-time.component';
 
-/** One tag of the card. */
-interface CardBadge {
-  key: string;
-  label: string;
-  tone: (typeof GOAL_STATUS_TONE)[keyof typeof GOAL_STATUS_TONE];
-  appearance: 'soft' | 'outline';
-}
+const STUDENT = 'marketplace.goals.student';
 
 /**
- * Card of one collective goal in the student list (US-9481, Taiga #9567). It shows the
- * confirmed progress and the time left, never who contributed (D16).
+ * Card of one collective goal in the student list, as a card of the grid or a horizontal row of the
+ * list: a trophy over a tint of the stage colour, the status, the confirmed progress, the closing
+ * time and "Ver meta". It shows the confirmed progress and the time left, never who contributed
+ * (D16). A click anywhere on it opens the goal, except on its own link.
  */
 @Component({
   selector: 'app-goal-student-card',
   imports: [
-    GenericIcon,
-    RouterLink,
+    AuctionTimeComponent,
     GenericBadge,
     GenericButtonStyle,
     GenericCard,
     GenericItemIcon,
     GenericProgress,
+    RouterLink,
     TPipe,
   ],
+  host: { '[attr.data-stage]': 'stage()', '(click)': 'openDetail($event)' },
   template: `
-    <generic-card class="goal-card" padding="none">
-      <article class="card-body" [attr.aria-labelledby]="titleId()">
-        <header class="card-heading">
-          @for (badge of badges().slice(0, 1); track badge.key) {
-            <generic-badge class="status" [tone]="badge.tone" [appearance]="badge.appearance">
-              {{ badge.label }}
+    <generic-card
+      [class]="'goal-card' + (layout() === 'row' ? ' is-row' : '')"
+      padding="none"
+      customTopAccentColor="var(--sem)"
+      fill
+      stack
+    >
+      <article
+        [class]="'goal' + (layout() === 'row' ? ' is-row' : '')"
+        [attr.aria-labelledby]="titleId()"
+      >
+        <div class="art">
+          @if (layout() === 'card') {
+            <generic-badge class="shared" size="sm" appearance="soft" tone="primary">
+              {{ 'marketplace.goals.student.card.shared' | t }}
             </generic-badge>
           }
-          <h3 class="goal-title" [id]="titleId()">{{ goal().title }}</h3>
+          <generic-item-icon kind="trophy" [size]="layout() === 'row' ? 48 : 64" />
+        </div>
+
+        <div class="body">
           <div class="badges">
-            @for (badge of badges().slice(1); track badge.key) {
-              <generic-badge [tone]="badge.tone" [appearance]="badge.appearance">
-                {{ badge.label }}
+            <generic-badge size="sm" appearance="soft" [tone]="statusTone()">
+              {{ 'marketplace.goals.student.status.' + goal().status | t }}
+            </generic-badge>
+            @if (layout() === 'row') {
+              <generic-badge size="sm" appearance="soft" tone="primary">
+                {{ 'marketplace.goals.student.benefitType.' + goal().benefitType | t }}
               </generic-badge>
+            } @else {
+              <span class="people">{{ contributorsText() }}</span>
             }
           </div>
-        </header>
-        <div class="reward-preview">
-          <div class="reward-art">
-            <generic-item-icon
-              [kind]="rewardKind()"
-              [tier]="rewardIcon().shape"
-              [variant]="rewardIcon().variant"
-              [size]="48"
-              [label]="rewardName()"
+
+          <h3 class="name" [id]="titleId()" [title]="goal().title">{{ goal().title }}</h3>
+          @if (layout() === 'card') {
+            @if (rewardText(); as reward) {
+              <p class="reward" [title]="reward">{{ reward }}</p>
+            }
+          } @else {
+            <p class="meta">{{ contributorsText() }} · {{ modeText() }}</p>
+          }
+
+          <div class="progress">
+            <div class="progress-head">
+              <strong class="percent tpi-num">{{ goal().progressPercent }}%</strong>
+              <span class="amounts tpi-num">
+                {{
+                  layout() === 'row'
+                    ? coins(goal().confirmedAmount) + ' / ' + coins(goal().targetAmount)
+                    : ('marketplace.goals.student.card.compactProgress'
+                      | t
+                        : {
+                            confirmed: coins(goal().confirmedAmount),
+                            target: coins(goal().targetAmount),
+                          })
+                }}
+              </span>
+            </div>
+            <generic-progress
+              size="sm"
+              tone="primary"
+              [value]="goal().progressPercent"
+              [max]="100"
+              [label]="'marketplace.goals.student.progressLabel' | t"
+              [valueText]="progressValueText()"
             />
+            <span class="remaining">{{ remainingText() }}</span>
           </div>
-          <div class="reward-copy">
-            <p class="reward-label">{{ 'marketplace.goals.student.card.rewardLabel' | t }}</p>
-            <p class="reward-name">{{ rewardName() }}</p>
-            @if (rewardDescription(); as description) {
-              <p class="reward-description">{{ description }}</p>
-            }
-          </div>
-        </div>
-        <div class="progress-block">
-          <div class="progress-labels">
-            <span class="coins-progress">
-              <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
-              {{
-                'marketplace.goals.student.card.compactProgress'
-                  | t
-                    : {
-                        confirmed: coins(goal().confirmedAmount),
-                        target: coins(goal().targetAmount),
-                      }
-              }}
-            </span>
-            <span class="percent">{{ goal().progressPercent }} %</span>
-          </div>
-          <generic-progress
-            tone="gold"
-            size="sm"
-            [value]="goal().progressPercent"
-            [max]="100"
-            [label]="'marketplace.goals.student.progressLabel' | t"
-            [valueText]="progressValueText()"
+
+          <app-auction-time
+            class="time"
+            [showStage]="true"
+            [auction]="clock()"
+            [now]="now()"
+            endedKey="marketplace.goals.student.card.ended"
+            elapsedKey="marketplace.goals.student.card.elapsedAria"
           />
-          <p class="remaining-coins">
-            <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
-            {{ remainingCoinsLabel() }}
-          </p>
-        </div>
 
-        <div class="meta-row">
-          <span class="meta">
-            <generic-icon name="clock" [size]="14" />
-            {{ deadlineLabel() }}
-          </span>
-        </div>
+          @if (contributionLabel(); as mine) {
+            <p class="mine">{{ mine }}</p>
+          }
 
-        @if (contributionLabel(); as label) {
-          <p class="my-contribution">
-            <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
-            {{ label }}
-          </p>
-        }
-
-        <div class="card-actions">
-          <a
-            class="detail-link"
-            genericButton
-            variant="secondary"
-            size="md"
-            [routerLink]="marketLink(courseId(), 'goals', goal().goalId)"
-            [attr.aria-label]="
-              'marketplace.goals.student.card.viewDetailFor' | t: { title: goal().title }
-            "
-          >
-            {{ 'marketplace.goals.student.card.viewDetail' | t }}
-          </a>
+          <div class="footer">
+            @if (layout() === 'card') {
+              <span class="closes">{{ closesText() }}</span>
+            }
+            <a
+              genericButton
+              variant="primary"
+              size="sm"
+              class="view"
+              [routerLink]="detailLink()"
+              [attr.aria-label]="
+                'marketplace.goals.student.card.viewDetailFor' | t: { title: goal().title }
+              "
+            >
+              {{ 'marketplace.goals.student.card.viewDetail' | t }}
+            </a>
+          </div>
         </div>
       </article>
     </generic-card>
@@ -147,147 +151,117 @@ interface CardBadge {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoalStudentCardComponent {
-  readonly marketLink = injectStudentMarketLink();
+  private readonly marketLink = injectStudentMarketLink();
+  private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
 
   readonly courseId = input.required<string>();
   readonly goal = input.required<GoalSummary>();
-  readonly offers = input<readonly MarketplaceOffer[]>([]);
+  /** Current instant in epoch milliseconds, from the page's single clock. */
+  readonly now = input.required<number>();
+  readonly layout = input<'card' | 'row'>('card');
   /**
    * The student's own contribution. tpi-market's list (`GoalSummaryDto`) does not send it
    * yet, so the line stays hidden instead of claiming the student never contributed.
    */
   readonly myContribution = input<GoalMyContribution | null>(null);
 
-  readonly titleId = computed(() => `goal-student-card-${this.goal().goalId}`);
-  readonly statusTone = computed(() => GOAL_STATUS_TONE[this.goal().status] ?? 'neutral');
+  protected readonly titleId = computed(() => `goal-student-card-${this.goal().goalId}`);
+  protected readonly clock = computed(() => goalClock(this.goal()));
+  /** How far along the time of the goal is; it tints the card, its strip and its bar. */
+  protected readonly stage = computed(() => auctionStage(this.clock(), this.now()).stage);
 
-  /** Status first, followed by the secondary benefit and contribution tags. */
-  readonly badges = computed<CardBadge[]>(() => {
+  /** Open goals read green, as in the prototype; the others keep the status tone. */
+  protected readonly statusTone = computed(() =>
+    this.goal().status === 'OPEN' ? 'success' : GOAL_STATUS_TONE[this.goal().status],
+  );
+
+  protected readonly detailLink = computed(() =>
+    this.marketLink(this.courseId(), 'goals', this.goal().goalId),
+  );
+
+  protected readonly contributorsText = computed(() => {
     this.i18n.lang();
-    const g = this.goal();
-    const t = (key: string): string => this.i18n.t(`marketplace.goals.student.${key}`);
-    return [
-      {
-        key: 'status',
-        label: t(`status.${g.status}`),
-        tone: this.statusTone(),
-        appearance: 'soft',
-      },
-      {
-        key: 'benefit',
-        label: t(`benefitType.${g.benefitType}`),
-        tone: 'neutral',
-        appearance: 'outline',
-      },
-      {
-        key: 'mode',
-        label: t(`mode.${g.contributionMode}`),
-        tone: 'neutral',
-        appearance: 'outline',
-      },
-    ];
+    const count = this.goal().contributorsCount;
+    return this.i18n.t(`${STUDENT}.${count === 1 ? 'contributorsOne' : 'contributors'}`, { count });
   });
 
-  // Older list responses omit the reward: the card then falls back to the generic chest and name
-  // instead of asking for each goal's detail (one request per card).
-  private readonly rewardItem = computed(() => this.goal().rewardItem ?? undefined);
-  private readonly sourceOffer = computed(() => {
-    const item = this.rewardItem();
-    return this.goal().benefitType === 'ITEM' && item?.sourceOfferId != null
-      ? this.offers().find(offer => offer.id === item.sourceOfferId)
-      : undefined;
-  });
-  readonly rewardIcon = computed(() => {
-    const source = this.sourceOffer() ?? this.rewardItem();
-    return itemIconOf(source?.itemType, source, source?.configuration);
-  });
-  readonly rewardName = computed(() => {
+  protected readonly modeText = computed(() => {
     this.i18n.lang();
-    const g = this.goal();
-    const name = (
-      g.benefitType === 'ITEM'
-        ? (this.sourceOffer()?.name ?? this.rewardItem()?.customName)
-        : g.externalBenefit?.title
-    )?.trim();
-    if (name?.length) return name;
-    return this.i18n.t('marketplace.goals.student.card.rewardFallback');
-  });
-  readonly rewardKind = computed<ItemKind>(() => {
-    const g = this.goal();
-    const type =
-      g.benefitType === 'ITEM' ? (this.sourceOffer() ?? this.rewardItem())?.itemType : undefined;
-    if (type === 'LIFE') return 'heart';
-    if (type === 'SHIELD') return 'shield';
-    if (type === 'BOOST_XP') return 'xp-boost';
-    if (type === 'BOOST_COINS') return 'coins-boost';
-    return g.benefitType === 'EXTERNAL' ? 'trophy' : 'chest';
-  });
-  readonly rewardDescription = computed(() => {
-    const g = this.goal();
-    return (
-      g.benefitType === 'ITEM'
-        ? (this.sourceOffer()?.description ?? this.rewardItem()?.customDescription)
-        : g.externalBenefit?.description
-    )?.trim();
+    return this.i18n.t(`${STUDENT}.mode.${this.goal().contributionMode}`);
   });
 
-  /** A coin amount grouped by thousands in the active language ("10.000"). */
-  coins(amount: number): string {
-    return formatCoinAmount(this.i18n, amount);
-  }
+  /** The benefit of the goal in one line: the item or the external benefit the list sends. */
+  protected readonly rewardText = computed(() => {
+    const g = this.goal();
+    const text =
+      g.benefitType === 'ITEM'
+        ? (g.rewardItem?.customDescription ?? g.rewardItem?.customName)
+        : (g.externalBenefit?.description ?? g.externalBenefit?.title);
+    return text?.trim() ?? '';
+  });
 
-  readonly remainingCoinsLabel = computed(() => {
+  protected readonly remainingText = computed(() => {
     this.i18n.lang();
     const goal = this.goal();
-    return this.i18n.t('marketplace.goals.student.card.remainingCoins', {
+    return this.i18n.t(`${STUDENT}.card.remainingCoins`, {
       amount: this.coins(Math.max(0, goal.targetAmount - goal.confirmedAmount)),
     });
   });
 
-  readonly progressValueText = computed(() => {
+  protected readonly progressValueText = computed(() => {
     this.i18n.lang();
     const g = this.goal();
-    return this.i18n.t('marketplace.goals.student.progressValue', {
+    return this.i18n.t(`${STUDENT}.progressValue`, {
       confirmed: this.coins(g.confirmedAmount),
       target: this.coins(g.targetAmount),
       percent: g.progressPercent,
     });
   });
 
-  readonly contributionLabel = computed(() => {
+  protected readonly closesText = computed(() => {
+    this.i18n.lang();
+    const g = this.goal();
+    const date = formatGoalDate(g.closesAt, this.format);
+    if (g.status === 'OPEN') return this.i18n.t(`${STUDENT}.closesAt`, { date });
+    // A goal cancelled or funded before its date never closed on that day. A cancelled goal
+    // never says "closed on": the API sends no cancellation date, and a settling goal can be
+    // cancelled after its scheduled date.
+    const left = goalRemainingMs(g, new Date(this.now()));
+    const early = left !== undefined && left > 0;
+    if (g.status === 'CANCELLED') {
+      return this.i18n.t(early ? `${STUDENT}.cancelledEarly` : `${STUDENT}.cancelled`);
+    }
+    return early
+      ? this.i18n.t(`${STUDENT}.endedEarly`)
+      : this.i18n.t(`${STUDENT}.closedAt`, { date });
+  });
+
+  protected readonly contributionLabel = computed(() => {
     this.i18n.lang();
     const mine = this.myContribution();
     if (!mine || (mine.confirmedAmount === 0 && mine.pendingAmount === 0)) return null;
     return mine.pendingAmount > 0
-      ? this.i18n.t('marketplace.goals.student.card.myContributionPending', {
+      ? this.i18n.t(`${STUDENT}.card.myContributionPending`, {
           amount: this.coins(mine.confirmedAmount),
           pending: this.coins(mine.pendingAmount),
         })
-      : this.i18n.t('marketplace.goals.student.card.myContribution', {
-          amount: this.coins(mine.confirmedAmount),
-        });
+      : this.i18n.t(`${STUDENT}.card.myContribution`, { amount: this.coins(mine.confirmedAmount) });
   });
 
-  readonly deadlineLabel = computed(() => {
-    this.i18n.lang();
-    const g = this.goal();
-    const date = formatGoalDate(g.closesAt, this.format);
-    if (g.status !== 'OPEN') {
-      // A goal cancelled or funded before its date never closed on that day.
-      const left = goalRemainingMs(g);
-      if (left !== undefined && left > 0) {
-        return this.i18n.t(
-          g.status === 'CANCELLED'
-            ? 'marketplace.goals.student.cancelledEarly'
-            : 'marketplace.goals.student.endedEarly',
-        );
-      }
-      return this.i18n.t('marketplace.goals.student.closedAt', { date });
-    }
-    const label = this.i18n.t('marketplace.goals.student.closesAt', { date });
-    const remaining = remainingTimeText(g.remainingSeconds);
-    return remaining ? `${label} · ${this.i18n.t(remaining.key, remaining.params)}` : label;
-  });
+  /** A coin amount grouped by thousands in the active language ("10.000"). */
+  protected coins(amount: number): string {
+    return formatCoinAmount(this.i18n, amount);
+  }
+
+  /**
+   * A click anywhere on the card opens its goal, except on its own link, which keeps its action.
+   * Pointer shortcut only: "Ver meta" stays the keyboard and screen reader control, so the card
+   * adds no extra tab stop.
+   */
+  protected openDetail(event: MouseEvent): void {
+    if ((event.target as Element | null)?.closest('a, button')) return;
+    void this.router.navigate(this.detailLink());
+  }
 }

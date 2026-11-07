@@ -167,8 +167,7 @@ export interface BackendItemMovement {
   itemName: string;
   itemType: string;
   movementType: BackendItemMovementType;
-  /** Whether this transition spent a charge; absent on older servers. */
-  chargeSpent?: boolean;
+  chargeSpent?: boolean | null;
   remainingUsesAfter: number;
   maxCharges: number;
   /** Attempt that caused it; null in `ACQUIRED` and `REVOKED`. */

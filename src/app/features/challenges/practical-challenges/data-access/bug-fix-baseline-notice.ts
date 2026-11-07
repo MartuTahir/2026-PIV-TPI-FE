@@ -141,6 +141,14 @@ export function bugFixSaveRequestProblem(failure: unknown): string | undefined {
     case 'CHALLENGE_CONTENT_INCOMPLETE':
     case 'INCOMPLETE_CHALLENGE_CONTENT':
       return `${KEY}.saveGate.incomplete`;
+    case 'GRADING_SUITE_SPANS_COMPONENTS':
+      return `${KEY}.saveGate.suiteSpansComponents`;
+    case 'GRADING_SUITE_WITHOUT_COMPONENT':
+      return `${KEY}.saveGate.suiteWithoutComponent`;
+    case 'GRADING_SUITE_IN_SUPPORT_COMPONENT':
+      return `${KEY}.saveGate.suiteInSupportComponent`;
+    case 'GRADING_SUITE_MAP_UNWRITABLE':
+      return `${KEY}.saveGate.suiteMapUnwritable`;
     default:
       return bugFixAuthoringRequestProblem(failure, 'practicalAuthoringV2.saveError');
   }

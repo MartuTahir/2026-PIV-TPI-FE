@@ -93,21 +93,6 @@
   flex-wrap: wrap;
 }
 
-.agent-mention {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin-block-start: var(--space-2);
-}
-
-.agent-mention-hint {
-  margin: 0;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
 .type-selector {
   min-width: 0;
   margin: 0;

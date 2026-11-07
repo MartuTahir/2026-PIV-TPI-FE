@@ -15,6 +15,7 @@ import {
 } from './attempt-feedback.models';
 import {
   attemptsOfChallenge,
+  BreakdownRow,
   correctionOfReview,
   countedAttemptView,
   dimensionRows,
@@ -332,12 +333,16 @@ const refactoringEvidence = (patch: Partial<RefactoringEvidence> = {}): Refactor
       styleScore: 60,
       cyclomaticComplexity: 12,
       maxNestingDepth: 4,
+      complexityIssueCount: 3,
+      styleIssueCount: 1,
     },
     submitted: {
       complexityScore: 50,
       styleScore: 58,
       cyclomaticComplexity: 9,
       maxNestingDepth: 3,
+      complexityIssueCount: 2,
+      styleIssueCount: 0,
     },
     delta: { complexityImprovementPct: 25, styleRegressionPct: 3.33 },
     thresholds: { minComplexityImprovementPct: 10, maxStyleRegressionPct: 5 },
@@ -370,6 +375,8 @@ describe('refactoringEvidenceView', () => {
       { key: 'styleScore', baseline: 60, submitted: 58 },
       { key: 'cyclomaticComplexity', baseline: 12, submitted: 9 },
       { key: 'maxNestingDepth', baseline: 4, submitted: 3 },
+      { key: 'complexityIssueCount', baseline: 3, submitted: 2 },
+      { key: 'styleIssueCount', baseline: 1, submitted: 0 },
     ]);
     expect(view?.maintainability?.complexityImprovementPct).toBe(25);
     expect(view?.maintainability?.styleRegressionPct).toBe(3.33);
@@ -378,6 +385,31 @@ describe('refactoringEvidenceView', () => {
     expect(view?.hasMetrics).toBe(true);
     expect(view?.policyVersion).toBe(1);
     expect(view?.testsSha).toBe('abcdef1234567890');
+  });
+
+  it('keeps a zero issue count apart from a missing one', () => {
+    const evidence = refactoringEvidence();
+    const maintainability = evidence.maintainability ?? {};
+    const view = refactoringEvidenceView({
+      ...evidence,
+      maintainability: {
+        ...maintainability,
+        baseline: {
+          ...(maintainability.baseline ?? {}),
+          complexityIssueCount: 0,
+          styleIssueCount: null,
+        },
+        submitted: {
+          ...(maintainability.submitted ?? {}),
+          complexityIssueCount: null,
+          styleIssueCount: 0,
+        },
+      },
+    });
+
+    const rows = view?.maintainability?.rows ?? [];
+    expect(rows).toContainEqual({ key: 'complexityIssueCount', baseline: 0, submitted: null });
+    expect(rows).toContainEqual({ key: 'styleIssueCount', baseline: null, submitted: 0 });
   });
 
   it('keeps an unreported behavior as unknown instead of a failure', () => {
@@ -983,5 +1015,191 @@ describe('resultBreakdown explanations', () => {
     );
 
     expect(view?.rows[0].feedback).toBe('Texto original de Motor.');
+  });
+});
+
+describe('components of a multi-component run', () => {
+  const run = (evidence: NonNullable<Correction['dimensions']>[number]['evidence']): Correction =>
+    correction({
+      dimensions: [
+        {
+          dimension: 'CORRECTNESS',
+          source: 'SANDBOX',
+          state: 'COMPLETED',
+          subScore: 60,
+          weight: 100,
+          contribution: 60,
+          evidence,
+        },
+      ],
+    });
+
+  const correctness = (data: Correction): BreakdownRow | undefined =>
+    resultBreakdown(data, result())?.rows.find(row => row.id === 'CORRECTNESS');
+
+  it('groups each suite under its component with the points of that component', () => {
+    const row = correctness(
+      run({
+        suites: [
+          { id: 'api-basic', componentId: 'api', approved: true, earned: 10, max: 10 },
+          { id: 'worker-tests', componentId: 'worker', approved: false, earned: '2', max: '5' },
+          { id: 'smoke', approved: true, earned: 1, max: 1 },
+        ],
+        components: [
+          { componentId: 'api', status: 'COMPLETED', compilationStatus: 'OK', earned: 10, max: 10 },
+          {
+            componentId: 'worker',
+            status: 'COMPLETED',
+            compilationStatus: 'OK',
+            earned: '2',
+            max: '5',
+          },
+        ],
+      }),
+    );
+
+    expect(row?.components.map(part => [part.id, part.earned, part.max])).toEqual([
+      ['api', 10, 10],
+      ['worker', 2, 5],
+    ]);
+    expect(row?.components.map(part => part.suites.map(suite => suite.id))).toEqual([
+      ['api-basic'],
+      ['worker-tests'],
+    ]);
+    // A suite the map does not name is not lost: it stays in the flat list of the row, and the
+    // suites of a component are shown with it.
+    expect(row?.suites.map(suite => suite.id)).toEqual(['smoke']);
+  });
+
+  it('reads a component without amounts as zero and never crashes on a state it does not know', () => {
+    const row = correctness(
+      run({
+        suites: [],
+        components: [
+          { componentId: 'web', status: 'COMPLETED', compilationStatus: 'NO_HIDDEN_TESTS' },
+          { componentId: 'odd', status: 'SOMETHING_NEW', compilationStatus: 'UNHEARD_OF' },
+        ],
+      }),
+    );
+
+    expect(row?.components.map(part => [part.id, part.earned, part.max])).toEqual([
+      ['web', 0, 0],
+      ['odd', 0, 0],
+    ]);
+    expect(row?.components.map(part => part.state)).toEqual(['doesNotScore', 'unknown']);
+  });
+
+  it('keeps a component that timed out or ran out of memory in its own state', () => {
+    const row = correctness(
+      run({
+        suites: [],
+        components: [
+          { componentId: 'slow', status: 'TIMEOUT', earned: 0, max: 0 },
+          { componentId: 'heavy', status: 'OOM', earned: 0, max: 0 },
+        ],
+      }),
+    );
+
+    expect(row?.components.map(part => part.state)).toEqual(['timedOut', 'outOfMemory']);
+  });
+
+  it('keeps a component that did not compile apart from the ones that scored', () => {
+    const mixed = correction({
+      status: 'NO_COMPILE',
+      dimensions: [
+        {
+          dimension: 'CORRECTNESS',
+          state: 'COMPLETED',
+          subScore: 60,
+          weight: 100,
+          contribution: 60,
+          evidence: {
+            suites: [],
+            components: [
+              {
+                componentId: 'api',
+                status: 'COMPLETED',
+                compilationStatus: 'OK',
+                earned: 10,
+                max: 10,
+              },
+              {
+                componentId: 'worker',
+                status: 'COMPLETED',
+                compilationStatus: 'FAILED',
+                compilationReason: 'compilation_failed',
+                earned: 0,
+                max: 5,
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    expect(correctness(mixed)?.components.map(part => [part.id, part.state])).toEqual([
+      ['api', 'scored'],
+      ['worker', 'failedCompile'],
+    ]);
+    // The attempt no longer claims that the whole delivery failed to compile.
+    expect(technicalState(mixed)).not.toBe('noCompile');
+  });
+
+  it('says the run does not score when no component has hidden tests', () => {
+    const noHiddenTests = correction({
+      status: 'NO_COMPILE',
+      dimensions: [
+        {
+          dimension: 'CORRECTNESS',
+          state: 'COMPLETED',
+          subScore: 0,
+          weight: 100,
+          contribution: 0,
+          evidence: {
+            components: [
+              {
+                componentId: 'api',
+                status: 'COMPLETED',
+                compilationStatus: 'NO_HIDDEN_TESTS',
+                compilationReason: 'no_hidden_tests',
+                earned: 0,
+                max: 0,
+              },
+              {
+                componentId: 'web',
+                status: 'COMPLETED',
+                compilationStatus: 'NO_HIDDEN_TESTS',
+                earned: 0,
+                max: 0,
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    expect(technicalState(noHiddenTests)).toBe('notScored');
+    // A delivery that really did not compile still says so.
+    expect(
+      technicalState(
+        correction({
+          status: 'NO_COMPILE',
+          dimensions: [
+            {
+              dimension: 'CORRECTNESS',
+              state: 'COMPLETED',
+              subScore: 0,
+              weight: 100,
+              contribution: 0,
+              evidence: {
+                components: [
+                  { componentId: 'api', compilationStatus: 'FAILED', earned: 0, max: 5 },
+                ],
+              },
+            },
+          ],
+        }),
+      ),
+    ).toBe('noCompile');
   });
 });

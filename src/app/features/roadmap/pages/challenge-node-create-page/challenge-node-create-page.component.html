@@ -1267,6 +1267,7 @@
                 [challengeId]="nodeId() ? existingId() : undefined"
                 [edit]="nodeId() ? '1' : undefined"
                 [hostCourseCohortId]="cohortId()"
+                [hostChallenge]="quizChallenge()"
                 (saved)="onContentSaved()"
                 (saveFailed)="onContentFailed()"
               />

@@ -115,6 +115,14 @@ describe('StudentAttemptsTableComponent', () => {
     expect(component().rows()[0].attemptsLabel).toBe('2 de 3');
   });
 
+  it('shows recovery attempts separately from the regular allowance', () => {
+    const extra = { category: 'RECOVERY' } as CourseGradeChallenge['attempts'][number];
+    render([challenge('a', { attemptsUsed: 0, attemptsLeft: 2, attempts: [extra] })]);
+    expect(component().rows()[0].attemptsLabel).toBe('1 extra');
+    render([challenge('a', { attemptsUsed: 1, attemptsLeft: 1, attempts: [extra] })]);
+    expect(component().rows()[0].attemptsLabel).toBe('1 de 2 · 1 extra');
+  });
+
   it('falls back to the attempt list when the count is missing', () => {
     render([
       challenge('a', {

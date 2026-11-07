@@ -83,7 +83,6 @@ interface PendingMembershipMove {
   group: CohortGroup;
   participantIds: readonly string[];
   conflictingParticipantIds: readonly string[];
-  nonConflictingParticipantIds: readonly string[];
   description: string;
 }
 
@@ -525,6 +524,9 @@ export class CohortGroupsPageComponent {
     if (groupId === this.selectedGroupId()) return;
     this.selectedGroupId.set(groupId);
     this.search.set('');
+    // The search of the previous group must not keep filtering this one, nor fire late.
+    clearTimeout(this.searchTimer);
+    this.appliedSearch.set('');
     this.page.set(0);
   }
 
@@ -727,14 +729,10 @@ export class CohortGroupsPageComponent {
           ]
         : [];
     });
-    const nonConflictingParticipantIds = participantIds.filter(
-      participantId => !conflictingParticipantIds.includes(participantId),
-    );
     this.pendingMembershipMove.set({
       group,
       participantIds,
       conflictingParticipantIds,
-      nonConflictingParticipantIds,
       description: conflictDetails.join('; '),
     });
     this.moveConfirmOpen.set(true);
@@ -751,12 +749,9 @@ export class CohortGroupsPageComponent {
     );
   }
 
+  /** Cancelling (button or Esc) leaves everything as it was: it adds no one. */
   cancelPendingMove(): void {
-    const pending = this.pendingMembershipMove();
     this.pendingMembershipMove.set(null);
-    if (pending?.nonConflictingParticipantIds.length) {
-      this.changeMemberships(pending.nonConflictingParticipantIds, true);
-    }
   }
 
   removeParticipants(participantIds: readonly string[]): void {

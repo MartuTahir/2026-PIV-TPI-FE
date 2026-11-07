@@ -63,6 +63,8 @@ describe('StaffEconomyPageComponent', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const cards = (): string =>
     host().querySelector('app-staff-economy-summary')?.textContent?.replace(/\s+/g, ' ') ?? '';
+  const totals = (): HTMLElement | null => host().querySelector('app-staff-economy-totals');
+  const totalsText = (): string => totals()?.textContent?.replace(/\s+/g, ' ') ?? '';
 
   /** Lets the page render and ask. Not `whenStable`: these specs leave requests open on purpose. */
   async function settle(): Promise<void> {
@@ -116,7 +118,7 @@ describe('StaffEconomyPageComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        provideFakeI18n(),
+        provideFakeI18n({ 'accounting.staffEconomy.legajo': 'Legajo {{ number }}' }),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
       ],
     }).compileComponents();
@@ -129,6 +131,8 @@ describe('StaffEconomyPageComponent', () => {
     await settle();
     expect(cards()).not.toMatch(/\d/);
     expect(cards()).toContain('—');
+    expect(totalsText()).not.toMatch(/\d/);
+    expect(totalsText()).toContain('—');
     expect(host().querySelector('app-staff-movements-table')).toBeNull();
   });
 
@@ -256,6 +260,29 @@ describe('StaffEconomyPageComponent', () => {
     });
   });
 
+  it('shows the totals of the period from the summary, and the transactions listed', async () => {
+    await answer(backend);
+    const figures = Array.from(totals()?.querySelectorAll('li') ?? []).map(li =>
+      li.textContent?.replace(/\s+/g, ' ').trim().split(' ').pop(),
+    );
+    // One transaction; 112 credited, 113 used: a net of −1.
+    expect(figures).toEqual(['1', '+112', '−113', '−1']);
+  });
+
+  it('tells a failed summary in the totals bar and retries it', async () => {
+    await settle();
+    for (const request of http.match(r => r.url.endsWith('/economy/summary'))) {
+      request.flush({}, { status: 503, statusText: 'Unavailable' });
+    }
+    await settle();
+    expect(totals()?.querySelector('generic-callout')).not.toBeNull();
+    expect(totals()?.querySelector('.totals')).toBeNull();
+
+    totals()?.querySelector<HTMLButtonElement>('generic-callout generic-button button')?.click();
+    await settle();
+    expect(http.match(r => r.url.endsWith('/economy/summary')).length).toBe(1);
+  });
+
   it('takes the coins of the catalog from the sales of Mercado, never from units by price', async () => {
     await answer(backend);
     expect(cards()).toContain('141');
@@ -272,13 +299,45 @@ describe('StaffEconomyPageComponent', () => {
     await answer(backend);
     const table = host().querySelector('app-staff-movements-table');
     expect(table?.textContent).toContain('Ana Real');
-    expect(table?.textContent).toContain('45678');
+    expect(table?.textContent).toContain('Legajo 45678');
     expect(table?.textContent).toContain('151');
 
     host().querySelector<HTMLButtonElement>('button.more')?.click();
     await settle();
     expect(table?.textContent).toContain('Escudo de prueba');
     expect(table?.textContent).toContain('152');
+  });
+
+  it('opens every movement of the student of a row in a panel, for the whole course', async () => {
+    await answer(backend);
+    host().querySelector<HTMLButtonElement>('button.more')?.click();
+    await settle();
+    host().querySelector<HTMLButtonElement>('.student-action button')?.click();
+    await settle();
+
+    const asked = http.match(
+      request =>
+        request.url.endsWith('/economy/movements') && request.params.get('student_id') === 's1',
+    );
+    expect(asked.length).toBe(1);
+    // Whatever the period of the page: the panel tells the whole course of the student.
+    expect(asked[0].request.params.has('from')).toBe(false);
+    expect(asked[0].request.params.has('to')).toBe(false);
+
+    asked[0].flush(MOVEMENTS);
+    await answer(backend);
+    const drawer = host().querySelector('generic-drawer');
+    expect(drawer?.textContent).toContain('Ana Real');
+    expect(drawer?.textContent).toContain('accounting.staffEconomy.history.subtitleWithNumber');
+    const list = drawer?.querySelector('app-staff-movements-table');
+    expect(list?.textContent).toContain('151');
+    expect(list?.querySelector('[id="history-more-coins-c1"]')).not.toBeNull();
+
+    // The close button of the panel takes it away, and the table behind it stays.
+    drawer?.querySelector<HTMLButtonElement>('button[aria-label="common.actions.close"]')?.click();
+    await settle();
+    expect(drawer?.querySelector('app-staff-movements-table')).toBeNull();
+    expect(host().querySelector('app-staff-movements-table')).not.toBeNull();
   });
 
   it('cuts pages of ten transactions, whatever ledgers each one wrote', async () => {

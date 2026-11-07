@@ -28,6 +28,7 @@ export const MARKET_ART_3D = true;
         [size]="size()"
         [animated]="animated()"
         [upright]="true"
+        [loop]="true"
         sparks="cube"
       />
     } @else {

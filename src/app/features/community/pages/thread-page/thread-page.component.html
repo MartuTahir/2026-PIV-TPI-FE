@@ -8,8 +8,6 @@
   [backQueryParams]="back().query"
 >
   <div class="thread-page-container">
-    <!-- One live region for the agent, always mounted so every change is announced. -->
-    <p class="visually-hidden" role="status">{{ agentAnnouncement() }}</p>
     @if (isLoading()) {
       <div class="thread-skeleton-container" aria-busy="true">
         <generic-skeleton width="60%" height="32px" />
@@ -310,28 +308,7 @@
       </article>
 
       @for (note of postAgentNotes(); track note.id) {
-        <app-agent-note
-          class="thread-agent-note"
-          [note]="note"
-          [timedOut]="agentTimedOut()"
-          (retry)="keepWaitingForAgent()"
-        />
-      }
-
-      @if (agentNoteMissing()) {
-        <generic-callout class="thread-agent-note" tone="warning" density="compact" [live]="false">
-          {{ 'community.agentNote.timeout.message' | t }}
-          <button
-            action
-            genericButton
-            variant="ghost"
-            size="sm"
-            type="button"
-            (click)="keepWaitingForAgent()"
-          >
-            {{ 'community.agentNote.timeout.keepWaiting' | t }}
-          </button>
-        </generic-callout>
+        <app-agent-note class="thread-agent-note" [note]="note" />
       }
 
       @if (p.status === 'LOCKED') {
@@ -398,23 +375,7 @@
               <p class="error-msg" role="alert">{{ answerError() | t }}</p>
             }
 
-            @if (canMentionAgent()) {
-              <p class="agent-hint">{{ 'community.agentNote.mentionHint' | t }}</p>
-            }
-
             <div class="form-actions">
-              @if (canMentionAgent()) {
-                <button
-                  genericButton
-                  variant="ghost"
-                  size="md"
-                  type="button"
-                  [disabled]="isSubmitting()"
-                  (click)="insertAgentMention()"
-                >
-                  <span>{{ 'community.agentNote.mention' | t }}</span>
-                </button>
-              }
               <button
                 genericButton
                 variant="primary"
@@ -650,9 +611,7 @@
                         <app-agent-note
                           class="answer-agent-note"
                           [note]="note"
-                          [timedOut]="agentTimedOut()"
                           [topHeadingLevel]="3"
-                          (retry)="keepWaitingForAgent()"
                         />
                       }
                     </div>

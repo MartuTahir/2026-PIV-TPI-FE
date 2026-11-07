@@ -212,8 +212,8 @@ describe('offer coin price boundaries', () => {
       expect(text()).toContain('Precio pendiente');
       expect(component.parsedCoinPrice()).toBeNull();
       expect(component.previewView()?.price).toBeNull();
-      expect(host().querySelector('app-offer-preview generic-offer-card')).toBeNull();
-      expect(host().querySelector('app-offer-preview generic-card')).not.toBeNull();
+      expect(host().querySelector('app-offer-preview app-market-item-card')).not.toBeNull();
+      expect(host().querySelector('app-offer-preview .price-pending')).not.toBeNull();
       expect(submit()).toEqual([]);
     });
   }
@@ -332,7 +332,8 @@ describe('offer coin price boundaries', () => {
     expect(component.coinPriceRawError()).toBe('');
     expect(component.parsedCoinPrice()).toBe(1234567);
     expect(component.previewView()?.price).toBe(1234567);
-    expect(host().querySelector('app-offer-preview generic-offer-card')).not.toBeNull();
+    expect(host().querySelector('app-offer-preview app-market-item-card')).not.toBeNull();
+    expect(host().querySelector('app-offer-preview .price-pending')).toBeNull();
     expect(text()).not.toContain('Llegaste al máximo');
     expect('coinPrice' in component.buildUpdateRequest()).toBe(false);
     expect(submit().length).toBe(1);

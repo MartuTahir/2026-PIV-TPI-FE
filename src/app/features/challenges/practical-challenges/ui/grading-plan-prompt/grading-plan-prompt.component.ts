@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -26,6 +27,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { PlanPromptEntry } from '../../data-access/grading-plan.models';
 import { promptsMarkdownParts } from '../../data-access/llm-grading-prompt.markdown';
+import { normalizePromptInstructions } from '../../data-access/llm-grading-prompt.models';
 import { POLICY_ORIGINAL } from '../../data-access/llm-grading-prompt.policy';
 
 /** Whitespace does not make the rules different from the platform's. */
@@ -33,6 +35,14 @@ const collapse = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
 /** Longest text of the rules the backend accepts. */
 export const PROMPT_INSTRUCTIONS_MAX_LENGTH = 8000;
+
+/** One AI criterion of the plan as the prompt document lists it. */
+export interface PlanPromptCriterion {
+  readonly itemId: string;
+  readonly label: string;
+  readonly description: string;
+  readonly weight: number;
+}
 
 /**
  * The prompt the AI items of a plan will send, as one document. The platform rules are the teacher's
@@ -54,7 +64,11 @@ export const PROMPT_INSTRUCTIONS_MAX_LENGTH = 8000;
     TPipe,
   ],
   template: `
-    <section class="prompt" [attr.aria-label]="'rubricAuthoring.gradingPlan.prompt.title' | t">
+    <section
+      class="prompt"
+      data-testid="prompt-panel"
+      [attr.aria-label]="'rubricAuthoring.gradingPlan.prompt.title' | t"
+    >
       <header class="head">
         <h3 class="title">{{ 'rubricAuthoring.gradingPlan.prompt.title' | t }}</h3>
         <generic-badge size="sm" [tone]="draft() ? 'neutral' : approved() ? 'success' : 'gold'">
@@ -128,16 +142,31 @@ export const PROMPT_INSTRUCTIONS_MAX_LENGTH = 8000;
           } @else {
             <div class="text rules" [textContent]="rulesView()"></div>
           }
-          @if (!draft()) {
+          @if (draft()) {
+            @if (criteria().length > 0) {
+              <div
+                class="locked"
+                [attr.aria-label]="'rubricAuthoring.gradingPlan.prompt.criteriaTitle' | t"
+              >
+                <p class="locked-note">
+                  <generic-icon name="bot" [size]="14" />
+                  {{ 'rubricAuthoring.gradingPlan.prompt.criteriaTitle' | t }}
+                </p>
+                <div class="text" [textContent]="draftCriteriaView()"></div>
+                <p class="note">{{ 'rubricAuthoring.gradingPlan.prompt.guidanceNote' | t }}</p>
+              </div>
+            }
+          } @else {
             <div
               class="locked"
-              [attr.aria-label]="'rubricAuthoring.gradingPlan.prompt.lockedLabel' | t"
+              [attr.aria-label]="'rubricAuthoring.gradingPlan.prompt.criteriaTitle' | t"
             >
               <p class="locked-note">
-                <generic-icon name="lock" [size]="14" />
-                {{ 'rubricAuthoring.gradingPlan.prompt.locked' | t }}
+                <generic-icon name="bot" [size]="14" />
+                {{ 'rubricAuthoring.gradingPlan.prompt.criteriaTitle' | t }}
               </p>
               <div class="text" [textContent]="parts().rest"></div>
+              <p class="note">{{ 'rubricAuthoring.gradingPlan.prompt.guidanceNote' | t }}</p>
             </div>
           }
         </div>
@@ -214,6 +243,10 @@ export const PROMPT_INSTRUCTIONS_MAX_LENGTH = 8000;
       />
     </section>
   `,
+  host: {
+    '[class.revealing]': 'revealing()',
+    tabindex: '-1',
+  },
   styleUrl: './grading-plan-prompt.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -230,6 +263,8 @@ export class GradingPlanPromptComponent {
   readonly draft = input(false);
   /** The base rules the teacher wrote for this plan; null keeps the platform's. */
   readonly instructions = input<string | null>(null);
+  /** The AI criteria of the plan, to show them while the prompt is still a draft preview. */
+  readonly criteria = input<readonly PlanPromptCriterion[]>([]);
 
   /** The prompts that still wait for approval, which the button approves together. */
   readonly approve = output<readonly PlanPromptEntry[]>();
@@ -240,14 +275,21 @@ export class GradingPlanPromptComponent {
   private readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly maxLength = PROMPT_INSTRUCTIONS_MAX_LENGTH;
   readonly editing = signal(false);
   readonly confirmOpen = signal(false);
+  /** The panel is being revealed after the teacher followed the prompt action: it flashes once. */
+  readonly revealing = signal(false);
   /** The text in the editor while it is open, so a half-written text is never replaced under the cursor. */
   readonly typed = signal('');
+  private revealTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.revealTimer) clearTimeout(this.revealTimer);
+    });
     effect(() => {
       const current = this.entries();
       if (current.length > 0) this.lastEntries.set(current);
@@ -258,6 +300,22 @@ export class GradingPlanPromptComponent {
       if (!this.editing()) return;
       afterNextRender(() => this.fitEditor(), { injector: this.injector });
     });
+  }
+
+  /**
+   * Brings this panel into view and moves the focus to it, with a short highlight. Used when the
+   * teacher follows the prompt action from the blocked exit: the destination is obvious.
+   */
+  revealNow(): void {
+    const element = this.host.nativeElement;
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+    element.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+    element.focus({ preventScroll: true });
+    this.revealing.set(true);
+    if (this.revealTimer) clearTimeout(this.revealTimer);
+    this.revealTimer = setTimeout(() => this.revealing.set(false), 1600);
   }
 
   /** Sizes the editor to its content. */
@@ -283,16 +341,27 @@ export class GradingPlanPromptComponent {
   readonly approved = computed(() => this.entries().length > 0 && this.pending().length === 0);
   /** Approving is open for any prompt still pending; on a draft it saves the plan first, in the same request. */
   readonly canApprove = computed(() => this.pending().length > 0);
-  /** The teacher rewrote the rules. */
-  readonly custom = computed(() => this.instructions() !== null);
+  /** The teacher rewrote the rules, whether the draft carries them or they come from the saved plan. */
+  readonly custom = computed(() => {
+    if (this.instructions() !== null) return true;
+    if (this.draft()) return false;
+    const current = this.first();
+    const saved = current?.editableInstructions ?? current?.prompt.editableInstructions;
+    // `knownDefault` says the platform default is the one this screen knows; it does not say the
+    // saved text is that default. Compare the text in force with the default itself.
+    return !!saved && collapse(saved) !== collapse(this.originalDefault());
+  });
 
-  /** The rules the backend ships, in the language the model receives them in. */
+  /**
+   * The rules the backend ships, in the language the model receives them in. It never falls back to
+   * `systemInstructions`: that text also carries the fixed contract, which is not the teacher's to
+   * edit or approve as their own rules.
+   */
   private readonly originalDefault = computed(
     () =>
       this.first()?.defaultInstructions ??
-      (this.knownDefault()
-        ? POLICY_ORIGINAL.editable
-        : (this.first()?.prompt.systemInstructions ?? '')),
+      this.first()?.prompt.defaultInstructions ??
+      (this.knownDefault() ? POLICY_ORIGINAL.editable : ''),
   );
   /**
    * Whether the platform rules are the ones this screen has a translation of. The saved prompt of a
@@ -301,8 +370,9 @@ export class GradingPlanPromptComponent {
   private readonly knownDefault = computed(() => {
     const current = this.first();
     if (!current) return false;
-    if (current.defaultInstructions !== undefined) {
-      return collapse(current.defaultInstructions) === collapse(POLICY_ORIGINAL.editable);
+    const defaults = current.defaultInstructions ?? current.prompt.defaultInstructions;
+    if (defaults !== undefined) {
+      return collapse(defaults) === collapse(POLICY_ORIGINAL.editable);
     }
     return collapse(current.prompt.systemInstructions) === collapse(POLICY_ORIGINAL.base);
   });
@@ -313,10 +383,24 @@ export class GradingPlanPromptComponent {
       ? this.i18n.t('llmPromptApproval.policy.editable').trim()
       : this.originalDefault().trim();
   });
-  /** The rules in force, which the editor opens with: the teacher's own text, or the platform's. */
-  readonly editableText = computed(() => this.instructions() ?? this.defaultText());
+  /**
+   * The rules in force, which the editor opens with: the teacher's own text, the exact rules the
+   * backend saved, or the platform's. A saved plan answers its editable rules separately, so the
+   * editor never reconstructs them from the full prompt.
+   */
+  readonly editableText = computed(() => {
+    const own = this.instructions();
+    if (own !== null) return own;
+    const current = this.first();
+    const saved = current?.editableInstructions ?? current?.prompt.editableInstructions;
+    if (!this.draft() && saved) return saved;
+    return this.defaultText();
+  });
 
-  /** The prompt as text, in the language of the screen: the criteria, without the contract with the model. */
+  /**
+   * The prompt as text, in the language of the screen: the criteria the AI reads, without the fixed
+   * contract or the private guidance. What the teacher approves is the rules plus those criteria.
+   */
   readonly parts = computed(() => {
     this.i18n.lang();
     const entries = this.shown();
@@ -324,7 +408,29 @@ export class GradingPlanPromptComponent {
       entries.map(entry => entry.prompt),
       (key, params) => this.i18n.t(key, params),
       index => this.weights().get(entries[index].itemId) ?? null,
-      { hideContract: true },
+      { hideContract: true, hideGuidance: true },
+    );
+  });
+
+  /** The criteria of the draft, in the same order and shape the saved prompt document uses. */
+  readonly draftCriteriaView = computed(() => {
+    this.i18n.lang();
+    const criteria = this.criteria();
+    return (
+      '# ' +
+      this.i18n.t('llmPromptApproval.document.criteria') +
+      '\n\n' +
+      criteria
+        .map(
+          (criterion, index) =>
+            `${index + 1}. **${criterion.label}** (${this.i18n.t(
+              'llmPromptApproval.criteria.weight',
+              {
+                weight: criterion.weight,
+              },
+            )}): ${criterion.description}`,
+        )
+        .join('\n')
     );
   });
 
@@ -345,9 +451,14 @@ export class GradingPlanPromptComponent {
   /** An edit of the rules: nothing, or the platform's own text, means the platform's. */
   type(text: string): void {
     this.typed.set(text);
-    const same = (other: string): boolean => collapse(text) === collapse(other);
+    // Send exactly what the backend stores (`\r\n` to `\n`, outer blanks removed); otherwise the
+    // save answers a normalized text and the post-save guard reports it as not stored.
+    const normalized = normalizePromptInstructions(text);
+    const same = (other: string): boolean => collapse(normalized) === collapse(other);
     this.instructionsChange.emit(
-      text.trim() === '' || same(this.defaultText()) || same(this.originalDefault()) ? null : text,
+      normalized === '' || same(this.defaultText()) || same(this.originalDefault())
+        ? null
+        : normalized,
     );
   }
 

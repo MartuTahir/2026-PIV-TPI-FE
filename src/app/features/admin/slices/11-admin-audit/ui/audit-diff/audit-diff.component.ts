@@ -11,7 +11,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { auditFieldLabel, auditValueLabel } from '../../data-access/audit-diff.labels';
-import { diffRows, isPlainObject } from '../../data-access/audit-diff.view';
+import { changeStatusKey, diffRows, isPlainObject } from '../../data-access/audit-diff.view';
 import { MISSING_VALUE } from '../../data-access/audit-entry.view';
 
 /** i18n prefix of the comparison texts. */
@@ -64,16 +64,16 @@ function storedValue(container: unknown, field: string | null): unknown {
         <span class="value" [class.muted]="row.noPrevious">{{ row.before }}</span>
       </ng-template>
       <ng-template genericTableCell="after" let-row>
-        <span class="after-cell">
-          <span class="value">{{ row.after }}</span>
-          @if (row.changed) {
-            <!-- Read as "5, Cambió" and not "5Cambió" by a screen reader -->
-            <span class="tpi-sr-only">,</span>
-            <generic-badge tone="gold" size="sm">
-              {{ 'admin.backoffice.audit.diff.changed' | t }}
-            </generic-badge>
-          }
-        </span>
+        <span class="value">{{ row.after }}</span>
+      </ng-template>
+      <ng-template genericTableCell="changeStatus" let-row>
+        <generic-badge
+          [tone]="row.changed ? 'primary' : 'neutral'"
+          [appearance]="row.changed ? 'soft' : 'outline'"
+          size="sm"
+        >
+          {{ row.changeStatus }}
+        </generic-badge>
       </ng-template>
     </generic-table>
   `,
@@ -100,14 +100,28 @@ export class AuditDiffComponent {
 
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
-    const field = { key: 'field', header: this.i18n.t(`${DIFF_KEYS}.field`) };
+    const field = {
+      key: 'field',
+      header: this.i18n.t(`${DIFF_KEYS}.field`),
+      width: this.isCreation() ? '40%' : '28%',
+    };
     if (this.isCreation()) {
-      const initial = { key: 'after', header: this.i18n.t(`${DIFF_KEYS}.initialValue`) };
+      const initial = {
+        key: 'after',
+        header: this.i18n.t(`${DIFF_KEYS}.initialValue`),
+        width: '60%',
+      };
       return this.hasFields() ? [field, initial] : [initial];
     }
-    const before = { key: 'before', header: this.i18n.t(`${DIFF_KEYS}.before`) };
-    const after = { key: 'after', header: this.i18n.t(`${DIFF_KEYS}.after`) };
-    return this.hasFields() ? [field, before, after] : [before, after];
+    const valueWidth = this.hasFields() ? '24%' : '32%';
+    const before = { key: 'before', header: this.i18n.t(`${DIFF_KEYS}.before`), width: valueWidth };
+    const after = { key: 'after', header: this.i18n.t(`${DIFF_KEYS}.after`), width: valueWidth };
+    const status = {
+      key: 'changeStatus',
+      header: this.i18n.t('admin.backoffice.audit.detail.changeStatus'),
+      width: this.hasFields() ? '24%' : '36%',
+    };
+    return this.hasFields() ? [field, before, after, status] : [before, after, status];
   });
 
   readonly rows = computed<GenericTableRow[]>(() => {
@@ -133,6 +147,8 @@ export class AuditDiffComponent {
       const hadPreviousField =
         field !== null && isPlainObject(previous) && Object.hasOwn(previous, field);
       const noPrevious = beforeText === null && !hadPreviousField;
+      const added = field !== null && !hadPreviousField;
+      const removedLine = (field !== null && !hasAfterField) || (field === null && after == null);
       // Keep the stored representations when readable labels hide a real difference.
       const labelsHideChange = line.changed && beforeText !== null && beforeText === afterText;
       return {
@@ -148,6 +164,7 @@ export class AuditDiffComponent {
           (labelsHideChange ? line.after : afterText) ??
           (isCreation || hasAfterField ? MISSING_VALUE : removed),
         changed: line.changed,
+        changeStatus: this.i18n.t(changeStatusKey(line.changed, added, removedLine)),
       };
     });
   });

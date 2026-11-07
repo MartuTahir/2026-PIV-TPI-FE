@@ -18,6 +18,7 @@
         [scope]="mine"
         [spentByKey]="spentByKey()"
         (changed)="myKeys?.reload()"
+        (goToModels)="goToModels()"
       />
     } @else if (isAdmin()) {
       <app-llm-functions-panel [scope]="courseScope" (goToCalibration)="goToCalibration()" />

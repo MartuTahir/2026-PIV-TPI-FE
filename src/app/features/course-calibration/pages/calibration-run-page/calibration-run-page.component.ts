@@ -421,6 +421,9 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
     this.pending.update(current => current.filter(other => other !== correction));
   }
 
+  /** The discard drops the reasons the teacher wrote, so it waits for a confirmation. */
+  readonly discardConfirmOpen = signal(false);
+
   /** Drops every pending correction, for when the Golden Set already moved on. */
   discardPending(): void {
     this.pending.set([]);

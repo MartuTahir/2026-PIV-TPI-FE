@@ -164,6 +164,7 @@ describe('SubmissionCodeViewerComponent review', () => {
   ): void {
     fixture.componentRef.setInput('reviewable', reviewable);
     fixture.componentRef.setInput('review', list);
+    fixture.componentRef.setInput('reviewReady', reviewable);
     fixture.componentRef.setInput('diff', diff);
     fixture.componentRef.setInput('files', files);
     fixture.componentRef.setInput('selectedPath', PATH);
@@ -219,6 +220,27 @@ describe('SubmissionCodeViewerComponent review', () => {
       setup(false, studentRounds, 'changes');
 
       expect(row(10)?.nextElementSibling?.querySelector('[data-comment-id="s2"]')).not.toBeNull();
+    });
+
+    it('shows the summary of a round published without comments', () => {
+      setup(false, {
+        published: [
+          { summary: '  Buen trabajo.  ', publishedAt: '2026-10-20T12:00:00Z', comments: [] },
+          { summary: '   ', publishedAt: '2026-10-19T12:00:00Z', comments: [] },
+        ],
+      });
+
+      const summaries = $$('.round-summary');
+      expect(summaries).toHaveLength(1);
+      expect(summaries[0].querySelector('.thread-body')?.textContent).toBe('Buen trabajo.');
+      expect(summaries[0].textContent).toContain('practicalReview.code.review.publishedOn');
+      expect($$('article.thread')).toHaveLength(0);
+    });
+
+    it('shows no summary when no round has one', () => {
+      setup(false, withDraft);
+
+      expect($('.round-summaries')).toBeNull();
     });
 
     it('shows no card when the student has no published round', () => {
@@ -940,15 +962,48 @@ describe('SubmissionCodeViewerComponent review', () => {
 
       expect(text()).toContain('practicalReview.code.review.none');
       expect(text()).not.toContain('practicalReview.code.review.pendingMany');
-      expect(component().canPublish()).toBe(false);
+      expect(component().canPublish()).toBe(true);
     });
 
-    it('explains why there is nothing to publish without a draft', () => {
+    it('waits for the draft to be read before offering to publish', () => {
+      setup(true, null);
+      fixture.componentRef.setInput('reviewReady', false);
+      flush();
+      const published: PublishRequest[] = [];
+      component().reviewPublish.subscribe(value => published.push(value));
+
+      expect(component().canPublish()).toBe(false);
+      expect(text()).not.toContain('practicalReview.code.review.none');
+      component().openPublish();
+      component().confirmPublish();
+      flush();
+      expect(component().publishOpen()).toBe(false);
+      expect(published).toEqual([]);
+
+      fixture.componentRef.setInput('review', withDraft);
+      fixture.componentRef.setInput('reviewReady', true);
+      flush();
+      expect(component().canPublish()).toBe(true);
+      expect(text()).toContain('practicalReview.code.review.pendingOne');
+    });
+
+    it('publishes without comments or a draft, saying the review goes out empty', () => {
       setup(true, { draft: null, published: [] });
+      const published: PublishRequest[] = [];
+      component().reviewPublish.subscribe(value => published.push(value));
 
       expect(text()).toContain('practicalReview.code.review.none');
-      expect(component().canPublish()).toBe(false);
-      expect(text()).toContain('practicalReview.code.review.publishHint');
+      expect(component().canPublish()).toBe(true);
+
+      component().openPublish();
+      flush();
+      expect(document.body.textContent).toContain(
+        'practicalReview.code.review.publishConfirmEmpty',
+      );
+
+      component().setPublishSummary('Aprobado');
+      component().confirmPublish();
+      expect(published).toEqual([{ summary: 'Aprobado', adjustment: null }]);
     });
 
     it('publishes with the trimmed summary and closes the modal once the request ends', () => {
