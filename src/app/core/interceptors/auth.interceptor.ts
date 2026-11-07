@@ -308,6 +308,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   };
 
   const currentUrl = (): string => {
+    // While a navigation is in progress `router.url` is still the previous page (or '/' at boot).
+    // A failure that ends the session must send the person back to where they were GOING: the
+    // login keeps the attempted URL as its returnUrl, exactly like authGuard does with state.url.
+    const pending = router.currentNavigation?.();
+    const attempted = pending?.finalUrl ?? pending?.initialUrl;
+    if (attempted) return attempted.toString();
     const routerUrl = router.url;
     if (routerUrl && routerUrl !== '/') return routerUrl;
     if (typeof location === 'undefined') return routerUrl || '/';
