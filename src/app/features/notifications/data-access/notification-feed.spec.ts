@@ -195,6 +195,38 @@ describe('NotificationFeed', () => {
       expect(loads).toBe(2);
     });
 
+    it('puts the paging back with the items when a read-all is rolled back', () => {
+      const feed = bellFeed(() => of({ ...page([item('a'), item('b')], 0, true), total: 7 }));
+      feed.fetch(0, 10);
+      const before = feed.snapshot();
+
+      feed.applyAllRead();
+      expect(feed.hasMore()).toBe(false);
+      expect(feed.total()).toBe(0);
+
+      feed.restore(before);
+
+      expect(feed.items().map(entry => entry.id)).toEqual(['a', 'b']);
+      expect(feed.hasMore()).toBe(true);
+      expect(feed.total()).toBe(7);
+      expect(feed.currentPage()).toBe(0);
+    });
+
+    it('puts the total back when a single read is rolled back', () => {
+      const feed = bellFeed(() => of({ ...page([item('a'), item('b')], 0, true), total: 7 }));
+      feed.fetch(0, 10);
+      const before = feed.snapshot();
+
+      feed.applyRead('a');
+      expect(feed.total()).toBe(6);
+
+      feed.restore(before);
+
+      expect(feed.items().map(entry => entry.id)).toEqual(['a', 'b']);
+      expect(feed.hasMore()).toBe(true);
+      expect(feed.total()).toBe(7);
+    });
+
     it('leaves a feed that keeps read items alone on refill', () => {
       let loads = 0;
       const feed = feedWith(() => {

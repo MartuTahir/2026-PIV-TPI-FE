@@ -489,6 +489,32 @@ describe('NotificationsService', () => {
     expect(post?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
+  it('lets the bell load more again after a failed read-all', () => {
+    http.pages.set(0, page(0, [notification('a'), notification('b')], true));
+    service.fetchNotifications(0, 10);
+    http.failPost = true;
+
+    service.markAllAsRead();
+
+    expect(service.notifications().map(item => item.id)).toEqual(['a', 'b']);
+    expect(service.hasMore()).toBe(true);
+  });
+
+  it('lets the bell load more again after a failed read, without filling it', () => {
+    http.pages.set(0, page(0, [notification('a'), notification('b')], true));
+    service.fetchNotifications(0, 10);
+    const listCalls = (): number =>
+      http.calls.filter(call => call.endpoint === '/api/notifications').length;
+    const before = listCalls();
+    http.failPatch = true;
+
+    service.markAsRead('a');
+
+    expect(service.notifications().map(item => item.id)).toEqual(['a', 'b']);
+    expect(service.hasMore()).toBe(true);
+    expect(listCalls()).toBe(before);
+  });
+
   it('opens one credentialed stream and ignores keep-alive comments', () => {
     const first = service.connectStream();
     const second = service.connectStream();
@@ -839,7 +865,7 @@ describe('NotificationsService', () => {
       expect(service.notifications()).toEqual([]);
 
       service.releaseFeed(feed);
-      feed.restore([notification('a')]);
+      feed.restore({ ...feed.snapshot(), items: [notification('a')] });
       service.markAllAsRead();
       expect(feed.items()[0]?.isRead).toBe(false);
     });

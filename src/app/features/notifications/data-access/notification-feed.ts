@@ -32,6 +32,17 @@ export interface NotificationFeedOptions {
 }
 
 /**
+ * What a feed shows at one moment: the list and its paging. A read or read-all changes both
+ * before the server answers, so a failure has to put both back.
+ */
+export interface NotificationFeedSnapshot {
+  readonly items: UserNotification[];
+  readonly hasMore: boolean;
+  readonly currentPage: number;
+  readonly total: number;
+}
+
+/**
  * One filtered, paged view of the notification history.
  *
  * The bell and the history page each own one, so filtering the page does not filter the
@@ -171,12 +182,21 @@ export class NotificationFeed {
     return this.itemsState().some(item => item.id === id);
   }
 
-  snapshot(): UserNotification[] {
-    return this.itemsState();
+  snapshot(): NotificationFeedSnapshot {
+    return {
+      items: this.itemsState(),
+      hasMore: this.hasMoreState(),
+      currentPage: this.currentPageState(),
+      total: this.totalState(),
+    };
   }
 
-  restore(items: UserNotification[]): void {
-    this.itemsState.set(items);
+  /** Puts back the list and its paging as {@link snapshot} captured them. */
+  restore(snapshot: NotificationFeedSnapshot): void {
+    this.itemsState.set(snapshot.items);
+    this.hasMoreState.set(snapshot.hasMore);
+    this.currentPageState.set(snapshot.currentPage);
+    this.totalState.set(snapshot.total);
   }
 
   private applyPage(

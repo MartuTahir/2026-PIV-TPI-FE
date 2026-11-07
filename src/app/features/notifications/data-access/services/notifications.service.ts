@@ -27,7 +27,7 @@ import {
   type UserNotificationsPage,
 } from '../models/notification.model';
 import { NotificationMuteService } from '../notification-mute.service';
-import { NotificationFeed } from '../notification-feed';
+import { NotificationFeed, type NotificationFeedSnapshot } from '../notification-feed';
 import { type NotificationFilters, toFilterParams } from '../notification-filters';
 
 /** Opens the notification SSE connection. Tests replace it. */
@@ -437,13 +437,13 @@ export class NotificationsService {
     );
   }
 
-  private snapshotFeeds(): Map<NotificationFeed, UserNotification[]> {
+  private snapshotFeeds(): Map<NotificationFeed, NotificationFeedSnapshot> {
     return new Map([...this.feeds].map(feed => [feed, feed.snapshot()]));
   }
 
-  private restoreFeeds(snapshots: Map<NotificationFeed, UserNotification[]>): void {
-    for (const [feed, items] of snapshots) {
-      feed.restore(items);
+  private restoreFeeds(snapshots: Map<NotificationFeed, NotificationFeedSnapshot>): void {
+    for (const [feed, snapshot] of snapshots) {
+      feed.restore(snapshot);
     }
   }
 
