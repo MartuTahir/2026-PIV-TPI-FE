@@ -56,7 +56,7 @@ Você vai criar um arquivo JSON que descreve um curso completo para a plataforma
 12. **Sem credenciais**: não inclua tokens, senhas nem chaves de acesso.
 13. **Tamanhos máximos**: nomes e títulos até 200 caracteres, descrições até 2000, descrições longas até 10000, enunciados até 20000. **Exceções da turma**: `nomeExibicao` até 50 caracteres, `descricaoCurta` até 150, `descricaoLonga` até 1500 e `sala` até 200. O texto de uma pergunta até 1000 caracteres e o de uma opção até 500.
 14. **Vagas**: `vagasMaximas` é um inteiro entre 1 e 350.
-15. **Nomes de unidades e seções**: pelo menos 3 caracteres.
+15. **Nomes de unidades, seções e títulos de desafios**: pelo menos 3 caracteres.
 16. **Perguntas de questionário** (`opcoes`): entre 2 e 10 opções, e ao menos uma com `"correta": true`. O mesmo vale para `MULTIPLA_ESCOLHA` dos desafios teóricos.
 17. **Quantidades máximas**: 30 unidades, 100 seções, 500 materiais, 100 desafios e 1000 perguntas no total. O arquivo não passa de 512 KB.
 18. **Antes de responder com o JSON**, confira cada regra desta lista com o seu rascunho. Se algo não cumprir, corrija ou pergunte ao docente.

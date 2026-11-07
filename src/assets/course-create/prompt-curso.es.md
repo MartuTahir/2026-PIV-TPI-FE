@@ -56,7 +56,7 @@ Vas a crear un archivo JSON que describe un curso completo para la plataforma TP
 12. **Sin credenciales**: no incluyas tokens, contraseñas ni claves de acceso.
 13. **Largos máximos**: nombres y títulos hasta 200 caracteres, descripciones hasta 2000, descripciones largas hasta 10000 y enunciados hasta 20000. **Excepciones de la cursada (cohorte)**: `nombreVisible` hasta 50 caracteres, `descripcionCorta` hasta 150, `descripcionLarga` hasta 1500 y `aula` hasta 200. Texto de una pregunta hasta 1000 caracteres y de una opción hasta 500.
 14. **Cupo**: `cupoMaximo` es un entero entre 1 y 350.
-15. **Nombres de unidades y secciones**: al menos 3 caracteres.
+15. **Nombres de unidades, secciones y títulos de desafíos**: al menos 3 caracteres.
 16. **Preguntas de cuestionario** (`opciones`): entre 2 y 10 opciones, y al menos una con `"correcta": true`. Lo mismo vale para `OPCION_MULTIPLE` de los desafíos teóricos.
 17. **Cantidades máximas**: 30 unidades, 100 secciones, 500 materiales, 100 desafíos y 1000 preguntas en total. El archivo no pasa de 512 KB.
 18. **Antes de responder con el JSON**, revisa mentalmente cada regla de esta lista contra tu borrador. Si algo no cumple, corrígelo o pregúntale al docente.

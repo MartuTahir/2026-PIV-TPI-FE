@@ -56,7 +56,7 @@ You will create a JSON file that describes a complete course for the TPI platfor
 12. **No credentials**: do not include tokens, passwords or access keys.
 13. **Maximum lengths**: names and titles up to 200 characters, descriptions up to 2000, long descriptions up to 10000, statements up to 20000. **Cohort exceptions**: `displayName` up to 50 characters, `shortDescription` up to 150, `longDescription` up to 1500 and `classroom` up to 200. A question text up to 1000 characters and an option up to 500.
 14. **Capacity**: `maxStudents` is an integer between 1 and 350.
-15. **Unit and section names**: at least 3 characters.
+15. **Unit, section, and challenge names**: at least 3 characters.
 16. **Quiz questions** (`options`): between 2 and 10 options, at least one with `"correct": true`. The same applies to `MULTIPLE_CHOICE` in theoretical challenges.
 17. **Maximum counts**: 30 units, 100 sections, 500 materials, 100 challenges and 1000 questions in total. The file does not exceed 512 KB.
 18. **Before answering with the JSON**, check every rule in this list against your draft. If something does not comply, fix it or ask the teacher.
