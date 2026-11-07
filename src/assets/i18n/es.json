@@ -10071,7 +10071,8 @@
         "added": "Se agregaron {{ count }} preguntas generadas con IA al cuestionario.",
         "partial": "Se agregaron {{ count }} preguntas generadas con IA. {{ missing }} no se pudo guardar en el banco del curso: la podés revisar desde «Tus pedidos» del generador.",
         "title": "Preguntas de IA agregadas"
-      }
+      },
+      "prefilled": "Lo completamos con los datos del desafío. Podés cambiar lo que quieras antes de enviarlo."
     },
     "generator": {
       "steps": {

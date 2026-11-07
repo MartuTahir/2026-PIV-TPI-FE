@@ -1,7 +1,21 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
-import { AiQuizError, aiQuizErrorView, uniqueByVersion } from './ai-quiz.rules';
+import {
+  AiQuizError,
+  aiQuizErrorView,
+  hasChallengeContext,
+  uniqueByVersion,
+  withChallengeContext,
+} from './ai-quiz.rules';
+import {
+  DEFAULT_GENERATION_FORM,
+  FOCUS_TOPIC_MAX_LENGTH,
+  GenerationFormValue,
+  INSTRUCTIONS_MAX_LENGTH,
+  drawnPlan,
+  withDrawnPlans,
+} from './question-generator.rules';
 import { TheoryItem } from './theory-bank.models';
 
 const item = (itemVersionId: number): TheoryItem =>
@@ -45,6 +59,74 @@ describe('AI quiz rules', () => {
       const view = aiQuizErrorView(new HttpErrorResponse({ status: 0 }));
       expect(view.message).not.toBe('');
       expect(view.reviewRequestId).toBeUndefined();
+    });
+  });
+  describe('withChallengeContext', () => {
+    const form = (): GenerationFormValue => withDrawnPlans(DEFAULT_GENERATION_FORM, () => 0.5);
+
+    it('starts the request from the challenge: its title is the focus and its description the instructions', () => {
+      const value = withChallengeContext(form(), {
+        title: '  Normalización  ',
+        description: 'Formas normales de 1FN a 3FN.',
+      });
+      expect(value.focusTopic).toBe('Normalización');
+      expect(value.instructions).toBe('Formas normales de 1FN a 3FN.');
+    });
+
+    it('never overwrites what the professor already wrote', () => {
+      const value = withChallengeContext(
+        { ...form(), focusTopic: 'Claves foráneas', instructions: 'Sin código.' },
+        { title: 'Normalización', description: 'Formas normales.' },
+      );
+      expect(value.focusTopic).toBe('Claves foráneas');
+      expect(value.instructions).toBe('Sin código.');
+    });
+
+    it('cuts the title and the description to what llm-service accepts', () => {
+      const value = withChallengeContext(form(), {
+        title: 't'.repeat(FOCUS_TOPIC_MAX_LENGTH + 20),
+        description: 'd'.repeat(INSTRUCTIONS_MAX_LENGTH + 20),
+      });
+      expect(value.focusTopic).toHaveLength(FOCUS_TOPIC_MAX_LENGTH);
+      expect(value.instructions).toHaveLength(INSTRUCTIONS_MAX_LENGTH);
+    });
+
+    it('asks a basic challenge for easy questions and an advanced one for hard ones, in every type it asks for', () => {
+      const basic = withChallengeContext(form(), { difficulty: 'BASIC' });
+      const advanced = withChallengeContext(form(), { difficulty: 'ADVANCED' });
+      expect(Object.values(basic.typePlans).map(plan => plan?.mode)).toEqual([
+        'EASY',
+        'EASY',
+        'EASY',
+        'EASY',
+      ]);
+      expect(Object.values(advanced.typePlans).every(plan => plan?.mode === 'HARD')).toBe(true);
+      // The types the request leaves out stay without a plan.
+      expect(basic.typePlans.MATCHING).toBeUndefined();
+    });
+
+    it('keeps the random mix for a medium challenge, which asks for variety', () => {
+      const start = form();
+      expect(withChallengeContext(start, { difficulty: 'MEDIUM' }).typePlans).toEqual(
+        start.typePlans,
+      );
+    });
+
+    it('changes nothing without a context, or with a blank one', () => {
+      const start = { ...form(), typePlans: { TRUE_FALSE: drawnPlan(() => 0.1) } };
+      expect(withChallengeContext(start, {})).toEqual(start);
+      expect(withChallengeContext(start, { title: '   ', description: null })).toEqual(start);
+    });
+  });
+
+  describe('hasChallengeContext', () => {
+    it('tells whether the challenge brings something to start the request from', () => {
+      expect(hasChallengeContext({})).toBe(false);
+      expect(hasChallengeContext({ title: ' ', description: null, difficulty: 'MEDIUM' })).toBe(
+        false,
+      );
+      expect(hasChallengeContext({ title: 'Normalización' })).toBe(true);
+      expect(hasChallengeContext({ difficulty: 'BASIC' })).toBe(true);
     });
   });
 });

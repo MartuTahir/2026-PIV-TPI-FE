@@ -169,6 +169,50 @@ describe('AiQuizDialogComponent', () => {
     expect(text()).toContain('Elegí al menos un documento');
   });
 
+  it('starts the request from the challenge being composed, and says so', () => {
+    fixture.componentRef.setInput('context', {
+      title: 'Normalización',
+      description: 'Formas normales de 1FN a 3FN.',
+      difficulty: 'BASIC',
+    });
+    openDialog();
+
+    expect(requestForm().value().focusTopic).toBe('Normalización');
+    expect(requestForm().value().instructions).toBe('Formas normales de 1FN a 3FN.');
+    expect(
+      Object.values(requestForm().value().typePlans).every(plan => plan?.mode === 'EASY'),
+    ).toBe(true);
+    expect(text()).toContain('Lo completamos con los datos del desafío');
+
+    requestForm().value.update(value => ({
+      ...value,
+      documents: [{ documentId: 'doc-1', pageFrom: null, pageTo: null }],
+    }));
+    fixture.detectChanges();
+    submit();
+    expect(generate.mock.calls[0][1]).toMatchObject({
+      focusTopic: 'Normalización',
+      instructions: 'Formas normales de 1FN a 3FN.',
+      difficultyPercent: { easy: 100, medium: 0, hard: 0 },
+    });
+  });
+
+  it('takes the challenge once it loads, without undoing what the professor wrote', () => {
+    openDialog();
+    expect(text()).not.toContain('Lo completamos con los datos del desafío');
+    requestForm().value.update(value => ({ ...value, instructions: 'Sin código.' }));
+    fixture.detectChanges();
+
+    fixture.componentRef.setInput('context', {
+      title: 'Normalización',
+      description: 'Formas normales.',
+    });
+    fixture.detectChanges();
+
+    expect(requestForm().value().focusTopic).toBe('Normalización');
+    expect(requestForm().value().instructions).toBe('Sin código.');
+  });
+
   it('starts the flow with the course, the payload and a key, and shows its steps (CA1)', () => {
     openDialog();
     fillForm();

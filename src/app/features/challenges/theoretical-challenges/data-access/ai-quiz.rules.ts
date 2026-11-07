@@ -1,6 +1,14 @@
+import { ChallengeDifficulty } from '../../types/challenge-response';
 import { DraftView } from './question-generator.models';
 import { describeDraftError } from './draft-review.rules';
-import { failureMessage } from './question-generator.rules';
+import {
+  FOCUS_TOPIC_MAX_LENGTH,
+  GenerationFormValue,
+  INSTRUCTIONS_MAX_LENGTH,
+  TypeDifficultyMode,
+  TypePlans,
+  failureMessage,
+} from './question-generator.rules';
 import { ImportResult } from './question-import';
 import { TheoryItem } from './theory-bank.models';
 import { TheoryTranslate } from './theory-translate';
@@ -23,6 +31,63 @@ export interface AiQuizProgress {
 
 /** The steps of the generation itself, which the request dialog follows. */
 export const AI_QUIZ_GENERATION_STAGES: readonly AiQuizStage[] = ['requesting', 'generating'];
+
+/** What the challenge being composed says about itself, to start the request from it. */
+export interface AiQuizContext {
+  title?: string | null;
+  description?: string | null;
+  difficulty?: ChallengeDifficulty | null;
+}
+
+/** The level a challenge asks its questions for; a medium one keeps the random mix. */
+const CONTEXT_MODE: Partial<Record<ChallengeDifficulty, TypeDifficultyMode>> = {
+  BASIC: 'EASY',
+  ADVANCED: 'HARD',
+};
+
+/**
+ * Whether the challenge brings something to start the request from.
+ * @param context what the challenge says about itself
+ */
+export const hasChallengeContext = (context: AiQuizContext): boolean =>
+  !!context.title?.trim() ||
+  !!context.description?.trim() ||
+  (!!context.difficulty && !!CONTEXT_MODE[context.difficulty]);
+
+/**
+ * The request form started from the challenge: its title is the focus, its description the
+ * instructions and its level the difficulty of every type asked for. Only what the professor left
+ * empty is filled, and every value is cut to what llm-service accepts.
+ * @param value the form as it is
+ * @param context what the challenge says about itself
+ * @returns the form to show
+ */
+export const withChallengeContext = (
+  value: GenerationFormValue,
+  context: AiQuizContext,
+): GenerationFormValue => {
+  const title = context.title?.trim() ?? '';
+  const description = context.description?.trim() ?? '';
+  const mode = context.difficulty ? CONTEXT_MODE[context.difficulty] : undefined;
+  let typePlans = value.typePlans;
+  if (mode) {
+    typePlans = {};
+    for (const [type, plan] of Object.entries(value.typePlans) as [
+      keyof TypePlans,
+      TypePlans[keyof TypePlans],
+    ][]) {
+      typePlans[type] = plan && { ...plan, mode };
+    }
+  }
+  return {
+    ...value,
+    typePlans,
+    focusTopic: value.focusTopic.trim() ? value.focusTopic : title.slice(0, FOCUS_TOPIC_MAX_LENGTH),
+    instructions: value.instructions.trim()
+      ? value.instructions
+      : description.slice(0, INSTRUCTIONS_MAX_LENGTH),
+  };
+};
 
 /** A generated draft waiting for the professor's review, before anything reaches the bank. */
 export interface AiQuizDraft {

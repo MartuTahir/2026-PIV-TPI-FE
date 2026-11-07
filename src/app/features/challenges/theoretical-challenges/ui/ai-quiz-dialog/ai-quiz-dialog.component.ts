@@ -28,11 +28,14 @@ import { GenerationRequestFormComponent } from '../generation-request-form/gener
 
 import {
   AI_QUIZ_GENERATION_STAGES,
+  AiQuizContext,
   AiQuizDraft,
   AiQuizErrorView,
   AiQuizProgress,
   AiQuizStage,
   aiQuizErrorView,
+  hasChallengeContext,
+  withChallengeContext,
 } from '../../data-access/ai-quiz.rules';
 import { AiQuizService } from '../../data-access/ai-quiz.service';
 import {
@@ -121,6 +124,9 @@ interface StepLine {
             </generic-callout>
           } @else {
             <p class="hint">{{ 'theoretical.aiQuiz.notice' | t }}</p>
+            @if (prefilled()) {
+              <p class="hint">{{ 'theoretical.aiQuiz.prefilled' | t }}</p>
+            }
             <app-generation-request-form
               [(value)]="form"
               [material]="documents()"
@@ -174,6 +180,9 @@ export class AiQuizDialogComponent {
   /** The course the questions are for: they land in its bank. */
   readonly cohortId = input.required<string>();
 
+  /** What the challenge being composed says about itself: the request starts from it. */
+  readonly context = input<AiQuizContext>({});
+
   /** Whether the dialog is open. */
   readonly open = model(false);
 
@@ -195,13 +204,30 @@ export class AiQuizDialogComponent {
     this.material.hasValue() ? (this.material.value()?.items ?? []) : [],
   );
 
-  /** What the professor filled in; another course starts with no documents chosen. */
-  protected readonly form = linkedSignal<string, GenerationFormValue>({
-    source: this.cohortId,
-    computation: (_cohort, previous) => ({
-      ...(previous?.value ?? withDrawnPlans(DEFAULT_GENERATION_FORM)),
-      documents: [],
-    }),
+  /** Whether the form starts from the challenge, which the dialog says. */
+  protected readonly prefilled = computed(() => hasChallengeContext(this.context()));
+
+  private readonly formSource = computed(() => ({
+    cohortId: this.cohortId(),
+    context: this.context(),
+  }));
+
+  /**
+   * What the professor filled in, started from the challenge. Another course starts with no
+   * documents chosen; a challenge that loads later only fills what is still empty, and its level
+   * is set again only when it changes, so the split the professor chose stays.
+   */
+  protected readonly form = linkedSignal<
+    { cohortId: string; context: AiQuizContext },
+    GenerationFormValue
+  >({
+    source: this.formSource,
+    computation: ({ cohortId, context }, previous) => {
+      const start = previous?.value ?? withDrawnPlans(DEFAULT_GENERATION_FORM);
+      const value = previous?.source.cohortId === cohortId ? start : { ...start, documents: [] };
+      const sameLevel = previous?.source.context.difficulty === context.difficulty;
+      return withChallengeContext(value, sameLevel ? { ...context, difficulty: null } : context);
+    },
   });
 
   private readonly attempted = signal(false);

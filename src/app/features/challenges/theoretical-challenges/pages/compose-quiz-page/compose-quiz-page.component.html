@@ -748,6 +748,7 @@
 @if (aiQuizOpen() && aiQuizCohortId(); as aiCohortId) {
   <app-ai-quiz-dialog
     [cohortId]="aiCohortId"
+    [context]="aiQuizContext()"
     [(open)]="aiQuizOpen"
     (generated)="onAiDraftGenerated($event)"
     (reviewDraft)="onAiQuizReviewDraft($event)"

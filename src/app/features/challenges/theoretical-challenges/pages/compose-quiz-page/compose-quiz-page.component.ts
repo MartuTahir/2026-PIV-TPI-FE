@@ -94,6 +94,7 @@ import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detai
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { courseAiPermission } from '../../../utils/course-ai-permission';
+import { htmlToPlain } from '../../../utils/challenge-html.util';
 import { readChallengeFromState } from '../../../utils/challenge-navigation.util';
 import {
   ComposeContentRequest,
@@ -154,7 +155,7 @@ import {
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { ItemCategoriesDrawerComponent } from '../item-categories-drawer/item-categories-drawer.component';
 import { ItemCategoryPickerComponent } from '../../ui/item-category-picker/item-category-picker.component';
-import { AiQuizDraft, AiQuizResult } from '../../data-access/ai-quiz.rules';
+import { AiQuizContext, AiQuizDraft, AiQuizResult } from '../../data-access/ai-quiz.rules';
 import { AiDraftReviewComponent } from '../../ui/ai-draft-review/ai-draft-review.component';
 import { GENERATOR_ENABLED } from '../../generator-flag';
 import { AiQuizDialogComponent } from '../../ui/ai-quiz-dialog/ai-quiz-dialog.component';
@@ -488,6 +489,8 @@ export class ComposeQuizPageComponent {
   readonly embedded = input(false);
   /** The course new questions belong to, when the URL has none (an embedding page passes it). */
   readonly hostCourseCohortId = input<string | null>(null);
+  /** Embedded: the challenge the page that holds the composer is writing, for "Crear con IA". */
+  readonly hostChallenge = input<AiQuizContext | null>(null);
   /** Embedded: the quiz of this challenge was saved. */
   readonly saved = output<string>();
   /** Embedded: the save stopped (failed or cancelled); its reason is shown here as always. */
@@ -656,6 +659,27 @@ export class ComposeQuizPageComponent {
       : undefined;
   });
   // Writing the questions is a write to the course: the course's AI switch alone would open it to read-only roles.
+  /**
+   * What "Crear con IA" starts its request from, as plain text: what the page that holds the
+   * composer is writing, or else the challenge handed over or found among the professor's, or at
+   * least the title of the link.
+   */
+  readonly aiQuizContext = computed((): AiQuizContext => {
+    const host = this.hostChallenge();
+    if (host) return host;
+    this.handOverTick();
+    const id = this.challengeId();
+    const challenge =
+      readChallengeFromState(this.location?.getState() ?? null, id) ??
+      (this.authoredChallenges.hasValue()
+        ? this.authoredChallenges.value()?.content.find(candidate => candidate.id === id)
+        : undefined);
+    return {
+      title: htmlToPlain(challenge?.title ?? '').trim() || this.authoringContext().title,
+      description: htmlToPlain(challenge?.description ?? '').trim(),
+      difficulty: challenge?.difficulty,
+    };
+  });
   readonly canCreateAiQuiz = computed(
     () =>
       this.canWriteQuiz() &&

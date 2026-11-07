@@ -48,6 +48,7 @@ import {
   NOT_AUTHORED_TYPES,
   QUIZ_QUESTION_TYPES,
 } from '../../ui/quiz-composer/quiz-composer.models';
+import { AiQuizDialogComponent } from '../../ui/ai-quiz-dialog/ai-quiz-dialog.component';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 import { provideOpenAnswerRubricStub } from '../../ui/open-answer-criterion/open-answer-criterion.testing';
 import { AiQuizDraft, AiQuizResult } from '../../data-access/ai-quiz.rules';
@@ -155,6 +156,8 @@ describe('ComposeQuizPageComponent', () => {
   let fetchAll: ReturnType<typeof vi.fn>;
   /** HU123: whether the course the composer writes for has AI; off unless a test says otherwise. */
   let courseAiEnabled: boolean;
+  /** The challenges of the professor, which the composer looks its own up in. */
+  let authoredCatalog: Record<string, unknown>[];
 
   beforeEach(async () => {
     conflictsResource = vi.fn(() => ({ value: () => [], hasValue: () => true, reload: vi.fn() }));
@@ -173,6 +176,7 @@ describe('ComposeQuizPageComponent', () => {
     previewEditsImpact = vi.fn().mockReturnValue(of(noStudents));
     fetchAll = vi.fn().mockReturnValue(of([firstQuestion, secondQuestion]));
     courseAiEnabled = false;
+    authoredCatalog = [];
     await TestBed.configureTestingModule({
       imports: [ComposeQuizPageComponent],
       providers: [
@@ -234,7 +238,10 @@ describe('ComposeQuizPageComponent', () => {
               hasValue: () => true,
               reload: vi.fn(),
             }),
-            getCatalogResource: () => ({ value: () => ({ content: [] }), hasValue: () => true }),
+            getCatalogResource: () => ({
+              value: () => ({ content: authoredCatalog }),
+              hasValue: () => true,
+            }),
             updateChallengeStatus: vi.fn(() => of({})),
           },
         },
@@ -3324,6 +3331,60 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(page.aiQuizOpen()).toBe(true);
       expect(element.querySelector('app-ai-quiz-dialog')).not.toBeNull();
+      http
+        .expectOne(
+          candidate =>
+            candidate.url === `/api/llm/v1/courses/${courseCohortId}/generation-material/documents`,
+        )
+        .flush({ items: [] });
+    });
+
+    const openAiDialog = (): AiQuizDialogComponent => {
+      aiButton()?.querySelector('button')?.click();
+      fixture.detectChanges();
+      return fixture.debugElement.query(By.directive(AiQuizDialogComponent))
+        .componentInstance as AiQuizDialogComponent;
+    };
+
+    it('starts the request from the challenge being composed, as plain text', async () => {
+      authoredCatalog = [
+        {
+          id: challengeId,
+          title: '<p>Normalización</p>',
+          description: '<p>Formas normales de <strong>1FN a 3FN</strong>.</p>',
+          difficulty: 'ADVANCED',
+        },
+      ];
+      await start();
+
+      expect(openAiDialog().context()).toEqual({
+        title: 'Normalización',
+        description: 'Formas normales de 1FN a 3FN.',
+        difficulty: 'ADVANCED',
+      });
+      TestBed.tick();
+      http
+        .expectOne(
+          candidate =>
+            candidate.url === `/api/llm/v1/courses/${courseCohortId}/generation-material/documents`,
+        )
+        .flush({ items: [] });
+    });
+
+    it('takes what the page that holds it is writing, ahead of everything else', async () => {
+      fixture.componentRef.setInput('hostChallenge', {
+        title: 'Transacciones',
+        description: 'ACID',
+        difficulty: 'BASIC',
+      });
+      await start();
+
+      expect(openAiDialog().context()).toEqual({
+        title: 'Transacciones',
+        description: 'ACID',
+        difficulty: 'BASIC',
+      });
+      TestBed.tick();
       http
         .expectOne(
           candidate =>

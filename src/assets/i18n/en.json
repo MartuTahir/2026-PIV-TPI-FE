@@ -10071,7 +10071,8 @@
         "added": "{{ count }} AI-generated questions were added to the quiz.",
         "partial": "{{ count }} AI-generated questions were added. {{ missing }} could not be saved in the course bank: you can review it from \"Your requests\" in the generator.",
         "title": "AI questions added"
-      }
+      },
+      "prefilled": "We filled it in from the challenge. You can change anything before sending it."
     },
     "generator": {
       "steps": {
