@@ -12,6 +12,7 @@
         [disabled]="isOpen() || tooltipSuppressed()"
       >
         <button
+          #toggle
           genericIconButton
           type="button"
           size="sm"
@@ -40,9 +41,9 @@
               <button
                 type="button"
                 class="source-toggle"
-                [attr.aria-expanded]="isExpanded($index)"
-                [attr.aria-controls]="isExpanded($index) ? excerptId($index) : null"
-                (click)="toggleSource($index)"
+                [attr.aria-expanded]="isExpanded(citation)"
+                [attr.aria-controls]="isExpanded(citation) ? excerptId($index) : null"
+                (click)="toggleSource(citation)"
               >
                 <span class="source-name">{{ citation.documentName }}</span>
                 @if (citation.pageNumber) {
@@ -52,13 +53,13 @@
                 }
                 <generic-icon
                   class="source-chevron"
-                  [class.is-open]="isExpanded($index)"
+                  [class.is-open]="isExpanded(citation)"
                   name="chevron"
                   [size]="12"
                   aria-hidden="true"
                 />
               </button>
-              @if (isExpanded($index)) {
+              @if (isExpanded(citation)) {
                 <blockquote class="source-excerpt" [id]="excerptId($index)">
                   {{ citation.excerpt }}
                 </blockquote>

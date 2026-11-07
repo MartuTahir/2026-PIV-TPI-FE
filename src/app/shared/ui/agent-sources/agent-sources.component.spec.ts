@@ -31,6 +31,22 @@ describe('AgentSourcesComponent', () => {
     { documentName: 'TUP_4C_PIV_BE_TEO_U3_Docker.pdf', excerpt: 'Docker Daemon.' },
   ];
 
+  it('keeps an opened source open by what it is when the list of citations changes', () => {
+    const host = render(sampleCitations);
+    host.querySelector<HTMLButtonElement>('.agent-sources-toggle')?.click();
+    fixture.detectChanges();
+    host.querySelectorAll<HTMLButtonElement>('.source-toggle')[0].click();
+    fixture.detectChanges();
+
+    const other: AgentCitation = { documentName: 'otro.pdf', pageNumber: 1, excerpt: 'Otro.' };
+    fixture.componentRef.setInput('citations', [other, sampleCitations[0]]);
+    fixture.detectChanges();
+
+    const toggles = host.querySelectorAll<HTMLButtonElement>('.source-toggle');
+    expect(toggles[0].getAttribute('aria-expanded')).toBe('false');
+    expect(toggles[1].getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('draws nothing when the answer has no sources', () => {
     const host = render([]);
 

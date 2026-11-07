@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   Injector,
   afterNextRender,
   computed,
@@ -10,6 +11,7 @@ import {
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import { GenericIcon, GenericIconButton, GenericTooltip } from '@2026-p4-fe/ui';
@@ -44,6 +46,7 @@ export class AgentSourcesComponent {
   /** Whether hovering the sources opens them. Off, only a click (or key) opens them. */
   readonly openOnHover = input(true);
 
+  private readonly toggle = viewChild<ElementRef<HTMLElement>>('toggle');
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private closeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -57,21 +60,31 @@ export class AgentSourcesComponent {
   /** Whether the source excerpts are currently displayed. */
   readonly isOpen = computed(() => this.pinned() || this.hovered());
 
-  /** Sources whose excerpt is shown; each opens on its own and keeps its state while the list lives. */
-  private readonly expanded = signal<ReadonlySet<number>>(new Set());
+  /**
+   * Sources whose excerpt is shown; each opens on its own. Keyed by what the source is, not by its
+   * position, so a new list of citations never shows another source's excerpt as open.
+   */
+  private readonly expanded = signal<ReadonlySet<string>>(new Set());
 
-  protected isExpanded(index: number): boolean {
-    return this.expanded().has(index);
+  private static sourceKey(citation: AgentCitation): string {
+    return [citation.documentId ?? citation.documentName, citation.pageNumber, citation.chunkIndex]
+      .map(part => part ?? '')
+      .join('|');
+  }
+
+  protected isExpanded(citation: AgentCitation): boolean {
+    return this.expanded().has(AgentSourcesComponent.sourceKey(citation));
   }
 
   protected excerptId(index: number): string {
     return `${this.contentId}-excerpt-${index}`;
   }
 
-  protected toggleSource(index: number): void {
+  protected toggleSource(citation: AgentCitation): void {
+    const key = AgentSourcesComponent.sourceKey(citation);
     this.expanded.update(current => {
       const next = new Set(current);
-      if (!next.delete(index)) next.add(index);
+      if (!next.delete(key)) next.add(key);
       return next;
     });
   }
@@ -154,15 +167,9 @@ export class AgentSourcesComponent {
    * chat) the excerpts open below the visible area and would otherwise look like nothing happened.
    */
   private revealContent(): void {
-    afterNextRender(
-      () =>
-        this.document
-          .getElementById(this.contentId)
-          ?.closest('.agent-sources')
-          ?.querySelector('.agent-sources-toggle')
-          ?.scrollIntoView?.({ block: 'nearest' }),
-      { injector: this.injector },
-    );
+    afterNextRender(() => this.toggle()?.nativeElement.scrollIntoView?.({ block: 'nearest' }), {
+      injector: this.injector,
+    });
   }
 
   private close(): void {
