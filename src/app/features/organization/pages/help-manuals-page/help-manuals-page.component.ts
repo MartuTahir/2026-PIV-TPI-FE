@@ -17,7 +17,6 @@ import {
   GenericSkeleton,
   GenericTable,
   GenericTableCell,
-  GenericTitle,
 } from '@2026-p4-fe/ui';
 import type { GenericMenuItem, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
 
@@ -56,7 +55,6 @@ import { HelpManualPreviewModalComponent } from '../../ui/help-manuals/help-manu
     GenericTable,
     GenericTableCell,
     GenericDropdown,
-    GenericTitle,
     GenericBadge,
     HelpManualPreviewModalComponent,
     HelpManualUploadModalComponent,
