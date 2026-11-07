@@ -272,13 +272,18 @@
 .agent-chat-usage {
   /* Sits on the textarea's counter row, at its left, instead of in a row of its own. */
   align-self: flex-start;
-  margin: calc(-1 * var(--space-2) - 1.25rem) 0 0;
+  margin: calc(-1 * var(--space-2) - 1.375rem) 0 0;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
   line-height: 1.25rem;
 }
 
 .agent-chat-usage-label {
+  display: inline-flex;
+  align-items: center;
+
+  /* A target of at least 24 px (WCAG 2.5.8) although it is only a label with a tooltip. */
+  min-block-size: 1.5rem;
   cursor: help;
   border-radius: var(--radius-control);
 }
