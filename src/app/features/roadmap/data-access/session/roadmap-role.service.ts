@@ -23,11 +23,13 @@ export class RoadmapRoleService {
     return role === 'teacher' || role === 'admin' || role === 'gestor' ? 'TEACHER' : 'STUDENT';
   });
 
-  /** Role the pages render for: the previewed one, if any, or the session's. */
-  readonly role = computed<Role>(() => this.previewRole() ?? this.sessionRole());
-
   /** Only teachers and admins can switch between the teacher and the student view. */
   readonly canSwitch = computed(() => this.sessionRole() === 'TEACHER');
+
+  /** A preview never keeps the teacher view after the authenticated session loses that role. */
+  readonly role = computed<Role>(() =>
+    this.canSwitch() ? (this.previewRole() ?? this.sessionRole()) : 'STUDENT',
+  );
 
   /** Switches the view. A student session cannot leave the student view. */
   enterAs(role: Role): void {

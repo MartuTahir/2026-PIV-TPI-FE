@@ -839,13 +839,13 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(control('Hacer principal Práctico')).toBeUndefined();
   });
 
-  it('does not offer to make an OWN roadmap primary in list or card view', async () => {
+  it('rejects an OWN roadmap in the primary action without sending a write', async () => {
     await open([PRIMARY, OWN_PRACTICE]);
-    expect(control('Hacer principal Práctico')).toBeUndefined();
-
-    component().viewMode.set('cards');
+    component().makePrimary(OWN_PRACTICE);
     await settle();
-    expect(control('Hacer principal Práctico')).toBeUndefined();
+    http.expectNone(request => request.method !== 'GET');
+    expect(component().saving()).toBe(false);
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   describe('clone dialog (T-71.3)', () => {

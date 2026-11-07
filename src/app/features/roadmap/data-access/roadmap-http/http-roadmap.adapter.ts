@@ -1571,8 +1571,10 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
    * HU-05: detail of a content node, visible only if its unit is unlocked for the student.
    * The backend takes the student from the Gateway principal (`hasRole('STUDENT')` only).
    * A locked node comes back as `{ id, status: 'LOCKED' }`; a node of another course answers
-   * 403 `node.out-of-course` and a non-content node 409 `node.not-content`. Quiet: both readers
-   * (the world's reading panel and its content list) explain a failure, a 403 included.
+   * 403 `node.out-of-course` and a non-content node 409 `node.not-content`. Some backend versions
+   * answer a closed availability window with 403 `ROADMAP_DATE_RESTRICTED` instead of the locked
+   * representation; normalize that expected access state here so every reader sees the same
+   * locked node. Quiet: both readers explain actual failures themselves.
    */
   override getNodeDetail(courseCohortId: string, nodeId: string): Observable<NodeDetail> {
     return this.http
@@ -1584,7 +1586,15 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         map((response: ApiResponse<BackendNodeDetail>) =>
           backendNodeDetailToNodeDetail(response.data),
         ),
-        this.fail('getNodeDetail'),
+        catchError((error: unknown) => {
+          const failure =
+            error instanceof RoadmapApiError ? error : toRoadmapApiError('getNodeDetail', error);
+          return failure.backendCode === 'ROADMAP_DATE_RESTRICTED' ||
+            failure.code === 'ROADMAP_DATE_RESTRICTED' ||
+            failure.code === 'date.restricted'
+            ? of({ id: nodeId, status: 'locked' as const })
+            : throwError(() => failure);
+        }),
       );
   }
 

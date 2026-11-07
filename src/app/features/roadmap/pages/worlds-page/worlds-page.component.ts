@@ -1013,6 +1013,8 @@ export class WorldsPageComponent implements OnDestroy {
     if (this.destroyed) return;
 
     this.engineStarted = true;
+    // Resizes during asynchronous initialization were deferred until the engine was ready.
+    this.archipelago3d.resize(canvas.clientWidth, canvas.clientHeight);
     this.archipelago3d.setSelectedSection(this.chosenId());
     // Progress may finish while the first board frame is being painted. Apply that
     // newer state once the island set is fully available.

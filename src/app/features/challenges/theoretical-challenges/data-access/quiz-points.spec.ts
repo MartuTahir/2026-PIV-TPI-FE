@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
   isWithinSumTolerance,
@@ -11,6 +13,9 @@ import {
 const auto = (pointsInput = ''): QuizPointsEntry => ({ pointsInput, locked: false });
 const fixed = (pointsInput: string): QuizPointsEntry => ({ pointsInput, locked: true });
 const points = (entries: QuizPointsEntry[]): string[] => entries.map(entry => entry.pointsInput);
+
+// The points are written in es-AR; without its locale data the result depends on which spec ran first.
+beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
 
 describe('quiz points', () => {
   it('splits the full score in equal parts rounded to the cent, without forcing the total', () => {

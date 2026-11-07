@@ -744,6 +744,25 @@ describe('SectionResourcesContainerComponent', () => {
       }
     });
 
+    it('writes the window of the unit with the same notice as the node lists', () => {
+      const store = TestBed.inject(RoadmapStore);
+      const node = challenge({});
+      const closesIn10Hours = new Date(Date.now() + 10 * 60 * 60 * 1000).toISOString();
+      const unit: Section = {
+        id: 'unit-1',
+        name: 'Unidad 1',
+        xpThreshold: 0,
+        order: 1,
+        activities: [node],
+        availableUntil: closesIn10Hours,
+      };
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue(unit);
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.challengeDetails(node)).toContain('Últimas horas');
+    });
+
     it('leaves out the difficulty and the XP of the challenge', () => {
       const details = fixture.componentInstance.challengeDetails(
         challenge({ difficulty: 'MEDIUM' }),
@@ -1297,8 +1316,11 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
       sectionId: 'unit-1',
       livesPolicy: undefined,
     });
+    // The gate read next to the items, before the question, lets the student in.
+    http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
     // The student confirms the entry question the introduction asked.
     TestBed.inject(ChallengeAttemptService).confirmEntry();
+    await Promise.resolve();
     expect(navigate).toHaveBeenCalledTimes(1);
     // The preparing screen is reached once that navigation settles, before the student can leave.
     await new Promise<void>(resolve => setTimeout(resolve));
@@ -1338,7 +1360,9 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
     });
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('vidas disponibles');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Se habilita cuando te quedes sin vidas',
+    );
   });
 });
 

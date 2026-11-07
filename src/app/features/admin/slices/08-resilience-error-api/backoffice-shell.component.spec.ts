@@ -64,7 +64,12 @@ async function answerHealth(
   pendingRequests = 0,
 ): Promise<void> {
   const http = TestBed.inject(HttpTestingController);
-  http.match(req => req.url.includes('alerts')).forEach(req => req.flush(alerts));
+  // The open alerts come from the paged route, one page of up to 100.
+  http
+    .match(req => req.url.includes('alerts'))
+    .forEach(req =>
+      req.flush({ content: alerts, page: 0, size: 100, totalElements: alerts.length }),
+    );
   // The badge reads the same overview as the data monitor, so both count the same sources.
   http
     .match(req => req.url.includes('ingestion/overview'))
@@ -268,7 +273,9 @@ describe('BackofficeShellComponent', () => {
 
       const http = TestBed.inject(HttpTestingController);
       http.expectOne(request => request.url.includes('ingestion/overview')).flush(overview([]));
-      http.expectOne(request => request.url.includes('alerts')).flush([]);
+      http
+        .expectOne(request => request.url.includes('alerts'))
+        .flush({ content: [], page: 0, size: 100, totalElements: 0 });
     });
 
     it('shows the teacher panel on its own capability, without the governance sections', async () => {

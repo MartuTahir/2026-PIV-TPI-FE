@@ -27,6 +27,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 
 import { contentPreviewKindOf } from '../../data-access/content-preview';
@@ -56,6 +57,10 @@ import {
 } from '../../../roadmap/embeds';
 import { OpenAttemptCommand } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import { isHiddenFromStudent } from '../../../roadmap/domain/node-visibility';
+import {
+  availabilityNoticeOf,
+  effectiveAvailabilityWindowOf,
+} from '../../../roadmap/data-access/roadmap/unit-content';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import {
@@ -135,6 +140,7 @@ export class SectionResourcesContainerComponent {
   private readonly contentService = inject(CourseContentService);
   private readonly sectionsService = inject(SectionsService, { optional: true });
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
   private readonly logger = inject(LoggerService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
@@ -466,6 +472,7 @@ export class SectionResourcesContainerComponent {
           state: this.studentNodeState(node),
           chips: chips.get(node.id)?.chips ?? [],
           modeKey: chips.get(node.id)?.modeKey ?? null,
+          availability: this.availabilityOf(node),
         },
       }));
     });
@@ -774,6 +781,8 @@ export class SectionResourcesContainerComponent {
   }
 
   challengeIconName(node: Activity): GenericIconName {
+    // The recovery challenge gives lives back: the heart is the same cue the map list uses.
+    if (node.livesPolicy === 'RECOVERY') return 'heart';
     return node.type === 'practical-challenge' ? 'swords' : 'quiz';
   }
 
@@ -791,8 +800,26 @@ export class SectionResourcesContainerComponent {
       parts.push(summary.mandatoryLabel);
       parts.push(summary.ruleText);
     }
+    const availability = this.availabilityOf(node);
+    if (availability) parts.push(availability.label);
     return parts.join(' · ');
   }
+
+  /** The effective unit/node window, written by the same helper as the node lists and the 3D detail. */
+  private availabilityOf(
+    node: Activity,
+  ): { readonly label: string; readonly tone: 'neutral' | 'gold' | 'danger' } | undefined {
+    this.i18n.lang();
+    const section = this.unit();
+    if (!section) return undefined;
+    const notice = availabilityNoticeOf(effectiveAvailabilityWindowOf(section, node), {
+      translate: (key, params) => this.i18n.t(key, params),
+      dateTime: value => this.regional.dateTime(value),
+      date: value => this.regional.date(value),
+    });
+    return notice ? { label: notice.label, tone: notice.tone } : undefined;
+  }
+
   /** Map of course content id to formatted obligatoriedad and requirements for reading nodes (#581). */
   readonly resourceRequirements = computed<ReadonlyMap<string, string>>(() => {
     const store = this.store;

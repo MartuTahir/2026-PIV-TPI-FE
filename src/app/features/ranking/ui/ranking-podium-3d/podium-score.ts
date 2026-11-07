@@ -23,14 +23,14 @@ export class PodiumScore {
       this.audio.volume = 0.55;
       await this.audio.play();
       if (revision !== this.revision) {
-        this.audio.pause();
+        // Stop/dispose already handled the old request; a newer enable may own this audio now.
         return false;
       }
       this.active = true;
       this.allowed = true;
       return true;
     } catch {
-      this.active = false;
+      if (revision === this.revision) this.active = false;
       return false;
     }
   }
@@ -41,8 +41,9 @@ export class PodiumScore {
       this.active = true;
       this.audio.currentTime = SOUNDTRACK_START_SECONDS;
       this.audio.volume = 0.55;
+      const revision = this.revision;
       void this.audio.play().catch(() => {
-        this.active = false;
+        if (revision === this.revision) this.active = false;
       });
     }
     // Do not restart the song when the camera switches to the next student.
@@ -62,10 +63,12 @@ export class PodiumScore {
   pause(hidden: boolean): void {
     if (!this.audio || !this.active) return;
     if (hidden) this.audio.pause();
-    else
+    else {
+      const revision = this.revision;
       void this.audio.play().catch(() => {
-        this.active = false;
+        if (revision === this.revision) this.active = false;
       });
+    }
   }
 
   dispose(): void {

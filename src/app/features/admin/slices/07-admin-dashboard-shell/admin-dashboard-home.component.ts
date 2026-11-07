@@ -303,20 +303,28 @@ export class AdminDashboardHomeComponent {
 
   /**
    * A preview of the dashboards: it reads while an ADMIN is signed in and starts again for another
-   * account or organization, and it is back to loading, with no value, when the permission is lost.
+   * account or organization, or when the selected course changes, and it is back to loading, with
+   * no value, when the permission is lost.
    */
   private previewOf<T>(
-    read: (service: AdminDashboardsService) => Observable<T>,
+    read: (service: AdminDashboardsService, courseId?: string) => Observable<T>,
   ): Signal<DashboardPreview<T>> {
-    const source = computed(() => {
-      const service = this.dashboardsService();
-      return service ? { service, session: this.session() } : undefined;
-    });
+    const source = computed(
+      () => {
+        const service = this.dashboardsService();
+        const courseId = this.selectedCourse() ?? undefined;
+        return service ? { service, session: this.session(), courseId } : undefined;
+      },
+      {
+        equal: (a, b) =>
+          a?.service === b?.service && a?.session === b?.session && a?.courseId === b?.courseId,
+      },
+    );
     return toSignal(
       toObservable(source).pipe(
         switchMap(current =>
           current
-            ? dashboardPreviewOf(read(current.service))
+            ? dashboardPreviewOf(read(current.service, current.courseId))
             : of<DashboardPreview<T>>(DASHBOARD_PREVIEW_LOADING),
         ),
       ),
@@ -325,14 +333,14 @@ export class AdminDashboardHomeComponent {
   }
 
   /** User preview distinguishes a pending request from missing or failed data. */
-  private readonly dashboardUserPreview = this.previewOf<UserMetricsData>(service =>
-    service.getUserMetrics(),
+  private readonly dashboardUserPreview = this.previewOf<UserMetricsData>((service, courseId) =>
+    service.getUserMetrics(undefined, undefined, courseId),
   );
   readonly dashboardUserPreviewState = computed(() => this.dashboardUserPreview().status);
 
   /** Course metrics can emit an empty initial catalog while its source is still loading. */
-  private readonly dashboardCoursePreview = this.previewOf<CourseMetricsData>(service =>
-    service.getCourseMetrics(),
+  private readonly dashboardCoursePreview = this.previewOf<CourseMetricsData>((service, courseId) =>
+    service.getCourseMetrics(undefined, undefined, courseId),
   );
   readonly dashboardCoursePreviewState = computed(() => {
     const catalogState = this.dashboardsService()?.courseCatalogState() ?? 'idle';
@@ -721,7 +729,7 @@ export class AdminDashboardHomeComponent {
   // ── Attention queue ───────────────────────────────────────────────────────────────────────────
   readonly attention = computed(() => {
     this.i18n.lang();
-    return buildAttentionItems(
+    const queue = buildAttentionItems(
       {
         alerts: this.status.alerts(),
         sources: this.status.sources(),
@@ -732,6 +740,10 @@ export class AdminDashboardHomeComponent {
       },
       (key, params) => this.i18n.t(key, params),
     );
+    // The open alerts the banner could not read (more than it carries) are still open: they count
+    // as left out, so the queue never says fewer than the navigation counter does.
+    const unread = this.status.activeAlertOverflow();
+    return { ...queue, total: queue.total + unread, hidden: queue.hidden + unread };
   });
 
   /** "Alertas abiertas" and "see more" open the list of alerts, not the thresholds tab. */
