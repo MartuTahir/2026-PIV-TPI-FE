@@ -189,7 +189,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     fixture.destroy();
     fixture = TestBed.createComponent(WhitelistAdminPageComponent);
     compiled = fixture.nativeElement as HTMLElement;
-    http.expectOne(API.whitelistRequests).flush(requests);
+    http.expectOne(isRequestQueue).flush(requestQueuePage(requests));
     fixture.detectChanges();
     loadPage(0, totalElements);
   }
@@ -723,10 +723,12 @@ describe('WhitelistAdminPageComponent pagination', () => {
     fixture.destroy();
     fixture = TestBed.createComponent(WhitelistAdminPageComponent);
     compiled = fixture.nativeElement as HTMLElement;
-    http.expectOne(API.whitelistRequests).flush([
-      { id: 'done-1', email: 'approved@example.com', status: 'APPROVED' },
-      { id: 'done-2', email: 'rejected@example.com', status: 'REJECTED' },
-    ]);
+    http.expectOne(isRequestQueue).flush(
+      requestQueuePage([
+        { id: 'done-1', email: 'approved@example.com', status: 'APPROVED' },
+        { id: 'done-2', email: 'rejected@example.com', status: 'REJECTED' },
+      ]),
+    );
     fixture.detectChanges();
     loadPage(0);
     show('Finalizadas');
