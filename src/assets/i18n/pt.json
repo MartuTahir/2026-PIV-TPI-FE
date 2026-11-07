@@ -20785,7 +20785,9 @@
         "noStudentsDescription": "As notas aparecem quando há alunos com matrícula validada.",
         "filteredTitle": "Nenhum aluno corresponde aos filtros",
         "filteredDescription": "Tente outra pesquisa ou limpe os filtros.",
-        "clearFilters": "Limpar filtros"
+        "clearFilters": "Limpar filtros",
+        "pageErrorTitle": "Não foi possível carregar esta página de notas",
+        "pageErrorDescription": "Pode ser um problema de conexão ou de algum dos serviços. Tente novamente em alguns segundos."
       },
       "pagination": {
         "noun": "alunos",
@@ -20801,6 +20803,21 @@
         "openShort": "Ver detalhamento",
         "close": "Fechar detalhamento",
         "focused": "Desafio consultado",
+        "filters": {
+          "region": "Pesquisar e filtrar desafios",
+          "searchLabel": "Pesquisar desafio",
+          "searchPlaceholder": "Pesquisar por desafio",
+          "clearSearch": "Limpar pesquisa",
+          "panelTitle": "Filtros de desafios",
+          "showUnattempted": "Mostrar desafios sem tentativas",
+          "typeLabel": "Tipo",
+          "resultLabel": "Resultado",
+          "progressLabel": "Situação",
+          "finished": "Finalizado",
+          "count": "Desafios: {{ shown }} de {{ total }}",
+          "noAttemptsTitle": "Este aluno ainda não tem tentativas",
+          "noAttemptsDescription": "Mostre os desafios sem tentativas para ver o detalhe de cada um."
+        },
         "loading": "Carregando o detalhamento…",
         "errorTitle": "Não foi possível carregar o detalhamento",
         "errorDescription": "Tente novamente em alguns segundos.",
@@ -20875,7 +20892,9 @@
       "export": {
         "button": "Exportar CSV",
         "done": "O CSV com {{ count }} alunos foi baixado.",
-        "fileName": "notas-curso-{{ id }}.csv"
+        "fileName": "notas-curso-{{ id }}.csv",
+        "exporting": "Exportando…",
+        "failed": "Não foi possível exportar as notas. Tente novamente."
       },
       "csv": {
         "studentNumber": "Registro acadêmico"

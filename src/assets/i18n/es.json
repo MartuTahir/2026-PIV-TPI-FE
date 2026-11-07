@@ -20785,7 +20785,9 @@
         "noStudentsDescription": "Las notas aparecen cuando hay alumnos con la inscripción validada.",
         "filteredTitle": "Ningún alumno coincide con los filtros",
         "filteredDescription": "Probá con otra búsqueda o limpiá los filtros.",
-        "clearFilters": "Limpiar filtros"
+        "clearFilters": "Limpiar filtros",
+        "pageErrorTitle": "No pudimos cargar esta página de calificaciones",
+        "pageErrorDescription": "Puede ser un problema de conexión o de alguno de los servicios. Probá de nuevo en unos segundos."
       },
       "pagination": {
         "noun": "alumnos",
@@ -20801,6 +20803,21 @@
         "openShort": "Ver desglose",
         "close": "Cerrar desglose",
         "focused": "Desafío consultado",
+        "filters": {
+          "region": "Buscar y filtrar desafíos",
+          "searchLabel": "Buscar desafío",
+          "searchPlaceholder": "Buscar por desafío",
+          "clearSearch": "Borrar búsqueda",
+          "panelTitle": "Filtros de desafíos",
+          "showUnattempted": "Mostrar desafíos sin intentos",
+          "typeLabel": "Tipo",
+          "resultLabel": "Resultado",
+          "progressLabel": "Estado",
+          "finished": "Finalizado",
+          "count": "Desafíos: {{ shown }} de {{ total }}",
+          "noAttemptsTitle": "Este alumno todavía no tiene intentos",
+          "noAttemptsDescription": "Mostrá los desafíos sin intentos para ver el detalle de cada uno."
+        },
         "loading": "Cargando el desglose…",
         "errorTitle": "No pudimos cargar el desglose",
         "errorDescription": "Probá de nuevo en unos segundos.",
@@ -20875,7 +20892,9 @@
       "export": {
         "button": "Exportar CSV",
         "done": "Se descargó el CSV con {{ count }} alumnos.",
-        "fileName": "calificaciones-curso-{{ id }}.csv"
+        "fileName": "calificaciones-curso-{{ id }}.csv",
+        "exporting": "Exportando…",
+        "failed": "No pudimos exportar las calificaciones. Probá de nuevo."
       },
       "csv": {
         "studentNumber": "Legajo"
