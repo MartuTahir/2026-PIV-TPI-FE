@@ -2,7 +2,7 @@
 
 ## Product scope
 
-The professor IA area opens **Consumption** first. **Credits** contains current student balances, student search and the credit administration (top-ups and absolute totals, for one student or many). Student details include a link back to the course credit list and a **Cargar créditos** action that returns with that student chosen. Shared credit presentation has a single implementation in src/app/shared/ai-credits. The student reads their own credits in **Mis créditos de IA**.
+The professor IA area opens **Consumption** first. **Credits** contains current student balances, student search and the credit administration (top-ups, for one student or many). Student details include a link back to the course credit list and a **Cargar créditos** action that returns with that student chosen. Shared credit presentation has a single implementation in src/app/shared/ai-credits. The student reads their own credits in **Mis créditos de IA**.
 
 This is Credits V1 (llm-service `/ai-budget` commands and `/ai-consumption` reads). The former USD allocation and top-up controls are gone and there is no fallback to USD writes. Market purchases, B8 and `/v2/credits/**` are out of scope.
 
@@ -32,18 +32,16 @@ Credit balances are current and independent of the activity range. Physical cost
 
 ## Credit writes
 
-Writes are enabled and follow the published llm-service contract (`CreditAllocationInput`, `CreditBulkAllocationInput`, `CreditTopUpInput`, `CreditBulkTopUpInput`). They are allowed only to a professor who can write in the cohort according to Courses, with the complete roster and a configured pool (`configured: true`); read-only professors see the balances but cannot submit.
+Writes are enabled and follow the published llm-service contract (`CreditTopUpInput`, `CreditBulkTopUpInput`). The professor can only **add** credits: replacing a student's total (`credit-allocation`, individual or bulk) is deliberately not offered, so credits a student may get elsewhere (for example, buying them in the market) are never overwritten by the course. They are allowed only to a professor who can write in the cohort according to Courses, with the complete roster and a configured pool (`configured: true`); read-only professors see the balances but cannot submit.
 
-| Method | Path below /api/llm                                              | Meaning                                  |
-| ------ | ---------------------------------------------------------------- | ---------------------------------------- |
-| PUT    | /courses/{cohort}/ai-budget/students/{student}/credit-allocation | Replace one absolute total               |
-| POST   | /courses/{cohort}/ai-budget/students/bulk/credit-allocation      | Same absolute total for many, atomically |
-| POST   | /courses/{cohort}/ai-budget/students/{student}/top-ups/credits   | Add to one student                       |
-| POST   | /courses/{cohort}/ai-budget/students/bulk/top-ups/credits        | Add the same delta to many, atomically   |
+| Method | Path below /api/llm                                            | Meaning                                |
+| ------ | -------------------------------------------------------------- | -------------------------------------- |
+| POST   | /courses/{cohort}/ai-budget/students/{student}/top-ups/credits | Add to one student                     |
+| POST   | /courses/{cohort}/ai-budget/students/bulk/top-ups/credits      | Add the same delta to many, atomically |
 
-One student uses the individual route and two or more the bulk one (up to 500, deduplicated). Requests contain `credits` and `reason`, plus `student_ids` for bulk. Credits are positive integer strings, multiples of ten, of up to 13 digits (the USD limit of the service times 100 000). The reason is optional for an absolute total, required for a top-up and at most 500 characters. A bulk command is all or nothing: a rejection applies to every chosen student.
+One student uses the individual route and two or more the bulk one (up to 500, deduplicated). Requests contain `credits` and `reason`, plus `student_ids` for bulk. Credits are positive integer strings, multiples of ten, of up to 13 digits (the USD limit of the service times 100 000). The reason is required and at most 500 characters. A bulk command is all or nothing: a rejection applies to every chosen student.
 
-Each command uses a UUID `Idempotency-Key` kept, with its exact payload, across timeouts (30 s), network failures, 5xx and `idempotency_conflict`; it is retired after a success or a definitive 4xx, and no other command starts while one is unresolved. The command result never replaces available balance: successful commands refresh the pool, the summary, the students and the history. `budget_exceeded` shows `available_credits`, `invalid_amount` shows `minimum_credits` when sent. Field validation marks only the fields named by ApiError.errors; a generic 422 is an inline form error, not automatically an invalid amount.
+Each command uses a UUID `Idempotency-Key` kept, with its exact payload, across timeouts (30 s), network failures, 5xx and `idempotency_conflict`; it is retired after a success or a definitive 4xx, and no other command starts while one is unresolved. The command result never replaces available balance: successful commands refresh the pool, the summary, the students and the history. After a success a toast confirms it with the amounts the service answered (the student and their new allocated total, or the students reached and the total of a bulk); a failure keeps the form as typed and shows the reason in place. `budget_exceeded` shows `available_credits` when sent. Field validation marks only the fields named by ApiError.errors; a generic 422 is an inline form error, not automatically an invalid amount.
 
 ## Student credits
 
