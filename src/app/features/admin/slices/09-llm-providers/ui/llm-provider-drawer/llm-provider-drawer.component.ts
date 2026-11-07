@@ -63,6 +63,8 @@ const NAME = 'displayName';
 const PRESET_SEPARATOR = ':';
 /** An HTTPS URL with a host and no blanks anywhere (`https://host/path`). */
 const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/;
+/** Longest secret a field accepts: room for a service-account JSON, not for an endless paste. */
+export const SECRET_MAX_LENGTH = 4096;
 
 /**
  * The provider drawer of the approved mockup. It only collects and validates input; the panel
@@ -90,6 +92,7 @@ const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/;
 export class LlmProviderDrawerComponent {
   private readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
+  protected readonly secretMaxLength = SECRET_MAX_LENGTH;
 
   readonly mode = input.required<ProviderDrawerMode>();
   /** Installed protocols (add) or the card's own protocol (edit/rotate). */

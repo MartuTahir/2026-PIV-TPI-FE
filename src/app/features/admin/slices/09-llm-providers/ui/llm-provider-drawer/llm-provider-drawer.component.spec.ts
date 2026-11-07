@@ -295,6 +295,17 @@ describe('LlmProviderDrawerComponent', () => {
     ]);
   });
 
+  it('capsEverySecretFieldAt4096Characters', () => {
+    // QA F1 GAP-KEYS-PF2-02-L: "Clave nueva" accepted text without end.
+    render('rotate', { card: GROQ_CARD, usedBy: ['TUTOR'] });
+    const secrets = [
+      ...document.body.querySelectorAll<HTMLInputElement>('generic-input input[type="password"]'),
+    ];
+
+    expect(secrets.length).toBeGreaterThan(0);
+    for (const input of secrets) expect(input.getAttribute('maxlength')).toBe('4096');
+  });
+
   it('rotateSendsOnlyTheNewKey_andListsWhatStays', () => {
     render('rotate', { card: GROQ_CARD, usedBy: ['TUTOR', 'EVALUATOR'] });
     const rotated: unknown[] = [];
