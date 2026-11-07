@@ -5955,7 +5955,6 @@
       "editSavedSubtitle": "Los cambios van a la versión nueva del cuestionario cuando lo guardes; los intentos anteriores siguen con la pregunta como estaba.",
       "closeEditor": "Cerrar el editor",
       "chooseType": "Tipo de pregunta",
-      "typesNoun": "tipos",
       "typeHints": {
         "MULTIPLE_CHOICE": "Elige entre varias opciones.",
         "MATCHING": "Une cada elemento con su par.",
@@ -5983,6 +5982,8 @@
         "stay": "Seguir editando"
       },
       "addToQuiz": "Agregar al cuestionario",
+      "addAndNext": "Agregar y crear otra",
+      "addedAndNext": "Pregunta agregada · {{ count }} en el cuestionario",
       "pendingBankWrite": "Se guarda en el banco",
       "questionAdded": "Agregada al cuestionario: «{{ statement }}». Podés escribir la siguiente.",
       "keepChanges": "Guardar cambios",
@@ -9214,6 +9215,18 @@
       "proposalStale": "La propuesta se pidió con otro enunciado o criterio, así que quedó vieja. Pedí otra o descartala.",
       "catalogFailedTitle": "No pudimos traer las rúbricas predefinidas",
       "catalogFailedBody": "Podés escribir el criterio a mano y guardar la pregunta igual.",
+      "status": {
+        "title": "Qué mira la IA",
+        "criteria": "{{ count }} criterios · {{ sum }} %",
+        "criteriaOne": "{{ count }} criterio · {{ sum }} %",
+        "predefined": "Predefinida",
+        "own": "Criterio propio",
+        "none": "Sin criterio de corrección"
+      },
+      "more": {
+        "title": "Más opciones",
+        "summary": "Rúbricas predefinidas y biblioteca del curso"
+      },
       "criteria": {
         "add": "Agregar criterios",
         "addRow": "Agregar criterio",
@@ -9227,6 +9240,12 @@
         "weightLabel": "Peso del criterio {{ position }}",
         "remove": "Quitar el criterio {{ position }}",
         "sum": "Suma: {{ sum }} / 100",
+        "sumMissing": "Suma: {{ sum }} / 100 · faltan {{ amount }}",
+        "sumExcess": "Suma: {{ sum }} / 100 · sobran {{ amount }}",
+        "addHint": "Opcional: repartí la nota en criterios con peso. La IA puntúa cada uno por separado.",
+        "splitEvenly": "Repartir en partes iguales",
+        "columnName": "Criterio",
+        "columnWeight": "Peso",
         "limit": "Llegaste al máximo de {{ max }} criterios.",
         "total": "Texto total: {{ count }} / {{ max }}",
         "totalHint": "Suma los nombres, las descripciones y la instrucción general.",
@@ -22657,30 +22676,43 @@
         "many": "Las respuestas {{ positions }} están vacías."
       }
     },
+    "workspace": {
+      "heading": "Tipo de pregunta",
+      "hide": "Ocultar tipos de pregunta",
+      "show": "Mostrar tipos de pregunta",
+      "popular": "Más usados",
+      "others": "Otros tipos",
+      "emptyTitle": "Elegí el tipo de pregunta",
+      "emptyBody": "Está en el panel de la derecha. Después lo podés cambiar desde los íconos sin perder lo que escribiste."
+    },
     "mode": {
       "SINGLE": {
         "label": "Una correcta",
         "help": "El alumno elige una sola opción: si es la correcta suma lo que vale la pregunta; si no, 0 (o resta lo que vale, si marcás la casilla).",
         "penalty": "Si elige una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)",
-        "penaltyShort": "Restar si elige una incorrecta"
+        "penaltyShort": "Descontar puntos si responde mal",
+        "rule": "El alumno elige una opción. Si acierta, suma el puntaje de la pregunta."
       },
       "WEIGHTED": {
         "label": "Pesos por opción",
         "help": "El alumno marca varias y se suman los pesos de lo que marca: las correctas suman 100 % y las incorrectas pueden descontar, sin que la pregunta baje de 0. Si escribís el peso de una correcta queda fijo y las demás se reparten el resto; «Repartir» los vuelve a repartir parejo.",
         "penalty": "Permitir que reste hasta lo que vale la pregunta (ej.: vale 2 puntos → hasta −2)",
-        "penaltyShort": "Permitir que reste"
+        "penaltyShort": "Descontar puntos si responde mal",
+        "rule": "Cada opción vale un porcentaje. Las correctas tienen que sumar 100 %; las incorrectas pueden descontar."
       },
       "ALL_OR_NOTHING": {
         "label": "Todo o nada",
         "help": "Solo suma si marca exactamente todas las correctas. Ej. con 3 correctas: marca 2 bien → 0; marca las 3 → todo; marca una incorrecta → 0 (o resta lo que vale, si marcás la casilla).",
         "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)",
-        "penaltyShort": "Restar si marca una incorrecta"
+        "penaltyShort": "Descontar puntos si responde mal",
+        "rule": "Suma solo si marca exactamente todas las correctas. Una incorrecta anula la pregunta."
       },
       "PARTIAL_WRONG_CANCELS": {
         "label": "Parcial, una incorrecta anula",
         "help": "Cada correcta marcada suma su parte. Ej. con 3 correctas: marca 2 bien → 2/3 del puntaje; marca una incorrecta → 0 (o resta lo que vale, si marcás la casilla).",
         "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)",
-        "penaltyShort": "Restar si marca una incorrecta"
+        "penaltyShort": "Descontar puntos si responde mal",
+        "rule": "Cada correcta que marque suma su parte. Una incorrecta anula la pregunta."
       }
     },
     "clozeType": {
@@ -22750,9 +22782,9 @@
     "correctMarked": "Correcta",
     "markCorrectShort": "Marcar correcta",
     "kind": {
-      "SINGLE": "Una correcta",
+      "SINGLE": "Una sola correcta",
       "MULTIPLE": "Varias correctas",
-      "WEIGHTED": "Con pesos"
+      "WEIGHTED": "Puntaje por opción"
     },
     "partialLabel": "Dar puntaje parcial por cada acierto",
     "partialDescription": "Si la apagás, solo suma si marca exactamente todas las correctas. En los dos casos, una incorrecta anula la pregunta.",
@@ -26317,7 +26349,6 @@
       "newSubtitle": "Se guarda en el banco de preguntas de este curso.",
       "editSubtitle": "Versión {{ number }} de {{ total }}. El tipo no se puede cambiar.",
       "close": "Cerrar el editor",
-      "typesNoun": "tipos",
       "backToBank": "Volver al banco",
       "recalculationLost": "Esta modificación requiere recalcular los puntajes de intentos previos. Confirmá la acción para continuar.",
       "forbidden": "No tenés permiso para abrir esta pregunta. Volvé al banco.",

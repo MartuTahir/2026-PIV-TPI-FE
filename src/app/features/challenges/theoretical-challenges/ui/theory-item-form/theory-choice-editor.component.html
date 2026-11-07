@@ -1,20 +1,53 @@
-<fieldset class="form-section answer-section">
-  <legend class="section-legend">
-    <span class="legend-icon" aria-hidden="true"><generic-icon name="quiz" [size]="16" /></span>
-    <span class="legend-text">{{ 'theoryForm.answers' | t }}</span>
-  </legend>
-  <!-- How it is graded: three choices in the middle, each with its own color to tell them apart. -->
-  <div class="scoring-row">
-    <!-- One box with the three ways; the chosen one takes its own color (see the stylesheet). -->
-    <generic-segmented
-      class="mode-group"
-      size="sm"
-      [label]="'theoryForm.howGraded' | t"
-      [options]="modeOptions()"
-      [value]="kind()"
-      (valueChange)="onKindChange($event)"
-    />
-    <app-help-hint [iconSize]="18" [title]="'theoryForm.howGraded' | t" [steps]="[modeHelp()]" />
+<section class="form-section answer-section" [attr.aria-label]="'theoryForm.answers' | t">
+  <!-- The heading and how it is graded share one row; the control sits on the right and wraps when it must. -->
+  <div class="answers-head">
+    <h3 class="section-legend">
+      <span class="legend-icon" aria-hidden="true"><generic-icon name="quiz" [size]="16" /></span>
+      <span class="legend-text">{{ 'theoryForm.answers' | t }}</span>
+    </h3>
+    <div class="scoring-row">
+      <generic-segmented
+        class="mode-group"
+        size="sm"
+        [label]="'theoryForm.howGraded' | t"
+        [options]="modeOptions()"
+        [value]="kind()"
+        (valueChange)="onKindChange($event)"
+      />
+      <app-help-hint [iconSize]="18" [title]="'theoryForm.howGraded' | t" [steps]="[modeHelp()]" />
+    </div>
+  </div>
+  <!-- The rule of the chosen mode is always in view; the checks that tune it sit beside it. -->
+  <div class="rule-row">
+    <p class="rule-text">{{ 'theoryForm.mode.' + mode() + '.rule' | t }}</p>
+    <div class="grading-checks">
+      @if (kind() === 'MULTIPLE') {
+        <div class="penalty-row partial-toggle">
+          <generic-checkbox
+            [label]="'theoryForm.partialLabel' | t"
+            [checked]="partial()"
+            (checkedChange)="partialChanged.emit($event)"
+          />
+          <app-help-hint
+            [iconSize]="18"
+            [title]="'theoryForm.partialLabel' | t"
+            [steps]="['theoryForm.partialDescription' | t]"
+          />
+        </div>
+      }
+      <div class="penalty-row">
+        <generic-checkbox
+          [label]="penaltyLabel()"
+          [checked]="penalty()"
+          (checkedChange)="penaltyChanged.emit($event)"
+        />
+        <app-help-hint
+          [iconSize]="18"
+          [title]="penaltyLabel()"
+          [steps]="[penaltyHelp(), 'theoryForm.unansweredZero' | t]"
+        />
+      </div>
+    </div>
   </div>
   @if (error('criterion.scoring.mode')) {
     <generic-callout class="field-error-banner" tone="danger" density="compact">
@@ -106,7 +139,7 @@
   <button
     #addOption
     genericButton
-    variant="ghost"
+    variant="quiet"
     size="sm"
     type="button"
     class="add-row"
@@ -114,10 +147,9 @@
   >
     {{ 'theoryForm.addOption' | t }}
   </button>
-  <!-- The grading rules stay fixed in the bottom right corner: adding options never moves them. -->
-  <div class="grading-rules">
-    <!-- With weights: spread them evenly, and a bar that fills with what the right ones add up. -->
-    @if (usesWeights()) {
+  <!-- With weights: spread them evenly, and a bar that fills with what the right ones add up. -->
+  @if (usesWeights()) {
+    <div class="grading-rules">
       <generic-button
         variant="ghost"
         size="sm"
@@ -144,34 +176,6 @@
         "
         [valueText]="null"
       />
-    }
-    <div class="grading-checks">
-      @if (kind() === 'MULTIPLE') {
-        <div class="penalty-row partial-toggle">
-          <generic-checkbox
-            [label]="'theoryForm.partialLabel' | t"
-            [checked]="partial()"
-            (checkedChange)="partialChanged.emit($event)"
-          />
-          <app-help-hint
-            [iconSize]="18"
-            [title]="'theoryForm.partialLabel' | t"
-            [steps]="['theoryForm.partialDescription' | t]"
-          />
-        </div>
-      }
-      <div class="penalty-row">
-        <generic-checkbox
-          [label]="penaltyLabel()"
-          [checked]="penalty()"
-          (checkedChange)="penaltyChanged.emit($event)"
-        />
-        <app-help-hint
-          [iconSize]="18"
-          [title]="penaltyLabel()"
-          [steps]="[penaltyHelp(), 'theoryForm.unansweredZero' | t]"
-        />
-      </div>
     </div>
-  </div>
-</fieldset>
+  }
+</section>

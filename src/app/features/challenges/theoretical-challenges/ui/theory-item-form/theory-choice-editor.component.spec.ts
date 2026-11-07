@@ -47,6 +47,52 @@ describe('TheoryChoiceEditorComponent', () => {
     });
   });
 
+  it('puts the heading and the scoring control on the same row', () => {
+    const head = (fixture.nativeElement as HTMLElement).querySelector('.answers-head');
+
+    expect(head?.textContent).toContain('Respuestas');
+    expect(head?.querySelector('generic-segmented')).not.toBeNull();
+  });
+
+  it.each([
+    ['SINGLE', 'El alumno elige una opción. Si acierta, suma el puntaje de la pregunta.'],
+    [
+      'PARTIAL_WRONG_CANCELS',
+      'Cada correcta que marque suma su parte. Una incorrecta anula la pregunta.',
+    ],
+    [
+      'ALL_OR_NOTHING',
+      'Suma solo si marca exactamente todas las correctas. Una incorrecta anula la pregunta.',
+    ],
+    [
+      'WEIGHTED',
+      'Cada opción vale un porcentaje. Las correctas tienen que sumar 100 %; las incorrectas pueden descontar.',
+    ],
+  ])('shows the rule of %s without opening any help', (mode, rule) => {
+    setInputs({ mode, usesWeights: mode === 'WEIGHTED' });
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.rule-row')?.textContent,
+    ).toContain(rule);
+  });
+
+  it('keeps the penalty checkbox in the rule row, in every mode', () => {
+    const checks = (): number =>
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.rule-row generic-checkbox').length;
+
+    expect(checks()).toBe(1);
+
+    setInputs({ kind: 'MULTIPLE', mode: 'ALL_OR_NOTHING', multipleAnswers: true });
+    expect(checks()).toBe(2);
+  });
+
+  it('adds options with a compact quiet button, not a dashed block', () => {
+    const add = (fixture.nativeElement as HTMLElement).querySelector('button.add-row');
+
+    expect(add?.classList.contains('tpi-btn-quiet')).toBe(true);
+    expect(add?.classList.contains('tpi-btn-sm')).toBe(true);
+  });
+
   it.each(['SINGLE', 'MULTIPLE', 'WEIGHTED'])(
     'emits the supported scoring kind %s from the select',
     kind => {

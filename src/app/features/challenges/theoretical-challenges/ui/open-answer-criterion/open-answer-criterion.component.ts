@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   model,
   output,
   signal,
@@ -15,9 +16,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericConfirmModal,
+  GenericDisclosure,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
@@ -33,7 +36,9 @@ import {
   RubricRef,
   RubricSuggestion,
 } from '../../data-access/open-answer-rubric.models';
+import { weightsSumHundredths } from '../../data-access/open-answer-criteria.rules';
 import { OpenAnswerRubricService } from '../../data-access/open-answer-rubric.service';
+import { OpenAnswerGradingCriterion } from '../../data-access/theory-bank.models';
 import {
   describeGeneratorError,
   GeneratorErrorView,
@@ -52,15 +57,19 @@ const RUBRIC_ERRORS_KEY = 'theoretical.rubric.errors';
  * is used from several pages; the form only owns the two values it saves, `text` and `rubricRef`.
  * The criterion is never shown to the student: it is written for the person who grades.
  *
- * The weighted criteria of D24 are projected at the end of the block; the assistant and the
- * predefined rubrics keep touching only the text, which then reads as the general instruction.
+ * The block opens with what the AI looks at (a status line), then the text and the assistant. The
+ * weighted criteria of D24 are projected after them; the assistant and the predefined rubrics keep
+ * touching only the text, which then reads as the general instruction. The predefined rubrics sit in
+ * "More options", with whatever the host projects as `criterionMore` (the course library).
  */
 @Component({
   selector: 'app-open-answer-criterion',
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
+    GenericDisclosure,
     GenericSelect,
     GenericSpinner,
     GenericTextarea,
@@ -92,6 +101,12 @@ export class OpenAnswerCriterionComponent {
    */
   readonly withCriteria = input(false);
 
+  /** The weighted criteria the host holds, only to sum them in the status line. */
+  readonly criteria = input<readonly OpenAnswerGradingCriterion[]>([]);
+
+  /** A message of the backend about the predefined rubric reference; it opens "More options". */
+  readonly presetError = input('');
+
   /** The criterion text, up to 4000 characters. Two-way with the form. */
   readonly text = model('');
 
@@ -118,6 +133,48 @@ export class OpenAnswerCriterionComponent {
         : rubric.title,
     }));
   });
+
+  /** What the AI looks at, in words: the badge (if any) and the text beside it. */
+  protected readonly status = computed<{ badge: string; text: string }>(() => {
+    this.i18n.lang();
+    const rows = this.criteria();
+    if (rows.length > 0) {
+      const sum = new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 }).format(
+        weightsSumHundredths(rows) / 100,
+      );
+      const key = rows.length === 1 ? 'criteriaOne' : 'criteria';
+      return {
+        badge: '',
+        text: this.i18n.t(`theoretical.rubric.status.${key}`, { count: rows.length, sum }),
+      };
+    }
+    const ref = this.rubricRef();
+    if (ref) {
+      const rubric = this.catalog().find(each => each.id === ref.id);
+      return {
+        badge: this.i18n.t('theoretical.rubric.status.predefined'),
+        text: !rubric
+          ? ''
+          : rubric.default
+            ? this.i18n.t('theoretical.rubric.defaultOption', { title: rubric.title })
+            : rubric.title,
+      };
+    }
+    return {
+      badge: '',
+      text: this.i18n.t(
+        this.text().trim() === ''
+          ? 'theoretical.rubric.status.none'
+          : 'theoretical.rubric.status.own',
+      ),
+    };
+  });
+
+  /** "More options" opens by itself when something in it needs the professor's eyes. */
+  private readonly moreNeedsAttention = computed(
+    () => this.presetError() !== '' || this.catalogFailed(),
+  );
+  protected readonly moreOpen = linkedSignal(() => this.moreNeedsAttention());
 
   /** The description of the chosen predefined rubric, as a hint. */
   protected readonly chosenDescription = computed(

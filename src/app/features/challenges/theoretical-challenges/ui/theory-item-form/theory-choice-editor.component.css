@@ -5,12 +5,43 @@
   flex: 1 0 auto;
 }
 
-/* The three ways of grading, in the middle, each with its own color. */
+/* The heading and the way of grading on one row; the control wraps under the heading when narrow. */
+.answers-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.answers-head .section-legend {
+  margin: 0;
+}
+
+/* The three ways of grading, on the right, each with its own color. */
 .scoring-row {
   display: flex;
-  justify-content: center;
   align-items: center;
   gap: var(--space-2);
+  margin-left: auto;
+}
+
+/* The rule of the chosen mode, always visible, with the checks that tune it beside it. */
+.rule-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+}
+
+.rule-text {
+  flex: 1 1 16rem;
+  margin: 0;
 }
 
 /* The chosen way takes its color: blue for one, purple for several, gold for weights. */
@@ -36,14 +67,14 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-1);
 }
 
 .option-row {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
+  padding: 2px var(--space-2);
   border: var(--border-width) solid transparent;
   border-radius: var(--radius-control);
   transition:
@@ -74,7 +105,7 @@
   color: var(--text-secondary);
 }
 
-/* With weights the rules row reads: spread, the bar, and the checks on the right. */
+/* With weights the foot reads: spread, and the bar. */
 .weights-bar {
   flex: 1;
   min-width: 0;
@@ -82,7 +113,13 @@
 
 .grading-checks {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  color: var(--text-primary);
+}
+
+/* A compact quiet button under the list, on the left, not a block as wide as the rows. */
+.add-row {
+  align-self: flex-start;
 }

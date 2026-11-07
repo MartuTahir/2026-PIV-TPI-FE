@@ -1,86 +1,154 @@
-@if (criteria().length === 0) {
-  <button
-    genericButton
-    variant="secondary"
-    size="sm"
-    type="button"
-    class="add-criterion"
-    (click)="add()"
-  >
-    {{ 'theoretical.rubric.criteria.add' | t }}
-  </button>
-} @else {
-  <fieldset class="criteria">
-    <legend class="criteria-legend">{{ 'theoretical.rubric.criteria.legend' | t }}</legend>
-    <p class="muted">{{ 'theoretical.rubric.criteria.intro' | t }}</p>
+<!--
+  One toolbar for both states, so the actions the host projects (the course library) are placed
+  once: an ng-content drawn from a template in two branches is projected into one of them only, and
+  "Agregar un criterio guardado" vanished when the first row was added.
+-->
+@let hasCriteria = criteria().length > 0;
+<div
+  [class]="hasCriteria ? 'criteria' : 'criteria-empty'"
+  [attr.role]="hasCriteria ? 'group' : null"
+  [attr.aria-labelledby]="hasCriteria ? titleId : null"
+>
+  <div class="criteria-header">
+    @if (hasCriteria) {
+      <!-- The explanation lives behind the "i", beside the heading and never inside it. -->
+      <div class="criteria-title-row">
+        <h5 class="criteria-title" [id]="titleId">
+          {{ 'theoretical.rubric.criteria.legend' | t }}
+        </h5>
+        <app-help-hint
+          [iconSize]="18"
+          [title]="'theoretical.rubric.criteria.legend' | t"
+          [steps]="['theoretical.rubric.criteria.intro' | t]"
+        />
+      </div>
+      <div aria-live="polite">
+        <generic-status-label
+          [id]="sumId"
+          class="criteria-sum"
+          [tone]="sumIsValid() ? 'success' : 'danger'"
+          [label]="
+            (sumIsValid()
+              ? 'theoretical.rubric.criteria.sum'
+              : sumIsOver()
+                ? 'theoretical.rubric.criteria.sumExcess'
+                : 'theoretical.rubric.criteria.sumMissing'
+            ) | t: { sum: sumText(), amount: gapText() }
+          "
+          [detail]="
+            sumIsValid()
+              ? ''
+              : ('theoryBank.errors.item.criterion.open_answer.criteria_weights_sum' | t)
+          "
+        />
+      </div>
+    }
+    <div class="criteria-actions">
+      @if (hasCriteria) {
+        <button
+          genericButton
+          variant="ghost"
+          size="sm"
+          type="button"
+          class="split-evenly"
+          (click)="splitEvenly()"
+        >
+          {{ 'theoretical.rubric.criteria.splitEvenly' | t }}
+        </button>
+      } @else {
+        <button
+          genericButton
+          variant="secondary"
+          size="sm"
+          type="button"
+          class="add-criterion"
+          (click)="add()"
+        >
+          {{ 'theoretical.rubric.criteria.add' | t }}
+        </button>
+      }
+      <ng-content select="[criteriaActions]" />
+    </div>
+  </div>
+
+  @if (!hasCriteria) {
+    <p class="muted">{{ 'theoretical.rubric.criteria.addHint' | t }}</p>
+  } @else {
+    <!-- Visible column labels; each input keeps its own accessible name with the row number. -->
+    <div class="criteria-columns" aria-hidden="true">
+      <span></span>
+      <span>{{ 'theoretical.rubric.criteria.columnName' | t }}</span>
+      <span>{{ 'theoretical.rubric.criteria.columnWeight' | t }}</span>
+      <span></span>
+    </div>
 
     <ol class="criteria-list">
       @for (criterion of criteria(); track $index; let i = $index) {
         <li class="criterion-row">
-          <div class="criterion-head">
-            <span class="criterion-title">
-              {{ 'theoretical.rubric.criteria.row' | t: { position: i + 1 } }}
-            </span>
-            @if (criterion.savedCriterionRef; as ref) {
-              <span class="criterion-origin">
-                {{ 'theoretical.rubric.library.fromLibrary' | t: { version: ref.version } }}
-              </span>
-            }
+          <span class="criterion-rank">{{ i + 1 }}.</span>
+          <generic-input
+            class="criterion-name"
+            [label]="'theoretical.rubric.criteria.nameLabel' | t: { position: i + 1 }"
+            [labelHidden]="true"
+            [placeholder]="'theoretical.rubric.criteria.namePlaceholder' | t"
+            [required]="true"
+            [value]="criterion.name"
+            [error]="rowError(i, 'name')"
+            (valueChange)="rename(i, $event)"
+          />
+          <generic-input
+            class="criterion-weight"
+            type="number"
+            inputmode="decimal"
+            unit="%"
+            min="0.01"
+            max="100"
+            step="0.01"
+            [label]="'theoretical.rubric.criteria.weightLabel' | t: { position: i + 1 }"
+            [labelHidden]="true"
+            [required]="true"
+            [ariaDescribedBy]="sumId"
+            [value]="weightText(criterion.weight)"
+            [error]="rowError(i, 'weight')"
+            (valueChange)="weigh(i, $event)"
+          />
+          <!-- Icon-only buttons: the tooltip shows on hover and focus what the name already says. -->
+          <div class="criterion-tools">
             @if (library()) {
+              @let saveLabel =
+                (criterion.savedCriterionRef
+                  ? 'theoretical.rubric.library.updateRow'
+                  : 'theoretical.rubric.library.saveRow'
+                ) | t: { position: i + 1 };
+              <generic-tooltip position="top" [text]="saveLabel">
+                <button
+                  genericIconButton
+                  size="sm"
+                  type="button"
+                  class="save-criterion"
+                  [disabled]="savingRow() !== null"
+                  [attr.aria-label]="saveLabel"
+                  (click)="saveRow.emit(i)"
+                >
+                  <generic-icon name="book" [size]="16" />
+                </button>
+              </generic-tooltip>
+            }
+            @let removeLabel = 'theoretical.rubric.criteria.remove' | t: { position: i + 1 };
+            <generic-tooltip position="top" [text]="removeLabel">
               <button
                 genericIconButton
                 size="sm"
                 type="button"
-                class="save-criterion"
-                [disabled]="savingRow() !== null"
-                [attr.aria-label]="
-                  (criterion.savedCriterionRef
-                    ? 'theoretical.rubric.library.updateRow'
-                    : 'theoretical.rubric.library.saveRow'
-                  ) | t: { position: i + 1 }
-                "
-                (click)="saveRow.emit(i)"
+                [attr.aria-label]="removeLabel"
+                (click)="remove(i)"
               >
-                <generic-icon name="book" [size]="16" />
+                <generic-icon name="trash" [size]="16" />
               </button>
-            }
-            <button
-              genericIconButton
-              size="sm"
-              type="button"
-              [attr.aria-label]="'theoretical.rubric.criteria.remove' | t: { position: i + 1 }"
-              (click)="remove(i)"
-            >
-              <generic-icon name="trash" [size]="16" />
-            </button>
-          </div>
-          <div class="criterion-fields">
-            <generic-input
-              class="criterion-name"
-              [label]="'theoretical.rubric.criteria.nameLabel' | t: { position: i + 1 }"
-              [placeholder]="'theoretical.rubric.criteria.namePlaceholder' | t"
-              [required]="true"
-              [value]="criterion.name"
-              [error]="rowError(i, 'name')"
-              (valueChange)="rename(i, $event)"
-            />
-            <generic-input
-              class="criterion-weight"
-              type="number"
-              inputmode="decimal"
-              unit="%"
-              min="0.01"
-              max="100"
-              step="0.01"
-              [label]="'theoretical.rubric.criteria.weightLabel' | t: { position: i + 1 }"
-              [required]="true"
-              [ariaDescribedBy]="sumId"
-              [value]="weightText(criterion.weight)"
-              [error]="rowError(i, 'weight')"
-              (valueChange)="weigh(i, $event)"
-            />
+            </generic-tooltip>
           </div>
           <generic-textarea
+            class="criterion-description"
             [label]="'theoretical.rubric.criteria.descriptionLabel' | t: { position: i + 1 }"
             [placeholder]="'theoretical.rubric.criteria.descriptionPlaceholder' | t"
             [required]="true"
@@ -89,6 +157,11 @@
             [error]="rowError(i, 'description')"
             (valueChange)="describe(i, $event)"
           />
+          @if (criterion.savedCriterionRef; as ref) {
+            <span class="criterion-origin">
+              {{ 'theoretical.rubric.library.fromLibrary' | t: { version: ref.version } }}
+            </span>
+          }
         </li>
       }
     </ol>
@@ -110,18 +183,7 @@
       }
     </div>
 
-    <div class="criteria-status">
-      <generic-status-label
-        [id]="sumId"
-        class="criteria-sum"
-        [tone]="sumIsValid() ? 'success' : 'danger'"
-        [label]="'theoretical.rubric.criteria.sum' | t: { sum: sumText() }"
-        [detail]="
-          sumIsValid()
-            ? ''
-            : ('theoryBank.errors.item.criterion.open_answer.criteria_weights_sum' | t)
-        "
-      />
+    @if (showTotal()) {
       <generic-status-label
         class="criteria-total"
         [tone]="textLength() > maxText ? 'danger' : 'neutral'"
@@ -132,6 +194,6 @@
             : ('theoretical.rubric.criteria.totalHint' | t)
         "
       />
-    </div>
-  </fieldset>
-}
+    }
+  }
+</div>

@@ -1072,6 +1072,84 @@ describe('ComposeQuizPageComponent', () => {
   });
 
   describe('editor drawer', () => {
+    describe('"Agregar y crear otra"', () => {
+      /** Writes an open answer and leaves it ready to be added, without adding it. */
+      async function writeOpenAnswer(statement: string): Promise<void> {
+        page.openNewQuestion();
+        page.chooseNewType('OPEN_ANSWER');
+        await answerCourse();
+        const form = editorForm();
+        form.statement.set(statement);
+        form.openInstructions.set('Justificá tu respuesta.');
+        fixture.detectChanges();
+      }
+      const button = (label: string): HTMLButtonElement | undefined =>
+        Array.from(
+          element.querySelectorAll<HTMLButtonElement>('app-question-workspace button'),
+        ).find(each => each.textContent?.trim() === label);
+      const status = (): string =>
+        element.querySelector('app-question-workspace .editor-status')?.textContent?.trim() ?? '';
+
+      it('adds the question and keeps the editor open, blank, with the same type', async () => {
+        await start();
+        page.bankOpen.set(false);
+        await writeOpenAnswer('HTTP no guarda estado.');
+
+        button('Agregar y crear otra')!.click();
+        fixture.detectChanges();
+
+        expect(page.selected().map(selection => selection.kind)).toEqual(['draft']);
+        expect(page.editor()?.key).toBeNull();
+        expect(page.editor()?.type).toBe('OPEN_ANSWER');
+        expect(editorForm().statement()).toBe('');
+        expect(status()).toBe('Pregunta agregada · 1 en el cuestionario');
+      });
+
+      it('does the same with Ctrl+Enter', async () => {
+        await start();
+        page.bankOpen.set(false);
+        await writeOpenAnswer('HTTP no guarda estado.');
+
+        element
+          .querySelector('app-question-workspace')!
+          .dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }),
+          );
+        fixture.detectChanges();
+
+        expect(page.selected()).toHaveLength(1);
+        expect(page.editor()?.type).toBe('OPEN_ANSWER');
+      });
+
+      it('keeps the editor and adds nothing while the question is incomplete', async () => {
+        await start();
+        page.bankOpen.set(false);
+        await writeOpenAnswer('');
+
+        page.confirmEditor(true);
+        fixture.detectChanges();
+
+        expect(page.selected()).toEqual([]);
+        expect(page.editorProblems().length).toBeGreaterThan(0);
+      });
+
+      it('is offered only for a new question, not when editing one already in the quiz', async () => {
+        await start();
+        page.bankOpen.set(false);
+        await writeOpenAnswer('HTTP no guarda estado.');
+        expect(button('Agregar y crear otra')).toBeDefined();
+        expect(button('Agregar y crear otra')?.getAttribute('aria-keyshortcuts')).toBe(
+          'Control+Enter',
+        );
+
+        page.confirmEditor();
+        page.editQuestion(page.selected()[0].key);
+        fixture.detectChanges();
+
+        expect(button('Agregar y crear otra')).toBeUndefined();
+      });
+    });
+
     it('creates a new question in the drawer and keeps it in the quiz until saving', async () => {
       await start();
 
@@ -1200,8 +1278,8 @@ describe('ComposeQuizPageComponent', () => {
       page.chooseNewType('SHORT_ANSWER');
       fixture.detectChanges();
 
-      const chosen = element.querySelector('app-question-type-picker [aria-pressed="true"]');
-      expect(chosen?.textContent).toContain('Respuesta corta');
+      const chosen = element.querySelector('app-question-type-picker [aria-checked="true"]');
+      expect(chosen?.getAttribute('aria-label')).toBe('Respuesta corta');
       expect(editorForm().type()).toBe('SHORT_ANSWER');
     });
 
@@ -1252,14 +1330,14 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.editor()?.visited).toEqual([]);
     });
 
-    it('offers the AI correction of a new open question in a course with AI, on by default (HU123)', async () => {
+    it('offers the AI correction of a new open question in a course with AI, off by default (HU123)', async () => {
       courseAiEnabled = true;
       await start();
 
       await createOpenAnswer('HTTP no guarda estado.');
 
       const [draft] = page.selected();
-      expect(draft.kind === 'draft' && draft.request?.aiCorrection).toBe(true);
+      expect(draft.kind === 'draft' && draft.request?.aiCorrection).toBe(false);
     });
 
     it('reads the course once per opening, in one silent request (HU123)', async () => {
@@ -1295,7 +1373,7 @@ describe('ComposeQuizPageComponent', () => {
       page.confirmEditor();
 
       const [draft] = page.selected();
-      expect(draft.kind === 'draft' && draft.request?.aiCorrection).toBe(true);
+      expect(draft.kind === 'draft' && draft.request?.aiCorrection).toBe(false);
     });
 
     it('offers no AI correction in a course without AI and sends nothing about it (HU123)', async () => {
@@ -1351,7 +1429,7 @@ describe('ComposeQuizPageComponent', () => {
       ]);
       expect(form.penalty()).toBe(false);
       // The checkbox keeps a short label; its example lives in the help beside it.
-      expect(element.textContent).toContain('Restar si elige una incorrecta');
+      expect(element.textContent).toContain('Descontar puntos si responde mal');
 
       form.setMcKind('MULTIPLE');
       fixture.detectChanges();
@@ -1379,7 +1457,7 @@ describe('ComposeQuizPageComponent', () => {
       form.setMcKind('MULTIPLE');
       fixture.detectChanges();
 
-      expect(element.textContent).toContain('Restar si marca una incorrecta');
+      expect(element.textContent).toContain('Descontar puntos si responde mal');
       form.penalty.set(true);
 
       expect((form.buildRequest().criterion as { scoring?: unknown }).scoring).toEqual({
@@ -1402,7 +1480,7 @@ describe('ComposeQuizPageComponent', () => {
       const form = editorForm();
 
       expect(form.penalty()).toBe(true);
-      expect(element.textContent).toContain('Restar si elige una incorrecta');
+      expect(element.textContent).toContain('Descontar puntos si responde mal');
       form.penalty.set(false);
       expect(form.buildRequest().criterion).toEqual({ correctIndex: 0 });
     });

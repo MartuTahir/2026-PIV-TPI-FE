@@ -1759,8 +1759,30 @@ export class ComposeQuizPageComponent {
     });
   }
 
-  /** Keeps the question in the quiz; it reaches the bank when the quiz is saved. */
-  confirmEditor(): void {
+  /**
+   * How many questions the quiz holds right after "Agregar y crear otra", shown in the blank editor
+   * so the professor sees the last one went in. Null otherwise; every opening clears it.
+   */
+  readonly addedAndNext = signal<number | null>(null);
+
+  /**
+   * Ctrl+Enter (or Cmd+Enter) adds a new question and leaves the editor ready for the next one.
+   * Only a new question that goes to the quiz: an edit keeps its own button.
+   * @param event the key pressed inside the editor
+   */
+  addAndNextShortcut(event: Event): void {
+    const state = this.editor();
+    if (state?.key !== null || state.intoBank) return;
+    event.preventDefault();
+    this.confirmEditor(true);
+  }
+
+  /**
+   * Keeps the question in the quiz; it reaches the bank when the quiz is saved.
+   * @param next with a new question, open the editor again blank, on the same type, for the next
+   *   one ("Agregar y crear otra"), as the bank drawer already does
+   */
+  confirmEditor(next = false): void {
     if (this.editorCourseLoading()) return;
     const state = this.editor();
     const form = this.editorForm();
@@ -1806,6 +1828,11 @@ export class ComposeQuizPageComponent {
         locked: false,
       };
       this.updateSelections(list => [...list, draft]);
+      if (next) {
+        this.openEditor({ key: null, type: state.type, visited: [state.type], fieldErrors: {} });
+        this.addedAndNext.set(this.selected().length);
+        return;
+      }
     } else {
       this.selected.update(list =>
         list.map(selection =>
@@ -2551,6 +2578,7 @@ export class ComposeQuizPageComponent {
 
   private openEditor(state: Omit<EditorState, 'session'>): void {
     this.editorProblems.set([]);
+    this.addedAndNext.set(null);
     const courseId = this.savingContext().courseCohortId ?? undefined;
     if (courseId && courseId === this.editorCourseId()) {
       // Same course as the last opening: read it again, its AI may have changed meanwhile.
