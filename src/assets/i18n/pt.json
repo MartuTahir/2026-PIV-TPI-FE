@@ -35816,8 +35816,8 @@
         "preview": "Pré-visualizar",
         "previewDisabled": "Não há arquivo para pré-visualizar",
         "menu": "Ações de {{ audience }}",
-        "uploadVersion": "Enviar manual",
-        "discard": "Descartar tentativa com falha"
+        "discard": "Excluir",
+        "update": "Atualizar"
       },
       "empty": {
         "title": "Não foi possível carregar os manuais",
@@ -35891,13 +35891,13 @@
         "error": "Não foi possível carregar o PDF. Tente novamente em alguns minutos."
       },
       "discard": {
-        "title": "Descartar a tentativa com falha de {{ audience }}?",
+        "title": "Excluir a tentativa com falha de {{ audience }}?",
         "message": "A tentativa com falha é excluída. O manual ativo desta audiência, se houver, continua respondendo.",
-        "confirm": "Descartar",
+        "confirm": "Excluir",
         "cancel": "Cancelar",
         "toast": {
-          "success": "A tentativa com falha de {{ audience }} foi descartada.",
-          "error": "Não conseguimos descartar a tentativa. Tente novamente."
+          "success": "A tentativa com falha de {{ audience }} foi excluída.",
+          "error": "Não conseguimos excluir a tentativa. Tente novamente."
         }
       }
     },

@@ -20,7 +20,16 @@
 
 .status-cell {
   display: grid;
+  justify-items: center;
   gap: var(--space-1);
+  text-align: center;
+}
+
+.actions-cell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
 }
 
 .status-hint {

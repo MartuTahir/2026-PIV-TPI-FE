@@ -34849,8 +34849,8 @@
         "preview": "Preview",
         "previewDisabled": "No file to preview",
         "menu": "Actions for {{ audience }}",
-        "uploadVersion": "Upload manual",
-        "discard": "Discard failed attempt"
+        "discard": "Delete",
+        "update": "Update"
       },
       "empty": {
         "title": "We could not load the manuals",
@@ -34924,13 +34924,13 @@
         "error": "The PDF could not be loaded. Try again in a few minutes."
       },
       "discard": {
-        "title": "Discard the failed attempt for {{ audience }}?",
+        "title": "Delete the failed attempt for {{ audience }}?",
         "message": "The failed attempt is deleted. This audience's active manual, if any, keeps answering.",
-        "confirm": "Discard",
+        "confirm": "Delete",
         "cancel": "Cancel",
         "toast": {
-          "success": "The failed attempt for {{ audience }} was discarded.",
-          "error": "We couldn't discard the attempt. Try again."
+          "success": "The failed attempt for {{ audience }} was deleted.",
+          "error": "We couldn't delete the attempt. Try again."
         }
       }
     },

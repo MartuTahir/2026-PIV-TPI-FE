@@ -160,13 +160,14 @@ export class HelpManualsPageComponent {
   /** Opciones del menú de tres puntíos de una fila. */
   menuItems(row: GenericTableRow): GenericMenuItem[] {
     const disabled = row['indexing'] === true;
-    const items: GenericMenuItem[] = [
-      {
-        id: 'uploadVersion',
-        label: this.i18n.t('organization.helpManuals.actions.uploadVersion'),
+    const items: GenericMenuItem[] = [];
+    if (this.manualForRow(row)) {
+      items.push({
+        id: 'update',
+        label: this.i18n.t('organization.helpManuals.actions.update'),
         disabled,
-      },
-    ];
+      });
+    }
     const failed = this.failedForRow(row);
     if (failed) {
       items.push({
@@ -182,7 +183,7 @@ export class HelpManualsPageComponent {
   /** Elige una acción del menú de una fila. */
   runMenu(row: GenericTableRow, item: GenericMenuItem): void {
     const manual = this.manualForRow(row);
-    if (item.id === 'uploadVersion') {
+    if (item.id === 'update') {
       this.openUpload(manual);
     } else if (item.id === 'discard') {
       const failed = this.failedForRow(row);

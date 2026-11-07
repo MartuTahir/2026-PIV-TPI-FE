@@ -169,7 +169,7 @@ describe('HelpManualsPageComponent', () => {
     expect(root().textContent).toContain('Indexando…');
   });
 
-  it('ofrece descartar solo cuando la audiencia tiene un intento fallido', () => {
+  it('ofrece actualizar si hay manual y borrar solo si hay un intento fallido', () => {
     const failed: HelpManual = {
       ...sampleManual('PROFESSOR', { status: 'FAILED', failureReason: 'Estructura inválida' }),
     };
@@ -181,10 +181,10 @@ describe('HelpManualsPageComponent', () => {
       audience,
       indexing: false,
     });
-    expect(instance.menuItems(row('STUDENT')).map(item => item.id)).toEqual(['uploadVersion']);
-    expect(instance.menuItems(row('GESTOR')).map(item => item.id)).toEqual(['uploadVersion']);
+    expect(instance.menuItems(row('STUDENT')).map(item => item.id)).toEqual(['update']);
+    expect(instance.menuItems(row('GESTOR'))).toEqual([]);
     const items = instance.menuItems(row('PROFESSOR'));
-    expect(items.map(item => item.id)).toEqual(['uploadVersion', 'discard']);
+    expect(items.map(item => item.id)).toEqual(['update', 'discard']);
     expect(items.find(item => item.id === 'discard')?.danger).toBe(true);
   });
 
@@ -205,11 +205,11 @@ describe('HelpManualsPageComponent', () => {
     instance.discard(sampleManual('ADMIN', { status: 'FAILED' }));
     fixture.detectChanges();
     expect(instance.discardOpen()).toBe(true);
-    expect(root().textContent).toContain('¿Descartar el intento fallido de Administradores?');
+    expect(root().textContent).toContain('¿Borrar el intento fallido de Administradores?');
     expect(root().textContent).toContain('sigue respondiendo');
     instance.discardOpen.set(false);
     fixture.detectChanges();
-    expect(root().textContent).not.toContain('¿Descartar el intento fallido de Administradores?');
+    expect(root().textContent).not.toContain('¿Borrar el intento fallido de Administradores?');
   });
 
   it('muestra el estado de error de la lista y reintenta al hacer clic', () => {

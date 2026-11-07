@@ -61,18 +61,22 @@
         }
       </ng-template>
       <ng-template genericTableCell="actions" let-row>
-        <generic-button [icon]="'eye'" [disabled]="!row['hasFile']" (click)="openPreview(row)">
-          {{ 'organization.helpManuals.actions.preview' | t }}
-        </generic-button>
-        <generic-dropdown
-          [iconOnly]="true"
-          [label]="menuLabel(row)"
-          [menuLabel]="menuLabel(row)"
-          [items]="menuItems(row)"
-          align="right"
-          [disabled]="row['indexing']"
-          (itemSelect)="runMenu(row, $event)"
-        />
+        <div class="actions-cell">
+          <generic-button [disabled]="!row['hasFile']" (click)="openPreview(row)">
+            {{ 'organization.helpManuals.actions.preview' | t }}
+          </generic-button>
+          @if (menuItems(row).length) {
+            <generic-dropdown
+              [iconOnly]="true"
+              [label]="menuLabel(row)"
+              [menuLabel]="menuLabel(row)"
+              [items]="menuItems(row)"
+              align="right"
+              [disabled]="row['indexing']"
+              (itemSelect)="runMenu(row, $event)"
+            />
+          }
+        </div>
       </ng-template>
     </generic-table>
   }

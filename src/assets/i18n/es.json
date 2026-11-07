@@ -34849,8 +34849,8 @@
         "preview": "Vista previa",
         "previewDisabled": "No hay archivo para previsualizar",
         "menu": "Acciones de {{ audience }}",
-        "uploadVersion": "Subir manual",
-        "discard": "Descartar intento fallido"
+        "discard": "Borrar",
+        "update": "Actualizar"
       },
       "empty": {
         "title": "No se pudieron cargar los manuales",
@@ -34924,13 +34924,13 @@
         "error": "No se pudo cargar el PDF. Probá de nuevo en unos minutos."
       },
       "discard": {
-        "title": "¿Descartar el intento fallido de {{ audience }}?",
+        "title": "¿Borrar el intento fallido de {{ audience }}?",
         "message": "Se borra el intento que falló. El manual activo de esta audiencia, si lo hay, sigue respondiendo.",
-        "confirm": "Descartar",
+        "confirm": "Borrar",
         "cancel": "Cancelar",
         "toast": {
-          "success": "Se descartó el intento fallido de {{ audience }}.",
-          "error": "No pudimos descartar el intento. Probá de nuevo."
+          "success": "Se borró el intento fallido de {{ audience }}.",
+          "error": "No pudimos borrar el intento. Probá de nuevo."
         }
       }
     },
