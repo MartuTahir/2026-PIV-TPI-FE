@@ -262,6 +262,39 @@ describe('ChallengePoolStore', () => {
     expect(store().catalog().THEORETICAL.status).toBe('ready');
   });
 
+  it.each(['PRACTICAL', 'THEORETICAL'] as const)(
+    'settles a %s retry as an error again if the new request fails',
+    async type => {
+      roadmap.set({});
+      openStore();
+      await settle();
+      const other = type === 'PRACTICAL' ? 'THEORETICAL' : 'PRACTICAL';
+      http.expectOne(poolUrl('c-1', type)).flush(null, {
+        status: 503,
+        statusText: 'Unavailable',
+      });
+      answer('c-1', other, []);
+      await settle();
+      expect(store().catalog()[type].status).toBe('error');
+
+      store().reload();
+      await settle();
+      expect(store().catalog()[type]).toEqual({ status: 'loading', challenges: [] });
+      answer('c-1', other, [item('other', other)]);
+      await settle();
+      expect(store().catalog()[other].status).toBe('ready');
+      expect(store().catalog()[type].status).toBe('loading');
+
+      http.expectOne(poolUrl('c-1', type)).flush(null, {
+        status: 503,
+        statusText: 'Unavailable',
+      });
+      await settle();
+      expect(store().catalog()[type]).toEqual({ status: 'error', challenges: [] });
+      expect(store().catalog()[other].status).toBe('ready');
+    },
+  );
+
   it('cancels the read of the previous course, so a late answer never lands', async () => {
     roadmap.set({});
     openStore();

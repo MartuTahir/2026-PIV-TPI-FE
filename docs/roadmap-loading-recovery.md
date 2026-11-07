@@ -30,3 +30,21 @@ An OWN roadmap cannot become the course primary roadmap. Hiding its action in bo
 - CourseRoadmapsPageComponent: visible OWN actions remain absent in list/cards; direct primary invocation produces no HTTP write. The previously duplicated UI assertion is replaced by this different scenario.
 
 These tests cover behavior without a real GPU or a shared-service outage. They do not certify a production build, deployed flags or browser accessibility.
+
+## Checking recovery in a browser
+
+| Flow                   | Setup                                                                                                                                                                             | Expected result                                                                                                                     |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Challenge selection    | Block the catalog request in DevTools, open the existing challenge selector, then unblock the request and choose **Reintentar**. Repeat for practical and theoretical challenges. | The error gives way to loading. The settled result shows the choices for that modality or its empty state.                          |
+| Map sizing             | With the map still initializing, resize the window and maximize it before loading ends.                                                                                           | The canvas fits the final size when the map appears. Resizing again continues to update the canvas.                                 |
+| Return from an attempt | In a browser profile that denies site storage, open an attempt from a world and return to it.                                                                                     | The world opens at its initial position when it cannot restore a pose.                                                              |
+| Primary roadmap        | In course roadmap management, inspect an OWN roadmap in both views.                                                                                                               | Neither view offers the make-primary action. The component spec separately checks that invoking the action directly sends no write. |
+
+A return pose belongs to a single course and section in the current browser session. Consuming that pose leaves other courses and sections untouched. If storage allows reading but rejects removal, the helper falls back to the initial position to preserve one-shot restoration.
+
+## Interpreting the results
+
+- Keep the catalog request blocked during a retry to reproduce a second failure. The error should reappear after the request settles. The other modality can finish loading independently.
+- With storage enabled, return to the same course and section to check that the saved pose is used once. Open another section first to check that it uses its own pose and leaves the original one available.
+- Resize once more after the map appears to distinguish the startup correction from ordinary window resizing. If the map is left during loading, the component test verifies that the destroyed renderer receives no resize.
+- The OWN guard and server authorization cover different entry points. The component test verifies that Roadmap suppresses the write. The backend still decides whether a request received from a client is allowed.
