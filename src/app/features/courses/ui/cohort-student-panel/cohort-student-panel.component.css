@@ -122,6 +122,24 @@
   visibility: hidden;
 }
 
+/* Just stored: a ring that breathes a few times so the eye finds where the bubble went. */
+.hud-agent-slot.is-highlighted .hud-inventory-link {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tpi-primary) 55%, transparent);
+  animation: agent-slot-pulse 0.9s ease-in-out 3;
+}
+
+@keyframes agent-slot-pulse {
+  50% {
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--tpi-primary) 15%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-agent-slot.is-highlighted .hud-inventory-link {
+    animation: none;
+  }
+}
+
 @media (width <= 64rem) {
   .student-hud-panel {
     justify-content: space-between;

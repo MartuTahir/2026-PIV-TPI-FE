@@ -166,6 +166,19 @@ describe('CohortStudentPanelComponent', () => {
       expect(slot().inert).toBe(true);
     });
 
+    it('marks the button for a moment when the bubble gets stored, not when the page opens hidden', async () => {
+      withAgent();
+      expect(slot().classList).not.toContain('is-highlighted');
+
+      TestBed.inject(AgentChatBubbleService).hide();
+      fixture.detectChanges();
+      expect(slot().classList).toContain('is-highlighted');
+
+      await new Promise(resolve => setTimeout(resolve, 2600));
+      fixture.detectChanges();
+      expect(slot().classList).not.toContain('is-highlighted');
+    });
+
     it('shows the button once the student hid the bubble, and brings it back', () => {
       withAgent();
       const bubble = TestBed.inject(AgentChatBubbleService);

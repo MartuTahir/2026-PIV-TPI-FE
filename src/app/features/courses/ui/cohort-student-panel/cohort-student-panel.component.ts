@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { GenericButtonStyle, GenericIcon, GenericProgress, GenericTooltip } from '@2026-p4-fe/ui';
@@ -49,6 +59,36 @@ export class CohortStudentPanelComponent {
   protected readonly agentHidden = this.agentBubble.hidden;
   /** Only a course with an agent for this student has a bubble to bring back. */
   protected readonly agentAvailable = this.agentBubble.available;
+
+  /** How long the restore button stays marked after the bubble is stored. */
+  private static readonly HIGHLIGHT_MS = 2500;
+
+  /** The bubble has just been stored: the button that brings it back is marked for a moment. */
+  protected readonly agentHighlighted = signal(false);
+  private highlightTimer: ReturnType<typeof setTimeout> | undefined;
+  private wasHidden = this.agentBubble.hidden();
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.highlightTimer));
+    effect(() => {
+      const hidden = this.agentHidden();
+      untracked(() => {
+        // Only the moment it gets hidden: a page that opens with the bubble already hidden is not news.
+        if (hidden && !this.wasHidden) this.highlightAgent();
+        if (!hidden) this.agentHighlighted.set(false);
+        this.wasHidden = hidden;
+      });
+    });
+  }
+
+  private highlightAgent(): void {
+    clearTimeout(this.highlightTimer);
+    this.agentHighlighted.set(true);
+    this.highlightTimer = setTimeout(
+      () => this.agentHighlighted.set(false),
+      CohortStudentPanelComponent.HIGHLIGHT_MS,
+    );
+  }
 
   protected showAgent(): void {
     this.agentBubble.show();

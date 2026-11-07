@@ -103,6 +103,7 @@
       <generic-tooltip
         class="hud-item hud-inventory-item hud-agent-slot"
         [class.is-reserved]="!agentHidden()"
+        [class.is-highlighted]="agentHighlighted()"
         [inert]="!agentHidden()"
         [text]="'courses.header.showAgentTooltip' | t"
       >
