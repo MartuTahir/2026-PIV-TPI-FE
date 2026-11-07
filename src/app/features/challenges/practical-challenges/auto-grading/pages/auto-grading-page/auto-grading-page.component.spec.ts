@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, input, output, signal } from '@angular/core';
+import { Component, DebugElement, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -1294,21 +1294,39 @@ suites: []
     expect(section).not.toBeNull();
   });
 
-  it('keeps the file-tests note of a challenge without a composition', () => {
-    statusSignal.set('loaded');
-    profilesSignal.set([SAMPLE_PROFILE]);
-    fixture.componentRef.setInput('languageCode', 'JAVASCRIPT');
-    fixture.componentRef.setInput('testFiles', [
-      { path: 'tests/hidden/index.spec.js', content: "it('adds numbers', () => {});" },
-    ]);
-    fixture.detectChanges();
-
-    const section = fixture.debugElement.query(
+  const cardsSection = (): DebugElement | null =>
+    fixture.debugElement.query(
       element => element.componentInstance instanceof TestCardsSectionStubComponent,
     );
-    expect(section).toBeNull();
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.textContent).toContain('autoGrading.languageFileTests');
+
+  it.each([
+    ['JAVASCRIPT', 'tests/hidden/index.spec.js'],
+    ['TYPESCRIPT', 'tests/hidden/index.spec.ts'],
+    ['CSHARP', 'tests/hidden/SumTests.cs'],
+  ])('offers the test cards of a %s challenge without a composition', (language, path) => {
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('languageCode', language);
+    fixture.componentRef.setInput('testFiles', [{ path, content: '' }]);
+    fixture.detectChanges();
+
+    expect(cardsSection()).not.toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'autoGrading.languageFileTests',
+    );
+  });
+
+  it('keeps the file-tests note of a language without a grading profile', () => {
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('languageCode', 'SQL');
+    fixture.componentRef.setInput('testFiles', [{ path: 'tests/hidden/check.sql', content: '' }]);
+    fixture.detectChanges();
+
+    expect(cardsSection()).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'autoGrading.languageFileTests',
+    );
   });
 
   describe('yaml panel (HU-9.3-T3)', () => {
@@ -1707,6 +1725,43 @@ suites: []
       expect(component.profileNote()?.lines[0]).toBe(
         'Cambiaste el perfil a Python 3 + PyTest: los límites pasaron a 30 s y 512 MB.',
       );
+    });
+
+    it.each([
+      ['JAVA', 'autoGrading.saveBar.profileAvailableClasses'],
+      ['CSHARP', 'autoGrading.saveBar.profileAvailableClasses'],
+      ['JAVASCRIPT', 'autoGrading.saveBar.profileAvailableFiles'],
+    ])('names the %s tests by the selector dialect in the profile note', (language, key) => {
+      const otherProfile: GradingProfile = {
+        ...SAMPLE_PROFILE,
+        id: 'python3-pytest',
+        displayName: 'Python 3 + PyTest',
+      };
+      profilesSignal.set([SAMPLE_PROFILE, otherProfile]);
+      fixture.componentRef.setInput('languageCode', language);
+      cardsSignal.set([
+        {
+          uid: 'card-1',
+          typeId: 'methods',
+          name: 'Sum',
+          id: 'sum',
+          idEdited: false,
+          points: 100,
+          scoring: 'proportional',
+          visibility: 'tests',
+          className: 'SumTests',
+          methods: ['Sum'],
+          collapsed: false,
+        },
+      ]);
+      selectProfileMock.mockImplementation((id: string | null) => selectedProfileIdSignal.set(id));
+      component.openLimitsEditor();
+      fixture.detectChanges();
+
+      component.onProfileChange(otherProfile.id);
+      fixture.detectChanges();
+
+      expect(component.profileNote()?.lines[1]).toBe(key);
     });
 
     it('triggers preventDefault on beforeunload when isDirty is true', () => {

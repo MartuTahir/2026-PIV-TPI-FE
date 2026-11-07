@@ -48,6 +48,7 @@ import {
   patchGradingRetiredIds,
   patchGradingSuites,
 } from '../../data-access/grading-yaml.util';
+import { selectorKindForLanguage } from '../../data-access/test-tree/class-methods-validation';
 import { errorsForTarget } from '../../data-access/validation/field-error-map';
 import {
   ExecutionServerErrorField,
@@ -117,10 +118,6 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
   readonly challengeId = input<string | null>(null);
   readonly languageCode = input('JAVA');
-  /** Class/method card selectors parse JUnit; other languages author file tests in the template. */
-  readonly javaTestSelectors = computed(
-    () => languageDefinition(this.languageCode()).javaTestSelectors,
-  );
   /** Language whose rules the card selectors validate: Java names, or the Vitest paths and titles. */
   readonly selectorLanguage = computed(() => languageDefinition(this.languageCode()));
   /**
@@ -130,8 +127,10 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly hasComposition = computed(() =>
     this.testFiles().some(file => file.path === COMPOSITION_PATH),
   );
-  /** The cards are offered for the Java selectors or for the components of a composition. */
-  readonly showsTestCards = computed(() => this.javaTestSelectors() || this.hasComposition());
+  /** The cards are offered for every language with a grading profile, or for a composition. */
+  readonly showsTestCards = computed(
+    () => this.selectorLanguage().gradingProfile !== null || this.hasComposition(),
+  );
   readonly gradingYaml = input<string | null>(null);
   /**
    * `tests/grading.yml` as the branch already has it committed, or null when the challenge
@@ -406,9 +405,10 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     );
     const lines = [line1];
     if (this.store.cards().length > 0) {
-      const line2 = this.javaTestSelectors()
-        ? this.i18n.t('autoGrading.saveBar.profileAvailableClasses')
-        : this.i18n.t('autoGrading.saveBar.profileAvailableFiles');
+      const line2 =
+        selectorKindForLanguage(this.selectorLanguage()) === 'java'
+          ? this.i18n.t('autoGrading.saveBar.profileAvailableClasses')
+          : this.i18n.t('autoGrading.saveBar.profileAvailableFiles');
       lines.push(line2);
     }
     return { lines };
