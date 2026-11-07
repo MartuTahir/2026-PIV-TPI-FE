@@ -78,13 +78,13 @@ const ARROW_STEP: Readonly<Record<string, number>> = {
         <div class="group" role="presentation">
           <div class="group-label" role="presentation">{{ group.labelKey | t }}</div>
           @for (choice of group.choices; track choice.type) {
-            <!-- ui-kit#223: GenericListItem has no slot for our own icons nor a selected state yet. -->
             <generic-tooltip
               class="type-tip"
               position="left"
               [text]="choice.title"
               [disabled]="!tipsOn()"
             >
+              <!-- ui-kit#223: GenericListItem has no slot for our own icons nor a selected state yet. -->
               <button
                 type="button"
                 role="radio"
