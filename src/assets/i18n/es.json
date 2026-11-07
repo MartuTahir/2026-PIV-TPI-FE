@@ -37359,6 +37359,7 @@
         "empty": "Sin configurar: no tiene preguntas todavía",
         "later": "Sin configurar: lo armás más tarde",
         "generated": "Generado en el editor práctico",
+        "unsaved": "Generado, falta guardar el contenido en el editor",
         "notGenerated": "Sin generar todavía"
       },
       "modality": "Modalidad",
@@ -37412,6 +37413,8 @@
         "checking": "Comprobando el desafío…",
         "readyTitle": "El desafío se generó con éxito",
         "readyBody": "Su repositorio está listo. Seguí a la revisión o abrí el editor para cambiarlo.",
+        "notSavedTitle": "Falta guardar el contenido",
+        "notSaved": "Abrí el editor, escribí la consigna y guardá los cambios con su mensaje de commit antes de seguir, o elegí «Más tarde».",
         "provisioningTitle": "El repositorio todavía se está creando",
         "provisioningBody": "Puede tardar unos segundos. Volvé a comprobarlo en un momento.",
         "checkAgain": "Comprobar de nuevo",

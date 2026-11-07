@@ -37359,6 +37359,7 @@
         "empty": "Not configured: it has no questions yet",
         "later": "Not configured: written later",
         "generated": "Generated in the practical editor",
+        "unsaved": "Generated, its content is not saved in the editor yet",
         "notGenerated": "Not generated yet"
       },
       "modality": "Modality",
@@ -37412,6 +37413,8 @@
         "checking": "Checking the challenge…",
         "readyTitle": "The challenge was generated",
         "readyBody": "Its repository is ready. Go on to the review or open the editor to change it.",
+        "notSavedTitle": "The content is not saved yet",
+        "notSaved": "Open the editor, write the statement and save the changes with their commit message before going on, or choose «Later».",
         "provisioningTitle": "The repository is still being created",
         "provisioningBody": "It may take a few seconds. Check again in a moment.",
         "checkAgain": "Check again",

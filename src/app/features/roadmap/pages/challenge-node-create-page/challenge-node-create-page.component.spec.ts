@@ -466,7 +466,37 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.challengeLocked()).toBe(true);
     expect(provisioningStatus).toHaveBeenCalledWith(CREATED.id);
     expect(page.practicalGeneration()).toBe('ready');
+    // The repository only holds the starting template: nothing was saved in the editor yet.
+    expect(page.contentState()).toBe('unsaved');
+  });
+
+  it('does not let a generated challenge go on while its content was never saved in the editor', () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    editorHandBack(false);
+    fixture.componentRef.setInput('resume', 'content');
+    page.ngOnInit();
+
+    expect(page.contentReady()).toBe(false);
+    expect(page.mustPublish()).toBe(true);
+    expect(page.contentStepValid()).toBe(false);
+
+    page.next();
+
+    expect(page.step()).toBe('content');
+    expect(page.contentError()).toContain('editor');
+    expect(page.contentTiming()).toBe('now');
+  });
+
+  it('keeps that the editor saved the content, so a reload of «Contenido» still lets it go on', () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    editorHandBack(true);
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+
     expect(page.contentState()).toBe('generated');
+    expect(page.contentStepValid()).toBe(true);
+    expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"contentSaved":true');
   });
 
   it('adds the node and lands on the unit when the editor hands the challenge back saved', async () => {

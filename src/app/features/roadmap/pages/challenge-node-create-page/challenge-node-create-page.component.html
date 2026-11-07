@@ -754,13 +754,23 @@
                           />
                         }
                         @case ('ready') {
-                          <generic-callout
-                            tone="success"
-                            density="compact"
-                            [title]="'challengeNodeCreate.content.practical.readyTitle' | t"
-                          >
-                            <p>{{ 'challengeNodeCreate.content.practical.readyBody' | t }}</p>
-                          </generic-callout>
+                          @if (contentState() === 'unsaved') {
+                            <generic-callout
+                              tone="warning"
+                              density="compact"
+                              [title]="'challengeNodeCreate.content.practical.notSavedTitle' | t"
+                            >
+                              <p>{{ 'challengeNodeCreate.content.practical.notSaved' | t }}</p>
+                            </generic-callout>
+                          } @else {
+                            <generic-callout
+                              tone="success"
+                              density="compact"
+                              [title]="'challengeNodeCreate.content.practical.readyTitle' | t"
+                            >
+                              <p>{{ 'challengeNodeCreate.content.practical.readyBody' | t }}</p>
+                            </generic-callout>
+                          }
                         }
                         @case ('provisioning') {
                           <generic-callout
