@@ -15,6 +15,7 @@ import {
 } from '../../data-access/question-generator.rules';
 import { GeneratorSectionComponent } from '../generator-section/generator-section.component';
 import { QuestionTypeCountsComponent } from '../question-type-counts/question-type-counts.component';
+import { TypeDifficultyCustomComponent } from '../type-difficulty-custom/type-difficulty-custom.component';
 import { GenerationRequestFormComponent } from './generation-request-form.component';
 
 describe('GenerationRequestFormComponent (HU85, HU120)', () => {
@@ -122,6 +123,28 @@ describe('GenerationRequestFormComponent (HU85, HU120)', () => {
     click('Listo', custom()!);
     expect(custom()).toBeNull();
     expect(value().typePlans.TRUE_FALSE?.mode).toBe('CUSTOM');
+  });
+
+  it('asks for the questions the custom split adds up to, within the room the request has left', () => {
+    const row = host().querySelector('[data-type="TRUE_FALSE"]')!;
+    [...row.querySelectorAll('button')]
+      .find(b => b.textContent?.trim() === 'Personalizado')!
+      .click();
+    fixture.detectChanges();
+
+    const panel = fixture.debugElement.query(By.directive(TypeDifficultyCustomComponent))
+      .componentInstance as TypeDifficultyCustomComponent;
+    // 30 questions at most, 8 of them asked for by the other types.
+    expect(panel.room()).toBe(22);
+    panel.applied.emit({
+      count: 3,
+      plan: { mode: 'CUSTOM', custom: { easy: 1, medium: 1, hard: 1 }, choices: [] },
+    });
+    fixture.detectChanges();
+
+    expect(value().typeCount.trueFalse).toBe(3);
+    expect(value().typePlans.TRUE_FALSE?.custom).toEqual({ easy: 1, medium: 1, hard: 1 });
+    expect(text()).toContain('Generar 11 preguntas');
   });
 
   it('HU92 - the button says how many questions it asks for', () => {

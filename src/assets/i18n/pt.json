@@ -6352,6 +6352,23 @@
       "blockedTitle": "Ainda não é possível salvar",
       "modes": {}
     },
+    "aiPending": {
+      "title": "Faltam revisar {{ count }} perguntas de IA",
+      "message": "Se você salvar agora, elas não entram no questionário nem no banco. O pedido fica em «Seus pedidos» do gerador caso você queira retomá-las.",
+      "confirm": "Salvar sem elas",
+      "review": "Voltar a revisar"
+    },
+    "aiReview": {
+      "pending": "IA · para revisar",
+      "approved": "IA · aprovada",
+      "view": "Ver",
+      "hide": "Ocultar",
+      "viewAria": "Ver a pergunta {{ position }} gerada com IA",
+      "approve": "Aprovar",
+      "approveAria": "Aprovar a pergunta {{ position }}",
+      "discard": "Descartar",
+      "discardAria": "Descartar a pergunta {{ position }}"
+    },
     "help": {
       "quizComposer": {
         "title": "Criação do questionário",
@@ -10024,9 +10041,8 @@
     },
     "aiQuiz": {
       "title": "Criar questionário com IA",
-      "subtitle": "Peça as perguntas e o questionário fica montado para você revisar antes de salvá-lo.",
+      "subtitle": "Peça as perguntas e revise-as no questionário antes de adicioná-las.",
       "close": "Fechar",
-      "notice": "As perguntas são aprovadas automaticamente e salvas no banco deste curso. O questionário só passa a existir quando você o salva.",
       "loadingMaterial": "Carregando o material do curso…",
       "noMaterialTitle": "Este curso não tem material",
       "noMaterial": "Para gerar perguntas é preciso ter material no curso. Envie documentos e tente novamente.",
@@ -10040,20 +10056,19 @@
         "importingCount": "Salvando as perguntas no banco ({{ done }} de {{ total }})"
       },
       "cancel": "Cancelar",
-      "cancelHint": "Se você cancelar, o gerador continua com o pedido, mas o questionário não é montado.",
+      "cancelHint": "Se você cancelar, o gerador continua com o pedido e você pode retomá-lo em «Seus pedidos».",
       "failedTitle": "Não foi possível criar o questionário",
       "back": "Voltar ao pedido",
       "reviewDraft": "Revisar o rascunho",
       "historyLink": "Ver seus pedidos no gerador",
       "historyLinkNewTab": "(abre em outra aba)",
       "errors": {
-        "nothing": "O gerador não deixou nenhuma pergunta que possa ser aprovada automaticamente. Revise o rascunho manualmente.",
+        "nothing": "O gerador não conseguiu escrever nenhuma pergunta com esse material. Tente outro material ou revise o pedido no gerador.",
         "importAll": "Nenhuma das perguntas pôde ser salva no banco do curso. Revise o rascunho e importe-as a partir de lá."
       },
       "done": {
-        "added": "Foram adicionadas {{ count }} perguntas geradas com IA. Revise-as antes de salvar o questionário.",
-        "partial": "Foram adicionadas {{ count }} perguntas geradas com IA. {{ missing }} não entraram: as que não puderam ser geradas, as que o gerador marcou como suspeitas e as que o banco rejeitou. Revise-as antes de salvar o questionário.",
-        "title": "Questionário montado com IA"
+        "added": "Foram adicionadas {{ count }} perguntas geradas com IA ao questionário.",
+        "partial": "Foram adicionadas {{ count }} perguntas geradas com IA. {{ missing }} não pôde ser salva no banco do curso: você pode revisá-la em «Seus pedidos» do gerador."
       }
     },
     "generator": {
@@ -10275,8 +10290,7 @@
         "hint": "Defina a quantidade de perguntas por dificuldade. O gerador as elabora de acordo com esses valores.",
         "hintChoice": "Defina a quantidade de perguntas por dificuldade e a configuração de cada uma.",
         "byDifficulty": "Quantidade por dificuldade",
-        "assigned": "{{ count }} de {{ total }}",
-        "sumHint": "A soma deve coincidir com a quantidade de perguntas de {{ type }} do pedido ({{ count }}).",
+        "assigned": "{{ count }} perguntas",
         "eachQuestion": "Cada pergunta",
         "questions": "{{ count }}",
         "eachQuestionHint": "A dificuldade de cada pergunta vem do passo 1. Aqui você define apenas as opções e as respostas corretas.",
@@ -10285,7 +10299,9 @@
         "options": "Opções",
         "correct": "Respostas corretas",
         "choicesError": "Cada pergunta leva de {{ min }} a {{ max }} opções, pelo menos uma correta e pelo menos uma incorreta.",
-        "done": "Pronto"
+        "done": "Pronto",
+        "assignedOne": "1 pergunta",
+        "emptyError": "Peça pelo menos uma pergunta de {{ type }}."
       }
     },
     "draftQuestion": {
@@ -10379,6 +10395,16 @@
       "select": "Selecionar a pergunta {{ number }}",
       "moreActions": "Mais ações da pergunta {{ number }}",
       "correctOptions": "Marque as {{ count }} opções corretas"
+    },
+    "aiReview": {
+      "title": "Perguntas geradas com IA",
+      "summary": "{{ pending }} para revisar · {{ approved }} aprovadas",
+      "hint": "Aprove as que quiser incluir no questionário. Só as aprovadas são salvas no banco do curso; as demais ficam de fora.",
+      "actionFailed": "Não foi possível aplicar a alteração",
+      "addFailed": "Não foi possível adicionar as perguntas",
+      "adding": "Adicionando as perguntas…",
+      "dismiss": "Fechar sem adicionar",
+      "add": "Adicionar {{ count }} ao questionário"
     }
   },
   "languageCatalog": {
@@ -20802,7 +20828,9 @@
         "noStudentsDescription": "As notas aparecem quando há alunos com matrícula validada.",
         "filteredTitle": "Nenhum aluno corresponde aos filtros",
         "filteredDescription": "Tente outra pesquisa ou limpe os filtros.",
-        "clearFilters": "Limpar filtros"
+        "clearFilters": "Limpar filtros",
+        "pageErrorTitle": "Não foi possível carregar esta página de notas",
+        "pageErrorDescription": "Pode ser um problema de conexão ou de algum dos serviços. Tente novamente em alguns segundos."
       },
       "pagination": {
         "noun": "alunos",
@@ -20818,6 +20846,21 @@
         "openShort": "Ver detalhamento",
         "close": "Fechar detalhamento",
         "focused": "Desafio consultado",
+        "filters": {
+          "region": "Pesquisar e filtrar desafios",
+          "searchLabel": "Pesquisar desafio",
+          "searchPlaceholder": "Pesquisar por desafio",
+          "clearSearch": "Limpar pesquisa",
+          "panelTitle": "Filtros de desafios",
+          "showUnattempted": "Mostrar desafios sem tentativas",
+          "typeLabel": "Tipo",
+          "resultLabel": "Resultado",
+          "progressLabel": "Situação",
+          "finished": "Finalizado",
+          "count": "Desafios: {{ shown }} de {{ total }}",
+          "noAttemptsTitle": "Este aluno ainda não tem tentativas",
+          "noAttemptsDescription": "Mostre os desafios sem tentativas para ver o detalhe de cada um."
+        },
         "loading": "Carregando o detalhamento…",
         "errorTitle": "Não foi possível carregar o detalhamento",
         "errorDescription": "Tente novamente em alguns segundos.",
@@ -20892,7 +20935,9 @@
       "export": {
         "button": "Exportar CSV",
         "done": "O CSV com {{ count }} alunos foi baixado.",
-        "fileName": "notas-curso-{{ id }}.csv"
+        "fileName": "notas-curso-{{ id }}.csv",
+        "exporting": "Exportando…",
+        "failed": "Não foi possível exportar as notas. Tente novamente."
       },
       "csv": {
         "studentNumber": "Registro acadêmico"
@@ -23998,7 +24043,8 @@
       "z3ta": "Z3-TA",
       "atlas": "Atlas",
       "archibaldo": "Archibaldo",
-      "panda": "Mestre Panda"
+      "panda": "Mestre Panda",
+      "professor": "Professor"
     },
     "greeting": {
       "zorg": "Bzzt bzzt!",
@@ -24309,7 +24355,7 @@
       "challenge_unavailable": "O desafio deste nó não está mais disponível",
       "date_restricted": "Habilita-se em {{ date }}",
       "exam_date_restricted": "Habilita-se em {{ date }} às {{ time }}",
-      "lives_available": "Você ainda tem vidas: este desafio abre quando ficar sem nenhuma."
+      "lives_available": "Habilita quando você ficar sem vidas."
     },
     "material": {
       "FILE": "Arquivo",
@@ -24322,15 +24368,15 @@
   "studentNodeStatus": {
     "viewed": "Visto",
     "redo": "Refazer",
-    "redoWithGradeAndRetries": "Refazer · {{ score }}/10 · {{ count }} tentativas que não consomem vidas",
-    "redoWithGradeAndOneRetry": "Refazer · {{ score }}/10 · 1 tentativa que não consome vida",
-    "redoWithGrade": "Refazer · {{ score }}/10",
+    "redoWithGradeAndRetries": "Refazer · {{ score }}/100 · {{ count }} tentativas que não consomem vidas",
+    "redoWithGradeAndOneRetry": "Refazer · {{ score }}/100 · 1 tentativa que não consome vida",
+    "redoWithGrade": "Refazer · {{ score }}/100",
     "redoWithRetries": "Refazer · {{ count }} tentativas que não consomem vidas",
     "redoWithOneRetry": "Refazer · 1 tentativa que não consome vida",
     "redoRiskLife": "Refazer · a próxima tentativa arrisca uma vida",
-    "redoRiskLifeWithGrade": "Refazer · {{ score }}/10 · a próxima tentativa arrisca uma vida",
+    "redoRiskLifeWithGrade": "Refazer · {{ score }}/100 · a próxima tentativa arrisca uma vida",
     "passed": "Aprovado",
-    "passedWithGrade": "Aprovado · {{ score }}/10",
+    "passedWithGrade": "Aprovado · {{ score }}/100",
     "toGrade": "Para corrigir",
     "pendingReading": "Pendente de leitura",
     "read": "Lido"
@@ -36563,7 +36609,7 @@
     },
     "hub": {
       "title": "Calibração",
-      "intro": "Calibrar é testar o avaliador de IA com conversas de exemplo para ver se ele dá as notas que você daria.",
+      "intro": "Teste o avaliador de IA com conversas de exemplo para ver se ele dá as notas que você daria.",
       "current": "Calibração atual:",
       "currentUnnamed": "uma rubrica que já não aparece no curso",
       "currentUnknown": "não foi possível consultar.",

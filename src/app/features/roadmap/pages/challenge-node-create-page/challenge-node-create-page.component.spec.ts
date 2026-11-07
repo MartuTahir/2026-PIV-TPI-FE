@@ -396,6 +396,18 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(back).toBe(`${RETURN_URL}?roadmap=roadmap-2`);
   });
 
+  it('hands the challenge being written to the quiz, so "Crear con IA" starts from it', () => {
+    fillTheoretical();
+    page.form.description.set('<p>Casos base y <strong>recursivos</strong>.</p>');
+    page.form.difficulty.set('BASIC');
+
+    expect(page.quizChallenge()).toEqual({
+      title: 'Recursión',
+      description: 'Casos base y recursivos.',
+      difficulty: 'BASIC',
+    });
+  });
+
   it('keeps the teacher on the first step until the challenge has a title', () => {
     page.next();
 

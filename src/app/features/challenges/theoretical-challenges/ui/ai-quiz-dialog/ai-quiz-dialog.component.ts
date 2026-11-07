@@ -17,7 +17,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericModal,
+  GenericDrawer,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
@@ -27,12 +27,14 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { GenerationRequestFormComponent } from '../generation-request-form/generation-request-form.component';
 
 import {
-  AI_QUIZ_STAGES,
+  AI_QUIZ_GENERATION_STAGES,
+  AiQuizContext,
+  AiQuizDraft,
   AiQuizErrorView,
   AiQuizProgress,
-  AiQuizResult,
   AiQuizStage,
   aiQuizErrorView,
+  withChallengeContext,
 } from '../../data-access/ai-quiz.rules';
 import { AiQuizService } from '../../data-access/ai-quiz.service';
 import {
@@ -58,8 +60,11 @@ interface StepLine {
 
 /**
  * "Crear con IA" of the composer: asks for a whole quiz (the same form as the question generator),
- * follows the flow of {@link AiQuizService} and hands the bank questions back when it ends. It does
- * not save any quiz; the composer shows them ready to review.
+ * follows the generation of {@link AiQuizService} and hands the draft back when it is ready. Nothing
+ * is approved here: the composer shows the questions for the professor to review.
+ *
+ * It opens in a side panel the whole height of the screen, as the bank of the quiz does: both add
+ * questions to the same quiz, so the professor finds them in the same place.
  */
 @Component({
   selector: 'app-ai-quiz-dialog',
@@ -67,7 +72,7 @@ interface StepLine {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericModal,
+    GenericDrawer,
     GenericSkeleton,
     GenerationRequestFormComponent,
     OverlayFocusDirective,
@@ -76,9 +81,10 @@ interface StepLine {
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './ai-quiz-dialog.component.css',
   template: `
-    <generic-modal
+    <generic-drawer
       [(open)]="open"
-      size="lg"
+      side="right"
+      size="xl"
       [title]="'theoretical.aiQuiz.title' | t"
       [subtitle]="'theoretical.aiQuiz.subtitle' | t"
       [closeLabel]="'theoretical.aiQuiz.close' | t"
@@ -120,7 +126,6 @@ interface StepLine {
               <p>{{ 'theoretical.aiQuiz.noMaterial' | t }}</p>
             </generic-callout>
           } @else {
-            <p class="hint">{{ 'theoretical.aiQuiz.notice' | t }}</p>
             <app-generation-request-form
               [(value)]="form"
               [material]="documents()"
@@ -143,7 +148,7 @@ interface StepLine {
           </a>
         }
       }
-      <!-- Each branch has one root, so the modal can project it into its footer. -->
+      <!-- Each branch has one root, so the drawer can project it into its footer. -->
       @if (phase() === 'running') {
         <div footer class="footer">
           <generic-button variant="secondary" (click)="cancel()">
@@ -162,7 +167,7 @@ interface StepLine {
           </generic-button>
         </div>
       }
-    </generic-modal>
+    </generic-drawer>
   `,
 })
 export class AiQuizDialogComponent {
@@ -174,11 +179,14 @@ export class AiQuizDialogComponent {
   /** The course the questions are for: they land in its bank. */
   readonly cohortId = input.required<string>();
 
+  /** What the challenge being composed says about itself: the request starts from it. */
+  readonly context = input<AiQuizContext>({});
+
   /** Whether the dialog is open. */
   readonly open = model(false);
 
-  /** The flow ended: the bank questions are ready to put in the quiz. */
-  readonly completed = output<AiQuizResult>();
+  /** The draft is ready: its questions wait for the professor's review in the quiz. */
+  readonly generated = output<AiQuizDraft>();
 
   /** The professor wants to review the draft by hand, from the failure message. */
   readonly reviewDraft = output<string>();
@@ -195,13 +203,27 @@ export class AiQuizDialogComponent {
     this.material.hasValue() ? (this.material.value()?.items ?? []) : [],
   );
 
-  /** What the professor filled in; another course starts with no documents chosen. */
-  protected readonly form = linkedSignal<string, GenerationFormValue>({
-    source: this.cohortId,
-    computation: (_cohort, previous) => ({
-      ...(previous?.value ?? withDrawnPlans(DEFAULT_GENERATION_FORM)),
-      documents: [],
-    }),
+  private readonly formSource = computed(() => ({
+    cohortId: this.cohortId(),
+    context: this.context(),
+  }));
+
+  /**
+   * What the professor filled in, started from the challenge. Another course starts with no
+   * documents chosen; a challenge that loads later only fills what is still empty, and its level
+   * is set again only when it changes, so the split the professor chose stays.
+   */
+  protected readonly form = linkedSignal<
+    { cohortId: string; context: AiQuizContext },
+    GenerationFormValue
+  >({
+    source: this.formSource,
+    computation: ({ cohortId, context }, previous) => {
+      const start = previous?.value ?? withDrawnPlans(DEFAULT_GENERATION_FORM);
+      const value = previous?.source.cohortId === cohortId ? start : { ...start, documents: [] };
+      const sameLevel = previous?.source.context.difficulty === context.difficulty;
+      return withChallengeContext(value, sameLevel ? { ...context, difficulty: null } : context);
+    },
   });
 
   private readonly attempted = signal(false);
@@ -229,8 +251,8 @@ export class AiQuizDialogComponent {
   protected readonly steps = computed<StepLine[]>(() => {
     this.i18n.lang();
     const current = this.progress();
-    const index = current ? AI_QUIZ_STAGES.indexOf(current.stage) : -1;
-    return AI_QUIZ_STAGES.map((stage, position) => ({
+    const index = current ? AI_QUIZ_GENERATION_STAGES.indexOf(current.stage) : -1;
+    return AI_QUIZ_GENERATION_STAGES.map((stage, position) => ({
       stage,
       label: this.stepLabel(stage, current),
       state: position < index ? 'done' : position === index ? 'active' : 'pending',
@@ -271,12 +293,14 @@ export class AiQuizDialogComponent {
     this.progress.set({ stage: 'requesting', done: 0, total: 0 });
     this.subscription?.unsubscribe();
     this.subscription = this.aiQuiz
-      .run(this.cohortId(), toGenerationPayload(form), key, progress => this.progress.set(progress))
+      .generate(this.cohortId(), toGenerationPayload(form), key, progress =>
+        this.progress.set(progress),
+      )
       .subscribe({
-        next: result => {
+        next: draft => {
           this.reset();
           this.open.set(false);
-          this.completed.emit(result);
+          this.generated.emit(draft);
         },
         error: (error: unknown) => {
           this.phase.set('failed');
@@ -290,7 +314,7 @@ export class AiQuizDialogComponent {
       });
   }
 
-  /** Stops following the flow; the request keeps going in the generator but no quiz is built. */
+  /** Stops following the request; it keeps going in the generator, under "Tus pedidos". */
   protected cancel(): void {
     this.subscription?.unsubscribe();
     this.subscription = undefined;

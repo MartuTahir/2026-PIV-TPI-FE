@@ -106,4 +106,9 @@ export interface QuizQuestionRow {
   excludedFromDraw?: boolean;
   /** A bank question edited here: saving writes the edit to the bank as a new version. */
   pendingBankWrite: boolean;
+  /**
+   * A question "Crear con IA" generated, still under the professor's review: it is not in the quiz
+   * yet, so it has no points and its actions are the review ones the page projects.
+   */
+  aiReview?: 'PENDING' | 'APPROVED';
 }
