@@ -1271,6 +1271,17 @@ describe('PermissionsService · teacher panel tab of the course', () => {
     }
   });
 
+  it('keeps the course tab for a GESTOR while the snapshot loads, unlike the Backoffice panel', () => {
+    // Deliberate: the course tab follows the course staff role until the snapshot says otherwise,
+    // while the Backoffice panel (`viewTeacherPanel`) waits for the snapshot.
+    for (const state of ['loading', 'error'] as const) {
+      const gestor = permissionsFor('GESTOR', state);
+      expect(gestor.can('viewCourseTeacherPanel')).toBe(true);
+      expect(gestor.can('viewTeacherPanel')).toBe(false);
+      TestBed.resetTestingModule();
+    }
+  });
+
   it('decides a role-less account by the snapshot alone, like the rest of the policy', () => {
     const tokenStore = fakeTokenStore();
     tokenStore.authenticated.set(true);

@@ -12,6 +12,7 @@ import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortCapabilityGuard } from './data-access/cohort-capability.guard';
 import { cohortDashboardGuard } from './data-access/cohort-dashboard-access.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
+import { courseTeacherPanelGuard } from './data-access/course-teacher-panel.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
 import { subjectsManagerGuard } from './data-access/subjects-manager.guard';
@@ -317,7 +318,8 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'teacher-panel',
         title: titleOf('courses.routes.teacherPanel.title'),
-        canMatch: [permissionGuard('viewCourseTeacherPanel')],
+        // An ADMIN following a link to the tab lands on the same course in the Backoffice panel.
+        canMatch: [courseTeacherPanelGuard],
         canActivate: [cohortProfessorGuard],
         providers: [BackofficeStatusService],
         loadComponent: () =>
