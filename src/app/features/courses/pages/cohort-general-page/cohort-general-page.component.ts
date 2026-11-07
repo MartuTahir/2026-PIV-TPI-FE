@@ -428,6 +428,7 @@ const STUDENT_REVALIDATION_MS = 45_000;
       <app-section-editor-drawer
         [section]="section"
         [subsections]="descendantsOf(section.id)"
+        [roadmapGroupIds]="selectedRoadmapGroupIds()"
         (saved)="onSectionSettingsSaved()"
         (closed)="drawerSection.set(null)"
       />
@@ -689,6 +690,19 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
       visible[0]?.roadmapId ??
       ''
     );
+  });
+
+  readonly selectedRoadmapGroupIds = computed<readonly string[]>(() => {
+    const roadmap = this.visibleRoadmaps().find(
+      item => item.roadmapId === this.selectedRoadmapId(),
+    );
+    if (!roadmap) return [];
+    if (roadmap.visibleToAll !== false) {
+      return (this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(
+        group => group.id,
+      );
+    }
+    return roadmap.groupIds ?? [];
   });
 
   readonly roadmapOptions = computed<GenericSelectOption[]>(() => {

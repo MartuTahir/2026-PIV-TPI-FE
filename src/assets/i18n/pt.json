@@ -34568,9 +34568,9 @@
     "visibility": {
       "title": "Visibilidad",
       "summary": "Filtrar por grupo o comisión y por fecha.",
-      "anyGroup": "Cualquier grupo",
-      "hint": "Si elegís un grupo, la sección solo se muestra a sus integrantes. Las fechas limitan cuándo está disponible; podés dejar una o las dos vacías.",
-      "loadError": "No se pudieron leer las restricciones actuales. Se guardarán los demás cambios sin tocarlas."
+      "hint": "Se você não marcar nenhum, todos os grupos do roadmap poderão vê-la. As datas se aplicam aos grupos marcados.",
+      "loadError": "No se pudieron leer las restricciones actuales. Se guardarán los demás cambios sin tocarlas.",
+      "groupsLegend": "Grupos que veem a seção"
     },
     "rules": {
       "title": "Reglas de la unidad",

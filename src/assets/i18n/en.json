@@ -35309,9 +35309,9 @@
     "visibility": {
       "title": "Visibility",
       "summary": "Filter by group or commission and by date.",
-      "anyGroup": "Any group",
-      "hint": "If you pick a group, the section is only shown to its members. The dates limit when it is available; you can leave one or both empty.",
-      "loadError": "The current restrictions could not be read. The other changes are saved without touching them."
+      "hint": "If you do not select any, all groups in the roadmap can see it. Dates apply to the selected groups.",
+      "loadError": "The current restrictions could not be read. The other changes are saved without touching them.",
+      "groupsLegend": "Groups that see the section"
     },
     "rules": {
       "title": "Unit rules",
