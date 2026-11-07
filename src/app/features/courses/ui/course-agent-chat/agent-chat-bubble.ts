@@ -34,8 +34,12 @@ export interface Point {
 }
 
 /** Keeps the bubble fully on screen: the distance from the bottom edge, within the viewport. */
-export function clampBottom(bottom: number, viewportHeight: number): number {
-  const max = Math.max(BUBBLE_MARGIN, viewportHeight - BUBBLE_SIZE - BUBBLE_MARGIN);
+export function clampBottom(
+  bottom: number,
+  viewportHeight: number,
+  bubbleSize = BUBBLE_SIZE,
+): number {
+  const max = Math.max(BUBBLE_MARGIN, viewportHeight - bubbleSize - BUBBLE_MARGIN);
   return Math.min(Math.max(bottom, BUBBLE_MARGIN), max);
 }
 
@@ -61,17 +65,26 @@ export function passedDragThreshold(from: Point, to: Point): boolean {
 }
 
 /** Center of the hide target for a viewport: bottom, horizontally centered. */
-export function hideTargetCenter(viewportWidth: number, viewportHeight: number): Point {
+export function hideTargetCenter(viewportWidth: number, viewportHeight: number, scale = 1): Point {
   return {
     x: viewportWidth / 2,
-    y: viewportHeight - HIDE_TARGET_OFFSET - HIDE_TARGET_SIZE / 2,
+    y: viewportHeight - (HIDE_TARGET_OFFSET + HIDE_TARGET_SIZE / 2) * scale,
   };
 }
 
 /** Whether the bubble's center is over the hide target (their circles touch). */
-export function isOverHideTarget(bubbleCenter: Point, targetCenter: Point): boolean {
-  const reach = (BUBBLE_SIZE + HIDE_TARGET_SIZE) / 2;
+export function isOverHideTarget(bubbleCenter: Point, targetCenter: Point, scale = 1): boolean {
+  const reach = ((BUBBLE_SIZE + HIDE_TARGET_SIZE) / 2) * scale;
   return Math.hypot(bubbleCenter.x - targetCenter.x, bubbleCenter.y - targetCenter.y) <= reach;
+}
+
+/**
+ * How much the root font size differs from the default 16 px. The stylesheet sizes the bubble and
+ * its target in rem, so the geometry done here follows the student's font size setting.
+ */
+export function rootScale(): number {
+  const size = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  return Number.isFinite(size) && size > 0 ? size / 16 : 1;
 }
 
 /** Saved edge of the bubble; the right one until the student moves it. */

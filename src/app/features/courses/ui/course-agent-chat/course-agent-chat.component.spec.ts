@@ -408,14 +408,35 @@ describe('CourseAgentChatComponent', () => {
       expect(host.querySelector('.agent-chat-panel')).not.toBeNull();
     });
 
-    it('closes the open panel when the bubble is hidden', async () => {
+    it('closes the open panel when the bubble is dropped on the hide target', async () => {
       await open();
-      await drag({ x: 500, y: 760 });
-      fixture.componentInstance.overHideTarget.set(true);
-      pointer('pointerup', 500, 760);
+      const target = { x: window.innerWidth / 2, y: window.innerHeight - 24 - 32 };
+      const from = { x: window.innerWidth - 36, y: window.innerHeight - 36 };
+      launcher().getBoundingClientRect = (): DOMRect =>
+        ({
+          left: window.innerWidth - 64,
+          right: window.innerWidth - 8,
+          top: window.innerHeight - 64,
+          bottom: window.innerHeight - 8,
+          width: 56,
+          height: 56,
+        }) as DOMRect;
+      pointer('pointerdown', from.x, from.y);
+      pointer('pointermove', target.x, target.y);
+      pointer('pointerup', target.x, target.y);
       await render();
 
       expect(fixture.componentInstance.state.open()).toBe(false);
+    });
+
+    it('does not say the panel is expanded while it is out of sight during a drag', async () => {
+      await open();
+      expect(launcher().getAttribute('aria-expanded')).toBe('true');
+
+      await drag({ x: 500, y: 300 });
+
+      expect(launcher().getAttribute('aria-expanded')).toBe('false');
+      expect(launcher().hasAttribute('aria-controls')).toBe(false);
     });
 
     it('stays where it was dropped, at the right edge, and remembers it', async () => {
@@ -489,14 +510,11 @@ describe('CourseAgentChatComponent', () => {
       const spy = vi
         .spyOn(window, 'getComputedStyle')
         .mockImplementation((element: Element): CSSStyleDeclaration => {
-          const style = real(element);
-          return new Proxy(style, {
-            get: (target, key): unknown =>
-              key === 'getPropertyValue'
-                ? (name: string): string =>
-                    name === '--agent-chat-floor' ? '400px' : target.getPropertyValue(name)
-                : (Reflect.get(target, key) as unknown),
-          });
+          if (!element.classList.contains('agent-chat')) return real(element);
+          return {
+            getPropertyValue: (name: string): string =>
+              name === '--agent-chat-floor' ? '400px' : '',
+          } as CSSStyleDeclaration;
         });
       try {
         await open();
@@ -506,6 +524,18 @@ describe('CourseAgentChatComponent', () => {
       } finally {
         spy.mockRestore();
       }
+    });
+
+    it('puts an open panel on the side with room where the bubble rests, not where it was dropped', async () => {
+      await open();
+      launcher().getBoundingClientRect = (): DOMRect =>
+        ({ top: 600, bottom: 656, left: 960, right: 1016, width: 56, height: 56 }) as DOMRect;
+      pointer('pointerdown', 988, 628);
+      pointer('pointermove', 988, 40);
+      pointer('pointerup', 988, 40);
+      await render();
+
+      expect(fixture.componentInstance.panelSide()).toBe('below');
     });
 
     it('opens the panel beside the bubble when neither side has room', async () => {

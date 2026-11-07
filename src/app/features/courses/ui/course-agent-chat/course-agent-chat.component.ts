@@ -48,6 +48,7 @@ import {
   loadBubbleEdge,
   panelSide as choosePanelSide,
   passedDragThreshold,
+  rootScale,
   Point,
   saveBubbleBottom,
   saveBubbleEdge,
@@ -105,9 +106,10 @@ export class CourseAgentChatComponent {
 
   readonly maxLength = AGENT_CHAT_MAX_LENGTH;
   /** Sizes of the bubble and its hide target: the stylesheet takes them from here, so they agree. */
-  protected readonly bubbleSize = BUBBLE_SIZE;
-  protected readonly targetSize = HIDE_TARGET_SIZE;
-  protected readonly targetOffset = HIDE_TARGET_OFFSET;
+  private readonly scale = rootScale();
+  protected readonly bubbleSize = BUBBLE_SIZE * this.scale;
+  protected readonly targetSize = HIDE_TARGET_SIZE * this.scale;
+  protected readonly targetOffset = HIDE_TARGET_OFFSET * this.scale;
   readonly panelId = `agent-chat-panel-${++nextId}`;
   readonly titleId = `${this.panelId}-title`;
 
@@ -266,19 +268,24 @@ export class CourseAgentChatComponent {
     moveBubble(press.bubble, offset, this.settledAt);
     const center = { x: press.center.x + offset.x, y: press.center.y + offset.y };
     this.overHideTarget.set(
-      isOverHideTarget(center, hideTargetCenter(window.innerWidth, window.innerHeight)),
+      isOverHideTarget(
+        center,
+        hideTargetCenter(window.innerWidth, window.innerHeight, this.scale),
+        this.scale,
+      ),
     );
   }
 
   onBubblePointerUp(event: PointerEvent): void {
     const press = this.press;
     if (press?.pointerId !== event.pointerId) return;
+    // Read before the capture is released: losing it ends the press and clears the offset.
+    const offset = this.offset;
     (event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
     if (!this.dragging()) {
       this.endPress();
       return;
     }
-    const offset = this.offset;
     const dropped = { x: press.center.x + offset.x, y: press.center.y + offset.y };
     // The click that follows a drag must not toggle the panel.
     this.swallowClick = true;
@@ -294,7 +301,7 @@ export class CourseAgentChatComponent {
       return;
     }
     // Dropped anywhere: it settles on the nearest side edge at the height it was let go.
-    const bottom = clampBottom(press.bottom - offset.y, window.innerHeight);
+    const bottom = clampBottom(press.bottom - offset.y, window.innerHeight, this.bubbleSize);
     const edge = snapEdge(dropped.x, window.innerWidth);
     this.bubbleBottom.set(bottom);
     this.bubbleEdge.set(edge);
@@ -323,12 +330,13 @@ export class CourseAgentChatComponent {
     const bubble = this.query<HTMLElement>('.agent-chat-launcher');
     if (!bubble) return;
     // Right after a drop the bubble is still drawn where it was let go: its resting place is given.
+    const floor = this.bottomFloor();
     const top =
       restBottom === undefined
         ? bubble.getBoundingClientRect().top
-        : window.innerHeight - restBottom - BUBBLE_SIZE;
+        : window.innerHeight - Math.max(restBottom, floor) - this.bubbleSize;
     const spaceAbove = top - PANEL_GAP - BUBBLE_MARGIN;
-    const spaceBelow = window.innerHeight - (top + BUBBLE_SIZE) - PANEL_GAP - this.bottomFloor();
+    const spaceBelow = window.innerHeight - (top + this.bubbleSize) - PANEL_GAP - floor;
     this.panelSide.set(choosePanelSide(spaceAbove, spaceBelow));
   }
 

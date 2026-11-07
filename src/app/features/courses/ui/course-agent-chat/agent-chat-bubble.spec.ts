@@ -14,6 +14,7 @@ import {
   PANEL_MIN_HEIGHT,
   panelSide,
   passedDragThreshold,
+  rootScale,
   saveBubbleBottom,
   saveBubbleEdge,
   snapEdge,
@@ -172,5 +173,28 @@ describe('stored placement', () => {
     expect(isBubbleHidden(broken)).toBe(false);
     expect(() => saveBubbleHidden(broken)).not.toThrow();
     expect(() => clearBubbleHidden(broken)).not.toThrow();
+  });
+});
+
+describe('geometry that follows the root font size', () => {
+  it('grows the bubble and the hide target with a larger scale', () => {
+    expect(clampBottom(5000, 900, BUBBLE_SIZE * 2)).toBe(900 - BUBBLE_SIZE * 2 - BUBBLE_MARGIN);
+    expect(hideTargetCenter(1000, 800, 2).y).toBeLessThan(hideTargetCenter(1000, 800).y);
+
+    const target = hideTargetCenter(1000, 800, 2);
+    const apart = { x: target.x + 90, y: target.y };
+    expect(isOverHideTarget(apart, target)).toBe(false);
+    expect(isOverHideTarget(apart, target, 2)).toBe(true);
+  });
+
+  it('reads the scale from the root font size', () => {
+    const root = document.documentElement;
+    const before = root.style.fontSize;
+    root.style.fontSize = '24px';
+    try {
+      expect(rootScale()).toBe(1.5);
+    } finally {
+      root.style.fontSize = before;
+    }
   });
 });

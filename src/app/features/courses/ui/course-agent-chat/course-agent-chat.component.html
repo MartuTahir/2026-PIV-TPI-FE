@@ -160,8 +160,8 @@
           '. ' +
           ('agent.chat.widget.remaining' | t: { count: state.remaining() })
         "
-        [attr.aria-expanded]="state.open()"
-        [attr.aria-controls]="state.open() ? panelId : null"
+        [attr.aria-expanded]="state.open() && !dragging()"
+        [attr.aria-controls]="state.open() && !dragging() ? panelId : null"
         (click)="toggle($event)"
         (dragstart)="$event.preventDefault()"
         (pointerdown)="onBubblePointerDown($event)"
