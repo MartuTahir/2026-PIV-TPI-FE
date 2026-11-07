@@ -20802,7 +20802,9 @@
         "noStudentsDescription": "As notas aparecem quando há alunos com matrícula validada.",
         "filteredTitle": "Nenhum aluno corresponde aos filtros",
         "filteredDescription": "Tente outra pesquisa ou limpe os filtros.",
-        "clearFilters": "Limpar filtros"
+        "clearFilters": "Limpar filtros",
+        "pageErrorTitle": "Não foi possível carregar esta página de notas",
+        "pageErrorDescription": "Pode ser um problema de conexão ou de algum dos serviços. Tente novamente em alguns segundos."
       },
       "pagination": {
         "noun": "alunos",
@@ -20818,6 +20820,21 @@
         "openShort": "Ver detalhamento",
         "close": "Fechar detalhamento",
         "focused": "Desafio consultado",
+        "filters": {
+          "region": "Pesquisar e filtrar desafios",
+          "searchLabel": "Pesquisar desafio",
+          "searchPlaceholder": "Pesquisar por desafio",
+          "clearSearch": "Limpar pesquisa",
+          "panelTitle": "Filtros de desafios",
+          "showUnattempted": "Mostrar desafios sem tentativas",
+          "typeLabel": "Tipo",
+          "resultLabel": "Resultado",
+          "progressLabel": "Situação",
+          "finished": "Finalizado",
+          "count": "Desafios: {{ shown }} de {{ total }}",
+          "noAttemptsTitle": "Este aluno ainda não tem tentativas",
+          "noAttemptsDescription": "Mostre os desafios sem tentativas para ver o detalhe de cada um."
+        },
         "loading": "Carregando o detalhamento…",
         "errorTitle": "Não foi possível carregar o detalhamento",
         "errorDescription": "Tente novamente em alguns segundos.",
@@ -20892,7 +20909,9 @@
       "export": {
         "button": "Exportar CSV",
         "done": "O CSV com {{ count }} alunos foi baixado.",
-        "fileName": "notas-curso-{{ id }}.csv"
+        "fileName": "notas-curso-{{ id }}.csv",
+        "exporting": "Exportando…",
+        "failed": "Não foi possível exportar as notas. Tente novamente."
       },
       "csv": {
         "studentNumber": "Registro acadêmico"
@@ -24309,7 +24328,7 @@
       "challenge_unavailable": "O desafio deste nó não está mais disponível",
       "date_restricted": "Habilita-se em {{ date }}",
       "exam_date_restricted": "Habilita-se em {{ date }} às {{ time }}",
-      "lives_available": "Você ainda tem vidas: este desafio abre quando ficar sem nenhuma."
+      "lives_available": "Habilita quando você ficar sem vidas."
     },
     "material": {
       "FILE": "Arquivo",
@@ -24322,15 +24341,15 @@
   "studentNodeStatus": {
     "viewed": "Visto",
     "redo": "Refazer",
-    "redoWithGradeAndRetries": "Refazer · {{ score }}/10 · {{ count }} tentativas que não consomem vidas",
-    "redoWithGradeAndOneRetry": "Refazer · {{ score }}/10 · 1 tentativa que não consome vida",
-    "redoWithGrade": "Refazer · {{ score }}/10",
+    "redoWithGradeAndRetries": "Refazer · {{ score }}/100 · {{ count }} tentativas que não consomem vidas",
+    "redoWithGradeAndOneRetry": "Refazer · {{ score }}/100 · 1 tentativa que não consome vida",
+    "redoWithGrade": "Refazer · {{ score }}/100",
     "redoWithRetries": "Refazer · {{ count }} tentativas que não consomem vidas",
     "redoWithOneRetry": "Refazer · 1 tentativa que não consome vida",
     "redoRiskLife": "Refazer · a próxima tentativa arrisca uma vida",
-    "redoRiskLifeWithGrade": "Refazer · {{ score }}/10 · a próxima tentativa arrisca uma vida",
+    "redoRiskLifeWithGrade": "Refazer · {{ score }}/100 · a próxima tentativa arrisca uma vida",
     "passed": "Aprovado",
-    "passedWithGrade": "Aprovado · {{ score }}/10",
+    "passedWithGrade": "Aprovado · {{ score }}/100",
     "toGrade": "Para corrigir",
     "pendingReading": "Pendente de leitura",
     "read": "Lido"
@@ -24997,6 +25016,7 @@
     "materialHintNone": "Esta unidade não tem arquivos em Disciplinas. Carregue-os na seção dela para poder vinculá-los.",
     "materialPlaceholder": "Escolha o material…",
     "materialRequired": "Escolha o material: uma leitura não pode ficar sem conteúdo.",
+    "materialRequiredToAdvance": "Complete o conteúdo para avançar.",
     "materialSourceLabel": "De onde vem o conteúdo?",
     "materialSourceUnit": "Material da unidade",
     "materialSourceUnitHint": "Escolha um arquivo que já está carregado nesta unidade.",
@@ -25054,6 +25074,7 @@
     },
     "availableFrom": "Disponível em",
     "availableUntil": "Disponível até",
+    "alwaysAvailable": "Sempre disponível",
     "date": "Data",
     "windowHint": "Fora da disponibilidade o aluno vê o nó, mas não pode iniciá-lo.",
     "windowOrder": "“Desde” deve ser anterior a “até”.",
@@ -36580,7 +36601,7 @@
     },
     "hub": {
       "title": "Calibração",
-      "intro": "Calibrar é testar o avaliador de IA com conversas de exemplo para ver se ele dá as notas que você daria.",
+      "intro": "Teste o avaliador de IA com conversas de exemplo para ver se ele dá as notas que você daria.",
       "current": "Calibração atual:",
       "currentUnnamed": "uma rubrica que já não aparece no curso",
       "currentUnknown": "não foi possível consultar.",

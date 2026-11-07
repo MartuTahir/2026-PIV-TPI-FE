@@ -193,6 +193,8 @@ interface Editing extends Pick<
   richContentFormat?: 'html' | 'markdown';
   availableFrom?: string;
   availableUntil?: string;
+  /** A draft restored with «Siempre disponible» on. */
+  alwaysAvailable?: boolean;
   allowedRetries?: number;
   timeLimitMinutes?: number;
   /** Whether the node uses the platform AI; null means it inherits the challenge's own. */
@@ -1677,6 +1679,7 @@ export class RoadmapSectionNodesComponent {
         aiRoles: r.aiRoles,
         availableFrom: r.availableFrom,
         availableUntil: r.availableUntil,
+        alwaysAvailable: r.alwaysAvailable,
         allowedRetries: r.allowedRetries,
         timeLimitMinutes: r.timeLimitMinutes,
         allowedItemEffects: r.allowedItemEffects,
@@ -1919,6 +1922,7 @@ export class RoadmapSectionNodesComponent {
       usesAi: draft.form.usesAi,
       availableFrom: draft.form.availableFrom,
       availableUntil: draft.form.availableUntil,
+      alwaysAvailable: draft.form.alwaysAvailable,
       allowedRetries: draft.form.allowedRetries ?? undefined,
       timeLimitMinutes: draft.form.timeLimitMinutes ?? undefined,
       allowedItemEffects: draft.form.allowedItemEffects,

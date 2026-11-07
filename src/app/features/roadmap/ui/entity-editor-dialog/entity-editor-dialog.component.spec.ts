@@ -8,7 +8,7 @@ import { ChallengesService } from '../../../challenges/data-access/challenges.se
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { describe, expect, it, vi } from 'vitest';
 
-import { GenericDrawer } from '@2026-p4-fe/ui';
+import { GenericDateTimeField, GenericDrawer } from '@2026-p4-fe/ui';
 import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -4194,5 +4194,132 @@ describe('EntityEditorDialogComponent — GitHub repository node editing', () =>
 
     expect(updateSelection).toHaveBeenCalledTimes(1);
     expect(results).toHaveLength(0);
+  });
+});
+
+describe('EntityEditorDialogComponent — always available, material gate and way back', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  /** A reading node with its material linked; each test adds the inputs it is about. */
+  async function open(inputs: Record<string, unknown> = {}): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('initialTitle', 'Lectura 1');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('materials', READY);
+    fixture.componentRef.setInput('initialContentId', 'mat-1');
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function saved(): EditorResult {
+    let result: EditorResult | undefined;
+    component.saveResult.subscribe(r => (result = r));
+    component.save();
+    if (!result) throw new Error('The dialog did not emit a result');
+    return result;
+  }
+
+  function dateFields(): GenericDateTimeField[] {
+    return fixture.debugElement
+      .queryAll(By.directive(GenericDateTimeField))
+      .map(field => field.componentInstance as GenericDateTimeField);
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+    });
+  });
+
+  it('opens a saved node without a window with the switch on, and one with a window with it off', async () => {
+    await open();
+    expect(component.alwaysAvailable()).toBe(true);
+
+    await open({ initialAvailableFrom: '2026-10-24T13:00:00Z' });
+    expect(component.alwaysAvailable()).toBe(false);
+  });
+
+  it('opens a new node with the switch the restored draft had', async () => {
+    await open({ isNew: true, initialAlwaysAvailable: true });
+    expect(component.alwaysAvailable()).toBe(true);
+
+    await open({ isNew: true });
+    expect(component.alwaysAvailable()).toBe(false);
+  });
+
+  it('disables both dates while the switch is on', async () => {
+    await open({ isNew: true });
+    component.activeTab.set('availability');
+    fixture.detectChanges();
+    expect(dateFields()).toHaveLength(2);
+    expect(dateFields().every(field => field.disabled())).toBe(false);
+
+    component.setAlwaysAvailable(true);
+    fixture.detectChanges();
+
+    expect(dateFields().every(field => field.disabled())).toBe(true);
+  });
+
+  it('saves no window while the switch is on, even with dates typed', async () => {
+    await open({ isNew: true });
+    component.setAlwaysAvailable(true);
+
+    const result = saved();
+
+    expect(result.availableFrom).toBeUndefined();
+    expect(result.availableUntil).toBeUndefined();
+    expect(result.alwaysAvailable).toBe(true);
+    // The typed dates stay, so turning the switch off brings them back.
+    expect(component.availableFromField()).not.toBe('');
+  });
+
+  it('fills a week from now when the switch goes off with both dates empty', async () => {
+    await open();
+    expect(component.availableFromField()).toBe('');
+
+    component.setAlwaysAvailable(false);
+
+    const now = new Date();
+    expect(component.availableFromField()).toBe(dateTimeFieldValue(now));
+    expect(component.availableUntilField()).toBe(dateTimeFieldValue(now, 7));
+  });
+
+  it('keeps a reading without material on the first step and says what is missing', async () => {
+    await open({ initialContentId: undefined });
+    component.contentId.set('');
+
+    component.nextStep();
+
+    expect(component.activeTab()).toBe('identity');
+    expect(component.canAdvance()).toBe(false);
+    expect(component.materialError()).toBe(es.entityEditor.materialRequiredToAdvance);
+  });
+
+  it('offers the way back on the last step', async () => {
+    await open();
+    component.nextStep();
+    expect(component.isLastStep()).toBe(true);
+    fixture.detectChanges();
+
+    const back = fixture.debugElement
+      .queryAll(By.css('generic-button'))
+      .find(button =>
+        (button.nativeElement as HTMLElement).textContent?.includes(
+          es.entityEditor.wizard.previous,
+        ),
+      );
+    expect(back).toBeDefined();
+    const previousStep = vi.spyOn(component, 'previousStep');
+    back?.triggerEventHandler('click');
+
+    expect(previousStep).toHaveBeenCalledTimes(1);
+    expect(component.activeTab()).toBe('identity');
   });
 });
