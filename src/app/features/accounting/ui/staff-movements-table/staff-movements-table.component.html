@@ -83,9 +83,9 @@
         variant="quiet"
         size="sm"
         class="more"
-        [id]="'more-' + m.id"
+        [id]="idPrefix() + 'more-' + m.id"
         [attr.aria-expanded]="isOpen(m.id)"
-        [attr.aria-controls]="isOpen(m.id) ? 'movement-' + m.id : null"
+        [attr.aria-controls]="isOpen(m.id) ? idPrefix() + 'movement-' + m.id : null"
         (click)="toggle(m)"
       >
         {{ 'accounting.movements.more' | t }}
@@ -96,7 +96,7 @@
 
   <ng-template genericTableRowDetail let-row>
     @if (open(); as m) {
-      <div class="detail" [id]="'movement-' + m.id">
+      <div class="detail" [id]="idPrefix() + 'movement-' + m.id">
         <div class="fields">
           <generic-data-list dense [items]="fields()" [columns]="3" />
           @if (linkOf(m, 'reversedBy'); as target) {
@@ -134,6 +134,23 @@
                 </button>
               }
             </p>
+          }
+          @if (showStudent()) {
+            <!-- The whole history of the student opens in a panel over this list: the period and
+                 the filters of the page stay as they are. -->
+            <div class="student-action">
+              <button
+                genericButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                aria-haspopup="dialog"
+                (click)="studentPicked.emit(m)"
+              >
+                <generic-icon name="user" [size]="14" />
+                {{ 'accounting.staffEconomy.history.open' | t: { student: m.student } }}
+              </button>
+            </div>
           }
         </div>
         @if (m.amount !== null) {

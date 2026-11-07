@@ -129,7 +129,8 @@
     [(open)]="newCasesOpen"
     [rubricName]="rubricName()"
     [available]="true"
-    (begin)="writeCases($event.count)"
+    [withAi]="true"
+    (begin)="writeCases($event.count, $event.who)"
   />
 
   <generic-confirm-modal

@@ -308,6 +308,38 @@ describe('StaffEconomyPageComponent', () => {
     expect(table?.textContent).toContain('152');
   });
 
+  it('opens every movement of the student of a row in a panel, for the whole course', async () => {
+    await answer(backend);
+    host().querySelector<HTMLButtonElement>('button.more')?.click();
+    await settle();
+    host().querySelector<HTMLButtonElement>('.student-action button')?.click();
+    await settle();
+
+    const asked = http.match(
+      request =>
+        request.url.endsWith('/economy/movements') && request.params.get('student_id') === 's1',
+    );
+    expect(asked.length).toBe(1);
+    // Whatever the period of the page: the panel tells the whole course of the student.
+    expect(asked[0].request.params.has('from')).toBe(false);
+    expect(asked[0].request.params.has('to')).toBe(false);
+
+    asked[0].flush(MOVEMENTS);
+    await answer(backend);
+    const drawer = host().querySelector('generic-drawer');
+    expect(drawer?.textContent).toContain('Ana Real');
+    expect(drawer?.textContent).toContain('accounting.staffEconomy.history.subtitleWithNumber');
+    const list = drawer?.querySelector('app-staff-movements-table');
+    expect(list?.textContent).toContain('151');
+    expect(list?.querySelector('[id="history-more-coins-c1"]')).not.toBeNull();
+
+    // The close button of the panel takes it away, and the table behind it stays.
+    drawer?.querySelector<HTMLButtonElement>('button[aria-label="common.actions.close"]')?.click();
+    await settle();
+    expect(drawer?.querySelector('app-staff-movements-table')).toBeNull();
+    expect(host().querySelector('app-staff-movements-table')).not.toBeNull();
+  });
+
   it('cuts pages of ten transactions, whatever ledgers each one wrote', async () => {
     // Twelve purchases, each a coins debit and the item it gave: 24 entries, 12 rows.
     const at = (index: number): string =>

@@ -99,6 +99,13 @@ describe('buildOverviewRequest', () => {
       params: { all: true },
     });
   });
+
+  it('includes explicit to when a custom end date is provided', () => {
+    expect(buildOverviewRequest(FROM, TO)).toEqual({
+      url: '/backoffice/reports/ingestion/overview',
+      params: { from: FROM, to: TO },
+    });
+  });
 });
 
 describe('buildFailuresRequest', () => {
