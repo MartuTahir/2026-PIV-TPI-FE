@@ -195,8 +195,8 @@
 .ranking-icon {
   width: 16px;
   height: 16px;
-  fill: currentColor;
-  stroke: #fff;
+  fill: currentcolor;
+  stroke: var(--text-primary);
   stroke-width: 1;
   paint-order: stroke fill;
 }

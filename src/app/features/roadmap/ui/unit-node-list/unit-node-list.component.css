@@ -109,15 +109,6 @@
   color: var(--tpi-text-secondary);
 }
 
-/* Keep the lock explanation under the status column instead of starting at the icon. */
-.node-card-locked .node-reason,
-.node-card-locked .node-pending,
-.node-card-locked .node-fog {
-  align-self: flex-end;
-  width: min(100%, 36rem);
-  text-align: left;
-}
-
 .node-card-locked .node-status-badge {
   display: flex;
   flex: 0 1 36rem;
@@ -169,6 +160,15 @@
 .node-pending {
   font-weight: 600;
   color: var(--tpi-text);
+}
+
+/* Keep the lock explanation under the status column instead of starting at the icon. */
+.node-card-locked .node-reason,
+.node-card-locked .node-pending,
+.node-card-locked .node-fog {
+  align-self: flex-end;
+  width: min(100%, 36rem);
+  text-align: left;
 }
 
 /* Text cue for the current and the next node: color alone would not tell them apart. */
