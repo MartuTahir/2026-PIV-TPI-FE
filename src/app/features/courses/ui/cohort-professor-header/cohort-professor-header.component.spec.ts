@@ -120,6 +120,13 @@ describe('CohortProfessorHeaderComponent', () => {
       expect(opened).toBe(1);
     });
 
+    it('hides the bank button while the bank is on screen: it would only open the same page', () => {
+      fixture.componentRef.setInput('questionBankOpen', true);
+      fixture.detectChanges();
+
+      expect(bankButton()).toBeNull();
+    });
+
     it('puts the bank first and Adventure Mode right before the admin menu', () => {
       fixture.componentRef.setInput('hasGitOrganization', true);
       fixture.detectChanges();

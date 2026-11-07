@@ -1,61 +1,120 @@
-# Creating a whole quiz with AI, from the composer (G04)
+# Creating quiz questions with AI, from the challenge (G04)
+
+> Overview of both entry points (bank and challenge): [ai-question-generator.md](ai-question-generator.md).
 
 ## Scope
 
-The professor asks for a whole quiz from the composer and lands on its **Revisión y guardado** step
-with the questions loaded and the points split. It chains what the question generator (HU85 to HU87,
-HU92) already does by hand, with no screens in between. **It does not save the quiz**: that is still
-the professor's decision, from the review step.
+From the quiz composer of a challenge, the professor asks the AI for questions and **reviews them
+inside the quiz**, where they land. Only the questions the professor approves reach the course bank
+and the quiz. Nothing is approved without a person, and the quiz is not saved until the professor
+saves it.
 
-- Branch: `feature/G04-crear-cuestionario-con-ia`, from `develop`.
-- Entry: the **Crear con IA** button of the composer (`/challenges/theoretical/authoring/:challengeId`),
-  next to the bank and **Nueva pregunta**. It shows only when the authoring link carries a course
-  (`courseCohortId`, HU51) and the quiz is new: the questions land in that course's bank, so without a
-  course there is nowhere to put them.
-- Code, in `src/app/features/challenges/theoretical-challenges/`:
-  - `data-access/ai-quiz.service.ts`: the flow (`AiQuizService.run`).
-  - `data-access/ai-quiz.rules.ts`: what is approved and what is discarded, the error of each step and
-    its message.
-  - `ui/ai-quiz-dialog/`: the dialog (form, progress, failure).
-  - `pages/compose-quiz-page/`: the button, `onAiQuizCompleted` and the notice of the review step.
-  - `QuestionGeneratorService.fetchRequest` and `fetchDraft`: the same reads as `requestResource` and
-    `draftResource`, as observables, because the flow follows the request in code.
+The first version approved the whole draft by itself (`AiQuizService.run` with `planDraftReview`),
+so questions nobody had read reached the bank and the students. That is gone: since PR #2391 the
+review happens in the quiz.
+
+- Entry: **Crear con IA** in the head of the composer, next to **Agregar del banco**. It shows when:
+  - the quiz is for a course (`courseCohortId` of the authoring link, or the course of the page that
+    embeds the composer);
+  - the professor can write it;
+  - the course allows AI;
+  - the quiz is new, not an edit of a published version.
+- Where the composer lives:
+  - **Standalone:** `/challenges/theoretical/authoring/:challengeId`.
+  - **Embedded** in the creation of a challenge node (`challenge-node-create-page`), in the
+    **Contenido** step, before the challenge exists.
 
 ## The flow
 
-| Step | Call                                                                           | Notes                                                                                                                                                     |
-| ---- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | `POST /api/llm/v1/courses/{cohort}/generation-requests` (E1)                   | Same form and payload as the generator. One `Idempotency-Key` per submission                                                                              |
-| 2    | `GET …/generation-requests/{id}` (E3)                                          | Every 3 s for a minute, then every 10 s (`nextPollDelay`). `FAILED` ends the flow with its `failure_code`                                                 |
-| 3    | `GET …/draft` (E4), then `PUT …/draft/questions/{id}/review` (E6) per question | llm-service **does not approve a set with pending questions** (`409 LLM_DRAFT_PENDING_QUESTIONS`), so each question is reviewed one by one before the set |
-| 4    | `POST …/draft/approval` (E8)                                                   | Skipped when the draft is already `APPROVED` (a repeated run)                                                                                             |
-| 5    | `POST /api/theoretical-challenge/items?cohortId=` with `origin`                | Same conversion as the draft review (`toImportedItem`). HU84: 201 new, 200 already there, so repeating never duplicates                                   |
+| Step        | What the professor does                                                                                                                                                                                                                | Calls                                                                                                                 |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 1. Ask      | **Crear con IA** opens a right side drawer (`xl`) with the generator form, already filled from the challenge                                                                                                                           | E10 lists the material                                                                                                |
+| 2. Generate | Sends the form; the drawer shows _Enviando el pedido_ → _Generando las preguntas_. **Cancelar** stops following the request; it goes on, under **Tus pedidos**                                                                         | E1 (one `Idempotency-Key` per submission), E3 polling, E4 once ready                                                  |
+| 3. Review   | The drawer closes. The questions appear at the end of the quiz list, numbered after its questions, marked **IA · sin revisar**. Per row: **Ver** (the generator card under the row, to edit or regenerate), **Aprobar**, **Descartar** | E5 edit, E6 review, E7 regenerate                                                                                     |
+| 4. Add      | **Agregar N al cuestionario** (only with at least one approved)                                                                                                                                                                        | E6 `DISCARDED` for each pending question, E8 approves the set, then `POST /items` with `origin` for each approved one |
+| 5. Compose  | The approved questions join the quiz with the points split evenly; a toast says how many                                                                                                                                               | —                                                                                                                     |
+| 6. Save     | **Guardar cuestionario**, as always                                                                                                                                                                                                    | the composer's save                                                                                                   |
 
-Then the composer adds the bank questions with `addItems`, which already splits the points evenly with
-`rebalancePoints` (the cents that do not divide go to the first questions, so 3 questions are 33,34 +
-33,33 + 33,33), and opens the review step.
+**Cerrar sin agregar** drops the review from the quiz. The request stays in llm-service and can be
+picked up from **Tus pedidos** of the generator.
+
+### The form starts from the challenge
+
+`withChallengeContext` (`data-access/ai-quiz.rules.ts`) fills only the fields that are still empty,
+so nothing the professor wrote is undone:
+
+| Challenge                                  | Form                                         |
+| ------------------------------------------ | -------------------------------------------- |
+| Title                                      | Focus topic, cut to 200 characters           |
+| Description, as plain text (`htmlToPlain`) | Instructions, cut to 1000 characters         |
+| `BASIC`                                    | Every type asked for in **Fácil** (`EASY`)   |
+| `ADVANCED`                                 | Every type asked for in **Difícil** (`HARD`) |
+| `MEDIUM`                                   | The random mix stays                         |
+
+Where the context comes from (`aiQuizContext` of the composer):
+
+1. **Embedded:** the `hostChallenge` input, which `challenge-node-create-page` fills with
+   `quizChallenge()`: the node name, the description and the difficulty the professor is writing.
+2. **Standalone:** the challenge handed over in the router state (`readChallengeFromState`), or else
+   the one in the professor's catalog. `getChallengeResource` returns a `ChallengeCatalog` with only
+   the id, status, version and type, without the title.
+3. Otherwise, the `title` of the authoring link.
+
+A challenge that loads after the drawer opened still fills the empty fields. Its level is set again
+only when it changes, so a split the professor chose stays.
+
+### Saving with questions still to review
+
+`save()` stops while `aiPendingCount()` is above 0 and opens a confirmation, **Quedan N preguntas de
+IA por revisar**:
+
+- **Guardar sin ellas** saves the quiz without the generated questions. They never reach the bank.
+- **Volver a revisar** goes back to the questions step and focuses the review heading.
 
 ## Decisions
 
-- **Approval without a person.** Pending questions the generator trusts are approved. The ones that
-  could not be generated (`generation_failed`) and the ones whose fragment the generator flagged as
-  carrying embedded instructions (`instruction_suspect`) are **discarded**: nobody read them, and
-  approving them blind would take them into the course bank. The notice says how many did not get in.
-- **Nothing is saved until the professor saves.** The questions do enter the bank (that is how the
-  composer reads them), but the quiz does not exist until **Guardar cuestionario**. Leaving the review
-  leaves the questions in the bank; the professor removes them from there if they want.
-- **A failed flow imports nothing new.** If generation fails (`INSUFFICIENT_MATERIAL`, `AI_DISABLED`…),
-  the dialog says why and the composer is left as it was. If the draft cannot be approved or nothing
-  could be imported, the dialog offers **Revisar el borrador** to finish by hand in the draft review.
-- **A question the bank returns twice** (two draft positions that end in the same bank question) goes
-  in the quiz once: a quiz does not take the same question twice (`eachItemOnce`).
-- **Same key on retry.** After a failure that could repeat (offline, 5xx) asking again sends the same
-  idempotency key, so llm-service returns the same request instead of generating another one and
-  spending the course's daily quota. After a failure that would repeat as is, the key is renewed.
-- **The correction mode is not chosen here.** A quiz with an open answer is saved as `DEFERRED`
-  (CI-73), as always; the review step shows it.
-- **`usedInContents` is 0** for the questions the flow brings in: the bank answer to `POST /items` does
+- **The review lives in the quiz, not in a full generator embedded in the challenge.** The draft
+  review page has about 1500 lines. Inside a modal it was heavy for the professor, and the questions
+  were reviewed away from where they land. The rows have the same format as the quiz rows, so the
+  list reads as one.
+- **The review state is kept by the composer** (`aiDraft`, a `model` of `app-ai-draft-review`). It
+  survives moving between the composer steps.
+- **The drawer, not a modal.** **Crear con IA** and **Agregar del banco** both add questions to the
+  same quiz, so they open the same kind of panel. The form also gets the whole height.
+- **Import at "Agregar", not at save.** The approved questions enter the bank when the professor adds
+  them, the same path a bank question takes, so the composer's save is unchanged.
+  - The cost: if the professor adds them and leaves the challenge without saving, they stay in the
+    bank. They were approved by a person, though.
+  - Moving the import to the save is possible, because llm-service keeps the approved draft, but it
+    needs a third kind of selection in the save pipeline.
+- **Discarded questions never reach the bank.** "Agregar" discards the pending ones first, since E8
+  refuses a set with pending questions (`409 LLM_DRAFT_PENDING_QUESTIONS`).
+- **The result is a toast** (`ToastService`, 6 s): a success, or a warning when the bank rejected an
+  approved question. The questions themselves are visible in the list, so a notice that stayed over
+  the quiz added nothing. Only the rejected ones are told: the ones the professor discarded are a
+  choice, not a failure.
+- **A regeneration cut by the gateway (504)** may still have finished, so the review reads the draft
+  again. If that read fails too, the draft stays as it was and the 504 message stays on screen. That
+  read is marked `error-toast-exempt` with this reason.
+- **Same key on retry.** After a failure that could repeat (offline, 5xx), asking again sends the
+  same idempotency key, so llm-service returns the same request instead of spending the course's
+  daily quota. After a failure that would repeat as is, the key is renewed.
+- **A question the bank returns twice** goes in the quiz once (`uniqueByVersion`).
+- **`usedInContents` is 0** for the questions added this way: the bank answer to `POST /items` does
   not carry the count of the listing.
+
+## Code
+
+In `src/app/features/challenges/theoretical-challenges/`:
+
+| Path                                             | What it does                                                                                          |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `ui/ai-quiz-dialog/`                             | The drawer: form, progress, failure. It emits `generated` with the draft (`AiQuizDraft`)              |
+| `ui/ai-draft-review/`                            | The rows of the review inside the quiz list, the card on demand, **Agregar** / **Cerrar sin agregar** |
+| `ui/quiz-composer/quiz-question-row.component.*` | The quiz row: the `aiReview` badge and an `[aiActions]` slot in place of edit and remove              |
+| `data-access/ai-quiz.service.ts`                 | `generate` (E1 → E3 → E4) and `addApproved` (discard pending, E8, import)                             |
+| `data-access/ai-quiz.rules.ts`                   | Stages, errors and messages, `withChallengeContext`                                                   |
+| `pages/compose-quiz-page/`                       | `aiDraft`, `aiPendingCount`, the save guard, the toast, `aiQuizContext`, the `hostChallenge` input    |
 
 ## Testing
 
@@ -64,18 +123,21 @@ Run only through the Angular builder:
 ```bash
 npx ng test --no-watch --include='src/app/features/challenges/theoretical-challenges/data-access/ai-quiz*.spec.ts'
 npx ng test --no-watch --include='src/app/features/challenges/theoretical-challenges/ui/ai-quiz-dialog/*.spec.ts'
+npx ng test --no-watch --include='src/app/features/challenges/theoretical-challenges/ui/ai-draft-review/*.spec.ts'
 npx ng test --no-watch --include='src/app/features/challenges/theoretical-challenges/pages/compose-quiz-page/*.spec.ts'
+npx ng test --no-watch --include='src/app/features/roadmap/pages/challenge-node-create-page/*.spec.ts'
 ```
 
-- `ai-quiz.service.spec.ts` runs the whole flow against `HttpTestingController` with the real services
-  and the real snake_case converter, so it fails if a path, a verb or a wire name changes.
-- The flow was also checked by hand against the real services (llm-service, the course bank and the
-  composer) through the mesh, on 2026-10-25: generation, per-question review and approval, an
-  idempotent import (10 × 200) and a composition with a remainder (8 × 11,11 + 11,12 = 100,00).
+- `ai-quiz.service.spec.ts` runs `generate` and `addApproved` against `HttpTestingController` with
+  the real services and the real snake_case converter, so it fails if a path, a verb or a wire name
+  changes.
+- The whole `theoretical-challenges` folder (4099 tests in 201 files) passed on 2026-11-07, before
+  PR #2391.
 
 ## Pending
 
-- The dialog ran once with a new generation on the real services (3 questions, mesh, 2026-10-25): it
-  reached the review step with 33,34 + 33,33 + 33,33 = 100,00 and the notice.
-- The review of the draft by hand (**Revisar el borrador**) leaves the composer, so the questions
-  already chosen in it are lost. Only offered when the flow added nothing.
+- **Manual check in the browser** of the whole flow against the real services (generate, review,
+  add, save) after the change to review in the quiz.
+- **Import at save** instead of at "Agregar" (see Decisions).
+- Ideas for later: **Completar con IA** (ask for the questions the quiz is missing), **+1 pregunta con
+  IA**, and repeating a previous request.
