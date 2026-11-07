@@ -65,6 +65,11 @@ export class ItemViewer3dComponent {
    * by the page.
    */
   readonly stashMove = input<StashMove | null>(null);
+  /**
+   * Text for the plate of the model, e.g. how many items a backpack holds. It is drawn on the
+   * model shown, in place, so an animation running goes on; `null` keeps the model's own text.
+   */
+  readonly plateText = input<string | null>(null);
 
   /** Whether the model is on the platform; the picture hides then. */
   protected readonly modelShown = signal(false);
@@ -87,9 +92,17 @@ export class ItemViewer3dComponent {
       untracked(() => this.show(url, model));
     });
 
+    // One effect for both, in this order: an item stored and the count it changes come in the
+    // same change, and the stage holds the new count until the item is in.
+    let lastMove: StashMove | null = null;
     effect(() => {
       const move = this.stashMove();
-      if (move) untracked(() => this.stage?.stash(move.direction));
+      const text = this.plateText();
+      untracked(() => {
+        if (move && move !== lastMove) this.stage?.stash(move.direction);
+        lastMove = move;
+        this.stage?.setPlateText(text);
+      });
     });
   }
 
@@ -129,6 +142,7 @@ export class ItemViewer3dComponent {
       this.destroyRef.onDestroy(() => visibility.disconnect());
     }
 
+    stage.setPlateText(this.plateText());
     this.show(this.modelUrl(), this.model());
   }
 
