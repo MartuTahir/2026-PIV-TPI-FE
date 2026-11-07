@@ -542,6 +542,20 @@ describe('GoalFormComponent', () => {
       return fixture.nativeElement as HTMLElement;
     }
 
+    it('names each group that has a help button by its title alone, not by the button', () => {
+      const groups = Array.from(root().querySelectorAll('fieldset')).filter(group =>
+        group.querySelector('legend app-help-hint'),
+      );
+      expect(groups.length).toBeGreaterThan(0);
+      for (const group of groups) {
+        const id = group.getAttribute('aria-labelledby');
+        const title = id ? group.ownerDocument.getElementById(id) : null;
+        expect(title?.textContent?.trim()).toBeTruthy();
+        expect(title?.textContent).not.toContain('Ayuda');
+        expect(group.querySelector('legend')?.contains(title)).toBe(true);
+      }
+    });
+
     function inputLabelled(label: string): HTMLInputElement {
       if (label === 'Fecha y hora de cierre') {
         const field = root().querySelector('generic-date-time-field');

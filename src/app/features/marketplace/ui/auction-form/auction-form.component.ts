@@ -33,6 +33,7 @@ import {
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ItemType } from '../../data-access/catalog-manage.models';
 import {
   AUCTION_FORM_STEPS,
@@ -54,6 +55,7 @@ import {
   DIGIT_CHAR,
   MARKET_FIELD_LENGTH,
 } from '../../data-access/market-input-limits';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { AuctionCardComponent } from '../auction-card/auction-card.component';
 
 /** A base template the professor can auction (lives are left out by the page). */
@@ -78,6 +80,8 @@ function defaultStart(now: Date): string {
   return localDateTimeValue(new Date(Math.ceil(lead / step) * step));
 }
 
+let nextLegendGroup = 0;
+
 /**
  * Four-step editor of an auction (item type, details and mechanics, rules, opening) with the open
  * card as the students would see it. Presentational: it validates each step before moving on and
@@ -86,6 +90,7 @@ function defaultStart(now: Date): string {
 @Component({
   selector: 'app-auction-form',
   imports: [
+    HelpHintComponent,
     AuctionCardComponent,
     CodeFieldDirective,
     GenericButton,
@@ -113,9 +118,11 @@ function defaultStart(now: Date): string {
 
           @switch (step()) {
             @case (0) {
-              <fieldset class="pane" tabindex="-1">
-                <legend class="pane-title">{{ t('typeTitle') }}</legend>
-                <p class="pane-sub">{{ t('typeHint') }}</p>
+              <fieldset class="pane" tabindex="-1" [attr.aria-labelledby]="legendId('1')">
+                <legend class="pane-title">
+                  <span [id]="legendId('1')">{{ t('typeTitle') }}</span>
+                  <app-help-hint [topic]="helpTopics.auctionType" />
+                </legend>
                 <!-- TODO(ui-kit#pending): GenericOptionCards has no disabled option, so the life
                      template is left out instead of shown as "No disponible". -->
                 <generic-option-cards
@@ -133,9 +140,11 @@ function defaultStart(now: Date): string {
               </fieldset>
             }
             @case (1) {
-              <fieldset class="pane" tabindex="-1">
-                <legend class="pane-title">{{ t('infoTitle') }}</legend>
-                <p class="pane-sub">{{ t('infoHint') }}</p>
+              <fieldset class="pane" tabindex="-1" [attr.aria-labelledby]="legendId('2')">
+                <legend class="pane-title">
+                  <span [id]="legendId('2')">{{ t('infoTitle') }}</span>
+                  <app-help-hint [topic]="helpTopics.auctionInfo" />
+                </legend>
                 <p class="pane-sub">{{ t('requiredNote') }}</p>
                 <div class="grid">
                   <generic-input
@@ -240,9 +249,12 @@ function defaultStart(now: Date): string {
               </fieldset>
             }
             @case (2) {
-              <fieldset class="pane" tabindex="-1">
-                <legend class="pane-title">{{ t('rulesTitle') }}</legend>
-                <p class="pane-sub">{{ t('rulesHint') }} {{ t('requiredNote') }}</p>
+              <fieldset class="pane" tabindex="-1" [attr.aria-labelledby]="legendId('3')">
+                <legend class="pane-title">
+                  <span [id]="legendId('3')">{{ t('rulesTitle') }}</span>
+                  <app-help-hint [topic]="helpTopics.auctionRules" />
+                </legend>
+                <p class="pane-sub">{{ t('requiredNote') }}</p>
                 <!-- The two mode cards and the timing side by side: the kit grid leaves the rest
                      of the row empty, so the timing takes it instead of a row of its own. -->
                 <div class="rules-top">
@@ -348,9 +360,11 @@ function defaultStart(now: Date): string {
               </fieldset>
             }
             @default {
-              <fieldset class="pane" tabindex="-1">
-                <legend class="pane-title">{{ t('launchTitle') }}</legend>
-                <p class="pane-sub">{{ t('launchHint') }}</p>
+              <fieldset class="pane" tabindex="-1" [attr.aria-labelledby]="legendId('4')">
+                <legend class="pane-title">
+                  <span [id]="legendId('4')">{{ t('launchTitle') }}</span>
+                  <app-help-hint [topic]="helpTopics.auctionLaunch" />
+                </legend>
                 <generic-radio-group
                   name="auction-launch"
                   [label]="t('launchLabel')"
@@ -426,6 +440,14 @@ function defaultStart(now: Date): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuctionFormComponent {
+  private readonly legendPrefix = 'auction-form-legend-' + nextLegendGroup++;
+
+  /** Id of the title of a group that has a help button: the group is named by it, not by the whole legend. */
+  protected legendId(key: string): string {
+    return this.legendPrefix + '-' + key;
+  }
+
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   protected readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

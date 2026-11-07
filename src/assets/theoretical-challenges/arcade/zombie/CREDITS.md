@@ -32,3 +32,8 @@ cartel ni refugio: solo sus colores y su ladrillo se reutilizan.
 
 Ver la sección `zombie/` de [`../CREDITS.md`](../CREDITS.md): el fondo es el _Gothic Horror_ de
 ansimuz (CC0), los personajes son del _Zombie Character Pack_ de OpenGameArt (CC0).
+
+## Quarantine checkpoint
+
+- `props/quarantine-pending.png`, `props/quarantine-answered.png`: generated with OpenAI
+  ImageGen from the approved quarantine post concept, then resized for the game.

@@ -131,6 +131,17 @@ export function valueText(value: unknown): string {
   return JSON.stringify(value) ?? String(value);
 }
 
+/**
+ * i18n key of the status a diff line shows. A line that did not change is never added or removed;
+ * a field the previous state lacked is added before it can read as removed.
+ */
+export function changeStatusKey(changed: boolean, added: boolean, removed: boolean): string {
+  const prefix = 'admin.backoffice.audit.detail.';
+  if (!changed) return prefix + 'unchanged';
+  if (added) return prefix + 'added';
+  return prefix + (removed ? 'removed' : 'changed');
+}
+
 /** Whether a value is a JSON object (not null, not a list). */
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

@@ -814,7 +814,7 @@ describe('OfferFormComponent', () => {
       ]);
       expect(stepButtons().map(b => b.disabled)).toEqual([false, true, true, true]);
       expect(text()).toContain('Elegí qué vas a vender');
-      expect(text()).toContain('Cada tipo trae su mecánica.');
+      expect(host().querySelector('app-help-hint')).not.toBeNull();
     });
 
     it('renders one radio card per template, named after the template', () => {
@@ -968,14 +968,14 @@ describe('OfferFormComponent', () => {
       expect(text()).toContain('Vista previa local del ítem');
       expect(text()).toContain('Se actualiza mientras completás el formulario.');
       expect(text()).toContain('Elegí un tipo de ítem para ver la tarjeta.');
-      expect(host().querySelector('generic-offer-card')).toBeNull();
+      expect(host().querySelector('app-market-item-card')).toBeNull();
 
       pickType('tpl-shield-base');
       component.customName.set('Escudo Rúnico');
       component.customDescription.set('Te cubre un fallo.');
       fixture.detectChanges();
 
-      const card = host().querySelector('.offer-preview generic-offer-card');
+      const card = host().querySelector('.offer-preview app-market-item-card');
       expect(card?.textContent).toContain('Escudo Rúnico');
       expect(card?.textContent).not.toContain('vendidas');
       expect(card?.textContent).not.toContain('Activa');
@@ -1051,7 +1051,7 @@ describe('OfferFormComponent', () => {
     it('uses the primary button for the disabled Comprar action', () => {
       pickType('tpl-shield-base');
 
-      const buy = host().querySelector('.offer-preview generic-offer-card .tpi-btn');
+      const buy = host().querySelector('.offer-preview app-market-item-card .tpi-btn');
       expect(buy?.classList).toContain('tpi-btn-primary');
     });
 
@@ -1060,12 +1060,12 @@ describe('OfferFormComponent', () => {
       component.customName.set('Escudo');
       component.customDescription.set('Protege');
       fixture.detectChanges();
-      expect(host().querySelector('.offer-preview .tpi-is-paused')).toBeNull();
+      expect(host().querySelector('.offer-preview .is-paused')).toBeNull();
 
       component.active.set(false);
       fixture.detectChanges();
 
-      expect(host().querySelector('.offer-preview .tpi-is-paused')).not.toBeNull();
+      expect(host().querySelector('.offer-preview .is-paused')).not.toBeNull();
     });
 
     it('emits the publish payload from the last step', () => {
@@ -1132,6 +1132,105 @@ describe('OfferFormComponent', () => {
       expect(text()).toContain('Nombre repetido.');
     });
 
+    describe('progressive preview (create flow)', () => {
+      const card = (): HTMLElement => {
+        const el = host().querySelector<HTMLElement>('app-offer-preview app-market-item-card');
+        if (!el) throw new Error('No preview card');
+        return el;
+      };
+      const cardText = (): string => (card().textContent ?? '').replace(/\s+/g, ' ');
+      const factCount = (): number => card().querySelectorAll('.facts dd').length;
+
+      it('shows only the chip and the icon once the type is chosen', () => {
+        pickType('tpl-shield-base');
+
+        expect(card().querySelector('.item-badges generic-badge')?.textContent?.trim()).toBe(
+          'Escudo',
+        );
+        expect(
+          card().querySelector('.item-icon generic-item-icon, .item-icon app-item-icon-3d'),
+        ).not.toBeNull();
+        expect(cardText()).toContain('Nombre pendiente');
+        expect(cardText()).not.toContain('Oferta sin nombre');
+        expect(cardText()).toContain('Precio pendiente');
+        expect(cardText()).not.toContain('350');
+        expect(factCount()).toBe(1);
+        expect(card().querySelector('.item-effect')).toBeNull();
+      });
+
+      it('shows the name once it has text, and keeps the placeholder while it is blank', () => {
+        pickType('tpl-shield-base');
+        component.customName.set('   ');
+        fixture.detectChanges();
+        expect(cardText()).toContain('Nombre pendiente');
+
+        component.customName.set('Escudo Rúnico');
+        fixture.detectChanges();
+
+        expect(card().querySelector('.item-name')?.textContent?.trim()).toBe('Escudo Rúnico');
+        expect(cardText()).not.toContain('Nombre pendiente');
+      });
+
+      it('reveals the seeded price and the stock only once pricing is reached', () => {
+        pickType('tpl-shield-base');
+        component.customName.set('Escudo');
+        component.activeStepId.set('general');
+        fixture.detectChanges();
+        expect(cardText()).not.toContain('350');
+
+        component.activeStepId.set('pricing');
+        fixture.detectChanges();
+
+        expect(cardText()).toContain('350');
+        expect(cardText()).not.toContain('Precio pendiente');
+        expect(factCount()).toBe(2);
+
+        // Going back keeps what was reached.
+        component.activeStepId.set('general');
+        fixture.detectChanges();
+        expect(cardText()).toContain('350');
+      });
+
+      it('reveals the price and the stock as soon as their fields are touched', () => {
+        pickType('tpl-shield-base');
+        expect(cardText()).not.toContain('350');
+
+        component.onStockChange('10');
+        fixture.detectChanges();
+        expect(factCount()).toBe(2);
+        expect(cardText()).toContain('10 de 10');
+
+        component.onFieldChange('coinPrice', component.coinPrice, '420');
+        fixture.detectChanges();
+        expect(cardText()).toContain('420');
+      });
+
+      it('reveals the effect line once the mechanics step is reached, without invented values', () => {
+        pickType('tpl-shield-base');
+        component.activeStepId.set('pricing');
+        fixture.detectChanges();
+        expect(card().querySelector('.item-effect')).toBeNull();
+
+        component.activeStepId.set('mechanics');
+        fixture.detectChanges();
+        expect(card().querySelector('.item-effect')?.textContent).toContain('Absorbe hasta 2 ');
+
+        component.charges.set('');
+        fixture.detectChanges();
+        expect(card().querySelector('.item-effect')).toBeNull();
+      });
+
+      it('reveals the effect line when a mechanics field is touched', () => {
+        pickType('tpl-shield-base');
+        expect(card().querySelector('.item-effect')).toBeNull();
+
+        component.onFieldChange('charges', component.charges, '3');
+        fixture.detectChanges();
+
+        expect(card().querySelector('.item-effect')?.textContent).toContain('Absorbe hasta 3 ');
+      });
+    });
+
     describe('edit mode', () => {
       const offer: CourseCatalogManageOffer = {
         id: 7,
@@ -1153,6 +1252,26 @@ describe('OfferFormComponent', () => {
         fixture.componentRef.setInput('mode', 'edit');
         fixture.componentRef.setInput('initialValue', offer);
         fixture.detectChanges();
+      });
+
+      it('previews every part at once, as it is all defined', () => {
+        const card = host().querySelector('app-offer-preview app-market-item-card');
+
+        expect(card?.textContent).toContain('Escudo Rúnico');
+        expect(card?.textContent).toContain('350');
+        expect(card?.textContent).not.toContain('Nombre pendiente');
+        expect(card?.textContent).not.toContain('Precio pendiente');
+        expect(card?.querySelectorAll('.facts dd').length).toBe(2);
+        expect(card?.querySelector('.item-effect')).not.toBeNull();
+      });
+
+      it('shows the pending name when the edited offer loses its name', () => {
+        component.customName.set('   ');
+        fixture.detectChanges();
+
+        const card = host().querySelector('app-offer-preview app-market-item-card');
+        expect(card?.textContent).toContain('Nombre pendiente');
+        expect(card?.textContent).not.toContain('Escudo Rúnico');
       });
 
       it('starts at information, with the type step done and its card locked', () => {
@@ -1187,7 +1306,7 @@ describe('OfferFormComponent', () => {
         fixture.detectChanges();
 
         expect(footerLabels()).toEqual(['Volver a precio y stock', 'Guardar cambios']);
-        expect(host().querySelector('.offer-preview generic-offer-card')?.textContent).toContain(
+        expect(host().querySelector('.offer-preview app-market-item-card')?.textContent).toContain(
           '8 de 10 disponibles',
         );
       });
@@ -1478,22 +1597,23 @@ describe('OfferFormComponent', () => {
       expect(component.totalStock()).toBe('300');
     });
 
-    it('flags only the stock fact of the preview as invalid and keeps the other facts', () => {
+    it('flags only the stock of the preview as invalid and keeps the rest of the view', () => {
       seedCreate();
       component.onStockChange('5');
-      const validFacts = component.previewView()?.facts ?? [];
+      const validView = component.previewView();
       component.onStockChange('501');
       component.activeStepId.set('pricing');
       fixture.detectChanges();
 
-      const facts = component.previewView()?.facts ?? [];
-      const factText = (fact: (typeof facts)[number]): string =>
-        typeof fact === 'string' ? fact : fact.text;
-      expect(facts.length).toBe(validFacts.length);
-      expect(facts.map(factText).filter(text => text === 'Stock inválido').length).toBe(1);
-      expect(facts.map(factText).filter(text => text !== 'Stock inválido')).toEqual(
-        validFacts.map(factText).filter(text => text !== '5 de 5 disponibles'),
-      );
+      const view = component.previewView();
+      expect(validView?.stock.text).toBe('5 de 5 disponibles');
+      expect(view?.stock).toEqual({ text: 'Stock inválido', urgent: true });
+      // Reaching the pricing step also reveals the price; everything else is as it was.
+      if (!view || !validView) throw new Error('No preview view');
+      expect({ ...view, price: null, stock: validView.stock }).toEqual({
+        ...validView,
+        price: null,
+      });
       expect(host().textContent).toContain('Stock inválido');
     });
 
@@ -1890,5 +2010,18 @@ describe('OfferFormComponent', () => {
         expect(region.textContent?.trim()).toBe(NOTICE);
       });
     });
+  });
+  it('names each group that has a help button by its title alone, not by the button', () => {
+    const groups = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('fieldset'),
+    ).filter(group => group.querySelector('legend app-help-hint'));
+    expect(groups.length).toBeGreaterThan(0);
+    for (const group of groups) {
+      const id = group.getAttribute('aria-labelledby');
+      const title = id ? group.ownerDocument.getElementById(id) : null;
+      expect(title?.textContent?.trim()).toBeTruthy();
+      expect(title?.textContent).not.toContain('Ayuda');
+      expect(group.querySelector('legend')?.contains(title)).toBe(true);
+    }
   });
 });

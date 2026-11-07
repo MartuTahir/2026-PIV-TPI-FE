@@ -27,7 +27,7 @@ import { chestIconOf } from '../../../data-access/chest-icon';
 import { CHEST_PRIZE_BLOCK_KEYS } from '../../../data-access/chest-prize-offers';
 import { formatProbability } from '../../../data-access/chest.models';
 import { formatCoinAmount } from '../../../data-access/coin-amount.format';
-import { chestRarityLabelKey, chestRarityTone } from '../../chest-rarity';
+import { chestRarityBadgeStyle, chestRarityLabelKey, chestRarityTone } from '../../chest-rarity';
 import { ItemArtComponent } from '../../item-art/item-art.component';
 
 /**
@@ -128,6 +128,7 @@ export class ChestPreviewComponent {
   }
 
   protected readonly rarityTone = chestRarityTone;
+  protected readonly rarityBadgeStyle = chestRarityBadgeStyle;
 
   protected rarityLabel(item: ChestEditorPrizeItem): string {
     return this.i18n.t(chestRarityLabelKey(item.rarity));

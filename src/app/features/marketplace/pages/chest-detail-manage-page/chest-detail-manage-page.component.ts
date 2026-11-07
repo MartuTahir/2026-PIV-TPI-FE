@@ -52,7 +52,7 @@ import { chestWarningTexts } from '../../data-access/chest-warning.text';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 import { chestErrorMessage, isMarketForbidden } from '../../data-access/market-api-error';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
-import { chestRarityLabelKey, chestRarityTone } from '../../ui/chest-rarity';
+import { chestRarityBadgeStyle, chestRarityLabelKey, chestRarityTone } from '../../ui/chest-rarity';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { ItemArtComponent } from '../../ui/item-art/item-art.component';
 
@@ -116,6 +116,7 @@ export class ChestDetailManagePageComponent {
   readonly deactivateModalOpen = signal(false);
   readonly deleteModalOpen = signal(false);
   readonly actionInFlight = signal(false);
+  readonly actionKind = signal<'publish' | 'deactivate' | 'discard' | null>(null);
 
   // Context & permissions
   readonly closed = this.contextService.courseClosed(() => this.courseId());
@@ -286,6 +287,10 @@ export class ChestDetailManagePageComponent {
 
   protected readonly isSeparatorRow = (row: GenericTableRow): boolean => row['group'] != null;
 
+  protected isRunning(action: 'publish' | 'deactivate' | 'discard'): boolean {
+    return this.actionInFlight() && this.actionKind() === action;
+  }
+
   /** Phones hide the secondary columns instead of scrolling the table sideways. */
   protected readonly narrow = signal(false);
 
@@ -336,6 +341,8 @@ export class ChestDetailManagePageComponent {
     return chestRarityTone(rarity);
   }
 
+  protected readonly rarityBadgeStyle = chestRarityBadgeStyle;
+
   protected probabilityText(probability: number): string {
     return formatProbability(probability, this.i18n.locale());
   }
@@ -346,9 +353,11 @@ export class ChestDetailManagePageComponent {
 
   onPublish(): void {
     this.actionInFlight.set(true);
+    this.actionKind.set('publish');
     this.chestService.publish(this.courseId(), this.chestId()).subscribe({
       next: () => {
         this.actionInFlight.set(false);
+        this.actionKind.set(null);
         this.publishModalOpen.set(false);
         this.toast.show(
           'success',
@@ -358,6 +367,7 @@ export class ChestDetailManagePageComponent {
       },
       error: err => {
         this.actionInFlight.set(false);
+        this.actionKind.set(null);
         this.toast.show('error', chestErrorMessage(this.i18n, err));
       },
     });
@@ -365,9 +375,11 @@ export class ChestDetailManagePageComponent {
 
   onDeactivate(): void {
     this.actionInFlight.set(true);
+    this.actionKind.set('deactivate');
     this.chestService.deactivate(this.courseId(), this.chestId()).subscribe({
       next: () => {
         this.actionInFlight.set(false);
+        this.actionKind.set(null);
         this.deactivateModalOpen.set(false);
         this.toast.show(
           'success',
@@ -377,6 +389,7 @@ export class ChestDetailManagePageComponent {
       },
       error: err => {
         this.actionInFlight.set(false);
+        this.actionKind.set(null);
         this.toast.show('error', chestErrorMessage(this.i18n, err));
       },
     });
@@ -384,15 +397,18 @@ export class ChestDetailManagePageComponent {
 
   onDelete(): void {
     this.actionInFlight.set(true);
+    this.actionKind.set('discard');
     this.chestService.delete(this.courseId(), this.chestId()).subscribe({
       next: () => {
         this.actionInFlight.set(false);
+        this.actionKind.set(null);
         this.deleteModalOpen.set(false);
         this.toast.show('success', this.i18n.t('marketplace.chests.manage.detail.deletedSuccess'));
         void this.router.navigate(this.link(this.courseId(), 'chests'));
       },
       error: err => {
         this.actionInFlight.set(false);
+        this.actionKind.set(null);
         this.toast.show('error', chestErrorMessage(this.i18n, err));
       },
     });

@@ -226,7 +226,7 @@ export class ChestsManagePageComponent {
     })),
   );
 
-  protected readonly createLink = computed(() => this.link(this.courseId(), 'chests', 'publish'));
+  readonly createLink = computed(() => this.link(this.courseId(), 'chests', 'new'));
 
   protected readonly countLabel = computed(() => chestCountText(this.totalElements(), this.i18n));
 

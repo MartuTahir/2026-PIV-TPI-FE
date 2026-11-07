@@ -1,10 +1,13 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  DOCUMENT,
   effect,
   inject,
+  Injector,
   input,
   output,
   signal,
@@ -103,6 +106,7 @@ let nextPickerId = 0;
       [width]="440"
       [viewportMargin]="16"
       [(open)]="open"
+      (opened)="focusPickedShape()"
     >
       <span popoverTrigger class="icon-slot">
         <span class="slot-art">
@@ -230,6 +234,8 @@ let nextPickerId = 0;
 })
 export class ItemIconPickerComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   private tipTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
@@ -317,6 +323,22 @@ export class ItemIconPickerComponent {
   /** Shape whose name may show; the next one waits again once the kit closes this one. */
   protected readonly tipShape = signal<number | null>(null);
   private readonly tips = viewChildren(GenericTooltip);
+
+  /**
+   * The kit focuses the panel when it opens; the keyboard goes on to the picked shape instead, so
+   * the arrow keys work at once (#14228). Escape still closes and returns to the slot.
+   */
+  protected focusPickedShape(): void {
+    afterNextRender(
+      () =>
+        this.document
+          .querySelector<HTMLElement>(
+            `[aria-labelledby="${this.idBase}-shape-title"] [role="radio"][tabindex="0"]`,
+          )
+          ?.focus({ preventScroll: true }),
+      { injector: this.injector },
+    );
+  }
 
   protected shapeName(shape: number): string {
     const key = this.shapeNameKeys()[shape - 1];

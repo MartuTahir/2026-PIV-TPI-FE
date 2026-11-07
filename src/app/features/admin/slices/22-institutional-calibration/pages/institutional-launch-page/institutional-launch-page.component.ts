@@ -46,7 +46,10 @@ import {
   HistoryRun,
 } from '../../../../../course-calibration/data-access/calibration.models';
 import { CALIBRATION_HELP } from '../../../../../course-calibration/help-topics';
-import { NewCasesModalComponent } from '../../../../../course-calibration/ui/new-cases-modal/new-cases-modal.component';
+import {
+  CasesAuthor,
+  NewCasesModalComponent,
+} from '../../../../../course-calibration/ui/new-cases-modal/new-cases-modal.component';
 import {
   RunDetail,
   RunDetailDrawerComponent,
@@ -227,13 +230,13 @@ export class InstitutionalLaunchPageComponent {
       });
   }
 
-  /** The teacher's "Casos de prueba nuevos": written by hand for the chosen template (P8). */
+  /** The teacher's "Casos de prueba nuevos": by hand, or with the platform's or another AI (P8). */
   readonly newCasesOpen = signal(false);
 
-  writeCases(count: number): void {
+  writeCases(count: number, who: CasesAuthor): void {
     if (!this.canWriteCases()) return;
     void this.router.navigate([INSTITUTIONAL_CALIBRATION_PATH, 'new-cases'], {
-      queryParams: { rubric: this.rubricId(), count },
+      queryParams: { rubric: this.rubricId(), count, who },
     });
   }
   readonly rubricName = computed(() =>

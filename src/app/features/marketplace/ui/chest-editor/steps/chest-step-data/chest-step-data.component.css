@@ -6,13 +6,16 @@
 .step-data {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
   min-width: 0;
 }
 
 .fields-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  /* The price is as wide as the name, so its error ("El precio debe ser un número entero entre 1 y
+     999.999 monedas.") takes fewer lines and the row stays short. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   gap: var(--space-3);
   align-items: start;
 }
@@ -67,7 +70,9 @@
 
 .limit-controls {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  /* Wide enough for the error of the field ("Ingresá un número entero de 1 a 999.") on one line. */
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
   gap: var(--space-3);
   align-items: start;
   padding-top: var(--space-2);

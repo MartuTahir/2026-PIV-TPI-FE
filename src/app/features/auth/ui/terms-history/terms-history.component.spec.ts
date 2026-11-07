@@ -396,7 +396,7 @@ describe('TermsHistoryComponent', () => {
     expect(opened).toBe(1);
   });
 
-  it('puts accepting and withdrawing in the footer, to the left of "Close"', async () => {
+  it('puts Close first in the footer and the main action last, to its right', async () => {
     const fixture = await createFixture({
       history: fakeResource({ value: historyPage([ENTRY]) }),
       current: fakeResource({ value: CURRENT_DOC }),
@@ -410,9 +410,9 @@ describe('TermsHistoryComponent', () => {
     const drawer = elementOf(fixture).querySelector('generic-drawer');
     const footer = Array.from(drawer?.querySelectorAll('.actions button') ?? []);
     expect(footer.map(button => button.textContent?.trim())).toEqual([
-      'termsHistory.accept',
-      'termsHistory.revoke',
       'termsHistory.close',
+      'termsHistory.revoke',
+      'termsHistory.accept',
     ]);
     // Same order as the upcoming version: what it says, what changed, then the text.
     const order = Array.from(

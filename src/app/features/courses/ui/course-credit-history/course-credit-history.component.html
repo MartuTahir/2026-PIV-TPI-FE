@@ -99,7 +99,9 @@
       </time>
     </header>
 
-    <p>{{ domain(item.domain) }}</p>
+    @if (item.domain !== null) {
+      <p>{{ domain(item.domain) }}</p>
+    }
     <generic-badge tone="neutral" appearance="outline" size="sm">
       {{ labelKey('qualities', item.quality) | t }}
     </generic-badge>

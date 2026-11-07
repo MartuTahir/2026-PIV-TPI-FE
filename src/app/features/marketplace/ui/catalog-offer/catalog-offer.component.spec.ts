@@ -127,6 +127,18 @@ describe('CatalogOfferComponent', () => {
       expect(style.getPropertyValue('-webkit-line-clamp')).toBe('2');
     });
 
+    it('tells the status in text, never by colour alone', () => {
+      for (const [state, label] of [
+        ['ACTIVE', 'Activa'],
+        ['INACTIVE', 'Pausada'],
+        ['EXPIRED', 'Vencida'],
+      ] as const) {
+        const status = render(state).querySelectorAll('.mc-meta generic-badge')[1];
+
+        expect(status?.textContent?.trim()).toBe(label);
+      }
+    });
+
     it('keeps the title tooltip in step with a renamed offer', () => {
       // GIVEN
       render();
@@ -189,7 +201,7 @@ describe('CatalogOfferComponent', () => {
     it('draws one compact row with the same content', () => {
       const root = render('ACTIVE', { view: 'list' });
 
-      expect(root.querySelector('generic-offer-card')).toBeNull();
+      expect(root.querySelector('app-market-item-card')).toBeNull();
       expect(root.querySelector('.row')).not.toBeNull();
       const text = root.textContent ?? '';
       expect(text).toContain('Escudo Arcano');
@@ -198,6 +210,13 @@ describe('CatalogOfferComponent', () => {
       expect(text).toContain('4 de 10 disponibles');
       expect(text).toContain('6 vendidas');
       expect(text).toContain('Pausar');
+    });
+
+    it('introduces price, stock and sales for screen readers', () => {
+      const root = render('ACTIVE', { view: 'list' });
+      const terms = Array.from(root.querySelectorAll('.row dt')).map(dt => dt.textContent?.trim());
+
+      expect(terms).toEqual(['Precio', 'Stock', 'Ventas']);
     });
 
     it('draws no expiry row in the management row', () => {

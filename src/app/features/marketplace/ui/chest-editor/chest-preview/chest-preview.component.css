@@ -106,12 +106,18 @@
   gap: var(--space-2);
 }
 
+/* Four lines at most, cut with an ellipsis: the whole text is in the Descripción field beside it. */
 .preview-desc {
+  display: -webkit-box;
+  overflow: hidden;
   margin: var(--space-1) 0 0;
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
   line-height: 1.4;
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
 }
 
 .preview-prizes-summary {

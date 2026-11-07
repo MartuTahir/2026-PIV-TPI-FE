@@ -22,7 +22,6 @@ const VIEW: CatalogOfferView = {
   stock: { text: '8 de 10 disponibles', urgent: false },
   sold: '2 vendidas',
   publicationExpiry: null,
-  facts: [],
 };
 
 describe('OfferPreviewComponent', () => {
@@ -43,7 +42,7 @@ describe('OfferPreviewComponent', () => {
 
     expect(text()).toContain('Vista previa local del ítem');
     expect(text()).toContain('Elegí un tipo de ítem para ver la tarjeta.');
-    expect((fixture.nativeElement as HTMLElement).querySelector('generic-offer-card')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-market-item-card')).toBeNull();
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-icon')).not.toBeNull();
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-item-icon')).toBeNull();
   });
@@ -65,11 +64,32 @@ describe('OfferPreviewComponent', () => {
       .componentInstance as ItemIcon3dComponent;
     expect(art.kind()).toBe('shield');
     expect(art.tier()).toBe(2);
-    expect(art.size()).toBe(72);
+    expect(art.size()).toBe(52);
     fixture.componentRef.setInput('offer', { ...VIEW, tier: 4, variant: 'emerald' });
     fixture.detectChanges();
     expect(art.tier()).toBe(4);
     expect(art.variant()).toBe('emerald');
+  });
+
+  it('puts a muted placeholder where the name is still pending', () => {
+    fixture.componentRef.setInput('offer', { ...VIEW, name: '' });
+    fixture.componentRef.setInput('namePending', true);
+    fixture.detectChanges();
+
+    const heading = (fixture.nativeElement as HTMLElement).querySelector('.item-name');
+    expect(heading?.textContent?.trim()).toBe('Nombre pendiente');
+    expect(heading?.querySelector('.name-pending')).not.toBeNull();
+  });
+
+  it('holds the stock fact back until it is asked for', () => {
+    fixture.componentRef.setInput('offer', VIEW);
+    fixture.componentRef.setInput('showStock', false);
+    fixture.detectChanges();
+    expect(text()).not.toContain('8 de 10 disponibles');
+
+    fixture.componentRef.setInput('showStock', true);
+    fixture.detectChanges();
+    expect(text()).toContain('8 de 10 disponibles');
   });
 
   it('shows a Comprar action that cannot be pressed', () => {
@@ -129,13 +149,13 @@ describe('OfferPreviewComponent', () => {
     fixture.componentRef.setInput('offer', VIEW);
     fixture.detectChanges();
     const card = (): Element | null =>
-      (fixture.nativeElement as HTMLElement).querySelector('.tpi-offer-card');
-    expect(card()?.classList).not.toContain('tpi-is-paused');
+      (fixture.nativeElement as HTMLElement).querySelector('.item');
+    expect(card()?.classList).not.toContain('is-paused');
 
     fixture.componentRef.setInput('paused', true);
     fixture.detectChanges();
 
-    expect(card()?.classList).toContain('tpi-is-paused');
+    expect(card()?.classList).toContain('is-paused');
     expect(card()?.textContent).not.toContain('Pausada');
   });
 
@@ -144,12 +164,12 @@ describe('OfferPreviewComponent', () => {
     fixture.componentRef.setInput('offer', { ...VIEW, name });
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
-    const heading = element.querySelector('.tpi-offer-name');
-    const card = element.querySelector('generic-offer-card');
+    const heading = element.querySelector('.item-name');
+    const card = element.querySelector('app-market-item-card');
     if (!heading || !card) throw new Error('No offer card name');
 
     expect(heading.textContent?.trim()).toBe(name);
-    // The kit leaves the name without a break rule: the card lets it break anywhere.
+    // The card lets a long unbroken name break anywhere.
     expect(getComputedStyle(card).overflowWrap).toBe('anywhere');
     expect(getComputedStyle(heading).whiteSpace).not.toBe('nowrap');
     expect(getComputedStyle(heading).textOverflow).not.toBe('ellipsis');

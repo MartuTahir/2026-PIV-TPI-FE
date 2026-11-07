@@ -74,11 +74,22 @@
 
       <generic-card [fill]="true">
         <section class="card-body" aria-labelledby="brand-title">
-          <h2 id="brand-title">{{ 'organization.platform.brand.title' | t }}</h2>
+          <div class="title-row">
+            <h2 id="brand-title">{{ 'organization.platform.brand.title' | t }}</h2>
+            <app-help-hint
+              [title]="'organization.platform.brand.title' | t"
+              [steps]="[
+                'organization.platform.brand.description' | t,
+                'organization.platform.brand.displayNameHint' | t,
+              ]"
+            />
+          </div>
           <div class="field">
             <generic-input
               name="displayName"
               [label]="'organization.platform.brand.displayName' | t"
+              [labelHidden]="true"
+              [placeholder]="'organization.platform.brand.displayName' | t"
               [disabled]="loading()"
               [value]="displayName()"
               (valueChange)="updateDisplayName($event)"
@@ -86,12 +97,6 @@
                 shows('displayName') && displayNameErrorText() ? (displayNameErrorText() | t) : ''
               "
               (focusout)="touch('displayName')"
-            />
-            <app-help-hint
-              class="hint"
-              appHelpHintBesideTitle="label"
-              [title]="'organization.platform.brand.displayName' | t"
-              [steps]="['organization.platform.brand.displayNameHint' | t]"
             />
           </div>
           <app-organization-logo-picker

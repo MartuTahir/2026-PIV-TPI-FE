@@ -42,6 +42,15 @@ import { ChallengeRetestService } from '../../data-access/challenge-retest.servi
           {{ 'challengeRetest.notice.action' | t }}
         </a>
       </generic-callout>
+    } @else {
+      <a
+        genericButton
+        variant="link"
+        size="sm"
+        [routerLink]="['/challenges', 'practical', 'retest', challengeId()]"
+      >
+        {{ 'challengeRetest.notice.open' | t }}
+      </a>
     }
   `,
 })

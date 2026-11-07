@@ -545,7 +545,8 @@ export class GoalDetailManagePageComponent {
 
   /**
    * "Closes on" while the goal is not over. Once it is, the date only reads "Closed on" if it
-   * already passed: a goal cancelled or funded before it never closed on that day.
+   * already passed: a goal funded before it never closed on that day, and a cancelled goal never
+   * reads "Closed on" at all (the API sends no cancellation date).
    */
   readonly closingLabel = computed(() => {
     this.i18n.lang();
@@ -556,12 +557,14 @@ export class GoalDetailManagePageComponent {
       return this.i18n.t('marketplace.goals.manage.closesAt', { date });
     }
     const left = goalRemainingMs(g, this.now());
-    if (left !== undefined && left > 0) {
+    const early = left !== undefined && left > 0;
+    if (g.status === 'CANCELLED') {
       return this.i18n.t(
-        g.status === 'CANCELLED'
-          ? 'marketplace.goals.manage.cancelledEarly'
-          : 'marketplace.goals.manage.endedEarly',
+        early ? 'marketplace.goals.manage.cancelledEarly' : 'marketplace.goals.manage.cancelled',
       );
+    }
+    if (early) {
+      return this.i18n.t('marketplace.goals.manage.endedEarly');
     }
     return this.i18n.t('marketplace.goals.manage.closedAt', { date });
   });

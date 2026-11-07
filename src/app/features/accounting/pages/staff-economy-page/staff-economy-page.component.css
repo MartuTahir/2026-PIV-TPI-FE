@@ -74,6 +74,19 @@ h2 {
   margin-top: var(--space-3);
 }
 
+/* The panel of one student: its notices, the count and the list, one under the other. */
+.history {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.history-count {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
 /* Under this width the table needs the whole row, and the cards follow it. */
 @media (width <= 61.25rem) {
   .grid {

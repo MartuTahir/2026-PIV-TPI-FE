@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ChestStudentView } from '../../data-access/chest.models';
 import { ChestCardComponent } from './chest-card.component';
@@ -94,6 +95,39 @@ describe('ChestCardComponent', () => {
     button?.click();
 
     expect<ChestStudentView | null>(emitted).toEqual(mockChest);
+  });
+
+  it('emits selected once when the card body is clicked', () => {
+    const picked = vi.fn();
+    component.selected.subscribe(picked);
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.chest-name')!.click();
+
+    expect(picked).toHaveBeenCalledTimes(1);
+    expect(picked).toHaveBeenCalledWith(mockChest);
+  });
+
+  it('emits selected only once when the button is clicked (the click also reaches the card)', () => {
+    const picked = vi.fn();
+    component.selected.subscribe(picked);
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!.click();
+
+    expect(picked).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a click on the card body when the limit is exhausted', () => {
+    fixture.componentRef.setInput('chest', {
+      ...mockChest,
+      purchaseLimit: { ...mockChest.purchaseLimit!, remainingInPeriod: 0 },
+    });
+    fixture.detectChanges();
+    const picked = vi.fn();
+    component.selected.subscribe(picked);
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.chest-name')!.click();
+
+    expect(picked).not.toHaveBeenCalled();
   });
 
   it('disables pick button when limit is exhausted', () => {

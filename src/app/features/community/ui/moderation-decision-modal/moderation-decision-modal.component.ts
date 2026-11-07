@@ -47,7 +47,8 @@ import { reasonIsOptional, type ModerationDecision } from '../../data-access/com
       [open]="open()"
       (openChange)="open.set($event)"
       (closed)="reset()"
-      size="sm"
+      class="decision-modal"
+      size="lg"
       [title]="titleKey() | t"
       [subtitle]="subtitle()"
     >
