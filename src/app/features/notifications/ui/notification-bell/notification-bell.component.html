@@ -176,7 +176,11 @@
 </generic-popover>
 
 <ng-template #itemContent let-item let-clamped="clamped">
-  <app-notification-icon [category]="itemIcon(item)" />
+  <app-notification-icon
+    [category]="itemIcon(item)"
+    [notificationType]="item.notificationType"
+    [params]="item.params"
+  />
   <span class="bell-item-text">
     <strong class="bell-item-title" [class.bell-clamp]="clamped">{{ itemTitle(item) }}</strong>
     <span class="bell-item-body" [class.bell-clamp]="clamped">{{ itemBody(item) }}</span>

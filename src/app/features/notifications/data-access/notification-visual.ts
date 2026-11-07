@@ -32,13 +32,37 @@ const CATEGORY_VISUALS: Readonly<Record<string, NotificationVisual>> = {
   SISTEMA: { icon: 'alert', tone: 'warning' },
 };
 
+const COMMUNITY_VISUALS: Readonly<Record<string, NotificationVisual>> = {
+  COMMUNITY_ANSWER_RECEIVED: { icon: 'chat', tone: 'accent' },
+  COMMUNITY_COMMENT_RECEIVED: { icon: 'chat', tone: 'accent' },
+  COMMUNITY_ANSWER_ACCEPTED: { icon: 'star', tone: 'success' },
+  COMMUNITY_REPORT_CREATED: { icon: 'chat', tone: 'danger' },
+  COMMUNITY_REPORTS_PENDING_REMINDER: { icon: 'chat', tone: 'danger' },
+  COMMUNITY_REPORT_REVIEWED: { icon: 'chat', tone: 'info' },
+  COMMUNITY_CHALLENGE_RESOLUTIONS_RELEASED: { icon: 'check', tone: 'success' },
+  COMMUNITY_AGENT_REPLY_READY: { icon: 'bot', tone: 'info' },
+  COMMUNITY_CONTENT_EDITED: { icon: 'edit', tone: 'info' },
+  COMMUNITY_TEACHER_VALIDATION_CHANGED: { icon: 'users', tone: 'info' },
+  COMMUNITY_MODERATOR_ASSIGNMENT_CHANGED: { icon: 'users', tone: 'info' },
+};
+
+const COMMUNITY_FALLBACK: NotificationVisual = { icon: 'users', tone: 'info' };
 const FALLBACK_VISUAL: NotificationVisual = { icon: 'bell', tone: 'neutral' };
 
-/**
- * Icon and tone of a category code. Categories an admin creates at runtime, and notices
- * without a category, fall back to the bell.
- */
-export function notificationVisual(category: string | null | undefined): NotificationVisual {
+/** Selects a community event visual, or falls back to the category visual. */
+export function notificationVisual(
+  category: string | null | undefined,
+  notificationType?: string | null,
+  params?: Readonly<Record<string, unknown>> | null,
+): NotificationVisual {
+  const type = (notificationType ?? '').trim().toUpperCase();
+  if (type === 'COMMUNITY_CONTENT_MODERATED') {
+    const action =
+      typeof params?.['action'] === 'string' ? params['action'].trim().toUpperCase() : '';
+    return { icon: 'chat', tone: ['HIDE', 'LOCK', 'CLOSE'].includes(action) ? 'danger' : 'info' };
+  }
+  if (type.startsWith('COMMUNITY_')) return COMMUNITY_VISUALS[type] ?? COMMUNITY_FALLBACK;
+
   const key = (category ?? '').toUpperCase().trim();
   return CATEGORY_VISUALS[key] ?? FALLBACK_VISUAL;
 }

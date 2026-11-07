@@ -1,6 +1,9 @@
-import { untracked } from '@angular/core';
+import { DebugElement, getDebugNode, untracked } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
+
+import { GenericIcon } from '@2026-p4-fe/ui';
 
 import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,6 +30,7 @@ import {
   NOTIFICATION_EVENT_SOURCE_FACTORY,
   NotificationsService,
 } from '../../data-access/services/notifications.service';
+import { NotificationIconComponent } from '../notification-icon/notification-icon.component';
 import { NotificationBellComponent } from './notification-bell.component';
 
 class FakeEventSource {
@@ -505,6 +509,49 @@ describe('NotificationBellComponent', () => {
     expect(item?.querySelector('app-notification-icon .tile')?.getAttribute('data-tone')).toBe(
       'info',
     );
+  });
+
+  it.each([
+    {
+      type: 'COMMUNITY_CONTENT_MODERATED',
+      params: { action: 'UNLOCK' },
+      icon: 'chat',
+      tone: 'info',
+    },
+    { type: 'COMMUNITY_REPORT_CREATED', params: null, icon: 'chat', tone: 'danger' },
+    { type: 'COMMUNITY_REPORT_REVIEWED', params: null, icon: 'chat', tone: 'info' },
+    {
+      type: 'COMMUNITY_CHALLENGE_RESOLUTIONS_RELEASED',
+      params: null,
+      icon: 'check',
+      tone: 'success',
+    },
+    { type: undefined, params: null, icon: 'users', tone: 'info' },
+  ])('renders community notice $type with its visual', async ({ type, params, icon, tone }) => {
+    const item = {
+      ...notification('community-1'),
+      category: 'COMUNIDAD',
+      title: 'Aviso de comunidad',
+      body: 'Hay novedades en comunidad.',
+      notificationType: type,
+      params,
+    };
+    http.items = [item];
+    await create();
+    await clickTrigger();
+
+    const element = panel().querySelector('app-notification-icon');
+    if (!element) throw new Error('Notification icon was not rendered');
+    const debug = getDebugNode(element) as DebugElement | null;
+    if (!debug) throw new Error('Notification icon debug node was not found');
+    const child = debug.injector.get(NotificationIconComponent);
+    const drawing = debug.query(By.directive(GenericIcon)).componentInstance as GenericIcon;
+    expect(child.notificationType()).toBe(type);
+    expect(child.params()).toEqual(params);
+    expect(drawing.name()).toBe(icon);
+    expect(element.querySelector('.tile')?.getAttribute('data-tone')).toBe(tone);
+    expect(element.querySelector('.tile')?.getAttribute('aria-hidden')).toBe('true');
+    expect(panel().textContent).toContain(item.title);
   });
 
   it('reloads the panel with the filters picked in it', async () => {

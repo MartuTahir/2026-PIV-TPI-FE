@@ -77,7 +77,13 @@ const MENU_OPEN = 'open';
           <generic-icon [name]="isFinalExpiration() ? 'fire' : 'clock'" [size]="20" />
         </span>
       } @else {
-        <app-notification-icon class="card-icon" size="md" [category]="iconCategory()" />
+        <app-notification-icon
+          class="card-icon"
+          size="md"
+          [category]="iconCategory()"
+          [notificationType]="item().notificationType"
+          [params]="item().params"
+        />
       }
 
       <div class="card-content">
