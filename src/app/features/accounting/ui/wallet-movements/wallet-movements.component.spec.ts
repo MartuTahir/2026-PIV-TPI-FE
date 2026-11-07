@@ -1,7 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { GenericInput, GenericPagination, GenericSearchField, GenericSelect } from '@2026-p4-fe/ui';
+import {
+  GenericInput,
+  GenericPagination,
+  GenericSearchField,
+  GenericSegmented,
+  GenericSelect,
+} from '@2026-p4-fe/ui';
 
 import type {
   BackendCoinsMovement,
@@ -116,7 +122,11 @@ describe('WalletMovementsComponent', () => {
     (host.querySelector('.summary')?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const rows = (): number => host.querySelectorAll('li.row').length;
   const emit = (
-    directive: typeof GenericInput | typeof GenericSearchField | typeof GenericSelect,
+    directive:
+      | typeof GenericInput
+      | typeof GenericSearchField
+      | typeof GenericSegmented
+      | typeof GenericSelect,
     index: number,
     value: string,
   ): void => {
@@ -189,6 +199,66 @@ describe('WalletMovementsComponent', () => {
 
     emit(GenericSelect, 0, 'gems');
     expect(fixture.componentInstance.resource()).toBe('coins');
+  });
+
+  describe('direction filter', () => {
+    const count = (): string => host.querySelector('.count')?.textContent?.trim() ?? '';
+
+    it('offers all, credits and uses, in that order', () => {
+      show([coin('a', 20, 'Quiz')]);
+      const segmented = fixture.debugElement.query(By.directive(GenericSegmented))
+        .componentInstance as GenericSegmented;
+
+      expect(segmented.options().map(option => option.label)).toEqual([
+        'Todos',
+        'Acreditaciones',
+        'Usos',
+      ]);
+      expect(segmented.label()).toBe('Tipo de operación');
+    });
+
+    it('leaves only the credits, and says how many', () => {
+      show([coin('a', 20, 'Quiz'), coin('b', -500, 'Poción')], [life('c', -1)]);
+      expect(count()).toContain('3');
+
+      emit(GenericSegmented, 0, 'credit');
+
+      expect(rows()).toBe(1);
+      expect(host.querySelector('li.row .name')?.textContent).toContain('Desafío');
+      expect(count()).toBe('1 movimiento');
+    });
+
+    it('combines with the resource filter', () => {
+      show([coin('a', 20, 'Quiz'), coin('b', -500, 'Poción')], [life('c', -1)]);
+
+      emit(GenericSegmented, 0, 'debit');
+      expect(rows()).toBe(1);
+
+      emit(GenericSelect, 0, 'lives');
+      expect(rows()).toBe(0);
+    });
+
+    it('is cleared with the other filters', () => {
+      show([coin('a', 20, 'Quiz'), coin('b', -500, 'Poción')]);
+      emit(GenericSegmented, 0, 'debit');
+
+      Array.from(host.querySelectorAll<HTMLButtonElement>('.period generic-button button'))
+        .find(button => button.textContent?.includes('Limpiar filtros'))
+        ?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.direction()).toBe('all');
+      expect(rows()).toBe(2);
+    });
+
+    it('only accepts a known direction', () => {
+      show([coin('a', 20, 'Quiz')]);
+
+      emit(GenericSegmented, 0, 'credit');
+      emit(GenericSegmented, 0, 'gifts');
+
+      expect(fixture.componentInstance.direction()).toBe('credit');
+    });
   });
 
   describe('pagination', () => {

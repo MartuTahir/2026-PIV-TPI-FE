@@ -27,6 +27,14 @@
       [value]="resource()"
       (valueChange)="onResourceChange($event)"
     />
+    <generic-segmented
+      class="direction"
+      size="sm"
+      [label]="'accounting.movements.directionLabel' | t"
+      [options]="directionOptions()"
+      [value]="direction()"
+      (valueChange)="onDirectionChange($event)"
+    />
     <generic-select
       [label]="'accounting.movements.period' | t"
       [options]="periodOptions()"

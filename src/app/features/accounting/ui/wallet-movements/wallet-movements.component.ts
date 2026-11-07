@@ -20,13 +20,15 @@ import {
   GenericItemIcon,
   GenericPagination,
   GenericSearchField,
+  GenericSegmented,
   GenericSelect,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
-import type { GenericSelectOption } from '@2026-p4-fe/ui';
+import type { GenericSegmentedOption, GenericSelectOption } from '@2026-p4-fe/ui';
 
 import {
   CUSTOM_PERIOD,
+  MOVEMENT_DIRECTIONS,
   MOVEMENT_PERIODS,
   filterMovements,
   groupMovementsByDay,
@@ -39,6 +41,7 @@ import type { ItemLedgerEntry } from '../../data-access/item-ledger';
 import type {
   CustomRangeProblem,
   MovementDayGroup,
+  MovementDirection,
   MovementPeriod,
   MovementResource,
   MovementResourceFilter,
@@ -88,6 +91,7 @@ interface DayView extends MovementDayGroup {
     GenericItemIcon,
     GenericPagination,
     GenericSearchField,
+    GenericSegmented,
     GenericSelect,
     GenericSkeleton,
     HelpHintComponent,
@@ -108,6 +112,8 @@ export class WalletMovementsComponent {
   readonly truncatedAt = input<number | null>(null);
 
   readonly resource = model<MovementResourceFilter>('all');
+  /** Coins credits, coins debits or every movement (see `filterMovements`). */
+  readonly direction = model<MovementDirection>('all');
   /** Why the custom range is not asked for yet, worked out by the page that asks for it. */
   readonly rangeProblem = input<CustomRangeProblem | undefined>(undefined);
 
@@ -146,14 +152,20 @@ export class WalletMovementsComponent {
       label: this.text(`accounting.movements.resources.${value}`),
     })),
   );
+  protected readonly directionOptions = computed<GenericSegmentedOption[]>(() =>
+    MOVEMENT_DIRECTIONS.map(value => ({
+      value,
+      label: this.text(`accounting.movements.direction.${value}`),
+    })),
+  );
   protected readonly periodOptions = computed<GenericSelectOption[]>(() => [
     ...MOVEMENT_PERIODS.map(({ value, labelKey }) => ({ value, label: this.text(labelKey) })),
     { value: CUSTOM_PERIOD, label: this.text('accounting.movements.periods.custom') },
   ]);
   protected readonly isCustom = computed(() => this.period() === CUSTOM_PERIOD);
-  /** True while the resource or the name narrows the list, so it can offer to clear them. */
+  /** True while the resource, the direction or the name narrows the list, so it can offer to clear them. */
   protected readonly isFiltered = computed(
-    () => this.resource() !== 'all' || this.query().trim() !== '',
+    () => this.resource() !== 'all' || this.direction() !== 'all' || this.query().trim() !== '',
   );
   /** Only items were asked for and they failed: the notice says so, not "no movements". */
   protected readonly itemsUnavailable = computed(
@@ -161,7 +173,7 @@ export class WalletMovementsComponent {
   );
 
   protected readonly filtered = computed(() =>
-    filterMovements(this.movements(), this.resource(), this.query()),
+    filterMovements(this.movements(), this.resource(), this.query(), this.direction()),
   );
   protected readonly countLabel = computed(() => {
     const count = this.filtered().length;
@@ -175,7 +187,12 @@ export class WalletMovementsComponent {
    * array with the same movements (a reload that brings the same ones) does not count as a change.
    */
   private readonly listKey = computed(() =>
-    [this.resource(), this.query(), ...this.filtered().map(movement => movement.id)].join('\n'),
+    [
+      this.resource(),
+      this.direction(),
+      this.query(),
+      ...this.filtered().map(movement => movement.id),
+    ].join('\n'),
   );
   /** Zero-based page of the list; back to the first one when a filter or the movements change. */
   protected readonly page = linkedSignal<string, number>({
@@ -216,6 +233,13 @@ export class WalletMovementsComponent {
     }
   }
 
+  protected onDirectionChange(value: string): void {
+    const direction = MOVEMENT_DIRECTIONS.find(known => known === value);
+    if (direction) {
+      this.direction.set(direction);
+    }
+  }
+
   protected onPeriodChange(value: string): void {
     if (isMovementPeriod(value)) {
       this.period.set(value);
@@ -224,6 +248,7 @@ export class WalletMovementsComponent {
 
   protected clearFilters(): void {
     this.resource.set('all');
+    this.direction.set('all');
     this.query.set('');
   }
 
