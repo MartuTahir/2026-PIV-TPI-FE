@@ -325,6 +325,7 @@ export class ChallengeRetestPageComponent {
    * when it fails, the professor still sees the attempts and can ask for a new batch.
    */
   private recoverOpenBatch(): void {
+    // error-toast-exempt: the list is a recovery aid; the candidates still load and a new batch can be asked for.
     this.service
       .batches(this.challengeId())
       .pipe(takeUntilDestroyed(this.destroyRef))
