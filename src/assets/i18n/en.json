@@ -6751,37 +6751,26 @@
           "crimson": "Crimson"
         },
         "tintTitle": "Any colour",
-        "tintNote": "Pick a suggested one or slide the hue to the one you want.",
+        "tintNote": "Move the hue and intensity to any colour you like, or type its code.",
         "tintAria": "Choose any colour for the icon",
         "tintName": "colour {{ hex }}",
-        "tints": {
-          "red": "Red",
-          "orange": "Orange",
-          "yellow": "Yellow",
-          "lime": "Lime",
-          "green": "Green",
-          "teal": "Teal",
-          "cyan": "Cyan",
-          "blue": "Blue",
-          "indigo": "Indigo",
-          "violet": "Violet",
-          "pink": "Pink",
-          "brown": "Brown",
-          "slate": "Grey",
-          "black": "Black"
-        },
         "palette": {
-          "presets": "Suggested colours",
           "spectrum": "Saturation and brightness",
           "hue": "Hue",
           "hex": "Hex code",
           "clear": "Clear colour"
-        }
+        },
+        "close": "Close the icon picker"
       },
       "durationHint": "Up to 20,160 minutes (14 days).",
       "attemptsHint": "Up to 99 attempts.",
       "coinsMultiplierHint": "For example, 1.5 gives 50% more coins. Up to x10.",
-      "pricePlaceholder": "E.g. {{ n }}"
+      "pricePlaceholder": "E.g. {{ n }}",
+      "tips": {
+        "where": "Which challenges the shield works in. All challenges: theoretical and practical. Theoretical only or Practical only: just that kind. No exams: any challenge that is not an exam.",
+        "boostMode": "By time: it multiplies for the minutes you set, from when the student activates it. By exam attempt: it multiplies in the next exams the student takes, as many as the attempts you set.",
+        "rule": "Used up on every attempt: each exam taken uses one attempt, passed or not. Only used up if the student passes: a failed exam keeps the attempt for the next one."
+      }
     },
     "errors": {
       "cancel": {
@@ -7679,7 +7668,12 @@
           "reviewMinContribution": "Minimum per student",
           "reviewMaxPerStudent": "Maximum per student",
           "reviewDescription": "Description",
-          "reviewNoLimit": "No limit"
+          "reviewNoLimit": "No limit",
+          "tips": {
+            "minContribution": "The least a student must put in on their first contribution; after that they can add any amount. The contribution that completes the goal can be smaller. Empty: no minimum.",
+            "maxPerStudent": "The most each student can put into this goal, adding up all their contributions. It keeps one student from paying for the whole goal. Empty: no limit.",
+            "fixedAmount": "What each student contributes, in one go and all the same. If the goal needs less, the last student puts in only what is missing."
+          }
         },
         "cohortFailedCreate": "Without it we can't tell whether you can create goals here.",
         "cohortFailedEdit": "Without it we can't tell whether you can edit goals here.",

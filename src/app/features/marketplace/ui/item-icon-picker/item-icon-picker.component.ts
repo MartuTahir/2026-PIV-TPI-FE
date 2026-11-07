@@ -17,11 +17,11 @@ import {
 import {
   GenericButtonStyle,
   GenericIcon,
+  GenericIconButton,
   GenericItemIcon,
   GenericPalettePicker,
   GenericPopover,
   GenericTooltip,
-  type GenericColorPreset,
   type GenericPalettePickerLabels,
   ItemIconVariant,
   ItemKind,
@@ -30,27 +30,6 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { isItemTint, type ItemIconColor } from '../../data-access/item-icon';
 import { ItemArtComponent } from '../item-art/item-art.component';
-
-/**
- * Suggested free colours, one per hue around the wheel plus two neutrals. Data for the kit's palette
- * picker (it takes hex presets); the names come from the dictionary.
- */
-const TINT_PRESETS: readonly { readonly id: string; readonly hex: string }[] = [
-  { id: 'red', hex: '#e03131' },
-  { id: 'orange', hex: '#f76707' },
-  { id: 'yellow', hex: '#f5c400' },
-  { id: 'lime', hex: '#74b816' },
-  { id: 'green', hex: '#2b8a3e' },
-  { id: 'teal', hex: '#0ca678' },
-  { id: 'cyan', hex: '#1098ad' },
-  { id: 'blue', hex: '#1c7ed6' },
-  { id: 'indigo', hex: '#4c6ef5' },
-  { id: 'violet', hex: '#7048e8' },
-  { id: 'pink', hex: '#d6336c' },
-  { id: 'brown', hex: '#8a5a2b' },
-  { id: 'slate', hex: '#6c7a89' },
-  { id: 'black', hex: '#2b2b2b' },
-];
 
 /** How long the pointer rests on a shape before its name shows; the kit's tooltip has no delay. */
 const TIP_DELAY_MS = 500;
@@ -79,6 +58,7 @@ let nextPickerId = 0;
   imports: [
     GenericButtonStyle,
     GenericIcon,
+    GenericIconButton,
     GenericItemIcon,
     GenericPalettePicker,
     GenericPopover,
@@ -121,9 +101,20 @@ let nextPickerId = 0;
       </span>
 
       <div class="icon-panel" [class.has-six-columns]="hasSixColumns()">
-        <p class="panel-title" aria-hidden="true">
-          {{ 'marketplace.offerForm.icon.panelTitle' | t }}
-        </p>
+        <div class="panel-head">
+          <p class="panel-title" aria-hidden="true">
+            {{ 'marketplace.offerForm.icon.panelTitle' | t }}
+          </p>
+          <button
+            genericIconButton
+            size="sm"
+            type="button"
+            [attr.aria-label]="'marketplace.offerForm.icon.close' | t"
+            (click)="open.set(false)"
+          >
+            <generic-icon name="close" [size]="16" />
+          </button>
+        </div>
         <p class="panel-note">{{ noteKey() | t }}</p>
 
         <p [id]="idBase + '-shape-title'" class="row-title">
@@ -220,7 +211,6 @@ let nextPickerId = 0;
             class="tint-picker"
             [value]="tintValue()"
             (valueChange)="onTint($event)"
-            [presets]="tintPresets()"
             [allowCustom]="true"
             [ariaLabel]="'marketplace.offerForm.icon.tintAria' | t"
             [labels]="paletteLabels()"
@@ -305,14 +295,7 @@ export class ItemIconPickerComponent {
       ? this.i18n.t('marketplace.offerForm.icon.tintName', { hex: variant })
       : this.i18n.t(`marketplace.offerForm.icon.variants.${variant}`);
   });
-  protected readonly tintPresets = computed<readonly GenericColorPreset[]>(() =>
-    TINT_PRESETS.map(preset => ({
-      ...preset,
-      label: this.i18n.t(`marketplace.offerForm.icon.tints.${preset.id}`),
-    })),
-  );
   protected readonly paletteLabels = computed<Partial<GenericPalettePickerLabels>>(() => ({
-    presets: this.i18n.t('marketplace.offerForm.icon.palette.presets'),
     spectrum: this.i18n.t('marketplace.offerForm.icon.palette.spectrum'),
     hue: this.i18n.t('marketplace.offerForm.icon.palette.hue'),
     hex: this.i18n.t('marketplace.offerForm.icon.palette.hex'),

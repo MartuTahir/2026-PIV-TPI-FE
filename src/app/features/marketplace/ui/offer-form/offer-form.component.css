@@ -365,3 +365,11 @@ app-template-picker {
     border-left: 0;
   }
 }
+
+/* A field whose title explains it in a tooltip: the title above the control, like a label. */
+.tip-field {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  min-width: 0;
+}

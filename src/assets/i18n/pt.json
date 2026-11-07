@@ -6751,37 +6751,26 @@
           "crimson": "Carmesim"
         },
         "tintTitle": "Cor livre",
-        "tintNote": "Escolha uma sugerida ou mova o tom até a que quiser.",
+        "tintNote": "Mova o tom e a intensidade até a cor que quiser, ou digite o código.",
         "tintAria": "Escolher qualquer cor para o ícone",
         "tintName": "cor {{ hex }}",
-        "tints": {
-          "red": "Vermelho",
-          "orange": "Laranja",
-          "yellow": "Amarelo",
-          "lime": "Lima",
-          "green": "Verde",
-          "teal": "Turquesa",
-          "cyan": "Ciano",
-          "blue": "Azul",
-          "indigo": "Índigo",
-          "violet": "Violeta",
-          "pink": "Rosa",
-          "brown": "Marrom",
-          "slate": "Cinza",
-          "black": "Preto"
-        },
         "palette": {
-          "presets": "Cores sugeridas",
           "spectrum": "Saturação e brilho",
           "hue": "Tom",
           "hex": "Código hex",
           "clear": "Limpar cor"
-        }
+        },
+        "close": "Fechar o seletor de ícone"
       },
       "durationHint": "Até 20.160 minutos (14 dias).",
       "attemptsHint": "Até 99 tentativas.",
       "coinsMultiplierHint": "Por exemplo, 1.5 dá 50% mais de moedas. Até x10.",
-      "pricePlaceholder": "Ex. {{ n }}"
+      "pricePlaceholder": "Ex. {{ n }}",
+      "tips": {
+        "where": "Em quais desafios o escudo funciona. Todos os desafios: teóricos e práticos. Apenas teóricos ou Somente práticos: só esse tipo. Sem exames: em qualquer desafio que não seja um exame.",
+        "boostMode": "Por tempo: multiplica durante os minutos que você configurar, a partir de quando o aluno o ativa. Por tentativa de exame: multiplica nos próximos exames que o aluno fizer, tantos quanto as tentativas configuradas.",
+        "rule": "É gasto em cada tentativa: cada exame feito desconta uma tentativa, com ou sem aprovação. Só é gasto se o aluno for aprovado: se reprovar, mantém a tentativa para o próximo."
+      }
     },
     "errors": {
       "cancel": {
@@ -7679,7 +7668,12 @@
           "reviewMinContribution": "Contribuição mínima por aluno",
           "reviewMaxPerStudent": "Contribuição máxima por aluno",
           "reviewDescription": "Descrição",
-          "reviewNoLimit": "Sem limite"
+          "reviewNoLimit": "Sem limite",
+          "tips": {
+            "minContribution": "O mínimo que um aluno precisa colocar na primeira contribuição; depois pode somar o valor que quiser. A contribuição que completa a meta pode ser menor. Vazio: sem mínimo.",
+            "maxPerStudent": "O máximo que cada aluno pode contribuir para esta meta, somando todas as suas contribuições. Evita que um só aluno pague a meta inteira. Vazio: sem limite.",
+            "fixedAmount": "O que cada aluno contribui, de uma vez e todos o mesmo valor. Se faltar menos para a meta, o último coloca só o que falta."
+          }
         },
         "cohortFailedCreate": "Sem isso não sabemos se você pode criar metas aqui.",
         "cohortFailedEdit": "Sem isso não sabemos se você pode editar metas aqui.",

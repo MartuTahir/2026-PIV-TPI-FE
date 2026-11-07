@@ -87,6 +87,7 @@ import {
   TYPE_TONES,
   toCatalogOfferView,
 } from '../catalog-offer/catalog-offer-view';
+import { FieldTipComponent } from '../field-tip/field-tip.component';
 import { ItemIconPickerComponent } from '../item-icon-picker/item-icon-picker.component';
 import { OfferPreviewComponent } from '../offer-preview/offer-preview.component';
 import {
@@ -218,6 +219,7 @@ let nextLegendGroup = 0;
     GenericCallout,
     GenericDateTimeField,
     GenericIcon,
+    FieldTipComponent,
     ItemIconPickerComponent,
     OfferPreviewComponent,
     TemplatePickerComponent,
@@ -525,19 +527,27 @@ let nextLegendGroup = 0;
                         (valueChange)="onIntFieldChange('charges', charges, $event)"
                         [error]="visibleError('charges', chargesRawError())"
                       />
-                      <generic-select
-                        [label]="'marketplace.offerForm.whereTerm' | t"
-                        [placeholder]="'marketplace.offerForm.wherePlaceholder' | t"
-                        [required]="true"
-                        [options]="applicableChallengesOptions()"
-                        [value]="applicableChallenges()"
-                        (valueChange)="
-                          onFieldChange('applicableChallenges', applicableChallenges, $event)
-                        "
-                        [error]="
-                          visibleError('applicableChallenges', applicableChallengesRawError())
-                        "
-                      />
+                      <div class="tip-field">
+                        <app-field-tip
+                          [label]="'marketplace.offerForm.whereTerm' | t"
+                          [tip]="'marketplace.offerForm.tips.where' | t"
+                          [required]="true"
+                        />
+                        <generic-select
+                          [label]="'marketplace.offerForm.whereTerm' | t"
+                          [labelHidden]="true"
+                          [placeholder]="'marketplace.offerForm.wherePlaceholder' | t"
+                          [required]="true"
+                          [options]="applicableChallengesOptions()"
+                          [value]="applicableChallenges()"
+                          (valueChange)="
+                            onFieldChange('applicableChallenges', applicableChallenges, $event)
+                          "
+                          [error]="
+                            visibleError('applicableChallenges', applicableChallengesRawError())
+                          "
+                        />
+                      </div>
                     }
                     @case ('LIFE') {
                       <generic-input
@@ -578,15 +588,23 @@ let nextLegendGroup = 0;
                         (focusout)="onDecimalFieldBlur(multiplier)"
                         [error]="visibleError('multiplier', multiplierRawError())"
                       />
-                      <generic-select
-                        [label]="'marketplace.offerForm.boostModeLabel' | t"
-                        [placeholder]="'marketplace.offerForm.boostModePlaceholder' | t"
-                        [required]="true"
-                        [options]="boostModeOptions()"
-                        [value]="boostMode()"
-                        (valueChange)="onBoostModeChange($event)"
-                        [error]="visibleError('boostMode', boostModeRawError())"
-                      />
+                      <div class="tip-field">
+                        <app-field-tip
+                          [label]="'marketplace.offerForm.boostModeLabel' | t"
+                          [tip]="'marketplace.offerForm.tips.boostMode' | t"
+                          [required]="true"
+                        />
+                        <generic-select
+                          [label]="'marketplace.offerForm.boostModeLabel' | t"
+                          [labelHidden]="true"
+                          [placeholder]="'marketplace.offerForm.boostModePlaceholder' | t"
+                          [required]="true"
+                          [options]="boostModeOptions()"
+                          [value]="boostMode()"
+                          (valueChange)="onBoostModeChange($event)"
+                          [error]="visibleError('boostMode', boostModeRawError())"
+                        />
+                      </div>
                       @if (boostMode() === 'TTL') {
                         <generic-input
                           [label]="'marketplace.offerForm.durationLabel' | t"
@@ -618,15 +636,25 @@ let nextLegendGroup = 0;
                           (valueChange)="onIntFieldChange('attempts', attempts, $event)"
                           [error]="visibleError('attempts', attemptsRawError())"
                         />
-                        <generic-select
-                          [label]="'marketplace.offerForm.ruleLabel' | t"
-                          [placeholder]="'marketplace.offerForm.rulePlaceholder' | t"
-                          [required]="true"
-                          [options]="consumptionRuleOptions()"
-                          [value]="consumptionRule()"
-                          (valueChange)="onFieldChange('consumptionRule', consumptionRule, $event)"
-                          [error]="visibleError('consumptionRule', consumptionRuleRawError())"
-                        />
+                        <div class="tip-field">
+                          <app-field-tip
+                            [label]="'marketplace.offerForm.ruleLabel' | t"
+                            [tip]="'marketplace.offerForm.tips.rule' | t"
+                            [required]="true"
+                          />
+                          <generic-select
+                            [label]="'marketplace.offerForm.ruleLabel' | t"
+                            [labelHidden]="true"
+                            [placeholder]="'marketplace.offerForm.rulePlaceholder' | t"
+                            [required]="true"
+                            [options]="consumptionRuleOptions()"
+                            [value]="consumptionRule()"
+                            (valueChange)="
+                              onFieldChange('consumptionRule', consumptionRule, $event)
+                            "
+                            [error]="visibleError('consumptionRule', consumptionRuleRawError())"
+                          />
+                        </div>
                       }
                     }
                   }

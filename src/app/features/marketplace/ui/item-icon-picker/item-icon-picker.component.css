@@ -222,3 +222,16 @@
   display: block;
   min-width: 0;
 }
+
+/* Title and close button on one row. */
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* The kit caps the palette at 340px (ui-kit has no width input): it fills the panel instead. */
+.tint-picker ::ng-deep .tpi-palette-picker {
+  max-width: none;
+}

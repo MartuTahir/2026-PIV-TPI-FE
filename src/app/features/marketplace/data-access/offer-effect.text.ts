@@ -40,12 +40,12 @@ export function describePrice(i18n: I18nPort, coinPrice: number): string {
 /**
  * Plain-language lines that explain every effect parameter of the offer (US-98 CA1).
  * @param i18n translation port, read in the active language
- * @param offer the storefront offer
+ * @param offer the item type and configuration of the offer (or of any item set up the same way)
  * @returns one line per parameter the offer has
  */
 export function describeOfferEffect(
   i18n: I18nPort,
-  offer: StorefrontOffer,
+  offer: Pick<StorefrontOffer, 'itemType' | 'configuration'>,
 ): readonly OfferEffectLine[] {
   const config = offer.configuration;
   switch (offer.itemType) {

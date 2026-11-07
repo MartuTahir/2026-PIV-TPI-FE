@@ -381,10 +381,6 @@ describe('GoalFormComponent', () => {
   });
 
   describe('template description as placeholder (Task-11816, D2)', () => {
-    beforeEach(() => {
-      component.customizationOpen.set(true);
-      fixture.detectChanges();
-    });
     const templateDescription = 'Absorbe un intento fallido de un desafío.';
 
     function descriptionPlaceholder(): string | undefined {
@@ -1454,15 +1450,14 @@ describe('GoalFormComponent', () => {
       fixture.detectChanges();
       expect(component.step()).toBe(2);
     });
-    it('opens optional customization on the review step when the server rejects its name', () => {
+    it('opens the benefit step, where the reward is named, when the server rejects its name', () => {
       component.rewardItemSource.set('template');
       component.selectedTemplateId.set('tpl-shield');
       fixture.componentRef.setInput('serverFieldErrors', {
         'reward_item.custom_name': 'Choose a shorter name',
       });
       fixture.detectChanges();
-      expect(component.step()).toBe(3);
-      expect(component.customizationOpen()).toBe(true);
+      expect(component.step()).toBe(1);
     });
   });
 });

@@ -19,7 +19,6 @@ import {
   GenericCallout,
   GenericCard,
   GenericDateTimeField,
-  GenericDisclosure,
   GenericInput,
   GenericRadioGroup,
   GenericRadioOption,
@@ -39,14 +38,18 @@ import { endOfTodayDateTimeValue, RegionalFormatService } from '../../../../core
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
+  ApplicableChallenges,
   BaseTemplate,
+  ConsumptionRule,
   CourseCatalogManageOffer,
   ItemType,
 } from '../../data-access/catalog-manage.models';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { goalClosingDate } from '../../data-access/goal-manage-display';
 import type { ItemIconColor } from '../../data-access/item-icon';
-import { describeItemType } from '../../data-access/offer-effect.text';
+import { describeItemType, describeOfferEffect } from '../../data-access/offer-effect.text';
+import type { StorefrontOfferConfiguration } from '../../data-access/offer-detail.models';
+import { FieldTipComponent } from '../field-tip/field-tip.component';
 import { TYPE_KINDS, TYPE_TONES } from '../catalog-offer/catalog-offer-view';
 import { MarketItemCardComponent } from '../market-item-card/market-item-card.component';
 import {
@@ -107,7 +110,6 @@ function parseAmount(raw: string): number | undefined {
     GenericCallout,
     GenericCard,
     GenericDateTimeField,
-    GenericDisclosure,
     GenericInput,
     GenericRadioGroup,
     GenericSegmented,
@@ -116,6 +118,7 @@ function parseAmount(raw: string): number | undefined {
     GenericStepper,
     GenericDataList,
     GenericItemIcon,
+    FieldTipComponent,
     MarketItemCardComponent,
     TPipe,
   ],
@@ -301,6 +304,19 @@ function parseAmount(raw: string): number | undefined {
                     [disabled]="submitting() || hasContributions()"
                     [(value)]="rewardChargesStr"
                   />
+                  <div class="tip-field">
+                    <app-field-tip
+                      [label]="'marketplace.offerForm.whereTerm' | t"
+                      [tip]="'marketplace.offerForm.tips.where' | t"
+                    />
+                    <generic-select
+                      [label]="'marketplace.offerForm.whereTerm' | t"
+                      [labelHidden]="true"
+                      [options]="appliesOptions()"
+                      [disabled]="submitting() || hasContributions()"
+                      [(value)]="rewardApplies"
+                    />
+                  </div>
                 } @else if (
                   selectedTemplateItemType() === 'BOOST_XP' ||
                   selectedTemplateItemType() === 'BOOST_COINS'
@@ -337,6 +353,50 @@ function parseAmount(raw: string): number | undefined {
                     [disabled]="submitting() || hasContributions()"
                     [(value)]="rewardAttemptsStr"
                   />
+                  <div class="tip-field">
+                    <app-field-tip
+                      [label]="'marketplace.offerForm.ruleLabel' | t"
+                      [tip]="'marketplace.offerForm.tips.rule' | t"
+                    />
+                    <generic-select
+                      [label]="'marketplace.offerForm.ruleLabel' | t"
+                      [labelHidden]="true"
+                      [options]="consumptionOptions()"
+                      [disabled]="submitting() || hasContributions()"
+                      [(value)]="rewardConsumption"
+                    />
+                  </div>
+                }
+                @if (selectedTemplateItemType()) {
+                  <!-- The whole item is set up here: its name and description too. -->
+                  <generic-input
+                    [maxlength]="maxTitleLength"
+                    [label]="'marketplace.goals.manage.form.customName' | t"
+                    [placeholder]="rewardPreview()?.name ?? ''"
+                    [error]="fieldError('rewardCustomName')"
+                    [hint]="
+                      hasContributions()
+                        ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                        : ''
+                    "
+                    [disabled]="submitting() || hasContributions()"
+                    [(value)]="rewardCustomName"
+                  />
+                  <generic-textarea
+                    [rows]="2"
+                    [maxLength]="maxDescriptionLength"
+                    [showCount]="true"
+                    [label]="'marketplace.goals.manage.form.customDescription' | t"
+                    [placeholder]="templateDescription()"
+                    [error]="fieldError('rewardCustomDescription')"
+                    [hint]="
+                      hasContributions()
+                        ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                        : ''
+                    "
+                    [disabled]="submitting() || hasContributions()"
+                    [(value)]="rewardCustomDescription"
+                  />
                 }
               }
               @if (rewardPreview(); as item) {
@@ -352,13 +412,25 @@ function parseAmount(raw: string): number | undefined {
                   [variant]="item.variant"
                   [effect]="item.description"
                 >
-                  <dl facts class="reward-price">
-                    <dt>{{ 'marketplace.goals.manage.form.storePrice' | t }}</dt>
-                    <dd>
-                      <generic-item-icon kind="coin" [size]="18" />
-                      <span class="tpi-num">{{ item.price }}</span>
-                    </dd>
+                  <!-- What the student gets, line by line, as the shop explains it. -->
+                  <dl notes class="reward-lines">
+                    @for (line of item.lines; track line.label) {
+                      <div>
+                        <dt>{{ line.label }}</dt>
+                        <dd>{{ line.value }}</dd>
+                      </div>
+                    }
                   </dl>
+                  <!-- A template copy never was on sale: only an existing offer has a shop price. -->
+                  @if (item.price; as price) {
+                    <dl facts class="reward-price">
+                      <dt>{{ 'marketplace.goals.manage.form.storePrice' | t }}</dt>
+                      <dd>
+                        <generic-item-icon kind="coin" [size]="18" />
+                        <span class="tpi-num">{{ price }}</span>
+                      </dd>
+                    </dl>
+                  }
                 </app-market-item-card>
               }
             </div>
@@ -436,12 +508,18 @@ function parseAmount(raw: string): number | undefined {
               <p class="help-text">{{ 'marketplace.goals.manage.form.modeFreeDesc' | t }}</p>
               <div class="fields-row">
                 <div class="field-container">
+                  <app-field-tip
+                    class="contribution-tip"
+                    [label]="'marketplace.goals.manage.form.minContribution' | t"
+                    [tip]="'marketplace.goals.manage.form.tips.minContribution' | t"
+                  />
                   <generic-input
                     type="text"
                     inputmode="numeric"
                     class="tpi-num"
                     [maxlength]="fieldLength.goalAmount"
                     [label]="'marketplace.goals.manage.form.minContribution' | t"
+                    [labelHidden]="true"
                     [placeholder]="'marketplace.goals.manage.form.minContributionPlaceholder' | t"
                     [error]="fieldError('minContribution')"
                     [hint]="
@@ -464,12 +542,18 @@ function parseAmount(raw: string): number | undefined {
                 </div>
 
                 <div class="field-container">
+                  <app-field-tip
+                    class="contribution-tip"
+                    [label]="'marketplace.goals.manage.form.maxPerStudent' | t"
+                    [tip]="'marketplace.goals.manage.form.tips.maxPerStudent' | t"
+                  />
                   <generic-input
                     type="text"
                     inputmode="numeric"
                     class="tpi-num"
                     [maxlength]="fieldLength.goalAmount"
                     [label]="'marketplace.goals.manage.form.maxPerStudent' | t"
+                    [labelHidden]="true"
                     [placeholder]="'marketplace.goals.manage.form.maxPerStudentPlaceholder' | t"
                     [error]="fieldError('maxPerStudent')"
                     [hint]="
@@ -493,25 +577,33 @@ function parseAmount(raw: string): number | undefined {
               </div>
             } @else {
               <p class="help-text">{{ 'marketplace.goals.manage.form.modeFixedDesc' | t }}</p>
-              <generic-input
-                type="text"
-                inputmode="numeric"
-                class="tpi-num"
-                [maxlength]="fieldLength.goalAmount"
-                [label]="'marketplace.goals.manage.form.fixedAmount' | t"
-                [placeholder]="'marketplace.goals.manage.form.fixedAmountPlaceholder' | t"
-                [error]="fieldError('fixedAmount')"
-                [hint]="
-                  hasContributions()
-                    ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                    : ('marketplace.goals.manage.form.amountMaxHint' | t)
-                "
-                [disabled]="submitting() || hasContributions()"
-                [(value)]="fixedAmountStr"
-                (keydown)="rejectNonDigits($event)"
-                (paste)="rejectNonDigits($event)"
-                (beforeinput)="rejectNonDigits($event)"
-              />
+              <div class="field-container">
+                <app-field-tip
+                  class="contribution-tip"
+                  [label]="'marketplace.goals.manage.form.fixedAmount' | t"
+                  [tip]="'marketplace.goals.manage.form.tips.fixedAmount' | t"
+                />
+                <generic-input
+                  type="text"
+                  inputmode="numeric"
+                  class="tpi-num"
+                  [maxlength]="fieldLength.goalAmount"
+                  [label]="'marketplace.goals.manage.form.fixedAmount' | t"
+                  [labelHidden]="true"
+                  [placeholder]="'marketplace.goals.manage.form.fixedAmountPlaceholder' | t"
+                  [error]="fieldError('fixedAmount')"
+                  [hint]="
+                    hasContributions()
+                      ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                      : ('marketplace.goals.manage.form.amountMaxHint' | t)
+                  "
+                  [disabled]="submitting() || hasContributions()"
+                  [(value)]="fixedAmountStr"
+                  (keydown)="rejectNonDigits($event)"
+                  (paste)="rejectNonDigits($event)"
+                  (beforeinput)="rejectNonDigits($event)"
+                />
+              </div>
             }
           </div>
           <div class="policy-fields">
@@ -570,46 +662,6 @@ function parseAmount(raw: string): number | undefined {
             {{ 'marketplace.goals.manage.form.steps.review' | t }}
           </legend>
           <generic-data-list [items]="reviewItems()" [columns]="3" />
-          @if (benefitType() === 'ITEM' && rewardItemSource() === 'template') {
-            <generic-disclosure
-              class="customization"
-              flush
-              density="compact"
-              [title]="'marketplace.goals.manage.form.customization' | t"
-              [(open)]="customizationOpen"
-            >
-              <div class="customization-fields">
-                <generic-input
-                  [maxlength]="maxTitleLength"
-                  [label]="'marketplace.goals.manage.form.customName' | t"
-                  [error]="fieldError('rewardCustomName')"
-                  [hint]="
-                    hasContributions()
-                      ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                      : ''
-                  "
-                  [disabled]="submitting() || hasContributions()"
-                  [(value)]="rewardCustomName"
-                />
-
-                <generic-textarea
-                  [rows]="2"
-                  [maxLength]="maxDescriptionLength"
-                  [showCount]="true"
-                  [label]="'marketplace.goals.manage.form.customDescription' | t"
-                  [placeholder]="templateDescription()"
-                  [error]="fieldError('rewardCustomDescription')"
-                  [hint]="
-                    hasContributions()
-                      ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                      : ''
-                  "
-                  [disabled]="submitting() || hasContributions()"
-                  [(value)]="rewardCustomDescription"
-                />
-              </div>
-            </generic-disclosure>
-          }
         </fieldset>
       </generic-card>
       <!-- Action buttons -->
@@ -715,7 +767,6 @@ export class GoalFormComponent {
   readonly cancelled = output<void>();
 
   readonly step = signal(0);
-  readonly customizationOpen = signal(false);
   readonly steps = computed<GenericStep[]>(() => {
     this.i18n.lang();
     return ['data', 'benefit', 'contributions', 'review'].map(id => ({
@@ -767,7 +818,6 @@ export class GoalFormComponent {
   /** Each contract field belongs to exactly one step, including snake_case server names. */
   private fieldStep(field: string): number {
     const key = field.replace(/_/g, '').toLowerCase();
-    if (key.includes('customname') || key.includes('customdescription')) return 3;
     if (
       key.startsWith('reward') ||
       key.startsWith('external') ||
@@ -807,8 +857,6 @@ export class GoalFormComponent {
   }
 
   private focusVisibleField(): void {
-    if (this.fieldError('rewardCustomName') || this.fieldError('rewardCustomDescription'))
-      this.customizationOpen.set(true);
     afterNextRender(
       () => {
         const pane = this.host.nativeElement.querySelector<HTMLElement>(
@@ -860,13 +908,15 @@ export class GoalFormComponent {
       itemType: ItemType,
       name: string,
       description: string,
-      price: number,
+      price: number | null,
+      configuration: StorefrontOfferConfiguration,
       tier = 1,
       variant: ItemIconColor = 'default',
     ) => ({
       name,
       description,
-      price: formatCoinAmount(this.i18n, price),
+      price: price === null ? null : formatCoinAmount(this.i18n, price),
+      lines: describeOfferEffect(this.i18n, { itemType, configuration }),
       tier,
       variant,
       typeLabel: describeItemType(this.i18n, itemType),
@@ -882,6 +932,7 @@ export class GoalFormComponent {
             // An empty custom description falls back to the effect, like the shop card.
             (offer.customDescription ?? '') || (offer.effectSummary ?? ''),
             offer.coinPrice,
+            offer.configuration,
             offer.icon.shape,
             offer.icon.variant,
           )
@@ -893,7 +944,16 @@ export class GoalFormComponent {
           tpl.itemType,
           this.rewardCustomName() || tpl.name,
           this.rewardCustomDescription() || (tpl.description ?? ''),
-          tpl.defaultCoinPrice,
+          null,
+          // What the professor is setting up, read live from the fields.
+          {
+            charges: Number(this.rewardChargesStr()) || null,
+            applicableChallenges: this.rewardApplies() as ApplicableChallenges,
+            multiplier: Number(this.rewardMultiplierStr().replace(',', '.')) || null,
+            boostMode: 'PER_EXAM',
+            attempts: Number(this.rewardAttemptsStr()) || null,
+            consumptionRule: this.rewardConsumption() as ConsumptionRule,
+          },
         )
       : null;
   });
@@ -918,6 +978,24 @@ export class GoalFormComponent {
   readonly rewardChargesStr = signal('1');
   readonly rewardMultiplierStr = signal('2');
   readonly rewardAttemptsStr = signal('1');
+  readonly rewardApplies = signal<string>('ALL');
+  readonly rewardConsumption = signal<string>('ALWAYS_CONSUME');
+
+  /** Options of the template's "where it works" and "usage rule", with the offer form's names. */
+  protected readonly appliesOptions = computed<GenericSelectOption[]>(() =>
+    this.optionsOf('applicable', ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY', 'NO_EXAMS']),
+  );
+  protected readonly consumptionOptions = computed<GenericSelectOption[]>(() =>
+    this.optionsOf('consumption', ['ALWAYS_CONSUME', 'CONSUME_ON_PASS_ONLY']),
+  );
+
+  private optionsOf(group: string, values: readonly string[]): GenericSelectOption[] {
+    this.i18n.lang();
+    return values.map(value => ({
+      value,
+      label: this.i18n.t(`marketplace.offerForm.${group}.${value}`),
+    }));
+  }
 
   readonly externalBenefitTitle = signal('');
   readonly externalBenefitDescription = signal('');
@@ -1052,6 +1130,8 @@ export class GoalFormComponent {
       this.rewardChargesStr(),
       this.rewardMultiplierStr(),
       this.rewardAttemptsStr(),
+      this.rewardApplies(),
+      this.rewardConsumption(),
       this.externalBenefitTitle(),
       this.externalBenefitDescription(),
       this.contributionMode(),
@@ -1137,6 +1217,8 @@ export class GoalFormComponent {
               if (cfg.attempts !== undefined && cfg.attempts !== null) {
                 this.rewardAttemptsStr.set(String(cfg.attempts));
               }
+              if (cfg.applicableChallenges) this.rewardApplies.set(cfg.applicableChallenges);
+              if (cfg.consumptionRule) this.rewardConsumption.set(cfg.consumptionRule);
             }
           }
         } else if (goal.benefitType === 'EXTERNAL' && goal.externalBenefit) {
@@ -1369,8 +1451,8 @@ export class GoalFormComponent {
             ? Number(this.rewardAttemptsStr()) || undefined
             : undefined,
         boostMode: existingCfg?.boostMode ?? 'PER_EXAM',
-        consumptionRule: existingCfg?.consumptionRule ?? 'ALWAYS_CONSUME',
-        applicableChallenges: existingCfg?.applicableChallenges ?? 'ALL',
+        consumptionRule: this.rewardConsumption() as ConsumptionRule,
+        applicableChallenges: this.rewardApplies() as ApplicableChallenges,
         durationMinutes: existingCfg?.durationMinutes,
         livesGranted: existingCfg?.livesGranted,
       },
@@ -1395,6 +1477,8 @@ export class GoalFormComponent {
       if ((orig.customDescription ?? '') !== this.rewardCustomDescription()) return false;
       const cfg = orig.configuration;
       const itemType = this.selectedTemplateItemType();
+      if ((cfg?.applicableChallenges ?? 'ALL') !== this.rewardApplies()) return false;
+      if ((cfg?.consumptionRule ?? 'ALWAYS_CONSUME') !== this.rewardConsumption()) return false;
       if (itemType === 'SHIELD') {
         const charges = cfg?.charges != null ? String(cfg.charges) : '';
         if (charges !== this.rewardChargesStr()) return false;

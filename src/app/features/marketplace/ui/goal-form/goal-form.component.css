@@ -215,3 +215,39 @@
   font-weight: 700;
   color: var(--accent-gold);
 }
+
+/* A field whose title explains it in a tooltip: the title sits right above the control. */
+.field-container,
+.tip-field {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  min-width: 0;
+}
+
+/* What the reward does, one line per setting, inside the preview card. */
+.reward-lines {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
+.reward-lines div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.reward-lines dt {
+  color: var(--tpi-text-secondary);
+}
+
+.reward-lines dt::after {
+  content: ':';
+}
+
+.reward-lines dd {
+  margin: 0;
+  color: var(--tpi-text);
+}
