@@ -15,15 +15,14 @@
         <header class="agent-chat-header">
           <h2 class="agent-chat-title" [id]="titleId">{{ 'agent.chat.widget.title' | t }}</h2>
           <button
-            genericButton
+            genericIconButton
             type="button"
-            variant="ghost"
             size="sm"
             class="agent-chat-hide"
             [attr.aria-label]="'agent.chat.widget.hideAria' | t"
             (click)="hideBubble()"
           >
-            {{ 'agent.chat.widget.hide' | t }}
+            <generic-icon name="minus" aria-hidden="true" />
           </button>
           <button
             genericIconButton
@@ -125,7 +124,7 @@
           <generic-textarea
             class="agent-chat-input"
             [placeholder]="'agent.chat.widget.placeholder' | t"
-            [rows]="2"
+            [rows]="1"
             [maxLength]="maxLength"
             [showCount]="true"
             [disabled]="state.sending() || state.outOfQuestions()"
@@ -134,9 +133,9 @@
             (keydown)="onComposerKeydown($event)"
           />
           <button
-            genericIconButton
+            genericButton
             type="button"
-            size="sm"
+            variant="primary"
             class="agent-chat-send"
             [disabled]="!state.canSend()"
             [attr.aria-label]="'agent.chat.widget.send' | t"
@@ -147,6 +146,8 @@
         </div>
 
         <p class="agent-chat-usage">
+          <span class="agent-chat-legend">{{ 'agent.chat.widget.legend' | t }}</span>
+          <span class="agent-chat-usage-dot" aria-hidden="true">·</span>
           <generic-tooltip
             [text]="'agent.chat.widget.remaining' | t: { count: state.remaining() }"
             position="top"

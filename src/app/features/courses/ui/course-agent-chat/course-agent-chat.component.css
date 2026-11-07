@@ -16,6 +16,9 @@
   /* Distance from the side edge of the screen the bubble sits on. */
   --agent-chat-gutter: var(--space-2);
 
+  /* Height of the input and the send button next to it. */
+  --agent-chat-control-size: 2.75rem;
+
   /* Where the student left the bubble (--agent-chat-bottom), kept on screen at any viewport. */
   --agent-chat-end: min(
     max(var(--agent-chat-bottom, 0px), var(--agent-chat-floor)),
@@ -172,24 +175,31 @@
 }
 
 .agent-chat-composer {
-  position: relative;
   display: flex;
-  align-items: flex-end;
-  gap: var(--space-3);
+  align-items: flex-start;
+  gap: var(--space-2);
 }
 
-/* The send button sits inside the box, centered on its right side, so the text never runs under it. */
+/* One row that grows with the text, like a messaging app; the send button is a square beside it. */
 .agent-chat-input ::ng-deep .tpi-control {
+  min-block-size: var(--agent-chat-control-size);
+  max-block-size: 7.5rem;
   resize: none;
-  padding-inline-end: 3rem;
+  field-sizing: content;
 }
 
 .agent-chat-send {
-  position: absolute;
+  flex: none;
+  inline-size: var(--agent-chat-control-size);
+  block-size: var(--agent-chat-control-size);
+  min-inline-size: var(--agent-chat-control-size);
+  padding: 0;
 
-  /* The box is two rows high (5.25rem) and the button 2rem: centered on it. */
-  inset-block-start: calc((5.25rem - 2rem) / 2);
-  inset-inline-end: var(--space-2);
+  /* The kit sizes the glyph itself (12px inside a button): bigger, so the arrow reads. */
+  --tpi-icon-box: 1.5rem;
+  --tpi-icon-glyph: 1.25rem;
+
+  justify-content: center;
 }
 
 .agent-chat-input {
@@ -291,6 +301,14 @@
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
   line-height: 1.25rem;
+}
+
+.agent-chat-legend {
+  margin-inline-end: var(--space-1);
+}
+
+.agent-chat-usage-dot {
+  margin-inline-end: var(--space-1);
 }
 
 .agent-chat-usage-label {
