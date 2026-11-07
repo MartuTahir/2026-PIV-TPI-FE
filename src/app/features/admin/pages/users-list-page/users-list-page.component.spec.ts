@@ -377,15 +377,22 @@ describe('UsersListPageComponent', () => {
       await pick('20');
       expect(routerNavigateSpy).toHaveBeenLastCalledWith(
         [],
-        expect.objectContaining({ queryParams: { size: '20' } }),
+        expect.objectContaining({ queryParams: { size: '20', page: null } }),
       );
       fixture.componentRef.setInput('size', '20');
       await fixture.whenStable();
       await pick('10');
       expect(routerNavigateSpy).toHaveBeenLastCalledWith(
         [],
-        expect.objectContaining({ queryParams: { size: null } }),
+        expect.objectContaining({ queryParams: { size: null, page: null } }),
       );
+    });
+
+    it('shows one skeleton row per row of the chosen size while loading', async () => {
+      fixture.componentRef.setInput('size', '20');
+      fixture.detectChanges();
+      expect(host().querySelectorAll('.table-skeleton generic-skeleton').length).toBe(20);
+      await load(buildUsers(3));
     });
 
     it('returns to the first page when the size changes', async () => {
