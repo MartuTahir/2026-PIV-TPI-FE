@@ -21,6 +21,7 @@ import {
 } from '../../data-access/section.models';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { NodeDraftStorage } from '../../../roadmap/data-access/node-draft/node-draft.storage';
+import { SectionResourcesContainerComponent } from './section-resources-container.component';
 import { GeneralSectionCardComponent, SectionCardAction } from './general-section-card.component';
 
 const SECTION: SectionResponse = {
@@ -785,6 +786,53 @@ describe('GeneralSectionCardComponent', () => {
       const badge = host().querySelector('.section-heading generic-badge');
       expect(badge).not.toBeNull();
       expect(badge?.textContent?.trim()).toBe('Oculta');
+    });
+
+    it('opens the unit rules itself instead of leaving the entry to the page', () => {
+      fixture.componentInstance.sectionExpanded.set(true);
+      fixture.detectChanges();
+      const container = fixture.debugElement.query(
+        By.directive(SectionResourcesContainerComponent),
+      );
+      const openUnitRules = vi
+        .spyOn(container.componentInstance as SectionResourcesContainerComponent, 'openUnitRules')
+        .mockImplementation(() => undefined);
+      const emitted: SectionCardAction[] = [];
+      fixture.componentInstance.action.subscribe(event => emitted.push(event));
+
+      (
+        fixture.debugElement.query(By.css('.section-menu-slot generic-dropdown'))
+          .componentInstance as GenericDropdown
+      ).itemSelect.emit({ id: 'unit-rules', label: 'Reglas de la unidad' });
+
+      expect(openUnitRules).toHaveBeenCalledTimes(1);
+      expect(emitted).toEqual([]);
+    });
+
+    it('opens the section first when its unit rules are asked for while it is collapsed', async () => {
+      const openUnitRules = vi
+        .spyOn(SectionResourcesContainerComponent.prototype, 'openUnitRules')
+        .mockImplementation(() => undefined);
+      try {
+        fixture.componentInstance.sectionExpanded.set(false);
+        fixture.detectChanges();
+        expect(
+          fixture.debugElement.query(By.directive(SectionResourcesContainerComponent)),
+        ).toBeNull();
+
+        (
+          fixture.debugElement.query(By.css('.section-menu-slot generic-dropdown'))
+            .componentInstance as GenericDropdown
+        ).itemSelect.emit({ id: 'unit-rules', label: 'Reglas de la unidad' });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.sectionExpanded()).toBe(true);
+        expect(openUnitRules).toHaveBeenCalledTimes(1);
+      } finally {
+        openUnitRules.mockRestore();
+      }
     });
 
     it('offers roadmap-owned actions without Courses-only view or settings controls', () => {

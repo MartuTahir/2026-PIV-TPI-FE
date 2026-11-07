@@ -40,10 +40,13 @@ export class IngestionMonitorService {
     }));
   }
 
-  /** Summary and per-source state of the period that starts at `from()` and ends now. */
-  overviewResource(from: () => string): HttpResourceRef<IngestionOverview | undefined> {
+  /** Summary and per-source state of the period that starts at `from()` and ends at `to()` (or now). */
+  overviewResource(
+    from: () => string,
+    to?: () => string | undefined,
+  ): HttpResourceRef<IngestionOverview | undefined> {
     return this.httpService.resource<IngestionOverview>(() =>
-      withSkipErrorToast(buildOverviewRequest(from())),
+      withSkipErrorToast(buildOverviewRequest(from(), to?.())),
     );
   }
 
@@ -93,9 +96,15 @@ export interface PagedQuery<F> {
 
 type QueryParams = Record<string, string | number | boolean | readonly string[]>;
 
-/** Builds `GET /ingestion/overview`: the end of the period is the backend's now. */
-export function buildOverviewRequest(from: string): HttpResourceRequest {
-  return { url: `${BASE}/overview`, params: periodParams(from) };
+/** Builds `GET /ingestion/overview`: the end of the period is `to` when provided, or the backend's now. */
+export function buildOverviewRequest(from: string, to?: string): HttpResourceRequest {
+  return {
+    url: `${BASE}/overview`,
+    params: withoutEmpty({
+      ...periodParams(from),
+      to: to ?? '',
+    }),
+  };
 }
 
 /** Builds `GET /ingestion/failures`; an empty filter is not sent, so it means "any". */

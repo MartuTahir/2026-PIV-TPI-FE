@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 
 import { rxResource } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router, UrlTree } from '@angular/router';
 import { Subscription, catchError, of } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
@@ -33,6 +33,7 @@ import {
   InlineAnswer,
   InlineAttemptView,
   InlineResult,
+  isInlineType,
   toInlineResult,
 } from '../../data-access/inline-attempt.models';
 import { LaunchWizardProgressService } from '../../data-access/launch-wizard-progress.service';
@@ -45,6 +46,7 @@ import {
   ChallengeType,
   ResolutionMode,
 } from '../../data-access/practical-challenges.models';
+import { AttemptReturnLink, attemptReturnLink } from '../../../data-access/attempt-roadmap-link';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { InlineAttemptWorkbenchComponent } from '../../ui/inline-attempt-workbench/inline-attempt-workbench.component';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
@@ -63,6 +65,26 @@ export const RESULT_POLL_INTERVAL_MS = 2000;
 /** Maximum automatic retries after the initial result read. */
 export const MAX_RESULT_POLLS = 15;
 
+/**
+ * Code Practical answers (409) while the Motor has not activated an attempt it opened
+ * asynchronously: the attempt exists, but its clock is not running and it cannot be read yet.
+ */
+export const ACTIVATION_PENDING_CODE = 'PRACTICAL_ACTIVATION_PENDING';
+/** Wait before reading again a pending attempt whose answer gives no `Retry-After`. */
+export const ACTIVATION_RETRY_DEFAULT_MS = 3000;
+/** Longest wait between two reads of a pending attempt, whatever the server asks. */
+export const ACTIVATION_RETRY_MAX_MS = 10000;
+/** Automatic reads of a pending attempt (about two minutes) before offering a manual retry. */
+export const MAX_ACTIVATION_POLLS = 40;
+
+/** Wait between two reads of a browser attempt that Practical has not registered yet (404). */
+export const BROWSER_ATTEMPT_POLL_MS = 2000;
+/**
+ * Reads of a browser attempt Practical has not registered yet (about one minute) before handing
+ * the page to the attempt entry, which reads the Motor and explains a technical end.
+ */
+export const MAX_BROWSER_ATTEMPT_POLLS = 30;
+
 /** Where the autosave of the answer stands. */
 type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict' | 'closed';
 
@@ -74,6 +96,18 @@ type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict' 
  */
 const problemSlug = (error: unknown): string | undefined =>
   writeHttpFailure(error)?.details.type?.split('/').pop();
+
+/**
+ * Wait before reading again an attempt that is pending its activation: the `Retry-After` the
+ * server asked for, bounded, or the default when it asked for none.
+ * @param error the rejection of the read
+ * @returns the wait in milliseconds
+ */
+const activationRetryMs = (error: unknown): number => {
+  const seconds = Number(writeHttpFailure(error)?.details.retryAfter);
+  if (!Number.isFinite(seconds) || seconds <= 0) return ACTIVATION_RETRY_DEFAULT_MS;
+  return Math.min(seconds * 1000, ACTIVATION_RETRY_MAX_MS);
+};
 
 /**
  * Entry page of a practical attempt (`/challenges/practical/attempts/:attemptId`).
@@ -100,11 +134,16 @@ const problemSlug = (error: unknown): string | undefined =>
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-page-loading
-      [title]="'inlineAttempt.loading' | t"
+      [title]="
+        (activating() || openingInBrowser() ? 'inlineAttempt.activating' : 'inlineAttempt.loading')
+          | t
+      "
       [loading]="
         !launchJourney() &&
-        ((!attemptDetail() && !attemptMissing()) ||
-          (!notInline() && viewResource.isLoading() && !view()))
+        ((!attemptDetail() && !attemptResource.error()) ||
+          (!notInline() && viewResource.isLoading() && !view()) ||
+          activationWaiting() ||
+          browserWaiting())
       "
     />
     <tpi-grade-review-notice [attemptId]="realAttemptId()" />
@@ -127,12 +166,13 @@ const problemSlug = (error: unknown): string | undefined =>
       </generic-callout>
     } @else if (
       launchJourney() ||
-      attemptMissing() ||
+      (attemptMissing() && !browserWaiting()) ||
       notInline() ||
       (attemptDetail() && !inlineMode() && !modeUnknown())
     ) {
       <app-attempt-entry
         [attemptId]="realAttemptId()"
+        [attemptResource]="attemptResource"
         [starting]="starting()"
         [keepLaunch]="launchJourney()"
       />
@@ -140,7 +180,15 @@ const problemSlug = (error: unknown): string | undefined =>
       <generic-callout tone="info" [title]="'sqlAttempt.unsupportedTitle' | t">
         <p>{{ 'sqlAttempt.unsupportedBody' | t }}</p>
       </generic-callout>
-    } @else if (viewResource.error()) {
+    } @else if (activationSlow()) {
+      <generic-callout tone="warning" [title]="'inlineAttempt.activationSlowTitle' | t">
+        <p>{{ 'inlineAttempt.activationSlowBody' | t }}</p>
+        <generic-button variant="ghost" size="sm" (click)="reload()">
+          {{ 'inlineAttempt.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (viewResource.error() && !activationWaiting()) {
+      <!-- Never while the Motor activates the attempt: the loading above stays meanwhile. -->
       <generic-callout tone="danger" [title]="'inlineAttempt.loadFailedTitle' | t">
         <p>{{ 'inlineAttempt.loadFailedBody' | t }}</p>
         <generic-button variant="ghost" size="sm" (click)="reload()">
@@ -216,18 +264,25 @@ export class PracticalAttemptPageComponent {
   readonly starting = computed(() => this.placeholder() && this.handoff.progress() !== null);
   readonly realAttemptId = computed(() => (this.placeholder() ? undefined : this.attemptId()));
   private readonly beganPending = signal(false);
+  /**
+   * Whether the opening keeps the desktop launch view. A challenge solved in the browser never
+   * shows it while it opens: the page shows its own loading instead, and the launch view only
+   * comes back for a failed opening, which it knows how to explain and retry.
+   */
   readonly launchJourney = computed(
     () =>
-      (this.placeholder() || this.beganPending()) &&
+      (this.placeholder() || this.beganPending() || this.launchedHere()) &&
       !this.inlineMode() &&
       !this.view() &&
-      !this.sqlUnsupported(),
+      !this.sqlUnsupported() &&
+      !this.openingInBrowser(),
   );
 
   private readonly api = inject(InlineAttemptService);
   private readonly challenges = inject(PracticalChallengesService);
   private readonly i18n = inject(I18nPort);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly courses = inject(CoursesService);
 
@@ -296,6 +351,53 @@ export class PracticalAttemptPageComponent {
       !this.inlineMode() &&
       !this.view(),
   );
+  /**
+   * Challenge being opened, as the opening names it: the one the preparing screen follows, or
+   * the `desafioId` of the route (the Engine id, which is also the id of the base challenge row).
+   */
+  private readonly openingChallengeId = computed(
+    () =>
+      this.handoff.progress()?.challengeId ??
+      this.route.snapshot.queryParamMap.get('desafioId') ??
+      undefined,
+  );
+
+  /**
+   * The challenge read only while the attempt does not say yet how it is solved: its type tells
+   * a browser challenge apart before the Motor answers or Practical registers the attempt.
+   */
+  readonly openingChallengeResource = this.challenges.challengeContextResource(() =>
+    this.attemptDetail()?.resolutionMode ? undefined : this.openingChallengeId(),
+  );
+
+  /**
+   * Whether the challenge being opened is solved in the browser (bug hunting, code completion)
+   * and its opening has not failed. An SQL query can be answered in the browser or in the desktop
+   * app, so it keeps the launch view until the attempt says which.
+   */
+  readonly openingInBrowser = computed(() => {
+    const resource = this.openingChallengeResource;
+    const challenge = resource.hasValue() ? resource.value() : undefined;
+    return isInlineType(challenge?.type) && this.handoff.progress()?.phase !== 'failed';
+  });
+
+  /** Reads of a browser attempt Practical has not registered yet. */
+  private readonly browserAttemptPolls = linkedSignal(() => {
+    this.attemptId();
+    return 0;
+  });
+
+  /**
+   * Whether the page keeps its loading while Practical registers a browser attempt the Motor
+   * already created (404). Once the reads run out, the attempt entry takes over: it reads the
+   * Motor and explains a technical end.
+   */
+  readonly browserWaiting = computed(
+    () =>
+      this.openingInBrowser() &&
+      this.attemptMissing() &&
+      this.browserAttemptPolls() < MAX_BROWSER_ATTEMPT_POLLS,
+  );
 
   /** Whether the attempt is solved in the browser. */
   readonly inlineMode = computed(
@@ -337,6 +439,36 @@ export class PracticalAttemptPageComponent {
     const error = this.viewResource.error();
     return error !== undefined && isSqlUnsupported(error);
   });
+
+  /**
+   * Whether Practical answered that the attempt waits for its activation: the Motor opened it
+   * asynchronously and has not started its clock yet, so it cannot be read for a few seconds.
+   */
+  readonly activationPending = computed(() => {
+    const error = this.viewResource.error();
+    return error !== undefined && writeHttpFailure(error)?.details.code === ACTIVATION_PENDING_CODE;
+  });
+
+  /** Automatic reads made while the attempt waits for its activation. */
+  private readonly activationPolls = linkedSignal(() => {
+    this.attemptId();
+    return 0;
+  });
+
+  /** Whether the page keeps reading the pending attempt on its own, showing the loading. */
+  readonly activationWaiting = computed(
+    () => this.activationPending() && this.activationPolls() < MAX_ACTIVATION_POLLS,
+  );
+
+  /** Whether the activation took longer than the automatic reads: the student retries by hand. */
+  readonly activationSlow = computed(
+    () => this.activationPending() && this.activationPolls() >= MAX_ACTIVATION_POLLS,
+  );
+
+  /** Whether the loading belongs to the activation, also while one of its reads is running. */
+  readonly activating = computed(
+    () => this.activationPending() || (this.activationPolls() > 0 && !this.view()),
+  );
 
   /** The answer being edited; reset when the attempt is read again. */
   readonly answer = linkedSignal<InlineAnswer>(() => this.view()?.answer ?? EMPTY_ANSWER);
@@ -476,21 +608,47 @@ export class PracticalAttemptPageComponent {
       }, RESULT_POLL_INTERVAL_MS);
       onCleanup(() => clearTimeout(timer));
     });
+    // The Motor activates an asynchronous opening a few seconds after answering it: read the
+    // attempt again after the wait Practical asked for, until it can be read or the reads run out.
+    effect(onCleanup => {
+      if (!this.activationWaiting() || this.viewResource.isLoading()) return;
+      const id = this.attemptId();
+      const wait = activationRetryMs(untracked(() => this.viewResource.error()));
+      const timer = setTimeout(() => {
+        if (this.attemptId() !== id) return;
+        this.activationPolls.update(count => count + 1);
+        this.viewResource.reload();
+      }, wait);
+      onCleanup(() => clearTimeout(timer));
+    });
+    // With the asynchronous opening, Practical registers the attempt a few seconds after the
+    // Motor answers: read it again until it appears, as the launch view does for the desktop.
+    effect(onCleanup => {
+      if (!this.browserWaiting() || this.attemptResource.isLoading()) return;
+      const id = this.attemptId();
+      const timer = setTimeout(() => {
+        if (this.attemptId() !== id) return;
+        this.browserAttemptPolls.update(count => count + 1);
+        this.attemptResource.reload();
+      }, BROWSER_ATTEMPT_POLL_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
   }
 
   /**
-   * Unit the attempt was opened from, when the entry point provided it.
-   * @returns the roadmap link of the unit, or null when the course or the unit is unknown
+   * Where the attempt was opened from: the course page that lists it, or the unit of the world.
+   * Null when the entry point named neither.
    */
-  get roadmapLink(): readonly string[] | null {
-    const courseId = this.route.snapshot.queryParamMap.get('courseId');
-    const sectionId = this.route.snapshot.queryParamMap.get('sectionId');
-    return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
+  get returnLink(): AttemptReturnLink | null {
+    return attemptReturnLink(this.router, this.router.url, this.route.snapshot.queryParamMap);
   }
 
-  /** Where the student goes back once the attempt is graded: its unit, or the courses. */
-  get backLink(): readonly string[] {
-    return this.roadmapLink ?? ['/courses'];
+  /**
+   * Where the student goes back once the attempt is graded: its origin, or the courses. A `UrlTree`
+   * travels as it is: serialized into a command, its query and fragment would be escaped.
+   */
+  get backLink(): UrlTree | readonly string[] {
+    return this.returnLink?.target ?? ['/courses'];
   }
 
   /** Course the attempt was opened from, when the entry point provided it. */
@@ -550,6 +708,8 @@ export class PracticalAttemptPageComponent {
 
   /** Retries the attempt and inline reads after a failure. */
   reload(): void {
+    this.activationPolls.set(0);
+    this.browserAttemptPolls.set(0);
     this.attemptResource.reload();
     this.viewResource.reload();
   }

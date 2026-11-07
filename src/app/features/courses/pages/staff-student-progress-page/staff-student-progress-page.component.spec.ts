@@ -390,6 +390,26 @@ describe('StaffStudentProgressPageComponent', () => {
       expect(levelRef()).toEqual({ courseId: 'cohort-1', studentId: 'u1' });
     });
 
+    it('warns that the student could not be read, with a retry, instead of saying nothing', async () => {
+      studentInRoster.value.set(undefined);
+      studentInRoster.error.set(new Error('503'));
+      await open('', null);
+
+      expect(text()).toContain('dashboard.studentProgress.staff.rosterError.title');
+      const retry = harness.routeNativeElement?.querySelector<HTMLButtonElement>(
+        'generic-callout[tone="danger"] button',
+      );
+      expect(retry).not.toBeNull();
+      retry!.click();
+      expect(studentInRoster.reload).toHaveBeenCalled();
+    });
+
+    it('does not warn about the roster when it was read', async () => {
+      await open('', participant([]));
+
+      expect(text()).not.toContain('dashboard.studentProgress.staff.rosterError.title');
+    });
+
     it('does not say it when the roster could not be read', async () => {
       studentInRoster.value.set(undefined);
       studentInRoster.error.set(new Error('503'));

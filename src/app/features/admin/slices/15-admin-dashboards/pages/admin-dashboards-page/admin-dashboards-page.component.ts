@@ -18,6 +18,7 @@ import {
   GenericChartPoint,
   GenericInput,
   GenericSkeleton,
+  GenericStat,
   GenericTabItem,
   GenericTabs,
   GenericTitle,
@@ -68,6 +69,7 @@ interface DashboardQueryRange {
     GenericEmptyState,
     GenericInput,
     GenericSkeleton,
+    GenericStat,
     GenericTabs,
     GenericTitle,
     AppNumberPipe,
@@ -464,13 +466,10 @@ export class AdminDashboardsPageComponent {
     return points;
   });
 
-  readonly userSignupChartPoints = computed<GenericChartPoint[]>(() => {
-    const unit = this.i18n.t('admin.dashboards.users.registeredUsersUnit');
-    return this.userMetrics().signups.map(s => ({
-      label: `${s.period} (${s.count} ${unit})`,
-      value: s.count,
-    }));
-  });
+  /** The label is only the period: the count is drawn by the chart as its value, not in the label. */
+  readonly userSignupChartPoints = computed<GenericChartPoint[]>(() =>
+    this.userMetrics().signups.map(s => ({ label: s.period, value: s.count })),
+  );
 
   readonly studentsWithoutLivesPct = computed<number | null>(() => {
     const withoutLives = this.accountingMetrics().studentsWithoutLives;

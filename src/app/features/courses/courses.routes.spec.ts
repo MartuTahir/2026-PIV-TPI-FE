@@ -23,10 +23,7 @@ import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.test
 import { COMMUNITY_ROUTES } from '../community/community.routes';
 import { COURSES_ROUTES } from './courses.routes';
 import { RoadmapDataPort } from '../roadmap/data-access/roadmap/roadmap-data.port';
-import {
-  cohortParametersMembershipGuard,
-  cohortParametersProfessorGuard,
-} from './data-access/cohort-parameters-access.guard';
+import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { courseAiUnsavedChangesGuard } from './data-access/course-ai-unsaved-changes.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
@@ -49,6 +46,7 @@ import { CohortParametersPageComponent } from './pages/cohort-parameters-page/co
 import { CohortSettingsPageComponent } from './pages/cohort-settings-page/cohort-settings-page.component';
 import { CohortGradesPageComponent } from './pages/cohort-grades-page/cohort-grades-page.component';
 import { SectionSettingsPageComponent } from './pages/section-settings-page/section-settings-page.component';
+import { AuctionDetailStudentPageComponent } from '../marketplace/pages/auction-detail-student-page/auction-detail-student-page.component';
 import { OfferDetailPageComponent } from '../marketplace/pages/offer-detail-page/offer-detail-page.component';
 import { AppealQueuePageComponent } from '../challenges/theoretical-challenges/pages/appeal-queue-page/appeal-queue-page.component';
 import { ManualCorrectionPageComponent } from '../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component';
@@ -66,14 +64,8 @@ function routeAt(path: string): Route {
 
 describe('COURSES_ROUTES', () => {
   it('resolves membership on the cohort route and guards professor subroutes', () => {
-    expect(routeAt(':cohortId').canActivate).toEqual([
-      cohortParametersMembershipGuard,
-      pendingSurveyGuard,
-    ]);
-    expect(routeAt(':cohortId').canActivateChild).toEqual([
-      cohortParametersMembershipGuard,
-      pendingSurveyGuard,
-    ]);
+    expect(routeAt(':cohortId').canActivate).toEqual([cohortMembershipGuard, pendingSurveyGuard]);
+    expect(routeAt(':cohortId').canActivateChild).toEqual([pendingSurveyGuard]);
     const children = routeAt(':cohortId').children ?? [];
     for (const subroute of [
       'participants',
@@ -86,12 +78,7 @@ describe('COURSES_ROUTES', () => {
       'parameters',
     ]) {
       const child = children.find(c => c.path === subroute);
-      if (subroute === 'parameters') {
-        expect(child?.canActivate?.[0]).toBe(cohortParametersProfessorGuard);
-        expect(child?.canActivate?.length).toBe(2);
-        continue;
-      }
-      if (subroute === 'attendance') {
+      if (subroute === 'attendance' || subroute === 'parameters') {
         // The second guard is the cohortCapabilityGuard of the tab, built per route.
         expect(child?.canActivate?.[0]).toBe(cohortProfessorGuard);
         expect(child?.canActivate?.length).toBe(2);
@@ -433,7 +420,7 @@ describe('COURSES_ROUTES', () => {
     expect((await index.loadComponent()) as Type<unknown>).toBe(CohortSettingsPageComponent);
   });
 
-  it('lazy loads the parameters page and guards unsaved streak configuration', async () => {
+  it('lazy loads the parameters page, which saves each parameter on its own', async () => {
     const children = routeAt(':cohortId').children ?? [];
     const parameters = children.find(child => child.path === 'parameters');
     if (!parameters?.loadComponent) {
@@ -441,7 +428,8 @@ describe('COURSES_ROUTES', () => {
     }
 
     expect((await parameters.loadComponent()) as Type<unknown>).toBe(CohortParametersPageComponent);
-    expect(parameters.canDeactivate).toEqual([unsavedChangesGuard]);
+    // The streaks, the only draft it held, moved to the settings screen.
+    expect(parameters.canDeactivate).toBeUndefined();
     expect(parameters.children).toBeUndefined();
   });
 
@@ -500,6 +488,19 @@ describe('COURSES_ROUTES', () => {
     // The student market is skipped for whoever manages the catalog, who falls through to the other.
     expect(market?.canMatch?.length).toBe(1);
     expect(markets[0]?.canActivate).toEqual([cohortStudentGuard]);
+  });
+
+  it('opens one auction of the student market on its own page, under the same student guard', async () => {
+    const markets = (routeAt(':cohortId').children ?? []).filter(child => child.path === 'market');
+    const market = markets.find(child => child.canActivate?.[0] === cohortStudentGuard);
+    const detail = market?.children?.find(child => child.path === 'auctions/:auctionId');
+    if (!detail?.loadComponent) {
+      throw new Error('the student auction detail is not lazy loaded');
+    }
+
+    expect(detail.canActivate).toBeUndefined();
+    expect(detail.title).toBeDefined();
+    expect((await detail.loadComponent()) as Type<unknown>).toBe(AuctionDetailStudentPageComponent);
   });
 
   it('keeps the unsaved-changes guard on the course list route', () => {

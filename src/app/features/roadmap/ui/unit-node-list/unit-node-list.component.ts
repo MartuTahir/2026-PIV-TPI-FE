@@ -279,6 +279,7 @@ export class UnitNodeListComponent {
     position: number,
     byId: ReadonlyMap<string, UnitNodeEntry>,
   ): NodeRow {
+    const isRecovery = node.livesPolicy === 'RECOVERY';
     const names = this.visibleNames();
     const pendingIds = this.pendingIdsOf(node, byId);
     const pendingNames = pendingIds.flatMap(id => {
@@ -298,10 +299,12 @@ export class UnitNodeListComponent {
       return !!entry && entry.status !== 'locked' && !!names.get(id);
     });
     const targetName = target ? names.get(target) : undefined;
-    const title = this.i18n.t('unitNodeList.lockedTitle', {
-      type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
-      position,
-    });
+    const title = isRecovery
+      ? (node.title ?? this.i18n.t('roadmapLabels.livesPolicy.RECOVERY'))
+      : this.i18n.t('unitNodeList.lockedTitle', {
+          type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
+          position,
+        });
     return {
       id: node.id,
       group: 'locked',
@@ -309,17 +312,19 @@ export class UnitNodeListComponent {
       title,
       meta: '',
       detailMeta: this.i18n.t('unitNodeList.meta', {
-        type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
+        type: this.i18n.t(
+          isRecovery ? 'roadmapLabels.livesPolicy.RECOVERY' : NODE_TYPE_LABEL[node.type],
+        ),
         requirement: this.i18n.t(
           node.isMandatory ? 'unitNodeList.mandatory' : 'unitNodeList.optional',
         ),
       }),
       reason,
-      typeIcon: TYPE_ICON[node.type],
+      typeIcon: isRecovery ? 'heart' : TYPE_ICON[node.type],
       isExam: node.type === 'boss',
       statusLabel: this.i18n.t('unitNodeList.locked'),
       statusTone: 'gold',
-      statusIcon: 'lock',
+      statusIcon: isRecovery ? 'heart' : 'lock',
       selected: false,
       next: false,
       notes,
@@ -362,6 +367,7 @@ export class UnitNodeListComponent {
     byId: ReadonlyMap<string, UnitNodeEntry>,
     lockedPosition?: number,
   ): NodeRow {
+    const isRecovery = node.livesPolicy === 'RECOVERY';
     const done = isDone(node);
     const status = this.statusOf(node);
     const fogged = done ? undefined : this.fogged().get(node.id);
@@ -385,13 +391,15 @@ export class UnitNodeListComponent {
       locked: false,
       title,
       meta: this.i18n.t('unitNodeList.meta', {
-        type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
+        type: this.i18n.t(
+          isRecovery ? 'roadmapLabels.livesPolicy.RECOVERY' : NODE_TYPE_LABEL[node.type],
+        ),
         requirement: this.i18n.t(
           node.isMandatory ? 'unitNodeList.mandatory' : 'unitNodeList.optional',
         ),
       }),
       reason: '',
-      typeIcon: TYPE_ICON[node.type],
+      typeIcon: isRecovery ? 'heart' : TYPE_ICON[node.type],
       isExam: node.type === 'boss',
       statusLabel: fogged ? this.i18n.t('unitNodeList.locked') : status.label,
       statusTone: fogged ? 'gold' : status.tone,

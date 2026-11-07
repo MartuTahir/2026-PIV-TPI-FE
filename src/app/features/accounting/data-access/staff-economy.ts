@@ -19,6 +19,15 @@ import {
   UNKNOWN_ITEM_MOVEMENT_KEY,
   type ItemLedgerUnit,
 } from './item-ledger';
+import {
+  joinTransactions,
+  mergeParts,
+  orderOrigin,
+  partRank,
+  phaseOf,
+  transactionRef,
+  type OrderOrigin,
+} from './movement-transactions';
 
 const INTERNAL_ID =
   /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b[0-9a-f]{32}\b/gi;
@@ -71,8 +80,15 @@ export interface StaffEconomySummary {
 /** One confirmed Mercado sale, with the fields this screen reads. */
 export interface BackendSale {
   orderRef?: string | null;
+  /** A chest is paid as a direct purchase: only Mercado tells them apart. */
+  orderKind?: 'DIRECT' | 'CHEST' | null;
   itemName?: string | null;
   units: number;
+}
+
+/** The chest orders among the sales, by reference in lower case. */
+export function chestOrdersOf(sales: ReadonlyMap<string, BackendSale>): Set<string> {
+  return new Set([...sales].flatMap(([ref, sale]) => (sale.orderKind === 'CHEST' ? [ref] : [])));
 }
 
 /** A person of the roster: the `userId` is what Accounting and Motor call `studentId`. */
@@ -83,24 +99,109 @@ export interface StaffStudent {
   studentNumber: string | null;
 }
 
-/** Query params of each option of the "Tipo" filter. */
+/** What an order gave: an item or a life. Asked beside its debit, so the row says what it got. */
+const ORDER_GOODS = ['ACQUIRED', 'LIFE_PURCHASE_CREDIT'] as const;
+
+/** Debits of a Mercado order: the item they bought tells where it came from. */
+const ORDER_DEBITS = [
+  'DIRECT_PURCHASE_DEBIT',
+  'AUCTION_WIN_DEBIT',
+  'COLLECTIVE_PURCHASE_DEBIT',
+] as const;
+
+/**
+ * Query params of each option of the "Tipo" filter. The types of every ledger add up, so a filter
+ * of one kind of order also asks what it gave, and the one of items the debits that bought them.
+ */
 export const MOVEMENT_FILTERS = {
   all: {},
   coins: { resource: ['COINS'] },
-  purchase: { movement_type: ['DIRECT_PURCHASE_DEBIT'] },
+  purchase: { movement_type: ['DIRECT_PURCHASE_DEBIT', ...ORDER_GOODS] },
   challenge: {
     movement_type: [
       'CHALLENGE_CREDIT',
       'CHALLENGE_ADJUSTMENT_CREDIT',
       'CHALLENGE_ADJUSTMENT_DEBIT',
+      // The items the challenge spent, or gave back when its grade changed.
+      'RESOLVED',
+      'RECTIFICATION_SPENT',
+      'RECTIFICATION_RESTORED',
     ],
   },
-  auction: { movement_type: ['AUCTION_WIN_DEBIT'] },
-  goal: { movement_type: ['COLLECTIVE_PURCHASE_DEBIT', 'COLLECTIVE_FORFEIT_DEBIT'] },
+  auction: { movement_type: ['AUCTION_WIN_DEBIT', ...ORDER_GOODS] },
+  goal: {
+    movement_type: ['COLLECTIVE_PURCHASE_DEBIT', 'COLLECTIVE_FORFEIT_DEBIT', ...ORDER_GOODS],
+  },
+  chest: {
+    movement_type: ['DIRECT_PURCHASE_DEBIT', 'CHEST_REWARD_CREDIT', ...ORDER_GOODS],
+  },
   lives: { resource: ['LIVES'] },
-  items: { resource: ['ITEMS'] },
+  items: {
+    movement_type: [
+      'ACQUIRED',
+      'REVOKED',
+      'RESOLVED',
+      'CHARGE_RESTORED',
+      'RECTIFICATION_SPENT',
+      'RECTIFICATION_RESTORED',
+      ...ORDER_DEBITS,
+    ],
+  },
   reversal: { movement_type: ['COINS_REVERSAL', 'LIFE_REVERSAL'] },
 } as const satisfies Record<string, Readonly<Record<string, readonly string[]>>>;
+
+/** The origin a filter of orders keeps: the others it asked for only to tell them apart. */
+const FILTER_ORIGINS: Readonly<Partial<Record<MovementFilter, OrderOrigin>>> = {
+  purchase: 'purchase',
+  auction: 'auction',
+  goal: 'goal',
+  chest: 'chest',
+};
+
+/** Origin of a transaction of Mercado: the store, an auction, a goal or a chest. */
+export function staffOrigin(
+  movement: StaffMovement,
+  chestOrders: ReadonlySet<string>,
+): OrderOrigin | undefined {
+  return orderOrigin(
+    movement.transactionRef,
+    staffMovementParts(movement).map(part => part.movementType),
+    chestOrders,
+  );
+}
+
+/** Chip of a transaction: a chest is paid as a purchase, and its chip says chest. */
+export function chipOf(movement: StaffMovement, chestOrders: ReadonlySet<string>): MovementChip {
+  return staffOrigin(movement, chestOrders) === 'chest' ? CHIPS.chest : movement.chip;
+}
+
+/** A transaction as a filter shows it: `amounts` are the parts its amount column shows. */
+export interface FilteredMovement {
+  movement: StaffMovement;
+  amounts: readonly StaffMovement[];
+}
+
+/**
+ * The transactions a filter shows. A filter of orders keeps those of its origin; the one of items
+ * keeps those that moved an item and shows only the item, not the coins it cost: the row says
+ * where it came from. The others show every transaction whole.
+ */
+export function applyFilter(
+  transactions: readonly StaffMovement[],
+  filter: MovementFilter,
+  chestOrders: ReadonlySet<string>,
+): FilteredMovement[] {
+  const origin = FILTER_ORIGINS[filter];
+  return transactions.flatMap(movement => {
+    const parts = staffMovementParts(movement);
+    if (filter === 'items') {
+      const items = parts.filter(part => part.resource === 'items');
+      return items.length ? [{ movement, amounts: items }] : [];
+    }
+    if (origin && staffOrigin(movement, chestOrders) !== origin) return [];
+    return [{ movement, amounts: parts }];
+  });
+}
 
 /** An option of the "Tipo" filter; labels are `accounting.staffEconomy.filter.*`. */
 export type MovementFilter = keyof typeof MOVEMENT_FILTERS;
@@ -191,6 +292,63 @@ export interface StaffMovement {
   /** Free text of the reversal. Only a reversal: elsewhere `description` carries internal ids. */
   reason: string | null;
   requestedByRole: string | null;
+  /**
+   * Transaction the movement belongs to, in any ledger (see `transactionRef`): the Mercado order
+   * of a purchase, the Motor attempt of a challenge, its rectification or its reversal. It joins
+   * them into one row; never shown.
+   */
+  transactionRef?: string | null;
+  /** Movements of other ledgers written by the same transaction: the item a purchase gave. */
+  legs?: readonly StaffMovement[];
+}
+
+/** The movement and the ones its transaction wrote in other ledgers, in that order. */
+export function staffMovementParts(movement: StaffMovement): readonly StaffMovement[] {
+  return movement.legs?.length ? [movement, ...movement.legs] : [movement];
+}
+
+/** Which movement heads a transaction (see `partRank`), the same rule the student's list uses. */
+export const staffPartRank = (movement: StaffMovement): number =>
+  partRank(movement.resource, movement.movementType);
+
+/**
+ * One row per transaction: a Mercado purchase is the coins debit and the item (or life) it
+ * credited; a challenge its coins, its life and the charges it spent; a reversal all it undid.
+ * Several units of one item add up into one leg. A movement whose partners are not in the list
+ * stays a row of its own, so nothing listed disappears.
+ */
+export function joinStaffTransactions(movements: readonly StaffMovement[]): StaffMovement[] {
+  return joinTransactions(movements, {
+    ref: movement =>
+      movement.transactionRef ? `${movement.studentId}:${movement.transactionRef}` : null,
+    rank: staffPartRank,
+    time: movement => movement.occurredAt.getTime(),
+  }).map(({ head, legs }) => {
+    if (!legs.length) return head;
+    // A reversal of a challenge writes one coins entry per credit it undoes: they read as one.
+    const [first, ...rest] = joinStaffLegs([head, ...legs]);
+    return rest.length ? { ...first, legs: rest } : first;
+  });
+}
+
+/** Sum of two amounts, or null when one is of a type the front does not know. */
+const addAmounts = (a: number | null, b: number | null): number | null =>
+  a === null || b === null ? null : a + b;
+
+/** Units of the same item, or the same resource, as one leg with their amounts added. */
+function joinStaffLegs(legs: readonly StaffMovement[]): StaffMovement[] {
+  return mergeParts(
+    legs,
+    (a, b) =>
+      a.resource === b.resource &&
+      a.movementType === b.movementType &&
+      a.itemName === b.itemName &&
+      a.item?.art.kind === b.item?.art.kind,
+    (a, b) => {
+      const sum = addAmounts(a.amount, b.amount);
+      return sum === null ? null : { ...a, amount: sum };
+    },
+  );
 }
 
 /** A row without its movement entry: the backend broke its own contract, so it is dropped. */
@@ -237,6 +395,7 @@ function fromCoins(row: BackendStaffMovement, entry: BackendCoinsMovement): Staf
     after: entry.balanceAfter,
     item: null,
     orderRef: entry.movementType === 'DIRECT_PURCHASE_DEBIT' ? entry.sourceReferenceId : null,
+    transactionRef: transactionRef(phaseOf(entry.movementType), entry.sourceReferenceId),
   };
 }
 
@@ -252,6 +411,7 @@ function fromLives(row: BackendStaffMovement, entry: BackendLivesMovement): Staf
     after: entry.livesAfter,
     item: null,
     orderRef: null,
+    transactionRef: transactionRef(phaseOf(entry.movementType), entry.sourceReferenceId),
   };
 }
 
@@ -291,20 +451,26 @@ function fromItem(row: BackendStaffMovement, entry: BackendItemMovement): StaffM
     reverts: null,
     reason: null,
     requestedByRole: null,
+    // A purchase and its revocation name the order; a charge, the attempt that moved it.
+    transactionRef: transactionRef(
+      phaseOf(entry.movementType),
+      entry.movementType === 'ACQUIRED' || entry.movementType === 'REVOKED'
+        ? entry.orderId
+        : entry.challengeId,
+    ),
   };
 }
 
 /** Most students the endpoint takes in one query. */
 export const MAX_STUDENT_IDS = 100;
 
-/** Students whose name or file number contains `term`, ignoring case and accents. */
+/**
+ * Students whose name contains `term`, ignoring case and accents. Not by legajo: Cursos leaves it
+ * empty and Users does not show it to a professor; searching by it needs Accounting to read it.
+ */
 export function matchingStudents(roster: readonly StaffStudent[], term: string): StaffStudent[] {
   const needle = normalize(term);
-  return roster.filter(
-    student =>
-      normalize(student.name ?? '').includes(needle) ||
-      normalize(student.studentNumber ?? '').includes(needle),
-  );
+  return roster.filter(student => normalize(student.name ?? '').includes(needle));
 }
 
 /** Ids to ask for, up to what the endpoint takes. `undefined` for an empty term: no filter. */
@@ -374,37 +540,27 @@ export function periodDays(
   return { from: isoDay(start), to: isoDay(today) };
 }
 
-/** Purchases of one student in a page, with the days that cover them. */
-export interface PurchaseLookup {
-  studentId: string;
+/** Days of Mercado's sales that cover the direct purchases of a list. */
+export interface SalesWindow {
   from: string;
   to: string;
 }
 
 /**
- * One Mercado query per student with a direct purchase on the page. It widens a day each way: the
- * ledger and Mercado may disagree on the day of a purchase made near midnight, and the row is then
- * found by its order, so a wider window cannot match the wrong one.
+ * The days that cover every direct purchase of the list, to read their sales in one query: what
+ * each one bought, and whether it was a chest. It widens a day each way: the ledger and Mercado
+ * may disagree on the day of a purchase made near midnight, and the sale is then found by its
+ * order, so a wider window cannot match the wrong one. Undefined without a direct purchase.
  */
-export function purchaseLookups(movements: readonly StaffMovement[]): PurchaseLookup[] {
-  const spans = new Map<string, { min: number; max: number }>();
-  for (const { studentId, orderRef, occurredAt } of movements) {
-    if (!orderRef) continue;
-    const time = occurredAt.getTime();
-    const span = spans.get(studentId);
-    spans.set(studentId, {
-      min: Math.min(span?.min ?? time, time),
-      max: Math.max(span?.max ?? time, time),
-    });
-  }
+export function salesWindow(movements: readonly StaffMovement[]): SalesWindow | undefined {
+  const times = movements.flatMap(movement =>
+    movement.orderRef ? [movement.occurredAt.getTime()] : [],
+  );
+  if (!times.length) return undefined;
   const shifted = (time: number, days: number): string => {
     const date = new Date(time);
     date.setUTCDate(date.getUTCDate() + days);
     return argentinaDay(date);
   };
-  return [...spans].map(([studentId, { min, max }]) => ({
-    studentId,
-    from: shifted(min, -1),
-    to: shifted(max, 1),
-  }));
+  return { from: shifted(Math.min(...times), -1), to: shifted(Math.max(...times), 1) };
 }

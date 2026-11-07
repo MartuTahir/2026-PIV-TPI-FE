@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Router, UrlTree, provideRouter } from '@angular/router';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -291,6 +291,18 @@ describe('ChallengeIntroPageComponent', () => {
     it('offers a way back to the course', () => {
       expect(page().backLink()).toBe('/courses/course-1/general');
     });
+
+    it('returns to the list it came from, with its unit and fragment unescaped', () => {
+      const origin = '/courses/course-1/general?sectionId=unit-1#section-unit-1';
+      fixture.componentRef.setInput('returnUrl', origin);
+      fixture.detectChanges();
+
+      const back = page().backLink();
+
+      // A tree, not a string: as a command, `routerLink` would escape `?` and `#` into the path.
+      expect(back).toBeInstanceOf(UrlTree);
+      expect(TestBed.inject(Router).serializeUrl(back as UrlTree)).toBe(origin);
+    });
   });
 
   describe('rules', () => {
@@ -489,14 +501,23 @@ describe('ChallengeIntroPageComponent', () => {
       expect(startButton().disabled).toBe(false);
     });
 
-    it('allows a normal attempt past its free ones, paying with a life', () => {
+    it('blocks a normal challenge when every attempt is used, like the Motor now does', () => {
       setHistory([own({ attemptsLeft: 0 }, ['FAILED', 'FAILED', 'FAILED'])]);
-      expect(page().exhausted()).toBe(false);
-      expect(startButton().disabled).toBe(false);
+      expect(page().exhausted()).toBe(true);
+      expect(startButton().disabled).toBe(true);
       expect(root().textContent).toContain('Intentos que no consumen vidas');
       expect(fact('attempts')).toBe('0');
       startButton().click();
-      expect(open).toHaveBeenCalledTimes(1);
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('never exhausts a recovery node, which is not numbered', () => {
+      fixture.componentRef.setInput('livesPolicy', 'RECOVERY');
+      fixture.detectChanges();
+      setHistory([own({ attemptsLeft: 0 }, ['FAILED', 'FAILED', 'FAILED'])]);
+
+      expect(page().exhausted()).toBe(false);
+      expect(startButton().disabled).toBe(false);
     });
 
     it('blocks an exam when every attempt is used: it never pays with a life', () => {

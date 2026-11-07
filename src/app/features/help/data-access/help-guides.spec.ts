@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+
+import en from '../../../../assets/i18n/en.json';
+import es from '../../../../assets/i18n/es.json';
+import pt from '../../../../assets/i18n/pt.json';
+
+import { HELP_GUIDES, availableHelpGuides, normalizeHelpSearch } from './help-guides';
+
+describe('help guide availability', () => {
+  it('shows no staff guides without the required capabilities', () => {
+    expect(availableHelpGuides(() => false)).toEqual([]);
+    expect(availableHelpGuides(capability => capability === 'listOwnCohorts')).toEqual([]);
+  });
+
+  it('requires Backoffice entry as well as the guide-specific permission', () => {
+    const grants = new Set(['readUsers', 'createUsers']);
+    expect(availableHelpGuides(capability => grants.has(capability))).toEqual([]);
+    grants.add('openBackoffice');
+    expect(
+      availableHelpGuides(capability => grants.has(capability)).map(guide => guide.id),
+    ).toEqual(['invite-user']);
+  });
+
+  it('combines both groups when the account has both sets of privileges', () => {
+    const grants = new Set([
+      'openBackoffice',
+      'readUsers',
+      'createUsers',
+      'listOwnCohorts',
+      'configureCohortParameters',
+    ]);
+    expect(
+      availableHelpGuides(capability => grants.has(capability)).map(guide => guide.id),
+    ).toEqual(['invite-students', 'invite-user']);
+    grants.delete('createUsers');
+    expect(
+      availableHelpGuides(capability => grants.has(capability)).map(guide => guide.id),
+    ).toEqual(['invite-students']);
+  });
+
+  it('offers the challenge guide only when challenge authoring is allowed', () => {
+    const visible = availableHelpGuides(capability => capability === 'authorChallenges');
+    expect(visible.map(guide => guide.id)).toEqual(['create-challenge']);
+  });
+
+  it('normalizes accents, capitalization and surrounding whitespace', () => {
+    expect(normalizeHelpSearch('  CALIFICACIÓN  ')).toBe('calificacion');
+    expect(normalizeHelpSearch('Grades')).toBe('grades');
+  });
+});
+
+describe('help guide translations', () => {
+  function keys(value: unknown, prefix = ''): string[] {
+    if (typeof value !== 'object' || value === null) return [prefix];
+    return Object.entries(value).flatMap(([key, child]) => keys(child, `${prefix}.${key}`));
+  }
+
+  it('provides the same help content in every supported language', () => {
+    expect(keys(en.helpCenter).sort()).toEqual(keys(es.helpCenter).sort());
+    expect(keys(pt.helpCenter).sort()).toEqual(keys(es.helpCenter).sort());
+  });
+
+  it('provides every expanded challenge step, rule and option in every language', () => {
+    for (const dictionary of [es.helpCenter, en.helpCenter, pt.helpCenter]) {
+      const translated = new Set(keys(dictionary));
+      const prefix = '.guides.create-challenge';
+      for (const [section, count, fields] of [
+        ['steps', 5, ['title', 'body']],
+        ['sharedRules.steps', 8, ['title', 'body']],
+        ['theoretical.steps', 4, ['title', 'body']],
+        ['practical.steps', 7, ['title', 'body']],
+        ['theoretical.options', 8, ['label', 'description']],
+        ['practical.options', 4, ['label', 'description']],
+      ] as const) {
+        for (let index = 0; index < count; index++) {
+          for (const field of fields) {
+            expect(translated.has(`${prefix}.${section}.${index}.${field}`)).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it('provides every guide and step referenced by the catalog', () => {
+    for (const dictionary of [es.helpCenter, en.helpCenter, pt.helpCenter]) {
+      const translated = new Set(keys(dictionary));
+      for (const guide of HELP_GUIDES) {
+        expect(translated.has(`.categories.${guide.category}.title`)).toBe(true);
+        for (const field of [
+          'title',
+          'goal',
+          'tip',
+          'steps.0.title',
+          'steps.0.body',
+          'steps.1.title',
+          'steps.1.body',
+          'steps.2.title',
+          'steps.2.body',
+        ]) {
+          expect(translated.has(`.guides.${guide.id}.${field}`)).toBe(true);
+        }
+      }
+    }
+  });
+});

@@ -13,6 +13,9 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { rxResource } from '@angular/core/rxjs-interop';
+import { catchError, of } from 'rxjs';
+
 import {
   GenericBadge,
   GenericButtonStyle,
@@ -22,7 +25,7 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink, UrlTree } from '@angular/router';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
@@ -39,19 +42,15 @@ import { ChallengeDescriptionComponent } from '../../../challenges/ui/challenge-
 import {
   AttemptNodeType,
   OpenAttemptCommand,
+  attemptKindOf,
 } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
 import { LIVES_POLICIES, LivesPolicy } from '../../../roadmap/data-access/roadmap/roadmap.models';
-import {
-  IntroFact,
-  IntroTranslate,
-  formatIntroDate,
-  introAttemptsValue,
-  introFacts,
-} from '../../data-access/challenge-intro-facts';
+import { IntroFact } from '../../data-access/challenge-intro-facts';
 import { ChallengeIntroBackpackComponent } from '../../ui/challenge-intro-backpack/challenge-intro-backpack.component';
+import { roadmapReturnTarget } from '../../../challenges/data-access/roadmap-return-context';
 import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
@@ -119,6 +118,7 @@ export class ChallengeIntroPageComponent {
         }
       : null;
   });
+  private readonly router = inject(Router);
 
   /**
    * Entry this page asked for. The question «enter with these items?» lives in a shared service,
@@ -213,6 +213,11 @@ export class ChallengeIntroPageComponent {
   readonly nodeDifficulty = input<string>();
   /** Item effects the node allows, comma-separated; absent when the node does not restrict them. */
   readonly itemEffects = input<string>();
+  /**
+   * The page the student came from (the course's list, with its unit and fragment). The way back
+   * returns there; without it, the course page of the cohort is the fallback.
+   */
+  readonly returnUrl = input<string>();
 
   readonly cohortId = computed(() => this.facade.cohort()?.id);
   readonly courseAccounting = inject(CourseAccountingService).courseAccounting(this.cohortId);
@@ -265,8 +270,14 @@ export class ChallengeIntroPageComponent {
       : null;
   });
 
-  /** Way back to the course page the student came from. */
-  readonly backLink = computed(() => {
+  /**
+   * Way back to the page the student came from, keeping its unit and its scroll position. The
+   * origin travels as a `UrlTree`: as a plain string, `routerLink` takes the whole address as one
+   * path segment and escapes its `?` and `#`.
+   */
+  readonly backLink = computed<UrlTree | string>(() => {
+    const origin = roadmapReturnTarget(this.router, this.router.url, this.returnUrl() ?? null);
+    if (origin) return origin.tree;
     const cohort = this.cohortId();
     return cohort ? `/courses/${cohort}/general` : '/courses';
   });
@@ -297,11 +308,13 @@ export class ChallengeIntroPageComponent {
   );
 
   /**
-   * No attempt left. That hard limit exists only for an exam, which never risks a life and cannot
-   * pay for one: a normal attempt past its free ones is always admitted and stakes a life.
+   * No attempt left. The Motor caps a series at `1 + retries` for both a normal challenge and an
+   * exam, so both stop offering the attempt once the budget is spent. A recovery or LLM node is
+   * not numbered and never exhausts.
    */
   readonly exhausted = computed(() => {
-    if (!this.isExam()) return false;
+    const kind = attemptKindOf(this.livesPolicyKind(), this.isExam());
+    if (kind !== 'NORMAL' && kind !== 'EXAM') return false;
     const retries = this.effectiveRetries();
     // Without the history the screen cannot tell; the Motor still refuses an attempt too many.
     if (!this.historyReady() || this.running() || retries === null) return false;
@@ -312,12 +325,20 @@ export class ChallengeIntroPageComponent {
     }
     const left = this.ownChallenge()?.attemptsLeft;
     if (left !== null && left !== undefined) return left <= 0;
-    // An exam never pays with a life, so it keeps one attempt per retry plus the first one.
+    // Without attemptsLeft, the series keeps one attempt per retry plus the first one.
     return this.attemptsUsed() >= retries + 1;
   });
 
   /** Whether the node is an exam (boss): the attempt opens as an exam, without lives at stake. */
   readonly isExam = computed(() => this.nodeType() === 'boss');
+
+  /** Lives policy of the node, when the route carries a known one. */
+  private readonly livesPolicyKind = computed<LivesPolicy | undefined>(() => {
+    const policy = this.livesPolicy();
+    return (LIVES_POLICIES as readonly string[]).includes(policy ?? '')
+      ? (policy as LivesPolicy)
+      : undefined;
+  });
 
   /**
    * Content type the attempt opens with. A challenge node carries it; an exam node does not, so it
@@ -335,6 +356,28 @@ export class ChallengeIntroPageComponent {
 
   /** Whether the route carries what the node needs to open the attempt. */
   readonly canStart = computed(() => !!this.nodeId() && this.attemptNodeType() !== null);
+
+  /**
+   * The gate's answer for this node, read when the page opens. The list the student came from may
+   * hold an older copy of the roadmap (a professor can change a node's lives policy while the page
+   * stays open), so the entry decision is asked to the Motor, never taken from the copy.
+   */
+  private readonly gate = rxResource({
+    params: () => ({ courseId: this.cohortId(), nodeId: this.nodeId() }),
+    stream: ({ params }) =>
+      params.courseId && params.nodeId
+        ? this.attempts
+            .eligibilityOf(params.courseId, params.nodeId)
+            .pipe(catchError(() => of(null)))
+        : of(null),
+  });
+
+  /** Why the student cannot enter right now, in the gate's words; null when it allows the entry. */
+  readonly gateRefusal = computed(() => {
+    const eligibility = this.gate.hasValue() ? this.gate.value() : null;
+    if (!eligibility || eligibility.eligible) return null;
+    return this.attempts.gateRefusalText(eligibility.reason, this.cohortId());
+  });
 
   readonly opening = this.attempts.opening;
   /** True while the service reads the entry: a start asked then would be refused. */
@@ -462,11 +505,13 @@ export class ChallengeIntroPageComponent {
     const nodeId = this.nodeId();
     const nodeType = this.attemptNodeType();
     if (!cohortId || !challengeId || !nodeId || !nodeType || this.exhausted()) return;
+    // The gate already refused this node: the Motor would refuse the attempt too, and the notice
+    // on screen says why. Nothing to ask the shared service for.
+    if (this.gateRefusal()) return;
     // The service refuses while it reads or asks (open() returns early): overwriting
     // askedEntry there would orphan the question — its command would never match this
     // page's, the modal would not open and the leaving cancel could not drop it.
     if (this.entryLocked()) return;
-    const policy = this.livesPolicy();
     const sectionId = this.sectionId();
     const itemsAllowed = this.data()?.itemsAllowed;
     const command: OpenAttemptCommand = {
@@ -475,9 +520,9 @@ export class ChallengeIntroPageComponent {
       challengeId,
       nodeType,
       sectionId,
-      livesPolicy: (LIVES_POLICIES as readonly string[]).includes(policy ?? '')
-        ? (policy as LivesPolicy)
-        : undefined,
+      livesPolicy: this.livesPolicyKind(),
+      // The attempt keeps the origin so its way back is this page and not the world.
+      ...(this.returnUrl() ? { returnUrl: this.returnUrl() } : {}),
       ...(this.isExam() ? { isExam: true } : {}),
       ...nodeItemEffects(this.itemEffects()),
       // The intro is on screen: the entry question does not read it again.

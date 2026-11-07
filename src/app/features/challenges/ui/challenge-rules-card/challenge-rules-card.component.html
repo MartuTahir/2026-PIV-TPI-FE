@@ -58,70 +58,12 @@
         [label]="'challengeCreate.rules.approvalThresholdLabel' | t"
         [labelHidden]="true"
         [required]="true"
+        [ariaDescribedBy]="thresholdHintId"
         [disabled]="disabled()"
         [error]="validationErrors()['approvalThreshold'] || ''"
         (valueChange)="updateThreshold($event)"
       />
-    </div>
-
-    <div class="field field-coins">
-      <div class="lbl">
-        {{ 'challengeCreate.rules.coinsLabel' | t }}
-        <app-field-help placement="right" field="coins" />
-      </div>
-      <generic-input
-        type="number"
-        name="coins"
-        [value]="coinsValue()"
-        [min]="0"
-        [max]="100000"
-        [unit]="'challengeCreate.rules.coinsSuffix' | t"
-        [label]="'challengeCreate.rules.coinsLabel' | t"
-        [labelHidden]="true"
-        [disabled]="disabled()"
-        [error]="errors()['coins'] || ''"
-        (valueChange)="updateCoins($event)"
-      />
-    </div>
-
-    <div class="field field-xp">
-      <div class="lbl">
-        {{ xpLabel() }}
-        <app-field-help placement="right" field="xp" />
-      </div>
-      <generic-input
-        type="number"
-        name="xp"
-        [value]="xpPoints()"
-        [placeholder]="xpPlaceholder()"
-        [min]="xpRange().min"
-        [max]="xpRange().max"
-        [unit]="'challengeCreate.rules.xpSuffix' | t"
-        [label]="xpLabel()"
-        [labelHidden]="true"
-        [ariaDescribedBy]="xpHint() ? 'xpStdLabel' : ''"
-        [disabled]="disabled() || context().baseXp === null"
-        [error]="errors()['xp'] || ''"
-        (valueChange)="updateXp($event)"
-      />
-      @if (xpUnavailable()) {
-        <div class="hint hint-notice xp-unavailable" role="status">
-          <span>{{ 'challengeCreate.rules.xpUnavailable' | t }}</span>
-          <button
-            genericButton
-            variant="link"
-            type="button"
-            class="xp-retry"
-            (click)="xpRetry.emit()"
-          >
-            {{ 'challengeCreate.rules.xpRetry' | t }}
-          </button>
-        </div>
-      }
-      @if (xpHint(); as hint) {
-        <!-- Read with the field; the visible help of the field is its "i". -->
-        <span class="tpi-sr-only" id="xpStdLabel">{{ hint }}</span>
-      }
+      <p class="threshold-hint" [id]="thresholdHintId">{{ thresholdHint() }}</p>
     </div>
 
     <div class="field field-retries">
@@ -252,6 +194,7 @@
       <generic-select
         [label]="'challengeCreate.rules.timeLimitActionLabel' | t"
         [labelHidden]="true"
+        [hint]="timeLimit() === null ? ('challengeCreate.rules.timeLimitActionHint' | t) : ''"
         [options]="options().onTimeLimit"
         [value]="settings().onTimeLimit ?? defaultAction()"
         [disabled]="disabled() || timeLimit() === null"

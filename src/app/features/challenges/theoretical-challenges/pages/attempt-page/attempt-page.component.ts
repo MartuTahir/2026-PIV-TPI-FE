@@ -45,7 +45,6 @@ import {
   GenericPageLoading,
   GenericSegmented,
   GenericSegmentedOption,
-  GenericSpinner,
   GenericTabs,
   type GenericTabItem,
   GenericTooltip,
@@ -62,9 +61,12 @@ import {
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { CohortGradesService } from '../../../../courses/data-access/cohort-grades.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
-import { attemptRoadmapLink } from '../../../data-access/attempt-roadmap-link';
+import { AttemptReturnLink, attemptReturnLink } from '../../../data-access/attempt-roadmap-link';
 import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
+import { canRetryLifeOutcome } from '../../../data-access/attempt-life-outcome.models';
+import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { isQuestionAnswered, unansweredCount } from '../../data-access/answer-completeness';
 import { reviewOutcomeOf } from '../../data-access/attempt-review';
 import { formatInScale, gradeScaleOf } from '../../data-access/grade-scale';
@@ -210,6 +212,12 @@ const storedMode = (attemptId: string): ChosenMode => {
  * @param attemptId the attempt
  * @param mode      the picked view, or null to forget it
  */
+/** Lives shown on the reward: only `unknown` (UNVERIFIED) claims nothing about them. */
+const rewardLifeOutcome = (
+  outcome: 'no-loss' | 'loss' | 'unknown',
+): 'lost' | 'unchanged' | 'unknown' =>
+  outcome === 'loss' ? 'lost' : outcome === 'unknown' ? 'unknown' : 'unchanged';
+
 const storeMode = (attemptId: string, mode: ChosenMode): void => {
   try {
     if (mode) {
@@ -255,7 +263,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     GenericModal,
     GenericSegmented,
     GenericPageLoading,
-    GenericSpinner,
     GenericTabs,
     GenericTooltip,
     AttemptReviewPageComponent,
@@ -390,7 +397,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
            (the attempt, what it earned or cost, the items it consumed) and "Ver mis respuestas". -->
       <ng-template #attemptOutcome>
         @if (result(); as attempt) {
-          @if (attempt.status !== 'GRADED' && reward(); as step) {
+          @if (attempt.status !== 'GRADED' && confirmedReward(); as step) {
             <app-attempt-reward [step]="step" [standalone]="true" />
           }
           <app-attempt-result [result]="attempt" [onTimeLimit]="view()?.onTimeLimit ?? null" />
@@ -415,7 +422,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             >
               <app-attempt-summary
                 [result]="attempt"
-                [reward]="reward()"
+                [reward]="confirmedReward()"
                 [items]="attemptItems()"
                 [itemsLoading]="attemptItemsLoading()"
                 [animationActive]="outcomeTab() === 'reward'"
@@ -443,7 +450,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           } @else if (attempt.submitted) {
             <app-attempt-summary
               [result]="attempt"
-              [reward]="reward()"
+              [reward]="confirmedReward()"
               [items]="attemptItems()"
               [itemsLoading]="attemptItemsLoading()"
               (viewAnswers)="openReview()"
@@ -461,28 +468,48 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
            and its items are in, then the green tick, and then what comes next on its own. A status
            the screen reader announces. Once the delivery is in, the wait for the items can be
            skipped: the result shows without their recap. In the arcade it sits over the scene. -->
+      <ng-template #lifeOutcomeWait>
+        <generic-callout tone="info" [title]="'practicalReview.states.lifePending.title' | t">
+          {{
+            (lifeOutcome.isLoading()
+              ? 'practicalReview.states.lifePending.body'
+              : 'practicalReview.states.lifeUnconfirmed.body'
+            ) | t
+          }}
+          @if (!lifeOutcome.isLoading() && canRetryLife()) {
+            <generic-button action variant="secondary" (click)="retryLifeOutcome()">
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
+          }
+        </generic-callout>
+      </ng-template>
       <ng-template #deliveryStatus>
-        @if (delivering()) {
-          <div class="delivery-status">
-            <div class="delivery-status-message" role="status">
-              @if (delivery() === 'sent') {
-                <app-sent-check size="4rem" />
-                <p>{{ 'theoretical.attempt.sent.title' | t }}</p>
-              } @else if (waitingForItems()) {
-                <generic-spinner size="lg" [label]="'theoretical.attempt.sent.waitingItems' | t" />
-                <p>{{ 'theoretical.attempt.sent.waitingItems' | t }}</p>
-              } @else {
-                <generic-spinner size="lg" [label]="'theoretical.attempt.sent.sending' | t" />
-                <p>{{ 'theoretical.attempt.sent.sending' | t }}</p>
-              }
-            </div>
-            @if (waitingForItems()) {
-              <generic-button variant="ghost" (click)="skipItemWait()">
-                {{ 'theoretical.attempt.sent.seeResult' | t }}
-              </generic-button>
+        <!-- Always mounted, so its live regions exist before the delivery starts and its text is
+             announced. While nothing is on its way it leaves the page grid: an empty item there would
+             take the row of the stage. -->
+        <div class="delivery-status" [class.delivery-status-idle]="!delivering()">
+          <generic-page-loading
+            [title]="
+              (waitingForItems()
+                ? 'theoretical.attempt.sent.waitingItems'
+                : 'theoretical.attempt.sent.sending'
+              ) | t
+            "
+            [level]="2"
+            [loading]="delivery() === 'sending'"
+          />
+          <div class="delivery-status-message" role="status">
+            @if (delivery() === 'sent') {
+              <app-sent-check size="4rem" />
+              <p>{{ 'theoretical.attempt.sent.title' | t }}</p>
             }
           </div>
-        }
+          @if (waitingForItems()) {
+            <generic-button variant="ghost" (click)="skipItemWait()">
+              {{ 'theoretical.attempt.sent.seeResult' | t }}
+            </generic-button>
+          }
+        </div>
       </ng-template>
 
       @if (!shownArcade()) {
@@ -495,8 +522,34 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             [backLabel]="'theoretical.attempt.review.backToAttempts' | t"
           >
             <app-help-hint titleAside [topic]="reviewHelp" />
-            <div actions>
-              <ng-container [ngTemplateOutlet]="modeControl" />
+            <div actions class="attempt-navigation">
+              <button
+                genericButton
+                variant="quiet"
+                size="sm"
+                iconOnly
+                type="button"
+                [disabled]="!attemptNavigation().previous"
+                [attr.aria-label]="'practicalReview.previousAttempt' | t"
+                (click)="goToAttempt(attemptNavigation().previous)"
+              >
+                <generic-icon class="attempt-previous-icon" name="chevron" [size]="16" label="" />
+              </button>
+              <span>
+                {{ 'practicalReview.header.attempt' | t: { number: attemptNavigation().number } }}
+              </span>
+              <button
+                genericButton
+                variant="quiet"
+                size="sm"
+                iconOnly
+                type="button"
+                [disabled]="!attemptNavigation().next"
+                [attr.aria-label]="'practicalReview.nextAttempt' | t"
+                (click)="goToAttempt(attemptNavigation().next)"
+              >
+                <generic-icon name="chevron" [size]="16" label="" />
+              </button>
             </div>
             <generic-button actions variant="quiet" size="sm" (click)="refreshResult()">
               {{ 'practicalReview.refresh' | t }}
@@ -512,9 +565,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 <a genericButton variant="ghost" size="sm" [routerLink]="courseLink()">
                   {{ 'theoretical.attempt.header.backToCourse' | t }}
                 </a>
-              } @else if (roadmapLink && !preparing()) {
+              } @else if (returnLink && !preparing()) {
                 <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
-                  {{ 'theoretical.attempt.header.backToRoadmap' | t }}
+                  {{ backLabelKey | t }}
                 </generic-button>
               } @else if (attemptClosed() && !preparing()) {
                 <!-- A closed attempt (its items, its summary): the way out is the list of attempts, as in
@@ -563,12 +616,21 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       } @else if (loadError(); as message) {
         <generic-callout tone="danger" [title]="'theoretical.attempt.loadErrorTitle' | t">
           <p>{{ message }}</p>
+          <!-- An attempt the Motor says does not exist (a deleted or annulled one) cannot be
+               retried: the way out is the view that opened it, not another wait. -->
+          @if (returnLink) {
+            <generic-button variant="secondary" (click)="backToRoadmap()">
+              {{ backLabelKey | t }}
+            </generic-button>
+          }
         </generic-callout>
       } @else {
         <!-- HU102: the wait for the engine's closure, in both modes and whatever the result says,
              so a failed request at the deadline never leaves the student without a way out. -->
         @if (engineNotice(); as attempt) {
-          @if (itemSummaryLoading() || itemSummaryPending() || showItemRecap()) {
+          @if (!feedbackConfirmed()) {
+            <ng-container [ngTemplateOutlet]="lifeOutcomeWait" />
+          } @else if (itemSummaryLoading() || itemSummaryPending() || showItemRecap()) {
             <ng-container [ngTemplateOutlet]="itemsStage" />
           } @else {
             <app-attempt-result [result]="attempt" [onTimeLimit]="view()?.onTimeLimit ?? null" />
@@ -606,11 +668,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [disabled]="!canAnswer() || needsModeChoice()"
               [submitted]="submitted()"
               [outcomes]="walkwayOutcomes()"
-              [keys]="answerKeys()"
+              [keys]="feedbackConfirmed() ? answerKeys() : null"
               [awaitingReview]="result()?.status === 'UNDER_REVIEW'"
               [hasCourse]="courseLink() !== null"
               [gradeLabel]="gradeLabel()"
-              [reward]="reward()"
+              [reward]="confirmedReward()"
               [navigation]="view()?.navigation ?? 'FREE'"
               [lockedQuestions]="lockedQuestions()"
               [startIndex]="currentIndex()"
@@ -626,9 +688,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               <!-- Over the bare scene, with no plate: the way back and the clock (with its eye) on
                    the left, the view on the right. -->
               <div sceneCorner class="scene-controls">
-                @if (roadmapLink) {
+                @if (returnLink) {
                   <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
-                    {{ 'theoretical.attempt.header.backToRoadmap' | t }}
+                    {{ backLabelKey | t }}
                   </generic-button>
                 }
                 <ng-container [ngTemplateOutlet]="status" />
@@ -653,7 +715,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [class.item-recap-open]="showItemRecap()"
               tabindex="-1"
             >
-              @if (itemSummaryLoading() || itemSummaryPending() || showItemRecap()) {
+              @if (!feedbackConfirmed()) {
+                <ng-container [ngTemplateOutlet]="lifeOutcomeWait" />
+              } @else if (itemSummaryLoading() || itemSummaryPending() || showItemRecap()) {
                 <ng-container [ngTemplateOutlet]="itemsStage" />
               } @else {
                 <ng-container [ngTemplateOutlet]="attemptOutcome" />
@@ -670,7 +734,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                   [class.item-recap-open]="showItemRecap()"
                   tabindex="-1"
                 >
-                  @if (itemSummaryLoading() || itemSummaryPending() || showItemRecap()) {
+                  @if (!feedbackConfirmed()) {
+                    <ng-container [ngTemplateOutlet]="lifeOutcomeWait" />
+                  } @else if (itemSummaryLoading() || itemSummaryPending() || showItemRecap()) {
                     <ng-container [ngTemplateOutlet]="itemsStage" />
                   } @else {
                     <ng-container [ngTemplateOutlet]="attemptOutcome" />
@@ -783,9 +849,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           [world]="worlds.world()"
           [pet]="pets.pet()"
         />
-        @if (roadmapLink) {
+        @if (returnLink) {
           <generic-button footer variant="ghost" (click)="backToRoadmap()">
-            {{ 'theoretical.attempt.header.backToRoadmap' | t }}
+            {{ backLabelKey | t }}
           </generic-button>
         }
         <generic-button footer variant="primary" (click)="chooseMode(pendingMode())">
@@ -1079,6 +1145,16 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         justify-content: flex-end;
       }
 
+      .attempt-navigation {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+      }
+
+      .attempt-previous-icon {
+        transform: rotate(180deg);
+      }
+
       .visually-hidden {
         position: absolute;
         width: 1px;
@@ -1236,6 +1312,13 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         text-align: center;
       }
 
+      /* Nothing on its way: out of the page grid and with no size, so it takes no row and covers nothing. */
+      .delivery-status-idle {
+        position: absolute;
+        min-height: 0;
+        gap: 0;
+      }
+
       .delivery-status-message {
         display: grid;
         justify-items: center;
@@ -1256,6 +1339,7 @@ export class AttemptPageComponent {
   private readonly attempts = inject(StudentAttemptService);
   private readonly integrity = inject(IntegrityTelemetryService);
   private readonly nodeFeedback = inject(NodeFeedbackService);
+  private readonly lifeOutcomeService = inject(AttemptLifeOutcomeService);
   private readonly accounting = inject(AccountingApiService);
 
   /** Broadcasts a roadmap progress refresh once the attempt is delivered. */
@@ -1294,6 +1378,68 @@ export class AttemptPageComponent {
 
   /** Whether and how the attempt was submitted. */
   readonly result = signal<AttemptResult | null>(null);
+
+  private readonly lifeOutcomeNonce = signal(0);
+  readonly lifeOutcome = rxResource({
+    params: () => {
+      const result = this.result();
+      if (!result || this.dev()) {
+        return undefined;
+      }
+      if (result.attemptId !== this.attemptId() || result.status === 'OPEN') {
+        return undefined;
+      }
+      return { attemptId: this.attemptId(), nonce: this.lifeOutcomeNonce() };
+    },
+    stream: ({ params }) => this.lifeOutcomeService.resolve(params.attemptId),
+  });
+  readonly feedbackConfirmed = computed(
+    () =>
+      this.dev() ||
+      !this.result() ||
+      (this.result()?.attemptId === this.attemptId() && this.result()?.status === 'OPEN') ||
+      (!this.lifeOutcome.isLoading() &&
+        this.lifeOutcome.hasValue() &&
+        this.lifeOutcome.value()?.kind === 'confirmed'),
+  );
+  readonly confirmedReward = computed<AttemptSettlementStep | null>(() => {
+    const reward = this.reward();
+    if (!reward || !this.feedbackConfirmed() || this.dev()) return this.dev() ? reward : null;
+    const outcome = this.lifeOutcome.value();
+    if (outcome?.kind !== 'confirmed') return null;
+    if (reward.kind === 'settled' && outcome.lifeDelta === null) {
+      return {
+        kind: 'timeout',
+        // `unknown` is only UNVERIFIED: a final result with no lives data, nothing left to wait for.
+        reason: outcome.outcome === 'unknown' ? 'unverified' : undefined,
+        facts: reward.facts,
+        verdict: reward.verdict,
+        lifeOutcome: rewardLifeOutcome(outcome.outcome),
+        livesNow: reward.livesNow,
+        maxLives: reward.maxLives,
+        coins: reward.coins,
+        xp: reward.xp,
+      };
+    }
+    if (reward.kind === 'settled' && outcome.lifeDelta !== null) {
+      return {
+        ...reward,
+        lives: outcome.lifeDelta,
+        lifeOutcome: rewardLifeOutcome(outcome.outcome),
+      };
+    }
+    if (reward.kind === 'nothing' || reward.kind === 'timeout') {
+      return { ...reward, lifeOutcome: rewardLifeOutcome(outcome.outcome) };
+    }
+    return reward;
+  });
+  /** A failed read can be retried; a settled-but-unusable state (e.g. forbidden) cannot change. */
+  readonly canRetryLife = computed(() =>
+    this.lifeOutcome.hasValue() ? canRetryLifeOutcome(this.lifeOutcome.value()) : true,
+  );
+  retryLifeOutcome(): void {
+    this.lifeOutcomeNonce.update(value => value + 1);
+  }
 
   private readonly settlement = inject(AttemptSettlementService);
 
@@ -1559,11 +1705,21 @@ export class AttemptPageComponent {
   private readonly route = inject(ActivatedRoute);
 
   /**
-   * Where the attempt offers to go back in the roadmap, from what its entry point provided. Null
-   * when the origin is unknown.
+   * Where the attempt offers to go back, from what its entry point provided: the course page that
+   * opened it, or the world of the roadmap. Null when the origin is unknown.
    */
-  get roadmapLink(): readonly string[] | UrlTree | null {
-    return attemptRoadmapLink(this.router, this.router.url, this.route.snapshot.queryParamMap);
+  get returnLink(): AttemptReturnLink | null {
+    return attemptReturnLink(this.router, this.router.url, this.route.snapshot.queryParamMap);
+  }
+
+  /**
+   * Name of that place. The student reads «Volver al roadmap» when the world opened the attempt and
+   * «Volver al curso» when the list did: the same button never sends them to the other view.
+   */
+  get backLabelKey(): string {
+    return this.returnLink?.kind === 'course'
+      ? 'theoretical.attempt.header.backToCourse'
+      : 'theoretical.attempt.header.backToRoadmap';
   }
 
   /**
@@ -1574,6 +1730,34 @@ export class AttemptPageComponent {
     this.route.queryParamMap.pipe(map(query => query.get('courseId'))),
     { requireSync: true },
   );
+
+  // error-toast-exempt: navigation is optional when the course history is unavailable.
+  private readonly attemptHistory = inject(CohortGradesService).ownBreakdown(
+    () => this.courseCohortId() ?? undefined,
+  );
+  protected readonly attemptNavigation = computed(() => {
+    const history = this.attemptHistory.hasValue() ? this.attemptHistory.value() : null;
+    const reward = this.reward();
+    const attempts =
+      history?.challenges.find(challenge => challenge.challengeId === this.view()?.challengeId)
+        ?.attempts ?? [];
+    const ordered = [...attempts].sort((a, b) => (a.attemptNumber ?? 0) - (b.attemptNumber ?? 0));
+    const index = ordered.findIndex(attempt => attempt.attemptId === this.attemptId());
+    return {
+      previous: index > 0 ? ordered[index - 1].attemptId : null,
+      next: index >= 0 ? (ordered[index + 1]?.attemptId ?? null) : null,
+      number:
+        ordered[index]?.attemptNumber ??
+        (reward && 'facts' in reward ? reward.facts?.attemptNumber : null) ??
+        '—',
+    };
+  });
+  protected goToAttempt(id: string | null): void {
+    if (id)
+      void this.router.navigate(['/challenges/theoretical/attempts', id], {
+        queryParamsHandling: 'preserve',
+      });
+  }
 
   /** The course the attempt belongs to: where a finished attempt goes back to. */
   protected readonly courseLink = computed(() => {
@@ -1593,11 +1777,11 @@ export class AttemptPageComponent {
     return this.entryCourseId() && challengeId ? { challengeId } : null;
   });
 
-  /** Returns to the place of the roadmap the attempt came from. */
+  /** Returns to the place the attempt came from, whichever view opened it. */
   backToRoadmap(): void {
-    const link = this.roadmapLink;
-    if (link instanceof UrlTree) void this.router.navigateByUrl(link);
-    else if (link) void this.router.navigate(link);
+    const target = this.returnLink?.target;
+    if (target instanceof UrlTree) void this.router.navigateByUrl(target);
+    else if (target) void this.router.navigate(target);
   }
 
   /** Leaves a delivered arcade attempt: to its course, or home when it is unknown. */
@@ -1616,7 +1800,10 @@ export class AttemptPageComponent {
    */
   readonly outcomes = computed<Record<number, QuestionOutcome> | null>(() => {
     const result = this.result();
-    if (result?.status !== 'GRADED' && result?.status !== 'UNDER_REVIEW') {
+    if (
+      !this.feedbackConfirmed() ||
+      (result?.status !== 'GRADED' && result?.status !== 'UNDER_REVIEW')
+    ) {
       return null;
     }
     const outcomes: Record<number, QuestionOutcome> = {};
@@ -1780,7 +1967,7 @@ export class AttemptPageComponent {
   /** The grade as the walkway's sign shows it, such as `60,00 / 100`; null until it is graded. */
   readonly gradeLabel = computed(() => {
     const result = this.result();
-    if (result?.status !== 'GRADED') {
+    if (!this.feedbackConfirmed() || result?.status !== 'GRADED') {
       return null;
     }
     const scale = gradeScaleOf(result.gradeScale);

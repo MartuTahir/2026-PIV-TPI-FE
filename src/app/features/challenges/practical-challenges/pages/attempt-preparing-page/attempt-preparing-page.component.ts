@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericPageLoading, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
@@ -52,13 +52,20 @@ import { challengeBriefChips } from '../../ui/launch-hero/launch-hero.component'
     DesktopOnlyNoticeComponent,
     GenericButton,
     GenericCallout,
+    GenericPageLoading,
     GenericSpinner,
     LaunchWizardComponent,
     TPipe,
   ],
   template: `
     <section class="page preparing-page">
-      @if (!opening() && !isDesktop() && !inlineChallenge()) {
+      @if (opening()) {
+        <generic-page-loading
+          [title]="'attemptPreparing.opening' | t"
+          [loading]="true"
+          data-testid="preparing-inline"
+        />
+      } @else if (!isDesktop() && !inlineChallenge()) {
         <app-desktop-only-notice />
       } @else if (progress(); as current) {
         <app-launch-wizard
@@ -213,8 +220,9 @@ export class AttemptPreparingPageComponent {
    * challenge is launched in the app; a waiting screen there would break that continuity.
    */
   readonly opening = computed(() => {
-    const type = this.challengeDetail()?.type;
-    return this.progress()?.phase === 'preparing' && !!type && !opensLaunchWizard(type);
+    return (
+      this.progress()?.phase === 'preparing' && (this.detailLoading() || this.inlineChallenge())
+    );
   });
   readonly title = computed(() => {
     this.i18n.lang();

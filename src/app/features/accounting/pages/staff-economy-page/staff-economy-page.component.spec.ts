@@ -1,9 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
+
+import { GenericPagination } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -199,8 +202,9 @@ describe('StaffEconomyPageComponent', () => {
 
     const buttons = (): HTMLButtonElement[] =>
       Array.from(host().querySelectorAll<HTMLButtonElement>('button.more'));
-    expect(buttons().length).toBe(3);
-    for (let index = 0; index < 3; index++) {
+    // The item shares the order of the purchase, so the two are one row; its name is checked there.
+    expect(buttons().length).toBe(2);
+    for (let index = 0; index < 2; index++) {
       buttons()[index].click();
       await settle();
       const text = host().textContent ?? '';
@@ -275,6 +279,88 @@ describe('StaffEconomyPageComponent', () => {
     await settle();
     expect(table?.textContent).toContain('Escudo de prueba');
     expect(table?.textContent).toContain('152');
+  });
+
+  it('opens every movement of the student of a row in a panel, for the whole course', async () => {
+    await answer(backend);
+    host().querySelector<HTMLButtonElement>('button.more')?.click();
+    await settle();
+    host().querySelector<HTMLButtonElement>('.student-action button')?.click();
+    await settle();
+
+    const asked = http.match(
+      request =>
+        request.url.endsWith('/economy/movements') && request.params.get('student_id') === 's1',
+    );
+    expect(asked.length).toBe(1);
+    // Whatever the period of the page: the panel tells the whole course of the student.
+    expect(asked[0].request.params.has('from')).toBe(false);
+    expect(asked[0].request.params.has('to')).toBe(false);
+
+    asked[0].flush(MOVEMENTS);
+    await answer(backend);
+    const drawer = host().querySelector('generic-drawer');
+    expect(drawer?.textContent).toContain('Ana Real');
+    expect(drawer?.textContent).toContain('accounting.staffEconomy.history.subtitleWithNumber');
+    const list = drawer?.querySelector('app-staff-movements-table');
+    expect(list?.textContent).toContain('151');
+    expect(list?.querySelector('[id="history-more-coins-c1"]')).not.toBeNull();
+
+    // The close button of the panel takes it away, and the table behind it stays.
+    drawer?.querySelector<HTMLButtonElement>('button[aria-label="common.actions.close"]')?.click();
+    await settle();
+    expect(drawer?.querySelector('app-staff-movements-table')).toBeNull();
+    expect(host().querySelector('app-staff-movements-table')).not.toBeNull();
+  });
+
+  it('cuts pages of ten transactions, whatever ledgers each one wrote', async () => {
+    // Twelve purchases, each a coins debit and the item it gave: 24 entries, 12 rows.
+    const at = (index: number): string =>
+      new Date(Date.UTC(2026, 9, 1, 0, 30 - index)).toISOString();
+    const purchases = Array.from({ length: 12 }, (_, index) => [
+      {
+        ...MOVEMENTS.content[0],
+        coins: {
+          ...MOVEMENTS.content[0].coins,
+          id: `c${index}`,
+          sourceReferenceId: `order-${index}`,
+          createdDatetime: at(index),
+        },
+      },
+      {
+        resource: 'ITEMS',
+        studentId: 's1',
+        coins: null,
+        lives: null,
+        item: {
+          id: `i${index}`,
+          itemInstanceId: `inst-${index}`,
+          itemName: 'Escudo',
+          itemType: 'SHIELD',
+          movementType: 'ACQUIRED',
+          remainingUsesAfter: 1,
+          maxCharges: 1,
+          challengeId: null,
+          orderId: `ORDER-${index}`,
+          createdDatetime: at(index),
+        },
+        requestedByRole: null,
+      },
+    ]).flat();
+    await answer(url =>
+      url.endsWith('/economy/movements')
+        ? { content: purchases, page: 0, size: 100, totalElements: 24, totalPages: 1 }
+        : backend(url),
+    );
+    const rows = (): number => host().querySelectorAll('button.more').length;
+    expect(rows()).toBe(10);
+    const pager = fixture.debugElement.query(By.directive(GenericPagination))
+      .componentInstance as GenericPagination;
+    expect(pager.total()).toBe(12);
+
+    pager.page.set(1);
+    await settle();
+    expect(rows()).toBe(2);
   });
 
   it('does not cancel and repeat its first reads when the debounce applies unchanged filters', async () => {

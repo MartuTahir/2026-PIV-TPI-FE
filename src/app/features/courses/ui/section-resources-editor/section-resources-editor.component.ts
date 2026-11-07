@@ -24,6 +24,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   CONTENT_FILE_ACCEPT,
+  CONTENT_TITLE_MAX_LENGTH,
   CourseContent,
   MAX_CONTENT_FILE_BYTES,
   contentTypeLabel,
@@ -161,6 +162,8 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
             <generic-input
               [label]="'courses.sectionForm.title' | t"
               [value]="title()"
+              [maxlength]="titleMaxLength"
+              [hint]="titleHint()"
               (valueChange)="title.set($event)"
             />
             <generic-input
@@ -397,6 +400,8 @@ export class SectionResourcesEditorComponent {
   readonly selectedFiles = signal<File[]>([]);
   readonly selectedType = signal<ResourceKind>('FILE');
   readonly title = signal('');
+  readonly titleMaxLength = CONTENT_TITLE_MAX_LENGTH;
+  readonly titleHint = computed(() => `${this.title().length} / ${this.titleMaxLength}`);
   readonly externalUrl = signal('');
   readonly youtubeNotice = signal<YouTubeLinkNotice | null>(null);
   readonly youtubeNoticeTitle = youTubeNoticeTitleKey;

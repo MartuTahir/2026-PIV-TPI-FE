@@ -279,7 +279,18 @@ export class CohortGradeBreakdownComponent {
                 : 'courses.grades.breakdown.optional',
             );
       const threshold = challenge.approvalThreshold ?? breakdown.approvalThreshold;
-      const attempts = challenge.attempts.map(attempt => ({
+      const hasAllStartDates = challenge.attempts.every(
+        attempt => attempt.startedAt && Number.isFinite(Date.parse(attempt.startedAt)),
+      );
+      const orderedAttempts = this.studentView()
+        ? [...challenge.attempts].sort((a, b) => {
+            if (hasAllStartDates) {
+              return Date.parse(b.startedAt ?? '') - Date.parse(a.startedAt ?? '');
+            }
+            return (b.attemptNumber ?? -1) - (a.attemptNumber ?? -1);
+          })
+        : challenge.attempts;
+      const attempts = orderedAttempts.map(attempt => ({
         ...this.attemptView(
           attempt,
           attempt.attemptId === challenge.countedAttemptId,
@@ -295,20 +306,43 @@ export class CohortGradeBreakdownComponent {
       // Motor names the attempt that counts; while none counts yet (pending, in progress) the
       // newest attempt is still the one the professor needs to see first.
       const countedIndex = attempts.findIndex(attempt => attempt.counted);
-      const primaryIndex = countedIndex >= 0 ? countedIndex : attempts.length - 1;
+      const firstPassedIndex = attempts.reduce(
+        (index, attempt, current) => (attempt.verdict === 'PASSED' ? current : index),
+        -1,
+      );
+      const primaryIndex = this.studentView()
+        ? firstPassedIndex >= 0
+          ? firstPassedIndex
+          : 0
+        : countedIndex >= 0
+          ? countedIndex
+          : attempts.length - 1;
       const scoreState: AttemptScoreState =
         state === 'passed' ? 'passed' : state === 'failed' ? 'failed' : 'neutral';
       const scoreLabel = formatScoreOutOfMax(challenge.countedScore, locale, this.i18n);
-      const attemptsUsed = challenge.attemptsUsed ?? challenge.attempts.length;
+      const extraAttempts = challenge.attempts.filter(
+        attempt => attempt.category === 'RECOVERY' || attempt.category === 'LLM',
+      ).length;
+      const attemptsUsed = challenge.attemptsUsed ?? challenge.attempts.length - extraAttempts;
       const attemptsLeft = challenge.attemptsLeft ?? 0;
       const totalAttempts = attemptsUsed + attemptsLeft;
+      const extraLabel = extraAttempts
+        ? this.i18n.t(
+            extraAttempts === 1
+              ? 'courses.attempts.table.extraOne'
+              : 'courses.attempts.table.extraMany',
+            { count: extraAttempts },
+          )
+        : null;
       const attemptsRatioLabel =
-        totalAttempts > 0
-          ? this.i18n.t('courses.grades.breakdown.attemptsProgress', {
-              used: attemptsUsed,
-              total: totalAttempts,
-            })
-          : null;
+        extraLabel && attemptsUsed === 0
+          ? extraLabel
+          : totalAttempts > 0
+            ? this.i18n.t('courses.grades.breakdown.attemptsProgress', {
+                used: attemptsUsed,
+                total: totalAttempts,
+              }) + (extraLabel ? ` · ${extraLabel}` : '')
+            : null;
       const xpAmount = challenge.xpReward ?? challenge.xp ?? null;
       const coinsAmount = challenge.coinsReward ?? challenge.coins ?? null;
       const xpLabel =

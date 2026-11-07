@@ -112,7 +112,12 @@
                 <span class="prize-blocked">{{ blockedText(item) }}</span>
               }
             </span>
-            <generic-badge size="sm" appearance="soft" [tone]="rarityTone(item.rarity)">
+            <generic-badge
+              size="sm"
+              appearance="soft"
+              [tone]="rarityTone(item.rarity)"
+              [style]="rarityBadgeStyle(item.rarity)"
+            >
               {{ rarityLabel(item) }}
             </generic-badge>
             @if (probabilityOf(item); as probability) {

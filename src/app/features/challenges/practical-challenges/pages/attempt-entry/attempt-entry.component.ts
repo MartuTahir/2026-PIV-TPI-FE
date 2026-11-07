@@ -8,13 +8,14 @@ import {
   linkedSignal,
   untracked,
 } from '@angular/core';
+import { HttpResourceRef } from '@angular/common/http';
 import { Router } from '@angular/router';
 
 import { GenericPageLoading } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 
-import { ChallengeType } from '../../data-access/practical-challenges.models';
+import { AttemptDetail, ChallengeType } from '../../data-access/practical-challenges.models';
 import { LaunchWizardProgressService } from '../../data-access/launch-wizard-progress.service';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
@@ -31,12 +32,11 @@ const ATTEMPT_ID = /^[A-Za-z0-9-]{1,64}$/;
  * desktop app launch page; the Sokoban code-gates minigame is the exception, because it is
  * played in the browser on its own screen.
  *
- * This is the only place where that decision is taken. It reads the attempt and then its
- * challenge, with the same two reads the launch page does, and only a `SOKOBAN_CODE_GATES`
- * challenge is sent on (replacing the entry in the history, so Back does not return here).
- * Anything else, and any failure to find the type out, keeps the launch page exactly as it was.
- * The launch page is not created until the decision is made, so a Sokoban attempt never asks for
- * a pairing code nor reads the desktop session.
+ * This is the only place where that decision is taken. It receives the attempt the page already
+ * read, reads its challenge once, and only a `SOKOBAN_CODE_GATES` challenge is sent on (replacing
+ * the entry in the history, so Back does not return here). Anything else, and any failure to find
+ * the type out, keeps the launch page exactly as it was. The launch page is not created until the
+ * decision is made, so a Sokoban attempt never asks for a pairing code nor reads the desktop session.
  */
 @Component({
   selector: 'app-attempt-entry',
@@ -54,6 +54,8 @@ const ATTEMPT_ID = /^[A-Za-z0-9-]{1,64}$/;
     @if (target() === 'launch') {
       <app-attempt-launch-page
         [attemptId]="attemptId()"
+        [attemptResource]="attemptResource()"
+        [challengeResource]="challengeResource"
         [starting]="starting()"
         [automaticStart]="keepLaunch()"
       />
@@ -65,6 +67,11 @@ const ATTEMPT_ID = /^[A-Za-z0-9-]{1,64}$/;
 export class AttemptEntryComponent {
   /** Attempt id from the route. */
   readonly attemptId = input<string>();
+  /**
+   * Attempt detail the parent page already read. The entry and the launch page receive it, so
+   * opening an attempt reads it once instead of once per component.
+   */
+  readonly attemptResource = input.required<HttpResourceRef<AttemptDetail | undefined>>();
   readonly starting = input(false);
   readonly keepLaunch = input(false);
 
@@ -79,14 +86,13 @@ export class AttemptEntryComponent {
     this.wizardProgress.showsWizardAtOnce(this.launchHandoff.launchedChallengeOf(this.attemptId())),
   );
 
-  private readonly attemptResource = this.challenges.attemptContextResource(() =>
-    this.validId() ? this.attemptId() : undefined,
-  );
   private readonly attempt = computed(() => {
-    const value = this.attemptResource.hasValue() ? this.attemptResource.value() : undefined;
+    const resource = this.attemptResource();
+    const value = resource.hasValue() ? resource.value() : undefined;
     return value?.id === this.attemptId() ? value : undefined;
   });
-  private readonly challengeResource = this.challenges.challengeContextResource(
+  /** Challenge detail read here and handed to the launch page, so it is read once. */
+  readonly challengeResource = this.challenges.challengeContextResource(
     () => this.attempt()?.practicalChallengeId,
   );
   private readonly challenge = computed(() => {
@@ -106,8 +112,12 @@ export class AttemptEntryComponent {
     if (this.launchedHere() && this.challenge()?.type !== ChallengeType.SokobanCodeGates) {
       return 'launch';
     }
-    if (!this.validId() || this.redirectFailed() || this.attemptResource.error()) return 'launch';
-    if (this.starting() || !this.validId() || this.redirectFailed() || this.attemptResource.error())
+    if (
+      this.starting() ||
+      !this.validId() ||
+      this.redirectFailed() ||
+      this.attemptResource().error()
+    )
       return 'launch';
     const attempt = this.attempt();
     if (!attempt) return this.keepLaunch() ? 'launch' : 'resolving';

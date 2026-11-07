@@ -47,8 +47,8 @@ export const ZOMBIE_SCENE: SceneArt = {
     // One art pixel is 1 background pixel of the 176 px town: 100 / 176. Two would make a 32 px
     // tile 36 cqh tall, taller than two levels of the town.
     pixel: 0.568,
-    chestClosed: `${ART}/zombie/props/chest-closed.png`,
-    chestOpen: `${ART}/zombie/props/chest-open.png`,
+    chestClosed: `${ART}/zombie/props/quarantine-pending.png`,
+    chestOpen: `${ART}/zombie/props/quarantine-answered.png`,
     plank: `${ART}/zombie/props/plank.png`,
     bottle: `${ART}/zombie/props/bottle.png`,
     anchor: `${ART}/zombie/props/anchor.png`,

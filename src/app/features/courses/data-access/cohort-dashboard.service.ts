@@ -13,6 +13,11 @@ import {
   SummaryPeriod,
 } from './cohort-dashboard.models';
 import {
+  CohortSurveyCommentsPage,
+  SURVEY_COMMENTS_PAGE_SIZE,
+  parseCohortSurveyComments,
+} from './cohort-survey-comments.models';
+import {
   RoadmapCohortProgress,
   RoadmapCohortProgressWire,
   RoadmapXpTimeline,
@@ -74,6 +79,22 @@ export const cohortRiskEndpoint = (cohortId: string): string =>
  */
 export const cohortSurveyKpiEndpoint = (cohortId: string): string =>
   `/backoffice/reports/courses/${encodeURIComponent(cohortId)}/kpis`;
+
+/**
+ * Path of the free-text comments of the survey of one cohort in Courses.
+ *
+ * @param cohortId cohort whose survey comments are read.
+ * @returns the path of the comments.
+ */
+export const cohortSurveyCommentsEndpoint = (cohortId: string): string =>
+  `/course/course-cohorts/${encodeURIComponent(cohortId)}/survey/analytics/comments`;
+
+/** One page of the survey comments of one cohort. */
+export interface SurveyCommentsQuery {
+  readonly cohortId: string;
+  /** Zero-based page. */
+  readonly page: number;
+}
 
 /**
  * A read whose failure the block of the tab explains by itself, so the global error toast stays
@@ -268,5 +289,31 @@ export class CohortDashboardService {
       const id = cohortId();
       return id ? quietRead(cohortSurveyKpiEndpoint(id)) : undefined;
     });
+  }
+
+  /**
+   * One page of the free-text comments of the survey of one cohort (Courses,
+   * `course.surveys.read`). Courses answers ADMIN for any cohort and the staff of the cohort
+   * otherwise (403 to a student or an outsider), 404 while the cohort has no active survey, and an
+   * empty page while the survey is open or has fewer answers than PAR-18. Without `questionId` it
+   * reads the first text question. The answer names no cohort and carries no total.
+   *
+   * @param query cohort and page to read, or `undefined` while nothing may be read.
+   */
+  surveyCommentsResource(
+    query: () => SurveyCommentsQuery | undefined,
+  ): HttpResourceRef<CohortSurveyCommentsPage | undefined> {
+    return this.http.resource<CohortSurveyCommentsPage>(
+      () => {
+        const current = query();
+        return current
+          ? quietRead(cohortSurveyCommentsEndpoint(current.cohortId), {
+              page: String(current.page),
+              size: String(SURVEY_COMMENTS_PAGE_SIZE),
+            })
+          : undefined;
+      },
+      { parse: parseCohortSurveyComments },
+    );
   }
 }

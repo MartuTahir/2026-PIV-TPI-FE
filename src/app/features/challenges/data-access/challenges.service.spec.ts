@@ -11,6 +11,7 @@ import {
 } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -55,9 +56,121 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
     service
       .updateChallengeStatus('c1', 'PUBLISHED', undefined, { context })
       .subscribe({ error: () => undefined });
+    httpTesting
+      .expectOne('/api/engine-challenge/challenges/c1/publication/freeze')
+      .flush({ status: 'CONFIRMED' });
     const request = httpTesting.expectOne('/api/engine-challenge/challenges/c1/estado');
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({}, { status: 403, statusText: 'Forbidden' });
+  });
+
+  describe('publishing freezes the publication first', () => {
+    const FREEZE = '/api/engine-challenge/challenges/c1/publication/freeze';
+    const STATUS = '/api/engine-challenge/challenges/c1/estado';
+
+    it('publishes after a confirmed freeze and sends the operation id in snake_case', () => {
+      let published = false;
+      service.updateChallengeStatus('c1', 'PUBLISHED').subscribe(() => (published = true));
+
+      const freeze = httpTesting.expectOne(FREEZE);
+      expect(freeze.request.method).toBe('POST');
+      expect((freeze.request.body as { operation_id: string }).operation_id).toMatch(
+        /^[0-9a-f-]{36}$/,
+      );
+      expect(freeze.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      httpTesting.expectNone(STATUS);
+      freeze.flush({ status: 'CONFIRMED', publication_id: 'p1' });
+
+      httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'PUBLISHED' });
+      expect(published).toBe(true);
+    });
+
+    for (const code of [
+      'ENGINE_PUBLICATION_FREEZE_DISABLED',
+      'ENGINE_PUBLICATION_FREEZE_NOT_PRACTICAL',
+    ]) {
+      it(`publishes as before when the engine says there is nothing to freeze (${code})`, () => {
+        let published = false;
+        service.updateChallengeStatus('c1', 'PUBLISHED').subscribe(() => (published = true));
+
+        httpTesting
+          .expectOne(FREEZE)
+          .flush({ code, status: 409 }, { status: 409, statusText: 'Conflict' });
+
+        httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'PUBLISHED' });
+        expect(published).toBe(true);
+      });
+    }
+
+    it('does not publish when the engine refuses the freeze for another reason', () => {
+      let failure: unknown;
+      service
+        .updateChallengeStatus('c1', 'PUBLISHED')
+        .subscribe({ error: (error: unknown) => (failure = error) });
+
+      httpTesting
+        .expectOne(FREEZE)
+        .flush(
+          { code: 'ENGINE_PUBLICATION_FREEZE_IDENTITY_CONFLICT', status: 409 },
+          { status: 409, statusText: 'Conflict' },
+        );
+
+      httpTesting.expectNone(STATUS);
+      expect(failure).toBeDefined();
+    });
+
+    it('asks again with the same operation id while the freeze is pending', () => {
+      vi.useFakeTimers();
+      try {
+        let published = false;
+        service.updateChallengeStatus('c1', 'PUBLISHED').subscribe(() => (published = true));
+
+        const first = httpTesting.expectOne(FREEZE);
+        const operationId = (first.request.body as { operation_id: string }).operation_id;
+        first.flush({ status: 'FROZEN_PENDING' }, { status: 202, statusText: 'Accepted' });
+        httpTesting.expectNone(STATUS);
+
+        vi.advanceTimersByTime(1500);
+        const retry = httpTesting.expectOne(FREEZE);
+        expect((retry.request.body as { operation_id: string }).operation_id).toBe(operationId);
+        retry.flush({ status: 'CONFIRMED' });
+
+        httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'PUBLISHED' });
+        expect(published).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('gives up after the pending freeze is asked a bounded number of times', () => {
+      vi.useFakeTimers();
+      try {
+        let failure: unknown;
+        service
+          .updateChallengeStatus('c1', 'PUBLISHED')
+          .subscribe({ error: (error: unknown) => (failure = error) });
+
+        for (let ask = 0; ask < 6; ask++) {
+          httpTesting
+            .expectOne(FREEZE)
+            .flush({ status: 'FROZEN_PENDING' }, { status: 202, statusText: 'Accepted' });
+          vi.advanceTimersByTime(1500);
+        }
+
+        httpTesting.expectNone(FREEZE);
+        httpTesting.expectNone(STATUS);
+        expect(failure).toBeInstanceOf(Error);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('does not freeze anything when the status is not PUBLISHED', () => {
+      service.updateChallengeStatus('c1', 'ARCHIVED').subscribe();
+
+      httpTesting.expectNone(FREEZE);
+      httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'ARCHIVED' });
+    });
   });
 
   it('passes the page error context to a library query', () => {

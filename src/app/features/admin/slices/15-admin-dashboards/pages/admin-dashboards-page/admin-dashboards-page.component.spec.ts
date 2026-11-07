@@ -9,9 +9,12 @@ import {
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GenericChart } from '@2026-p4-fe/ui';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -644,7 +647,7 @@ describe('AdminDashboardsPageComponent', () => {
       });
       fixture.detectChanges();
 
-      const values = Array.from(host().querySelectorAll('.kpi-value')).map(el =>
+      const values = Array.from(host().querySelectorAll('.kpi-card .tpi-v')).map(el =>
         el.textContent?.trim(),
       );
       const unavailable = i18n.t('admin.dashboards.unavailable');
@@ -661,7 +664,7 @@ describe('AdminDashboardsPageComponent', () => {
       fixture.detectChanges();
 
       const unavailable = i18n.t('admin.dashboards.unavailable');
-      const values = Array.from(host().querySelectorAll('.kpi-value')).map(el =>
+      const values = Array.from(host().querySelectorAll('.kpi-card .tpi-v')).map(el =>
         el.textContent?.trim(),
       );
       // total coins, coins earned, coins spent, coins reserved, avg coins, total lives, lives lost, cohorts, students without lives
@@ -703,7 +706,7 @@ describe('AdminDashboardsPageComponent', () => {
 
       const unavailable = i18n.t('admin.dashboards.unavailable');
       const values = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll('.kpi-value'),
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.kpi-card .tpi-v'),
       ).map(el => el.textContent?.trim());
       // total users, active users, active 30d, active 7d, active 24h, students, professors, gestors, admins, two-factor
       expect(values).toEqual([
@@ -726,7 +729,7 @@ describe('AdminDashboardsPageComponent', () => {
       fixture.detectChanges();
 
       const values = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll('.kpi-value'),
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.kpi-card .tpi-v'),
       ).map(el => el.textContent?.trim());
       expect(values.at(-1)).toBe('60%');
     });
@@ -763,6 +766,25 @@ describe('AdminDashboardsPageComponent', () => {
       expect(component.professorsCount()).toBe(2);
       expect(component.gestorsCount()).toBe(1);
       expect(component.adminsCount()).toBe(4);
+    });
+
+    it('userSignupsChart_startsAsALineWithAValueAxisAndTheBarePeriodAsLabel', () => {
+      // GIVEN the default metrics, with the signups of one period
+      // WHEN the users tab is shown
+      component.onTabSelected('users');
+      fixture.detectChanges();
+
+      // THEN the signups are the only chart that starts as a line, with the axis that shows the
+      // count (the kit draws no value labels on a line) and the period alone as the label
+      const line = fixture.debugElement
+        .queryAll(By.directive(GenericChart))
+        .map(chart => chart.componentInstance as GenericChart)
+        .find(chart => chart.type() === 'line');
+      expect(line?.valueAxis()).toBe(true);
+      expect(line?.data()).toEqual([{ label: '2026-10', value: 17 }]);
+      // Its accessible name describes the signups, not the roles chart that shares the tab
+      expect(line?.caption()).toBe(i18n.t('admin.dashboards.users.signupsCaption'));
+      expect(line?.caption()).not.toBe(i18n.t('admin.dashboards.users.caption'));
     });
 
     it('userActivityWindowChartPoints_populatesOnlyPositiveValues', () => {

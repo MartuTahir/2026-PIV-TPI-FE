@@ -11,9 +11,14 @@ import {
   NavItem,
   primaryRole,
   platformNavigation,
+  ROLES_WITH_CHAT,
 } from './navigation';
 
 describe('shell navigation', () => {
+  it('gives the chat to students and professors only: admins and gestores have none', () => {
+    expect(ROLES_WITH_CHAT).toEqual(['STUDENT', 'PROFESSOR']);
+  });
+
   const primaryPaths = (role: keyof typeof NAVIGATION_BY_ROLE): string[] =>
     NAVIGATION_BY_ROLE[role].primary.map(item => item.path);
 

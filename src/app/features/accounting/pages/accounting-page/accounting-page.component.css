@@ -191,7 +191,11 @@ generic-page-loading {
   font-size: var(--fs-micro);
 }
 
+/* One line per resource the transaction moved, right-aligned like the full list. */
 .recent-amount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   white-space: nowrap;
 }
 

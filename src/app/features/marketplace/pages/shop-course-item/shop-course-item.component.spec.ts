@@ -9,6 +9,7 @@ import { UserAccounting } from '../../../accounting/data-access/accounting.model
 import { CohortRole, CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
+import { catalogPage } from '../../data-access/catalog-page.testing';
 import { ShopCourseItemComponent } from './shop-course-item.component';
 
 function cohort(overrides: Partial<CourseCohortItem> = {}): CourseCohortItem {
@@ -46,7 +47,9 @@ describe('ShopCourseItemComponent', () => {
   let fixture: ComponentFixture<ShopCourseItemComponent>;
   let catalog: ReturnType<typeof vi.fn>;
 
-  const catalogValue = signal<MarketplaceOffer[] | undefined>(undefined);
+  const catalogValue = signal<ReturnType<typeof catalogPage<MarketplaceOffer>> | undefined>(
+    undefined,
+  );
   const catalogError = signal<unknown>(undefined);
   const accountingValue = signal<UserAccounting | undefined>(undefined);
   const accountingError = signal<unknown>(undefined);
@@ -68,7 +71,7 @@ describe('ShopCourseItemComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
-        { provide: MarketplaceService, useValue: { allOffers: catalog } },
+        { provide: MarketplaceService, useValue: { catalogTotal: catalog } },
         {
           provide: AccountingService,
           useValue: {
@@ -95,7 +98,7 @@ describe('ShopCourseItemComponent', () => {
       expect(link?.getAttribute('href')).toBe('/courses/c-1/market');
     }
   });
-  it('asks the catalog of its own course, once', () => {
+  it('asks only the offer count of its own course, once', () => {
     expect(catalog).toHaveBeenCalledTimes(1);
     const courseId = catalog.mock.calls[0]?.[0] as () => string;
     expect(courseId()).toBe('c-1');
@@ -109,7 +112,7 @@ describe('ShopCourseItemComponent', () => {
   });
 
   it('shows the course offer count instead of purchasing power', () => {
-    catalogValue.set([offer(1, 50), offer(2, 500)]);
+    catalogValue.set(catalogPage([offer(1, 50)], { total: 2, size: 1 }));
     accountingValue.set(accounting({ 'c-1': 120, 'c-2': 9999 }));
     fixture.detectChanges();
 
@@ -128,7 +131,7 @@ describe('ShopCourseItemComponent', () => {
   });
 
   it('shows catalog figures independently of accounting', () => {
-    catalogValue.set([offer(1, 50)]);
+    catalogValue.set(catalogPage([offer(1, 50)], { size: 1 }));
     accountingError.set(new Error('accounting down'));
     fixture.detectChanges();
 
@@ -144,7 +147,7 @@ describe('ShopCourseItemComponent', () => {
   });
 
   it('says the vitrina is empty even without a balance', () => {
-    catalogValue.set([]);
+    catalogValue.set(catalogPage([], { size: 1 }));
     accountingError.set(new Error('accounting down'));
     fixture.detectChanges();
 

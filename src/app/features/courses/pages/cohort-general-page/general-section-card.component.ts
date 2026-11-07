@@ -3,10 +3,12 @@ import { CdkDragHandle } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
+  afterNextRender,
   computed,
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   output,
@@ -43,6 +45,7 @@ import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store
 import { resourceCountOf } from '../../data-access/section-resource-counts';
 import { RoadmapUnitSettingsComponent } from '../../../roadmap/embeds';
 import { GeneralSubsectionCardComponent } from './general-subsection-card.component';
+import { sectionBodyContent } from './section-body-content';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
 /** A menu action picked on a section or on one of its subsections. */
@@ -127,6 +130,7 @@ export class GeneralSectionCardComponent {
 
   /** Roadmap editor of the section; missing while the section stays collapsed. */
   private readonly resources = viewChild(SectionResourcesContainerComponent);
+  private readonly injector = inject(Injector);
   /** Native disclosure element of the section. */
   private readonly disclosureRef = viewChild<ElementRef<HTMLDetailsElement>>('disclosure');
   /** Kit disclosure of the student view: it keeps its own open state. */
@@ -171,14 +175,7 @@ export class GeneralSectionCardComponent {
   });
 
   /** HTML or plain text body for the expanded section body. */
-  readonly sectionContent = computed(() => {
-    const html = this.section().settings.content.html?.trim() || '';
-    const desc = this.section().description?.trim() || '';
-    if (!html || html === desc || html.replace(/<[^>]*>/g, '').trim() === desc) {
-      return '';
-    }
-    return html;
-  });
+  readonly sectionContent = computed(() => sectionBodyContent(this.section()));
 
   readonly sectionExpanded = linkedSignal({
     source: () => ({
@@ -451,10 +448,29 @@ export class GeneralSectionCardComponent {
 
   /**
    * An entry of the section menu. Every entry is the page's business; the card only keeps the
-   * resource shortcuts that need the roadmap editor of the section.
+   * resource shortcuts that need the roadmap editor of the section, and the unit rules, which the
+   * roadmap of the section opens (the page has no case for them).
    */
   onSectionAction(section: SectionResponse, item: GenericMenuItem): void {
+    if (item.id === 'unit-rules') {
+      this.openUnitRules();
+      return;
+    }
     this.action.emit({ section, item });
+  }
+
+  /**
+   * The rules open from the resources container, which only exists while the section is open and
+   * drawn: a collapsed card opens first and asks once the container is there.
+   */
+  private openUnitRules(): void {
+    const ask = (): void => this.resources()?.openUnitRules();
+    if (this.resources()) {
+      ask();
+      return;
+    }
+    this.sectionExpanded.set(true);
+    afterNextRender(ask, { injector: this.injector });
   }
 
   sectionActionItems(section: SectionResponse): GenericMenuItem[] {

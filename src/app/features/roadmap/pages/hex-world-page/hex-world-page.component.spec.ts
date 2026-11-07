@@ -1,3 +1,5 @@
+import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attempt-life-outcome.service';
+import { AttemptLifeOutcomeState } from '../../../challenges/data-access/attempt-life-outcome.models';
 import { Injectable, Type, computed, signal } from '@angular/core';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -24,6 +26,7 @@ import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import type {
   NodeDetail,
   NodeMaterial,
+  Progress,
   Roadmap,
   Section,
 } from '../../data-access/roadmap/roadmap.models';
@@ -99,6 +102,22 @@ async function mountWorldForFeedback(): Promise<ComponentFixture<HexWorldPageCom
   await TestBed.configureTestingModule({
     imports: [HexWorldPageComponent],
     providers: [
+      {
+        provide: AttemptLifeOutcomeService,
+        useValue: {
+          resolve: (attemptId: string): Observable<AttemptLifeOutcomeState> =>
+            of({
+              kind: 'confirmed',
+              attemptId,
+              status: 'CONFIRMED_NO_LOSS',
+              outcome: 'no-loss',
+              lifeDelta: 0,
+              reason: null,
+              resultRevision: 1,
+              confirmedAt: null,
+            }),
+        },
+      },
       provideSpanishI18n(),
       provideRouter([]),
       { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
@@ -260,6 +279,8 @@ describe('PlayComponent', () => {
     options: {
       canPreviewChallenges?: boolean;
       reservedLife?: { count: number; title: string };
+      /** Lives the student owns, for the tests that depend on the gate's lives rule. */
+      lives?: number;
     } = {},
   ): Promise<{
     fixture: ComponentFixture<HexWorldPageComponent>;
@@ -332,6 +353,12 @@ describe('PlayComponent', () => {
         },
       })
       .compileComponents();
+
+    if (options.lives !== undefined) {
+      TestBed.inject(RoadmapDataPort)
+        .registerProgress('student-1', COURSE_SEED_ID, 0, undefined, options.lives)
+        .subscribe();
+    }
 
     const fixture = TestBed.createComponent(HexWorldPageComponent);
     fixture.detectChanges();
@@ -416,7 +443,7 @@ describe('PlayComponent', () => {
   });
 
   it('lets a student play the recovery node again after passing it, with the heart challenge', async () => {
-    const { fixture } = await mountStudentWorld(() => Promise.resolve());
+    const { fixture } = await mountStudentWorld(() => Promise.resolve(), 'student', { lives: 0 });
     const comp = fixture.componentInstance;
     const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
     vi.spyOn(comp, 'towerDisplayState').mockReturnValue('passed');
@@ -436,6 +463,33 @@ describe('PlayComponent', () => {
     const panel = html(fixture).querySelector('aside.hud-panel-center');
     expect(panel?.textContent).toContain('Recuperar vida');
     expect(panel?.textContent).not.toContain('Repetir');
+  });
+
+  it('explains a recovery tower before entry and disables it while the student still has lives', async () => {
+    const { fixture } = await mountStudentWorld(() => Promise.resolve());
+    const comp = fixture.componentInstance;
+    const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+    vi.spyOn(comp, 'activityOf').mockReturnValue({
+      id: tower.moduleId,
+      name: 'Recuperación de vida',
+      type: 'practical-challenge',
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+      challengeId: 'chal-recovery',
+      livesPolicy: 'RECOVERY',
+    } as never);
+    vi.spyOn(comp, 'recoveryChallengeWaitsForNoLives').mockReturnValue(true);
+    comp.nearTower.set(tower);
+    fixture.detectChanges();
+
+    const panel = html(fixture).querySelector('aside.hud-panel-center');
+    expect(panel?.textContent).toContain('Recuperación de vida');
+    expect(panel?.textContent).toContain('Se habilita cuando te quedás sin vidas');
+    const recover = [...(panel?.querySelectorAll('generic-button') ?? [])].find(button =>
+      button.textContent?.includes('Recuperar vida'),
+    );
+    expect(recover?.querySelector('button')?.disabled).toBe(true);
   });
 
   it('names the challenge holding a reserved life instead of only saying there are no lives', async () => {
@@ -474,8 +528,8 @@ describe('PlayComponent', () => {
     expect(panel?.textContent).not.toContain('Repetir');
   });
 
-  it('opens a recovery attempt with another challenge of the roadmap, not the one it links', async () => {
-    const { fixture } = await mountStudentWorld(() => Promise.resolve());
+  it('opens a recovery attempt with the challenge of the node, which the gate may replace', async () => {
+    const { fixture } = await mountStudentWorld(() => Promise.resolve(), 'student', { lives: 0 });
     const comp = fixture.componentInstance;
     const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
     vi.spyOn(comp, 'activityOf').mockReturnValue({
@@ -496,7 +550,8 @@ describe('PlayComponent', () => {
     expect(open).toHaveBeenCalledTimes(1);
     const sent = open.mock.calls[0]?.[0] as { challengeId: string; nodeId: string };
     expect(sent.nodeId).toBe('u1-a3');
-    expect(sent.challengeId).not.toBe('chal-recovery');
+    // The gate is the one that names the rotated challenge when the attempt is created.
+    expect(sent.challengeId).toBe('chal-recovery');
   });
 
   it('keeps the challenge of the node on a node that is not the recovery one', async () => {
@@ -641,6 +696,22 @@ describe('PlayComponent', () => {
           provideRouter([]),
           provideHttpClient(),
           provideHttpClientTesting(),
+          {
+            provide: AttemptLifeOutcomeService,
+            useValue: {
+              resolve: (attemptId: string): Observable<AttemptLifeOutcomeState> =>
+                of({
+                  kind: 'confirmed',
+                  attemptId,
+                  status: 'CONFIRMED_NO_LOSS',
+                  outcome: 'no-loss',
+                  lifeDelta: 0,
+                  reason: null,
+                  resultRevision: 1,
+                  confirmedAt: null,
+                }),
+            },
+          },
           { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
           // No equipped items: the attempt opens without the entry question.
           {
@@ -725,6 +796,7 @@ describe('PlayComponent', () => {
       towerButton(fixture).click();
       // The student confirms the entry question.
       TestBed.inject(ChallengeAttemptService).confirmEntry();
+      await Promise.resolve();
       expect(navigate).toHaveBeenCalledTimes(1);
       http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
       expect(http.match(intentos)).toHaveLength(1);
@@ -743,10 +815,7 @@ describe('PlayComponent', () => {
 
       // reattach() ran: the click went back to the preparing screen, with no second Motor POST.
       expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate.mock.calls[0][0]).toEqual([
-        '/challenges/practical/launch',
-        expect.any(String),
-      ]);
+      expect(navigate.mock.calls[0][0]).toEqual(['/challenges/practical/attempts', 'pending']);
       http.expectNone(intentos);
       http.expectNone(req => req.url.endsWith('/eligibility'));
     });
@@ -1928,6 +1997,46 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
 
       expect(component.allComplete()).toBe(true);
+    });
+
+    it('keeps an already read chest open after the teacher adds an unmet prerequisite', async () => {
+      @Injectable()
+      class ChangedRule extends InMemoryRoadmapAdapter {
+        override getRoadmap(courseId: string): Observable<Roadmap> {
+          return super.getRoadmap(courseId).pipe(
+            map(roadmap => ({
+              ...roadmap,
+              connections: [
+                ...roadmap.connections,
+                { id: 'late-rule', nodeOriginId: 'u1-a7', nodeDestinationId: 'u1-a1' },
+              ],
+            })),
+          );
+        }
+
+        override getProgress(studentId: string, courseId: string): Observable<Progress> {
+          return super.getProgress(studentId, courseId).pipe(
+            map(progress => ({
+              ...progress,
+              nodes: progress.nodes.map(node =>
+                node.nodeId === 'u1-a1' ? { ...node, status: 'completed' as const } : node,
+              ),
+            })),
+          );
+        }
+      }
+      const fixture = await openSection('u1', ChangedRule);
+      const component = fixture.componentInstance;
+      const store = TestBed.inject(RoadmapStore);
+
+      expect(store.connections()).toContainEqual({
+        id: 'late-rule',
+        nodeOriginId: 'u1-a7',
+        nodeDestinationId: 'u1-a1',
+      });
+      expect(store.completedNodeIds().has('u1-a1')).toBe(true);
+      expect(component.passedIds()).not.toContain('u1-a7');
+      expect(component.isOpenNode('u1-a1')).toBe(true);
     });
 
     it('never shows a chest of a locked unit: the island is blocked instead', async () => {
@@ -3917,6 +4026,49 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       expect(navigate).toHaveBeenCalledWith(['/attempts', 'attempt-1', 'review'], {
         queryParams: { challengeId: 'challenge-1', courseId: comp.aid() },
       });
+      fixture.destroy();
+    });
+
+    it('waits for explicit life confirmation before showing a score or findings and cancels on close', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = { moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: 'tower-1',
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 82,
+          verdict: 'PASSED',
+          attemptsLeft: 1,
+        }),
+      );
+      const outcome = new Subject<
+        import('../../../challenges/data-access/attempt-life-outcome.models').AttemptLifeOutcomeState
+      >();
+      vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve').mockReturnValue(outcome);
+      const pending = comp.viewFeedback(tower);
+      await Promise.resolve();
+      fixture.detectChanges();
+      expect(comp.feedback()?.status).toBe('loading');
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('82');
+      comp.closeFeedback();
+      outcome.next({
+        kind: 'confirmed',
+        attemptId: 'attempt-1',
+        status: 'CONFIRMED_NO_LOSS',
+        outcome: 'no-loss',
+        lifeDelta: 0,
+        reason: null,
+        resultRevision: 1,
+        confirmedAt: null,
+      });
+      await pending;
+      expect(comp.feedback()).toBeNull();
       fixture.destroy();
     });
 
