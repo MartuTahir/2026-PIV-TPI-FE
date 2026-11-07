@@ -8863,8 +8863,12 @@
     }
   },
   "chat": {
+    "day": {
+      "today": "Hoy",
+      "yesterday": "Ayer"
+    },
     "receipt": {
-      "typing": "escribiendo…",
+      "typing": "escribiendo",
       "seen": "visto"
     },
     "notes": {
@@ -16573,6 +16577,7 @@
     "inventory": {
       "uses": "{{ left }} de {{ max }} usos",
       "backpackOf": "Maleta de {{ course }}",
+      "backpackPicture": "{{ backpack }}: {{ used }}",
       "search": "Buscá un ítem",
       "noAvailable": "No tenés ítems disponibles en este curso.",
       "emptySlot": "Sin ítems equipados en {{ scope }}",
@@ -16851,8 +16856,8 @@
       "seeMore": "Ver todos los movimientos de ítems"
     },
     "staffEconomy": {
-      "title": "Economía del curso",
-      "subtitle": "Toda la actividad de monedas, vidas e ítems de la cohorte",
+      "title": "Coins y movimientos",
+      "subtitle": "Consultá cada movimiento registrado de coins, vidas e ítems del curso.",
       "period": {
         "month": "Este mes",
         "week": "Esta semana",
@@ -16894,12 +16899,23 @@
       "salesCut": "Hay más ventas en el período de las que se pueden leer: algunos cofres pueden figurar como compras. Elegí un período más corto.",
       "revertedMark": "revertido",
       "tableCaption": "Movimientos del curso",
+      "legajo": "Legajo {{ number }}",
+      "balanceNone": "Sin saldo de coins",
+      "totals": {
+        "movements": "Movimientos",
+        "earned": "Acreditados",
+        "spent": "Utilizados",
+        "net": "Neto",
+        "failed": "No pudimos cargar los totales."
+      },
       "col": {
         "date": "Fecha",
         "student": "Alumno",
         "type": "Tipo",
         "detail": "Detalle",
-        "amount": "Monto"
+        "amount": "Monto",
+        "movement": "Movimiento",
+        "balance": "Saldo"
       },
       "chip": {
         "challenge": "Desafío",
@@ -18212,6 +18228,7 @@
         "cloneName": "Tenés que indicar un nombre para el nuevo curso.",
         "originRequired": "Tenés que seleccionar un curso de origen para clonar.",
         "subjectRequired": "Tenés que seleccionar una materia.",
+        "subjectUnavailable": "La materia elegida no está disponible. Elegí otra.",
         "startBeforeToday": "La fecha de inicio no puede ser anterior a hoy.",
         "startRequired": "La fecha de inicio es obligatoria.",
         "endBeforeStart": "La fecha de fin debe ser posterior a la fecha de inicio.",
@@ -20567,9 +20584,9 @@
     "aiSettings": {
       "agent": {
         "title": "Agente del curso",
-        "lede": "Cuando alguien escribe @agente en el canal del curso o en un foro, el agente responde con el material del curso que ven todos los alumnos y cita sus fuentes.",
-        "switch": "El agente responde en el canal y en los foros",
-        "hint": "Apagado, el @agente no aparece para mencionarlo en el canal ni en los foros del curso.",
+        "lede": "Cada alumno puede hacerle preguntas en un chat privado, desde el material del curso. El agente responde solo con el material que ese alumno tiene disponible y cita sus fuentes.",
+        "switch": "Los alumnos pueden chatear en privado con el agente",
+        "hint": "Apagado, el chat privado con el agente no aparece en el material del curso.",
         "turnedOn": "El agente quedó encendido en el curso",
         "turnedOff": "El agente quedó apagado en el curso",
         "saveError": "No se pudo cambiar el agente del curso. Probá de nuevo.",
@@ -22816,6 +22833,9 @@
     "submitFailedFallback": "No se pudo entregar. Revisá tu conexión e intentá de nuevo.",
     "actionSubmit": "entregar",
     "evaluationStartFailed": "La entrega quedó registrada, pero no se pudo iniciar la evaluación. Reintentá en unos minutos.",
+    "receiptTitle": "Entrega recibida",
+    "receiptBody": "Tu trabajo quedó congelado. La corrección puede tardar unos minutos; podés cerrar esta pantalla.",
+    "reviewDetail": "Ver la corrección completa",
     "pending": {
       "reset": {
         "title": "¿Restablecer los archivos originales?",
@@ -22946,7 +22966,13 @@
       "noCompile": "Tu entrega tiene errores de compilación.",
       "error": "No pudimos completar la evaluación. Quedó pendiente de revisión.",
       "passed": "Tu entrega pasó las pruebas automáticas del desafío.",
-      "notPassed": "Tu entrega no pasó las pruebas automáticas del desafío."
+      "notPassed": "Tu entrega no pasó las pruebas automáticas del desafío.",
+      "waitingBody": "La corrección corre en segundo plano. No hace falta que esperes en esta pantalla.",
+      "waitingHint": "Suele tardar unos minutos. Si cerrás, el resultado queda guardado y lo vas a ver al volver.",
+      "stageReceived": "Entrega recibida",
+      "stageRunning": "Ejecutando pruebas",
+      "stageResult": "Publicando el resultado",
+      "reviewHint": "Podés ver el detalle por criterio en la corrección completa."
     },
     "draftConflict": {
       "title": "Tenés cambios sin guardar",
@@ -24963,6 +24989,7 @@
     "materialHintNone": "Esta unidad no tiene archivos en Materias. Cargalos en su sección para poder vincularlos.",
     "materialPlaceholder": "Elegí el material…",
     "materialRequired": "Elegí el material: una lectura no puede quedar sin contenido.",
+    "materialRequiredToAdvance": "Completá el contenido para avanzar.",
     "materialSourceLabel": "¿De dónde sale el contenido?",
     "materialSourceUnit": "Material de la unidad",
     "materialSourceUnitHint": "Elegí un archivo que ya está cargado en esta unidad.",
@@ -25019,6 +25046,7 @@
     },
     "availableFrom": "Disponible desde",
     "availableUntil": "Disponible hasta",
+    "alwaysAvailable": "Siempre disponible",
     "date": "Fecha",
     "windowHint": "Fuera de la disponibilidad el alumno ve el nodo, pero no puede empezarlo.",
     "windowOrder": "«Desde» tiene que ser anterior a «hasta».",
@@ -27994,6 +28022,8 @@
     "editAria": "Editar el contenido de {{ label }}",
     "retry": "Reintentar",
     "retryAria": "Reintentar la creación de {{ label }}",
+    "remove": "Eliminar",
+    "removeAria": "Eliminar {{ label }} de la bolsa",
     "loading": "Cargando variantes…",
     "empty": "Todavía no hay variantes.",
     "loadError": {
@@ -30710,25 +30740,35 @@
       "tooltip": "Ver fuentes"
     },
     "chat": {
-      "thinking": "El agente está preparando una respuesta…",
-      "noticeTitle": "El agente no respondió",
-      "dismiss": "Entendido"
-    },
-    "unavailable": {
-      "BLOCKED": "Su respuesta no pasó la moderación del curso.",
-      "DISCARDED": "El agente no está disponible en este curso.",
-      "QUOTA_EXCEEDED": "Llegaste al límite de consultas al agente por hoy.",
-      "LOOP_SUSPECTED": "Hubo demasiadas menciones seguidas. Esperá unos minutos.",
-      "FAILED": "El agente no está disponible ahora. Probá más tarde.",
-      "TIMEOUT": "El agente tardó demasiado. Probá de nuevo.",
-      "retryAfter": "Probá de nuevo en {{ minutes }} min."
+      "widget": {
+        "launcher": "Chat del agente",
+        "usage": "Uso diario",
+        "open": "Preguntale al agente",
+        "close": "Cerrar el chat del agente",
+        "title": "Agente",
+        "placeholder": "Tu pregunta",
+        "send": "Enviar",
+        "thinking": "Pensando…",
+        "retry": "Reintentar",
+        "remaining": "Te quedan {{ count }} preguntas hoy",
+        "empty": {
+          "title": "Todavía no le preguntaste nada",
+          "body": "El agente responde con el material del curso que tenés disponible."
+        },
+        "quotaExceeded": "Llegaste al límite de preguntas de hoy. Mañana vas a poder seguir.",
+        "balanceExhausted": "Te quedaste sin créditos de IA en este curso.",
+        "balanceLink": "Ver mis créditos",
+        "unavailable": "El agente no está disponible en este curso.",
+        "blocked": "No puedo responder esa pregunta. Probá escribirla de otra forma.",
+        "failed": "No pude responder ahora. Probá de nuevo.",
+        "you": "Vos",
+        "agent": "Agente"
+      }
     }
   },
   "community": {
     "agentNote": {
       "label": "Nota del agente",
-      "mention": "Mencionar al agente",
-      "mentionHint": "Escribí @agente y el agente del curso responde con el material del curso, citando las fuentes. Su nota no cuenta como respuesta.",
       "status": {
         "PENDING": "El agente está preparando su nota…",
         "READY": "El agente no encontró esto en el material del curso.",
@@ -30736,9 +30776,6 @@
         "DISCARDED": "El agente no está disponible en este curso.",
         "LIMITED": "Se alcanzó el límite del agente. Probá más tarde.",
         "FAILED": "El agente no está disponible ahora. Probá más tarde."
-      },
-      "announce": {
-        "ready": "El agente respondió. Su nota está debajo del mensaje que lo mencionó."
       },
       "timeout": {
         "message": "El agente está tardando más de lo habitual. Su nota puede llegar en unos minutos.",
@@ -36413,6 +36450,8 @@
       "heading": "Resultado de la reevaluación",
       "running": "Corrigiendo los intentos… Esta pantalla se actualiza sola.",
       "loadFailed": "No pudimos leer el lote.",
+      "retry": "Volver a correr",
+      "retryFailed": "No pudimos volver a encolar el intento.",
       "confirmedBy": "Confirmado el {{ date }}.",
       "summary": {
         "total": "Intentos",
@@ -36494,7 +36533,8 @@
     "notice": {
       "title": "Hay intentos corregidos con versiones anteriores",
       "body": "{{ count }} intentos entregados se corrigieron con tests o una rúbrica que el desafío ya no tiene. Podés volver a corregirlos; nada cambia hasta que confirmes.",
-      "action": "Reevaluar intentos"
+      "action": "Reevaluar intentos",
+      "open": "Reevaluar intentos"
     }
   },
   "calibrationFlow": {
