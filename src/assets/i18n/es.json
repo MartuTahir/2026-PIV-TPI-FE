@@ -17041,6 +17041,47 @@
           "step1": "Son los ítems que tienen hoy los alumnos activos, según su estado.",
           "step2": "No dependen del período elegido: muestran cómo están ahora."
         }
+      },
+      "filters": {
+        "button": "Filtros",
+        "activeCount": "(activos: {{ count }})",
+        "active": "Filtros activos",
+        "clear": "Limpiar filtros",
+        "removeOne": "Quitar filtro: {{ label }}",
+        "group": {
+          "period": "Período",
+          "type": "Tipo de movimiento",
+          "direction": "Créditos y débitos",
+          "amount": "Importe"
+        },
+        "direction": {
+          "all": "Créditos y débitos",
+          "credit": "Solo créditos",
+          "debit": "Solo débitos"
+        },
+        "amountFrom": "Desde",
+        "amountTo": "Hasta",
+        "amountInvalid": "Ingresá un número mayor o igual a 0.",
+        "amountOrder": "El importe mínimo no puede superar al máximo.",
+        "chip": {
+          "range": "Del {{ from }} al {{ to }}",
+          "rangeFrom": "Desde el {{ from }}",
+          "rangeTo": "Hasta el {{ to }}",
+          "amountMin": "Importe desde {{ amount }}",
+          "amountMax": "Importe hasta {{ amount }}"
+        }
+      },
+      "export": {
+        "button": "Exportar",
+        "col": {
+          "date": "Fecha y hora",
+          "student": "Alumno",
+          "legajo": "Legajo",
+          "type": "Tipo",
+          "movement": "Movimiento",
+          "amount": "Monto de coins",
+          "balance": "Saldo de coins"
+        }
       }
     }
   },

@@ -17041,6 +17041,47 @@
           "step1": "These are the items active students have today, by their state.",
           "step2": "They do not depend on the selected period: they show how things are now."
         }
+      },
+      "filters": {
+        "button": "Filters",
+        "activeCount": "(active: {{ count }})",
+        "active": "Active filters",
+        "clear": "Clear filters",
+        "removeOne": "Remove filter: {{ label }}",
+        "group": {
+          "period": "Period",
+          "type": "Movement type",
+          "direction": "Credits and debits",
+          "amount": "Amount"
+        },
+        "direction": {
+          "all": "Credits and debits",
+          "credit": "Credits only",
+          "debit": "Debits only"
+        },
+        "amountFrom": "From",
+        "amountTo": "To",
+        "amountInvalid": "Enter a number of 0 or more.",
+        "amountOrder": "The minimum amount cannot exceed the maximum.",
+        "chip": {
+          "range": "From {{ from }} to {{ to }}",
+          "rangeFrom": "From {{ from }}",
+          "rangeTo": "Until {{ to }}",
+          "amountMin": "Amount from {{ amount }}",
+          "amountMax": "Amount up to {{ amount }}"
+        }
+      },
+      "export": {
+        "button": "Export",
+        "col": {
+          "date": "Date and time",
+          "student": "Student",
+          "legajo": "Student number",
+          "type": "Type",
+          "movement": "Movement",
+          "amount": "Coins amount",
+          "balance": "Coins balance"
+        }
       }
     }
   },
