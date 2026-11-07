@@ -372,7 +372,7 @@ const STUDENT_REVALIDATION_MS = 45_000;
                   [roadmapOnly]="isNonPrimaryRoadmap()"
                   [subsections]="subsectionsFor(section.id)"
                   [subsectionsByParent]="subsectionsFor"
-                  [canWrite]="canWrite() && !isStudent()"
+                  [canWrite]="canWrite()"
                   [studentView]="isStudent()"
                   [completingSectionId]="completingSectionId()"
                   [blockedBy]="blockedByById()"
@@ -770,9 +770,8 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   /** A node is being created from the assistant: a second click must not create it again. */
   readonly assistantSaving = signal(false);
   readonly cohort = this.facade.cohort;
-  /** Whether the session may edit this course. */
-  /** Students can read the course map, but never see mutation controls. */
-  readonly canWrite = computed(() => this.facade.canWrite() && !this.isStudent());
+  /** Whether the session may edit this course; never a student (see `hasCohortWriteRole`). */
+  readonly canWrite = this.facade.canWrite;
   readonly isStudent = this.facade.isStudent;
   /** The first section a student can open and has not finished. */
   protected readonly currentSectionId = computed(

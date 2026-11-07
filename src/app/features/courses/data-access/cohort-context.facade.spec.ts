@@ -7,7 +7,7 @@ import { provideSpanishI18n, spanishI18n } from '../../../core/i18n/i18n-testing
 import { ApiError, ProblemDetails } from '../../../core/models/problem-details.model';
 import { User } from '../../auth/data-access/auth.models';
 
-import { CohortContextFacade } from './cohort-context.facade';
+import { CohortContextFacade, isCohortStudent } from './cohort-context.facade';
 import { CohortFacade } from './cohort.facade';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { CourseCohortResponse } from './course-cohort.models';
@@ -838,5 +838,19 @@ describe('CohortContextFacade', () => {
       expect(facade.cohort()?.aiEnabled).toBe(true);
       expect(facade.cohort()?.calibrationStatus).toBe('APPROVED');
     });
+  });
+});
+
+describe('isCohortStudent without a resolved membership', () => {
+  const cohort = { status: 'ACTIVE' } as Parameters<typeof isCohortStudent>[1];
+
+  it('treats a student account as a student', () => {
+    expect(isCohortStudent(null, cohort, 'student')).toBe(true);
+  });
+
+  it('keeps the staff view for a student account that teaches the course', () => {
+    expect(
+      isCohortStudent(null, { ...cohort, professorRole: 'PROFESSOR' } as typeof cohort, 'student'),
+    ).toBe(false);
   });
 });

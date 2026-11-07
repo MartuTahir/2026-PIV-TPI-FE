@@ -24328,7 +24328,7 @@
       "challenge_unavailable": "This node's challenge is no longer available",
       "date_restricted": "Available on {{ date }}",
       "exam_date_restricted": "Available on {{ date }} at {{ time }}",
-      "lives_available": "You still have lives: this challenge opens when you run out of them."
+      "lives_available": "Unlocks when you run out of lives."
     },
     "material": {
       "FILE": "File",

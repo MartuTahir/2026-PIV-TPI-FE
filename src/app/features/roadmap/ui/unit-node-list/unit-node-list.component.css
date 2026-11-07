@@ -105,14 +105,21 @@
   text-align: left;
 }
 
+/* Width of the status column of a locked node; the breakpoint below repeats it (media queries
+   cannot read custom properties). */
+.node-card-locked {
+  --locked-status-width: 36rem;
+}
+
 .node-card-locked .node-title {
   color: var(--tpi-text-secondary);
 }
 
 .node-card-locked .node-status-badge {
   display: flex;
-  flex: 0 1 36rem;
-  width: 36rem;
+  flex: 0 1 var(--locked-status-width);
+  width: var(--locked-status-width);
+  max-width: 100%;
   box-sizing: border-box;
   justify-content: flex-start;
 }
@@ -167,7 +174,7 @@
 .node-card-locked .node-pending,
 .node-card-locked .node-fog {
   align-self: flex-end;
-  width: min(100%, 36rem);
+  width: min(100%, var(--locked-status-width));
   text-align: left;
 }
 
@@ -198,10 +205,6 @@
   .node-head {
     align-items: flex-start;
     flex-wrap: wrap;
-  }
-
-  .node-status-badge {
-    margin-left: auto;
   }
 }
 

@@ -447,15 +447,12 @@ export function isCohortStudent(
   ) {
     return false;
   }
-  // Do not infer a write role from the cohort's professor metadata while the
-  // student's membership is still loading (or unavailable).
-  if (authRole?.toUpperCase() === 'STUDENT') {
-    return true;
-  }
+  // `professorRole` is the caller's own teaching assignment, never the cohort's: a student account
+  // that also teaches the course (an assistant) keeps the staff view while the membership loads.
   if (cohort?.professorRole) {
     return false;
   }
-  return false;
+  return authRole?.toUpperCase() === 'STUDENT';
 }
 
 /**

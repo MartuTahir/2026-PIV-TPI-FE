@@ -196,7 +196,7 @@
   width: 16px;
   height: 16px;
   fill: currentcolor;
-  stroke: var(--text-primary);
+  stroke: var(--tpi-text);
   stroke-width: 1;
   paint-order: stroke fill;
 }
