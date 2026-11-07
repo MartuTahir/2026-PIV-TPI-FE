@@ -30877,6 +30877,7 @@
         "hideAria": "Hide the agent bubble",
         "title": "Agent",
         "placeholder": "Your question",
+        "send": "Send",
         "thinking": "Thinking…",
         "retry": "Retry",
         "remaining": "You have {{ count }} questions left today",

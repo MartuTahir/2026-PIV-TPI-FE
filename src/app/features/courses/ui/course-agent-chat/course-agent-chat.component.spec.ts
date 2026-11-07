@@ -209,6 +209,21 @@ describe('CourseAgentChatComponent', () => {
     );
   });
 
+  it('sends with the button inside the input, which is off without a question', async () => {
+    await open();
+    const sendButton = host.querySelector<HTMLButtonElement>('.agent-chat-send');
+    expect(sendButton?.getAttribute('aria-label')).toBe('Enviar');
+    expect(sendButton?.disabled).toBe(true);
+
+    fixture.componentInstance.state.setDraft('Hola');
+    await render();
+    expect(sendButton?.disabled).toBe(false);
+    sendButton?.click();
+    await render();
+
+    expect(service.ask).toHaveBeenCalledTimes(1);
+  });
+
   it('sends with Enter and not with Shift+Enter', async () => {
     await open();
     fixture.componentInstance.state.setDraft('Hola');
