@@ -391,4 +391,116 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
       expect(improve()).toBeDefined();
     });
   });
+
+  describe('structure of the section', () => {
+    const status = (): string =>
+      [...host().querySelectorAll('.state > *')].map(each => each.textContent?.trim()).join(' ');
+    const disclosure = (): HTMLElement | null => host().querySelector('generic-disclosure');
+    const opened = (): boolean =>
+      disclosure()?.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded') ===
+      'true';
+
+    it('does not announce the summary on its own: the sum of the criteria already does', () => {
+      const state = host().querySelector('.state');
+
+      expect(state).not.toBeNull();
+      expect(state?.getAttribute('role')).toBeNull();
+      expect(state?.getAttribute('aria-live')).toBeNull();
+    });
+
+    it('puts the text first, then the assistant, then the options', () => {
+      setup();
+      const order = [
+        host().querySelector('generic-textarea'),
+        host().querySelector('.assistant'),
+        disclosure(),
+      ];
+
+      expect(order.every(each => each !== null)).toBe(true);
+      for (let i = 1; i < order.length; i++) {
+        expect(
+          order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+      }
+      expect(host().querySelector('h3')?.textContent).toContain('Qué mira la IA');
+    });
+
+    it('says a predefined rubric is predefined, with its title and whether it is recommended', () => {
+      setup({ applyDefault: true });
+
+      expect(status()).toBe('Predefinida Rúbrica general (recomendada)');
+    });
+
+    it('names a predefined rubric that is not the recommended one without the suffix', () => {
+      setup();
+
+      select()?.value.set('comparison');
+      fixture.detectChanges();
+
+      expect(status()).toBe('Predefinida Rúbrica comparison');
+    });
+
+    it('calls the criterion custom once the professor types', () => {
+      setup({ applyDefault: true });
+
+      textarea().value.set('Mi criterio');
+      fixture.detectChanges();
+
+      expect(status()).toBe('Criterio propio');
+    });
+
+    it('does not claim what the AI does without a criterion', () => {
+      setup();
+
+      expect(status()).toBe('Sin criterio de corrección');
+    });
+
+    it('sums the weighted criteria in the status line', () => {
+      setup();
+      fixture.componentRef.setInput('withCriteria', true);
+      fixture.componentRef.setInput('criteria', [
+        { key: 'a', name: 'A', description: 'a', weight: 60 },
+        { key: 'b', name: 'B', description: 'b', weight: 30 },
+      ]);
+      fixture.detectChanges();
+
+      expect(status()).toBe('2 criterios · 90 %');
+    });
+
+    it('folds the predefined rubrics into "Más opciones", closed by default', () => {
+      setup();
+
+      expect(disclosure()?.textContent).toContain('Más opciones');
+      expect(disclosure()?.textContent).toContain('Rúbricas predefinidas y biblioteca del curso');
+      expect(disclosure()?.querySelector('generic-select')).not.toBeNull();
+      expect(opened()).toBe(false);
+    });
+
+    it('opens "Más opciones" when the catalog failed, so the warning is seen', () => {
+      setup({}, null, true);
+
+      expect(disclosure()?.textContent).toContain('No pudimos traer las rúbricas predefinidas');
+      expect(opened()).toBe(true);
+    });
+
+    it('keeps "Más opciones" as the professor left it once the preset error clears', () => {
+      setup();
+      fixture.componentRef.setInput('presetError', 'La rúbrica no existe');
+      fixture.detectChanges();
+      expect(opened()).toBe(true);
+
+      fixture.componentRef.setInput('presetError', '');
+      fixture.detectChanges();
+      expect(opened()).toBe(true);
+    });
+
+    it('opens "Más opciones" when the back rejects the rubric reference, even with no catalog', () => {
+      setup({}, null, true);
+      fixture.componentRef.setInput('presetError', 'La rúbrica no existe');
+      fixture.detectChanges();
+
+      expect(opened()).toBe(true);
+      expect(disclosure()?.textContent).toContain('La rúbrica no existe');
+    });
+  });
 });

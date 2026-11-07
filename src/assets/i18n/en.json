@@ -5986,7 +5986,6 @@
       "editSavedSubtitle": "Changes go to the new version of the quiz when you save it; earlier attempts keep the question as it was.",
       "closeEditor": "Close the editor",
       "chooseType": "Question type",
-      "typesNoun": "types",
       "typeHints": {
         "MULTIPLE_CHOICE": "Picks among several options.",
         "MATCHING": "Pairs each element with its match.",
@@ -6014,6 +6013,8 @@
         "stay": "Keep editing"
       },
       "addToQuiz": "Add to quiz",
+      "addAndNext": "Add and create another",
+      "addedAndNext": "Question added · {{ count }} in the quiz",
       "pendingBankWrite": "Saved to the bank",
       "questionAdded": "Added to the quiz: «{{ statement }}». You can write the next one.",
       "keepChanges": "Save changes",
@@ -9498,6 +9499,18 @@
       "proposalStale": "The proposal was asked with a different statement or criterion, so it is out of date. Ask for another one or discard it.",
       "catalogFailedTitle": "We could not load the predefined rubrics",
       "catalogFailedBody": "You can write the criterion by hand and save the question anyway.",
+      "status": {
+        "title": "What the AI looks at",
+        "criteria": "{{ count }} criteria · {{ sum }} %",
+        "criteriaOne": "{{ count }} criterion · {{ sum }} %",
+        "predefined": "Predefined",
+        "own": "Own criterion",
+        "none": "No grading criterion"
+      },
+      "more": {
+        "title": "More options",
+        "summary": "Predefined rubrics and the course library"
+      },
       "criteria": {
         "add": "Add criteria",
         "addRow": "Add criterion",
@@ -9511,6 +9524,12 @@
         "weightLabel": "Weight of criterion {{ position }}",
         "remove": "Remove criterion {{ position }}",
         "sum": "Sum: {{ sum }} / 100",
+        "sumMissing": "Sum: {{ sum }} / 100 · {{ amount }} missing",
+        "sumExcess": "Sum: {{ sum }} / 100 · {{ amount }} over",
+        "addHint": "Optional: split the grade into weighted criteria. The AI scores each one separately.",
+        "splitEvenly": "Split evenly",
+        "columnName": "Criterion",
+        "columnWeight": "Weight",
         "limit": "You reached the maximum of {{ max }} criteria.",
         "total": "Total text: {{ count }} / {{ max }}",
         "totalHint": "It adds up the names, the descriptions and the general instruction.",
@@ -23177,30 +23196,43 @@
         "many": "Answers {{ positions }} are empty."
       }
     },
+    "workspace": {
+      "heading": "Question type",
+      "hide": "Hide question types",
+      "show": "Show question types",
+      "popular": "Most used",
+      "others": "Other types",
+      "emptyTitle": "Pick the question type",
+      "emptyBody": "It is in the panel on the right. You can change it later from the icons without losing what you wrote."
+    },
     "mode": {
       "SINGLE": {
         "label": "One correct",
         "help": "The student picks one option: the correct one earns what the question is worth; otherwise, 0 (or minus its worth, with the checkbox).",
         "penalty": "Picking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)",
-        "penaltyShort": "Subtract if a wrong one is picked"
+        "penaltyShort": "Subtract points if answered wrong",
+        "rule": "The student picks one option. If it is right, they earn the question's score."
       },
       "WEIGHTED": {
         "label": "Weights per option",
         "help": "The student marks several and the weights of what is marked add up: the correct ones add up to 100 % and the wrong ones can subtract, without the question going below 0. Typing the weight of a correct one fixes it and the others share the rest; «Split» shares them evenly again.",
         "penalty": "Allow it to subtract up to what the question is worth (e.g. worth 2 points → down to −2)",
-        "penaltyShort": "Allow it to subtract"
+        "penaltyShort": "Subtract points if answered wrong",
+        "rule": "Each option is worth a percentage. The correct ones must add up to 100 %; the wrong ones can subtract."
       },
       "ALL_OR_NOTHING": {
         "label": "All or nothing",
         "help": "It only scores when exactly every correct answer is picked. E.g. with 3 correct: 2 right → 0; all 3 → full score; a wrong one → 0 (or minus its worth, with the checkbox).",
         "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)",
-        "penaltyShort": "Subtract if a wrong one is ticked"
+        "penaltyShort": "Subtract points if answered wrong",
+        "rule": "Scores only if the student ticks exactly all the correct ones. A wrong one cancels the question."
       },
       "PARTIAL_WRONG_CANCELS": {
         "label": "Partial, a wrong one cancels",
         "help": "Each correct answer picked earns its share. E.g. with 3 correct: 2 right → 2/3 of the score; a wrong one → 0 (or minus its worth, with the checkbox).",
         "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)",
-        "penaltyShort": "Subtract if a wrong one is ticked"
+        "penaltyShort": "Subtract points if answered wrong",
+        "rule": "Each correct option ticked earns its share. A wrong one cancels the question."
       }
     },
     "clozeType": {
@@ -23270,9 +23302,9 @@
     "correctMarked": "Correct",
     "markCorrectShort": "Mark correct",
     "kind": {
-      "SINGLE": "One correct",
+      "SINGLE": "One correct answer",
       "MULTIPLE": "Several correct",
-      "WEIGHTED": "With weights"
+      "WEIGHTED": "Score per option"
     },
     "partialLabel": "Give a partial score for each right answer",
     "partialDescription": "When off, it only scores if exactly every correct answer is picked. Either way, a wrong answer cancels the question.",
@@ -26892,7 +26924,6 @@
       "newSubtitle": "It is saved in the question bank of this course.",
       "editSubtitle": "Version {{ number }} of {{ total }}. The type cannot be changed.",
       "close": "Close the editor",
-      "typesNoun": "types",
       "backToBank": "Back to the bank",
       "recalculationLost": "This change requires recalculating the scores of previous attempts. Confirm the action to continue.",
       "forbidden": "You do not have permission to open this question. Return to the bank.",
