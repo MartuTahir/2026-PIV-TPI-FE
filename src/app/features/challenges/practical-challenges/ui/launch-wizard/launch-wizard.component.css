@@ -849,6 +849,7 @@
   margin: 0 auto;
 }
 
+/* stylelint-disable-next-line selector-class-pattern -- Existing BEM modifier. */
 .waiting--game {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, auto) auto;
@@ -865,10 +866,12 @@
   width: 100%;
 }
 
+/* stylelint-disable-next-line selector-class-pattern -- Existing BEM modifier. */
 .waiting--game .retro {
   white-space: nowrap;
 }
 
+/* stylelint-disable-next-line selector-class-pattern -- Existing BEM modifier. */
 .waiting--game .small {
   max-width: 60ch;
 }
@@ -878,6 +881,7 @@
   margin: 0;
 }
 
+/* stylelint-disable-next-line no-descending-specificity -- Preserve waiting header margin cascade. */
 .pix {
   display: grid;
   grid-template-columns: repeat(8, 10px);

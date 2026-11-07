@@ -134,9 +134,6 @@
 
 .saved-block h3 {
   margin: 0;
-}
-
-.saved-block h3 {
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
   font-weight: 700;
@@ -214,12 +211,14 @@
 }
 
 .cdk-drag-dragging,
+/* stylelint-disable-next-line no-descending-specificity -- Preserve drag placeholder cascade. */
 .cdk-drag-placeholder,
 .cdk-drag-dragging generic-item-icon,
 .cdk-drag-placeholder generic-item-icon {
   animation: none;
 }
 
+/* stylelint-disable-next-line no-descending-specificity -- Preserve drag placeholder cascade. */
 .cdk-drag-placeholder {
   flex: none;
   inline-size: 2.25rem;
@@ -315,6 +314,7 @@
   animation: equip-pop 500ms ease-out both;
 }
 
+/* stylelint-disable-next-line no-descending-specificity -- Preserve drag icon cascade. */
 generic-item-icon {
   flex: none;
   inline-size: 24px;
@@ -329,8 +329,11 @@ generic-item-icon {
 
 .revealed .compartments .slot.filled:hover generic-item-icon,
 .revealed .compartments .slot.filled:focus-within generic-item-icon,
+/* stylelint-disable-next-line no-descending-specificity -- Preserve drag animation cascade. */
 .bp-bottom.dragging generic-item-icon,
+/* stylelint-disable-next-line no-descending-specificity -- Preserve drag animation cascade. */
 .compartments:has(.cdk-drop-list-dragging) generic-item-icon,
+/* stylelint-disable-next-line no-descending-specificity -- Preserve drag animation cascade. */
 .compartments:has(.cdk-drag-placeholder) generic-item-icon {
   animation-play-state: paused;
 }
@@ -370,7 +373,7 @@ generic-item-icon {
 }
 
 .lock-indicator {
-  color: var(--accent-warning-fill);
+  color: var(--tpi-warning);
 }
 
 .sparkles {
@@ -398,14 +401,17 @@ generic-item-icon {
   --spark-x: -10px;
   --spark-y: -10px;
 }
+
 .sparkles i:nth-child(2) {
   --spark-x: 10px;
   --spark-y: -10px;
 }
+
 .sparkles i:nth-child(3) {
   --spark-x: -10px;
   --spark-y: 10px;
 }
+
 .sparkles i:nth-child(4) {
   --spark-x: 10px;
   --spark-y: 10px;
@@ -423,6 +429,7 @@ generic-item-icon {
 .mood-note {
   margin: 0;
   color: var(--text-muted);
+
   /* Use the smallest kit font token for this secondary hint. */
   font-size: var(--fs-micro);
   line-height: 1.4;
@@ -452,9 +459,11 @@ generic-item-icon {
 .glow[data-glow='general'] {
   --glow-color: var(--accent-gold-fill);
 }
+
 .glow[data-glow='practice'] {
   --glow-color: var(--accent-danger-fill);
 }
+
 .glow[data-glow='theory'] {
   --glow-color: var(--accent-success-fill);
 }
@@ -480,6 +489,7 @@ generic-item-icon {
     transform: translate(0, 0) scale(0.5);
     opacity: 1;
   }
+
   100% {
     transform: translate(var(--spark-x), var(--spark-y)) scale(0);
     opacity: 0;
@@ -491,6 +501,7 @@ generic-item-icon {
   100% {
     transform: translateY(0);
   }
+
   50% {
     transform: translateY(-2px);
   }
@@ -501,6 +512,7 @@ generic-item-icon {
     opacity: 0;
     transform: translateY(4px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -511,9 +523,11 @@ generic-item-icon {
   0% {
     transform: translateY(0.25rem);
   }
+
   65% {
     transform: translateY(-0.125rem);
   }
+
   100% {
     transform: translateY(0);
   }
