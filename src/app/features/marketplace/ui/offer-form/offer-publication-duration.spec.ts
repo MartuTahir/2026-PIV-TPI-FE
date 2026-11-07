@@ -171,6 +171,17 @@ describe('offer publication duration', () => {
     expect(component.durationSubmitError()).toBe(true);
   });
 
+  it('anchors an opted-in expiry to the current clock without a stale local variable', () => {
+    component.toggleExpiry(false);
+    expect(component.publicationUntil()).toBe('');
+    expect(() => component.toggleExpiry(true)).not.toThrow();
+    const selected = component.publicationUntil();
+    expect(selected).not.toBe('');
+    vi.advanceTimersByTime(90000);
+    fixture.detectChanges();
+    expect(component.publicationUntil()).toBe(selected);
+  });
+
   it('keeps the picked closing minute stable while the live clock advances', () => {
     vi.setSystemTime(new Date('2026-11-30T02:00:20Z'));
     const target = '2026-11-30T02:30';

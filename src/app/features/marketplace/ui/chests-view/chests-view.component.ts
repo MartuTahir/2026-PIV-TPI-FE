@@ -7,14 +7,7 @@ import {
   linkedSignal,
   output,
 } from '@angular/core';
-import {
-  GenericBadge,
-  GenericButton,
-  GenericIcon,
-  GenericItemIcon,
-  GenericPagination,
-  isItemIconVariant,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericIcon, GenericPagination } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -25,6 +18,7 @@ import {
   compareRarity,
   isCoinsPrize,
 } from '../../data-access/chest.models';
+import { itemIconColorOf } from '../../data-access/item-icon';
 import { chestIconOf } from '../../data-access/chest-icon';
 import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
 import { ChestCardComponent } from '../chest-card/chest-card.component';
@@ -59,7 +53,6 @@ import { ItemArtComponent } from '../item-art/item-art.component';
     GenericBadge,
     GenericButton,
     GenericIcon,
-    GenericItemIcon,
     GenericPagination,
     TPipe,
   ],
@@ -107,10 +100,10 @@ import { ItemArtComponent } from '../item-art/item-art.component';
               <div class="action-status status-box" role="status">
                 @if (won(); as prize) {
                   <div [class]="'won-banner ' + prize.rarityClass">
-                    <generic-item-icon
+                    <app-item-art
                       [kind]="prize.kind"
                       [tier]="prize.tier"
-                      [variant]="prize.variant"
+                      [color]="prize.variant"
                       [size]="32"
                     />
                     <span class="won-texts">
@@ -343,7 +336,7 @@ export class ChestsViewComponent {
     return {
       kind: chestPrizeKind(prize),
       tier: prize.iconShape ?? 1,
-      variant: isItemIconVariant(variant) ? variant : 'default',
+      variant: itemIconColorOf(variant),
       label: chestPrizeLabel(prize, prize.rewardName ?? '', this.i18n),
       rarityClass: chestRarityClass(prize.rarity),
       coins: isCoinsPrize(prize),

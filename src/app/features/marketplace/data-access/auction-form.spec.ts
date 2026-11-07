@@ -126,6 +126,16 @@ describe('auction-form', () => {
     );
   });
 
+  it('keeps the backend draft duration unchanged when reopened days later', () => {
+    const saved = { id: 'draft', status: 'DRAFT', mode: 'VISIBLE', durationMinutes: 4320 } as const;
+    const first = formFromAuction(saved);
+    expect(toLaunchRequest(first).durationMinutes).toBe(4320);
+    vi.setSystemTime(new Date(NOW.getTime() + 2 * 1440 * 60000));
+    const reopened = formFromAuction(saved);
+    expect(toLaunchRequest(reopened).durationMinutes).toBe(4320);
+    expect(reopened.closes).not.toBe(first.closes);
+  });
+
   it('fills the form from a saved draft', () => {
     const form = formFromAuction({
       id: 'a1',

@@ -355,6 +355,66 @@ describe('CatalogManagePageComponent', () => {
     await settle();
   }
 
+  describe('responsive card pagination', () => {
+    const callbacks = new Map<Element, () => void>();
+    beforeEach(() => {
+      callbacks.clear();
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(private readonly callback: ResizeObserverCallback) {}
+          observe(target: Element): void {
+            callbacks.set(target, () => this.callback([], this));
+          }
+          disconnect(): void {
+            callbacks.clear();
+          }
+          unobserve(target: Element): void {
+            callbacks.delete(target);
+          }
+        },
+      );
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    async function resize(width: number): Promise<void> {
+      const host = element();
+      Object.defineProperty(host, 'clientWidth', { configurable: true, value: width });
+      host.style.setProperty('--space-3', '0.75rem');
+      host.style.fontSize = '16px';
+      callbacks.get(host)?.();
+      await settle();
+    }
+
+    it('matches two 18rem CSS tracks only once their rem gap also fits', async () => {
+      await renderOffers();
+      await resize(580);
+      expect(fixture.componentInstance.pageSize()).toBe(2);
+      await resize(588);
+      expect(fixture.componentInstance.pageSize()).toBe(4);
+    });
+
+    it('returns to the first card page when resized columns change', async () => {
+      await renderOffers([...managementOffers, ...extraShields(20)]);
+      await resize(900);
+      fixture.componentInstance.requestedPage.set(2);
+      await settle();
+      expect(fixture.componentInstance.page()).toBe(2);
+      await resize(588);
+      expect(fixture.componentInstance.page()).toBe(0);
+    });
+
+    it('does not reset a list page when only card columns change', async () => {
+      await renderOffers([...managementOffers, ...extraShields(20)]);
+      fixture.componentInstance.view.set('list');
+      await settle();
+      fixture.componentInstance.requestedPage.set(1);
+      await settle();
+      await resize(588);
+      expect(fixture.componentInstance.page()).toBe(1);
+    });
+  });
+
   /** `count` extra active shield offers named "Escudo 1", "Escudo 2"... */
   function extraShields(count: number): FakeOffer[] {
     return Array.from({ length: count }, (_, index) => ({
