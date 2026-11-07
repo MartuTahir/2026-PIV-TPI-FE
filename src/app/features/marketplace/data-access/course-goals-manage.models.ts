@@ -33,6 +33,7 @@ export type GoalFailurePolicy = 'REFUND' | 'FORFEIT';
 export interface GoalRewardItemConfiguration {
   charges?: number;
   applicableChallenges?: ApplicableChallenges;
+  usableInExams?: boolean;
   multiplier?: number;
   boostMode?: BoostMode;
   durationMinutes?: number;

@@ -6468,6 +6468,11 @@
       "protectionOne": "{{ n }} protección",
       "protectionMany": "{{ n }} protecciones",
       "whereItWorks": "Dónde sirve",
+      "examEligibility": "Uso en exámenes",
+      "usableInExams": {
+        "yes": "También se permite en exámenes",
+        "no": "No se permite en exámenes"
+      },
       "effect": "Efecto",
       "targetXp": "la XP",
       "targetCoins": "las monedas",
@@ -6625,6 +6630,8 @@
       "lockedBody": "La mecánica quedó establecida al publicar y no se puede cambiar, para proteger la coherencia de las compras.",
       "chargesTerm": "Fallos que absorbe",
       "whereTerm": "Dónde aplica",
+      "usableInExamsTerm": "¿Se puede usar en exámenes?",
+      "usableInExamsHint": "Sí permite usarlo también en desafíos con nota.",
       "xpMultiplierTerm": "Multiplicador de XP",
       "coinsMultiplierTerm": "Multiplicador de monedas",
       "modeTerm": "Modo y duración",

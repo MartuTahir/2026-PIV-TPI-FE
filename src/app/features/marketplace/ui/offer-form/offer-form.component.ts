@@ -90,7 +90,7 @@ import {
   TemplatePickerComponent,
 } from '../template-picker/template-picker.component';
 
-const APPLICABLE_CHALLENGES_VALUES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY', 'NO_EXAMS'];
+const APPLICABLE_CHALLENGES_VALUES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY'];
 const BOOST_MODE_VALUES = ['TTL', 'PER_EXAM'];
 const CONSUMPTION_RULE_VALUES = ['ALWAYS_CONSUME', 'CONSUME_ON_PASS_ONLY'];
 
@@ -141,6 +141,7 @@ const STEP_FIELDS: Record<StepId, readonly string[]> = {
   mechanics: [
     'charges',
     'applicableChallenges',
+    'usableInExams',
     'multiplier',
     'boostMode',
     'durationMinutes',
@@ -525,6 +526,12 @@ let nextLegendGroup = 0;
                         [error]="
                           visibleError('applicableChallenges', applicableChallengesRawError())
                         "
+                      />
+                      <generic-switch
+                        [label]="'marketplace.offerForm.usableInExamsTerm' | t"
+                        [hint]="'marketplace.offerForm.usableInExamsHint' | t"
+                        [checked]="usableInExams()"
+                        (checkedChange)="usableInExams.set($event)"
                       />
                     }
                     @case ('LIFE') {
@@ -1035,6 +1042,7 @@ export class OfferFormComponent {
 
   readonly charges = signal('');
   readonly applicableChallenges = signal('');
+  readonly usableInExams = signal(true);
   readonly multiplier = signal('');
   readonly boostMode = signal('');
   readonly durationMinutes = signal('');
@@ -1857,6 +1865,7 @@ export class OfferFormComponent {
       case 'SHIELD':
         this.charges.set(toFieldValue(config.charges));
         this.applicableChallenges.set(toFieldValue(config.applicableChallenges));
+        this.usableInExams.set(config.usableInExams ?? true);
         break;
       case 'LIFE':
         this.livesGranted.set(toFieldValue(config.livesGranted));
@@ -2028,6 +2037,7 @@ export class OfferFormComponent {
           charges: Number(this.charges()),
           applicableChallenges:
             this.applicableChallenges() as ShieldConfiguration['applicableChallenges'],
+          usableInExams: this.usableInExams(),
         };
       case 'LIFE':
         return { itemType, livesGranted: Number(this.livesGranted()) };

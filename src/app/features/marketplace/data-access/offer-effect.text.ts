@@ -97,6 +97,12 @@ function describeShield(i18n: I18nPort, config: StorefrontOfferConfiguration): O
       value: i18n.t(`${KEY}.applicability.${config.applicableChallenges}`),
     });
   }
+  if (config.usableInExams != null) {
+    lines.push({
+      label: i18n.t(`${KEY}.examEligibility`),
+      value: i18n.t(`${KEY}.usableInExams.${config.usableInExams ? 'yes' : 'no'}`),
+    });
+  }
   return lines;
 }
 

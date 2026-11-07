@@ -30,6 +30,7 @@ import { marketProblemOf } from './market-api-error';
 interface RawManageOfferConfiguration {
   charges?: number;
   applicableChallenges?: ApplicableChallenges;
+  usableInExams?: boolean;
   multiplier?: number;
   boostMode?: BoostMode;
   durationMinutes?: number;
@@ -97,6 +98,7 @@ export function mapConfiguration(
         itemType,
         charges: raw.charges ?? 0,
         applicableChallenges: raw.applicableChallenges ?? 'ALL',
+        usableInExams: raw.usableInExams ?? true,
       };
     case 'LIFE':
       return { itemType, livesGranted: raw.livesGranted ?? 1 };

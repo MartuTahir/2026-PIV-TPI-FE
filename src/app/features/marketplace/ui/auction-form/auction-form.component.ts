@@ -66,7 +66,7 @@ export interface AuctionTemplateOption {
   readonly description?: string;
 }
 
-const APPLIES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY', 'NO_EXAMS'] as const;
+const APPLIES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY'] as const;
 
 /** Minutes between the time options of the opening. */
 const START_MINUTE_STEP = 5;

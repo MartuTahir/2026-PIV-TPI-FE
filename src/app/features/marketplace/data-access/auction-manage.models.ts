@@ -42,6 +42,7 @@ export interface AuctionLotConfiguration {
   readonly multiplier?: number | null;
   readonly attempts?: number | null;
   readonly applicableChallenges?: ApplicableChallenges | null;
+  readonly usableInExams?: boolean | null;
   readonly boostMode?: BoostMode | null;
   readonly durationMinutes?: number | null;
   readonly consumptionRule?: ConsumptionRule | null;

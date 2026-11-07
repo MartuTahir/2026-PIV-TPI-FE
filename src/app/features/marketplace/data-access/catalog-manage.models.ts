@@ -9,7 +9,7 @@ import type { ItemIcon } from './item-icon';
 export type ItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE';
 
 /** Exam scope a Shield offer's charges apply to. */
-export type ApplicableChallenges = 'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY' | 'NO_EXAMS';
+export type ApplicableChallenges = 'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY';
 
 /** Whether a Boost offer's multiplier is time-bound or attempt-bound. */
 export type BoostMode = 'TTL' | 'PER_EXAM';
@@ -23,6 +23,7 @@ export interface ShieldConfiguration {
   /** Number of protections granted by one unit of this offer. */
   charges: number;
   applicableChallenges: ApplicableChallenges;
+  usableInExams?: boolean;
 }
 
 /** Configuration shape shared by BOOST_XP and BOOST_COINS offers. */
@@ -140,6 +141,7 @@ export interface CourseCatalogManageOffer {
 export interface BaseTemplateDefaultConfiguration {
   charges?: number | null;
   applicableChallenges?: ApplicableChallenges | null;
+  usableInExams?: boolean | null;
   multiplier?: number | null;
   boostMode?: BoostMode | null;
   durationMinutes?: number | null;
