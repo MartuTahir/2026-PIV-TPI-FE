@@ -29721,6 +29721,7 @@
         "GRADES": "Grades",
         "CHALLENGES": "Challenges",
         "ALERTS": "Alerts",
+        "BIENESTAR": "Wellbeing",
         "CHAT": "Messages",
         "MARKET": "Market",
         "COMMUNITY": "Community",
@@ -29943,6 +29944,7 @@
           "GRADES": "Grades",
           "CHALLENGES": "Challenges",
           "ALERTS": "Alerts",
+          "BIENESTAR": "Wellbeing",
           "CHAT": "Messages",
           "MARKET": "Market",
           "COMMUNITY": "Community",
@@ -30201,6 +30203,10 @@
       "MANUAL_GRANT_DEBIT": {
         "title": "Coins deducted from you",
         "body": "Amount: {{ amount }} coins. Reason: {{ reason }}."
+      },
+      "WELLBEING_STATE_CHANGED": {
+        "title": "Wellbeing",
+        "body": "Your wellbeing status changed in {{ course_name }}."
       }
     }
   },

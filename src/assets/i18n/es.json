@@ -29721,6 +29721,7 @@
         "GRADES": "Calificaciones",
         "CHALLENGES": "Desafíos",
         "ALERTS": "Alertas",
+        "BIENESTAR": "Bienestar",
         "CHAT": "Mensajes",
         "MARKET": "Mercado",
         "COMMUNITY": "Comunidad",
@@ -29943,6 +29944,7 @@
           "GRADES": "Calificaciones",
           "CHALLENGES": "Desafíos",
           "ALERTS": "Alertas",
+          "BIENESTAR": "Bienestar",
           "CHAT": "Mensajes",
           "MARKET": "Mercado",
           "COMMUNITY": "Comunidad",
@@ -30201,6 +30203,10 @@
       "MANUAL_GRANT_DEBIT": {
         "title": "Te descontaron monedas",
         "body": "Monto: {{ amount }} monedas. Motivo: {{ reason }}."
+      },
+      "WELLBEING_STATE_CHANGED": {
+        "title": "Bienestar",
+        "body": "Tu estado de bienestar cambió en {{ course_name }}."
       }
     }
   },
