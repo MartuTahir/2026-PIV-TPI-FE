@@ -501,11 +501,17 @@ describe('GoalFormComponent', () => {
     expect(cancelled).toBe(true);
   });
 
-  it('displays FORFEIT warning callout when onFailure is FORFEIT', () => {
+  it('explains each failure policy in a small info button, the forfeit one with its warning', () => {
     component.onFailure.set('FORFEIT');
     fixture.detectChanges();
 
-    expect(textOf(fixture)).toContain('Atención: política sin reembolso');
+    const host = fixture.nativeElement as HTMLElement;
+    const tips = Array.from(host.querySelectorAll('.policy-tip-button')).map(
+      button => button.getAttribute('aria-label') ?? '',
+    );
+    expect(tips.length).toBe(2);
+    expect(tips[1]).toContain('perderán todas las monedas');
+    expect(textOf(fixture)).not.toContain('Atención: política sin reembolso');
   });
 
   it('displays student favor help text under restricted fields when hasContributions is true', () => {

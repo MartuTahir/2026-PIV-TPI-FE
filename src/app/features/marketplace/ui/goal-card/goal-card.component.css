@@ -82,7 +82,7 @@ generic-card:is(
   gap: var(--space-2);
 }
 
-/* Over the stretched link, so the badge explanations still open. */
+/* Over the stretched link, so the badge explanations and the menu still open. */
 .badges {
   position: relative;
   z-index: 1;
@@ -90,6 +90,13 @@ generic-card:is(
   flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
+  min-block-size: 2rem;
+}
+
+/* The "more" menu in the top right corner, as on every card of the market. */
+.card-menu {
+  margin-block: calc(var(--space-1) * -1);
+  margin-inline: auto calc(var(--space-2) * -1);
 }
 
 .goal-title-link {

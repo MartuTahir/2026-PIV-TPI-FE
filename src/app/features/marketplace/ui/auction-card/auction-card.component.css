@@ -107,8 +107,19 @@ generic-card:is(
 
 .lot-text {
   display: grid;
+  flex: 1;
   gap: var(--space-1);
   min-width: 0;
+}
+
+/* The "more" menu in the top right corner, over the stretched link so it keeps its own click. */
+.card-menu {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  align-self: flex-start;
+  margin-block-start: calc(var(--space-1) * -1);
+  margin-inline-end: calc(var(--space-2) * -1);
 }
 
 .lot-link {

@@ -3,6 +3,53 @@
   min-width: 0;
 }
 
+/* Same layout as the offer editor (ui/offer-form): the form, and the reward preview in a fixed
+   column on its right. The preview card starts on the form card's top line; its heading sits
+   above it. */
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 21.25rem;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.preview {
+  position: sticky;
+  top: var(--space-4);
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.preview-heading {
+  position: absolute;
+  bottom: calc(100% + var(--space-3));
+  inset-inline: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.preview-heading h2 {
+  margin: 0;
+  color: var(--tpi-text);
+  font-size: var(--fs-h3);
+}
+
+@media (width <= 61.25rem) {
+  .editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* One column: the heading goes back into the flow, above the card. */
+  .preview {
+    position: static;
+  }
+
+  .preview-heading {
+    position: static;
+  }
+}
+
 .goal-form {
   display: flex;
   flex-direction: column;
@@ -115,26 +162,8 @@
    item up. */
 .reward-layout {
   display: grid;
-  grid-template-columns: minmax(0, 44rem) 20rem;
-  justify-content: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-  align-items: start;
-}
-
-.reward-card-col {
-  position: sticky;
-  top: var(--space-4);
-  min-width: 0;
-}
-
-@media (width <= 61.25rem) {
-  .reward-layout {
-    grid-template-columns: minmax(0, 44rem);
-  }
-
-  .reward-card-col {
-    position: static;
-  }
 }
 
 .review-actions {
@@ -286,5 +315,78 @@
 @media (width <= 40rem) {
   .reward-layout .nested-fields {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Failure policy: a small title, then both options on one line with a small "i" after each. */
+.policy-title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--tpi-text);
+}
+
+.policy-choice {
+  position: relative;
+}
+
+/* The same grid as the kit's equal radios (12rem columns, 24px apart): each cell skips the dot
+   (20px plus a 10px gap), then an invisible copy of the label, then the button. */
+.policy-tips {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  column-gap: 24px;
+  pointer-events: none;
+}
+
+.policy-tip {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding-inline-start: 30px;
+  font-size: var(--fs-ui);
+  line-height: 22px;
+}
+
+.policy-tip-text {
+  visibility: hidden;
+  white-space: nowrap;
+}
+
+.policy-tip-button {
+  pointer-events: auto;
+  min-inline-size: 0;
+  height: auto;
+  margin-inline-start: var(--space-1);
+  padding: 2px;
+}
+
+/* Beside the policy column the contribution column is narrow: the minimum and the maximum go one
+   under the other, so their long labels never run into each other. */
+.contributions-pane .fields-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Both columns share the rows of the pane: mode and its note | the failure policy (two rows), then
+   the first amount | the closing date, so the date starts on the same line as the first amount. */
+@media (width >= 60rem) {
+  .contributions-pane {
+    grid-template-rows: repeat(4, auto);
+  }
+
+  .contribution-fields,
+  .policy-fields {
+    grid-row: 1 / span 4;
+    grid-template-rows: subgrid;
+  }
+
+  .contributions-pane .fields-row {
+    display: contents;
+  }
+
+  .policy-fields > .control-group {
+    grid-row: span 2;
   }
 }
