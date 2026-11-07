@@ -79,7 +79,7 @@
                 ? ('admin.backoffice.home.stats.data.of' | t: { total: sourceTotal() })
                 : ''
             "
-            [tone]="staleSourceCount() > 0 ? 'gold' : 'success'"
+            [tone]="sourcesNeedingAttention() > 0 ? 'gold' : 'success'"
             [hint]="sourcesState() === 'ready' ? dataHint() : ''"
           />
         </a>
@@ -559,31 +559,8 @@
                         @for (row of freshnessRows(); track row.name) {
                           <li class="fresh-row">
                             <span class="source">{{ row.name }}</span>
-                            <generic-progress
-                              aria-hidden="true"
-                              size="sm"
-                              [tone]="row.stale ? 'gold' : 'primary'"
-                              [value]="row.value"
-                              [max]="row.max"
-                            />
-                            <span class="reading">
-                              @if (row.minutes === null) {
-                                {{ 'admin.backoffice.home.freshness.never' | t }}
-                              } @else {
-                                {{
-                                  'admin.backoffice.home.freshness.minutes'
-                                    | t: { count: row.minutes }
-                                }}
-                              }
-                              @if (row.stale) {
-                                <span class="late">
-                                  <generic-icon name="clock" [size]="14" />
-                                  <span class="tpi-sr-only">
-                                    {{ 'admin.backoffice.home.freshness.late' | t }}
-                                  </span>
-                                </span>
-                              }
-                            </span>
+                            <generic-status-label [label]="row.status" [tone]="row.tone" />
+                            <span class="reading">{{ row.lastEvent }}</span>
                           </li>
                         }
                       </ul>

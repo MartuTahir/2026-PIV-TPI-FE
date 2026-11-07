@@ -1,5 +1,9 @@
 import { Alert } from '../../14-alerts/data-access/alerts.models';
-import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
+import {
+  IngestionSourceOverview,
+  IngestionSourceStatus,
+} from '../../06-ingestion-monitor/data-access/ingestion-monitor.model';
+import { sourceOverview } from '../../06-ingestion-monitor/testing/ingestion-monitor.testing';
 
 import { AttentionInput, MAX_ATTENTION_ITEMS, agoOf, buildAttentionItems } from './attention';
 
@@ -21,16 +25,18 @@ const alert = (id: string, minutesAgo: number, courseId: string | null = 'C-1'):
   details: null,
 });
 
-const source = (name: string, stale: boolean, minutes: number | null): SourceIngestionStats => ({
-  sourceTeam: name,
-  lastEventAt: null,
-  eventsProcessed: 0,
-  duplicatesDiscarded: 0,
-  deadLettered: 0,
-  stale,
-  minutesSinceLastEvent: minutes,
-  thresholdMinutes: 30,
-});
+/** A source of the ingestion overview in a state, whose last event was `minutes` ago (or never). */
+const source = (
+  name: string,
+  status: IngestionSourceStatus,
+  minutes: number | null,
+): IngestionSourceOverview =>
+  sourceOverview({
+    sourceTeam: name,
+    status,
+    lastEventAt: minutes === null ? null : new Date(NOW - minutes * 60_000).toISOString(),
+    openFailures: status === 'FAILING' ? 2 : 0,
+  });
 
 const input = (overrides: Partial<AttentionInput> = {}): AttentionInput => ({
   alerts: [],
@@ -53,7 +59,7 @@ describe('buildAttentionItems links', () => {
     expect(queue.items[0].queryParams).toEqual({ tab: 'alerts' });
   });
 
-  it('buildAttentionItems_riskAndStaleSource_stayInsideTheOrganization', () => {
+  it('buildAttentionItems_riskAndDisconnectedSource_stayInsideTheOrganization', () => {
     // GIVEN
     const scope = (path: string): string => `/o/acme${path}`;
 
@@ -62,7 +68,7 @@ describe('buildAttentionItems links', () => {
       input({
         highRiskStudents: 2,
         riskCourseId: 'C-1',
-        sources: [source('T02', true, 90)],
+        sources: [source('T02', 'DISCONNECTED', 90)],
         scope,
       }),
       t,
@@ -74,17 +80,14 @@ describe('buildAttentionItems links', () => {
     expect(routes).toContain('/o/acme/admin/reports/teacher/C-1');
     expect(routes).toContain('/o/acme/admin/ingestion');
     expect(queue.items.find(item => item.kind === 'risk')?.queryParams).toBeUndefined();
-    expect(queue.items.find(item => item.kind === 'stale')?.queryParams).toEqual({
+    expect(queue.items.find(item => item.kind === 'source')?.queryParams).toEqual({
       source: 'T02',
     });
   });
 
-  it('buildAttentionItems_staleSourceWithErrors_linksToTheErrorsViewOfThatSource', () => {
+  it('buildAttentionItems_failingSource_linksToTheErrorsViewOfThatSource', () => {
     // GIVEN
-    const failingSource: SourceIngestionStats = {
-      ...source('T03', true, 45),
-      deadLettered: 2,
-    };
+    const failingSource = source('T03', 'FAILING', 45);
 
     // WHEN
     const queue = buildAttentionItems(input({ sources: [failingSource] }), t, NOW);
@@ -108,17 +111,28 @@ describe('buildAttentionItems', () => {
     expect(buildAttentionItems(input(), t, NOW)).toEqual({ items: [], total: 0, hidden: 0 });
   });
 
-  it('ignores the sources that are fresh', () => {
-    const queue = buildAttentionItems(input({ sources: [source('T02', false, 5)] }), t, NOW);
+  it('ignores the sources the data monitor does not flag: working, without events or turned off', () => {
+    const queue = buildAttentionItems(
+      input({
+        sources: [
+          source('T02', 'ACTIVE', 5),
+          source('T03', 'IDLE', 6_000),
+          source('T05', 'IDLE', null),
+          source('T07', 'DISABLED', null),
+        ],
+      }),
+      t,
+      NOW,
+    );
 
     expect(queue.total).toBe(0);
   });
 
-  it('lists an alert, a stale source and the students at risk, with the route of each', () => {
+  it('lists an alert, a disconnected source and the students at risk, with the route of each', () => {
     const queue = buildAttentionItems(
       input({
         alerts: [alert('a1', 60)],
-        sources: [source('T03', true, 47)],
+        sources: [source('T03', 'DISCONNECTED', 47)],
         highRiskStudents: 6,
         riskCourseId: 'C-1',
       }),
@@ -129,13 +143,13 @@ describe('buildAttentionItems', () => {
     expect(queue.items.map(item => [item.kind, item.route])).toEqual([
       ['alert', '/admin/alerts'],
       ['risk', '/admin/reports/teacher/C-1'],
-      ['stale', '/admin/ingestion'],
+      ['source', '/admin/ingestion'],
     ]);
   });
 
   it('puts what is already wrong before what is about to be, whatever the age', () => {
     const queue = buildAttentionItems(
-      input({ alerts: [alert('new', 1)], sources: [source('T03', true, 600)] }),
+      input({ alerts: [alert('new', 1)], sources: [source('T03', 'DISCONNECTED', 600)] }),
       t,
       NOW,
     );
@@ -153,25 +167,50 @@ describe('buildAttentionItems', () => {
     expect(queue.items.map(item => item.id)).toEqual(['alert-old', 'alert-mid', 'alert-recent']);
   });
 
-  it('puts the source that has been silent the longest first, and ignores idle sources with no activity', () => {
-    const failingWithoutTimestamp: SourceIngestionStats = {
-      ...source('T08', true, null),
-      deadLettered: 1,
-    };
+  it('puts the disconnected source that has been silent the longest first, and the one that never published before all', () => {
     const queue = buildAttentionItems(
       input({
         sources: [
-          source('T02', true, 45),
-          source('T05', true, null),
-          source('T03', true, 300),
-          failingWithoutTimestamp,
+          source('T02', 'DISCONNECTED', 45),
+          source('T05', 'IDLE', null),
+          source('T03', 'DISCONNECTED', 300),
+          source('T08', 'DISCONNECTED', null),
         ],
       }),
       t,
       NOW,
     );
 
-    expect(queue.items.map(item => item.id)).toEqual(['stale-T08', 'stale-T03', 'stale-T02']);
+    expect(queue.items.map(item => item.id)).toEqual(['source-T08', 'source-T03', 'source-T02']);
+  });
+
+  it('puts a failing source before a disconnected one, with the weight the monitor gives each', () => {
+    const queue = buildAttentionItems(
+      input({ sources: [source('T03', 'DISCONNECTED', 300), source('T05', 'FAILING', 10)] }),
+      t,
+      NOW,
+    );
+
+    expect(queue.items.map(item => [item.id, item.severity])).toEqual([
+      ['source-T05', 'danger'],
+      ['source-T03', 'warning'],
+    ]);
+  });
+
+  it('words a failing source by its unresolved errors and a disconnected one by its last event', () => {
+    const queue = buildAttentionItems(
+      input({ sources: [source('T05', 'FAILING', 10), source('T08', 'DISCONNECTED', null)] }),
+      t,
+      NOW,
+    );
+
+    expect(queue.items[0].title).toContain('admin.backoffice.home.attention.source.failingTitle');
+    expect(queue.items[0].detail).toContain('admin.backoffice.home.attention.source.failingDetail');
+    expect(queue.items[0].detail).toContain('"count":2');
+    expect(queue.items[1].title).toContain(
+      'admin.backoffice.home.attention.source.disconnectedTitle',
+    );
+    expect(queue.items[1].detail).toBe('admin.backoffice.home.attention.source.never');
   });
 
   it('uses the singular for a single student at risk, and no item for none', () => {
@@ -244,13 +283,21 @@ describe('buildAttentionItems', () => {
     const named = (key: string, params?: Record<string, string | number>): string =>
       key === 'admin.teamNames.T02' ? 'Courses' : t(key, params);
 
-    const queue = buildAttentionItems(input({ sources: [source('T02', true, 45)] }), named, NOW);
+    const queue = buildAttentionItems(
+      input({ sources: [source('T02', 'DISCONNECTED', 45)] }),
+      named,
+      NOW,
+    );
 
     expect(queue.items[0].title).toContain('"source":"Courses"');
   });
 
   it('keeps the Spanish team name, never the key, when the dictionary has no entry', () => {
-    const queue = buildAttentionItems(input({ sources: [source('T02', true, 45)] }), t, NOW);
+    const queue = buildAttentionItems(
+      input({ sources: [source('T02', 'DISCONNECTED', 45)] }),
+      t,
+      NOW,
+    );
 
     expect(queue.items[0].title).toContain('"source":"Cursos"');
     expect(queue.items[0].title).not.toContain('admin.teamNames');

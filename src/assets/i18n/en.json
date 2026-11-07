@@ -13648,9 +13648,9 @@
           },
           "dataFreshness": {
             "title": "Data freshness",
-            "step1": "Tracks the time elapsed since the last event received from each microservice.",
-            "step2": "Progress bars highlight in gold when a source exceeds its expected interval without events.",
-            "step3": "Ensures real-time visibility into platform synchronization status."
+            "step1": "Shows the state of each source in the same words as the data monitor: Working, No events, Failing, Disconnected or Turned off, and when its last event arrived.",
+            "step2": "«Data up to date» counts the sources with no unresolved errors that are not disconnected. A source without events is not a problem by itself, and a turned-off one is not counted.",
+            "step3": "Failing or disconnected sources also show in «Needs attention» and lead to the data monitor."
           }
         },
         "title": "Overview",
@@ -13693,8 +13693,8 @@
           "data": {
             "label": "Data up to date",
             "of": "of {{ total }} sources",
-            "ok": "All of them are sending events",
-            "stale": "{{ count }} not sending on time"
+            "ok": "None needs attention",
+            "attention": "{{ count }} need attention"
           }
         },
         "attention": {
@@ -13721,10 +13721,12 @@
             "titlePlatformMany": "{{ count }} high-risk enrollments",
             "detailPlatform": "Whole platform"
           },
-          "stale": {
-            "title": "{{ source }} is not sending events",
-            "detail": "Last event {{ when }} · limit {{ threshold }} min",
-            "detailNever": "Never sent events · limit {{ threshold }} min",
+          "source": {
+            "failingTitle": "{{ source }} has unresolved errors",
+            "disconnectedTitle": "{{ source }} is disconnected",
+            "failingDetail": "{{ count }} unresolved errors · {{ lastEvent }}",
+            "lastEvent": "Last event {{ when }}",
+            "never": "Never sent events",
             "action": "Check source"
           }
         },
@@ -13800,12 +13802,8 @@
         },
         "freshness": {
           "title": "Data freshness",
-          "sub": "Minutes without events",
+          "sub": "State of each source, as on the data monitor",
           "link": "View data monitor",
-          "late": "Late",
-          "ok": "Up to date",
-          "minutes": "{{ count }} min",
-          "never": "No events",
           "emptyTitle": "No sources registered",
           "emptyDescription": "No source has sent events yet."
         },

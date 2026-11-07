@@ -35,5 +35,10 @@ export const ADMIN_DASHBOARD_HELP_SOURCES: Readonly<
   attentionQueue: [`${ATTENTION_QUEUE} (L80-140)`, `${DASHBOARD_HOME} (L87-111)`, OWNER],
   recentChanges: [`${AUDIT_SERVICE} (L69-77)`, `${DASHBOARD_HOME} (L113-149)`, OWNER],
   courseSatisfaction: [`${KPI_SERVICE} (L76-89)`, `${DASHBOARD_HOME} (L283-330)`, OWNER],
-  dataFreshness: [`${STATUS_SERVICE} (L29-33, L58-65)`, `${DASHBOARD_HOME} (L334-393)`, OWNER],
+  dataFreshness: [
+    `${STATUS_SERVICE} (sources, sourcesNeedingAttention)`,
+    '2026-PIV-TPI-FE:src/app/features/admin/slices/06-ingestion-monitor/data-access/ingestion-guidance.ts (SOURCE_STATUS_GUIDE, sourceNeedsAttention)',
+    `${DASHBOARD_HOME} (freshness block)`,
+    'rewritten with the sync fix of 2026-11-06: the overview reads the data monitor overview',
+  ],
 };

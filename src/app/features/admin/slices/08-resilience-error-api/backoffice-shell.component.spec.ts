@@ -13,6 +13,11 @@ import { Capability, PermissionsService } from '../../../../core/services/permis
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 
 import { AdminCourseCatalogService } from '../../data-access/admin-course-catalog.service';
+import { IngestionSourceOverview } from '../06-ingestion-monitor/data-access/ingestion-monitor.model';
+import {
+  overview,
+  sourceOverview,
+} from '../06-ingestion-monitor/testing/ingestion-monitor.testing';
 import { BackofficeShellComponent } from './backoffice-shell.component';
 import { AdminErrorNotificationService } from './data-access/admin-error-notification.service';
 import { createErrorApiFixture } from './data-access/error-api.fixtures';
@@ -55,12 +60,15 @@ const allowing = (allowed: readonly Capability[] | 'all'): unknown => ({
 async function answerHealth(
   shell: ComponentFixture<BackofficeShellComponent>,
   alerts: unknown[] = [],
-  sources: unknown[] = [],
+  sources: IngestionSourceOverview[] = [],
   pendingRequests = 0,
 ): Promise<void> {
   const http = TestBed.inject(HttpTestingController);
   http.match(req => req.url.includes('alerts')).forEach(req => req.flush(alerts));
-  http.match(req => req.url.includes('freshness')).forEach(req => req.flush(sources));
+  // The badge reads the same overview as the data monitor, so both count the same sources.
+  http
+    .match(req => req.url.includes('ingestion/overview'))
+    .forEach(req => req.flush(overview(sources)));
   http
     .match(req => req.url.includes('whitelist/requests'))
     .forEach(req =>
@@ -74,7 +82,11 @@ async function answerHealth(
 async function renderAt(
   url: string,
   providers: unknown[],
-  health: { alerts?: unknown[]; sources?: unknown[]; pendingRequests?: number } = {},
+  health: {
+    alerts?: unknown[];
+    sources?: IngestionSourceOverview[];
+    pendingRequests?: number;
+  } = {},
 ): Promise<{ shell: ComponentFixture<BackofficeShellComponent>; host: HTMLElement }> {
   configure(providers);
   await TestBed.inject(Router).navigateByUrl(url);
@@ -255,7 +267,7 @@ describe('BackofficeShellComponent', () => {
       shell.detectChanges();
 
       const http = TestBed.inject(HttpTestingController);
-      http.expectOne(request => request.url.includes('freshness')).flush([]);
+      http.expectOne(request => request.url.includes('ingestion/overview')).flush(overview([]));
       http.expectOne(request => request.url.includes('alerts')).flush([]);
     });
 
@@ -342,12 +354,12 @@ describe('BackofficeShellComponent', () => {
         ?.querySelector('.tpi-count')
         ?.textContent?.trim();
 
-    it('shows how many alerts are open and how many sources are stale', async () => {
+    it('shows how many alerts are open and how many sources need attention', async () => {
       const { host } = await renderAt('/admin/alerts', [allowing('all')], {
         alerts: [{ id: 'a' }, { id: 'b' }],
         sources: [
-          { sourceTeam: 'T03', stale: true },
-          { sourceTeam: 'T02', stale: false },
+          sourceOverview({ sourceTeam: 'T03', status: 'FAILING' }),
+          sourceOverview({ sourceTeam: 'T02', status: 'ACTIVE' }),
         ],
       });
 
@@ -374,7 +386,11 @@ describe('BackofficeShellComponent', () => {
 
     it('shows no counter when nothing needs attention', async () => {
       const { host } = await renderAt('/admin/alerts', [allowing('all')], {
-        sources: [{ sourceTeam: 'T02', stale: false }],
+        // A quiet or switched-off source is not a problem: the monitor shows it as such, too.
+        sources: [
+          sourceOverview({ sourceTeam: 'T02', status: 'IDLE' }),
+          sourceOverview({ sourceTeam: 'T05', status: 'DISABLED' }),
+        ],
       });
 
       expect(host.querySelector('.tpi-count')).toBeNull();

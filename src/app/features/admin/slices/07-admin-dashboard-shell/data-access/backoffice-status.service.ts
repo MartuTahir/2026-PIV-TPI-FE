@@ -8,9 +8,13 @@ import { TokenStoreService } from '../../../../../core/services/token-store.serv
 
 import { WhitelistRequestPageResponse } from '../../../data-access/admin-users.model';
 import { ALERTS_ENDPOINT, Alert } from '../../14-alerts/data-access/alerts.models';
-import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
-import { SOURCES_FRESHNESS_ENDPOINT } from '../../16-teacher-panel/data-access/teacher-panel.models';
-import { hasSourceActivity } from './attention';
+import { sourceNeedsAttention } from '../../06-ingestion-monitor/data-access/ingestion-guidance';
+import {
+  ALL_HISTORY_FROM,
+  IngestionOverview,
+  IngestionSourceOverview,
+} from '../../06-ingestion-monitor/data-access/ingestion-monitor.model';
+import { buildOverviewRequest } from '../../06-ingestion-monitor/data-access/ingestion-monitor.service';
 import { lastLoaded, sessionScope } from './when-allowed';
 
 /**
@@ -22,7 +26,9 @@ import { lastLoaded, sessionScope } from './when-allowed';
  *
  * The alerts counter reads every alert of the organization, which Backoffice answers only to the
  * organization-wide view (`editGlobalConfig`): anyone else gets a 403 without a course, so for them
- * there is no counter. Source freshness needs `backoffice.ingestion.read`.
+ * there is no counter. The sources need `backoffice.ingestion.read`: they are the ingestion overview
+ * the data monitor opens on (the whole history), so the overview, the navigation counter and the
+ * monitor show the same states and flag the same sources.
  *
  * Both permissions follow the capability snapshot, which arrives after the shell is built and can
  * change while it is open. So the requests exist from the start and stay idle while their
@@ -51,13 +57,17 @@ export class BackofficeStatusService {
       : undefined;
   });
 
-  /** Per-source ingestion counters and freshness; idle while the person may not read them. */
-  readonly freshness: HttpResourceRef<SourceIngestionStats[] | undefined> = this.http.resource<
-    SourceIngestionStats[]
-  >(() => {
-    this.session();
-    return this.canReadFreshness() ? withSkipErrorToast(SOURCES_FRESHNESS_ENDPOINT) : undefined;
-  });
+  /**
+   * The ingestion overview of the whole history (`GET /ingestion/overview?all=true`), the period the
+   * data monitor opens on; idle while the person may not read it.
+   */
+  readonly freshness: HttpResourceRef<IngestionOverview | undefined> =
+    this.http.resource<IngestionOverview>(() => {
+      this.session();
+      return this.canReadFreshness()
+        ? withSkipErrorToast(buildOverviewRequest(ALL_HISTORY_FROM))
+        : undefined;
+    });
 
   private readonly canReadWhitelist = computed(() => this.permissions.can('manageWhitelist'));
 
@@ -94,15 +104,20 @@ export class BackofficeStatusService {
   /** Open alerts of the last read that worked; empty until the first one does. */
   readonly alerts = computed<Alert[]>(() => this.lastAlerts() ?? []);
 
-  /** Sources of the last read that worked; empty until the first one does. */
-  readonly sources = computed<SourceIngestionStats[]>(() => this.lastSources() ?? []);
+  /** Sources of the last read that worked, as the monitor lists them; empty until one does. */
+  readonly sources = computed<IngestionSourceOverview[]>(() => this.lastSources()?.sources ?? []);
+
+  /** Sources the Backoffice ingests: a disabled one is off on purpose and is not counted. */
+  readonly watchedSourceCount = computed(
+    () => this.sources().filter(source => source.status !== 'DISABLED').length,
+  );
 
   /** Number of open alerts. */
   readonly activeAlertCount = computed(() => this.alerts().length);
 
-  /** Number of sources with real activity that stopped sending events for longer than their threshold. */
-  readonly staleSourceCount = computed(
-    () => this.sources().filter(source => source.stale && hasSourceActivity(source)).length,
+  /** Sources the data monitor flags: failing or disconnected (`sourceNeedsAttention`). */
+  readonly sourcesNeedingAttention = computed(
+    () => this.sources().filter(sourceNeedsAttention).length,
   );
 
   /** Number of access requests waiting for review, from the last read that worked. */

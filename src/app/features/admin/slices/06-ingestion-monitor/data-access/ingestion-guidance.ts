@@ -1,4 +1,4 @@
-import type { GenericStatusTone } from '@2026-p4-fe/ui';
+import type { GenericStatusTone, Tone } from '@2026-p4-fe/ui';
 
 import {
   IngestionConnectionState,
@@ -53,6 +53,28 @@ export const SOURCE_STATUS_GUIDE: Readonly<Record<IngestionSourceStatus, StatusG
     tone: 'neutral',
   },
 };
+
+/** Tone of the state badge of a source, on the monitor and on the Backoffice overview. */
+export const SOURCE_STATUS_BADGE_TONE: Readonly<Record<IngestionSourceStatus, Tone>> = {
+  FAILING: 'danger',
+  DISCONNECTED: 'gold',
+  ACTIVE: 'success',
+  IDLE: 'neutral',
+  DISABLED: 'neutral',
+};
+
+/**
+ * Whether a source needs the admin: failures nothing recovered (`FAILING`) or a listener that is
+ * not receiving (`DISCONNECTED`). `IDLE` and `DISABLED` do not: nothing arriving is not a problem
+ * by itself, and a disabled source is not ingested on purpose. The overview counts and lists the
+ * same sources the monitor flags, so the two screens never disagree.
+ *
+ * @param source a source of the ingestion overview.
+ * @returns true when the monitor shows it as needing attention.
+ */
+export function sourceNeedsAttention(source: { status: IngestionSourceStatus }): boolean {
+  return source.status === 'FAILING' || source.status === 'DISCONNECTED';
+}
 
 /** Order of the sources table: what needs attention first. */
 export const SOURCE_STATUS_ORDER: Readonly<Record<IngestionSourceStatus, number>> = {

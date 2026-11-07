@@ -13648,9 +13648,9 @@
           },
           "dataFreshness": {
             "title": "Atualidade dos dados",
-            "step1": "Indica o tempo decorrido desde o último evento recebido de cada microsserviço.",
-            "step2": "As barras ficam em dourado quando uma fonte supera o limite esperado sem novidades.",
-            "step3": "Garante visibilidade em tempo real do status de sincronização da plataforma."
+            "step1": "Mostra o estado de cada fonte com as mesmas palavras do monitor de dados: Funcionando, Sem eventos, Com erros, Sem conexão ou Desligada, e quando chegou o seu último evento.",
+            "step2": "«Dados atualizados» conta as fontes sem erros não resolvidos e que não estão sem conexão. Uma fonte sem eventos não é um problema por si só, e uma desligada não é contada.",
+            "step3": "As fontes com erros ou sem conexão também aparecem em «A atender» e levam ao monitor de dados."
           }
         },
         "title": "Resumo",
@@ -13693,8 +13693,8 @@
           "data": {
             "label": "Dados atualizados",
             "of": "de {{ total }} fontes",
-            "ok": "Todas enviam eventos",
-            "stale": "{{ count }} sem eventos a tempo"
+            "ok": "Nenhuma precisa de atenção",
+            "attention": "{{ count }} precisam de atenção"
           }
         },
         "attention": {
@@ -13721,10 +13721,12 @@
             "titlePlatformMany": "{{ count }} matrículas em alto risco",
             "detailPlatform": "Toda a plataforma"
           },
-          "stale": {
-            "title": "{{ source }} não envia eventos",
-            "detail": "Último evento {{ when }} · limite {{ threshold }} min",
-            "detailNever": "Nunca enviou eventos · limite {{ threshold }} min",
+          "source": {
+            "failingTitle": "{{ source }} tem erros não resolvidos",
+            "disconnectedTitle": "{{ source }} está sem conexão",
+            "failingDetail": "{{ count }} erros não resolvidos · {{ lastEvent }}",
+            "lastEvent": "Último evento {{ when }}",
+            "never": "Nunca enviou eventos",
             "action": "Verifique a fonte"
           }
         },
@@ -13800,12 +13802,8 @@
         },
         "freshness": {
           "title": "Atualidade dos dados",
-          "sub": "Minutos sem eventos",
+          "sub": "Estado de cada fonte, como no monitor de dados",
           "link": "Ver monitor de dados",
-          "late": "Atrasado",
-          "ok": "Atualizado",
-          "minutes": "{{ count }} min",
-          "never": "Nenhum evento",
           "emptyTitle": "Nenhuma fonte cadastrada",
           "emptyDescription": "Ainda nenhuma fonte enviou eventos."
         },
