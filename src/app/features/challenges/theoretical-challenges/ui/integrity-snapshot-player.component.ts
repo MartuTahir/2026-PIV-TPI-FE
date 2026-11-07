@@ -56,52 +56,7 @@ import {
       </div>
     </section>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-      .snapshot-player {
-        display: grid;
-        gap: var(--space-3);
-      }
-      .answer {
-        min-height: 5rem;
-        padding: var(--space-3);
-        border: 1px solid var(--tpi-border);
-        border-radius: var(--radius-control);
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
-      }
-      .controls {
-        display: flex;
-        align-items: center;
-        gap: var(--space-3);
-      }
-      .progress {
-        position: relative;
-        flex: 1;
-        height: var(--space-2);
-        border-radius: var(--radius-pill);
-        background: var(--tpi-border);
-        cursor: pointer;
-      }
-      .progress-value {
-        display: block;
-        height: 100%;
-        border-radius: inherit;
-        background: var(--tpi-primary);
-      }
-      .progress:focus-visible {
-        outline: 2px solid var(--tpi-primary);
-        outline-offset: 2px;
-      }
-      mark {
-        color: var(--tpi-text);
-        background: var(--tpi-warning);
-      }
-    `,
-  ],
+  styleUrls: ['./integrity-snapshot-player.component.css'],
 })
 export class IntegritySnapshotPlayerComponent implements OnDestroy {
   readonly snapshots = input.required<readonly IntegrityReviewSnapshot[]>();

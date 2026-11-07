@@ -4,7 +4,11 @@ import { GenericBadge, GenericItemIcon, ItemIconVariant, ItemKind } from '@2026-
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ChestStudentPrize, formatProbability } from '../../data-access/chest.models';
 import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
-import { chestRarityClass, chestRarityTone } from '../chest-rarity/chest-rarity';
+import {
+  chestRarityBadgeStyle,
+  chestRarityClass,
+  chestRarityTone,
+} from '../chest-rarity/chest-rarity';
 
 /**
  * Presentational component displaying a single potential prize inside the chest details view. A
@@ -26,7 +30,7 @@ import { chestRarityClass, chestRarityTone } from '../chest-rarity/chest-rarity'
         <div class="prize-header">
           <!-- ui-review: the title repeats the name cut by the ellipsis; it is not help text. -->
           <span class="prize-name" [title]="label()">{{ label() }}</span>
-          <generic-badge size="sm" appearance="soft" [tone]="tone()">
+          <generic-badge size="sm" appearance="soft" [tone]="tone()" [style]="badgeStyle()">
             {{ 'marketplace.chests.rarity.' + prize().rarity | t }}
           </generic-badge>
         </div>
@@ -60,6 +64,7 @@ export class ChestPrizeCardComponent {
 
   protected readonly tone = computed(() => chestRarityTone(this.prize().rarity));
   protected readonly rarityClass = computed(() => chestRarityClass(this.prize().rarity));
+  protected readonly badgeStyle = computed(() => chestRarityBadgeStyle(this.prize().rarity));
   protected readonly itemKind = computed<ItemKind>(() => chestPrizeKind(this.prize()));
   protected readonly label = computed(() =>
     chestPrizeLabel(this.prize(), this.prize().name, this.i18n),

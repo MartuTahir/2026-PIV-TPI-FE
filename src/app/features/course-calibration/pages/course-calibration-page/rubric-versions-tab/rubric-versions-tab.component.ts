@@ -9,12 +9,11 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericDrawer,
   GenericEmptyState,
@@ -31,7 +30,9 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { AUTHORING_LIMITS } from '../../../data-access/rubric-authoring.models';
 import { failureAnswer, VersionState } from '../../../data-access/calibration.models';
+import { isNameTaken } from '../../../data-access/authoring-criteria';
 import {
   CourseRubricsService,
   IdempotencyKeys,
@@ -55,7 +56,6 @@ export function versionTone(state: VersionState): 'success' | 'neutral' {
   imports: [
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericDrawer,
     GenericEmptyState,
@@ -65,7 +65,6 @@ export function versionTone(state: VersionState): 'success' | 'neutral' {
     GenericTable,
     GenericTableCell,
     OverlayFocusDirective,
-    RouterLink,
     RubricTemplatePreviewComponent,
     TPipe,
   ],
@@ -100,6 +99,8 @@ export class RubricVersionsTabComponent {
   );
   readonly previewOpen = signal(false);
   readonly name = signal('');
+  /** Longest name for a new rubric; older, longer names stay valid. */
+  readonly nameMax = AUTHORING_LIMITS.rubricNameMax;
   readonly busy = signal(false);
   /** The published version whose next draft is being created: its row shows the busy text. */
   readonly nextFrom = signal<string | null>(null);
@@ -154,6 +155,15 @@ export class RubricVersionsTabComponent {
     const name = this.name().trim();
     if (!this.templateId() || !name) {
       this.error.set(this.i18n.t('courses.calibration.rubric.required'));
+      return;
+    }
+    if (
+      isNameTaken(
+        name,
+        (this.rubrics.value()?.items ?? []).map(item => item.name),
+      )
+    ) {
+      this.error.set(this.i18n.t('courses.calibration.rubric.nameTaken'));
       return;
     }
     const courseId = this.courseId();

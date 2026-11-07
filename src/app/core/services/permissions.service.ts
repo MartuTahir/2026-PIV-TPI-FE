@@ -319,13 +319,19 @@ const RULES = {
    */
   readCohortSurveyKpis: ['PROFESSOR', 'ADMIN'],
   /**
+   * Free-text comments of the cohort survey in the summary tab (Courses
+   * `GET /course-cohorts/{id}/survey/analytics/comments`, `course.surveys.read`, legacy roles ADMIN,
+   * GESTOR and PROFESSOR). Courses also asks a staff membership of the cohort, except to an ADMIN.
+   */
+  readCohortSurveyComments: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /**
    * AI tutor usage of the cohort summary tab (LLM `GET /courses/{cohort}/ai-consumption`,
    * `llm.budget.read`, legacy roles ADMIN, GESTOR and PROFESSOR).
    */
   readCohortAiConsumption: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /**
    * Approval, score distribution and challenge difficulty of the cohort summary tab. Computed from
-   * Motor's `GET /courses/{id}/grades/matrix` (`engine-challenge.grade-roster.read`, legacy roles
+   * Motor's `POST /courses/{id}/grades/matrix` (`engine-challenge.grade-roster.read`, legacy roles
    * PROFESSOR, ADMIN and GESTOR), plus the Roadmap graph and the Courses roster the gradebook
    * already reads. Re-check it when the block moves to `grades/summary` (E1).
    */
@@ -374,9 +380,6 @@ const RULES = {
   readCourseContent: ['PROFESSOR', 'GESTOR', 'STUDENT'],
   readCourseAttendance: ['PROFESSOR', 'GESTOR'],
   configureCohortParameters: ['PROFESSOR', 'GESTOR'],
-  /** Streak settings explicitly allow an organization administrator as an alternative to configure. */
-  administerCohortStreaks: ['ADMIN'],
-  configureCohortStreaks: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** The own cohorts (T02 `GET /course/course-cohorts/me` answers 403 to an ADMIN, tpi-course#75). */
   listOwnCohorts: ['GESTOR', 'PROFESSOR', 'STUDENT'],
   /** Attempts by student per course/challenge: visible only to professors and admins. */
@@ -487,7 +490,6 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
  */
 const COMPOSED_CAPABILITIES: Partial<Record<Capability, readonly Capability[]>> = {
   openTeacherPanel: ['viewTeacherPanel', 'viewPlatformTeacherPanel'],
-  configureCohortStreaks: ['configureCohortParameters', 'administerCohortStreaks'],
 };
 
 /**
@@ -553,6 +555,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   readCohortCommunityStats: ['community.audit.read'],
   readCohortRiskSummary: ['backoffice.reports.read'],
   readCohortSurveyKpis: ['backoffice.csat.read'],
+  readCohortSurveyComments: ['course.surveys.read'],
   readCohortAiConsumption: ['llm.budget.read'],
   readCohortGradesSummary: ['engine-challenge.grade-roster.read'],
   readCohortPracticalSummary: ['practical-challenge.course-attempt-summary.read'],

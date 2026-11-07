@@ -28,7 +28,7 @@
     }
 
     <section class="band" [attr.aria-label]="'admin.backoffice.home.stats.label' | t">
-      <a class="stat" [routerLink]="scopePath('/admin/alerts')">
+      <a class="stat" [routerLink]="scopePath('/admin/alerts')" [queryParams]="alertsTab">
         <generic-stat
           icon="alert"
           [label]="'admin.backoffice.home.stats.alerts.label' | t"
@@ -110,7 +110,11 @@
                 />
               }
               @default {
-                <app-attention-queue [items]="attention().items" [hidden]="attention().hidden" />
+                <app-attention-queue
+                  [items]="attention().items"
+                  [hidden]="attention().hidden"
+                  [moreRoute]="scopePath('/admin/alerts')"
+                />
               }
             }
           </section>

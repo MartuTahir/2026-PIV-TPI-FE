@@ -15,6 +15,9 @@ export const <FEATURE>_HELP_TOPICS: Readonly<Record<'<topicA>' | '<topicB>', Hel
       '<feature>.help.<topicA>.step2',
       '<feature>.help.<topicA>.step3',
     ],
+    // Optional: a short text for staff, who read the help in one tooltip (see SKILL.md, "What staff
+    // sees"). Without it they read every step joined. Add the key in es.json and en.json too.
+    // staffKey: '<feature>.help.<topicA>.staff',
   },
   <topicB>: {
     id: '<topicB>',

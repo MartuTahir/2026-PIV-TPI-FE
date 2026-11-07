@@ -23,10 +23,7 @@ import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.test
 import { COMMUNITY_ROUTES } from '../community/community.routes';
 import { COURSES_ROUTES } from './courses.routes';
 import { RoadmapDataPort } from '../roadmap/data-access/roadmap/roadmap-data.port';
-import {
-  cohortParametersMembershipGuard,
-  cohortParametersProfessorGuard,
-} from './data-access/cohort-parameters-access.guard';
+import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { courseAiUnsavedChangesGuard } from './data-access/course-ai-unsaved-changes.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
@@ -49,6 +46,7 @@ import { CohortParametersPageComponent } from './pages/cohort-parameters-page/co
 import { CohortSettingsPageComponent } from './pages/cohort-settings-page/cohort-settings-page.component';
 import { CohortGradesPageComponent } from './pages/cohort-grades-page/cohort-grades-page.component';
 import { SectionSettingsPageComponent } from './pages/section-settings-page/section-settings-page.component';
+import { AuctionDetailStudentPageComponent } from '../marketplace/pages/auction-detail-student-page/auction-detail-student-page.component';
 import { OfferDetailPageComponent } from '../marketplace/pages/offer-detail-page/offer-detail-page.component';
 import { AppealQueuePageComponent } from '../challenges/theoretical-challenges/pages/appeal-queue-page/appeal-queue-page.component';
 import { ManualCorrectionPageComponent } from '../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component';
@@ -66,14 +64,8 @@ function routeAt(path: string): Route {
 
 describe('COURSES_ROUTES', () => {
   it('resolves membership on the cohort route and guards professor subroutes', () => {
-    expect(routeAt(':cohortId').canActivate).toEqual([
-      cohortParametersMembershipGuard,
-      pendingSurveyGuard,
-    ]);
-    expect(routeAt(':cohortId').canActivateChild).toEqual([
-      cohortParametersMembershipGuard,
-      pendingSurveyGuard,
-    ]);
+    expect(routeAt(':cohortId').canActivate).toEqual([cohortMembershipGuard, pendingSurveyGuard]);
+    expect(routeAt(':cohortId').canActivateChild).toEqual([pendingSurveyGuard]);
     const children = routeAt(':cohortId').children ?? [];
     for (const subroute of [
       'participants',
@@ -86,12 +78,7 @@ describe('COURSES_ROUTES', () => {
       'parameters',
     ]) {
       const child = children.find(c => c.path === subroute);
-      if (subroute === 'parameters') {
-        expect(child?.canActivate?.[0]).toBe(cohortParametersProfessorGuard);
-        expect(child?.canActivate?.length).toBe(2);
-        continue;
-      }
-      if (subroute === 'attendance') {
+      if (subroute === 'attendance' || subroute === 'parameters') {
         // The second guard is the cohortCapabilityGuard of the tab, built per route.
         expect(child?.canActivate?.[0]).toBe(cohortProfessorGuard);
         expect(child?.canActivate?.length).toBe(2);
@@ -433,7 +420,7 @@ describe('COURSES_ROUTES', () => {
     expect((await index.loadComponent()) as Type<unknown>).toBe(CohortSettingsPageComponent);
   });
 
-  it('lazy loads the parameters page and guards unsaved streak configuration', async () => {
+  it('lazy loads the parameters page, which saves each parameter on its own', async () => {
     const children = routeAt(':cohortId').children ?? [];
     const parameters = children.find(child => child.path === 'parameters');
     if (!parameters?.loadComponent) {
@@ -441,8 +428,14 @@ describe('COURSES_ROUTES', () => {
     }
 
     expect((await parameters.loadComponent()) as Type<unknown>).toBe(CohortParametersPageComponent);
-    expect(parameters.canDeactivate).toEqual([unsavedChangesGuard]);
+    // The streaks, the only draft it held, moved to the settings screen.
+    expect(parameters.canDeactivate).toBeUndefined();
     expect(parameters.children).toBeUndefined();
+  });
+
+  it('asks before leaving the general page, where a resumed import can run', () => {
+    const general = (routeAt(':cohortId').children ?? []).find(child => child.path === 'general');
+    expect(general?.canDeactivate).toEqual([unsavedChangesGuard]);
   });
 
   it('asks before leaving the settings page with unsaved changes, not its inner screens', () => {
@@ -497,6 +490,23 @@ describe('COURSES_ROUTES', () => {
     expect(markets[0]?.canActivate).toEqual([cohortStudentGuard]);
   });
 
+  it('opens one auction of the student market on its own page, under the same student guard', async () => {
+    const markets = (routeAt(':cohortId').children ?? []).filter(child => child.path === 'market');
+    const market = markets.find(child => child.canActivate?.[0] === cohortStudentGuard);
+    const detail = market?.children?.find(child => child.path === 'auctions/:auctionId');
+    if (!detail?.loadComponent) {
+      throw new Error('the student auction detail is not lazy loaded');
+    }
+
+    expect(detail.canActivate).toBeUndefined();
+    expect(detail.title).toBeDefined();
+    expect((await detail.loadComponent()) as Type<unknown>).toBe(AuctionDetailStudentPageComponent);
+  });
+
+  it('keeps the unsaved-changes guard on the course list route', () => {
+    expect(routeAt('').canDeactivate).toEqual([unsavedChangesGuard]);
+  });
+
   it('hangs every calibration screen from AI calibration, under one professor guard', () => {
     const calibration = (routeAt(':cohortId').children ?? []).find(
       child => child.path === 'ai-consumption/calibration',
@@ -507,11 +517,10 @@ describe('COURSES_ROUTES', () => {
     expect((group?.children ?? []).map(child => child.path).filter(path => path !== '')).toEqual([
       'create',
       'launch',
+      'cases',
       'history',
       'assignments',
       'skills',
-      'presets',
-      'rubric-packs',
       'challenges/:challengeId/rubric-overlay',
       'shadow-runs',
       'new',
@@ -533,9 +542,6 @@ describe('COURSES_ROUTES', () => {
       [['history'], 'CalibrationHistoryPageComponent'],
       [['assignments'], 'CalibrationAssignmentsPageComponent'],
       [['skills'], 'SkillCatalogPageComponent'],
-      [['presets'], 'PresetsPageComponent'],
-      [['rubric-packs', ''], 'RubricPacksPageComponent'],
-      [['rubric-packs', ':versionId'], 'RubricPackEditorPageComponent'],
       [['challenges/:challengeId/rubric-overlay', ''], 'ChallengeRubricOverlaysPageComponent'],
       [
         ['challenges/:challengeId/rubric-overlay', ':versionId'],
@@ -570,11 +576,6 @@ describe('COURSES_ROUTES', () => {
     const at = (path: string): Route | undefined =>
       group?.children?.find(child => child.path === path);
 
-    const packs = at('rubric-packs')?.children ?? [];
-    expect(packs.find(child => child.path === ':versionId')?.canDeactivate).toEqual([
-      unsavedChangesGuard,
-    ]);
-    expect(packs.find(child => child.path === '')?.canDeactivate).toBeUndefined();
     expect(at('rubrics/:versionId')?.canDeactivate).toEqual([unsavedChangesGuard]);
     // Creating a rubric asks before leaving it unfinished; launching has nothing to lose.
     expect(at('create')?.canDeactivate).toEqual([unsavedChangesGuard]);
@@ -643,7 +644,7 @@ class AiRouteStub {}
 class AiRouteShellStub {}
 
 describe('legacy course AI redirects', () => {
-  it('preserves query parameters and leaves calibration detail routes in place', async () => {
+  it('preserves query parameters and hash across legacy calibration redirects', async () => {
     const children = routeAt(':cohortId').children ?? [];
     const settings = children.find(route => route.path === 'settings')!;
     const legacyAi = settings.children!.find(route => route.path === 'ai')!;
@@ -669,7 +670,6 @@ describe('legacy course AI redirects', () => {
                   { path: '', component: AiRouteStub },
                   { path: 'history', component: AiRouteStub },
                   { path: 'runs/:runId', component: AiRouteStub },
-                  { path: 'rubric-packs/:versionId', component: AiRouteStub },
                 ],
               },
             ],
@@ -690,8 +690,6 @@ describe('legacy course AI redirects', () => {
     expect(router.url).toBe('/courses/c1/ai-consumption/calibration/history?x=1');
     await router.navigateByUrl('/courses/c1/settings/calibration/runs/run-123?x=1#detail');
     expect(router.url).toBe('/courses/c1/ai-consumption/calibration/runs/run-123?x=1#detail');
-    await router.navigateByUrl('/courses/c1/settings/calibration/rubric-packs/version-42?x=2');
-    expect(router.url).toBe('/courses/c1/ai-consumption/calibration/rubric-packs/version-42?x=2');
   });
   it('protects every course AI section from losing unsaved settings', () => {
     const children = routeAt(':cohortId').children ?? [];

@@ -1,9 +1,18 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  booleanAttribute,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 
 import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { contentErrorMessage } from '../../data-access/course-content-error';
 import { CourseContentService } from '../../data-access/course-content.service';
@@ -18,7 +27,11 @@ import {
   SectionResourcesEditorComponent,
 } from '../../ui/section-resources-editor/section-resources-editor.component';
 
-/** Publishes a cohort-level material while a teacher creates a reading in an OWN roadmap. */
+/**
+ * Publishes a material: in a section when the URL names one (`?sectionId=`, the «Añadir contenido →
+ * Actividad o recurso» of a section), otherwise at cohort level while a teacher creates a reading in
+ * an OWN roadmap.
+ */
 @Component({
   selector: 'app-cohort-material-create-page',
   standalone: true,
@@ -30,13 +43,18 @@ import {
 export class CohortMaterialCreatePageComponent {
   private readonly contentService = inject(CourseContentService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
 
   readonly cohortId = input<string>();
   readonly returnUrl = input<string>();
+  /** The Courses section the material is published in; absent for a cohort-level material. */
+  readonly sectionId = input<string>();
+  /** A roadmap node draft of the section waits for this material (`?nodeDraft=true`). */
+  readonly nodeDraft = input(false, { transform: booleanAttribute });
   readonly uploading = signal(false);
   readonly requestError = signal('');
-
   publishFile(file: File): void {
     this.publish({ type: 'FILE', title: file.name, file });
   }
@@ -68,16 +86,41 @@ export class CohortMaterialCreatePageComponent {
     );
   }
 
+  /** «Código HTML» of a section: its own editor writes the page and comes back where it was asked. */
+  openHtmlPageEditor(): void {
+    const cohortId = this.cohortId();
+    const sectionId = this.sectionId();
+    if (!cohortId || !sectionId) return;
+    void this.router.navigate(
+      ['/courses', cohortId, 'general', 'sections', sectionId, 'html-page'],
+      { queryParams: { returnUrl: safeReturnUrl(this.returnUrl() ?? null) ?? undefined } },
+    );
+  }
+
   private publish(draft: CourseContentDraft): void {
     const cohortId = this.cohortId();
     if (!cohortId || this.uploading()) return;
     this.uploading.set(true);
     this.requestError.set('');
-    this.contentService.publish(cohortId, draft).subscribe({
-      next: () => this.goBack(),
+    const sectionId = this.sectionId();
+    const publication = sectionId
+      ? this.contentService.publish(cohortId, draft, sectionId)
+      : this.contentService.publish(cohortId, draft);
+    // The upload is a chain (create, send the bytes, confirm). It is not tied to the page: cutting
+    // it off when the person leaves would leave the material created and never confirmed.
+    publication.subscribe({
+      next: () => {
+        if (!this.destroyRef.destroyed) this.goBack();
+      },
       error: (error: unknown) => {
+        const message = contentErrorMessage(error, this.i18n);
+        if (this.destroyRef.destroyed) {
+          // The person already left: the form that would show the error is gone, so say it here.
+          this.toast.error(message);
+          return;
+        }
         this.uploading.set(false);
-        this.requestError.set(contentErrorMessage(error, this.i18n));
+        this.requestError.set(message);
       },
     });
   }

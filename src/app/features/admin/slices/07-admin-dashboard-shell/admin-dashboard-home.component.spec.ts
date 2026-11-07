@@ -661,7 +661,7 @@ describe('AdminDashboardHomeComponent', () => {
       expect(
         Array.from(host().querySelectorAll('a.stat')).map(link => link.getAttribute('href')),
       ).toEqual([
-        '/admin/alerts',
+        '/admin/alerts?tab=alerts',
         '/admin/reports/teacher',
         '/admin/reports/kpis',
         '/admin/ingestion',
@@ -793,6 +793,35 @@ describe('AdminDashboardHomeComponent', () => {
       expect(rows.length).toBe(5);
       expect(rows[0].textContent).toContain('Tasa de reprobación fuera del umbral');
       expect(rows[rows.length - 1].textContent).toContain('Desafíos no envía eventos');
+      expect(
+        rows[rows.length - 1].querySelector<HTMLAnchorElement>('a.action')?.getAttribute('href'),
+      ).toBe('/admin/ingestion?source=T03');
+    });
+
+    it('ignores idle sources that never sent events and have no errors in the attention queue', async () => {
+      create('all');
+      await settle({
+        ...HEALTHY,
+        [ALERTS]: [],
+        [FRESHNESS]: [
+          source('T02', false, 5),
+          {
+            sourceTeam: 'T05',
+            lastEventAt: null,
+            eventsProcessed: 0,
+            duplicatesDiscarded: 0,
+            deadLettered: 0,
+            stale: true,
+            minutesSinceLastEvent: null,
+            thresholdMinutes: 30,
+          },
+        ],
+        [OVERVIEW]: overview('AVAILABLE', [0, 2, 10]),
+      });
+
+      expect(text()).toContain('Todo en orden');
+      expect(host().querySelector('app-attention-queue .row')).toBeNull();
+      expect(TestBed.inject(BackofficeStatusService).staleSourceCount()).toBe(0);
     });
 
     it('says everything is fine when nothing needs attention', async () => {
@@ -1790,10 +1819,13 @@ describe('AdminDashboardHomeComponent', () => {
   });
 
   describe('for a GESTOR', () => {
+    const WHITELIST_PENDING = '/users/whitelist/requests/paged?status=PENDING&page=0&size=1';
+
     it('mounts the gestor home without loading ADMIN-only metrics', () => {
       create(['manageUsers', 'manageWhitelist']);
       expect(host().querySelector('app-manager-home')).not.toBeNull();
       expect(host().querySelector('a.stat')).toBeNull();
+      http.expectOne(request => request.urlWithParams.includes(WHITELIST_PENDING));
       http.expectNone(() => true);
     });
 
@@ -1801,6 +1833,15 @@ describe('AdminDashboardHomeComponent', () => {
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       try {
         create(['manageUsers', 'manageWhitelist']);
+        http
+          .expectOne(request => request.urlWithParams.includes(WHITELIST_PENDING))
+          .flush({
+            content: [],
+            page: 0,
+            size: 1,
+            totalElements: 0,
+            totalPages: 0,
+          });
 
         vi.advanceTimersByTime(HOME_REFRESH_MS * 2);
         fixture.detectChanges();

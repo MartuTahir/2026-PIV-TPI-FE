@@ -151,4 +151,77 @@ describe('ModerationDecisionModalComponent', () => {
 
     expect(reason().value).toBe('');
   });
+
+  describe('opens empty again, whatever way the previous one was closed', () => {
+    function counter(): string {
+      return (host.querySelector('generic-textarea')?.textContent ?? '').replace(/\s+/g, '');
+    }
+
+    function reopen(): void {
+      fixture.componentInstance.open.set(true);
+      fixture.detectChanges();
+    }
+
+    function expectEmpty(): void {
+      expect(reason().value).toBe('');
+      expect(counter()).toContain('0/500');
+      expect(reasonError()).toBe('');
+    }
+
+    it('after the Cancelar button', () => {
+      open('dismiss');
+      type('QA test: reject post report');
+      button('Cancelar').click();
+      fixture.detectChanges();
+      reopen();
+
+      expectEmpty();
+    });
+
+    it('after the X button', () => {
+      open('dismiss');
+      type('QA test: reject post report');
+      host.querySelector<HTMLButtonElement>('.tpi-modal-head button')?.click();
+      fixture.detectChanges();
+      reopen();
+
+      expectEmpty();
+    });
+
+    it('after the host closes it once the decision was confirmed', () => {
+      open('dismiss');
+      type('QA test: reject post report');
+      button('Rechazar reporte').click();
+      fixture.detectChanges();
+      expect(confirmed).toEqual(['QA test: reject post report']);
+
+      fixture.componentInstance.open.set(false);
+      fixture.detectChanges();
+      reopen();
+
+      expectEmpty();
+    });
+
+    it('clears the required-reason error a failed attempt left behind', () => {
+      open('hide');
+      button('Ocultar contenido').click();
+      fixture.detectChanges();
+      expect(reasonError()).toContain('La razón es obligatoria');
+
+      button('Cancelar').click();
+      fixture.detectChanges();
+      reopen();
+
+      expectEmpty();
+    });
+
+    it('does not clear the reason while the decision is being sent', () => {
+      open('dismiss');
+      type('en curso');
+      fixture.componentRef.setInput('submitting', true);
+      fixture.detectChanges();
+
+      expect(reason().value).toBe('en curso');
+    });
+  });
 });

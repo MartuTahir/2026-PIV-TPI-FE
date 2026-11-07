@@ -4,9 +4,50 @@
 }
 
 .date,
-.amount {
+.amount,
+.balance {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* One line per cell, cut with an ellipsis, so every row has the same height. The widths keep the
+   date, the type and the amount whole; the student and the title give way. */
+.line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.who-text {
+  display: grid;
+  min-width: 0;
+}
+
+.student {
+  max-width: 14rem;
+}
+
+.movement {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+/* The chip keeps its whole label; the title gives way. */
+.movement generic-badge {
+  flex: none;
+}
+
+.title {
+  max-width: 22rem;
 }
 
 .file-number {
@@ -21,7 +62,33 @@
   font-weight: 600;
 }
 
-.amount {
+/* A transaction that moved several ledgers stacks one amount per ledger, right-aligned. */
+.parts {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: flex-end;
+}
+
+/* In the row they take two lines whatever they hold, so every row has the same height: one
+   amount sits in the middle of them, two fill them. */
+.parts.inline {
+  gap: 0;
+  justify-content: center;
+  height: 2lh;
+  white-space: nowrap;
+}
+
+/* The second line holds whatever moved besides the coins, side by side. */
+.amount-line {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.amount,
+.balance {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -83,6 +150,14 @@
 .linked-action {
   gap: var(--space-1);
   font-size: var(--fs-micro);
+}
+
+.student-action {
+  display: flex;
+}
+
+.student-action [genericButton] {
+  gap: var(--space-1);
 }
 
 .amount-field {

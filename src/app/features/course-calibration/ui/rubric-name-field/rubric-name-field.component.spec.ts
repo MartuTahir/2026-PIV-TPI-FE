@@ -45,6 +45,17 @@ describe('RubricNameFieldComponent', () => {
     ).toBe('Confirmar el nombre');
   });
 
+  it('counts the characters against the limit of 30', () => {
+    const count = (): HTMLElement => host().querySelector('.count')!;
+    expect(input()!.maxlength()).toBe(30);
+    expect(count().textContent).toContain('11/30');
+    expect(count().classList).not.toContain('full');
+    fixture.componentRef.setInput('name', 'x'.repeat(30));
+    fixture.detectChanges();
+    expect(count().textContent).toContain('30/30');
+    expect(count().classList).toContain('full');
+  });
+
   it('shows why the name cannot be confirmed', () => {
     fixture.componentRef.setInput('error', 'Ya hay una rúbrica con ese nombre en el curso.');
     fixture.detectChanges();

@@ -1,0 +1,122 @@
+:host {
+  display: contents;
+}
+
+generic-tabs {
+  display: block;
+  margin-block-end: var(--space-3);
+}
+
+.tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+}
+
+/* The panel's own display would win over the hidden attribute: only the active tab shows. */
+.tab-panel[hidden] {
+  display: none;
+}
+
+.lead,
+.hint {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-secondary, var(--tpi-text-secondary));
+  line-height: 1.4;
+}
+
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 1.5px dashed var(--tpi-border);
+  border-radius: var(--radius-card);
+  text-align: center;
+  background: var(--bg-surface-alt, var(--tpi-surface));
+}
+
+.drop-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-small);
+  color: var(--text-secondary, var(--tpi-text-secondary));
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.file-name {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.issues {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--fs-small);
+}
+
+/* One error per block: the path on its own line, the message under it. */
+.issue {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.issue-path {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 0.1em 0.4em;
+  border-radius: var(--radius-card);
+  background: var(--bg-surface-alt, var(--tpi-surface));
+  font-family: inherit;
+}
+
+.issue-message {
+  overflow-wrap: anywhere;
+}
+
+/* The "and N more" row ends the list as plain text: no marker, quieter than the issues. */
+.issue-more {
+  list-style: none;
+  color: var(--tpi-text-secondary);
+}
+
+.ai-steps {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  font-size: var(--fs-small);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.feedback {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: var(--fs-small);
+}
+
+.drawer-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

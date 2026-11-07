@@ -259,11 +259,8 @@
   }
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+/* The feedback slot reserves its one-line room only while it holds a message: the successes
+   travel as toasts, so the common case pays no empty band above the catalog. */
+.sharing-feedback:has(generic-callout) {
+  min-height: 2.75rem;
 }

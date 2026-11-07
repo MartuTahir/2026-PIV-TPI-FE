@@ -9,10 +9,13 @@ import {
   signal,
 } from '@angular/core';
 
+import { RouterLink } from '@angular/router';
+
 import { Subscription } from 'rxjs';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericChatMessage,
   GenericConfirmModal,
@@ -62,6 +65,7 @@ import { DraftConflictPanelComponent } from '../../ui/draft-conflict-panel/draft
 import { EvaluationResultPanelComponent } from '../../ui/evaluation-result-panel/evaluation-result-panel.component';
 import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-space.component';
 import { AttemptTutorPanelComponent } from '../../ui/attempt-tutor-panel/attempt-tutor-panel.component';
+import { AttemptItemsComponent } from '../../../../accounting/pages/attempt-items/attempt-items.component';
 import { WorkspaceDiffViewerComponent } from '../../ui/workspace-diff-viewer/workspace-diff-viewer.component';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
@@ -77,13 +81,15 @@ const DRAFT_DEBOUNCE_MS = 500;
 /**
  * Delay between evaluation-result polls while the runner has not answered yet.
  */
-const RESULT_POLL_INTERVAL_MS = 3000;
+const RESULT_POLL_DELAYS_MS = [3000, 3000, 5000, 5000, 5000, 10000] as const;
 
 /**
  * Maximum number of evaluation-result polls before the workspace gives up and
- * reports the result as unavailable, instead of retrying forever.
+ * reports the result as unavailable, instead of retrying forever. With the
+ * backoff above, the budget covers about fifteen minutes: a practical
+ * correction can take three minutes or more.
  */
-const RESULT_POLL_MAX_ATTEMPTS = 40;
+const RESULT_POLL_MAX_ATTEMPTS = 90;
 
 /**
  * Container page for HU04: opening a valid practical attempt.
@@ -100,18 +106,21 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
   imports: [
     OverlayFocusDirective,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericConfirmModal,
     GenericEmptyState,
     GenericDrawer,
     GenericPageLoading,
     AttemptContextPanelComponent,
+    AttemptItemsComponent,
     AttemptStatusBadgeComponent,
     AttemptTutorPanelComponent,
     DesktopOnlyNoticeComponent,
     DraftConflictPanelComponent,
     EvaluationResultPanelComponent,
     ResolutionSpaceComponent,
+    RouterLink,
     TPipe,
     WorkspaceDiffViewerComponent,
   ],
@@ -176,9 +185,9 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
             @if (draftConflict(); as conflict) {
               <!-- Blocking decision shown inline: the editor stays out until it is taken. -->
               <section class="workspace workspace--conflict">
-                <header class="workspace__header">
-                  <h1 class="workspace__title">{{ attemptData.challengeTitle }}</h1>
-                  <div class="workspace__header-actions">
+                <header class="workspace-header">
+                  <h1 class="workspace-title">{{ attemptData.challengeTitle }}</h1>
+                  <div class="workspace-header-actions">
                     <app-attempt-status-badge [status]="attemptData.status" />
                   </div>
                 </header>
@@ -192,9 +201,9 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
               </section>
             } @else {
               <section class="workspace">
-                <header class="workspace__header">
-                  <h1 class="workspace__title">{{ attemptData.challengeTitle }}</h1>
-                  <div class="workspace__header-actions">
+                <header class="workspace-header">
+                  <h1 class="workspace-title">{{ attemptData.challengeTitle }}</h1>
+                  <div class="workspace-header-actions">
                     <app-attempt-status-badge [status]="attemptData.status" />
                   </div>
                 </header>
@@ -208,14 +217,45 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
                   [mandatoryCondition]="attemptData.mandatoryCondition ?? null"
                 />
 
+                <app-attempt-items
+                  [courseId]="challengeData.courseCohortId ?? null"
+                  [challengeId]="attemptData.practicalChallengeId"
+                  [attemptId]="attemptData.id"
+                  [settled]="evaluationState() === 'evaluated'"
+                />
+
                 @if (isSubmitted() && !evaluationError()) {
-                  <app-evaluation-result-panel
-                    [state]="evaluationState()"
-                    [status]="evaluationStatus()"
-                    [verdict]="evaluationVerdict()"
-                    [quality]="evaluationQuality()"
-                    [feedback]="evaluationFeedback()"
-                  />
+                  <section class="submission-card" aria-labelledby="submission-card-title">
+                    <header class="submission-card-header">
+                      <h2 id="submission-card-title">
+                        {{ 'attemptWorkspace.receiptTitle' | t }}
+                      </h2>
+                      <p>{{ 'attemptWorkspace.receiptBody' | t }}</p>
+                    </header>
+                    <app-evaluation-result-panel
+                      [state]="evaluationState()"
+                      [status]="evaluationStatus()"
+                      [verdict]="evaluationVerdict()"
+                      [quality]="evaluationQuality()"
+                      [feedback]="evaluationFeedback()"
+                    />
+                    @if (evaluationState() === 'evaluated') {
+                      <a
+                        genericButton
+                        variant="secondary"
+                        size="sm"
+                        [routerLink]="[
+                          '/challenges',
+                          'practical',
+                          'attempts',
+                          attemptData.id,
+                          'review',
+                        ]"
+                      >
+                        {{ 'attemptWorkspace.reviewDetail' | t }}
+                      </a>
+                    }
+                  </section>
                 }
 
                 @if (evaluationError(); as message) {
@@ -259,7 +299,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
                   </generic-callout>
                 }
                 @if (hasUnsavedChanges() && attemptData.status !== AttemptStatus.Submitted) {
-                  <div class="workspace__dirty">
+                  <div class="workspace-dirty">
                     <generic-callout tone="warning" [title]="'attemptWorkspace.unsavedTitle' | t">
                       <p>{{ 'attemptWorkspace.unsavedBody' | t }}</p>
                     </generic-callout>
@@ -269,7 +309,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
                   </div>
                 }
 
-                <div class="workspace__main" [class.workspace__main--tutor-open]="tutorOpen()">
+                <div class="workspace-main" [class.workspace-main-tutor-open]="tutorOpen()">
                   <app-resolution-space
                     [files]="workingFiles()"
                     [language]="monacoLanguageIds[challengeData.language]"
@@ -286,7 +326,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
                   />
 
                   <app-attempt-tutor-panel
-                    [class.workspace__tutor-panel--hidden]="!tutorOpen()"
+                    [class.workspace-tutor-panel-hidden]="!tutorOpen()"
                     [messages]="tutorMessages()"
                     [error]="tutorError()"
                     [disabled]="attemptData.status === AttemptStatus.Submitted"
@@ -300,7 +340,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
                   />
 
                   @if (!tutorOpen()) {
-                    <div class="workspace__tutor-launcher">
+                    <div class="workspace-tutor-launcher">
                       <generic-button variant="secondary" size="sm" (click)="tutorOpen.set(true)">
                         {{ 'attemptWorkspace.openTutor' | t }}
                       </generic-button>
@@ -359,69 +399,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
       />
     }
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        padding: 1.5rem;
-      }
-
-      .workspace {
-        display: grid;
-        gap: 1rem;
-      }
-
-      .workspace__header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-      }
-
-      .workspace__title {
-        margin: 0;
-      }
-
-      .workspace__header-actions {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-      }
-
-      .workspace__dirty {
-        display: grid;
-        gap: 0.5rem;
-        justify-items: start;
-      }
-
-      .workspace__main {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: stretch;
-        gap: 1rem;
-        min-width: 0;
-      }
-
-      .workspace__main--tutor-open {
-        grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem);
-      }
-
-      .workspace__tutor-launcher {
-        display: flex;
-        align-items: flex-start;
-      }
-
-      .workspace__tutor-panel--hidden {
-        display: none;
-      }
-
-      @media (max-width: 72rem) {
-        .workspace__main--tutor-open {
-          grid-template-columns: minmax(0, 1fr) 20rem;
-        }
-      }
-    `,
-  ],
+  styleUrls: ['./attempt-workspace-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptWorkspacePageComponent {
@@ -941,18 +919,27 @@ export class AttemptWorkspacePageComponent {
       if (this.evaluationState() !== 'evaluating') {
         return;
       }
-      const timer = setInterval(() => {
-        if (this.evaluationState() !== 'evaluating') {
-          return;
-        }
-        this.resultPollAttempts += 1;
-        if (this.resultPollAttempts >= RESULT_POLL_MAX_ATTEMPTS) {
-          this.evaluationExhausted.set(true);
-          return;
-        }
-        this.service.reloadResult();
-      }, RESULT_POLL_INTERVAL_MS);
-      onCleanup(() => clearInterval(timer));
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const poll = (): void => {
+        const delay =
+          RESULT_POLL_DELAYS_MS[
+            Math.min(this.resultPollAttempts, RESULT_POLL_DELAYS_MS.length - 1)
+          ];
+        timer = setTimeout(() => {
+          if (this.evaluationState() !== 'evaluating') {
+            return;
+          }
+          this.resultPollAttempts += 1;
+          if (this.resultPollAttempts >= RESULT_POLL_MAX_ATTEMPTS) {
+            this.evaluationExhausted.set(true);
+            return;
+          }
+          this.service.reloadResult();
+          poll();
+        }, delay);
+      };
+      poll();
+      onCleanup(() => clearTimeout(timer));
     });
 
     // A passed practical challenge completes its roadmap node in the backend: tell the roadmap to

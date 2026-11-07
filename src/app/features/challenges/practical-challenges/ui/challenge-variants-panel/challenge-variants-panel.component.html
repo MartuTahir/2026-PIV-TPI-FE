@@ -8,7 +8,7 @@
 
   @switch (loadState()) {
     @case ('loading') {
-      <generic-spinner [label]="'challengeVariants.loading' | t" />
+      <generic-spinner size="sm" [label]="'challengeVariants.loading' | t" />
     }
     @case ('not-found') {
       <app-error-state
@@ -135,6 +135,19 @@
                 (click)="requestRetry(row['id'])"
               >
                 {{ 'challengeVariants.retry' | t }}
+              </generic-button>
+            }
+            @if (row['removable']) {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                type="button"
+                destructive
+                [disabled]="removingId() !== null"
+                [ariaLabel]="textOf(row['removeLabel'])"
+                (click)="requestRemove(row['id'])"
+              >
+                {{ 'challengeVariants.remove' | t }}
               </generic-button>
             }
           </div>

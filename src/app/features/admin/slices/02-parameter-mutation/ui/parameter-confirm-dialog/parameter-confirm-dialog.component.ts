@@ -64,7 +64,7 @@ export class ParameterConfirmDialogComponent {
   readonly cancelLabel = input.required<string>();
 
   /** Look of the confirm button: `danger` when it throws something away. */
-  readonly confirmVariant = input<'gold' | 'danger' | 'primary'>('gold');
+  readonly confirmVariant = input<'danger' | 'primary'>('primary');
 
   /** Emitted when the admin accepts and wants to go ahead. */
   readonly confirmed = output<void>();

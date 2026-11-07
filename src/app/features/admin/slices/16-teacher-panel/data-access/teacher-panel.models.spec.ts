@@ -25,6 +25,7 @@ import {
   filterStudents,
   mergeLiveFreshness,
   riskTrendOf,
+  severityOf,
   toIdentityMap,
   sortStudentsByUrgency,
   teacherPanelEndpoint,
@@ -70,10 +71,34 @@ describe('toIdentityMap', () => {
     // THEN
     expect(map.get('u-1')).toEqual({
       name: 'Ana María Pérez',
+      firstNames: 'Ana María',
+      lastNames: 'Pérez',
       email: 'ana@alumnos.frc.utn.edu.ar',
       legajo: '100001',
     });
     expect(map.get('u-2')?.name).toBe('Luis Gómez');
+  });
+
+  it('toIdentityMap_userWithPhoto_keepsTheAvatarUrl', () => {
+    // GIVEN
+    const users = lookedUp(user({ avatarUrl: 'https://files.example/ana.png' }));
+
+    // WHEN
+    const map = toIdentityMap(users);
+
+    // THEN
+    expect(map.get('u-1')?.avatarUrl).toBe('https://files.example/ana.png');
+  });
+
+  it('toIdentityMap_userWithoutPhoto_leavesTheAvatarUrlOut', () => {
+    // GIVEN
+    const users = lookedUp(user());
+
+    // WHEN
+    const map = toIdentityMap(users);
+
+    // THEN
+    expect('avatarUrl' in (map.get('u-1') ?? {})).toBe(false);
   });
 
   it('toIdentityMap_answerWithAnotherIdThanTheOneAskedFor_keysByTheIdAskedFor', () => {
@@ -107,7 +132,13 @@ describe('toIdentityMap', () => {
     const map = toIdentityMap(lookedUp(profile));
 
     // THEN
-    expect(map.get('u-1')).toEqual({ name: 'Ana Pérez', email: null, legajo: null });
+    expect(map.get('u-1')).toEqual({
+      name: 'Ana Pérez',
+      firstNames: 'Ana',
+      lastNames: 'Pérez',
+      email: null,
+      legajo: null,
+    });
   });
 
   it('toIdentityMap_blankNames_givesAnEmptyNameNotASpace', () => {
@@ -466,6 +497,39 @@ describe('SOURCES_FRESHNESS_ENDPOINT', () => {
   it('SOURCES_FRESHNESS_ENDPOINT_isTheLightReadOfTheIngestionStats', () => {
     // GIVEN / WHEN / THEN: the same read the Monitor de datos uses, without the panel
     expect(SOURCES_FRESHNESS_ENDPOINT).toBe('/backoffice/reports/health/freshness');
+  });
+});
+
+describe('severityOf', () => {
+  it('severityOf_levels_followTheSeverityOrder', () => {
+    // GIVEN / WHEN / THEN
+    expect(severityOf('RED')).toBe(0);
+    expect(severityOf('YELLOW')).toBe(1);
+    expect(severityOf('GREEN')).toBe(2);
+  });
+
+  it('severityOf_noLevelOrAnUnknownOne_goesAfterEveryKnownLevel', () => {
+    // GIVEN: a level this screen does not know must not be taken for the most severe
+    const unknownLevel = 'UNKNOWN' as unknown as RiskLevel;
+
+    // WHEN / THEN
+    expect(severityOf(null)).toBe(3);
+    expect(severityOf(unknownLevel)).toBe(3);
+  });
+
+  it('sortStudentsByUrgency_studentWithAnUnknownLevel_goesLastLikeOneNotComputed', () => {
+    // GIVEN
+    const students = [
+      student({ studentId: 'unknown', riskLevel: 'UNKNOWN' as unknown as RiskLevel }),
+      student({ studentId: 'green', riskLevel: 'GREEN' }),
+      student({ studentId: 'red', riskLevel: 'RED' }),
+    ];
+
+    // WHEN
+    const ids = sortStudentsByUrgency(students).map(entry => entry.studentId);
+
+    // THEN
+    expect(ids).toEqual(['red', 'green', 'unknown']);
   });
 });
 

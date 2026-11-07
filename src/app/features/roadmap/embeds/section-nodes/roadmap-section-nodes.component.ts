@@ -136,6 +136,7 @@ import {
   type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import { PrerequisiteJumpService } from '../../ui/prerequisite-chips/prerequisite-jump.service';
+import { TurnOffConfirmComponent } from '../../ui/turn-off-confirm/turn-off-confirm.component';
 import { NODE_TYPE_LIST_ICON, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
   type PrerequisiteChip,
@@ -184,10 +185,16 @@ interface Editing extends Pick<
   contentId?: string;
   repositoryContentId?: string;
   difficulty?: Difficulty;
+  resourceType?: 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO';
+  resourceUrl?: string | null;
+  /** Source format of the Courses material attached to the node. */
+  resourceFormat?: 'html' | 'markdown';
   /** Opens the rich-content workspace immediately for a saved HTML or Markdown resource. */
   richContentFormat?: 'html' | 'markdown';
   availableFrom?: string;
   availableUntil?: string;
+  /** A draft restored with «Siempre disponible» on. */
+  alwaysAvailable?: boolean;
   allowedRetries?: number;
   timeLimitMinutes?: number;
   /** Whether the node uses the platform AI; null means it inherits the challenge's own. */
@@ -271,6 +278,7 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
   imports: [
     EntityEditorDialogComponent,
     NodeCreationWizardComponent,
+    TurnOffConfirmComponent,
     OverlayFocusDirective,
     PrerequisiteChipsComponent,
     RulesWizardComponent,
@@ -442,6 +450,12 @@ export class RoadmapSectionNodesComponent {
   readonly editing = signal<Editing | null>(null);
   /** The node editor's save is in flight: a second «Guardar» must not create the node twice. */
   readonly nodeSaving = signal(false);
+  readonly pendingTurnOff = signal<{
+    nodeId: string;
+    name: string;
+    requirerNames: string[];
+    result: EditorResult;
+  } | null>(null);
   /**
    * What the rule of the node being edited can require: every mandatory node of the course, plus
    * every unit and subsection. Recomputed only when the roadmap or the open node changes.
@@ -473,6 +487,10 @@ export class RoadmapSectionNodesComponent {
   readonly uploadedContent = signal<CourseContent | null>(null);
   private readonly courseContent = inject(CourseContentService);
   private readonly destroyRef = inject(DestroyRef);
+  /** What the open dialog shows of its node, to notice a change made from another screen. */
+  private editingNodeSnapshot: string | null = null;
+  /** A reload asked by the tab becoming visible is waiting for the roadmap to land. */
+  private readonly pendingNodeCheck = signal(false);
   readonly challengeAuthoring = signal(false);
   readonly rulesNodeId = signal<string | null>(null);
   /**
@@ -545,11 +563,51 @@ export class RoadmapSectionNodesComponent {
     const hostElement = this.host.nativeElement;
     this.dragAutoScroll.listen(hostElement);
     hostElement.addEventListener('mouseover', this.onPointerOver);
+    // Coming back to the tab, another professor may have saved this node: re-read the roadmap and
+    // say so. The node log is not read: the editor hides it, so the notice cannot name the author.
+    const onVisible = (): void => {
+      if (this.document.visibilityState !== 'visible') return;
+      if (!this.editing()?.nodeId || !this.editingNodeSnapshot) return;
+      this.pendingNodeCheck.set(true);
+      this.store.reload();
+    };
+    this.document.addEventListener('visibilitychange', onVisible);
     inject(DestroyRef).onDestroy(() => {
       hostElement.removeEventListener('mouseover', this.onPointerOver);
+      this.document.removeEventListener('visibilitychange', onVisible);
       this.dialogOutlet?.dispose();
       clearTimeout(this.focusClearTimer);
     });
+    effect(() => {
+      const pending = this.pendingNodeCheck();
+      const editing = this.editing();
+      if (!pending || !editing?.nodeId) return;
+      const fresh = this.nodeInRoadmap(editing.nodeId);
+      untracked(() => {
+        this.pendingNodeCheck.set(false);
+        if (!fresh) return;
+        const snapshot = nodeFingerprint(fresh);
+        if (snapshot === this.editingNodeSnapshot) return;
+        this.editingNodeSnapshot = snapshot;
+        this.toast.show(
+          'warning',
+          this.i18n.t('entityEditor.changes.nodeSettings', {
+            teacher: this.i18n.t('entityEditor.changes.unknownTeacher'),
+          }),
+          undefined,
+          8000,
+        );
+      });
+    });
+  }
+
+  /** The node as the roadmap now has it, or undefined when it is gone. */
+  private nodeInRoadmap(nodeId: string): Activity | undefined {
+    for (const section of withSubsections(this.store.sections())) {
+      const node = section.activities.find(activity => activity.id === nodeId);
+      if (node) return node;
+    }
+    return undefined;
   }
 
   /**
@@ -1450,6 +1508,16 @@ export class RoadmapSectionNodesComponent {
       url: resource.url ?? '',
       isMandatory: true,
       contentId: resource.id,
+      resourceType:
+        resource.kind === 'VIDEO'
+          ? 'VIDEO_EXTERNAL'
+          : resource.kind === 'LINK'
+            ? 'LINK'
+            : resource.repository
+              ? 'GITHUB_REPO'
+              : 'FILE',
+      resourceUrl: resource.url,
+      resourceFormat: resource.richContentFormat,
       repositoryContentId: resource.repository ? resource.id : undefined,
     });
   }
@@ -1457,7 +1525,9 @@ export class RoadmapSectionNodesComponent {
   /** Opens a saved HTML or Markdown resource straight in the inline source workspace. */
   editRichContent(row: NodeRow, format: 'html' | 'markdown'): void {
     this.edit(row);
-    this.editing.update(editing => (editing ? { ...editing, richContentFormat: format } : null));
+    this.editing.update(editing =>
+      editing ? { ...editing, richContentFormat: format, resourceFormat: format } : null,
+    );
   }
 
   /** Rules of the node of the row; a resource without node becomes its reading node first. */
@@ -1607,6 +1677,7 @@ export class RoadmapSectionNodesComponent {
         aiRoles: r.aiRoles,
         availableFrom: r.availableFrom,
         availableUntil: r.availableUntil,
+        alwaysAvailable: r.alwaysAvailable,
         allowedRetries: r.allowedRetries,
         timeLimitMinutes: r.timeLimitMinutes,
         allowedItemEffects: r.allowedItemEffects,
@@ -1849,6 +1920,7 @@ export class RoadmapSectionNodesComponent {
       usesAi: draft.form.usesAi,
       availableFrom: draft.form.availableFrom,
       availableUntil: draft.form.availableUntil,
+      alwaysAvailable: draft.form.alwaysAvailable,
       allowedRetries: draft.form.allowedRetries ?? undefined,
       timeLimitMinutes: draft.form.timeLimitMinutes ?? undefined,
       allowedItemEffects: draft.form.allowedItemEffects,
@@ -1879,6 +1951,7 @@ export class RoadmapSectionNodesComponent {
   editNode(sectionId: string, node: Activity): void {
     // A start/end boundary has no editable type and the backend refuses its edit (HU-64).
     if (!isEditableActivity(node)) return;
+    const linkedResource = this.resources().find(resource => resource.id === node.contentId);
     this.editing.set({
       isNew: false,
       sectionId,
@@ -1888,7 +1961,7 @@ export class RoadmapSectionNodesComponent {
       description: node.description ?? '',
       biome: 'meadow',
       nodeType: node.type,
-      url: node.resourceUrl ?? '',
+      url: node.resourceUrl ?? linkedResource?.url ?? '',
       challengeId: node.challengeId,
       isMandatory: node.isMandatory,
       livesPolicy: node.livesPolicy,
@@ -1896,6 +1969,17 @@ export class RoadmapSectionNodesComponent {
       challengeUnavailable: node.challengeUnavailable,
       iconKey: node.iconKey,
       contentId: node.contentId,
+      resourceType: linkedResource
+        ? linkedResource.kind === 'VIDEO'
+          ? 'VIDEO_EXTERNAL'
+          : linkedResource.kind === 'LINK'
+            ? 'LINK'
+            : linkedResource.repository
+              ? 'GITHUB_REPO'
+              : 'FILE'
+        : undefined,
+      resourceUrl: linkedResource?.url,
+      resourceFormat: linkedResource?.richContentFormat,
       repositoryContentId: this.resources().find(resource => resource.id === node.contentId)
         ?.repository
         ? node.contentId
@@ -1909,7 +1993,18 @@ export class RoadmapSectionNodesComponent {
       usesAi: node.usesAi ?? null,
       aiRoles: node.aiRoles,
     });
+    // Remember what the dialog shows, so a reload can tell a change made from another screen.
+    this.editingNodeSnapshot = nodeFingerprint(node);
     this.loadRetriesFromMotor(node.challengeId);
+  }
+
+  /**
+   * Another professor saved the challenge while the dialog was open: reads its defaults again so
+   * the inherited values the dialog shows are the new ones.
+   * @param challengeId challenge of the node being edited
+   */
+  protected refreshChallengeDefaults(challengeId: string | undefined): void {
+    this.loadRetriesFromMotor(challengeId);
   }
 
   /** Starts the read of the Motor defaults for a challenge; `undefined` clears the preview. */
@@ -1967,9 +2062,9 @@ export class RoadmapSectionNodesComponent {
     challengeId: string,
     publishVisible: boolean | undefined,
   ): void {
-    this.challenges.getOwnChallenges({ size: CATALOG_PAGE_SIZE }).subscribe({
-      next: page => {
-        const challenge = page.content.find(c => c.id === challengeId);
+    // Quiet: a failed lookup is told below, once
+    this.challenges.findChallenge(challengeId, { context: skipErrorToast() }).subscribe({
+      next: challenge => {
         if (!challenge || challenge.status === 'ARCHIVED') {
           this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeMissing'));
           return;
@@ -1987,7 +2082,10 @@ export class RoadmapSectionNodesComponent {
           this.store.reload();
         }
       },
-      error: () => this.store.reload(),
+      error: () => {
+        this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeLookupFailed'));
+        this.store.reload();
+      },
     });
   }
 
@@ -2008,11 +2106,10 @@ export class RoadmapSectionNodesComponent {
     }
     const missing = (): void =>
       this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeMissing'));
-    // Quiet: a failed lookup is told by the «challenge not found» toast above, once.
+    // Quiet: a challenge that does not exist and a lookup that failed are each told below, once.
     const quiet = { context: skipErrorToast() };
-    this.challenges.getOwnChallenges({ size: CATALOG_PAGE_SIZE }, quiet).subscribe({
-      next: page => {
-        const challenge = page.content.find(c => c.id === created.challengeId);
+    this.challenges.findChallenge(created.challengeId, quiet).subscribe({
+      next: challenge => {
         if (!challenge || challenge.status === 'ARCHIVED') {
           missing();
           return;
@@ -2095,17 +2192,20 @@ export class RoadmapSectionNodesComponent {
         // The new challenge decides the retries an empty field inherits.
         this.loadRetriesFromMotor(challenge.id);
       },
-      error: missing,
+      error: () => this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeLookupFailed')),
     });
   }
 
   /** Closes the editor discarding the Motor retries preview. */
   cancelEditing(): void {
+    this.pendingTurnOff.set(null);
     const unitId = this.editing()?.sectionId;
     if (!this.challengeAuthoring() && unitId && this.drafts.peek(unitId)?.intent === 'challenge') {
       this.drafts.clear();
     }
     this.editing.set(null);
+    this.editingNodeSnapshot = null;
+    this.pendingNodeCheck.set(false);
     this.resetRetries();
   }
 
@@ -2244,9 +2344,9 @@ export class RoadmapSectionNodesComponent {
   }
 
   /** Saves the dialog; it only closes once the store confirms, so an error keeps what was typed. */
-  onSave(r: EditorResult): void {
+  onSave(r: EditorResult, turnOffConfirmed = false): void {
     const e = this.editing();
-    if (!e || this.nodeSaving()) return;
+    if (!e || this.nodeSaving() || this.pendingTurnOff()) return;
     const close = (): void => {
       this.nodeSaving.set(false);
       this.cancelEditing();
@@ -2275,12 +2375,24 @@ export class RoadmapSectionNodesComponent {
       const current = this.store.sectionById(e.sectionId)?.activities.find(a => a.id === nodeId);
       // A boundary has no editable type and the backend refuses its edit (HU-64).
       if (!current || !isEditableActivity(current)) return;
-      this.nodeSaving.set(true);
-      const dto = editedNodeFromEditor(r, current);
       // Availability travels on its own endpoint (T-41.3, PATCH /nodes/{id}/availability),
       // chained after the edit: if the edit fails, availability stays untouched.
       const availabilityChanged =
         r.available !== undefined && r.available !== (current.available ?? true);
+      if (availabilityChanged && r.available === false && !turnOffConfirmed) {
+        const requirers = this.store.requirersOf(nodeId);
+        if (requirers.length > 0) {
+          this.pendingTurnOff.set({
+            nodeId,
+            name: current.name,
+            requirerNames: requirers.map(requirer => requirer.name),
+            result: r,
+          });
+          return;
+        }
+      }
+      this.nodeSaving.set(true);
+      const dto = editedNodeFromEditor(r, current);
       // The rule (edited in the same dialog) travels on its own endpoint; the AI flag last.
       const saveAi = (): void => {
         // `null` is a value of its own here: the node gives the decision back to the challenge.
@@ -2327,13 +2439,24 @@ export class RoadmapSectionNodesComponent {
       };
       const saveAvailability = (): void => {
         if (availabilityChanged && r.available !== undefined) {
-          this.store.updateAvailability(nodeId, r.available, saveRules, failed);
+          if (r.available === false) this.store.turnOff(nodeId, saveRules, failed);
+          else this.store.updateAvailability(nodeId, true, saveRules, failed);
         } else {
           saveRules();
         }
       };
       this.store.editActivity(e.sectionId, nodeId, dto, saveAvailability, failed);
     }
+  }
+
+  cancelTurnOff(): void {
+    this.pendingTurnOff.set(null);
+  }
+
+  confirmTurnOff(): void {
+    const pending = this.pendingTurnOff();
+    this.pendingTurnOff.set(null);
+    if (pending && this.editing()?.nodeId === pending.nodeId) this.onSave(pending.result, true);
   }
 }
 
@@ -2366,4 +2489,32 @@ function leafModes(rule: RuleGroup): [string, PrerequisiteMode][] {
   };
   visit(rule, rule.op);
   return [...found];
+}
+
+/**
+ * What the node dialog shows of a node, as one comparable string. A reload of the roadmap keeps the
+ * same value unless another professor changed something the dialog would show.
+ * @param node the node to fingerprint
+ */
+function nodeFingerprint(node: Activity): string {
+  return JSON.stringify([
+    node.name,
+    node.type,
+    node.description ?? '',
+    node.challengeId ?? '',
+    node.difficulty ?? '',
+    node.allowedRetries ?? '',
+    node.timeLimitMinutes ?? '',
+    node.livesPolicy ?? '',
+    node.isMandatory,
+    node.available ?? true,
+    node.availableFrom ?? '',
+    node.availableUntil ?? '',
+    node.usesAi ?? '',
+    (node.aiRoles ?? []).join(','),
+    (node.allowedItemEffects ?? []).join(','),
+    node.iconKey ?? '',
+    node.contentId ?? '',
+    node.resourceUrl ?? '',
+  ]);
 }

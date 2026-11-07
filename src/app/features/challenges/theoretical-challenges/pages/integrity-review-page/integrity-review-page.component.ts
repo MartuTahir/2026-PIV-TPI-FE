@@ -13,7 +13,7 @@ import {
   GenericPagination,
   GenericSelect,
   type GenericSelectOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -78,7 +78,7 @@ const savedViewMode = (): ViewMode => {
     GenericFitPage,
     GenericPagination,
     GenericSelect,
-    GenericSpinner,
+    GenericSkeleton,
     GenericViewToggle,
     IntegrityReviewTableComponent,
     PageComponent,
@@ -134,14 +134,27 @@ const savedViewMode = (): ViewMode => {
         [maxColumns]="fit().maxColumns"
         (capacityChange)="onCapacity($event)"
       >
+        <p class="tpi-sr-only" role="status">
+          @if (service.list.isLoading()) {
+            {{ 'integrity.loading' | t }}
+          }
+        </p>
         @if (service.list.isLoading() && !service.list.value()) {
-          <generic-spinner [label]="'integrity.loading' | t" />
+          <div
+            class="reviews"
+            aria-busy="true"
+            [style.grid-template-columns]="'repeat(' + columns() + ', minmax(0, 1fr))'"
+          >
+            @for (placeholder of [0, 1, 2, 3]; track placeholder) {
+              <generic-skeleton variant="card" />
+            }
+          </div>
         } @else if (service.list.error()) {
           <generic-empty-state
             [title]="'integrity.errorTitle' | t"
             [description]="'integrity.errorDescription' | t"
           >
-            <generic-button variant="ghost" (click)="service.list.reload()">
+            <generic-button action variant="ghost" size="sm" (click)="service.list.reload()">
               {{ 'integrity.retry' | t }}
             </generic-button>
           </generic-empty-state>

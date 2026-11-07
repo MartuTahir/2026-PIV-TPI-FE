@@ -72,6 +72,7 @@ const row = (patch: Partial<BreakdownRow>): BreakdownRow => ({
   testsTotal: null,
   failedCases: [],
   suites: [],
+  components: [],
   avgExecutionTimeMs: null,
   avgRamKb: null,
   timedOutCount: null,
@@ -235,6 +236,38 @@ describe('ResultSummaryComponent', () => {
     expect(host.querySelector('.metric-value.xp')?.textContent).not.toContain('/ 100');
   });
 
+  it('keeps the awarded XP and each contribution visible in the summary', () => {
+    fixture.componentRef.setInput('barOnly', true);
+    fixture.componentRef.setInput('criteriaInteractive', true);
+    fixture.componentRef.setInput('experience', 84);
+    fixture.componentRef.setInput('maxExperience', 100);
+    fixture.componentRef.setInput('experienceBreakdown', {
+      totalAwarded: 84,
+      rows: [{ rowId: 'criterion-tests', xpAwarded: 70 }],
+      modifiers: [
+        { type: 'DAILY_STREAK_BOOST', bonusXp: 7, streakLength: 5, boostPercent: 10 },
+        { type: 'CHALLENGE_STREAK_BOOST', bonusXp: 7, streakLength: 2, boostPercent: 10 },
+      ],
+    });
+    fixture.detectChanges();
+    expect(host.querySelector('.xp-journey-heading')).toBeNull();
+    let requests = 0;
+    component.reviewRequested.subscribe(() => requests++);
+    host.querySelector<HTMLButtonElement>('.compact-review-action')?.click();
+    expect(requests).toBe(1);
+    expect(host.querySelectorAll('.xp-journey-label').length).toBe(3);
+    expect(
+      component
+        .experienceSegments()
+        .filter(segment => segment.kind === 'streak-boost')
+        .map(segment => segment.color),
+    ).toEqual(['var(--category-4)', 'var(--category-4)']);
+    expect(host.querySelector('.xp-journey-track button')).toBeNull();
+    expect(
+      component.experienceSegments().reduce((total, segment) => total + segment.width, 0),
+    ).toBe(84);
+  });
+
   it('shows both streak boosts and fixed bonuses without mistaking them for a cap', () => {
     fixture.componentRef.setInput('experienceBreakdown', {
       totalAwarded: 140,
@@ -310,8 +343,8 @@ describe('ResultSummaryComponent', () => {
     const segments = component.experienceSegments();
     expect(segments.map(segment => segment.criterionId)).toEqual([null, null]);
     expect(segments.map(segment => segment.color)).toEqual([
-      'var(--tpi-text-secondary)',
-      'var(--tpi-text-secondary)',
+      'var(--accent-primary-fill)',
+      'var(--accent-primary-fill)',
     ]);
     fixture.componentRef.setInput('criteriaInteractive', true);
     fixture.detectChanges();
@@ -369,13 +402,13 @@ describe('ResultSummaryComponent', () => {
 
       const displayedXp = (): number =>
         Number(component.displayedExperienceText()?.replace(',', '.') ?? 0);
-      vi.advanceTimersByTime(2240);
+      vi.advanceTimersByTime(1680);
       fixture.detectChanges();
       const beforeAdjustment = displayedXp();
       expect(beforeAdjustment).toBeGreaterThan(95);
       expect(beforeAdjustment).toBeLessThanOrEqual(100);
 
-      vi.advanceTimersByTime(160);
+      vi.advanceTimersByTime(120);
       fixture.detectChanges();
       const beforeBoost = displayedXp();
       expect(beforeBoost).toBeLessThan(beforeAdjustment);

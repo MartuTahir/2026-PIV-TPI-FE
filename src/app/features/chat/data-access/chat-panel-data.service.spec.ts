@@ -17,6 +17,7 @@ import type { CohortParticipant } from '../../courses/data-access/cohort-groups.
 import type { MyCohortSummary } from '../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../courses/data-access/courses.service';
 import { ChatPeopleDirectory } from './chat-people-directory';
+import { ChatRecencyService } from './chat-recency.service';
 import type {
   ChatRoom,
   ChatUnreadBreakdown,
@@ -469,6 +470,60 @@ describe('ChatPanelDataService', () => {
     expect(service.status()).toBe('loading');
   });
 
+  describe('most recent message first', () => {
+    it('puts the chat with the newest message on top, across courses, and the silent ones last', () => {
+      loadOneCourse();
+      chatStub.setConversations([
+        { ...direct('conv-a', 'c-1', ['me', 'ana']), lastMessageAt: '2026-11-06T10:00:00Z' },
+        { ...direct('conv-silent', null, ['me', 'bruno']), lastMessageAt: null },
+        { ...direct('conv-b', 'c-1', ['me', 'profe']), lastMessageAt: '2026-11-06T12:00:00Z' },
+      ]);
+
+      expect(service.allIndividualRows().map(row => row.key)).toEqual([
+        'direct:conv-b',
+        'direct:conv-a',
+        'direct:conv-silent',
+      ]);
+    });
+
+    it('moves a chat to the top as soon as a message arrives live', () => {
+      loadOneCourse();
+      chatStub.setConversations([
+        { ...direct('conv-a', 'c-1', ['me', 'ana']), lastMessageAt: '2026-11-06T10:00:00Z' },
+        { ...direct('conv-b', 'c-1', ['me', 'profe']), lastMessageAt: '2026-11-06T12:00:00Z' },
+      ]);
+
+      TestBed.inject(ChatRecencyService).touch('conv-a', '2026-11-06T13:00:00Z');
+
+      expect(service.allIndividualRows().map(row => row.key)).toEqual([
+        'direct:conv-a',
+        'direct:conv-b',
+      ]);
+      expect(service.rowsFor('c-1', 'individual').map(row => row.key)).toEqual([
+        'direct:conv-a',
+        'direct:conv-b',
+      ]);
+    });
+
+    it('orders the course room and the friend groups by their newest message too', () => {
+      loadOneCourse();
+      chatStub.setConversations([
+        {
+          ...direct('fg-1', null, ['me', 'ana', 'bruno']),
+          kind: 'FRIEND_GROUP',
+          lastMessageAt: '2026-11-06T09:00:00Z',
+        },
+      ]);
+      chatStub.setRooms([{ id: 'fg-1', name: 'Estudio' }]);
+
+      expect(service.allGroupRows().map(row => row.key)).toEqual(['friend:fg-1', 'course:c-1']);
+
+      TestBed.inject(ChatRecencyService).touch('g-c-1', '2026-11-06T11:00:00Z');
+
+      expect(service.allGroupRows().map(row => row.key)).toEqual(['course:c-1', 'friend:fg-1']);
+    });
+  });
+
   it('builds the individual rows of a course from the loaded data', () => {
     chatStub.setConversations([direct('conv-1', 'c-1', ['me', 'ana'])]);
 
@@ -750,7 +805,7 @@ describe('ChatPanelDataService', () => {
     expect(service.status()).toBe('ready');
   });
 
-  it('adds the organization administrators to the staff of a professor', () => {
+  it('leaves the organization administrators out of the staff of a professor', () => {
     tokenStub.roles.set(['PROFESSOR']);
     httpStub.handler = (endpoint: string): Observable<unknown> =>
       endpoint.includes('/notifications/chat/directory')
@@ -786,7 +841,8 @@ describe('ChatPanelDataService', () => {
     coursesStub.cohorts$.complete();
 
     expect(httpStub.calls).toContain('/notifications/chat/directory?scope=all&page=0&size=50');
-    expect(directory.roleOf('ada')).toBe('ADMIN');
+    // Admins have no chat, so they are not offered; only professors are kept.
+    expect(directory.roleOf('ada')).toBeNull();
     expect(directory.roleOf('luis')).toBe('PROFESSOR');
     // Only staff is kept: a student of the directory is not offered to a professor here.
     expect(directory.roleOf('ana')).toBeNull();

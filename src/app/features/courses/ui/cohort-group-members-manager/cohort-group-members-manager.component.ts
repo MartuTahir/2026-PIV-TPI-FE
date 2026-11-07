@@ -13,6 +13,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
@@ -49,6 +50,7 @@ interface ParticipantOption {
     GenericBadge,
     GenericButton,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
@@ -138,10 +140,11 @@ interface ParticipantOption {
           </generic-button>
           <generic-button
             class="remove-action"
-            variant="secondary"
+            variant="ghost"
+            destructive
             size="sm"
             [disabled]="!canWrite() || busy() || selectedMemberIds().size === 0"
-            (click)="removeSelected()"
+            (click)="askRemove()"
           >
             @if (selectedMemberIds().size > 0) {
               {{ 'courses.groupMembers.remove' | t: { count: selectedMemberIds().size } }}
@@ -223,6 +226,16 @@ interface ParticipantOption {
         </fieldset>
       }
     </section>
+
+    <generic-confirm-modal
+      [(open)]="removeConfirmOpen"
+      [title]="'courses.groupMembers.removeConfirmTitle' | t"
+      [message]="'courses.groupMembers.removeConfirmBody' | t"
+      [confirmLabel]="'courses.groupMembers.removeConfirmAction' | t"
+      [cancelLabel]="'common.actions.cancel' | t"
+      [destructive]="true"
+      (confirmed)="removeSelected()"
+    />
   `,
   styles: `
     :host {
@@ -389,6 +402,8 @@ export class CohortGroupMembersManagerComponent {
   readonly searchDraft = signal('');
   readonly selectedMemberIds = signal<ReadonlySet<string>>(new Set());
   readonly selectedCandidateIds = signal<ReadonlySet<string>>(new Set());
+  /** The removal waits for its confirmation: it takes people out of the group. */
+  readonly removeConfirmOpen = signal(false);
 
   readonly memberOptions = computed<ParticipantOption[]>(() =>
     this.participants()
@@ -492,6 +507,10 @@ export class CohortGroupMembersManagerComponent {
   addSelected(): void {
     const participantIds = [...this.selectedCandidateIds()];
     if (participantIds.length > 0 && !this.busy()) this.addParticipants.emit(participantIds);
+  }
+
+  askRemove(): void {
+    if (this.selectedMemberIds().size > 0 && !this.busy()) this.removeConfirmOpen.set(true);
   }
 
   removeSelected(): void {

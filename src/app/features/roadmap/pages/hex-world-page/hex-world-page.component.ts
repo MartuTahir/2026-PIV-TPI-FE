@@ -25,10 +25,20 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { type Observable, Subscription, catchError, firstValueFrom, of, throwError } from 'rxjs';
+import {
+  type Observable,
+  Subject,
+  Subscription,
+  catchError,
+  firstValueFrom,
+  of,
+  takeUntil,
+  throwError,
+} from 'rxjs';
 import type { Section as WorldSection } from '../../domain/world-gen/world-types';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { VisitService } from '../../data-access/roadmap/visit.service';
+import { nearestVisibleBlocker } from '../../data-access/roadmap/fog-blocker';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import {
   defaultIconKeyOf,
@@ -51,6 +61,7 @@ import {
   zonesOf,
 } from '../../data-access/roadmap/roadmap.models';
 import type { PortalState } from '../../engine/zone-portal';
+import type { TowerMarkState } from '../../engine/tower-state-marks';
 import { RoadmapStore, groupChoicesOf } from '../../data-access/roadmap/roadmap.store';
 import { UnlockBaselineStore } from '../../data-access/roadmap/unlock-baseline.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
@@ -114,7 +125,6 @@ import { nextAttemptRisksLife } from '../../data-access/challenge-attempt/challe
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengeIntroService } from '../../../courses/data-access/challenge-intro.service';
 import { ChallengeEntryConfirmComponent } from '../../ui/challenge-entry-confirm/challenge-entry-confirm.component';
-import { RecoveryChallengePicker } from '../../data-access/recovery/recovery-challenge.picker';
 import { ReservedLivesService } from '../../data-access/lives/reserved-lives.service';
 import {
   NodeFeedbackService,
@@ -123,6 +133,10 @@ import {
   type NodeCountedAttempt,
 } from '../../../challenges/data-access/node-feedback.service';
 import { AttemptItemRecapComponent } from '../../../challenges/ui/attempt-item-recap/attempt-item-recap.component';
+import {
+  AttemptLifeOutcomeService,
+  LIST_LIFE_OUTCOME_OPTIONS,
+} from '../../../challenges/data-access/attempt-life-outcome.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
@@ -306,8 +320,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
   private port = inject(RoadmapDataPort);
   private readonly visits = inject(VisitService);
-  /** Rotates the challenge of a recovery node: the same one cannot be passed twice. */
-  private readonly recoveryPicker = inject(RecoveryChallengePicker);
   /** Vidas que un intento abierto retiene: el contador muestra current, el gate usa free. */
   private readonly reservedLives = inject(ReservedLivesService);
   private route = inject(ActivatedRoute);
@@ -323,9 +335,17 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Modality of an exam node, which the roadmap types as `boss` and a student may only read here. */
   private readonly challengeIntro = inject(ChallengeIntroService);
   private readonly nodeFeedback = inject(NodeFeedbackService);
+  private readonly lifeOutcomeService = inject(AttemptLifeOutcomeService);
+  private readonly cancelFeedbackRead = new Subject<void>();
+  private feedbackGeneration = 0;
   private readonly accounting = inject(AccountingApiService);
-  /** True while the gate and the Motor open an attempt: the tower button waits and says so. */
-  readonly opening = this.challengeAttempts.opening;
+  /**
+   * Shown from the click on: while the gate and the items are read, before any question, and
+   * while the attempt is created, so the student is not left without an answer for seconds.
+   */
+  readonly opening = computed(
+    () => this.challengeAttempts.opening() || this.challengeAttempts.checkingEntry(),
+  );
   /** The challenge being opened would reserve equipped items: the student is asked first. */
   readonly entryConfirmation = this.challengeAttempts.entryConfirmation;
   readonly entryItems = this.challengeAttempts.entryConfirmationItems;
@@ -343,6 +363,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** The tower button waits, except to come back to the attempt this very tower is creating. */
   isChallengeLocked(nodeId: string): boolean {
     return this.challengeAttempts.isLocked(nodeId);
+  }
+
+  /** A recovery challenge is intentionally unavailable while the student still has lives. */
+  recoveryChallengeWaitsForNoLives(nodeId: string): boolean {
+    const entry = this.unitEntries().find(candidate => candidate.id === nodeId);
+    return entry?.status === 'locked' && entry.blockReason === 'lives_available';
   }
   private auth = inject(AuthService);
   /** The charges left of the items an attempt entered with: read only once a recap shows them. */
@@ -1013,13 +1039,20 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const missingByNode = new Map(
       (this.store.progress()?.nodes ?? []).map(node => [node.nodeId, node.missing] as const),
     );
+    const previousOf = (nodeId: string): string | undefined =>
+      firstMissingNodeId(missingByNode.get(nodeId)) ??
+      this.prerequisiteIdsByNode()
+        .get(nodeId)
+        ?.find(id => !done.has(id));
     for (const entry of this.unitEntries()) {
       if (this.isOpenNode(entry.id)) continue;
-      const blockerId =
-        firstMissingNodeId(missingByNode.get(entry.id)) ??
-        this.prerequisiteIdsByNode()
-          .get(entry.id)
-          ?.find(id => !done.has(id));
+      // The requirement right behind the node can be locked itself, and a locked node has no
+      // name for the student: the one to name is the first the student can see along the chain.
+      const blockerId = nearestVisibleBlocker(
+        previousOf(entry.id),
+        id => names.has(id),
+        previousOf,
+      );
       result.set(entry.id, {
         blockerId,
         blockerName: blockerId ? names.get(blockerId) : undefined,
@@ -1042,6 +1075,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.unitLocked() &&
       this.unitEntries().every(entry => 'blockReason' in entry && entry.blockReason === 'no_lives'),
   );
+  /** Lives the student can put in play now, or null while the progress is not known. */
+  protected readonly freeLives = computed(() => {
+    const progress = this.store.progress();
+    return progress ? freeLivesOf(progress) : null;
+  });
   /**
    * What the unit still waits for in words (HU-58, T-58.4): the units to complete and the XP missing,
    * for the node list. Null when the student can enter it, or for a teacher preview.
@@ -1172,6 +1210,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly feedback = signal<{
     tower: ModulePlaced;
     status: 'loading' | 'ready' | 'error';
+    recapAttemptId?: string;
     step: 'items' | 'summary';
     counted?: NodeCountedAttempt;
     summary?: AttemptFeedbackSummary;
@@ -1215,9 +1254,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
               quiet: true,
             }),
           )
-            .then(attempt =>
-              this.countedAttempts.update(current => new Map(current).set(entry.id, attempt)),
-            )
+            .then(async attempt => {
+              const safe = await this.countedForDisplay(attempt);
+              if (!this.worldPageDestroyed)
+                this.countedAttempts.update(current => new Map(current).set(entry.id, safe));
+            })
             .catch(() => this.countedAttemptReads.delete(entry.id));
         }
       }
@@ -1407,6 +1448,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (this.loading()) return;
       untracked(() => this.world3d.setPortalStates?.(states));
     });
+    // The result of each node shows on it: a dashed line, a flag and a symbol that tell passed from failed
+    // (towers), tell an attempt waiting for its correction apart, and read from unread (content),
+    // without walking up to it. Untouched nodes have no mark.
+    effect(() => {
+      const states = new Map<string, TowerMarkState>();
+      for (const id of this.visitedIds()) states.set(id, 'passed');
+      for (const id of this.towerIds()) {
+        const state = this.towerDisplayState(id);
+        if (state === 'passed' || state === 'failed' || state === 'pending') states.set(id, state);
+      }
+      if (this.loading()) return;
+      untracked(() => this.world3d.setNodeStates?.(states));
+    });
     effect(() => {
       const hovered = this.hoveredNode();
       const objective = this.nextObjective();
@@ -1420,7 +1474,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // opens its panel. When it cannot go there, a message says why.
     effect(() => {
       const node = this.node();
-      if (this.loading()) return;
+      // The route's node query parameter is also restored on F5. Wait until its current unlock
+      // state is known before asking the 3D world to walk there; otherwise the initial, incomplete
+      // progress snapshot can report a false fog block for content the student already read.
+      const progressIsReady =
+        this.store.roadmapStatus() === 'ready' && this.store.progress() !== null;
+      if (this.loading() || (node && !progressIsReady)) return;
       untracked(() => {
         this.world3d.setSelectedNode(node ?? null);
         if (node) this.goToNode(node);
@@ -2064,7 +2123,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // the student (see `worldUnlockWithProgress`); the derivation alone is the fallback.
     const rowById = new Map((this.store.progress()?.nodes ?? []).map(node => [node.nodeId, node]));
     if (!towerIds.some(id => rowById.has(id))) return derived;
-    return worldUnlockWithProgress(towerIds, rowById, derived);
+    // A counted Motor attempt explains why Roadmap still enables a tower after its rule changed.
+    // Never override a Roadmap lock: a Motor result may arrive before Roadmap records it.
+    const previouslyAttempted = new Set(
+      [...this.countedAttempts()]
+        .filter(([, attempt]) => attempt.countedAttemptId)
+        .map(([id]) => id),
+    );
+    return worldUnlockWithProgress(towerIds, rowById, derived, previouslyAttempted);
   });
 
   /**
@@ -2072,7 +2138,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * boundary (HU-64), which is system bookkeeping and never a node the student completes.
    */
   private readonly worldConnections = computed(() =>
-    drawableConnections(this.store.sections(), this.store.connections()),
+    drawableConnections(this.store.sections(), this.store.connections(), this.isStudentSession()),
   );
 
   /**
@@ -2105,9 +2171,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /**
    * Whether a node's fog is revealed. A tower follows the graph-aware `worldUnlock` (backend status
-   * included); a chest with its own rule follows that rule alone, and a chest without one follows
-   * its tower, so the map never hides a reachable node behind a blocked one. Presentation only: the
-   * backend status remains the authority over what can be read or attempted.
+   * included); a chest already read stays open, and an unread chest follows its own rule. The map
+   * never hides a reachable node behind a blocked one. Presentation only: the backend status
+   * remains the authority over what can be read or attempted.
    */
   isOpenNode(nodeId: string): boolean {
     if (nodeId === '__end') return this.allComplete();
@@ -2116,6 +2182,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const layout = this.currentLayout() ?? this.layout;
     const chest = layout?.attachments.find(a => a.attachmentId === nodeId);
     if (!chest) return this.worldUnlock().open.has(nodeId);
+    if (this.localVisited().includes(nodeId) || this.store.completedNodeIds().has(nodeId))
+      return true;
     const fogNode = fogNodeOf(chest, chest.moduleId);
     if (fogNode === chest.moduleId) return this.worldUnlock().open.has(chest.moduleId);
     return prerequisiteRuleMetOf(nodeId, {
@@ -2321,6 +2389,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private checkNewClearSegment(): void {
+    // The first progress response establishes the baseline. Roadmap's initial empty/loading state
+    // must not look like a newly cleared stretch when the saved progress arrives after F5.
+    if (!this.store.progress() || this.store.roadmapStatus() !== 'ready') return;
     const n = this.unlockedCount();
     if (this.prevUnlocked >= 0 && n > this.prevUnlocked) {
       this.showToast(this.i18n.t('hexWorld.toast.newStretch'));
@@ -2433,10 +2504,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.challengeAttempts.open({
         courseId,
         nodeId: t.moduleId,
-        challengeId: this.challengeOf(t.moduleId, activity, nodeType),
+        challengeId: activity.challengeId!,
         nodeType,
         sectionId: unitId,
         livesPolicy: activity.livesPolicy,
+        // The world is the origin: the attempt offers the way back here and not to the course list.
+        returnUrl: this.router.url,
         ...(activity.type === 'boss' ? { isExam: true } : {}),
         ...(activity.allowedItemEffects ? { allowedItemEffects: activity.allowedItemEffects } : {}),
         entering,
@@ -2459,31 +2532,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  /**
-   * Challenge the attempt opens. A recovery node rotates over the challenges the roadmap already
-   * links: the one it stores was already passed (that is why the node is being played again) and
-   * the Motor refuses a second attempt on the same challenge.
-   * @param nodeId recovery node opening the attempt
-   * @param activity its roadmap activity, with the policy that decides whether it rotates
-   * @param nodeType modality the attempt opens with
-   * @returns the challenge to open; the node's own when the roadmap links none of that modality
-   */
-  private challengeOf(
-    nodeId: string,
-    activity: Activity,
-    nodeType: 'theoretical-challenge' | 'practical-challenge',
-  ): string {
-    const own = activity.challengeId!;
-    if (activity.livesPolicy !== 'RECOVERY') return own;
-    const picked = this.recoveryPicker.pick({
-      studentId: this.auth.currentUser()?.id ?? '',
-      courseId: this.aid(),
-      nodeId,
-      nodeType,
-      sections: this.store.sections(),
-      completedNodeIds: new Set(this.store.completedNodeIds()),
-    });
-    return picked ?? own;
+  /** Why the node cannot start right now for lack of lives, in words; empty when it can. */
+  protected livesRefusalOf(moduleId: string): string {
+    const activity = this.activityOf(moduleId);
+    const free = this.freeLives();
+    if (!activity || free === null) return '';
+    if (activity.type !== 'practical-challenge' && activity.type !== 'theoretical-challenge')
+      return '';
+    if (activity.livesPolicy === 'LLM') return '';
+    if (activity.livesPolicy === 'RECOVERY') {
+      return free > 0 ? this.i18n.t('roadmapLabels.blockReason.lives_available') : '';
+    }
+    return free <= 0 ? this.i18n.t('roadmapLabels.blockReason.no_lives') : '';
+  }
+
+  /** Whether the node can start right now with the lives the student has. */
+  protected canOpenWithLives(moduleId: string): boolean {
+    return !this.livesRefusalOf(moduleId);
   }
 
   openChallenge(t: ModulePlaced): void {
@@ -2494,6 +2559,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // A teacher preview shows the challenge detail read-only, but never starts an attempt.
     if (!this.isStudentSession()) {
       this.challenge.set(t);
+      return;
+    }
+    // The same lives rule the gate applies: a normal challenge needs a free life, a recovery
+    // challenge is offered only without one, and an exam always starts.
+    const refusal = this.livesRefusalOf(t.moduleId);
+    if (refusal) {
+      this.showToast(refusal);
       return;
     }
     const activity = this.activityOf(t.moduleId);
@@ -2522,28 +2594,53 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const activity = this.activityOf(tower.moduleId);
     if (activity?.type !== 'practical-challenge' || !activity.challengeId) return;
     this.audio.playClick();
-    this.feedback.set({ tower, status: 'loading', step: 'summary' });
+    this.cancelFeedbackRead.next();
+    const generation = ++this.feedbackGeneration;
+    this.feedback.set({ tower, status: 'loading', step: 'summary', recapAttemptId });
     try {
       const counted = await firstValueFrom(
-        this.nodeFeedback.countedAttempt(this.aid(), tower.moduleId, activity.challengeId, {
-          quiet: true,
-        }),
+        this.nodeFeedback
+          .countedAttempt(this.aid(), tower.moduleId, activity.challengeId, {
+            quiet: true,
+          })
+          .pipe(takeUntil(this.cancelFeedbackRead)),
       );
+      if (generation !== this.feedbackGeneration) return;
       if (counted.state !== 'COUNTED' || !counted.countedAttemptId) {
         this.feedback.set({ tower, status: 'ready', step: 'summary', counted });
         return;
       }
+      const attempts = [
+        ...new Set([counted.countedAttemptId, recapAttemptId].filter((id): id is string => !!id)),
+      ];
+      for (const attemptId of attempts) {
+        const outcome = await firstValueFrom(
+          this.lifeOutcomeService.resolve(attemptId).pipe(takeUntil(this.cancelFeedbackRead)),
+        );
+        if (generation !== this.feedbackGeneration) return;
+        if (outcome.kind !== 'confirmed') {
+          this.feedback.set({ tower, status: 'error', step: 'summary', recapAttemptId });
+          return;
+        }
+      }
       this.countedAttempts.update(current => new Map(current).set(tower.moduleId, counted));
       // Right after the attempt, its items may still be settling: the recap waits for them.
       const recapSummary = recapAttemptId
-        ? await firstValueFrom(this.nodeFeedback.settledSummary(recapAttemptId))
+        ? await firstValueFrom(
+            this.nodeFeedback
+              .settledSummary(recapAttemptId)
+              .pipe(takeUntil(this.cancelFeedbackRead)),
+          )
         : undefined;
       const summary =
         recapSummary && recapAttemptId === counted.countedAttemptId
           ? recapSummary
           : await firstValueFrom(
-              this.nodeFeedback.summary(counted.countedAttemptId, { quiet: true }),
+              this.nodeFeedback
+                .summary(counted.countedAttemptId, { quiet: true })
+                .pipe(takeUntil(this.cancelFeedbackRead)),
             );
+      if (generation !== this.feedbackGeneration) return;
       this.feedback.set({
         tower,
         status: 'ready',
@@ -2556,7 +2653,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.feedback.update(current => (current ? { ...current, step: 'items' } : current));
       }
     } catch {
-      this.feedback.set({ tower, status: 'error', step: 'summary' });
+      if (generation === this.feedbackGeneration) {
+        this.feedback.set({ tower, status: 'error', step: 'summary', recapAttemptId });
+      }
     }
   }
 
@@ -2568,8 +2667,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    */
   async recapReturn(tower: ModulePlaced, attemptId: string | undefined): Promise<void> {
     if (!attemptId) return;
-    const delivered = await firstValueFrom(this.nodeFeedback.attemptDelivered(attemptId));
-    if (delivered) await this.viewFeedback(tower, attemptId);
+    const generation = this.feedbackGeneration;
+    const delivered = await firstValueFrom(
+      this.nodeFeedback.attemptDelivered(attemptId).pipe(takeUntil(this.cancelFeedbackRead)),
+      { defaultValue: false },
+    );
+    if (delivered && generation === this.feedbackGeneration)
+      await this.viewFeedback(tower, attemptId);
   }
 
   continueFeedback(): void {
@@ -2577,6 +2681,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   closeFeedback(): void {
+    this.feedbackGeneration++;
+    this.cancelFeedbackRead.next();
     this.feedback.set(null);
   }
 
@@ -2670,10 +2776,22 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         quiet: true,
       }),
     )
-      .then(attempt =>
-        this.countedAttempts.update(current => new Map(current).set(tower.moduleId, attempt)),
-      )
+      .then(async attempt => {
+        const safe = await this.countedForDisplay(attempt);
+        if (!this.worldPageDestroyed)
+          this.countedAttempts.update(current => new Map(current).set(tower.moduleId, safe));
+      })
       .catch(() => this.countedAttemptReads.delete(tower.moduleId));
+  }
+
+  private async countedForDisplay(attempt: NodeCountedAttempt): Promise<NodeCountedAttempt> {
+    if (attempt.state !== 'COUNTED') return attempt;
+    const hidden = { ...attempt, state: 'PENDING_CORRECTION', countedScore: null, verdict: null };
+    if (!attempt.countedAttemptId) return hidden;
+    const outcome = await firstValueFrom(
+      this.lifeOutcomeService.resolve(attempt.countedAttemptId, LIST_LIFE_OUTCOME_OPTIONS),
+    );
+    return outcome.kind === 'confirmed' ? attempt : hidden;
   }
 
   private isPendingCountedAttempt(attempt: NodeCountedAttempt): boolean {
@@ -2710,8 +2828,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
               }),
             );
             if (attempt.state === 'IN_PROGRESS' || attempt.state === 'PENDING_CORRECTION') return;
-            this.countedAttempts.update(current => new Map(current).set(nodeId, attempt));
-            if (this.isPendingCountedAttempt(attempt)) return;
+            const safe = await this.countedForDisplay(attempt);
+            if (this.worldPageDestroyed) return;
+            this.countedAttempts.update(current => new Map(current).set(nodeId, safe));
+            if (this.isPendingCountedAttempt(safe)) return;
             didSettle = true;
           } catch {
             // A background read is intentionally silent; retain the cached state and retry later.
@@ -3016,7 +3136,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         section:
           path.length === 1
             ? this.worldUnitOf(section, exact.connections)
-            : worldZoneOf(section, path.slice(0, -1), { connections: exact.connections }),
+            : worldZoneOf(section, path.slice(0, -1), {
+                connections: exact.connections,
+                hideUnavailable: this.isStudentSession(),
+              }),
       };
     }
     // Opening another unit instead (by its number, an id prefix or the first one) would show the
@@ -3030,7 +3153,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    */
   private worldUnitOf(section: Section, connections: readonly Connection[]): WorldSection {
     const portals = zonePortalsOf(section);
-    return { ...worldSectionOf(section, { connections }), ...(portals.length ? { portals } : {}) };
+    const world = worldSectionOf(section, {
+      connections,
+      hideUnavailable: this.isStudentSession(),
+    });
+    return { ...world, ...(portals.length ? { portals } : {}) };
   }
 
   /** Sends the student to the archipelago of the course to pick a group there (T-33.1). */
@@ -3043,6 +3170,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.closeFeedback();
+    this.cancelFeedbackRead.complete();
     this.stageMusic.stop();
     this.worldPageDestroyed = true;
     clearTimeout(this.chestRefreshTimer);

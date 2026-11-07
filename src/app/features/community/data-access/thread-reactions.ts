@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
 
 import { I18nPort } from '../../../core/i18n/i18n.port';
+import { errorCodeMessage, errorStatus } from '../../../core/http/user-error-message';
 import { ApiError } from '../../../core/models/problem-details.model';
 import { ToastService } from '../../../core/services/toast.service';
 import { PostDetail, ThreadAnswer, VoteValue } from './community.models';
@@ -13,13 +14,15 @@ import { VoteState, applyVote, voteErrorKey } from './post-votes';
  * Resolves a user-facing error message for failed solution acceptance.
  */
 export function resolveAcceptError(error: unknown, i18n: I18nPort): string {
+  const byCode = errorCodeMessage(error, i18n);
+  if (byCode) return byCode;
   if (error instanceof ApiError) {
     const type = error.problem.type ?? '';
     const slug = type.split('/').pop() ?? '';
-    if (slug === 'conflict' || error.problem.status === 409) {
+    if (slug === 'conflict' || errorStatus(error) === 409) {
       return i18n.t('community.thread.errors.locked');
     }
-    if (slug === 'access-denied' || error.problem.status === 403) {
+    if (slug === 'access-denied' || errorStatus(error) === 403) {
       return i18n.t('community.thread.errors.notAuthor');
     }
     if (slug === 'community-read-only') {
@@ -33,6 +36,8 @@ export function resolveAcceptError(error: unknown, i18n: I18nPort): string {
  * Resolves a user-facing error message for failed teacher validation operations.
  */
 export function resolveValidateError(error: unknown, i18n: I18nPort): string {
+  const byCode = errorCodeMessage(error, i18n);
+  if (byCode) return byCode;
   if (error instanceof ApiError) {
     const type = error.problem.type ?? '';
     const slug = type.split('/').pop() ?? '';
@@ -40,10 +45,10 @@ export function resolveValidateError(error: unknown, i18n: I18nPort): string {
     if (slug === 'community-read-only') {
       return i18n.t('community.thread.errors.readOnly');
     }
-    if (slug === 'conflict' || error.problem.status === 409) {
+    if (slug === 'conflict' || errorStatus(error) === 409) {
       return i18n.t('community.thread.errors.locked');
     }
-    if (slug === 'access-denied' || error.problem.status === 403) {
+    if (slug === 'access-denied' || errorStatus(error) === 403) {
       return i18n.t('community.thread.errors.accessDenied');
     }
   }
@@ -169,7 +174,7 @@ export class ThreadReactionsCoordinator {
         error: err => {
           onUpdated(previous);
           this.isVotingPost.set(false);
-          this.showErrorToast(this.i18n.t(voteErrorKey(err)));
+          this.showErrorToast(errorCodeMessage(err, this.i18n) ?? this.i18n.t(voteErrorKey(err)));
         },
       });
   }
@@ -214,7 +219,7 @@ export class ThreadReactionsCoordinator {
             copy.delete(answerId);
             return copy;
           });
-          this.showErrorToast(this.i18n.t(voteErrorKey(err)));
+          this.showErrorToast(errorCodeMessage(err, this.i18n) ?? this.i18n.t(voteErrorKey(err)));
         },
       });
   }

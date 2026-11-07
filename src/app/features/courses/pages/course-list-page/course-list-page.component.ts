@@ -18,6 +18,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericConfirmModal,
   GenericContentCard,
   GenericEmptyState,
   GenericPagination,
@@ -30,6 +31,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -74,6 +76,9 @@ import {
 import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { StudentCourseTab, toStudentCourse } from '../../data-access/student-courses.models';
+import type { CourseImportSubmission } from '../../data-access/course-import/course-import-submission';
+import type { CourseImportRunState } from '../../data-access/course-import/course-import.orchestrator';
+import { CourseImportRunComponent } from '../../ui/course-import-run/course-import-run.component';
 import { CohortCardComponent } from '../../ui/cohort-card/cohort-card.component';
 import { CourseBaseFormModalComponent } from '../../ui/course-base-form-modal/course-base-form-modal.component';
 import {
@@ -115,11 +120,13 @@ const COHORTS_PAGE_SIZE = 8;
     GenericContentCard,
     CourseBaseFormModalComponent,
     CourseCohortFormModalComponent,
+    CourseImportRunComponent,
     StudentCoursesComponent,
     SurveyModalComponent,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
@@ -312,7 +319,9 @@ const COHORTS_PAGE_SIZE = 8;
                   [cohort]="cohort"
                   [currentUser]="currentUser()"
                   [view]="view()"
+                  [canClone]="canCreateCohort()"
                   (viewCohort)="onViewCohort($event)"
+                  (cloneCohort)="openCreateCohortModal($event)"
                   (openRoadmap)="onOpenRoadmap($event)"
                 />
               }
@@ -377,11 +386,30 @@ const COHORTS_PAGE_SIZE = 8;
           (createCourseBaseRequested)="openCreateModal()"
           (loadRetried)="retryCloneOriginLoad()"
           (submitted)="createCourseCohort($event)"
+          (importSubmitted)="startImport($event)"
           (cloneSubmitted)="cloneCourseCohort($event)"
           (originCohortSelected)="loadCloneOriginRoadmap($event)"
           (cancelled)="closeCreateCohortModal()"
         />
       }
+
+      @if (importSubmission(); as submission) {
+        <app-course-import-run
+          [submission]="submission"
+          (finished)="onImportFinished($event)"
+          (closed)="onImportClosed()"
+        />
+      }
+
+      <generic-confirm-modal
+        [(open)]="leaveImportConfirmOpen"
+        [title]="'courses.import.run.leaveTitle' | t"
+        [message]="'courses.import.run.routeLeaveMessage' | t"
+        [confirmLabel]="'courses.import.run.routeLeaveConfirm' | t"
+        [cancelLabel]="'courses.import.run.leaveCancel' | t"
+        (confirmed)="confirmLeaveImport()"
+        (cancelled)="cancelLeaveImport()"
+      />
 
       <!-- After the cohort form so it stacks on top when opened from its subject picker. -->
       @if (isCreateModalOpen()) {
@@ -554,7 +582,7 @@ const COHORTS_PAGE_SIZE = 8;
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class CourseListPageComponent {
+export class CourseListPageComponent implements LeaveConfirmable {
   readonly facade = inject(CohortFacade);
   private readonly permissions = inject(PermissionsService);
   private readonly service = inject(CoursesService);
@@ -579,6 +607,12 @@ export class CourseListPageComponent {
   readonly cloneOriginRoadmapError = signal('');
   readonly cloneOriginCohortId = signal('');
   readonly isCreateCohortModalOpen = signal(false);
+  /** Document handed over by the cohort form; set while its import run drawer is mounted. */
+  readonly importSubmission = signal<CourseImportSubmission | null>(null);
+  /** True from the start of an import until its run stops, so leaving the page asks first. */
+  readonly importRunning = signal(false);
+  readonly leaveImportConfirmOpen = signal(false);
+  private leaveImportDecision: ((leave: boolean) => void) | null = null;
   readonly cloneOriginContents = this.courseContentService?.listContents(
     () => this.cloneOriginCohortId() || undefined,
     () => undefined,
@@ -1003,11 +1037,15 @@ export class CourseListPageComponent {
       });
   }
 
-  openCreateCohortModal(): void {
+  /**
+   * Opens the creation modal. With a course it opens ready to clone that one.
+   * @param originCohort course to clone, when the person asked from its card
+   */
+  openCreateCohortModal(originCohort?: CourseCohortItem): void {
     if (!this.canCreateCohort()) {
       return;
     }
-    this.selectedCohortToClone.set(null);
+    this.selectedCohortToClone.set(originCohort ?? null);
     this.newCourseBaseId.set('');
     this.cohortRequestError.set('');
     this.cohortNameConflict.set(false);
@@ -1085,6 +1123,56 @@ export class CourseListPageComponent {
       this.isCreateCohortModalOpen.set(false);
       this.selectedCohortToClone.set(null);
     }
+  }
+
+  /** The cohort form handed over a document to import: the form closes and the run takes over. */
+  startImport(submission: CourseImportSubmission): void {
+    this.isCreateCohortModalOpen.set(false);
+    this.selectedCohortToClone.set(null);
+    this.importSubmission.set(submission);
+    this.importRunning.set(true);
+  }
+
+  /** The run stopped (completed, incomplete or interrupted): its cohort is listed from now on. */
+  onImportFinished(_state: CourseImportRunState): void {
+    this.importRunning.set(false);
+    this.reloadCohorts();
+  }
+
+  /** The report was closed; a run closed early leaves its cohort listed and its import open. */
+  onImportClosed(): void {
+    this.importRunning.set(false);
+    this.importSubmission.set(null);
+    this.reloadCohorts();
+  }
+
+  /**
+   * Leaving the list while an import runs asks first. The import stays incomplete and can be
+   * resumed from its cohort, so the answer is the user's choice in the confirmation.
+   */
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.importRunning()) {
+      return true;
+    }
+    this.resolveLeaveImport(false);
+    return new Promise<boolean>(resolve => {
+      this.leaveImportDecision = resolve;
+      this.leaveImportConfirmOpen.set(true);
+    });
+  }
+
+  confirmLeaveImport(): void {
+    this.resolveLeaveImport(true);
+  }
+
+  cancelLeaveImport(): void {
+    this.resolveLeaveImport(false);
+  }
+
+  private resolveLeaveImport(leave: boolean): void {
+    const decide = this.leaveImportDecision;
+    this.leaveImportDecision = null;
+    decide?.(leave);
   }
 
   createCourseCohort(payload: CreateCourseCohortRequest): void {

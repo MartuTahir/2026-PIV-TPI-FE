@@ -1,11 +1,17 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import { addDaysIso, addMonthsIso } from '../../data-access/cohort-dates';
+import { CourseImportApi } from '../../data-access/course-import/course-import.api';
+import { COURSE_JSON_IMPORT_ENABLED } from '../../data-access/course-import/course-import.flag';
+import type { CourseImportSubmission } from '../../data-access/course-import/course-import-submission';
+import type { CourseImportDocument } from '../../data-access/course-import/course-import.schema';
 import {
   CloneCourseCohortRequest,
   CourseCohortItem,
@@ -184,6 +190,45 @@ describe('CourseCohortFormModalComponent', () => {
     expect(host.textContent).toContain('Copiando preguntas: 2 de 5');
   });
 
+  it('opens the enrollment of a new cohort today and leaves its deadline empty (no limit)', () => {
+    expect(component.enrollmentStartDate()).toBe(component.todayIso);
+    expect(component.enrollmentDeadline()).toBe('');
+  });
+
+  it('starts a clone opened from a specific cohort on the usual new-cohort dates', () => {
+    const cloneFixture = TestBed.createComponent(CourseCohortFormModalComponent);
+    cloneFixture.componentRef.setInput('courseBases', MOCK_COURSE_BASES);
+    cloneFixture.componentRef.setInput('existingCohorts', MOCK_EXISTING_COHORTS);
+    cloneFixture.componentRef.setInput('cloneOriginCohort', MOCK_EXISTING_COHORTS[0]);
+    cloneFixture.detectChanges();
+    const clone = cloneFixture.componentInstance;
+
+    const tomorrowIso = addDaysIso(clone.todayIso, 1);
+    expect(clone.creationMode()).toBe('CLONE');
+    expect(clone.startDate()).toBe(tomorrowIso);
+    expect(clone.endDate()).toBe(addMonthsIso(tomorrowIso, 4));
+    expect(clone.startDateError()).toBe('');
+    expect(clone.endDateError()).toBe('');
+  });
+
+  it('keeps the saved dates of a cohort being edited, an empty enrollment start included', () => {
+    const editFixture = TestBed.createComponent(CourseCohortFormModalComponent);
+    editFixture.componentRef.setInput('courseBases', MOCK_COURSE_BASES);
+    editFixture.componentRef.setInput('initialCohort', {
+      ...MOCK_EXISTING_COHORTS[0],
+      startDate: '2027-03-01',
+      endDate: '2027-07-01',
+      settings: { enrollmentDeadline: '2027-03-15' },
+    } satisfies CourseCohortItem);
+    editFixture.detectChanges();
+    const edit = editFixture.componentInstance;
+
+    expect(edit.startDate()).toBe('2027-03-01');
+    expect(edit.endDate()).toBe('2027-07-01');
+    expect(edit.enrollmentStartDate()).toBe('');
+    expect(edit.enrollmentDeadline()).toBe('2027-03-15');
+  });
+
   it('hides the new subject action unless the parent allows it', () => {
     const findAction = (): HTMLButtonElement | undefined =>
       Array.from(
@@ -234,6 +279,22 @@ describe('CourseCohortFormModalComponent', () => {
 
     expect(component.courseBaseId()).toBe(created.id);
     expect(component.selectedCourseName()).toBe('Redes');
+  });
+
+  it('says when the subject given by the parent is not one that can be picked, and does not go on', () => {
+    fixture.componentRef.setInput('initialCourseBaseId', 'course-base-inactive');
+    fixture.detectChanges();
+
+    expect(component.courseBaseIdError()).toBe(
+      'La materia elegida no está disponible. Elegí otra.',
+    );
+    expect(component.isStep0Valid()).toBe(false);
+  });
+
+  it('finds a subject by its id in the subject picker', () => {
+    typeIn(picker('Materia *'), 'course-base-2');
+
+    expect(optionTexts()).toEqual(['Bases de Datos']);
   });
 
   it('filters the subjects by what is typed in the subject picker, ignoring accents', () => {
@@ -321,6 +382,19 @@ describe('CourseCohortFormModalComponent', () => {
     expect(component.inheritProfessors()).toBe(true);
   });
 
+  it('picks the only subject once, and a subject the user cleared stays cleared', () => {
+    fixture.componentRef.setInput('courseBases', [MOCK_COURSE_BASES[0]]);
+    fixture.detectChanges();
+    expect(component.courseBaseId()).toBe(MOCK_COURSE_BASES[0].id);
+
+    component.courseBaseId.set('');
+    // The form reads its inputs again (a new list from the page, say).
+    fixture.componentRef.setInput('courseBases', [{ ...MOCK_COURSE_BASES[0] }]);
+    fixture.detectChanges();
+
+    expect(component.courseBaseId()).toBe('');
+  });
+
   it('lists the course bases in alphabetical order', () => {
     fixture.componentRef.setInput('courseBases', [
       ...MOCK_COURSE_BASES,
@@ -345,7 +419,7 @@ describe('CourseCohortFormModalComponent', () => {
     expect(placeholders).toContain('Ej. organizacion-2028');
   });
 
-  it('limits the course name to 100 characters and shows how many are used', () => {
+  it('limits the course name to 50 characters and shows how many are used', () => {
     component.startDate.set('2028-03-01');
     component.displayName.set('PIV-2028');
     fixture.detectChanges();
@@ -354,12 +428,12 @@ describe('CourseCohortFormModalComponent', () => {
       'input[placeholder="Ej. PROGRAMACION"]',
     );
     const count = nameInput?.closest('generic-input')?.nextElementSibling?.querySelector('.count');
-    expect(nameInput?.maxLength).toBe(100);
-    expect(count?.textContent).toContain('8/100');
+    expect(nameInput?.maxLength).toBe(50);
+    expect(count?.textContent).toContain('8/50');
   });
 
   it('keeps the course base chosen to create a course after trying the clone mode', () => {
-    component.selectCourseBase(MOCK_COURSE_BASES[1]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[1].id);
 
     component.setCreationMode('CLONE');
     expect(component.courseBaseId()).toBe('');
@@ -532,7 +606,7 @@ describe('CourseCohortFormModalComponent', () => {
   });
 
   it('shows the picked course base in the subject picker', () => {
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     fixture.detectChanges();
 
     expect(component.courseBaseId()).toBe('course-base-1');
@@ -552,7 +626,7 @@ describe('CourseCohortFormModalComponent', () => {
 
   it('navigates stepper forward when step validation passes', () => {
     expect(component.currentStep()).toBe(0);
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
 
     component.nextStep();
     expect(component.currentStep()).toBe(1);
@@ -589,7 +663,7 @@ describe('CourseCohortFormModalComponent', () => {
   });
 
   it('blocks nextStep and direct jump to step 2 when dates are invalid in step 1', () => {
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     component.currentStep.set(1);
     component.startDate.set('2020-01-01');
     component.endDate.set('2027-07-31');
@@ -604,7 +678,7 @@ describe('CourseCohortFormModalComponent', () => {
   });
 
   it('rejects when startDate is after endDate', () => {
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     component.currentStep.set(1);
     component.startDate.set('2027-08-01');
     component.endDate.set('2027-04-01');
@@ -653,7 +727,7 @@ describe('CourseCohortFormModalComponent', () => {
     });
 
     it('blocks step 1 while a date text is not a valid date', () => {
-      component.selectCourseBase(MOCK_COURSE_BASES[0]);
+      component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
       component.currentStep.set(1);
       component.onStartDateText('15/03/2027');
       component.onEndDateText('15/09/20');
@@ -688,7 +762,7 @@ describe('CourseCohortFormModalComponent', () => {
     let payload: CreateCourseCohortRequest | undefined;
     component.submitted.subscribe(value => (payload = value));
 
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     component.addProfessor(MOCK_PROFESSORS[0]);
     component.addProfessor(MOCK_PROFESSORS[1]);
     component.startDate.set('2027-04-01');
@@ -719,6 +793,7 @@ describe('CourseCohortFormModalComponent', () => {
         endTime: '22:30',
         classroom: 'Aula 304',
         maxStudents: 45,
+        enrollmentStartDate: component.todayIso,
         enrollmentDeadline: '2027-04-15',
         professors: [
           {
@@ -744,7 +819,7 @@ describe('CourseCohortFormModalComponent', () => {
     let payload: CreateCourseCohortRequest | undefined;
     component.submitted.subscribe(value => (payload = value));
 
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     component.startDate.set('2027-04-01');
     component.endDate.set('2027-07-31');
     expect(component.suggestedDisplayName()).toBe('Programación IV-2027');
@@ -756,7 +831,7 @@ describe('CourseCohortFormModalComponent', () => {
   });
 
   it('explains the suggested name in a hint instead of the placeholder', () => {
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     component.startDate.set('2027-04-01');
     fixture.detectChanges();
 
@@ -765,7 +840,7 @@ describe('CourseCohortFormModalComponent', () => {
   });
 
   it('shows a taken name on the name field and goes back to the first step', () => {
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     component.startDate.set('2027-04-01');
     component.currentStep.set(2);
 
@@ -818,7 +893,7 @@ describe('CourseCohortFormModalComponent', () => {
     function chooseBase(base: CourseBaseResponse): void {
       const others = [englishBase, frenchBase].filter(other => other.id !== base.id);
       fixture.componentRef.setInput('courseBases', [...MOCK_COURSE_BASES, ...others, base]);
-      component.selectCourseBase(base);
+      component.courseBaseId.set(base.id);
       fixture.detectChanges();
     }
 
@@ -867,7 +942,7 @@ describe('CourseCohortFormModalComponent', () => {
     let payload: CreateCourseCohortRequest | undefined;
     component.submitted.subscribe(value => (payload = value));
 
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     component.startDate.set('2027-04-01');
     component.endDate.set('2027-07-31');
     component.description.set('  Inglés para ingeniería  ');
@@ -881,7 +956,7 @@ describe('CourseCohortFormModalComponent', () => {
     let payload: CreateCourseCohortRequest | undefined;
     component.submitted.subscribe(value => (payload = value));
 
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     component.startDate.set('2027-04-01');
     component.endDate.set('2027-07-31');
     component.aiEnabled.set(false);
@@ -900,6 +975,9 @@ describe('CourseCohortFormModalComponent', () => {
 
     component.maxStudents.set('10.5');
     expect(component.maxStudentsError()).toBe('El cupo debe ser un número entero mayor a 0.');
+
+    component.maxStudents.set('351');
+    expect(component.maxStudentsError()).toBe('Ingresá un número entero entre 1 y 350.');
 
     component.maxStudents.set('50');
     expect(component.maxStudentsError()).toBe('');
@@ -1060,7 +1138,7 @@ describe('CourseCohortFormModalComponent', () => {
     let payload: CreateCourseCohortRequest | undefined;
     component.submitted.subscribe(value => (payload = value));
 
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     component.gitOrganization.set('utn-frc-piv-2026');
     component.startDate.set('2027-04-01');
     component.endDate.set('2027-07-31');
@@ -1110,7 +1188,7 @@ describe('CourseCohortFormModalComponent', () => {
 
     let submittedPayload: CreateCourseCohortRequest | undefined;
     profComp.submitted.subscribe(p => (submittedPayload = p));
-    profComp.selectCourseBase(MOCK_COURSE_BASES[0]);
+    profComp.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     profComp.startDate.set('2027-04-01');
     profComp.endDate.set('2027-07-31');
     profComp.submit(new Event('submit') as SubmitEvent);
@@ -1143,5 +1221,496 @@ describe('CourseCohortFormModalComponent', () => {
     expect(delayedComp.assignedProfessors().length).toBe(1);
     expect(delayedComp.assignedProfessors()[0].id).toBe('prof-user-delayed');
     expect(delayedComp.assignedProfessors()[0].name).toBe('María Gómez');
+  });
+});
+
+/** A document for a new course: subject "Programación IV" (one match in MOCK_COURSE_BASES). */
+const IMPORTED_DOCUMENT: CourseImportDocument = {
+  format: 'tpi.course-create/v1',
+  subject: { name: 'Programación IV' },
+  cohort: {
+    displayName: 'Cohorte 2027',
+    shortDescription: 'Desarrollo web',
+    startDate: '2027-03-01',
+    endDate: '2027-07-15',
+    modality: 'PRESENTIAL',
+    startTime: '19:00',
+    endTime: '22:00',
+    maxStudents: 30,
+    tags: ['web', 'angular'],
+    visibility: 'PUBLIC',
+    aiEnabled: false,
+    professors: ['casamayor@utn.edu.ar', 'nadie@utn.edu.ar'],
+  },
+  units: [
+    {
+      ref: 'u1',
+      name: 'Unidad uno',
+      isVisible: true,
+      sections: [
+        {
+          ref: 's1',
+          name: 'Componentes',
+          isVisible: true,
+          materials: [{ ref: 'm1', type: 'LINK', title: 'Guía', url: 'https://angular.dev' }],
+          quizzes: [],
+          pendingFiles: [{ name: 'guia.pdf' }],
+        },
+      ],
+      challenges: [],
+    },
+  ],
+};
+
+describe('CourseCohortFormModalComponent: course import', () => {
+  let fixture: ComponentFixture<CourseCohortFormModalComponent>;
+  let component: CourseCohortFormModalComponent;
+  let dryRun: ReturnType<typeof vi.fn>;
+
+  beforeEach(async () => {
+    dryRun = vi.fn(() => of({ valid: true, violations: [] }));
+    await TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        { provide: AuthService, useValue: { currentUser: signal(null) } },
+        { provide: CourseImportApi, useValue: { create: dryRun } },
+        { provide: COURSE_JSON_IMPORT_ENABLED, useValue: true },
+      ],
+      imports: [CourseCohortFormModalComponent],
+    }).compileComponents();
+    fixture = TestBed.createComponent(CourseCohortFormModalComponent);
+    fixture.componentRef.setInput('courseBases', MOCK_COURSE_BASES);
+    fixture.componentRef.setInput('professors', MOCK_PROFESSORS);
+    fixture.detectChanges();
+    component = fixture.componentInstance;
+  });
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+  /** Walks the wizard forward to the last step, the way a teacher does. */
+  function goToLastStep(): void {
+    component.nextStep();
+    component.nextStep();
+    component.nextStep();
+    fixture.detectChanges();
+  }
+
+  it('fills the form from the document and does not create anything', () => {
+    const submitted = vi.fn();
+    const submittedImport = vi.fn();
+    component.submitted.subscribe(submitted);
+    component.importSubmitted.subscribe(submittedImport);
+
+    component.onImportApply(IMPORTED_DOCUMENT);
+
+    expect(component.displayName()).toBe('Cohorte 2027');
+    expect(component.description()).toBe('Desarrollo web');
+    expect(component.courseBaseId()).toBe('course-base-1');
+    expect(component.assignedProfessors().map(prof => prof.id)).toEqual(['prof-1']);
+    expect(component.tags()).toBe('web, angular');
+    expect(component.visibility()).toBe('PUBLIC');
+    expect(component.startDate()).toBe('2027-03-01');
+    expect(component.endDate()).toBe('2027-07-15');
+    expect(component.modality()).toBe('PRESENTIAL');
+    expect(component.maxStudents()).toBe('30');
+    expect(component.importedDocument()).toBe(IMPORTED_DOCUMENT);
+    expect(submitted).not.toHaveBeenCalled();
+    expect(submittedImport).not.toHaveBeenCalled();
+  });
+
+  it('lists the professors without an account and the subject choice in the summary', () => {
+    component.onImportApply(IMPORTED_DOCUMENT);
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain('nadie@utn.edu.ar');
+    expect(host().textContent).toContain('Se completaron');
+  });
+
+  it('leaves the subject empty and lists the candidates when several subjects match', () => {
+    fixture.componentRef.setInput('courseBases', [
+      { id: 'a', institutionId: 'i', name: 'Programación IV', createdAt: '2026-09-20T00:00:00Z' },
+      { id: 'b', institutionId: 'i', name: 'programacion iv', createdAt: '2026-09-20T00:00:00Z' },
+    ]);
+
+    component.onImportApply(IMPORTED_DOCUMENT);
+    fixture.detectChanges();
+
+    expect(component.courseBaseId()).toBe('');
+    expect(component.importSubjectNotice()).toBe('multiple');
+    expect(component.importSubjectCandidates()).toBe('Programación IV, programacion iv');
+    expect(host().textContent).toContain('Hay varias materias');
+  });
+
+  it('creates an unknown subject with the course when the user may create subjects', () => {
+    fixture.componentRef.setInput('canCreateCourseBase', true);
+    component.onImportApply({
+      ...IMPORTED_DOCUMENT,
+      subject: { name: 'Redes' },
+    });
+    fixture.detectChanges();
+
+    expect(component.importSubjectNotice()).toBe('create');
+    expect(component.courseImportSubject()).toEqual({ create: { name: 'Redes' } });
+    expect(host().textContent).toContain('Se creará la materia «Redes»');
+  });
+
+  it('asks the user to pick a subject when an unknown one cannot be created', () => {
+    component.onImportApply({ ...IMPORTED_DOCUMENT, subject: { name: 'Redes' } });
+    fixture.detectChanges();
+
+    expect(component.importSubjectNotice()).toBe('missing');
+    expect(component.courseImportSubject()).toBeNull();
+    expect(host().textContent).toContain('No existe la materia «Redes»');
+  });
+
+  it('shows the content step only once a document is imported', () => {
+    expect(component.steps().map(step => step.id)).not.toContain('content');
+
+    component.onImportApply(IMPORTED_DOCUMENT);
+
+    expect(component.steps().map(step => step.id)).toEqual([
+      'basics',
+      'schedule',
+      'enrollment',
+      'content',
+    ]);
+  });
+
+  it('asks the server to check the document on entering the content step, without creating', () => {
+    component.onImportApply(IMPORTED_DOCUMENT);
+
+    component.nextStep();
+    component.nextStep();
+    expect(dryRun).not.toHaveBeenCalled();
+    component.nextStep();
+    fixture.detectChanges();
+
+    expect(dryRun).toHaveBeenCalledTimes(1);
+    const [request, options] = dryRun.mock.calls[0] as [
+      {
+        importId: string;
+        payload: { subject: unknown; units: { ref: string }[] };
+      },
+      { dryRun: boolean },
+    ];
+    expect(options).toEqual({ dryRun: true });
+    expect(request.importId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(request.payload.subject).toEqual({ id: 'course-base-1' });
+    expect(request.payload.units.map(unit => unit.ref)).toEqual(
+      IMPORTED_DOCUMENT.units.map(unit => unit.ref),
+    );
+    expect(component.importCheck().status).toBe('valid');
+    expect(host().textContent).toContain('Validado con el servidor');
+  });
+
+  it('says it is validating while the server has not answered', () => {
+    dryRun.mockReturnValue(new Subject<{ valid: boolean; violations: [] }>().asObservable());
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    expect(component.importCheck().status).toBe('checking');
+    expect(host().textContent).toContain('Validando con el servidor');
+    const submit = host().querySelector<HTMLButtonElement>('button[type="submit"]');
+    expect(submit?.disabled).toBe(true);
+  });
+
+  it('shows a warning and still lets the teacher continue when the server fails transiently', () => {
+    dryRun.mockReturnValue(throwError(() => ({ status: 503 })));
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    expect(component.importCheck().status).toBe('unavailable');
+    expect(component.importBlocked()).toBe(false);
+    expect(host().textContent).toContain('No se pudo validar con el servidor');
+    expect(host().textContent).toContain('Reintentar');
+    const submit = host().querySelector<HTMLButtonElement>('button[type="submit"]');
+    expect(submit?.disabled).toBe(false);
+  });
+
+  for (const [reason, status] of [
+    ['notFound', 404],
+    ['forbidden', 403],
+  ] as const) {
+    it(`blocks the creation when the dry run is ${reason} (status ${status})`, () => {
+      dryRun.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+      const submittedImport = vi.fn();
+      component.importSubmitted.subscribe(submittedImport);
+      component.onImportApply(IMPORTED_DOCUMENT);
+      goToLastStep();
+
+      expect(component.importCheck()).toEqual({ status: 'unavailable', reason });
+      expect(component.importBlocked()).toBe(true);
+      expect(host().textContent).toContain('No se puede crear el curso desde esta importación');
+      expect(host().textContent).toContain('Reintentar');
+      const submit = host().querySelector<HTMLButtonElement>('button[type="submit"]');
+      expect(submit?.disabled).toBe(true);
+      component.submit(new Event('submit') as SubmitEvent);
+      expect(submittedImport).not.toHaveBeenCalled();
+    });
+  }
+
+  it('keeps submit enabled for a network failure, which is transient', () => {
+    dryRun.mockReturnValue(throwError(() => ({ status: 0 })));
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    expect(component.importCheck()).toEqual({ status: 'unavailable', reason: 'network' });
+    expect(component.importBlocked()).toBe(false);
+    const submit = host().querySelector<HTMLButtonElement>('button[type="submit"]');
+    expect(submit?.disabled).toBe(false);
+  });
+
+  it('shows the parameters of a violation in its text: the limit, the bounds and the minimum', () => {
+    dryRun.mockReturnValue(
+      of({
+        valid: false,
+        violations: [
+          { path: 'units', code: 'COURSE_IMPORT_LIMIT_EXCEEDED', params: { max: 50 } },
+          {
+            path: 'cohort.maxStudents',
+            code: 'COURSE_IMPORT_OUT_OF_RANGE',
+            params: { min: 1, max: 500 },
+          },
+          { path: 'cohort.classroom', code: 'COURSE_IMPORT_OUT_OF_RANGE', params: { min: 3 } },
+          { path: 'units[0].ref', code: 'COURSE_IMPORT_TOO_SHORT', params: { min: 5 } },
+        ],
+      }),
+    );
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    expect(host().textContent).toContain('El máximo es 50.');
+    expect(host().textContent).toContain('El valor debe estar entre 1 y 500.');
+    expect(host().textContent).toContain('El valor debe ser como mínimo 3.');
+    expect(host().textContent).toContain(
+      'El texto es demasiado corto; el mínimo es de 5 caracteres.',
+    );
+    expect(host().textContent).not.toContain('{{');
+  });
+
+  it('falls back to the generic text when a violation carries no params for its text', () => {
+    dryRun.mockReturnValue(
+      of({ valid: false, violations: [{ path: 'units', code: 'COURSE_IMPORT_LIMIT_EXCEEDED' }] }),
+    );
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    expect(host().textContent).toContain('El servidor rechazó este dato.');
+    expect(host().textContent).not.toContain('{{');
+  });
+
+  it('names the server path in the teacher keys of the document, keeping array indices', () => {
+    dryRun.mockReturnValue(
+      of({
+        valid: false,
+        violations: [
+          { path: 'payload.cohort.start_date', code: 'COURSE_IMPORT_INVALID_DATE' },
+          { path: 'payload.cohort.max_students', code: 'COURSE_IMPORT_REQUIRED' },
+          { path: 'units[0].unknown_thing', code: 'COURSE_IMPORT_REQUIRED' },
+        ],
+      }),
+    );
+    component.importKeyLanguages.set({ '': 'es', cohort: 'es' });
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    const paths = Array.from(host().querySelectorAll('.import-issue-path')).map(
+      el => el.textContent,
+    );
+    expect(paths).toEqual([
+      'cursada.fechaInicio',
+      'cursada.cupoMaximo',
+      'unidades[0].unknown_thing',
+    ]);
+  });
+
+  it('shows the server message as a detail of the generic code only', () => {
+    dryRun.mockReturnValue(
+      of({
+        valid: false,
+        violations: [
+          { path: 'units[0].ref', code: 'COURSE_IMPORT_INVALID', message: 'unit ref is taken' },
+          { path: 'units[0].ref', code: 'COURSE_IMPORT_INVALID_REF', message: 'bad ref' },
+        ],
+      }),
+    );
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    expect(host().textContent).toContain('El documento no es válido para crear el curso.');
+    const details = Array.from(host().querySelectorAll('.import-issue-detail')).map(el =>
+      el.textContent?.trim(),
+    );
+    expect(details).toEqual(['Detalle del servidor: unit ref is taken']);
+  });
+
+  it('names the related field of a DATE_ORDER violation in the teacher keys, and the start before today', () => {
+    dryRun.mockReturnValue(
+      of({
+        valid: false,
+        violations: [
+          {
+            path: 'payload.cohort.end_date',
+            code: 'COURSE_IMPORT_DATE_ORDER',
+            params: { field: 'start_date' },
+          },
+          { path: 'payload.cohort.start_date', code: 'COURSE_IMPORT_DATE_IN_PAST' },
+        ],
+      }),
+    );
+    component.importKeyLanguages.set({ '': 'es', cohort: 'es' });
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    expect(host().textContent).toContain(
+      'La fecha u hora está en un orden incorrecto respecto de cursada.fechaInicio.',
+    );
+    expect(host().textContent).toContain('La fecha de inicio no puede ser anterior a hoy.');
+    expect(host().textContent).not.toContain('{{');
+  });
+
+  it('lists the problems the server found and blocks the creation', () => {
+    dryRun.mockReturnValue(
+      of({ valid: false, violations: [{ path: 'cohort.maxStudents', code: 'REQUIRED' }] }),
+    );
+    const submitted = vi.fn();
+    const submittedImport = vi.fn();
+    component.submitted.subscribe(submitted);
+    component.importSubmitted.subscribe(submittedImport);
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    expect(host().textContent).toContain('cohort.maxStudents');
+    expect(host().textContent).toContain('Falta un campo obligatorio.');
+    component.submit(new Event('submit') as SubmitEvent);
+    expect(submittedImport).not.toHaveBeenCalled();
+    expect(submitted).not.toHaveBeenCalled();
+  });
+
+  it('reads the backend codes without their prefix, then the code dictionary, then the generic text', () => {
+    dryRun.mockReturnValue(
+      of({
+        valid: false,
+        violations: [
+          { path: 'units[0].ref', code: 'COURSE_IMPORT_INVALID_REF' },
+          { path: 'subject', code: 'COURSE_IMPORT_STEPS_INCOMPLETE' },
+          { path: 'units', code: 'COURSE_IMPORT_SOMETHING_NEW' },
+        ],
+      }),
+    );
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    expect(host().textContent).toContain('La referencia solo admite letras');
+    expect(host().textContent).toContain('Todavía quedan pasos sin resolver');
+    expect(host().textContent).toContain('El servidor rechazó este dato.');
+  });
+
+  it('emits importSubmitted with the document, the subject and the cohort payload', () => {
+    const submitted = vi.fn();
+    const submittedImport = vi.fn();
+    component.submitted.subscribe(submitted);
+    component.importSubmitted.subscribe(submittedImport);
+    component.onImportApply(IMPORTED_DOCUMENT);
+    goToLastStep();
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(submittedImport).toHaveBeenCalledTimes(1);
+    const [payload] = submittedImport.mock.calls[0] as [
+      { document: CourseImportDocument; subject: unknown; cohort: CreateCourseCohortRequest },
+    ];
+    expect(payload.document).toBe(IMPORTED_DOCUMENT);
+    expect(payload.subject).toEqual({ id: 'course-base-1' });
+    expect(payload.cohort.courseBaseId).toBe('course-base-1');
+    expect(payload.cohort.startDate).toBe('2027-03-01');
+    expect(payload.cohort.endDate).toBe('2027-07-15');
+    expect(payload.cohort.aiEnabled).toBe(false);
+    expect(payload.cohort.professorId).toBe('prof-1');
+    const settings = payload.cohort.settings ?? {};
+    expect(settings['displayName']).toBe('Cohorte 2027');
+    expect(settings['modality']).toBe('PRESENTIAL');
+    expect(settings['visibility']).toBe('PUBLIC');
+    expect(settings['maxStudents']).toBe(30);
+    expect(submitted).not.toHaveBeenCalled();
+  });
+
+  it('sends the document subject to create when no existing subject was picked', () => {
+    fixture.componentRef.setInput('canCreateCourseBase', true);
+    const submittedImport = vi.fn();
+    component.importSubmitted.subscribe(submittedImport);
+    component.onImportApply({ ...IMPORTED_DOCUMENT, subject: { name: 'Redes' } });
+    goToLastStep();
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    const [payload] = submittedImport.mock.calls[0] as [CourseImportSubmission];
+    expect(payload.subject).toEqual({ create: { name: 'Redes' } });
+    expect(payload.cohort.courseBaseId).toBe('');
+  });
+
+  it('lets a subject picked by the user win over the one the import would create', () => {
+    fixture.componentRef.setInput('canCreateCourseBase', true);
+    const submittedImport = vi.fn();
+    component.importSubmitted.subscribe(submittedImport);
+    component.onImportApply({ ...IMPORTED_DOCUMENT, subject: { name: 'Redes' } });
+    component.courseBaseId.set('course-base-2');
+    goToLastStep();
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    const [payload] = submittedImport.mock.calls[0] as [CourseImportSubmission];
+    expect(payload.subject).toEqual({ id: 'course-base-2' });
+  });
+
+  it('removes the import: the content step goes away and the form is no longer an import', () => {
+    component.onImportApply(IMPORTED_DOCUMENT);
+    component.clearImport();
+
+    expect(component.importedDocument()).toBeNull();
+    expect(component.steps().map(step => step.id)).not.toContain('content');
+  });
+
+  it('still emits submitted for a new course typed by hand', () => {
+    const submitted = vi.fn();
+    const submittedImport = vi.fn();
+    component.submitted.subscribe(submitted);
+    component.importSubmitted.subscribe(submittedImport);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
+    component.startDate.set('2027-04-01');
+    component.endDate.set('2027-07-31');
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(submitted).toHaveBeenCalledTimes(1);
+    expect(submittedImport).not.toHaveBeenCalled();
+    expect(dryRun).not.toHaveBeenCalled();
+  });
+
+  it('shows the import entry only for new courses', () => {
+    expect(host().querySelector('#openCourseImport')).not.toBeNull();
+
+    component.setCreationMode('CLONE');
+    fixture.detectChanges();
+
+    expect(host().querySelector('#openCourseImport')).toBeNull();
+  });
+});
+
+describe('CourseCohortFormModalComponent: course import switched off', () => {
+  it('offers no import entry', async () => {
+    await TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        { provide: AuthService, useValue: { currentUser: signal(null) } },
+        { provide: COURSE_JSON_IMPORT_ENABLED, useValue: false },
+      ],
+      imports: [CourseCohortFormModalComponent],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(CourseCohortFormModalComponent);
+    fixture.componentRef.setInput('courseBases', MOCK_COURSE_BASES);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('#openCourseImport')).toBeNull();
   });
 });

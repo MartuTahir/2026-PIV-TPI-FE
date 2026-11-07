@@ -82,8 +82,6 @@ describe('translation dictionaries', () => {
       'practicalFrontend.badge',
       'practicalFrontend.emptyFolder',
       'contentPage.missing.frontendFile',
-      'challengeSettings.rewards.xpFlat',
-      'challengeSettings.rewards.xpHelpName',
     ];
 
     it('exist in both Spanish and English dictionaries', () => {

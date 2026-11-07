@@ -16,6 +16,7 @@ import {
   GenericSearchField,
 } from '@2026-p4-fe/ui';
 
+import { todayDateValue } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { NotificationCategorySummary } from '../../data-access/models/notification.model';
 import {
@@ -35,13 +36,13 @@ export const SEARCH_DEBOUNCE_MS = 300;
 /** Value of the "all categories" chip. Kept for links that still say every category. */
 export const ALL_CATEGORIES = 'ALL';
 
-/** The seven category tabs, shared by the bell and the history page. */
+/** The six category tabs, shared by the bell and the history page. */
 export const FILTER_TABS = NOTIFICATION_FILTER_TABS;
 
 /**
  * Filters of the notification history.
  *
- * `compact` is the bell: the seven category tabs, full width.
+ * `compact` is the bell: the six category tabs, full width.
  * `full` is the history page: a short search, the tabs and "No leídas" on one line, then the
  * date range on the next line, as wide as the tabs.
  * It only emits the new filters; the owner decides what to load.
@@ -76,9 +77,16 @@ export class NotificationFiltersComponent {
   /** The tab whose codes are exactly the ones applied. A second press clears it at once. */
   protected readonly activeTab = linkedSignal(() => activeFilterTab(this.filters().categories));
 
+  /** The day "Hasta" shows while no end is applied, fixed for the life of the filters. */
+  private readonly today = todayDateValue();
+
   /** Local drafts for the date pickers so typing or selecting does not lose state when invalid. */
   protected readonly fromDraft = linkedSignal(() => this.filters().from ?? '');
-  protected readonly toDraft = linkedSignal(() => this.filters().to ?? '');
+  /**
+   * Without an applied end, "Hasta" shows today: the history up to now, which is all of it. Left
+   * on today it is sent as no end, so the URL, the filter count and live arrivals stay the same.
+   */
+  protected readonly toDraft = linkedSignal(() => this.filters().to ?? this.today);
 
   protected tabAccent(id: NotificationFilterTabId): string {
     return filterTabAccent(id);
@@ -97,7 +105,7 @@ export class NotificationFiltersComponent {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.cancelSearch());
-    // The catalog is still passed in; the seven tabs no longer follow it.
+    // The catalog is still passed in; the six tabs no longer follow it.
     void this.categories;
     void this.showClear;
   }
@@ -146,7 +154,7 @@ export class NotificationFiltersComponent {
       return;
     }
     const from = this.fromDraft() || null;
-    const to = this.toDraft() || null;
+    const to = this.toDraft() && this.toDraft() !== this.today ? this.toDraft() : null;
     this.emit({ from, to });
   }
 
@@ -154,7 +162,7 @@ export class NotificationFiltersComponent {
     this.cancelSearch();
     this.query.set('');
     this.fromDraft.set('');
-    this.toDraft.set('');
+    this.toDraft.set(this.today);
     this.filtersChange.emit(EMPTY_NOTIFICATION_FILTERS);
   }
 

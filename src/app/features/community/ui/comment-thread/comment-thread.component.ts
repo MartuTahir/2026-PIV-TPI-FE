@@ -12,27 +12,29 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 
 import {
   GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
-  GenericIcon,
-  GenericIconButton,
+  GenericDropdown,
   GenericTextarea,
-  GenericTooltip,
+  type GenericMenuItem,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   MAX_COMMENT_LENGTH,
   PostAttachment,
   PostComment,
 } from '../../data-access/community.models';
+import { canReport } from '../../data-access/thread-permissions';
 import { PostAttachmentsComponent } from '../post-attachments/post-attachments.component';
 import { CommunityAuthorComponent } from '../community-author/community-author.component';
 import { RelativeTimePipe } from '../relative-time.pipe';
+import { ReportButtonComponent } from '../report-button/report-button.component';
 
 /**
  * Pure presentational comment block of a question or an answer: the compact list of its
@@ -50,12 +52,11 @@ import { RelativeTimePipe } from '../relative-time.pipe';
     GenericButtonStyle,
     GenericCallout,
     GenericConfirmModal,
-    GenericIcon,
-    GenericIconButton,
+    GenericDropdown,
     GenericTextarea,
-    GenericTooltip,
     PostAttachmentsComponent,
     RelativeTimePipe,
+    ReportButtonComponent,
   ],
   templateUrl: './comment-thread.component.html',
   styleUrl: './comment-thread.component.css',
@@ -63,6 +64,7 @@ import { RelativeTimePipe } from '../relative-time.pipe';
 export class CommentThreadComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly i18n = inject(I18nPort);
 
   /** Comments of the question or the answer, oldest first. */
   readonly comments = input.required<readonly PostComment[]>();
@@ -75,6 +77,9 @@ export class CommentThreadComponent {
   readonly isReadOnly = input(false, { transform: booleanAttribute });
   readonly isLocked = input(false, { transform: booleanAttribute });
 
+  /** Cohort the comments belong to; reporting a comment needs it. */
+  readonly cohortId = input('');
+
   /** Whether the composer is shown. */
   readonly composerOpen = input(false, { transform: booleanAttribute });
 
@@ -86,6 +91,12 @@ export class CommentThreadComponent {
 
   /** Emitted with the trimmed text of a valid comment. */
   readonly submitted = output<string>();
+
+  /** The dialog every comment of this thread is reported through. */
+  private readonly reportDialog = viewChild(ReportButtonComponent);
+
+  /** Comment whose report dialog is open, or null. */
+  protected readonly reportingComment = signal<PostComment | null>(null);
 
   /** Emitted when the person gives up writing. */
   readonly cancelled = output<void>();
@@ -154,7 +165,7 @@ export class CommentThreadComponent {
       previousConfirming = current;
       if (!current && before) {
         // No-op when the comment was deleted: the host then moves the focus on its own
-        afterNextRender(() => this.focusInComment(before, '.comment-delete'), {
+        afterNextRender(() => this.focusInComment(before, 'generic-dropdown button'), {
           injector: this.injector,
         });
       }
@@ -178,6 +189,55 @@ export class CommentThreadComponent {
       comment.contentText !== null &&
       comment.authorUserId === this.currentUserId()
     );
+  }
+
+  /** Whether the viewer can report this comment: someone else's, readable, in a live community. */
+  protected canReportComment(comment: PostComment): boolean {
+    return (
+      this.cohortId() !== '' &&
+      !comment.isDeleted &&
+      comment.contentText !== null &&
+      canReport(comment.authorUserId, {
+        userId: this.currentUserId(),
+        cohortRole: '',
+        isStaff: false,
+        isReadOnly: this.isReadOnly(),
+      })
+    );
+  }
+
+  /** Items of the actions menu of a comment; empty when the viewer can do nothing with it. */
+  protected menuItems(comment: PostComment): GenericMenuItem[] {
+    const items: GenericMenuItem[] = [];
+    if (this.canDeleteComment(comment)) {
+      items.push({
+        id: 'delete',
+        label: this.i18n.t('community.thread.actions.delete'),
+        danger: true,
+      });
+    }
+    if (this.canReportComment(comment)) {
+      items.push({ id: 'report', label: this.i18n.t('community.report.action') });
+    }
+    return items;
+  }
+
+  protected onMenuSelect(comment: PostComment, item: GenericMenuItem): void {
+    if (item.id === 'delete') {
+      this.deleteRequested.emit(comment);
+    } else if (item.id === 'report') {
+      this.reportingComment.set(comment);
+      this.reportDialog()?.openDialog();
+    }
+  }
+
+  /** Puts the focus back on the menu of the reported comment once its dialog is gone. */
+  protected onReportDialogClosed(): void {
+    const comment = this.reportingComment();
+    if (!comment) return;
+    afterNextRender(() => this.focusInComment(comment.id, 'generic-dropdown button'), {
+      injector: this.injector,
+    });
   }
 
   protected submit(): void {

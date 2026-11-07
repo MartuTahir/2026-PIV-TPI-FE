@@ -14,7 +14,7 @@ import type {
 } from '../../data-access/roadmap/roadmap.models';
 import type { UnitNodeEntry } from '../../data-access/roadmap/unit-content';
 import { NODE_BLOCK_REASON_LABEL } from '../labels';
-import { UnitNodeListComponent } from './unit-node-list.component';
+import { type NodeRow, UnitNodeListComponent } from './unit-node-list.component';
 
 describe('UnitNodeListComponent', () => {
   const fixtures = new WeakMap<HTMLElement, ComponentFixture<UnitNodeListComponent>>();
@@ -91,22 +91,24 @@ describe('UnitNodeListComponent', () => {
     fixtures.get(el)?.detectChanges();
   }
 
-  it('uses the prerequisite action as the compact navigation destination', () => {
+  it('keeps the prerequisite as the action but points the compact arrow at the locked node itself', () => {
     const el = render([pending, locked('target', 'prerequisite_pending')]);
     const fixture = fixtures.get(el)!;
     fixture.componentRef.setInput('compact', true);
     fixture.componentRef.setInput('prerequisiteIds', new Map([['target', [pending.id]]]));
     fixture.detectChanges();
     const row = fixture.componentInstance as unknown as {
-      rows(): { id: string; action?: { targetId: string } }[];
+      rows(): { id: string; action?: { targetId: string }; locate?: { targetId: string } }[];
     };
-    const action = row.rows().find(r => r.id === 'target')?.action;
-    expect(action?.targetId).toBe(pending.id);
+    const target = row.rows().find(r => r.id === 'target');
+    // the prerequisite stays available for the detail
+    expect(target?.action?.targetId).toBe(pending.id);
+    expect(target?.locate?.targetId).toBe('target');
     const picked = vi.fn();
     fixture.componentInstance.picked.subscribe(picked);
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     el.querySelector<HTMLElement>('[data-node-id="target"] .node-go')!.click();
-    expect(picked).toHaveBeenCalledWith(pending.id);
+    expect(picked).toHaveBeenCalledWith('target');
   });
 
   it('shows all compact rows and separates navigation from details', () => {
@@ -122,7 +124,8 @@ describe('UnitNodeListComponent', () => {
     expect(el.querySelectorAll('.compact-node').length).toBe(3);
     expect(el.querySelector('generic-card')).toBeNull();
     expect(el.textContent).not.toContain('Obligatorio');
-    expect(el.querySelector('[data-node-id="n-3"] .node-go')).toBeNull();
+    // a locked node has the arrow too, to see where it is
+    expect(el.querySelector('[data-node-id="n-3"] .node-go')).not.toBeNull();
     el.querySelector<HTMLElement>('[data-node-id="n-2"] .node-go')!.click();
     expect(picked).toEqual(['n-2']);
     el.querySelector<HTMLElement>('[data-node-id="n-3"] .node-details')!.click();
@@ -291,6 +294,23 @@ describe('UnitNodeListComponent', () => {
     expect(el.textContent).toContain('Bloqueado');
     expect(el.textContent).toContain(reasonText('prerequisite_pending'));
     expect(el.querySelector('a')).toBeNull();
+  });
+
+  it('identifies a locked recovery challenge and explains when it becomes available', () => {
+    const recovery: UnitNodeEntry = {
+      ...locked('recovery', 'lives_available', 'practical-challenge'),
+      livesPolicy: 'RECOVERY',
+      title: 'Rescate de emergencia',
+    };
+    const el = render([recovery]);
+    const fixture = fixtures.get(el)!;
+    const rows = (fixture.componentInstance as unknown as { rows(): NodeRow[] }).rows();
+
+    expect(el.textContent).toContain('Rescate de emergencia');
+    expect(el.textContent).toContain(reasonText('lives_available'));
+    expect(rows[0]?.typeIcon).toBe('heart');
+    expect(rows[0]?.statusIcon).toBe('heart');
+    expect(rows[0]?.detailMeta).toContain('Recuperación de vida');
   });
 
   it('keeps a hidden blocker unnamed when its id is known from the fog', () => {

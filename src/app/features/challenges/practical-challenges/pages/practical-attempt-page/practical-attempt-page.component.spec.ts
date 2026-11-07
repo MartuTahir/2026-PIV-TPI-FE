@@ -2,7 +2,7 @@ import { Component, input, signal } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -22,12 +22,19 @@ import {
   LineRange,
 } from '../../data-access/inline-attempt.models';
 import { ChallengeType, ResolutionMode } from '../../data-access/practical-challenges.models';
+import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { provideChallengeRetestStub } from '../../retest/data-access/challenge-retest.testing';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
 
 import {
+  ACTIVATION_PENDING_CODE,
+  ACTIVATION_RETRY_DEFAULT_MS,
+  ACTIVATION_RETRY_MAX_MS,
   AUTOSAVE_DELAY_MS,
+  BROWSER_ATTEMPT_POLL_MS,
+  MAX_ACTIVATION_POLLS,
+  MAX_BROWSER_ATTEMPT_POLLS,
   MAX_RESULT_POLLS,
   RESULT_POLL_INTERVAL_MS,
   PracticalAttemptPageComponent,
@@ -41,6 +48,7 @@ class EntryStub {
   readonly starting = input(false);
   readonly keepLaunch = input(false);
   readonly attemptId = input<string>();
+  readonly attemptResource = input<unknown>();
 }
 
 @Component({ selector: 'app-sql-attempt', template: 'sql workspace' })
@@ -226,6 +234,186 @@ describe('PracticalAttemptPageComponent', () => {
     await settle();
 
     expect(textOf(fixture)).toContain('launch page');
+  });
+
+  describe('opening a challenge solved in the browser', () => {
+    const CHALLENGE = '/api/practical-challenge/challenges/challenge-1';
+    const notFound = (): void =>
+      http
+        .expectOne(BASE)
+        .flush(
+          { type: 'https://tpi.utn.frc/errors/attempt-not-found', status: 404 },
+          { status: 404, statusText: 'Not Found' },
+        );
+
+    /** The route names the challenge being opened, as the opening navigation does. */
+    const openingChallenge = (): void => {
+      vi.spyOn(TestBed.inject(ActivatedRoute).snapshot, 'queryParamMap', 'get').mockReturnValue(
+        convertToParamMap({ desafioId: 'challenge-1' }),
+      );
+    };
+
+    it('shows its own loading instead of the desktop launch view while the Motor answers', async () => {
+      const handoff = TestBed.inject(PracticalLaunchHandoff);
+      handoff.begin('challenge-1', { retry: vi.fn(), leave: vi.fn() });
+      fixture.componentRef.setInput('attemptId', 'pending');
+      fixture.detectChanges();
+      http.expectOne(CHALLENGE).flush({ id: 'challenge-1', type: ChallengeType.BugHunting });
+      await settle();
+
+      expect(textOf(fixture)).toContain('Preparando tu intento');
+      expect(elementOf(fixture).querySelector('app-attempt-entry')).toBeNull();
+
+      // A refused opening goes back to the launch view, which explains it and retries it.
+      handoff.fail('El desafío no está disponible.');
+      await settle();
+      expect(textOf(fixture)).toContain('launch page');
+    });
+
+    it('keeps the desktop launch view for a challenge solved in the desktop app', async () => {
+      TestBed.inject(PracticalLaunchHandoff).begin('challenge-1', {
+        retry: vi.fn(),
+        leave: vi.fn(),
+      });
+      fixture.componentRef.setInput('attemptId', 'pending');
+      fixture.detectChanges();
+      http.expectOne(CHALLENGE).flush({ id: 'challenge-1', type: ChallengeType.SqlQuery });
+      await settle();
+
+      expect(textOf(fixture)).toContain('launch page');
+    });
+
+    it('waits while Practical registers the attempt, then opens it in the browser', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      openingChallenge();
+      fixture.detectChanges();
+      notFound();
+      http.expectOne(CHALLENGE).flush({ id: 'challenge-1', type: ChallengeType.BugHunting });
+      await settle();
+
+      expect(textOf(fixture)).toContain('Preparando tu intento');
+      expect(textOf(fixture)).not.toContain('launch page');
+
+      vi.advanceTimersByTime(BROWSER_ATTEMPT_POLL_MS);
+      await settle();
+      http.expectOne(BASE).flush(attemptDetail());
+      await settle();
+      http.expectOne(`${BASE}/inline`).flush(bugHunting());
+      await settle();
+
+      expect(textOf(fixture)).toContain('La suma no incluye el último elemento.');
+      expect(textOf(fixture)).not.toContain('launch page');
+    });
+
+    it('hands the page to the attempt entry when Practical never registers the attempt', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      openingChallenge();
+      fixture.detectChanges();
+      notFound();
+      http.expectOne(CHALLENGE).flush({ id: 'challenge-1', type: ChallengeType.BugHunting });
+      await settle();
+      for (let read = 0; read < MAX_BROWSER_ATTEMPT_POLLS; read++) {
+        vi.advanceTimersByTime(BROWSER_ATTEMPT_POLL_MS);
+        await settle();
+        notFound();
+        await settle();
+      }
+
+      // The entry reads the Motor and explains a technical end of the opening.
+      expect(textOf(fixture)).toContain('launch page');
+    });
+  });
+
+  describe('an attempt the Motor opened asynchronously', () => {
+    /** Practical's answer while the Motor has not activated the attempt yet. */
+    const flushActivationPending = (): void => {
+      http.expectOne(`${BASE}/inline`).flush(
+        {
+          type: 'https://tpi.utn.frc/errors/workspace-activation-pending',
+          status: 409,
+          title: 'Activation pending',
+          code: ACTIVATION_PENDING_CODE,
+          params: { retry_after_seconds: 3 },
+        },
+        { status: 409, statusText: 'Conflict', headers: { 'Retry-After': '3' } },
+      );
+    };
+
+    it('keeps the loading while the Motor activates it, then opens it with its deadline', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      fixture.detectChanges();
+      http.expectOne(BASE).flush(attemptDetail());
+      await settle();
+      flushActivationPending();
+      await settle();
+
+      expect(textOf(fixture)).toContain('Preparando tu intento');
+      expect(textOf(fixture)).not.toContain('No se pudo cargar el intento');
+      expect(toast.error).not.toHaveBeenCalled();
+      http.expectNone(`${BASE}/inline`);
+
+      vi.advanceTimersByTime(ACTIVATION_RETRY_DEFAULT_MS);
+      await settle();
+      flushActivationPending();
+      await settle();
+      expect(textOf(fixture)).toContain('Preparando tu intento');
+
+      vi.advanceTimersByTime(ACTIVATION_RETRY_DEFAULT_MS);
+      await settle();
+      http
+        .expectOne(`${BASE}/inline`)
+        .flush(bugHunting({ deadline: new Date(Date.now() + 5_400_000).toISOString() }));
+      await settle();
+
+      expect(textOf(fixture)).toContain('La suma no incluye el último elemento.');
+      expect(textOf(fixture)).not.toContain('Preparando tu intento');
+      expect(fixture.componentInstance.view()?.deadline).not.toBeNull();
+    });
+
+    it('offers a manual retry when the activation outlasts the automatic reads', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      fixture.detectChanges();
+      http.expectOne(BASE).flush(attemptDetail());
+      await settle();
+      flushActivationPending();
+      await settle();
+      for (let read = 0; read < MAX_ACTIVATION_POLLS; read++) {
+        vi.advanceTimersByTime(ACTIVATION_RETRY_DEFAULT_MS);
+        await settle();
+        flushActivationPending();
+        await settle();
+      }
+
+      expect(textOf(fixture)).toContain('Tu intento todavía se está preparando');
+      expect(textOf(fixture)).not.toContain('No se pudo cargar el intento');
+      vi.advanceTimersByTime(ACTIVATION_RETRY_MAX_MS);
+      await settle();
+      http.expectNone(`${BASE}/inline`);
+
+      buttonWithText('Reintentar').click();
+      await settle();
+      http.expectOne(BASE).flush(attemptDetail());
+      await settle();
+      http.expectOne(`${BASE}/inline`).flush(bugHunting());
+      await settle();
+      expect(textOf(fixture)).toContain('La suma no incluye el último elemento.');
+    });
+
+    it('still shows a real failure of the inline read as an error', async () => {
+      fixture.detectChanges();
+      http.expectOne(BASE).flush(attemptDetail());
+      await settle();
+      http
+        .expectOne(`${BASE}/inline`)
+        .flush(
+          { type: 'https://tpi.utn.frc/errors/internal', status: 500, code: 'PRACTICAL_INTERNAL' },
+          { status: 500, statusText: 'Server Error' },
+        );
+      await settle();
+
+      expect(textOf(fixture)).toContain('No se pudo cargar el intento');
+      expect(textOf(fixture)).not.toContain('Preparando tu intento');
+    });
   });
 
   it('opens the SQL workspace for an SQL attempt, which reads its own result', async () => {
@@ -457,6 +645,14 @@ describe('PracticalAttemptPageComponent', () => {
 
       expect(textOf(fixture)).toContain('No se pudo cargar el intento');
       expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it('stops the page loading once the attempt read fails', async () => {
+      fixture.detectChanges();
+      http.expectOne(BASE).flush(failure, failed);
+      await settle();
+
+      expect(textOf(fixture)).not.toContain('Cargando el desafío…');
     });
 
     it('opens the launch entry when Practical does not expose the attempt yet', async () => {

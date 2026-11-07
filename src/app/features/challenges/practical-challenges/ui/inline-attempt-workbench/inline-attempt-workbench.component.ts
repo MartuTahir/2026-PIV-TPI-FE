@@ -13,7 +13,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { RouterLink, UrlTree } from '@angular/router';
 
 import {
   GenericBadge,
@@ -421,7 +421,7 @@ export class InlineAttemptWorkbenchComponent {
   /** When the attempt closes; null when it has no deadline. */
   readonly deadline = input<string | null>(null);
   /** Where the student goes back once graded; null hides the link. */
-  readonly backLink = input<readonly string[] | null>(null);
+  readonly backLink = input<string | readonly unknown[] | UrlTree | null>(null);
   /** Emits the answer after each change. */
   readonly answerChange = output<InlineAnswer>();
   /** Emits when the student confirmed the submission. */

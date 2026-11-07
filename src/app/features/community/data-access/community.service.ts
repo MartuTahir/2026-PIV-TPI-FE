@@ -28,6 +28,7 @@ import {
   PostDetail,
   PostAttachment,
   PostResponse,
+  ReorderForumsRequest,
   ReportItem,
   ReportPage,
   ReportPageQuery,
@@ -125,7 +126,21 @@ export class CommunityService {
   }
 
   /**
-   * Partially updates a forum (title, description, display order) or archives / restores it.
+   * Saves the order of all the forums of the cohort in one request. `forumIds` must be exactly the
+   * forums of the cohort, archived ones included, in the order to show; the backend answers 422
+   * otherwise. The response is the whole list in the new order, as `getForums` returns it. The
+   * screen restores the previous order and tells the failure, so there is no global toast.
+   */
+  reorderForums(cohortId: string, forumIds: readonly string[]): Observable<Forum[]> {
+    return this.http.put<Forum[], ReorderForumsRequest>(
+      `${COMMUNITY_BASE}/cohorts/${cohortId}/forums/order`,
+      { forumIds },
+      { context: skipErrorToast() },
+    );
+  }
+
+  /**
+   * Partially updates a forum (title, description) or archives / restores it.
    */
   updateForum(forumId: string, request: UpdateForumRequest): Observable<Forum> {
     return this.http.patch<Forum, UpdateForumRequest>(

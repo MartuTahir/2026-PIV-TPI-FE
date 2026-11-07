@@ -484,6 +484,7 @@ const NODE_NAME_MIN = 2;
         [initialAiRoles]="initialDraft()?.aiRoles"
         [initialAvailableFrom]="localDateTimeToIso(initialDraft()?.availableFromField ?? '')"
         [initialAvailableUntil]="localDateTimeToIso(initialDraft()?.availableUntilField ?? '')"
+        [initialAlwaysAvailable]="initialDraft()?.alwaysAvailable ?? false"
         [initialAllowedRetries]="countOf(initialDraft()?.allowedRetriesField ?? '') ?? undefined"
         [initialTimeLimitMinutes]="countOf(initialDraft()?.timeLimitField ?? '') ?? undefined"
         [initialRule]="initialDraft()?.rule ?? prerequisiteRule()"
@@ -956,6 +957,7 @@ export class NodeCreationWizardComponent implements OnInit {
       available: result.available ?? true,
       availableFromField: isoToLocalDateTime(result.availableFrom),
       availableUntilField: isoToLocalDateTime(result.availableUntil),
+      alwaysAvailable: result.alwaysAvailable,
       allowedRetriesField: result.allowedRetries == null ? '' : String(result.allowedRetries),
       timeLimitField: result.timeLimitMinutes == null ? '' : String(result.timeLimitMinutes),
       iconKey: result.iconKey,

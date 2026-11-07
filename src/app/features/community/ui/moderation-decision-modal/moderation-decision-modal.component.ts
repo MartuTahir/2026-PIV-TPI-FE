@@ -19,6 +19,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { resetFormOnOpenChange } from '../modal-form-reset/modal-form-reset';
 import { MAX_MODERATION_REASON_LENGTH } from '../../data-access/community.models';
 import { reasonIsOptional, type ModerationDecision } from '../../data-access/community.view';
 
@@ -46,7 +47,8 @@ import { reasonIsOptional, type ModerationDecision } from '../../data-access/com
       [open]="open()"
       (openChange)="open.set($event)"
       (closed)="reset()"
-      size="sm"
+      class="decision-modal"
+      size="lg"
       [title]="titleKey() | t"
       [subtitle]="subtitle()"
     >
@@ -130,6 +132,10 @@ export class ModerationDecisionModalComponent {
 
   /** Set on the first confirm; from then on the error follows what is in the box. */
   private readonly attempted = signal(false);
+
+  constructor() {
+    resetFormOnOpenChange(this.open, () => this.reset(), this.submitting);
+  }
 
   protected readonly titleKey = computed(() => `community.decision.title.${this.decision()}`);
 

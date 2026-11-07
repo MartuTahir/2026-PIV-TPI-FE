@@ -17,6 +17,10 @@ import {
   ChannelReadState,
   ChatAudioAttachment,
   ChatPoll,
+  CHAT_CONVERSATIONS_PAGE_SIZE,
+  CHAT_ROOMS_PAGE_SIZE,
+  chatRoomsOf,
+  conversationsOf,
   CreatePollRequest,
   PinnedMessages,
   SendAudioMessageRequest,
@@ -89,21 +93,31 @@ export class ChatService {
   /**
    * Reactive query for `GET /api/notifications/chat/channels`. It only names the rooms of the
    * panel, which lists them unnamed when it fails, so there is no global toast.
+   * The endpoint is paged: one read asks for the largest page, which covers every room a person
+   * belongs to in practice, and {@link chatRoomsOf} accepts the page and the older bare list.
    */
-  readonly rooms = this.http.resource<ChatRoom[]>(() => ({
-    url: `${CHAT_API}/channels`,
-    context: skipErrorToast(),
-  }));
+  readonly rooms = this.http.resource<ChatRoom[]>(
+    () => ({
+      url: `${CHAT_API}/channels`,
+      params: { size: CHAT_ROOMS_PAGE_SIZE },
+      context: skipErrorToast(),
+    }),
+    { parse: chatRoomsOf },
+  );
 
   /**
    * Rooms the signed-in person may see, including 1:1 chats.
    * The gateway supplies the caller. This client does not send `X-User-Id`.
    * The panel shows its own error state when it fails, so there is no global toast.
    */
-  readonly conversations = this.http.resource<Conversation[]>(() => ({
-    url: `${CHAT_API}/conversations`,
-    context: skipErrorToast(),
-  }));
+  readonly conversations = this.http.resource<Conversation[]>(
+    () => ({
+      url: `${CHAT_API}/conversations`,
+      params: { size: CHAT_CONVERSATIONS_PAGE_SIZE },
+      context: skipErrorToast(),
+    }),
+    { parse: conversationsOf },
+  );
 
   /**
    * The single group channel of a course, with its state and members.

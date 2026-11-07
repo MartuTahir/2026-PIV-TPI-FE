@@ -167,6 +167,7 @@ export interface BackendItemMovement {
   itemName: string;
   itemType: string;
   movementType: BackendItemMovementType;
+  chargeSpent?: boolean | null;
   remainingUsesAfter: number;
   maxCharges: number;
   /** Attempt that caused it; null in `ACQUIRED` and `REVOKED`. */

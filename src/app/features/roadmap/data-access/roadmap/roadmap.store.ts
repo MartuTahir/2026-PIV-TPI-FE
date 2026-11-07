@@ -40,11 +40,13 @@ import {
   Section,
   SectionMaterials,
   SectionSyncState,
+  type ShortTitleSection,
   sortOrderOf,
   withSubsections,
   zonesOf,
 } from './roadmap.models';
 import { canBePrerequisite } from '../../domain/prerequisite-policy';
+import { requirersOf as findRequirers, ruleWithoutRequirement } from '../../domain/node-requirers';
 import {
   combinedRuleOf,
   needsRuleTree,
@@ -52,7 +54,7 @@ import {
   ruleLeaves,
   withoutElement,
 } from '../../domain/rule-tree';
-import { prerequisitesOf } from '../../domain/unlock-rules';
+import { connectionsWithoutBoundary, prerequisitesOf } from '../../domain/unlock-rules';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
 import { RoadmapSelection } from './roadmap-selection';
@@ -115,6 +117,79 @@ function statusOf(err: unknown): number | undefined {
  */
 const SECTION_ORDER_INVALID_CODE = 'ROADMAP_COURSES_SECTION_ORDER_INVALID';
 
+/**
+ * `RoadmapErrorCode.ROADMAP_COURSES_SECTION_TITLE_TOO_SHORT` of the backend: a Courses section has
+ * a title shorter than a unit accepts. The teacher can fix it by renaming the section, so the sync
+ * failure names the sections instead of sending them to support.
+ */
+export const SECTION_TITLE_TOO_SHORT_CODE = 'ROADMAP_COURSES_SECTION_TITLE_TOO_SHORT';
+
+/** Minimum title of a unit when the backend does not say it (`GraphValidation.NAME_MIN_LENGTH`). */
+const DEFAULT_TITLE_MIN = 3;
+
+/** The `params` of a port error, read structurally like the status. Empty when absent. */
+function paramsOf(err: unknown): Record<string, unknown> {
+  if (typeof err !== 'object' || err === null || !('params' in err)) return {};
+  const { params } = err as { params?: unknown };
+  return typeof params === 'object' && params !== null && !Array.isArray(params)
+    ? (params as Record<string, unknown>)
+    : {};
+}
+
+/** A positive whole number from a param that may come as text (`"3"`) or as a number. */
+function positiveIntOf(value: unknown): number | undefined {
+  const parsed = typeof value === 'string' ? Number(value) : value;
+  return typeof parsed === 'number' && Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+/**
+ * The sections a `ROADMAP_COURSES_SECTION_TITLE_TOO_SHORT` names. The interceptor camelCases the
+ * body, so each one carries `sectionId`; `section_id` is read too in case a body skips it. An
+ * older backend only names the first section on the top level: that one is used then.
+ */
+export function shortTitlesOf(err: unknown): ShortTitleSection[] {
+  const params = paramsOf(err);
+  const raw = Array.isArray(params['sections']) ? (params['sections'] as unknown[]) : [params];
+  const sections: ShortTitleSection[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'object' || item === null) continue;
+    const entry = item as Record<string, unknown>;
+    const id = entry['sectionId'] ?? entry['section_id'];
+    const position = positiveIntOf(entry['position']);
+    if (typeof id !== 'string' || typeof entry['title'] !== 'string' || position === undefined) {
+      continue;
+    }
+    sections.push({ courseSectionId: id, title: entry['title'], position });
+  }
+  return sections;
+}
+
+/**
+ * A sync refused for short titles: the message says which section (or how many) and what to do,
+ * and the state lists them so the editor can offer to rename each one. Asking again cannot help
+ * until they are renamed, so there is no retry.
+ */
+function shortTitleFailure(i18n: I18nPort, err: unknown): SectionSyncState {
+  const params = paramsOf(err);
+  const min = positiveIntOf(params['min']) ?? DEFAULT_TITLE_MIN;
+  const shortTitles = shortTitlesOf(err);
+  const count = positiveIntOf(params['count']) ?? shortTitles.length;
+  const first = shortTitles[0];
+  let message: string;
+  if (count > 1) {
+    message = i18n.t('roadmapStore.syncTitleTooShortMany', { count, min });
+  } else if (first) {
+    message = i18n.t('roadmapStore.syncTitleTooShortOne', {
+      title: first.title,
+      position: first.position,
+      min,
+    });
+  } else {
+    message = i18n.t('roadmapStore.syncRejected');
+  }
+  return { status: 'error', message, retryable: false, shortTitles };
+}
+
 /** The `code` of a port error, read structurally like the status (see `traceIdOf`). */
 function codeOf(err: unknown): string | undefined {
   return typeof err === 'object' && err !== null && 'code' in err && typeof err.code === 'string'
@@ -172,6 +247,7 @@ function syncFailure(i18n: I18nPort, err: unknown): SectionSyncState {
     // validation or the gateway — gets a generic message instead of blaming the subject. Neither
     // is worth a retry: asking again would fail the same way.
     case 400:
+      if (codeOf(err) === SECTION_TITLE_TOO_SHORT_CODE) return shortTitleFailure(i18n, err);
       return {
         status: 'error',
         message:
@@ -1413,10 +1489,9 @@ export class RoadmapStore {
    * of other nodes that require it. A recovery node may have none of those.
    */
   private recoveryCleanupNeeded(activityId: string, before: Activity | undefined): boolean {
-    if (before?.livesPolicy !== 'RECOVERY') return true;
     // A flat rule lives only in the connections; the tree lives in the activity.
     if (prerequisitesOf(this.connections(), activityId).length > 0) return true;
-    const ownTree = combinedRuleOf(before);
+    const ownTree = before ? combinedRuleOf(before) : undefined;
     if (ownTree && ruleLeaves(ownTree).length > 0) return true;
     return withSubsections(this.sections()).some(other => {
       if (other.id === activityId) return false;
@@ -2083,6 +2158,52 @@ export class RoadmapStore {
         }
         onError(err);
       },
+    });
+  }
+
+  /** Nodes whose saved rule requires this node, including requirements inside a group. */
+  requirersOf(nodeId: string): Activity[] {
+    return findRequirers(this.sections(), this.connections(), nodeId);
+  }
+
+  /** Removes a node from every dependent rule before making it unavailable. */
+  turnOff(
+    nodeId: string,
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+    options: SaveFailureOptions & { silent?: boolean } = {},
+  ): void {
+    const requirers = this.requirersOf(nodeId);
+    const fail = (err: unknown): void => {
+      this.reload();
+      this.reportFailure(err, 'roadmapStore.turnOffFailed', options);
+      onError(err);
+    };
+    const availabilityFailed = (err: unknown): void => {
+      this.reload();
+      onError(err);
+    };
+    if (requirers.length === 0) {
+      this.updateAvailability(nodeId, false, onOk, availabilityFailed, options);
+      return;
+    }
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) {
+      fail(undefined);
+      return;
+    }
+    const connections = connectionsWithoutBoundary(this.sections(), this.connections());
+    const requests = requirers.flatMap(requirer => {
+      const rule = ruleWithoutRequirement(requirer, connections, nodeId);
+      return rule ? [this.port.updateRuleTree(courseCohortId, requirer.id, rule)] : [];
+    });
+    if (requests.length !== requirers.length) {
+      fail(undefined);
+      return;
+    }
+    forkJoin(requests).subscribe({
+      next: () => this.updateAvailability(nodeId, false, onOk, availabilityFailed, options),
+      error: fail,
     });
   }
 

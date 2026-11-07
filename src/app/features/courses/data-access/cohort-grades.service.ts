@@ -25,6 +25,8 @@ import {
   CohortParticipantPageResponse,
 } from './cohort-participant.models';
 import {
+  AttemptHistoryQuery,
+  AttemptHistoryResponse,
   CourseGradeBreakdown,
   CourseGradeMatrix,
   GRADEBOOK_BREAKDOWN_ENDPOINT,
@@ -36,6 +38,7 @@ import {
   GradebookRoadmapDto,
   GradebookSnapshot,
   GradebookStudent,
+  OWN_ATTEMPT_HISTORY_ENDPOINT,
 } from './cohort-grades.models';
 import {
   gradebookColumns,
@@ -46,6 +49,12 @@ import {
 
 /** Page size used to walk the whole cohort roster. */
 const ROSTER_PAGE_SIZE = 100;
+
+/** Scope of a grade read in the body of Motor's POST form (at most 200 ids per list). */
+interface GradebookScopeBody {
+  challengeIds: string[];
+  mandatoryChallengeIds?: string[];
+}
 
 /**
  * Reads of the cohort gradebook. Motor computes the grades; this service only tells it which
@@ -119,6 +128,48 @@ export class CohortGradesService {
   }
 
   /**
+   * One page of the own attempt history ("Mis intentos"), filtered and sorted by Motor. Refetches
+   * whenever a signal read by `query` changes. Query keys travel in snake_case because the case
+   * converter only rewrites bodies; empty search and undefined filters are not sent. The page shows
+   * `error()` itself, so the request is quiet.
+   */
+  ownAttemptHistory(
+    query: () => AttemptHistoryQuery | undefined,
+  ): HttpResourceRef<AttemptHistoryResponse | undefined> {
+    return this.http.resource<AttemptHistoryResponse>(() => {
+      const current = query();
+      if (!current?.courseId) {
+        return undefined;
+      }
+      const params: Record<string, string | number> = {
+        page: current.page,
+        page_size: current.pageSize,
+      };
+      const search = current.search?.trim();
+      if (search) {
+        params['search'] = search;
+      }
+      if (current.state) {
+        params['state'] = current.state;
+      }
+      if (current.type) {
+        params['type'] = current.type;
+      }
+      if (current.challengeId) {
+        params['challenge_id'] = current.challengeId;
+      }
+      return {
+        url: OWN_ATTEMPT_HISTORY_ENDPOINT.replace(
+          '{cohortId}',
+          encodeURIComponent(current.courseId),
+        ),
+        params,
+        context: this.quiet(),
+      };
+    });
+  }
+
+  /**
    * Roadmap and roster in parallel, then the whole cohort matrix in one request. The matrix is
    * never narrowed to a group: obligatoriness is course-wide and the group filter is local.
    */
@@ -144,8 +195,7 @@ export class CohortGradesService {
       '{cohortId}',
       encodeURIComponent(context.cohortId),
     ).replace('{studentId}', encodeURIComponent(context.studentId));
-    return this.http.get<CourseGradeBreakdown>(endpoint, {
-      params: this.scopeParams(context.columns),
+    return this.http.post<CourseGradeBreakdown>(endpoint, this.scopeBody(context.columns), {
       context: this.quiet(),
     });
   }
@@ -173,20 +223,21 @@ export class CohortGradesService {
       return of(null);
     }
     const endpoint = GRADEBOOK_MATRIX_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));
-    return this.http.get<CourseGradeMatrix>(endpoint, {
-      params: this.scopeParams(columns),
+    return this.http.post<CourseGradeMatrix>(endpoint, this.scopeBody(columns), {
       context: this.quiet(),
     });
   }
 
-  /** Motor reads snake_case query params, which the case converter leaves untouched. */
-  private scopeParams(columns: GradebookColumn[]): Record<string, string[]> {
+  /**
+   * The scope travels in the body of Motor's read-only POST form. In the query string every challenge
+   * adds an id (twice when it is mandatory), so a course with a few dozen challenges built a URL the
+   * Gateway rejects with 414. The case converter turns the keys into snake_case.
+   */
+  private scopeBody(columns: GradebookColumn[]): GradebookScopeBody {
     const scope = gradebookScope(columns);
-    const params: Record<string, string[]> = { challenge_ids: scope.challengeIds };
-    if (scope.mandatoryChallengeIds.length) {
-      params['mandatory_challenge_ids'] = scope.mandatoryChallengeIds;
-    }
-    return params;
+    return scope.mandatoryChallengeIds.length
+      ? { challengeIds: scope.challengeIds, mandatoryChallengeIds: scope.mandatoryChallengeIds }
+      : { challengeIds: scope.challengeIds };
   }
 
   private students(cohortId: string): Observable<GradebookStudent[]> {
@@ -220,4 +271,10 @@ export class CohortGradesService {
       map(gradebookStudents),
     );
   }
+}
+
+/** Body of the Motor grade reads; the case converter sends it in snake_case. */
+interface GradebookScopeBody {
+  challengeIds: string[];
+  mandatoryChallengeIds?: string[];
 }

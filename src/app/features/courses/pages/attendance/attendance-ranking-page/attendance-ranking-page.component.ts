@@ -22,17 +22,9 @@ import { AttendanceRankingEntry } from '../../../data-access/attendance/attendan
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
 import { COURSES_HELP_TOPICS } from '../../../help-topics';
+import { foldText } from '../../../../../core/utils/fold-text';
 
 const PAGE_SIZE = 10;
-
-/** Lower case without accents, so "jose" finds "José". */
-function normalize(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
-}
 
 /**
  * Ranking of the attendance of a cohort, read only and the same for professors and students: the
@@ -118,6 +110,7 @@ function normalize(text: string): string {
           </div>
 
           <generic-table
+            [caption]="'courses.attendance.ranking.title' | t"
             [columns]="columns()"
             [rows]="rows()"
             [searchable]="false"
@@ -248,9 +241,9 @@ export class AttendanceRankingPageComponent {
   protected readonly query = signal('');
 
   protected readonly rows = computed(() => {
-    const wanted = normalize(this.query());
+    const wanted = foldText(this.query());
     return (this.ranking.value()?.entries ?? [])
-      .filter(entry => !wanted || normalize(this.nameOf(entry)).includes(wanted))
+      .filter(entry => !wanted || foldText(this.nameOf(entry)).includes(wanted))
       .map(entry => ({
         id: entry.studentId,
         position: entry.position,

@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  coinsBalanceAfter,
   economyWindow,
+  joinStaffTransactions,
   matchingStudentIds,
   periodDays,
-  purchaseLookups,
+  applyFilter,
+  chipOf,
+  salesWindow,
   toStaffMovements,
   withoutIds,
   type BackendStaffMovement,
+  type StaffMovement,
 } from './staff-economy';
 
 const coinsRow = (
@@ -156,9 +161,9 @@ describe('matchingStudentIds', () => {
     expect(matchingStudentIds(roster, '  ')).toBeUndefined();
   });
 
-  it('finds by name ignoring accents and by file number', () => {
+  it('finds by name ignoring accents, and never by file number', () => {
     expect(matchingStudentIds(roster, 'perez')).toEqual(['a']);
-    expect(matchingStudentIds(roster, '456')).toEqual(['a']);
+    expect(matchingStudentIds(roster, '456')).toEqual([]);
     expect(matchingStudentIds(roster, 'nadie')).toEqual([]);
   });
 
@@ -212,8 +217,8 @@ describe('periodDays', () => {
   });
 });
 
-describe('purchaseLookups', () => {
-  it('asks once per student, a day wider each way, and only for direct purchases', () => {
+describe('salesWindow', () => {
+  it('covers every direct purchase, a day wider each way, whoever made it', () => {
     const rows = toStaffMovements([
       coinsRow({
         movementType: 'DIRECT_PURCHASE_DEBIT',
@@ -226,10 +231,211 @@ describe('purchaseLookups', () => {
         sourceReferenceId: 'o2',
         createdDatetime: '2026-10-10T15:00:00Z',
       }),
-      coinsRow({ id: 'c3' }),
+      coinsRow({ id: 'c3', createdDatetime: '2026-01-01T15:00:00Z' }),
     ]);
-    expect(purchaseLookups(rows)).toEqual([
-      { studentId: 's1', from: '2026-10-09', to: '2026-10-13' },
+    expect(salesWindow(rows)).toEqual({ from: '2026-10-09', to: '2026-10-13' });
+  });
+
+  it('asks nothing without a direct purchase', () => {
+    expect(salesWindow(toStaffMovements([coinsRow({})]))).toBeUndefined();
+  });
+});
+
+describe('joinStaffTransactions', () => {
+  const itemRow = (id: string, order: string, studentId = 's1'): BackendStaffMovement => ({
+    resource: 'ITEMS',
+    studentId,
+    coins: null,
+    lives: null,
+    requestedByRole: null,
+    item: {
+      id,
+      itemInstanceId: `x-${id}`,
+      itemName: 'Escudo',
+      itemType: 'SHIELD',
+      movementType: 'ACQUIRED',
+      remainingUsesAfter: 2,
+      maxCharges: 2,
+      challengeId: null,
+      orderId: order,
+      createdDatetime: '2026-10-08T21:47:01Z',
+    },
+  });
+  const debit = coinsRow({
+    movementType: 'DIRECT_PURCHASE_DEBIT',
+    amount: -50,
+    sourceReferenceId: 'ORDER-1',
+  });
+
+  it('shows a purchase and the units it gave as one row, headed by the debit', () => {
+    const rows = joinStaffTransactions(
+      toStaffMovements([itemRow('i1', 'order-1'), debit, itemRow('i2', 'order-1')]),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: 'coins-c1', amount: -50, chip: { label: 'purchase' } });
+    expect(rows[0].legs?.map(leg => [leg.resource, leg.itemName, leg.amount])).toEqual([
+      ['items', 'Escudo', 2],
     ]);
+  });
+
+  it('joins a won auction too, and a life bought with its coins', () => {
+    const auction = coinsRow({
+      movementType: 'AUCTION_WIN_DEBIT',
+      amount: -80,
+      sourceReferenceId: 'o-2',
+    });
+    const lifeRow: BackendStaffMovement = {
+      resource: 'LIVES',
+      studentId: 's1',
+      coins: null,
+      item: null,
+      requestedByRole: null,
+      lives: {
+        id: 'l1',
+        quantity: 1,
+        livesAfter: 3,
+        movementType: 'LIFE_PURCHASE_CREDIT',
+        sourceReferenceId: 'o-3',
+        description: null,
+        createdDatetime: '2026-10-08T21:47:00Z',
+        reversionOfId: null,
+        reversedByEntryId: null,
+      },
+    };
+    const lifeDebit = coinsRow({
+      id: 'c3',
+      movementType: 'DIRECT_PURCHASE_DEBIT',
+      amount: -30,
+      sourceReferenceId: 'o-3',
+    });
+    const rows = joinStaffTransactions(
+      toStaffMovements([auction, itemRow('i1', 'o-2'), lifeDebit, lifeRow]),
+    );
+    expect(rows.map(row => [row.id, row.legs?.map(leg => leg.resource)])).toEqual([
+      ['coins-c1', ['items']],
+      ['coins-c3', ['lives']],
+    ]);
+  });
+
+  it('keeps an item whose debit is on another page, or of another student, as its own row', () => {
+    const rows = joinStaffTransactions(
+      toStaffMovements([debit, itemRow('i1', 'order-1', 's2'), itemRow('i2', 'o-9')]),
+    );
+    expect(rows.map(row => row.id)).toEqual(['coins-c1', 'items-i1', 'items-i2']);
+  });
+
+  it('joins a chest with the coins it gave, headed by its debit, and calls it a chest', () => {
+    const prize = coinsRow({
+      id: 'c2',
+      movementType: 'CHEST_REWARD_CREDIT',
+      amount: 30,
+      sourceReferenceId: 'order-1',
+      createdDatetime: '2026-10-08T21:48:00Z',
+    });
+    const rows = joinStaffTransactions(toStaffMovements([prize, debit]));
+    expect(rows.map(row => [row.id, row.legs?.map(leg => leg.amount)])).toEqual([
+      ['coins-c1', [30]],
+    ]);
+    expect(chipOf(rows[0], new Set()).label).toBe('chest');
+  });
+
+  describe('applyFilter', () => {
+    const rows = (): StaffMovement[] =>
+      joinStaffTransactions(
+        toStaffMovements([
+          debit,
+          itemRow('i1', 'order-1'),
+          coinsRow({
+            id: 'c4',
+            movementType: 'AUCTION_WIN_DEBIT',
+            amount: -9,
+            sourceReferenceId: 'o-4',
+          }),
+          itemRow('i4', 'o-4'),
+        ]),
+      );
+
+    it('shows under "Ítems" only the item of each order, not the coins it cost', () => {
+      const shown = applyFilter(rows(), 'items', new Set());
+      expect(
+        shown.map(({ movement, amounts }) => [movement.chip.label, amounts.map(a => a.resource)]),
+      ).toEqual([
+        ['purchase', ['items']],
+        ['auction', ['items']],
+      ]);
+    });
+
+    it('keeps the orders of the origin of the filter: a chest is not a purchase', () => {
+      expect(applyFilter(rows(), 'purchase', new Set()).map(({ movement }) => movement.id)).toEqual(
+        ['coins-c1'],
+      );
+      expect(applyFilter(rows(), 'purchase', new Set(['order-1']))).toEqual([]);
+      expect(
+        applyFilter(rows(), 'chest', new Set(['order-1'])).map(({ movement }) => movement.id),
+      ).toEqual(['coins-c1']);
+      expect(applyFilter(rows(), 'auction', new Set()).map(({ movement }) => movement.id)).toEqual([
+        'coins-c4',
+      ]);
+    });
+  });
+});
+
+describe('coinsBalanceAfter', () => {
+  const [coins] = toStaffMovements([coinsRow({ balanceAfter: 1180 })]);
+  const [lives] = toStaffMovements([
+    {
+      resource: 'LIVES',
+      studentId: 's1',
+      coins: null,
+      item: null,
+      requestedByRole: null,
+      lives: {
+        id: 'l1',
+        quantity: 1,
+        livesAfter: 3,
+        movementType: 'LIFE_PURCHASE_CREDIT',
+        sourceReferenceId: 'o-3',
+        description: null,
+        createdDatetime: '2026-10-08T21:47:00Z',
+        reversionOfId: null,
+        reversedByEntryId: null,
+      },
+    },
+  ]);
+  const [item] = toStaffMovements([
+    {
+      resource: 'ITEMS',
+      studentId: 's1',
+      coins: null,
+      lives: null,
+      requestedByRole: null,
+      item: {
+        id: 'i1',
+        itemInstanceId: 'x-1',
+        itemName: 'Escudo',
+        itemType: 'SHIELD',
+        movementType: 'ACQUIRED',
+        remainingUsesAfter: 1,
+        maxCharges: 1,
+        challengeId: null,
+        orderId: 'order-1',
+        createdDatetime: '2026-10-08T21:47:00Z',
+      },
+    },
+  ]);
+
+  it('takes the balance of a coins movement', () => {
+    expect(coinsBalanceAfter(coins)).toBe(1180);
+  });
+
+  it('takes the balance of the coins part of a transaction, heading it or not', () => {
+    expect(coinsBalanceAfter({ ...coins, legs: [item] })).toBe(1180);
+    expect(coinsBalanceAfter({ ...item, legs: [coins] })).toBe(1180);
+  });
+
+  it('has no coins balance without a coins part', () => {
+    expect(coinsBalanceAfter(lives)).toBeNull();
+    expect(coinsBalanceAfter(item)).toBeNull();
+    expect(coinsBalanceAfter({ ...item, legs: [lives] })).toBeNull();
   });
 });
