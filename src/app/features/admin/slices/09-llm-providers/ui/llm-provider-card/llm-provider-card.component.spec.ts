@@ -320,6 +320,9 @@ describe('LlmProviderCardComponent', () => {
     }
     const pointerDown = (host: HTMLElement): boolean =>
       host.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    // A mouse click has detail >= 1; element.click() and keyboard activation have detail 0.
+    const mouseClick = (el: HTMLElement): boolean =>
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
 
     it('doesNotOpenTheDetailWhenTheClickEndsATextSelection', () => {
       const host = render(GROQ_CARD);
@@ -328,7 +331,7 @@ describe('LlmProviderCardComponent', () => {
       // The gesture starts with nothing selected and ends with the destination selected.
       pointerDown(host);
       selectDestination(host);
-      openButton(host).click();
+      mouseClick(openButton(host));
 
       expect(picked).toEqual([]);
     });
@@ -341,7 +344,7 @@ describe('LlmProviderCardComponent', () => {
       selectDestination(host);
 
       pointerDown(host);
-      openButton(host).click();
+      mouseClick(openButton(host));
 
       expect(picked).toEqual(['detail']);
     });
@@ -349,6 +352,18 @@ describe('LlmProviderCardComponent', () => {
     it('opensTheDetailFromTheKeyboardDespiteAnOldSelection', () => {
       const host = render(GROQ_CARD);
       const picked = actions();
+      selectDestination(host);
+
+      openButton(host).click();
+
+      expect(picked).toEqual(['detail']);
+    });
+
+    it('opensTheDetailFromTheKeyboardAfterAPointerGestureThatNeverClickedTheName', () => {
+      // Review: a drag-select on the card ends outside the name, so the gesture is never closed.
+      const host = render(GROQ_CARD);
+      const picked = actions();
+      pointerDown(host);
       selectDestination(host);
 
       openButton(host).click();

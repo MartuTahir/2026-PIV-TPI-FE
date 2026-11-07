@@ -235,13 +235,16 @@ export class LlmProviderCardComponent {
    * The provider name, or a click anywhere on the card, opens the detail. A click that ends a
    * text selection made in this same gesture does not: the admin was copying, not opening. An
    * older selection does not block it (a button click does not clear it, so it would keep every
-   * card shut), and neither does any selection on a keyboard activation.
+   * card shut), and neither does any selection on a keyboard activation (`detail` 0), even when an
+   * earlier pointer gesture ended somewhere else and never reached here.
+   *
+   * @param event the click on the provider name
    */
-  openDetail(): void {
+  openDetail(event: MouseEvent): void {
     const before = this.selectionAtPointerDown;
     this.selectionAtPointerDown = null;
     const now = this.document.getSelection()?.toString() ?? '';
-    if (before !== null && now !== '' && now !== before) {
+    if (event.detail !== 0 && before !== null && now !== '' && now !== before) {
       return;
     }
     this.action.emit('detail');
