@@ -1,4 +1,5 @@
 import { Capability } from '../../../core/services/permissions.service';
+import { foldText } from '../../../core/utils/fold-text';
 
 /** Groups of the help center; the Backoffice ones follow the groups of its menu. */
 export type HelpCategory =
@@ -40,7 +41,10 @@ export const DEFAULT_GUIDE_STEPS = 3;
 /** The Backoffice screens are open to its staff only: every one of their guides asks for it too. */
 const BACKOFFICE: Capability = 'openBackoffice';
 
-/** Each guide follows the same policy as the screens it describes. */
+/**
+ * Each guide follows the same policy as the screens it describes. The screen guides are offered
+ * inside an organization only, as the Backoffice screens are: a platform session has none.
+ */
 export const HELP_GUIDES: readonly HelpGuide[] = [
   {
     id: 'explore-course',
@@ -83,6 +87,8 @@ export const HELP_GUIDES: readonly HelpGuide[] = [
   {
     id: 'backoffice-home',
     category: 'monitoring',
+    // A GESTOR also opens /admin, but sees the manager overview, not the ADMIN one this guide
+    // explains (alerts, data, the attention queue): so the guide asks for the ADMIN permission.
     capabilities: [BACKOFFICE, 'editGlobalConfig'],
     screen: { route: '/admin', areas: 5 },
   },
@@ -149,7 +155,9 @@ export const HELP_GUIDES: readonly HelpGuide[] = [
   {
     id: 'system-settings',
     category: 'settings',
-    capabilities: [BACKOFFICE, 'openSystemSettings'],
+    // The one Backoffice screen `backofficeEntryGuard` opens without `openBackoffice`: an account
+    // with `openSystemSettings` alone enters it, so its guide does not ask for the entry either.
+    capabilities: ['openSystemSettings'],
     screen: { route: '/admin/settings', areas: 5 },
   },
   {
@@ -234,7 +242,7 @@ function indexes(count: number): readonly number[] {
   return Array.from({ length: count }, (_, index) => index);
 }
 
-/** Accent-insensitive search works for all supported dictionaries. */
+/** Accent-insensitive search, the way every local search of the app compares texts. */
 export function normalizeHelpSearch(value: string): string {
-  return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase().trim();
+  return foldText(value);
 }

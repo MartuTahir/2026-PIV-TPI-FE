@@ -37850,7 +37850,7 @@
         "title": "Constructor de reportes",
         "goal": "armar un reporte con las métricas que necesitás y exportarlo a un archivo.",
         "location": "Backoffice › Reportes y auditoría › Constructor de reportes",
-        "tip": "Por defecto, el período va de 7 a 180 días, sin fechas futuras, y arranca con los últimos 30. Compartí el archivo solo con las personas que deban ver esa información.",
+        "tip": "Por defecto, el período va de 7 a 180 días, sin fechas futuras, y arranca con los últimos 30. Las métricas de encuesta y las de promoción y abandono se calculan por curso y no usan el período. Compartí el archivo solo con las personas que deban ver esa información.",
         "areas": {
           "0": {
             "title": "Constructor dinámico",
@@ -37862,7 +37862,7 @@
           },
           "2": {
             "title": "Plantillas",
-            "body": "Guardan la definición de un reporte para volver a generarlo. Solo las ve quien las creó."
+            "body": "Guardan la definición de un reporte para volver a generarlo. Solo las ve quien las creó, y guardarlas pide permiso de escritura de reportes: sin él, no aparece «Guardar como plantilla»."
           },
           "3": {
             "title": "Exportar archivos",
@@ -38112,7 +38112,7 @@
         "title": "Alertas y umbrales",
         "goal": "definir el rango aceptable de cada indicador y enterarte cuando un curso se sale de él.",
         "location": "Backoffice › Monitoreo › Alertas y umbrales",
-        "tip": "Los umbrales habilitados se miden cada 15 minutos. Sin duración, la alerta se dispara en la primera medición fuera del rango; con duración, recién cuando el valor sigue afuera pasado ese tiempo.",
+        "tip": "Por defecto, los umbrales habilitados se miden cada 15 minutos. Sin duración, la alerta se dispara en la primera medición fuera del rango; con duración (de al menos 15 minutos, en múltiplos de 15), recién cuando el valor sigue afuera pasado ese tiempo.",
         "areas": {
           "0": {
             "title": "Alertas",
@@ -38248,7 +38248,7 @@
           },
           "3": {
             "title": "Avisales a los alumnos",
-            "body": "Mandale un recordatorio a un alumno, o usá «Avisar a la lista» con los que quedaron filtrados. «Comparar alumnos» los muestra lado a lado."
+            "body": "Mandale un recordatorio a un alumno, o usá «Avisar a la lista (N)», donde N es la cantidad de alumnos que quedaron filtrados. «Comparar alumnos» los muestra lado a lado."
           }
         }
       },
@@ -38320,7 +38320,7 @@
           },
           "3": {
             "title": "Exportá la auditoría",
-            "body": "Exportala en PDF con los filtros aplicados. Si son demasiados registros, se exportan los primeros y te pide acotar los filtros."
+            "body": "En «Parámetros» podés exportar en JSON, CSV o PDF (el PDF se ofrece cuando no buscás por texto); en «Usuarios y accesos», en JSON o CSV. Se exportan los registros de los filtros aplicados; en JSON y CSV, si son demasiados, salen los primeros y la pantalla te pide acotar los filtros."
           }
         }
       },

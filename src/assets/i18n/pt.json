@@ -37850,7 +37850,7 @@
         "title": "Construtor de relatórios",
         "goal": "montar um relatório com as métricas de que você precisa e exportá-lo para um arquivo.",
         "location": "Backoffice › Relatórios e auditoria › Construtor de relatórios",
-        "tip": "Por padrão, o período vai de 7 a 180 dias, sem datas futuras, e começa com os últimos 30. Compartilhe o arquivo apenas com as pessoas que devem ver essas informações.",
+        "tip": "Por padrão, o período vai de 7 a 180 dias, sem datas futuras, e começa com os últimos 30. As métricas de pesquisa e as de aprovação e abandono são calculadas por curso e não usam o período. Compartilhe o arquivo apenas com as pessoas que devem ver essas informações.",
         "areas": {
           "0": {
             "title": "Construtor dinâmico",
@@ -37862,7 +37862,7 @@
           },
           "2": {
             "title": "Modelos",
-            "body": "Guardam a definição de um relatório para gerá-lo de novo. Só quem os criou os vê."
+            "body": "Guardam a definição de um relatório para gerá-lo de novo. Só quem os criou os vê, e salvá-los exige a permissão de escrita de relatórios: sem ela, «Salvar como modelo» não aparece."
           },
           "3": {
             "title": "Exportar arquivos",
@@ -38112,7 +38112,7 @@
         "title": "Alertas e limites",
         "goal": "definir a faixa aceitável de cada indicador e saber quando um curso sai dela.",
         "location": "Backoffice › Monitoramento › Alertas e limites",
-        "tip": "Os limites ativos são medidos a cada 15 minutos. Sem duração, o alerta dispara na primeira medição fora da faixa; com duração, só quando o valor continua fora depois desse tempo.",
+        "tip": "Por padrão, os limites ativos são medidos a cada 15 minutos. Sem duração, o alerta dispara na primeira medição fora da faixa; com duração (de pelo menos 15 minutos, em múltiplos de 15), só quando o valor continua fora depois desse tempo.",
         "areas": {
           "0": {
             "title": "Alertas",
@@ -38248,7 +38248,7 @@
           },
           "3": {
             "title": "Avise os alunos",
-            "body": "Envie um lembrete para um aluno, ou use «Avisar a lista» com os que ficaram filtrados. «Comparar alunos» os mostra lado a lado."
+            "body": "Envie um lembrete para um aluno, ou use «Avisar a lista (N)», onde N é a quantidade de alunos que ficaram filtrados. «Comparar alunos» os mostra lado a lado."
           }
         }
       },
@@ -38320,7 +38320,7 @@
           },
           "3": {
             "title": "Exporte a auditoria",
-            "body": "Exporte em PDF com os filtros aplicados. Se forem registros demais, são exportados os primeiros e a tela pede que você limite os filtros."
+            "body": "Em «Parâmetros» você pode exportar em JSON, CSV ou PDF (o PDF é oferecido quando você não busca por texto); em «Usuários e acessos», em JSON ou CSV. São exportados os registros dos filtros aplicados; em JSON e CSV, se forem registros demais, saem os primeiros e a tela pede que você limite os filtros."
           }
         }
       },
@@ -38392,7 +38392,7 @@
           },
           "2": {
             "title": "Revise o seu histórico",
-            "body": "«Histórico» mostra todas as suas versões. A de cima, «Vigente», é a que se usa hoje."
+            "body": "«Histórico» mostra todas as suas versões. A de cima, «Atual», é a que se usa hoje."
           },
           "3": {
             "title": "Crie, exporte ou desative",

@@ -62,10 +62,52 @@ describe('help guide availability', () => {
     ).toEqual(['alerts']);
   });
 
-  it('asks every screen guide for the Backoffice entry', () => {
-    for (const guide of HELP_GUIDES.filter(item => item.screen)) {
-      expect(guide.capabilities).toContain('openBackoffice');
+  it('asks every screen guide for the Backoffice entry, but the system settings', () => {
+    for (const guide of HELP_GUIDES.filter(item => item.screen && item.id !== 'system-settings')) {
+      expect(guide.capabilities, guide.id).toContain('openBackoffice');
     }
+  });
+
+  it('offers the system settings guide to whoever may open that screen without the Backoffice', () => {
+    // backofficeEntryGuard lets an account with openSystemSettings alone into /admin/settings.
+    const grants = new Set(['openSystemSettings']);
+    expect(
+      availableHelpGuides(capability => grants.has(capability)).map(guide => guide.id),
+    ).toEqual(['system-settings']);
+  });
+
+  it('keeps the policy and the areas of every screen guide', () => {
+    // A change here must match the permission of the route the guide explains (ADMIN_ROUTES) and
+    // the areas its dictionary entry lists.
+    const policy = Object.fromEntries(
+      HELP_GUIDES.filter(guide => guide.screen).map(guide => [
+        guide.id,
+        [...guide.capabilities, guide.screen!.areas],
+      ]),
+    );
+    expect(policy).toEqual({
+      'backoffice-home': ['openBackoffice', 'editGlobalConfig', 5],
+      alerts: ['openBackoffice', 'manageAlertThresholds', 3],
+      'data-monitor': ['openBackoffice', 'followSourcesFreshness', 3],
+      'academic-summary': ['openBackoffice', 'viewAcademicSummary', 3],
+      'teacher-panel': ['openBackoffice', 'openTeacherPanel', 3],
+      'survey-kpis': ['openBackoffice', 'viewPlatformKpis', 3],
+      'export-report': ['openBackoffice', 'useReportBuilder', 4],
+      audit: ['openBackoffice', 'readAdministrativeAudit', 3],
+      dashboards: ['openBackoffice', 'editGlobalConfig', 4],
+      parameters: ['openBackoffice', 'readParameters', 3],
+      'system-settings': ['openSystemSettings', 5],
+      'llm-providers': ['openBackoffice', 'viewAiProviders', 2],
+      'llm-models': ['openBackoffice', 'viewAiModels', 3],
+      'ai-calibration': ['openBackoffice', 'viewAiCalibration', 4],
+      'ai-usage-summary': ['openBackoffice', 'viewAiConsumption', 4],
+      'ai-provider-balance': ['openBackoffice', 'viewAiConsumption', 3],
+      'ai-features': ['openBackoffice', 'viewAiConsumption', 2],
+      'ai-cost-trend': ['openBackoffice', 'viewAiConsumption', 2],
+      'ai-course-usage': ['openBackoffice', 'viewAiConsumption', 2],
+      'ai-credits': ['openBackoffice', 'viewAiConsumption', 3],
+      'ai-systems': ['openBackoffice', 'viewAiConsumption', 3],
+    });
   });
 
   it('links every screen guide to a route of the Backoffice', () => {

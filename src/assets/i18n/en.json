@@ -37850,7 +37850,7 @@
         "title": "Report builder",
         "goal": "build a report with the metrics you need and export it to a file.",
         "location": "Backoffice › Reports and audit › Report builder",
-        "tip": "By default the period goes from 7 to 180 days, with no future dates, and starts with the last 30. Share the file only with the people who should see that information.",
+        "tip": "By default the period goes from 7 to 180 days, with no future dates, and starts with the last 30. Survey metrics and promotion and dropout metrics are calculated per course and do not use the period. Share the file only with the people who should see that information.",
         "areas": {
           "0": {
             "title": "Dynamic builder",
@@ -37862,7 +37862,7 @@
           },
           "2": {
             "title": "Templates",
-            "body": "They keep the definition of a report so you can generate it again. Only their author sees them."
+            "body": "They keep the definition of a report so you can generate it again. Only their author sees them, and saving one needs the permission to write reports: without it, «Save as template» does not appear."
           },
           "3": {
             "title": "Export files",
@@ -38112,7 +38112,7 @@
         "title": "Alerts and thresholds",
         "goal": "set the acceptable range of each indicator and find out when a course goes outside it.",
         "location": "Backoffice › Monitoring › Alerts and thresholds",
-        "tip": "Enabled thresholds are measured every 15 minutes. Without a duration, the alert fires on the first measurement outside the range; with a duration, only when the value stays outside after that time.",
+        "tip": "By default, enabled thresholds are measured every 15 minutes. Without a duration, the alert fires on the first measurement outside the range; with a duration (at least 15 minutes, in multiples of 15), only when the value stays outside after that time.",
         "areas": {
           "0": {
             "title": "Alerts",
@@ -38248,7 +38248,7 @@
           },
           "3": {
             "title": "Notify the students",
-            "body": "Send a reminder to one student, or use «Notify the list» with the ones left by the filters. «Compare students» shows them side by side."
+            "body": "Send a reminder to one student, or use «Notify the list (N)», where N is the number of students left by the filters. «Compare students» shows them side by side."
           }
         }
       },
@@ -38320,7 +38320,7 @@
           },
           "3": {
             "title": "Export the audit",
-            "body": "Export it as a PDF with the filters applied. If there are too many records, the first ones are exported and it asks you to narrow the filters."
+            "body": "In «Parameters» you can export as JSON, CSV or PDF (the PDF is offered when you are not searching by text); in «Users and access», as JSON or CSV. The records of the applied filters are exported; in JSON and CSV, if there are too many, the first ones are exported and the screen asks you to narrow the filters."
           }
         }
       },
