@@ -142,10 +142,12 @@ describe('UsersListPageComponent', () => {
     expect(host().textContent).toContain('25 usuarios');
   });
 
-  it('hides the pager when exactly 10 users fit in one page', async () => {
+  it('shows the pager with its summary even when all users fit in one page', async () => {
     await load(buildUsers(10));
     expect(rows().length).toBe(10);
-    expect(host().querySelector('generic-pagination')).toBeNull();
+    expect(host().querySelector('generic-pagination')).not.toBeNull();
+    const summary = host().querySelector('.tpi-pager-summary')?.textContent ?? '';
+    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–10 de 10 usuarios');
   });
 
   it('shows the pager once there are 11 users', async () => {
@@ -195,8 +197,9 @@ describe('UsersListPageComponent', () => {
     fixture.componentRef.setInput('role', 'FOO,ADMIN');
     await fixture.whenStable();
     expect(rows().length).toBe(5);
-    // Five results fit in one page, so there is nothing to paginate.
-    expect(host().querySelector('generic-pagination')).toBeNull();
+    // Five results fit in one page: the pager still tells how many there are.
+    const summary = host().querySelector('.tpi-pager-summary')?.textContent ?? '';
+    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–5 de 5 usuarios');
   });
 
   it('ignores unknown status values from the URL', async () => {

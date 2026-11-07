@@ -421,8 +421,8 @@ export class UsersListPageComponent {
   /** Which photo urls load: an expired or unreachable one leaves the initials instead of a broken image. */
   private readonly photos = new PhotoLoadState();
 
-  /** The pagination only shows up when the results do not fit in one page. */
-  protected readonly showPager = computed(() => this.filtered().length > DEFAULT_PAGE_SIZE);
+  /** The pagination, with its "x of y" summary, shows whenever there are results. */
+  protected readonly showPager = computed(() => this.filtered().length > 0);
 
   constructor() {
     this.destroyRef.onDestroy(() => this.cancelPendingSearch());

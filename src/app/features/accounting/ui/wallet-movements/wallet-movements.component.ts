@@ -121,6 +121,8 @@ export class WalletMovementsComponent {
   /** Item the open purchase bought; null while it loads or when it could not be read. */
   readonly openItem = input<MovementItem | null>(null);
   readonly openItemLoading = input(false);
+  /** The order of the open purchase could not be read, so its row says so. */
+  readonly openItemFailed = input(false);
 
   /** Emitted when "Reintentar" of the error state is pressed. */
   readonly retry = output<void>();

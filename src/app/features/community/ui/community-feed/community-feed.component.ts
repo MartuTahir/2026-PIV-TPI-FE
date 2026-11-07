@@ -93,6 +93,10 @@ export class CommunityFeedComponent {
   /** The tag whose «clear» button was pressed. */
   readonly tagRemoved = output<string>();
   readonly clearFilters = output<void>();
+  /** Whether the full list was opened from «Ver todo», so the person can go back to the news. */
+  readonly canReturnToNews = input(false);
+  /** «Volver a novedades»: back to the discovery sections. */
+  readonly backToNews = output<void>();
   readonly pageChange = output<number>();
   readonly pageSizeChange = output<number>();
   readonly retry = output<void>();

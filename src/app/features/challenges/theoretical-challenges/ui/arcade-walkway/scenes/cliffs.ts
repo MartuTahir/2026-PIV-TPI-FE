@@ -48,8 +48,8 @@ export const MEADOW_SCENE: SceneArt = {
   props: {
     // One art pixel is 2 background pixels of the 304 px cliffs: 100 / 304 × 2.
     pixel: 0.658,
-    chestClosed: `${ART}/cliffs/props/chest-closed.png`,
-    chestOpen: `${ART}/cliffs/props/chest-open.png`,
+    chestClosed: `${ART}/cliffs/props/flower-checkpoint-bud.png`,
+    chestOpen: `${ART}/cliffs/props/flower-checkpoint-bloom.png`,
     plank: `${ART}/cliffs/props/plank.png`,
     bottle: `${ART}/cliffs/props/bottle.png`,
     anchor: `${ART}/cliffs/props/anchor.png`,

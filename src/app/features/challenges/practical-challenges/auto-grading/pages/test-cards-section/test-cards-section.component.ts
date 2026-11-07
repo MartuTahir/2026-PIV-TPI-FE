@@ -15,6 +15,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericDropdown,
   GenericEmptyState,
   GenericIcon,
@@ -43,6 +44,10 @@ import {
   TestCardVisibility,
 } from '../../data-access/cards/test-card.model';
 import { ImportRow } from '../../data-access/import/parse-import';
+import {
+  SelectorKind,
+  selectorKindForLanguage,
+} from '../../data-access/test-tree/class-methods-validation';
 import { testTreeFromFiles } from '../../data-access/test-tree/test-tree-from-files';
 import { TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
 import { computeTotals, MAX_TESTS } from '../../data-access/totals/grading-totals';
@@ -99,6 +104,7 @@ const METHODS_CARD_TYPE = 'methods';
     ByClassDialogComponent,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericDropdown,
     GenericEmptyState,
     GenericIcon,
@@ -128,8 +134,43 @@ export class TestCardsSectionComponent {
 
   /** Working copy of the template files; its private tests provide the classes and methods. */
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+  /** Language of the challenge, which decides how a card names its class and methods. */
+  readonly language = input<{
+    readonly javaTestSelectors: boolean;
+    readonly gradingProfile: string | null;
+  } | null>(null);
+
+  /**
+   * Dialect of a card that selects outside a composition: the rule of the challenge language.
+   * A card that selects inside a component uses the dialect of that component's own test file.
+   */
+  readonly selectorKind = computed<SelectorKind>(() => {
+    const language = this.language();
+    return language === null ? 'java' : selectorKindForLanguage(language);
+  });
 
   readonly treeClasses = computed(() => testTreeFromFiles(this.testFiles()));
+
+  /** Dialect of each component test class, by class selector. */
+  private readonly selectorKindByClass = computed<ReadonlyMap<string, SelectorKind>>(() => {
+    const kinds = new Map<string, SelectorKind>();
+    for (const testClass of this.treeClasses()) {
+      if (testClass.selectorKind !== undefined) {
+        kinds.set(testClass.name, testClass.selectorKind);
+      }
+    }
+    return kinds;
+  });
+
+  /**
+   * Dialect the card validates with: the one of the component its class belongs to, so a mixed
+   * composition never parses a Vitest title as a Java name (nor the other way round).
+   * @param card card of the list
+   * @returns its selector dialect
+   */
+  selectorKindFor(card: TestCard): SelectorKind {
+    return this.selectorKindByClass().get(card.className) ?? this.selectorKind();
+  }
 
   readonly treeStatus = computed<TestTreeStatus>(() =>
     this.treeClasses().length > 0 ? 'tree' : 'manual',
@@ -436,6 +477,39 @@ export class TestCardsSectionComponent {
    */
   onDuplicate(uid: string): void {
     this.store.duplicateCard(uid, this.i18n.t('autoGrading.cards.copySuffix'));
+  }
+
+  /** Card the teacher is about to remove, waiting for the yes; null when none. */
+  readonly removalUid = signal<string | null>(null);
+
+  /** Name of that card, for the question. */
+  protected readonly removalName = computed(() => {
+    const card = this.store.cards().find(item => item.uid === this.removalUid());
+    return card ? card.name.trim() || this.i18n.t('autoGrading.cards.unnamed') : '';
+  });
+
+  /**
+   * Asks before removing a test: the undo notice goes away with any later edit, so the question
+   * comes first.
+   * @param uid card the teacher wants to remove
+   */
+  askRemove(uid: string): void {
+    if (!this.store.cards().some(item => item.uid === uid)) {
+      return;
+    }
+    this.removalUid.set(uid);
+  }
+
+  confirmRemove(): void {
+    const uid = this.removalUid();
+    this.removalUid.set(null);
+    if (uid !== null) {
+      this.onRemove(uid);
+    }
+  }
+
+  cancelRemove(): void {
+    this.removalUid.set(null);
   }
 
   /**

@@ -105,6 +105,8 @@ export class NotificationChannelsComponent {
   readonly guideOpen = signal(false);
   readonly unlinkTarget = signal<Channel | null>(null);
   readonly unlinkConfirmOpen = signal(false);
+  /** Dropping the unsaved changes cannot be undone, so it waits for a confirmation. */
+  readonly discardConfirmOpen = signal(false);
 
   /** Something differs from what is saved, so the floating bar offers to save it. */
   readonly isDirty = computed(() => {

@@ -154,6 +154,20 @@ export const ADMIN_ROUTES: Routes = [
       },
       { path: 'llm/golden-set/profile', redirectTo: 'llm/golden-set', pathMatch: 'full' },
       { path: 'llm/golden-set/runs', redirectTo: 'llm/golden-set/launch', pathMatch: 'full' },
+      // The test cases and rubric templates screens were removed: old links land on the hub.
+      { path: 'llm/golden-set/cases', redirectTo: 'llm/golden-set', pathMatch: 'full' },
+      { path: 'llm/golden-set/cases/:versionId', redirectTo: 'llm/golden-set', pathMatch: 'full' },
+      {
+        path: 'llm/golden-set/cases/:versionId/cases/:caseId',
+        redirectTo: 'llm/golden-set',
+        pathMatch: 'full',
+      },
+      { path: 'llm/golden-set/rubric-templates', redirectTo: 'llm/golden-set', pathMatch: 'full' },
+      {
+        path: 'llm/golden-set/rubric-templates/:id',
+        redirectTo: 'llm/golden-set',
+        pathMatch: 'full',
+      },
       // 17-ai-consumption (ADMIN-only; T07 llm-service under /api/llm/admin/**): the screens of the
       // "Consumo de IA" group. Each owner swaps the placeholder of their own line.
       {

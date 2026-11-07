@@ -1,3 +1,5 @@
+import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attempt-life-outcome.service';
+import { AttemptLifeOutcomeState } from '../../../challenges/data-access/attempt-life-outcome.models';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -79,6 +81,22 @@ describe('StudentHomeComponent', () => {
     TestBed.configureTestingModule({
       imports: [StudentHomeComponent],
       providers: [
+        {
+          provide: AttemptLifeOutcomeService,
+          useValue: {
+            resolve: (attemptId: string): Observable<AttemptLifeOutcomeState> =>
+              of({
+                kind: 'confirmed',
+                attemptId,
+                status: 'CONFIRMED_NO_LOSS',
+                outcome: 'no-loss',
+                lifeDelta: 0,
+                reason: null,
+                resultRevision: 1,
+                confirmedAt: null,
+              }),
+          },
+        },
         provideRouter([]),
         provideSpanishI18n(),
         { provide: AppearanceService, useValue: { appearance: signal('arcade') } },

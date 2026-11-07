@@ -99,6 +99,7 @@ describe('SectionEditorDrawerComponent', () => {
   const roadmapStoreStub = {
     courseMap: signal(null),
     unitOfCourseSection: vi.fn().mockReturnValue(undefined),
+    sections: vi.fn().mockReturnValue([]),
     updateSection: vi.fn(),
   };
 
@@ -165,6 +166,76 @@ describe('SectionEditorDrawerComponent', () => {
     component.save();
 
     expect(calls).toEqual(['settings@1', 'section']);
+  });
+
+  it('puts the discard of the selection first (ghost) and the selection action after it', () => {
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue({
+      id: 'unit-1',
+      title: 'Unidad 1: Introducción',
+      biome: 'Forest',
+    });
+    fixture = TestBed.createComponent(SectionEditorDrawerComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('section', mockSection);
+    component.activeTab.set('rules');
+    component.selecting.set(true);
+    fixture.detectChanges();
+
+    const buttons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        '.rule-actions generic-button',
+      ),
+    );
+
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].textContent).toContain('Descartar la selección');
+    expect(buttons[0].getAttribute('variant')).toBe('ghost');
+    expect(buttons[1].textContent).toContain('Terminar selección');
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(undefined);
+  });
+
+  it('copies the presentation to every subsection with its own revision, one after another', () => {
+    const child = (id: string, revision: number): SectionResponse => ({
+      ...mockSection,
+      id,
+      parentSectionId: 'section-1',
+      settings: { ...mockSection.settings, revision },
+    });
+    fixture.componentRef.setInput('subsections', [child('sub-1', 4), child('sub-2', 7)]);
+    const calls: string[] = [];
+    const saved = vi.fn();
+    component.saved.subscribe(saved);
+    const patchSectionSettings = vi.fn((id: string, revision: number, _payload: unknown) =>
+      defer(() => {
+        calls.push(`${id}@${revision}`);
+        return of({ ...DEFAULT_SECTION_SETTINGS_RESPONSE, revision: revision + 1 });
+      }),
+    );
+    Object.assign(sectionsStub, { patchSectionSettings, invalidateListingCache: vi.fn() });
+    const presentation = {
+      ...DEFAULT_SECTION_SETTINGS.presentation,
+      displayStyle: 'PAINTED' as const,
+    };
+
+    component.inheritPresentation(presentation);
+
+    expect(calls).toEqual(['sub-1@4', 'sub-2@7']);
+    expect(patchSectionSettings).toHaveBeenCalledWith('sub-1', 4, { presentation });
+    expect(component.inheriting()).toBe(false);
+    expect(component.inheritFeedback()).toEqual({
+      text: 'Se aplicaron estos cambios visuales a las subsecciones anidadas.',
+      error: false,
+    });
+    expect(saved).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not copy the presentation when the section has no subsections', () => {
+    const patchSectionSettings = vi.fn();
+    Object.assign(sectionsStub, { patchSectionSettings });
+
+    component.inheritPresentation(DEFAULT_SECTION_SETTINGS.presentation);
+
+    expect(patchSectionSettings).not.toHaveBeenCalled();
   });
 
   it('updates tab selection', () => {

@@ -1,17 +1,16 @@
-<section class="inbox" [attr.aria-labelledby]="idPrefix + '-title'">
-  <generic-title #title tabindex="-1" [attr.id]="idPrefix + '-title'" [level]="2">
-    {{ 'organization.platform.attention.title' | t }}
-  </generic-title>
+<generic-disclosure
+  #disclosure
+  [title]="'organization.platform.attention.title' | t"
+  [count]="total()"
+  [(open)]="open"
+>
+  <generic-status-icon disclosureLead aria-hidden="true" tone="warning" [size]="18" />
   <div class="groups">
     @for (group of groups(); track group.kind) {
-      <section class="group" [attr.aria-labelledby]="idPrefix + '-' + group.kind">
-        <div class="group-head">
-          <generic-status-icon aria-hidden="true" [tone]="tones[group.kind]" [size]="16" />
-          <generic-title [attr.id]="idPrefix + '-' + group.kind" [level]="3">
-            {{ 'organization.platform.attention.' + group.kind + '.title' | t }}
-            <span class="count">{{ group.organizations.length }}</span>
-          </generic-title>
-        </div>
+      <section
+        class="group"
+        [attr.aria-label]="'organization.platform.attention.' + group.kind + '.title' | t"
+      >
         <p class="hint">{{ 'organization.platform.attention.' + group.kind + '.hint' | t }}</p>
         <ul class="rows">
           @for (organization of group.organizations; track organization.id) {
@@ -81,4 +80,4 @@
       </section>
     }
   </div>
-</section>
+</generic-disclosure>

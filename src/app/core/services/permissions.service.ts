@@ -331,7 +331,7 @@ const RULES = {
   readCohortAiConsumption: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /**
    * Approval, score distribution and challenge difficulty of the cohort summary tab. Computed from
-   * Motor's `GET /courses/{id}/grades/matrix` (`engine-challenge.grade-roster.read`, legacy roles
+   * Motor's `POST /courses/{id}/grades/matrix` (`engine-challenge.grade-roster.read`, legacy roles
    * PROFESSOR, ADMIN and GESTOR), plus the Roadmap graph and the Courses roster the gradebook
    * already reads. Re-check it when the block moves to `grades/summary` (E1).
    */
@@ -380,9 +380,6 @@ const RULES = {
   readCourseContent: ['PROFESSOR', 'GESTOR', 'STUDENT'],
   readCourseAttendance: ['PROFESSOR', 'GESTOR'],
   configureCohortParameters: ['PROFESSOR', 'GESTOR'],
-  /** Streak settings explicitly allow an organization administrator as an alternative to configure. */
-  administerCohortStreaks: ['ADMIN'],
-  configureCohortStreaks: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** The own cohorts (T02 `GET /course/course-cohorts/me` answers 403 to an ADMIN, tpi-course#75). */
   listOwnCohorts: ['GESTOR', 'PROFESSOR', 'STUDENT'],
   /** Attempts by student per course/challenge: visible only to professors and admins. */
@@ -493,7 +490,6 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
  */
 const COMPOSED_CAPABILITIES: Partial<Record<Capability, readonly Capability[]>> = {
   openTeacherPanel: ['viewTeacherPanel', 'viewPlatformTeacherPanel'],
-  configureCohortStreaks: ['configureCohortParameters', 'administerCohortStreaks'],
 };
 
 /**

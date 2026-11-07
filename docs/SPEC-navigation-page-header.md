@@ -244,9 +244,6 @@ Reference the issue numbers in the `TODO(ui-kit#N)` comments.
 - `admin/slices/09-llm-providers/pages/llm-providers-page/llm-providers-page.component.ts`
 - `admin/slices/10-llm-models/pages/llm-models-page/llm-models-page.component.ts`
 - `admin/slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component.ts`
-- `admin/slices/12-golden-set-cases/pages/golden-set-case-page/golden-set-case-page.component.ts` · back-link
-- `admin/slices/12-golden-set-cases/pages/golden-set-cases-page/golden-set-cases-page.component.ts`
-- `admin/slices/12-golden-set-cases/pages/golden-set-version-page/golden-set-version-page.component.ts` · back-link
 - `admin/slices/12-golden-set-profile/pages/golden-set-profile-page/golden-set-profile-page.component.ts`
 - `admin/slices/13-golden-set-runs/pages/golden-set-runs-page/golden-set-runs-page.component.ts`
 - `admin/slices/14-alerts/pages/alerts-page/alerts-page.component.ts` · tabs
@@ -263,8 +260,6 @@ Reference the issue numbers in the `TODO(ui-kit#N)` comments.
 - `admin/slices/18-legal-terms/pages/legal-terms-page/legal-terms-page.component.ts`
 - `admin/slices/18-system-settings/pages/system-settings-page/system-settings-page.component.ts`
 - `admin/slices/20-calibration-governance/pages/calibration-governance-page/calibration-governance-page.component.ts` · tabs
-- `admin/slices/21-rubric-templates/pages/rubric-template-editor-page/rubric-template-editor-page.component.ts` · back-link
-- `admin/slices/21-rubric-templates/pages/rubric-templates-page/rubric-templates-page.component.ts`
 
 ### B — courses (31)
 

@@ -288,7 +288,7 @@ describe('validateReportConfig', () => {
       );
 
       // THEN
-      expect(errors).toEqual(['SURVEY_GROUPING_NOT_ALLOWED']);
+      expect(errors).toEqual(['COHORT_GROUPING_NOT_ALLOWED']);
     }
   });
 
@@ -299,7 +299,7 @@ describe('validateReportConfig', () => {
     );
 
     // THEN
-    expect(errors).toEqual(['SURVEY_GROUPING_NOT_ALLOWED']);
+    expect(errors).toEqual(['COHORT_GROUPING_NOT_ALLOWED']);
   });
 
   it('validateReportConfig_surveyMetricFilteredByRisk_returnsRiskFilterNotAllowed', () => {
@@ -309,7 +309,7 @@ describe('validateReportConfig', () => {
     );
 
     // THEN
-    expect(errors).toEqual(['SURVEY_RISK_FILTER_NOT_ALLOWED']);
+    expect(errors).toEqual(['COHORT_RISK_FILTER_NOT_ALLOWED']);
   });
 
   it('validateReportConfig_activityMetricFilteredByRisk_isValid', () => {
@@ -327,11 +327,107 @@ describe('validateReportConfig', () => {
     const config = validConfig({ metrics: ['SURVEY_RESPONSES', 'RISK_DISTRIBUTION'] });
 
     // WHEN / THEN
-    expect(validateReportConfig(config)).toEqual(['SURVEY_RISK_DISTRIBUTION_CONFLICT']);
+    expect(validateReportConfig(config)).toEqual(['COHORT_RISK_DISTRIBUTION_CONFLICT']);
     expect(validateReportConfig({ ...config, groupBy: ['RISK_LEVEL'] })).toEqual([
-      'SURVEY_RISK_DISTRIBUTION_CONFLICT',
-      'SURVEY_GROUPING_NOT_ALLOWED',
+      'COHORT_RISK_DISTRIBUTION_CONFLICT',
+      'COHORT_GROUPING_NOT_ALLOWED',
     ]);
+  });
+
+  it('validateReportConfig_outcomeMetricWithoutGroupingOrGroupedByCourse_isValid', () => {
+    // GIVEN / WHEN
+    const ungrouped = validateReportConfig(validConfig({ metrics: ['PROMOTION_RATE'] }));
+    const byCourse = validateReportConfig(
+      validConfig({ metrics: ['APPROVAL_RATE', 'DROPOUT_RATE'], groupBy: ['COURSE'] }),
+    );
+
+    // THEN
+    expect(ungrouped).toEqual([]);
+    expect(byCourse).toEqual([]);
+  });
+
+  it('validateReportConfig_outcomeMetricGroupedByAnotherDimension_returnsGroupingNotAllowed', () => {
+    // GIVEN the other metrics of the report do not lift the rule
+    for (const dimension of ['WEEK', 'CHALLENGE', 'RISK_LEVEL'] as const) {
+      // WHEN
+      const errors = validateReportConfig(
+        validConfig({ metrics: ['APPROVAL_RATE', 'PROMOTION_RATE'], groupBy: [dimension] }),
+      );
+
+      // THEN
+      expect(errors).toEqual(['COHORT_GROUPING_NOT_ALLOWED']);
+    }
+  });
+
+  it('validateReportConfig_outcomeMetricFilteredByRisk_returnsRiskFilterNotAllowed', () => {
+    // GIVEN / WHEN
+    const errors = validateReportConfig(
+      validConfig({ metrics: ['DROPOUT_RATE'], riskLevels: ['YELLOW'] }),
+    );
+
+    // THEN
+    expect(errors).toEqual(['COHORT_RISK_FILTER_NOT_ALLOWED']);
+  });
+
+  it('validateReportConfig_outcomeMetricWithRiskDistribution_returnsTheConflictNotRiskLevelRequired', () => {
+    // GIVEN the risk level grouping the distribution asks for is the one an outcome cannot have
+    const config = validConfig({ metrics: ['PROMOTION_RATE', 'RISK_DISTRIBUTION'] });
+
+    // WHEN / THEN
+    expect(validateReportConfig(config)).toEqual(['COHORT_RISK_DISTRIBUTION_CONFLICT']);
+  });
+
+  it('validateReportConfig_surveyAndOutcomeTogetherGroupedByCourse_isValid', () => {
+    // GIVEN / WHEN
+    const errors = validateReportConfig(
+      validConfig({ metrics: ['CSAT_SATISFIED_PCT', 'DROPOUT_RATE'], groupBy: ['COURSE'] }),
+    );
+
+    // THEN
+    expect(errors).toEqual([]);
+  });
+
+  it('validateReportConfig_lateSubmissionsGroupedByCourseOrNot_isValid', () => {
+    // GIVEN / WHEN
+    const ungrouped = validateReportConfig(validConfig({ metrics: ['LATE_SUBMISSIONS'] }));
+    const byCourse = validateReportConfig(
+      validConfig({ metrics: ['APPROVAL_RATE', 'LATE_SUBMISSIONS'], groupBy: ['COURSE'] }),
+    );
+
+    // THEN
+    expect(ungrouped).toEqual([]);
+    expect(byCourse).toEqual([]);
+  });
+
+  it('validateReportConfig_lateSubmissionsGroupedByAnotherDimension_returnsGroupingNotAllowed', () => {
+    // GIVEN the week is no longer allowed: Practicals answers the count of the whole course
+    for (const dimension of ['WEEK', 'CHALLENGE', 'RISK_LEVEL'] as const) {
+      // WHEN
+      const errors = validateReportConfig(
+        validConfig({ metrics: ['LATE_SUBMISSIONS'], groupBy: [dimension] }),
+      );
+
+      // THEN
+      expect(errors).toEqual(['COHORT_GROUPING_NOT_ALLOWED']);
+    }
+  });
+
+  it('validateReportConfig_lateSubmissionsFilteredByRisk_returnsRiskFilterNotAllowed', () => {
+    // GIVEN / WHEN
+    const errors = validateReportConfig(
+      validConfig({ metrics: ['LATE_SUBMISSIONS'], riskLevels: ['RED'] }),
+    );
+
+    // THEN
+    expect(errors).toEqual(['COHORT_RISK_FILTER_NOT_ALLOWED']);
+  });
+
+  it('validateReportConfig_lateSubmissionsWithRiskDistribution_returnsTheConflict', () => {
+    // GIVEN
+    const config = validConfig({ metrics: ['LATE_SUBMISSIONS', 'RISK_DISTRIBUTION'] });
+
+    // WHEN / THEN
+    expect(validateReportConfig(config)).toEqual(['COHORT_RISK_DISTRIBUTION_CONFLICT']);
   });
 
   it('REPORT_CONFIG_ERROR_MESSAGES_everyError_hasAMessage', () => {
@@ -345,12 +441,12 @@ describe('validateReportConfig', () => {
     }
   });
 
-  it('REPORT_CONFIG_ERROR_KEYS_everyError_hasAKeyAndOnlyTheSurveyOnesLackAMessage', () => {
+  it('REPORT_CONFIG_ERROR_KEYS_everyError_hasAKeyAndOnlyTheCohortOnesLackAMessage', () => {
     // GIVEN
-    const surveyErrors = [
-      'SURVEY_RISK_DISTRIBUTION_CONFLICT',
-      'SURVEY_GROUPING_NOT_ALLOWED',
-      'SURVEY_RISK_FILTER_NOT_ALLOWED',
+    const cohortErrors = [
+      'COHORT_RISK_DISTRIBUTION_CONFLICT',
+      'COHORT_GROUPING_NOT_ALLOWED',
+      'COHORT_RISK_FILTER_NOT_ALLOWED',
     ];
 
     // WHEN
@@ -358,7 +454,7 @@ describe('validateReportConfig', () => {
     const withMessage = Object.keys(REPORT_CONFIG_ERROR_MESSAGES);
 
     // THEN
-    expect(withKey).toEqual([...withMessage, ...surveyErrors].sort());
+    expect(withKey).toEqual([...withMessage, ...cohortErrors].sort());
     for (const key of Object.values(REPORT_CONFIG_ERROR_KEYS)) {
       expect(key).toMatch(/^admin\.reportBuilder\.validation\.[a-zA-Z]+$/);
     }

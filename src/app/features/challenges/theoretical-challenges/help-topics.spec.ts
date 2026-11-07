@@ -35,6 +35,11 @@ describe('THEORY_HELP_TOPICS', () => {
       'draftImport',
       'draftVersion',
       'integrityQueue',
+      'quizBankPicker',
+      'quizComposer',
+      'quizNavigationMode',
+      'quizRandomOrder',
+      'quizSplitPoints',
     ]);
   });
 

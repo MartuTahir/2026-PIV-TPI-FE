@@ -46,7 +46,7 @@ describe('StaffMovementsTableComponent', () => {
   async function render(movements: StaffMovementRow[]): Promise<HTMLElement> {
     await TestBed.configureTestingModule({
       imports: [StaffMovementsTableComponent],
-      providers: [provideFakeI18n()],
+      providers: [provideFakeI18n({ 'accounting.staffEconomy.legajo': 'Legajo {{ number }}' })],
     }).compileComponents();
     fixture = TestBed.createComponent(StaffMovementsTableComponent);
     fixture.componentRef.setInput('movements', movements);
@@ -67,10 +67,76 @@ describe('StaffMovementsTableComponent', () => {
     const host = await render(rows([coins('c1', {})]));
     const text = host.textContent ?? '';
     expect(text).toContain('Pérez, J.');
-    expect(text).toContain('(45678)');
+    expect(text).toContain('Legajo 45678');
     expect(text).toContain('+150');
     expect(host.querySelectorAll('tbody button').length).toBe(1);
     expect(moreButtons(host)[0].getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('puts a decorative avatar beside the name, and the legajo under it only when there is one', async () => {
+    const [withNumber] = rows([coins('c1', {})]);
+    const host = await render([withNumber, { ...withNumber, id: 'row-2', studentNumber: null }]);
+    const cells = Array.from(host.querySelectorAll('.who'));
+    expect(cells.length).toBe(2);
+    for (const cell of cells) {
+      expect(cell.querySelector('generic-avatar')?.getAttribute('aria-hidden')).toBe('true');
+      expect(cell.querySelector('.student')?.textContent?.trim()).toBe('Pérez, J.');
+    }
+    expect(cells[0].querySelector('.file-number')?.textContent?.trim()).toBe('Legajo 45678');
+    expect(cells[1].querySelector('.file-number')).toBeNull();
+  });
+
+  it('shows the chip and the title of a movement in one column', async () => {
+    const host = await render(rows([coins('c1', {})]));
+    const headers = Array.from(host.querySelectorAll('thead th')).map(
+      th => th.textContent?.trim() ?? '',
+    );
+    expect(headers).toContain('accounting.staffEconomy.col.movement');
+    expect(headers).not.toContain('accounting.staffEconomy.col.type');
+    expect(headers).not.toContain('accounting.staffEconomy.col.detail');
+    const cell = host.querySelector('.movement');
+    expect(cell?.querySelector('generic-badge')?.textContent).toContain(
+      'accounting.staffEconomy.chip.challenge',
+    );
+    expect(cell?.querySelector('.title')?.textContent).toContain('Desafío resuelto');
+  });
+
+  it('shows the coins balance after each transaction, and says when it has none', async () => {
+    const itemRow: BackendStaffMovement = {
+      resource: 'ITEMS',
+      studentId: 's1',
+      coins: null,
+      lives: null,
+      requestedByRole: null,
+      item: {
+        id: 'i1',
+        itemInstanceId: 'x-1',
+        itemName: 'Escudo',
+        itemType: 'SHIELD',
+        movementType: 'ACQUIRED',
+        remainingUsesAfter: 1,
+        maxCharges: 1,
+        challengeId: null,
+        orderId: 'o-9',
+        createdDatetime: '2026-10-08T21:47:00Z',
+      },
+    };
+    const host = await render(rows([coins('c1', {}), coins('c2', { balanceAfter: 0 }), itemRow]));
+    const headers = Array.from(host.querySelectorAll('thead th')).map(
+      th => th.textContent?.trim() ?? '',
+    );
+    expect(headers.indexOf('accounting.staffEconomy.col.balance')).toBe(
+      headers.indexOf('accounting.staffEconomy.col.amount') + 1,
+    );
+    const balances = Array.from(host.querySelectorAll('tbody tr')).map(
+      tr => tr.querySelector('.balance')?.textContent?.trim() ?? '',
+    );
+    expect(balances).toEqual(['1.180', '0', '—']);
+    const none = host.querySelectorAll('tbody tr')[2];
+    expect(none.querySelector('.balance')?.getAttribute('aria-hidden')).toBe('true');
+    expect(none.querySelector('.balance + .tpi-sr-only')?.textContent).toContain(
+      'accounting.staffEconomy.balanceNone',
+    );
   });
 
   it('stacks the amounts of a row in two lines, the coins on top, whatever came first', async () => {
@@ -191,5 +257,38 @@ describe('StaffMovementsTableComponent', () => {
     await open(host, 0);
     expect(host.querySelector('.linked')).not.toBeNull();
     expect(host.querySelector('.linked button')).toBeNull();
+  });
+
+  it('asks for every movement of the student from the detail of a row', async () => {
+    const host = await render(rows([coins('c1', {})]));
+    const picked: StaffMovementRow[] = [];
+    fixture.componentInstance.studentPicked.subscribe(row => picked.push(row));
+    await open(host, 0);
+
+    const button = host.querySelector<HTMLButtonElement>('.student-action button');
+    expect(button?.textContent).toContain('accounting.staffEconomy.history.open');
+    expect(button?.getAttribute('aria-haspopup')).toBe('dialog');
+    button?.click();
+    expect(picked.map(row => row.studentId)).toEqual(['s1']);
+  });
+
+  it('leaves the student out of a list of one student, with its own ids', async () => {
+    await TestBed.configureTestingModule({
+      imports: [StaffMovementsTableComponent],
+      providers: [provideFakeI18n()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(StaffMovementsTableComponent);
+    fixture.componentRef.setInput('movements', rows([coins('c1', {})]));
+    fixture.componentRef.setInput('showStudent', false);
+    fixture.componentRef.setInput('idPrefix', 'history-');
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.textContent).not.toContain('Pérez, J.');
+    await open(host, 0);
+    expect(moreButtons(host)[0].id).toBe('history-more-coins-c1');
+    expect(host.querySelector('[id="history-movement-coins-c1"]')).not.toBeNull();
+    expect(host.querySelector('.student-action')).toBeNull();
+    expect(host.textContent).not.toContain('Pérez, J.');
   });
 });

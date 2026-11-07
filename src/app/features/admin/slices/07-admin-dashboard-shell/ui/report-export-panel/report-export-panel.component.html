@@ -144,54 +144,139 @@
   }
 
   @if (jobs().length > 0) {
-    <ul class="jobs" [attr.aria-label]="'admin.reportExport.jobs.label' | t">
-      @for (job of jobs(); track job.jobId) {
-        <li class="job">
-          <div class="job-info">
-            <span class="job-name">
-              {{ reportLabel(job) }} · {{ courseLabel(job.courseId) }} ({{ job.format }})
-            </span>
-            @if (job.status === 'COMPLETED' && job.expiresAt) {
-              <small class="job-detail">
-                {{ 'admin.reportExport.jobs.availableUntil' | t }}
-                {{ job.expiresAt | appDateTime }}
-              </small>
-            }
-            <!-- Worker details may contain SQL or internal errors, so only translated copy is shown. -->
-            @if (job.status === 'FAILED') {
-              <small class="job-detail job-error">
-                {{ failureDetail(job) }}
-              </small>
-            } @else {
-              <small role="status" class="job-detail job-note">{{ jobNotice(job) }}</small>
-            }
-          </div>
-          <div class="job-actions">
-            @let view = badgeFor(job);
-            <generic-badge size="sm" [tone]="view.tone" [appearance]="view.appearance">
-              @if (view.icon; as icon) {
-                <generic-icon [name]="icon" [size]="12" />
+    <app-list-filter-bar
+      class="job-filters"
+      [label]="'admin.reportExport.filters.bar' | t"
+      [activeCount]="activeJobFilters()"
+      [total]="matchingJobs().length"
+      hasMore
+      [moreCount]="activeDates()"
+      [moreLabel]="'admin.reportExport.filters.moreLabel' | t"
+      (cleared)="clearJobFilters()"
+    >
+      <generic-search-field
+        search
+        [label]="'common.filters.search' | t"
+        [placeholder]="'admin.reportExport.filters.searchPlaceholder' | t"
+        [clearLabel]="'admin.reportExport.filters.clearSearch' | t"
+        [value]="jobFilters().query"
+        (valueChange)="onJobQueryChange($event)"
+      />
+      <generic-select
+        filters
+        [label]="'admin.reportExport.filters.status' | t"
+        [options]="statusFilterOptions()"
+        [value]="jobFilters().status"
+        (valueChange)="onJobStatusChange($event)"
+      />
+      <generic-select
+        filters
+        [label]="'admin.reportExport.fields.format' | t"
+        [options]="formatFilterOptions()"
+        [value]="jobFilters().format"
+        (valueChange)="onJobFormatChange($event)"
+      />
+      <div more class="job-dates">
+        <generic-input
+          type="date"
+          [label]="'admin.reportExport.filters.from' | t"
+          [max]="jobFilters().to || undefined"
+          [value]="jobFilters().from"
+          (valueChange)="onJobFromChange($event)"
+        />
+        <generic-input
+          type="date"
+          [label]="'admin.reportExport.filters.to' | t"
+          [min]="jobFilters().from || undefined"
+          [value]="jobFilters().to"
+          (valueChange)="onJobToChange($event)"
+        />
+      </div>
+    </app-list-filter-bar>
+
+    @if (matchingJobs().length === 0) {
+      <generic-empty-state
+        [title]="'common.states.filtered.title' | t"
+        [description]="'common.states.filtered.description' | t"
+      >
+        <generic-button action variant="ghost" size="sm" (click)="clearJobFilters()">
+          {{ 'common.actions.clearFilters' | t }}
+        </generic-button>
+      </generic-empty-state>
+    } @else {
+      <ul class="jobs" [attr.aria-label]="'admin.reportExport.jobs.label' | t">
+        @for (job of pageJobs(); track job.jobId) {
+          <li class="job">
+            <div class="job-info">
+              <span class="job-name">
+                {{ reportLabel(job) }} · {{ courseLabel(job.courseId) }} ({{ job.format }})
+              </span>
+              @if (job.status === 'COMPLETED' && job.expiresAt) {
+                <small class="job-detail">
+                  {{ 'admin.reportExport.jobs.availableUntil' | t }}
+                  {{ job.expiresAt | appDateTime }}
+                </small>
               }
-              {{ statusLabel(job) }}
-            </generic-badge>
-            @if (job.status === 'COMPLETED') {
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="downloadingJobId() !== null"
-                [ariaLabel]="downloadingJobId() === job.jobId ? undefined : downloadLabel(job)"
-                (click)="download(job)"
-              >
-                {{
-                  downloadingJobId() === job.jobId
-                    ? ('admin.reportExport.jobs.downloading' | t)
-                    : ('admin.reportExport.jobs.download' | t)
-                }}
-              </generic-button>
-            }
-          </div>
-        </li>
+              <!-- Worker details may contain SQL or internal errors, so only translated copy is shown. -->
+              @if (job.status === 'FAILED') {
+                <small class="job-detail job-error">
+                  {{ failureDetail(job) }}
+                </small>
+              } @else {
+                <small role="status" class="job-detail job-note">{{ jobNotice(job) }}</small>
+              }
+            </div>
+            <div class="job-actions">
+              <!-- ui-review: an @let declaration, not visible text. -->
+              @let view = badgeFor(job);
+              <generic-badge size="sm" [tone]="view.tone" [appearance]="view.appearance">
+                @if (view.icon; as icon) {
+                  <generic-icon [name]="icon" [size]="12" />
+                }
+                {{ statusLabel(job) }}
+              </generic-badge>
+              @if (job.status === 'COMPLETED') {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="downloadingJobId() !== null"
+                  [ariaLabel]="downloadingJobId() === job.jobId ? undefined : downloadLabel(job)"
+                  (click)="download(job)"
+                >
+                  {{
+                    downloadingJobId() === job.jobId
+                      ? ('admin.reportExport.jobs.downloading' | t)
+                      : ('admin.reportExport.jobs.download' | t)
+                  }}
+                </generic-button>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+
+      @if (showJobPager()) {
+        <!-- Under the list, outside of it: the exports of the session are paged here. -->
+        <div class="pager-row">
+          <generic-pagination
+            appAnnouncePagination
+            [page]="jobPage()"
+            [pageSize]="jobPageSize()"
+            [pageSizeOptions]="jobPageSizeOptions"
+            [total]="matchingJobs().length"
+            [noun]="'admin.reportExport.jobs.noun' | t"
+            [showingLabel]="'common.pagination.showing' | t"
+            [ofLabel]="'common.pagination.of' | t"
+            [navLabel]="'common.pagination.nav' | t"
+            [previousLabel]="'common.pagination.previous' | t"
+            [nextLabel]="'common.pagination.next' | t"
+            [pageLabel]="'common.pagination.page' | t"
+            [pageSizeLabel]="'common.pagination.pageSize' | t"
+            (pageChange)="onJobPageChange($event)"
+            (pageSizeChange)="onJobPageSizeChange($event)"
+          />
+        </div>
       }
-    </ul>
+    }
   }
 </generic-card>

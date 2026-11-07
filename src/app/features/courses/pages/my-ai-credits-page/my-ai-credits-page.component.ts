@@ -106,13 +106,17 @@ export class MyAiCreditsPageComponent {
 
   /**
    * A course that does not limit by credits and an account never opened has nothing to count: its
-   * zeros would only suggest the student cannot use AI, so the notice stands alone.
+   * zeros would only suggest the student cannot use AI, so the notice stands alone. Credits the
+   * teachers already gave count even then: the account opens on first use, not on allocation.
    */
   readonly showBalance = computed(() => {
-    const availability = this.data()?.availability;
+    const mine = this.data();
+    if (!mine) return false;
+    const { availability, balance } = mine;
     return (
-      !!availability &&
-      !(availability.status === 'NOT_ENFORCED' && availability.initializationStatus !== 'READY')
+      !(availability.status === 'NOT_ENFORCED' && availability.initializationStatus !== 'READY') ||
+      hasCreditValue(balance.allocated.exactCredits) ||
+      hasCreditValue(balance.consumed.exactCredits)
     );
   });
   /** "Checked on each request" is a technical detail; every other status is worth a notice. */

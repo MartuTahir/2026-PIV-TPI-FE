@@ -219,7 +219,7 @@
                     @if (
                       movement.orderId &&
                       itemLegs(movement).length === 0 &&
-                      (openItemLoading() || openItem())
+                      (openItemLoading() || openItem() || openItemFailed())
                     ) {
                       <div>
                         <dt>{{ 'accounting.movements.detail.item' | t }}</dt>
@@ -227,6 +227,10 @@
                           <dd class="item">
                             <generic-item-icon [kind]="item.kind" [size]="22" />
                             {{ item.name ?? ('accounting.movements.detail.itemFallback' | t) }}
+                          </dd>
+                        } @else if (openItemFailed()) {
+                          <dd class="item item-failed">
+                            {{ 'accounting.movements.detail.itemFailed' | t }}
                           </dd>
                         } @else {
                           <dd

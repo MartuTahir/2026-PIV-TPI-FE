@@ -102,6 +102,90 @@ describe('CohortGeneralLinksComponent', () => {
     expect(emitted[0][0].description).toBe('Carpeta compartida');
   });
 
+  describe('deleting a link', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const dialog = (): Element | null =>
+      host().querySelector('generic-confirm-modal [role="alertdialog"]');
+
+    it('asks before deleting and removes the link only on confirm', () => {
+      fixture.componentRef.setInput('links', mockLinks);
+      fixture.detectChanges();
+
+      host().querySelector<HTMLElement>('.btn-delete-link')!.click();
+      fixture.detectChanges();
+
+      expect(dialog()).not.toBeNull();
+      expect(dialog()!.textContent).toContain('Discord Oficial');
+      expect(emitted).toEqual([]);
+
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      fixture.detectChanges();
+
+      expect(emitted).toEqual([[]]);
+      expect(dialog()).toBeNull();
+    });
+
+    it('deletes the link the dialog names even if the list changed while it was open', () => {
+      const second = {
+        id: 'link-2',
+        name: 'Drive',
+        description: '',
+        url: 'https://drive.google.com',
+      };
+      const inserted = {
+        id: 'link-3',
+        name: 'Meet',
+        description: '',
+        url: 'https://meet.google.com',
+      };
+      fixture.componentRef.setInput('links', [...mockLinks, second]);
+      fixture.detectChanges();
+
+      host().querySelectorAll<HTMLElement>('.btn-delete-link')[1].click();
+      fixture.detectChanges();
+      expect(dialog()!.textContent).toContain('Drive');
+
+      // A link arrives at the top while the question is open: the index of "Drive" moves.
+      fixture.componentRef.setInput('links', [inserted, ...mockLinks, second]);
+      fixture.detectChanges();
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      fixture.detectChanges();
+
+      expect(emitted).toEqual([[inserted, ...mockLinks]]);
+    });
+
+    it('deletes the right link when several saved links have no id', () => {
+      const first = { id: '', name: 'Uno', description: '', url: 'https://uno.example' };
+      const second = { id: '', name: 'Dos', description: '', url: 'https://dos.example' };
+      fixture.componentRef.setInput('links', [first, second]);
+      fixture.detectChanges();
+
+      host().querySelectorAll<HTMLElement>('.btn-delete-link')[1].click();
+      fixture.detectChanges();
+      expect(dialog()!.textContent).toContain('Dos');
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      fixture.detectChanges();
+
+      expect(emitted).toEqual([[first]]);
+    });
+
+    it('keeps the link when the deletion is cancelled', () => {
+      fixture.componentRef.setInput('links', mockLinks);
+      fixture.detectChanges();
+
+      host().querySelector<HTMLElement>('.btn-delete-link')!.click();
+      fixture.detectChanges();
+      dialog()!.querySelector<HTMLButtonElement>('button')!.click();
+      fixture.detectChanges();
+
+      expect(emitted).toEqual([]);
+      expect(dialog()).toBeNull();
+    });
+  });
+
   it('deletes a link when delete button is triggered', () => {
     fixture.componentRef.setInput('links', mockLinks);
     fixture.detectChanges();

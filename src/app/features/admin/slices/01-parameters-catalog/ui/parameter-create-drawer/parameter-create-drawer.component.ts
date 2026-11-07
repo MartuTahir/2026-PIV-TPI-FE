@@ -46,6 +46,7 @@ import {
   allowsOrganizationScope,
 } from '../../data-access/parameter-definition-creation.models';
 import { parseCatalogDefaultValue } from '../../data-access/catalog-default-value';
+import { foldText } from '../../../../../../core/utils/fold-text';
 
 function stringifyDefaultValue(value: unknown): string {
   if (typeof value === 'string') return value;
@@ -159,15 +160,10 @@ export class ParameterCreateDrawerComponent {
   );
   readonly visibleCapabilityOptions = computed<GenericOptionCard[]>(() => {
     this.i18n.lang();
-    const normalize = (value: string): string =>
-      value
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase();
-    const terms = normalize(this.catalogSearch()).trim().split(/\s+/).filter(Boolean);
+    const terms = foldText(this.catalogSearch()).trim().split(/\s+/).filter(Boolean);
     return this.offeredCapabilities()
       .filter(cap =>
-        terms.every(term => normalize(`${cap.name} ${cap.description ?? ''}`).includes(term)),
+        terms.every(term => foldText(`${cap.name} ${cap.description ?? ''}`).includes(term)),
       )
       .map(cap => ({
         value: cap.param_key,

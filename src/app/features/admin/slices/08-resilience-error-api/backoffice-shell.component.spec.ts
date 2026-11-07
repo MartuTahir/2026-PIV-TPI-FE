@@ -56,10 +56,16 @@ async function answerHealth(
   shell: ComponentFixture<BackofficeShellComponent>,
   alerts: unknown[] = [],
   sources: unknown[] = [],
+  pendingRequests = 0,
 ): Promise<void> {
   const http = TestBed.inject(HttpTestingController);
   http.match(req => req.url.includes('alerts')).forEach(req => req.flush(alerts));
   http.match(req => req.url.includes('freshness')).forEach(req => req.flush(sources));
+  http
+    .match(req => req.url.includes('whitelist/requests'))
+    .forEach(req =>
+      req.flush({ content: [], page: 0, size: 1, totalElements: pendingRequests, totalPages: 1 }),
+    );
   await shell.whenStable();
   shell.detectChanges();
 }
@@ -68,13 +74,13 @@ async function answerHealth(
 async function renderAt(
   url: string,
   providers: unknown[],
-  health: { alerts?: unknown[]; sources?: unknown[] } = {},
+  health: { alerts?: unknown[]; sources?: unknown[]; pendingRequests?: number } = {},
 ): Promise<{ shell: ComponentFixture<BackofficeShellComponent>; host: HTMLElement }> {
   configure(providers);
   await TestBed.inject(Router).navigateByUrl(url);
   const shell = TestBed.createComponent(BackofficeShellComponent);
   shell.detectChanges();
-  await answerHealth(shell, health.alerts, health.sources);
+  await answerHealth(shell, health.alerts, health.sources, health.pendingRequests);
   return { shell, host: shell.nativeElement as HTMLElement };
 }
 
@@ -347,6 +353,23 @@ describe('BackofficeShellComponent', () => {
 
       expect(counterOf(host, 'Alertas y umbrales')).toBe('2');
       expect(counterOf(host, 'Monitor de datos')).toBe('1');
+    });
+
+    it('shows how many access requests wait for review on their tab', async () => {
+      const { host } = await renderAt('/admin/users', [allowing('all')], { pendingRequests: 3 });
+
+      expect(counterOf(host, 'Solicitudes de acceso')).toBe('3');
+    });
+
+    it('does not ask for the access requests of a user who cannot manage them', async () => {
+      configure([allowing(['readUsers'])]);
+      await TestBed.inject(Router).navigateByUrl('/admin/users');
+      const shell = TestBed.createComponent(BackofficeShellComponent);
+      shell.detectChanges();
+      await shell.whenStable();
+
+      const http = TestBed.inject(HttpTestingController);
+      expect(http.match(req => req.url.includes('whitelist/requests')).length).toBe(0);
     });
 
     it('shows no counter when nothing needs attention', async () => {

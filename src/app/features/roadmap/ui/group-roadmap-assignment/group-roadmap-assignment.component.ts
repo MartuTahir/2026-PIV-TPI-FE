@@ -18,6 +18,7 @@ import {
   GenericRadioGroup,
   type GenericRadioOption,
   GenericSelect,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -42,6 +43,7 @@ type AssignmentMode = 'share' | 'new' | 'clone';
     GenericModal,
     GenericRadioGroup,
     GenericSelect,
+    GenericSkeleton,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -115,6 +117,18 @@ type AssignmentMode = 'share' | 'new' | 'clone';
             </ul>
           </generic-callout>
         }
+      } @else if (roadmaps.error()) {
+        <generic-callout
+          tone="danger"
+          [title]="'courseRoadmaps.groupAssignment.loadError.title' | t"
+        >
+          <p>{{ 'courseRoadmaps.groupAssignment.loadError.body' | t }}</p>
+          <generic-button action variant="ghost" size="sm" (click)="roadmaps.reload()">
+            {{ 'courseRoadmaps.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else {
+        <generic-skeleton variant="text" [lines]="3" />
       }
       @if (mode() === 'share') {
         <ng-container footer>
@@ -122,7 +136,11 @@ type AssignmentMode = 'share' | 'new' | 'clone';
             <generic-button variant="secondary" [disabled]="busy()" (click)="cancel()">
               {{ 'courseRoadmaps.cancel' | t }}
             </generic-button>
-            <generic-button variant="primary" [disabled]="busy()" (click)="save()">
+            <generic-button
+              variant="primary"
+              [disabled]="busy() || !roadmaps.hasValue()"
+              (click)="save()"
+            >
               {{
                 (busy()
                   ? 'courseRoadmaps.groupAssignment.saving'
@@ -150,7 +168,8 @@ export class GroupRoadmapAssignmentComponent {
   readonly busy = signal(false);
   readonly failure = signal('');
   readonly completed = signal<string[]>([]);
-  readonly roadmaps = this.service.listResource(() => this.courseId());
+  // The modal says a failed read itself, with its retry: the interceptor must not say it again.
+  readonly roadmaps = this.service.listResource(() => this.courseId(), { quiet: true });
   readonly settings = this.service.settingsResource(() => this.courseId());
   private created: CourseRoadmap | null = null;
   private settingsDone = false;
@@ -163,8 +182,12 @@ export class GroupRoadmapAssignmentComponent {
     { value: 'new', label: this.i18n.t('courseRoadmaps.groupAssignment.new') },
     { value: 'clone', label: this.i18n.t('courseRoadmaps.groupAssignment.clone') },
   ]);
+  // After a failed read the resource's value() throws: only read it when there is one.
+  private readonly loadedRoadmaps = computed(() =>
+    this.roadmaps.hasValue() ? this.roadmaps.value() : undefined,
+  );
   readonly roadmapOptions = computed(() =>
-    (this.roadmaps.value() ?? []).map((r: CourseRoadmap) => ({
+    (this.loadedRoadmaps() ?? []).map((r: CourseRoadmap) => ({
       value: r.roadmapId,
       label: r.name,
     })),
@@ -172,7 +195,8 @@ export class GroupRoadmapAssignmentComponent {
 
   constructor() {
     effect(() => {
-      const first = this.roadmaps.value()?.find(r => r.isPrimary) ?? this.roadmaps.value()?.[0];
+      const loaded = this.loadedRoadmaps();
+      const first = loaded?.find(r => r.isPrimary) ?? loaded?.[0];
       if (first && !this.selectedId()) {
         this.selectedId.set(first.roadmapId);
         this.name.set(`Roadmap ${this.group().name}`);
@@ -199,7 +223,7 @@ export class GroupRoadmapAssignmentComponent {
     if (this.busy()) return;
     const courseId = this.courseId();
     const groupId = this.group().id;
-    const roadmaps = this.roadmaps.value() ?? [];
+    const roadmaps = this.loadedRoadmaps() ?? [];
     const selected = roadmaps.find(r => r.roadmapId === this.selectedId());
     if (this.mode() === 'share' && !selected) return;
     this.busy.set(true);

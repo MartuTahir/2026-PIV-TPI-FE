@@ -68,6 +68,23 @@ describe('IntegrityReviewPageComponent', () => {
     expect(root.querySelector('app-page generic-view-toggle')).not.toBeNull();
   });
 
+  it('shows the retry button inside the error state and reads the list again', () => {
+    service.list.error.set(new Error('boom') as never);
+    try {
+      fixture.detectChanges();
+
+      const retry = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'generic-empty-state button',
+      );
+      expect(retry).not.toBeNull();
+      retry!.click();
+
+      expect(service.list.reload).toHaveBeenCalled();
+    } finally {
+      service.list.error.set(undefined);
+    }
+  });
+
   it('lists the attempt and navigates to its detail', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.textContent).toContain('Parcial de Java');

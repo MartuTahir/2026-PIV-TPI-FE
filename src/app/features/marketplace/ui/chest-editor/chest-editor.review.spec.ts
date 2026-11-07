@@ -172,28 +172,13 @@ describe('ChestEditorComponent: review step and actions (#14156)', () => {
     );
   });
 
-  it('asks before publishing and publishes only on confirm (CA2)', () => {
+  it('publishes at once, with no confirmation: only the chest list asks (CA2, #14228)', () => {
     toReview(1);
     button('Publicar cofre').click();
     fixture.detectChanges();
 
-    expect(emitted).toEqual([]);
-    expect(host().querySelector('generic-confirm-modal')).not.toBeNull();
-
-    component.confirmPublish();
-    fixture.detectChanges();
-
     expect(emitted.map(e => e.action)).toEqual(['publish']);
     expect(host().querySelector('generic-confirm-modal')).toBeNull();
-  });
-
-  it('cancelling the confirmation publishes nothing', () => {
-    toReview(1);
-    component.act('publish');
-    component.publishConfirmOpen.set(false);
-    fixture.detectChanges();
-
-    expect(emitted).toEqual([]);
   });
 
   it('opens the first invalid step instead of saving', () => {
@@ -264,7 +249,6 @@ describe('ChestEditorComponent: review step and actions (#14156)', () => {
   it('retries a publication without asking again', () => {
     toReview(1);
     component.act('publish');
-    component.confirmPublish();
     fixture.componentRef.setInput('saveError', {
       action: 'publish',
       message: 'x',

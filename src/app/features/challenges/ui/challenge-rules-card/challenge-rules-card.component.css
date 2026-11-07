@@ -38,6 +38,12 @@
   margin-left: var(--space-1);
 }
 
+.threshold-hint {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
 /* The two AI uses side by side, each a switch as tall as the other controls of the row. */
 .ai-switches {
   display: flex;

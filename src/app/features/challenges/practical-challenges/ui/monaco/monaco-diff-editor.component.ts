@@ -43,33 +43,12 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
   imports: [TPipe],
   template: `
     @if (editorUnavailable()) {
-      <p class="monaco-diff__fallback">{{ 'monaco.diffUnavailable' | t }}</p>
+      <p class="monaco-diff-fallback">{{ 'monaco.diffUnavailable' | t }}</p>
     } @else {
       <div class="monaco-diff-host" #diffHost></div>
     }
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        width: 100%;
-        height: 100%;
-      }
-
-      .monaco-diff-host {
-        width: 100%;
-        height: 100%;
-      }
-
-      .monaco-diff__fallback {
-        margin: 0;
-        padding: 2rem 1rem;
-        color: var(--tpi-text-secondary, #4b5563);
-        font-size: 0.875rem;
-        text-align: center;
-      }
-    `,
-  ],
+  styleUrls: ['./monaco-diff-editor.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MonacoDiffEditorComponent implements AfterViewInit, OnDestroy {

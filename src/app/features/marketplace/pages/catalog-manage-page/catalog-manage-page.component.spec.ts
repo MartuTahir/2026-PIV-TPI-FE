@@ -803,12 +803,19 @@ describe('CatalogManagePageComponent', () => {
   });
 
   describe('quick toggle', () => {
+    /** Accepts the pause confirmation the card asks before the request goes out. */
+    function confirmPause(): void {
+      fixture.detectChanges();
+      buttonNamed('Pausar oferta')?.click();
+      fixture.detectChanges();
+    }
+
     it('pauses an active offer, keeping its current values, and reloads the catalog', async () => {
       await renderOffers();
       const toast = TestBed.inject(ToastService);
       const info = vi.spyOn(toast, 'info');
       buttonNamed('Pausar', cardOf('Escudo Arcano'))?.click();
-      fixture.detectChanges();
+      confirmPause();
 
       const request = http.expectOne(`${CATALOG_URL}/101`);
       expect(request.request.method).toBe('PATCH');
@@ -836,10 +843,31 @@ describe('CatalogManagePageComponent', () => {
       expect(buttonNamed('Activar', cardOf('Escudo Arcano'))?.disabled).toBe(false);
     });
 
+    it('asks for confirmation before pausing and leaves the offer untouched when cancelled', async () => {
+      await renderOffers();
+      buttonNamed('Pausar', cardOf('Escudo Arcano'))?.click();
+      fixture.detectChanges();
+
+      const dialog = Array.from(element().querySelectorAll<HTMLElement>('generic-confirm-modal'))
+        .map(item => item.textContent ?? '')
+        .join(' ');
+      expect(dialog).toContain('¿Pausar "Escudo Arcano"?');
+      expect(dialog).toContain('saca de la tienda para los alumnos');
+      http.expectNone(`${CATALOG_URL}/101`);
+
+      buttonNamed('Cancelar')?.click();
+      fixture.detectChanges();
+
+      http.expectNone(`${CATALOG_URL}/101`);
+      expect(buttonNamed('Pausar', cardOf('Escudo Arcano'))).toBeDefined();
+      expect(buttonNamed('Pausar oferta')).toBeUndefined();
+    });
+
     it('reloads the status counts too, so the filter chips follow the change', async () => {
       await renderOffers();
       expect(filterLabels('Estado')).toContain('Activas (1)');
       buttonNamed('Pausar', cardOf('Escudo Arcano'))?.click();
+      confirmPause();
       served = [{ ...managementOffers[0], active: false }, ...managementOffers.slice(1)];
       http.expectOne(`${CATALOG_URL}/101`).flush({ ...managementOffers[0], active: false });
       fixture.detectChanges();
@@ -856,6 +884,7 @@ describe('CatalogManagePageComponent', () => {
     it('keeps the offer busy until the reloaded catalog reflects the change', async () => {
       await renderOffers();
       buttonNamed('Pausar', cardOf('Escudo Arcano'))?.click();
+      confirmPause();
       http.expectOne(`${CATALOG_URL}/101`).flush({ ...managementOffers[0], active: false });
       fixture.detectChanges();
 
@@ -906,6 +935,7 @@ describe('CatalogManagePageComponent', () => {
       await renderOffers();
       const error = vi.spyOn(TestBed.inject(ToastService), 'error');
       buttonNamed('Pausar', cardOf('Escudo Arcano'))?.click();
+      confirmPause();
 
       http
         .expectOne(`${CATALOG_URL}/101`)

@@ -129,6 +129,30 @@ describe('LoggerService', () => {
     expect(data['message']).toContain('[REDACTED]');
   });
 
+  it('redacts a quoted secret with spaces and an Authorization bearer header whole', () => {
+    logger.error(
+      'failed',
+      new Error('bad password="my secret pass" Authorization: Bearer abc.def'),
+    );
+
+    const message = (lastEntry(errorLines)['data'] as Record<string, string>)['message'];
+    expect(message).not.toContain('secret pass');
+    expect(message).not.toContain('abc.def');
+    expect(message).toContain('Authorization: [REDACTED]');
+  });
+
+  it('redacts a secret whose quote is never closed and secrets in plain string values', () => {
+    logger.error('failed', {
+      detail: 'Bearer abc.def',
+      note: 'cut here password="my secret',
+      list: ['token=xyz'],
+    });
+
+    const data = lastEntry(errorLines)['data'] as Record<string, unknown>;
+    expect(JSON.stringify(data)).not.toMatch(/abc\.def|my secret|xyz/);
+    expect(data['detail']).toBe('Bearer [REDACTED]');
+  });
+
   it('does not recurse forever on a circular cause', () => {
     const error = new Error('loop');
     error.cause = error;
@@ -136,6 +160,15 @@ describe('LoggerService', () => {
     expect(() => logger.error('failed', error)).not.toThrow();
     const data = lastEntry(errorLines)['data'] as Record<string, unknown>;
     expect(data['cause']).toBe('[Circular]');
+  });
+
+  it('logs an object that appears twice without a cycle in full both times', () => {
+    const user = { id: 'u1', name: 'Ana' };
+    logger.error('shared', { owner: user, reviewer: user });
+
+    const data = lastEntry(errorLines)['data'] as Record<string, unknown>;
+    expect(data['owner']).toEqual({ id: 'u1', name: 'Ana' });
+    expect(data['reviewer']).toEqual({ id: 'u1', name: 'Ana' });
   });
 
   it('keeps the own properties of a custom error', () => {

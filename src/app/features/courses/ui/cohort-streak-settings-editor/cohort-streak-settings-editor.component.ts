@@ -17,6 +17,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericCombobox,
   GenericConfirmModal,
   GenericInput,
   GenericSelect,
@@ -25,6 +26,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CohortStreakSettings } from '../../data-access/course-streaks.models';
 import {
   STREAK_FIELDS,
@@ -36,6 +40,7 @@ import {
   streakSettingsErrors,
   streakSettingsPayload,
 } from '../../data-access/course-streaks.view';
+import { timezoneOptions } from '../../data-access/timezone-options';
 
 /** Presentational editor; emits the complete validated settings without performing HTTP calls. */
 @Component({
@@ -43,10 +48,12 @@ import {
   imports: [
     GenericButton,
     GenericCallout,
+    GenericCombobox,
     GenericConfirmModal,
     GenericInput,
     GenericSelect,
     GenericSwitch,
+    HelpHintComponent,
     TPipe,
   ],
   templateUrl: './cohort-streak-settings-editor.component.html',
@@ -78,7 +85,16 @@ export class CohortStreakSettingsEditorComponent {
     return false;
   });
   readonly groups = STREAK_GROUPS;
+  protected readonly help = COURSES_HELP_TOPICS;
+  /** Help beside each streak, explaining its harder fields. */
+  protected readonly groupHelp: Readonly<Record<StreakSettingsGroup, HelpTopic>> = {
+    dailyGoal: COURSES_HELP_TOPICS.streakDailyGoal,
+    dailyStreak: COURSES_HELP_TOPICS.streakDailyStreak,
+    challengeStreak: COURSES_HELP_TOPICS.streakChallengeStreak,
+  };
   readonly fields = STREAK_FIELDS;
+  /** The zones to pick from, always including the one the draft holds. */
+  readonly timezoneOptions = computed(() => timezoneOptions(this.draft().timezone));
   readonly leaveOpen = signal(false);
   private pendingLeave: Promise<boolean> | null = null;
   private resolveLeave: ((allow: boolean) => void) | null = null;

@@ -31,12 +31,15 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 
 let nextId = 0;
 
 /** A real item of the section that the card highlights instead of its general description. */
 export interface MarketFeaturedItem {
   readonly name: string;
+  readonly description?: string;
   /** Sprite of the item; it takes the place of the section icon. */
   readonly icon: {
     readonly kind: ItemKind;
@@ -74,6 +77,7 @@ const MIN_SCALE = 0.9;
     GenericItemIcon,
     GenericProgress,
     GenericSkeleton,
+    HelpHintComponent,
     TPipe,
   ],
   template: `
@@ -86,7 +90,12 @@ const MIN_SCALE = 0.9;
         [attr.aria-labelledby]="titleId"
       >
         <header class="heading">
-          <h2 [id]="titleId">{{ heading() }}</h2>
+          <div class="title-row">
+            <h2 [id]="titleId">{{ heading() }}</h2>
+            @if (helpTopic(); as topic) {
+              <app-help-hint [topic]="topic" placement="left" />
+            }
+          </div>
         </header>
         <div #frame class="soon" [class.live]="link()">
           @if (loading()) {
@@ -172,6 +181,7 @@ export class MarketSectionCardComponent {
   readonly link = input<readonly (string | number)[] | null>(null);
   /** Text of the link, e.g. "Ver metas". */
   readonly linkLabel = input('');
+  readonly helpTopic = input<HelpTopic | null>(null);
   /** Visual variant of the section link button; secondary unless a section needs to stand out. */
   readonly buttonVariant = input<ButtonVariant>('secondary');
   /** The section's standout item; without it the card shows its general description. */

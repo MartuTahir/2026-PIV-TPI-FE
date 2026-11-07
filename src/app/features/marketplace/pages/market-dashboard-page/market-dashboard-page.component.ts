@@ -16,6 +16,10 @@ import {
   GenericButtonStyle,
   GenericCard,
   GenericEmptyState,
+  GenericIcon,
+  GenericItemIcon,
+  GenericPageHeader,
+  GenericProgress,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
@@ -29,18 +33,16 @@ import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { MarketplaceService } from '../../data-access/marketplace.service';
 import { goalDeadlineState } from '../../data-access/goal-deadline';
 import { formatGoalDate } from '../../data-access/goal-student-display';
 import { itemIconOf } from '../../data-access/item-icon';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
-import { MarketResourcesBarComponent } from '../../ui/market-resources-bar/market-resources-bar.component';
-import {
-  MarketFeaturedItem,
-  MarketSectionCardComponent,
-} from '../../ui/market-section-card/market-section-card.component';
+import { MarketFeaturedItem } from '../../ui/market-section-card/market-section-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 
 /** How often the clock moves, so a deadline that passes is noticed within seconds. */
 const CLOCK_TICK_MS = 5000;
@@ -56,12 +58,14 @@ const CLOCK_TICK_MS = 5000;
     GenericButtonStyle,
     GenericCard,
     GenericEmptyState,
+    GenericIcon,
+    GenericItemIcon,
+    GenericPageHeader,
+    GenericProgress,
     GenericSkeleton,
     RouterLink,
-    MarketResourcesBarComponent,
     CatalogPageComponent,
     MarketHeaderComponent,
-    MarketSectionCardComponent,
   ],
   template: `
     <section class="showcase">
@@ -72,100 +76,178 @@ const CLOCK_TICK_MS = 5000;
       >
         <ng-container [ngTemplateOutlet]="catalog()?.purchaseTracking() ?? null" />
       </app-market-header>
-      @if (showInventory()) {
-        <section
-          class="resources"
-          aria-live="polite"
-          [attr.aria-label]="'marketplace.resources.summary' | t"
-          [attr.aria-busy]="accountLoading() || inventory.isLoading()"
-        >
-          @if (accountLoading() || inventory.isLoading()) {
-            <generic-skeleton variant="text" [lines]="2" aria-hidden="true" />
-            <p class="tpi-sr-only">{{ 'marketplace.misc.inventory.loading' | t }}</p>
-          } @else if (accountError() || inventory.error()) {
-            <generic-empty-state
-              [title]="'marketplace.misc.inventory.loadFailedTitle' | t"
-              [description]="'marketplace.misc.inventory.loadFailedDescription' | t"
-            >
-              <generic-button action variant="ghost" size="sm" (click)="retryResources()">
-                {{ 'marketplace.misc.inventory.retry' | t }}
-              </generic-button>
-            </generic-empty-state>
-          } @else if (account(); as state) {
-            <app-market-resources-bar
-              [lives]="state.currentLives"
-              [maxLives]="state.maxLives"
-              [shields]="shields()"
-              [items]="ownedItems().length"
-            />
-          }
-        </section>
-      }
       @if (auctions.isLoading() || goals.isLoading() || chests.isLoading()) {
         <p class="tpi-sr-only" role="status">{{ 'marketplace.dashboard.loading' | t }}</p>
       }
-      <div class="dashboard" [class.no-shop]="!showInventory() && !canManageCatalog()">
-        @if (showInventory()) {
-          <generic-card class="shop-widget" padding="md">
-            <app-catalog-page
-              [courseId]="courseId()"
-              [showcase]="true"
-              (resourcesChanged)="retryResources()"
-            />
-          </generic-card>
-        } @else if (canManageCatalog()) {
-          <generic-card class="shop-widget manage-widget" padding="md">
-            <generic-empty-state
-              [title]="'marketplace.manage.heading' | t"
-              [description]="'marketplace.manage.subtitle' | t"
-            >
-              <a
-                genericButton
-                action
-                variant="gold"
+      <generic-page-header
+        [title]="'marketplace.dashboard.pageTitle' | t"
+        [subtitle]="'marketplace.dashboard.pageSubtitle' | t"
+      />
+      <section
+        class="hero-carousel"
+        [attr.aria-roledescription]="'marketplace.dashboard.carouselRole' | t"
+        [attr.aria-label]="'marketplace.dashboard.featured' | t"
+        (pointerenter)="pauseFeaturedRotation.set(true)"
+        (pointerleave)="pauseFeaturedRotation.set(false)"
+        (focusin)="pauseFeaturedRotation.set(true)"
+        (focusout)="resumeFeaturedRotation($event)"
+      >
+        @if (selectedSlide(); as slide) {
+          <article class="hero" [attr.data-kind]="slide.id">
+            <!-- Tracked by id: a new slide is a new copy and media, so they play the entrance of
+                 the stylesheet. The frame and the arrows stay, so the size and the focus do too. -->
+            @for (current of [slide]; track current.id) {
+              <div class="hero-copy">
+                <span class="eyebrow hero-eyebrow">
+                  <span class="pulse" aria-hidden="true"></span>
+                  {{ slide.kind | t }}
+                </span>
+                <h2>{{ slide.item?.name ?? slide.title }}</h2>
+                @if (slide.item; as item) {
+                  <p class="hero-description">{{ item.description ?? slide.description }}</p>
+                  @if (slide.id === 'goal' && item.progress !== undefined) {
+                    <div class="hero-progress">
+                      <generic-progress
+                        [value]="item.progress"
+                        [max]="100"
+                        [label]="'marketplace.goals.student.progressLabel' | t"
+                        [valueText]="item.progressValueText ?? null"
+                      />
+                      <span>{{ item.facts[0].text }}</span>
+                    </div>
+                  } @else {
+                    <p class="hero-price">
+                      <generic-item-icon kind="coin" [size]="22" aria-hidden="true" />
+                      {{ item.facts[0].text }}
+                    </p>
+                  }
+                } @else {
+                  <p class="hero-description">{{ slide.description }}</p>
+                }
+                <a genericButton variant="gold" size="md" [routerLink]="slide.link">
+                  {{ slide.action | t }}
+                  <span aria-hidden="true">→</span>
+                </a>
+              </div>
+              <div class="hero-media" aria-hidden="true">
+                @if (slide.item; as item) {
+                  <generic-item-icon
+                    [kind]="item.icon.kind"
+                    [tier]="item.icon.tier"
+                    [variant]="item.icon.variant"
+                    [size]="168"
+                  />
+                } @else {
+                  <generic-icon [name]="slide.icon" [size]="168" />
+                }
+              </div>
+            }
+            <div class="hero-arrows">
+              <generic-button
+                variant="ghost"
                 size="sm"
-                [routerLink]="['/marketplace/manage', courseId()]"
+                iconOnly
+                [ariaLabel]="'marketplace.dashboard.previous' | t"
+                (click)="stepFeatured(-1)"
               >
-                {{ 'marketplace.misc.vitrina.manage' | t }}
-              </a>
-            </generic-empty-state>
-          </generic-card>
+                <generic-icon name="arrow-left" [size]="18" />
+              </generic-button>
+              <span class="hero-count" aria-live="polite" aria-atomic="true">
+                {{ selectedSlideIndex() + 1 }} / {{ featuredSlides().length }}
+              </span>
+              <generic-button
+                variant="ghost"
+                size="sm"
+                iconOnly
+                [ariaLabel]="'marketplace.dashboard.next' | t"
+                (click)="stepFeatured(1)"
+              >
+                <generic-icon name="arrow-right" [size]="18" />
+              </generic-button>
+            </div>
+          </article>
+        } @else if (
+          storefront.isLoading() || auctions.isLoading() || goals.isLoading() || chests.isLoading()
+        ) {
+          <generic-skeleton variant="card" aria-hidden="true" />
+          <p class="tpi-sr-only" role="status">{{ 'marketplace.dashboard.loading' | t }}</p>
+        } @else {
+          <generic-empty-state
+            [title]="'marketplace.dashboard.noFeaturedTitle' | t"
+            [description]="'marketplace.dashboard.noFeaturedDescription' | t"
+          />
         }
+      </section>
 
-        <app-market-section-card
-          icon="clock"
-          [heading]="'marketplace.dashboard.teasers.auction' | t"
-          [description]="'marketplace.dashboard.auctionDescription' | t"
-          [link]="marketLink(courseId(), 'auctions')"
-          [linkLabel]="'marketplace.dashboard.viewAuctions' | t"
-          [featured]="featuredAuction()"
-          [loading]="auctions.isLoading()"
-          [error]="!!auctions.error()"
-          (retry)="auctions.reload()"
+      <div class="section-title">
+        <generic-page-header [title]="'marketplace.dashboard.recommendations' | t" [level]="2" />
+        <a
+          genericButton
+          variant="secondary"
+          size="sm"
+          [routerLink]="marketLink(courseId(), 'catalog')"
+        >
+          {{ 'marketplace.dashboard.viewStore' | t }}
+          <generic-icon name="arrow-right" [size]="16" />
+        </a>
+      </div>
+      @if (showInventory()) {
+        <app-catalog-page
+          [courseId]="courseId()"
+          [showcase]="true"
+          [showcaseLimit]="3"
+          [showHeading]="false"
+          [emptyTitle]="'marketplace.dashboard.noFeaturedTitle' | t"
+          [emptyDescription]="'marketplace.dashboard.noFeaturedDescription' | t"
+          (resourcesChanged)="retryResources()"
         />
-        <app-market-section-card
-          icon="users"
-          [heading]="'marketplace.dashboard.teasers.community' | t"
-          [description]="'marketplace.dashboard.communityDescription' | t"
-          [link]="marketLink(courseId(), 'goals')"
-          [linkLabel]="'marketplace.dashboard.viewGoals' | t"
-          buttonVariant="primary"
-          [featured]="featuredGoal()"
-          [loading]="goals.isLoading()"
-          [error]="!!goals.error()"
-          (retry)="goals.reload()"
-        />
-        <app-market-section-card
-          icon="key"
-          [heading]="'marketplace.dashboard.teasers.chest' | t"
-          [description]="'marketplace.dashboard.chestsDescription' | t"
-          [link]="marketLink(courseId(), 'chests')"
-          [linkLabel]="'marketplace.dashboard.viewChests' | t"
-          [featured]="featuredChest()"
-          [loading]="chests.isLoading()"
-          [error]="!!chests.error()"
-          (retry)="chests.reload()"
-        />
+      }
+      <div class="mini-grid">
+        <generic-card padding="md" fill stack>
+          <div class="mini">
+            <span class="eyebrow">{{ 'marketplace.dashboard.goalMiniEyebrow' | t }}</span>
+            <h3>{{ featuredGoal()?.name ?? ('marketplace.dashboard.teasers.community' | t) }}</h3>
+            <p>
+              {{
+                featuredGoal()?.facts?.[0]?.text ??
+                  ('marketplace.dashboard.communityDescription' | t)
+              }}
+            </p>
+            @if (featuredGoal()?.progress !== undefined) {
+              <generic-progress
+                [value]="featuredGoal()?.progress ?? 0"
+                [max]="100"
+                [label]="'marketplace.goals.student.progressLabel' | t"
+                [valueText]="featuredGoal()?.progressValueText ?? null"
+              />
+            }
+            <a
+              genericButton
+              variant="secondary"
+              size="sm"
+              [routerLink]="marketLink(courseId(), 'goals')"
+            >
+              {{ 'marketplace.dashboard.viewGoals' | t }}
+              <generic-icon name="arrow-right" [size]="16" />
+            </a>
+          </div>
+        </generic-card>
+        <generic-card padding="md" fill stack>
+          <div class="mini">
+            <span class="eyebrow">{{ 'marketplace.dashboard.chestMiniEyebrow' | t }}</span>
+            <h3>{{ 'marketplace.dashboard.chestMiniTitle' | t }}</h3>
+            <p>{{ 'marketplace.dashboard.chestMiniDescription' | t }}</p>
+            <a
+              genericButton
+              variant="secondary"
+              size="sm"
+              [routerLink]="marketLink(courseId(), 'chests')"
+            >
+              {{ 'marketplace.dashboard.viewChests' | t }}
+              <generic-icon name="arrow-right" [size]="16" />
+            </a>
+          </div>
+        </generic-card>
       </div>
     </section>
   `,
@@ -173,6 +255,7 @@ const CLOCK_TICK_MS = 5000;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MarketDashboardPageComponent {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   protected readonly catalog = viewChild(CatalogPageComponent);
   readonly marketLink = injectStudentMarketLink();
   private readonly headerData = inject(MarketHeaderDataService);
@@ -185,18 +268,8 @@ export class MarketDashboardPageComponent {
   private readonly ownCourse = (): string | undefined =>
     this.showInventory() ? this.courseId() : undefined;
   readonly account = computed(() => this.headerData.accountOf(this.ownCourse()));
-  readonly accountLoading = computed(() => this.headerData.accountLoadingOf(this.ownCourse()));
-  readonly accountError = computed(() => this.headerData.accountErrorOf(this.ownCourse()));
   private readonly api = inject(AccountingApiService);
   readonly inventory = this.api.myItemsResource(this.ownCourse);
-  readonly ownedItems = computed(() =>
-    this.inventory.error()
-      ? []
-      : (this.inventory.value()?.items ?? []).filter(item => item.status !== 'CONSUMED'),
-  );
-  readonly shields = computed(
-    () => this.ownedItems().filter(item => item.itemType === 'SHIELD').length,
-  );
 
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
@@ -209,6 +282,98 @@ export class MarketDashboardPageComponent {
     sort: 'PROGRESS',
   }));
   protected readonly chests = inject(ChestStudentService).chests(this.ownCourse);
+  protected readonly storefront = inject(MarketplaceService).catalog({
+    courseId: this.ownCourse,
+    page: () => 0,
+    size: () => 1,
+  });
+
+  readonly selectedFeatured = signal('auction');
+  readonly pauseFeaturedRotation = signal(false);
+  readonly featuredSlides = computed(() => {
+    const slides = [
+      {
+        id: 'auction',
+        kind: 'marketplace.dashboard.featuredKinds.auction',
+        title: this.i18n.t('marketplace.dashboard.teasers.auction'),
+        description: this.i18n.t('marketplace.dashboard.auctionDescription'),
+        action: 'marketplace.dashboard.viewAuctions',
+        link: this.marketLink(this.courseId(), 'auctions'),
+        icon: 'clock' as const,
+        item: this.featuredAuction(),
+      },
+      {
+        id: 'item',
+        kind: 'marketplace.dashboard.featuredKinds.item',
+        title: this.i18n.t('marketplace.dashboard.featuredKinds.item'),
+        description: '',
+        action: 'marketplace.dashboard.viewStore',
+        link: this.marketLink(this.courseId(), 'catalog'),
+        icon: 'bag' as const,
+        item: this.featuredOffer(),
+      },
+      {
+        id: 'goal',
+        kind: 'marketplace.dashboard.featuredKinds.goal',
+        title: this.i18n.t('marketplace.dashboard.teasers.community'),
+        description: this.i18n.t('marketplace.dashboard.communityDescription'),
+        action: 'marketplace.dashboard.viewGoals',
+        link: this.marketLink(this.courseId(), 'goals'),
+        icon: 'users' as const,
+        item: this.featuredGoal(),
+      },
+      {
+        id: 'chest',
+        kind: 'marketplace.dashboard.featuredKinds.chest',
+        title: this.i18n.t('marketplace.dashboard.teasers.chest'),
+        description: this.i18n.t('marketplace.dashboard.chestsDescription'),
+        action: 'marketplace.dashboard.viewChests',
+        link: this.marketLink(this.courseId(), 'chests'),
+        icon: 'key' as const,
+        item: this.featuredChest(),
+      },
+    ];
+    return slides.filter(
+      slide =>
+        slide.item != null ||
+        (slide.id === 'item' && this.storefront.isLoading()) ||
+        (slide.id === 'goal' && this.goals.isLoading()) ||
+        (slide.id === 'auction' && this.auctions.isLoading()) ||
+        (slide.id === 'chest' && this.chests.isLoading()),
+    );
+  });
+  readonly selectedSlide = computed(
+    () =>
+      this.featuredSlides().find(slide => slide.id === this.selectedFeatured()) ??
+      this.featuredSlides()[0],
+  );
+  readonly selectedSlideIndex = computed(() =>
+    Math.max(
+      0,
+      this.featuredSlides().findIndex(slide => slide.id === this.selectedSlide()?.id),
+    ),
+  );
+
+  protected stepFeatured(direction: number): void {
+    const slides = this.featuredSlides();
+    if (slides.length === 0) return;
+    const nextIndex = (this.selectedSlideIndex() + direction + slides.length) % slides.length;
+    this.selectedFeatured.set(slides[nextIndex].id);
+  }
+
+  private readonly featuredOffer = computed<MarketFeaturedItem | null>(() => {
+    // An errored resource throws when read: the card teases instead, like the other three.
+    if (this.storefront.error()) return null;
+    const offer = this.storefront.value()?.content?.[0];
+    if (!offer) return null;
+    const icon = itemIconOf(offer.itemType, offer, offer.configuration);
+    return {
+      name: offer.name,
+      icon: { kind: auctionItemKind(offer.itemType), tier: icon.shape, variant: icon.variant },
+      facts: [{ text: this.coins(offer.coinPrice), coins: true }],
+      description: offer.description ?? undefined,
+    };
+  });
 
   /** Ticks so a deadline that passes while the page is open takes its auction or goal off the card. */
   private readonly now = signal(Date.now());
@@ -255,6 +420,7 @@ export class MarketDashboardPageComponent {
       name,
       icon: { kind: auctionItemKind(lot?.itemType), tier: icon.shape, variant: icon.variant },
       facts: [{ text: bid, coins: true }, { text: this.closes(next.endsAt!) }],
+      description: lot?.description ?? undefined,
     };
   });
 
@@ -297,12 +463,41 @@ export class MarketDashboardPageComponent {
       name: chest.name,
       icon: { kind, tier: shape, variant },
       facts: [{ text: this.coins(chest.coinPrice), coins: true }],
+      description: chest.description ?? undefined,
     };
   });
 
   constructor() {
     const timer = setInterval(() => this.now.set(Date.now()), CLOCK_TICK_MS);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    const destroyRef = inject(DestroyRef);
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const rotation = reducedMotion
+      ? undefined
+      : setInterval(() => {
+          const slides = this.featuredSlides();
+          if (slides.length > 1 && !this.pauseFeaturedRotation()) {
+            this.selectedFeatured.set(slides[(this.selectedSlideIndex() + 1) % slides.length].id);
+          }
+        }, 7000);
+    destroyRef.onDestroy(() => {
+      clearInterval(timer);
+      if (rotation !== undefined) clearInterval(rotation);
+    });
+  }
+
+  protected resumeFeaturedRotation(event: FocusEvent): void {
+    const section = event.currentTarget;
+    if (
+      section instanceof HTMLElement &&
+      event.relatedTarget instanceof Node &&
+      section.contains(event.relatedTarget)
+    ) {
+      return;
+    }
+    this.pauseFeaturedRotation.set(false);
   }
 
   private coins(amount: number): string {

@@ -430,7 +430,7 @@ describe('ChallengeLibraryPageComponent', () => {
     expect(text).not.toContain('teacher-id');
   });
 
-  it('explains unavailable cloning only in the preview without repeated disabled actions', async () => {
+  it('does not announce a cloning that does not exist, neither in the list nor in the preview', async () => {
     await respond();
     component.setViewMode('list');
     fixture.detectChanges();
@@ -438,7 +438,10 @@ describe('ChallengeLibraryPageComponent', () => {
     expect(root.textContent).not.toContain('Clonación próximamente');
     component.openPreview(challenge);
     fixture.detectChanges();
-    expect(root.querySelector('[role="dialog"]')?.textContent).toContain('Clonación próximamente');
+    expect(root.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(root.querySelector('[role="dialog"]')?.textContent).not.toContain(
+      'Clonación próximamente',
+    );
     http.expectNone(() => true);
   });
 

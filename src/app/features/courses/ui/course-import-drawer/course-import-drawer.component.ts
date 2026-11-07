@@ -26,6 +26,7 @@ import {
   CourseImportAssetsService,
   CourseImportLanguage,
 } from '../../data-access/course-import/course-import-assets.service';
+import type { CourseImportKeyLanguage } from '../../data-access/course-import/course-import.aliases';
 import { parseCourseImport } from '../../data-access/course-import/course-import.parser';
 import {
   CourseImportDocument,
@@ -74,6 +75,8 @@ export class CourseImportDrawerComponent {
   readonly open = input(false);
   readonly openChange = output<boolean>();
   readonly apply = output<CourseImportDocument>();
+  /** Language of the keys of the applied document, sent just before `apply` so the form can name paths. */
+  readonly applyLanguages = output<Readonly<Record<string, CourseImportKeyLanguage>>>();
 
   readonly activeTab = signal<DrawerTab>('load');
   readonly rawJson = signal('');
@@ -83,6 +86,8 @@ export class CourseImportDrawerComponent {
   readonly readError = signal('');
   /** Text the AI tab says after a copy or a download. Also read by screen readers. */
   readonly feedback = signal('');
+  /** Text the picked file held; a review of any other text is a review of pasted or edited text. */
+  private fileText = '';
 
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
@@ -100,18 +105,28 @@ export class CourseImportDrawerComponent {
 
   readonly canApply = computed(() => this.result()?.ok === true);
 
-  readonly errorRows = computed<IssueRow[]>(() => {
+  /** Issues listed at most; a document with many broken units would otherwise flood the drawer. */
+  private static readonly MAX_ISSUE_ROWS = 50;
+
+  private readonly allErrorRows = computed<IssueRow[]>(() => {
     this.i18n.lang();
     return (this.result()?.errors ?? []).map(issue => ({
       path: issue.path === '' ? this.i18n.t('courses.import.ui.load.rootPath') : issue.path,
-      message: this.i18n.t(courseImportIssueKey(issue.code), issue.params),
+      message: this.i18n.t(courseImportIssueKey(issue.code, issue.params), issue.params),
     }));
   });
+
+  readonly errorRows = computed<IssueRow[]>(() =>
+    this.allErrorRows().slice(0, CourseImportDrawerComponent.MAX_ISSUE_ROWS),
+  );
+
+  /** Issues not listed because of the cap. */
+  readonly hiddenErrorCount = computed(() => this.allErrorRows().length - this.errorRows().length);
 
   readonly warningRows = computed<string[]>(() => {
     this.i18n.lang();
     return (this.result()?.warnings ?? []).map(issue =>
-      this.i18n.t(courseImportIssueKey(issue.code), issue.params),
+      this.i18n.t(courseImportIssueKey(issue.code, issue.params), issue.params),
     );
   });
 
@@ -119,6 +134,10 @@ export class CourseImportDrawerComponent {
     this.rawJson.set(value);
     this.result.set(null);
     this.readError.set('');
+    if (value === '') {
+      this.fileName.set('');
+      this.fileText = '';
+    }
   }
 
   async onFilesSelected(files: FileList | File[]): Promise<void> {
@@ -126,9 +145,12 @@ export class CourseImportDrawerComponent {
     if (!file) return;
     this.fileName.set(file.name);
     try {
-      this.rawJson.set(await file.text());
+      const text = await file.text();
+      this.fileText = text;
+      this.rawJson.set(text);
     } catch {
       // The file can vanish or lose its permission after being picked: say so, do not throw.
+      this.fileText = '';
       this.rawJson.set('');
       this.result.set(null);
       this.readError.set(this.i18n.t('courses.import.ui.load.unreadableFile'));
@@ -137,10 +159,15 @@ export class CourseImportDrawerComponent {
     this.review();
   }
 
-  /** Reads the text as a course document. Nothing is created or applied here. */
+  /**
+   * Reads the text as a course document. Nothing is created or applied here. The header keeps the
+   * file name only while the text is still the picked file's; other text was pasted or edited.
+   */
   review(): void {
     this.readError.set('');
-    if (!this.fileName()) this.fileName.set(this.i18n.t('courses.import.ui.load.pastedText'));
+    if (!this.fileName() || this.rawJson() !== this.fileText) {
+      this.fileName.set(this.i18n.t('courses.import.ui.load.pastedText'));
+    }
     this.result.set(parseCourseImport(this.rawJson()));
   }
 
@@ -153,6 +180,7 @@ export class CourseImportDrawerComponent {
   applyImport(): void {
     const parsed = this.result();
     if (!parsed?.ok || !parsed.document) return;
+    this.applyLanguages.emit(parsed.keyLanguages ?? {});
     this.apply.emit(parsed.document);
     this.openChange.emit(false);
   }

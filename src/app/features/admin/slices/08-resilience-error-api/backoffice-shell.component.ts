@@ -143,6 +143,9 @@ export class BackofficeShellComponent {
     if (sectionId === 'alerts') {
       return this.status.activeAlertCount();
     }
+    if (sectionId === 'whitelist') {
+      return this.status.pendingWhitelistCount();
+    }
     return sectionId === 'ingestion' ? this.status.staleSourceCount() : 0;
   }
 

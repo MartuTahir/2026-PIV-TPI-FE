@@ -28,6 +28,7 @@ import { I18nParams, I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   BreakdownRow,
   BreakdownRowState,
+  BreakdownSuite,
   ResultBreakdown,
 } from '../../data-access/attempt-feedback.rules';
 import { FeedbackSeverity } from '../../data-access/attempt-feedback.models';
@@ -51,6 +52,15 @@ const SEVERITY_TONES: Readonly<Record<string, 'danger' | 'gold' | 'primary'>> = 
   INFO: 'primary',
 };
 
+/** Colour of a component that did not score, so its state reads without relying on text alone. */
+const COMPONENT_TONES: Readonly<Record<string, 'danger' | 'gold' | 'neutral'>> = {
+  doesNotScore: 'neutral',
+  failedCompile: 'danger',
+  timedOut: 'gold',
+  outOfMemory: 'gold',
+  unknown: 'neutral',
+};
+
 /** One line of "what we found": a measurement, a published explanation or a finding. */
 interface LineView {
   readonly key: string;
@@ -63,6 +73,17 @@ interface LineView {
 
 /** Whether a row met its minimum (`success`), stayed under it (`danger`), or has none. */
 type RowTone = 'success' | 'danger' | null;
+
+/** One component of a run graded in parts: its name, its state and the points it earned. */
+interface ComponentView {
+  readonly id: string;
+  readonly state: string;
+  /** What happened to it, or null when it was graded normally and its points say it. */
+  readonly stateText: string | null;
+  readonly tone: 'danger' | 'gold' | 'neutral' | null;
+  readonly pointsText: string | null;
+  readonly lines: readonly LineView[];
+}
 
 /** One column header of the table. */
 interface ColumnView {
@@ -84,6 +105,8 @@ interface RowView {
   readonly contributionText: string | null;
   readonly experienceText: string | null;
   readonly lines: readonly LineView[];
+  /** Components of the run, when the correction graded it in parts. */
+  readonly components: readonly ComponentView[];
   readonly facts: GenericDataItem[];
   readonly graderText: string | null;
   readonly graderHelp: string | null;
@@ -263,6 +286,7 @@ export class ResultBreakdownComponent {
       experienceText:
         rowExperience === undefined ? null : this.regional.number(rowExperience, '1.0-1'),
       lines: this.linesOf(row),
+      components: this.componentsOf(row),
       facts: this.factsOf(row, name),
       graderText,
       graderHelp: row.grader ? this.t(`grader.${row.grader}Help`) : null,
@@ -300,21 +324,8 @@ export class ResultBreakdownComponent {
       add('failed', this.t('lines.failedCases', { cases: row.failedCases.join(', ') }));
     }
     row.suites.forEach((suite, index) => {
-      const parts: string[] = [];
-      if (suite.earned !== null && suite.max !== null) {
-        parts.push(
-          this.t('lines.suitePoints', {
-            earned: this.regional.number(suite.earned, '1.0-1'),
-            max: this.regional.number(suite.max, '1.0-1'),
-          }),
-        );
-      }
-      if (suite.approved !== null) {
-        parts.push(this.t(suite.approved ? 'lines.suiteApproved' : 'lines.suiteNotApproved'));
-      }
-      if (parts.length > 0) {
-        add(`suite-${index}`, this.t('lines.suite', { id: suite.id, detail: parts.join(' · ') }));
-      }
+      const line = this.suiteLine(suite, `suite-${index}`);
+      if (line) lines.push(line);
     });
     if (row.avgExecutionTimeMs !== null) {
       add(
@@ -348,6 +359,55 @@ export class ResultBreakdownComponent {
       });
     });
     return lines;
+  }
+
+  /** One line for a suite, with its points and whether it passed; null when it shows neither. */
+  private suiteLine(suite: BreakdownSuite, key: string): LineView | null {
+    const parts: string[] = [];
+    if (suite.earned !== null && suite.max !== null) {
+      parts.push(
+        this.t('lines.suitePoints', {
+          earned: this.regional.number(suite.earned, '1.0-1'),
+          max: this.regional.number(suite.max, '1.0-1'),
+        }),
+      );
+    }
+    if (suite.approved !== null) {
+      parts.push(this.t(suite.approved ? 'lines.suiteApproved' : 'lines.suiteNotApproved'));
+    }
+    if (parts.length === 0) return null;
+    return {
+      key,
+      text: this.t('lines.suite', { id: suite.id, detail: parts.join(' · ') }),
+      location: null,
+      severity: null,
+      tone: null,
+    };
+  }
+
+  /**
+   * One block per component: its name, what happened to it when it did not simply score, the
+   * points it earned and the suites it ran. A compile failure stays on its own component.
+   */
+  private componentsOf(row: BreakdownRow): ComponentView[] {
+    return row.components.map((component, index) => ({
+      id: component.id,
+      state: component.state,
+      stateText:
+        component.state === 'scored' ? null : this.t(`components.state.${component.state}`),
+      tone: COMPONENT_TONES[component.state] ?? null,
+      pointsText:
+        component.max > 0
+          ? this.t('components.points', {
+              earned: this.regional.number(component.earned, '1.0-1'),
+              max: this.regional.number(component.max, '1.0-1'),
+            })
+          : null,
+      lines: component.suites.flatMap((suite, suiteIndex) => {
+        const line = this.suiteLine(suite, `component-${index}-suite-${suiteIndex}`);
+        return line ? [line] : [];
+      }),
+    }));
   }
 
   private factsOf(row: BreakdownRow, name: string): GenericDataItem[] {

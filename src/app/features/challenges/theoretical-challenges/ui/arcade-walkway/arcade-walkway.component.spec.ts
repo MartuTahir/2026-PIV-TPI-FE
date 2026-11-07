@@ -10,6 +10,7 @@ import {
 import { RoadmapWorld, ROADMAP_WORLDS } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
 import { PET_KINDS, StudentPet } from '../../data-access/student-pet';
+import { MechanicSound } from '../arcade-mechanics/mechanic-sound';
 import { PET_ART, petArt } from './pet-art';
 import { QuestionOutcome } from './question-outcome';
 import { ARCADE_SCENES, SceneArt, sceneArt } from './arcade-scenes';
@@ -139,6 +140,25 @@ describe('ArcadeWalkwayComponent', () => {
     });
   }
 
+  it('closes an unanswered question when the attempt is submitted and still allows review', () => {
+    const host = render('FREE', {}, 'PIRATE_ISLAND');
+    const answer = vi.fn();
+    walkway.answer.subscribe(answer);
+    walkway.openIndex.set(0);
+    fixture.detectChanges();
+    expect(host.querySelector('.question-dialog')).not.toBeNull();
+
+    fixture.componentRef.setInput('submitted', true);
+    fixture.detectChanges();
+    expect(host.querySelector('.question-dialog')).toBeNull();
+    expect(walkway.openIndex()).toBeNull();
+    expect(answer).not.toHaveBeenCalled();
+
+    walkway.reviewIndex.set(0);
+    fixture.detectChanges();
+    expect(host.querySelector('.question-dialog.review')).not.toBeNull();
+  });
+
   it('compacts short Japan questions and keeps long questions in the complete reading panel', () => {
     const host = render('FREE', {}, 'JAPAN');
     fixture.componentRef.setInput('interactive', false);
@@ -175,6 +195,17 @@ describe('ArcadeWalkwayComponent', () => {
     expect(japan.terrain?.pattern).toEqual([0, 1, 2, 1, 0]);
     expect(japan.terrain?.levelStep).toBe(17.8);
     expect(japan.terrain?.ladder).toContain('/japan/');
+  });
+
+  it('uses the original cyberpunk ground texture on elevated platforms', () => {
+    const host = render('FREE', {}, 'CYBERPUNK');
+    const platform = host.querySelector<HTMLElement>('.platform.cyberpunk-platform');
+    expect(platform).not.toBeNull();
+    expect(platform?.style.backgroundImage).toContain('cyberpunk/props/ground-body.svg');
+    expect(platform?.style.backgroundImage).not.toContain('platform-left.png');
+    expect(platform?.querySelector<HTMLElement>('.platform-top')?.style.backgroundImage).toContain(
+      'cyberpunk/props/ground-surface.svg',
+    );
   });
 
   it('jumps directly from a ladder to the selected HUD question without another automatic walk', () => {
@@ -1139,8 +1170,9 @@ describe('ArcadeWalkwayComponent', () => {
       expect(answered).toHaveBeenCalledTimes(2);
     });
 
-    it('spills the gold of a chest only the first time it opens, even if the pick changes in FREE', () => {
+    it('shows meadow petals only on the first interaction, even if the pick changes in FREE', () => {
       const host = renderDoors('FREE');
+      const coinSound = vi.spyOn(fixture.debugElement.injector.get(MechanicSound), 'coins');
       vi.useFakeTimers();
       try {
         standAtDoor(0, 0);
@@ -1148,18 +1180,20 @@ describe('ArcadeWalkwayComponent', () => {
         fixture.detectChanges();
 
         expect(walkway.goldPlaying().has(0)).toBe(true);
-        expect(host.querySelectorAll('.choice-door .coin').length).toBeGreaterThan(0);
+        expect(host.querySelectorAll('.choice-door .petal').length).toBeGreaterThan(0);
+        expect(host.querySelectorAll('.choice-door .coin').length).toBe(0);
+        expect(coinSound).not.toHaveBeenCalled();
 
         vi.advanceTimersByTime(2000);
         fixture.detectChanges();
 
-        expect(host.querySelectorAll('.choice-door .coin').length).toBe(0);
+        expect(host.querySelectorAll('.choice-door .petal').length).toBe(0);
 
         pickOption(0, 1);
         fixture.detectChanges();
 
         expect(walkway.goldPlaying().has(0)).toBe(false);
-        expect(host.querySelectorAll('.choice-door .coin').length).toBe(0);
+        expect(host.querySelectorAll('.choice-door .petal').length).toBe(0);
       } finally {
         vi.useRealTimers();
       }
@@ -1691,19 +1725,19 @@ describe('ArcadeWalkwayComponent', () => {
 
     it('stops at the wall of a higher platform', () => {
       renderPirates();
-      walkway.playerX.set(700);
+      walkway.playerX.set(700 + walkway.npcX(1) - 1000);
 
       walkway.onKeyDown(key('ArrowRight'));
       walkway.advance(1);
       walkway.onKeyUp(key('ArrowRight', 'keyup'));
 
-      expect(walkway.playerX()).toBeCloseTo(790 - 0.5);
+      expect(walkway.playerX()).toBeCloseTo(790 - 0.5 + walkway.npcX(1) - 1000);
       expect(walkway.playerLevel()).toBe(0);
     });
 
     it('climbs the step with ↑ and then reaches the next character', () => {
       renderPirates();
-      walkway.playerX.set(780);
+      walkway.playerX.set(780 + walkway.npcX(1) - 1000);
 
       walkway.onKeyDown(key('ArrowUp'));
       walkway.advance(0.1);
@@ -1714,7 +1748,7 @@ describe('ArcadeWalkwayComponent', () => {
 
       expect(walkway.playerMode()).toBe('walk');
       expect(walkway.playerLevel()).toBe(1);
-      expect(walkway.playerX()).toBeCloseTo(790 + 14);
+      expect(walkway.playerX()).toBeCloseTo(790 + 14 + walkway.npcX(1) - 1000);
 
       walkway.onKeyDown(key('ArrowRight'));
       walkway.advance(0.3);
@@ -1727,7 +1761,7 @@ describe('ArcadeWalkwayComponent', () => {
     it('stands at the foot of the wall, too far from the character above to talk to it', () => {
       renderPirates();
       // The wall is 210 px from the character on the platform: no ground spot reaches it at 640 × 360.
-      walkway.playerX.set(790 - 0.5);
+      walkway.playerX.set(790 - 0.5 + walkway.npcX(1) - 1000);
 
       expect(walkway.playerLevel()).toBe(0);
       expect(walkway.grounded()).toBe(true);
@@ -1739,7 +1773,7 @@ describe('ArcadeWalkwayComponent', () => {
 
     it('falls off an edge and lands below, without a penalty', () => {
       renderPirates();
-      walkway.playerX.set(900);
+      walkway.playerX.set(900 + walkway.npcX(1) - 1000);
       walkway.playerLevel.set(1);
 
       walkway.onKeyDown(key('ArrowLeft'));
@@ -1750,7 +1784,7 @@ describe('ArcadeWalkwayComponent', () => {
       walkway.advance(0.5);
       expect(walkway.playerMode()).toBe('walk');
       expect(walkway.playerLevel()).toBe(0);
-      expect(walkway.playerX()).toBeCloseTo(774);
+      expect(walkway.playerX()).toBeCloseTo(774 + walkway.npcX(1) - 1000);
     });
 
     it('interacts with the chest only while grounded on the shore', () => {
@@ -1800,7 +1834,7 @@ describe('ArcadeWalkwayComponent', () => {
       renderPirates();
       // At 200 px wide the view, with its look-ahead, is 300 px: it fits on the level-2 floor (1210 to 1630).
       walkway.measure(200, 360);
-      standAt(1410);
+      standAt(1410 + walkway.npcX(2) - 1420);
 
       expect(walkway.cameraY()).toBeCloseTo(2 * walkway.levelStep());
     });
@@ -1809,7 +1843,7 @@ describe('ArcadeWalkwayComponent', () => {
       renderPirates();
       walkway.measure(200, 360);
       // The view runs from 983 to 1283: level 1 on the left (up to 1210), level 2 on the right.
-      standAt(1250);
+      standAt(1250 + walkway.npcX(2) - 1420);
 
       expect(walkway.cameraY()).toBeCloseTo(keeping(1));
       expect(walkway.cameraY()).toBeGreaterThan(walkway.levelStep());
@@ -1820,7 +1854,7 @@ describe('ArcadeWalkwayComponent', () => {
       renderPirates();
       walkway.measure(200, 360);
       // The screen shows only level 2 (from 1230), but its 50 px look-ahead reaches the level-1 floor.
-      standAt(1230 + 200 / 3);
+      standAt(1230 + 200 / 3 + walkway.npcX(2) - 1420);
 
       expect(walkway.cameraY()).toBeCloseTo(keeping(1));
     });
@@ -1845,7 +1879,7 @@ describe('ArcadeWalkwayComponent', () => {
     it('moves the world and its layers with the camera, through the style translate', () => {
       const host = render('FREE', {}, 'PIRATE_ISLAND');
       walkway.measure(200, 360);
-      standAt(1410);
+      standAt(1410 + walkway.npcX(2) - 1420);
       fixture.detectChanges();
 
       const world = host.querySelector<HTMLElement>('.world');
@@ -1886,6 +1920,16 @@ describe('ArcadeWalkwayComponent', () => {
       expect(host.querySelectorAll('app-arcade-pirate-finale .chest').length).toBe(1);
       expect(host.querySelectorAll('.helm').length).toBe(0);
       expect(host.querySelectorAll('.door:not(.choice-door)').length).toBe(0);
+    });
+
+    it('uses only lunar subsurface beneath the top of elevated space platforms', () => {
+      const host = render('FREE', {}, 'SPACE');
+      const platform = host.querySelector<HTMLElement>('.platform.lunar-platform');
+      const top = platform?.querySelector<HTMLElement>('.platform-top');
+
+      expect(platform?.style.backgroundImage).toContain('lunar-ground-fill.png');
+      expect(platform?.style.backgroundSize).toBe('auto 100%');
+      expect(top?.style.backgroundImage).toContain('lunar-ground-pixel.png');
     });
 
     it('draws no platform nor ladder, and the wooden exit door, in a scene without heights', () => {
@@ -1971,6 +2015,442 @@ describe('ArcadeWalkwayComponent', () => {
       expect(doors.length).toBe(1);
       expect(doors[0].style.backgroundImage).toContain('chest-closed.png');
     });
+
+    it('places a Japan shrine after choice and ordering mechanics without a chest', () => {
+      for (const question of [multipleChoice, ordering]) {
+        const host = renderIn(question, 'JAPAN');
+        expect(host.querySelectorAll('.japan-checkpoint').length).toBe(1);
+        expect(host.querySelector('.japan-checkpoint .active')).toBeNull();
+        expect(host.querySelector('.choice-door')).toBeNull();
+        const geometry = walkway as unknown as { desertCheckpointX: (index: number) => number };
+        const last = walkway.stations()[0]!.spots.length - 1;
+        expect(geometry.desertCheckpointX(0)).toBeGreaterThan(walkway.spotX(0, last));
+      }
+    });
+
+    it('places a cyberpunk beacon after choice and ordering mechanics without a chest', () => {
+      for (const question of [multipleChoice, ordering]) {
+        const host = renderIn(question, 'CYBERPUNK');
+        expect(host.querySelectorAll('.cyberpunk-checkpoint').length).toBe(1);
+        expect(host.querySelector('.cyberpunk-checkpoint .active')).toBeNull();
+        expect(host.querySelector('.choice-door')).toBeNull();
+        const geometry = walkway as unknown as { desertCheckpointX: (index: number) => number };
+        const last = walkway.stations()[0]!.spots.length - 1;
+        expect(geometry.desertCheckpointX(0)).toBeGreaterThan(walkway.spotX(0, last));
+      }
+    });
+
+    it('keeps an answered cyberpunk beacon active and visits it after replay', () => {
+      const host = renderIn(multipleChoice, 'CYBERPUNK', { 2: { selectedIndex: 1 } });
+      expect(host.querySelector('.cyberpunk-checkpoint .active')).not.toBeNull();
+      const replay = walkway as unknown as {
+        desertCheckpointX: (index: number) => number;
+        answerStops: (index: number) => number[];
+      };
+      expect(replay.answerStops(0)).toContain(replay.desertCheckpointX(0));
+    });
+
+    for (const scene of ['JAPAN', 'CYBERPUNK', 'SNOW', 'LAVA'] as const) {
+      it(`walks directly to the ${scene} checkpoint without stopping at the hidden choice`, () => {
+        renderIn(multipleChoice, scene, { 2: { selectedIndex: 1 } });
+        const replay = walkway as unknown as {
+          desertCheckpointX: (index: number) => number;
+          answerStops: (index: number) => number[];
+        };
+        expect(replay.answerStops(0)).toEqual([replay.desertCheckpointX(0)]);
+      });
+    }
+
+    it('places a lava volcano after choice and ordering mechanics without a chest', () => {
+      for (const question of [multipleChoice, ordering]) {
+        const host = renderIn(question, 'LAVA');
+        expect(host.querySelectorAll('.lava-checkpoint').length).toBe(1);
+        expect(host.querySelector('.lava-checkpoint .active')).toBeNull();
+        expect(host.querySelector('.choice-door')).toBeNull();
+        const geometry = walkway as unknown as { desertCheckpointX: (index: number) => number };
+        const last = walkway.stations()[0]!.spots.length - 1;
+        expect(geometry.desertCheckpointX(0)).toBeGreaterThan(walkway.spotX(0, last));
+      }
+    });
+
+    it('draws the lava base ground with rock while retaining the existing terrain', () => {
+      const host = renderIn(multipleChoice, 'LAVA');
+      fixture.componentRef.setInput('questions', [multipleChoice, ordering]);
+      fixture.detectChanges();
+      const ground = host.querySelector<HTMLElement>('.lava-ground');
+      expect(ground).not.toBeNull();
+      expect(ground?.style.width).toBe(`${walkway.doorX()}px`);
+      expect(host.querySelector('.lava-floor-layer')).not.toBeNull();
+      expect(host.querySelector<HTMLElement>('.lava-finale-sea')?.style.left).toBe(
+        `${walkway.doorX()}px`,
+      );
+      expect(walkway.terrain().segments.some(segment => segment.level > 0)).toBe(true);
+      expect(host.querySelector('.ladder')).not.toBeNull();
+      expect(renderIn(multipleChoice, 'SNOW').querySelector('.lava-ground')).toBeNull();
+    });
+
+    it('restores a previously answered lava checkpoint without replaying its eruption', () => {
+      const host = renderIn(multipleChoice, 'LAVA', { 2: { selectedIndex: 1 } });
+      expect(host.querySelector('.lava-checkpoint .active')).not.toBeNull();
+      expect(host.querySelector('.lava-checkpoint .activating')).toBeNull();
+    });
+
+    it('places a snow lantern after choice and ordering mechanics, without a chest', () => {
+      for (const question of [multipleChoice, ordering]) {
+        const host = renderIn(question, 'SNOW');
+        expect(host.querySelectorAll('.snow-checkpoint').length).toBe(1);
+        expect(host.querySelector('.snow-checkpoint .active')).toBeNull();
+        expect(host.querySelector('.choice-door')).toBeNull();
+        const geometry = walkway as unknown as { desertCheckpointX: (index: number) => number };
+        const last = walkway.stations()[0]!.spots.length - 1;
+        expect(geometry.desertCheckpointX(0)).toBeGreaterThan(walkway.spotX(0, last));
+      }
+    });
+
+    it('keeps a previously answered snow lantern lit', () => {
+      const host = renderIn(multipleChoice, 'SNOW', { 2: { selectedIndex: 1 } });
+      expect(host.querySelector('.snow-checkpoint .active')).not.toBeNull();
+      expect(host.querySelector('.snow-checkpoint .activating')).toBeNull();
+    });
+
+    it('keeps a previously answered Japan shrine active and visits it after replay', () => {
+      const host = renderIn(multipleChoice, 'JAPAN', { 2: { selectedIndex: 1 } });
+      expect(host.querySelector('.japan-checkpoint .active')).not.toBeNull();
+      const replay = walkway as unknown as {
+        desertCheckpointX: (index: number) => number;
+        answerStops: (index: number) => number[];
+      };
+      expect(replay.answerStops(0)).toContain(replay.desertCheckpointX(0));
+    });
+
+    it('places Japan shrines in the gap between the buildings across viewport sizes', () => {
+      renderIn(multipleChoice, 'JAPAN');
+      const geometry = walkway as unknown as { desertCheckpointX: (index: number) => number };
+      for (const height of [240, 360, 640]) {
+        walkway.viewportHeight.set(height);
+        const x = geometry.desertCheckpointX(0);
+        expect(x % ((height * 353) / 180)).toBeCloseTo((height * 166) / 180);
+        const last = walkway.stations()[0]!.spots.length - 1;
+        expect(x).toBeGreaterThan(walkway.spotX(0, last));
+      }
+    });
+
+    it('shows the meadow flower bud before answering and the bloom after answering', () => {
+      const pending = renderIn(multipleChoice, 'MEADOW');
+      expect(
+        pending
+          .querySelector<HTMLElement>('.choice-door')
+          ?.style.getPropertyValue('--checkpoint-art'),
+      ).toContain('flower-checkpoint-bud.png');
+
+      const answered = renderIn(multipleChoice, 'MEADOW', { 2: { selectedIndex: 1 } });
+      expect(
+        answered
+          .querySelector<HTMLElement>('.choice-door')
+          ?.style.getPropertyValue('--checkpoint-art'),
+      ).toContain('flower-checkpoint-bloom.png');
+    });
+
+    it('shows the desert obelisk before and after answering', () => {
+      const pending = renderIn(multipleChoice, 'DESERT');
+      expect(pending.querySelector<HTMLElement>('.choice-door')?.style.backgroundImage).toContain(
+        'obelisk-pending.png',
+      );
+      const answered = renderIn(multipleChoice, 'DESERT', { 2: { selectedIndex: 1 } });
+      expect(answered.querySelector<HTMLElement>('.choice-door')?.style.backgroundImage).toContain(
+        'obelisk-answered.png',
+      );
+    });
+
+    it('adds a pirate chest after bridge and matching mechanics without duplicating choice chests', () => {
+      const bridge: StudentQuestion = {
+        itemVersionId: 4,
+        statement: 'Complete',
+        type: 'MISSING_WORD',
+        points: 0,
+        payload: { text: 'Complete ___.', gaps: [{ options: ['A', 'B'] }] },
+      };
+      const matching: StudentQuestion = {
+        itemVersionId: 6,
+        statement: 'Match',
+        type: 'MATCHING',
+        points: 0,
+        payload: { left: ['A', 'B'], right: ['1', '2'] },
+      };
+      for (const question of [bridge, matching]) {
+        const host = renderIn(question, 'PIRATE_ISLAND');
+        expect(host.querySelectorAll('.choice-door').length).toBe(1);
+        expect(host.querySelector<HTMLElement>('.choice-door')?.style.backgroundImage).toContain(
+          'chest-closed.png',
+        );
+        const geometry = walkway as unknown as { desertCheckpointX: (index: number) => number };
+        const last = walkway.stations()[0]!.spots.length - 1;
+        expect(geometry.desertCheckpointX(0)).toBeGreaterThan(walkway.spotX(0, last));
+      }
+      expect(
+        renderIn(multipleChoice, 'PIRATE_ISLAND').querySelectorAll('.choice-door').length,
+      ).toBe(1);
+    });
+
+    it('opens the pirate chest after replaying a bridge answer', () => {
+      const bridge: StudentQuestion = {
+        itemVersionId: 4,
+        statement: 'Complete',
+        type: 'MISSING_WORD',
+        points: 0,
+        payload: { text: 'Complete ___.', gaps: [{ options: ['A', 'B'] }] },
+      };
+      renderIn(bridge, 'PIRATE_ISLAND', { 4: { selectedIndexes: [0] } });
+      const replay = walkway as unknown as {
+        desertCheckpointX: (index: number) => number;
+        answerStops: (index: number) => number[];
+      };
+      expect(replay.answerStops(0)).toContain(replay.desertCheckpointX(0));
+    });
+
+    it('reserves a landing for the desert checkpoint after the whole bridge', () => {
+      const bridge: StudentQuestion = {
+        itemVersionId: 4,
+        statement: 'Complete',
+        type: 'MISSING_WORD',
+        points: 0,
+        payload: { text: 'Complete ___.', gaps: [{ options: ['A', 'B'] }] },
+      };
+      renderIn(bridge, 'DESERT');
+      const geometry = walkway as unknown as { desertCheckpointX: (index: number) => number };
+      const checkpoint = geometry.desertCheckpointX(0);
+      const hole = walkway.stations()[0]!.spots.findIndex(spot => spot.kind === 'hole');
+      const bridgeEnd = walkway.spotX(0, hole) + walkway.bridgeWidth() / 2;
+      expect(checkpoint).toBeGreaterThan(bridgeEnd + walkway.spotGap() / 2);
+      const platform = walkway
+        .terrain()
+        .segments.find(segment => segment.from <= checkpoint && checkpoint < segment.to)!;
+      expect(platform.to - checkpoint).toBeGreaterThan(walkway.ladderPx());
+    });
+
+    it('visits the new desert checkpoint after replaying an answered question', () => {
+      const question: StudentQuestion = {
+        itemVersionId: 77,
+        statement: 'Explain',
+        type: 'OPEN_ANSWER',
+        points: 0,
+        payload: {},
+      };
+      renderIn(question, 'DESERT', { 77: { answer: 'Text' } });
+      const replay = walkway as unknown as {
+        desertCheckpointX: (index: number) => number;
+        answerStops: (index: number) => number[];
+      };
+      expect(replay.answerStops(0)).toContain(replay.desertCheckpointX(0));
+    });
+
+    it('lights a new desert checkpoint only when the replay reaches it', () => {
+      const question: StudentQuestion = {
+        itemVersionId: 77,
+        statement: 'Explain',
+        type: 'OPEN_ANSWER',
+        points: 0,
+        payload: {},
+      };
+      const host = renderIn(question, 'DESERT', { 77: { answer: 'Text' } });
+      const replay = walkway as unknown as {
+        setChestsUnopened: (index: number, unopened: boolean) => void;
+        enactAnswer: (index: number, then: () => void) => void;
+        autoWalkTo: (x: number, arrive: () => void) => void;
+      };
+      let arrive = vi.fn();
+      vi.spyOn(replay, 'autoWalkTo').mockImplementation((_x, callback) => {
+        arrive = vi.fn(callback);
+      });
+      replay.setChestsUnopened(0, true);
+      replay.enactAnswer(0, vi.fn());
+      fixture.detectChanges();
+      expect(host.querySelector('.desert-checkpoint')?.classList.contains('chosen')).toBe(false);
+      arrive();
+      fixture.detectChanges();
+      expect(host.querySelector('.desert-checkpoint')?.classList.contains('chosen')).toBe(true);
+    });
+
+    it('visits the desert obelisk after replaying an ordering answer', () => {
+      renderIn(ordering, 'DESERT', { 5: { orderedIndexes: [0, 1, 2, 3] } });
+      const replay = walkway as unknown as { answerStops: (index: number) => number[] };
+      const altar = walkway.stations()[0]!.spots.findIndex(spot => spot.kind === 'altar');
+      expect(replay.answerStops(0).at(-1)).toBe(walkway.spotX(0, altar));
+    });
+
+    it('uses soil for the cemetery platform body and scales down the pet', () => {
+      const cemetery = sceneArt('CEMETERY');
+      expect(cemetery.terrain?.platformFill).toContain('platform-soil.svg');
+      expect(cemetery.terrain?.platformLeft).toContain('platform-soil.svg');
+      expect(cemetery.terrain?.platformRight).toContain('platform-soil.svg');
+      expect(cemetery.petSize).toBeLessThan(28);
+    });
+
+    for (const world of ROADMAP_WORLDS) {
+      it(`allows toggling the selected answer without a clear button in ${world}`, () => {
+        const host = renderIn(multipleChoice, world, { 2: { selectedIndex: 1 } });
+        fixture.componentRef.setInput('autopilot', true);
+        walkway.openIndex.set(0);
+        fixture.detectChanges();
+        const answer = host.querySelector('app-theory-question-answer');
+        expect(answer?.textContent).not.toContain('Quitar respuesta');
+        const selected = answer?.querySelector<HTMLInputElement>('input[type="radio"]:checked');
+        expect(selected).not.toBeNull();
+        selected?.dispatchEvent(
+          new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }),
+        );
+        fixture.detectChanges();
+        expect(answer?.textContent).not.toContain('Quitar respuesta');
+      });
+    }
+
+    it('leaves 15% more space than the previous zombie checkpoint spacing', () => {
+      renderIn(multipleChoice, 'CEMETERY');
+      const doorDistance = walkway.spotX(0, 0) - walkway.npcX(0);
+      renderIn(multipleChoice, 'ZOMBIE');
+      expect(walkway.spotX(0, 0) - walkway.npcX(0)).toBeCloseTo(doorDistance * 1.15 * 1.15 * 1.15);
+
+      const question: StudentQuestion = {
+        itemVersionId: 77,
+        statement: 'Explain',
+        type: 'OPEN_ANSWER',
+        points: 0,
+        payload: {},
+      };
+      renderIn(question, 'CEMETERY');
+      let geometry = walkway as unknown as { desertCheckpointX: (index: number) => number };
+      const scenicDistance = geometry.desertCheckpointX(0) - walkway.npcX(0);
+      renderIn(question, 'ZOMBIE');
+      geometry = walkway as unknown as { desertCheckpointX: (index: number) => number };
+      expect(geometry.desertCheckpointX(0) - walkway.npcX(0)).toBeCloseTo(
+        scenicDistance * 1.15 * 1.15 * 1.15,
+      );
+    });
+
+    it('shows a lunar flag for space questions and marks it when answered', () => {
+      const pending = renderIn(multipleChoice, 'SPACE');
+      const flag = pending.querySelector<HTMLElement>('.space-checkpoint');
+      expect(flag?.style.getPropertyValue('--space-flag')).toContain('handshake-flag.png');
+      expect(flag?.classList.contains('chosen')).toBe(false);
+      const answered = renderIn(multipleChoice, 'SPACE', { 2: { selectedIndex: 1 } });
+      expect(answered.querySelector('.space-checkpoint')?.classList.contains('chosen')).toBe(true);
+    });
+
+    it('places a lunar flag after an open answer', () => {
+      const question: StudentQuestion = {
+        itemVersionId: 77,
+        statement: 'Explain',
+        type: 'OPEN_ANSWER',
+        points: 0,
+        payload: {},
+      };
+      const host = renderIn(question, 'SPACE');
+      expect(host.querySelector('.space-checkpoint')).not.toBeNull();
+    });
+
+    it('shows the zombie quarantine checkpoint in pending and answered states', () => {
+      const pending = renderIn(multipleChoice, 'ZOMBIE');
+      expect(
+        pending.querySelector<HTMLElement>('.zombie-checkpoint')?.style.backgroundImage,
+      ).toContain('quarantine-pending.png');
+      const answered = renderIn(multipleChoice, 'ZOMBIE', { 2: { selectedIndex: 1 } });
+      expect(
+        answered.querySelector<HTMLElement>('.zombie-checkpoint')?.style.backgroundImage,
+      ).toContain('quarantine-answered.png');
+    });
+
+    it('places a zombie checkpoint after an open answer', () => {
+      const question: StudentQuestion = {
+        itemVersionId: 77,
+        statement: 'Explain',
+        type: 'OPEN_ANSWER',
+        points: 0,
+        payload: {},
+      };
+      const host = renderIn(question, 'ZOMBIE', { 77: { answer: 'Text' } });
+      const replay = walkway as unknown as {
+        desertCheckpointX: (index: number) => number;
+        answerStops: (index: number) => number[];
+      };
+      expect(host.querySelector('.zombie-checkpoint')).not.toBeNull();
+      expect(replay.answerStops(0)).toContain(replay.desertCheckpointX(0));
+    });
+    it('shows the cemetery tombstone in pending and answered states', () => {
+      const pending = renderIn(multipleChoice, 'CEMETERY');
+      expect(
+        pending.querySelector<HTMLElement>('.cemetery-checkpoint')?.style.backgroundImage,
+      ).toContain('tombstone-pending.svg');
+      const answered = renderIn(multipleChoice, 'CEMETERY', { 2: { selectedIndex: 1 } });
+      expect(
+        answered.querySelector<HTMLElement>('.cemetery-checkpoint')?.style.backgroundImage,
+      ).toContain('tombstone-lit.svg');
+    });
+
+    it('visits the cemetery checkpoint after a question without an answer object', () => {
+      const question: StudentQuestion = {
+        itemVersionId: 77,
+        statement: 'Explain',
+        type: 'OPEN_ANSWER',
+        points: 0,
+        payload: {},
+      };
+      const host = renderIn(question, 'CEMETERY', { 77: { answer: 'Text' } });
+      const replay = walkway as unknown as {
+        desertCheckpointX: (index: number) => number;
+        answerStops: (index: number) => number[];
+      };
+      expect(host.querySelector('.cemetery-checkpoint')).not.toBeNull();
+      expect(replay.answerStops(0)).toContain(replay.desertCheckpointX(0));
+    });
+
+    it('replaces the cemetery ordering altar with the tombstone', () => {
+      const host = renderIn(ordering, 'CEMETERY', { 5: { orderedIndexes: [0, 1, 2, 3] } });
+      const replay = walkway as unknown as { answerStops: (index: number) => number[] };
+      const altar = walkway.stations()[0]!.spots.findIndex(spot => spot.kind === 'altar');
+      expect(host.querySelector('.altar')).toBeNull();
+      expect(host.querySelector('.cemetery-checkpoint')).not.toBeNull();
+      expect(replay.answerStops(0).at(-1)).toBe(walkway.spotX(0, altar));
+    });
+
+    it('uses an obelisk in place of the ordering altar', () => {
+      const host = renderIn(ordering, 'DESERT');
+      expect(host.querySelector('.altar')).toBeNull();
+      expect(host.querySelector('.desert-checkpoint')).not.toBeNull();
+    });
+
+    it('shows a desert checkpoint for questions without an answer object', () => {
+      const question: StudentQuestion = {
+        itemVersionId: 77,
+        statement: 'Explicá tu respuesta',
+        type: 'OPEN_ANSWER',
+        points: 0,
+        payload: {},
+      };
+      const pending = renderIn(question, 'DESERT');
+      expect(
+        pending.querySelector<HTMLElement>('.desert-checkpoint')?.style.backgroundImage,
+      ).toContain('obelisk-pending.png');
+      const answered = renderIn(question, 'DESERT', { 77: { answer: 'Texto' } });
+      expect(
+        answered.querySelector<HTMLElement>('.desert-checkpoint')?.style.backgroundImage,
+      ).toContain('obelisk-answered.png');
+    });
+
+    for (const [type, payload] of [
+      ['SHORT_ANSWER', {}],
+      ['NUMERIC', {}],
+      ['MATCHING', { left: ['A', 'B'], right: ['1', '2'] }],
+      ['MISSING_WORD', { text: 'Completa ___', gaps: [{ options: ['A', 'B'] }] }],
+      ['CLOZE', { text: 'Completa ___', blanks: [{ type: 'NUMERIC', payload: {} }] }],
+    ] as const) {
+      it(`draws a desert checkpoint for ${type}`, () => {
+        const host = renderIn(
+          { itemVersionId: 78, statement: 'Pregunta', type, points: 0, payload },
+          'DESERT',
+        );
+        expect(host.querySelector('.desert-checkpoint')).not.toBeNull();
+      });
+    }
 
     it('draws each scroll as a bottle and the altar as an anchor', () => {
       const host = renderIn(ordering, 'PIRATE_ISLAND');

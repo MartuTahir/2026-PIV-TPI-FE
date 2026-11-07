@@ -20,16 +20,18 @@
   font-size: var(--fs-small);
 }
 
-/* The colour shares the line of the last detail, at the right edge of the card. */
-.card-body.data-body {
-  position: relative;
+/* The switch and the colour share one line, both centred on it; the colour sits at the right edge. */
+.settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
 .color-chip {
-  position: absolute;
-  right: 0;
-  bottom: 0;
   display: inline-flex;
+  margin-inline-start: auto;
   align-items: center;
   gap: var(--space-2);
   color: var(--tpi-text-secondary);
@@ -84,10 +86,6 @@
 h2,
 p {
   margin: 0;
-}
-
-.logo-saved-hint {
-  color: var(--tpi-text-secondary);
 }
 
 h2 {

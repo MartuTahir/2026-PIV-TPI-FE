@@ -28,6 +28,7 @@ const bundle = (keys: string[]): RubricBundle => ({
     },
   })),
   golden_cases: [0, 1, 2].map(() => ({
+    level_hint: 'MEDIUM' as const,
     transcript: [
       { role: 'STUDENT', content: 'Hola' },
       { role: 'TUTOR', content: '¿Qué probaste?' },
@@ -57,6 +58,20 @@ describe('AuthoringFlowStore', () => {
     expect(store.lockName()).toBe(true);
     expect(store.rubricName()).toBe('Entrega TP2');
     expect(store.block()).toBe('criterionName');
+  });
+
+  it('cuts a new name at 30 characters', () => {
+    store.setName('x'.repeat(45));
+    expect(store.rubricName()).toHaveLength(30);
+    expect(store.lockName()).toBe(true);
+  });
+
+  it('keeps the longer name of an existing rubric when a next version starts', () => {
+    const longName = 'x'.repeat(120);
+    store.start('ai', { ...template, name: longName });
+    expect(store.rubricName()).toBe(longName);
+    expect(store.nameProblem()).toBeNull();
+    expect(store.nameReady()).toBe(true);
   });
 
   it('blocks a template loaded without changes, and lets it go once something changed', () => {

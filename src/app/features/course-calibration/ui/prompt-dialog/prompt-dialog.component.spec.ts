@@ -28,7 +28,11 @@ describe('PromptDialogComponent', () => {
       providers: [provideSpanishI18n()],
     });
     fixture = TestBed.createComponent(PromptDialogComponent);
-    show({ phase: 'edit', prompt: 'Armá una rúbrica', attemptsUsed: 1 });
+    show({
+      phase: 'edit',
+      promptHead: 'Armá una rúbrica',
+      attemptsUsed: 1,
+    });
   });
 
   it('edits the prompt with Cancel and Send on the right, Send last', () => {
@@ -40,6 +44,45 @@ describe('PromptDialogComponent', () => {
     const enviar = fixture.debugElement.queryAll(By.directive(GenericButton)).at(-1)!;
     (enviar.nativeElement as HTMLElement).querySelector('button')!.click();
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the criteria block read only between two editable texts', () => {
+    show({
+      promptHead: 'Intro',
+      criteriaBlock: '- Claridad (clave claridad, peso 60 %)',
+      promptTail: 'Cierre',
+    });
+    const block = document.body.querySelector('[data-testid="prompt-criteria"]');
+    expect(block?.textContent).toBe('- Claridad (clave claridad, peso 60 %)');
+    expect(block?.closest('textarea')).toBeNull();
+    expect(document.body.querySelectorAll('textarea')).toHaveLength(2);
+    expect(text()).toContain('Se arma con tus criterios');
+    const heads: string[] = [];
+    const tails: string[] = [];
+    fixture.componentInstance.headChange.subscribe(value => heads.push(value));
+    fixture.componentInstance.tailChange.subscribe(value => tails.push(value));
+    const [head, tail] = Array.from(document.body.querySelectorAll('textarea'));
+    head.value = 'Intro nueva';
+    head.dispatchEvent(new Event('input'));
+    tail.value = 'Cierre nuevo';
+    tail.dispatchEvent(new Event('input'));
+    expect(heads).toEqual(['Intro nueva']);
+    expect(tails).toEqual(['Cierre nuevo']);
+  });
+
+  it('does not send the criteria block alone: the teacher has to write something', () => {
+    show({
+      promptHead: ' ',
+      criteriaBlock: '- Claridad (clave claridad, peso 60 %)',
+      promptTail: '',
+    });
+    const enviar = fixture.debugElement.queryAll(By.directive(GenericButton)).at(-1)!;
+    expect((enviar.nativeElement as HTMLElement).querySelector('button')!.disabled).toBe(true);
+  });
+
+  it('keeps one editable text when the prompt has no criteria block', () => {
+    expect(document.body.querySelector('[data-testid="prompt-criteria"]')).toBeNull();
+    expect(document.body.querySelectorAll('textarea')).toHaveLength(1);
   });
 
   it('cannot be closed while the AI works, and says how long it has been', () => {

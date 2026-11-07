@@ -47,14 +47,14 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
   ],
   template: `
     <section class="resolution-space">
-      <header class="resolution-space__header">
-        <div class="resolution-space__heading">
-          <h2 class="resolution-space__title">{{ 'practicalUi.resolution.title' | t }}</h2>
-          <p class="resolution-space__hint">{{ statusLabel() }}</p>
+      <header class="resolution-space-header">
+        <div class="resolution-space-heading">
+          <h2 class="resolution-space-title">{{ 'practicalUi.resolution.title' | t }}</h2>
+          <p class="resolution-space-hint">{{ statusLabel() }}</p>
         </div>
 
         @if (!readOnly()) {
-          <div class="resolution-space__actions">
+          <div class="resolution-space-actions">
             <generic-button
               variant="ghost"
               size="sm"
@@ -112,24 +112,24 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
         >
           @defer {
             <app-monaco-editor
-              class="resolution-space__editor"
+              class="resolution-space-editor"
               [value]="activeContent()"
               (valueChange)="onContentChange($event)"
               [language]="language()"
               [readOnly]="readOnly()"
             />
           } @placeholder {
-            <div class="resolution-space__editor-loading">
+            <div class="resolution-space-editor-loading">
               <generic-spinner size="sm" [label]="'practicalUi.resolution.loadingEditor' | t" />
             </div>
           } @loading {
-            <div class="resolution-space__editor-loading">
+            <div class="resolution-space-editor-loading">
               <generic-spinner size="sm" [label]="'practicalUi.resolution.loadingEditor' | t" />
             </div>
           }
         </div>
       } @else {
-        <p class="resolution-space__empty">{{ 'practicalUi.resolution.empty' | t }}</p>
+        <p class="resolution-space-empty">{{ 'practicalUi.resolution.empty' | t }}</p>
       }
 
       @if (submitNotDone()) {
@@ -160,82 +160,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
       }
     </section>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-
-      .resolution-space {
-        display: grid;
-        gap: 1rem;
-        padding: 1rem;
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md);
-        background: var(--tpi-surface, #ffffff);
-      }
-
-      .resolution-space__header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        flex-wrap: wrap;
-      }
-
-      .resolution-space__actions {
-        display: flex;
-        gap: 0.5rem;
-      }
-
-      .resolution-space__heading {
-        display: grid;
-        gap: 0.25rem;
-      }
-
-      .resolution-space__title,
-      .resolution-space__hint {
-        margin: 0;
-      }
-
-      .resolution-space__title {
-        font-size: 1rem;
-      }
-
-      .resolution-space__hint {
-        color: var(--tpi-text-secondary, #4b5563);
-        font-size: 0.875rem;
-      }
-
-      .resolution-space__editor {
-        display: block;
-        min-height: 28rem;
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md);
-        overflow: hidden;
-      }
-
-      .resolution-space__editor-loading {
-        display: grid;
-        place-items: center;
-        min-height: 28rem;
-        color: var(--tpi-text-secondary, #4b5563);
-        font-size: 0.875rem;
-        border: 1px dashed var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md);
-      }
-
-      .resolution-space__empty {
-        margin: 0;
-        padding: 2rem 1rem;
-        color: var(--tpi-text-secondary, #4b5563);
-        font-size: 0.875rem;
-        border: 1px dashed var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md);
-        text-align: center;
-      }
-    `,
-  ],
+  styleUrls: ['./resolution-space.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ResolutionSpaceComponent {

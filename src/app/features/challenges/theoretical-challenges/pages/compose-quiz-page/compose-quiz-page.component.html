@@ -19,6 +19,9 @@
         <generic-title [level]="1" [class.sr-only]="stepIndex() > 0">
           {{ headingTitle() }}
         </generic-title>
+        @if (stepIndex() === 0) {
+          <app-help-hint [topic]="helpTopics.quizComposer" />
+        }
       </div>
 
       <!-- The navigation of the quiz lives in the footer, next to the score and the save. The
@@ -280,7 +283,12 @@
                 {{ 'myQuiz.composer.bankToggle' | t }}
               </generic-button>
               @if (canCreateAiQuiz()) {
-                <generic-button variant="secondary" (click)="aiQuizOpen.set(true)">
+                <!-- One review at a time: a second request would hide the first one. -->
+                <generic-button
+                  variant="secondary"
+                  [disabled]="aiDraft() !== null"
+                  (click)="aiQuizOpen.set(true)"
+                >
                   {{ 'myQuiz.composer.aiQuiz' | t }}
                 </generic-button>
               }
@@ -313,7 +321,7 @@
             </generic-callout>
           }
           <div class="quiz-list-frame">
-            @if (selected().length === 0) {
+            @if (selected().length === 0 && !aiDraft()) {
               <generic-empty-state [title]="'myQuiz.empty.title' | t">
                 <generic-icon icon name="quiz" [size]="56" />
               </generic-empty-state>
@@ -359,6 +367,19 @@
                   </li>
                 }
               </ol>
+            }
+            <!-- "Crear con IA": the generated questions, in this same list and scroll, after the quiz ones. -->
+            @if (aiDraft(); as draft) {
+              @if (aiQuizCohortId(); as aiCohortId) {
+                <app-ai-draft-review
+                  [cohortId]="aiCohortId"
+                  [draft]="draft"
+                  [startAt]="selected().length"
+                  (draftChange)="aiDraft.set($event)"
+                  (added)="onAiDraftAdded($event)"
+                  (dismissed)="onAiDraftDismissed()"
+                />
+              }
             }
           </div>
           @if (randomDraw() && selected().length > 0) {
@@ -428,7 +449,6 @@
         [canSplit]="selected().length > 0"
         [navigationOptions]="navigationOptions()"
         [navigation]="navigation()"
-        [navigationHint]="navigationHint()"
         [randomOrder]="randomOrder()"
         [randomOrderHint]="randomOrderHint()"
         [drawMode]="randomDraw()"
@@ -447,18 +467,6 @@
       />
     } @else {
       <!-- Step 2: everything the student gets, at a glance, and the only save. -->
-      @if (aiNotice(); as notice) {
-        <generic-callout tone="info" [title]="'theoretical.aiQuiz.done.title' | t">
-          <p>
-            {{
-              (notice.missing > 0
-                ? 'theoretical.aiQuiz.done.partial'
-                : 'theoretical.aiQuiz.done.added'
-              ) | t: { count: notice.count, missing: notice.missing }
-            }}
-          </p>
-        </generic-callout>
-      }
       <app-quiz-review-step
         [rows]="questionRows()"
         [navigationLabel]="navigationLabel()"
@@ -745,8 +753,22 @@
 @if (aiQuizOpen() && aiQuizCohortId(); as aiCohortId) {
   <app-ai-quiz-dialog
     [cohortId]="aiCohortId"
+    [context]="aiQuizContext()"
     [(open)]="aiQuizOpen"
-    (completed)="onAiQuizCompleted($event)"
+    (generated)="onAiDraftGenerated($event)"
     (reviewDraft)="onAiQuizReviewDraft($event)"
+  />
+}
+
+<!-- Saving with generated questions still to review: go on without them, or go back to them. -->
+@if (aiSaveHeld()) {
+  <generic-confirm-modal
+    [open]="true"
+    [title]="'myQuiz.aiPending.title' | t: { count: aiPendingCount() }"
+    [message]="'myQuiz.aiPending.message' | t"
+    [confirmLabel]="'myQuiz.aiPending.confirm' | t"
+    [cancelLabel]="'myQuiz.aiPending.review' | t"
+    (confirmed)="saveWithoutAiQuestions()"
+    (cancelled)="reviewAiQuestions()"
   />
 }

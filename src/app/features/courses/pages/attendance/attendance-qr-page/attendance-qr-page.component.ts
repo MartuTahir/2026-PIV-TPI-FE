@@ -143,7 +143,7 @@ interface PollKey {
               [variant]="isOpen() ? 'danger' : 'secondary'"
               size="sm"
               [disabled]="isChangingStatus()"
-              (click)="toggleClass()"
+              (click)="requestToggleClass()"
             >
               {{ (isOpen() ? 'courses.attendance.qr.close' : 'courses.attendance.qr.reopen') | t }}
             </generic-button>
@@ -270,6 +270,7 @@ interface PollKey {
                               <generic-button
                                 variant="secondary"
                                 size="sm"
+                                [disabled]="resolving().has(alert.id)"
                                 (click)="resolve(alert, 'CONFIRM_PRESENT')"
                               >
                                 {{ 'courses.attendance.qr.alerts.confirmPresent' | t }}
@@ -279,6 +280,7 @@ interface PollKey {
                                   variant="ghost"
                                   size="sm"
                                   [destructive]="true"
+                                  [disabled]="resolving().has(alert.id)"
                                   (click)="resolve(alert, 'SET_ABSENT', target.id)"
                                 >
                                   @if (alertTargets(alert).length > 1) {
@@ -385,6 +387,16 @@ interface PollKey {
       [cancelLabel]="'courses.attendance.qr.leave.stay' | t"
       (confirmed)="confirmLeave()"
       (cancelled)="cancelLeave()"
+    />
+
+    <generic-confirm-modal
+      [(open)]="closeConfirmOpen"
+      [title]="'courses.attendance.qr.closeConfirm.title' | t"
+      [message]="'courses.attendance.qr.closeConfirm.body' | t"
+      [confirmLabel]="'courses.attendance.qr.closeConfirm.confirm' | t"
+      [cancelLabel]="'common.actions.cancel' | t"
+      [destructive]="true"
+      (confirmed)="closeClass()"
     />
   `,
   styles: `
@@ -610,10 +622,14 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
   }>();
   /** Alerts reviewed by the professor, hidden until the next poll agrees. */
   private readonly resolvedAlerts = signal<ReadonlySet<string>>(new Set());
+  /** Alerts whose review is in flight: a second click must not send it again. */
+  protected readonly resolving = signal<ReadonlySet<string>>(new Set());
   /** Counts the professor's confirmed actions, to tell which live responses are older than them. */
   private actionCount = 0;
 
   protected readonly isOpen = computed(() => this.classStatus() === 'OPEN');
+  /** Closing the class stops the students' check-in, so it waits for a confirmation. */
+  protected readonly closeConfirmOpen = signal(false);
   protected readonly present = computed(() => this.live()?.present ?? 0);
   protected readonly total = computed(
     () => this.live()?.total ?? this.detail.value()?.students.length ?? 0,
@@ -847,15 +863,22 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
     studentId?: string,
   ): void {
     const classId = this.classId();
-    if (!classId) return;
+    if (!classId || this.resolving().has(alert.id)) return;
+    this.resolving.update(current => new Set([...current, alert.id]));
+    const release = (): void =>
+      this.resolving.update(current => new Set([...current].filter(id => id !== alert.id)));
     this.service.resolveAlert(classId, alert.id, action, studentId).subscribe({
       next: () => {
+        release();
         this.actionCount++;
         this.toast.success(this.i18n.t('courses.attendance.manual.saved'));
         this.resolvedAlerts.update(current => new Set([...current, alert.id]));
         if (action === 'SET_ABSENT') this.refreshLive();
       },
-      error: (error: unknown) => this.showError(error),
+      error: (error: unknown) => {
+        release();
+        this.showError(error);
+      },
     });
   }
 
@@ -939,6 +962,21 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
         this.cancelLeave();
       },
     });
+  }
+
+  /** Closing asks first; reopening a class does not take anything away, so it goes straight. */
+  protected requestToggleClass(): void {
+    if (this.isOpen()) this.closeConfirmOpen.set(true);
+    else this.toggleClass();
+  }
+
+  /**
+   * The confirmed close only closes. The poll keeps running while the question is open: if the
+   * class was closed meanwhile (by another teacher, or on its own), confirming must not reopen it.
+   */
+  protected closeClass(): void {
+    if (!this.isOpen()) return;
+    this.toggleClass();
   }
 
   protected toggleClass(): void {

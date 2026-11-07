@@ -294,15 +294,20 @@ export class CourseGoldenSetsService {
     );
   }
 
-  /** Published platform versions the course may copy with `copyFromBase`. */
+  /**
+   * Published platform versions the course may copy with `copyFromBase`.
+   * @param courseId course cohort, or undefined to stay idle
+   * @param options `QUIET_WIRE` when the screen shows a failed read itself
+   */
   baseVersionsResource(
     courseId: () => string | undefined,
+    options: WireOptions = WIRE,
   ): CalibrationResource<Page<BaseGoldenSetVersion>> {
     return safe(
       this.http.resource<Page<BaseGoldenSetVersion>>(() => {
         const id = courseId();
         return id
-          ? { url: `${coursePath(id)}/golden-sets/base-versions`, context: WIRE.context }
+          ? { url: `${coursePath(id)}/golden-sets/base-versions`, context: options.context }
           : undefined;
       }),
     );

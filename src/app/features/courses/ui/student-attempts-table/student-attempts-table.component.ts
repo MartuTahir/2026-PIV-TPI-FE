@@ -168,10 +168,23 @@ export class StudentAttemptsTableComponent {
               : 'courses.grades.breakdown.optional',
           );
     const formatted = formatGradeScore(challenge.countedScore, locale);
-    const used = challenge.attemptsUsed ?? challenge.attempts.length;
     const xp = challenge.xpReward ?? challenge.xp ?? null;
     const coins = challenge.coinsReward ?? challenge.coins ?? null;
+    const extra = challenge.attempts.filter(
+      attempt => attempt.category === 'RECOVERY' || attempt.category === 'LLM',
+    ).length;
+    const used = challenge.attemptsUsed ?? challenge.attempts.length - extra;
     const total = used + (challenge.attemptsLeft ?? 0);
+    const extraLabel = extra
+      ? this.i18n.t(
+          extra === 1
+            ? 'courses.attempts.table.extraShortOne'
+            : 'courses.attempts.table.extraShortMany',
+          { count: extra },
+        )
+      : null;
+    const normalLabel =
+      total > 0 ? this.i18n.t('courses.attempts.table.attemptsOf', { used, total }) : String(used);
     return {
       id: challenge.challengeId,
       title: this.titleOf(challenge),
@@ -188,10 +201,11 @@ export class StudentAttemptsTableComponent {
       scoreState: state === 'passed' ? 'passed' : state === 'failed' ? 'failed' : 'neutral',
       state,
       stateLabel: this.i18n.t('courses.grades.cell.' + state),
-      attemptsLabel:
-        total > 0
-          ? this.i18n.t('courses.attempts.table.attemptsOf', { used, total })
-          : String(used),
+      attemptsLabel: extraLabel
+        ? used > 0
+          ? `${normalLabel} · ${extraLabel}`
+          : extraLabel
+        : normalLabel,
       xp: xp !== null && xp > 0 ? xp : null,
       coins: coins !== null && coins > 0 ? coins : null,
     };

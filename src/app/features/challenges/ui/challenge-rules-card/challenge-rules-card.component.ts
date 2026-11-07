@@ -131,6 +131,16 @@ export class ChallengeRulesCardComponent {
     return Number.isFinite(retries) ? Math.max(0, Math.trunc(retries)) : 0;
   });
   readonly timeLimit = computed(() => this.settings().timeLimitMinutes);
+  /** How the threshold approves, worded like the grades breakdown (sheet row71). */
+  readonly thresholdHint = computed(() => {
+    this.i18n.lang();
+    const value = this.approvalThreshold();
+    return this.settings().thresholdInclusive
+      ? this.i18n.t('challengeCreate.rules.thresholdAtLeast', { value })
+      : this.i18n.t('challengeCreate.rules.thresholdOver', { value });
+  });
+  /** Id of the hint, unique per instance so two cards on one screen never collide. */
+  readonly thresholdHintId = `threshold-hint-${crypto.randomUUID()}`;
   readonly options = computed(() => {
     this.i18n.lang();
     return {

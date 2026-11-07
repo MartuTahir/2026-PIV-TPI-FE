@@ -125,6 +125,7 @@ import {
 } from '../../../challenges/utils/challenge-authoring-context.util';
 import { challengeAuthoringDestination } from '../../../challenges/utils/challenge-authoring-destination.util';
 import { htmlToPlain } from '../../../challenges/utils/challenge-html.util';
+import type { AiQuizContext } from '../../../challenges/theoretical-challenges/data-access/ai-quiz.rules';
 import { baseXpFor } from '../../../challenges/utils/challenge-authoring.util';
 import { courseAiPermission } from '../../../challenges/utils/course-ai-permission';
 import type { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
@@ -554,6 +555,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         })
       : '';
   });
+  /** The challenge being written, as plain text: "Crear con IA" of the quiz starts from it. */
+  readonly quizChallenge = computed((): AiQuizContext => ({
+    title: this.nodeName(),
+    description: htmlToPlain(this.form.description()).trim(),
+    difficulty: this.form.difficulty(),
+  }));
   /** «Teórico · Medio» under the node preview: what students will open. */
   readonly previewMeta = computed(() => {
     this.i18n.lang();

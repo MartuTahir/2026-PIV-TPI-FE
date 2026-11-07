@@ -230,6 +230,23 @@ describe('MyAiCreditsPageComponent', () => {
     expect(text()).not.toContain('Disponibles');
   });
 
+  it('shows the credits the teachers gave before the account opens in a course without limits', async () => {
+    await load(
+      summary(
+        { budget_mode: 'OFF', initialization_status: 'UNINITIALIZED', status: 'NOT_ENFORCED' },
+        {
+          allocated: amount('80000'),
+          consumed: amount('0'),
+          reserved: amount('0'),
+          available: amount('80000'),
+        },
+      ),
+    );
+    expect(text()).toContain('Sin límite de créditos');
+    expect(text()).toContain('Disponibles');
+    expect(text()).toContain('80.000');
+  });
+
   it('warns about missing balance and about debt', async () => {
     await load(
       summary({ status: 'INSUFFICIENT_BUDGET' }, { available: amount('0'), debt: amount('1200') }),

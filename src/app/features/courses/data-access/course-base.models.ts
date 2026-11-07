@@ -1,4 +1,5 @@
 import { CalibrationStatus, CourseCohortItem } from './course-cohort.models';
+import { foldText } from '../../../core/utils/fold-text';
 
 /** Maximum character length allowed for a course base short name / sigla. */
 export const COURSE_BASE_SHORT_NAME_MAX_LENGTH = 10;
@@ -40,6 +41,17 @@ export interface CourseBaseResponse {
   active?: boolean;
 }
 
+/** Paginated Course Bases for an institution. */
+export interface CourseBasePageResponse {
+  content: CourseBaseResponse[];
+  page: number;
+  size: number;
+  totalElements?: number;
+  totalPages?: number;
+  total_elements?: number;
+  total_pages?: number;
+}
+
 /** Which subjects the management screen shows. */
 export type CourseBaseStatusFilter = 'ACTIVE' | 'INACTIVE' | 'ALL';
 
@@ -69,14 +81,14 @@ export function filterCourseBases(
   status: CourseBaseStatusFilter,
   query: string,
 ): CourseBaseResponse[] {
-  const needle = searchKey(query);
+  const needle = foldText(query);
   return courseBases.filter(courseBase => {
     const active = isCourseBaseActive(courseBase);
     if (status === 'ACTIVE' && !active) return false;
     if (status === 'INACTIVE' && active) return false;
     if (!needle) return true;
     return [courseBase.name, courseBase.shortName, courseBase.shortDescription].some(text =>
-      searchKey(text ?? '').includes(needle),
+      foldText(text ?? '').includes(needle),
     );
   });
 }
@@ -100,15 +112,6 @@ export function sortCourseBases(
 
     return a.name.localeCompare(b.name, 'es', { sensitivity: 'base' });
   });
-}
-
-/** Lower case without accents, so "Programación" matches "programacion". */
-function searchKey(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
 }
 
 /** Institution returned by the name lookup endpoint. */

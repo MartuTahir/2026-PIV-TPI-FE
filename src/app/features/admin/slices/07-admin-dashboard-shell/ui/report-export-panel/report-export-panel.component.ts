@@ -14,16 +14,22 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericEmptyState,
   GenericIcon,
+  GenericInput,
+  GenericPagination,
+  GenericSearchField,
   GenericSelect,
   GenericSelectOption,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { AppDateTimePipe } from '../../../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../../../core/i18n';
 import { StatusFamily, StatusView, statusView } from '../../../../../../core/ui/status/status-tone';
 import { ReportConfig } from '../../../../data-access/reports.models';
+import { ListFilterBarComponent } from '../../../../../../shared/ui/list-filter-bar/list-filter-bar.component';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
   isPlatformOnly,
@@ -38,6 +44,15 @@ import {
   ReportExportType,
   requiresCourse,
 } from '../../services/report-export.models';
+import {
+  JOB_PAGE_SIZE_OPTIONS,
+  NO_JOB_FILTERS,
+  ReportExportJobFilters,
+  activeDateBounds,
+  activeJobFilterCount,
+  jobMatches,
+  normalizeSearchText,
+} from '../../services/report-export-job-filter';
 import { reportDefinitionSummary } from '../../services/report-export-summary';
 
 /**
@@ -72,19 +87,28 @@ const NOTICE_KEYS: Record<ReportExportNotice, string> = {
 @Component({
   selector: 'app-report-export-panel',
   imports: [
+    AnnouncePaginationDirective,
     CoursePickerComponent,
     AppDateTimePipe,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericEmptyState,
     GenericIcon,
+    GenericInput,
+    GenericPagination,
+    GenericSearchField,
     GenericSelect,
     GenericTitle,
+    ListFilterBarComponent,
     TPipe,
   ],
   templateUrl: './report-export-panel.component.html',
-  styleUrl: './report-export-panel.component.css',
+  styleUrls: [
+    '../../../../../../shared/ui/table-pager/table-pager.css',
+    './report-export-panel.component.css',
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReportExportPanelComponent {
@@ -196,6 +220,63 @@ export class ReportExportPanelComponent {
     this.i18n.lang();
     return report ? reportDefinitionSummary(report, this.i18n) : '';
   });
+
+  /** Search and filters of the list of exports. */
+  protected readonly jobFilters = signal<ReportExportJobFilters>(NO_JOB_FILTERS);
+
+  /** Zero-based page of the list asked for; the one shown is clamped to the exports left. */
+  private readonly requestedJobPage = signal(0);
+
+  protected readonly jobPageSize = signal(JOB_PAGE_SIZE_OPTIONS[0]);
+
+  /** Rows per page to choose from. */
+  protected readonly jobPageSizeOptions = [...JOB_PAGE_SIZE_OPTIONS];
+
+  /** The exports left by the search and the filters. */
+  readonly matchingJobs = computed(() => {
+    const filters = this.jobFilters();
+    return this.jobs().filter(job =>
+      jobMatches(job, normalizeSearchText(this.searchText(job)), filters),
+    );
+  });
+
+  /** Page of the list on screen, zero-based. */
+  protected readonly jobPage = computed(() => {
+    const last = Math.max(0, Math.ceil(this.matchingJobs().length / this.jobPageSize()) - 1);
+    return Math.min(this.requestedJobPage(), last);
+  });
+
+  /** The exports of the page on screen. */
+  readonly pageJobs = computed(() => {
+    const start = this.jobPage() * this.jobPageSize();
+    return this.matchingJobs().slice(start, start + this.jobPageSize());
+  });
+
+  /** Everything fits in the smallest page: no pager. */
+  protected readonly showJobPager = computed(
+    () => this.matchingJobs().length > JOB_PAGE_SIZE_OPTIONS[0],
+  );
+
+  /** Filters and search in force, for "Clear filters (n)". */
+  protected readonly activeJobFilters = computed(() => activeJobFilterCount(this.jobFilters()));
+
+  /** Bounds of the range of dates in force: they live in the disclosure of the bar. */
+  protected readonly activeDates = computed(() => activeDateBounds(this.jobFilters()));
+
+  /** States to filter by, after "all". */
+  protected readonly statusFilterOptions = computed<GenericSelectOption[]>(() => [
+    { value: '', label: this.text('common.filters.all') },
+    ...(Object.keys(STATUS_PRESENTATION) as ReportExportStatus[]).map(status => ({
+      value: status,
+      label: this.text(STATUS_PRESENTATION[status].labelKey),
+    })),
+  ]);
+
+  /** Formats to filter by, after "all". */
+  protected readonly formatFilterOptions = computed<GenericSelectOption[]>(() => [
+    { value: '', label: this.text('common.filters.all') },
+    ...this.formatOptions,
+  ]);
 
   onTypeChange(value: string): void {
     const known = this.options.find(option => option.type === value);
@@ -327,6 +408,61 @@ export class ReportExportPanelComponent {
   /** Tone, appearance and icon of the badge of a job, from the shared status map. */
   badgeFor(job: ReportExportJob): StatusView {
     return statusView(STATUS_PRESENTATION[job.status].family);
+  }
+
+  protected onJobQueryChange(query: string): void {
+    this.updateJobFilters({ query });
+  }
+
+  protected onJobStatusChange(value: string | undefined): void {
+    const status = (Object.keys(STATUS_PRESENTATION) as ReportExportStatus[]).find(
+      candidate => candidate === value,
+    );
+    this.updateJobFilters({ status: status ?? '' });
+  }
+
+  protected onJobFormatChange(value: string | undefined): void {
+    const known = this.formats.find(option => option.format === value && option.available);
+    this.updateJobFilters({ format: known?.format ?? '' });
+  }
+
+  protected onJobFromChange(from: string): void {
+    this.updateJobFilters({ from });
+  }
+
+  protected onJobToChange(to: string): void {
+    this.updateJobFilters({ to });
+  }
+
+  protected clearJobFilters(): void {
+    this.jobFilters.set(NO_JOB_FILTERS);
+    this.requestedJobPage.set(0);
+  }
+
+  protected onJobPageChange(page: number): void {
+    this.requestedJobPage.set(Math.max(0, page));
+  }
+
+  protected onJobPageSizeChange(size: number): void {
+    if (this.jobPageSizeOptions.includes(size)) {
+      this.jobPageSize.set(size);
+      this.requestedJobPage.set(0);
+    }
+  }
+
+  private updateJobFilters(patch: Partial<ReportExportJobFilters>): void {
+    this.jobFilters.update(current => ({ ...current, ...patch }));
+    this.requestedJobPage.set(0);
+  }
+
+  // What the list says about an export, so the search finds it by any of those words.
+  private searchText(job: ReportExportJob): string {
+    return [
+      this.reportLabel(job),
+      this.courseLabel(job.courseId),
+      job.format,
+      this.statusLabel(job),
+    ].join(' ');
   }
 
   // Reads the active language first, so a view that calls this refreshes when it changes.

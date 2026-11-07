@@ -42,6 +42,19 @@ describe('CommunityHeroSearchComponent tag chips', () => {
     ]);
   });
 
+  it('applies secondary variant and check icon to selected tag chips', () => {
+    render({ tags: ['java'] });
+
+    const firstChip = chips()[0];
+    const secondChip = chips()[1];
+
+    expect(firstChip?.classList.contains('tpi-btn-secondary')).toBe(true);
+    expect(firstChip?.querySelector('generic-icon[name="check"]')).not.toBeNull();
+
+    expect(secondChip?.classList.contains('tpi-btn-secondary')).toBe(false);
+    expect(secondChip?.querySelector('generic-icon[name="check"]')).toBeNull();
+  });
+
   it('emits the chip tag on click so the page toggles it', () => {
     render({ tags: ['java'] });
     const picked: string[] = [];
