@@ -742,6 +742,13 @@ describe('AccountingPageComponent', () => {
       ]);
     });
 
+    it('gives the list of movements the coins the course holds', async () => {
+      const { host } = await open(`/accounting/movements?course=${first.courseId}`);
+      const list = host.querySelector('app-wallet-movements')?.textContent ?? '';
+
+      expect(list.replace(/\s+/g, ' ')).toContain(`Reservados ${first.reservedCoins} Hoy`);
+    });
+
     it('shows the full list of movements at /accounting/movements', async () => {
       const { host } = await open('/accounting/movements');
 

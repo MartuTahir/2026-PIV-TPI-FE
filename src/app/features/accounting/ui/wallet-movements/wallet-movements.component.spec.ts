@@ -118,8 +118,9 @@ describe('WalletMovementsComponent', () => {
     });
   });
 
+  /** The totals of the period: the coins figures and the summary of lives and XP. */
   const summary = (): string =>
-    (host.querySelector('.summary')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    (host.querySelector('.period')?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const rows = (): number => host.querySelectorAll('li.row').length;
   const emit = (
     directive:
@@ -199,6 +200,39 @@ describe('WalletMovementsComponent', () => {
 
     emit(GenericSelect, 0, 'gems');
     expect(fixture.componentInstance.resource()).toBe('coins');
+  });
+
+  describe('coins figures', () => {
+    const stat = (label: string): string =>
+      Array.from(host.querySelectorAll('.stats li'))
+        .map(item => (item.textContent ?? '').replace(/\s+/g, ' ').trim())
+        .find(text => text.startsWith(label)) ?? '';
+
+    it('shows the credited and spent coins of the period, and the reserved ones of today', () => {
+      show([coin('a', 20, 'Quiz'), coin('b', -500, 'Poción')]);
+      fixture.componentRef.setInput('reservedCoins', 120);
+      fixture.detectChanges();
+
+      expect(stat('Acreditados')).toBe('Acreditados +20 En el período elegido');
+      expect(stat('Gastados')).toBe('Gastados −500 En el período elegido');
+      expect(stat('Reservados')).toBe('Reservados 120 Hoy');
+    });
+
+    it('shows 0 reserved coins, and no figure when the course does not say', () => {
+      show([coin('a', 20, 'Quiz')]);
+      expect(stat('Reservados')).toBe('');
+
+      fixture.componentRef.setInput('reservedCoins', 0);
+      fixture.detectChanges();
+      expect(stat('Reservados')).toBe('Reservados 0 Hoy');
+    });
+
+    it('shows zeros for an empty period', () => {
+      show([]);
+
+      expect(stat('Acreditados')).toContain('+0');
+      expect(stat('Gastados')).toContain('−0');
+    });
   });
 
   describe('direction filter', () => {

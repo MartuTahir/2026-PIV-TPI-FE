@@ -23,6 +23,7 @@ import {
   GenericSegmented,
   GenericSelect,
   GenericSkeleton,
+  GenericStat,
 } from '@2026-p4-fe/ui';
 import type { GenericSegmentedOption, GenericSelectOption } from '@2026-p4-fe/ui';
 
@@ -94,6 +95,7 @@ interface DayView extends MovementDayGroup {
     GenericSegmented,
     GenericSelect,
     GenericSkeleton,
+    GenericStat,
     HelpHintComponent,
     ResourceAmountComponent,
   ],
@@ -110,6 +112,8 @@ export class WalletMovementsComponent {
   readonly itemsError = input(false);
   /** Movements the page asked per ledger when it left some out, so the list says it is partial. */
   readonly truncatedAt = input<number | null>(null);
+  /** Coins the course holds today (auction bids, purchases in progress); null hides the figure. */
+  readonly reservedCoins = input<number | null>(null);
 
   readonly resource = model<MovementResourceFilter>('all');
   /** Coins credits, coins debits or every movement (see `filterMovements`). */

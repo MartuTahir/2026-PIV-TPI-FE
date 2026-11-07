@@ -63,15 +63,43 @@
     </p>
   } @else if (!loading() && !error()) {
     <div class="period">
+      <!-- Each stat reads its label, its value and when it counts: "Acreditados +20, En el período elegido". -->
+      <ul class="stats">
+        <li>
+          <generic-stat
+            layout="inline"
+            appearance="plain"
+            tone="success"
+            [label]="'accounting.movements.stats.credited' | t"
+            [value]="'+' + format(totals().coinsGained)"
+            [hint]="'accounting.movements.stats.periodHint' | t"
+          />
+        </li>
+        <li>
+          <generic-stat
+            layout="inline"
+            appearance="plain"
+            [tone]="spentCoins() > 0 ? 'danger' : 'neutral'"
+            [label]="'accounting.movements.stats.spent' | t"
+            [value]="'−' + format(spentCoins())"
+            [hint]="'accounting.movements.stats.periodHint' | t"
+          />
+        </li>
+        @let reserved = reservedCoins();
+        @if (reserved !== null) {
+          <li>
+            <generic-stat
+              layout="inline"
+              appearance="plain"
+              [label]="'accounting.movements.stats.reserved' | t"
+              [value]="format(reserved)"
+              [hint]="'accounting.movements.stats.nowHint' | t"
+            />
+          </li>
+        }
+      </ul>
       <p class="summary" aria-live="polite">
         <span>{{ 'accounting.movements.inPeriod' | t }}</span>
-        <span class="tot">
-          <generic-item-icon kind="coin" [size]="16" />
-          <b class="up">+{{ format(totals().coinsGained) }}</b>
-          /
-          <b [class.down]="spentCoins() > 0">−{{ format(spentCoins()) }}</b>
-          <span class="muted">{{ 'accounting.movements.coinsUnit' | t }}</span>
-        </span>
         <span class="tot">
           <generic-item-icon kind="heart" [size]="16" />
           <b [class.up]="totals().livesNet > 0" [class.down]="totals().livesNet < 0">

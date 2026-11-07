@@ -76,6 +76,18 @@
   border-block: 1px solid var(--border-subtle);
 }
 
+/* The coins figures on a line of their own, wrapping when they do not fit (200 % zoom, phones). */
+.stats {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .summary {
   display: flex;
   flex-wrap: wrap;
