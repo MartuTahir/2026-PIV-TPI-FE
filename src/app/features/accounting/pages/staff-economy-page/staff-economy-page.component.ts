@@ -551,6 +551,8 @@ export class StaffEconomyPageComponent {
 
   protected readonly adjustOpen = signal(false);
   protected readonly adjustMode = signal<CoinAdjustmentMode>('credit');
+  /** Students the panel opens with: the one of a history, or nobody. */
+  protected readonly adjustPreselected = signal<readonly string[]>([]);
 
   /** The draft waiting for the person to confirm it; null while nothing is asked. */
   protected readonly pendingDraft = signal<CoinAdjustmentDraft | null>(null);
@@ -714,13 +716,25 @@ export class StaffEconomyPageComponent {
     this.storeSales.reload();
   }
 
-  protected openAdjust(): void {
+  protected openAdjust(preselected: readonly string[] = []): void {
     // Every opening is a new adjustment: it starts empty and never reuses a past grant id.
     this.grant = null;
     this.grantFailure.set(null);
     this.grantSkipped.set([]);
     this.adjustMode.set('credit');
+    this.adjustPreselected.set(preselected);
     this.adjustOpen.set(true);
+  }
+
+  /**
+   * From the history of one student to the adjustment, with that student already picked. The
+   * history closes: one side panel at a time.
+   */
+  protected adjustHistoryStudent(): void {
+    const student = this.historyStudent();
+    if (!student) return;
+    this.closeHistory();
+    this.openAdjust([student.id]);
   }
 
   protected closeAdjust(): void {

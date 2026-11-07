@@ -481,6 +481,13 @@ describe('StaffEconomyPageComponent credit adjustment', () => {
     confirmGrant(): void;
     confirmMessage(): string;
     grantFailure(): { kind: string } | null;
+    historyStudent: {
+      (): { id: string } | null;
+      set(value: { id: string; name: string; studentNumber: string | null }): void;
+    };
+    adjustHistoryStudent(): void;
+    adjustOpen(): boolean;
+    adjustPreselected(): readonly string[];
   }
   const page = (): AdjustApi => fixture.componentInstance as unknown as AdjustApi;
 
@@ -553,6 +560,15 @@ describe('StaffEconomyPageComponent credit adjustment', () => {
     await settle();
     expect(http.match(request => request.url.endsWith('/coin-grants/policy'))).toEqual([]);
     expect(page().canAdjust()).toBe(false);
+  });
+
+  it('goes from the history of a student to the adjustment, with that student picked', async () => {
+    await answerPolicy();
+    page().historyStudent.set({ id: 's1', name: 'Ana Real', studentNumber: null });
+    page().adjustHistoryStudent();
+    expect(page().historyStudent()).toBeNull();
+    expect(page().adjustOpen()).toBe(true);
+    expect(page().adjustPreselected()).toEqual(['s1']);
   });
 
   it('confirms with the label of the concept', async () => {

@@ -204,6 +204,15 @@
   >
     @if (historyStudent()) {
       <div class="history" [attr.aria-busy]="history.isLoading()">
+        @if (canAdjust()) {
+          <!-- Straight to the adjustment, with this student already picked. -->
+          <div class="history-actions">
+            <generic-button variant="secondary" size="sm" (click)="adjustHistoryStudent()">
+              <generic-icon name="coin" [size]="16" aria-hidden="true" />
+              {{ 'accounting.coinAdjustment.open' | t }}
+            </generic-button>
+          </div>
+        }
         <p class="tpi-sr-only" role="status">
           @if (history.isLoading()) {
             {{ 'accounting.movements.loading' | t }}
@@ -300,6 +309,7 @@
       @if (adjustOpen() && policyValue(); as policy) {
         <app-coin-adjustment-panel
           [policy]="policy"
+          [preselected]="adjustPreselected()"
           [students]="students()"
           [rosterLoading]="roster.isLoading()"
           [rosterFailed]="!!roster.error()"
