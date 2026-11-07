@@ -6,8 +6,11 @@
 export const TEAM_NAMES: Readonly<Partial<Record<string, string>>> = {
   T01: 'Usuarios',
   T02: 'Cursos',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   T03: 'Desafíos',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   T05: 'Prácticos',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   T07: 'Evaluación con IA',
   T08: 'Banco',
   T10: 'Roadmap',

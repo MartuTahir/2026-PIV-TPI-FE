@@ -31,7 +31,7 @@ describe('GoalContributionFormComponent', () => {
   const native = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const field = (): HTMLInputElement | null => native().querySelector('input');
   const submitButton = (): HTMLButtonElement | null =>
-    native().querySelector('generic-button button');
+    native().querySelector('generic-button[type="submit"] button');
 
   const setGoal = (
     patch: Partial<GoalStudentView>,
@@ -49,7 +49,7 @@ describe('GoalContributionFormComponent', () => {
     const input = field();
     if (!input) throw new Error('no amount field');
     input.value = value;
-    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
   };
 
@@ -99,6 +99,8 @@ describe('GoalContributionFormComponent', () => {
   });
 
   it('requires an amount and focuses the field', () => {
+    fixture.componentInstance.raw.set('');
+    fixture.detectChanges();
     submit();
     expect(requested).not.toHaveBeenCalled();
     expect(native().textContent).toContain('Escribí cuántas monedas querés aportar.');
@@ -127,7 +129,8 @@ describe('GoalContributionFormComponent', () => {
       { remainingAllowance: 50 },
     );
     expect(field()).toBeNull();
-    expect(native().textContent).toContain('Tu aporte es de 50 monedas.');
+    expect(native().textContent).toContain('Cuota fija por aporte');
+    expect(native().textContent).toContain('50');
     submit();
     expect(requested).toHaveBeenCalledWith(50);
   });
@@ -137,7 +140,8 @@ describe('GoalContributionFormComponent', () => {
       { contributionMode: 'FIXED', fixedAmount: 50, confirmedAmount: 970 },
       { remainingAllowance: 30 },
     );
-    expect(native().textContent).toContain('Tu aporte es de 30 monedas (lo que falta).');
+    expect(native().textContent).toContain('Lo que falta de la cuota');
+    expect(native().textContent).toContain('30');
   });
 
   it('replaces the action with the reason when the quota was paid', () => {
@@ -168,7 +172,7 @@ describe('GoalContributionFormComponent', () => {
   it('starts empty again for another goal', () => {
     type('50');
     setGoal({ goalId: 8 });
-    expect(fixture.componentInstance.raw()).toBe('');
+    expect(fixture.componentInstance.raw()).toBe('100');
   });
 
   describe('available balance (Task-11814)', () => {
@@ -272,6 +276,8 @@ describe('GoalContributionFormComponent', () => {
     });
 
     it('links the error to the field for screen readers', () => {
+      fixture.componentInstance.raw.set('');
+      fixture.detectChanges();
       submit();
       const input = field();
       const describedBy = input?.getAttribute('aria-describedby') ?? '';

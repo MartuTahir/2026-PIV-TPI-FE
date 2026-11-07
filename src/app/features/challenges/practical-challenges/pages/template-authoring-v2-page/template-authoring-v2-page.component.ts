@@ -1306,10 +1306,12 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
               [addBlock]="variantsAddBlock()"
               [creating]="variants.creating()"
               [retryingId]="variants.retryingId()"
+              [removingId]="variants.removingId()"
               [actionError]="variants.actionError()"
               [focusRowId]="variants.focusRowId()"
               (addRequested)="variants.createVariant($event)"
               (retryRequested)="variants.retryVariant($event)"
+              (removeRequested)="variants.removeVariant($event)"
               (reloadRequested)="variants.reload()"
             />
           </section>
@@ -2643,25 +2645,23 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       ? this.service.refactoringBaseline.value()
       : null;
     if (!baseline) return false;
-    // The run requested by the last save is current even while the files header catches up.
+    // The run requested by the last save is current even while the files header catches up,
+    // as long as its tests are still the ones the editor is showing.
+    const expectedCommit = this.expectedRefactoringTemplateCommit();
+    const testsCommit = this.templateTestsSha();
     if (
-      this.expectedRefactoringTemplateCommit() &&
-      baseline.templateCommitSha === this.expectedRefactoringTemplateCommit()
+      expectedCommit &&
+      baseline.templateCommitSha === expectedCommit &&
+      testsCommit &&
+      baseline.testsCommitSha === testsCommit
     ) {
       return false;
-    }
-    const savedHash = this.savedRefactoringSourceHash();
-    if (baseline.sourceHash && savedHash) {
-      const testsCommit = this.templateTestsSha();
-      return (
-        baseline.sourceHash !== savedHash ||
-        (!!testsCommit && baseline.testsCommitSha !== testsCommit)
-      );
     }
     return !refactoringBaselineMatchesCommits(
       baseline,
       this.templateMainSha(),
       this.templateTestsSha(),
+      this.savedRefactoringSourceHash(),
     );
   });
   readonly rerunningRefactoringBaseline = signal(false);
@@ -2718,6 +2718,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     () =>
       this.awaitingRefactoringBaseline() ||
       (!this.refactoringBaselineStale() && this.refactoringBaseline()?.status === 'PENDING'),
+  );
+  /** Whether a run is still in flight, even when its freshness cannot be checked yet. */
+  private readonly refactoringBaselinePolling = computed(
+    () => this.awaitingRefactoringBaseline() || this.refactoringBaseline()?.status === 'PENDING',
   );
   /** The run and outcome last told in a toast, so each one is told once. */
   private announcedRefactoringBaseline: string | null = null;
@@ -3283,7 +3287,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     effect(onCleanup => {
       // A new save restarts the deadline; repeated reads of an old run do not.
       this.expectedRefactoringTemplateCommit();
-      if (!this.challengeId() || !this.isRefactoring() || !this.refactoringBaselinePending())
+      if (!this.challengeId() || !this.isRefactoring() || !this.refactoringBaselinePolling())
         return;
       const delayed = setTimeout(
         () => this.refactoringBaselineDelayed.set(true),
@@ -3307,7 +3311,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     });
     // Read pending validation until it ends, slower once the backend may still be working.
     effect(onCleanup => {
-      if (!this.isRefactoring() || !this.refactoringBaselinePending()) return;
+      if (!this.isRefactoring() || !this.refactoringBaselinePolling()) return;
       this.pollRefactoringRun(
         this.service.refactoringBaseline,
         onCleanup,

@@ -1076,6 +1076,8 @@
         "title": "Maintainability metrics",
         "baseline": "Baseline",
         "submitted": "Submitted",
+        "complexityIssueCount": "Complexity findings",
+        "styleIssueCount": "Style findings",
         "delta": "Difference and thresholds",
         "complexityScore": "Complexity (0-100)",
         "styleScore": "Style (0-100)",
@@ -1197,9 +1199,9 @@
         "pendingOne": "Pending review · {{ count }} comment",
         "pendingMany": "Pending review · {{ count }} comments",
         "publish": "Publish review",
-        "publishHint": "Add at least one comment to publish the review.",
         "publishTitle": "Publish review",
         "publishConfirm": "{{ count }} comments will be published. Once published they can't be edited.",
+        "publishConfirmEmpty": "The review will be published without comments. Once published it can't be edited.",
         "summaryLabel": "Summary (optional)",
         "summaryHint": "A general message for the whole review.",
         "commentLine": "Comment on line {{ line }}",
@@ -1208,6 +1210,7 @@
         "editing": "Edit comment",
         "publishedOn": "Published on {{ date }}",
         "reviewer": "Teacher",
+        "summaries": "Review summary",
         "bodyLabel": "Comment",
         "suggest": "Suggest change",
         "removeSuggestion": "Remove suggestion",
@@ -1228,7 +1231,7 @@
           "forbidden": "You are not allowed to review this submission.",
           "notFound": "We could not find the submission or the comment. Reload the page.",
           "conflictSave": "The submission is not available for comments.",
-          "conflictPublish": "There are no comments to publish.",
+          "conflictPublish": "The review can no longer be published. Reload the page.",
           "serviceDown": "The membership service is not responding. Try again in a moment.",
           "failed": "A problem occurred while processing the review. Try again.",
           "regrade": {
@@ -6504,6 +6507,8 @@
       "toggleAria": "{{ action }} {{ name }}",
       "buyAria": "Buy {{ name }}",
       "buyAriaLack": "Buy {{ name }}, {{ verb }} {{ n }} {{ unit }}",
+      "insufficientBalance": "Not enough coins",
+      "blockedAria": "{{ name }}: {{ reason }}",
       "editAria": "Edit {{ name }}",
       "lackOne": "You need",
       "lackMany": "You need",
@@ -7126,6 +7131,28 @@
       "coins": "{{ n }} coins"
     },
     "dashboard": {
+      "featured": "Market highlights",
+      "carouselRole": "carousel",
+      "pageTitle": "Your effort opens new possibilities.",
+      "pageSubtitle": "Trade your coins, join a goal, or find your next reward.",
+      "pickFeatured": "Choose a highlight",
+      "featuredEyebrow": "For your next adventure",
+      "featuredKinds": {
+        "item": "Shop item",
+        "goal": "Course goal",
+        "auction": "Active auction",
+        "chest": "Available chest"
+      },
+      "recommendations": "Picked for your adventure",
+      "previous": "Previous highlight",
+      "next": "Next highlight",
+      "noFeaturedTitle": "No highlights yet",
+      "noFeaturedDescription": "Feature a shop item to show it here.",
+      "viewStore": "View the full shop",
+      "goalMiniEyebrow": "Together we get there",
+      "chestMiniEyebrow": "A little surprise",
+      "chestMiniTitle": "What’s in your next chest?",
+      "chestMiniDescription": "See the prizes and their odds before you choose.",
       "teasers": {
         "auction": "Closing auction",
         "community": "Goal almost reached",
@@ -7146,18 +7173,6 @@
       "loadFailed": "We could not load this section."
     },
     "studentAuctions": {
-      "minHintShort": "Minimum: {{ n }} coins",
-      "minHintShortOne": "Minimum: 1 coin",
-      "bidActiveShort": "Total: {{ total }} coins",
-      "bidActiveShortOne": "Total: 1 coin",
-      "listColumns": {
-        "item": "Item",
-        "status": "Your status"
-      },
-      "minHintOne": "Minimum bid: 1 coin",
-      "bidActiveOne": "Total to bid: 1 coin",
-      "raiseActiveOne": "1 additional coin will be deducted",
-      "newBidLabel": "Your new bid",
       "decreaseBid": "Decrease bid",
       "increaseBid": "Increase bid",
       "title": "Course auctions",
@@ -7203,25 +7218,19 @@
       "loadBidsPartialTitle": "Could not load some of your bids",
       "loadBidsPartialDescription": "Some auctions might not display your current bid state.",
       "retry": "Retry",
-      "headline": {
-        "VISIBLE": "Current bid",
-        "FINAL": "Current bid",
-        "BLIND": "Bids"
-      },
       "hiddenShort": "Hidden",
       "closesLabel": "Ends in",
-      "closed": "Closed",
-      "minutesLeft": "Under {{ count }} min",
-      "hoursLeft": "{{ count }} h",
-      "daysLeft": "{{ count }} d",
-      "myBid": "Your bid",
-      "my": {
-        "NONE_SHORT": "Not taking part",
-        "NONE": "You haven't taken part yet",
-        "LEADING": "You're winning",
-        "OUTBID": "You've been outbid",
-        "SENT": "Bid submitted"
+      "ended": "Auction ended",
+      "statusLabel": "Status",
+      "elapsedAria": "{{ pct }} % of the auction time has elapsed",
+      "stages": {
+        "green": "In progress",
+        "yellow": "Advanced",
+        "red": "Closing soon",
+        "bordo": "Final stretch",
+        "closed": "Ended"
       },
+      "myBid": "Your bid",
       "lockedFinal": "Only students who bid before the final phase may raise",
       "finalRule": "Final blind phase: bids are hidden until closing",
       "explain": {
@@ -7229,25 +7238,8 @@
         "BLIND": "Nobody sees who is leading or what others bid. Highest bid wins at closing."
       },
       "amountLabel": "Total bid amount",
-      "bid": "Place bid",
-      "raise": "Raise bid",
       "withdraw": "Withdraw bid",
       "notEnough": "Insufficient balance (available: {{ n }})",
-      "raiseActive": "{{ extra }} additional coins will be deducted",
-      "bidActive": "Total to bid: {{ total }} coins",
-      "details": {
-        "open": "View auction details",
-        "lotDescriptionTitle": "Item description",
-        "auctionInfoTitle": "Auction information",
-        "bestBidLabel": "Best bid",
-        "baseAmountLabel": "Starting price",
-        "minIncrementLabel": "Minimum increment",
-        "closesLabel": "Closes in",
-        "rulesTitle": "Bidding rules",
-        "mySituationTitle": "Your participation",
-        "myBidAmount": "{{ n }} coins"
-      },
-      "minHint": "Minimum bid: {{ n }} coins",
       "errorMin": "Minimum bid allowed is {{ n }}",
       "errorMax": "Maximum bid allowed with your balance is {{ n }}",
       "bidPendingTitle": "Bid submitted",
@@ -7261,7 +7253,91 @@
       "withdrawSuccessTitle": "Bid withdrawn",
       "withdrawSuccessDetail": "Your bid was withdrawn and the hold will be released.",
       "withdrawErrorTitle": "Withdrawal error",
-      "withdrawErrorDetail": "Could not withdraw bid. Try again."
+      "withdrawErrorDetail": "Could not withdraw bid. Try again.",
+      "leadOffer": "Leading offer",
+      "leader": "Winning",
+      "leaderYou": "You",
+      "hiddenLeader": "Hidden",
+      "viewRules": "View rules",
+      "viewRulesFor": "View rules of {{ name }}",
+      "viewAuction": "View auction",
+      "viewAuctionFor": "View auction {{ name }}",
+      "countdownSpokenDays": "{{ days }} days, {{ hours }} hours and {{ minutes }} minutes left",
+      "countdownSpokenClock": "{{ hours }} hours, {{ minutes }} minutes and {{ seconds }} seconds left",
+      "legend": {
+        "label": "Auction stages",
+        "green": "0–50 % of the time",
+        "yellow": "50–75 %",
+        "red": "75–90 %",
+        "bordo": "Last 10 %",
+        "closed": "Ended"
+      },
+      "rules": {
+        "title": "Rules · {{ name }}",
+        "mode": "Mode",
+        "modes": {
+          "VISIBLE": "Visible · offers in sight",
+          "BLIND": "Blind · private offers"
+        },
+        "lot": "Lot",
+        "lotValue": "1 unit",
+        "base": "Base offer",
+        "increment": "Minimum increment",
+        "closes": "Closes",
+        "coins": "{{ amount }} coins",
+        "coinsOne": "{{ amount }} coin"
+      },
+      "detail": {
+        "back": "Back to auctions",
+        "notFoundTitle": "This auction does not exist",
+        "notFoundDescription": "It has already closed or is not from this course. Go back to the list to see the open auctions.",
+        "opensCloses": "Opened on {{ start }} · closes on {{ end }}",
+        "closesOn": "Closes on {{ end }}",
+        "closedOn": "Closed on {{ end }}",
+        "result": {
+          "title": "Result",
+          "WINNING": "You won this auction with your bid of {{ amount }} coins.",
+          "RELEASED": "You didn't win this auction: the {{ amount }} coins of your bid were released."
+        }
+      },
+      "ranking": {
+        "title": "Bid ranking",
+        "blindTitle": "Blind auction",
+        "blindText": "Bids are private: the other participants, their amounts and who is winning are not shown until the auction closes. You only see your own bid.",
+        "finalTitle": "Blind final phase",
+        "banner": {
+          "LEADING": "You're winning",
+          "OUTBID": "You were outbid",
+          "position": "You're in place #{{ position }} of {{ total }}"
+        },
+        "leadingDetail": "Your bid is the highest for now",
+        "missing": "You need {{ n }} more coins to take the lead",
+        "leader": "Leading bid",
+        "yourBid": "Your bid",
+        "noBid": "You haven't bid in this auction yet.",
+        "place": "Place {{ n }}"
+      },
+      "bidPanel": {
+        "title": "Bid",
+        "closedNotice": "This auction has already closed.",
+        "blindWarning": "You won't see how you're doing until the auction closes. If you don't win, your coins are returned.",
+        "leaderBid": "Leading bid",
+        "available": "Available to bid",
+        "howMuch": "How much do you want to bid?",
+        "unit": "coins",
+        "quickLabel": "Quick amounts",
+        "minimum": "Minimum · {{ n }}",
+        "plus": "+{{ n }}",
+        "after": "After bidding you will have {{ n }} coins left",
+        "afterOne": "After bidding you will have {{ n }} coin left",
+        "accept": "I understand I won't see how my bid stands until the auction closes.",
+        "submit": "Bid {{ n }} coins",
+        "submitOne": "Bid {{ n }} coin",
+        "raiseTo": "Raise my bid to {{ n }} coins",
+        "raiseOne": "Raise my bid to {{ n }} coin",
+        "sending": "Bid sent",
+        "outbid": "You were outbid. Bid again to get back to first place."
+      }
     },
     "orders": {
       "statusLabel": "Status",
@@ -7710,48 +7786,18 @@
         "cancelledEarly": "Cancelled before the deadline",
         "cancelled": "Cancelled",
         "endedEarly": "Ended before the deadline",
-        "table": {
-          "title": "Goal",
-          "status": "Status",
-          "progress": "Progress",
-          "contributors": "Contributors",
-          "closesAt": "Closes",
-          "actions": "Actions"
-        },
         "card": {
           "compactProgress": "{{ confirmed }} / {{ target }} coins",
           "remainingCoins": "{{ amount }} coins remaining",
-          "rewardLabel": "Reward",
-          "rewardFallback": "Goal reward",
           "myContribution": "Your contribution: {{ amount }} coins",
           "myContributionPending": "Your contribution: {{ amount }} coins ({{ pending }} in progress)",
           "viewDetail": "View goal",
           "viewDetailFor": "View the goal {{ title }}",
-          "moreTags": "More tags"
+          "shared": "Shared goal",
+          "ended": "Ended",
+          "elapsedAria": "{{ pct }} % of the goal time has elapsed"
         },
         "detail": {
-          "benefitTitle": "Benefit",
-          "benefitItemNote": "If the goal is funded, each student who contributed gets one unit of this item.",
-          "benefitExternalNote": "If the goal is funded, the professor hands out this benefit on their own.",
-          "progressTitle": "Progress",
-          "rulesTitle": "Contribution rules",
-          "rules": {
-            "modeFree": "Free amount: contribute what you want and add more later.",
-            "modeFixed": "Fixed quota: each student contributes {{ amount }} coins, only once.",
-            "minContribution": "Your first contribution must be at least {{ amount }} coins.",
-            "maxPerStudent": "You can contribute up to {{ amount }} coins in total.",
-            "lastPaysRemainder": "If less than your contribution is missing, you only pay what completes the goal.",
-            "noWithdraw": "Contributions cannot be withdrawn.",
-            "onFailureRefund": "If the goal is not completed before {{ date }}, your coins are returned.",
-            "onFailureForfeit": "If the goal is not completed before {{ date }}, you lose the coins you contributed."
-          },
-          "mineTitle": "Your contribution",
-          "mine": {
-            "confirmed": "Confirmed",
-            "pending": "In progress",
-            "allowance": "You can contribute up to",
-            "coins": "{{ amount }} coins"
-          },
           "terminal": {
             "settlingTitle": "The goal reached its amount",
             "settlingDescription": "We are confirming the charge of the contributions. It updates in a few minutes.",
@@ -7769,6 +7815,27 @@
             "cancelledTitle": "Goal cancelled",
             "cancelledContributor": "The professor cancelled the goal and we returned the coins you contributed.",
             "cancelledGeneric": "The professor cancelled the goal. Everyone who contributed got everything back."
+          },
+          "back": "Back to goals",
+          "missingToUnlock": "{{ amount }} coins to unlock it",
+          "facts": {
+            "coins": "{{ amount }} coins",
+            "benefit": "Benefit",
+            "benefitValue": {
+              "ITEM": "Those who contribute",
+              "EXTERNAL": "The whole course"
+            },
+            "reward": "Reward",
+            "target": "Target",
+            "contribution": "Contribution",
+            "contributionFixed": "{{ amount }} coins per contribution",
+            "contributionFrom": "From {{ amount }} coins",
+            "contributionFree": "Free amount",
+            "contributionMax": "up to {{ amount }} in total",
+            "closes": "Closes",
+            "onFailure": "If it is not reached",
+            "onFailureRefund": "Contributions are returned",
+            "onFailureForfeit": "The coins are kept"
           }
         },
         "contribute": {
@@ -7790,8 +7857,6 @@
             "uncertain": "We do not know whether your contribution arrived. Retry: if it was already registered, it is not charged twice.",
             "generic": "We could not make the contribution. Try again in a few seconds."
           },
-          "fixed": "Your contribution is {{ amount }} coins.",
-          "fixedRemainder": "Your contribution is {{ amount }} coins (what is missing).",
           "submit": "Contribute",
           "submitAmount": "Contribute {{ amount }} coins",
           "submitting": "Contributing...",
@@ -7828,7 +7893,33 @@
             "retry": "Retry",
             "refresh": "Refresh",
             "dismiss": "Close"
-          }
+          },
+          "title": "Contribute",
+          "missingTile": "Missing for the goal",
+          "balanceTile": "Your balance",
+          "closedNote": "The goal no longer takes contributions.",
+          "howMuch": "How much do you want to contribute?",
+          "decrease": "Decrease contribution",
+          "increase": "Increase contribution",
+          "unit": "coins",
+          "quickLabel": "Quick amounts",
+          "minimum": "Minimum · {{ n }}",
+          "rest": "What is missing · {{ n }}",
+          "fixedLabel": "Fixed quota per contribution",
+          "fixedRemainderLabel": "What is left of the quota",
+          "preview": "The goal would reach {{ percent }} % and you would have {{ left }} coins left",
+          "previewGoal": "The goal would reach {{ percent }} %",
+          "refundNote": "If the goal is not reached, what you contributed is returned to you.",
+          "forfeitNote": "If the goal is not reached, you lose the coins you contributed."
+        },
+        "people": {
+          "title": "Contributors",
+          "you": "You",
+          "yourContribution": "Your contribution",
+          "yourPending": "Your contribution in progress",
+          "noneYet": "You haven't contributed yet",
+          "banner": "You contributed {{ amount }} coins",
+          "bannerPending": "Your contribution of {{ amount }} coins is in progress"
         }
       }
     },
@@ -8488,7 +8579,11 @@
         "confirmedPrizePending": "Purchase successful! Your prize will appear in your inventory or purchase orders.",
         "retryLoadPrize": "Retry loading prize",
         "coinsCreditedSoon": "The coins reach your balance in a few seconds.",
-        "coinsCreditLate": "The coins have not reached your balance yet. Check it again in a few minutes."
+        "coinsCreditLate": "The coins have not reached your balance yet. Check it again in a few minutes.",
+        "openHint": "Opening it gives you a reward.",
+        "balanceLine": "Balance: {{ balance }} coins",
+        "prizesHint": "Chance of each prize per opening.",
+        "prizesNoun": "prizes"
       },
       "editor": {
         "titleCreate": "Build chest",
@@ -8768,8 +8863,12 @@
     }
   },
   "chat": {
+    "day": {
+      "today": "Today",
+      "yesterday": "Yesterday"
+    },
     "receipt": {
-      "typing": "typing…",
+      "typing": "typing",
       "seen": "seen"
     },
     "notes": {
@@ -11124,8 +11223,9 @@
         "riskHint": "With no selection, every level is included.",
         "surveyMetricsHint": "Survey metrics are calculated per course, once its survey is closed. The report period does not apply to them.",
         "outcomeMetricsHint": "Promotion and dropout are calculated per course, once its cohort is archived. The report period does not apply to them.",
-        "cohortGroupByHint": "With survey, promotion or dropout metrics you can only group by course: each one is calculated on the cohort of a course.",
-        "cohortRiskHint": "Survey, promotion and dropout metrics cannot be filtered by risk level, so they are never crossed with subgroups of students.",
+        "assignmentMetricsHint": "Late submissions are calculated per course from what Practicals reports and refreshed every few minutes. The report period does not apply to them.",
+        "cohortGroupByHint": "With survey, promotion, dropout or late submissions metrics you can only group by course: each one is calculated on the cohort of a course.",
+        "cohortRiskHint": "Survey, promotion, dropout and late submissions metrics cannot be filtered by risk level, so they are never crossed with subgroups of students.",
         "errorsTitle": "Review the report definition",
         "summary": "Summary:",
         "saveAsTemplate": "Save as template",
@@ -11171,9 +11271,9 @@
       "validation": {
         "noMetrics": "Choose at least one metric.",
         "riskLevelRequired": "The metric \"Risk distribution\" requires grouping by \"Risk level\".",
-        "cohortRiskDistributionConflict": "\"Risk distribution\" cannot be combined with survey, promotion or dropout metrics: one groups by risk level, the others only by course.",
-        "cohortGroupingNotAllowed": "Survey, promotion and dropout metrics can only be grouped by \"Course\" or left ungrouped.",
-        "cohortRiskFilterNotAllowed": "Survey, promotion and dropout metrics cannot be filtered by risk level.",
+        "cohortRiskDistributionConflict": "\"Risk distribution\" cannot be combined with survey, promotion, dropout or late submissions metrics: one groups by risk level, the others only by course.",
+        "cohortGroupingNotAllowed": "Survey, promotion, dropout and late submissions metrics can only be grouped by \"Course\" or left ungrouped.",
+        "cohortRiskFilterNotAllowed": "Survey, promotion, dropout and late submissions metrics cannot be filtered by risk level.",
         "periodMissing": "Fill in the start and end dates of the period.",
         "periodReversed": "The end date cannot be earlier than the start date.",
         "periodFuture": "The period cannot include future dates.",
@@ -13730,6 +13830,15 @@
         "updatedAt": "Updated {{ time }}"
       },
       "audit": {
+        "detail": {
+          "eventInformation": "Event information",
+          "changes": "What changed",
+          "changed": "Changed",
+          "changeStatus": "Change status",
+          "added": "Added",
+          "removed": "Removed",
+          "unchanged": "Unchanged"
+        },
         "errors": {
           "invalidFilter": "One of the search filters is not valid. Check the dates and the other filters, and search again.",
           "invalidSession": "Your session is not valid. Sign in again.",
@@ -13975,7 +14084,6 @@
           "field": "Field",
           "before": "Before",
           "after": "After",
-          "changed": "Changed",
           "initialValue": "Initial value",
           "initialNote": "New record: these are the values it was created with.",
           "noPreviousValue": "No previous value",
@@ -15699,6 +15807,42 @@
     "openCta": "Go to the Market"
   },
   "ranking": {
+    "settings": {
+      "saveChanges": "Save changes",
+      "emptyPreview": "There are no students to preview.",
+      "saveFailed": "Could not save the ranking settings.",
+      "saved": "Ranking changes saved.",
+      "presentation": "Presentation",
+      "showCutoff": "Show the top 10% cutoff",
+      "secondaryMetric": "Show XP and grade in the table",
+      "showPodium": "Show the 3D podium",
+      "podiumHint": "Available in Full ranking mode.",
+      "example": "Sample data",
+      "position": "Position",
+      "student": "Student",
+      "you": "You",
+      "open": "Configure ranking",
+      "back": "Back to ranking",
+      "title": "Ranking settings",
+      "previewHelp": "Select a student to see their ranking with the selected settings.",
+      "previousPosition": "Previous position",
+      "nextPosition": "Next position",
+      "options": "Preview options",
+      "visibility": "What students see",
+      "reserved": "My position and neighbors",
+      "published": "Full ranking",
+      "promotion": "P90 marks the top 10%. Promotion candidates must also have lost no lives and passed all required challenges.",
+      "preview": "Student preview",
+      "ownPosition": "Your position: 47 ·",
+      "cutoff": "Top 10% cutoff:",
+      "lowerCutoff": "Bottom 10% cutoff:",
+      "scenePreview": "Participants in the 3D view",
+      "reservedPreview": "Students see their position and up to two nearby classmates, with their scores.",
+      "podiumHidden": "3D podium hidden.",
+      "publishedPreview": "The full ranking appears with students' names.",
+      "podiumVisible": "3D podium available.",
+      "order": "Ranking criterion"
+    },
     "groups": {
       "viewLabel": "View",
       "students": "Students",
@@ -15845,6 +15989,7 @@
         "stale": "We couldn't update the ranking. Saved data: {{ date }} {{ time }}.",
         "staleNoTime": "We couldn't update the ranking. Showing saved data."
       },
+      "goToMyPosition": "Go to my position",
       "meTitle": {
         "promo": "You are among the promotion candidates",
         "regular": "Your position in the cohort",
@@ -15890,7 +16035,7 @@
       },
       "you": "You",
       "noun": "positions",
-      "zonesOff": "This course has fewer than 10 students enrolled: there are no promotion or risk zones yet, the ranking only orders by XP.",
+      "zonesOff": "This course has fewer than 10 students enrolled: there are no promotion or risk zones yet.",
       "howPromo": {
         "summary": "How is promotion calculated?",
         "intro": "A student is a promotion candidate when they meet all three conditions:",
@@ -15898,7 +16043,7 @@
         "lives": "Not have lost any life.",
         "mandatory": "Have passed every mandatory exercise.",
         "risk": "Whoever is in the bottom 10 % by XP (P10 zone) with mandatory exercises pending has their regularity at risk.",
-        "min": "Zones turn on when the course has 10 or more students enrolled. With fewer, the ranking only orders by XP."
+        "min": "Zones turn on when the course has 10 or more students enrolled."
       },
       "gap": {
         "behind": "{{ xp }} XP to reach position {{ position }}",
@@ -16432,6 +16577,7 @@
     "inventory": {
       "uses": "{{ left }} of {{ max }} uses",
       "backpackOf": "{{ course }} backpack",
+      "backpackPicture": "{{ backpack }}: {{ used }}",
       "search": "Search an item",
       "noAvailable": "You have no available items in this course.",
       "emptySlot": "No items equipped in {{ scope }}",
@@ -16710,8 +16856,8 @@
       "seeMore": "See all item movements"
     },
     "staffEconomy": {
-      "title": "Course economy",
-      "subtitle": "All the coin, life and item activity of the cohort",
+      "title": "Coins and movements",
+      "subtitle": "Review every recorded coins, lives and items movement of the course.",
       "period": {
         "month": "This month",
         "week": "This week",
@@ -16753,12 +16899,23 @@
       "salesCut": "The period has more sales than can be read: some chests may show up as purchases. Pick a shorter period.",
       "revertedMark": "reversed",
       "tableCaption": "Course movements",
+      "legajo": "ID {{ number }}",
+      "balanceNone": "No coins balance",
+      "totals": {
+        "movements": "Movements",
+        "earned": "Credited",
+        "spent": "Used",
+        "net": "Net",
+        "failed": "We could not load the totals."
+      },
       "col": {
         "date": "Date",
         "student": "Student",
         "type": "Type",
         "detail": "Detail",
-        "amount": "Amount"
+        "amount": "Amount",
+        "movement": "Movement",
+        "balance": "Balance"
       },
       "chip": {
         "challenge": "Challenge",
@@ -18071,6 +18228,7 @@
         "cloneName": "You need to enter a name for the new course.",
         "originRequired": "You need to pick a source course to clone.",
         "subjectRequired": "You need to pick a subject.",
+        "subjectUnavailable": "The chosen subject is not available. Pick another one.",
         "startBeforeToday": "The start date can't be earlier than today.",
         "startRequired": "The start date is required.",
         "endBeforeStart": "The end date must be after the start date.",
@@ -20426,9 +20584,9 @@
     "aiSettings": {
       "agent": {
         "title": "Course agent",
-        "lede": "When someone writes @agente in the course channel or in a forum, the agent answers with the course material every student can see and cites its sources.",
-        "switch": "The agent answers in the channel and the forums",
-        "hint": "When it is off, @agente is not offered in the course channel or the forums.",
+        "lede": "Each student can ask it questions in a private chat from the course material. The agent answers only with the material that student can see and cites its sources.",
+        "switch": "Students can chat privately with the agent",
+        "hint": "When it is off, the private chat with the agent does not show on the course material.",
         "turnedOn": "The agent is now on in the course",
         "turnedOff": "The agent is now off in the course",
         "saveError": "The course agent could not be changed. Try again.",
@@ -22675,6 +22833,9 @@
     "submitFailedFallback": "Could not submit. Check your connection and try again.",
     "actionSubmit": "submit",
     "evaluationStartFailed": "The submission was recorded, but the evaluation could not be started. Try again in a few minutes.",
+    "receiptTitle": "Submission received",
+    "receiptBody": "Your work is frozen. The correction can take a few minutes; you can close this screen.",
+    "reviewDetail": "See the full correction",
     "pending": {
       "reset": {
         "title": "Restore the original files?",
@@ -22805,7 +22966,13 @@
       "noCompile": "Your submission has compilation errors.",
       "error": "We could not complete the evaluation. It is pending review.",
       "passed": "Your submission passed the challenge's automated tests.",
-      "notPassed": "Your submission did not pass the challenge's automated tests."
+      "notPassed": "Your submission did not pass the challenge's automated tests.",
+      "waitingBody": "The correction runs in the background. You do not need to wait on this screen.",
+      "waitingHint": "It usually takes a few minutes. If you close it, the result is kept and you will see it when you come back.",
+      "stageReceived": "Submission received",
+      "stageRunning": "Running the tests",
+      "stageResult": "Publishing the result",
+      "reviewHint": "You can see the detail per criterion in the full correction."
     },
     "draftConflict": {
       "title": "You have unsaved changes",
@@ -24822,6 +24989,7 @@
     "materialHintNone": "This unit has no files in Subjects. Upload them in its section to be able to link them.",
     "materialPlaceholder": "Choose the material…",
     "materialRequired": "Choose the material: a reading cannot be left without content.",
+    "materialRequiredToAdvance": "Complete the content to continue.",
     "materialSourceLabel": "Where does the content come from?",
     "materialSourceUnit": "Unit material",
     "materialSourceUnitHint": "Pick a file already uploaded to this unit.",
@@ -24878,6 +25046,7 @@
     },
     "availableFrom": "Available from",
     "availableUntil": "Available until",
+    "alwaysAvailable": "Always available",
     "date": "Date",
     "windowHint": "Outside the availability window the student sees the node but cannot start it.",
     "windowOrder": "\"From\" has to be earlier than \"until\".",
@@ -27853,6 +28022,8 @@
     "editAria": "Edit the content of {{ label }}",
     "retry": "Retry",
     "retryAria": "Retry the creation of {{ label }}",
+    "remove": "Remove",
+    "removeAria": "Remove {{ label }} from the pool",
     "loading": "Loading variants…",
     "empty": "There are no variants yet.",
     "loadError": {
@@ -28227,6 +28398,18 @@
     },
     "refactoringBaseline": {
       "panelTitle": "Starter validation",
+      "reason": {
+        "OMITTED_TESTS": "The regression suite skipped or ignored cases. Check that every test runs.",
+        "TESTS_FAILED": "The starter does not pass every regression test.",
+        "COMPILATION_FAILED": "The starter or its tests do not compile.",
+        "TIMEOUT": "The run was cut short by time or memory before it finished.",
+        "SANDBOX_FAILURE": "The sandbox could not start, run or grade the validation.",
+        "METRICS_UNAVAILABLE": "The starter metrics could not be computed.",
+        "MISSING_TESTS": "The challenge has no hidden regression tests to run.",
+        "INVALID_POLICY": "The refactoring policy (tests/refactoring.yml) is missing or invalid.",
+        "INVALID_TEMPLATE": "The template is incomplete or could not be read.",
+        "OTHER": "The validation did not finish correctly. Check the starter and run it again."
+      },
       "savedStatus": "Saved validation: {{ status }}",
       "previewStatus": "Draft: {{ status }}",
       "preview": "Test the draft",
@@ -30557,25 +30740,35 @@
       "tooltip": "View sources"
     },
     "chat": {
-      "thinking": "The agent is preparing an answer…",
-      "noticeTitle": "The agent did not answer",
-      "dismiss": "Got it"
-    },
-    "unavailable": {
-      "BLOCKED": "Its answer did not pass the course moderation.",
-      "DISCARDED": "The agent is not available in this course.",
-      "QUOTA_EXCEEDED": "You reached today's limit of questions to the agent.",
-      "LOOP_SUSPECTED": "There were too many mentions in a row. Wait a few minutes.",
-      "FAILED": "The agent is not available right now. Try again later.",
-      "TIMEOUT": "The agent took too long. Try again.",
-      "retryAfter": "Try again in {{ minutes }} min."
+      "widget": {
+        "launcher": "Agent chat",
+        "usage": "Daily usage",
+        "open": "Ask the agent",
+        "close": "Close the agent chat",
+        "title": "Agent",
+        "placeholder": "Your question",
+        "send": "Send",
+        "thinking": "Thinking…",
+        "retry": "Retry",
+        "remaining": "You have {{ count }} questions left today",
+        "empty": {
+          "title": "You have not asked anything yet",
+          "body": "The agent answers with the course material available to you."
+        },
+        "quotaExceeded": "You reached today's question limit. You can keep going tomorrow.",
+        "balanceExhausted": "You ran out of AI credits in this course.",
+        "balanceLink": "See my credits",
+        "unavailable": "The agent is not available in this course.",
+        "blocked": "I can't answer that question. Try writing it another way.",
+        "failed": "I couldn't answer right now. Try again.",
+        "you": "You",
+        "agent": "Agent"
+      }
     }
   },
   "community": {
     "agentNote": {
       "label": "Agent note",
-      "mention": "Mention the agent",
-      "mentionHint": "Write @agente and the course agent answers with the course material, citing its sources. Its note does not count as an answer.",
       "status": {
         "PENDING": "The agent is preparing its note…",
         "READY": "The agent did not find this in the course material.",
@@ -30583,9 +30776,6 @@
         "DISCARDED": "The agent is not available in this course.",
         "LIMITED": "The agent limit was reached. Try again later.",
         "FAILED": "The agent is not available right now. Try again later."
-      },
-      "announce": {
-        "ready": "The agent answered. Its note is under the message that mentioned it."
       },
       "timeout": {
         "message": "The agent is taking longer than usual. Its note may arrive in a few minutes.",
@@ -32230,6 +32420,7 @@
     "manage": "Manage",
     "offer": "Offer",
     "goal": "Goal",
+    "auction": "Auction",
     "courseBuilder": "Course builder",
     "badge": "Badge",
     "survey": "Answer survey",
@@ -36259,6 +36450,8 @@
       "heading": "Result of the retest",
       "running": "Grading the attempts… This screen updates by itself.",
       "loadFailed": "We could not read the batch.",
+      "retry": "Run again",
+      "retryFailed": "We could not queue the attempt again.",
       "confirmedBy": "Confirmed on {{ date }}.",
       "summary": {
         "total": "Attempts",
@@ -36340,7 +36533,8 @@
     "notice": {
       "title": "Some attempts were graded with earlier versions",
       "body": "{{ count }} submitted attempts were graded with tests or a rubric the challenge no longer has. You can grade them again; nothing changes until you confirm.",
-      "action": "Retest attempts"
+      "action": "Retest attempts",
+      "open": "Retest attempts"
     }
   },
   "calibrationFlow": {
@@ -37409,5 +37603,358 @@
     "saveError": "Could not save chest configuration. Check your connection and try again.",
     "loadErrorTitle": "Error loading configuration",
     "loadErrorBody": "Could not retrieve current chest configuration."
+  },
+  "helpCenter": {
+    "title": "Help center",
+    "question": "How can we help you?",
+    "subtitle": "Step-by-step guides, organized around what you need to do.",
+    "searchLabel": "Search the help center",
+    "searchPlaceholder": "Search for a task, such as inviting students",
+    "clearSearch": "Clear search",
+    "browse": "Explore the guides",
+    "personalized": "These guides cover the features enabled for your account.",
+    "tasks": "Tasks to get started",
+    "results": "Search results",
+    "clearFilters": "Show all guides",
+    "resultCount": "{{ count }} guides available",
+    "back": "Back to the help center",
+    "goal": "What you will achieve:",
+    "tip": "Keep in mind",
+    "noResultsTitle": "No guides match these filters",
+    "noResultsBody": "Try different words or show all guides.",
+    "noGuidesTitle": "There are no guides for your features yet",
+    "noGuidesBody": "The help center will add content for the features enabled for your account.",
+    "unavailableTitle": "This guide is unavailable",
+    "unavailableBody": "The link may have changed or the feature may not be enabled for your account. Return to the help center to see available guides.",
+    "preview": {
+      "caption": "Example view with fictional data. Controls in this view cannot be used.",
+      "courseName": "Programming IV · Example course",
+      "courseDescription": "Course content and activities.",
+      "studentName": "Example student",
+      "sendInvitation": "Send invitation",
+      "reportTitle": "Export report",
+      "format": "File format",
+      "download": "Download"
+    },
+    "categories": {
+      "courses": {
+        "title": "Courses and content",
+        "description": "Find your courses and explore their content."
+      },
+      "students": {
+        "title": "Students",
+        "description": "Share your course invitation code."
+      },
+      "users": {
+        "title": "Users",
+        "description": "Invite teachers and staff to your institution."
+      },
+      "roles": {
+        "title": "Roles and access",
+        "description": "Review a person’s role before changing it."
+      },
+      "reports": {
+        "title": "Reports",
+        "description": "Prepare a report and export its results."
+      },
+      "challenges": {
+        "title": "Challenges",
+        "description": "Create challenges and define their content."
+      }
+    },
+    "guides": {
+      "explore-course": {
+        "title": "How to explore a course",
+        "goal": "find a course and locate its content.",
+        "tip": "Some editing actions will be unavailable if you have read-only access.",
+        "steps": {
+          "0": {
+            "title": "Open Courses",
+            "body": "Open Courses from the main menu to find the courses you can access."
+          },
+          "1": {
+            "title": "Choose a course",
+            "body": "Find the course by name and open it. Check its status to distinguish an active course from an archived one."
+          },
+          "2": {
+            "title": "Explore the content",
+            "body": "Open the available sections and activities inside the course. Each course’s options depend on your membership and permissions."
+          }
+        }
+      },
+      "invite-students": {
+        "title": "How to invite students to a course",
+        "goal": "find the code students can use to join.",
+        "tip": "The code in this guide is fictional. Always use your course’s code and share it only with people who should enroll.",
+        "steps": {
+          "0": {
+            "title": "Open your course",
+            "body": "From Courses, choose the course you want students to join."
+          },
+          "1": {
+            "title": "Find the invitation code",
+            "body": "Open Participants. If your access allows it, you will see the course code and the option to copy it."
+          },
+          "2": {
+            "title": "Share the code",
+            "body": "Send the code to your students so they can enroll from their accounts. You can then review the participant list."
+          }
+        }
+      },
+      "review-grades": {
+        "title": "How to review grades",
+        "goal": "review a student’s result and understand its breakdown.",
+        "tip": "A grade awaiting correction can still change. Check its status before interpreting the result.",
+        "steps": {
+          "0": {
+            "title": "Choose the course",
+            "body": "Open Courses and select the course you want to review."
+          },
+          "1": {
+            "title": "Open Grades",
+            "body": "Open Grades and find the student. Narrow down the information with the available filters."
+          },
+          "2": {
+            "title": "Review the breakdown",
+            "body": "Use View breakdown to inspect the result in detail. Review pending corrections before treating a grade as final."
+          }
+        }
+      },
+      "invite-user": {
+        "title": "How to invite a user",
+        "goal": "send an invitation so a person can complete their access setup.",
+        "tip": "Check the email address and role before sending. Available options depend on your privileges.",
+        "steps": {
+          "0": {
+            "title": "Open Users",
+            "body": "Enter the Backoffice and open Users."
+          },
+          "1": {
+            "title": "Complete the invitation",
+            "body": "Open the option to create a user. Choose a role and enter their institutional email address."
+          },
+          "2": {
+            "title": "Send the invitation",
+            "body": "Review the details and confirm. The person must follow the email instructions to complete their access setup."
+          }
+        }
+      },
+      "change-role": {
+        "title": "How to change a user’s role",
+        "goal": "update a person’s role using the options you can assign.",
+        "tip": "Changing a role affects access. Accounts cannot all edit the same users or assign the same roles.",
+        "steps": {
+          "0": {
+            "title": "Find the user",
+            "body": "In the Backoffice, open Users and find the person you want to edit."
+          },
+          "1": {
+            "title": "Review their role",
+            "body": "Open the action to change the role and choose one of the options enabled for your account."
+          },
+          "2": {
+            "title": "Save the change",
+            "body": "Review your selection and save. This flow changes the role; account permission assignments are managed separately."
+          }
+        }
+      },
+      "export-report": {
+        "title": "How to export a report",
+        "goal": "prepare a report and download its results.",
+        "tip": "Check the scope and filters before exporting. Share the file only with people who should access that information.",
+        "steps": {
+          "0": {
+            "title": "Open the report builder",
+            "body": "In the Backoffice, open the report builder and prepare the report you need."
+          },
+          "1": {
+            "title": "Choose export settings",
+            "body": "Open the export tab. Review the configuration and select an available format."
+          },
+          "2": {
+            "title": "Download the file",
+            "body": "Start the export and wait for its result. If the screen reports a problem, correct the indicated details before trying again."
+          }
+        }
+      },
+      "create-challenge": {
+        "title": "How to create a challenge for a section",
+        "goal": "create a theoretical or practical challenge, prepare its content and add it to the course roadmap.",
+        "tip": "Publish from the roadmap. Before publishing, check that the challenge is added to the section and its content is saved. To create or save a practical challenge, you need an available course, a linked GitHub account and an author username and email in your profile. If content preparation fails after creating the challenge, use Continue to content to retry instead of creating another one.",
+        "steps": {
+          "0": {
+            "title": "Open the course and choose the section",
+            "body": "From Courses, open the course and select General. Find the section for the activity and choose Add to section → Challenge → Create new."
+          },
+          "1": {
+            "title": "Complete the general details",
+            "body": "Enter a title that identifies the challenge objective. The optional description provides context. Choose the difficulty, which defines the level and relates to the XP the student receives. Mark it Required if it counts toward the unit, or Optional for an additional activity. If the title came from the section, make sure it is clear to students."
+          },
+          "2": {
+            "title": "Configure the common rules",
+            "body": "These options apply to both challenge types. Review them before continuing; some may vary by course."
+          },
+          "3": {
+            "title": "Choose the challenge type",
+            "body": "Choose Theoretical or Practical to see the corresponding instructions."
+          },
+          "4": {
+            "title": "Save, add and publish",
+            "body": "Save the content and resolve any remaining validation issues. Return to the section activity, check its details and prerequisites, and save it. Then publish the challenge from the course roadmap. If you set a future opening date, check it before confirming."
+          }
+        },
+        "theoretical": {
+          "title": "Theoretical",
+          "summary": "Prepare a questionnaire with questions and scores.",
+          "body": "Save the definition and continue to the questionnaire. Create questions or add them from the bank; choose the type, write the prompt, define answers or options, mark the expected answer, assign points and save. Depending on the editor, you can use multiple choice, true or false, short or numeric answers, open answers, matching, ordering or fill-in-the-blank questions. For open answers, explain what a good answer contains and how to assess it. If the course allows it, AI can suggest a grade based on your criteria; the teacher remains responsible for correction. Check the order and total score before returning to the section.",
+          "steps": {
+            "0": {
+              "title": "Open the questionnaire editor",
+              "body": "Save the general definition and choose to continue to the content. The question editor opens."
+            },
+            "1": {
+              "title": "Add a question",
+              "body": "Choose New question to create one from scratch. You can also open the bank, find an existing question and add it. Check that the prompt and answer suit the activity. You can choose from the following options:"
+            },
+            "2": {
+              "title": "Assign points",
+              "body": "Set the question score and save it. Use values appropriate to the question’s difficulty and importance in the questionnaire. For open answers, define what a good answer should include and the assessment criteria."
+            },
+            "3": {
+              "title": "Review the complete questionnaire",
+              "body": "Add the necessary questions and arrange them in a clear progression. Check the expected answers and the total score against the passing grade. Save before returning to the section."
+            }
+          },
+          "options": {
+            "0": {
+              "label": "Multiple choice",
+              "description": "The student chooses among alternatives; mark the correct answer."
+            },
+            "1": {
+              "label": "True or false",
+              "description": "The student evaluates a statement; indicate whether it is true or false."
+            },
+            "2": {
+              "label": "Short answer",
+              "description": "The student writes a brief answer that is compared with the expected answer."
+            },
+            "3": {
+              "label": "Numeric answer",
+              "description": "The student answers with a number; configure a tolerance if appropriate."
+            },
+            "4": {
+              "label": "Open answer",
+              "description": "The student writes an explanation that requires assessment criteria."
+            },
+            "5": {
+              "label": "Matching",
+              "description": "The student matches items to form correct pairs."
+            },
+            "6": {
+              "label": "Ordering",
+              "description": "The student arranges items in the expected sequence."
+            },
+            "7": {
+              "label": "Fill in the blanks",
+              "description": "The student completes missing parts of a text."
+            }
+          }
+        },
+        "practical": {
+          "title": "Practical",
+          "summary": "Choose a modality and prepare the instructions, files and assessment.",
+          "body": "Choose the language, technologies and an available modality. Algorithms with automated tests assess the solution with tests; Bug fixing starts from code containing a bug the tests must detect; Refactoring starts from working code to improve without changing behavior; SQL requires prepared data for the server to execute and assess the query. In the editor, describe the problem, expected result and constraints; prepare files or starter code where appropriate. Visible tests guide students and private tests check hidden cases. Review the rubric and score distribution if available. For bug fixing, at least one test must detect the initial bug; for refactoring, the starter code must work. For SQL, load the required data. AI tutor and evaluator options depend on the modality and course permissions. Test draft runs a preview without saving or enabling attempts. Save files and rubric changes before leaving.",
+          "steps": {
+            "0": {
+              "title": "Choose the language and technology",
+              "body": "Select the options available for the course. They define the environment used to prepare and solve the exercise. If the combination you need is unavailable, try another available option."
+            },
+            "1": {
+              "title": "Choose the challenge type",
+              "body": "Choose the modality that fits the exercise objective. Available options depend on the selected language and technology:"
+            },
+            "2": {
+              "title": "Write the instructions",
+              "body": "Explain the context, what the student must implement, fix or improve, and the expected result. State constraints and add input and output examples when useful. Do not reveal cases reserved for private tests."
+            },
+            "3": {
+              "title": "Prepare starter code and files",
+              "body": "For modalities with a workspace, create the template in the explorer. You can create files and folders or load an example. Save your changes: a browser-local draft is not saved to the challenge."
+            },
+            "4": {
+              "title": "Configure tests",
+              "body": "Visible tests help students check their progress. Private tests assess hidden cases. Check that tests cover important behavior and that the grading configuration assigns the expected score."
+            },
+            "5": {
+              "title": "Review the rubric, grading and AI",
+              "body": "If a rubric is available, define its criteria and point distribution. Depending on the course and modality, tests may assign the final grade, suggest one for review or support teacher grading. The AI tutor can help during an attempt and the evaluator can suggest a grade when enabled."
+            },
+            "6": {
+              "title": "Test and save the content",
+              "body": "Use Test draft to preview the code, tests and configuration. The preview does not save changes or enable attempts. Fix validation issues and save the files and rubric before leaving."
+            }
+          },
+          "options": {
+            "0": {
+              "label": "Algorithms with automated tests",
+              "description": "The student implements a solution assessed with tests."
+            },
+            "1": {
+              "label": "Bug fixing",
+              "description": "The student fixes a bug in the starter code. At least one test must detect it."
+            },
+            "2": {
+              "label": "Refactoring",
+              "description": "The student improves working code without changing its behavior."
+            },
+            "3": {
+              "label": "SQL",
+              "description": "The student writes queries against the data prepared for the exercise."
+            }
+          }
+        },
+        "sharedRules": {
+          "steps": {
+            "0": {
+              "title": "Passing grade",
+              "body": "Minimum score required to pass the challenge."
+            },
+            "1": {
+              "title": "Attempts and retries",
+              "body": "Number of permitted submissions. Zero retries means one opportunity."
+            },
+            "2": {
+              "title": "Time per attempt",
+              "body": "Maximum duration after the student starts. It can be left unlimited."
+            },
+            "3": {
+              "title": "When time expires",
+              "body": "Choose whether to submit the work, close without submitting or allow a late continuation."
+            },
+            "4": {
+              "title": "Opening and deadline",
+              "body": "Define when the activity can be started and the deadline to complete it."
+            },
+            "5": {
+              "title": "Rewards",
+              "body": "Coins and experience (XP) awarded when the student completes the challenge."
+            },
+            "6": {
+              "title": "Items",
+              "body": "Choose whether available items may be used during the attempt."
+            },
+            "7": {
+              "title": "Artificial intelligence",
+              "body": "Check which AI features the course allows for this modality."
+            }
+          }
+        },
+        "typeSelector": {
+          "label": "Choose the challenge type",
+          "previous": "Previous challenge",
+          "next": "Next challenge"
+        }
+      }
+    }
   }
 }

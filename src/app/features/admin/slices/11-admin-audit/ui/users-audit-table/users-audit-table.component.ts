@@ -3,7 +3,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import {
   GenericBadge,
   GenericButtonStyle,
+  GenericDropdown,
   GenericEmptyState,
+  GenericMenuItem,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -59,6 +61,7 @@ const USERS_KEYS = 'admin.backoffice.audit.users';
   standalone: true,
   imports: [
     GenericBadge,
+    GenericDropdown,
     GenericButtonStyle,
     GenericEmptyState,
     GenericTable,
@@ -111,21 +114,21 @@ const USERS_KEYS = 'admin.backoffice.audit.users';
         <ng-template genericTableCell="action" let-row>
           <generic-badge [tone]="row.tone" size="sm">{{ row.action }}</generic-badge>
         </ng-template>
+        <!-- TODO(ui-kit#K3): GenericDropdown keeps the independent end pin; the built-in row menu cannot. -->
         <ng-template genericTableCell="actions" let-row>
           <div class="table-actions">
-            <button
-              genericButton
-              type="button"
-              variant="link"
+            <generic-dropdown
+              iconOnly
+              iconOnlyTouchTarget
+              variant="ghost"
               size="sm"
-              class="view-detail"
-              [attr.aria-label]="
-                'admin.backoffice.audit.users.table.viewDetailOf' | t: { name: row.subject }
+              align="right"
+              [label]="
+                ('admin.backoffice.audit.users.table.columns.actions' | t) + ': ' + row.subject
               "
-              (click)="openDetail(row.rowId, $event)"
-            >
-              {{ 'admin.backoffice.audit.users.table.viewDetail' | t }}
-            </button>
+              [items]="actions()"
+              (itemSelect)="onTableAction(row.rowId, $event)"
+            />
           </div>
         </ng-template>
       </generic-table>
@@ -149,6 +152,23 @@ export class UsersAuditTableComponent {
   /** Emitted with the `rowId` of the entry whose detail the ADMIN opens. */
   readonly detailRequested = output<string>();
 
+  // The administrator explicitly requested the menu even for this single action.
+  readonly actions = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        id: 'view-detail',
+        label: this.i18n.t('admin.backoffice.audit.users.table.viewDetail'),
+      },
+    ];
+  });
+
+  protected onTableAction(id: string, action: GenericMenuItem): void {
+    if (action.id === 'view-detail') {
+      this.openDetail(id);
+    }
+  }
+
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (column: string): string => this.i18n.t(`${USERS_KEYS}.table.columns.${column}`);
@@ -161,8 +181,8 @@ export class UsersAuditTableComponent {
       { key: 'action', header: header('action') },
       { key: 'kind', header: header('kind') },
       { key: 'subject', header: header('subject') },
-      // Pinned to the end: on a narrow screen the table scrolls and the detail stays in reach.
-      { key: 'actions', header: header('actions'), align: 'right', sticky: 'end', width: '8rem' },
+      // The detail menu remains reachable while the table scrolls horizontally.
+      { key: 'actions', header: header('actions'), align: 'right', sticky: 'end', width: '5rem' },
     ];
   });
 
