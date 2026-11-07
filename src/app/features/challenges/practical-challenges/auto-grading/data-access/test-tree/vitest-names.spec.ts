@@ -91,6 +91,40 @@ describe('vitestTestNames', () => {
   it('reports no titles for a file without tests', () => {
     expect(vitestTestNames('export const sum = (a: number) => a;')).toEqual([]);
   });
+
+  it('keeps braces inside a regular expression literal out of the describe blocks', () => {
+    const content = `
+      describe('math', () => {
+        const brace = /\\{/;
+        it('inside', () => {});
+      });
+      it('top level', () => {});
+    `;
+
+    expect(vitestTestNames(content)).toEqual(['math > inside', 'top level']);
+  });
+
+  it('does not give the title of a describe without an inline body to the next block', () => {
+    const content = `
+      describe('shared', sharedSuite);
+      if (enabled) {
+        it('inside a plain block', () => {});
+      }
+    `;
+
+    expect(vitestTestNames(content)).toEqual(['inside a plain block']);
+  });
+
+  it('still reads division and a describe with a function body', () => {
+    const content = `
+      describe('ratio', function () {
+        const half = total / 2 / 1;
+        it('halves', () => {});
+      });
+    `;
+
+    expect(vitestTestNames(content)).toEqual(['ratio > halves']);
+  });
 });
 
 describe('isValidVitestSelector', () => {

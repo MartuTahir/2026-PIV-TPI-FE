@@ -31,6 +31,8 @@ const CALL_PREFIX = /[\w$.]/;
  * titles and its own joined with " > " (`math > nested > divides`); a top-level test keeps its bare
  * title. Comments, strings and interpolated titles are skipped. Pure; never throws.
  * ponytail: a `describe` with a non-literal title is not tracked, so its tests get a bare name.
+ * A regular expression is told from a division by the character before its `/`, so a regex
+ * right after `)` (as in `if (x) /a/.test(y)`) is read as a division.
  * @param content source of the test file
  * @returns the names the Sandbox can select
  */
@@ -72,6 +74,10 @@ export function vitestTestNames(content: string): string[] {
       index = skipString(content, index);
       continue;
     }
+    if (char === '/' && startsRegex(content, index)) {
+      index = skipRegex(content, index);
+      continue;
+    }
     const rest = content.slice(index);
     const isDescribe = DESCRIBE_CALL.test(rest);
     if (CALL_PREFIX.test(content[index - 1] ?? '') || (!isDescribe && !TEST_CALL.test(rest))) {
@@ -83,7 +89,8 @@ export function vitestTestNames(content: string): string[] {
     const title = readTitle(content, after);
     if (title !== null) {
       if (isDescribe) {
-        pending = title.title;
+        // Only an inline callback opens the block of the describe; a referenced suite has none.
+        pending = hasInlineBody(content, title.end) ? title.title : null;
       } else {
         const name = [...describes.map(entry => entry.title), title.title].join(DESCRIBE_SEPARATOR);
         if (!seen.has(name)) {
@@ -216,6 +223,93 @@ function skipParens(content: string, open: number): number {
     }
   }
   return content.length;
+}
+
+/** Characters after which a `/` starts a regular expression instead of dividing. */
+const BEFORE_REGEX = /[(,=:[!&|?{};+\-*%<>~^]/;
+
+/**
+ * Whether the `/` at `from` starts a regular expression literal: it follows an operator, a
+ * punctuator, `return`, `typeof` or nothing, never a value it could divide.
+ * @param content source of the file
+ * @param from index of the `/`
+ * @returns true when a regular expression starts there
+ */
+function startsRegex(content: string, from: number): boolean {
+  let index = from - 1;
+  while (index >= 0 && /\s/.test(content[index])) {
+    index--;
+  }
+  if (index < 0) {
+    return true;
+  }
+  return (
+    BEFORE_REGEX.test(content[index]) || /\b(?:return|typeof)$/.test(content.slice(0, index + 1))
+  );
+}
+
+/** Index right after the regular expression literal that starts at `from`, flags included. */
+function skipRegex(content: string, from: number): number {
+  let inClass = false;
+  for (let index = from + 1; index < content.length; index++) {
+    const char = content[index];
+    if (char === '\\') {
+      index++;
+    } else if (char === '\n') {
+      return index;
+    } else if (char === '[') {
+      inClass = true;
+    } else if (char === ']') {
+      inClass = false;
+    } else if (char === '/' && !inClass) {
+      let end = index + 1;
+      while (end < content.length && /[a-z]/i.test(content[end])) {
+        end++;
+      }
+      return end;
+    }
+  }
+  return content.length;
+}
+
+/**
+ * Whether the arguments of a `describe`, read from after its title, hold an inline callback body:
+ * a `{` before the parenthesis that closes the call. `describe('x', suite)` has none.
+ * @param content source of the file
+ * @param from index right after the title literal
+ * @returns true when the call has a block body of its own
+ */
+function hasInlineBody(content: string, from: number): boolean {
+  let depth = 1;
+  let index = from;
+  while (index < content.length) {
+    const char = content[index];
+    if (char === '"' || char === "'" || char === '`') {
+      index = skipString(content, index);
+      continue;
+    }
+    if (char === '/' && content[index + 1] === '/') {
+      index = lineEnd(content, index);
+      continue;
+    }
+    if (char === '/' && content[index + 1] === '*') {
+      index = blockEnd(content, index);
+      continue;
+    }
+    if (char === '{') {
+      return true;
+    }
+    if (char === '(') {
+      depth++;
+    } else if (char === ')') {
+      depth--;
+      if (depth === 0) {
+        return false;
+      }
+    }
+    index++;
+  }
+  return false;
 }
 
 /** Index right after the block comment that starts at `from`. */
