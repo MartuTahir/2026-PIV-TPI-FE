@@ -7,6 +7,7 @@ import { Router, UrlTree, provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject } from 'rxjs';
 
+import { environment } from '../../../../../environments/environment';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import {
@@ -211,6 +212,7 @@ describe('ChallengeIntroPageComponent', () => {
     fixture.componentRef.setInput('nodeType', 'practical-challenge');
     fixture.componentRef.setInput('sectionId', 'unit-1');
     fixture.componentRef.setInput('livesPolicy', 'STANDARD');
+    fixture.componentRef.setInput('lifePaidAttemptsEnabled', true);
     fixture.detectChanges();
   });
 
@@ -489,6 +491,26 @@ describe('ChallengeIntroPageComponent', () => {
       expect(fact('attempts')).toBe('0');
       startButton().click();
       expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads a route switch as a boolean and falls back to the environment when unmatched', () => {
+      fixture.componentRef.setInput('lifePaidAttemptsEnabled', 'false');
+      fixture.detectChanges();
+      expect(page().lifePaidAttemptsEnabled()).toBe(false);
+
+      fixture.componentRef.setInput('lifePaidAttemptsEnabled', undefined);
+      fixture.detectChanges();
+      expect(page().lifePaidAttemptsEnabled()).toBe(environment.lifePaidAttemptsEnabled);
+    });
+
+    it('keeps the hard retry limit while the Motor compatibility switch is off', () => {
+      fixture.componentRef.setInput('lifePaidAttemptsEnabled', false);
+      fixture.detectChanges();
+      setHistory([own({ attemptsLeft: 0 }, ['FAILED', 'FAILED', 'FAILED'])]);
+
+      expect(page().exhausted()).toBe(true);
+      expect(startButton().disabled).toBe(true);
+      expect(root().textContent).toContain('Ya usaste todos los intentos');
     });
 
     it('uses the node attempt override to decide the life risk', () => {

@@ -103,6 +103,11 @@ Two exceptions keep the warning honest:
 - While a delivery waits for its correction (`SUBMITTED`, `EVALUATING` or `PENDING_MANUAL`) the
   introduction does not offer a new attempt: it says the delivery is pending correction.
 
+The front keeps this rule behind `environment.lifePaidAttemptsEnabled`, off in development and
+production until the Motor deployment removes the cap. With the switch off the introduction keeps
+the current hard `1 + retries` limit, so it never enables an attempt the Motor would refuse. Turn it
+on together with the Motor deployment of #449.
+
 ## 3. Challenge pool: only your own challenges
 
 `GET /roadmap/courses/{courseId}/challenge-pool` used to return the published challenges of the

@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  booleanAttribute,
   computed,
   inject,
   input,
@@ -26,6 +27,7 @@ import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PageComponent } from '../../../../core/layout/page/page.component';
+import { environment } from '../../../../../environments/environment';
 import { ChallengeDescriptionComponent } from '../../../challenges/ui/challenge-description/challenge-description.component';
 import {
   AttemptKind,
@@ -129,6 +131,16 @@ export class ChallengeIntroPageComponent {
    * returns there; without it, the course page of the cohort is the fallback.
    */
   readonly returnUrl = input<string>();
+  /**
+   * Compatibility switch for the Motor rule of issue #449. Off keeps the current hard
+   * `1 + retries` limit; turn it on together with the Motor deployment that removes the cap.
+   * The router binds an unmatched input as `undefined`, so it must fall back to the environment
+   * value instead of reading as false.
+   */
+  readonly lifePaidAttemptsEnabled = input(environment.lifePaidAttemptsEnabled, {
+    transform: (value: unknown): boolean =>
+      value === undefined ? environment.lifePaidAttemptsEnabled : booleanAttribute(value),
+  });
 
   readonly cohortId = computed(() => this.facade.cohort()?.id);
   readonly intro = inject(ChallengeIntroService).intro(this.cohortId, this.challengeId);
@@ -225,13 +237,8 @@ export class ChallengeIntroPageComponent {
       this.ownChallenge()?.attempts.some(attempt => RUNNING_STATUSES.has(attempt.status)) ?? false,
   );
 
-  /**
-   * No attempt left. Only an exam exhausts: it never puts a life at stake, so the Motor keeps the
-   * hard `1 + retries` limit. A normal challenge keeps opening after the budget and pays with a
-   * life until the gate reports no free lives; a recovery or LLM node is never numbered.
-   */
-  readonly exhausted = computed(() => {
-    if (this.effectiveAttemptKind() !== 'EXAM') return false;
+  /** Whether the hard `1 + retries` budget is spent for this node. */
+  private readonly budgetSpent = computed(() => {
     const retries = this.effectiveRetries();
     // Without the history the screen cannot tell; the Motor still refuses an attempt too many.
     if (!this.historyReady() || this.running() || retries === null) return false;
@@ -244,6 +251,21 @@ export class ChallengeIntroPageComponent {
     if (left !== null && left !== undefined) return left <= 0;
     // Without attemptsLeft, the series keeps one attempt per retry plus the first one.
     return this.attemptsUsed() >= retries + 1;
+  });
+
+  /**
+   * No attempt left. Only an exam exhausts once the Motor restores issue #449: it never puts a life
+   * at stake, so it keeps the hard limit. A normal challenge then keeps opening and pays with a
+   * life until the gate reports no free lives; a recovery or LLM node is never numbered.
+   *
+   * With the compatibility switch off, a normal challenge keeps the current hard limit until the
+   * Motor deploys #449; otherwise the student would get an `attempts-exhausted` refusal.
+   */
+  readonly exhausted = computed(() => {
+    const kind = this.effectiveAttemptKind();
+    if (!this.lifePaidAttemptsEnabled())
+      return kind === 'NORMAL' || kind === 'EXAM' ? this.budgetSpent() : false;
+    return kind === 'EXAM' && this.budgetSpent();
   });
 
   /**

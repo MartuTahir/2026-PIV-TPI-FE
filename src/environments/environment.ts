@@ -23,4 +23,8 @@ export const environment = {
   // Open comments of a survey on the KPI dashboard (admin/reports/kpis). Off in production until T02
   // sends them in an order that does not tell when each one was written (tpi-course#287).
   surveyCommentsEnabled: true,
+  // A normal challenge keeps opening after its free attempts and pays with a life (Motor issue
+  // #449). Off until the Motor removes its hard 1 + retries cap; while off the introduction keeps
+  // blocking the series at attempts_left = 0, so the student never gets an attempts-exhausted error.
+  lifePaidAttemptsEnabled: false,
 };
