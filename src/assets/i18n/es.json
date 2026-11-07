@@ -6507,6 +6507,8 @@
       "toggleAria": "{{ action }} {{ name }}",
       "buyAria": "Comprar {{ name }}",
       "buyAriaLack": "Comprar {{ name }}, {{ verb }} {{ n }} {{ unit }}",
+      "insufficientBalance": "Saldo insuficiente",
+      "blockedAria": "{{ name }}: {{ reason }}",
       "editAria": "Editar {{ name }}",
       "lackOne": "Te falta",
       "lackMany": "Te faltan",
@@ -7129,6 +7131,28 @@
       "coins": "{{ n }} monedas"
     },
     "dashboard": {
+      "featured": "Destacados del mercado",
+      "carouselRole": "carrusel",
+      "pageTitle": "Tu esfuerzo abre nuevas posibilidades.",
+      "pageSubtitle": "Canjeá tus monedas, sumate a una meta o encontrá tu próxima recompensa.",
+      "pickFeatured": "Elegí un destacado",
+      "featuredEyebrow": "Para tu próxima aventura",
+      "featuredKinds": {
+        "item": "Ítem de la tienda",
+        "goal": "Meta del curso",
+        "auction": "Subasta activa",
+        "chest": "Cofre disponible"
+      },
+      "recommendations": "Elegidos para tu aventura",
+      "previous": "Destacado anterior",
+      "next": "Siguiente destacado",
+      "noFeaturedTitle": "Todavía no hay destacados",
+      "noFeaturedDescription": "Marcá un ítem de la tienda como destacado para que aparezca acá.",
+      "viewStore": "Ver toda la tienda",
+      "goalMiniEyebrow": "Juntos llegamos más lejos",
+      "chestMiniEyebrow": "Un poco de sorpresa",
+      "chestMiniTitle": "¿Qué hay en tu próximo cofre?",
+      "chestMiniDescription": "Conocé los premios y sus probabilidades antes de elegir.",
       "teasers": {
         "auction": "Subasta por cerrar",
         "community": "Meta por completarse",
@@ -7149,18 +7173,6 @@
       "loadFailed": "No pudimos cargar esta sección."
     },
     "studentAuctions": {
-      "minHintShort": "Mínimo: {{ n }} monedas",
-      "minHintShortOne": "Mínimo: 1 moneda",
-      "bidActiveShort": "Total: {{ total }} monedas",
-      "bidActiveShortOne": "Total: 1 moneda",
-      "listColumns": {
-        "item": "Ítem",
-        "status": "Tu estado"
-      },
-      "minHintOne": "Oferta mínima: 1 moneda",
-      "bidActiveOne": "Total a ofertar: 1 moneda",
-      "raiseActiveOne": "Se descontará 1 moneda adicional",
-      "newBidLabel": "Tu nueva oferta",
       "decreaseBid": "Disminuir oferta",
       "increaseBid": "Aumentar oferta",
       "title": "Subastas del curso",
@@ -7206,25 +7218,19 @@
       "loadBidsPartialTitle": "No pudimos cargar algunas de tus pujas",
       "loadBidsPartialDescription": "Es posible que algunas subastas no muestren tu estado actual.",
       "retry": "Reintentar",
-      "headline": {
-        "VISIBLE": "Oferta actual",
-        "FINAL": "Oferta actual",
-        "BLIND": "Ofertas"
-      },
       "hiddenShort": "Oculta",
-      "closesLabel": "Finaliza en",
-      "closed": "Cerrada",
-      "minutesLeft": "Menos de {{ count }} min",
-      "hoursLeft": "{{ count }} h",
-      "daysLeft": "{{ count }} d",
-      "myBid": "Tu oferta",
-      "my": {
-        "NONE_SHORT": "Sin participar",
-        "NONE": "Todavía no participaste",
-        "LEADING": "Vas ganando",
-        "OUTBID": "Te superaron",
-        "SENT": "Oferta enviada"
+      "closesLabel": "Termina en",
+      "ended": "Subasta finalizada",
+      "statusLabel": "Estado",
+      "elapsedAria": "Transcurrió el {{ pct }} % del tiempo de la subasta",
+      "stages": {
+        "green": "En curso",
+        "yellow": "Avanzada",
+        "red": "Por cerrar",
+        "bordo": "Último tramo",
+        "closed": "Finalizada"
       },
+      "myBid": "Tu oferta",
       "lockedFinal": "Solo pueden ofertar quienes ya hayan participado",
       "finalRule": "Fase final ciega: las ofertas se ocultan hasta el cierre",
       "explain": {
@@ -7232,25 +7238,8 @@
         "BLIND": "No se ve quién va ganando ni cuánto ofertó nadie. Gana la más alta al cierre."
       },
       "amountLabel": "Monto total a ofertar",
-      "bid": "Ofertar",
-      "raise": "Mejorar oferta",
       "withdraw": "Retirar oferta",
       "notEnough": "Saldo insuficiente (disponibles: {{ n }})",
-      "raiseActive": "Se descontarán {{ extra }} monedas adicionales",
-      "bidActive": "Total a ofertar: {{ total }} monedas",
-      "details": {
-        "open": "Ver detalle de la subasta",
-        "lotDescriptionTitle": "Descripción del ítem",
-        "auctionInfoTitle": "Información de la subasta",
-        "bestBidLabel": "Mejor oferta",
-        "baseAmountLabel": "Precio base",
-        "minIncrementLabel": "Incremento mínimo",
-        "closesLabel": "Cierre",
-        "rulesTitle": "Reglas de puja",
-        "mySituationTitle": "Tu participación",
-        "myBidAmount": "{{ n }} monedas"
-      },
-      "minHint": "Oferta mínima: {{ n }} monedas",
       "errorMin": "La oferta mínima permitida es {{ n }}",
       "errorMax": "El monto máximo con tu saldo es {{ n }}",
       "bidPendingTitle": "Oferta enviada",
@@ -7264,7 +7253,91 @@
       "withdrawSuccessTitle": "Oferta retirada",
       "withdrawSuccessDetail": "Tu oferta fue retirada y la retención será liberada.",
       "withdrawErrorTitle": "Error al retirar oferta",
-      "withdrawErrorDetail": "No se pudo retirar la oferta. Intentá nuevamente."
+      "withdrawErrorDetail": "No se pudo retirar la oferta. Intentá nuevamente.",
+      "leadOffer": "Oferta líder",
+      "leader": "Va ganando",
+      "leaderYou": "Vos",
+      "hiddenLeader": "Oculto",
+      "viewRules": "Ver reglas",
+      "viewRulesFor": "Ver reglas de {{ name }}",
+      "viewAuction": "Ver subasta",
+      "viewAuctionFor": "Ver subasta {{ name }}",
+      "countdownSpokenDays": "Faltan {{ days }} días, {{ hours }} horas y {{ minutes }} minutos",
+      "countdownSpokenClock": "Faltan {{ hours }} horas, {{ minutes }} minutos y {{ seconds }} segundos",
+      "legend": {
+        "label": "Etapas de la subasta",
+        "green": "0–50 % del tiempo",
+        "yellow": "50–75 %",
+        "red": "75–90 %",
+        "bordo": "Último 10 %",
+        "closed": "Finalizada"
+      },
+      "rules": {
+        "title": "Reglas · {{ name }}",
+        "mode": "Modalidad",
+        "modes": {
+          "VISIBLE": "Visible · ofertas a la vista",
+          "BLIND": "Ciega · ofertas privadas"
+        },
+        "lot": "Lote",
+        "lotValue": "1 unidad",
+        "base": "Oferta base",
+        "increment": "Incremento mínimo",
+        "closes": "Cierre",
+        "coins": "{{ amount }} monedas",
+        "coinsOne": "{{ amount }} moneda"
+      },
+      "detail": {
+        "back": "Volver a subastas",
+        "notFoundTitle": "Esta subasta no existe",
+        "notFoundDescription": "Ya cerró o no es de este curso. Volvé al listado para ver las subastas abiertas.",
+        "opensCloses": "Abrió el {{ start }} · cierra el {{ end }}",
+        "closesOn": "Cierra el {{ end }}",
+        "closedOn": "Cerró el {{ end }}",
+        "result": {
+          "title": "Resultado",
+          "WINNING": "Ganaste esta subasta con tu puja de {{ amount }} monedas.",
+          "RELEASED": "No ganaste esta subasta: las {{ amount }} monedas de tu puja se liberaron."
+        }
+      },
+      "ranking": {
+        "title": "Ranking de pujas",
+        "blindTitle": "Subasta ciega",
+        "blindText": "Las pujas son privadas: no se muestran los demás participantes, sus montos ni quién va ganando hasta el cierre. Solo ves tu propia puja.",
+        "finalTitle": "Fase final ciega",
+        "banner": {
+          "LEADING": "Vas ganando",
+          "OUTBID": "Te superaron",
+          "position": "Estás en el puesto #{{ position }} de {{ total }}"
+        },
+        "leadingDetail": "Tu puja es la más alta por ahora",
+        "missing": "Te faltan {{ n }} monedas para el primer puesto",
+        "leader": "Puja líder",
+        "yourBid": "Tu puja",
+        "noBid": "Todavía no pujaste en esta subasta.",
+        "place": "Puesto {{ n }}"
+      },
+      "bidPanel": {
+        "title": "Pujar",
+        "closedNotice": "Esta subasta ya cerró.",
+        "blindWarning": "No vas a ver cómo vas hasta el cierre. Si no ganás, tus monedas se reintegran.",
+        "leaderBid": "Puja líder",
+        "available": "Disponible para pujar",
+        "howMuch": "¿Cuánto querés pujar?",
+        "unit": "monedas",
+        "quickLabel": "Montos rápidos",
+        "minimum": "Mínimo · {{ n }}",
+        "plus": "+{{ n }}",
+        "after": "Después de pujar te quedan {{ n }} monedas",
+        "afterOne": "Después de pujar te queda {{ n }} moneda",
+        "accept": "Entiendo que no voy a ver cómo voy hasta el cierre.",
+        "submit": "Pujar {{ n }} monedas",
+        "submitOne": "Pujar {{ n }} moneda",
+        "raiseTo": "Mejorar mi puja a {{ n }} monedas",
+        "raiseOne": "Mejorar mi puja a {{ n }} moneda",
+        "sending": "Puja enviada",
+        "outbid": "Te superaron. Pujá de nuevo para recuperar el primer lugar."
+      }
     },
     "orders": {
       "statusLabel": "Estado",
@@ -7713,48 +7786,18 @@
         "cancelledEarly": "Se canceló antes del cierre",
         "cancelled": "Se canceló",
         "endedEarly": "Terminó antes del cierre",
-        "table": {
-          "title": "Meta",
-          "status": "Estado",
-          "progress": "Progreso",
-          "contributors": "Aportantes",
-          "closesAt": "Cierre",
-          "actions": "Acciones"
-        },
         "card": {
           "compactProgress": "{{ confirmed }} / {{ target }} monedas",
           "remainingCoins": "Faltan {{ amount }} monedas",
-          "rewardLabel": "Recompensa",
-          "rewardFallback": "Recompensa de la meta",
           "myContribution": "Tu aporte: {{ amount }} monedas",
           "myContributionPending": "Tu aporte: {{ amount }} monedas ({{ pending }} en proceso)",
           "viewDetail": "Ver meta",
           "viewDetailFor": "Ver la meta {{ title }}",
-          "moreTags": "Más etiquetas"
+          "shared": "Meta compartida",
+          "ended": "Finalizada",
+          "elapsedAria": "Transcurrió el {{ pct }} % del tiempo de la meta"
         },
         "detail": {
-          "benefitTitle": "Beneficio",
-          "benefitItemNote": "Si se cumple la meta, cada alumno que aportó recibe una unidad de este ítem.",
-          "benefitExternalNote": "Si se cumple la meta, el profesor entrega este beneficio por su cuenta.",
-          "progressTitle": "Progreso",
-          "rulesTitle": "Reglas de aporte",
-          "rules": {
-            "modeFree": "Monto libre: aportás lo que quieras y podés sumar más después.",
-            "modeFixed": "Cuota fija: cada alumno aporta {{ amount }} monedas, una sola vez.",
-            "minContribution": "Tu primer aporte tiene que ser de al menos {{ amount }} monedas.",
-            "maxPerStudent": "Podés aportar hasta {{ amount }} monedas en total.",
-            "lastPaysRemainder": "Si falta menos que tu aporte, pagás solo lo que falta para completar la meta.",
-            "noWithdraw": "Los aportes no se pueden retirar.",
-            "onFailureRefund": "Si la meta no se completa antes del {{ date }}, te devolvemos las monedas.",
-            "onFailureForfeit": "Si la meta no se completa antes del {{ date }}, perdés las monedas que aportaste."
-          },
-          "mineTitle": "Tu aporte",
-          "mine": {
-            "confirmed": "Confirmado",
-            "pending": "En proceso",
-            "allowance": "Podés aportar hasta",
-            "coins": "{{ amount }} monedas"
-          },
           "terminal": {
             "settlingTitle": "La meta llegó al monto",
             "settlingDescription": "Estamos confirmando el cobro de los aportes. En unos minutos se actualiza.",
@@ -7772,6 +7815,27 @@
             "cancelledTitle": "Meta cancelada",
             "cancelledContributor": "El profesor canceló la meta y te devolvimos las monedas que aportaste.",
             "cancelledGeneric": "El profesor canceló la meta. A quienes aportaron se les devolvió todo."
+          },
+          "back": "Volver a metas",
+          "missingToUnlock": "Faltan {{ amount }} monedas para desbloquearla",
+          "facts": {
+            "coins": "{{ amount }} monedas",
+            "benefit": "Beneficio",
+            "benefitValue": {
+              "ITEM": "Quienes aportan",
+              "EXTERNAL": "Todo el curso"
+            },
+            "reward": "Recompensa",
+            "target": "Objetivo",
+            "contribution": "Aporte",
+            "contributionFixed": "{{ amount }} monedas por aporte",
+            "contributionFrom": "Desde {{ amount }} monedas",
+            "contributionFree": "Monto libre",
+            "contributionMax": "hasta {{ amount }} en total",
+            "closes": "Cierre",
+            "onFailure": "Si no se alcanza",
+            "onFailureRefund": "Se devuelven los aportes",
+            "onFailureForfeit": "Se retienen las monedas"
           }
         },
         "contribute": {
@@ -7793,8 +7857,6 @@
             "uncertain": "No sabemos si tu aporte llegó. Reintentá: si ya se había registrado, no se cobra dos veces.",
             "generic": "No pudimos hacer el aporte. Probá de nuevo en unos segundos."
           },
-          "fixed": "Tu aporte es de {{ amount }} monedas.",
-          "fixedRemainder": "Tu aporte es de {{ amount }} monedas (lo que falta).",
           "submit": "Aportar",
           "submitAmount": "Aportar {{ amount }} monedas",
           "submitting": "Aportando...",
@@ -7831,7 +7893,33 @@
             "retry": "Reintentar",
             "refresh": "Actualizar",
             "dismiss": "Cerrar"
-          }
+          },
+          "title": "Aportar",
+          "missingTile": "Falta para la meta",
+          "balanceTile": "Tu saldo",
+          "closedNote": "La meta ya no recibe aportes.",
+          "howMuch": "¿Cuánto querés aportar?",
+          "decrease": "Disminuir aporte",
+          "increase": "Aumentar aporte",
+          "unit": "monedas",
+          "quickLabel": "Montos rápidos",
+          "minimum": "Mínimo · {{ n }}",
+          "rest": "Lo que falta · {{ n }}",
+          "fixedLabel": "Cuota fija por aporte",
+          "fixedRemainderLabel": "Lo que falta de la cuota",
+          "preview": "La meta quedaría en {{ percent }} % y te quedan {{ left }} monedas",
+          "previewGoal": "La meta quedaría en {{ percent }} %",
+          "refundNote": "Si la meta no se alcanza, se te devuelve lo aportado.",
+          "forfeitNote": "Si la meta no se alcanza, perdés las monedas que aportaste."
+        },
+        "people": {
+          "title": "Aportantes",
+          "you": "Vos",
+          "yourContribution": "Tu aporte",
+          "yourPending": "Tu aporte en proceso",
+          "noneYet": "Todavía no aportaste",
+          "banner": "Aportaste {{ amount }} monedas",
+          "bannerPending": "Tu aporte de {{ amount }} monedas está en proceso"
         }
       }
     },
@@ -8491,7 +8579,11 @@
         "confirmedPrizePending": "¡Compra realizada con éxito! Tu premio aparecerá en tu inventario o en tus órdenes de compra.",
         "retryLoadPrize": "Reintentar cargar premio",
         "coinsCreditedSoon": "Las monedas se acreditan en tu saldo en unos segundos.",
-        "coinsCreditLate": "Las monedas todavía no se acreditaron. Revisá tu saldo en unos minutos."
+        "coinsCreditLate": "Las monedas todavía no se acreditaron. Revisá tu saldo en unos minutos.",
+        "openHint": "Al abrirlo recibís una recompensa.",
+        "balanceLine": "Saldo: {{ balance }} monedas",
+        "prizesHint": "Probabilidad de cada premio por apertura.",
+        "prizesNoun": "premios"
       },
       "editor": {
         "titleCreate": "Armar cofre",
@@ -8771,8 +8863,12 @@
     }
   },
   "chat": {
+    "day": {
+      "today": "Hoy",
+      "yesterday": "Ayer"
+    },
     "receipt": {
-      "typing": "escribiendo…",
+      "typing": "escribiendo",
       "seen": "visto"
     },
     "notes": {
@@ -11127,8 +11223,9 @@
         "riskHint": "Sin selección se incluyen todos los niveles.",
         "surveyMetricsHint": "Las métricas de encuesta se calculan por curso, con su encuesta ya cerrada. El período del reporte no se aplica a ellas.",
         "outcomeMetricsHint": "Promoción y abandono se calculan por curso, con su cohorte ya archivada. El período del reporte no se aplica a ellas.",
-        "cohortGroupByHint": "Con métricas de encuesta o de promoción y abandono solo se puede agrupar por curso: cada una se calcula sobre la cohorte de un curso.",
-        "cohortRiskHint": "Las métricas de encuesta y las de promoción y abandono no se pueden filtrar por nivel de riesgo, para que no se crucen con subgrupos de alumnos.",
+        "assignmentMetricsHint": "Las entregas tardías se calculan por curso con lo que informa Prácticos y se actualizan cada pocos minutos. El período del reporte no se aplica a ellas.",
+        "cohortGroupByHint": "Con métricas de encuesta, de promoción y abandono o de entregas tardías solo se puede agrupar por curso: cada una se calcula sobre la cohorte de un curso.",
+        "cohortRiskHint": "Las métricas de encuesta, de promoción y abandono y de entregas tardías no se pueden filtrar por nivel de riesgo, para que no se crucen con subgrupos de alumnos.",
         "errorsTitle": "Revisá la definición del reporte",
         "summary": "Resumen:",
         "saveAsTemplate": "Guardar como plantilla",
@@ -11174,9 +11271,9 @@
       "validation": {
         "noMetrics": "Elegí al menos una métrica.",
         "riskLevelRequired": "La métrica «Distribución de riesgo» necesita agrupar por «Nivel de riesgo».",
-        "cohortRiskDistributionConflict": "«Distribución de riesgo» no se puede combinar con métricas de encuesta ni de promoción y abandono: una agrupa por nivel de riesgo y las otras solo por curso.",
-        "cohortGroupingNotAllowed": "Las métricas de encuesta y las de promoción y abandono solo se pueden agrupar por «Curso» o dejar sin agrupar.",
-        "cohortRiskFilterNotAllowed": "Las métricas de encuesta y las de promoción y abandono no admiten filtrar por nivel de riesgo.",
+        "cohortRiskDistributionConflict": "«Distribución de riesgo» no se puede combinar con métricas de encuesta, de promoción y abandono ni de entregas tardías: una agrupa por nivel de riesgo y las otras solo por curso.",
+        "cohortGroupingNotAllowed": "Las métricas de encuesta, de promoción y abandono y de entregas tardías solo se pueden agrupar por «Curso» o dejar sin agrupar.",
+        "cohortRiskFilterNotAllowed": "Las métricas de encuesta, de promoción y abandono y de entregas tardías no admiten filtrar por nivel de riesgo.",
         "periodMissing": "Completá la fecha de inicio y la de fin del período.",
         "periodReversed": "La fecha de fin no puede ser anterior a la de inicio.",
         "periodFuture": "El período no puede incluir fechas futuras.",
@@ -13733,6 +13830,15 @@
         "updatedAt": "Actualizado {{ time }}"
       },
       "audit": {
+        "detail": {
+          "eventInformation": "Información del evento",
+          "changes": "Qué cambió",
+          "changed": "Cambiado",
+          "changeStatus": "Estado del cambio",
+          "added": "Agregado",
+          "removed": "Quitado",
+          "unchanged": "Sin cambios"
+        },
         "errors": {
           "invalidFilter": "Algún filtro de la búsqueda no es válido. Revisá las fechas y los demás filtros, y volvé a buscar.",
           "invalidSession": "Tu sesión no es válida. Volvé a iniciar sesión.",
@@ -13978,7 +14084,6 @@
           "field": "Campo",
           "before": "Antes",
           "after": "Después",
-          "changed": "Cambió",
           "initialValue": "Valor inicial",
           "initialNote": "Registro nuevo: estos son los valores con los que se creó.",
           "noPreviousValue": "Sin valor previo",
@@ -15702,6 +15807,42 @@
     "openCta": "Ir al Mercado"
   },
   "ranking": {
+    "settings": {
+      "saveChanges": "Guardar cambios",
+      "emptyPreview": "No hay alumnos para previsualizar.",
+      "saveFailed": "No se pudo guardar la configuración.",
+      "saved": "Se guardaron los cambios del ranking.",
+      "presentation": "Presentación",
+      "showCutoff": "Mostrar el corte del 10 % superior",
+      "secondaryMetric": "Mostrar XP y nota en la tabla",
+      "showPodium": "Mostrar el podio 3D",
+      "podiumHint": "Disponible en el modo Ranking completo.",
+      "example": "Datos de ejemplo",
+      "position": "Puesto",
+      "student": "Estudiante",
+      "you": "Vos",
+      "open": "Configurar ranking",
+      "back": "Volver al ranking",
+      "title": "Configuración del ranking",
+      "previewHelp": "Elegí un alumno para ver cómo le quedaría el ranking con los ajustes seleccionados.",
+      "previousPosition": "Puesto anterior",
+      "nextPosition": "Puesto siguiente",
+      "options": "Opciones de vista previa",
+      "visibility": "Qué ven los alumnos",
+      "reserved": "Vista compacta",
+      "published": "Vista completa",
+      "promotion": "El P90 marca el 10 % superior. Para ser candidato a promoción también se requieren cero vidas perdidas y todos los obligatorios aprobados.",
+      "preview": "Vista previa del alumno",
+      "ownPosition": "Tu puesto: 47 ·",
+      "cutoff": "Corte del 10 % superior:",
+      "lowerCutoff": "Corte del 10 % inferior:",
+      "scenePreview": "Participantes en el 3D",
+      "reservedPreview": "El alumno ve su puesto y hasta dos compañeros cercanos, con sus puntajes.",
+      "podiumHidden": "Podio 3D oculto.",
+      "publishedPreview": "Se muestra la clasificación completa con los nombres de los alumnos.",
+      "podiumVisible": "Podio 3D disponible.",
+      "order": "Criterio de orden"
+    },
     "groups": {
       "viewLabel": "Ver",
       "students": "Alumnos",
@@ -15848,6 +15989,7 @@
         "stale": "No pudimos actualizar el ranking. Datos guardados: {{ date }} {{ time }}.",
         "staleNoTime": "No pudimos actualizar el ranking. Se muestran datos guardados."
       },
+      "goToMyPosition": "Ir a mi puesto",
       "meTitle": {
         "promo": "Estás entre los candidatos a promoción",
         "regular": "Tu posición en el curso",
@@ -15893,7 +16035,7 @@
       },
       "you": "Vos",
       "noun": "posiciones",
-      "zonesOff": "Este curso tiene menos de 10 inscriptos: todavía no hay zonas de promoción ni de riesgo, el ranking solo ordena por XP.",
+      "zonesOff": "Este curso tiene menos de 10 inscriptos: todavía no hay zonas de promoción ni de riesgo.",
       "howPromo": {
         "summary": "¿Cómo se calcula la promoción?",
         "intro": "Un estudiante es candidato a promoción si cumple las tres condiciones:",
@@ -15901,7 +16043,7 @@
         "lives": "No haber perdido ninguna vida.",
         "mandatory": "Tener aprobados todos los ejercicios obligatorios.",
         "risk": "Quien queda en el 10 % con menos XP (zona P10) y tiene obligatorios pendientes está en riesgo de regularidad.",
-        "min": "Las zonas se activan cuando el curso tiene 10 o más inscriptos. Con menos, el ranking solo ordena por XP."
+        "min": "Las zonas se activan cuando el curso tiene 10 o más inscriptos."
       },
       "gap": {
         "behind": "Te faltan {{ xp }} XP para el puesto {{ position }}",
@@ -16435,6 +16577,7 @@
     "inventory": {
       "uses": "{{ left }} de {{ max }} usos",
       "backpackOf": "Maleta de {{ course }}",
+      "backpackPicture": "{{ backpack }}: {{ used }}",
       "search": "Buscá un ítem",
       "noAvailable": "No tenés ítems disponibles en este curso.",
       "emptySlot": "Sin ítems equipados en {{ scope }}",
@@ -16713,8 +16856,8 @@
       "seeMore": "Ver todos los movimientos de ítems"
     },
     "staffEconomy": {
-      "title": "Economía del curso",
-      "subtitle": "Toda la actividad de monedas, vidas e ítems de la cohorte",
+      "title": "Coins y movimientos",
+      "subtitle": "Consultá cada movimiento registrado de coins, vidas e ítems del curso.",
       "period": {
         "month": "Este mes",
         "week": "Esta semana",
@@ -16756,12 +16899,23 @@
       "salesCut": "Hay más ventas en el período de las que se pueden leer: algunos cofres pueden figurar como compras. Elegí un período más corto.",
       "revertedMark": "revertido",
       "tableCaption": "Movimientos del curso",
+      "legajo": "Legajo {{ number }}",
+      "balanceNone": "Sin saldo de coins",
+      "totals": {
+        "movements": "Movimientos",
+        "earned": "Acreditados",
+        "spent": "Utilizados",
+        "net": "Neto",
+        "failed": "No pudimos cargar los totales."
+      },
       "col": {
         "date": "Fecha",
         "student": "Alumno",
         "type": "Tipo",
         "detail": "Detalle",
-        "amount": "Monto"
+        "amount": "Monto",
+        "movement": "Movimiento",
+        "balance": "Saldo"
       },
       "chip": {
         "challenge": "Desafío",
@@ -18074,6 +18228,7 @@
         "cloneName": "Tenés que indicar un nombre para el nuevo curso.",
         "originRequired": "Tenés que seleccionar un curso de origen para clonar.",
         "subjectRequired": "Tenés que seleccionar una materia.",
+        "subjectUnavailable": "La materia elegida no está disponible. Elegí otra.",
         "startBeforeToday": "La fecha de inicio no puede ser anterior a hoy.",
         "startRequired": "La fecha de inicio es obligatoria.",
         "endBeforeStart": "La fecha de fin debe ser posterior a la fecha de inicio.",
@@ -20429,9 +20584,9 @@
     "aiSettings": {
       "agent": {
         "title": "Agente del curso",
-        "lede": "Cuando alguien escribe @agente en el canal del curso o en un foro, el agente responde con el material del curso que ven todos los alumnos y cita sus fuentes.",
-        "switch": "El agente responde en el canal y en los foros",
-        "hint": "Apagado, el @agente no aparece para mencionarlo en el canal ni en los foros del curso.",
+        "lede": "Cada alumno puede hacerle preguntas en un chat privado, desde el material del curso. El agente responde solo con el material que ese alumno tiene disponible y cita sus fuentes.",
+        "switch": "Los alumnos pueden chatear en privado con el agente",
+        "hint": "Apagado, el chat privado con el agente no aparece en el material del curso.",
         "turnedOn": "El agente quedó encendido en el curso",
         "turnedOff": "El agente quedó apagado en el curso",
         "saveError": "No se pudo cambiar el agente del curso. Probá de nuevo.",
@@ -22678,6 +22833,9 @@
     "submitFailedFallback": "No se pudo entregar. Revisá tu conexión e intentá de nuevo.",
     "actionSubmit": "entregar",
     "evaluationStartFailed": "La entrega quedó registrada, pero no se pudo iniciar la evaluación. Reintentá en unos minutos.",
+    "receiptTitle": "Entrega recibida",
+    "receiptBody": "Tu trabajo quedó congelado. La corrección puede tardar unos minutos; podés cerrar esta pantalla.",
+    "reviewDetail": "Ver la corrección completa",
     "pending": {
       "reset": {
         "title": "¿Restablecer los archivos originales?",
@@ -22808,7 +22966,13 @@
       "noCompile": "Tu entrega tiene errores de compilación.",
       "error": "No pudimos completar la evaluación. Quedó pendiente de revisión.",
       "passed": "Tu entrega pasó las pruebas automáticas del desafío.",
-      "notPassed": "Tu entrega no pasó las pruebas automáticas del desafío."
+      "notPassed": "Tu entrega no pasó las pruebas automáticas del desafío.",
+      "waitingBody": "La corrección corre en segundo plano. No hace falta que esperes en esta pantalla.",
+      "waitingHint": "Suele tardar unos minutos. Si cerrás, el resultado queda guardado y lo vas a ver al volver.",
+      "stageReceived": "Entrega recibida",
+      "stageRunning": "Ejecutando pruebas",
+      "stageResult": "Publicando el resultado",
+      "reviewHint": "Podés ver el detalle por criterio en la corrección completa."
     },
     "draftConflict": {
       "title": "Tenés cambios sin guardar",
@@ -27856,6 +28020,8 @@
     "editAria": "Editar el contenido de {{ label }}",
     "retry": "Reintentar",
     "retryAria": "Reintentar la creación de {{ label }}",
+    "remove": "Eliminar",
+    "removeAria": "Eliminar {{ label }} de la bolsa",
     "loading": "Cargando variantes…",
     "empty": "Todavía no hay variantes.",
     "loadError": {
@@ -30572,25 +30738,35 @@
       "tooltip": "Ver fuentes"
     },
     "chat": {
-      "thinking": "El agente está preparando una respuesta…",
-      "noticeTitle": "El agente no respondió",
-      "dismiss": "Entendido"
-    },
-    "unavailable": {
-      "BLOCKED": "Su respuesta no pasó la moderación del curso.",
-      "DISCARDED": "El agente no está disponible en este curso.",
-      "QUOTA_EXCEEDED": "Llegaste al límite de consultas al agente por hoy.",
-      "LOOP_SUSPECTED": "Hubo demasiadas menciones seguidas. Esperá unos minutos.",
-      "FAILED": "El agente no está disponible ahora. Probá más tarde.",
-      "TIMEOUT": "El agente tardó demasiado. Probá de nuevo.",
-      "retryAfter": "Probá de nuevo en {{ minutes }} min."
+      "widget": {
+        "launcher": "Chat del agente",
+        "usage": "Uso diario",
+        "open": "Preguntale al agente",
+        "close": "Cerrar el chat del agente",
+        "title": "Agente",
+        "placeholder": "Tu pregunta",
+        "send": "Enviar",
+        "thinking": "Pensando…",
+        "retry": "Reintentar",
+        "remaining": "Te quedan {{ count }} preguntas hoy",
+        "empty": {
+          "title": "Todavía no le preguntaste nada",
+          "body": "El agente responde con el material del curso que tenés disponible."
+        },
+        "quotaExceeded": "Llegaste al límite de preguntas de hoy. Mañana vas a poder seguir.",
+        "balanceExhausted": "Te quedaste sin créditos de IA en este curso.",
+        "balanceLink": "Ver mis créditos",
+        "unavailable": "El agente no está disponible en este curso.",
+        "blocked": "No puedo responder esa pregunta. Probá escribirla de otra forma.",
+        "failed": "No pude responder ahora. Probá de nuevo.",
+        "you": "Vos",
+        "agent": "Agente"
+      }
     }
   },
   "community": {
     "agentNote": {
       "label": "Nota del agente",
-      "mention": "Mencionar al agente",
-      "mentionHint": "Escribí @agente y el agente del curso responde con el material del curso, citando las fuentes. Su nota no cuenta como respuesta.",
       "status": {
         "PENDING": "El agente está preparando su nota…",
         "READY": "El agente no encontró esto en el material del curso.",
@@ -30598,9 +30774,6 @@
         "DISCARDED": "El agente no está disponible en este curso.",
         "LIMITED": "Se alcanzó el límite del agente. Probá más tarde.",
         "FAILED": "El agente no está disponible ahora. Probá más tarde."
-      },
-      "announce": {
-        "ready": "El agente respondió. Su nota está debajo del mensaje que lo mencionó."
       },
       "timeout": {
         "message": "El agente está tardando más de lo habitual. Su nota puede llegar en unos minutos.",
@@ -32245,6 +32418,7 @@
     "manage": "Gestión",
     "offer": "Oferta",
     "goal": "Meta",
+    "auction": "Subasta",
     "courseBuilder": "Constructor del curso",
     "badge": "Insignia",
     "survey": "Responder encuesta",
@@ -36274,6 +36448,8 @@
       "heading": "Resultado de la reevaluación",
       "running": "Corrigiendo los intentos… Esta pantalla se actualiza sola.",
       "loadFailed": "No pudimos leer el lote.",
+      "retry": "Volver a correr",
+      "retryFailed": "No pudimos volver a encolar el intento.",
       "confirmedBy": "Confirmado el {{ date }}.",
       "summary": {
         "total": "Intentos",
@@ -36355,7 +36531,8 @@
     "notice": {
       "title": "Hay intentos corregidos con versiones anteriores",
       "body": "{{ count }} intentos entregados se corrigieron con tests o una rúbrica que el desafío ya no tiene. Podés volver a corregirlos; nada cambia hasta que confirmes.",
-      "action": "Reevaluar intentos"
+      "action": "Reevaluar intentos",
+      "open": "Reevaluar intentos"
     }
   },
   "calibrationFlow": {

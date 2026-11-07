@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, computed, effect, inject, untracked } from '@an
 import type { Subscription } from 'rxjs';
 
 import { ChatPanelDataService } from './chat-panel-data.service';
+import { ChatRecencyService } from './chat-recency.service';
 import { ChatSoundService } from './chat-sound.service';
 import { ChatStompService } from './chat-stomp.service';
 
@@ -35,6 +36,7 @@ export class ChatActivityService {
   private readonly stomp = inject(ChatStompService);
   private readonly data = inject(ChatPanelDataService);
   private readonly sound = inject(ChatSoundService, { optional: true });
+  private readonly recency = inject(ChatRecencyService);
 
   private subscription: Subscription | null = null;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -62,6 +64,7 @@ export class ChatActivityService {
       .subscribe(activity => {
         this.refreshSoon();
         if (activity) {
+          this.recency.touch(activity.channelId, activity.createdAt);
           const isGroup = this.data.isGroupChannel?.(activity.channelId) ?? false;
           this.sound?.onIncomingMessage(
             activity.channelId,

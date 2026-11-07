@@ -52,6 +52,7 @@ import {
 } from '../../data-access/report-config.validation';
 import {
   COHORT_GROUP_BY,
+  hasAssignmentMetric,
   hasCohortMetric,
   hasOutcomeMetric,
   hasSurveyMetric,
@@ -342,8 +343,8 @@ export class ReportConfigFormComponent {
   });
 
   /**
-   * True while a cohort metric (survey, promotion or dropout) is chosen: it restricts the
-   * grouping and the risk filter.
+   * True while a cohort metric (survey, promotion, dropout or late submissions) is chosen: it
+   * restricts the grouping and the risk filter.
    */
   readonly cohortSelected = computed(() => hasCohortMetric(this.selectedMetrics()));
 
@@ -352,6 +353,9 @@ export class ReportConfigFormComponent {
 
   /** True while the promotion or the dropout rate is chosen. */
   readonly outcomeSelected = computed(() => hasOutcomeMetric(this.selectedMetrics()));
+
+  /** True while the late submissions count is chosen. */
+  readonly assignmentSelected = computed(() => hasAssignmentMetric(this.selectedMetrics()));
 
   /**
    * With a cohort metric only the course can be added; a choice already made stays enabled,
