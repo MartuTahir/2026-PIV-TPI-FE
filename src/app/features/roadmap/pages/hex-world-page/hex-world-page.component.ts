@@ -133,6 +133,7 @@ import {
   type NodeCountedAttempt,
 } from '../../../challenges/data-access/node-feedback.service';
 import { AttemptItemRecapComponent } from '../../../challenges/ui/attempt-item-recap/attempt-item-recap.component';
+import { RegionalFormatService } from '../../../../core/format';
 import {
   AttemptLifeOutcomeService,
   LIST_LIFE_OUTCOME_OPTIONS,
@@ -202,6 +203,10 @@ import {
   type OutOfLivesNotice,
 } from '../../data-access/lives/lives-notice.service';
 import {
+  availabilityNoticeOf,
+  availabilityWindowStateOf,
+  effectiveAvailabilityWindowOf,
+  type AvailabilityNotice,
   isUnitLocked,
   loadUnitContent,
   unitNodeEntriesOf,
@@ -316,6 +321,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     recoveryNodeOf(this.store.sections(), this.activeUnitId()),
   );
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
   private readonly logger = inject(LoggerService);
   private store = inject(RoadmapStore);
   protected readonly progressFailed = this.store.progressFailed;
@@ -1001,11 +1007,50 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         type: activity.type,
         status: 'enabled' as const,
         isMandatory: activity.isMandatory,
+        livesPolicy: activity.livesPolicy,
         title: activity.name,
+        ...effectiveAvailabilityWindowOf(section, activity),
       }));
     }
     return unitNodeEntriesOf(section, this.store.progress(), this.unitNodes());
   });
+  /** Availability notice shown on the 3D content card and its detail eye. */
+  protected readonly contentAvailabilityNotice = computed((): AvailabilityNotice | undefined => {
+    const nodeId = this.detailNodeId();
+    const entry = this.unitEntries().find(candidate => candidate.id === nodeId);
+    if (!entry) return undefined;
+    this.i18n.lang();
+    return availabilityNoticeOf(entry, {
+      translate: (key, params) => this.i18n.t(key, params),
+      dateTime: value => this.regional.dateTime(value),
+      date: value => this.regional.date(value),
+    });
+  });
+  /** Exact reason and instant for a date-locked content node; other locks keep the generic copy. */
+  protected readonly contentAvailabilityCopy = computed(
+    (): { title: string; body: string } | undefined => {
+      const nodeId = this.detailNodeId();
+      const entry = this.unitEntries().find(candidate => candidate.id === nodeId);
+      if (!entry) return undefined;
+      this.i18n.lang();
+      const state = availabilityWindowStateOf(entry);
+      if (state === 'scheduled' && entry.availableFrom) {
+        const dateTime = this.regional.dateTime(entry.availableFrom);
+        return {
+          title: this.i18n.t('unitNodeList.availability.scheduledTitle'),
+          body: this.i18n.t('unitNodeList.availability.scheduledBody', { dateTime }),
+        };
+      }
+      if (state === 'expired' && entry.availableUntil) {
+        const dateTime = this.regional.dateTime(entry.availableUntil);
+        return {
+          title: this.i18n.t('unitNodeList.availability.expiredTitle'),
+          body: this.i18n.t('unitNodeList.availability.expiredBody', { dateTime }),
+        };
+      }
+      return undefined;
+    },
+  );
   /** Node prerequisites supplied to the list for older Gate responses without a `missing` tree. */
   protected readonly prerequisiteIdsByNode = computed(() => {
     const connections = this.worldConnections();

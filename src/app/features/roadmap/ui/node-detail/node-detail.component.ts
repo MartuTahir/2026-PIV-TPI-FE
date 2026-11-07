@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { GenericBadge, GenericCallout } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericCallout, GenericIcon } from '@2026-p4-fe/ui';
+import type { GenericIconName } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import type { NodeDetail, UnlockedNodeDetail } from '../../data-access/roadmap/roadmap.models';
@@ -14,12 +15,23 @@ import type { NodeDetail, UnlockedNodeDetail } from '../../data-access/roadmap/r
 @Component({
   selector: 'app-node-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericBadge, GenericCallout, TPipe],
+  imports: [GenericBadge, GenericCallout, GenericIcon, TPipe],
   styleUrl: './node-detail.component.css',
   template: `
     @if (unlocked(); as d) {
       <section class="node-detail">
         <p class="node-detail-title">{{ displayTitle(d.title) }}</p>
+        @if (availabilityLabel()) {
+          <!-- Right under the title, tinted by urgency: it is the first thing the student reads. -->
+          <p
+            class="node-detail-availability"
+            [class.node-detail-availability-gold]="availabilityTone() === 'gold'"
+            [class.node-detail-availability-danger]="availabilityTone() === 'danger'"
+          >
+            <generic-icon [name]="availabilityIcon()" [size]="16" />
+            {{ availabilityLabel() }}
+          </p>
+        }
         <div class="node-detail-badges">
           <generic-badge [tone]="d.isMandatory ? 'gold' : 'neutral'" size="sm">
             {{ (d.isMandatory ? 'nodeDetail.mandatory' : 'nodeDetail.optional') | t }}
@@ -34,14 +46,19 @@ import type { NodeDetail, UnlockedNodeDetail } from '../../data-access/roadmap/r
         </div>
       </section>
     } @else {
-      <generic-callout tone="warning" [title]="'nodeDetail.lockedTitle' | t">
-        {{ 'nodeDetail.lockedBody' | t }}
+      <generic-callout tone="warning" [title]="lockedTitle() || ('nodeDetail.lockedTitle' | t)">
+        {{ lockedBody() || ('nodeDetail.lockedBody' | t) }}
       </generic-callout>
     }
   `,
 })
 export class NodeDetailComponent {
   readonly detail = input.required<NodeDetail>();
+  readonly availabilityLabel = input<string>();
+  readonly availabilityIcon = input<GenericIconName>('calendar');
+  readonly availabilityTone = input<'neutral' | 'gold' | 'danger'>('neutral');
+  readonly lockedTitle = input<string>();
+  readonly lockedBody = input<string>();
 
   protected readonly unlocked = computed((): UnlockedNodeDetail | undefined => {
     const detail = this.detail();

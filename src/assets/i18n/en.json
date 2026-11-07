@@ -24462,7 +24462,26 @@
     "hiddenAlsoMany": "{{ count }} more blocked prerequisites are not visible.",
     "missingXp": "You need {{ xp }} more XP.",
     "goTo": "Go to {{ name }}",
-    "goToInUnit": "Go to {{ name }} ({{ unit }})"
+    "goToInUnit": "Go to {{ name }} ({{ unit }})",
+    "availability": {
+      "availableFrom": "Available from {{ dateTime }}.",
+      "availableUntil": "Available until {{ dateTime }}.",
+      "expiresSoon": "Ending soon · Available until {{ dateTime }}.",
+      "lastHours": "Final hours · Available until {{ dateTime }}.",
+      "expired": "Was available until {{ dateTime }}.",
+      "scheduledTitle": "This content is not available yet",
+      "scheduledBody": "It will become available on {{ dateTime }}.",
+      "expiredTitle": "The access period has ended",
+      "expiredBody": "This content was available until {{ dateTime }}. If you need access again, ask your teacher.",
+      "dateLocked": "Not available because of its dates.",
+      "short": {
+        "availableFrom": "From {{ dateTime }}",
+        "availableUntil": "Until {{ dateTime }}",
+        "expiresSoon": "Expires soon",
+        "lastHours": "Last hours",
+        "expired": "Closed {{ date }}"
+      }
+    }
   },
   "nodeWizard": {
     "discard": {

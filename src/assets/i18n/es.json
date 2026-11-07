@@ -24462,7 +24462,26 @@
     "hiddenAlsoMany": "También faltan {{ count }} nodos bloqueantes que no están visibles.",
     "missingXp": "Te faltan {{ xp }} XP.",
     "goTo": "Ir a {{ name }}",
-    "goToInUnit": "Ir a {{ name }} ({{ unit }})"
+    "goToInUnit": "Ir a {{ name }} ({{ unit }})",
+    "availability": {
+      "availableFrom": "Se habilitará el {{ dateTime }}.",
+      "availableUntil": "Disponible hasta el {{ dateTime }}.",
+      "expiresSoon": "Vence pronto · Disponible hasta el {{ dateTime }}.",
+      "lastHours": "Últimas horas · Disponible hasta el {{ dateTime }}.",
+      "expired": "Estuvo disponible hasta el {{ dateTime }}.",
+      "scheduledTitle": "Este contenido todavía no está disponible",
+      "scheduledBody": "Se habilitará el {{ dateTime }}.",
+      "expiredTitle": "Finalizó el período de acceso",
+      "expiredBody": "Este contenido estuvo disponible hasta el {{ dateTime }}. Si necesitás acceder nuevamente, consultale a tu docente.",
+      "dateLocked": "No está disponible por fecha.",
+      "short": {
+        "availableFrom": "Desde el {{ dateTime }}",
+        "availableUntil": "Hasta el {{ dateTime }}",
+        "expiresSoon": "Vence pronto",
+        "lastHours": "Últimas horas",
+        "expired": "Cerró el {{ date }}"
+      }
+    }
   },
   "nodeWizard": {
     "discard": {
