@@ -16652,7 +16652,7 @@
         "ACCOUNTING_ITEM_NOT_AVAILABLE": "Alguns itens não puderam ser equipados porque estão reservados para um desafio ou já foram usados.",
         "ACCOUNTING_ITEM_NOT_OWNED": "Alguns itens não são seus e não foram equipados.",
         "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Alguns itens ainda não podem ser equipados porque sua compra não foi confirmada.",
-        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Alguns itens não foram equipados porque essa linha não os aceita. Tente colocá-los em outra linha.",
+        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Alguns itens não foram equipados porque essa fileira não os aceita. Tente colocá-los em outra fileira.",
         "ACCOUNTING_ITEM_DUPLICATE_EFFECT_IN_ROW": "Essa fileira já tem um item com esse efeito. Use outra fileira."
       },
       "filters": {

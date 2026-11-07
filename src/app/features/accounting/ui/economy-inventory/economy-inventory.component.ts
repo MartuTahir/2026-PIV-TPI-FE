@@ -722,9 +722,12 @@ export class EconomyInventoryComponent {
     this.results()?.nativeElement.focus();
   }
 
-  /** "Quitar": the unit leaves its slot and goes back to the stock. */
+  /**
+   * "Quitar": the unit leaves its slot and goes back to the stock. A unit in use never leaves,
+   * whoever calls: the callers check it too, but a new path must not be able to take it out.
+   */
   protected remove(instanceId: string): void {
-    if (!slotOf(this.layout(), instanceId)) return;
+    if (this.reservedUnits().has(instanceId) || !slotOf(this.layout(), instanceId)) return;
     if (this.isPicked({ from: 'slot', instanceId })) this.picked.set(null);
     this.stashMove.set({ direction: 'out' });
     this.commit(removeUnit(this.layout(), instanceId));
