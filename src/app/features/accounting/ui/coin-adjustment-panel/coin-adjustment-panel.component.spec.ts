@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
-import type { CoinAdjustmentDraft } from '../../data-access/coin-adjustment';
+import type { CoinAdjustmentDraft, CoinGrantPolicy } from '../../data-access/coin-adjustment';
 import type { StaffStudent } from '../../data-access/staff-economy';
 import { CoinAdjustmentPanelComponent } from './coin-adjustment-panel.component';
 
@@ -11,19 +11,48 @@ const STUDENTS: StaffStudent[] = [
   { userId: 'u3', name: 'Díaz, Sofía', studentNumber: '400001' },
 ];
 
+const POLICY: CoinGrantPolicy = {
+  allowedTargets: ['SINGLE', 'SELECTED'],
+  debitEnabled: true,
+  maxAmount: 100,
+  maxStudents: null,
+  concepts: [
+    {
+      code: 'CLASS_PARTICIPATION',
+      label: 'Participación en clase',
+      operations: ['CREDIT'],
+      requiresReason: false,
+    },
+    {
+      code: 'CREDIT_CORRECTION',
+      label: 'Corrección de una acreditación',
+      operations: ['DEBIT'],
+      requiresReason: false,
+    },
+    { code: 'OTHER', label: 'Otro motivo', operations: ['CREDIT', 'DEBIT'], requiresReason: true },
+  ],
+};
+
 /** The panel through its protected API, as the template drives it. */
 interface PanelApi {
   search: { set(value: string): void };
   amountText: { set(value: string): void };
   description: { set(value: string): void };
+  conceptCode(): string;
+  pickConcept(code: string): void;
+  pickMode(id: string): void;
   toggle(id: string, checked: boolean): void;
-  toggleVisible(checked: boolean): void;
+  toggleAll(checked: boolean): void;
   submit(): void;
   canSubmit(): boolean;
+  needsDescription(): boolean;
+  conceptOptions(): { value: string; label: string }[];
+  tabs(): { id: string }[];
   visible(): StaffStudent[];
-  allVisibleSelected(): boolean;
+  allSelected(): boolean;
   selectedCount(): number;
   amountError(): string;
+  studentsError(): string;
 }
 
 describe('CoinAdjustmentPanelComponent', () => {
@@ -33,31 +62,41 @@ describe('CoinAdjustmentPanelComponent', () => {
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
-  beforeEach(async () => {
+  async function render(
+    policy: CoinGrantPolicy = POLICY,
+    preselected: string[] = [],
+  ): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [CoinAdjustmentPanelComponent],
       providers: [provideFakeI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(CoinAdjustmentPanelComponent);
+    fixture.componentRef.setInput('policy', policy);
     fixture.componentRef.setInput('students', STUDENTS);
+    fixture.componentRef.setInput('preselected', preselected);
     panel = fixture.componentInstance as unknown as PanelApi;
     drafts = [];
     fixture.componentInstance.submitted.subscribe(draft => drafts.push(draft));
     fixture.detectChanges();
-  });
-
-  function fill(amount = '50,50', description = 'Participación clase 12'): void {
-    panel.amountText.set(amount);
-    panel.description.set(description);
   }
 
-  it('lists every student with a checkbox', () => {
-    const items = host().querySelectorAll('.list li');
-    expect(items.length).toBe(3);
+  function fill(amount = '50,50', concept = 'CLASS_PARTICIPATION'): void {
+    panel.pickConcept(concept);
+    panel.amountText.set(amount);
+  }
+
+  it('lists every student with a checkbox', async () => {
+    await render();
+    // The students and, first, the row that picks them all.
+    expect(host().querySelectorAll('.list li').length).toBe(4);
+    expect(host().querySelector('.list li.select-all')?.textContent).toContain(
+      'accounting.coinAdjustment.students.selectAll',
+    );
     expect(host().textContent).toContain('Pérez, Ana');
   });
 
-  it('filters by name or student number, without accents, keeping the selection', () => {
+  it('filters by name or student number, without accents, keeping the selection', async () => {
+    await render();
     panel.toggle('u1', true);
     panel.search.set('diaz');
     expect(panel.visible().map(student => student.userId)).toEqual(['u3']);
@@ -66,57 +105,121 @@ describe('CoinAdjustmentPanelComponent', () => {
     expect(panel.selectedCount()).toBe(1);
   });
 
-  it('sends every active student when "select all" is checked with no search', () => {
-    panel.toggleVisible(true);
+  it('sends "select all" as a list of the selected students', async () => {
+    await render();
+    panel.toggleAll(true);
     fill();
     panel.submit();
-    expect(drafts[0].recipients).toEqual({ target: 'ALL_ACTIVE' });
-    expect([drafts[0].count, drafts[0].amount, drafts[0].reason]).toEqual([
-      3,
+    expect(drafts[0].recipients).toEqual({ target: 'SELECTED', studentIds: ['u1', 'u2', 'u3'] });
+    expect([drafts[0].mode, drafts[0].amount, drafts[0].concept.code, drafts[0].reason]).toEqual([
+      'credit',
       50.5,
-      'Participación clase 12',
+      'CLASS_PARTICIPATION',
+      undefined,
     ]);
   });
 
-  it('turns "every student" into a selection once one is unchecked', () => {
-    panel.toggleVisible(true);
+  it('hides "select all" while a search is on, keeping the selection', async () => {
+    await render();
+    panel.toggleAll(true);
+    panel.search.set('Gómez');
+    fixture.detectChanges();
+    expect(host().querySelector('.list li.select-all')).toBeNull();
+    expect(host().querySelectorAll('.list li').length).toBe(1);
+    expect(panel.selectedCount()).toBe(3);
     panel.toggle('u2', false);
-    fill();
-    panel.submit();
-    expect(drafts[0].recipients).toEqual({ target: 'SELECTED', studentIds: ['u1', 'u3'] });
+    expect(panel.allSelected()).toBe(false);
   });
 
-  it('selects only the visible results when there is a search', () => {
-    panel.search.set('Gómez');
-    panel.toggleVisible(true);
-    expect(panel.allVisibleSelected()).toBe(true);
+  it('unchecks everybody with "select all"', async () => {
+    await render();
+    panel.toggleAll(true);
+    panel.toggleAll(false);
+    expect(panel.selectedCount()).toBe(0);
+  });
+
+  it('opens with the student it was asked for already picked', async () => {
+    await render(POLICY, ['u2']);
     fill();
     panel.submit();
     expect(drafts[0].recipients).toEqual({ target: 'SINGLE', studentIds: ['u2'] });
   });
 
-  it('cannot send without students, a valid amount or a description', () => {
-    expect(panel.canSubmit()).toBe(false);
+  it('keeps the preselected student while the list of the course loads', async () => {
+    await TestBed.configureTestingModule({
+      imports: [CoinAdjustmentPanelComponent],
+      providers: [provideFakeI18n()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(CoinAdjustmentPanelComponent);
+    panel = fixture.componentInstance as unknown as PanelApi;
+    fixture.componentRef.setInput('policy', POLICY);
+    fixture.componentRef.setInput('students', []);
+    fixture.componentRef.setInput('rosterLoading', true);
+    fixture.componentRef.setInput('preselected', ['u2']);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('students', STUDENTS);
+    fixture.componentRef.setInput('rosterLoading', false);
+    fixture.detectChanges();
+    expect(panel.selectedCount()).toBe(1);
+  });
+
+  it('shows each tab its own reasons and empties the reason when the tab changes', async () => {
+    await render();
+    expect(panel.conceptOptions().map(option => option.value)).toEqual([
+      'CLASS_PARTICIPATION',
+      'OTHER',
+    ]);
+    panel.pickConcept('CLASS_PARTICIPATION');
+    panel.pickMode('debit');
+    expect(panel.conceptCode()).toBe('');
+    expect(panel.conceptOptions().map(option => option.value)).toEqual([
+      'CREDIT_CORRECTION',
+      'OTHER',
+    ]);
+  });
+
+  it('asks for the description only with "Otro motivo", and then sends it', async () => {
+    await render();
     panel.toggle('u1', true);
-    fill('1,234');
+    fill('10', 'OTHER');
+    expect(panel.needsDescription()).toBe(true);
     expect(panel.canSubmit()).toBe(false);
-    expect(panel.amountError()).toBe('accounting.coinAdjustment.amount.errors.decimals');
-    fill('10', '   ');
-    expect(panel.canSubmit()).toBe(false);
-    fill('10');
+    panel.description.set('  Premio especial  ');
     expect(panel.canSubmit()).toBe(true);
-  });
-
-  it('cannot send from the debit tab, which has no backend yet', () => {
-    panel.toggle('u1', true);
-    fill();
-    fixture.componentInstance.mode.set('debit');
-    expect(panel.canSubmit()).toBe(false);
     panel.submit();
-    expect(drafts).toEqual([]);
+    expect(drafts[0].reason).toBe('Premio especial');
   });
 
-  it('lists the students the grant left out', () => {
+  it('hides the debit tab when the policy turns it off', async () => {
+    await render({ ...POLICY, debitEnabled: false });
+    expect(panel.tabs().map(tab => tab.id)).toEqual(['credit']);
+    expect(host().querySelector('generic-tabs')).toBeNull();
+  });
+
+  it('checks the amount per student against the cap of the policy', async () => {
+    await render();
+    panel.toggleAll(true);
+    fill('100');
+    expect(panel.canSubmit()).toBe(true);
+    fill('100,5');
+    expect(panel.amountError()).toBe('accounting.coinAdjustment.amount.errors.tooLarge');
+    expect(panel.canSubmit()).toBe(false);
+    fill('1,234');
+    expect(panel.amountError()).toBe('accounting.coinAdjustment.amount.errors.decimals');
+  });
+
+  it('blocks a selection the policy does not allow', async () => {
+    await render({ ...POLICY, allowedTargets: ['SINGLE'], maxStudents: 2 });
+    fill();
+    panel.toggle('u1', true);
+    expect(panel.canSubmit()).toBe(true);
+    panel.toggle('u2', true);
+    expect(panel.studentsError()).toBe('accounting.coinAdjustment.students.selectedNotAllowed');
+    expect(panel.canSubmit()).toBe(false);
+  });
+
+  it('lists the students the adjustment left out', async () => {
+    await render();
     fixture.componentRef.setInput('skipped', [
       { id: 'u2', name: 'Gómez, Luis', reasonKey: 'accounting.coinAdjustment.skipped.reason.x' },
     ]);

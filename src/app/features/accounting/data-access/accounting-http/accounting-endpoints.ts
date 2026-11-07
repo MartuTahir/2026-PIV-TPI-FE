@@ -42,7 +42,10 @@ export const ACCOUNTING_ENDPOINTS = {
   studentLivesMovements: (courseId: string, studentId: string): string =>
     `${student(courseId, studentId)}/lives-movements`,
 
-  /** PROFESSOR of the cohort (POST): credits coins by hand to one, some or every active student. */
+  /** PROFESSOR of the cohort, ADMIN (POST): credits or debits coins by hand to some students. */
   coinGrants: (courseId: string): string =>
     `/accounting/courses/${encodeURIComponent(courseId)}/coin-grants`,
+  /** PROFESSOR of the cohort, ADMIN: what they may adjust; 403 for anyone else. */
+  coinGrantPolicy: (courseId: string): string =>
+    `/accounting/courses/${encodeURIComponent(courseId)}/coin-grants/policy`,
 } as const;

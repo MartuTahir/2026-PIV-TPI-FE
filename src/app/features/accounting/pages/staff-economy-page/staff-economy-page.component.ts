@@ -31,7 +31,6 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
-import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -52,8 +51,10 @@ import type { BackendHistoryPage } from '../../data-access/accounting-http/backe
 import {
   draftFingerprint,
   keepsGrantId,
+  needsFreshPolicy,
   skipReasonKey,
   toCoinGrantFailure,
+  toCoinGrantRequest,
   type CoinAdjustmentDraft,
   type CoinAdjustmentMode,
   type CoinGrantFailure,
@@ -154,7 +155,6 @@ export class StaffEconomyPageComponent {
   private readonly grades = inject(CohortGradesService);
   private readonly catalogService = inject(CatalogManageService);
   private readonly cohortContext = inject(CohortContextFacade);
-  private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly format = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
@@ -509,30 +509,55 @@ export class StaffEconomyPageComponent {
   /** Challenge title by attempt id in lower case, growing as students are opened. */
   protected readonly challengeTitles = signal<ReadonlyMap<string, string>>(new Map());
 
-  // --- Credit adjustment, in its side panel ---
+  // --- Who made a manual adjustment ---
+
+  /** Only rows of a manual adjustment name a person: without one, nobody else is read. */
+  private readonly namesPeople = computed(() =>
+    [...this.transactions(), ...this.historyTransactions()].some(
+      movement => !!movement.requestedBy,
+    ),
+  );
 
   /**
-   * Only the professor of the cohort, with write rights, on a cohort that is not archived (the
-   * backend has the last word: Q2 of the handoff may open it to other roles). The context must be
-   * the one of this course, so the cohort left behind never decides.
+   * Every participant of the course, professors included. Someone who is not one (an admin
+   * outside the cohort) reads as their role, and so does everybody when this read fails.
    */
-  protected readonly canAdjust = computed(
-    () =>
-      this.canView() &&
-      this.cohortContext.cohort()?.id === this.courseId() &&
-      this.cohortContext.canWrite() &&
-      (this.auth.currentUser()?.role ?? '').toUpperCase() === 'PROFESSOR',
+  private readonly people = this.economy.rosterResource(
+    () => (this.namesPeople() ? this.course() : undefined),
+    null,
   );
+  private readonly personById = computed(
+    () =>
+      new Map((valueOr(this.people, undefined) ?? []).map(person => [person.userId, person.name])),
+  );
+
+  // --- Credit adjustment, in its side panel ---
+
+  /** An archived cohort takes no adjustment (the backend answers 409 anyway). */
+  private readonly archived = computed(
+    () => this.cohortContext.cohort()?.id === this.courseId() && this.cohortContext.isArchived(),
+  );
+
+  /**
+   * What the person may adjust. Accounting decides who: the professor assigned to the cohort and
+   * the admin get it, anyone else a 403, so the button simply does not show.
+   */
+  protected readonly policy = this.economy.coinGrantPolicyResource(() =>
+    this.course() && !this.archived() ? this.course() : undefined,
+  );
+  protected readonly policyValue = computed(() => valueOr(this.policy, undefined));
+
+  protected readonly canAdjust = computed(() => !!this.policyValue() && !this.archived());
 
   protected readonly adjustOpen = signal(false);
   protected readonly adjustMode = signal<CoinAdjustmentMode>('credit');
 
-  /** The draft waiting for the professor to confirm it; null while nothing is asked. */
+  /** The draft waiting for the person to confirm it; null while nothing is asked. */
   protected readonly pendingDraft = signal<CoinAdjustmentDraft | null>(null);
 
   /**
    * Grant id of the last draft confirmed, and what it asked. A retry of the same draft reuses it
-   * (a timeout, a 503, a second click), so Accounting never credits it twice; another draft gets
+   * (a timeout, a 503, a second click), so Accounting never applies it twice; another draft gets
    * a new one.
    */
   private grant: { id: string; fingerprint: string } | null = null;
@@ -541,19 +566,19 @@ export class StaffEconomyPageComponent {
   protected readonly grantFailure = signal<CoinGrantFailure | null>(null);
   protected readonly grantSkipped = signal<readonly SkippedStudent[]>([]);
 
+  protected readonly confirmMode = computed(() => this.pendingDraft()?.mode ?? 'credit');
+
   protected readonly confirmMessage = computed(() => {
     const draft = this.pendingDraft();
     if (!draft) return '';
-    const amount = this.money(draft.amount);
-    const reason = draft.reason;
-    return draft.recipients.target === 'ALL_ACTIVE'
-      ? this.i18n.t('accounting.coinAdjustment.confirm.messageAll', { amount, reason })
-      : this.i18n.t('accounting.coinAdjustment.confirm.message', {
-          amount,
-          count: draft.count,
-          total: this.money(draft.amount * draft.count),
-          reason,
-        });
+    const count = draft.recipients.studentIds.length;
+    return this.i18n.t(`accounting.coinAdjustment.confirm.message.${draft.mode}`, {
+      amount: this.money(draft.amount),
+      count,
+      total: this.money(draft.amount * count),
+      // "Otro motivo" reads as what was written: that is what the student gets.
+      reason: draft.concept.requiresReason ? (draft.reason ?? '') : draft.concept.label,
+    });
   });
 
   /** The panel stays while a grant is in flight: it closes once it has the answer. */
@@ -706,7 +731,7 @@ export class StaffEconomyPageComponent {
 
   /** The panel asks to send: confirm first, with the summary of what goes out. */
   protected askConfirm(draft: CoinAdjustmentDraft): void {
-    if (draft.mode !== 'credit' || this.grantBusy()) return;
+    if (this.grantBusy()) return;
     this.pendingDraft.set(draft);
   }
 
@@ -731,12 +756,7 @@ export class StaffEconomyPageComponent {
     this.grantFailure.set(null);
     this.grantSkipped.set([]);
     this.economy
-      .grantCoins(courseId, {
-        grantId,
-        amount: draft.amount,
-        reason: draft.reason,
-        ...draft.recipients,
-      })
+      .grantCoins(courseId, toCoinGrantRequest(grantId, draft))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: response => this.onGranted(response),
@@ -750,15 +770,16 @@ export class StaffEconomyPageComponent {
     this.summary.reload();
     if (this.historyStudent()) this.reloadHistory();
 
-    if (response.creditedCount > 0) {
+    if (response.appliedCount > 0) {
+      const mode = response.operation === 'DEBIT' ? 'debit' : 'credit';
       this.toast.success(
-        this.i18n.t('accounting.coinAdjustment.success', {
+        this.i18n.t(`accounting.coinAdjustment.success.${mode}`, {
           amount: this.money(response.amount),
-          count: response.creditedCount,
+          count: response.appliedCount,
         }),
       );
     }
-    if (!response.skippedCount && response.creditedCount > 0) {
+    if (!response.skippedCount && response.appliedCount > 0) {
       this.adjustOpen.set(false);
       return;
     }
@@ -773,13 +794,15 @@ export class StaffEconomyPageComponent {
         reasonKey: skipReasonKey(skipped.reason),
       })),
     );
-    if (!response.creditedCount) this.grantFailure.set({ kind: 'noEligible' });
+    if (!response.appliedCount) this.grantFailure.set({ kind: 'noEligible' });
   }
 
   private onGrantFailed(failure: CoinGrantFailure): void {
     this.grantBusy.set(false);
     // A reused id with other data is a bug of ours: the next confirmation gets a new one.
     if (!keepsGrantId(failure)) this.grant = null;
+    // The admin may have lowered the cap or turned something off: the form follows the new policy.
+    if (needsFreshPolicy(failure)) this.policy.reload();
     if (failure.kind === 'forbidden') {
       // error-toast-exempt: the panel closes on a 403, so the toast is the only place left to say it.
       this.toast.error(this.i18n.t('accounting.coinAdjustment.errors.forbidden'));
@@ -802,6 +825,7 @@ export class StaffEconomyPageComponent {
   ): StaffMovementRow[] {
     this.i18n.lang();
     const students = this.studentById();
+    const people = this.personById();
     return ledger.map(({ movement, amounts }) => {
       const student = students.get(movement.studentId);
       const sale = sales.get(movement.orderRef?.toLowerCase() ?? '') ?? null;
@@ -810,6 +834,7 @@ export class StaffEconomyPageComponent {
         student: student?.name ?? this.i18n.t('accounting.staffEconomy.unknownStudent'),
         studentNumber: student?.studentNumber ?? null,
         sale,
+        requester: movement.requestedBy ? (people.get(movement.requestedBy) ?? null) : null,
         chip: chipOf(movement, chests),
         amounts,
         title: this.legsTitle(movement) ?? this.saleTitle(sale) ?? this.ownTitle(movement),

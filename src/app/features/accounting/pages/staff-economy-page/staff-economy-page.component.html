@@ -297,8 +297,9 @@
       [beforeClose]="canCloseAdjust"
       (closed)="closeAdjust()"
     >
-      @if (adjustOpen()) {
+      @if (adjustOpen() && policyValue(); as policy) {
         <app-coin-adjustment-panel
+          [policy]="policy"
           [students]="students()"
           [rosterLoading]="roster.isLoading()"
           [rosterFailed]="!!roster.error()"
@@ -315,9 +316,10 @@
 
     <generic-confirm-modal
       [open]="!!pendingDraft()"
-      [title]="'accounting.coinAdjustment.confirm.title' | t"
+      [title]="'accounting.coinAdjustment.confirm.title.' + confirmMode() | t"
       [message]="confirmMessage()"
-      [confirmLabel]="'accounting.coinAdjustment.submit.credit' | t"
+      [confirmLabel]="'accounting.coinAdjustment.submit.' + confirmMode() | t"
+      [destructive]="confirmMode() === 'debit'"
       [cancelLabel]="'accounting.coinAdjustment.confirm.back' | t"
       (confirmed)="confirmGrant()"
       (cancelled)="cancelConfirm()"

@@ -16818,53 +16818,50 @@
         "credit": "Credit",
         "debit": "Debit"
       },
-      "unavailable": {
-        "title": "Not available yet",
-        "description": "Debiting coins by hand is not enabled yet. You can prepare the adjustment, but not send it."
-      },
       "students": {
         "legend": "Students",
         "search": "Search by name or student number",
         "selectAll": "Select all",
-        "selectVisible": "Select the results",
         "visibleCount": "{{ selected }}/{{ total }}",
         "number": "Student number {{ number }}",
         "loading": "Loading the students of the course…",
         "loadFailed": "We could not load the students of the course.",
         "empty": "The course has no students yet.",
         "noMatch": "No student matches the search.",
-        "required": "Pick at least one active student of the course."
+        "required": "Check the chosen students: they must be students of the course.",
+        "singleNotAllowed": "Picking a single student is not enabled: pick at least two.",
+        "selectedNotAllowed": "Picking several students is not enabled: pick only one.",
+        "tooMany": "You can pick up to {{ max }} students per movement."
       },
       "reason": {
         "label": "Reason",
-        "pending": "Predefined reasons are coming soon: for now, describe it below.",
-        "options": {
-          "other": "Other"
-        },
+        "placeholder": "Select a reason",
+        "empty": "There are no reasons available for this operation.",
+        "conceptInvalid": "That reason is no longer available for this operation: pick another one.",
         "description": "Description",
-        "descriptionHint": "The student sees it in their history and in the notification.",
+        "descriptionHint": "The student sees it in their history: do not include personal data.",
         "descriptionRequired": "Write a description of up to 100 characters."
       },
       "amount": {
         "label": "Amount per student",
-        "hint": "More than 0, up to 2 decimals (comma or point).",
+        "hint": "Maximum per student: {{ max }}. Up to 2 decimals, with a comma or a point.",
         "errors": {
           "required": "Write the amount.",
           "format": "Write numbers only, with a comma or a point for decimals.",
           "decimals": "Use up to 2 decimals.",
           "positive": "The amount must be more than 0.",
-          "tooLarge": "The amount cannot exceed 9,999,999,999.99.",
-          "server": "Check the amount: it must be more than 0 with up to 2 decimals."
+          "tooLarge": "The amount cannot exceed {{ max }} per student.",
+          "server": "Check the amount: more than 0, up to 2 decimals and within the maximum."
         }
       },
       "missing": {
-        "students": "Pick at least one student to continue.",
+        "concept": "Pick a reason to continue.",
         "description": "Write the description of the reason to continue.",
-        "amount": "Write a valid amount to continue."
+        "amount": "Write a valid amount to continue.",
+        "students": "Pick at least one student to continue."
       },
       "summary": {
         "selected": "{{ count }} students selected",
-        "allActive": "Every active student",
         "total": "Total {{ total }}"
       },
       "submit": {
@@ -16873,30 +16870,43 @@
         "busy": "Sending…"
       },
       "confirm": {
-        "title": "Credit the coins?",
-        "message": "You are about to credit {{ amount }} coins to {{ count }} students (total {{ total }}). Reason: \"{{ reason }}\". This cannot be undone from here.",
-        "messageAll": "You are about to credit {{ amount }} coins to every active student of the course. Reason: \"{{ reason }}\". This cannot be undone from here.",
+        "title": {
+          "credit": "Credit the coins?",
+          "debit": "Debit the coins?"
+        },
+        "message": {
+          "credit": "You are about to credit {{ amount }} coins to {{ count }} students (total {{ total }}). Reason: \"{{ reason }}\". This cannot be undone from here.",
+          "debit": "You are about to debit {{ amount }} coins from {{ count }} students (total {{ total }}). Reason: \"{{ reason }}\". This cannot be undone from here."
+        },
         "back": "Go back"
       },
-      "success": "{{ amount }} coins were credited to {{ count }} students.",
+      "success": {
+        "credit": "{{ amount }} coins were credited to {{ count }} students.",
+        "debit": "{{ amount }} coins were debited from {{ count }} students."
+      },
       "skipped": {
-        "title": "{{ count }} students did not get the coins",
+        "title": "{{ count }} students did not get the movement",
         "reason": {
           "ACCOUNT_INACTIVE": "No longer active in the course",
           "ACCOUNT_NOT_FOUND": "Has no account in this course",
-          "unknown": "Could not be credited"
+          "INSUFFICIENT_AVAILABLE_BALANCE": "Does not have enough available coins",
+          "unknown": "It could not be applied"
         }
       },
       "errors": {
         "validation": "Check the highlighted data and try again.",
-        "archived": "The course is archived: coins cannot be credited.",
-        "noEligible": "None of the chosen students is active in the course.",
-        "overflow": "The amount is too large: the balance of some student would exceed the maximum (9,999,999,999.99). Nobody was credited; fix the amount.",
+        "archived": "The course is archived: coins cannot be moved.",
+        "noEligible": "None of the chosen students can get this movement.",
+        "amountLimit": "The amount exceeds the maximum allowed per student.",
+        "overflow": "The amount is too large: the balance of some student would exceed the maximum. Nothing was applied; fix the amount.",
+        "debitDisabled": "Debiting coins is not enabled.",
+        "targetNotAllowed": "That way of picking students is not enabled.",
+        "tooManyStudents": "You picked more students than allowed.",
         "idConflict": "The data changed since the confirmation. Check it and confirm again.",
-        "forbidden": "You are not allowed to credit coins in this course.",
+        "forbidden": "You are not allowed to move coins in this course.",
         "session": "Your session expired. Sign in again and retry.",
-        "disabled": "Crediting coins by hand is not enabled in this course yet.",
-        "retry": "We could not complete the credit. Try again."
+        "disabled": "Adjusting coins by hand is not enabled in this course yet.",
+        "retry": "We could not complete the operation. Try again."
       }
     }
   },

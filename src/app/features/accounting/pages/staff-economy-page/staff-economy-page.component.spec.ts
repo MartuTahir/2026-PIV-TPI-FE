@@ -4,7 +4,7 @@ import {
   provideHttpClientTesting,
   type TestRequest,
 } from '@angular/common/http/testing';
-import { computed, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -13,7 +13,6 @@ import { vi } from 'vitest';
 
 import { GenericPagination } from '@2026-p4-fe/ui';
 
-import { AuthService } from '../../../../core/auth/auth.service';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -452,13 +451,35 @@ describe('StaffEconomyPageComponent', () => {
 describe('StaffEconomyPageComponent credit adjustment', () => {
   let fixture: ComponentFixture<StaffEconomyPageComponent>;
   let http: HttpTestingController;
-  const role = signal('PROFESSOR');
+  const archived = signal(false);
+
+  const POLICY = {
+    allowed_targets: ['SINGLE', 'SELECTED'],
+    debit_enabled: true,
+    max_amount: 100,
+    max_students: null,
+    concepts: [
+      {
+        code: 'CLASS_PARTICIPATION',
+        label: 'Participación en clase',
+        operations: ['CREDIT'],
+        requires_reason: false,
+      },
+    ],
+  };
+  const CONCEPT = {
+    code: 'CLASS_PARTICIPATION',
+    label: 'Participación en clase',
+    operations: ['CREDIT' as const],
+    requiresReason: false,
+  };
 
   /** The page through the protected API the panel and the confirmation drive. */
   interface AdjustApi {
     canAdjust(): boolean;
     askConfirm(draft: CoinAdjustmentDraft): void;
     confirmGrant(): void;
+    confirmMessage(): string;
     grantFailure(): { kind: string } | null;
   }
   const page = (): AdjustApi => fixture.componentInstance as unknown as AdjustApi;
@@ -466,9 +487,8 @@ describe('StaffEconomyPageComponent credit adjustment', () => {
   const draft = (amount = 50.5): CoinAdjustmentDraft => ({
     mode: 'credit',
     recipients: { target: 'SELECTED', studentIds: ['s1', 's2'] },
-    count: 2,
     amount,
-    reason: 'Participación clase 12',
+    concept: CONCEPT,
   });
 
   async function settle(): Promise<void> {
@@ -477,7 +497,16 @@ describe('StaffEconomyPageComponent credit adjustment', () => {
     TestBed.tick();
   }
 
-  /** Confirms a draft and returns the body of the grant it sent. */
+  /** Answers the policy request, with its body or with a failure status. */
+  async function answerPolicy(status = 200): Promise<void> {
+    await settle();
+    const request = http.expectOne(candidate => candidate.url.endsWith('/coin-grants/policy'));
+    if (status === 200) request.flush(POLICY);
+    else request.flush(null, { status, statusText: 'x' });
+    await settle();
+  }
+
+  /** Confirms a draft and returns the grant it sent. */
   async function send(next: CoinAdjustmentDraft): Promise<TestRequest> {
     page().askConfirm(next);
     page().confirmGrant();
@@ -485,11 +514,11 @@ describe('StaffEconomyPageComponent credit adjustment', () => {
     return http.expectOne(request => request.url.endsWith('/coin-grants'));
   }
 
-  const grantIdOf = (request: TestRequest): string =>
-    (request.request.body as { grant_id?: string; grantId?: string }).grantId ?? '';
+  const bodyOf = (request: TestRequest): Record<string, unknown> =>
+    request.request.body as Record<string, unknown>;
 
   beforeEach(async () => {
-    role.set('PROFESSOR');
+    archived.set(false);
     await TestBed.configureTestingModule({
       imports: [StaffEconomyPageComponent],
       providers: [
@@ -500,39 +529,71 @@ describe('StaffEconomyPageComponent credit adjustment', () => {
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
         {
           provide: CohortContextFacade,
-          useValue: { cohort: signal({ id: 'c1' }), canWrite: signal(true) },
+          useValue: { cohort: signal({ id: 'c1' }), isArchived: archived },
         },
-        { provide: AuthService, useValue: { currentUser: computed(() => ({ role: role() })) } },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(StaffEconomyPageComponent);
     fixture.componentRef.setInput('courseId', 'c1');
-    await settle();
   });
 
-  it('offers the adjustment to the professor of the cohort only', () => {
+  it('shows the adjustment when Accounting answers the policy', async () => {
+    await answerPolicy();
     expect(page().canAdjust()).toBe(true);
-    role.set('STUDENT');
+  });
+
+  it('hides it when the policy answers 403', async () => {
+    await answerPolicy(403);
     expect(page().canAdjust()).toBe(false);
   });
 
+  it('hides it on an archived cohort, without asking the policy', async () => {
+    archived.set(true);
+    await settle();
+    expect(http.match(request => request.url.endsWith('/coin-grants/policy'))).toEqual([]);
+    expect(page().canAdjust()).toBe(false);
+  });
+
+  it('confirms with the label of the concept', async () => {
+    await answerPolicy();
+    page().askConfirm(draft());
+    expect(page().confirmMessage()).toContain('accounting.coinAdjustment.confirm.message.credit');
+  });
+
   it('retries a lost grant with the same grant id, and a changed one with a new id', async () => {
+    await answerPolicy();
     const first = await send(draft());
-    const id = grantIdOf(first);
+    const id = bodyOf(first)['grantId'];
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
-    const body = first.request.body as { amount: number; target: string; studentIds: string[] };
-    expect([body.amount, body.target, body.studentIds]).toEqual([50.5, 'SELECTED', ['s1', 's2']]);
+    expect([
+      bodyOf(first)['operation'],
+      bodyOf(first)['concept'],
+      bodyOf(first)['target'],
+      bodyOf(first)['studentIds'],
+      'reason' in bodyOf(first),
+    ]).toEqual(['CREDIT', 'CLASS_PARTICIPATION', 'SELECTED', ['s1', 's2'], false]);
     first.flush(null, { status: 503, statusText: 'Unavailable' });
     await settle();
     expect(page().grantFailure()).toEqual({ kind: 'retry' });
 
     const retry = await send(draft());
-    expect(grantIdOf(retry)).toBe(id);
+    expect(bodyOf(retry)['grantId']).toBe(id);
     retry.flush(null, { status: 503, statusText: 'Unavailable' });
     await settle();
 
     const changed = await send(draft(60));
-    expect(grantIdOf(changed)).not.toBe(id);
+    expect(bodyOf(changed)['grantId']).not.toBe(id);
+  });
+
+  it('reads the policy again when the cap was lowered under the panel', async () => {
+    await answerPolicy();
+    const grant = await send(draft());
+    grant.flush(
+      { status: 422, code: 'ACCOUNTING_COIN_GRANT_AMOUNT_LIMIT_EXCEEDED' },
+      { status: 422, statusText: 'Unprocessable' },
+    );
+    await settle();
+    expect(http.match(request => request.url.endsWith('/coin-grants/policy')).length).toBe(1);
   });
 });

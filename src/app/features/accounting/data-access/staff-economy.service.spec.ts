@@ -20,6 +20,26 @@ describe('StaffEconomyService', () => {
 
   afterEach(() => http.verify());
 
+  it('asks the manual adjustments by their two types', () => {
+    TestBed.runInInjectionContext(() =>
+      service.movementsResource(() => ({ courseId: 'c1', window: {}, filter: 'manual' })),
+    );
+    TestBed.tick();
+    const { request } = http.expectOne(r => r.url.endsWith('/economy/movements'));
+    expect(request.params.getAll('movement_type')).toEqual([
+      'MANUAL_GRANT_CREDIT',
+      'MANUAL_GRANT_DEBIT',
+    ]);
+  });
+
+  it('asks the policy of the adjustments quietly, for the course', () => {
+    TestBed.runInInjectionContext(() => service.coinGrantPolicyResource(() => 'c/1'));
+    TestBed.tick();
+    const request = http.expectOne(r => r.url.endsWith('/coin-grants/policy'));
+    expect(request.request.url).toContain('/accounting/courses/c%2F1/coin-grants/policy');
+    request.flush({});
+  });
+
   it('sends the filter, the window and every student as repeated params', () => {
     const resource = TestBed.runInInjectionContext(() =>
       service.movementsResource(() => ({

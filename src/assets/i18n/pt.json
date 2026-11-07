@@ -16818,53 +16818,50 @@
         "credit": "Creditar",
         "debit": "Debitar"
       },
-      "unavailable": {
-        "title": "Ainda não disponível",
-        "description": "Debitar moedas manualmente ainda não está habilitado. Você pode preparar o ajuste, mas não enviá-lo."
-      },
       "students": {
         "legend": "Alunos",
         "search": "Buscar por nome ou matrícula",
         "selectAll": "Selecionar todos",
-        "selectVisible": "Selecionar os resultados",
         "visibleCount": "{{ selected }}/{{ total }}",
         "number": "Matrícula {{ number }}",
         "loading": "Carregando os alunos do curso…",
         "loadFailed": "Não conseguimos carregar os alunos do curso.",
         "empty": "O curso ainda não tem alunos.",
         "noMatch": "Nenhum aluno corresponde à busca.",
-        "required": "Escolha pelo menos um aluno ativo do curso."
+        "required": "Revise os alunos escolhidos: devem ser alunos do curso.",
+        "singleNotAllowed": "Escolher um só aluno não está habilitado: escolha pelo menos dois.",
+        "selectedNotAllowed": "Escolher vários alunos não está habilitado: escolha apenas um.",
+        "tooMany": "Você pode escolher até {{ max }} alunos por movimento."
       },
       "reason": {
         "label": "Motivo",
-        "pending": "Os motivos predefinidos chegam em breve: por enquanto, descreva abaixo.",
-        "options": {
-          "other": "Outro"
-        },
+        "placeholder": "Selecionar motivo",
+        "empty": "Não há motivos disponíveis para esta operação.",
+        "conceptInvalid": "Esse motivo não está mais disponível para esta operação: escolha outro.",
         "description": "Descrição",
-        "descriptionHint": "O aluno a vê no histórico e na notificação.",
+        "descriptionHint": "O aluno a vê no histórico: não inclua dados pessoais.",
         "descriptionRequired": "Escreva uma descrição de até 100 caracteres."
       },
       "amount": {
         "label": "Valor por aluno",
-        "hint": "Maior que 0, até 2 casas decimais (vírgula ou ponto).",
+        "hint": "Máximo por aluno: {{ max }}. Até 2 casas decimais, com vírgula ou ponto.",
         "errors": {
           "required": "Escreva o valor.",
           "format": "Escreva apenas números, com vírgula ou ponto para os decimais.",
           "decimals": "Use até 2 casas decimais.",
           "positive": "O valor deve ser maior que 0.",
-          "tooLarge": "O valor não pode passar de 9.999.999.999,99.",
-          "server": "Revise o valor: deve ser maior que 0 e ter até 2 casas decimais."
+          "tooLarge": "O valor não pode passar de {{ max }} por aluno.",
+          "server": "Revise o valor: maior que 0, até 2 casas decimais e dentro do máximo."
         }
       },
       "missing": {
-        "students": "Escolha pelo menos um aluno para continuar.",
+        "concept": "Escolha um motivo para continuar.",
         "description": "Escreva a descrição do motivo para continuar.",
-        "amount": "Escreva um valor válido para continuar."
+        "amount": "Escreva um valor válido para continuar.",
+        "students": "Escolha pelo menos um aluno para continuar."
       },
       "summary": {
         "selected": "{{ count }} alunos selecionados",
-        "allActive": "Todos os alunos ativos",
         "total": "Total {{ total }}"
       },
       "submit": {
@@ -16873,30 +16870,43 @@
         "busy": "Enviando…"
       },
       "confirm": {
-        "title": "Creditar as moedas?",
-        "message": "Você vai creditar {{ amount }} moedas para {{ count }} alunos (total {{ total }}). Motivo: \"{{ reason }}\". Esta ação não pode ser desfeita aqui.",
-        "messageAll": "Você vai creditar {{ amount }} moedas para todos os alunos ativos do curso. Motivo: \"{{ reason }}\". Esta ação não pode ser desfeita aqui.",
+        "title": {
+          "credit": "Creditar as moedas?",
+          "debit": "Descontar as moedas?"
+        },
+        "message": {
+          "credit": "Você vai creditar {{ amount }} moedas para {{ count }} alunos (total {{ total }}). Motivo: \"{{ reason }}\". Esta ação não pode ser desfeita aqui.",
+          "debit": "Você vai descontar {{ amount }} moedas de {{ count }} alunos (total {{ total }}). Motivo: \"{{ reason }}\". Esta ação não pode ser desfeita aqui."
+        },
         "back": "Voltar"
       },
-      "success": "{{ amount }} moedas foram creditadas para {{ count }} alunos.",
+      "success": {
+        "credit": "{{ amount }} moedas foram creditadas para {{ count }} alunos.",
+        "debit": "{{ amount }} moedas foram descontadas de {{ count }} alunos."
+      },
       "skipped": {
-        "title": "{{ count }} alunos não receberam moedas",
+        "title": "{{ count }} alunos não receberam o movimento",
         "reason": {
           "ACCOUNT_INACTIVE": "Não está mais ativo no curso",
           "ACCOUNT_NOT_FOUND": "Não tem conta neste curso",
-          "unknown": "Não foi possível creditar"
+          "INSUFFICIENT_AVAILABLE_BALANCE": "Não tem moedas disponíveis suficientes",
+          "unknown": "Não foi possível aplicar"
         }
       },
       "errors": {
         "validation": "Revise os dados marcados e tente de novo.",
-        "archived": "O curso está arquivado: não é possível creditar moedas.",
-        "noEligible": "Nenhum dos alunos escolhidos está ativo no curso.",
-        "overflow": "O valor é grande demais: o saldo de algum aluno passaria do máximo permitido (9.999.999.999,99). Ninguém foi creditado; corrija o valor.",
+        "archived": "O curso está arquivado: não é possível mover moedas.",
+        "noEligible": "Nenhum dos alunos escolhidos pode receber este movimento.",
+        "amountLimit": "O valor passa do máximo permitido por aluno.",
+        "overflow": "O valor é grande demais: o saldo de algum aluno passaria do máximo permitido. Nada foi aplicado; corrija o valor.",
+        "debitDisabled": "Descontar moedas não está habilitado.",
+        "targetNotAllowed": "Essa forma de escolher alunos não está habilitada.",
+        "tooManyStudents": "Você escolheu mais alunos do que o permitido.",
         "idConflict": "Os dados mudaram desde a confirmação. Revise e confirme de novo.",
-        "forbidden": "Você não tem permissão para creditar moedas neste curso.",
+        "forbidden": "Você não tem permissão para mover moedas neste curso.",
         "session": "Sua sessão expirou. Entre de novo e tente outra vez.",
-        "disabled": "O crédito manual de moedas ainda não está habilitado neste curso.",
-        "retry": "Não conseguimos concluir o crédito. Tente de novo."
+        "disabled": "O ajuste manual de moedas ainda não está habilitado neste curso.",
+        "retry": "Não conseguimos concluir a operação. Tente de novo."
       }
     }
   },
