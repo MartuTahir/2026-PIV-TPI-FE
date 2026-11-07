@@ -990,3 +990,11 @@ app-challenge-node-create-page .cn-scope-node {
 app-challenge-node-create-page .cn-scope-challenge {
   border-inline-start: 0.25rem solid var(--tpi-warning);
 }
+
+/* The scope switch and the reset action sit on one row, apart. */
+.cn-rule-scope-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
