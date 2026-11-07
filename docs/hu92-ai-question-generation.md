@@ -1,5 +1,8 @@
 # AI question generation, from the request to the bank (G04-HU92)
 
+> Overview of both entry points (bank and challenge): [ai-question-generator.md](ai-question-generator.md).
+> Creating the questions from a challenge, reviewed inside the quiz: [ai-quiz-creation.md](ai-quiz-creation.md).
+
 ## Scope
 
 [G04-HU92] (Taiga ref 8460, epic 8443 "G04 — Generación e importación de preguntas") is the
@@ -9,8 +12,10 @@ status), HU86 (draft review) and HU87 (import), and on the llm-service generator
 - Branch: `feature/G04-HU92-ai-question-generation`, from `develop`.
 - Routes: `/challenges/theoretical/generator` and
   `/challenges/theoretical/generator/:cohortId/requests/:requestId`, both behind
-  `localRoleGuard('PROFESSOR')`. Reached from the theory navigation bar and the
-  **Generar con IA** button of the question bank.
+  `localRoleGuard('PROFESSOR')`. Reached from the theory navigation bar and from the question
+  bank of a course: **Banco de preguntas** in the course header (since PR #2327, first among its
+  buttons and hidden while the bank list is on screen), then **Nueva pregunta ▾** →
+  **Generar con IA**, which opens the generator of that course.
 - Code: `src/app/features/challenges/theoretical-challenges/` (`pages/question-generator-page`,
   `pages/draft-review-page`, `ui/generation-request-form`, `ui/draft-question-card`,
   `data-access/question-generator.*`, `data-access/question-import.ts`).
@@ -70,7 +75,13 @@ retryable: no change to the request makes the course use AI.
 
 1. **Request form**: cohort, material (1–5 documents, optional page range), number of questions
    (1–30), split by type and by difficulty (each adds up to 100), optional topic and instructions.
-   History of own requests below.
+   - **Personalizado** of a type (`ui/type-difficulty-custom`): the sum of its difficulties is the
+     number of questions of the type. Since PR #2391, asking for more or fewer there changes the
+     request on **Listo**; before, the sum had to match the count of the first view.
+   - A multiple choice gets one row per question, with its options and right answers.
+   - Each level goes up only while the request has room left (30 in total, counting the other
+     types). **Listo** with no question shows an error instead of dropping the type.
+     History of own requests below.
 2. **Follow**: status label and message, updated by polling and announced to screen readers.
    **Revisar** when ready. If a check fails, the last status stays with an error and
    **Volver a consultar**.

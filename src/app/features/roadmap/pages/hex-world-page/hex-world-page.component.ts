@@ -163,6 +163,10 @@ import {
   ProfessorCharacterService,
   type ProfessorCharacter,
 } from '../../data-access/professor-character/professor-character.service';
+import {
+  customProfessorLines,
+  defaultProfessorGreeting,
+} from '../../domain/npc/professor-greeting';
 import type { AvatarModularConfig } from '../../../harbor/data-access/avatar-config';
 import { HexNpcPromptComponent } from '../../ui/hex-npc-prompt/hex-npc-prompt.component';
 import {
@@ -569,8 +573,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.i18n.lang();
       const { npc, step } = talk;
       if (npc.role === 'professor') {
-        const text = npc.currentLine ?? this.i18n.t('courses.harbor.hud.defaultGreeting');
         const profName = npc.professor?.professorName ?? npc.character.displayName;
+        const text = npc.currentLine ?? defaultProfessorGreeting(this.i18n, profName);
         const displayName = profName
           ? this.i18n.t('courses.harbor.hud.professorPrefix', { name: profName })
           : this.i18n.t(npc.character.name);
@@ -2876,14 +2880,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const npc = this.world3d.startDialogue();
     if (!npc) return;
     if (npc.role === 'professor') {
-      const prof = npc.professor;
-      const rawDialogues = prof?.dialogues?.filter(d => Boolean(d.trim())) ?? [];
-      const defaultDialogue = prof?.professorName
-        ? this.i18n.t('courses.harbor.hud.defaultGreetingWithName', { name: prof.professorName })
-        : this.i18n.t('courses.harbor.hud.defaultGreeting');
-      const dialogues = rawDialogues.length > 0 ? rawDialogues : [defaultDialogue];
-      const currentLine = dialogues[Math.floor(Math.random() * dialogues.length)];
-      npc.currentLine = currentLine;
+      // Only the lines the professor wrote are kept as text: the default greeting (also when it
+      // was stored translated by an older version) is left undefined so `dialogue()` translates it
+      // into the active language, and follows a language change while the box is open.
+      const custom = customProfessorLines(npc.professor?.dialogues, npc.professor?.professorName);
+      npc.currentLine =
+        custom.length > 0 ? custom[Math.floor(Math.random() * custom.length)] : undefined;
     }
     this.audio.playClick();
     this.handedAnnex.set(null);

@@ -105,6 +105,15 @@ describe('GeneralSectionCardComponent', () => {
     expect(text('generic-status-label')).toContain('Este contenido todavía no está disponible');
   });
 
+  it('keeps the kit title class the long-title wrap depends on (ui-kit#401)', () => {
+    fixture.componentRef.setInput('studentView', true);
+    fixture.detectChanges();
+
+    // general-section-card.component.css targets `.title-text`: if the kit renames it, the long
+    // title spills over again. Drop this test with the workaround once ui-kit#401 ships.
+    expect(host().querySelector('generic-disclosure .title-text')).not.toBeNull();
+  });
+
   it('says a student finished a unit, and the one they are on is in progress', () => {
     fixture.componentRef.setInput('studentView', true);
     fixture.componentRef.setInput('section', { ...SECTION, isCompleted: true });

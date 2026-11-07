@@ -2299,6 +2299,70 @@ describe('AdminDashboardHomeComponent', () => {
       expect(requested.some(url => url.includes(OVERVIEW))).toBe(true);
     });
 
+    it('scopes dashboard previews to the selected course and reverts to platform metrics on all courses', async () => {
+      const getCourseMetricsSpy = vi
+        .fn()
+        .mockImplementation((from?: string, to?: string, courseId?: string) =>
+          of({
+            totalCourses: courseId ? 1 : 3,
+            ...COURSE_CONTRACT_FIELDS,
+            activeCourses: 1,
+            plannedCourses: 0,
+            finishedCourses: 0,
+            statusDistribution: [{ label: 'ACTIVE', value: 1 }],
+          }),
+        );
+      const getUserMetricsSpy = vi
+        .fn()
+        .mockImplementation((from?: string, to?: string, courseId?: string) =>
+          of({
+            totalUsers: courseId ? 5 : 17,
+            ...USER_CONTRACT_FIELDS,
+            activeUsers: courseId ? 5 : 16,
+            roleDistribution: [{ label: 'STUDENT', value: courseId ? 5 : 17 }],
+            statusDistribution: [{ label: 'ACTIVE', value: courseId ? 5 : 16 }],
+          }),
+        );
+
+      create('all', {
+        getCourseMetrics: getCourseMetricsSpy,
+        getUserMetrics: getUserMetricsSpy,
+      });
+      await settle();
+
+      // Initial mode: All courses (null) -> calls with undefined
+      expect(fixture.componentInstance.selectedCourse()).toBeNull();
+      expect(getCourseMetricsSpy).toHaveBeenCalledWith(undefined, undefined, undefined);
+      expect(getUserMetricsSpy).toHaveBeenCalledWith(undefined, undefined, undefined);
+
+      // Select course C-1 -> calls with 'C-1'
+      fixture.componentInstance.selectCourse('C-1');
+      fixture.detectChanges();
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
+      expect(getCourseMetricsSpy).toHaveBeenCalledWith(undefined, undefined, 'C-1');
+      expect(getUserMetricsSpy).toHaveBeenCalledWith(undefined, undefined, 'C-1');
+
+      // Select course C-2 -> calls with 'C-2'
+      fixture.componentInstance.selectCourse('C-2');
+      fixture.detectChanges();
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-2');
+      expect(getCourseMetricsSpy).toHaveBeenCalledWith(undefined, undefined, 'C-2');
+      expect(getUserMetricsSpy).toHaveBeenCalledWith(undefined, undefined, 'C-2');
+
+      // Switch back to All courses ('') -> calls with undefined
+      fixture.componentInstance.selectCourse('');
+      fixture.detectChanges();
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBeNull();
+      expect(getCourseMetricsSpy).toHaveBeenCalledWith(undefined, undefined, undefined);
+      expect(getUserMetricsSpy).toHaveBeenCalledWith(undefined, undefined, undefined);
+    });
+
     it('performs silent fallback to default view when initial URL courseId is invalid', async () => {
       create('all', {}, { courseId: 'INVALID-COHORT-ID' });
       await settle();
