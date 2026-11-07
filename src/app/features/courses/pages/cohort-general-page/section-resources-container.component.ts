@@ -781,6 +781,8 @@ export class SectionResourcesContainerComponent {
   }
 
   challengeIconName(node: Activity): GenericIconName {
+    // The recovery challenge gives lives back: the heart is the same cue the map list uses.
+    if (node.livesPolicy === 'RECOVERY') return 'heart';
     return node.type === 'practical-challenge' ? 'swords' : 'quiz';
   }
 
