@@ -6428,6 +6428,80 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(paths(component.draftFiles())).toEqual(paths(springDraft()));
         component.provisioning.stop();
       });
+
+      describe('warning about the untouched base template', () => {
+        const callout = (): HTMLElement | null =>
+          (fixture.nativeElement as HTMLElement).querySelector(
+            '[data-testid="untouched-template-callout"]',
+          );
+
+        it('tells a bug-fixing challenge that still holds the generic exercise how to get a valid one', () => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(springDraft(), { type: 'BUG_FIXING' });
+          fixture.detectChanges();
+
+          expect(fixture.componentInstance.untouchedTemplateMessage()).toBe(
+            TestBed.inject(I18nPort).t('practicalAuthoringV2.loadSample.untouchedBugFixing'),
+          );
+          expect(callout()).not.toBeNull();
+        });
+
+        it('says what a refactoring challenge needs instead', () => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(springDraft(), { type: 'REFACTORING' });
+
+          expect(fixture.componentInstance.untouchedTemplateMessage()).toBe(
+            TestBed.inject(I18nPort).t('practicalAuthoringV2.loadSample.untouchedRefactoring'),
+          );
+        });
+
+        it('goes away once the sample replaces the exercise', async () => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(springDraft(), { type: 'BUG_FIXING' });
+          fixture.detectChanges();
+          expect(callout()).not.toBeNull();
+
+          await fixture.componentInstance.loadSample();
+          fixture.detectChanges();
+
+          expect(fixture.componentInstance.untouchedTemplateMessage()).toBeNull();
+          expect(callout()).toBeNull();
+        });
+
+        it('stays silent for other stacks and types, which never get the Spring Boot sample', () => {
+          for (const [stackId, type] of [
+            ['spring-boot-jpa-h2', 'BUG_FIXING'],
+            ['aspnet-core', 'REFACTORING'],
+            ['spring-boot', 'ALGORITHMS_WITH_AUTOMATIC_TESTS'],
+          ] as const) {
+            fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+            render(springDraft(stackId), { type });
+
+            expect(fixture.componentInstance.untouchedTemplateMessage()).toBeNull();
+            fixture.destroy();
+          }
+        });
+
+        it('stays silent while the repository template is still arriving', () => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(springDraft(), { type: 'BUG_FIXING' });
+          const component = fixture.componentInstance;
+          component.provisioning.markProvisioning('challenge-1');
+          fixture.detectChanges();
+
+          expect(component.sampleTemplatePending()).toBe(true);
+          expect(component.untouchedTemplateMessage()).toBeNull();
+          component.provisioning.stop();
+        });
+
+        it('stays silent when the exercise was replaced by the teacher without the sample', () => {
+          const replaced = springDraft().filter(file => !file.path.includes('/student/'));
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(replaced, { type: 'BUG_FIXING' });
+
+          expect(fixture.componentInstance.untouchedTemplateMessage()).toBeNull();
+        });
+      });
     });
 
     it('waits for the repository template: disabled and ignored while it is being created', async () => {

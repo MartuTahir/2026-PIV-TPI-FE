@@ -41,3 +41,14 @@ export function declaredStackComponent(files: readonly WorkspaceFileDto[]): Comp
 
 /** Stack id of Spring Boot without a database, the stack the prepared Spring Boot sample is written for. */
 export const SPRING_BOOT_STACK_ID = 'spring-boot';
+
+/**
+ * Folder of the generic exercise the Spring Boot base template ships (`StudentService`). Every prepared sample removes
+ * it, so a draft that still holds a file here is still on the template's exercise.
+ *
+ * @param root component folder, such as `components/api`
+ * @returns the folder prefix, with a trailing slash
+ */
+export function springBootStarterExercisePrefix(root: string): string {
+  return `${root}/src/main/java/ar/edu/utn/student/`;
+}

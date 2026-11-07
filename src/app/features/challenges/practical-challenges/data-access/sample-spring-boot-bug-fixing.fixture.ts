@@ -1,3 +1,4 @@
+import { springBootStarterExercisePrefix } from './composed-stack';
 import { buildBugFixingSample } from './sample-bug-fixing.fixture';
 import { WorkspaceFileDto } from './practical-challenges.models';
 import { sampleLines } from './sample-java-scaffold';
@@ -35,7 +36,7 @@ export function springBootSampleOwnership(root: string): {
   return {
     exact: [`${root}/README.md`, GRADING_PATH],
     prefixes: [
-      `${root}/src/main/java/ar/edu/utn/student/`,
+      springBootStarterExercisePrefix(root),
       `${root}/src/test/java/ar/edu/utn/visible/`,
       HIDDEN_PREFIX,
       `${PRIVATE_TESTS}reference/`,

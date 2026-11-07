@@ -28570,7 +28570,10 @@
       "tooltipBugFixing": "Replace the files with a bug-fixing sample: its starter code has a defect that a private test detects on purpose",
       "tooltipRefactoring": "Replace the files with a refactoring sample: its starter code works and the policy in tests/refactoring.yml measures how much it improves",
       "confirmMessageBugFixing": "The current draft will be replaced by a bug-fixing sample whose starter code fails a private test on purpose. Nothing is saved until you press Save.",
-      "confirmMessageRefactoring": "The current draft will be replaced by a refactoring sample, with its policy in tests/refactoring.yml. Nothing is saved until you press Save."
+      "confirmMessageRefactoring": "The current draft will be replaced by a refactoring sample, with its policy in tests/refactoring.yml. Nothing is saved until you press Save.",
+      "untouchedTitle": "This challenge still has the template's generic exercise",
+      "untouchedBugFixing": "A bug-fixing challenge needs code with a defect that a private test detects. Load the sample challenge or replace the exercise with your own before saving.",
+      "untouchedRefactoring": "A refactoring challenge needs correct code with room to improve and a policy in tests/refactoring.yml. Load the sample challenge or replace the exercise with your own before saving."
     },
     "create": "Create",
     "openFiles": "Open files",

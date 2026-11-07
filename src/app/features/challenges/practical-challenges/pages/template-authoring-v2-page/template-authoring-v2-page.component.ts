@@ -101,7 +101,11 @@ import {
   toScaffoldOutcome,
 } from '../../data-access/component-add.wire';
 import { ComponentAddDiagnostic, ComponentAddIntent } from '../../data-access/component-add.models';
-import { declaredStackComponent, SPRING_BOOT_STACK_ID } from '../../data-access/composed-stack';
+import {
+  declaredStackComponent,
+  SPRING_BOOT_STACK_ID,
+  springBootStarterExercisePrefix,
+} from '../../data-access/composed-stack';
 import { AuthoringContextMenuComponent } from '../../ui/authoring-context-menu/authoring-context-menu.component';
 import { ComponentAddDialogComponent } from '../../ui/component-add-dialog/component-add-dialog.component';
 import { AuthoringOpenFilesComponent } from '../../ui/authoring-open-files/authoring-open-files.component';
@@ -819,6 +823,16 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
             (keepMine)="keepConflictingChanges()"
             (useRepository)="useRepositoryConfirmOpen.set(true)"
           />
+          @if (untouchedTemplateMessage(); as untouched) {
+            <generic-callout
+              class="untouched-template-callout"
+              tone="warning"
+              data-testid="untouched-template-callout"
+              [title]="'practicalAuthoringV2.loadSample.untouchedTitle' | t"
+            >
+              <p>{{ untouched }}</p>
+            </generic-callout>
+          }
           @if (emptyFrontendWarning(); as warning) {
             <generic-callout
               class="empty-frontend-callout"
@@ -2365,6 +2379,24 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     }
     if (this.isBugFixing()) return 'bugFixing';
     return this.isRefactoring() ? 'refactoring' : 'library';
+  });
+  /**
+   * Message that tells the author the challenge still holds the generic exercise of the Spring Boot base template,
+   * which is not a valid exercise for bug fixing or refactoring; null when it does not apply. It only speaks once the
+   * repository content is the real one (never over the provisional snapshot) and while a file of the template's
+   * exercise is still in the draft: loading a prepared sample, or replacing that exercise, removes it.
+   */
+  readonly untouchedTemplateMessage = computed<string | null>(() => {
+    this.i18n.lang();
+    const root = this.springSampleRoot();
+    if (root === null || this.sampleTemplatePending()) return null;
+    const prefix = springBootStarterExercisePrefix(root);
+    if (!this.draftFiles().some(file => file.path.startsWith(prefix))) return null;
+    return this.i18n.t(
+      this.isRefactoring()
+        ? 'practicalAuthoringV2.loadSample.untouchedRefactoring'
+        : 'practicalAuthoringV2.loadSample.untouchedBugFixing',
+    );
   });
   /** Tooltip of the action: it says what the typed sample is, and never calls it validated. */
   readonly sampleTooltipKey = computed(() => {

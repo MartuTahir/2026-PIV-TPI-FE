@@ -28570,7 +28570,10 @@
       "tooltipBugFixing": "Reemplaza los archivos por un ejemplo de corrección de errores: su código inicial tiene un error que un test privado detecta a propósito",
       "tooltipRefactoring": "Reemplaza los archivos por un ejemplo de refactorización: su código inicial funciona y la política de tests/refactoring.yml mide cuánto mejora",
       "confirmMessageBugFixing": "Se reemplazará el borrador actual por un ejemplo de corrección de errores, cuyo código inicial falla un test privado a propósito. No se guarda nada hasta que presiones Guardar.",
-      "confirmMessageRefactoring": "Se reemplazará el borrador actual por un ejemplo de refactorización, con su política en tests/refactoring.yml. No se guarda nada hasta que presiones Guardar."
+      "confirmMessageRefactoring": "Se reemplazará el borrador actual por un ejemplo de refactorización, con su política en tests/refactoring.yml. No se guarda nada hasta que presiones Guardar.",
+      "untouchedTitle": "Este desafío todavía tiene el ejercicio genérico de la plantilla",
+      "untouchedBugFixing": "Un desafío de corrección de errores necesita código con un error que un test privado detecte. Cargá el desafío de ejemplo o reemplazá el ejercicio por el tuyo antes de guardar.",
+      "untouchedRefactoring": "Un desafío de refactorización necesita código correcto con margen de mejora y una política en tests/refactoring.yml. Cargá el desafío de ejemplo o reemplazá el ejercicio por el tuyo antes de guardar."
     },
     "create": "Crear",
     "openFiles": "Archivos abiertos",
