@@ -903,7 +903,7 @@ describe('ComposeQuizPageComponent', () => {
 
       page.addItem(secondQuestion);
       page.addItem(thirdQuestion);
-      expect(points()).toEqual(['33,33', '33,33', '33,34']);
+      expect(points()).toEqual(['33,33', '33,33', '33,33']);
       expect(page.canSave()).toBe(true);
 
       page.removeSelection('bank-20');
@@ -922,7 +922,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.questionRows()[0].locked).toBe(true);
 
       page.toggleLock('bank-10');
-      expect(points()).toEqual(['33,33', '33,33', '33,34']);
+      expect(points()).toEqual(['33,33', '33,33', '33,33']);
     });
 
     it('keeps a fixed score on screen while the others absorb the difference, through each edit', async () => {
@@ -949,47 +949,49 @@ describe('ComposeQuizPageComponent', () => {
       page.setSelectionPoints('bank-10', '40,');
       expect(points()).toEqual(['40,', '20,00', '20,00', '20,00']);
       page.setSelectionPoints('bank-10', '40,5');
-      expect(points()).toEqual(['40,5', '19,83', '19,83', '19,84']);
+      expect(points()).toEqual(['40,5', '19,83', '19,83', '19,83']);
 
-      // Editing the fixed score moves only the others, and the total stays exact.
+      // Editing the fixed score moves only the others; 35 + 3 x 21,67 is 100,01, inside the tolerance.
       page.setSelectionPoints('bank-10', '35');
-      expect(points()).toEqual(['35', '21,66', '21,67', '21,67']);
+      expect(points()).toEqual(['35', '21,67', '21,67', '21,67']);
 
       // Removing a question keeps the fixed score as well.
       page.removeSelection('bank-50');
       expect(points()).toEqual(['35', '32,50', '32,50']);
 
-      // Giving the fixed score back splits the whole again, the cent going to the last question.
+      // Giving the fixed score back splits the whole again: 3 x 33,33 is 99,99, accepted and shown as 100.
       page.toggleLock('bank-10');
-      expect(points()).toEqual(['33,33', '33,33', '33,34']);
+      expect(points()).toEqual(['33,33', '33,33', '33,33']);
       expect(page.totalLabel()).toBe('100,00');
       expect(page.canSave()).toBe(true);
 
-      // "Repartir equitativamente" frees every row and splits them again, exactly.
+      // "Repartir equitativamente" frees every row and splits them again, without forcing the 100.
       page.setSelectionPoints('bank-10', '70');
       page.splitPointsEvenly();
-      expect(points()).toEqual(['33,33', '33,33', '33,34']);
+      expect(points()).toEqual(['33,33', '33,33', '33,33']);
       expect(page.questionRows().every(row => !row.locked)).toBe(true);
     });
 
-    it('asks typed points to add up to the full score exactly: 3 x 33,33 is an error', async () => {
+    it('accepts a sum within the tolerance of the full score and refuses one outside it', async () => {
       await start([firstQuestion, secondQuestion, thirdQuestion]);
       page.addItem(firstQuestion);
       page.addItem(secondQuestion);
       page.addItem(thirdQuestion);
-
-      // The professor moves the cent to the middle question; the others take 33,33.
-      page.setSelectionPoints('bank-20', '33,34');
-      expect(points()).toEqual(['33,33', '33,34', '33,33']);
+      page.setSelectionPoints('bank-10', '33,33');
+      page.setSelectionPoints('bank-20', '33,33');
+      expect(points()).toEqual(['33,33', '33,33', '33,34']);
       expect(page.canSave()).toBe(true);
 
-      page.setSelectionPoints('bank-20', '33,33');
-      page.setSelectionPoints('bank-10', '33,33');
-      page.setSelectionPoints('bank-40', '33,33');
-      expect(page.totalLabel()).toBe('99,99');
-      expect(page.sumWithinTolerance()).toBe(false);
-      expect(page.problem()?.text).toContain('Faltan');
+      // 3 questions tolerate a cent: 99,96 and 99,98 are refused, 99,99 is accepted.
+      page.setSelectionPoints('bank-40', '33,30');
       expect(page.canSave()).toBe(false);
+      expect(page.problem()?.text).toContain('Faltan');
+      page.setSelectionPoints('bank-40', '33,32');
+      expect(page.canSave()).toBe(false);
+      page.setSelectionPoints('bank-40', '33,33');
+      expect(page.totalLabel()).toBe('100,00');
+      expect(page.sumWithinTolerance()).toBe(true);
+      expect(page.canSave()).toBe(true);
     });
 
     it('gives every question the same score again when asked to split evenly', async () => {
@@ -1030,7 +1032,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.problem()?.position).toBe(1);
     });
 
-    it('refuses points that pass the total by a single cent', async () => {
+    it('lets the quiz be saved when the points pass the total by less than the tolerance', async () => {
       await start();
       page.addItem(firstQuestion);
       page.addItem(secondQuestion);
@@ -1038,9 +1040,9 @@ describe('ComposeQuizPageComponent', () => {
       page.setSelectionPoints('bank-20', '50,00');
       fixture.detectChanges();
 
-      expect(page.totalLabel()).toBe('100,01');
-      expect(page.problem()).not.toBeNull();
-      expect(page.canSave()).toBe(false);
+      expect(page.totalLabel()).toBe('100,00');
+      expect(page.problem()).toBeNull();
+      expect(page.canSave()).toBe(true);
     });
 
     it('tells the footer why the quiz cannot be saved and where to look', async () => {
@@ -2768,7 +2770,7 @@ describe('ComposeQuizPageComponent', () => {
         expect(body.content['items']).toEqual([
           { itemVersionId: 71, order: 1, points: 33.33 },
           { itemVersionId: 72, order: 2, points: 33.33 },
-          { itemVersionId: 73, order: 3, points: 33.34 },
+          { itemVersionId: 73, order: 3, points: 33.33 },
         ]);
       });
 
@@ -3349,8 +3351,9 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(page.step()).toBe('review');
       expect(page.selected().map(selection => selection.kind)).toEqual(['bank', 'bank', 'bank']);
-      // The same split as the composer: the cent that does not divide goes to the last question.
-      expect(points()).toEqual(['33,33', '33,33', '33,34']);
+      // Each question gets the same share rounded to the cent, as the composer does: 3 x 33,33 is
+      // 99,99, a sum the backend accepts within its tolerance.
+      expect(points()).toEqual(['33,33', '33,33', '33,33']);
       expect(page.totalLabel()).toBe('100,00');
       expect(element.querySelector('.review-facts')?.textContent).toContain('100,00 / 100,00');
       expect(element.textContent).toContain('Se agregaron 3 preguntas generadas con IA');

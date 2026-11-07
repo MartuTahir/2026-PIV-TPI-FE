@@ -18,25 +18,14 @@ const points = (entries: QuizPointsEntry[]): string[] => entries.map(entry => en
 beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
 
 describe('quiz points', () => {
-  it('splits the full score exactly, the cents that do not divide going to the last questions', () => {
+  it('splits the full score in equal parts rounded to the cent, without forcing the total', () => {
     expect(points(rebalancePoints([auto(), auto(), auto()], 10000))).toEqual([
       '33,33',
       '33,33',
-      '33,34',
+      '33,33',
     ]);
     const seven = Array.from({ length: 7 }, () => auto());
-    expect(points(rebalancePoints(seven, 10000))).toEqual([
-      ...Array<string>(3).fill('14,28'),
-      ...Array<string>(4).fill('14,29'),
-    ]);
-  });
-
-  it('moves the cent to the question where the professor typed it', () => {
-    expect(points(rebalancePoints([auto(), fixed('33,34'), auto()], 10000))).toEqual([
-      '33,33',
-      '33,34',
-      '33,33',
-    ]);
+    expect(points(rebalancePoints(seven, 10000))).toEqual(Array(7).fill('14,29'));
   });
 
   it('keeps the values fixed by hand and splits what is left between the others', () => {
@@ -114,11 +103,13 @@ describe('rebalancePoints with many questions (D-G)', () => {
     expect(total).toBe(10000);
   });
 
-  it('keeps the total exact on a quiz graded on 10', () => {
-    expect(points(rebalancePoints([auto(), auto(), auto()], 1000, 'es'))).toEqual([
-      '3,33',
-      '3,33',
-      '3,34',
+  it('does not hand out leftover cents when the shares already land within the tolerance', () => {
+    const entries = Array.from({ length: 3 }, () => auto());
+
+    expect(rebalancePoints(entries, 10000, 'es').map(entry => entry.pointsInput)).toEqual([
+      '33,33',
+      '33,33',
+      '33,33',
     ]);
   });
 });

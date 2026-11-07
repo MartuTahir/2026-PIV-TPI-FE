@@ -1083,28 +1083,22 @@ export class ComposeQuizPageComponent {
       : this.selected().reduce((sum, selection) => sum + toCents(selection.pointsInput), 0),
   );
   /**
-   * What the footer shows as the sum. With the draw on, the equal shares can leave a cent or two
-   * off (100 / 3); within the tolerance that reads as the full score: the backend normalises it.
+   * What the footer shows as the sum. Within the tolerance it reads as the full score ("100,00"),
+   * not as the cent or two the rounding leaves (33,33 x 3): the backend normalises the grade.
    */
   readonly totalLabel = computed(() =>
     this.sumWithinTolerance()
       ? this.fullScoreLabel()
       : formatCents(this.totalCents(), this.i18n.locale()),
   );
-  /**
-   * Whether the points add up to the full score. Typed points must be exact (33,33 x 3 is an
-   * error: the split hands the cent to the last question and the professor may move it); only the
-   * draw, whose shares must be equal, keeps the tolerance the backend accepts.
-   */
+  /** Whether the points add up to the full score within the tolerance the backend accepts. */
   readonly sumWithinTolerance = computed(() =>
-    this.randomDraw()
-      ? isWithinSumTolerance(
-          this.totalCents(),
-          this.fullScore(),
-          this.selected().length,
-          this.gradeScale(),
-        )
-      : this.totalCents() === this.fullScore(),
+    isWithinSumTolerance(
+      this.totalCents(),
+      this.fullScore(),
+      this.selected().length,
+      this.gradeScale(),
+    ),
   );
 
   /** The quiz as the list shows it. */
@@ -1148,7 +1142,7 @@ export class ComposeQuizPageComponent {
     const firstFixed = list.findIndex(selection => selection.locked) + 1 || 1;
     for (const kind of ['empty', 'invalid', 'notPositive'] as const) {
       // What is fixed already passing the full score is the cause; the automatic rows at zero
-      // are only its effect, so the overshoot is said first.
+      // are only its effect, so the overshoot is said first, unless it stays inside the tolerance the backend accepts (6 x 16,67).
       if (
         kind === 'notPositive' &&
         this.totalCents() > this.fullScore() &&
@@ -1564,7 +1558,7 @@ export class ComposeQuizPageComponent {
 
   /**
    * The AI flow left its questions in the bank: they join the quiz with the points split evenly
-   * (the cents left over go to the last ones) and the professor lands on the review, where the
+   * (the cents left over go to the first ones) and the professor lands on the review, where the
    * quiz is saved.
    */
   onAiQuizCompleted(result: AiQuizResult): void {
