@@ -33,6 +33,32 @@ import { stripInlineCitations } from '../../../../shared/agent/agent.models';
 import { AgentSourcesComponent } from '../../../../shared/ui/agent-sources/agent-sources.component';
 import { AGENT_CHAT_MAX_LENGTH, AgentChatMessage } from '../../data-access/agent-chat.models';
 import { AgentChatService } from '../../data-access/agent-chat.service';
+import {
+  BUBBLE_MARGIN,
+  BubbleEdge,
+  PANEL_GAP,
+  PanelSide,
+  clampBottom,
+  hideTargetCenter,
+  isOverHideTarget,
+  loadBubbleBottom,
+  loadBubbleEdge,
+  panelSide as choosePanelSide,
+  passedDragThreshold,
+  Point,
+  saveBubbleBottom,
+  saveBubbleEdge,
+  snapEdge,
+} from './agent-chat-bubble';
+import {
+  animateDrop,
+  TOOLTIP_RELEASE_MS,
+  animateHide,
+  beginDragMotion,
+  moveBubble,
+  resetMotion,
+} from './agent-chat-bubble-motion';
+import { AgentChatBubbleService } from './agent-chat-bubble.service';
 import { AgentChatState, agentChatFailure } from './course-agent-chat.state';
 
 let nextId = 0;
@@ -45,7 +71,7 @@ let nextId = 0;
 @Component({
   selector: 'app-course-agent-chat',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(keydown.escape)': 'close()' },
+  host: { '(keydown.escape)': 'close()', '(window:resize)': 'onResize()' },
   imports: [
     RouterLink,
     GenericButton,
@@ -66,6 +92,7 @@ export class CourseAgentChatComponent {
   readonly cohortId = input.required<string>();
 
   private readonly service = inject(AgentChatService);
+  private readonly bubble = inject(AgentChatBubbleService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -82,10 +109,51 @@ export class CourseAgentChatComponent {
   /** The question on its way; a change of course drops it, so its answer never lands in another. */
   private inFlight: Subscription | undefined;
 
-  readonly visible = computed(() => !this.forbidden() && this.chat.value()?.available === true);
+  /** Distance of the bubble from the bottom edge once the student moved it; `null` = default. */
+  readonly bubbleBottom = signal<number | null>(loadBubbleBottom());
+  /** The side of the screen the bubble sits on; everything else mirrors it. */
+  readonly bubbleEdge = signal<BubbleEdge>(loadBubbleEdge());
+  /** Where the panel opens, so it never overlaps the bubble nor runs off the screen. */
+  readonly panelSide = signal<PanelSide>('above');
+  /** The bubble is being dragged, and by how much from where it was picked up. */
+  readonly dragging = signal(false);
+  /**
+   * The launcher's tooltip stays off from the moment the bubble is picked up until the pointer has
+   * really left it: while a pointer is captured the browser still counts it over the bubble, so
+   * enabling the tooltip on drop would flash it where the bubble is no longer.
+   */
+  readonly suppressTooltip = signal(false);
+  /** The dragged bubble is over the hide target. */
+  readonly overHideTarget = signal(false);
+  /** The press in progress: where it started and the bubble's center and distance from the bottom. */
+  private press: {
+    pointerId: number;
+    bubble: HTMLElement;
+    from: Point;
+    center: Point;
+    bottom: number;
+  } | null = null;
+  /** How far the pointer is from where it was pressed. Plain field: it changes on every move. */
+  private offset: Point = { x: 0, y: 0 };
+  private tooltipTimer: ReturnType<typeof setTimeout> | undefined;
+  /** When the first, easing-in move of a drag is over and the bubble follows with no delay. */
+  private settledAt = 0;
+  /** A drag ends in a click event that must not open or close the panel. */
+  private swallowClick = false;
+
+  /** The course has an agent this student can use, whether or not they hid its bubble. */
+  private readonly available = computed(
+    () => !this.forbidden() && this.chat.value()?.available === true,
+  );
+  readonly visible = computed(() => this.available() && !this.bubble.hidden());
   readonly creditsLink = computed(() => ['/courses', this.cohortId(), 'my-ai-credits']);
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      clearTimeout(this.tooltipTimer);
+      this.bubble.available.set(false);
+    });
+    effect(() => this.bubble.available.set(this.available()));
     effect(() => {
       this.cohortId();
       untracked(() => {
@@ -115,11 +183,13 @@ export class CourseAgentChatComponent {
   );
 
   toggle(event?: MouseEvent): void {
+    if (this.swallowClick) return;
     if (this.state.open()) this.close(event);
     else this.openPanel();
   }
 
   openPanel(): void {
+    this.updatePanelSide();
     this.state.open.set(true);
     afterNextRender(
       () => {
@@ -144,6 +214,133 @@ export class CourseAgentChatComponent {
     afterNextRender(() => this.query<HTMLElement>('.agent-chat-launcher')?.focus(), {
       injector: this.injector,
     });
+  }
+
+  /** Starts tracking a press on the bubble; it becomes a drag once the pointer travels enough. */
+  onBubblePointerDown(event: PointerEvent): void {
+    if (event.button !== 0) return;
+    const bubble = event.currentTarget as HTMLElement;
+    const rect = bubble.getBoundingClientRect();
+    this.press = {
+      pointerId: event.pointerId,
+      bubble,
+      from: { x: event.clientX, y: event.clientY },
+      center: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
+      bottom: window.innerHeight - rect.bottom,
+    };
+    bubble.setPointerCapture?.(event.pointerId);
+  }
+
+  onBubblePointerMove(event: PointerEvent): void {
+    const press = this.press;
+    if (press?.pointerId !== event.pointerId) return;
+    const at = { x: event.clientX, y: event.clientY };
+    if (!this.dragging()) {
+      if (!passedDragThreshold(press.from, at)) return;
+      this.dragging.set(true);
+      clearTimeout(this.tooltipTimer);
+      this.suppressTooltip.set(true);
+      this.settledAt = beginDragMotion(press.bubble);
+      // The panel is anchored to the bubble: it makes way while the bubble is on the move.
+      this.state.open.set(false);
+    }
+    const offset = { x: at.x - press.from.x, y: at.y - press.from.y };
+    this.offset = offset;
+    moveBubble(press.bubble, offset, this.settledAt);
+    const center = { x: press.center.x + offset.x, y: press.center.y + offset.y };
+    this.overHideTarget.set(
+      isOverHideTarget(center, hideTargetCenter(window.innerWidth, window.innerHeight)),
+    );
+  }
+
+  onBubblePointerUp(event: PointerEvent): void {
+    const press = this.press;
+    if (press?.pointerId !== event.pointerId) return;
+    (event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
+    if (!this.dragging()) {
+      this.endPress();
+      return;
+    }
+    const offset = this.offset;
+    const dropped = { x: press.center.x + offset.x, y: press.center.y + offset.y };
+    // The click that follows a drag must not toggle the panel.
+    this.swallowClick = true;
+    setTimeout(() => (this.swallowClick = false));
+    press.bubble.blur();
+    const hide = this.overHideTarget();
+    this.endPress();
+    if (hide) {
+      animateHide(press.bubble, offset, () => this.bubble.hide());
+      return;
+    }
+    // Dropped anywhere: it settles on the nearest side edge at the height it was let go.
+    const bottom = clampBottom(press.bottom - offset.y, window.innerHeight);
+    const edge = snapEdge(dropped.x, window.innerWidth);
+    this.bubbleBottom.set(bottom);
+    this.bubbleEdge.set(edge);
+    saveBubbleBottom(bottom);
+    saveBubbleEdge(edge);
+    // It keeps its dragged look until the new place is rendered, then glides there.
+    this.afterRender(() => animateDrop(press.bubble, dropped));
+  }
+
+  /** A resized window changes the room around the bubble: the open panel picks its side again. */
+  onResize(): void {
+    if (this.state.open()) this.updatePanelSide();
+  }
+
+  /** Chooses the side of the bubble with room for the panel, from where the bubble really is. */
+  private updatePanelSide(): void {
+    const bubble = this.query<HTMLElement>('.agent-chat-launcher');
+    if (!bubble) return;
+    const rect = bubble.getBoundingClientRect();
+    const spaceAbove = rect.top - PANEL_GAP - BUBBLE_MARGIN;
+    const spaceBelow = window.innerHeight - rect.bottom - PANEL_GAP - this.bottomFloor();
+    this.panelSide.set(choosePanelSide(spaceAbove, spaceBelow));
+  }
+
+  /** The lowest the panel may reach: the screen margin, plus the bottom navigation on narrow screens. */
+  private bottomFloor(): number {
+    if (!window.matchMedia?.('(width <= 820px)').matches) return BUBBLE_MARGIN;
+    const raw = getComputedStyle(document.documentElement)
+      .getPropertyValue('--shell-bottom-nav-height')
+      .trim();
+    const nav = parseFloat(raw) * (raw.endsWith('rem') ? 16 : 1);
+    return BUBBLE_MARGIN + (Number.isFinite(nav) ? nav : 0);
+  }
+
+  /**
+   * The pointer left the bubble. The tooltip may come back, but only after the kit's own tooltip
+   * has had time to close: it hangs on for 120 ms after a mouse leave, at the launcher's place.
+   */
+  onBubblePointerLeave(): void {
+    if (this.dragging()) return;
+    clearTimeout(this.tooltipTimer);
+    this.tooltipTimer = setTimeout(() => this.suppressTooltip.set(false), TOOLTIP_RELEASE_MS);
+  }
+
+  /** A fresh hover: the student really is over the bubble, so its tooltip may show. */
+  onBubblePointerEnter(): void {
+    if (this.dragging()) return;
+    clearTimeout(this.tooltipTimer);
+    this.suppressTooltip.set(false);
+  }
+
+  onBubblePointerCancel(): void {
+    const bubble = this.press?.bubble;
+    this.endPress();
+    if (bubble) resetMotion(bubble);
+  }
+
+  /** Ends the press. A bubble left mid-air by a drop is handed to its own animation, not reset. */
+  private endPress(): void {
+    const press = this.press;
+    const wasDragging = this.dragging();
+    this.press = null;
+    this.offset = { x: 0, y: 0 };
+    this.dragging.set(false);
+    this.overHideTarget.set(false);
+    if (press && !wasDragging) resetMotion(press.bubble);
   }
 
   /** Enter sends; Shift+Enter (or an IME composition) keeps writing. */

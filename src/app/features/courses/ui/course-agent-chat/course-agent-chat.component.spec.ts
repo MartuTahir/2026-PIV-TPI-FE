@@ -3,10 +3,12 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, Subject } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AgentChat, AgentChatMessage, AgentChatTurn } from '../../data-access/agent-chat.models';
+import { dragTransform } from './agent-chat-bubble-motion';
+import { AgentChatBubbleService } from './agent-chat-bubble.service';
 import { AgentChatService } from '../../data-access/agent-chat.service';
 import { CourseAgentChatComponent } from './course-agent-chat.component';
 
@@ -188,6 +190,270 @@ describe('CourseAgentChatComponent', () => {
     textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
 
     expect(service.ask).toHaveBeenCalledTimes(1);
+  });
+
+  describe('moving the bubble', () => {
+    const launcher = (): HTMLButtonElement =>
+      host.querySelector<HTMLButtonElement>('.agent-chat-launcher')!;
+
+    function pointer(type: string, x: number, y: number): void {
+      const event = new MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true });
+      Object.assign(event, { pointerId: 1 });
+      launcher().dispatchEvent(event);
+    }
+
+    async function drag(to: { x: number; y: number }, from = { x: 500, y: 500 }): Promise<void> {
+      pointer('pointerdown', from.x, from.y);
+      pointer('pointermove', to.x, to.y);
+      await render();
+    }
+
+    // The bubble placement lives in the browser storage: leave none behind for the other tests.
+    beforeEach(() => {
+      localStorage.clear();
+      sessionStorage.clear();
+    });
+
+    afterEach(() => {
+      localStorage.clear();
+      sessionStorage.clear();
+    });
+
+    it('opens the chat on a click that barely moves', async () => {
+      pointer('pointerdown', 500, 500);
+      pointer('pointermove', 502, 503);
+      pointer('pointerup', 502, 503);
+      launcher().click();
+      await render();
+
+      expect(fixture.componentInstance.dragging()).toBe(false);
+      expect(host.querySelector('.agent-chat-panel')).not.toBeNull();
+    });
+
+    it('follows the pointer and shows the hide target while it is dragged', async () => {
+      await drag({ x: 500, y: 300 });
+
+      expect(fixture.componentInstance.dragging()).toBe(true);
+      expect(launcher().style.transform).toBe(dragTransform(0, -200));
+      expect(host.querySelector('.agent-chat-hide-target')).not.toBeNull();
+    });
+
+    it('does not open the chat when a drag ends', async () => {
+      await drag({ x: 500, y: 300 });
+      pointer('pointerup', 500, 300);
+      launcher().click();
+      await render();
+
+      expect(host.querySelector('.agent-chat-panel')).toBeNull();
+    });
+
+    const wait = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
+
+    it('eases the first move in, then follows the pointer on the element with no delay', async () => {
+      await drag({ x: 500, y: 300 });
+      expect(launcher().style.transition).toBe('transform 90ms ease-out');
+
+      await wait(100);
+      pointer('pointermove', 520, 250);
+
+      expect(launcher().style.transition).toBe('none');
+      expect(launcher().style.transform).toBe(dragTransform(20, -250));
+    });
+
+    it('keeps the dragged look until the drop is rendered, then glides to its place', async () => {
+      await drag({ x: 400, y: 300 });
+      pointer('pointerup', 400, 300);
+
+      // Not cleared yet: clearing it before the new place renders would flash it back.
+      expect(launcher().style.transform).not.toBe('');
+
+      await render();
+      expect(launcher().style.transition).toContain('transform 220ms');
+
+      await wait(300);
+      expect(launcher().style.transform).toBe('');
+      expect(launcher().style.transition).toBe('');
+    });
+
+    it('keeps the launcher tooltip off after a drop until the kit tooltip has had time to close', async () => {
+      await drag({ x: 400, y: 300 });
+      expect(fixture.componentInstance.suppressTooltip()).toBe(true);
+
+      // A leave while the bubble is still held must not bring the tooltip back.
+      launcher().dispatchEvent(new MouseEvent('pointerleave'));
+      await wait(300);
+      expect(fixture.componentInstance.suppressTooltip()).toBe(true);
+
+      pointer('pointerup', 400, 300);
+      await render();
+      expect(fixture.componentInstance.suppressTooltip()).toBe(true);
+
+      launcher().dispatchEvent(new MouseEvent('pointerleave'));
+      // Right after the leave the kit tooltip is still closing (120 ms): it must stay off.
+      await wait(100);
+      expect(fixture.componentInstance.suppressTooltip()).toBe(true);
+
+      await wait(250);
+      expect(fixture.componentInstance.suppressTooltip()).toBe(false);
+    });
+
+    it('lets the tooltip show at once on a fresh hover', async () => {
+      await drag({ x: 400, y: 300 });
+      pointer('pointerup', 400, 300);
+      await render();
+
+      launcher().dispatchEvent(new MouseEvent('pointerenter'));
+
+      expect(fixture.componentInstance.suppressTooltip()).toBe(false);
+    });
+
+    it('ignores the pointer while the dropped bubble glides to its place', async () => {
+      await drag({ x: 400, y: 300 });
+      pointer('pointerup', 400, 300);
+      await render();
+
+      expect(launcher().style.pointerEvents).toBe('none');
+
+      await wait(300);
+      expect(launcher().style.pointerEvents).toBe('');
+    });
+
+    it('closes the open panel when the bubble starts to move', async () => {
+      await open();
+      expect(host.querySelector('.agent-chat-panel')).not.toBeNull();
+
+      await drag({ x: 500, y: 300 });
+
+      expect(host.querySelector('.agent-chat-panel')).toBeNull();
+    });
+
+    it('stays where it was dropped, at the right edge, and remembers it', async () => {
+      await drag({ x: 400, y: 300 });
+      pointer('pointerup', 400, 300);
+      await render();
+
+      const bottom = fixture.componentInstance.bubbleBottom();
+      expect(bottom).not.toBeNull();
+      expect(localStorage.getItem('agent-chat-bubble-bottom')).toBe(String(Math.round(bottom!)));
+      expect(host.querySelector('.agent-chat-hide-target')).toBeNull();
+      expect(launcher().style.transform).toBe('');
+      expect(host.querySelector('.agent-chat')?.getAttribute('style')).toContain(
+        '--agent-chat-bottom',
+      );
+    });
+
+    /** jsdom has no layout: put the bubble at a given place of a 1024x768 window. */
+    function placeBubble(top: number, left = 960): void {
+      launcher().getBoundingClientRect = (): DOMRect =>
+        ({ top, bottom: top + 56, left, right: left + 56, width: 56, height: 56 }) as DOMRect;
+    }
+
+    it('snaps to the left edge when it is dropped on the left half, and remembers it', async () => {
+      placeBubble(600, 960);
+      await drag({ x: 100, y: 500 }, { x: 988, y: 628 });
+      pointer('pointerup', 100, 500);
+      await render();
+
+      expect(fixture.componentInstance.bubbleEdge()).toBe('left');
+      expect(host.querySelector('.agent-chat')?.classList).toContain('is-left-edge');
+      expect(localStorage.getItem('agent-chat-bubble-edge')).toBe('left');
+    });
+
+    it('snaps back to the right edge when it is dropped on the right half', async () => {
+      localStorage.setItem('agent-chat-bubble-edge', 'left');
+      fixture = TestBed.createComponent(CourseAgentChatComponent);
+      fixture.componentRef.setInput('cohortId', 'c1');
+      host = fixture.nativeElement as HTMLElement;
+      await render();
+      expect(fixture.componentInstance.bubbleEdge()).toBe('left');
+
+      placeBubble(600, 8);
+      await drag({ x: 900, y: 500 }, { x: 36, y: 628 });
+      pointer('pointerup', 900, 500);
+      await render();
+
+      expect(fixture.componentInstance.bubbleEdge()).toBe('right');
+      expect(host.querySelector('.agent-chat')?.classList).not.toContain('is-left-edge');
+    });
+
+    it('opens the panel above the bubble when there is room', async () => {
+      placeBubble(600);
+      await open();
+
+      expect(fixture.componentInstance.panelSide()).toBe('above');
+      expect(host.querySelector('.agent-chat')?.classList).not.toContain('is-below');
+    });
+
+    it('opens the panel below the bubble when the bubble is too high', async () => {
+      placeBubble(40);
+      await open();
+
+      expect(fixture.componentInstance.panelSide()).toBe('below');
+      expect(host.querySelector('.agent-chat')?.classList).toContain('is-below');
+    });
+
+    it('opens the panel beside the bubble when neither side has room', async () => {
+      placeBubble(300);
+      Object.defineProperty(window, 'innerHeight', { value: 500, configurable: true });
+      try {
+        await open();
+
+        expect(fixture.componentInstance.panelSide()).toBe('beside');
+        expect(host.querySelector('.agent-chat')?.classList).toContain('is-beside');
+      } finally {
+        Object.defineProperty(window, 'innerHeight', { value: 768, configurable: true });
+      }
+    });
+
+    it('hides the bubble when it is dropped on the hide target', async () => {
+      const target = { x: window.innerWidth / 2, y: window.innerHeight - 24 - 32 };
+      const from = { x: window.innerWidth - 36, y: window.innerHeight - 36 };
+      // jsdom has no layout: put the bubble where it rests, at the bottom right corner.
+      launcher().getBoundingClientRect = (): DOMRect =>
+        ({
+          left: window.innerWidth - 64,
+          right: window.innerWidth - 8,
+          top: window.innerHeight - 64,
+          bottom: window.innerHeight - 8,
+          width: 56,
+          height: 56,
+        }) as DOMRect;
+      pointer('pointerdown', from.x, from.y);
+      pointer('pointermove', target.x, target.y);
+      await render();
+      expect(host.querySelector('.agent-chat-hide-target.is-over')).not.toBeNull();
+
+      pointer('pointerup', target.x, target.y);
+      await render();
+
+      // It shrinks and fades first, and goes once that is over.
+      expect(launcher().style.opacity).toBe('0');
+      expect(host.querySelector('.agent-chat-launcher')).not.toBeNull();
+
+      await wait(200);
+      await render();
+
+      expect(host.querySelector('.agent-chat-launcher')).toBeNull();
+      expect(sessionStorage.getItem('agent-chat-bubble-hidden')).toBe('1');
+    });
+
+    it('comes back where it was when the student shows it again', async () => {
+      await drag({ x: 400, y: 300 });
+      pointer('pointerup', 400, 300);
+      await render();
+      const bottom = fixture.componentInstance.bubbleBottom();
+
+      const bubble = TestBed.inject(AgentChatBubbleService);
+      bubble.hide();
+      await render();
+      expect(host.querySelector('.agent-chat-launcher')).toBeNull();
+
+      bubble.show();
+      await render();
+
+      expect(host.querySelector('.agent-chat-launcher')).not.toBeNull();
+      expect(fixture.componentInstance.bubbleBottom()).toBe(bottom);
+    });
   });
 
   it('drops the answer of a question asked in another course', async () => {

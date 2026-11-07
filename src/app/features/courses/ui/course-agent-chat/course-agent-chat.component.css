@@ -1,8 +1,20 @@
 /* Floating, non-modal: the student keeps reading the material next to it. */
 .agent-chat {
+  /* The lowest the bubble goes; narrow screens raise it above the bottom navigation. */
+  --agent-chat-floor: var(--space-2);
+
+  /* Distance from the side edge of the screen the bubble sits on. */
+  --agent-chat-gutter: var(--space-2);
+
+  /* Where the student left the bubble (--agent-chat-bottom), kept on screen at any viewport. */
+  --agent-chat-end: min(
+    max(var(--agent-chat-bottom, 0px), var(--agent-chat-floor)),
+    calc(100dvh - 3.5rem - var(--space-2))
+  );
+
   position: fixed;
-  inset-block-end: var(--space-2);
-  inset-inline-end: var(--space-2);
+  inset-block-end: var(--agent-chat-end);
+  inset-inline-end: var(--agent-chat-gutter);
   z-index: var(--z-popup);
   display: flex;
   flex-direction: column;
@@ -11,17 +23,23 @@
   max-inline-size: calc(100vw - 2 * var(--space-4));
 }
 
-/* Next to the global chat side panel, never under it. */
+/* Dropped on the left edge: everything mirrors. */
+.agent-chat.is-left-edge {
+  inset-inline: var(--agent-chat-gutter) auto;
+  align-items: flex-start;
+}
+
+/* Right edge, next to the global chat side panel: never under it. */
 @media (width > 68rem) {
-  :host-context(.shell:has([data-shell-panel='right'])) .agent-chat {
-    inset-inline-end: calc(var(--shell-side-panel-width) + var(--space-2));
+  :host-context(.shell:has([data-shell-panel='right'])) .agent-chat:not(.is-left-edge) {
+    --agent-chat-gutter: calc(var(--shell-side-panel-width) + var(--space-2));
   }
 }
 
 /* Above the bottom navigation of narrow screens. */
 @media (width <= 820px) {
   .agent-chat {
-    inset-block-end: calc(
+    --agent-chat-floor: calc(
       var(--shell-bottom-nav-height) + var(--space-2) + env(safe-area-inset-bottom, 0px)
     );
   }
@@ -32,13 +50,44 @@
   flex-direction: column;
   gap: var(--space-2);
   inline-size: min(26rem, calc(100vw - 2 * var(--space-4)));
-  max-block-size: min(36rem, 70dvh);
+
+  /* Opens above the bubble: never taller than the room there, wherever the bubble is. */
+  max-block-size: min(36rem, calc(100dvh - var(--agent-chat-end) - 3.5rem - 2 * var(--space-2)));
   padding: var(--space-3);
   background: var(--tpi-surface);
   color: var(--tpi-text);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
+}
+
+/* Bubble too high for the panel above it: the panel opens under the bubble. */
+.agent-chat.is-below {
+  inset-block: calc(100dvh - var(--agent-chat-end) - 3.5rem) auto;
+  flex-direction: column-reverse;
+}
+
+.agent-chat.is-below .agent-chat-panel {
+  max-block-size: min(
+    36rem,
+    calc(var(--agent-chat-end) - var(--agent-chat-floor) - var(--space-2))
+  );
+}
+
+/*
+ * No room above nor below: the panel opens beside the bubble, toward the middle of the screen
+ * (mirrored on each edge), using the whole height. It never overlaps the bubble.
+ */
+.agent-chat.is-beside .agent-chat-panel {
+  position: fixed;
+  inset-block-end: var(--agent-chat-floor);
+  inset-inline: auto calc(var(--agent-chat-gutter) + 3.5rem + var(--space-2));
+  inline-size: min(26rem, calc(100vw - var(--agent-chat-gutter) - 3.5rem - 2 * var(--space-2)));
+  max-block-size: calc(100dvh - var(--agent-chat-floor) - var(--space-2));
+}
+
+.agent-chat.is-beside.is-left-edge .agent-chat-panel {
+  inset-inline: calc(var(--agent-chat-gutter) + 3.5rem + var(--space-2)) auto;
 }
 
 .agent-chat-header {
@@ -129,6 +178,60 @@
   border-radius: 50%;
   justify-content: center;
   box-shadow: var(--shadow-card);
+
+  /* The student drags it: touch must move the bubble, not scroll the page. */
+  touch-action: none;
+  cursor: grab;
+
+  /* A press that moves must drag the bubble, never select the text around it. */
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.agent-chat-launcher.is-dragging {
+  cursor: grabbing;
+  transition: none;
+  will-change: transform;
+
+  /* Above the page and the hide target while it travels. */
+  z-index: 1;
+  user-select: none;
+}
+
+/* Appears only while the bubble is dragged: drop the bubble here to hide it. */
+.agent-chat-hide-target {
+  position: fixed;
+  inset-block-end: 1.5rem;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  display: grid;
+  place-items: center;
+  inline-size: 4rem;
+  block-size: 4rem;
+  border: 2px solid var(--tpi-border);
+  border-radius: 50%;
+  background: var(--tpi-surface);
+  color: var(--tpi-text-secondary);
+  box-shadow: var(--shadow-card);
+  transition:
+    scale 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+  pointer-events: none;
+}
+
+.agent-chat-hide-target.is-over {
+  scale: 1.2;
+  border-color: var(--tpi-danger);
+  background: color-mix(in srgb, var(--tpi-danger) 18%, var(--tpi-surface));
+  color: var(--tpi-danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-chat-hide-target {
+    transition: none;
+  }
 }
 
 .visually-hidden {

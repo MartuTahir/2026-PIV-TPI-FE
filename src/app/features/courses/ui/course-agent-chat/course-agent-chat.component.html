@@ -1,5 +1,11 @@
 @if (visible()) {
-  <div class="agent-chat">
+  <div
+    class="agent-chat"
+    [class.is-left-edge]="bubbleEdge() === 'left'"
+    [class.is-below]="panelSide() === 'below'"
+    [class.is-beside]="panelSide() === 'beside'"
+    [style.--agent-chat-bottom.px]="bubbleBottom()"
+  >
     @if (state.open()) {
       <aside class="agent-chat-panel" [id]="panelId" [attr.aria-labelledby]="titleId">
         <header class="agent-chat-header">
@@ -128,12 +134,23 @@
       </aside>
     }
 
-    <generic-tooltip [text]="'agent.chat.widget.launcher' | t" position="left">
+    @if (dragging()) {
+      <div class="agent-chat-hide-target" [class.is-over]="overHideTarget()" aria-hidden="true">
+        <generic-icon name="close" />
+      </div>
+    }
+
+    <generic-tooltip
+      [text]="'agent.chat.widget.launcher' | t"
+      [position]="bubbleEdge() === 'left' ? 'right' : 'left'"
+      [disabled]="suppressTooltip()"
+    >
       <button
         genericButton
         type="button"
         variant="primary"
         class="agent-chat-launcher"
+        [class.is-dragging]="dragging()"
         [attr.aria-label]="
           ((state.open() ? 'agent.chat.widget.close' : 'agent.chat.widget.open') | t) +
           '. ' +
@@ -142,6 +159,13 @@
         [attr.aria-expanded]="state.open()"
         [attr.aria-controls]="state.open() ? panelId : null"
         (click)="toggle($event)"
+        (dragstart)="$event.preventDefault()"
+        (pointerdown)="onBubblePointerDown($event)"
+        (pointermove)="onBubblePointerMove($event)"
+        (pointerup)="onBubblePointerUp($event)"
+        (pointerenter)="onBubblePointerEnter()"
+        (pointerleave)="onBubblePointerLeave()"
+        (pointercancel)="onBubblePointerCancel()"
       >
         <generic-icon name="bot" aria-hidden="true" />
       </button>
