@@ -178,7 +178,7 @@
   gap: var(--space-3);
 }
 
-/* The send button sits inside the box, at its bottom right, so the text never runs under it. */
+/* The send button sits inside the box, centered on its right side, so the text never runs under it. */
 .agent-chat-input ::ng-deep .tpi-control {
   resize: none;
   padding-inline-end: 3rem;
@@ -187,8 +187,8 @@
 .agent-chat-send {
   position: absolute;
 
-  /* The box is two rows high (5.25rem): the button rests at its bottom, with the box's padding. */
-  inset-block-start: calc(5.25rem - 2rem - var(--space-2));
+  /* The box is two rows high (5.25rem) and the button 2rem: centered on it. */
+  inset-block-start: calc((5.25rem - 2rem) / 2);
   inset-inline-end: var(--space-2);
 }
 
