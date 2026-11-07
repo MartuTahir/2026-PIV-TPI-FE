@@ -15595,7 +15595,6 @@
     "page": {
       "errorTitle": "Não conseguimos abrir seu convite",
       "title": "Você foi convidado para um curso",
-      "errorTitle": "Não conseguimos abrir seu convite",
       "invitationFor": "Convite para {{ email }}",
       "otherSession": {
         "prefix": "Você está logado como",
@@ -15930,19 +15929,29 @@
     "scopes": {
       "ALL": {
         "label": "Todos os desafios",
-        "description": "Servem em desafios práticos ou teóricos, inclusive em exames: são usados na fileira onde você os equipar."
+        "description": "Servem em desafios práticos ou teóricos: são usados na fileira onde você os equipar."
       },
       "PRACTICAL_ONLY": {
         "label": "Práticos",
-        "description": "Desafios práticos, inclusive em exames."
+        "description": "Desafios práticos."
       },
       "THEORETICAL_ONLY": {
         "label": "Teóricos",
-        "description": "Desafios teóricos, inclusive em exames."
+        "description": "Desafios teóricos."
+      }
+    },
+    "rows": {
+      "PRACTICAL": {
+        "label": "Práticos",
+        "hint": "Itens para desafios práticos."
       },
-      "NO_EXAMS": {
-        "label": "Só exercícios",
-        "description": "Exercícios práticos e teóricos, mas NÃO em exames."
+      "THEORETICAL": {
+        "label": "Teóricos",
+        "hint": "Itens para desafios teóricos."
+      },
+      "ALL_CHALLENGES": {
+        "label": "Todos os desafios",
+        "hint": "Itens para desafios práticos e teóricos."
       }
     },
     "itemStatus": {
@@ -16028,14 +16037,20 @@
       "targetHint": "Espaço de {{ scope }} escolhido: dê um clique duplo em um item para equipá-lo ali. Toque de novo para soltá-lo.",
       "doesNotFitTarget": "{{ item }} não cabe na linha {{ scope }} que você escolheu.",
       "scopeHints": {
-        "ALL": "Servem em desafios práticos ou teóricos, inclusive em exames: são usados na fileira onde você os equipar.",
-        "PRACTICAL_ONLY": "Inclusive em exames.",
-        "THEORETICAL_ONLY": "Inclusive em exames.",
-        "NO_EXAMS": "Práticos e teóricos, mas NÃO em exames."
+        "ALL": "Servem em desafios práticos ou teóricos: são usados na fileira onde você os equipar.",
+        "PRACTICAL_ONLY": "Desafios práticos.",
+        "THEORETICAL_ONLY": "Desafios teóricos."
+      },
+      "exams": {
+        "badge": "Exames",
+        "usable": "O E indica que também serve em exames.",
+        "notUsable": "Não é usado em exames: em um exame fica na mochila."
       },
       "equippedTitle": "Itens equipados"
     },
     "slot": {
+      "examMark": "E",
+      "usableInExams": "Também serve em exames",
       "units": "unidades",
       "uses": "{{ charges }} usos"
     },
@@ -16213,7 +16228,7 @@
       "itemUse": {
         "title": "Quais itens são usados em um desafio?",
         "step1": "Somente os itens equipados entram nos seus desafios. Equipar ou remover é livre enquanto não estiverem em uso.",
-        "step2": "A fileira onde você equipa um item decide em quais desafios ele é usado: um geral em Práticos só entra em desafios práticos.",
+        "step2": "A fileira decide em quais desafios o item é usado: Práticos, Teóricos ou os dois em Todos os desafios. Em um exame só entram os itens com E.",
         "step3": "Um de cada efeito é usado, começando por aquele que você tem há mais tempo, até o máximo que o professor definir para o desafio."
       }
     },

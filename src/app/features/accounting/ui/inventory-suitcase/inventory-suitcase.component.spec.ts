@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
+import { BAG_ROW_SECTIONS } from '../../data-access/accounting.models';
 import type { AccountingItem } from '../../data-access/accounting.models';
 import { EQUIPPABLE_EFFECTS, SLOTS_PER_ROW } from '../../data-access/equip-layout';
 import type { BagSlot } from '../../data-access/equip-layout';
@@ -20,7 +20,7 @@ const BOOK: AccountingItem = {
 const ROWS: SuitcaseRow[] = [
   {
     row: 'PRACTICAL',
-    section: ITEM_SCOPE_SECTIONS[0],
+    section: BAG_ROW_SECTIONS[0],
     filled: true,
     cells: [
       {

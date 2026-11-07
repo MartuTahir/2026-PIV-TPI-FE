@@ -15929,19 +15929,29 @@
     "scopes": {
       "ALL": {
         "label": "Todos los desafíos",
-        "description": "Sirven en prácticos o teóricos, incluso en exámenes: se usan en la fila donde los equipes."
+        "description": "Sirven en prácticos o teóricos: se usan en la fila donde los equipes."
       },
       "PRACTICAL_ONLY": {
         "label": "Prácticos",
-        "description": "Desafíos prácticos, incluso en exámenes."
+        "description": "Desafíos prácticos."
       },
       "THEORETICAL_ONLY": {
         "label": "Teóricos",
-        "description": "Desafíos teóricos, incluso en exámenes."
+        "description": "Desafíos teóricos."
+      }
+    },
+    "rows": {
+      "PRACTICAL": {
+        "label": "Prácticos",
+        "hint": "Ítems para desafíos prácticos."
       },
-      "NO_EXAMS": {
-        "label": "Solo ejercicios",
-        "description": "Ejercicios prácticos y teóricos, pero NO en exámenes."
+      "THEORETICAL": {
+        "label": "Teóricos",
+        "hint": "Ítems para desafíos teóricos."
+      },
+      "ALL_CHALLENGES": {
+        "label": "Todos los desafíos",
+        "hint": "Ítems para desafíos prácticos y teóricos."
       }
     },
     "itemStatus": {
@@ -15973,10 +15983,9 @@
       "slotsUsed": "{{ count }} ranuras ocupadas",
       "slotsUsedOne": "1 ranura ocupada",
       "scopeHints": {
-        "ALL": "Sirven en prácticos o teóricos, incluso en exámenes: se usan en la fila donde los equipes.",
-        "PRACTICAL_ONLY": "Incluso en exámenes.",
-        "THEORETICAL_ONLY": "Incluso en exámenes.",
-        "NO_EXAMS": "Prácticos y teóricos, pero NO en exámenes."
+        "ALL": "Sirven en prácticos o teóricos: se usan en la fila donde los equipes.",
+        "PRACTICAL_ONLY": "Desafíos prácticos.",
+        "THEORETICAL_ONLY": "Desafíos teóricos."
       },
       "slotWith": "{{ item }} en {{ scope }}",
       "remove": "Quitar",
@@ -16032,9 +16041,16 @@
       "chosenSlot": "Ranura elegida de {{ scope }}",
       "targetHint": "Ranura de {{ scope }} elegida: hacé doble clic en un ítem para equiparlo ahí. Tocala de nuevo para soltarla.",
       "doesNotFitTarget": "{{ item }} no entra en la fila de {{ scope }} que elegiste.",
-      "equippedTitle": "Ítems equipados"
+      "equippedTitle": "Ítems equipados",
+      "exams": {
+        "badge": "Exámenes",
+        "usable": "La E indica que también sirve en exámenes.",
+        "notUsable": "No se usa en exámenes: en un examen se queda en la mochila."
+      }
     },
     "slot": {
+      "examMark": "E",
+      "usableInExams": "También sirve en exámenes",
       "units": "unidades",
       "uses": "{{ charges }} usos"
     },
@@ -16212,7 +16228,7 @@
       "itemUse": {
         "title": "¿Qué ítems se usan en un desafío?",
         "step1": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso.",
-        "step2": "La fila donde equipás un ítem decide en qué desafíos se usa: uno general en Prácticos solo entra en prácticos.",
+        "step2": "La fila decide en qué desafíos se usa el ítem: Prácticos, Teóricos o los dos en Todos los desafíos. En un examen solo entran los ítems con E.",
         "step3": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo, hasta el máximo que fije el profesor para el desafío."
       }
     },

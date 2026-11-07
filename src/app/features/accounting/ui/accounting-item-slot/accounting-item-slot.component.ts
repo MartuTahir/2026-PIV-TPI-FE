@@ -92,11 +92,23 @@ export class AccountingItemSlotComponent {
       : null;
   });
 
-  /** Name, description and, for multi-use items, the charges left. */
+  /** The item also goes into exams (Accounting `usable_in_exams`); missing means it does. */
+  protected readonly usableInExams = computed(() => this.item().usableInExams !== false);
+
+  /** Letter drawn on the icon of an item that goes into exams. */
+  protected readonly examMark = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('accounting.slot.examMark');
+  });
+
+  /** Name, description, whether it goes into exams and, for multi-use items, the charges left. */
   readonly label = computed(() => {
     const current = this.item();
     this.i18n.lang();
     const parts = [current.description ? `${current.name}: ${current.description}` : current.name];
+    if (this.usableInExams()) {
+      parts.push(this.i18n.t('accounting.slot.usableInExams'));
+    }
     const left = this.charges();
     if (left) {
       parts.push(this.i18n.t('accounting.slot.uses', { charges: left }));

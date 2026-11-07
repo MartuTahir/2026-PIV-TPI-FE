@@ -9,9 +9,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { countUnits } from '../../data-access/accounting-stock';
-import { BAG_ROWS, buildLayout, scopeOfRow, unitIds } from '../../data-access/equip-layout';
+import { BAG_ROWS, buildLayout, unitIds } from '../../data-access/equip-layout';
 import { tileScope } from '../../data-access/item-art';
-import { sectionOfScope } from '../../data-access/accounting.models';
+import { sectionOfRow } from '../../data-access/accounting.models';
 import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -66,7 +66,7 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
                   >
                     {{ row.section.labelKey | t }}
                   </generic-badge>
-                  <small>{{ row.section.descriptionKey | t }}</small>
+                  <small>{{ row.section.hintKey | t }}</small>
                 </div>
                 <!-- ui-kit#250: generic-item-slot is always a button (a "+" when free, a remove
                      button when filled) and generic-item-tile a pressable tile; this glance only
@@ -144,7 +144,7 @@ export class WalletInventoryPanelComponent {
     }
     this.i18n.lang();
     return BAG_ROWS.map(row => {
-      const section = sectionOfScope(scopeOfRow(row));
+      const section = sectionOfRow(row);
       return {
         row,
         section,

@@ -27,6 +27,9 @@
         [variant]="item().art.variant ?? 'default'"
         [size]="40"
       />
+      @if (item().usableInExams !== false) {
+        <span class="exam-mark">{{ 'accounting.slot.examMark' | t }}</span>
+      }
     </span>
     <div class="info-text">
       <h2 id="inventory-popup-title" class="popup-title">
@@ -37,6 +40,11 @@
         <generic-badge [tone]="section().tone" [appearance]="section().appearance" size="sm">
           {{ section().labelKey | t }}
         </generic-badge>
+        @if (item().usableInExams !== false) {
+          <generic-badge tone="neutral" appearance="outline" size="sm">
+            {{ 'accounting.inventory.exams.badge' | t }}
+          </generic-badge>
+        }
         <span class="muted">
           @if (from() === 'pool') {
             {{ 'accounting.inventory.freeUnits' | t: { count: free() } }}
@@ -48,6 +56,14 @@
       @if (scopeDescriptionKey(); as key) {
         <span class="muted">{{ key | t }}</span>
       }
+      <span class="muted">
+        {{
+          (item().usableInExams === false
+            ? 'accounting.inventory.exams.notUsable'
+            : 'accounting.inventory.exams.usable'
+          ) | t
+        }}
+      </span>
       @if (description(); as text) {
         <span>{{ text }}</span>
       }

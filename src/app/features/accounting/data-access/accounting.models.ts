@@ -9,9 +9,10 @@ export type BadgeAppearance = 'solid' | 'outline';
 /**
  * Challenges an item applies to, as Accounting reports it (`applicable_challenge_scope`).
  * Accounting stores it as a closed set; a null scope means the item applies to any challenge,
- * so it is read as `ALL`.
+ * so it is read as `ALL`. Whether the item also goes into exams is not a scope: it is
+ * `AccountingItem.usableInExams` (tpi-accounting#470).
  */
-export type ItemScope = 'ALL' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY' | 'NO_EXAMS';
+export type ItemScope = 'ALL' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY';
 
 /**
  * How one item scope is rendered with `generic-badge`, wherever it appears. Label and
@@ -54,13 +55,6 @@ export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
     appearance: 'solid',
     descriptionKey: 'accounting.scopes.THEORETICAL_ONLY.description',
   },
-  {
-    scope: 'NO_EXAMS',
-    labelKey: 'accounting.scopes.NO_EXAMS.label',
-    tone: 'gold',
-    appearance: 'solid',
-    descriptionKey: 'accounting.scopes.NO_EXAMS.description',
-  },
 ];
 
 /**
@@ -70,6 +64,45 @@ export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
  */
 export function sectionOfScope(scope: ItemScope): ItemScopeSection {
   return ITEM_SCOPE_SECTIONS.find(section => section.scope === scope)!;
+}
+
+/**
+ * How one row of the backpack is named and drawn. The label and the line under it (`hintKey`)
+ * are i18n keys (`accounting.rows.<row>.*`), translated by the views.
+ */
+export interface BagRowSection {
+  row: BackendEquipmentRow;
+  labelKey: string;
+  tone: ArcadeTone;
+  appearance: BadgeAppearance;
+  hintKey: string;
+}
+
+/**
+ * Rows of the backpack in display order. Each keeps the colour of the scope it holds: Prácticos
+ * red, Teóricos green and Todos los desafíos the gold of the general items.
+ */
+export const BAG_ROW_SECTIONS: readonly BagRowSection[] = (
+  [
+    ['PRACTICAL', 'danger'],
+    ['THEORETICAL', 'success'],
+    ['ALL_CHALLENGES', 'gold'],
+  ] as const
+).map(([row, tone]) => ({
+  row,
+  labelKey: `accounting.rows.${row}.label`,
+  tone,
+  appearance: 'solid',
+  hintKey: `accounting.rows.${row}.hint`,
+}));
+
+/**
+ * How a row is rendered; every row has exactly one section.
+ * @param row row of the backpack
+ * @returns its section
+ */
+export function sectionOfRow(row: BackendEquipmentRow): BagRowSection {
+  return BAG_ROW_SECTIONS.find(section => section.row === row)!;
 }
 
 /** Items of one scope, in accounting order. */
@@ -121,6 +154,11 @@ export interface AccountingItem {
   effect?: string;
   /** Challenges the item applies to. */
   scope: ItemScope;
+  /**
+   * Whether the item also goes into exams (Accounting `usable_in_exams`). `false` leaves it out
+   * of every exam, whatever row it is in; missing means it goes in, as before the field existed.
+   */
+  usableInExams?: boolean;
   description?: string;
   /** Units grouped into this item. */
   quantity: number;

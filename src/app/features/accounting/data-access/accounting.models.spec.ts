@@ -6,8 +6,8 @@ import type { ItemScope } from './accounting.models';
 describe('ITEM_SCOPE_SECTIONS', () => {
   const sections = [...ITEM_SCOPE_SECTIONS];
 
-  it('has one section for each of the four scopes Accounting stores', () => {
-    const scopes: ItemScope[] = ['ALL', 'PRACTICAL_ONLY', 'THEORETICAL_ONLY', 'NO_EXAMS'];
+  it('has one section for each of the three scopes Accounting stores', () => {
+    const scopes: ItemScope[] = ['ALL', 'PRACTICAL_ONLY', 'THEORETICAL_ONLY'];
 
     expect(sections.map(section => section.scope).sort()).toEqual([...scopes].sort());
     expect(scopes.map(scope => sectionOfScope(scope).scope)).toEqual(scopes);
@@ -26,16 +26,9 @@ describe('ITEM_SCOPE_SECTIONS', () => {
     expect(theory?.appearance).toBe('solid');
   });
 
-  it('gives every category a distinct tone + appearance, except exercises-only, which shares the general gold', () => {
-    const look = (scope: string): string => {
-      const section = sections.find(candidate => candidate.scope === scope);
-      return `${section?.tone}/${section?.appearance}`;
-    };
-    const looks = sections
-      .filter(section => section.scope !== 'NO_EXAMS')
-      .map(section => `${section.tone}/${section.appearance}`);
+  it('gives every category a distinct tone + appearance', () => {
+    const looks = sections.map(section => `${section.tone}/${section.appearance}`);
 
     expect(new Set(looks).size).toBe(looks.length);
-    expect(look('NO_EXAMS')).toBe(look('ALL'));
   });
 });

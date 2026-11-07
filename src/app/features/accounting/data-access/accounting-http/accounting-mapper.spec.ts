@@ -155,12 +155,36 @@ describe('backendItemsToAccountingItems', () => {
     const instances = [
       instance('i-1', { applicableChallengeScope: odd }),
       instance('i-2', { applicableChallengeScope: odd, catalogItemId: 'other' }),
-      instance('i-3', { applicableChallengeScope: 'NO_EXAMS', catalogItemId: 'kept' }),
+      instance('i-3', { applicableChallengeScope: 'PRACTICAL_ONLY', catalogItemId: 'kept' }),
     ];
 
-    expect(backendItemsToAccountingItems(instances).map(i => i.scope)).toEqual(['NO_EXAMS']);
+    expect(backendItemsToAccountingItems(instances).map(i => i.scope)).toEqual(['PRACTICAL_ONLY']);
     expect(unknownScopes(instances)).toEqual(['EXAMS_ONLY']);
     expect(unknownScopes([instance('i-4', { applicableChallengeScope: null })])).toEqual([]);
+  });
+
+  it('reads the old NO_EXAMS scope as unknown, since Accounting no longer stores it', () => {
+    const old = 'NO_EXAMS' as BackendInventoryItem['applicableChallengeScope'];
+
+    expect(
+      backendItemsToAccountingItems([instance('i-1', { applicableChallengeScope: old })]),
+    ).toEqual([]);
+    expect(unknownScopes([instance('i-1', { applicableChallengeScope: old })])).toEqual([
+      'NO_EXAMS',
+    ]);
+  });
+
+  it('keeps an item out of exams apart from the same item that goes into them', () => {
+    const items = backendItemsToAccountingItems([
+      instance('i-1', { usableInExams: true }),
+      instance('i-2', { usableInExams: false }),
+      instance('i-3'),
+    ]);
+
+    expect(items.map(item => [item.instanceIds, item.usableInExams])).toEqual([
+      [['i-1', 'i-3'], undefined],
+      [['i-2'], false],
+    ]);
   });
 
   it('groups by type and name when the catalog id is missing, with a default sprite', () => {

@@ -472,12 +472,12 @@ describe('withEquipped', () => {
 
     expect(
       withEquipped(items, [
-        { itemInstanceId: 'a', row: 'EXERCISES_ONLY' },
+        { itemInstanceId: 'a', row: 'PRACTICAL' },
         { itemInstanceId: 'c', row: 'THEORETICAL' },
         { itemInstanceId: 'r', row: 'PRACTICAL' },
       ]),
     ).toEqual([
-      unit('a', 'EQUIPPED', 'EXERCISES_ONLY'),
+      unit('a', 'EQUIPPED', 'PRACTICAL'),
       unit('b', 'AVAILABLE', null),
       unit('c', 'EQUIPPED', 'THEORETICAL'),
       unit('r', 'RESERVED'),

@@ -97,10 +97,10 @@ describe('inventory equipment', () => {
       const stacks = equippableStacks([
         unit('a'),
         unit('b', { catalogItemId: 'b', applicableChallengeScope: 'SOMETHING_NEW' }),
-        unit('c', { catalogItemId: 'c', applicableChallengeScope: 'NO_EXAMS' }),
+        unit('c', { catalogItemId: 'c', applicableChallengeScope: 'PRACTICAL_ONLY' }),
       ]);
 
-      expect(stacks.map(stack => stack.scope)).toEqual(['ALL', 'NO_EXAMS']);
+      expect(stacks.map(stack => stack.scope)).toEqual(['ALL', 'PRACTICAL_ONLY']);
     });
   });
 

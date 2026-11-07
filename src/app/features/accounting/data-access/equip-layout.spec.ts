@@ -11,11 +11,12 @@ import {
   layoutSelection,
   placeUnit,
   removeUnit,
-  scopeOfRow,
+  rowsOf,
   selectionWithRows,
   slotOf,
   unitIds,
   type BagRow,
+  type ItemFit,
 } from './equip-layout';
 
 /** An item whose units are equipped in `rows`, in order; a unit without a row is not equipped. */
@@ -41,9 +42,18 @@ const item = (
   };
 };
 
+const fit = (scope: ItemScope, usableInExams = true): ItemFit =>
+  usableInExams ? { scope } : { scope, usableInExams: false };
+
 const rowsFor = (count: number, row: BagRow): BagRow[] => Array.from({ length: count }, () => row);
+const times = (value: ItemFit, count: number): ItemFit[] =>
+  Array.from({ length: count }, () => value);
 
 describe('equip layout', () => {
+  it('has three rows: Prácticos, Teóricos and Todos los desafíos', () => {
+    expect(BAG_ROWS).toEqual(['PRACTICAL', 'THEORETICAL', 'ALL_CHALLENGES']);
+  });
+
   it('finds the next free slot of a row from a chosen one, wrapping to its start', () => {
     const layout = buildLayout([
       item('p', 'PRACTICAL_ONLY', ['p1', 'p2'], rowsFor(2, 'PRACTICAL')),
@@ -65,88 +75,81 @@ describe('equip layout', () => {
 
   describe('rows of each scope (Accounting EquipmentRow.admits)', () => {
     const admitted: [ItemScope, BagRow[]][] = [
-      ['ALL', ['PRACTICAL', 'THEORETICAL']],
+      ['ALL', ['ALL_CHALLENGES', 'PRACTICAL', 'THEORETICAL']],
       ['PRACTICAL_ONLY', ['PRACTICAL']],
       ['THEORETICAL_ONLY', ['THEORETICAL']],
-      ['NO_EXAMS', ['EXERCISES_ONLY']],
     ];
 
     for (const [scope, rows] of admitted) {
-      it(`a ${scope} item goes only in ${rows.join(' or ') || 'no row'}`, () => {
-        expect(BAG_ROWS.filter(row => canEquipIn(scope, row))).toEqual(rows);
-        expect(isEquippable(scope)).toBe(rows.length > 0);
+      it(`a ${scope} item goes in ${rows.join(', ')}`, () => {
+        expect(rowsOf(fit(scope))).toEqual(rows);
+        expect(isEquippable(fit(scope))).toBe(true);
       });
     }
 
-    it('never lets a general item into the third row', () => {
-      expect(canEquipIn('ALL', 'EXERCISES_ONLY')).toBe(false);
+    it('does not let whether an item goes into exams change its rows', () => {
+      expect(rowsOf(fit('ALL', false))).toEqual(rowsOf(fit('ALL')));
+      expect(rowsOf(fit('PRACTICAL_ONLY', false))).toEqual(['PRACTICAL']);
     });
 
-    it('names each row after the scope of its section', () => {
-      expect(BAG_ROWS.map(scopeOfRow)).toEqual(['PRACTICAL_ONLY', 'THEORETICAL_ONLY', 'NO_EXAMS']);
+    it('takes only general items in Todos los desafíos', () => {
+      expect(canEquipIn(fit('PRACTICAL_ONLY'), 'ALL_CHALLENGES')).toBe(false);
+      expect(canEquipIn(fit('THEORETICAL_ONLY'), 'ALL_CHALLENGES')).toBe(false);
+      expect(canEquipIn(fit('ALL'), 'ALL_CHALLENGES')).toBe(true);
+    });
+
+    it('gives no row to a scope it does not know, such as the old NO_EXAMS', () => {
+      expect(isEquippable(fit('NO_EXAMS' as ItemScope))).toBe(false);
     });
   });
 
   describe('fitsBackpack', () => {
-    const times = (scope: ItemScope, count: number): ItemScope[] =>
-      Array.from({ length: count }, () => scope);
-
     it('takes nine units at most, three per row', () => {
       expect(fitsBackpack([])).toBe(true);
-      expect(
-        fitsBackpack([
-          ...times('PRACTICAL_ONLY', 3),
-          ...times('THEORETICAL_ONLY', 3),
-          ...times('NO_EXAMS', 3),
-        ]),
-      ).toBe(true);
+      expect(fitsBackpack(times(fit('ALL'), 9))).toBe(true);
+      expect(fitsBackpack(times(fit('ALL'), 10))).toBe(false);
     });
 
-    it('fits six general units at most: they never take the third row', () => {
-      expect(fitsBackpack(times('ALL', 6))).toBe(true);
-      expect(fitsBackpack(times('ALL', 7))).toBe(false);
-      expect(fitsBackpack([...times('ALL', 6), ...times('NO_EXAMS', 3)])).toBe(true);
+    it('refuses a fourth unit with a single row', () => {
+      expect(fitsBackpack(times(fit('PRACTICAL_ONLY'), 3))).toBe(true);
+      expect(fitsBackpack(times(fit('PRACTICAL_ONLY'), 4))).toBe(false);
     });
 
-    it('lets the third row take only units of any challenge that is not an exam', () => {
-      expect(fitsBackpack(times('NO_EXAMS', 3))).toBe(true);
-      expect(fitsBackpack(times('NO_EXAMS', 4))).toBe(false);
+    it('moves general units out of the way of the scoped ones', () => {
+      const general = times(fit('ALL'), 6);
+
+      expect(fitsBackpack([...general, ...times(fit('PRACTICAL_ONLY'), 3)])).toBe(true);
+      expect(fitsBackpack([...general, ...times(fit('PRACTICAL_ONLY'), 4)])).toBe(false);
     });
 
-    it('refuses a fourth unit of a scope with a single row', () => {
-      expect(fitsBackpack(times('PRACTICAL_ONLY', 4))).toBe(false);
-    });
-
-    it('lets general units take the room Prácticos and Teóricos leave', () => {
-      expect(fitsBackpack([...times('PRACTICAL_ONLY', 3), ...times('ALL', 3)])).toBe(true);
-      expect(fitsBackpack([...times('PRACTICAL_ONLY', 3), ...times('ALL', 4)])).toBe(false);
-    });
-
-    it('counts a unit that is already in the backpack against the nine', () => {
-      const equipped = [...times('THEORETICAL_ONLY', 3), ...times('ALL', 2)];
-
-      expect(fitsBackpack([...equipped, 'ALL'])).toBe(true);
-      expect(fitsBackpack([...equipped, 'ALL', 'ALL'])).toBe(false);
-      expect(fitsBackpack([...equipped, 'ALL', 'NO_EXAMS'])).toBe(true);
+    it('fits nowhere a unit whose scope has no row', () => {
+      expect(fitsBackpack([fit('NO_EXAMS' as ItemScope)])).toBe(false);
     });
   });
 
   describe('buildLayout', () => {
     it('puts every equipped unit in the row Accounting keeps for it', () => {
-      const general = item('g', 'ALL', ['g1', 'g2'], ['THEORETICAL', 'PRACTICAL']);
-      const layout = buildLayout([general, item('n', 'NO_EXAMS', ['n1'], ['EXERCISES_ONLY'])]);
+      const general = item('g', 'ALL', ['g1', 'g2'], ['THEORETICAL', 'ALL_CHALLENGES']);
+      const practical = item('p', 'PRACTICAL_ONLY', ['p1'], ['PRACTICAL']);
+      const layout = buildLayout([general, practical]);
 
       expect(layout).toEqual({
-        PRACTICAL: ['g2', null, null],
+        PRACTICAL: ['p1', null, null],
         THEORETICAL: ['g1', null, null],
-        EXERCISES_ONLY: ['n1', null, null],
+        ALL_CHALLENGES: ['g2', null, null],
       });
       expect(layoutSelection(layout)).toEqual([
-        { itemInstanceId: 'g2', row: 'PRACTICAL' },
+        { itemInstanceId: 'p1', row: 'PRACTICAL' },
         { itemInstanceId: 'g1', row: 'THEORETICAL' },
-        { itemInstanceId: 'n1', row: 'EXERCISES_ONLY' },
+        { itemInstanceId: 'g2', row: 'ALL_CHALLENGES' },
       ]);
-      expect(layoutIds(layout)).toEqual(['g2', 'g1', 'n1']);
+      expect(layoutIds(layout)).toEqual(['p1', 'g1', 'g2']);
+    });
+
+    it('does not place a unit Accounting reports in a row the screen does not know', () => {
+      const layout = buildLayout([item('n', 'ALL', ['n1'], ['EXERCISES_ONLY' as BagRow])]);
+
+      expect(layoutIds(layout)).toEqual([]);
     });
 
     it('does not place a unit that came without a row', () => {
@@ -168,10 +171,14 @@ describe('equip layout', () => {
   it('places a unit only in a free slot of a row it fits', () => {
     const layout = buildLayout([item('p', 'PRACTICAL_ONLY', ['p1'], ['PRACTICAL'])]);
 
-    expect(placeUnit(layout, 't1', 'THEORETICAL_ONLY', { row: 'PRACTICAL', index: 1 })).toBe(null);
-    expect(placeUnit(layout, 'g1', 'ALL', { row: 'PRACTICAL', index: 0 })).toBe(null);
-    expect(placeUnit(layout, 'g1', 'ALL', { row: 'EXERCISES_ONLY', index: 0 })).toBe(null);
-    expect(placeUnit(layout, 'g1', 'ALL', { row: 'PRACTICAL', index: 1 })?.PRACTICAL).toEqual([
+    expect(placeUnit(layout, 't1', fit('THEORETICAL_ONLY'), { row: 'PRACTICAL', index: 1 })).toBe(
+      null,
+    );
+    expect(placeUnit(layout, 'g1', fit('ALL'), { row: 'PRACTICAL', index: 0 })).toBe(null);
+    expect(
+      placeUnit(layout, 'p2', fit('PRACTICAL_ONLY'), { row: 'ALL_CHALLENGES', index: 0 }),
+    ).toBe(null);
+    expect(placeUnit(layout, 'g1', fit('ALL'), { row: 'PRACTICAL', index: 1 })?.PRACTICAL).toEqual([
       'p1',
       'g1',
       null,
@@ -180,11 +187,11 @@ describe('equip layout', () => {
 
   it('moves a unit that was already in another slot, and sends its new row', () => {
     const layout = buildLayout([item('g', 'ALL', ['g1'], ['PRACTICAL'])]);
-    const moved = placeUnit(layout, 'g1', 'ALL', { row: 'THEORETICAL', index: 2 })!;
+    const moved = placeUnit(layout, 'g1', fit('ALL'), { row: 'ALL_CHALLENGES', index: 2 })!;
 
-    expect(slotOf(moved, 'g1')).toEqual({ row: 'THEORETICAL', index: 2 });
+    expect(slotOf(moved, 'g1')).toEqual({ row: 'ALL_CHALLENGES', index: 2 });
     expect(moved.PRACTICAL).toEqual([null, null, null]);
-    expect(layoutSelection(moved)).toEqual([{ itemInstanceId: 'g1', row: 'THEORETICAL' }]);
+    expect(layoutSelection(moved)).toEqual([{ itemInstanceId: 'g1', row: 'ALL_CHALLENGES' }]);
   });
 
   it('frees the slot of a removed unit', () => {
@@ -194,18 +201,17 @@ describe('equip layout', () => {
     );
 
     expect(layout.PRACTICAL).toEqual([null, 'p2', null]);
-    expect(firstFreeSlot(layout, 'PRACTICAL_ONLY')).toEqual({ row: 'PRACTICAL', index: 0 });
+    expect(firstFreeSlot(layout, fit('PRACTICAL_ONLY'))).toEqual({ row: 'PRACTICAL', index: 0 });
   });
 
-  it('finds no free slot in a full row, and never sends a general item to the third row', () => {
-    const full = buildLayout([
-      item('p', 'PRACTICAL_ONLY', ['a', 'b', 'c'], rowsFor(3, 'PRACTICAL')),
-      item('t', 'THEORETICAL_ONLY', ['d', 'e', 'f'], rowsFor(3, 'THEORETICAL')),
-    ]);
+  it('looks for a free slot of a general item in Todos los desafíos first', () => {
+    const allFull = buildLayout([item('a', 'ALL', ['a', 'b', 'c'], rowsFor(3, 'ALL_CHALLENGES'))]);
 
-    expect(firstFreeSlot(full, 'PRACTICAL_ONLY')).toBe(null);
-    expect(firstFreeSlot(full, 'ALL')).toBe(null);
-    expect(firstFreeSlot(full, 'NO_EXAMS')).toEqual({ row: 'EXERCISES_ONLY', index: 0 });
+    expect(firstFreeSlot(buildLayout([]), fit('ALL'))).toEqual({
+      row: 'ALL_CHALLENGES',
+      index: 0,
+    });
+    expect(firstFreeSlot(allFull, fit('ALL'))).toEqual({ row: 'PRACTICAL', index: 0 });
   });
 
   it('leaves out a unit whose row the screen does not know instead of breaking', () => {
@@ -219,17 +225,15 @@ describe('equip layout', () => {
   });
 
   describe('selectionWithRows', () => {
-    it('keeps the row a unit already has and puts a new general one in Prácticos first', () => {
+    it('keeps the row a unit already has and puts a new general one in Todos los desafíos', () => {
       expect(
         selectionWithRows([
           { instanceId: 'g1', scope: 'ALL', row: 'THEORETICAL' },
           { instanceId: 'g2', scope: 'ALL' },
-          { instanceId: 'n1', scope: 'NO_EXAMS' },
         ]),
       ).toEqual([
         { itemInstanceId: 'g1', row: 'THEORETICAL' },
-        { itemInstanceId: 'g2', row: 'PRACTICAL' },
-        { itemInstanceId: 'n1', row: 'EXERCISES_ONLY' },
+        { itemInstanceId: 'g2', row: 'ALL_CHALLENGES' },
       ]);
     });
 
@@ -240,46 +244,38 @@ describe('equip layout', () => {
         row: 'PRACTICAL' as const,
       }));
 
-      expect(selectionWithRows(four)?.map(item => item.row)).toEqual(rowsFor(4, 'PRACTICAL'));
+      expect(selectionWithRows(four)?.map(unit => unit.row)).toEqual(rowsFor(4, 'PRACTICAL'));
     });
 
     it('moves a unit whose row no longer admits it', () => {
       expect(
-        selectionWithRows([{ instanceId: 'g1', scope: 'ALL', row: 'EXERCISES_ONLY' }]),
-      ).toEqual([{ itemInstanceId: 'g1', row: 'PRACTICAL' }]);
-    });
-
-    it('sends general units to Teóricos once Prácticos is full', () => {
-      const units = ['a', 'b', 'c', 'd'].map(instanceId => ({ instanceId, scope: 'ALL' as const }));
-
-      expect(selectionWithRows(units)?.map(item => item.row)).toEqual([
-        'PRACTICAL',
-        'PRACTICAL',
-        'PRACTICAL',
-        'THEORETICAL',
-      ]);
+        selectionWithRows([{ instanceId: 'p1', scope: 'PRACTICAL_ONLY', row: 'ALL_CHALLENGES' }]),
+      ).toEqual([{ itemInstanceId: 'p1', row: 'PRACTICAL' }]);
     });
 
     it('places scoped units before general ones, so whatever fitsBackpack accepts also gets rows', () => {
       const units = [
-        { instanceId: 'g1', scope: 'ALL' as const },
+        ...['g1', 'g2', 'g3', 'g4'].map(instanceId => ({ instanceId, scope: 'ALL' as const })),
         ...['p1', 'p2', 'p3'].map(instanceId => ({
           instanceId,
           scope: 'PRACTICAL_ONLY' as const,
         })),
       ];
 
-      expect(fitsBackpack(units.map(unit => unit.scope))).toBe(true);
-      expect(selectionWithRows(units)).toEqual([
-        { itemInstanceId: 'g1', row: 'THEORETICAL' },
-        { itemInstanceId: 'p1', row: 'PRACTICAL' },
-        { itemInstanceId: 'p2', row: 'PRACTICAL' },
-        { itemInstanceId: 'p3', row: 'PRACTICAL' },
+      expect(fitsBackpack(units)).toBe(true);
+      expect(selectionWithRows(units)?.map(unit => unit.row)).toEqual([
+        'ALL_CHALLENGES',
+        'ALL_CHALLENGES',
+        'ALL_CHALLENGES',
+        'THEORETICAL',
+        'PRACTICAL',
+        'PRACTICAL',
+        'PRACTICAL',
       ]);
     });
 
     it('answers null when the units do not fit the backpack', () => {
-      const units = Array.from({ length: 7 }, (_, i) => ({
+      const units = Array.from({ length: 10 }, (_, i) => ({
         instanceId: `g${i}`,
         scope: 'ALL' as const,
       }));
