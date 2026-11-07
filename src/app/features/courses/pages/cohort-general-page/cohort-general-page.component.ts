@@ -771,7 +771,8 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   readonly assistantSaving = signal(false);
   readonly cohort = this.facade.cohort;
   /** Whether the session may edit this course. */
-  readonly canWrite = this.facade.canWrite;
+  /** Students can read the course map, but never see mutation controls. */
+  readonly canWrite = computed(() => this.facade.canWrite() && !this.isStudent());
   readonly isStudent = this.facade.isStudent;
   /** The first section a student can open and has not finished. */
   protected readonly currentSectionId = computed(
