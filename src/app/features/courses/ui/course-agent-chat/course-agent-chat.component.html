@@ -13,7 +13,10 @@
     @if (state.open()) {
       <aside class="agent-chat-panel" [id]="panelId" [attr.aria-labelledby]="titleId">
         <header class="agent-chat-header">
-          <h2 class="agent-chat-title" [id]="titleId">{{ 'agent.chat.widget.title' | t }}</h2>
+          <div class="agent-chat-heading">
+            <h2 class="agent-chat-title" [id]="titleId">{{ 'agent.chat.widget.title' | t }}</h2>
+            <p class="agent-chat-legend">{{ 'agent.chat.widget.legend' | t }}</p>
+          </div>
           <button
             genericIconButton
             type="button"
@@ -160,8 +163,6 @@
         </div>
 
         <p class="agent-chat-usage">
-          <span class="agent-chat-legend">{{ 'agent.chat.widget.legend' | t }}</span>
-          <span class="agent-chat-usage-dot" aria-hidden="true">·</span>
           <generic-tooltip
             [text]="'agent.chat.widget.remaining' | t: { count: state.remaining() }"
             position="top"
