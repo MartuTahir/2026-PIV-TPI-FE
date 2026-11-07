@@ -36582,7 +36582,7 @@
     },
     "hub": {
       "title": "Calibration",
-      "intro": "Calibrating means testing the AI evaluator with sample conversations to see whether it gives the scores you would give.",
+      "intro": "Test the AI evaluator with sample conversations to see whether it gives the scores you would give.",
       "current": "Current calibration:",
       "currentUnnamed": "a rubric no longer listed in the course",
       "currentUnknown": "could not be checked.",

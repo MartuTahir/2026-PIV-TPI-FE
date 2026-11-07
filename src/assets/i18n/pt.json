@@ -36582,7 +36582,7 @@
     },
     "hub": {
       "title": "Calibração",
-      "intro": "Calibrar é testar o avaliador de IA com conversas de exemplo para ver se ele dá as notas que você daria.",
+      "intro": "Teste o avaliador de IA com conversas de exemplo para ver se ele dá as notas que você daria.",
       "current": "Calibração atual:",
       "currentUnnamed": "uma rubrica que já não aparece no curso",
       "currentUnknown": "não foi possível consultar.",

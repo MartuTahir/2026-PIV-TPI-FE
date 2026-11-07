@@ -23,6 +23,7 @@ import {
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
+  GenericSubtitle,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -107,6 +108,7 @@ function periodOf(param: string): IngestionPeriodKey {
     GenericNavTabs,
     GenericSegmented,
     GenericSkeleton,
+    GenericSubtitle,
     GenericTitle,
     HelpHintComponent,
     IngestionFailuresPanelComponent,
