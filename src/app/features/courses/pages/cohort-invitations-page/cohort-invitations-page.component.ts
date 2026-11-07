@@ -400,9 +400,9 @@ export class CohortInvitationsPageComponent {
     const entryId = typeof row['id'] === 'string' ? row['id'] : String(row['id'] ?? '');
     const email = typeof row['email'] === 'string' ? row['email'] : String(row['email'] ?? '');
     const canResend = Boolean(row['canResend']);
-    if (!cohortId || !this.canWrite() || !canResend || this.isResending()) return;
-    if (this.isLoadingActions()) {
-      // A bulk send is running: say so instead of ignoring the pick.
+    if (!cohortId || !this.canWrite() || !canResend) return;
+    if (this.isLoadingActions() || this.isResending()) {
+      // A bulk send or another resend is running: say so instead of ignoring the pick.
       this.toast.warning(
         this.i18n.t('cohort.invitations.actions.busyTitle'),
         this.i18n.t('cohort.invitations.actions.busy'),

@@ -453,6 +453,22 @@ describe('CohortInvitationsPageComponent', () => {
 
     component.resend(component.tableRows()[1]);
     expect(service.resendCalls).toEqual([['entry-1']]);
+    expect(toastMessages()).toEqual([
+      'Acción en curso. Hay otra acción en curso. Esperá a que termine e intentá de nuevo.',
+    ]);
+  });
+
+  it('disables the bulk send button while a resend is in flight', () => {
+    const { fixture, host, component } = setup();
+    service.rosterValue.set(roster());
+    fixture.detectChanges();
+    const sendButton = (): HTMLButtonElement | undefined => buttonByText(host, 'Enviar pendientes');
+    expect(sendButton()?.disabled).toBe(false);
+
+    component.isResending.set(true);
+    fixture.detectChanges();
+
+    expect(sendButton()?.disabled).toBe(true);
   });
 
   it('does not let a bulk send in flight swallow the resend without telling why', () => {
