@@ -87,7 +87,7 @@ app-content-node-create-page .cn-editor .inline-editor-body {
    */
   app-content-node-create-page .cn-editor .editor-panel > .editor-section:not(:only-child) {
     box-sizing: border-box;
-    height: clamp(18rem, calc(100dvh - 23rem), 34rem);
+    height: clamp(17rem, calc(100dvh - 23rem), 34rem);
     overflow-y: auto;
 
     /* Fields keep their natural spacing inside the fixed height instead of spreading out. */

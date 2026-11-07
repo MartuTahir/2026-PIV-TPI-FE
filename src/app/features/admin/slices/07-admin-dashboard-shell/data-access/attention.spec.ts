@@ -73,7 +73,25 @@ describe('buildAttentionItems links', () => {
     const routes = queue.items.map(item => item.route);
     expect(routes).toContain('/o/acme/admin/reports/teacher/C-1');
     expect(routes).toContain('/o/acme/admin/ingestion');
-    expect(queue.items.every(item => item.queryParams === undefined)).toBe(true);
+    expect(queue.items.find(item => item.kind === 'risk')?.queryParams).toBeUndefined();
+    expect(queue.items.find(item => item.kind === 'stale')?.queryParams).toEqual({
+      source: 'T02',
+    });
+  });
+
+  it('buildAttentionItems_staleSourceWithErrors_linksToTheErrorsViewOfThatSource', () => {
+    // GIVEN
+    const failingSource: SourceIngestionStats = {
+      ...source('T03', true, 45),
+      deadLettered: 2,
+    };
+
+    // WHEN
+    const queue = buildAttentionItems(input({ sources: [failingSource] }), t, NOW);
+
+    // THEN
+    expect(queue.items[0].route).toBe('/admin/ingestion');
+    expect(queue.items[0].queryParams).toEqual({ view: 'errors', source: 'T03' });
   });
 
   it('buildAttentionItems_withoutScope_keepsThePlainRoutes', () => {
@@ -135,16 +153,25 @@ describe('buildAttentionItems', () => {
     expect(queue.items.map(item => item.id)).toEqual(['alert-old', 'alert-mid', 'alert-recent']);
   });
 
-  it('puts the source that has been silent the longest first, and one that never sent first of all', () => {
+  it('puts the source that has been silent the longest first, and ignores idle sources with no activity', () => {
+    const failingWithoutTimestamp: SourceIngestionStats = {
+      ...source('T08', true, null),
+      deadLettered: 1,
+    };
     const queue = buildAttentionItems(
       input({
-        sources: [source('T02', true, 45), source('T05', true, null), source('T03', true, 300)],
+        sources: [
+          source('T02', true, 45),
+          source('T05', true, null),
+          source('T03', true, 300),
+          failingWithoutTimestamp,
+        ],
       }),
       t,
       NOW,
     );
 
-    expect(queue.items.map(item => item.id)).toEqual(['stale-T05', 'stale-T03', 'stale-T02']);
+    expect(queue.items.map(item => item.id)).toEqual(['stale-T08', 'stale-T03', 'stale-T02']);
   });
 
   it('uses the singular for a single student at risk, and no item for none', () => {

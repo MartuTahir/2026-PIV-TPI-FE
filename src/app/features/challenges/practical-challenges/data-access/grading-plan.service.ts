@@ -56,6 +56,10 @@ export const planPromptApprovalEndpoint = (
   `${gradingPlanEndpoint(challengeId)}/versions/${encodeURIComponent(planVersionId)}` +
   `/items/${encodeURIComponent(itemId)}/prompt/approval`;
 
+/** @returns the approval of every pending prompt of a saved plan, in one transaction */
+export const planPromptsApprovalEndpoint = (challengeId: string, planVersionId: string): string =>
+  `${gradingPlanEndpoint(challengeId)}/versions/${encodeURIComponent(planVersionId)}/prompts/approval`;
+
 /** Code of the 400 that rejects the plan itself (weights, references, parameters, language). */
 export const PLAN_INVALID_CODE = 'PRACTICAL_EVALUATION_RUBRIC_INVALID';
 
@@ -110,6 +114,14 @@ function promptEntryOf(raw: unknown): PlanPromptEntry | null {
     systemInstructions: text(prompt['system_instructions']),
     inputJson: text(prompt['input_json']),
     outputSchemaJson: text(prompt['output_schema_json']),
+    editableInstructions:
+      typeof prompt['editable_instructions'] === 'string'
+        ? prompt['editable_instructions']
+        : undefined,
+    defaultInstructions:
+      typeof prompt['default_instructions'] === 'string'
+        ? prompt['default_instructions']
+        : undefined,
     approvalStatus: text(prompt['approval_status']),
     approvedBy: typeof prompt['approved_by'] === 'string' ? prompt['approved_by'] : null,
     approvedAt: typeof prompt['approved_at'] === 'string' ? prompt['approved_at'] : null,
@@ -117,6 +129,8 @@ function promptEntryOf(raw: unknown): PlanPromptEntry | null {
   return {
     planVersionId: text(raw['plan_version_id']),
     itemId: text(raw['item_id']),
+    editableInstructions: read.editableInstructions,
+    defaultInstructions: read.defaultInstructions,
     prompt: read,
   };
 }
@@ -282,6 +296,18 @@ export class GradingPlanService {
         this.failWith(`PUT ${path}`),
         map(() => undefined),
       );
+  }
+
+  /**
+   * Approves every prompt of a saved plan that still waits, in one transaction. Each approval is
+   * still bound to the rendered prompt of its item; the screen confirms the plan prompt once.
+   * @returns plan state after the approvals, with the candidate active when it became runnable
+   */
+  approveAllPrompts(challengeId: string, planVersionId: string): Observable<GradingPlanState> {
+    const path = planPromptsApprovalEndpoint(challengeId, planVersionId);
+    return this.http
+      .put<GradingPlanState>(path, {}, { context: silent() })
+      .pipe(this.failWith(`PUT ${path}`));
   }
 
   private failWith<T>(operation: string): (source: Observable<T>) => Observable<T> {

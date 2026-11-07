@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Location } from '@angular/common';
-import { Component, inject, signal, Signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Route, Router, UrlTree, provideRouter } from '@angular/router';
@@ -16,7 +16,6 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
 import { MyAttemptsPage } from '../../../challenges/data-access/my-attempts.models';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { CohortChallengesService } from '../../data-access/cohort-challenges.service';
@@ -47,8 +46,6 @@ describe('PostEditorPageComponent', () => {
   const cohortLoader = { retry: vi.fn() };
   let routerMock: { navigate: ReturnType<typeof vi.fn>; events: Subject<unknown> };
   let toastMock: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
-  const agentAvailable = signal(true);
-  let agentCourse: (() => string | undefined) | undefined;
   let activatedRouteMock: {
     snapshot: {
       paramMap: { get: ReturnType<typeof vi.fn> };
@@ -233,8 +230,6 @@ describe('PostEditorPageComponent', () => {
   };
 
   beforeEach(async () => {
-    agentAvailable.set(true);
-    agentCourse = undefined;
     communityServiceMock = {
       createPost: vi.fn().mockReturnValue(of(mockPostResponse)),
       uploadAttachment: vi.fn().mockReturnValue(
@@ -286,15 +281,6 @@ describe('PostEditorPageComponent', () => {
         provideSpanishI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
-        {
-          provide: AgentAvailabilityService,
-          useValue: {
-            availability: (courseId: () => string | undefined): Signal<boolean> => {
-              agentCourse = courseId;
-              return agentAvailable.asReadonly();
-            },
-          },
-        },
         CommunityStore,
         { provide: CommunityService, useValue: communityServiceMock },
         { provide: CommunityCohortLoader, useValue: cohortLoader },
@@ -351,18 +337,6 @@ describe('PostEditorPageComponent', () => {
     const [crumbs] = vi.mocked(TestBed.inject(BreadcrumbService).bindPageCrumbs).mock.calls[0];
 
     expect(crumbs()).toEqual([]);
-  });
-
-  it('asks for the agent of its cohort and tells the editor when it is turned off', () => {
-    const editor = fixture.debugElement.query(By.directive(PostEditorComponent))
-      .componentInstance as PostEditorComponent;
-    expect(agentCourse?.()).toBe('cohort-100');
-    expect(editor.agentAvailable()).toBe(true);
-
-    agentAvailable.set(false);
-    fixture.detectChanges();
-
-    expect(editor.agentAvailable()).toBe(false);
   });
 
   it('initializes forums from store and resolves cohortId from parent route', () => {
@@ -1272,10 +1246,6 @@ describe('PostEditorPageComponent leaving the edit page (real router and modal)'
           { path: 'other', component: ThreadStubComponent },
           ...extraRoutes,
         ]),
-        {
-          provide: AgentAvailabilityService,
-          useValue: { availability: (): Signal<boolean> => signal(false) },
-        },
         CommunityStore,
         {
           provide: CommunityService,

@@ -472,6 +472,87 @@ describe('gradebookCsv', () => {
       '',
     ]);
   });
+  it('neutralizes a challenge title that would run as a formula in the header', () => {
+    const malicious = { ...column('c1'), title: '=HYPERLINK("http://x","click")' };
+    const rows = gradebookRows(
+      [{ userId: 'u1', fullName: 'Ana', studentNumber: '1', groupIds: [] }],
+      [malicious],
+      matrix({ rows: [] }),
+    );
+
+    const header = gradebookCsv([malicious], rows, labels, 'es-AR').slice(1).split('\r\n')[0];
+
+    expect(header).toBe('Alumno;Legajo;"\'=HYPERLINK(""http://x"",""click"")";Nota final;Estado');
+  });
+
+  it('neutralizes a student name or number that starts with a formula character', () => {
+    const rows = gradebookRows(
+      [
+        { userId: 'u1', fullName: '@cmd', studentNumber: '+123', groupIds: [] },
+        { userId: 'u2', fullName: '-Luis', studentNumber: null, groupIds: [] },
+      ],
+      [column('c1')],
+      matrix({ rows: [] }),
+    );
+
+    const lines = gradebookCsv([column('c1')], rows, labels, 'es-AR')
+      .slice(1)
+      .split('\r\n');
+
+    expect(lines[1]).toBe("'@cmd;'+123;Sin empezar;;Sin empezar");
+    expect(lines[2]).toBe("'-Luis;;Sin empezar;;Sin empezar");
+  });
+
+  it('neutralizes a formula with the en-US comma delimiter too, quoting it when it holds a comma', () => {
+    const rows = gradebookRows(
+      [{ userId: 'u1', fullName: '=SUM(1,2)', studentNumber: '@x', groupIds: [] }],
+      [column('c1')],
+      matrix({ rows: [] }),
+    );
+
+    const lines = gradebookCsv([column('c1')], rows, labels, 'en-US')
+      .slice(1)
+      .split('\r\n');
+
+    expect(lines[1]).toBe('"\'=SUM(1,2)",\'@x,Sin empezar,,Sin empezar');
+  });
+
+  it('keeps scores and states as they were', () => {
+    const rows = gradebookRows(
+      [{ userId: 'u1', fullName: 'Ana', studentNumber: '1', groupIds: [] }],
+      [column('c1'), column('c2')],
+      matrix({
+        rows: [
+          {
+            studentId: 'u1',
+            finalScore: 85.5,
+            status: 'APPROVED',
+            cells: [cell({ challengeId: 'c1', countedScore: 85.5, status: 'COMPLETED' })],
+          },
+        ],
+      }),
+    );
+
+    const lines = gradebookCsv([column('c1'), column('c2')], rows, labels, 'es-AR')
+      .slice(1)
+      .split('\r\n');
+
+    expect(lines[1]).toBe('Ana;1;85,5;Sin empezar;85,5;Aprobado');
+  });
+
+  it('keeps the BOM, the semicolon and the CRLF line ends after the change', () => {
+    const rows = gradebookRows(
+      [{ userId: 'u1', fullName: 'Ana', studentNumber: '1', groupIds: [] }],
+      [column('c1')],
+      matrix({ rows: [] }),
+    );
+
+    const csv = gradebookCsv([column('c1')], rows, labels, 'es-AR');
+
+    expect(csv.startsWith('﻿')).toBe(true);
+    expect(csv.endsWith('\r\n')).toBe(true);
+    expect(csv.slice(1).split('\r\n')[0]).toBe('Alumno;Legajo;Node c1;Nota final;Estado');
+  });
 });
 
 describe('challengeSubmissions', () => {

@@ -240,4 +240,47 @@ describe('CohortGroupMembersManagerComponent', () => {
 
     expect(searchEmitted).toEqual(['Grace', '']);
   });
+
+  describe('removing members', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const dialog = (): Element | null =>
+      host().querySelector('generic-confirm-modal [role="alertdialog"]');
+
+    it('asks before removing the selected members and emits only on confirm', () => {
+      const removed = vi.fn<(participantIds: readonly string[]) => void>();
+      component.removeParticipants.subscribe(removed);
+      component.selectedMemberIds.set(new Set(['member-1']));
+      fixture.detectChanges();
+
+      host().querySelector<HTMLButtonElement>('.remove-action')!.click();
+      fixture.detectChanges();
+
+      expect(dialog()).not.toBeNull();
+      expect(dialog()!.textContent).toContain('Quitar del grupo');
+      expect(removed).not.toHaveBeenCalled();
+
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      fixture.detectChanges();
+
+      expect(removed).toHaveBeenCalledTimes(1);
+      expect(removed).toHaveBeenCalledWith(['member-1']);
+      expect(dialog()).toBeNull();
+    });
+
+    it('keeps the members when the removal is cancelled', () => {
+      const removed = vi.fn<(participantIds: readonly string[]) => void>();
+      component.removeParticipants.subscribe(removed);
+      component.selectedMemberIds.set(new Set(['member-1']));
+      fixture.detectChanges();
+
+      host().querySelector<HTMLButtonElement>('.remove-action')!.click();
+      fixture.detectChanges();
+      dialog()!.querySelector<HTMLButtonElement>('button')!.click();
+      fixture.detectChanges();
+
+      expect(removed).not.toHaveBeenCalled();
+      expect(dialog()).toBeNull();
+    });
+  });
 });

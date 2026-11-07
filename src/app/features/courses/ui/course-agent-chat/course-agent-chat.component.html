@@ -1,0 +1,160 @@
+@if (visible()) {
+  <div class="agent-chat">
+    @if (state.open()) {
+      <aside class="agent-chat-panel" [id]="panelId" [attr.aria-labelledby]="titleId">
+        <header class="agent-chat-header">
+          <h2 class="agent-chat-title" [id]="titleId">{{ 'agent.chat.widget.title' | t }}</h2>
+          <button
+            genericIconButton
+            type="button"
+            size="sm"
+            class="agent-chat-close"
+            [attr.aria-label]="'agent.chat.widget.close' | t"
+            (click)="close($event)"
+          >
+            <generic-icon name="close" aria-hidden="true" />
+          </button>
+        </header>
+
+        <ol class="agent-chat-log" role="log" aria-live="polite" tabindex="-1">
+          @for (message of shownMessages(); track message.id) {
+            <li class="agent-chat-message" [class.is-student]="message.role === 'student'">
+              <span class="visually-hidden">
+                {{
+                  (message.role === 'student' ? 'agent.chat.widget.you' : 'agent.chat.widget.agent')
+                    | t
+                }}:
+              </span>
+              <p class="agent-chat-text">{{ message.text }}</p>
+              @if (message.kind === 'material' && message.citations.length > 0) {
+                <app-agent-sources [citations]="message.citations" [openOnHover]="false" />
+              }
+            </li>
+          } @empty {
+            @if (!state.sending()) {
+              <li class="agent-chat-empty">
+                <generic-empty-state
+                  [title]="'agent.chat.widget.empty.title' | t"
+                  [description]="'agent.chat.widget.empty.body' | t"
+                />
+              </li>
+            }
+          }
+          @if (state.sending() && state.pending(); as pending) {
+            <li class="agent-chat-message is-student">
+              <span class="visually-hidden">{{ 'agent.chat.widget.you' | t }}:</span>
+              <p class="agent-chat-text">{{ pending.text }}</p>
+            </li>
+          }
+        </ol>
+
+        <p class="agent-chat-status" role="status">
+          @if (state.sending()) {
+            {{ 'agent.chat.widget.thinking' | t }}
+          }
+        </p>
+
+        @switch (state.failure()) {
+          @case ('quotaExceeded') {
+            <generic-callout tone="warning" density="compact">
+              {{ 'agent.chat.widget.quotaExceeded' | t }}
+            </generic-callout>
+          }
+          @case ('balanceExhausted') {
+            <generic-callout tone="warning" density="compact">
+              {{ 'agent.chat.widget.balanceExhausted' | t }}
+              <a action genericButton variant="link" size="sm" [routerLink]="creditsLink()">
+                {{ 'agent.chat.widget.balanceLink' | t }}
+              </a>
+            </generic-callout>
+          }
+          @case ('unavailable') {
+            <generic-callout tone="info" density="compact">
+              {{ 'agent.chat.widget.unavailable' | t }}
+            </generic-callout>
+          }
+          @case ('blocked') {
+            <generic-callout tone="warning" density="compact">
+              {{ 'agent.chat.widget.blocked' | t }}
+              @if (state.failureDetail(); as detail) {
+                <span class="agent-chat-failure-detail">{{ detail }}</span>
+              }
+            </generic-callout>
+          }
+          @case ('failed') {
+            <generic-callout tone="danger" density="compact">
+              {{ 'agent.chat.widget.failed' | t }}
+              @if (state.canRetry()) {
+                <generic-button action variant="secondary" size="sm" (click)="retry()">
+                  {{ 'agent.chat.widget.retry' | t }}
+                </generic-button>
+              }
+            </generic-callout>
+          }
+          @default {
+            @if (state.outOfQuestions()) {
+              <generic-callout tone="warning" density="compact">
+                {{ 'agent.chat.widget.quotaExceeded' | t }}
+              </generic-callout>
+            }
+          }
+        }
+
+        <div class="agent-chat-composer">
+          <generic-textarea
+            class="agent-chat-input"
+            [placeholder]="'agent.chat.widget.placeholder' | t"
+            [rows]="2"
+            [maxLength]="maxLength"
+            [showCount]="true"
+            [disabled]="state.sending() || state.outOfQuestions()"
+            [value]="state.draft()"
+            (valueChange)="state.setDraft($event)"
+            (keydown)="onComposerKeydown($event)"
+          />
+          <button
+            genericIconButton
+            type="button"
+            class="agent-chat-send"
+            [disabled]="!state.canSend()"
+            [attr.aria-label]="'agent.chat.widget.send' | t"
+            (click)="send()"
+          >
+            <generic-icon name="arrow-right" aria-hidden="true" />
+          </button>
+        </div>
+
+        <p class="agent-chat-usage">
+          <generic-tooltip
+            [text]="'agent.chat.widget.remaining' | t: { count: state.remaining() }"
+            position="top"
+          >
+            <!-- Focusable for the keyboard only: a mouse press must not leave focus (and the tooltip) on it. -->
+            <span class="agent-chat-usage-label" tabindex="0" (mousedown)="$event.preventDefault()">
+              {{ 'agent.chat.widget.usage' | t }}
+            </span>
+          </generic-tooltip>
+        </p>
+      </aside>
+    }
+
+    <generic-tooltip [text]="'agent.chat.widget.launcher' | t" position="left">
+      <button
+        genericButton
+        type="button"
+        variant="primary"
+        class="agent-chat-launcher"
+        [attr.aria-label]="
+          ((state.open() ? 'agent.chat.widget.close' : 'agent.chat.widget.open') | t) +
+          '. ' +
+          ('agent.chat.widget.remaining' | t: { count: state.remaining() })
+        "
+        [attr.aria-expanded]="state.open()"
+        [attr.aria-controls]="state.open() ? panelId : null"
+        (click)="toggle($event)"
+      >
+        <generic-icon name="bot" aria-hidden="true" />
+      </button>
+    </generic-tooltip>
+  </div>
+}
