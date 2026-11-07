@@ -16575,13 +16575,15 @@
       "levelMax": "Level {{ level }} · top level"
     },
     "inventory": {
-      "uses": "{{ left }} of {{ max }} uses",
+      "uses": "{{ left }} of {{ max }} uses left",
       "backpackOf": "{{ course }} backpack",
       "backpackPicture": "{{ backpack }}: {{ used }}",
       "search": "Search an item",
       "noAvailable": "You have no available items in this course.",
       "emptySlot": "No items equipped in {{ scope }}",
       "slotInUse": "{{ item }} in {{ scope }}, in use in a challenge",
+      "inUseBadge": "In use",
+      "inUseNotice": "This item is in use in a challenge: it goes back to its row when it ends.",
       "overflow": "You have more equipped items than fit: remove some.",
       "slotsUsed": "{{ count }} slots used",
       "slotsUsedOne": "1 slot used",
@@ -16650,7 +16652,8 @@
     },
     "slot": {
       "units": "units",
-      "uses": "{{ charges }} uses"
+      "inUse": "in use in a challenge",
+      "uses": "{{ charges }} uses left"
     },
     "backpack": {
       "label": "Course backpack"

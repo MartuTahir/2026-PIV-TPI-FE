@@ -444,7 +444,7 @@ describe('EconomyInventoryComponent', () => {
 
     click(poolTile('Escudo triple'));
 
-    expect(popupText()).toContain('3 de 3 usos');
+    expect(popupText()).toContain('3 de 3 usos disponibles');
   });
 
   it('tells in the popup where the items of the picked scope work', () => {
@@ -853,12 +853,22 @@ describe('EconomyInventoryComponent', () => {
       expect(host.querySelector('.suitcase .meta')?.textContent?.trim()).toBe('1 ranura ocupada');
     });
 
-    it('opens no popup, so the student cannot take it out', () => {
+    it('shows a visible "En uso" mark and the tile names it too', () => {
+      show({ ...course, equippedItems: [], reservedItems: [inUse] });
+
+      expect(locked()?.querySelector('.in-use')?.textContent?.trim()).toBe('En uso');
+      expect(locked()?.querySelector('button')?.getAttribute('aria-label')).toContain(
+        'en uso en un desafío',
+      );
+    });
+
+    it('opens no popup and says why, so the student cannot take it out', () => {
       show({ ...course, equippedItems: [], reservedItems: [inUse] });
 
       click(locked()?.querySelector('button'));
 
       expect(popup()).toBeNull();
+      expect(text()).toContain('Este ítem está en uso en un desafío');
     });
 
     it('stays in the selection when another item is equipped', () => {

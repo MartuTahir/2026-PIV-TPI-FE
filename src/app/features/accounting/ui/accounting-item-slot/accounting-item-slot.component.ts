@@ -43,6 +43,8 @@ export class AccountingItemSlotComponent {
   readonly quantity = input(1);
   /** Marks the tile as the item the view is explaining. */
   readonly selected = input(false);
+  /** The unit is in use in a challenge: its accessible name says so. */
+  readonly inUse = input(false);
   /** Emitted when the tile is pressed: at once with a key, after the double-click wait with the mouse. */
   readonly picked = output<void>();
 
@@ -92,7 +94,7 @@ export class AccountingItemSlotComponent {
       : null;
   });
 
-  /** Name, description and, for multi-use items, the charges left. */
+  /** Name, description, for multi-use items the charges left, and whether it is in use. */
   readonly label = computed(() => {
     const current = this.item();
     this.i18n.lang();
@@ -100,6 +102,9 @@ export class AccountingItemSlotComponent {
     const left = this.charges();
     if (left) {
       parts.push(this.i18n.t('accounting.slot.uses', { charges: left }));
+    }
+    if (this.inUse()) {
+      parts.push(this.i18n.t('accounting.slot.inUse'));
     }
     return parts.join(' · ');
   });

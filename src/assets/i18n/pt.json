@@ -16575,13 +16575,15 @@
       "levelMax": "Nível {{ level }} · nível máximo"
     },
     "inventory": {
-      "uses": "{{ left }} de {{ max }} usos",
+      "uses": "{{ left }} de {{ max }} usos disponíveis",
       "backpackOf": "Mochila de {{ course }}",
       "backpackPicture": "{{ backpack }}: {{ used }}",
       "search": "Pesquise um item",
       "noAvailable": "Você não tem itens disponíveis neste curso.",
       "emptySlot": "Sem itens equipados em {{ scope }}",
       "slotInUse": "{{ item }} em {{ scope }}, em uso em um desafio",
+      "inUseBadge": "Em uso",
+      "inUseNotice": "Este item está em uso em um desafio: volta para a sua fila quando terminar.",
       "overflow": "Você tem mais itens equipados do que cabem: remova algum.",
       "slotsUsed": "{{ count }} slots ocupados",
       "slotsUsedOne": "1 slot ocupado",
@@ -16650,7 +16652,8 @@
     },
     "slot": {
       "units": "unidades",
-      "uses": "{{ charges }} usos"
+      "inUse": "em uso em um desafio",
+      "uses": "{{ charges }} usos disponíveis"
     },
     "backpack": {
       "label": "Mochila do curso"

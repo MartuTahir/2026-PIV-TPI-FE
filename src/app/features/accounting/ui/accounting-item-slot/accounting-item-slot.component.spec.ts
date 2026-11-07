@@ -70,8 +70,15 @@ describe('AccountingItemSlotComponent', () => {
       maxCharges: 2,
     });
 
-    expect(tile()?.getAttribute('aria-label')).toBe('Escudo · 1/2 usos, 1 unidades');
+    expect(tile()?.getAttribute('aria-label')).toBe('Escudo · 1/2 usos disponibles, 1 unidades');
     expect(host.textContent).not.toContain('1/2');
+  });
+
+  it('adds to its name that the item is in use in a challenge', () => {
+    fixture.componentRef.setInput('inUse', true);
+    show({ id: 'i3', scope: 'ALL', name: 'Escudo', art: { kind: 'shield', tier: 1 }, quantity: 1 });
+
+    expect(tile()?.getAttribute('aria-label')).toBe('Escudo · en uso en un desafío, 1 unidades');
   });
 
   describe('with the mouse', () => {

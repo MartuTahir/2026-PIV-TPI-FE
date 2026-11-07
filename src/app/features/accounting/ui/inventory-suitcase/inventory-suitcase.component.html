@@ -70,10 +70,17 @@
                     <app-accounting-item-slot
                       [item]="cell.item"
                       [selected]="cell.picked"
+                      [inUse]="cell.locked"
                       (picked)="picked.emit(cell.id)"
                       (dblclick)="removed.emit(cell.id)"
                     />
                   </div>
+                  @if (cell.locked) {
+                    <!-- Visible mark; the tile's own name already says it for screen readers. -->
+                    <generic-badge class="in-use" tone="gold" size="sm" aria-hidden="true">
+                      {{ 'accounting.inventory.inUseBadge' | t }}
+                    </generic-badge>
+                  }
                 </div>
               } @else {
                 <generic-item-slot

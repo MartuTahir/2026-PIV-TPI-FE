@@ -139,11 +139,22 @@
 }
 
 .locked {
-  opacity: 0.6;
+  position: relative;
 }
 
+/* Only the item fades: the "En uso" mark stays at full contrast. */
 .locked .drag {
+  opacity: 0.6;
   cursor: not-allowed;
+}
+
+.in-use {
+  position: absolute;
+  inset-block-end: calc(-1 * var(--space-1));
+  inset-inline: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
 }
 
 /* The chosen slot keeps the kit "ready" glow and adds a solid ring, so it reads as picked. */

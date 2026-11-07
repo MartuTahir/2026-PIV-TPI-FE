@@ -668,7 +668,10 @@ export class EconomyInventoryComponent {
   }
 
   protected pickFromSlot(instanceId: string): void {
-    if (this.reservedUnits().has(instanceId)) return;
+    if (this.reservedUnits().has(instanceId)) {
+      this.explainInUse();
+      return;
+    }
     const again = this.isPicked({ from: 'slot', instanceId });
     this.picked.set(again ? null : { from: 'slot', instanceId });
   }
@@ -696,7 +699,16 @@ export class EconomyInventoryComponent {
 
   /** Double click on an equipped unit: it leaves its slot and goes back to the list. */
   protected quickRemove(instanceId: string): void {
-    if (!this.saving() && !this.reservedUnits().has(instanceId)) this.remove(instanceId);
+    if (this.reservedUnits().has(instanceId)) {
+      this.explainInUse();
+    } else if (!this.saving()) {
+      this.remove(instanceId);
+    }
+  }
+
+  /** A unit in use cannot be moved: the status line says why instead of doing nothing. */
+  private explainInUse(): void {
+    this.notice.set(this.i18n.t('accounting.inventory.inUseNotice'));
   }
 
   /** "Quitar" of the picked unit: the popup closes and focus goes to the list the unit is back in. */
