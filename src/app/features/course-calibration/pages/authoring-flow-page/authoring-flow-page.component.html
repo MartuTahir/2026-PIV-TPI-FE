@@ -318,6 +318,9 @@
               @if (modelPending()) {
                 <span class="more">{{ 'calibrationFlow.model.needChoice' | t }}</span>
               }
+              @if (store.unchangedFromBase()) {
+                <span class="more">{{ 'calibrationFlow.cases.unchangedHint' | t }}</span>
+              }
               <generic-button
                 variant="primary"
                 [disabled]="

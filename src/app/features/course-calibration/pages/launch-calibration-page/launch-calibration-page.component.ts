@@ -188,6 +188,8 @@ export class LaunchCalibrationPageComponent {
   });
 
   readonly cases = computed(() => this.scope.casesFor(this.rubricId()));
+  /** The test cases are read: until then "no cases" would be a wrong thing to say. */
+  readonly casesRead = computed(() => !!this.scope.cases.value());
   readonly casesId = linkedSignal(() => this.cases()[0]?.id ?? '');
 
   readonly rubricOptions = computed<GenericSelectOption[]>(() => {

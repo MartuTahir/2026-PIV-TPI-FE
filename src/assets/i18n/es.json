@@ -36965,6 +36965,7 @@
     },
     "cases": {
       "unchangedFromBase": "Todavía es igual a la versión de la que partís: cambiá algún criterio, nivel o caso de prueba para poder iniciar la calibración.",
+      "unchangedHint": "Todavía no cambiaste nada: cambiá algo para poder continuar.",
       "baseMissing": "No se pudieron cargar los casos de prueba de la versión anterior; escribí los de esta versión.",
       "title": "Casos de prueba",
       "intro": "Escribí o corregí la conversación y poné el puntaje que vos le darías. Tocá un caso o una celda para abrirlo.",

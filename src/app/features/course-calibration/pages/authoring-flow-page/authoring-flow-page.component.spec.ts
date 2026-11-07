@@ -876,6 +876,17 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
     expect(api.confirm).not.toHaveBeenCalled();
   });
 
+  it('says next to the start button that nothing changed yet, and stops once something does', () => {
+    const { fixture, page } = mount([goldenSet], baseCases);
+    const hint = 'Todavía no cambiaste nada';
+    page.store.step.set('cases');
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(hint);
+    page.store.updateLevel(0, 0, { behavior: 'Casi no avanza' });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(hint);
+  });
+
   it('starts once a level changes, without touching the criteria', () => {
     const { api, page } = mount([goldenSet], baseCases);
     page.store.updateLevel(0, 0, { behavior: 'Casi no avanza' });

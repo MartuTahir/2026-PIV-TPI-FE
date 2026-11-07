@@ -36965,6 +36965,7 @@
     },
     "cases": {
       "unchangedFromBase": "It is still the same as the version you started from: change a criterion, a level or a test case to start the calibration.",
+      "unchangedHint": "You have not changed anything yet: change something to continue.",
       "baseMissing": "The test cases of the previous version could not be loaded; write the ones for this version.",
       "title": "Test cases",
       "intro": "Write or fix the conversation and give the score you would give. Tap a case or a cell to open it.",

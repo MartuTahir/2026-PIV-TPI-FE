@@ -132,6 +132,7 @@ describe('LaunchCalibrationPageComponent', () => {
     permitted = true,
     modelsValue: CourseCalibrationModels | undefined = twoModels,
     modelsError?: unknown,
+    setsValue: typeof sets | null = sets,
   ): void => {
     vi.useFakeTimers();
     start = vi.fn(() => of({ id: 'r9', course_id: 'c1', state: 'QUEUED' }));
@@ -170,7 +171,7 @@ describe('LaunchCalibrationPageComponent', () => {
         },
         {
           provide: CourseGoldenSetsService,
-          useValue: { goldenSetsResource: () => resource(sets) },
+          useValue: { goldenSetsResource: () => resource(setsValue ?? undefined) },
         },
         {
           provide: CourseCalibrationRunsService,
@@ -342,6 +343,12 @@ describe('LaunchCalibrationPageComponent', () => {
       expect(page.relaunchOpen()).toBe(false);
       expect(start).toHaveBeenCalledWith('c1', 'p1', 'g1', expect.any(String), 'd1');
     });
+  });
+
+  it('does not say a rubric has no cases while the cases are still being read', () => {
+    create({}, true, twoModels, undefined, null);
+    expect(page.casesRead()).toBe(false);
+    expect(host().textContent).not.toContain('Esta rúbrica todavía no tiene casos de prueba.');
   });
 
   it('keeps the launch off when the models could not be read, and retries on demand', () => {

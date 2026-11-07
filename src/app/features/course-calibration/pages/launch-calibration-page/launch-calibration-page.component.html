@@ -68,7 +68,11 @@
               : 'calibrationFlow.launch.noCases'
             ) | t
           "
-          [error]="rubricId() && !cases().length ? ('calibrationFlow.launch.noCasesError' | t) : ''"
+          [error]="
+            casesRead() && rubricId() && !cases().length
+              ? ('calibrationFlow.launch.noCasesError' | t)
+              : ''
+          "
           [value]="casesId()"
           (valueChange)="casesId.set($event)"
         />
