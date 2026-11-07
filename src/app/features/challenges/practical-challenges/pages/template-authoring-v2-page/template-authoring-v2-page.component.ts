@@ -103,7 +103,7 @@ import {
 import { ComponentAddDiagnostic, ComponentAddIntent } from '../../data-access/component-add.models';
 import {
   declaredStackComponent,
-  SPRING_BOOT_STACK_ID,
+  hasSpringBootSample,
   springBootStarterExercisePrefix,
 } from '../../data-access/composed-stack';
 import { AuthoringContextMenuComponent } from '../../ui/authoring-context-menu/authoring-context-menu.component';
@@ -2336,14 +2336,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ),
   );
   /**
-   * Folder of the Spring Boot component of a bug-fixing or refactoring draft whose composition declares the Spring
-   * Boot stack (without a database), the only composed layout a prepared sample exists for; null for any other
-   * draft, so a challenge of another type or stack never gets one.
+   * Folder of the Spring Boot component of a bug-fixing or refactoring draft whose composition declares a Spring
+   * Boot stack (with or without the H2 database), the only composed layouts a prepared sample exists for; null for
+   * any other draft, so a challenge of another type or stack never gets one.
    */
   private readonly springSampleRoot = computed(() => {
     if (!this.isBugFixing() && !this.isRefactoring()) return null;
     const stack = declaredStackComponent(this.draftFiles());
-    return stack?.stackId === SPRING_BOOT_STACK_ID ? stack.root : null;
+    return stack && hasSpringBootSample(stack.stackId) ? stack.root : null;
   });
   /**
    * The plain sample is a Java/Maven project at the repository root: it is only offered for Java, and not over a
@@ -4791,7 +4791,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       const root = declaredStackComponent(draft)?.root;
       if (!root) throw new Error('The draft declares no stack component');
       const sample = await import('../../data-access/sample-spring-boot-bug-fixing.fixture');
-      const readme = this.i18n.t('practicalAuthoringV2.loadSample.bugFixingReadme');
+      const readme = this.i18n.t('practicalAuthoringV2.loadSample.springBugFixingReadme');
       return {
         files: sample.replaceSpringBootExercise(draft, root, readme).map(file => ({ ...file })),
         mainPath: sample.springBootSampleMainPath(root),
@@ -4801,7 +4801,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       const root = declaredStackComponent(draft)?.root;
       if (!root) throw new Error('The draft declares no stack component');
       const sample = await import('../../data-access/sample-spring-boot-refactoring.fixture');
-      const readme = this.i18n.t('practicalAuthoringV2.loadSample.refactoringReadme');
+      const readme = this.i18n.t('practicalAuthoringV2.loadSample.springRefactoringReadme');
       return {
         files: sample
           .replaceSpringBootRefactoringExercise(draft, root, readme)

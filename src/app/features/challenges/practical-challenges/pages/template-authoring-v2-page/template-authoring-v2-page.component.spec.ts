@@ -6150,6 +6150,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
   describe('typed sample challenges', () => {
     const BUG_FIXING_README = 'practicalAuthoringV2.loadSample.bugFixingReadme';
     const REFACTORING_README = 'practicalAuthoringV2.loadSample.refactoringReadme';
+    const SPRING_BUG_FIXING_README = 'practicalAuthoringV2.loadSample.springBugFixingReadme';
+    const SPRING_REFACTORING_README = 'practicalAuthoringV2.loadSample.springRefactoringReadme';
     const EXISTING = [{ path: 'Main.java', content: 'class Main {}' }];
     const paths = (files: readonly { path: string }[]): string[] => files.map(file => file.path);
 
@@ -6306,7 +6308,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
         render(springDraft(), { type: 'BUG_FIXING' });
         const component = fixture.componentInstance;
-        const readme = TestBed.inject(I18nPort).t(BUG_FIXING_README);
+        const readme = TestBed.inject(I18nPort).t(SPRING_BUG_FIXING_README);
 
         expect(component.sampleAvailable()).toBe(true);
         await component.loadSample();
@@ -6342,13 +6344,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(paths(component.draftFiles()).sort()).toEqual(once);
       });
 
-      it('is offered only for the Spring Boot stack and only for bug fixing or refactoring', async () => {
+      it('is offered only for the Spring Boot stacks and only for bug fixing or refactoring', async () => {
         for (const [stackId, type] of [
-          ['spring-boot-jpa-h2', 'BUG_FIXING'],
           ['aspnet-core', 'BUG_FIXING'],
-          ['spring-boot-jpa-h2', 'REFACTORING'],
+          ['aspnet-core-efcore-sqlite', 'BUG_FIXING'],
           ['aspnet-core', 'REFACTORING'],
           ['spring-boot', 'ALGORITHMS_WITH_AUTOMATIC_TESTS'],
+          ['spring-boot-jpa-h2', 'ALGORITHMS_WITH_AUTOMATIC_TESTS'],
         ] as const) {
           fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
           render(springDraft(stackId), { type });
@@ -6366,7 +6368,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
         render(springDraft(), { type: 'REFACTORING' });
         const component = fixture.componentInstance;
-        const readme = TestBed.inject(I18nPort).t(REFACTORING_README);
+        const readme = TestBed.inject(I18nPort).t(SPRING_REFACTORING_README);
 
         expect(component.sampleAvailable()).toBe(true);
         expect(component.sampleTooltipKey()).toBe(
@@ -6377,7 +6379,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         );
         await component.loadSample();
 
-        expect(readme).not.toBe(REFACTORING_README);
+        expect(readme).not.toBe(SPRING_REFACTORING_README);
         expect(component.draftFiles()).toEqual(
           replaceSpringBootRefactoringExercise(springDraft(), 'components/api', readme),
         );
@@ -6429,10 +6431,94 @@ describe('TemplateAuthoringV2PageComponent', () => {
         component.provisioning.stop();
       });
 
+      describe('Spring Boot with JPA and H2', () => {
+        const H2 = 'spring-boot-jpa-h2';
+        const persistence = [
+          'components/api/src/main/java/ar/edu/utn/student/StudentRepository.java',
+          'components/api/src/main/resources/schema.sql',
+          'components/api/src/main/resources/data.sql',
+        ].map(path => ({ path, content: 'template ' + path }));
+        const h2Draft = (): { path: string; content: string }[] => [
+          ...springDraft(H2),
+          ...persistence,
+        ];
+
+        it('offers the bug-fixing sample and replaces the exercise inside the component', async () => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(h2Draft(), { type: 'BUG_FIXING' });
+          const component = fixture.componentInstance;
+          const readme = TestBed.inject(I18nPort).t(SPRING_BUG_FIXING_README);
+
+          expect(component.sampleAvailable()).toBe(true);
+          expect(component.sampleTooltipKey()).toBe(
+            'practicalAuthoringV2.loadSample.tooltipBugFixing',
+          );
+          await component.loadSample();
+
+          expect(component.draftFiles()).toEqual(
+            replaceSpringBootExercise(h2Draft(), 'components/api', readme),
+          );
+          expect(component.selectedPath()).toBe(springBootSampleMainPath('components/api'));
+          expect(api.syncTemplate).not.toHaveBeenCalled();
+        });
+
+        it('offers the refactoring sample and clears the stale refactoring preview', async () => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(h2Draft(), { type: 'REFACTORING' });
+          const component = fixture.componentInstance;
+          const readme = TestBed.inject(I18nPort).t(SPRING_REFACTORING_README);
+
+          expect(component.sampleAvailable()).toBe(true);
+          await component.loadSample();
+
+          expect(component.draftFiles()).toEqual(
+            replaceSpringBootRefactoringExercise(h2Draft(), 'components/api', readme),
+          );
+          expect(paths(component.draftFiles())).toContain('tests/refactoring.yml');
+          expect(api.clearRefactoringPreview).toHaveBeenCalled();
+        });
+
+        it('keeps the database setup of the stack whichever sample is loaded', async () => {
+          for (const type of ['BUG_FIXING', 'REFACTORING'] as const) {
+            fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+            render(h2Draft(), { type });
+            await fixture.componentInstance.loadSample();
+
+            const loaded = paths(fixture.componentInstance.draftFiles());
+            expect(loaded).toContain('components/api/src/main/resources/schema.sql');
+            expect(loaded).toContain('components/api/src/main/resources/data.sql');
+            expect(loaded).not.toContain(persistence[0].path);
+            fixture.destroy();
+          }
+        });
+
+        it('warns that the template exercise is still there and stops once a sample replaces it', async () => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(h2Draft(), { type: 'BUG_FIXING' });
+          const component = fixture.componentInstance;
+
+          expect(component.untouchedTemplateMessage()).not.toBeNull();
+          await component.loadSample();
+
+          expect(component.untouchedTemplateMessage()).toBeNull();
+        });
+
+        it('is still not offered for the ASP.NET stacks, which have their own layout', () => {
+          for (const stackId of ['aspnet-core', 'aspnet-core-efcore-sqlite']) {
+            fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+            render(springDraft(stackId), { type: 'BUG_FIXING' });
+
+            expect(fixture.componentInstance.sampleAvailable()).toBe(false);
+            expect(fixture.componentInstance.untouchedTemplateMessage()).toBeNull();
+            fixture.destroy();
+          }
+        });
+      });
+
       describe('races while a Spring Boot sample loads (A5)', () => {
         const KINDS = ['BUG_FIXING', 'REFACTORING'] as const;
         const readmeKey = (type: string): string =>
-          type === 'REFACTORING' ? REFACTORING_README : BUG_FIXING_README;
+          type === 'REFACTORING' ? SPRING_REFACTORING_README : SPRING_BUG_FIXING_README;
         const EXERCISE = 'components/api/src/main/java/ar/edu/utn/student/StudentService.java';
 
         it('does not apply a sample whose stack was changed by an edit while it loaded', async () => {
@@ -6607,9 +6693,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
         it('stays silent for other stacks and types, which never get the Spring Boot sample', () => {
           for (const [stackId, type] of [
-            ['spring-boot-jpa-h2', 'BUG_FIXING'],
+            ['aspnet-core', 'BUG_FIXING'],
             ['aspnet-core', 'REFACTORING'],
             ['spring-boot', 'ALGORITHMS_WITH_AUTOMATIC_TESTS'],
+            ['spring-boot-jpa-h2', 'ALGORITHMS_WITH_AUTOMATIC_TESTS'],
           ] as const) {
             fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
             render(springDraft(stackId), { type });

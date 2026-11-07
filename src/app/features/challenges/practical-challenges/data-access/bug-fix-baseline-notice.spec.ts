@@ -534,3 +534,54 @@ describe('bugFixPreviewRequestProblem', () => {
     expect(bugFixPreviewRequestProblem(failure)).toBe(`practicalAuthoringV2.bugFixBaseline.${key}`);
   });
 });
+
+describe('a web stack that could not be run (no error code, backend-owned reason text)', () => {
+  const STACKS_UNRESOLVED =
+    'The challenge declares a web stack; its original code cannot be run without its stacks.';
+
+  it('tells a failed baseline with the generic translated detail and never the raw reason', () => {
+    const result = bugFixBaselineNotice(run('FAILED', { reason: STACKS_UNRESOLVED }), false);
+
+    expect(result).toMatchObject({
+      kind: 'error',
+      detailKey: 'practicalAuthoringV2.bugFixBaseline.body.FAILED',
+    });
+    expect(JSON.stringify(result)).not.toContain('web stack');
+    expectTranslation(result?.detailKey ?? '');
+  });
+
+  it('tells a failed preview the same way, whatever the stack text says', () => {
+    const failed = {
+      previewId: 'preview-1',
+      status: 'FAILED',
+      reason: STACKS_UNRESOLVED,
+      errorCode: null,
+      passingTests: [],
+      failingTests: [],
+    } as unknown as BugFixPreview;
+
+    const result = bugFixPreviewNotice(failed);
+
+    expect(result?.kind).toBe('error');
+    expect(JSON.stringify(result)).not.toContain('web stack');
+    expectTranslation(result?.detailKey ?? '');
+    expectTranslation(result?.titleKey ?? '');
+  });
+
+  it('keeps the failure of a web challenge distinct from a compilation failure', () => {
+    const web = bugFixBaselineNotice(run('FAILED', { reason: STACKS_UNRESOLVED }), false);
+    const compile = bugFixBaselineNotice(
+      run('FAILED', { errorCode: 'PRACTICAL_BUG_FIX_PREVIEW_COMPILATION_FAILED' }),
+      false,
+    );
+
+    expect(web?.detailKey).not.toBe(compile?.detailKey);
+  });
+
+  it('tells the same run only once: the key repeats for the same run and outcome', () => {
+    const first = bugFixBaselineNotice(run('FAILED', { reason: STACKS_UNRESOLVED }), false);
+    const second = bugFixBaselineNotice(run('FAILED', { reason: 'another text' }), false);
+
+    expect(second?.key).toBe(first?.key);
+  });
+});

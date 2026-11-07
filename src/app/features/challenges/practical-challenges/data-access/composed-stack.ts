@@ -39,8 +39,31 @@ export function declaredStackComponent(files: readonly WorkspaceFileDto[]): Comp
   return stacks.length === 1 ? stacks[0] : null;
 }
 
-/** Stack id of Spring Boot without a database, the stack the prepared Spring Boot sample is written for. */
+/** Stack id of Spring Boot without a database. */
 export const SPRING_BOOT_STACK_ID = 'spring-boot';
+
+/** Stack id of Spring Boot with JPA and the in-memory H2 database. */
+export const SPRING_BOOT_JPA_H2_STACK_ID = 'spring-boot-jpa-h2';
+
+/**
+ * The stacks a prepared Spring Boot sample exists for. Both share the module layout (`components/<id>`), the Maven
+ * build, the starter exercise folder and the grading profile; they differ only in the persistence files the template
+ * ships around the exercise, which a sample never removes.
+ */
+export const SPRING_BOOT_SAMPLE_STACK_IDS: readonly string[] = [
+  SPRING_BOOT_STACK_ID,
+  SPRING_BOOT_JPA_H2_STACK_ID,
+];
+
+/**
+ * Whether a prepared Spring Boot sample exists for the stack.
+ *
+ * @param stackId stack id a composition declares, or undefined when it declares none
+ * @returns true for Spring Boot with or without the database
+ */
+export function hasSpringBootSample(stackId: string | undefined): boolean {
+  return stackId !== undefined && SPRING_BOOT_SAMPLE_STACK_IDS.includes(stackId);
+}
 
 /**
  * Folder of the generic exercise the Spring Boot base template ships (`StudentService`). Every prepared sample removes

@@ -132,3 +132,67 @@ describe('Spring Boot bug-fixing sample', () => {
     expect(next).toContainEqual(extra);
   });
 });
+
+// The tree the Spring Boot with JPA and H2 template provisions, as read from a real challenge repository: the same
+// module plus the persistence files around the exercise.
+const H2_TEMPLATE: readonly WorkspaceFileDto[] = [
+  ...TEMPLATE,
+  ...[
+    `${ROOT}/src/main/java/ar/edu/utn/student/StudentRepository.java`,
+    `${ROOT}/src/main/resources/schema.sql`,
+    `${ROOT}/src/main/resources/data.sql`,
+  ].map(path => ({ path, content: `template ${path}` })),
+];
+
+describe('Spring Boot bug-fixing sample over the JPA and H2 template', () => {
+  const next = (): string[] => paths(replaceSpringBootExercise(H2_TEMPLATE, ROOT, 'readme'));
+
+  it('removes the whole template exercise, the entity and the repository included', () => {
+    const files = next();
+
+    for (const removed of [
+      `${ROOT}/src/main/java/ar/edu/utn/student/Student.java`,
+      `${ROOT}/src/main/java/ar/edu/utn/student/StudentRepository.java`,
+      `${ROOT}/src/main/java/ar/edu/utn/student/StudentService.java`,
+      `${ROOT}/src/main/java/ar/edu/utn/student/StudentController.java`,
+    ]) {
+      expect(files).not.toContain(removed);
+    }
+  });
+
+  it('keeps the database setup the stack ships: schema, seed rows and the datasource properties', () => {
+    const files = next();
+
+    for (const kept of [
+      `${ROOT}/src/main/resources/schema.sql`,
+      `${ROOT}/src/main/resources/data.sql`,
+      `${ROOT}/src/main/resources/application.properties`,
+      `${ROOT}/pom.xml`,
+      `${ROOT}/src/main/java/ar/edu/utn/Application.java`,
+    ]) {
+      expect(files).toContain(kept);
+    }
+  });
+
+  it('never rewrites the files it keeps and ships the same exercise as for the other variant', () => {
+    const replaced = replaceSpringBootExercise(H2_TEMPLATE, ROOT, 'readme');
+    const plain = replaceSpringBootExercise(TEMPLATE, ROOT, 'readme');
+    const bytesOf = (files: readonly WorkspaceFileDto[], path: string): string | undefined =>
+      files.find(file => file.path === path)?.content;
+
+    for (const kept of [`${ROOT}/src/main/resources/schema.sql`, `${ROOT}/pom.xml`]) {
+      expect(bytesOf(replaced, kept)).toBe(bytesOf(H2_TEMPLATE, kept));
+    }
+    for (const owned of paths(buildSpringBootBugFixingSample(ROOT, 'readme'))) {
+      expect(bytesOf(replaced, owned)).toBe(bytesOf(plain, owned));
+    }
+  });
+
+  it('is idempotent over the JPA and H2 tree too', () => {
+    const once = replaceSpringBootExercise(H2_TEMPLATE, ROOT, 'readme');
+
+    expect(paths(replaceSpringBootExercise(once, ROOT, 'readme')).sort()).toEqual(
+      paths(once).sort(),
+    );
+  });
+});

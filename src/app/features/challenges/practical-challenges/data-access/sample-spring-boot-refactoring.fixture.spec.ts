@@ -121,3 +121,54 @@ describe('Spring Boot refactoring sample', () => {
     ).toContainEqual(extra);
   });
 });
+
+// The tree the Spring Boot with JPA and H2 template provisions: the same module plus the persistence files.
+const H2_TEMPLATE: readonly WorkspaceFileDto[] = [
+  ...TEMPLATE,
+  ...[
+    `${ROOT}/src/main/java/ar/edu/utn/student/StudentRepository.java`,
+    `${ROOT}/src/main/resources/schema.sql`,
+    `${ROOT}/src/main/resources/data.sql`,
+  ].map(path => ({ path, content: `template ${path}` })),
+];
+
+describe('Spring Boot refactoring sample over the JPA and H2 template', () => {
+  const next = (): string[] =>
+    paths(replaceSpringBootRefactoringExercise(H2_TEMPLATE, ROOT, 'readme'));
+
+  it('removes the whole template exercise, the entity and the repository included', () => {
+    const files = next();
+
+    expect(files.filter(path => path.includes('/ar/edu/utn/student/'))).toEqual([]);
+    expect(files).not.toContain('tests/reference/ar/edu/utn/student/StudentService.java');
+  });
+
+  it('keeps the database setup the stack ships and adds the refactoring policy', () => {
+    const files = next();
+
+    for (const kept of [
+      `${ROOT}/src/main/resources/schema.sql`,
+      `${ROOT}/src/main/resources/data.sql`,
+      `${ROOT}/src/main/resources/application.properties`,
+      `${ROOT}/pom.xml`,
+    ]) {
+      expect(files).toContain(kept);
+    }
+    expect(files).toContain('tests/refactoring.yml');
+    expect(new Set(files).size).toBe(files.length);
+  });
+
+  it('ships the same exercise as for the other variant and is idempotent', () => {
+    const replaced = replaceSpringBootRefactoringExercise(H2_TEMPLATE, ROOT, 'readme');
+    const plain = replaceSpringBootRefactoringExercise(TEMPLATE, ROOT, 'readme');
+    const bytesOf = (files: readonly WorkspaceFileDto[], path: string): string | undefined =>
+      files.find(file => file.path === path)?.content;
+
+    for (const owned of paths(buildSpringBootRefactoringSample(ROOT, 'readme'))) {
+      expect(bytesOf(replaced, owned)).toBe(bytesOf(plain, owned));
+    }
+    expect(paths(replaceSpringBootRefactoringExercise(replaced, ROOT, 'readme')).sort()).toEqual(
+      paths(replaced).sort(),
+    );
+  });
+});

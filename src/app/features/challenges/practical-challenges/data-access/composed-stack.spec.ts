@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { COMPOSITION_PATH } from './component-add.wire';
-import { declaredStackComponent } from './composed-stack';
+import {
+  declaredStackComponent,
+  hasSpringBootSample,
+  SPRING_BOOT_JPA_H2_STACK_ID,
+  SPRING_BOOT_SAMPLE_STACK_IDS,
+  SPRING_BOOT_STACK_ID,
+  springBootStarterExercisePrefix,
+} from './composed-stack';
 
 function composition(components: readonly unknown[]): { path: string; content: string } {
   return {
@@ -54,5 +61,46 @@ describe('declaredStackComponent', () => {
   it('keeps the stack component when a frontend without a stack sits beside it', () => {
     const frontend = { id: 'ui', root: 'frontend' };
     expect(declaredStackComponent([composition([API, frontend])])?.componentId).toBe('api');
+  });
+
+  it('reads the stack id of the JPA and H2 variant as it is declared', () => {
+    const h2 = { id: 'api', root: 'components/api', stack_id: SPRING_BOOT_JPA_H2_STACK_ID };
+    expect(declaredStackComponent([composition([h2])])?.stackId).toBe('spring-boot-jpa-h2');
+  });
+});
+
+describe('hasSpringBootSample', () => {
+  it('knows both Spring Boot stacks, with and without the database', () => {
+    expect(hasSpringBootSample(SPRING_BOOT_STACK_ID)).toBe(true);
+    expect(hasSpringBootSample(SPRING_BOOT_JPA_H2_STACK_ID)).toBe(true);
+    expect([...SPRING_BOOT_SAMPLE_STACK_IDS]).toEqual(['spring-boot', 'spring-boot-jpa-h2']);
+  });
+
+  it('says no for any other stack, an empty id or a missing one', () => {
+    for (const stackId of [
+      'aspnet-core',
+      'aspnet-core-efcore-sqlite',
+      'spring',
+      '',
+      'SPRING-BOOT',
+    ]) {
+      expect(hasSpringBootSample(stackId)).toBe(false);
+    }
+    expect(hasSpringBootSample(undefined)).toBe(false);
+  });
+});
+
+describe('springBootStarterExercisePrefix', () => {
+  it('is the folder of the template exercise under the component, with a trailing slash', () => {
+    expect(springBootStarterExercisePrefix('components/api')).toBe(
+      'components/api/src/main/java/ar/edu/utn/student/',
+    );
+  });
+
+  it('follows the component root, so another component id gets its own folder', () => {
+    expect(springBootStarterExercisePrefix('components/orders')).toBe(
+      'components/orders/src/main/java/ar/edu/utn/student/',
+    );
+    expect(springBootStarterExercisePrefix('components/orders')).not.toContain('components/api');
   });
 });
