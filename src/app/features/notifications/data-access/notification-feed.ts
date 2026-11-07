@@ -24,6 +24,22 @@ export interface NotificationFeedOptions {
   readonly hides: (notification: UserNotification) => boolean;
   /** Translation key shown when a page fails to load. */
   readonly loadErrorMessage: string;
+  /**
+   * Keeps only unread items, as the bell does: it asks the server for unread ones, and an item
+   * leaves the list as soon as it is read. The history page keeps read items.
+   */
+  readonly unreadOnly?: boolean;
+}
+
+/**
+ * What a feed shows at one moment: the list and its paging. A read or read-all changes both
+ * before the server answers, so a failure has to put both back.
+ */
+export interface NotificationFeedSnapshot {
+  readonly items: UserNotification[];
+  readonly hasMore: boolean;
+  readonly currentPage: number;
+  readonly total: number;
 }
 
 /**
@@ -43,6 +59,8 @@ export class NotificationFeed {
   private readonly loadErrorState = signal<string | null>(null);
   private readonly filtersState = signal<NotificationFilters>(EMPTY_NOTIFICATION_FILTERS);
   private latestRequest = 0;
+  /** Size of the last page asked for, to fill the list again after items leave it. */
+  private lastSize = 0;
 
   readonly items = this.itemsState.asReadonly();
   readonly hasMore = this.hasMoreState.asReadonly();
@@ -62,10 +80,12 @@ export class NotificationFeed {
    */
   fetch(page: number, size: number, mode: 'append' | 'replace' = 'append'): void {
     const request = ++this.latestRequest;
+    this.lastSize = size;
     this.isLoadingState.set(true);
     this.loadErrorState.set(null);
+    const filters = this.filtersState();
     this.options
-      .load(page, size, this.filtersState())
+      .load(page, size, this.options.unreadOnly ? { ...filters, unreadOnly: true } : filters)
       .pipe(
         finalize(() => {
           if (request === this.latestRequest) {
@@ -102,10 +122,17 @@ export class NotificationFeed {
   /**
    * Marks one item read. Returns the item as it was, if this feed holds it.
    * A list of unread items keeps the item until its next load, so the list does not jump.
+   * An unread-only feed drops it instead.
    */
   applyRead(id: string): UserNotification | undefined {
     const target = this.itemsState().find(item => item.id === id);
-    if (target) {
+    if (!target) {
+      return undefined;
+    }
+    if (this.options.unreadOnly) {
+      this.itemsState.update(items => items.filter(item => item.id !== id));
+      this.totalState.update(total => Math.max(0, total - 1));
+    } else {
       this.itemsState.update(items =>
         items.map(item => (item.id === id ? { ...item, isRead: true } : item)),
       );
@@ -114,13 +141,30 @@ export class NotificationFeed {
   }
 
   applyAllRead(): void {
+    if (this.options.unreadOnly) {
+      this.itemsState.set([]);
+      this.totalState.set(0);
+      this.hasMoreState.set(false);
+      return;
+    }
     this.itemsState.update(items => items.map(item => ({ ...item, isRead: true })));
+  }
+
+  /**
+   * After the server confirmed a read, an unread-only feed that had more unread items than it
+   * shows loads its first page again, so the ones that were left out take the free places.
+   */
+  refill(): void {
+    if (this.options.unreadOnly && this.hasMoreState() && this.lastSize > 0) {
+      this.fetch(0, this.lastSize);
+    }
   }
 
   /** Adds a live arrival on top when it matches the filters. Returns whether it was added. */
   applyReceived(notification: UserNotification): boolean {
     if (
       this.options.hides(notification) ||
+      (this.options.unreadOnly && notification.isRead) ||
       !acceptsLiveNotification(this.filtersState(), notification)
     ) {
       return false;
@@ -138,12 +182,21 @@ export class NotificationFeed {
     return this.itemsState().some(item => item.id === id);
   }
 
-  snapshot(): UserNotification[] {
-    return this.itemsState();
+  snapshot(): NotificationFeedSnapshot {
+    return {
+      items: this.itemsState(),
+      hasMore: this.hasMoreState(),
+      currentPage: this.currentPageState(),
+      total: this.totalState(),
+    };
   }
 
-  restore(items: UserNotification[]): void {
-    this.itemsState.set(items);
+  /** Puts back the list and its paging as {@link snapshot} captured them. */
+  restore(snapshot: NotificationFeedSnapshot): void {
+    this.itemsState.set(snapshot.items);
+    this.hasMoreState.set(snapshot.hasMore);
+    this.currentPageState.set(snapshot.currentPage);
+    this.totalState.set(snapshot.total);
   }
 
   private applyPage(
@@ -154,7 +207,10 @@ export class NotificationFeed {
     const filters = this.filtersState();
     const sourceItems = response.items ?? response.notifications ?? [];
     const items = sourceItems.filter(
-      item => !this.options.hides(item) && matchesCategoryFilter(filters, item),
+      item =>
+        !this.options.hides(item) &&
+        !(this.options.unreadOnly && item.isRead) &&
+        matchesCategoryFilter(filters, item),
     );
     this.currentPageState.set(response.page);
     this.hasMoreState.set(response.hasNext);
