@@ -364,6 +364,21 @@ describe('course calibration services (wire contract)', () => {
     request.flush({});
   });
 
+  it('starts a calibration with the chosen model as deployment_id and the given key', () => {
+    TestBed.inject(CourseCalibrationRunsService)
+      .start(COURSE, 'r1', 'g1', 'key-1', 'd2')
+      .subscribe();
+
+    const request = http.expectOne('/api/llm/courses/c1/calibrations');
+    expect(request.request.body).toEqual({
+      rubric_version_id: 'r1',
+      golden_set_version_id: 'g1',
+      deployment_id: 'd2',
+    });
+    expect(request.request.headers.get('Idempotency-Key')).toBe('key-1');
+    request.flush({});
+  });
+
   it('activates a calibration without the global toast: the tab explains its own failures', () => {
     TestBed.inject(CourseCalibrationRunsService).activate(COURSE, 'run-1', 'token', []).subscribe();
 

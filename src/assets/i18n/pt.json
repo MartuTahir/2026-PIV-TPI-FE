@@ -15587,15 +15587,12 @@
       "evaluator": "Avaliador em uso:",
       "noEvaluator": "nenhum ainda",
       "launchIntro": "Escolha um modelo de rubrica, seus casos de teste e o modelo a calibrar. A calibração leva alguns minutos; se for aprovada, esse modelo passa a avaliar a plataforma.",
-      "model": "Modelo a calibrar",
-      "noModels": "Não há modelos com cartão",
       "noRubrics": "Ainda não há modelos de rubrica publicados",
       "noCases": "Ainda não há casos de teste publicados",
       "promoted": "Ao ser aprovado, este modelo passou a ser o avaliador de todos os cursos sem calibração própria.",
       "promoteFailed": "Foi aprovado, mas o modelo não pôde ser ativado como avaliador. Verifique em Modelos LLM.",
       "needsWrite": "Você precisa de permissão para editar os modelos institucionais.",
       "launchReadOnly": "Seu papel pode ver as calibrações da plataforma, mas não lançá-las.",
-      "partialSave": "Se uma etapa falhou, o modelo de rubrica e o modelo já foram salvos para toda a plataforma.",
       "relaunchTitle": "Lançar esta calibração de novo?",
       "relaunchBody": "A plataforma volta a usar o modelo de rubrica, os casos e o modelo desta execução para todos os cursos."
     },
@@ -21575,10 +21572,6 @@
         "corrections": "Correções no Golden Set ({{ count }})",
         "correction": "Caso {{ n }} · {{ dimension }}:",
         "removeCorrection": "Remover",
-        "publishNote": "Ao publicar, é criada uma nova versão do Golden Set com essas mudanças e seus motivos. A versão atual e as execuções anteriores não mudam. Depois é preciso calibrar de novo.",
-        "publish": "Publicar nova versão",
-        "publishing": "Publicando…",
-        "published": "A versão {{ version }} do Golden Set foi publicada. Agora você pode calibrar com ela.",
         "publishFailed": "A nova versão do Golden Set não pôde ser publicada. Não houve nenhuma alteração pela metade: você pode tentar novamente.",
         "publishConflict": "Este Golden Set já possui um rascunho ou uma versão mais recente que a usada pela execução. Revise-o na guia Golden Set antes de corrigir novamente.",
         "publishDraftLeft": "Não foi possível publicar e ficou um rascunho (versão {{ version }}) que não pôde ser excluído. Exclua-o na aba Golden Set e tente de novo.",
@@ -36771,9 +36764,6 @@
       },
       "loading": "Preparando o pedido…",
       "editIntro": "Este é o pedido enviado à IA. Você pode ajustá-lo. Antes de montar qualquer coisa, a IA confere se a informação de cada critério é suficiente.",
-      "criteriaLabel": "Critérios e pesos da rubrica",
-      "criteriaLocked": "É montado a partir dos seus critérios e não é editado aqui: para mudar um peso ou um critério, volte a Critérios e gere o pedido de novo.",
-      "labelRest": "Resto do pedido",
       "label": "Pedido à IA",
       "empty": "O pedido não pode ficar vazio.",
       "attempts": "Tentativas sem informação suficiente: {{ used }} de {{ max }}.",
@@ -36811,7 +36801,36 @@
         "FORBIDDEN": "Você não tem permissão para fazer isso neste curso.",
         "NOT_ENABLED": "Esta opção ainda não está habilitada no servidor.",
         "UNKNOWN": "Algo falhou no servidor. Não é a sua rubrica: tente de novo daqui a pouco."
-      }
+      },
+      "preloaded": "É o último pedido que você salvou para esta rubrica.",
+      "staleTitle": "O pedido cita outros pesos",
+      "staleOnSend": "O texto cita pesos diferentes dos seus critérios, e a IA vai receber os dois. Você pode regenerá-lo com os pesos atuais (o que você escreveu é substituído) ou enviá-lo assim mesmo.",
+      "staleOnLoad": "É o último pedido que você salvou para esta rubrica, mas cita pesos diferentes dos atuais. Você pode regenerá-lo com os pesos atuais (o texto é substituído) ou mantê-lo.",
+      "regenerate": "Regenerar com os pesos atuais",
+      "regenerating": "Regenerando…",
+      "regenerateFailed": "Não foi possível regenerar o pedido. O texto ficou como estava: tente de novo daqui a pouco.",
+      "sendAnyway": "Enviar assim mesmo",
+      "keepText": "Manter meu texto"
+    },
+    "scores": {
+      "intro": "Você ajusta as pontuações de «{{ name }}»: o peso de cada critério, a pontuação de cada nível e as de cada caso de teste. O resto fica como está. Ao terminar, a versão {{ version }} é salva e calibrada de novo.",
+      "next": "Revisar as pontuações dos níveis",
+      "levelsIntro": "Só muda a pontuação de cada nível. O que o aluno faz e o exemplo ficam como estão.",
+      "casesIntro": "Só mudam as pontuações de cada caso. A conversa, o nível do caso e as justificativas ficam como estão.",
+      "noBase": "Não encontramos a rubrica para ajustar suas pontuações. Volte para Calibração e escolha-a de novo.",
+      "backToHub": "Voltar para Calibração",
+      "casesMissing": "Não foi possível ler os casos de teste desta rubrica, então suas pontuações não podem ser ajustadas. Tente de novo daqui a pouco.",
+      "start": "Salvar pontuações e recalibrar",
+      "promptStaleTitle": "O pedido salvo cita os pesos anteriores",
+      "promptStale": "Você mudou pesos, e o pedido salvo com a rubrica pode citar os anteriores. Você pode regenerá-lo com os pesos novos. Se não, o anterior é mantido e a calibração começa assim mesmo.",
+      "promptRegenerated": "O pedido com os pesos novos vai ser salvo.",
+      "keepPreviousPrompt": "Manter o pedido anterior",
+      "publishNote": "Ao publicar, é criada uma versão nova do Golden Set com estas mudanças e seus motivos, e ela é calibrada de novo, com a mesma rubrica e o mesmo modelo. A versão atual e as execuções anteriores não mudam.",
+      "publish": "Publicar e recalibrar",
+      "publishing": "Publicando…",
+      "published": "A versão {{ version }} do Golden Set foi publicada. Você já pode calibrar com ela.",
+      "relaunched": "A versão {{ version }} do Golden Set foi publicada e a nova calibração começou.",
+      "relaunchFailed": "A versão {{ version }} do Golden Set foi publicada, mas não foi possível iniciar a calibração. Inicie-a daqui."
     },
     "external": {
       "title": "Use uma IA externa",
@@ -37001,7 +37020,6 @@
     },
     "model": {
       "label": "Modelo para a calibração",
-      "placeholder": "Escolha um modelo",
       "hintDefault": "Se você não mudar, será usado {{ name }}.",
       "hintPick": "Escolha com qual modelo a calibração é feita.",
       "loading": "Buscando os modelos disponíveis…",
@@ -37013,6 +37031,20 @@
         "unavailable": "Não há um modelo pronto para calibrar, ou o escolhido não está disponível. Escolha outro ou avise o administrador.",
         "invalid": "O modelo escolhido não serve para calibrar. Escolha outro da lista."
       }
+    },
+    "retire": {
+      "action": "Dar baixa",
+      "actionLabel": "Dar baixa em {{ name }}",
+      "title": "Dar baixa em {{ name }}?",
+      "message": "A rubrica e seus casos de teste deixam de aparecer nas listas. Esta ação não pode ser desfeita.",
+      "confirm": "Dar baixa",
+      "retiring": "Dando baixa…",
+      "done": "{{ name }} recebeu baixa.",
+      "listTitle": "Rubricas publicadas",
+      "listEmpty": "Ainda não há rubricas publicadas.",
+      "inUseTitle": "Não é possível dar baixa",
+      "inUse": "A rubrica está em uso: está sendo calibrada, está ativa no curso ou está atribuída a um desafio.",
+      "inUsePlatform": "O modelo está em uso: está sendo calibrado ou é o do perfil de calibração da plataforma."
     },
     "newCases": {
       "title": "Casos de teste novos",
@@ -37120,7 +37152,8 @@
       "attemptDetail": "Ver rubrica: sua nota, a da IA e a diferença",
       "metricsError": "Não conseguimos carregar as notas caso a caso desta calibração.",
       "criterion": "Critério",
-      "onlyByCriterion": "Para esta execução o servidor só informa a diferença por critério."
+      "onlyByCriterion": "Para esta execução o servidor só informa a diferença por critério.",
+      "adjustScores": "Ajustar pontuações e recalibrar"
     },
     "help": {
       "calibration": {
@@ -37206,6 +37239,21 @@
         "title": "Erro individual máximo",
         "step1": "É a maior diferença aceita em uma única nota: um caso em um critério.",
         "step2": "Mesmo com uma boa média, se alguma nota se afastar mais de 10 pontos, a execução não é aprovada."
+      }
+    },
+    "notice": {
+      "title": "O modelo avaliador mudou",
+      "changedTo": "O administrador mudou o modelo avaliador para",
+      "keptWith": "Seu curso continua com",
+      "switchHint": "Se você mudar para {{ offered }}, o curso continua corrigindo com {{ kept }} até você ativar a nova calibração.",
+      "readOnly": "Só um professor que pode editar o curso escolhe se muda de modelo.",
+      "keep": "Manter {{ model }}",
+      "switch": "Mudar para {{ model }} e calibrar",
+      "saving": "Salvando…",
+      "errors": {
+        "notActivatable": "O modelo oferecido pelo administrador não pode mais ser usado para calibrar. Seu curso continua com o modelo atual.",
+        "forbidden": "Você não tem permissão para mudar o modelo avaliador deste curso.",
+        "failed": "Não conseguimos salvar sua resposta. Tente de novo em alguns segundos."
       }
     }
   },

@@ -104,7 +104,7 @@ describe('PlatformAiRequest', () => {
 
   it('checks the prompt, asks for the proposal and keeps it, leaving nothing to resume', async () => {
     request.open(input);
-    request.setHead('  Armá una rúbrica de listas  ');
+    request.setPrompt('  Armá una rúbrica de listas  ');
     request.send();
     await vi.runAllTimersAsync();
     expect(api['requestPreflight'].mock.calls[0][1]).toEqual({
@@ -356,7 +356,77 @@ describe('PlatformAiRequest', () => {
         of({ user_prompt: suggested(dimensions), template_version: 'v1', case_count: 3 }),
       );
     };
-    const pendingWith = (userPrompt: string) =>
+
+    it('keeps the whole text in one editable prompt and sends it as it is', async () => {
+      serve();
+      request.open({ ...input, criteria: two(60, 40) });
+      request.setPrompt(`Mi intro.\n${suggested(two(60, 40))}\nSé breve.`);
+      request.send();
+      await vi.runAllTimersAsync();
+      const body = api['requestPreflight'].mock.calls[0][1] as RubricAssistInput;
+      expect(body.user_prompt).toBe(`Mi intro.\n${suggested(two(60, 40))}\nSé breve.`);
+      expect(body.dimensions.map(item => item.weight)).toEqual([60, 40]);
+    });
+
+    it('warns before sending other weights, and sends them anyway only when asked', async () => {
+      serve();
+      request.open({ ...input, criteria: two(30, 70) });
+      request.setPrompt(suggested(two(60, 40)));
+      request.send();
+      expect(request.weightsWarning()).toBe('send');
+      expect(request.phase()).toBe('edit');
+      expect(api['requestPreflight']).not.toHaveBeenCalled();
+
+      request.send(true);
+      await vi.runAllTimersAsync();
+      expect(request.weightsWarning()).toBeNull();
+      const body = api['requestPreflight'].mock.calls[0][1] as RubricAssistInput;
+      expect(body.user_prompt).toContain('peso 60 %');
+      expect(body.dimensions.map(item => item.weight)).toEqual([30, 70]);
+    });
+
+    it('regenerates the text from the criteria only when the teacher asks', () => {
+      serve();
+      request.open({ ...input, criteria: two(30, 70) });
+      request.setPrompt(suggested(two(60, 40)));
+      request.send();
+      expect(request.prompt()).toContain('peso 60 %');
+      request.regenerate();
+      expect(request.prompt()).toBe(suggested(two(30, 70)));
+      expect(request.weightsWarning()).toBeNull();
+    });
+
+    it('keeps the text and says so when it cannot be regenerated', () => {
+      serve();
+      request.open({ ...input, criteria: two(30, 70) });
+      request.setPrompt(suggested(two(60, 40)));
+      request.send();
+      api['previewPrompt'].mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 503 })),
+      );
+      request.regenerate();
+      expect(request.prompt()).toContain('peso 60 %');
+      expect(request.regenerateFailed()).toBe(true);
+      expect(request.weightsWarning()).toBe('send');
+    });
+
+    it('opens a saved prompt without asking for a new one, warning when its weights changed', () => {
+      serve();
+      request.open({ ...input, criteria: two(30, 70) }, suggested(two(60, 40)), true);
+      expect(api['previewPrompt']).not.toHaveBeenCalled();
+      expect(request.prompt()).toBe(suggested(two(60, 40)));
+      expect(request.preloaded()).toBe(true);
+      expect(request.weightsWarning()).toBe('loaded');
+      request.keepText();
+      expect(request.weightsWarning()).toBeNull();
+      expect(request.prompt()).toBe(suggested(two(60, 40)));
+
+      request.open({ ...input, criteria: two(60, 40) }, suggested(two(60, 40)), true);
+      expect(request.weightsWarning()).toBeNull();
+    });
+
+    it('resumes a request not sent yet with its own text, even with other weights', () => {
+      serve();
       savePendingJob(
         'c1',
         {
@@ -364,64 +434,15 @@ describe('PlatformAiRequest', () => {
           idempotencyKey: 'k1',
           rubricName: 'TP2',
           caseCount: 3,
-          userPrompt,
+          userPrompt: suggested(two(10, 90)),
           criteria: two(60, 40),
           templateId: '',
           startedAt: 1,
         },
         storage,
       );
-
-    it('locks the criteria block and leaves the text around it editable', () => {
-      serve();
-      request.open({ ...input, criteria: two(60, 40) });
-      expect(request.prompt()).toBe(suggested(two(60, 40)));
-      expect(request.parts().locked).toBe(true);
-      request.setHead('Evaluá con cuidado:');
-      request.setTail('Sé breve.');
-      expect(request.parts().block).toContain('peso 60 %');
-      expect(request.prompt()).toBe(
-        'Evaluá con cuidado:\n' + request.parts().block + '\nSé breve.',
-      );
-    });
-
-    it('rebuilds the weights from the criteria when the dialog is opened again', () => {
-      serve();
-      request.open({ ...input, criteria: two(60, 40) });
-      request.setHead('Mi encabezado editado');
-      request.close();
-      request.open({ ...input, criteria: two(30, 70) });
-      expect(request.prompt()).toContain('Claridad (clave claridad, peso 30 %)');
-      expect(request.prompt()).toContain('(clave uso_de_ejemplos, peso 70 %)');
-      expect(request.prompt()).not.toContain('peso 60 %');
-    });
-
-    it('sends the same weights in the prompt and in the dimensions', async () => {
-      serve();
-      request.open({ ...input, criteria: two(30, 70) });
-      request.setTail('Otra cosa.');
-      request.send();
-      await vi.runAllTimersAsync();
-      const body = api['requestPreflight'].mock.calls[0][1] as RubricAssistInput;
-      expect(body.user_prompt).toContain('peso 30 %');
-      expect(body.user_prompt).toContain('peso 70 %');
-      expect(body.dimensions.map(item => item.weight)).toEqual([30, 70]);
-    });
-
-    it('asks for a new prompt when a request not sent yet has a stale weight', () => {
-      serve();
-      pendingWith(suggested(two(10, 90)));
       request.resume('c1');
-      expect(request.phase()).toBe('edit');
-      expect(request.prompt()).toContain('peso 60 %');
-      expect(request.prompt()).not.toContain('peso 10 %');
-      expect(api['requestPreflight']).not.toHaveBeenCalled();
-    });
-
-    it('resumes a request not sent yet when its weights agree with the criteria', () => {
-      pendingWith(suggested(two(60, 40)));
-      request.resume('c1');
-      expect(request.prompt()).toBe(suggested(two(60, 40)));
+      expect(request.prompt()).toContain('peso 10 %');
       expect(api['previewPrompt']).not.toHaveBeenCalled();
       expect(api['requestPreflight']).toHaveBeenCalledTimes(1);
     });

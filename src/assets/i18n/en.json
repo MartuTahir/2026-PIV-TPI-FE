@@ -15587,15 +15587,12 @@
       "evaluator": "Evaluator in use:",
       "noEvaluator": "none yet",
       "launchIntro": "Pick a template, its test cases and the model to calibrate. The calibration takes a few minutes; if it passes, that model grades the platform.",
-      "model": "Model to calibrate",
-      "noModels": "There are no models with a card",
       "noRubrics": "There are no published templates yet",
       "noCases": "There are no published test cases yet",
       "promoted": "Once it passed, this model became the evaluator of every course without its own calibration.",
       "promoteFailed": "It passed, but the model could not be activated as the evaluator. Check it in LLM models.",
       "needsWrite": "You need permission to edit the institutional templates.",
       "launchReadOnly": "Your role can see the platform calibrations but not launch them.",
-      "partialSave": "If a step failed, the template and the model were already saved for the whole platform.",
       "relaunchTitle": "Launch this calibration again?",
       "relaunchBody": "The platform goes back to this run’s template, test cases and model for every course."
     },
@@ -21575,10 +21572,6 @@
         "corrections": "Golden Set corrections ({{ count }})",
         "correction": "Case {{ n }} · {{ dimension }}:",
         "removeCorrection": "Remove",
-        "publishNote": "Publishing creates a new version of the Golden Set with these changes and their reasons. The current version and the previous runs do not change. Calibrate again afterwards.",
-        "publish": "Publish new version",
-        "publishing": "Publishing…",
-        "published": "Version {{ version }} of the Golden Set was published. You can calibrate with it now.",
         "publishFailed": "The new version of the Golden Set could not be published. Nothing was left half done: you can try again.",
         "publishConflict": "This Golden Set already has a draft or a newer version than the one the run used. Check it in the Golden Set tab before correcting again.",
         "publishDraftLeft": "Publishing failed and a draft (version {{ version }}) was left that could not be removed. Remove it from the Golden Set tab and try again.",
@@ -36771,9 +36764,6 @@
       },
       "loading": "Preparing the request…",
       "editIntro": "This is the request sent to the AI. You can adjust it. Before building anything, the AI checks there is enough information for each criterion.",
-      "criteriaLabel": "Rubric criteria and weights",
-      "criteriaLocked": "It is built from your criteria and cannot be edited here: to change a weight or a criterion, go back to Criteria and generate the request again.",
-      "labelRest": "Rest of the request",
       "label": "Request to the AI",
       "empty": "The request cannot be empty.",
       "attempts": "Attempts without enough information: {{ used }} of {{ max }}.",
@@ -36811,7 +36801,36 @@
         "FORBIDDEN": "You are not allowed to do this in this course.",
         "NOT_ENABLED": "This option is not enabled on the server yet.",
         "UNKNOWN": "Something failed on the server. It is not your rubric: try again in a while."
-      }
+      },
+      "preloaded": "This is the last request you saved for this rubric.",
+      "staleTitle": "The request names other weights",
+      "staleOnSend": "The text names weights that differ from your criteria, and the AI will get both. You can regenerate it with the current weights (what you wrote is replaced) or send it anyway.",
+      "staleOnLoad": "This is the last request you saved for this rubric, but it names weights that differ from the current ones. You can regenerate it with the current weights (the text is replaced) or keep it.",
+      "regenerate": "Regenerate with the current weights",
+      "regenerating": "Regenerating…",
+      "regenerateFailed": "The request could not be regenerated. The text stayed as it was: try again in a while.",
+      "sendAnyway": "Send anyway",
+      "keepText": "Keep my text"
+    },
+    "scores": {
+      "intro": "You adjust the scores of “{{ name }}”: the weight of each criterion, the score of each level and those of each test case. Everything else stays as it is. When you finish, version {{ version }} is saved and calibrated again.",
+      "next": "Review the level scores",
+      "levelsIntro": "Only the score of each level changes. What the student does and the example stay as they are.",
+      "casesIntro": "Only the scores of each case change. The conversation, the level of the case and the justifications stay as they are.",
+      "noBase": "We could not find the rubric to adjust its scores. Go back to Calibration and choose it again.",
+      "backToHub": "Back to Calibration",
+      "casesMissing": "The test cases of this rubric could not be read, so their scores cannot be adjusted. Try again in a while.",
+      "start": "Save scores and recalibrate",
+      "promptStaleTitle": "The saved request names the previous weights",
+      "promptStale": "You changed weights, and the request saved with the rubric may name the old ones. You can regenerate it with the new weights. If not, the previous one is kept and the calibration starts anyway.",
+      "promptRegenerated": "The request with the new weights will be saved.",
+      "keepPreviousPrompt": "Keep the previous request",
+      "publishNote": "Publishing creates a new version of the Golden Set with these changes and their reasons, and calibrates again with it, with the same rubric and the same model. The current version and the previous runs do not change.",
+      "publish": "Publish and recalibrate",
+      "publishing": "Publishing…",
+      "published": "Version {{ version }} of the Golden Set was published. You can calibrate with it now.",
+      "relaunched": "Version {{ version }} of the Golden Set was published and the new calibration started.",
+      "relaunchFailed": "Version {{ version }} of the Golden Set was published, but the calibration could not start. Launch it from here."
     },
     "external": {
       "title": "Use an external AI",
@@ -37001,7 +37020,6 @@
     },
     "model": {
       "label": "Model for the calibration",
-      "placeholder": "Choose a model",
       "hintDefault": "If you do not change it, {{ name }} is used.",
       "hintPick": "Choose which model the calibration runs with.",
       "loading": "Looking for the available models…",
@@ -37013,6 +37031,20 @@
         "unavailable": "There is no model ready to calibrate, or the chosen one is not available. Choose another or tell the administrator.",
         "invalid": "The chosen model cannot be used to calibrate. Choose another one from the list."
       }
+    },
+    "retire": {
+      "action": "Retire",
+      "actionLabel": "Retire {{ name }}",
+      "title": "Retire {{ name }}?",
+      "message": "The rubric and its test cases will no longer appear in the lists. This cannot be undone.",
+      "confirm": "Retire",
+      "retiring": "Retiring…",
+      "done": "{{ name }} was retired.",
+      "listTitle": "Published rubrics",
+      "listEmpty": "There are no published rubrics yet.",
+      "inUseTitle": "It cannot be retired",
+      "inUse": "The rubric is in use: it is being calibrated, it is active in the course or it is assigned to a challenge.",
+      "inUsePlatform": "The template is in use: it is being calibrated or it is the one in the platform calibration profile."
     },
     "newCases": {
       "title": "New test cases",
@@ -37120,7 +37152,8 @@
       "attemptDetail": "See rubric: your score, the AI score and the gap",
       "metricsError": "We couldn't load the case by case scores of this calibration.",
       "criterion": "Criterion",
-      "onlyByCriterion": "For this run the server only reports the difference per criterion."
+      "onlyByCriterion": "For this run the server only reports the difference per criterion.",
+      "adjustScores": "Adjust scores and recalibrate"
     },
     "help": {
       "calibration": {
@@ -37206,6 +37239,21 @@
         "title": "Largest single error",
         "step1": "The largest gap accepted in a single score: one case in one criterion.",
         "step2": "Even with a good average, if any score is more than 10 points away, the run does not pass."
+      }
+    },
+    "notice": {
+      "title": "The evaluator model changed",
+      "changedTo": "The administrator changed the evaluator model to",
+      "keptWith": "Your course keeps",
+      "switchHint": "If you switch to {{ offered }}, the course keeps grading with {{ kept }} until you activate the new calibration.",
+      "readOnly": "Only a teacher who can edit the course chooses whether to switch models.",
+      "keep": "Keep {{ model }}",
+      "switch": "Switch to {{ model }} and calibrate",
+      "saving": "Saving…",
+      "errors": {
+        "notActivatable": "The model the administrator offered can no longer be used for calibration. Your course keeps its current model.",
+        "forbidden": "You are not allowed to change the evaluator model of this course.",
+        "failed": "We could not save your answer. Try again in a few seconds."
       }
     }
   },

@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
 
 import {
   GenericBadge,
@@ -36,6 +37,7 @@ import {
   errorWithinPar14,
   failureAnswer,
   formatScore,
+  GoldenSetVersion,
   isDimension,
   isFinalRun,
   maeWithinPar14,
@@ -435,10 +437,14 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
     return `${item.case_id}:${item.dimension}`;
   }
 
-  /** Publishes the next version of the Golden Set and goes back to calibrate with it. */
+  /**
+   * Publishes the next version of the Golden Set and calibrates again with it: same rubric, same
+   * model, the corrected cases. The teacher lands on the launch page following the new run.
+   */
   publish(): void {
     const courseId = this.courseId();
-    const versionId = this.current()?.golden_set_version_id;
+    const run = this.current();
+    const versionId = run?.golden_set_version_id;
     if (
       !courseId ||
       !versionId ||
@@ -455,14 +461,8 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: version => {
-          this.publishing.set(false);
           this.pending.set([]);
-          this.toast.success(
-            this.i18n.t('courses.calibration.runDetail.published', { version: version.version }),
-          );
-          void this.router.navigate(['/courses', courseId, 'ai-consumption', 'calibration'], {
-            queryParams: { tab: 'calibration' },
-          });
+          this.relaunch(courseId, run?.rubric_version_id, version, run?.model_deployment_id);
         },
         error: (failure: unknown) => {
           this.publishing.set(false);
@@ -476,6 +476,48 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
           ) {
             this.goldenSetVersions.reload();
           }
+        },
+      });
+  }
+
+  /**
+   * Starts the calibration with the corrected Golden Set, the rubric and the model of this run,
+   * then follows the new run on the launch page. The corrections are already published: a failed
+   * start says so and leaves the teacher on the launch page to start it from there.
+   */
+  private relaunch(
+    courseId: string,
+    rubricVersionId: string | undefined,
+    version: GoldenSetVersion,
+    deploymentId: string | undefined,
+  ): void {
+    const launch = ['/courses', courseId, 'ai-consumption', 'calibration', 'launch'];
+    if (!rubricVersionId) {
+      this.publishing.set(false);
+      this.toast.success(
+        this.i18n.t('calibrationFlow.scores.published', { version: version.version }),
+      );
+      void this.router.navigate(launch);
+      return;
+    }
+    this.runsApi
+      .start(courseId, rubricVersionId, version.id, crypto.randomUUID(), deploymentId)
+      .pipe(
+        finalize(() => this.publishing.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: started => {
+          this.toast.success(
+            this.i18n.t('calibrationFlow.scores.relaunched', { version: version.version }),
+          );
+          void this.router.navigate(launch, { queryParams: { run: started.id } });
+        },
+        error: () => {
+          this.toast.warning(
+            this.i18n.t('calibrationFlow.scores.relaunchFailed', { version: version.version }),
+          );
+          void this.router.navigate(launch);
         },
       });
   }

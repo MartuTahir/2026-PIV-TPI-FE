@@ -11,6 +11,7 @@ import {
   modelFailureKey,
   modelOptionLabel,
   modelOptionsOf,
+  startingModelId,
 } from './calibration-models';
 
 describe('calibration models', () => {
@@ -38,10 +39,25 @@ describe('calibration models', () => {
     [409, { code: 'CALIBRATION_MODEL_NOT_SELECTED' }, 'unavailable'],
     [409, { code: 'CALIBRATED_PROVIDER_UNAVAILABLE' }, 'unavailable'],
     [422, { errors: [{ path: 'deployment_id', code: 'INVALID_VALUE' }] }, 'invalid'],
+    [
+      422,
+      {
+        code: 'VALIDATION_ERROR',
+        errors: [{ field: 'deployment_id', code: 'VALIDATION_INVALID_VALUE' }],
+      },
+      'invalid',
+    ],
   ])('explains a %s about the model (%j)', (status, error, key) => {
     expect(modelFailureKey(new HttpErrorResponse({ status, error }))).toBe(
       `calibrationFlow.model.errors.${key}`,
     );
+  });
+
+  it('starts on the first preferred model that is listed, else on the first one', () => {
+    const options = [{ id: 'a' }, { id: 'b' }];
+    expect(startingModelId(options, 'gone', 'b')).toBe('b');
+    expect(startingModelId(options, null, undefined)).toBe('a');
+    expect(startingModelId([], 'a')).toBe('');
   });
 
   it('leaves any other failure to the screen', () => {

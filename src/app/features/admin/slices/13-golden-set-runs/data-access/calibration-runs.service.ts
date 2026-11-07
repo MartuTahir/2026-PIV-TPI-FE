@@ -1,6 +1,6 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
@@ -45,21 +45,38 @@ export class CalibrationRunsService {
   }
 
   /**
-   * Starts an institutional calibration. The request carries no body: T07 calibrates
-   * the evaluator candidate with the institutional profile. A fresh `Idempotency-Key`
-   * per click: llm-service requires it so a retried request does not queue twice.
+   * Starts an institutional calibration with the institutional profile. The model travels in the
+   * body as `deployment_id`; without it T07 uses its calibration target, which is never changed
+   * here. The `Idempotency-Key` is fresh unless a retry passes its own; another model needs
+   * another key (T07 answers 409 `LLM_IDEMPOTENCY_KEY_REUSED` otherwise).
    *
+   * @param deploymentId the evaluator candidate to calibrate, or nothing for T07's default.
+   * @param idempotencyKey the key of this intent; a new one when omitted.
    * @returns the started run, as T07 reports it; null when the answer has no body.
    */
-  startRun(): Observable<CalibrationRun | null> {
-    return this.httpService.post<CalibrationRun | null, void>(
+  startRun(deploymentId?: string, idempotencyKey?: string): Observable<CalibrationRun | null> {
+    return this.httpService.post<CalibrationRun | null, { deployment_id: string } | undefined>(
       CALIBRATION_RUNS_ENDPOINT,
-      undefined,
+      deploymentId ? { deployment_id: deploymentId } : undefined,
       {
         context: this.requestContext(),
-        headers: { 'Idempotency-Key': crypto.randomUUID() },
+        headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() },
       },
     );
+  }
+
+  /**
+   * One calibration run with its per-dimension errors and the evaluator promotion, read once.
+   *
+   * @param runId the run.
+   * @returns the run flattened by `toRunDetail`.
+   */
+  run(runId: string): Observable<unknown> {
+    return this.httpService
+      .get<unknown>(`${CALIBRATION_RUNS_ENDPOINT}/${encodeURIComponent(runId)}`, {
+        context: this.requestContext(),
+      })
+      .pipe(map(toRunDetail));
   }
 
   /**

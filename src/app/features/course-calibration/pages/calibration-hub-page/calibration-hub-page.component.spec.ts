@@ -1,64 +1,115 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Observable, of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, Mock, vi } from 'vitest';
+
+import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { PermissionsService } from '../../../../core/services/permissions.service';
-import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { ToastService } from '../../../../core/services/toast.service';
 import { CourseAiHeaderComponent } from '../../../courses/ui/course-ai-header/course-ai-header.component';
-import { CourseRubricPacksService } from '../../data-access/catalogs-api';
 import {
-  ChallengeCalibrationService,
-  CourseCalibrationRunsService,
-} from '../../data-access/course-calibration-api';
+  CALIBRATION_SCOPE,
+  CalibrationScope,
+  CalibrationState,
+} from '../../data-access/authoring-scope';
 import { AuthoringStartModalComponent } from '../../ui/authoring-start-modal/authoring-start-modal.component';
 import { CalibrationHubPageComponent } from './calibration-hub-page.component';
 
 @Component({ selector: 'app-course-ai-header', template: '' })
 class HeaderStub {}
 
-const resource = <T>(value: T | undefined, error?: unknown) => ({
+const resource = <T>(value: T | undefined) => ({
   value: signal(value),
-  error: signal(error),
+  error: signal<unknown>(undefined),
   isLoading: signal(false),
   reload: vi.fn(),
 });
 
+const RUBRICS = [
+  { id: 'p1', name: 'Entrega TP1', version: 2, state: 'PUBLISHED' as const, dimensions: [] },
+  { id: 'p2', name: 'Parcial', version: 1, state: 'PUBLISHED' as const, dimensions: [] },
+  { id: 'p3', name: 'Borrador', version: 1, state: 'DRAFT' as const, dimensions: [] },
+];
+
+interface ScopeOptions {
+  platform?: boolean;
+  state?: CalibrationState;
+  canAuthor?: boolean;
+  readOnly?: boolean;
+  retire?: () => Observable<void>;
+}
+
+function fakeScope(options: ScopeOptions = {}): CalibrationScope {
+  const platform = options.platform ?? false;
+  const hub = platform
+    ? ['/admin/llm/golden-set']
+    : ['/courses', 'c1', 'ai-consumption', 'calibration'];
+  return {
+    id: signal(platform ? 'platform' : 'c1'),
+    platform,
+    rubrics: resource({ items: RUBRICS }),
+    templates: null,
+    hubLink: signal(hub),
+    models: {
+      options: signal([]),
+      defaultId: signal(''),
+      loading: signal(false),
+      failed: signal(false),
+      reload: vi.fn(),
+    },
+    cases: resource({ items: [] }),
+    casesFor: () => [],
+    runs: {
+      groups: signal([]),
+      isLoading: signal(false),
+      error: signal(undefined),
+      reload: vi.fn(),
+      numbers: vi.fn(),
+    },
+    start: vi.fn(),
+    retireRubric: vi.fn(options.retire ?? (() => of(undefined))),
+    state: signal(options.state ?? 'inactive'),
+    currentName: signal(options.state === 'active' ? 'Entrega TP1 · v2' : ''),
+    activeRubricId: signal(options.state === 'active' ? 'p1' : null),
+    activeRunId: signal(null),
+    evaluatorName: platform ? signal('openai · gpt-b') : null,
+    canAuthor: signal(options.canAuthor ?? true),
+    canLaunch: signal(true),
+    canWriteCases: signal(true),
+    readOnly: signal(options.readOnly ?? false),
+    capabilities: {
+      canActivate: !platform,
+      canChangeRubric: true,
+      showCourseHeader: !platform,
+      confirmRelaunch: platform,
+    },
+    launchLink: signal([...hub, 'launch']),
+    createLink: signal([...hub, 'create']),
+    newCasesLink: signal([...hub, platform ? 'new-cases' : 'cases']),
+    reloadState: vi.fn(),
+  };
+}
+
 describe('CalibrationHubPageComponent', () => {
   let fixture: ComponentFixture<CalibrationHubPageComponent>;
-  let active: ReturnType<typeof resource>;
+  let scope: CalibrationScope;
+  let toast: { success: Mock; error: Mock };
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
-  const create = (activeValue: unknown, activeError?: unknown, permitted = true): void => {
-    active = resource(activeValue, activeError);
+  const create = (options: ScopeOptions = {}): void => {
+    scope = fakeScope(options);
+    toast = { success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({
       imports: [CalibrationHubPageComponent],
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
-        {
-          provide: CohortContextFacade,
-          useValue: { cohort: signal({ id: 'c1', aiEnabled: true }), canWrite: signal(true) },
-        },
-        { provide: PermissionsService, useValue: { can: () => permitted } },
-        { provide: CourseCalibrationRunsService, useValue: { activeResource: () => active } },
-        {
-          provide: ChallengeCalibrationService,
-          useValue: { runResource: () => resource({ id: 'r1', rubric_version_id: 'p1' }) },
-        },
-        {
-          provide: CourseRubricPacksService,
-          useValue: {
-            packsResource: () =>
-              resource({
-                items: [
-                  { id: 'p1', name: 'Entrega TP1', version: 2, state: 'PUBLISHED', dimensions: [] },
-                ],
-              }),
-          },
-        },
+        { provide: CALIBRATION_SCOPE, useValue: scope },
+        { provide: ToastService, useValue: toast },
       ],
     }).overrideComponent(CalibrationHubPageComponent, {
       remove: { imports: [CourseAiHeaderComponent] },
@@ -72,20 +123,20 @@ describe('CalibrationHubPageComponent', () => {
   afterEach(() => localStorage.clear());
 
   it('shows the active calibration in green with its rubric', () => {
-    create({ course_id: 'c1', calibration_run_id: 'r1', activated_at: '' });
+    create({ state: 'active' });
     expect(host().querySelector('h2')?.textContent).toContain('Calibración');
     expect(host().querySelector('generic-badge')?.textContent).toContain('Activa');
     expect(host().querySelector('.current')?.textContent).toContain('Entrega TP1 · v2');
   });
 
-  it('says in red that there is no calibration when the server answers 404', () => {
-    create(undefined, new HttpErrorResponse({ status: 404 }));
+  it('says in red that there is no calibration', () => {
+    create({ state: 'inactive' });
     expect(host().querySelector('generic-badge')?.textContent).toContain('Inactiva');
     expect(host().querySelector('.none')?.textContent).toContain('No existe calibración');
   });
 
   it('offers the four ways in, all of them available', () => {
-    create(undefined, new HttpErrorResponse({ status: 404 }));
+    create();
     const titles = [...host().querySelectorAll('.option-title')].map(item =>
       item.textContent?.trim(),
     );
@@ -102,7 +153,7 @@ describe('CalibrationHubPageComponent', () => {
   });
 
   it('asks where to start and then opens the creation flow of that mode', () => {
-    create(undefined, new HttpErrorResponse({ status: 404 }));
+    create();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     host().querySelectorAll<HTMLButtonElement>('.option-action')[2].click();
     fixture.detectChanges();
@@ -120,19 +171,121 @@ describe('CalibrationHubPageComponent', () => {
   });
 
   it('keeps the authoring cards off, with the reason, for a read-only teacher', () => {
-    create(undefined, new HttpErrorResponse({ status: 404 }), false);
+    create({ canAuthor: false, readOnly: true });
     const actions = [...host().querySelectorAll<HTMLButtonElement>('.option-action')];
     expect(actions.map(action => action.disabled)).toEqual([true, true, true, false]);
     expect(host().querySelectorAll('.option')[1].textContent).toContain(
       'Necesitás permiso de escritura en el curso.',
     );
+    expect(host().textContent).toContain('Solo lectura');
   });
 
   it('remembers the list or cards view', () => {
-    create(undefined, new HttpErrorResponse({ status: 404 }));
+    create();
     fixture.componentInstance.setView('list');
     fixture.detectChanges();
     expect(host().querySelector('.options-list')).not.toBeNull();
     expect(localStorage.getItem('tpi.view.courseCalibration.hub')).toBe('list');
+  });
+
+  describe('published rubrics', () => {
+    const confirm = (): GenericConfirmModal =>
+      fixture.debugElement.query(By.directive(GenericConfirmModal))
+        .componentInstance as GenericConfirmModal;
+
+    it('lists only the published ones', () => {
+      create();
+      expect(fixture.componentInstance.publishedRubrics().map(item => item.id)).toEqual([
+        'p1',
+        'p2',
+      ]);
+      expect(host().querySelectorAll('.published-list > li')).toHaveLength(2);
+    });
+
+    it('asks before retiring, destructively, and reloads the rubrics after a 204', () => {
+      create();
+      fixture.componentInstance.askRetire(fixture.componentInstance.publishedRubrics()[1]);
+      fixture.detectChanges();
+      expect(confirm().open()).toBe(true);
+      expect(confirm().destructive()).toBe(true);
+      expect(confirm().title()).toContain('Parcial · v1');
+
+      fixture.componentInstance.retirement.confirm();
+      fixture.detectChanges();
+
+      expect(scope.retireRubric).toHaveBeenCalledWith('p2');
+      expect(scope.rubrics.reload).toHaveBeenCalled();
+      expect(toast.success).toHaveBeenCalled();
+      expect(fixture.componentInstance.retirement.open()).toBe(false);
+    });
+
+    it('explains a rubric in use (409) next to the list, in its own words', () => {
+      create({
+        retire: () =>
+          throwError(
+            () =>
+              new HttpErrorResponse({
+                status: 409,
+                error: { code: 'LLM_RESOURCE_IN_USE', detail: 'Texto del back' },
+              }),
+          ),
+      });
+      fixture.componentInstance.askRetire(fixture.componentInstance.publishedRubrics()[0]);
+      fixture.componentInstance.retirement.confirm();
+      fixture.detectChanges();
+
+      expect(host().querySelector('generic-callout[tone="danger"]')?.textContent).toContain(
+        'está en uso',
+      );
+      expect(host().textContent).not.toContain('Texto del back');
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(scope.rubrics.reload).not.toHaveBeenCalled();
+    });
+
+    it('leaves any other failure to the error toast, once', () => {
+      create({ retire: () => throwError(() => new HttpErrorResponse({ status: 500 })) });
+      fixture.componentInstance.askRetire(fixture.componentInstance.publishedRubrics()[0]);
+      fixture.componentInstance.retirement.confirm();
+      fixture.detectChanges();
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(fixture.componentInstance.retirement.conflict()).toBe('');
+    });
+
+    it('offers no retire button to whoever cannot author', () => {
+      create({ canAuthor: false });
+      expect(host().textContent).not.toContain('Dar de baja');
+    });
+  });
+
+  describe('for the platform', () => {
+    it('shows the same hub without the course header, with the evaluator in use', () => {
+      create({ platform: true, state: 'active' });
+      expect(host().querySelector('app-course-ai-header')).toBeNull();
+      expect(host().querySelector('h1')?.textContent).toContain('Calibración');
+      expect(host().textContent).toContain('Evaluador en uso:');
+      expect(host().textContent).toContain('openai · gpt-b');
+    });
+
+    it('opens the platform launch screen', () => {
+      create({ platform: true });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      host().querySelectorAll<HTMLButtonElement>('.option-action')[3].click();
+      expect(navigate).toHaveBeenCalledWith(['/admin/llm/golden-set', 'launch']);
+    });
+
+    it('asks for write access before building, and keeps the launch open for the history', () => {
+      create({ platform: true, canAuthor: false });
+      const actions = [...host().querySelectorAll<HTMLButtonElement>('.option-action')];
+      expect(actions.map(action => action.disabled)).toEqual([true, true, true, false]);
+      expect(host().textContent).toContain(
+        'Necesitás permiso para editar las plantillas institucionales.',
+      );
+    });
+
+    it('remembers its view apart from the course one', () => {
+      create({ platform: true });
+      fixture.componentInstance.setView('list');
+      expect(localStorage.getItem('tpi.view.adminCalibration.hub')).toBe('list');
+    });
   });
 });

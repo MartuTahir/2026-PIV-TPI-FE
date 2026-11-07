@@ -178,7 +178,7 @@
             </li>
           }
         </ul>
-        <p class="hint">{{ 'courses.calibration.runDetail.publishNote' | t }}</p>
+        <p class="hint">{{ 'calibrationFlow.scores.publishNote' | t }}</p>
         @if (publishProblem(); as problem) {
           <generic-callout tone="danger" [live]="true">{{ problem }}</generic-callout>
         }
@@ -191,8 +191,8 @@
           >
             {{
               (publishing()
-                ? 'courses.calibration.runDetail.publishing'
-                : 'courses.calibration.runDetail.publish'
+                ? 'calibrationFlow.scores.publishing'
+                : 'calibrationFlow.scores.publish'
               ) | t
             }}
           </generic-button>

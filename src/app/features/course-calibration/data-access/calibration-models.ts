@@ -101,10 +101,29 @@ export function modelFailureKey(failure: unknown): string | null {
   if (typeof code === 'string' && MODEL_UNAVAILABLE_CODES.includes(code)) {
     return 'calibrationFlow.model.errors.unavailable';
   }
+  // llm-service names the field in `field` (VALIDATION_ERROR); older answers used `path`.
   const errors = answer.body?.['errors'];
   const onModel =
     answer.status === 422 &&
     Array.isArray(errors) &&
-    errors.some(error => (error as { path?: unknown } | null)?.path === 'deployment_id');
+    errors.some(error => {
+      const item = error as { field?: unknown; path?: unknown } | null;
+      return item?.field === 'deployment_id' || item?.path === 'deployment_id';
+    });
   return onModel ? 'calibrationFlow.model.errors.invalid' : null;
+}
+
+/**
+ * The model a picker starts on: there is never an empty choice while there are models.
+ *
+ * @param options the models of the picker
+ * @param preferred the ids to start on, in order (e.g. the course default, the target)
+ * @returns the first preferred id that is listed, else the first model, else ''
+ */
+export function startingModelId(
+  options: readonly { id: string }[],
+  ...preferred: (string | null | undefined)[]
+): string {
+  const listed = preferred.find(id => !!id && options.some(item => item.id === id));
+  return listed ?? options[0]?.id ?? '';
 }

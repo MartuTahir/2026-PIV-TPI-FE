@@ -171,6 +171,24 @@ describe('RunDetailDrawerComponent', () => {
     ).toBe(false);
   });
 
+  it('offers "Ajustar puntajes y recalibrar" on a start that did not pass, when it can', () => {
+    const adjust = vi.fn();
+    fixture.componentInstance.adjustScores.subscribe(adjust);
+    expect(buttons().some(button => label(button) === 'Ajustar puntajes y recalibrar')).toBe(false);
+    show(detail(), { canAdjustScores: true });
+    const button = fixture.debugElement
+      .queryAll(By.directive(GenericButton))
+      .find(
+        item =>
+          (item.nativeElement as HTMLElement).textContent?.trim() ===
+          'Ajustar puntajes y recalibrar',
+      );
+    (button!.nativeElement as HTMLElement).querySelector('button')!.click();
+    expect(adjust).toHaveBeenCalledTimes(1);
+    show(detail({ status: 'serverFailed' }), { canAdjustScores: true });
+    expect(buttons().some(button => label(button) === 'Ajustar puntajes y recalibrar')).toBe(false);
+  });
+
   it('shows the progress while it runs and the way to the run page only where there is one', () => {
     show(detail({ status: 'running', difference: null, progress: 40, runs: [] }));
     expect(text()).toContain('Corriendo… 40 % hecho.');

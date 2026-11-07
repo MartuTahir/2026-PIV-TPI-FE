@@ -1,77 +1,221 @@
-import { signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, Mock, vi } from 'vitest';
 
+import { PermissionsService } from '../../../../../core/services/permissions.service';
+import {
+  CALIBRATION_SCOPE,
+  CalibrationScope,
+} from '../../../../course-calibration/data-access/authoring-scope';
 import { CalibrationModelChoice } from '../../../../course-calibration/data-access/calibration-models';
+import { GoldenSetVersion } from '../../../../course-calibration/data-access/calibration.models';
+import {
+  fakeHttpResource,
+  fakeResource,
+} from '../../09-llm-providers/data-access/fake-resource.testing';
+import { InstitutionalGoldenSetsService } from '../../12-golden-set-cases/data-access/institutional-golden-sets.service';
+import { CalibrationProfileService } from '../../12-golden-set-profile/data-access/calibration-profile.service';
 import { CalibrationRunsService } from '../../13-golden-set-runs/data-access/calibration-runs.service';
-import { platformCalibrationModels } from './platform-authoring-scope';
+import { RubricTemplatesService } from '../../21-rubric-templates/data-access/rubric-templates.service';
+import {
+  institutionalCasesFor,
+  platformCalibrationModels,
+  platformCalibrationScope,
+} from './platform-authoring-scope';
 
 const CANDIDATES = {
   items: [
-    { id: 'd1', provider_key: 'anthropic', model_id: 'claude-a' },
-    { id: 'd2', provider_key: 'openai', model_id: 'gpt-b' },
+    { id: 'd1', provider_key: 'anthropic', model_id: 'claude-a', state: 'CANDIDATE' },
+    { id: 'd2', provider_key: 'openai', model_id: 'gpt-b', state: 'ACTIVE' },
+    { id: 'd3', provider_key: 'groq', model_id: 'llama', state: 'DISABLED' },
   ],
 };
 
-function mount(target: unknown): {
-  choice: CalibrationModelChoice;
-  selectForCalibration: ReturnType<typeof vi.fn>;
-  reloadTarget: ReturnType<typeof vi.fn>;
-  targetValue: ReturnType<typeof signal<unknown>>;
-  targetLoading: ReturnType<typeof signal<boolean>>;
-} {
-  const reloadTarget = vi.fn();
-  const targetValue = signal<unknown>(target);
-  const targetLoading = signal(false);
-  const selectForCalibration = vi.fn(() => of({}));
+const TEMPLATES = [
+  { id: 't1', name: 'Institucional', version: 2, state: 'PUBLISHED', dimensions: [] },
+  { id: 't3', name: 'Otra', version: 1, state: 'PUBLISHED', dimensions: [] },
+];
+const SETS = [
+  { id: 'g1', name: 'Casos base', version: 1, state: 'PUBLISHED', cases: [{}, {}] },
+  { id: 'g2', name: 'Casos nuevos', version: 2, state: 'PUBLISHED', cases: [{}] },
+];
+
+interface Mounted {
+  runs: Record<string, unknown>;
+  profileApi: { configure: Mock };
+  templatesApi: { retire: Mock };
+  calls: string[];
+}
+
+function services(
+  target: unknown = { id: 'd1' },
+  history: unknown[] = [],
+  profileError?: unknown,
+): Mounted {
+  const calls: string[] = [];
   const runs = {
-    selectForCalibration,
-    candidatesResource: () => ({
-      hasValue: () => true,
-      value: signal(CANDIDATES),
-      isLoading: signal(false),
-      error: signal(undefined),
-      reload: vi.fn(),
+    candidatesResource: () => fakeHttpResource<unknown>(CANDIDATES),
+    calibrationTargetResource: () => fakeHttpResource<unknown>(target),
+    activeEvaluatorResource: () => fakeHttpResource<unknown>({ id: 'd2', model_id: 'gpt-b' }),
+    runsResource: () => fakeHttpResource<unknown>({ items: history }),
+    run: vi.fn(() =>
+      of({
+        id: 'r1',
+        state: 'PASSED',
+        errors_by_dimension: { CLARITY: 1.24 },
+        evaluator_promotion: { state: 'PROMOTED' },
+      }),
+    ),
+    startRun: vi.fn(() => {
+      calls.push('start');
+      return of({ id: 'r9', state: 'QUEUED' });
     }),
-    calibrationTargetResource: () => ({
-      hasValue: () => true,
-      value: targetValue,
-      isLoading: targetLoading,
-      error: signal(undefined),
-      reload: reloadTarget,
+    selectForCalibration: vi.fn(() => {
+      calls.push('select');
+      return of({});
     }),
+  };
+  const profileApi = {
+    profileResource: () => {
+      const resource = fakeHttpResource<unknown>({
+        rubric_version_id: 't1',
+        golden_set_version_id: 'g1',
+      });
+      if (profileError) resource.error.set(profileError);
+      return resource;
+    },
+    configure: vi.fn(() => {
+      calls.push('profile');
+      return of(undefined);
+    }),
+  };
+  const templatesApi = {
+    templatesResource: () => fakeResource({ items: TEMPLATES }),
+    retire: vi.fn(() => of(undefined)),
   };
   TestBed.configureTestingModule({
-    providers: [{ provide: CalibrationRunsService, useValue: runs }],
+    providers: [
+      platformCalibrationScope(),
+      { provide: CalibrationRunsService, useValue: runs },
+      { provide: CalibrationProfileService, useValue: profileApi },
+      { provide: RubricTemplatesService, useValue: templatesApi },
+      {
+        provide: InstitutionalGoldenSetsService,
+        useValue: { goldenSetsResource: () => fakeResource({ items: SETS }) },
+      },
+      { provide: PermissionsService, useValue: { can: () => true } },
+    ],
   });
-  return {
-    choice: TestBed.runInInjectionContext(() => platformCalibrationModels()),
-    selectForCalibration,
-    reloadTarget,
-    targetValue,
-    targetLoading,
-  };
+  return { runs, profileApi, templatesApi, calls };
+}
+
+function models(target: unknown): CalibrationModelChoice {
+  services(target);
+  return TestBed.runInInjectionContext(() => platformCalibrationModels());
 }
 
 describe('platformCalibrationModels', () => {
-  it('lists the candidates as "provider · model" and starts on the calibration target', () => {
-    const { choice } = mount({ id: 'd2' });
+  it('lists the usable candidates as "provider · model" and starts on the target', () => {
+    const choice = models({ id: 'd1' });
     expect(choice.options().map(item => item.label)).toEqual([
       'anthropic · claude-a',
       'openai · gpt-b',
     ]);
-    expect(choice.defaultId()).toBe('d2');
+    expect(choice.defaultId()).toBe('d1');
   });
 
-  it('assumes no model when no target is set: the admin has to choose one', () => {
-    expect(mount(null).choice.defaultId()).toBe('');
+  it('starts on the evaluator in use when there is no target, never on an empty choice', () => {
+    expect(models(null).defaultId()).toBe('d2');
   });
 
-  it('only lists models: the choice travels in the confirmation, never through the target', () => {
-    const { choice, selectForCalibration, reloadTarget } = mount({ id: 'd1' });
-    expect(choice).not.toHaveProperty('apply');
-    expect(selectForCalibration).not.toHaveBeenCalled();
-    expect(reloadTarget).not.toHaveBeenCalled();
+  it('only lists models: the choice travels as deployment_id, never through the target', () => {
+    const { runs } = services();
+    TestBed.runInInjectionContext(() => platformCalibrationModels());
+    expect(runs['selectForCalibration']).not.toHaveBeenCalled();
+  });
+});
+
+describe('platformCalibrationScope', () => {
+  const scope = (): CalibrationScope => TestBed.inject(CALIBRATION_SCOPE);
+
+  it('reads the profile pair and the evaluator in use as the active calibration', () => {
+    services();
+    expect(scope().state()).toBe('active');
+    expect(scope().currentName()).toBe('Institucional · v2 · Casos base · v1');
+    expect(scope().evaluatorName?.()).toBe('gpt-b');
+    expect(scope().capabilities).toMatchObject({ canActivate: false, showCourseHeader: false });
+    expect(scope().launchLink()).toEqual(['/admin/llm/golden-set', 'launch']);
+    expect(scope().newCasesLink()).toEqual(['/admin/llm/golden-set', 'new-cases']);
+  });
+
+  it('reads a missing profile as no calibration, not as a failure', () => {
+    services({ id: 'd1' }, [], new HttpErrorResponse({ status: 409 }));
+    expect(scope().state()).toBe('inactive');
+  });
+
+  it('launches with the model as deployment_id and never changes the global target', () => {
+    const { runs, calls } = services();
+    let answer: unknown;
+    scope()
+      .start('t1', 'g1', 'd2', 'key-1')
+      .subscribe(run => (answer = run));
+    expect(calls).toEqual(['start']);
+    expect(runs['startRun']).toHaveBeenCalledWith('d2', 'key-1');
+    expect(answer).toEqual({ id: 'r9' });
+  });
+
+  it('saves a changed profile first: the run uses the saved one', () => {
+    const { profileApi, calls } = services();
+    scope().start('t3', 'g2', 'd1', 'key-1').subscribe();
+    expect(profileApi.configure).toHaveBeenCalledWith({
+      rubricVersionId: 't3',
+      goldenSetVersionId: 'g2',
+    });
+    expect(calls).toEqual(['profile', 'start']);
+  });
+
+  it('reads each run as a start of its own, and its numbers per criterion', () => {
+    const { runs } = services({ id: 'd1' }, [
+      { id: 'r1', state: 'PASSED', created_at: '2026-10-30T12:00:00Z' },
+      { id: 'r2', state: 'RUNNING' },
+    ]);
+    expect(
+      scope()
+        .runs.groups()
+        ?.map(group => [group.id, group.state]),
+    ).toEqual([
+      ['r1', 'STABLE_PASSED'],
+      ['r2', 'RUNNING'],
+    ]);
+    let numbers: unknown;
+    scope()
+      .runs.numbers('r1')
+      .subscribe(value => (numbers = value));
+    expect(runs['run']).toHaveBeenCalledWith('r1');
+    expect(numbers).toEqual({
+      metrics: [],
+      byCriterion: [{ key: 'CLARITY', points: 1.2 }],
+      promotion: 'PROMOTED',
+    });
+  });
+
+  it('retires a template through the templates endpoint', () => {
+    const { templatesApi } = services();
+    scope().retireRubric('t3').subscribe();
+    expect(templatesApi.retire).toHaveBeenCalledWith('t3');
+  });
+});
+
+describe('institutionalCasesFor', () => {
+  it('offers the cases prepared for the template first, then the ones prepared for none', () => {
+    const sets = [
+      { id: 'a', version: 1, state: 'PUBLISHED' },
+      { id: 'b', version: 3, state: 'PUBLISHED', prepared_for_rubric_version_id: 'other' },
+      { id: 'c', version: 2, state: 'PUBLISHED', prepared_for_rubric_version_id: 't1' },
+      { id: 'd', version: 4, state: 'DRAFT' },
+      { id: 'e', version: 5, state: 'PUBLISHED' },
+    ] as GoldenSetVersion[];
+    expect(institutionalCasesFor(sets, 't1').map(item => item.id)).toEqual(['c', 'e', 'a']);
   });
 });

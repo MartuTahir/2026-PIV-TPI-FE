@@ -21,6 +21,7 @@ import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { meWithRole } from '../../testing/me-with-role.testing';
 import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
 import { COMMUNITY_ROUTES } from '../community/community.routes';
+import { CALIBRATION_SCOPE } from '../course-calibration/data-access/authoring-scope';
 import { COURSES_ROUTES } from './courses.routes';
 import { RoadmapDataPort } from '../roadmap/data-access/roadmap/roadmap-data.port';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
@@ -528,6 +529,19 @@ describe('COURSES_ROUTES', () => {
       'rubrics/:versionId',
       'golden-sets/:versionId',
     ]);
+  });
+
+  it('gives the hub and the launch the course calibration scope, shared with the admin', () => {
+    const calibration = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'ai-consumption/calibration',
+    )!;
+    const routes = calibration.children![0].children!;
+    for (const path of ['', 'launch']) {
+      const providers = (routes.find(route => route.path === path)?.providers ?? []).flat(2) as {
+        provide?: unknown;
+      }[];
+      expect(providers.some(provider => provider?.provide === CALIBRATION_SCOPE)).toBe(true);
+    }
   });
 
   it('keeps every calibration page and its lazy component', async () => {

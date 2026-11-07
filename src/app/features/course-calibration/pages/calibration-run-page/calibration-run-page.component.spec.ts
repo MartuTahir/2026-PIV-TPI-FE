@@ -43,6 +43,7 @@ const FINISHED: CalibrationRun = {
   state: 'FAILED',
   rubric_version_id: 'r1',
   golden_set_version_id: 'gs1',
+  model_deployment_id: 'd1',
   mae_final: 6,
   max_individual_error: 14,
   created_at: '2026-10-18T10:00:00Z',
@@ -126,7 +127,8 @@ describe('CalibrationRunPageComponent', () => {
   let page: CalibrationRunPageComponent;
   let runResource: FakeResource<CalibrationRun | undefined>;
   let corrections: { publishCorrections: ReturnType<typeof vi.fn> };
-  let toast: { success: ReturnType<typeof vi.fn> };
+  let toast: { success: ReturnType<typeof vi.fn>; warning: ReturnType<typeof vi.fn> };
+  let start: ReturnType<typeof vi.fn>;
   let readOptions: { run?: unknown; metrics?: unknown };
 
   beforeEach(() => {
@@ -141,7 +143,8 @@ describe('CalibrationRunPageComponent', () => {
         of({ id: 'gs2', family_id: 'f1', name: 'Casos', version: 2, state: 'DRAFT' }),
       ),
     };
-    toast = { success: vi.fn() };
+    toast = { success: vi.fn(), warning: vi.fn() };
+    start = vi.fn(() => of({ ...FINISHED, id: 'run-2', state: 'QUEUED' }));
     readOptions = {};
     TestBed.configureTestingModule({
       imports: [CalibrationRunPageComponent],
@@ -170,6 +173,7 @@ describe('CalibrationRunPageComponent', () => {
               readOptions.metrics = options;
               return fakeResource<RunMetrics | undefined>(METRICS);
             },
+            start,
           },
         },
         {
@@ -275,7 +279,7 @@ describe('CalibrationRunPageComponent', () => {
     expect(page.pending()).toHaveLength(0);
   });
 
-  it('publishes the corrections and goes back to calibrate with the new version', () => {
+  it('publishes the corrections and calibrates again with the new version and the same model', () => {
     render(FINISHED);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     page.review(page.metricRows()[0]);
@@ -290,11 +294,40 @@ describe('CalibrationRunPageComponent', () => {
     page.publish();
 
     expect(corrections.publishCorrections).toHaveBeenCalledWith('c1', 'gs1', expect.any(Array));
-    expect(toast.success).toHaveBeenCalled();
+    expect(start).toHaveBeenCalledWith('c1', 'r1', 'gs2', expect.any(String), 'd1');
+    expect(toast.success).toHaveBeenCalledWith('calibrationFlow.scores.relaunched');
     expect(page.pending()).toHaveLength(0);
-    expect(navigate).toHaveBeenCalledWith(['/courses', 'c1', 'ai-consumption', 'calibration'], {
-      queryParams: { tab: 'calibration' },
+    expect(page.publishing()).toBe(false);
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', 'c1', 'ai-consumption', 'calibration', 'launch'],
+      { queryParams: { run: 'run-2' } },
+    );
+  });
+
+  it('says the corrections were published when the new calibration cannot start', () => {
+    render(FINISHED);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    start.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409 })));
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
     });
+
+    page.publish();
+
+    expect(page.pending()).toHaveLength(0);
+    expect(toast.warning).toHaveBeenCalledWith('calibrationFlow.scores.relaunchFailed');
+    expect(navigate).toHaveBeenCalledWith([
+      '/courses',
+      'c1',
+      'ai-consumption',
+      'calibration',
+      'launch',
+    ]);
   });
 
   it('keeps the corrections and explains when publishing fails', () => {

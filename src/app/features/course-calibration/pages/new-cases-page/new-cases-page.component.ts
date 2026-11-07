@@ -135,16 +135,18 @@ export class NewCasesPageComponent {
   /** The model the calibration runs with: the scope's default until the teacher picks another. */
   readonly models = this.scope.models;
   readonly modelId = linkedSignal(() => this.models.defaultId());
-  readonly modelReady = computed(() =>
-    this.models.options().some(item => item.id === this.modelId()),
+  readonly modelReady = computed(
+    () => !this.models.failed() && this.models.options().some(item => item.id === this.modelId()),
   );
   /** There are models, but none is chosen: the reason the start is disabled. */
-  readonly modelPending = computed(() => !this.modelReady() && this.models.options().length > 0);
+  readonly modelPending = computed(
+    () => !this.modelReady() && !this.models.failed() && this.models.options().length > 0,
+  );
   /**
-   * No model can be sent. A read that failed does not block: without `deployment_id` the server uses
-   * its default model, so the teacher is not stopped by a transient failure of an optional list.
+   * No model can be sent: the model is required, so nothing starts without one, also when the
+   * list could not be read (the picker says so and offers to read it again).
    */
-  readonly modelBlocked = computed(() => !this.modelReady() && !this.models.failed());
+  readonly modelBlocked = computed(() => !this.modelReady());
 
   // ---- With AI: ask for the cases first, then review them in the editor -------------------
 
@@ -360,14 +362,9 @@ export class NewCasesPageComponent {
     };
     const content = JSON.stringify([rubric.id, body]);
     const last = this.lastSent;
-    // After a lost answer the run may exist: the same content repeats the same key and model (none
-    // if the first try had none), because the server refuses a repeated key with another model.
-    const model =
-      last?.uncertain && last.content === content
-        ? last.model
-        : this.modelReady()
-          ? this.modelId()
-          : '';
+    // After a lost answer the run may exist: the same content repeats the same key and model,
+    // because the server refuses a repeated key with another model.
+    const model = last?.uncertain && last.content === content ? last.model : this.modelId();
     const sent =
       last?.content === content && last.model === model
         ? last

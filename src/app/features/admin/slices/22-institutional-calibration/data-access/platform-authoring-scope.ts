@@ -1,23 +1,49 @@
 import { computed, inject, Provider, signal } from '@angular/core';
+import { defer, map, Observable, of, switchMap } from 'rxjs';
 
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import {
   AUTHORING_SCOPE,
   AuthoringScope,
+  CALIBRATION_SCOPE,
+  CalibrationScope,
   PLATFORM_SCOPE,
+  ScopeGroup,
 } from '../../../../course-calibration/data-access/authoring-scope';
-import { CalibrationModelChoice } from '../../../../course-calibration/data-access/calibration-models';
+import {
+  CalibrationModelChoice,
+  startingModelId,
+} from '../../../../course-calibration/data-access/calibration-models';
+import {
+  GoldenSetVersion,
+  HistoryRun,
+  StabilityState,
+} from '../../../../course-calibration/data-access/calibration.models';
+import { isMissingProfile } from '../../../data-access/calibration-facade';
+import { InstitutionalGoldenSetsService } from '../../12-golden-set-cases/data-access/institutional-golden-sets.service';
+import { CalibrationProfileService } from '../../12-golden-set-profile/data-access/calibration-profile.service';
 import {
   toEvaluatorCandidate,
   toEvaluatorCandidates,
 } from '../../13-golden-set-runs/data-access/calibration-run.models';
 import { CalibrationRunsService } from '../../13-golden-set-runs/data-access/calibration-runs.service';
 import { RubricTemplatesService } from '../../21-rubric-templates/data-access/rubric-templates.service';
-import { candidateLabel, INSTITUTIONAL_CALIBRATION_PATH } from './institutional-calibration-view';
+import {
+  candidateLabel,
+  errorsByDimension,
+  historyRunsOf,
+  INSTITUTIONAL_CALIBRATION_PATH,
+  profilePairOf,
+  versionLabel,
+} from './institutional-calibration-view';
+
+/** Models that cannot calibrate: llm-service lists them, but refuses them as `deployment_id`. */
+const UNUSABLE_STATES = ['DISABLED'];
 
 /**
- * The models the admin can calibrate (the evaluator candidates). The chosen one travels in the
- * confirmation as `deployment_id`, like the course's; the platform's global calibration target is
- * only the model the picker starts on, and it is never changed from here.
+ * The models the admin can calibrate (the evaluator candidates). The chosen one travels as
+ * `deployment_id`, like the course's; the platform's global calibration target is only the model
+ * the picker starts on (then the evaluator in use, then the first), and it is never changed here.
  *
  * @returns the platform's picker of models
  */
@@ -26,16 +52,21 @@ export function platformCalibrationModels(): CalibrationModelChoice {
   const candidates = runs.candidatesResource();
   const target = runs.calibrationTargetResource();
   const list = computed(() =>
-    toEvaluatorCandidates(candidates.hasValue() ? candidates.value() : null),
+    toEvaluatorCandidates(candidates.hasValue() ? candidates.value() : null).filter(
+      item => !UNUSABLE_STATES.includes(item.state ?? ''),
+    ),
   );
   const targetId = computed(
     () => toEvaluatorCandidate(target.hasValue() ? target.value() : null)?.id ?? '',
   );
-  // Only the current target is assumed: without it the admin has to choose one.
-  const defaultId = computed(() => (list().some(item => item.id === targetId()) ? targetId() : ''));
+  const options = computed(() =>
+    list().map(item => ({ id: item.id, label: candidateLabel(item) })),
+  );
   return {
-    options: computed(() => list().map(item => ({ id: item.id, label: candidateLabel(item) }))),
-    defaultId,
+    options,
+    defaultId: computed(() =>
+      startingModelId(options(), targetId(), list().find(item => item.state === 'ACTIVE')?.id),
+    ),
     loading: computed(() => candidates.isLoading() || target.isLoading()),
     failed: computed(() => !!candidates.error() || !!target.error()),
     reload: () => {
@@ -45,22 +76,168 @@ export function platformCalibrationModels(): CalibrationModelChoice {
   };
 }
 
+/** @returns the platform's authoring: the institutional template and golden set (P8) */
+function platformScope(): AuthoringScope {
+  return {
+    id: signal(PLATFORM_SCOPE).asReadonly(),
+    platform: true,
+    rubrics: inject(RubricTemplatesService).templatesResource(),
+    templates: null,
+    hubLink: signal([INSTITUTIONAL_CALIBRATION_PATH]).asReadonly(),
+    models: platformCalibrationModels(),
+  };
+}
+
 /**
  * The admin builds with the teacher's screens: the rubric is the institutional template and its
  * cases the institutional golden set (`/admin/rubric-authoring/*`, llm-service P8).
  *
- * @returns the platform scope, for the admin's routes
+ * @returns the platform scope, for the admin's creation routes
  */
 export function platformAuthoringScope(): Provider {
+  return { provide: AUTHORING_SCOPE, useFactory: platformScope };
+}
+
+/** A run of the platform is a start of its own: the history reads it as a group of one. */
+function groupStateOf(run: HistoryRun): StabilityState {
+  if (run.state === 'QUEUED' || run.state === 'RUNNING') return 'RUNNING';
+  return run.state === 'PASSED' ? 'STABLE_PASSED' : 'FAILED';
+}
+
+/**
+ * @param sets the institutional golden sets
+ * @param rubricId a template
+ * @returns the published sets prepared for that template, then the ones prepared for none (every
+ *   template scores the same five dimensions), the newest first
+ */
+export function institutionalCasesFor(
+  sets: readonly GoldenSetVersion[],
+  rubricId: string,
+): GoldenSetVersion[] {
+  const rank = (item: GoldenSetVersion): number =>
+    item.prepared_for_rubric_version_id === rubricId ? 0 : 1;
+  return sets
+    .filter(
+      item =>
+        item.state === 'PUBLISHED' &&
+        (!item.prepared_for_rubric_version_id || item.prepared_for_rubric_version_id === rubricId),
+    )
+    .sort((a, b) => rank(a) - rank(b) || b.version - a.version);
+}
+
+/** @returns the platform's hub and launch: the institutional profile, its runs and templates */
+function platformCalibration(): CalibrationScope {
+  const base = inject(AUTHORING_SCOPE);
+  const permissions = inject(PermissionsService);
+  const runsApi = inject(CalibrationRunsService);
+  const profileApi = inject(CalibrationProfileService);
+  const templatesApi = inject(RubricTemplatesService);
+  const profile = profileApi.profileResource();
+  const history = runsApi.runsResource();
+  const evaluator = runsApi.activeEvaluatorResource();
+  const cases = inject(InstitutionalGoldenSetsService).goldenSetsResource();
+
+  // An httpResource throws on `value()` after a failure: every read asks `hasValue()` first.
+  const pair = computed(() => profilePairOf(profile.hasValue() ? profile.value() : null));
+  const activeEvaluator = computed(() =>
+    toEvaluatorCandidate(evaluator.hasValue() ? evaluator.value() : null),
+  );
+  const canAuthor = computed(() => permissions.can('authorInstitutionalRubric'));
+  const canLaunch = computed(() => permissions.can('startInstitutionalCalibration'));
+
+  /** The run uses the saved profile: a changed pair is saved first (it is global). */
+  const saveProfile = (rubricVersionId: string, goldenSetVersionId: string): Observable<unknown> =>
+    pair()?.rubricId === rubricVersionId && pair()?.goldenSetId === goldenSetVersionId
+      ? of(null)
+      : defer(() => profileApi.configure({ rubricVersionId, goldenSetVersionId }));
+
   return {
-    provide: AUTHORING_SCOPE,
-    useFactory: (): AuthoringScope => ({
-      id: signal(PLATFORM_SCOPE).asReadonly(),
-      platform: true,
-      rubrics: inject(RubricTemplatesService).templatesResource(),
-      templates: null,
-      hubLink: signal([INSTITUTIONAL_CALIBRATION_PATH]).asReadonly(),
-      models: platformCalibrationModels(),
+    ...base,
+    cases,
+    casesFor: rubricId => institutionalCasesFor(cases.value()?.items ?? [], rubricId),
+    runs: {
+      groups: computed<ScopeGroup[] | undefined>(() =>
+        history.hasValue()
+          ? historyRunsOf(history.value()).map(run => ({
+              id: run.id,
+              state: groupStateOf(run),
+              created_at: run.created_at,
+              runs: [run],
+            }))
+          : undefined,
+      ),
+      isLoading: history.isLoading,
+      error: history.error,
+      reload: () => void history.reload(),
+      numbers: runId =>
+        runsApi.run(runId).pipe(
+          map(detail => {
+            const promotion = (detail as { evaluator_promotion?: { state?: unknown } | null })
+              ?.evaluator_promotion?.state;
+            return {
+              // llm-service sends only the error per dimension of an institutional run.
+              metrics: [],
+              byCriterion: errorsByDimension(detail),
+              promotion: typeof promotion === 'string' ? promotion : null,
+            };
+          }),
+        ),
+    },
+    start: (rubricId, casesId, deploymentId, key) =>
+      saveProfile(rubricId, casesId).pipe(
+        switchMap(() => runsApi.startRun(deploymentId, key)),
+        map(run => (run?.id ? { id: run.id } : null)),
+      ),
+    retireRubric: versionId => templatesApi.retire(versionId),
+    // Active once the profile is set and a calibrated evaluator grades the platform.
+    state: computed(() => {
+      const error = profile.error();
+      if (error) return isMissingProfile(error) ? 'inactive' : 'unknown';
+      if (!profile.hasValue() && profile.isLoading()) return 'loading';
+      if (!pair()) return 'inactive';
+      return activeEvaluator() ? 'active' : 'inactive';
     }),
+    // "Plantilla institucional · v2 · Casos base · v1", once the versions are known.
+    currentName: computed(() => {
+      const current = pair();
+      if (!current) return '';
+      const rubric = versionLabel(
+        base.rubrics.value()?.items.find(item => item.id === current.rubricId),
+      );
+      const set = versionLabel(cases.value()?.items.find(item => item.id === current.goldenSetId));
+      return [rubric, set].filter(part => !!part).join(' · ');
+    }),
+    activeRubricId: computed(() => pair()?.rubricId ?? null),
+    activeRunId: signal(null).asReadonly(),
+    evaluatorName: computed(() => {
+      const candidate = activeEvaluator();
+      return candidate ? candidateLabel(candidate) : '';
+    }),
+    canAuthor,
+    canLaunch,
+    // The cases of a template are written with the institutional authoring capability too.
+    canWriteCases: computed(() => canLaunch() && canAuthor()),
+    readOnly: signal(false).asReadonly(),
+    capabilities: {
+      canActivate: false,
+      canChangeRubric: true,
+      showCourseHeader: false,
+      confirmRelaunch: true,
+    },
+    launchLink: signal([INSTITUTIONAL_CALIBRATION_PATH, 'launch']).asReadonly(),
+    createLink: signal([INSTITUTIONAL_CALIBRATION_PATH, 'create']).asReadonly(),
+    newCasesLink: signal([INSTITUTIONAL_CALIBRATION_PATH, 'new-cases']).asReadonly(),
+    reloadState: () => {
+      profile.reload();
+      evaluator.reload();
+    },
   };
+}
+
+/** @returns the platform's authoring and calibration scopes, for the admin's hub and launch */
+export function platformCalibrationScope(): Provider[] {
+  return [
+    platformAuthoringScope(),
+    { provide: CALIBRATION_SCOPE, useFactory: platformCalibration },
+  ];
 }

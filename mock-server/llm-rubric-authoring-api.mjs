@@ -290,10 +290,35 @@ export function registerRubricAuthoringMock(
 
   const userPrompt = (dimensions, caseCount) =>
     `Armá una rúbrica para evaluar conversaciones de alumnos de programación con el tutor.\nCriterios:\n${dimensions
-      .map((item, index) => `${index + 1}. ${item.name} (${item.weight} %): ${item.description}`)
+      .map(item => `- ${item.name} (clave ${item.key}, peso ${item.weight} %)`)
       .join(
         '\n',
       )}\nPara cada criterio, proponé un nivel bajo, medio y alto con un ejemplo, y ${caseCount} conversaciones de ejemplo con su puntaje.`;
+
+  /** The prompt saved with each rubric version of a course (the `user_prompt` of its confirmation). */
+  const promptsOf = state => (state.detailedPrompts ??= new Map());
+
+  // Last prompt saved with a version; a version without one answers 404 (the front reads that as
+  // "none saved"). The platform has no such read yet.
+  server.get(
+    '/api/llm/courses/:courseId/rubrics/:versionId/detailed-prompt',
+    on((req, res, state) => {
+      const saved = promptsOf(state).get(req.params.versionId);
+      if (!saved)
+        return problem(
+          res,
+          404,
+          'LLM_RESOURCE_NOT_FOUND',
+          'La rúbrica no tiene un prompt guardado.',
+        );
+      return send(res, 200, {
+        rubric_version_id: req.params.versionId,
+        detailed_prompt: saved.text,
+        origin: saved.origin,
+        approved_at: saved.approvedAt,
+      });
+    }),
+  );
 
   const caseCountOf = body => {
     const count = Number(body?.case_count ?? 3);
@@ -597,6 +622,16 @@ export function registerRubricAuthoringMock(
         })),
       };
       packs.push(pack);
+      // What is saved is what was sent; a next version without a prompt inherits its base's.
+      const sentPrompt = String(prompt ?? '').trim();
+      const inherited = baseVersion ? promptsOf(state).get(baseVersion.id) : null;
+      if (sentPrompt)
+        promptsOf(state).set(pack.id, {
+          text: sentPrompt,
+          origin: origin === 'AI_ASSISTED' ? 'GENERATED' : 'EDITED',
+          approvedAt: new Date().toISOString(),
+        });
+      else if (inherited) promptsOf(state).set(pack.id, inherited);
       const goldenSet = {
         id: randomUUID(),
         family_id: randomUUID(),
