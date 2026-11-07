@@ -29893,6 +29893,7 @@
         "GRADES": "Avaliações",
         "CHALLENGES": "Desafios",
         "ALERTS": "Alertas",
+        "BIENESTAR": "Bem-estar",
         "CHAT": "Mensagens",
         "MARKET": "Mercado",
         "COMMUNITY": "Comunidade",
@@ -30115,6 +30116,7 @@
           "GRADES": "Avaliações",
           "CHALLENGES": "Desafios",
           "ALERTS": "Alertas",
+          "BIENESTAR": "Bem-estar",
           "CHAT": "Mensagens",
           "MARKET": "Mercado",
           "COMMUNITY": "Comunidade",
@@ -30365,6 +30367,18 @@
       "RANKING_PERCENTILE_REACHED": {
         "title": "Alerta de classificação",
         "body": "Alcançou o percentil {{ percentile }} da classificação."
+      },
+      "MANUAL_GRANT_CREDIT": {
+        "title": "Moedas creditadas para você",
+        "body": "Valor: {{ amount }} moedas. Motivo: {{ reason }}."
+      },
+      "MANUAL_GRANT_DEBIT": {
+        "title": "Moedas debitadas de você",
+        "body": "Valor: {{ amount }} moedas. Motivo: {{ reason }}."
+      },
+      "WELLBEING_STATE_CHANGED": {
+        "title": "Bem-estar",
+        "body": "Seu estado de bem-estar mudou em {{ course_name }}."
       }
     }
   },
