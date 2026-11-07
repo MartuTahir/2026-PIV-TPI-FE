@@ -717,6 +717,17 @@ describe('ChallengeIntroPageComponent', () => {
       fixture.detectChanges();
       expect(startButton().disabled).toBe(true);
       expect(startButton().getAttribute('aria-busy')).toBe('true');
+      expect(startButton().textContent).toContain('Abriendo el desafío');
+    });
+
+    it('says it is opening while the entry is read, and goes back to its label after', () => {
+      checkingEntry.set(true);
+      fixture.detectChanges();
+      expect(startButton().textContent).toContain('Abriendo el desafío');
+
+      checkingEntry.set(false);
+      fixture.detectChanges();
+      expect(startButton().textContent).not.toContain('Abriendo el desafío');
     });
   });
 

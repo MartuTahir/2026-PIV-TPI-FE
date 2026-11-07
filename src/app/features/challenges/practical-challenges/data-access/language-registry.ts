@@ -500,9 +500,31 @@ export function monacoLanguageForPath(path: string): string {
   );
 }
 
+/**
+ * Folder of the hidden tests of a composition: one per selected component, so the Sandbox can
+ * derive which component a suite belongs to from where its classes live.
+ */
+export const COMPONENT_TESTS_ROOT = 'tests/components/';
+
+/**
+ * Whether `path` is a hidden test of a composition component (`tests/components/<id>/...`).
+ * @param path path of a template file
+ * @returns true when the path lives inside a component folder of the hidden tests
+ */
+export function isComponentTestPath(path: string): boolean {
+  if (!path.startsWith(COMPONENT_TESTS_ROOT)) {
+    return false;
+  }
+  const below = path.slice(COMPONENT_TESTS_ROOT.length);
+  const slash = below.indexOf('/');
+  return slash > 0 && slash < below.length - 1;
+}
+
 export function isLanguageTestPath(path: string, language: LanguageDefinition): boolean {
-  return [language.publicTests, language.privateTests].some(
-    directory => !!directory && path.startsWith(`${directory}/`),
+  return (
+    [language.publicTests, language.privateTests].some(
+      directory => !!directory && path.startsWith(`${directory}/`),
+    ) || isComponentTestPath(path)
   );
 }
 

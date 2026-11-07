@@ -959,10 +959,10 @@ describe('ComposeQuizPageComponent', () => {
       page.removeSelection('bank-50');
       expect(points()).toEqual(['35', '32,50', '32,50']);
 
-      // Giving the fixed score back splits the whole again: 3 x 33,33 is 99,99, which is accepted.
+      // Giving the fixed score back splits the whole again: 3 x 33,33 is 99,99, accepted and shown as 100.
       page.toggleLock('bank-10');
       expect(points()).toEqual(['33,33', '33,33', '33,33']);
-      expect(page.totalLabel()).toBe('99,99');
+      expect(page.totalLabel()).toBe('100,00');
       expect(page.canSave()).toBe(true);
 
       // "Repartir equitativamente" frees every row and splits them again, without forcing the 100.
@@ -989,7 +989,7 @@ describe('ComposeQuizPageComponent', () => {
       page.setSelectionPoints('bank-40', '33,32');
       expect(page.canSave()).toBe(false);
       page.setSelectionPoints('bank-40', '33,33');
-      expect(page.totalLabel()).toBe('99,99');
+      expect(page.totalLabel()).toBe('100,00');
       expect(page.sumWithinTolerance()).toBe(true);
       expect(page.canSave()).toBe(true);
     });
@@ -1040,7 +1040,7 @@ describe('ComposeQuizPageComponent', () => {
       page.setSelectionPoints('bank-20', '50,00');
       fixture.detectChanges();
 
-      expect(page.totalLabel()).toBe('100,01');
+      expect(page.totalLabel()).toBe('100,00');
       expect(page.problem()).toBeNull();
       expect(page.canSave()).toBe(true);
     });
@@ -3354,8 +3354,8 @@ describe('ComposeQuizPageComponent', () => {
       // Each question gets the same share rounded to the cent, as the composer does: 3 x 33,33 is
       // 99,99, a sum the backend accepts within its tolerance.
       expect(points()).toEqual(['33,33', '33,33', '33,33']);
-      expect(page.totalLabel()).toBe('99,99');
-      expect(element.querySelector('.review-facts')?.textContent).toContain('99,99 / 100,00');
+      expect(page.totalLabel()).toBe('100,00');
+      expect(element.querySelector('.review-facts')?.textContent).toContain('100,00 / 100,00');
       expect(element.textContent).toContain('Se agregaron 3 preguntas generadas con IA');
       // Nothing is saved until the professor says so (CA3).
       expect(compose).not.toHaveBeenCalled();

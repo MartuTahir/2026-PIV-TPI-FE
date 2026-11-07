@@ -52,17 +52,28 @@
         [groupOptions]="groupOptions()"
         [challengeOptions]="challengeOptions()"
         [(search)]="search"
-        [(groupId)]="groupId"
+        [groupId]="groupId()"
+        (groupIdChange)="setGroupId($event)"
         [challengeId]="challengeFilter()"
         [(viewMode)]="viewMode"
-        [canExport]="visibleRows().length > 0"
+        [canExport]="canExport()"
+        [exporting]="exporting()"
         [submissionsLink]="submissionsLink()"
         [recalculationLink]="recalculationLink()"
         (challengeChange)="setChallengeFilter($event)"
         (exportRequested)="exportCsv()"
       />
 
-      <div class="results" #results tabindex="-1">
+      @if (isPageError()) {
+        <generic-callout tone="danger" [title]="'courses.grades.states.pageErrorTitle' | t">
+          <p>{{ 'courses.grades.states.pageErrorDescription' | t }}</p>
+          <generic-button variant="secondary" size="sm" (click)="retry()">
+            {{ 'courses.grades.states.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+
+      <div class="results" #results tabindex="-1" [attr.aria-busy]="isRefreshing()">
         @if (view() === 'filtered') {
           <div class="state">
             <generic-empty-state
@@ -78,7 +89,7 @@
             <app-cohort-grades-table
               [columns]="shownColumns()"
               [singleChallengeFiltered]="isChallengeFiltered()"
-              [rows]="shownPageRows()"
+              [rows]="shownRows()"
               [approvalThreshold]="approvalThreshold()"
               [selectedStudentId]="selectedStudentId()"
               (selectionChange)="selectStudent($event)"
@@ -86,7 +97,7 @@
           </div>
           <div class="grade-card-view" [class.is-selected]="viewMode() === 'cards'">
             <app-cohort-grades-cards
-              [rows]="shownPageRows()"
+              [rows]="shownRows()"
               [singleChallengeFiltered]="isChallengeFiltered()"
               [challengeCount]="shownColumns().length"
               [approvalThreshold]="approvalThreshold()"
@@ -96,15 +107,15 @@
         }
       </div>
 
-      @if (visibleRows().length > pageSize) {
+      @if (totalElements() > pageSize) {
         <div class="pagination">
           <generic-pagination
             appAnnouncePagination
-            [(page)]="page"
+            [page]="page()"
             [pageSize]="pageSize"
             [pageSizeOptions]="[]"
-            (pageChange)="focusResults()"
-            [total]="visibleRows().length"
+            (pageChange)="onPageChange($event)"
+            [total]="totalElements()"
             [noun]="'courses.grades.pagination.noun' | t"
             [showingLabel]="'common.pagination.showing' | t"
             [ofLabel]="'common.pagination.of' | t"
@@ -121,7 +132,7 @@
         side="right"
         size="xl"
         [open]="selectedStudentId() !== null"
-        [title]="selectedStudent()?.student.fullName ?? ''"
+        [title]="selectedStudent()?.student?.fullName ?? ''"
         [subtitle]="selectedStudentSubtitle()"
         [closeLabel]="'courses.grades.breakdown.close' | t"
         (closed)="selectStudent(null)"
@@ -153,6 +164,10 @@
         </div>
 
         <app-cohort-grade-breakdown
+          [filterable]="true"
+          [showRewards]="true"
+          [latestFirst]="true"
+          [compact]="true"
           [state]="breakdownState()"
           [breakdown]="breakdownData()"
           [columns]="columns()"

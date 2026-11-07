@@ -103,9 +103,14 @@
                     [size]="16"
                     label=""
                   />
+                  <!-- Up to 3 s reading the gate and the items: the label says it is opening. -->
                   {{
-                    (running() ? 'courses.challengeIntro.resume' : 'courses.challengeIntro.start')
-                      | t
+                    (opening() || checkingEntry()
+                      ? 'attemptPreparing.opening'
+                      : running()
+                        ? 'courses.challengeIntro.resume'
+                        : 'courses.challengeIntro.start'
+                    ) | t
                   }}
                 </button>
               </div>
