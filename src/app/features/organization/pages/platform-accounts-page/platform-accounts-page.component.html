@@ -71,6 +71,7 @@
         [rows]="rows()"
         [searchable]="false"
         [pageSize]="pageSize"
+        [pageSizeOptions]="[10, 12, 20]"
         [rowKey]="'id'"
         [emptyMessage]="'organization.platformAccounts.emptyTitle' | t"
         [caption]="'organization.platformAccounts.listLabel' | t"
@@ -105,51 +106,37 @@
         <h2 class="invitations-title">
           {{ 'organization.platformAccounts.invitations.title' | t }}
         </h2>
-        <div class="invitation-list" role="list">
-          @for (invitation of invitations(); track invitation.id) {
-            <generic-list-item
-              [title]="invitation.email"
-              [meta]="
-                ('organization.platformAccounts.invitations.expires' | t) +
-                ' ' +
-                (invitation.expiresAt | localDateTime)
-              "
-            >
-              @if (canManage()) {
-                <span trailing class="invitation-actions">
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    [disabled]="mutatingInvitationId() !== null"
-                    [attr.aria-label]="
-                      invitationActionLabel(
-                        'organization.platformAccounts.invitations.resendAria',
-                        invitation
-                      )
-                    "
-                    (click)="resendInvitation(invitation)"
-                  >
-                    {{ 'organization.platformAccounts.invitations.resend' | t }}
-                  </generic-button>
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    [disabled]="mutatingInvitationId() !== null"
-                    [attr.aria-label]="
-                      invitationActionLabel(
-                        'organization.platformAccounts.invitations.revokeAria',
-                        invitation
-                      )
-                    "
-                    (click)="revokeInvitation(invitation)"
-                  >
-                    {{ 'organization.platformAccounts.invitations.revoke' | t }}
-                  </generic-button>
-                </span>
-              }
-            </generic-list-item>
-          }
-        </div>
+        <generic-card padding="none">
+          <div class="invitation-list" role="list">
+            @for (invitation of invitations(); track invitation.id) {
+              <generic-list-item
+                [title]="invitation.email"
+                [meta]="
+                  ('organization.platformAccounts.invitations.sent' | t) +
+                  ' ' +
+                  (invitation.createdAt | localDateTime) +
+                  ' · ' +
+                  ('organization.platformAccounts.invitations.expires' | t) +
+                  ' ' +
+                  (invitation.expiresAt | localDateTime)
+                "
+              >
+                @if (canManage()) {
+                  <span trailing>
+                    <generic-dropdown
+                      [iconOnly]="true"
+                      [label]="invitationMenuLabel(invitation)"
+                      [menuLabel]="invitationMenuLabel(invitation)"
+                      [items]="invitationMenuItems()"
+                      align="right"
+                      (itemSelect)="runInvitationMenu(invitation, $event)"
+                    />
+                  </span>
+                }
+              </generic-list-item>
+            }
+          </div>
+        </generic-card>
       </section>
     }
   }

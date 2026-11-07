@@ -84,6 +84,29 @@ describe('bug-fixing save validation', () => {
   );
 
   it.each([
+    ['PRACTICAL_GRADING_SUITE_SPANS_COMPONENTS', 'suiteSpansComponents'],
+    ['PRACTICAL_GRADING_SUITE_WITHOUT_COMPONENT', 'suiteWithoutComponent'],
+    ['PRACTICAL_GRADING_SUITE_IN_SUPPORT_COMPONENT', 'suiteInSupportComponent'],
+    ['PRACTICAL_GRADING_SUITE_MAP_UNWRITABLE', 'suiteMapUnwritable'],
+  ])(
+    'explains the grading suite refusal %s without repeating the backend detail',
+    (code, expected) => {
+      const failure = new WriteHttpError(422, 'Suite backend text with folders', {
+        code,
+        type: undefined,
+        title: undefined,
+        detail: 'Suite backend text with folders',
+        retryAfter: undefined,
+      });
+      const key = bugFixSaveRequestProblem(failure);
+      expect(key).toBe(`practicalAuthoringV2.bugFixBaseline.saveGate.${expected}`);
+      for (const dictionary of [es, en, pt]) {
+        expect(translationOf(dictionary, key!)).not.toContain('backend text');
+      }
+    },
+  );
+
+  it.each([
     [0, 'connection'],
     [401, 'sessionExpired'],
     [403, 'forbidden'],

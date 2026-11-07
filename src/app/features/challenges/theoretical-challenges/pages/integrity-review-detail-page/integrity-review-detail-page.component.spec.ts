@@ -352,6 +352,20 @@ describe('IntegrityReviewDetailPageComponent', () => {
     expect(text).toContain('No pudimos cargar el detalle de este intento');
   });
 
+  it('shows the retry button inside the error state and reads the detail again', () => {
+    failed.set(true);
+    fixture.detectChanges();
+
+    const retry = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'generic-empty-state button',
+    );
+    expect(retry).not.toBeNull();
+    reload.mockClear();
+    retry!.click();
+
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the old failure out of sight under the page loading while a retry runs', () => {
     // Angular keeps error() during the retry until the new read settles.
     failed.set(true);

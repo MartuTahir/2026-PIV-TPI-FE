@@ -1,7 +1,11 @@
 import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
+import {
+  BreakdownComponent,
+  BreakdownRow,
+  ResultBreakdown,
+} from '../../data-access/attempt-feedback.rules';
 import { ResultBreakdownComponent } from './result-breakdown.component';
 
 const row = (patch: Partial<BreakdownRow>): BreakdownRow => ({
@@ -23,6 +27,7 @@ const row = (patch: Partial<BreakdownRow>): BreakdownRow => ({
   testsTotal: 14,
   failedCases: ['overweight', 'negative weight'],
   suites: [],
+  components: [],
   avgExecutionTimeMs: null,
   avgRamKb: null,
   timedOutCount: null,
@@ -252,5 +257,89 @@ describe('ResultBreakdownComponent', () => {
     });
     fixture.detectChanges();
     expect(component.views()[0].tone).toBe('success');
+  });
+
+  /** One evaluation of a run that was graded per component. */
+  const part = (patch: Partial<BreakdownComponent>): BreakdownComponent => ({
+    id: 'api',
+    state: 'scored',
+    earned: 0,
+    max: 0,
+    suites: [],
+    ...patch,
+  });
+
+  const withComponents = (...components: BreakdownComponent[]): void => {
+    fixture.componentRef.setInput('breakdown', {
+      ...breakdown,
+      rows: [
+        row({
+          components,
+          suites: [],
+          testsPassed: null,
+          testsTotal: null,
+          failedCases: [],
+          belowMinimum: false,
+        }),
+      ],
+    });
+    fixture.detectChanges();
+  };
+
+  it('shows the result of every component with the points it earned and its maximum', () => {
+    withComponents(
+      part({
+        id: 'api',
+        earned: 10,
+        max: 10,
+        suites: [{ id: 'api-basic', approved: true, earned: 10, max: 10 }],
+      }),
+      part({ id: 'worker', earned: 2, max: 5 }),
+    );
+
+    const items = host.querySelectorAll<HTMLElement>('.component');
+    expect(items.length).toBe(2);
+    expect(items[0].textContent).toContain('api');
+    expect(items[0].textContent).toContain('Suite api-basic');
+    expect(items[0].textContent).toContain('10 de 10 puntos');
+    expect(items[1].textContent).toContain('worker');
+    expect(items[1].textContent).toContain('2 de 5 puntos');
+  });
+
+  it('shows a compile failure on its own component while the rest keep their score', () => {
+    withComponents(
+      part({ id: 'api', earned: 10, max: 10 }),
+      part({ id: 'worker', state: 'failedCompile', earned: 0, max: 5 }),
+    );
+
+    const items = host.querySelectorAll<HTMLElement>('.component');
+    expect(items[0].textContent).toContain('10 de 10 puntos');
+    expect(items[0].textContent).not.toContain('No compiló');
+    expect(items[1].textContent).toContain('No compiló');
+    expect(items[1].textContent).toContain('0 de 5 puntos');
+    expect((host.textContent ?? '').match(/No compiló/g)?.length).toBe(1);
+  });
+
+  it('says a component without hidden tests does not score, never that it failed to compile', () => {
+    withComponents(
+      part({ id: 'api', state: 'doesNotScore' }),
+      part({ id: 'web', state: 'doesNotScore' }),
+    );
+
+    const text = host.textContent ?? '';
+    expect(text.match(/No puntúa/g)?.length).toBe(2);
+    expect(text).not.toContain('No compiló');
+  });
+
+  it('shows a component that timed out or ran out of memory in its own state', () => {
+    withComponents(
+      part({ id: 'slow', state: 'timedOut' }),
+      part({ id: 'heavy', state: 'outOfMemory' }),
+    );
+
+    const text = host.textContent ?? '';
+    expect(text).toContain('Agotó el tiempo');
+    expect(text).toContain('Sin memoria');
+    expect(text).not.toContain('No compiló');
   });
 });

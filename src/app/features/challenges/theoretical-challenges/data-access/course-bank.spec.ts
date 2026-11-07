@@ -5,7 +5,13 @@ import { ActivatedRoute, convertToParamMap, ParamMap } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 
-import { bankUrl, editQuestionUrl, newQuestionUrl, routeCohortId } from './course-bank';
+import {
+  bankUrl,
+  editQuestionUrl,
+  generatorUrl,
+  newQuestionUrl,
+  routeCohortId,
+} from './course-bank';
 
 describe('HU111 - the bank of a course', () => {
   it('points the bank, the new question and the edit to the course tab', () => {
@@ -57,5 +63,19 @@ describe('HU111 - the bank of a course', () => {
     });
 
     expect(runInInjectionContext(TestBed.inject(Injector), routeCohortId)()).toBeUndefined();
+  });
+});
+
+describe('HU120 - the URL of the AI generator', () => {
+  it('carries the course, which the generator has no picker for', () => {
+    expect(generatorUrl('c 1')).toBe('/challenges/theoretical/generator?course=c%201');
+    expect(generatorUrl(undefined)).toBe('/challenges/theoretical/generator');
+  });
+
+  it('opens the history tab, with or without a course: the query is always well formed', () => {
+    expect(generatorUrl('c-1', 'history')).toBe(
+      '/challenges/theoretical/generator?course=c-1&tab=history',
+    );
+    expect(generatorUrl(null, 'history')).toBe('/challenges/theoretical/generator?tab=history');
   });
 });

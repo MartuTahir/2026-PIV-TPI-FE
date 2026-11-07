@@ -593,6 +593,14 @@ export class RubricAuthoringTabComponent {
     this.planMode ? (this.planTab()?.promptPending() ?? false) : this.approvalPending(),
   );
 
+  /**
+   * Opens the single plan prompt and brings its panel into view. The page calls it when the
+   * teacher follows the prompt action from the blocked exit.
+   */
+  focusPromptReview(): void {
+    this.planTab()?.focusPromptReview();
+  }
+
   /** Whether a save is in flight, whichever evaluator editor started it. */
   readonly isSaving = computed(
     () =>
