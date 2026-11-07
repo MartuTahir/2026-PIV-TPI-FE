@@ -276,7 +276,15 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin-left: auto;
+}
+
+/* Report and ⋮ menu at the top right of the answer, like the question header. */
+.answer-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+  margin-inline-start: auto;
 }
 
 .answer-body {
@@ -382,12 +390,6 @@
 .answer-agent-note {
   display: block;
   margin-block-start: var(--space-3);
-}
-
-.agent-hint {
-  margin: 0;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
 }
 
 .visually-hidden {

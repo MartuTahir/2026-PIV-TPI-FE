@@ -6,7 +6,6 @@ import {
   ElementRef,
   inject,
   input,
-  model,
   output,
   viewChild,
 } from '@angular/core';
@@ -16,7 +15,6 @@ import {
   GenericCallout,
   GenericCheckbox,
   GenericEmptyState,
-  GenericInput,
   GenericPagination,
   GenericSearchField,
   GenericSelect,
@@ -26,13 +24,14 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { THEORY_HELP_TOPICS } from '../../help-topics';
 import { GradeScale } from '../../data-access/grade-scale';
 import { QuestionTypeIconComponent } from '../question-type-icon/question-type-icon.component';
 import { TheoryItemSummary } from '../../data-access/theory-bank.models';
 import { StatementTextPipe } from '../statement-view/statement-view.component';
 import { TheoryQuestionViewComponent } from '../theory-question-view/theory-question-view.component';
 import { QuizBankRow } from './quiz-composer.models';
-import { CATEGORY_NAME_MAX_LENGTH } from '../../data-access/item-category.models';
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 
 /** Natural height of a row with a one-line statement, in rem, and the gap between rows. */
@@ -57,7 +56,6 @@ const MAX_FIT_ROWS = 50;
     GenericCallout,
     GenericCheckbox,
     GenericEmptyState,
-    GenericInput,
     GenericPagination,
     GenericSearchField,
     GenericSelect,
@@ -67,12 +65,14 @@ const MAX_FIT_ROWS = 50;
     StatementTextPipe,
     TheoryQuestionViewComponent,
     TPipe,
+    HelpHintComponent,
   ],
   templateUrl: './quiz-bank-panel.component.html',
   styleUrl: './quiz-bank-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuizBankPanelComponent {
+  protected readonly helpTopics = THEORY_HELP_TOPICS;
   private readonly resultsRef = viewChild<ElementRef<HTMLElement>>('results');
   private lastFit = 0;
   private readonly destroyRef = inject(DestroyRef);
@@ -84,6 +84,9 @@ export class QuizBankPanelComponent {
   /** HU110: every question, the ones without a category, and each category of the professor. */
   readonly categoryOptions = input.required<GenericSelectOption[]>();
   readonly categoryValue = input.required<string>();
+  /** HU110: the subcategories of the category chosen, «Todas» first; empty when it has none. */
+  readonly subcategoryOptions = input<GenericSelectOption[]>([]);
+  readonly subcategoryValue = input('');
   /** HU110: a category filter is applied, so its questions can be added all at once. */
   readonly canAddAll = input(false);
   /** True while every question of the filter is being fetched. */
@@ -106,17 +109,11 @@ export class QuizBankPanelComponent {
   readonly creating = input(0);
   /** The last question that could not be created, in words; empty when none. */
   readonly createError = input('');
-  /** A category is being created. */
-  readonly categoryBusy = input(false);
-  /** Why the category could not be created, next to its field; empty when none. */
-  readonly categoryError = input('');
-  /** The form of a new category is open. */
-  readonly categoryFormOpen = model(false);
-  readonly categoryName = model('');
 
   readonly searchChange = output<string>();
   readonly typeChange = output<string>();
   readonly categoryChange = output<string>();
+  readonly subcategoryChange = output<string>();
   /** HU110: adds the questions of the active filter that are not in the quiz yet. */
   readonly addAll = output<void>();
   readonly add = output<TheoryItemSummary>();
@@ -129,17 +126,10 @@ export class QuizBankPanelComponent {
   readonly retry = output<void>();
   readonly clearFilters = output<void>();
   readonly create = output<void>();
-  /** The professor asked for a category with this name. */
-  readonly createCategory = output<string>();
+  /** The professor asked to create or manage the categories: the page opens their panel. */
+  readonly manageCategories = output<void>();
   /** Closes the bank and goes back to the quiz. */
   readonly back = output<void>();
-
-  protected readonly nameMax = CATEGORY_NAME_MAX_LENGTH;
-
-  protected submitCategory(): void {
-    const name = this.categoryName().trim();
-    if (name) this.createCategory.emit(name);
-  }
 
   constructor() {
     afterNextRender(() => {

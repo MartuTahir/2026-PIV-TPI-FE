@@ -7,10 +7,6 @@ import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { I18nPort } from '../../core/i18n';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
-import {
-  cohortParametersMembershipGuard,
-  cohortParametersProfessorGuard,
-} from './data-access/cohort-parameters-access.guard';
 import { courseAiUnsavedChangesGuard } from './data-access/course-ai-unsaved-changes.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortCapabilityGuard } from './data-access/cohort-capability.guard';
@@ -28,6 +24,7 @@ import { ROADMAP_DATA_PROVIDERS } from '../roadmap/roadmap.providers';
 import { IMPORT_QUESTIONS_PATH } from '../challenges/theoretical-challenges/data-access/course-bank';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 import { courseAuthoringScope } from '../course-calibration/data-access/authoring-scope';
+import { BackofficeStatusService } from '../admin/slices/07-admin-dashboard-shell/data-access/backoffice-status.service';
 
 /**
  * Breadcrumb title of a route, from an i18n key. Resolved on each navigation, so it follows the
@@ -73,7 +70,12 @@ const resolveCohortId = (route: ActivatedRouteSnapshot): string =>
  * Routes for the courses feature.
  */
 export const COURSES_ROUTES: Routes = [
-  { path: '', component: CourseListPageComponent, providers: ROADMAP_DATA_PROVIDERS },
+  {
+    path: '',
+    component: CourseListPageComponent,
+    providers: ROADMAP_DATA_PROVIDERS,
+    canDeactivate: [unsavedChangesGuard],
+  },
   {
     // Before the `:cohortId` routes, which would otherwise take "subjects" as a course id.
     path: 'subjects',
@@ -118,6 +120,8 @@ export const COURSES_ROUTES: Routes = [
   {
     path: ':cohortId/survey',
     canActivate: [cohortMembershipGuard],
+    // Answers not sent yet are lost on leaving: the page asks first.
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () =>
       import('./pages/survey-respond-page/survey-respond-page.component').then(
         m => m.SurveyRespondPageComponent,
@@ -129,8 +133,8 @@ export const COURSES_ROUTES: Routes = [
   {
     path: ':cohortId',
     component: CohortLayoutPageComponent,
-    canActivate: [cohortParametersMembershipGuard, pendingSurveyGuard],
-    canActivateChild: [cohortParametersMembershipGuard, pendingSurveyGuard],
+    canActivate: [cohortMembershipGuard, pendingSurveyGuard],
+    canActivateChild: [pendingSurveyGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
       // A tab of the course: the layout owns the header, the tabs and the guards.
@@ -150,6 +154,8 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'general/sections/:sectionId/settings',
         canActivate: [cohortProfessorGuard],
+        // Changes not saved are lost on leaving: the page asks first.
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./pages/section-settings-page/section-settings-page.component').then(
             m => m.SectionSettingsPageComponent,
@@ -282,6 +288,8 @@ export const COURSES_ROUTES: Routes = [
         title: titleOf('courses.nav.general'),
         // A member without content permission (an ADMIN) lands on the participants instead.
         canActivate: [cohortCapabilityGuard('readCourseContent', 'participants')],
+        // A resumed import that runs here asks before an in-app navigation cuts it off.
+        canDeactivate: [unsavedChangesGuard],
         component: CohortGeneralPageComponent,
         providers: provideRoadmapEditor(),
       },
@@ -299,6 +307,25 @@ export const COURSES_ROUTES: Routes = [
         data: {
           title: 'courses.routes.dashboard.title',
           description: 'courses.routes.dashboard.description',
+        },
+      },
+      // The teacher panel of the cohort (HU12), moved from the Backoffice into the course of the
+      // professor. The route asks the teaching membership of the cohort (manager, professor or
+      // read-only professor, the same staff roles the Backoffice accepts from T02) and the panel
+      // code; the Backoffice checks the T02 membership again on every read.
+      {
+        path: 'teacher-panel',
+        title: titleOf('courses.routes.teacherPanel.title'),
+        canMatch: [permissionGuard('viewTeacherPanel')],
+        canActivate: [cohortProfessorGuard],
+        providers: [BackofficeStatusService],
+        loadComponent: () =>
+          import('./pages/cohort-teacher-panel-page/cohort-teacher-panel-page.component').then(
+            m => m.CohortTeacherPanelPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.teacherPanel.title',
+          description: 'courses.routes.teacherPanel.description',
         },
       },
       {
@@ -549,6 +576,15 @@ export const COURSES_ROUTES: Routes = [
           import('../accounting/accounting.routes').then(m => m.COURSE_INVENTORY_ROUTES),
       },
       {
+        path: 'ranking/settings',
+        title: titleOf('ranking.settings.title'),
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../ranking/pages/ranking-settings-page/ranking-settings-page.component').then(
+            m => m.RankingSettingsPageComponent,
+          ),
+      },
+      {
         // The course's own ranking, inside the layout. `/ranking/:courseId` redirects here.
         path: 'ranking',
         title: titleOf('ranking.page.title'),
@@ -696,7 +732,7 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'market',
         title: titleOf('courses.nav.market'),
-        canMatch: [() => !inject(PermissionsService).can('manageCourseCatalog')],
+        canMatch: [(): boolean => !inject(PermissionsService).can('manageCourseCatalog')],
         canActivate: [cohortStudentGuard],
         data: { embedded: true },
         resolve: {
@@ -725,6 +761,14 @@ export const COURSES_ROUTES: Routes = [
             loadComponent: () =>
               import('../marketplace/pages/course-auctions-student-page/course-auctions-student-page.component').then(
                 m => m.CourseAuctionsStudentPageComponent,
+              ),
+          },
+          {
+            path: 'auctions/:auctionId',
+            title: titleOf('breadcrumb.auction'),
+            loadComponent: () =>
+              import('../marketplace/pages/auction-detail-student-page/auction-detail-student-page.component').then(
+                m => m.AuctionDetailStudentPageComponent,
               ),
           },
           {
@@ -930,50 +974,6 @@ export const COURSES_ROUTES: Routes = [
                 },
               },
               {
-                path: 'presets',
-                title: titleOf('courses.routes.calibrationPresets.title'),
-                loadComponent: () =>
-                  import('../course-calibration/pages/presets-page/presets-page.component').then(
-                    m => m.PresetsPageComponent,
-                  ),
-                data: {
-                  title: 'courses.routes.calibrationPresets.title',
-                  description: 'courses.routes.calibrationPresets.description',
-                },
-              },
-              {
-                path: 'rubric-packs',
-                title: titleOf('courses.routes.calibrationPacks.title'),
-                children: [
-                  {
-                    path: '',
-                    pathMatch: 'full',
-                    loadComponent: () =>
-                      import('../course-calibration/pages/rubric-packs-page/rubric-packs-page.component').then(
-                        m => m.RubricPacksPageComponent,
-                      ),
-                    data: {
-                      title: 'courses.routes.calibrationPacks.title',
-                      description: 'courses.routes.calibrationPacks.description',
-                    },
-                  },
-                  {
-                    path: ':versionId',
-                    title: titleOf('courses.routes.calibrationPack.title'),
-                    // Leaving with edits not saved asks first, from any link or the Back button.
-                    canDeactivate: [unsavedChangesGuard],
-                    loadComponent: () =>
-                      import('../course-calibration/pages/rubric-pack-editor-page/rubric-pack-editor-page.component').then(
-                        m => m.RubricPackEditorPageComponent,
-                      ),
-                    data: {
-                      title: 'courses.routes.calibrationPack.title',
-                      description: 'courses.routes.calibrationPack.description',
-                    },
-                  },
-                ],
-              },
-              {
                 path: 'challenges/:challengeId/rubric-overlay',
                 title: titleOf('courses.routes.calibrationOverlays.title'),
                 children: [
@@ -1133,11 +1133,10 @@ export const COURSES_ROUTES: Routes = [
       // Course parameters remain a dedicated screen; each parameter saves on its own.
       {
         path: 'parameters',
-        canDeactivate: [unsavedChangesGuard],
         title: () => inject(I18nPort).t('courses.nav.parameters'),
         canActivate: [
-          cohortParametersProfessorGuard,
-          cohortCapabilityGuard('configureCohortStreaks', 'participants'),
+          cohortProfessorGuard,
+          cohortCapabilityGuard('configureCohortParameters', 'participants'),
         ],
         loadComponent: () =>
           import('./pages/cohort-parameters-page/cohort-parameters-page.component').then(

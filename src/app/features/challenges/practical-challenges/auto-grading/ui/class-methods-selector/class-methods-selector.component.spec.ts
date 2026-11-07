@@ -166,6 +166,14 @@ describe('ClassMethodsSelectorComponent', () => {
     expect(host.textContent).toContain('La clase ya no está en los tests del desafío. Elegí otra.');
   });
 
+  it('drops the manual notice when the host says it once for every card, and keeps the hint', () => {
+    fixture.componentRef.setInput('showManualNotice', false);
+    render({ status: 'manual', mode: 'class-only' });
+
+    expect(host.querySelector('generic-callout')).toBeNull();
+    expect(host.querySelectorAll('generic-input input').length).toBe(1);
+  });
+
   it('switches to typed names with a notice in manual mode', () => {
     render({ status: 'manual', className: 'ar.edu.9utn.Foo', methods: ['ok', 'class'] });
 
@@ -182,6 +190,26 @@ describe('ClassMethodsSelectorComponent', () => {
     inputs[1].value = 'testUno, testDos';
     inputs[1].dispatchEvent(new Event('input'));
     expect(methodChanges).toEqual([['testUno', 'testDos']]);
+  });
+
+  it('keeps a Vitest title with a comma when the typed list is edited', () => {
+    fixture.componentRef.setInput('treeStatus', 'manual');
+    fixture.componentRef.setInput('selectorKind', 'vitest');
+    fixture.componentRef.setInput('selectsMethods', true);
+    fixture.componentRef.setInput('className', 'src/sum.spec.ts');
+    fixture.componentRef.setInput('methods', ['adds, but slowly']);
+    fixture.detectChanges();
+
+    const textarea = host.querySelector<HTMLTextAreaElement>('generic-textarea textarea');
+    expect(textarea?.value).toBe('adds, but slowly');
+
+    if (!textarea) {
+      throw new Error('methods textarea not rendered');
+    }
+    textarea.value = 'adds, but slowly\nkeeps the sign';
+    textarea.dispatchEvent(new Event('input'));
+
+    expect(methodChanges.at(-1)).toEqual(['adds, but slowly', 'keeps the sign']);
   });
 
   it('shows the Sandbox errors of the class and the methods under their controls', () => {
@@ -290,6 +318,72 @@ describe('ClassMethodsSelectorComponent', () => {
     expect(methodChanges).toContainEqual([]);
     expect(noticeChanges.length).toBeGreaterThan(0);
     expect(noticeChanges[0]).toContain('Cambiaste de clase');
+  });
+});
+
+describe('ClassMethodsSelectorComponent with composition components', () => {
+  let fixture: ComponentFixture<ClassMethodsSelectorComponent>;
+  let host: HTMLElement;
+
+  const COMPONENT_CLASSES = [
+    { name: 'ar.edu.utn.dijkstra.BasicDijkstraTest', methods: ['testGrafoVacio'] },
+    { name: 'ar.edu.utn.OrdersTest', methods: ['placesOrder'], component: 'orders' },
+    { name: 'src/sum.spec.ts', methods: ['sums two numbers', 'keeps the sign'], component: 'web' },
+  ] as const;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [ClassMethodsSelectorComponent],
+      providers: [provideFakeI18n(spanishSubset('autoGrading', 'core.helpHint'))],
+    });
+    fixture = TestBed.createComponent(ClassMethodsSelectorComponent);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('treeStatus', 'tree');
+    fixture.componentRef.setInput('classes', COMPONENT_CLASSES);
+    fixture.componentRef.setInput('selectsMethods', true);
+    fixture.componentRef.setInput('className', '');
+    fixture.componentRef.setInput('methods', []);
+    fixture.detectChanges();
+  });
+
+  function optionTexts(): string[] {
+    host.querySelector<HTMLElement>('[data-testid="class-combobox"] input')?.click();
+    fixture.detectChanges();
+    return Array.from(host.querySelectorAll<HTMLElement>('.tpi-combobox-option')).map(
+      option => option.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    );
+  }
+
+  it('lists the classes grouped by the component that holds them', () => {
+    const options = optionTexts();
+
+    expect(options).toHaveLength(3);
+    expect(options[0]).toBe('ar.edu.utn.dijkstra.BasicDijkstraTest');
+    expect(options[1]).toContain('ar.edu.utn.OrdersTest');
+    expect(options[1]).toContain('orders');
+    expect(options[2]).toContain('src/sum.spec.ts');
+    expect(options[2]).toContain('web');
+  });
+
+  it('shows the component of the chosen class and the Vitest rule when one is typed', () => {
+    fixture.componentRef.setInput('selectorKind', 'vitest');
+    fixture.componentRef.setInput('className', 'src/sum.spec.ts');
+    fixture.componentRef.setInput('methods', ['sums two numbers']);
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Componente: web');
+    expect(host.textContent).toContain('sums two numbers');
+    expect(host.textContent).not.toContain('no es un nombre de método válido');
+  });
+
+  it('refuses a typed path that is not a component test file', () => {
+    fixture.componentRef.setInput('treeStatus', 'manual');
+    fixture.componentRef.setInput('selectorKind', 'vitest');
+    fixture.componentRef.setInput('className', 'src/sum.ts');
+    fixture.componentRef.setInput('methods', []);
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('La ruta del archivo de test no es válida');
   });
 });
 

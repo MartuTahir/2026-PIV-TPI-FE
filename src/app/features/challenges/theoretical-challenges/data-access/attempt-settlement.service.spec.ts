@@ -480,6 +480,33 @@ describe('AttemptSettlementService', () => {
     });
   });
 
+  it('carries the experience breakdown Motor sends into the settled step', async () => {
+    const experienceBreakdown = {
+      totalAwarded: 89,
+      rows: [{ rowId: 'base', xpAwarded: 85 }],
+      modifiers: [{ type: 'DAILY_STREAK_BOOST', bonusXp: 4, streakLength: 10, boostPercent: 5 }],
+    } as MotorAttemptResult['experienceBreakdown'];
+    routes[MOTOR_PATH] = sequence(motor('COMPLETED', 89, { experienceBreakdown }));
+    const steps: AttemptSettlementStep[] = [];
+
+    run(steps);
+    await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
+
+    expect(steps.at(-1)).toMatchObject({ kind: 'settled', xp: 89, experienceBreakdown });
+  });
+
+  it('leaves the experience breakdown empty when Motor sends none', async () => {
+    routes[MOTOR_PATH] = sequence(motor('COMPLETED', 40));
+    const steps: AttemptSettlementStep[] = [];
+
+    run(steps);
+    await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
+
+    const last = steps.at(-1);
+    expect(last).toMatchObject({ kind: 'settled', xp: 40 });
+    expect((last as { experienceBreakdown?: unknown }).experienceBreakdown ?? null).toBeNull();
+  });
+
   it('keeps asking when a request fails and times out if none answers', async () => {
     routes[MOTOR_PATH] = (): Observable<unknown> => throwError(() => new Error('gateway down'));
     const steps: AttemptSettlementStep[] = [];

@@ -65,6 +65,8 @@ export class FakeTechnologySelectionStore {
       .map(option => option.id),
   );
   readonly chosenFunction = signal<ExecutionFunction | null>(null);
+  /** The halves the pick already fills; a spec drives it to check the control is drawn disabled. */
+  readonly functionBlocks = signal<readonly ExecutionFunction[]>([]);
   readonly stackOptions = signal<readonly WebStackOption[]>([]);
   readonly chosenStackId = signal<string | null>(null);
   readonly stackBlocks = signal<Readonly<Record<string, StackBlockCode | null>>>({});

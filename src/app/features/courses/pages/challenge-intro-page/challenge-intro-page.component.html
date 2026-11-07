@@ -76,7 +76,11 @@
               </generic-card>
 
               <div class="actions">
-                @if (exhausted()) {
+                @if (gateRefusal(); as refusal) {
+                  <!-- The Motor refuses the entry: the page says why instead of letting the
+                       student press «Comenzar» for an attempt that cannot open. -->
+                  <p class="notice" role="alert">{{ refusal }}</p>
+                } @else if (exhausted()) {
                   <p class="notice" role="status">{{ 'courses.challengeIntro.exhausted' | t }}</p>
                 } @else if (!canStart()) {
                   <p class="notice" role="status">{{ 'courses.challengeIntro.openFromMap' | t }}</p>
@@ -86,7 +90,9 @@
                   genericButton
                   variant="primary"
                   class="start"
-                  [disabled]="exhausted() || !canStart() || opening() || entryLocked()"
+                  [disabled]="
+                    !!gateRefusal() || exhausted() || !canStart() || opening() || entryLocked()
+                  "
                   [attr.aria-busy]="opening() || checkingEntry() || null"
                   (click)="start()"
                 >
@@ -95,9 +101,14 @@
                     [size]="16"
                     label=""
                   />
+                  <!-- Up to 3 s reading the gate and the items: the label says it is opening. -->
                   {{
-                    (running() ? 'courses.challengeIntro.resume' : 'courses.challengeIntro.start')
-                      | t
+                    (opening() || checkingEntry()
+                      ? 'attemptPreparing.opening'
+                      : running()
+                        ? 'courses.challengeIntro.resume'
+                        : 'courses.challengeIntro.start'
+                    ) | t
                   }}
                 </button>
               </div>
@@ -114,6 +125,7 @@
   [items]="entryItems()"
   [blocked]="entryBlocked()"
   [acceptsItems]="entryConfirmation()?.acceptsItems ?? true"
+  [exact]="entryConfirmation()?.exact ?? false"
   [courseId]="entryConfirmation()?.command?.courseId ?? ''"
   (confirmed)="confirmEntry()"
   (cancelled)="cancelEntry()"

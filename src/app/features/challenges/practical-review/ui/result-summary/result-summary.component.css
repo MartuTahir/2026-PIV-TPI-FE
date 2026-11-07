@@ -1,4 +1,4 @@
-:host {
+﻿:host {
   display: block;
   min-width: 0;
 }
@@ -271,7 +271,7 @@
   border: 0;
   background: transparent;
   transform-origin: left center;
-  animation: xp-segment-fill 1050ms ease-out both;
+  animation: xp-segment-fill 800ms ease-out both;
 }
 
 button.xp-journey-segment,
@@ -341,7 +341,7 @@ button.seg.is-selected::before {
   white-space: nowrap;
   opacity: 0;
   transform: translateX(-50%) translateY(var(--space-1));
-  animation: xp-criterion-label 1200ms ease both;
+  animation: xp-criterion-label 900ms ease both;
 }
 
 .xp-journey-labels.has-active .xp-journey-label {
@@ -563,7 +563,8 @@ button.xp-journey-segment:focus-visible,
   outline-offset: 2px;
 }
 
-.compact > :not(.compact-review-action) {
+.compact > :not(.compact-review-action),
+.bar-only > :not(.compact-review-action) {
   position: relative;
   z-index: 2;
   pointer-events: none;
@@ -589,6 +590,17 @@ button.xp-journey-segment:focus-visible,
 .compact .metric {
   justify-items: center;
   text-align: center;
+}
+
+.result.bar-only .xp-journey-track {
+  grid-row: 3;
+  height: 1.25rem;
+  overflow: hidden;
+  background: var(--tpi-bg);
+}
+
+.result.bar-only .xp-journey-segment::before {
+  height: 100%;
 }
 
 .compact .xp-journey {
@@ -678,4 +690,12 @@ button.xp-journey-segment:focus-visible,
   .compact .xp-journey.is-counting .xp-journey-segment {
     animation: none;
   }
+}
+
+.result.bar-only {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }

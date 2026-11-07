@@ -44,6 +44,15 @@ class HttpGenericServiceStub {
     if (this.getResponses.has(endpoint)) {
       return this.getResponses.get(endpoint) as Observable<T>;
     }
+    if (endpoint.includes('/course-base/institution')) {
+      return of({
+        content: [],
+        page: 0,
+        size: 100,
+        totalElements: 0,
+        totalPages: 0,
+      } as T);
+    }
     if (endpoint.includes('/users')) {
       return of({
         totalPages: 1,
@@ -190,6 +199,38 @@ describe('CoursesService', () => {
     service.getCourseBasesByInstitution('inst-1').subscribe();
 
     expect(httpService.getEndpoint).toBe('/course/course-base/institution/inst-1');
+  });
+
+  it('walks all pages when institution has multiple pages of course bases', async () => {
+    const base1 = {
+      id: 'cb-1',
+      institutionId: 'inst-1',
+      name: 'Base 1',
+      createdAt: '2026-01-01T00:00:00Z',
+    };
+    const base2 = {
+      id: 'cb-2',
+      institutionId: 'inst-1',
+      name: 'Base 2',
+      createdAt: '2026-01-01T00:00:00Z',
+    };
+
+    let callCount = 0;
+    httpService.get = vi.fn().mockImplementation((endpoint: string, options?: RequestOptions) => {
+      httpService.getEndpoint = endpoint;
+      httpService.getOptions = options;
+      callCount++;
+      return of({
+        content: callCount === 1 ? [base1] : [base2],
+        page: callCount - 1,
+        size: 100,
+        totalElements: 2,
+        totalPages: 2,
+      });
+    });
+
+    const result = await firstValueFrom(service.getCourseBasesByInstitution('inst-1'));
+    expect(result).toEqual([base1, base2]);
   });
 
   it('sends the Course Cohort payload as an object for the interceptor to convert', () => {

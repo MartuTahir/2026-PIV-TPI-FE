@@ -16,7 +16,7 @@ import { TeachingDestination, TeachingOptions } from '../../../data-access/teach
     <fieldset [disabled]="disabled()" [attr.aria-busy]="loading()">
       <legend>{{ 'teachingDestination.title' | t }}</legend>
       @if (loading()) {
-        <generic-spinner [label]="'teachingDestination.loading' | t" />
+        <generic-spinner size="sm" [label]="'teachingDestination.loading' | t" />
       } @else if (failed()) {
         <!-- The only message of the failure: the reads behind it do not toast. -->
         <app-error-state

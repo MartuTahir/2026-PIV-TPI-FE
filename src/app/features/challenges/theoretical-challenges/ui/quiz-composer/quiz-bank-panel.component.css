@@ -7,25 +7,22 @@
   min-width: 0;
 }
 
+.panel-search-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  flex: 1 1 12rem;
+}
+
+.panel-search {
+  flex: 1 1 auto;
+}
+
 .panel-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   padding-bottom: 0.75rem;
-}
-
-.category-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding-bottom: 0.75rem;
-}
-
-/* The buttons sit under the field, so its hint and error never push them out of line. */
-.category-actions {
-  display: flex;
-  gap: 0.5rem;
-  justify-content: flex-end;
 }
 
 .creating {

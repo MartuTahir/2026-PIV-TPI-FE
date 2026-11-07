@@ -7,7 +7,7 @@
         </generic-title>
         <app-help-hint [topic]="help.academicSummary" />
       </div>
-      <p class="subtitle">{{ 'admin.academicSummary.subtitle' | t }}</p>
+      <generic-subtitle>{{ 'admin.academicSummary.subtitle' | t }}</generic-subtitle>
     </div>
   </header>
 
@@ -119,7 +119,7 @@
           (pageChange)="page.set($event)"
           [pageSize]="pageSize()"
           (pageSizeChange)="pageSize.set($event); page.set(0)"
-          [pageSizeOptions]="[10, 20, 50]"
+          [pageSizeOptions]="[10, 12, 20]"
           [total]="filteredCourses().length"
           [noun]="'admin.academicSummary.pagination.noun' | t"
           [showingLabel]="'admin.academicSummary.pagination.showing' | t"

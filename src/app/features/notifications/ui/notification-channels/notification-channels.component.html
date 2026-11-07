@@ -1,7 +1,10 @@
+<generic-page-loading
+  [title]="'notifications.loading' | t"
+  [level]="2"
+  [loading]="preferencesResource.isLoading() && !preferences()"
+/>
 @if (preferencesResource.isLoading() && !preferences()) {
-  <div class="channels-loading">
-    <generic-spinner size="md" [label]="'notifications.loading' | t" />
-  </div>
+  <!-- The page loading above covers the first load and a retry after a failure. -->
 } @else if (preferencesResource.error() && !preferences()) {
   <generic-callout tone="danger" [title]="'notifications.channels.loadError' | t">
     <generic-button
@@ -170,18 +173,24 @@
         @for (category of categories(); track category; let index = $index) {
           <div class="prefs-row" role="row">
             <span class="prefs-category" role="rowheader">
-              <span class="category-dot" [attr.data-index]="index % 6" aria-hidden="true"></span>
+              <span class="category-dot" [attr.data-index]="index % 7" aria-hidden="true"></span>
               <span class="category-text">
                 <span class="category-name">
                   {{ categoryLabel(category) }}
-                  <app-notification-mute [category]="category" />
+                  @if (category !== 'CHAT') {
+                    <app-notification-mute [category]="category" />
+                  }
                 </span>
                 <span class="category-hint">{{ categoryHint(category) }}</span>
               </span>
             </span>
             <span class="prefs-cell prefs-always" role="cell">
               <span class="status-dot is-on" aria-hidden="true"></span>
-              {{ 'notifications.personalPreferences.matrix.webAlwaysActive' | t }}
+              @if (category === 'CHAT') {
+                {{ 'notifications.personalPreferences.matrix.webInChat' | t }}
+              } @else {
+                {{ 'notifications.personalPreferences.matrix.webAlwaysActive' | t }}
+              }
             </span>
             <span class="prefs-cell" role="cell">
               <generic-switch
@@ -208,7 +217,7 @@
             size="sm"
             type="button"
             [disabled]="isSaving()"
-            (click)="discardChanges()"
+            (click)="discardConfirmOpen.set(true)"
           >
             {{ 'notifications.channels.discard' | t }}
           </generic-button>
@@ -236,6 +245,16 @@
   [(open)]="guideOpen"
   topic="channels"
   [forProfessor]="forProfessor()"
+/>
+
+<generic-confirm-modal
+  [(open)]="discardConfirmOpen"
+  [title]="'notifications.channels.discardConfirm.title' | t"
+  [message]="'notifications.channels.discardConfirm.body' | t"
+  [confirmLabel]="'notifications.channels.discardConfirm.confirm' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  destructive
+  (confirmed)="discardChanges()"
 />
 
 <generic-confirm-modal

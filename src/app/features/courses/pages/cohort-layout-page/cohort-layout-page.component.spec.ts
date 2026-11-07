@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, NavigationExtras, Router } from '@angular/router';
@@ -10,6 +10,8 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { AgentChat } from '../../data-access/agent-chat.models';
+import { AgentChatService } from '../../data-access/agent-chat.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGitConfigResponse } from '../../data-access/cohort-git.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
@@ -101,6 +103,15 @@ describe('CohortLayoutPageComponent', () => {
 
   const can = vi.fn((_capability: string): boolean => true);
 
+  const agentChatStub = {
+    chat: (): HttpResourceRef<AgentChat | undefined> =>
+      ({
+        value: signal<AgentChat>({ available: true, remainingQuestions: 3, messages: [] }),
+        reload: vi.fn<() => void>(),
+      }) as unknown as HttpResourceRef<AgentChat | undefined>,
+    ask: vi.fn(),
+  };
+
   beforeEach(async () => {
     can.mockReset();
     can.mockReturnValue(true);
@@ -115,6 +126,7 @@ describe('CohortLayoutPageComponent', () => {
         { provide: PermissionsService, useValue: { can } },
         { provide: CoursesService, useClass: CoursesServiceStub },
         { provide: CohortParticipantsService, useClass: CohortParticipantsServiceStub },
+        { provide: AgentChatService, useValue: agentChatStub },
       ],
     }).compileComponents();
 
@@ -129,7 +141,7 @@ describe('CohortLayoutPageComponent', () => {
 
     expect(fixture.componentInstance.hiddenTabs()).toEqual(['general', 'parameters']);
     expect(can).toHaveBeenCalledWith('readCourseContent');
-    expect(can).toHaveBeenCalledWith('configureCohortStreaks');
+    expect(can).toHaveBeenCalledWith('configureCohortParameters');
   });
 
   it('renders the page loading state when loading and no cohort is present', () => {
@@ -258,6 +270,22 @@ describe('CohortLayoutPageComponent', () => {
     });
     fixture.detectChanges();
 
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).not.toContain('Acceso de solo lectura');
+  });
+
+  it('does not show the read-only notice while a cohort the user can write reloads', () => {
+    facade.setCohort(mockCohort);
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'GESTOR',
+      canRead: true,
+      canWrite: true,
+    });
+    facade.isLoading.set(true);
+    fixture.detectChanges();
+
+    expect(facade.canWrite()).toBe(false);
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).not.toContain('Acceso de solo lectura');
   });
@@ -594,6 +622,43 @@ describe('CohortLayoutPageComponent', () => {
       await fixture.whenStable();
 
       expect(coursesService.getProfessors).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('student agent chat', () => {
+    @Component({ template: '' })
+    class BlankPageComponent {}
+
+    async function renderAt(url: string, student: boolean): Promise<HTMLElement> {
+      Object.defineProperty(facade, 'isStudent', { value: signal(student) });
+      router.resetConfig([{ path: '**', component: BlankPageComponent }]);
+      await router.navigateByUrl(url);
+      const layout = TestBed.createComponent(CohortLayoutPageComponent);
+      facade.isLoading.set(false);
+      facade.cohort.set(mockCohort);
+      layout.detectChanges();
+      await layout.whenStable();
+      return layout.nativeElement as HTMLElement;
+    }
+
+    it('mounts for a student on the course material', async () => {
+      const page = await renderAt('/courses/cohort-300/general', true);
+
+      expect(page.querySelector('app-course-agent-chat')).not.toBeNull();
+      expect(page.querySelector('main')?.classList.contains('has-agent-chat')).toBe(true);
+    });
+
+    it('is not mounted on a challenge intro', async () => {
+      const page = await renderAt('/courses/cohort-300/challenges/ch-1/intro', true);
+
+      expect(page.querySelector('app-course-agent-chat')).toBeNull();
+      expect(page.querySelector('main')?.classList.contains('has-agent-chat')).toBe(false);
+    });
+
+    it('is never mounted for a teacher', async () => {
+      const page = await renderAt('/courses/cohort-300/general', false);
+
+      expect(page.querySelector('app-course-agent-chat')).toBeNull();
     });
   });
 });

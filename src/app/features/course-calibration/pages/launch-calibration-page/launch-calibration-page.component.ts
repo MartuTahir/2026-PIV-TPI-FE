@@ -70,7 +70,10 @@ import {
   ActivationModalComponent,
   ActivationPhase,
 } from '../../ui/activation-modal/activation-modal.component';
-import { NewCasesModalComponent } from '../../ui/new-cases-modal/new-cases-modal.component';
+import {
+  CasesAuthor,
+  NewCasesModalComponent,
+} from '../../ui/new-cases-modal/new-cases-modal.component';
 import {
   RunDetail,
   RunDetailDrawerComponent,
@@ -109,7 +112,7 @@ function averageProgress(group: StabilityGroup): number | null {
 }
 
 /** Rows of the history per page: the teachers dislike scrolling. */
-const PAGE_SIZE = 5;
+const PAGE_SIZES = [5, 10, 20];
 /** While a run is going, the history asks again this often. */
 const REFRESH_MS = 10_000;
 /** How many refreshes a just launched run may take to show up in the history. */
@@ -159,7 +162,8 @@ export class LaunchCalibrationPageComponent {
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
 
   protected readonly help = CALIBRATION_HELP;
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSizes = PAGE_SIZES;
+  readonly pageSize = signal(PAGE_SIZES[0]);
   protected readonly newCasesAvailable = AUTHORING_SERVER_SUPPORT.newCases;
   readonly courseId = computed(() => this.facade.cohort()?.id);
   readonly canLaunch = computed(
@@ -257,11 +261,11 @@ export class LaunchCalibrationPageComponent {
       });
   }
 
-  /** P3: the new test cases of the chosen rubric are written by hand in their own screen. */
-  writeCases(count: number): void {
+  /** P3: the new test cases of the chosen rubric are written (or asked for) in their own screen. */
+  writeCases(count: number, who: CasesAuthor): void {
     void this.router.navigate(['..', 'cases'], {
       relativeTo: this.route,
-      queryParams: { rubric: this.rubricId(), count },
+      queryParams: { rubric: this.rubricId(), count, who },
     });
   }
 
@@ -290,10 +294,16 @@ export class LaunchCalibrationPageComponent {
     [...this.knownGroups()].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')),
   );
   readonly total = computed(() => this.allGroups().length);
-  /** Zero-based, and pulled back to the last page when the history shrinks under it. */
-  readonly page = linkedSignal<number, number>({
-    source: () => Math.max(0, Math.ceil(this.total() / PAGE_SIZE) - 1),
-    computation: (lastPage, previous) => Math.min(previous?.value ?? 0, lastPage),
+  /** Zero-based, pulled back to the last page when the history shrinks, and reset when the page size changes. */
+  readonly page = linkedSignal<{ lastPage: number; size: number }, number>({
+    source: () => ({
+      lastPage: Math.max(0, Math.ceil(this.total() / this.pageSize()) - 1),
+      size: this.pageSize(),
+    }),
+    computation: (source, previous) =>
+      previous && previous.source.size !== source.size
+        ? 0
+        : Math.min(previous?.value ?? 0, source.lastPage),
   });
   readonly firstLoad = computed(() => !this.groups.value() && this.groups.isLoading());
 
@@ -314,7 +324,10 @@ export class LaunchCalibrationPageComponent {
 
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
-    const page = this.allGroups().slice(this.page() * PAGE_SIZE, (this.page() + 1) * PAGE_SIZE);
+    const page = this.allGroups().slice(
+      this.page() * this.pageSize(),
+      (this.page() + 1) * this.pageSize(),
+    );
     return page.map(group => {
       const lead = leadRun(group);
       const difference = averageDifference(group);
@@ -392,7 +405,9 @@ export class LaunchCalibrationPageComponent {
     if (!group || !lead) return null;
     const pack = this.packs.value()?.items.find(item => item.id === lead.rubric_version_id);
     const labels = new Map((pack?.dimensions ?? []).map(item => [item.key, item.label]));
-    const named = (metrics: RunMetric[]) =>
+    const named = (
+      metrics: RunMetric[],
+    ): (ReturnType<typeof differenceByCriterion>[number] & { name: string })[] =>
       differenceByCriterion(metrics).map(item => ({
         ...item,
         name: labels.get(item.key) ?? item.key,

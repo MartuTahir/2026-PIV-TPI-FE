@@ -6,6 +6,8 @@ import { signal } from '@angular/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Observable, Subject, of, throwError } from 'rxjs';
 
+import { GenericInput } from '@2026-p4-fe/ui';
+
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -42,6 +44,7 @@ describe('PlatformOrganizationDetailPageComponent', () => {
   const domainPermission = signal(false);
   const brandPermission = signal(false);
   let updateBranding: ReturnType<typeof vi.fn>;
+  let updateGitLinkRequired: ReturnType<typeof vi.fn>;
   let uploadLogo: ReturnType<typeof vi.fn>;
   let deleteLogo: ReturnType<typeof vi.fn>;
   const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
@@ -58,7 +61,14 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     ),
   };
 
+  const gitLinkResource = {
+    value: signal<{ gitLinkRequired: boolean } | undefined>({ gitLinkRequired: true }),
+    reload: vi.fn(),
+  };
+
   beforeEach(() => {
+    gitLinkResource.value.set({ gitLinkRequired: true });
+    gitLinkResource.reload.mockClear();
     resource.value.set(activeOrganization);
     resource.error.set(null);
     resource.hasValue.set(true);
@@ -72,6 +82,7 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     domainPermission.set(false);
     brandPermission.set(false);
     updateBranding = vi.fn((): Observable<void> => of(undefined));
+    updateGitLinkRequired = vi.fn((): Observable<void> => of(undefined));
     uploadLogo = vi.fn((): Observable<PlatformOrganization> =>
       of({ ...activeOrganization, logoUrl: '/logo/2' }),
     );
@@ -102,6 +113,8 @@ describe('PlatformOrganizationDetailPageComponent', () => {
           provide: PlatformOrganizationsService,
           useValue: {
             organization: vi.fn(() => resource),
+            gitLinkRequired: vi.fn(() => gitLinkResource),
+            updateGitLinkRequired,
             suspend,
             reactivate,
             updateAllowedEmailDomains,
@@ -165,23 +178,51 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     expect(root().textContent).toContain('Editar');
   });
 
-  it('edits the allowed domains and saves them together', () => {
+  it('shows the allowed domains read-only, even while editing: no entry field, no remove buttons', () => {
     domainPermission.set(true);
     fixture.detectChanges();
     internals().startEdit();
-    fixture.componentInstance.allowedDomainDraft.set('Example.edu');
-    internals().addAllowedDomain();
-    internals().removeAllowedDomain('example.com');
+    fixture.detectChanges();
+
+    const section = root().querySelector('[aria-labelledby="allowed-domains-title"]');
+    expect(section?.textContent).toContain('example.com');
+    expect(section?.querySelector('generic-input')).toBeNull();
+    expect(section?.querySelector('app-allowed-domain-list generic-button')).toBeNull();
+  });
+
+  it('says the domains could not be loaded when the answer carries none, instead of "no restriction"', () => {
+    resource.value.set(
+      Object.fromEntries(
+        Object.entries(activeOrganization).filter(([key]) => key !== 'allowedEmailDomains'),
+      ) as unknown as PlatformOrganization,
+    );
+    fixture.detectChanges();
+
+    const section = root().querySelector('[aria-labelledby="allowed-domains-title"]');
+    expect(section?.textContent).toContain('No pudimos cargar los dominios permitidos');
+    expect(section?.textContent).not.toContain('Lista vacía');
+  });
+
+  it('still says a real empty list means any domain is accepted', () => {
+    resource.value.set({ ...activeOrganization, allowedEmailDomains: [] });
+    fixture.detectChanges();
+
+    const section = root().querySelector('[aria-labelledby="allowed-domains-title"]');
+    expect(section?.textContent).toContain('Lista vacía');
+    expect(section?.textContent).not.toContain('No pudimos cargar');
+  });
+
+  it('does not ask Users to replace the domains when the organization is saved', () => {
+    domainPermission.set(true);
+    fixture.detectChanges();
+    internals().startEdit();
     fixture.detectChanges();
     internals().save();
     fixture.detectChanges();
 
     expect(
       TestBed.inject(PlatformOrganizationsService).updateAllowedEmailDomains,
-    ).toHaveBeenCalledWith('org-1', { allowedEmailDomains: ['example.edu'] });
-    expect(toast.success).toHaveBeenCalledOnce();
-    expect(resource.reload).toHaveBeenCalled();
-    expect(fixture.componentInstance.editing()).toBe(false);
+    ).not.toHaveBeenCalled();
   });
 
   it('discards the changes when the edit is cancelled', () => {
@@ -331,6 +372,106 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     internals().save();
 
     expect(updateBranding).toHaveBeenCalledWith('org-1', { displayName: null, primaryColor: null });
+  });
+
+  function gitLinkSwitch(): HTMLInputElement {
+    return root().querySelector<HTMLInputElement>('generic-switch input')!;
+  }
+
+  it('shows the Git link requirement as a switch that is only editable while editing', () => {
+    brandPermission.set(true);
+    fixture.detectChanges();
+
+    expect(gitLinkSwitch().checked).toBe(true);
+    expect(gitLinkSwitch().disabled).toBe(true);
+
+    internals().startEdit();
+    fixture.detectChanges();
+    expect(gitLinkSwitch().disabled).toBe(false);
+  });
+
+  it('keeps the Git link switch locked for someone who cannot edit the brand', () => {
+    domainPermission.set(true);
+    fixture.detectChanges();
+    internals().startEdit();
+    fixture.detectChanges();
+
+    expect(gitLinkSwitch().disabled).toBe(true);
+  });
+
+  it('shows the switch off when the organization does not require the Git link', () => {
+    gitLinkResource.value.set({ gitLinkRequired: false });
+    fixture.detectChanges();
+
+    expect(gitLinkSwitch().checked).toBe(false);
+  });
+
+  it('does not draw the switch until the requirement has been read', () => {
+    gitLinkResource.value.set(undefined);
+    fixture.detectChanges();
+
+    expect(root().querySelector('generic-switch')).toBeNull();
+  });
+
+  it('saves a changed Git link requirement and reads it again', () => {
+    brandPermission.set(true);
+    fixture.detectChanges();
+    internals().startEdit();
+    fixture.componentInstance.gitLinkRequired.set(false);
+    internals().save();
+
+    expect(updateGitLinkRequired).toHaveBeenCalledWith('org-1', false);
+    expect(updateBranding).not.toHaveBeenCalled();
+    expect(gitLinkResource.reload).toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledOnce();
+  });
+
+  it('does not send the Git link requirement when it did not change', () => {
+    brandPermission.set(true);
+    fixture.detectChanges();
+    internals().startEdit();
+    internals().save();
+
+    expect(updateGitLinkRequired).not.toHaveBeenCalled();
+  });
+
+  it('restores the saved Git link requirement when the edit is cancelled', () => {
+    brandPermission.set(true);
+    fixture.detectChanges();
+    internals().startEdit();
+    fixture.componentInstance.gitLinkRequired.set(false);
+    internals().cancelEdit();
+
+    expect(fixture.componentInstance.gitLinkRequired()).toBe(true);
+    expect(updateGitLinkRequired).not.toHaveBeenCalled();
+  });
+
+  function colourSwatch(): HTMLElement | null {
+    return root().querySelector<HTMLElement>('.color-chip .color-swatch');
+  }
+
+  it('shows the organization colour as a small square in the data card', () => {
+    resource.value.set({ ...activeOrganization, primaryColor: '#10b981' });
+    fixture.detectChanges();
+
+    expect(colourSwatch()?.getAttribute('role')).toBe('img');
+    expect(colourSwatch()?.getAttribute('aria-label')).toBe('#10B981');
+    expect(root().querySelector('.color-chip')?.textContent).toContain('Color');
+  });
+
+  it('draws no colour square when the organization has no colour', () => {
+    expect(colourSwatch()).toBeNull();
+  });
+
+  it('follows the colour picked while editing', () => {
+    brandPermission.set(true);
+    resource.value.set({ ...activeOrganization, primaryColor: '#10b981' });
+    fixture.detectChanges();
+    internals().startEdit();
+    internals().updatePrimaryColor('#0b7285');
+    fixture.detectChanges();
+
+    expect(colourSwatch()?.getAttribute('aria-label')).toBe('#0B7285');
   });
 
   it('does not save an invalid colour', () => {
@@ -532,13 +673,44 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     expect(resource.set).not.toHaveBeenCalled();
   });
 
-  it('tells the person the logo is saved right away while editing', () => {
+  it('tells the person the logo is saved right away through the help of the logo, not a loose line', () => {
     brandPermission.set(true);
     fixture.detectChanges();
     internals().startEdit();
     fixture.detectChanges();
 
-    expect(root().textContent).toContain('El logo se guarda al instante');
+    expect(picker().savedNote()).toBe('organization.platform.brand.logoSavedHint');
+    expect(root().querySelector('.logo-saved-hint')).toBeNull();
+  });
+
+  it('names the brand card "Marca", with its help beside the title', () => {
+    const title = root().querySelector('#brand-title');
+
+    expect(title?.textContent?.trim()).toBe('Marca');
+    expect(title?.closest('.title-row')?.querySelector('app-help-hint')).not.toBeNull();
+  });
+
+  it('keeps the display name field without a visible label while editing', () => {
+    brandPermission.set(true);
+    fixture.detectChanges();
+    internals().startEdit();
+    fixture.detectChanges();
+
+    const field = fixture.debugElement
+      .queryAll(By.directive(GenericInput))
+      .map(element => element.componentInstance as GenericInput)
+      .find(input => input.name() === 'displayName');
+    expect(field?.labelHidden()).toBe(true);
+    expect(field?.placeholder()).toBe('Nombre para mostrar en el login');
+  });
+
+  it('puts the Git link switch and the colour on one line of the data card', () => {
+    resource.value.set({ ...activeOrganization, primaryColor: '#10b981' });
+    fixture.detectChanges();
+
+    const row = root().querySelector('.settings-row');
+    expect(row?.querySelector('generic-switch')).not.toBeNull();
+    expect(row?.querySelector('.color-chip')).not.toBeNull();
   });
 
   it('removes the logo and shows the organization without it', () => {

@@ -45,11 +45,28 @@ export interface FeedbackItem {
 
 /**
  * Outcome of one test suite of the run. `approved` is absent when the suite only shows its score,
- * and `earned`/`max` when the run reported no amounts.
+ * and `earned`/`max` when the run reported no amounts. `componentId` names the component the suite
+ * belongs to; absent on runs graded before a challenge had several components.
  */
 export interface SuiteOutcome {
   id: string;
   approved?: boolean | null;
+  earned?: number | string | null;
+  max?: number | string | null;
+  componentId?: string | null;
+}
+
+/**
+ * Outcome of one component of a multi-component run. `compilationStatus` is `OK`, `FAILED` or
+ * `NO_HIDDEN_TESTS`, and absent when the component never got to compile (a timeout, or no memory).
+ * `status` is the engine state of the component; both stay plain strings so a new value never
+ * breaks the screen.
+ */
+export interface ComponentOutcome {
+  componentId: string;
+  status?: string | null;
+  compilationStatus?: string | null;
+  compilationReason?: string | null;
   earned?: number | string | null;
   max?: number | string | null;
 }
@@ -65,6 +82,8 @@ export interface DimensionEvidence {
   avgRamKb?: number | string | null;
   timedOutCount?: number | null;
   suites?: SuiteOutcome[] | null;
+  /** Components of the challenge, with their own status and points; absent on single-component runs. */
+  components?: ComponentOutcome[] | null;
 }
 
 export interface DimensionResult {
@@ -89,6 +108,8 @@ export interface RefactoringMetricsSnapshot {
   styleScore?: number | string | null;
   cyclomaticComplexity?: number | string | null;
   maxNestingDepth?: number | string | null;
+  complexityIssueCount?: number | string | null;
+  styleIssueCount?: number | string | null;
 }
 
 /** Behavior gate of a refactoring correction: every hidden regression test must pass. */
@@ -318,6 +339,8 @@ export interface MotorAttemptResult {
   requiredMinimumsMet?: boolean | null;
   /** Original rubric breakdown of the correction, 0-100; empty when absent or hidden. */
   criteria?: MotorAttemptCriterion[] | null;
+  /** Revision of the academic result when reported directly on the result payload. */
+  resultRevision?: number | null;
   /** Revision of a rectified result; null when it was never rectified. */
   rectification?: MotorRectification | null;
   /** Items Accounting reserved for the attempt, with their effect; absent on older backends. */
@@ -331,6 +354,8 @@ export interface MotorReservedItem {
   itemInstanceId: string;
   /** Effect of the item, e.g. `ABSORB_FAILURE`; null when Motor does not know it. */
   itemEffect: string | null;
+  /** Factor frozen by Accounting at reservation; null for historical items and non-reward effects. */
+  multiplier?: number | null;
 }
 
 /** Authoritative XP award ledger returned by Motor with a completed attempt review. */
@@ -364,6 +389,13 @@ export type ExperienceModifier =
   | { type: 'AI_ADJUSTMENT'; aiUsageScore: number; bonusXp: number }
   | { type: 'CAP'; bonusXp: number }
   | { type: 'ITEM_XP_BOOST'; effect: string; multiplier: number; bonusXp: number }
+  | {
+      type: 'ITEM_COINS_BOOST';
+      effect: string;
+      multiplier: number;
+      bonusXp: number;
+      bonusCoins: number;
+    }
   | StreakBoostModifier
   | StreakBonusModifier;
 
@@ -470,8 +502,9 @@ export const NODE_ATTEMPT_STATES = [
 ] as const;
 
 /**
- * `GET /engine-challenge/courses/{courseId}/students/me/nodes/{nodeId}/challenges/{challengeId}/counted-attempt`
- * of Motor: which attempt counts for the node, by the challenge rule, and the attempts left.
+ * `GET /engine-challenge/courses/{courseId}/students/{studentId}/nodes/{nodeId}/challenges/{challengeId}/counted-attempt`
+ * of Motor (`students/me` for the signed-in student): which attempt counts for the node, by the
+ * challenge rule, and the attempts left.
  */
 export interface NodeCountedAttempt {
   state: string;
@@ -489,7 +522,7 @@ export interface CountedAttemptRef {
   courseId: string;
   nodeId: string;
   challengeId: string;
-  /** The reviewed student, for a teacher review; absent reads the caller's own (`students/me`). */
+  /** The reviewed student, when the caller is not its owner; absent reads the caller's own. */
   studentId?: string;
 }
 

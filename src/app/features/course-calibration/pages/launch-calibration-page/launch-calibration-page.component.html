@@ -109,8 +109,8 @@
         </generic-table>
         <generic-pagination
           [page]="page()"
-          [pageSize]="pageSize"
-          [pageSizeOptions]="[]"
+          [(pageSize)]="pageSize"
+          [pageSizeOptions]="pageSizes"
           [total]="total()"
           [noun]="'calibrationFlow.history.noun' | t"
           [showingLabel]="'common.pagination.showing' | t"
@@ -155,7 +155,8 @@
       [(open)]="newCasesOpen"
       [rubricName]="rubricName()"
       [available]="newCasesAvailable"
-      (begin)="writeCases($event.count)"
+      [withAi]="true"
+      (begin)="writeCases($event.count, $event.who)"
     />
   } @else {
     <div class="loading" aria-busy="true">

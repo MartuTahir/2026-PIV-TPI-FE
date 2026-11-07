@@ -212,32 +212,28 @@
     }
 
     <!-- GitHub installation of the organization of the trusted session. It is saved by its own
-         flow, apart from the SYS settings, and loads and fails on its own. -->
+         flow, apart from the SYS settings, and loads and fails on its own. It opens by itself while
+         its "Link" action is pending or it has something to tell, so neither is ever out of sight. -->
     @if (showOrganizationGit()) {
       <fieldset
         class="group"
         role="group"
-        aria-labelledby="h-settings-organization-git"
+        data-settings-group="organizationGit"
+        [attr.aria-labelledby]="organizationGitGroup.titleId"
         [attr.aria-busy]="organizationGit().loading"
       >
-        <generic-card padding="md">
+        <generic-disclosure
+          #organizationGitGroup
+          icon="key"
+          [title]="'admin.settings.organizationGit.title' | t"
+          [summary]="summaries().organizationGit"
+          [(open)]="organizationGitOpen"
+        >
+          <app-help-hint disclosureBadges [topic]="help().organizationGit" />
           <div class="group-body">
-            <header class="group-head">
-              <span class="group-icon" aria-hidden="true">
-                <generic-icon name="key" [size]="20" />
-              </span>
-              <div class="group-heading">
-                <div class="title-row">
-                  <generic-title id="h-settings-organization-git" [level]="2">
-                    {{ 'admin.settings.organizationGit.title' | t }}
-                  </generic-title>
-                  <app-help-hint [topic]="help().organizationGit" />
-                </div>
-                <p class="group-description">
-                  {{ 'admin.settings.groups.descriptions.organizationGit' | t }}
-                </p>
-              </div>
-            </header>
+            <p class="group-description">
+              {{ 'admin.settings.groups.descriptions.organizationGit' | t }}
+            </p>
             <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
             @let git = organizationGit();
             @if (git.loading) {
@@ -314,7 +310,7 @@
               </generic-callout>
             }
           </div>
-        </generic-card>
+        </generic-disclosure>
       </fieldset>
     }
 
@@ -323,25 +319,24 @@
          one way to save on the whole screen. It loads and fails on its own, without the others.
          Platform-only: the page hides it without the validated platform capability. -->
       @if (showGitLink()) {
-        <fieldset class="group" role="group" aria-labelledby="h-settings-git-link">
-          <generic-card padding="md">
+        <fieldset
+          class="group"
+          role="group"
+          data-settings-group="gitLink"
+          [attr.aria-labelledby]="gitLinkGroup.titleId"
+        >
+          <generic-disclosure
+            #gitLinkGroup
+            icon="link"
+            [title]="'admin.settings.groups.gitLink' | t"
+            [summary]="summaries().gitLink"
+            [(open)]="gitLinkOpen"
+          >
+            <app-help-hint disclosureBadges [topic]="help().gitLink" />
             <div class="group-body">
-              <header class="group-head">
-                <span class="group-icon" aria-hidden="true">
-                  <generic-icon name="link" [size]="20" />
-                </span>
-                <div class="group-heading">
-                  <div class="title-row">
-                    <generic-title id="h-settings-git-link" [level]="2">
-                      {{ 'admin.settings.groups.gitLink' | t }}
-                    </generic-title>
-                    <app-help-hint [topic]="help().gitLink" />
-                  </div>
-                  <p class="group-description">
-                    {{ 'admin.settings.groups.descriptions.gitLink' | t }}
-                  </p>
-                </div>
-              </header>
+              <p class="group-description">
+                {{ 'admin.settings.groups.descriptions.gitLink' | t }}
+              </p>
 
               <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
               @let gitLinkField = gitLink();
@@ -392,7 +387,7 @@
                 <generic-skeleton variant="text" [lines]="2" />
               }
             </div>
-          </generic-card>
+          </generic-disclosure>
         </fieldset>
       }
       @if (showTrustedDevices()) {

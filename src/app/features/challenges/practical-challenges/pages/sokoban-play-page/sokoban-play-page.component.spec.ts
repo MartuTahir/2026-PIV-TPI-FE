@@ -211,6 +211,24 @@ describe('SokobanPlayPageComponent', () => {
     });
   });
 
+  describe('touch pad', () => {
+    beforeEach(() => render());
+
+    it('moves with the direction the pad sends, like the arrow keys', () => {
+      fixture.componentInstance.move('left');
+
+      expect(store.move.mock.lastCall).toEqual(['left']);
+    });
+
+    it('does not move from the pad while a popup is open', () => {
+      store.overlayOpen.set(true);
+
+      fixture.componentInstance.move('up');
+
+      expect(store.move).not.toHaveBeenCalled();
+    });
+  });
+
   describe('states', () => {
     it('shows the board and the side panel when ready', () => {
       render();
@@ -265,11 +283,14 @@ describe('SokobanPlayPageComponent', () => {
       expect(store.retry).toHaveBeenCalled();
     });
 
-    it('keeps a title in the states without the side panel, so the page always has an h1', () => {
+    it('keeps a heading in the states without the side panel, so the page always has one', () => {
       store.phase.set('error');
       render();
 
-      expect(host().querySelector('h1')!.textContent).toContain('Depósito — Bloques de Código');
+      // The kit title is the page's heading: a div with role=heading + aria-level=1.
+      expect(host().querySelector('h1, generic-title')!.textContent).toContain(
+        'Depósito — Bloques de Código',
+      );
     });
 
     it('shows the error of an action over the board', () => {

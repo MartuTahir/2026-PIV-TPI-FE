@@ -17,35 +17,61 @@
     }
   </ng-template>
 
+  <!-- Every line is cut with an ellipsis, and no cell grows past the two lines of the amounts:
+       all rows have the same height. The detail repeats the student and the title whole. -->
   <ng-template genericTableCell="student" let-row>
     @if (movement(row); as m) {
-      {{ m.student }}
-      @if (m.studentNumber) {
-        <span class="file-number">({{ m.studentNumber }})</span>
-      }
+      <span class="who">
+        <!-- Decorative: the name is right beside it, and the avatar would read it again. -->
+        <generic-avatar aria-hidden="true" size="sm" [name]="m.student" />
+        <span class="who-text">
+          <span class="line student">{{ m.student }}</span>
+          <!-- Only when the roster has it: Cursos may leave it empty, and nothing fills it in. -->
+          @if (m.studentNumber) {
+            <span class="line file-number">
+              {{ 'accounting.staffEconomy.legajo' | t: { number: m.studentNumber } }}
+            </span>
+          }
+        </span>
+      </span>
     }
   </ng-template>
 
-  <ng-template genericTableCell="type" let-row>
+  <!-- What kind of movement it is and what it was, in one column: the chip, then the title. -->
+  <ng-template genericTableCell="movement" let-row>
     @if (movement(row); as m) {
-      <generic-badge size="sm" [tone]="m.chip.tone">
-        {{ 'accounting.staffEconomy.chip.' + m.chip.label | t }}
-      </generic-badge>
-    }
-  </ng-template>
-
-  <ng-template genericTableCell="detail" let-row>
-    @if (movement(row); as m) {
-      {{ m.title }}
-      @if (m.reversedBy) {
-        <span class="reverted-mark">· {{ 'accounting.staffEconomy.revertedMark' | t }}</span>
-      }
+      <span class="movement">
+        <generic-badge size="sm" [tone]="m.chip.tone">
+          {{ 'accounting.staffEconomy.chip.' + m.chip.label | t }}
+        </generic-badge>
+        <span class="line title">
+          {{ m.title }}
+          @if (linkOf(m, 'reversedBy')) {
+            <span class="reverted-mark">· {{ 'accounting.staffEconomy.revertedMark' | t }}</span>
+          }
+        </span>
+      </span>
     }
   </ng-template>
 
   <ng-template genericTableCell="amount" let-row>
     @if (movement(row); as m) {
-      <ng-container *ngTemplateOutlet="amount; context: { $implicit: m }" />
+      <ng-container *ngTemplateOutlet="amounts; context: { $implicit: m, inline: true }" />
+    }
+  </ng-template>
+
+  <!-- The coins left after the transaction. A 0 is a balance too: only null has none. -->
+  <ng-template genericTableCell="balance" let-row>
+    @if (movement(row); as m) {
+      @if (balanceOf(m); as balance) {
+        <span class="balance">
+          {{ balance }}
+          <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
+        </span>
+      } @else {
+        <span class="balance zero" aria-hidden="true">—</span>
+        <span class="tpi-sr-only">{{ 'accounting.staffEconomy.balanceNone' | t }}</span>
+      }
     }
   </ng-template>
 
@@ -57,9 +83,9 @@
         variant="quiet"
         size="sm"
         class="more"
-        [id]="'more-' + m.id"
+        [id]="idPrefix() + 'more-' + m.id"
         [attr.aria-expanded]="isOpen(m.id)"
-        [attr.aria-controls]="isOpen(m.id) ? 'movement-' + m.id : null"
+        [attr.aria-controls]="isOpen(m.id) ? idPrefix() + 'movement-' + m.id : null"
         (click)="toggle(m)"
       >
         {{ 'accounting.movements.more' | t }}
@@ -70,13 +96,13 @@
 
   <ng-template genericTableRowDetail let-row>
     @if (open(); as m) {
-      <div class="detail" [id]="'movement-' + m.id">
+      <div class="detail" [id]="idPrefix() + 'movement-' + m.id">
         <div class="fields">
           <generic-data-list dense [items]="fields()" [columns]="3" />
-          @if (m.reversedBy; as target) {
+          @if (linkOf(m, 'reversedBy'); as target) {
             <p class="linked">
               {{ linkedText('reversed', target) }}
-              @if (isLoaded(target)) {
+              @if (isLoaded(target, m)) {
                 <button
                   genericButton
                   type="button"
@@ -91,10 +117,10 @@
               }
             </p>
           }
-          @if (m.reverts; as target) {
+          @if (linkOf(m, 'reverts'); as target) {
             <p class="linked">
               {{ linkedText('reverts', target) }}
-              @if (isLoaded(target)) {
+              @if (isLoaded(target, m)) {
                 <button
                   genericButton
                   type="button"
@@ -109,17 +135,56 @@
               }
             </p>
           }
+          @if (showStudent()) {
+            <!-- The whole history of the student opens in a panel over this list: the period and
+                 the filters of the page stay as they are. -->
+            <div class="student-action">
+              <button
+                genericButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                aria-haspopup="dialog"
+                (click)="studentPicked.emit(m)"
+              >
+                <generic-icon name="user" [size]="14" />
+                {{ 'accounting.staffEconomy.history.open' | t: { student: m.student } }}
+              </button>
+            </div>
+          }
         </div>
         @if (m.amount !== null) {
           <dl class="amount-field">
             <dt>{{ 'accounting.movements.detail.amount' | t }}</dt>
-            <dd><ng-container *ngTemplateOutlet="amount; context: { $implicit: m }" /></dd>
+            <dd><ng-container *ngTemplateOutlet="amounts; context: { $implicit: m }" /></dd>
           </dl>
         }
       </div>
     }
   </ng-template>
 </generic-table>
+
+<!-- What the transaction moved, one amount per resource, the coins on top. In the row it always
+     takes two lines, so every row has the same height: the coins, then whatever else it moved. -->
+<ng-template #amounts let-m let-inline="inline">
+  @if (inline) {
+    <span class="parts inline">
+      @for (line of lines(m); track $index) {
+        <span class="amount-line">
+          @for (part of line; track part.id) {
+            <ng-container *ngTemplateOutlet="amount; context: { $implicit: part }" />
+          }
+        </span>
+      }
+    </span>
+  } @else {
+    <span class="parts">
+      @for (part of parts(m); track part.id) {
+        <ng-container *ngTemplateOutlet="amount; context: { $implicit: part }" />
+      }
+    </span>
+  }
+</ng-template>
 
 <ng-template #amount let-m>
   @if (m.amount === null) {

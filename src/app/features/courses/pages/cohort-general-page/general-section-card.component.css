@@ -1,8 +1,18 @@
 :host {
   display: block;
+  min-width: 0;
+  max-width: 100%;
 
   /* Scrolled to from a creation page: the sticky header of the course must not cover its title. */
   scroll-margin-top: 9rem;
+}
+
+/* The student's section is the kit disclosure: a long title (even one unbroken word) wraps
+   inside it instead of pushing the row off the screen. The kit's title inherits the wrap. */
+.student-section {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .section-heading,
@@ -28,6 +38,16 @@
 .section-card {
   --section-accent: var(--tpi-primary);
 
+  /* How much of the color each design mixes in. A light background washes a tint out, so light
+     uses about twice what dark needs; the dark theme puts back the values it was designed with. */
+  --tint-banner: 34%;
+  --tint-summary: 45%;
+  --tint-body: 26%;
+  --tint-node: 38%;
+
+  min-width: 0;
+  max-width: 100%;
+
   /* The sheet of the open content. The student view has no card, so it keeps no sheet. */
   --body-tint: color-mix(in srgb, var(--tpi-text) 5%, var(--tpi-bg));
 
@@ -47,7 +67,7 @@
   --summary-tint: var(--tpi-bg);
   --summary-image: linear-gradient(
     100deg,
-    color-mix(in srgb, var(--section-accent) 10%, var(--tpi-bg)),
+    color-mix(in srgb, var(--section-accent) var(--tint-banner), var(--tpi-bg)),
     var(--tpi-bg)
   );
 }
@@ -55,13 +75,14 @@
 /* The painted section carries the color everywhere: the header, the sheet of the content and the
    rows of its nodes. Each one reads its own variable. */
 .section-card.painted {
-  --summary-tint: color-mix(in srgb, var(--section-accent) 16%, var(--tpi-bg));
-  --body-tint: color-mix(in srgb, var(--section-accent) 8%, var(--tpi-bg));
-  --node-surface: color-mix(in srgb, var(--section-accent) 14%, var(--tpi-bg));
+  --summary-tint: color-mix(in srgb, var(--section-accent) var(--tint-summary), var(--tpi-bg));
+  --body-tint: color-mix(in srgb, var(--section-accent) var(--tint-body), var(--tpi-bg));
+  --node-surface: color-mix(in srgb, var(--section-accent) var(--tint-node), var(--tpi-bg));
 }
 
 .section-disclosure {
   min-width: 0;
+  max-width: 100%;
 }
 
 .locked-node {
@@ -98,6 +119,8 @@
   background-color: var(--summary-tint, transparent);
   background-image: var(--summary-image, none);
   cursor: pointer;
+  min-width: 0;
+  max-width: 100%;
   list-style: none;
   user-select: none;
 }
@@ -152,6 +175,7 @@
 
 .section-summary-copy {
   min-width: 0;
+  max-width: 100%;
   flex: 1;
 }
 
@@ -250,6 +274,8 @@
 .section-heading {
   flex-wrap: wrap;
   gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .section-title {
@@ -258,6 +284,9 @@
   font-size: var(--fs-h3);
   font-weight: 700;
   line-height: 1.25;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 :root:not([data-appearance='sober']) .section-title {
@@ -380,4 +409,12 @@ app-section-resources-container {
 /* The node rows paint themselves with the surface token: the painted section tints it. */
 .section-card.painted app-section-resources-container {
   --tpi-surface: var(--node-surface);
+}
+
+/* The dark theme keeps the tints the designs were made with (see .section-card). */
+:host-context([data-theme='dark']) .section-card {
+  --tint-banner: 10%;
+  --tint-summary: 16%;
+  --tint-body: 8%;
+  --tint-node: 14%;
 }

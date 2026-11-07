@@ -30,6 +30,7 @@ import {
 import { sanitizeModularConfig, type AvatarModularConfig } from '../../data-access/avatar-config';
 import { AvatarModularService } from '../../data-access/avatar-modular.service';
 import type { AvatarDanceId } from '../../data-access/avatar-dances';
+import { markBalanceUnavailable } from '../../data-access/balance-unavailable';
 import { Harbor3dService, type HudCategory } from '../../data-access/harbor-3d.service';
 import { HarborAvatarHudComponent } from '../../ui/harbor-avatar-hud/harbor-avatar-hud.component';
 import { AvatarRunLoaderComponent } from '../../../roadmap/ui/avatar-run-loader/avatar-run-loader.component';
@@ -130,7 +131,6 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
           <div #sidebarDock class="harbor-sidebar-dock">
             <app-harbor-course-sidebar
               [courses]="courses()"
-              [cohortId]="cohortId() ?? ''"
               [isLoading]="isLoadingCourses()"
               [hasError]="coursesError()"
               [editorHidden]="editorMode()"
@@ -345,9 +345,10 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
         return toStudentCourse(cohort, acc, undefined, undefined, currentUser);
       });
 
+    const marked = markBalanceUnavailable(mapped, new Set(accountingData?.failedCourseIds ?? []));
     const activeId = this.cohortId();
-    if (!activeId) return mapped;
-    return [...mapped].sort((a, b) => (a.id === activeId ? -1 : b.id === activeId ? 1 : 0));
+    if (!activeId) return marked;
+    return [...marked].sort((a, b) => (a.id === activeId ? -1 : b.id === activeId ? 1 : 0));
   });
 
   /** 3D initialization loading state. */

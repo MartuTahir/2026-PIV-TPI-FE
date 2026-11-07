@@ -59,6 +59,14 @@
   container: profile-pane / inline-size;
 }
 
+/*
+ * The request drawer sits between the cards of the pane. Its host renders nothing in flow, but as a
+ * flex child it would still take its own `gap` on both sides and double the space after the card.
+ */
+.pane > app-whitelist-request-drawer {
+  display: contents;
+}
+
 .row {
   display: flex;
   align-items: center;

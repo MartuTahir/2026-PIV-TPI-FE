@@ -2,7 +2,10 @@ import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } f
 import { firstValueFrom, type Observable } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import type { CohortParticipant } from '../../courses/data-access/cohort-participant.models';
+import {
+  isParticipantActive,
+  type CohortParticipant,
+} from '../../courses/data-access/cohort-participant.models';
 import { CohortParticipantsService } from '../../courses/data-access/cohort-participants.service';
 import { CohortModeratorsService } from './cohort-moderators.service';
 import { describeCommunityFailure } from './community.errors';
@@ -151,11 +154,14 @@ export class CohortModeratorsStore {
     }));
   });
 
-  /** Students without an active assignment, ready for the select. */
+  /**
+   * Validated students without an active assignment, ready for the select. An invited student
+   * who has not signed up yet arrives pending and without a user id, so it cannot be assigned.
+   */
   readonly studentOptions = computed(() => {
     const taken = this.activeIds();
     return this.studentResults()
-      .filter(s => !taken.has(s.userId))
+      .filter(s => isParticipantActive(s.status) && !!s.userId?.trim() && !taken.has(s.userId))
       .map(s => ({
         value: s.userId,
         label: s.fullName ?? '',

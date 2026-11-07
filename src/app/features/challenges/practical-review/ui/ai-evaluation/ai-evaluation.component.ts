@@ -74,6 +74,7 @@ export class AiEvaluationComponent {
       testsTotal: null,
       failedCases: [],
       suites: [],
+      components: [],
       avgExecutionTimeMs: null,
       avgRamKb: null,
       timedOutCount: null,

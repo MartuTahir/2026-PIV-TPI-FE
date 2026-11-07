@@ -1,5 +1,6 @@
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,7 +13,10 @@ try {
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import type { PresenceStatus } from '../../data-access/presence.models';
-import { CourseChannelMessage } from '../channel-message-item/channel-message-item.component';
+import {
+  ChannelMessageItemComponent,
+  CourseChannelMessage,
+} from '../channel-message-item/channel-message-item.component';
 import { DirectConversationViewComponent } from './direct-conversation-view.component';
 
 describe('DirectConversationViewComponent', () => {
@@ -96,6 +100,25 @@ describe('DirectConversationViewComponent', () => {
 
     expect(reported).toHaveBeenCalledWith(teacherMessage);
   });
+
+  it('hides the report action of its messages unless the room accepts reports', () => {
+    fixture.detectChanges();
+
+    expect(messageItem().reportable()).toBe(false);
+    expect(messageItem().canReport()).toBe(false);
+  });
+
+  it('lets its messages be reported when the room accepts reports', () => {
+    fixture.componentRef.setInput('reportable', true);
+    fixture.detectChanges();
+
+    expect(messageItem().reportable()).toBe(true);
+  });
+
+  function messageItem(): ChannelMessageItemComponent {
+    return fixture.debugElement.query(By.directive(ChannelMessageItemComponent))
+      .componentInstance as ChannelMessageItemComponent;
+  }
 
   it('shows the peer name and the institutional badge on each teacher message', () => {
     fixture.componentRef.setInput('title', 'Ana Paz');
@@ -511,6 +534,91 @@ describe('DirectConversationViewComponent', () => {
 
       expect(document.activeElement).toBe(element().querySelector('input'));
       element().remove();
+    });
+  });
+
+  it('keeps the typing indicator closed while nobody else writes', () => {
+    fixture.detectChanges();
+
+    const indicator = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-chat-typing-indicator',
+    );
+    expect(indicator?.classList.contains('chat-typing-active')).toBe(false);
+  });
+
+  describe('days of the feed', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-06T15:00:00Z') });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function days(): { label: string; messages: number }[] {
+      const host = fixture.nativeElement as HTMLElement;
+      return Array.from(host.querySelectorAll('.conversation__day')).map(day => ({
+        label: day.querySelector('app-chat-day-separator')?.textContent?.trim() ?? '',
+        messages: day.querySelectorAll('app-channel-message-item').length,
+      }));
+    }
+
+    it('puts each message under its day, read in the system zone', () => {
+      fixture.componentRef.setInput('messages', [
+        { ...teacherMessage, id: 'old', createdAt: '2026-11-01T15:00:00Z' },
+        // Already the 5th in UTC, still the 4th in the system zone.
+        { ...teacherMessage, id: 'night', createdAt: '2026-11-05T02:30:00Z' },
+        { ...teacherMessage, id: 'y1', createdAt: '2026-11-05T15:00:00Z' },
+        { ...teacherMessage, id: 'y2', createdAt: '2026-11-05T16:00:00Z' },
+        { ...teacherMessage, id: 't', createdAt: '2026-11-06T14:00:00Z' },
+      ]);
+      fixture.detectChanges();
+
+      expect(days()).toEqual([
+        { label: '01/11/2026', messages: 1 },
+        { label: '04/11/2026', messages: 1 },
+        { label: 'Ayer', messages: 2 },
+        { label: 'Hoy', messages: 1 },
+      ]);
+    });
+
+    it('names next to the header controls the day on top of the feed while scrolling', () => {
+      const host = fixture.nativeElement as HTMLElement;
+      const shownDay = () =>
+        host.querySelector('.conversation__controls app-chat-day-separator')?.textContent?.trim();
+      const scrollToDay = (index: number) => {
+        host.querySelectorAll('.conversation__day').forEach((day, i) => {
+          day.getBoundingClientRect = () => ({ top: (i - index) * 100 }) as DOMRect;
+        });
+        const feed = host.querySelector<HTMLElement>('[role="log"]')!;
+        feed.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+        feed.dispatchEvent(new Event('scroll'));
+        fixture.detectChanges();
+      };
+
+      fixture.componentRef.setInput('messages', [
+        { ...teacherMessage, id: 'old', createdAt: '2026-11-01T15:00:00Z' },
+        { ...teacherMessage, id: 'y', createdAt: '2026-11-05T15:00:00Z' },
+        { ...teacherMessage, id: 't', createdAt: '2026-11-06T14:00:00Z' },
+      ]);
+      fixture.detectChanges();
+
+      scrollToDay(2);
+      expect(shownDay()).toBe('Hoy');
+      scrollToDay(1);
+      expect(shownDay()).toBe('Ayer');
+      scrollToDay(0);
+      expect(shownDay()).toBe('01/11/2026');
+    });
+
+    it('names no day when the messages carry no date', () => {
+      fixture.componentRef.setInput('messages', [teacherMessage]);
+      fixture.detectChanges();
+
+      expect(days()).toEqual([{ label: '', messages: 1 }]);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-chat-day-separator'),
+      ).toBeNull();
     });
   });
 });

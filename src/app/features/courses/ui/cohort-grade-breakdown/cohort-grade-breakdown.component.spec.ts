@@ -1,4 +1,5 @@
 import { registerLocaleData } from '@angular/common';
+import type { WritableSignal } from '@angular/core';
 import localeEsAr from '@angular/common/locales/es-AR';
 // @vitest-environment jsdom
 import '@angular/compiler';
@@ -188,6 +189,32 @@ describe('CohortGradeBreakdownComponent', () => {
     fixture.detectChanges();
   };
 
+  it('shows the first passed student attempt even when a newer attempt counts', () => {
+    const history = structuredClone(breakdown);
+    history.challenges[1].countedAttemptId = 'a2';
+    history.challenges[1].attempts = history.challenges[1].attempts.slice(0, 2);
+    history.challenges[1].attempts[0].verdict = 'PASSED';
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('breakdown', history);
+    fixture.detectChanges();
+
+    const titles = attemptRows().map(row => text(row.querySelector('.attempt-title')));
+    expect(titles[0]).toContain('Intento 1');
+  });
+
+  it('shows the newest attempt when none has passed', () => {
+    const history = structuredClone(breakdown);
+    history.challenges[1].attempts = history.challenges[1].attempts.slice(0, 2);
+    history.challenges[1].attempts[1].verdict = 'FAILED';
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('breakdown', history);
+    fixture.detectChanges();
+
+    expect(text(attemptRows()[0].querySelector('.attempt-title'))).toContain('Intento 2');
+  });
+
   it('shows the outcome, the policy and one card per challenge in gradebook order', () => {
     setReady();
 
@@ -278,7 +305,7 @@ describe('CohortGradeBreakdownComponent', () => {
 
     expect(isDisclosureOpen(loops?.querySelector('generic-disclosure'))).toBe(false);
     expect(text(loops?.querySelector('generic-disclosure') ?? null)).toContain(
-      'Intentos anteriores (2)',
+      'Otros intentos (2)',
     );
 
     const history = Array.from(
@@ -299,7 +326,9 @@ describe('CohortGradeBreakdownComponent', () => {
       Resultado: 'Desaprobado',
       Duración: '20 min',
     });
-    expect(text(loops?.querySelector('.challenge-attempts'))).toBe('2 de 2 intentos');
+    expect(text(loops?.querySelector('.challenge-attempts'))).toBe(
+      '2 de 2 intentos · 1 intento extra',
+    );
     expect(text(loops?.querySelector('.challenge-flags'))).toContain('+100 XP');
     expect(text(loops?.querySelector('.challenge-flags'))).toContain('+50 monedas');
     expect(text(history[0].querySelector('.attempt-facts'))).not.toContain('·');
@@ -554,6 +583,314 @@ describe('CohortGradeBreakdownComponent', () => {
       '/attempts/a2/review?challengeId=c1&courseId=cohort-1',
     );
     expect(text(host())).not.toContain('Ver telemetría');
+  });
+
+  describe('search and filters (filterable)', () => {
+    interface FilterState {
+      search: WritableSignal<string>;
+      showUnattempted: WritableSignal<boolean>;
+      typeFilter: WritableSignal<string>;
+      resultFilter: WritableSignal<string>;
+      progressFilter: WritableSignal<string>;
+    }
+    const filterState = (): FilterState => fixture.componentInstance as unknown as FilterState;
+    const titles = (): string[] =>
+      challengeCards().map(element => text(element.querySelector('.challenge-title')));
+    const setFilterable = (): void => {
+      fixture.componentRef.setInput('filterable', true);
+      setReady();
+    };
+    const only = (challengeId: string): CourseGradeBreakdown => {
+      const copy = structuredClone(breakdown);
+      copy.challenges = copy.challenges.filter(challenge => challenge.challengeId === challengeId);
+      return copy;
+    };
+
+    it('lists every challenge and no filter bar while it is not filterable', () => {
+      setReady();
+
+      expect(titles()).toEqual(['Loops TP', 'Extra quiz']);
+      expect(host().querySelector('app-cohort-grade-breakdown-filters')).toBeNull();
+    });
+
+    it('lists only the challenges with attempts by default and says how many it hides', () => {
+      setFilterable();
+
+      expect(titles()).toEqual(['Loops TP']);
+      expect(text(host().querySelector('[role="status"]'))).toBe('Desafíos: 1 de 2');
+    });
+
+    it('lists the challenges without attempts once the filter asks for them', () => {
+      setFilterable();
+      filterState().showUnattempted.set(true);
+      fixture.detectChanges();
+
+      expect(titles()).toEqual(['Loops TP', 'Extra quiz']);
+      expect(text(card('Extra quiz'))).toContain('Todavía no hay intentos.');
+      expect(text(host().querySelector('[role="status"]'))).toBe('Desafíos: 2 de 2');
+    });
+
+    it('keeps the challenge a deep link points at even without attempts', () => {
+      fixture.componentRef.setInput('expandedChallengeId', 'c2');
+      setFilterable();
+
+      expect(titles()).toEqual(['Loops TP', 'Extra quiz']);
+    });
+
+    it('searches by title without caring about case', () => {
+      setFilterable();
+      filterState().showUnattempted.set(true);
+      filterState().search.set('LOOPS');
+      fixture.detectChanges();
+
+      expect(titles()).toEqual(['Loops TP']);
+      expect(text(host().querySelector('[role="status"]'))).toBe('Desafíos: 1 de 2');
+    });
+
+    it('finds a title written with accents when the search has none', () => {
+      const accented = structuredClone(breakdown);
+      accented.challenges[1].title = 'Cálculo de métricas';
+      fixture.componentRef.setInput('filterable', true);
+      fixture.componentRef.setInput('state', 'ready');
+      fixture.componentRef.setInput('breakdown', accented);
+      fixture.componentRef.setInput('columns', [column('c1'), column('c2')]);
+      filterState().search.set('calculo');
+      fixture.detectChanges();
+
+      expect(titles()).toEqual(['Cálculo de métricas']);
+    });
+
+    it('explains an empty search and clears it from the empty state', () => {
+      setFilterable();
+      filterState().search.set('zzz');
+      fixture.detectChanges();
+
+      expect(titles()).toEqual([]);
+      const empty = host().querySelector('generic-empty-state');
+      expect(text(empty)).toContain('No hay resultados con estos filtros');
+
+      empty?.querySelector<HTMLButtonElement>('button')?.click();
+      fixture.detectChanges();
+
+      expect(filterState().search()).toBe('');
+      expect(titles()).toEqual(['Loops TP']);
+    });
+
+    it('offers the challenges without attempts when the student has no attempt at all', () => {
+      fixture.componentRef.setInput('filterable', true);
+      fixture.componentRef.setInput('state', 'ready');
+      fixture.componentRef.setInput('breakdown', only('c2'));
+      fixture.componentRef.setInput('columns', [column('c2')]);
+      fixture.detectChanges();
+
+      expect(titles()).toEqual([]);
+      const empty = host().querySelector('generic-empty-state');
+      expect(text(empty)).toContain('Este alumno todavía no tiene intentos');
+
+      empty?.querySelector<HTMLButtonElement>('button')?.click();
+      fixture.detectChanges();
+
+      expect(titles()).toEqual(['Extra quiz']);
+    });
+
+    it('filters by type', () => {
+      setFilterable();
+      filterState().showUnattempted.set(true);
+
+      filterState().typeFilter.set('PRACTICAL');
+      fixture.detectChanges();
+      expect(titles()).toEqual(['Loops TP']);
+
+      filterState().typeFilter.set('THEORETICAL');
+      fixture.detectChanges();
+      expect(titles()).toEqual(['Extra quiz']);
+    });
+
+    it('filters by the result the card header states', () => {
+      setFilterable();
+      filterState().showUnattempted.set(true);
+
+      filterState().resultFilter.set('passed');
+      fixture.detectChanges();
+      expect(titles()).toEqual(['Loops TP']);
+
+      filterState().resultFilter.set('failed');
+      fixture.detectChanges();
+      expect(titles()).toEqual([]);
+      expect(text(host().querySelector('generic-empty-state'))).toContain(
+        'No hay resultados con estos filtros',
+      );
+    });
+
+    it('filters by how far the student got', () => {
+      setFilterable();
+      filterState().showUnattempted.set(true);
+
+      filterState().progressFilter.set('finished');
+      fixture.detectChanges();
+      expect(titles()).toEqual(['Loops TP']);
+
+      filterState().progressFilter.set('inProgress');
+      fixture.detectChanges();
+      expect(titles()).toEqual([]);
+    });
+
+    it('lists the challenges that were not started without asking for the unattempted ones', () => {
+      setFilterable();
+      expect(filterState().showUnattempted()).toBe(false);
+
+      filterState().progressFilter.set('notStarted');
+      fixture.detectChanges();
+
+      expect(titles()).toEqual(['Extra quiz']);
+    });
+
+    it('combines type, result and search, and clears every one of them from the empty state', () => {
+      setFilterable();
+      filterState().typeFilter.set('PRACTICAL');
+      filterState().resultFilter.set('passed');
+      filterState().search.set('loops');
+      fixture.detectChanges();
+      expect(titles()).toEqual(['Loops TP']);
+
+      filterState().typeFilter.set('THEORETICAL');
+      fixture.detectChanges();
+      expect(titles()).toEqual([]);
+
+      host().querySelector<HTMLButtonElement>('generic-empty-state button')?.click();
+      fixture.detectChanges();
+
+      expect(filterState().typeFilter()).toBe('');
+      expect(filterState().resultFilter()).toBe('');
+      expect(filterState().search()).toBe('');
+      expect(titles()).toEqual(['Loops TP']);
+    });
+
+    it('keeps the grade banner whatever the filters hide', () => {
+      setFilterable();
+      const before = text(host().querySelector('.summary-banner'));
+      filterState().search.set('zzz');
+      fixture.detectChanges();
+
+      expect(text(host().querySelector('.summary-banner'))).toBe(before);
+      expect(before).toContain('75,5');
+    });
+  });
+
+  describe('rewards summary (showRewards)', () => {
+    const banner = (): HTMLElement | null => host().querySelector('.summary-banner');
+    const total = (kind: 'xp' | 'coins'): string =>
+      text(host().querySelector('[data-total="' + kind + '"]'));
+    const setRewards = (data: CourseGradeBreakdown = breakdown): void => {
+      fixture.componentRef.setInput('showRewards', true);
+      fixture.componentRef.setInput('state', 'ready');
+      fixture.componentRef.setInput('breakdown', data);
+      fixture.componentRef.setInput('columns', [column('c1'), column('c2')]);
+      fixture.detectChanges();
+    };
+
+    it('keeps only the grade and the state by default', () => {
+      setReady();
+
+      expect(host().querySelector('[data-total]')).toBeNull();
+      expect(banner()?.querySelector('generic-icon')).toBeNull();
+      expect(banner()?.querySelector('generic-badge')).toBeNull();
+    });
+
+    it('shows what the student earned in the course next to the grade', () => {
+      setRewards();
+
+      expect(text(banner())).toContain('Nota final');
+      expect(text(banner())).toContain('XP ganada');
+      expect(text(banner())).toContain('Monedas ganadas');
+      expect(total('xp')).toBe('100');
+      expect(total('coins')).toBe('50');
+      expect(banner()?.querySelector('.final generic-icon')).not.toBeNull();
+      expect(text(banner()?.querySelector('generic-badge'))).toBe('Aprobado');
+      expect(banner()?.querySelectorAll('generic-item-icon')).toHaveLength(2);
+    });
+
+    it('adds up the rewards of every challenge', () => {
+      const data = structuredClone(breakdown);
+      data.challenges[0].xp = 20;
+      data.challenges[0].coins = 2.5;
+      setRewards(data);
+
+      expect(total('xp')).toBe('120');
+      expect(total('coins')).toBe('52,5');
+    });
+
+    it('counts the reward Motor sends in xp_reward like the cards do', () => {
+      const data = structuredClone(breakdown);
+      for (const challenge of data.challenges) {
+        delete challenge.xp;
+        delete challenge.coins;
+      }
+      data.challenges[0].xpReward = 30;
+      data.challenges[0].coinsReward = 4;
+      setRewards(data);
+
+      expect(total('xp')).toBe('30');
+      expect(total('coins')).toBe('4');
+    });
+
+    it('shows zero when nothing was awarded or Motor does not report it', () => {
+      const data = structuredClone(breakdown);
+      for (const challenge of data.challenges) {
+        delete challenge.xp;
+        delete challenge.coins;
+      }
+      setRewards(data);
+
+      expect(total('xp')).toBe('0');
+      expect(total('coins')).toBe('0');
+    });
+
+    it('does not change with the filters of the list', () => {
+      fixture.componentRef.setInput('filterable', true);
+      setRewards();
+      const before = text(banner());
+
+      (fixture.componentInstance as unknown as { search: WritableSignal<string> }).search.set(
+        'zzz',
+      );
+      fixture.detectChanges();
+
+      expect(text(banner())).toBe(before);
+      expect(total('xp')).toBe('100');
+    });
+
+    it('marks a failed course with the danger badge', () => {
+      const data = structuredClone(breakdown);
+      data.status = 'FAILED';
+      setRewards(data);
+
+      expect(banner()?.querySelector('generic-badge')?.getAttribute('tone')).toBe('danger');
+    });
+  });
+
+  it('lists the challenge with the newest submission first when asked', () => {
+    const data = structuredClone(breakdown);
+    // The quiz was handed in after the practical challenge
+    data.challenges[0].attempts = [
+      {
+        ...data.challenges[1].attempts[0],
+        attemptId: 'b1',
+        submittedAt: '2026-07-01T10:00:00.000Z',
+      },
+    ];
+    const titles = (): string[] =>
+      challengeCards().map(element => text(element.querySelector('.challenge-title')));
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('breakdown', data);
+    fixture.componentRef.setInput('columns', [column('c1'), column('c2')]);
+    fixture.detectChanges();
+    expect(titles()).toEqual(['Loops TP', 'Extra quiz']);
+
+    fixture.componentRef.setInput('latestFirst', true);
+    fixture.detectChanges();
+
+    expect(titles()).toEqual(['Extra quiz', 'Loops TP']);
   });
 });
 

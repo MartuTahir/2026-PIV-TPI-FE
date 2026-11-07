@@ -104,7 +104,7 @@ describe('MonacoDiffEditorComponent', () => {
     fixture.detectChanges();
     fixture.detectChanges();
 
-    const fallback = (fixture.nativeElement as HTMLElement).querySelector('.monaco-diff__fallback');
+    const fallback = (fixture.nativeElement as HTMLElement).querySelector('.monaco-diff-fallback');
     expect(fallback).not.toBeNull();
     expect(fallback?.textContent?.trim()).toBe('No se pudo cargar el comparador de cambios.');
   });

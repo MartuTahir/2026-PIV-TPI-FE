@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { GenericIcon, GenericItemIcon, GenericProgress } from '@2026-p4-fe/ui';
 
@@ -9,17 +9,41 @@ import {
   LifeOutcome,
   lifeOutcomeWithItems,
 } from '../../data-access/attempt-summary';
+import { ResultSummaryComponent } from '../../../practical-review/ui/result-summary/result-summary.component';
+import { MotorExperienceBreakdown } from '../../../practical-review/data-access/attempt-feedback.models';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
 import { ITEM_RECAP_KINDS } from '../../../data-access/node-feedback.service';
-import { TPipe } from '../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../core/format';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import {
+  ExperienceLine,
+  experienceBreakdownLines,
+} from '../../../data-access/experience-breakdown-lines';
+
+let nextBreakdownId = 0;
+
+/** How long the XP bar takes to fill from end to end. */
+const XP_BAR_FILL_MS = 900;
+
+/** One part of the XP bar: its share of the total, when it fills and what it stands for. */
+interface XpBarPart {
+  width: number;
+  delay: number;
+  duration: number;
+  kind: ExperienceLine['kind'];
+}
 
 /** What the breakdown shows once the settlement has answered. */
 interface RewardView {
-  /** Null when the wait ended before the coins were confirmed: the line says so. */
+  /** Null when the coins are unknown: the line says so instead of an amount. */
   coins: number | null;
   /** Null when Motor did not say yet: the line says so. */
   xp: number | null;
   adjusted: boolean;
+  /** Where the XP comes from: the base row always, then each boost and bonus that moved it. */
+  xpLines: ExperienceLine[];
+  /** The parts of the XP bar, each with its share of the total and the kind that sets its colour. */
+  xpBar: XpBarPart[];
   lifeOutcome: LifeOutcome;
   livesNow: number | null;
   maxLives: number | null;
@@ -53,7 +77,7 @@ interface ItemRow {
  */
 @Component({
   selector: 'app-attempt-reward',
-  imports: [GenericIcon, GenericItemIcon, GenericProgress, TPipe],
+  imports: [GenericIcon, GenericItemIcon, GenericProgress, ResultSummaryComponent, TPipe],
   template: `
     @if (step(); as current) {
       <section
@@ -136,6 +160,9 @@ interface ItemRow {
                 } @else {
                   <dd class="hint">{{ 'attemptResult.reward.coins.none' | t }}</dd>
                 }
+                @if (coinBoost(); as boost) {
+                  <dd class="hint">{{ 'attemptResult.reward.coinBoost' | t: boost }}</dd>
+                }
               </div>
               <div class="res xp">
                 <dt class="res-k">
@@ -148,6 +175,49 @@ interface ItemRow {
                   <dd class="hint">{{ 'attemptResult.reward.notConfirmed' | t }}</dd>
                 } @else if (v.xp > 0) {
                   <dd class="res-num amount-xp">{{ signed(v.xp) }}</dd>
+                  @if (v.xpLines.length > 0) {
+                    <dd class="breakdown">
+                      @if (
+                        showSharedBar() &&
+                        current.kind === 'settled' &&
+                        current.experienceBreakdown &&
+                        canUseSharedBar(current.experienceBreakdown)
+                      ) {
+                        <app-result-summary
+                          [barOnly]="true"
+                          [experience]="v.xp"
+                          [experienceBreakdown]="current.experienceBreakdown"
+                          [textAnimationActive]="true"
+                          [textAnimationKey]="breakdownId"
+                        />
+                      } @else {
+                        <p class="hint breakdown-title" [id]="breakdownId">
+                          {{ 'attemptResult.reward.xpBreakdown' | t }}
+                        </p>
+                        <!-- Filled in order: each part of the XP takes its share of the total, in the colour of what it is. -->
+                        <div class="xp-bar" aria-hidden="true">
+                          @for (part of v.xpBar; track $index) {
+                            <span
+                              class="xp-bar-part"
+                              [attr.data-kind]="part.kind"
+                              [style.--xp-width.%]="part.width"
+                              [style.--part-delay.ms]="part.delay"
+                              [style.--part-duration.ms]="part.duration"
+                            ></span>
+                          }
+                        </div>
+                        <ul class="lines xp-lines" [attr.aria-labelledby]="breakdownId">
+                          @for (line of v.xpLines; track $index) {
+                            <li class="xp-line" [attr.data-kind]="line.kind">
+                              <span class="xp-line-swatch" aria-hidden="true"></span>
+                              <span class="xp-line-label">{{ line.label }}</span>
+                              <span class="xp-line-value">{{ signed(line.xp) }}</span>
+                            </li>
+                          }
+                        </ul>
+                      }
+                    </dd>
+                  }
                 } @else {
                   <dd class="hint">{{ 'attemptResult.reward.xp.none' | t }}</dd>
                 }
@@ -270,8 +340,7 @@ interface ItemRow {
 
       .res-num {
         color: var(--c);
-        font-family: var(--font-display);
-        font-size: var(--fs-h3);
+        font-size: var(--fs-body);
         font-variant-numeric: tabular-nums;
         line-height: 1.3;
       }
@@ -294,7 +363,7 @@ interface ItemRow {
       .res-k {
         margin: 0;
         color: var(--text-muted);
-        font-size: var(--fs-micro);
+        font-size: var(--fs-body);
         font-weight: 600;
         letter-spacing: 0.06em;
         text-transform: uppercase;
@@ -311,11 +380,10 @@ interface ItemRow {
       /* The resources (lives, coins, XP) one under the other, and the consumed items in a column beside them. */
       .groups {
         display: grid;
-        /* The items column has a fixed width, with or without items, so the blocks never move. */
-        grid-template-columns: minmax(0, 1fr) minmax(0, 21rem);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         align-items: start;
         /* 3.4rem: the scale ends at space-7, so two tokens are added (3.5rem). */
-        gap: var(--space-5) calc(var(--space-7) + var(--space-2));
+        gap: var(--space-7);
       }
 
       /* Room between the lives, the coins and the XP. */
@@ -323,16 +391,16 @@ interface ItemRow {
         /* 2.25rem: no token between space-6 and space-7, so they are added. */
         gap: calc(var(--space-6) + var(--space-1));
         /* Against the items: the resources hug the block on their right, which keeps its place. */
-        justify-self: end;
+        justify-self: start;
         /* A fixed width too, so the gap to the items looks the same whatever the sentences say. */
         inline-size: min(100%, 15rem);
       }
 
       .items-col {
         /* On the right, with a fixed width: a long name breaks into two lines instead of widening the block. */
-        justify-self: end;
+        justify-self: start;
         inline-size: 100%;
-        margin-block-start: calc(-1 * (var(--space-5) + var(--space-1)));
+        margin-block-start: 0;
         display: grid;
         gap: calc(var(--space-4) + var(--space-1));
         align-content: start;
@@ -344,13 +412,6 @@ interface ItemRow {
        * the resources start about half a centimetre (1.25rem) above the grade's line. Stacked under
        * the attempt, or on their own, they keep their place so they never crowd the text above.
        */
-      @media (width >= 60rem) {
-        :host(.earned) .lines.resources {
-          /* No token for 1.25rem, so two are added. */
-          margin-block-start: calc(-1 * (var(--space-4) + var(--space-1)));
-        }
-      }
-
       @media (width <= 40rem) {
         .groups {
           grid-template-columns: minmax(0, 1fr);
@@ -374,6 +435,97 @@ interface ItemRow {
       .item-name {
         font-size: var(--fs-body);
         font-weight: 600;
+      }
+
+      .breakdown {
+        display: grid;
+        gap: var(--space-1);
+        margin: 0;
+      }
+
+      .xp-lines {
+        gap: var(--space-1);
+      }
+
+      /* The bar of the practical summary: a dark groove the parts fill from left to right, one
+         after the other, each taking its share of the total. Each part wears the colour of its
+         kind (see below). */
+      .xp-bar {
+        display: flex;
+        height: 0.75rem;
+        overflow: hidden;
+        border-radius: var(--radius-pill, 999px);
+        background: var(--tpi-bg);
+        box-shadow: inset 0 0 0 1px var(--tpi-border);
+      }
+
+      .xp-bar-part {
+        flex: 0 0 var(--xp-width);
+        min-width: 0;
+        height: 100%;
+        background: var(--xp-part-color, var(--c, var(--tpi-primary)));
+        border-inline-start: 1px solid var(--tpi-surface);
+      }
+
+      /* What the part stands for: the base keeps the XP colour, a market boost is purple and a
+         streak boost or bonus is gold. The list below wears the same colours. */
+      .xp-bar-part[data-kind='item'],
+      .xp-line[data-kind='item'] {
+        --xp-part-color: var(--accent-secondary-fill);
+      }
+
+      .xp-bar-part[data-kind='streak-boost'],
+      .xp-bar-part[data-kind='streak-bonus'],
+      .xp-line[data-kind='streak-boost'],
+      .xp-line[data-kind='streak-bonus'] {
+        --xp-part-color: var(--category-4);
+      }
+
+      .xp-bar-part:first-child {
+        border-inline-start: 0;
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .xp-bar-part {
+          animation: xp-bar-fill var(--part-duration, 900ms) ease-out both;
+          animation-delay: var(--part-delay, 0ms);
+        }
+
+        @keyframes xp-bar-fill {
+          from {
+            flex-basis: 0;
+          }
+          to {
+            flex-basis: var(--xp-width);
+          }
+        }
+      }
+
+      .xp-line {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--space-3);
+        color: var(--text-muted);
+        font-size: var(--fs-micro);
+      }
+
+      .xp-line-swatch {
+        flex: none;
+        align-self: center;
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: var(--radius-pill, 999px);
+        background: var(--xp-part-color, var(--c, var(--tpi-primary)));
+      }
+
+      .xp-line-label {
+        flex: 1;
+      }
+
+      .xp-line-value {
+        color: var(--xp-part-color, inherit);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
       }
 
       .res-v {
@@ -413,6 +565,40 @@ interface ItemRow {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptRewardComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
+  readonly coinBoost = computed(() => {
+    const step = this.step();
+    const modifier =
+      step?.kind === 'settled'
+        ? step.experienceBreakdown?.modifiers.find(item => item.type === 'ITEM_COINS_BOOST')
+        : null;
+    return modifier?.type === 'ITEM_COINS_BOOST'
+      ? {
+          multiplier: this.regional.number(modifier.multiplier, '1.0-2'),
+          bonus: this.regional.number(modifier.bonusCoins, '1.0-2'),
+        }
+      : null;
+  });
+  readonly showSharedBar = input(true);
+
+  /** The shared bar covers the row and boost types it can represent exactly. */
+  protected canUseSharedBar(breakdown: MotorExperienceBreakdown): boolean {
+    return (
+      breakdown.rows.some(row => row.xpAwarded > 0) &&
+      breakdown.modifiers.every(
+        modifier =>
+          modifier.bonusXp === 0 ||
+          modifier.type === 'ITEM_XP_BOOST' ||
+          modifier.type === 'DAILY_STREAK_BOOST' ||
+          modifier.type === 'CHALLENGE_STREAK_BOOST',
+      )
+    );
+  }
+
+  /** Names the title of the breakdown for the list under it. */
+  protected readonly breakdownId = `xp-breakdown-${nextBreakdownId++}`;
+
   /** The settlement step to show; null while there is nothing to show. */
   readonly step = input<AttemptSettlementStep | null>(null);
 
@@ -442,8 +628,10 @@ export class AttemptRewardComponent {
     const step = this.step();
     if (step?.kind === 'timeout') {
       return {
-        coins: null,
+        coins: step.coins ?? null,
         xp: step.xp ?? null,
+        xpLines: [],
+        xpBar: [],
         adjusted: false,
         lifeOutcome: lifeOutcomeWithItems(
           step.lifeOutcome ?? 'unknown',
@@ -468,6 +656,7 @@ export class AttemptRewardComponent {
       ? {
           coins: step.coins,
           xp: step.xp ?? null,
+          ...this.xpParts(step.experienceBreakdown, step.xp ?? 0),
           adjusted: step.adjusted,
           lifeOutcome,
           livesNow: step.livesNow,
@@ -478,6 +667,8 @@ export class AttemptRewardComponent {
       : {
           coins: 0,
           xp: step.xp ?? null,
+          xpLines: [],
+          xpBar: [],
           adjusted: false,
           lifeOutcome,
           livesNow: step.livesNow,
@@ -490,15 +681,63 @@ export class AttemptRewardComponent {
   /**
    * The status of a late answer, naming only what is missing: the coins are never confirmed then,
    * and the lives only when their line cannot say what happened. A 404 (`unconfirmed`) will not
-   * heal by waiting, so it says they could not be confirmed instead of "not arrived yet".
+   * heal by waiting, so it says they could not be confirmed instead of "not arrived yet"; an
+   * attempt from before lives tracking (`unverified`) is final, so it says so instead.
    */
   readonly timeoutStatus = computed(() => {
     const step = this.step();
+    if (step?.kind === 'timeout' && step.reason === 'unverified') {
+      return 'attemptResult.reward.unverified';
+    }
     const base =
       step?.kind === 'timeout' && step.reason === 'unconfirmed' ? 'unconfirmed' : 'timeout';
     const livesKnown = this.view()?.lifeOutcome !== 'unknown';
     return `attemptResult.reward.${base}${livesKnown ? 'Coins' : ''}`;
   });
+
+  /**
+   * The lines that tell where the XP comes from, always (the base row alone included), and the
+   * bar that fills with them. Without a breakdown from Motor, the XP is one "by the grade" part.
+   */
+  private xpParts(
+    breakdown: MotorExperienceBreakdown | null | undefined,
+    total: number,
+  ): { xpLines: ExperienceLine[]; xpBar: XpBarPart[] } {
+    this.i18n.lang();
+    let lines = experienceBreakdownLines(breakdown, this.i18n, this.regional, {
+      baseLabelKey: 'attemptResult.reward.xpBase',
+    });
+    if (lines.length === 0 && total > 0) {
+      lines = [
+        {
+          id: 'base',
+          kind: 'base',
+          label: this.i18n.t('attemptResult.reward.xpBase'),
+          xp: total,
+        },
+      ];
+    }
+    // Only the parts that add XP take room in the bar; a part that takes some away does not.
+    const added = lines.filter(line => line.xp > 0);
+    const sum = added.reduce((acc, line) => acc + line.xp, 0);
+    // One continuous fill from left to right: each part starts where the one before ended.
+    let before = 0;
+    const xpBar =
+      sum > 0
+        ? added.map(line => {
+            const width = (line.xp / sum) * 100;
+            const part = {
+              width,
+              delay: Math.round((before / 100) * XP_BAR_FILL_MS),
+              duration: Math.max(Math.round((width / 100) * XP_BAR_FILL_MS), 150),
+              kind: line.kind,
+            };
+            before += width;
+            return part;
+          })
+        : [];
+    return { xpLines: lines, xpBar };
+  }
 
   /** The consumed items, each with its name to fall back on and the sentence of what it did. */
   readonly itemRows = computed<ItemRow[]>(() => {

@@ -26,6 +26,7 @@ import {
   GenericLevelBadge,
   GenericProgress,
   GenericSkeleton,
+  GenericSubtitle,
   GenericTable,
   GenericTableAction,
   GenericTableCell,
@@ -38,6 +39,10 @@ import { RegionalFormatService } from '../../../../../../core/format';
 import { studentProgressLink } from '../../../../../courses/data-access/student-progress-link';
 import { backofficeErrorText } from '../../../08-resilience-error-api';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../../../core/organization/organization-route.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
@@ -137,6 +142,7 @@ const PLATFORM_SCOPE = '*platform*';
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    GenericSubtitle,
     GenericTitle,
     HelpHintComponent,
     ManualNoticeDrawerComponent,
@@ -182,6 +188,19 @@ export class TeacherPanelPageComponent {
   readonly courseId = input<string | undefined>(undefined);
 
   /**
+   * Whether the panel is a tab of the course of a professor (`courses/:cohortId/teacher-panel`):
+   * the course is the one of the tab, so there is no picker, no panel of the whole platform and
+   * the links come back to that tab. The course layout owns the h1, so the heading is an h2.
+   */
+  readonly inCourse = input(false);
+
+  /**
+   * Whether picking a course opens it in its own tab (`courses/:id/teacher-panel`): the picker of a
+   * professor, whose panel lives in the course. The Backoffice staff stays on `reports/teacher`.
+   */
+  readonly pickerOpensCourseTab = input(false);
+
+  /**
    * Courses the overview already knows (by its alerts and KPIs), offered only when the T02 catalog
    * failed. With the catalog in, the list stays the catalog's: an alert or KPI of a course it does
    * not list would only add an unnamed option.
@@ -216,7 +235,7 @@ export class TeacherPanelPageComponent {
    * the course picker, and a course in the URL is not read for it (#1716).
    */
   readonly aggregateOnly = computed(
-    () => this.canSeePlatform() && !this.permissions.can('viewTeacherPanel'),
+    () => !this.inCourse() && this.canSeePlatform() && !this.permissions.can('viewTeacherPanel'),
   );
 
   /**
@@ -235,7 +254,7 @@ export class TeacherPanelPageComponent {
    * The panel of the whole platform: `reports/teacher` without a course, for a role that may read
    * it. Any other role still has to pick a course.
    */
-  readonly isPlatform = computed(() => this.canSeePlatform() && !this.course());
+  readonly isPlatform = computed(() => !this.inCourse() && this.canSeePlatform() && !this.course());
 
   /**
    * What is on screen, the course or the whole platform: the filters, the search, the open detail
@@ -571,9 +590,22 @@ export class TeacherPanelPageComponent {
     return this.rows().find(r => this.rowIdOf(r) === id);
   }
 
+  /**
+   * Users-service gives the legajo and the email only to an ADMIN, the role that may read the panel of
+   * the whole platform, so those two columns follow that permission (known from the start, so they
+   * do not flicker while the accounts load) and a PROFESSOR gets no column of dashes.
+   */
   readonly columns = computed(() => {
     this.i18n.lang();
     return buildStudentTableColumns(this.i18n, this.isPlatform(), this.canSeePlatform());
+  });
+
+  /** A sort on a column that is no longer offered (e.g. the email after losing the role) is dropped. */
+  private readonly dropTheSortOfAMissingColumn = effect(() => {
+    const column = this.sortedColumn();
+    if (column !== null && !this.columns().some(candidate => candidate.key === column)) {
+      untracked(() => this.sortedColumn.set(null));
+    }
   });
   readonly actions = computed(() => {
     this.i18n.lang();
@@ -610,6 +642,12 @@ export class TeacherPanelPageComponent {
     return ids.some(id => failed.has(id)) && !ids.some(id => users.has(id));
   });
 
+  /** How many students of the course have no account data (not found, or not read). */
+  private readonly studentsWithoutAccount = computed(() => {
+    const identities = this.identities();
+    return this.students().filter(student => !identities.has(student.studentId)).length;
+  });
+
   /** True while a search waits for the names of the students, which it needs to match them. */
   readonly searchPending = computed(() => this.searching() && this.userLookup.pending());
 
@@ -626,8 +664,7 @@ export class TeacherPanelPageComponent {
     if (this.userLookup.pending()) {
       return this.i18n.t('admin.teacherPanel.page.loadingNames');
     }
-    const identities = this.identities();
-    const missing = this.students().filter(student => !identities.has(student.studentId)).length;
+    const missing: number = this.studentsWithoutAccount();
     if (missing === 0) {
       return '';
     }
@@ -650,6 +687,79 @@ export class TeacherPanelPageComponent {
     this.scope();
     // `go` reads the table's page; tracked, the effect would send the user back on every page change.
     untracked(() => this.table()?.go(1));
+  });
+
+  /**
+   * Column the table is sorted by, or null while it keeps the urgency order. The sort lives in the
+   * kit table, so it is forgotten with it: another course (or the platform) starts without one, and
+   * so does a table that went away and came back (see `forgetTheSortWithTheTable`).
+   */
+  private readonly sortedColumn = linkedSignal<string | undefined, string | null>({
+    source: () => this.scope(),
+    computation: () => null,
+  });
+
+  /** True once a header was clicked: the list is no longer in the urgency order of the note. */
+  readonly sortedByHeader = computed(() => this.sortedColumn() !== null);
+
+  /**
+   * The table is replaced by an empty state (a search or a filter that matches nobody) or by the
+   * loading skeleton, and its own sort is destroyed with it. When it comes back it is in the urgency
+   * order, so the page must not keep believing in a sort that no longer exists.
+   */
+  private readonly forgetTheSortWithTheTable = effect(() => {
+    if (this.table() === undefined) {
+      untracked(() => this.sortedColumn.set(null));
+    }
+  });
+
+  /**
+   * Sorting by a header orders the whole list, so the sorted page restarts at the first one instead
+   * of keeping a page number that now holds other students.
+   */
+  onSortChange(sort: { key: string; direction: 'asc' | 'desc' }): void {
+    this.sortedColumn.set(sort.key);
+    this.table()?.go(1);
+  }
+
+  /** True while the list is sorted by a column that comes from users-service, not from the panel. */
+  private readonly sortedByIdentity = computed(() => {
+    const column = this.sortedColumn();
+    return column === 'student' || column === 'email' || column === 'legajo';
+  });
+
+  /**
+   * The name, the email and the legajo come from users-service, which is asked only for the page on
+   * screen. A list sorted by any of them needs them for every student, or the students without an
+   * account yet would be placed as if they had none. Same lookup as the search; ones already asked
+   * for are skipped.
+   */
+  private readonly lookUpEveryStudentWhenSortingByIdentity = effect(() => {
+    if (this.sortedByIdentity()) {
+      this.userLookup.request(this.students().map(student => student.studentId));
+    }
+  });
+
+  /**
+   * What the sort cannot do right now, in words: the accounts are still arriving, or some students
+   * have none to sort by (users-service did not know them or could not be read) and are placed as if
+   * they had no data. Empty unless the list is sorted by name, email or legajo.
+   */
+  readonly sortNote = computed(() => {
+    this.i18n.lang();
+    if (!this.sortedByIdentity()) {
+      return '';
+    }
+    if (this.userLookup.pending()) {
+      return this.i18n.t('admin.teacherPanel.page.loadingNames');
+    }
+    const missing: number = this.studentsWithoutAccount();
+    if (missing === 0) {
+      return '';
+    }
+    return missing === 1
+      ? this.i18n.t('admin.teacherPanel.page.sortMissingOne')
+      : this.i18n.t('admin.teacherPanel.page.sortMissingMany', { count: missing });
   });
 
   /**
@@ -765,14 +875,21 @@ export class TeacherPanelPageComponent {
       return studentProgressLink(student.courseId, student.studentId, '/admin/reports/teacher');
     }
     const course = this.courseId()?.trim();
-    return course
-      ? studentProgressLink(
-          course,
-          student.studentId,
-          `/admin/reports/teacher/${encodeURIComponent(course)}`,
-        )
-      : null;
+    return course ? studentProgressLink(course, student.studentId, this.panelPath(course)) : null;
   });
+
+  /** Where the panel of a course lives: the tab of the course, or the Backoffice report. */
+  private panelPath(course: string): string {
+    const id = encodeURIComponent(course);
+    return this.inCourse()
+      ? `${this.coursesPath()}/${id}/teacher-panel`
+      : `/admin/reports/teacher/${id}`;
+  }
+
+  /** `/courses`, inside the organization of the URL (`/o/:slug`) when there is one. */
+  private coursesPath(): string {
+    return scopeOrganizationPath(organizationPathPrefix(this.router.url), '/courses');
+  }
 
   /** The freshness the panel came with: the sources it reads from and how late they were. */
   private readonly panelFreshness = computed(() =>
@@ -840,8 +957,15 @@ export class TeacherPanelPageComponent {
     return note ? `${shown} ${note}` : shown;
   });
 
-  /** Opens the panel of the course picked, or of the whole platform for an empty value. */
+  /**
+   * Opens the panel of the course picked, or of the whole platform for an empty value. A professor
+   * goes to the tab of that course, where their panel lives.
+   */
   onCourseSelected(courseId: string): void {
+    if (courseId && this.pickerOpensCourseTab()) {
+      void this.router.navigate([this.coursesPath(), courseId, 'teacher-panel']);
+      return;
+    }
     void this.router.navigate(
       courseId ? ['/admin/reports/teacher', courseId] : ['/admin/reports/teacher'],
     );

@@ -4,9 +4,11 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import { CoursesService } from '../../../courses/data-access/courses.service';
 import { describe, expect, it, vi } from 'vitest';
 
-import { GenericDrawer } from '@2026-p4-fe/ui';
+import { GenericDateTimeField, GenericDrawer } from '@2026-p4-fe/ui';
 import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -86,6 +88,13 @@ const replaceHtml = vi.fn(() =>
   of({ content: PUBLISHED_CONTENT, relinkedNodes: 1, previousRemoved: true }),
 );
 const replaceFile = vi.fn(() => of(PUBLISHED_CONTENT));
+const PUBLISHED_EXTERNAL_CONTENT = {
+  id: 'replacement-link-1',
+  title: 'Enlace actualizado',
+  type: 'LINK',
+  externalUrl: 'https://example.com/guide-v2',
+} as CourseContent;
+const replaceExternal = vi.fn(() => of(PUBLISHED_EXTERNAL_CONTENT));
 const sourceHtml = vi.fn(() => of('<p>Contenido existente</p>'));
 const deleteContent = vi.fn(() => of(undefined));
 
@@ -3184,6 +3193,26 @@ describe('EntityEditorDialogComponent — a saved node opens as it was saved', (
     expect(component.livesPolicy()).toBe('LLM');
     expect(component.dirty()).toBe(false);
   });
+
+  it('hides the retry budget on a profile that does not number attempts', async () => {
+    const fixture = await openSaved({ initialLivesPolicy: 'STANDARD', initialAllowedRetries: 3 });
+    const component = fixture.componentInstance;
+
+    expect(component.retriesEditable()).toBe(true);
+    expect(component.retriesOrigin()).toBe('own');
+
+    component.setChallengeProfile('free');
+    fixture.detectChanges();
+    expect(component.retriesEditable()).toBe(false);
+    // The hidden field cannot leave an override behind: the request sends none for this profile.
+    expect(component.retriesOrigin()).toBe('inherit');
+    expect(component.allowedRetriesField()).toBe('');
+
+    component.setChallengeProfile('recovery');
+    fixture.detectChanges();
+    expect(component.retriesEditable()).toBe(false);
+    expect(component.retriesOrigin()).toBe('inherit');
+  });
 });
 
 describe('EntityEditorDialogComponent — the challenge pick is staged', () => {
@@ -3397,7 +3426,14 @@ describe('EntityEditorDialogComponent — resources already published for a read
   async function open(initialContentId: string): Promise<void> {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+      providers: [
+        provideSpanishI18n(),
+        RUBRIC_PROVIDER,
+        {
+          provide: CourseContentService,
+          useValue: { replaceExternal, deleteContent },
+        },
+      ],
     });
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;
@@ -3461,18 +3497,38 @@ describe('EntityEditorDialogComponent — resources already published for a read
     expect(component.externalModalOpen()).toBe(false);
   });
 
-  it('offers to replace an uploaded file, which has no in-place edit', async () => {
+  it('offers the edit pencil to replace an uploaded file', async () => {
     await open('mat-1');
 
     const file = component.visibleResources()[0];
-    expect(component.canEditResource(file)).toBe(false);
+    expect(component.canEditResource(file)).toBe(true);
     expect(component.canReplaceResource(file)).toBe(true);
 
-    component.replaceResource(file);
+    component.editResource(file);
     expect(component.uploadModalOpen()).toBe(true);
 
     component.closeUploadModal();
     expect(component.uploadModalOpen()).toBe(false);
+  });
+
+  it('keeps the published title when replacing an external link with an empty node title', async () => {
+    await open('mat-1');
+    fixture.componentRef.setInput('initialResourceType', 'LINK');
+    fixture.componentRef.setInput('initialResourceUrl', 'https://example.com/guide');
+    fixture.detectChanges();
+    component.title.set('');
+
+    component.editResource(component.visibleResources()[0]);
+    component.externalUrl.set('https://example.com/guide-v2');
+    replaceExternal.mockClear();
+    component.submitExternalResource();
+
+    expect(replaceExternal).toHaveBeenCalledWith(
+      'cohort-1',
+      undefined,
+      'mat-1',
+      expect.objectContaining({ title: 'Guía de lectura' }),
+    );
   });
 
   it('warns about a legacy link to the YouTube home and does not save it', async () => {
@@ -3592,6 +3648,101 @@ describe('EntityEditorDialogComponent (history tab)', () => {
     const fixture = await open(true);
 
     expect(fixture.componentInstance.tabs().map(tab => tab.id)).not.toContain('history');
+  });
+});
+
+describe('EntityEditorDialogComponent — another professor changes the challenge', () => {
+  const AUTHOR = '91acce51-c42a-421f-af24-681d7534c705';
+
+  const version = (versionNumber: number, retries: number) => ({
+    id: `v-${versionNumber}`,
+    versionNumber,
+    title: 'Recursión',
+    description: null,
+    difficulty: 'MEDIUM',
+    mandatory: true,
+    retries,
+    approvalThreshold: 60,
+    changedFields: ['RETRIES'],
+    createdBy: AUTHOR,
+    createdAt: '2026-11-05T10:00:00Z',
+  });
+
+  let versions: ReturnType<typeof vi.fn>;
+  let show: ReturnType<typeof vi.fn>;
+  let professors: { id: string; name: string }[] = [];
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  /** Runs one watch tick, as the interval and the tab becoming visible do. */
+  const poll = (): Promise<void> =>
+    (
+      component as unknown as {
+        pollChanges(): Promise<void>;
+      }
+    ).pollChanges();
+
+  beforeEach(async () => {
+    versions = vi.fn(() => of([version(3, 1)]));
+    show = vi.fn();
+    professors = [{ id: AUTHOR, name: 'Ana' }];
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [
+        provideSpanishI18n(),
+        { provide: ToastService, useValue: { show } },
+        { provide: ChallengesService, useValue: { getChallengeVersions: versions } },
+        { provide: CoursesService, useValue: { getProfessors: () => of(professors) } },
+        { provide: RoadmapDataPort, useValue: { getNodeEditLog: () => of([]) } },
+      ],
+    });
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('nodeId', 'node-1');
+    fixture.componentRef.setInput('initialChallengeId', 'challenge-1');
+    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  it('names the professor, the field and its new value', async () => {
+    // The first read only primes the watch: the dialog already shows that version.
+    await poll();
+    versions.mockReturnValue(of([version(4, 5)]));
+    await poll();
+    await fixture.whenStable();
+
+    expect(show).toHaveBeenCalledWith(
+      'warning',
+      'Ana cambió «Intentos sin consumir vidas» a 5',
+      undefined,
+      8000,
+    );
+  });
+
+  it('says nothing while the challenge does not change', async () => {
+    versions.mockReturnValue(of([version(3, 1)]));
+    await poll();
+    await poll();
+    await fixture.whenStable();
+
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  it('falls back to «Otro profesor» when the author cannot be named', async () => {
+    professors = [];
+    await poll();
+    versions.mockReturnValue(of([version(4, 5)]));
+    await poll();
+    await fixture.whenStable();
+
+    expect(show).toHaveBeenCalledWith(
+      'warning',
+      'Otro profesor cambió «Intentos sin consumir vidas» a 5',
+      undefined,
+      8000,
+    );
   });
 });
 
@@ -4043,5 +4194,132 @@ describe('EntityEditorDialogComponent — GitHub repository node editing', () =>
 
     expect(updateSelection).toHaveBeenCalledTimes(1);
     expect(results).toHaveLength(0);
+  });
+});
+
+describe('EntityEditorDialogComponent — always available, material gate and way back', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  /** A reading node with its material linked; each test adds the inputs it is about. */
+  async function open(inputs: Record<string, unknown> = {}): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('initialTitle', 'Lectura 1');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('materials', READY);
+    fixture.componentRef.setInput('initialContentId', 'mat-1');
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function saved(): EditorResult {
+    let result: EditorResult | undefined;
+    component.saveResult.subscribe(r => (result = r));
+    component.save();
+    if (!result) throw new Error('The dialog did not emit a result');
+    return result;
+  }
+
+  function dateFields(): GenericDateTimeField[] {
+    return fixture.debugElement
+      .queryAll(By.directive(GenericDateTimeField))
+      .map(field => field.componentInstance as GenericDateTimeField);
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+    });
+  });
+
+  it('opens a saved node without a window with the switch on, and one with a window with it off', async () => {
+    await open();
+    expect(component.alwaysAvailable()).toBe(true);
+
+    await open({ initialAvailableFrom: '2026-10-24T13:00:00Z' });
+    expect(component.alwaysAvailable()).toBe(false);
+  });
+
+  it('opens a new node with the switch the restored draft had', async () => {
+    await open({ isNew: true, initialAlwaysAvailable: true });
+    expect(component.alwaysAvailable()).toBe(true);
+
+    await open({ isNew: true });
+    expect(component.alwaysAvailable()).toBe(false);
+  });
+
+  it('disables both dates while the switch is on', async () => {
+    await open({ isNew: true });
+    component.activeTab.set('availability');
+    fixture.detectChanges();
+    expect(dateFields()).toHaveLength(2);
+    expect(dateFields().every(field => field.disabled())).toBe(false);
+
+    component.setAlwaysAvailable(true);
+    fixture.detectChanges();
+
+    expect(dateFields().every(field => field.disabled())).toBe(true);
+  });
+
+  it('saves no window while the switch is on, even with dates typed', async () => {
+    await open({ isNew: true });
+    component.setAlwaysAvailable(true);
+
+    const result = saved();
+
+    expect(result.availableFrom).toBeUndefined();
+    expect(result.availableUntil).toBeUndefined();
+    expect(result.alwaysAvailable).toBe(true);
+    // The typed dates stay, so turning the switch off brings them back.
+    expect(component.availableFromField()).not.toBe('');
+  });
+
+  it('fills a week from now when the switch goes off with both dates empty', async () => {
+    await open();
+    expect(component.availableFromField()).toBe('');
+
+    component.setAlwaysAvailable(false);
+
+    const now = new Date();
+    expect(component.availableFromField()).toBe(dateTimeFieldValue(now));
+    expect(component.availableUntilField()).toBe(dateTimeFieldValue(now, 7));
+  });
+
+  it('keeps a reading without material on the first step and says what is missing', async () => {
+    await open({ initialContentId: undefined });
+    component.contentId.set('');
+
+    component.nextStep();
+
+    expect(component.activeTab()).toBe('identity');
+    expect(component.canAdvance()).toBe(false);
+    expect(component.materialError()).toBe(es.entityEditor.materialRequiredToAdvance);
+  });
+
+  it('offers the way back on the last step', async () => {
+    await open();
+    component.nextStep();
+    expect(component.isLastStep()).toBe(true);
+    fixture.detectChanges();
+
+    const back = fixture.debugElement
+      .queryAll(By.css('generic-button'))
+      .find(button =>
+        (button.nativeElement as HTMLElement).textContent?.includes(
+          es.entityEditor.wizard.previous,
+        ),
+      );
+    expect(back).toBeDefined();
+    const previousStep = vi.spyOn(component, 'previousStep');
+    back?.triggerEventHandler('click');
+
+    expect(previousStep).toHaveBeenCalledTimes(1);
+    expect(component.activeTab()).toBe('identity');
   });
 });

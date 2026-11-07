@@ -1,4 +1,3 @@
-import { HttpResourceRef } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,6 +5,7 @@ import {
   DestroyRef,
   inject,
   input,
+  ResourceRef,
   signal,
 } from '@angular/core';
 import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -48,7 +48,6 @@ import {
   canManageParticipantHierarchically,
   CohortParticipant,
   CohortParticipantRole,
-  getParticipantDisplayName,
   getParticipantLastConnection,
   getParticipantRoleBadge,
   getParticipantStatusBadge,
@@ -71,11 +70,7 @@ import { RosterUploadOutcome } from '../../data-access/roster-upload.models';
 import { CohortInvitationsPageComponent } from '../cohort-invitations-page/cohort-invitations-page.component';
 import { InvitationCodeChipComponent } from '../../ui/invitation-code-chip/invitation-code-chip.component';
 import { InvitationCodeModalComponent } from '../../ui/invitation-code-modal/invitation-code-modal.component';
-import {
-  CohortParticipantsTableComponent,
-  ParticipantSortDir,
-  ParticipantSortKey,
-} from '../../ui/cohort-participants-table/cohort-participants-table.component';
+import { CohortParticipantsTableComponent } from '../../ui/cohort-participants-table/cohort-participants-table.component';
 import { ParticipantSummaryComponent } from '../../ui/participant-summary/participant-summary.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-upload-modal.component';
@@ -86,9 +81,9 @@ export type SortOption = 'DEFAULT' | 'NEWEST_CONNECTION' | 'OLDEST_CONNECTION';
 /** Segmented view tabs for participants and invitations. */
 export type ParticipantsViewTab = 'participants' | 'invitations';
 
-/** Safely extracts content array from an HttpResourceRef without throwing on error status. */
+/** Safely extracts content array from a resource without throwing on error status. */
 function safeResourceContent<T>(
-  resource: HttpResourceRef<{ content?: T[]; data?: T[] | { content?: T[] } } | T[] | undefined>,
+  resource: ResourceRef<{ content?: T[]; data?: T[] | { content?: T[] } } | T[] | undefined>,
 ): T[] {
   try {
     const val = resource.value();
@@ -253,12 +248,6 @@ export class CohortParticipantsPageComponent {
   /** Active sort criterion (Default, Newest connection, Oldest connection). */
   readonly sortBy = signal<SortOption>('DEFAULT');
 
-  /** Active column sort key for the participants table. */
-  readonly sortKey = signal<ParticipantSortKey | null>(null);
-
-  /** Active column sort direction ('asc' | 'desc'). */
-  readonly sortDir = signal<ParticipantSortDir>('asc');
-
   /** Options for sorting by last connection; labels are i18n keys. */
   readonly sortOptions: GenericSelectOption[] = (
     ['DEFAULT', 'NEWEST_CONNECTION', 'OLDEST_CONNECTION'] as const
@@ -319,6 +308,11 @@ export class CohortParticipantsPageComponent {
 
   /** In-flight indicator for reactivation mutation. */
   readonly isSubmittingReactivation = signal<boolean>(false);
+  /** The student and group of a removal that waits for its confirmation, or null. */
+  readonly pendingGroupRemoval = signal<{
+    participant: CohortParticipant;
+    group: CohortGroup;
+  } | null>(null);
 
   /** Whether the user has write/edit permissions. */
   readonly canWrite = this.contextFacade.canWrite;
@@ -395,19 +389,13 @@ export class CohortParticipantsPageComponent {
   });
 
   /**
-   * Declarative query resource using Angular 22 httpResource for cohort participants.
-   * Loads participants directly from GET /course/course-cohorts/{cohortId}/participants.
+   * Every participant of the cohort (GET /course/course-cohorts/{cohortId}/participants, page by
+   * page): search, filters, sorting, pagination and the export run on the client over all of them.
    */
-  readonly participantsResource = this.participantsService.getCohortParticipantsResource(
-    () => {
-      this.contextFacade.participantsRefreshTrigger();
-      return this.effectiveCohortId();
-    },
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    { quiet: true },
+  readonly participantsResource = this.participantsService.getAllCohortParticipantsResource(
+    () => this.effectiveCohortId(),
+    // Bumped by the cohort layout (professors assigned from its modal) and by this page.
+    () => this.contextFacade.participantsRefreshTrigger(),
   );
 
   /**
@@ -571,83 +559,18 @@ export class CohortParticipantsPageComponent {
       return true;
     });
 
-    // 4. Sort by selected column if requested
-    if (this.sortKey()) {
-      const key = this.sortKey()!;
-      const factor = this.sortDir() === 'asc' ? 1 : -1;
-
+    // 5. The order «Ordenar por» picked: by last connection, the ones never connected last.
+    if (sort === 'NEWEST_CONNECTION' || sort === 'OLDEST_CONNECTION') {
+      const factor = sort === 'NEWEST_CONNECTION' ? -1 : 1;
       return [...filtered].sort((a, b) => {
-        switch (key) {
-          case 'name': {
-            const nameA = getParticipantDisplayName(a);
-            const nameB = getParticipantDisplayName(b);
-            return factor * nameA.localeCompare(nameB, 'es', { sensitivity: 'base' });
-          }
-          case 'email': {
-            const emailA = a.email ?? '';
-            const emailB = b.email ?? '';
-            return factor * emailA.localeCompare(emailB, 'es', { sensitivity: 'base' });
-          }
-          case 'role': {
-            const roleRank: Record<string, number> = {
-              GESTOR: 0,
-              PROFESSOR: 1,
-              PROFESSOR_READ_ONLY: 2,
-              STUDENT: 3,
-            };
-            const rankA = roleRank[a.role] ?? 99;
-            const rankB = roleRank[b.role] ?? 99;
-            if (rankA !== rankB) return factor * (rankA - rankB);
-            return factor * (a.role ?? '').localeCompare(b.role ?? '');
-          }
-          case 'group': {
-            const ga = a.groups?.[0]?.name ?? a.groupName ?? '';
-            const gb = b.groups?.[0]?.name ?? b.groupName ?? '';
-            if (!ga && !gb) return 0;
-            if (!ga) return 1;
-            if (!gb) return -1;
-            return factor * ga.localeCompare(gb, 'es', { sensitivity: 'base' });
-          }
-          case 'status': {
-            const inactA = isParticipantInactive(a.status) ? 1 : 0;
-            const inactB = isParticipantInactive(b.status) ? 1 : 0;
-            if (inactA !== inactB) return factor * (inactA - inactB);
-            return factor * (a.status ?? '').localeCompare(b.status ?? '');
-          }
-          case 'lastConnection': {
-            const dateA = getParticipantLastConnection(a);
-            const dateB = getParticipantLastConnection(b);
-            const timeA = dateA ? new Date(dateA).getTime() : NaN;
-            const timeB = dateB ? new Date(dateB).getTime() : NaN;
-            if (Number.isNaN(timeA) || Number.isNaN(timeB)) {
-              return Number.isNaN(timeA) === Number.isNaN(timeB) ? 0 : Number.isNaN(timeA) ? 1 : -1;
-            }
-            return factor * (timeA - timeB);
-          }
-          default:
-            return 0;
+        const dateA = getParticipantLastConnection(a);
+        const dateB = getParticipantLastConnection(b);
+        const timeA = dateA ? new Date(dateA).getTime() : NaN;
+        const timeB = dateB ? new Date(dateB).getTime() : NaN;
+        if (Number.isNaN(timeA) || Number.isNaN(timeB)) {
+          return Number.isNaN(timeA) === Number.isNaN(timeB) ? 0 : Number.isNaN(timeA) ? 1 : -1;
         }
-      });
-    }
-
-    // 5. Fallback sort by last connection datetime if requested via toolbar dropdown
-    if (sort === 'NEWEST_CONNECTION') {
-      return [...filtered].sort((a, b) => {
-        const dateA = getParticipantLastConnection(a);
-        const dateB = getParticipantLastConnection(b);
-        const timeA = dateA ? new Date(dateA).getTime() : -1;
-        const timeB = dateB ? new Date(dateB).getTime() : -1;
-        return timeB - timeA;
-      });
-    }
-
-    if (sort === 'OLDEST_CONNECTION') {
-      return [...filtered].sort((a, b) => {
-        const dateA = getParticipantLastConnection(a);
-        const dateB = getParticipantLastConnection(b);
-        const timeA = dateA ? new Date(dateA).getTime() : Number.MAX_SAFE_INTEGER;
-        const timeB = dateB ? new Date(dateB).getTime() : Number.MAX_SAFE_INTEGER;
-        return timeA - timeB;
+        return factor * (timeA - timeB);
       });
     }
 
@@ -670,6 +593,19 @@ export class CohortParticipantsPageComponent {
   });
 
   /** Loading state indicator. */
+  /**
+   * The roster stopped at the read cap (`MAX_PAGES_PER_READ` pages): the cohort has more
+   * participants than were listed, so the list, the export and the bulk actions cover only part
+   * of it. `null` while the roster is complete or not loaded.
+   */
+  readonly rosterCut = computed<{ shown: number; total: number } | null>(() => {
+    if (!this.participantsResource.hasValue()) return null;
+    const roster = this.participantsResource.value();
+    const shown = roster?.content?.length ?? 0;
+    const total = roster?.totalElements ?? shown;
+    return shown < total ? { shown, total } : null;
+  });
+
   readonly isLoading = computed<boolean>(() => this.participantsResource.isLoading());
 
   /** Error state flag (only if query failed and no participants are present). */
@@ -740,26 +676,9 @@ export class CohortParticipantsPageComponent {
   }
 
   selectSort(option: string): void {
-    if (option === 'NEWEST_CONNECTION' || option === 'OLDEST_CONNECTION') {
-      this.sortBy.set(option);
-      this.sortKey.set('lastConnection');
-      this.sortDir.set(option === 'NEWEST_CONNECTION' ? 'desc' : 'asc');
-    } else {
-      this.sortBy.set('DEFAULT');
-      this.sortKey.set(null);
-      this.sortDir.set('asc');
-    }
-    this.page.set(0);
-  }
-
-  onSortChange(event: { key: ParticipantSortKey; dir: ParticipantSortDir }): void {
-    this.sortKey.set(event.key);
-    this.sortDir.set(event.dir);
-    if (event.key === 'lastConnection') {
-      this.sortBy.set(event.dir === 'desc' ? 'NEWEST_CONNECTION' : 'OLDEST_CONNECTION');
-    } else {
-      this.sortBy.set('DEFAULT');
-    }
+    this.sortBy.set(
+      option === 'NEWEST_CONNECTION' || option === 'OLDEST_CONNECTION' ? option : 'DEFAULT',
+    );
     this.page.set(0);
   }
 
@@ -783,8 +702,6 @@ export class CohortParticipantsPageComponent {
     this.groupFilter.set('');
     this.statusFilter.set('');
     this.sortBy.set('DEFAULT');
-    this.sortKey.set(null);
-    this.sortDir.set('asc');
     this.page.set(0);
   }
 
@@ -843,7 +760,7 @@ export class CohortParticipantsPageComponent {
     this.statusReasonTouched.set(true);
     const reason = this.statusWithdrawReason().trim();
     if (!reason) {
-      this.statusModalError.set(this.i18n.t('courses.participants.reasonRequired'));
+      // The textarea shows the missing reason; the callout is kept for failed requests.
       return;
     }
 
@@ -1063,6 +980,29 @@ export class CohortParticipantsPageComponent {
         }
       },
     });
+  }
+
+  /** Adding to a group goes straight; taking someone out of one waits for a confirmation. */
+  requestParticipantGroupChange(event: {
+    participant: CohortParticipant;
+    group: CohortGroup;
+    selected: boolean;
+  }): void {
+    if (event.selected) {
+      this.onToggleParticipantGroup(event);
+      return;
+    }
+    this.pendingGroupRemoval.set({ participant: event.participant, group: event.group });
+  }
+
+  confirmGroupRemoval(): void {
+    const pending = this.pendingGroupRemoval();
+    this.pendingGroupRemoval.set(null);
+    if (pending) this.onToggleParticipantGroup({ ...pending, selected: false });
+  }
+
+  cancelGroupRemoval(): void {
+    this.pendingGroupRemoval.set(null);
   }
 
   onToggleParticipantGroup(event: {

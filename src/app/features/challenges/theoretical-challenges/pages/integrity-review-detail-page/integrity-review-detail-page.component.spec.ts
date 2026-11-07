@@ -185,6 +185,7 @@ describe('IntegrityReviewDetailPageComponent', () => {
   const cohort = signal<{ id: string } | null>(null);
   const canWrite = signal(true);
   const failed = signal(false);
+  const loading = signal(false);
   // The query of the link, so a test can say which course (if any) the alert was opened from.
   let queryMap: BehaviorSubject<ParamMap>;
 
@@ -192,6 +193,7 @@ describe('IntegrityReviewDetailPageComponent', () => {
     cohort.set(null);
     canWrite.set(true);
     failed.set(false);
+    loading.set(false);
     queryMap = new BehaviorSubject<ParamMap>(convertToParamMap({}));
     detail = signal<IntegrityReviewDetail | undefined>(buildDetail());
     reload = vi.fn();
@@ -202,14 +204,16 @@ describe('IntegrityReviewDetailPageComponent', () => {
       cohortId: signal(''),
       titleOf: (id: string | null): string | undefined =>
         id === 'challenge-1' ? 'Parcial de Java' : undefined,
-      // Like a real resource: reading `value()` in error throws, and `hasValue()` says if it can be read.
+      // Like a real resource: reading `value()` in error throws (a retry reads nothing while it
+      // runs), and `hasValue()` says if it can be read.
       detail: vi.fn(() => ({
         value: (): IntegrityReviewDetail | undefined => {
+          if (failed() && loading()) return undefined;
           if (failed()) throw new Error('resource in error');
           return detail();
         },
         hasValue: (): boolean => !failed() && detail() !== undefined,
-        isLoading: signal(false),
+        isLoading: loading,
         error: (): Error | undefined => (failed() ? new Error('boom') : undefined),
         reload,
       })),
@@ -346,6 +350,33 @@ describe('IntegrityReviewDetailPageComponent', () => {
     expect(() => fixture.detectChanges()).not.toThrow();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('No pudimos cargar el detalle de este intento');
+  });
+
+  it('shows the retry button inside the error state and reads the detail again', () => {
+    failed.set(true);
+    fixture.detectChanges();
+
+    const retry = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'generic-empty-state button',
+    );
+    expect(retry).not.toBeNull();
+    reload.mockClear();
+    retry!.click();
+
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the old failure out of sight under the page loading while a retry runs', () => {
+    // Angular keeps error() during the retry until the new read settles.
+    failed.set(true);
+    loading.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).not.toContain('No pudimos cargar el detalle de este intento');
+    expect(host.querySelector('generic-page-loading')!.textContent).toContain(
+      'Cargando alertas de integridad…',
+    );
   });
 
   it('shows the unavailable-student label when the name is null', () => {

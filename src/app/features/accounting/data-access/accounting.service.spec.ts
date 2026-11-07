@@ -132,7 +132,39 @@ describe('AccountingService', () => {
       courses: [
         { courseId: 'c-1', courseName: 'MSI', coins: 70, lives: 2, maxLives: 3, reservedLives: 0 },
       ],
+      failedCourseIds: [],
     });
+  });
+
+  it('takes one course fresh account in place, so lives released by an attempt show without a reload', async () => {
+    const service = await load(() => of([cohort('c-1', 'MSI')]));
+    getMyAccount.mockClear();
+
+    service.applyAccount('c-1', {
+      availableBalance: 40,
+      totalBalance: 40,
+      reservedBalance: 0,
+      currentLives: 3,
+      maxLives: 3,
+      reservedLives: 0,
+      totalLivesLost: 1,
+      isActive: true,
+    });
+    service.applyAccount('unknown', {
+      availableBalance: 1,
+      totalBalance: 1,
+      reservedBalance: 0,
+      currentLives: 1,
+      maxLives: 3,
+      reservedLives: 1,
+      totalLivesLost: 0,
+      isActive: true,
+    });
+
+    expect(service.userAccounting.value()?.courses).toEqual([
+      { courseId: 'c-1', courseName: 'MSI', coins: 40, lives: 3, maxLives: 3, reservedLives: 0 },
+    ]);
+    expect(getMyAccount).not.toHaveBeenCalled();
   });
 
   it('names each balance after its cohort', async () => {
@@ -159,10 +191,17 @@ describe('AccountingService', () => {
     const service = await load(() => of([cohort('c-1', 'MSI'), cohort('c-2', 'Java')]));
 
     expect(service.userAccounting.value()?.courses.map(c => c.courseId)).toEqual(['c-1']);
+    expect(service.userAccounting.value()?.failedCourseIds).toEqual(['c-2']);
     expect(logger.warn).toHaveBeenCalledWith('Accounting account unavailable, course left out', {
       courseId: 'c-2',
       status: 404,
     });
+  });
+
+  it('has no failed course when every account could be read', async () => {
+    const service = await load(() => of([cohort('c-1', 'MSI')]));
+
+    expect(service.userAccounting.value()?.failedCourseIds).toEqual([]);
   });
 
   it('reads again when the signed in user changes', async () => {

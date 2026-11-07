@@ -47,6 +47,9 @@ import {
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { RoadmapReturnContext } from '../../../data-access/roadmap-return-context';
+import { canRetryLifeOutcome } from '../../../data-access/attempt-life-outcome.models';
+import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
+import { isDevAttempt } from '../../data-access/dev-attempts';
 
 /** Icon of each outcome, shown next to its text so the state never depends on color alone. */
 export const REVIEW_OUTCOME_ICONS: Readonly<Record<ReviewOutcome, string>> = {
@@ -194,12 +197,18 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
     TPipe,
   ],
   template: `
-    <main class="review-page">
-      <app-back-link [to]="backTo()" [queryParams]="backQuery()" [label]="backLabelKey() | t" />
-      <header class="header">
-        <generic-title [level]="1">{{ 'theoretical.attempt.review.title' | t }}</generic-title>
-        <generic-subtitle>{{ 'theoretical.attempt.review.subtitle' | t }}</generic-subtitle>
-      </header>
+    <main
+      class="review-page"
+      [attr.role]="embedded() ? 'region' : null"
+      [attr.aria-label]="embedded() ? ('theoretical.attempt.review.title' | t) : null"
+    >
+      @if (!embedded()) {
+        <app-back-link [to]="backTo()" [queryParams]="backQuery()" [label]="backLabelKey() | t" />
+        <header class="header">
+          <generic-title [level]="1">{{ 'theoretical.attempt.review.title' | t }}</generic-title>
+          <generic-subtitle>{{ 'theoretical.attempt.review.subtitle' | t }}</generic-subtitle>
+        </header>
+      }
 
       <generic-page-loading
         [title]="'theoretical.attempt.review.loading' | t"
@@ -222,6 +231,20 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
             [title]="'theoretical.attempt.review.notSubmittedTitle' | t"
           >
             <p>{{ 'theoretical.attempt.review.notSubmittedText' | t }}</p>
+          </generic-callout>
+        } @else if (!feedbackConfirmed()) {
+          <generic-callout tone="info" [title]="'practicalReview.states.lifePending.title' | t">
+            {{
+              (lifeOutcome.isLoading()
+                ? 'practicalReview.states.lifePending.body'
+                : 'practicalReview.states.lifeUnconfirmed.body'
+              ) | t
+            }}
+            @if (!lifeOutcome.isLoading() && canRetryLife()) {
+              <generic-button action variant="secondary" (click)="retryLifeOutcome()">
+                {{ 'common.actions.retry' | t }}
+              </generic-button>
+            }
           </generic-callout>
         } @else {
           @if (notice(); as shown) {
@@ -375,157 +398,13 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
       }
     </main>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-
-      .review-page {
-        display: grid;
-        gap: var(--page-gap);
-      }
-
-      .visually-hidden {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-
-      .summary p {
-        margin: 0 0 0.25rem;
-      }
-
-      .grade {
-        font-size: 1.25rem;
-        font-weight: 600;
-      }
-
-      .muted {
-        color: var(--tpi-text-secondary);
-        font-size: 0.875rem;
-      }
-
-      .questions {
-        display: grid;
-        gap: 0.75rem;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .question-card {
-        container-type: inline-size;
-      }
-
-      /* Title and statement share the wide column; the score sits in the top right corner. */
-      .question-head {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas:
-          'title status'
-          'statement status';
-        gap: var(--space-2) var(--space-3);
-        align-items: start;
-      }
-
-      .question-title {
-        grid-area: title;
-        margin: 0;
-        font-size: 1rem;
-      }
-
-      .statement {
-        grid-area: statement;
-        min-width: 0;
-      }
-
-      .status {
-        grid-area: status;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-self: end;
-        gap: 0.75rem;
-      }
-
-      /* Narrow cards (phones, high zoom): the score drops under the title, in reading order. */
-      @container (max-width: 36rem) {
-        .question-head {
-          grid-template-columns: minmax(0, 1fr);
-          grid-template-areas:
-            'title'
-            'statement'
-            'status';
-        }
-
-        .status {
-          justify-self: start;
-        }
-      }
-
-      /* The student's own answer, boxed so it stands apart from the feedback and the statement. */
-      .answer-box {
-        margin-top: var(--space-3);
-        padding: var(--space-3);
-        border: 1px solid var(--tpi-border);
-        border-left: 0.25rem solid var(--tpi-primary);
-        border-radius: var(--radius-control);
-        background: color-mix(in srgb, var(--tpi-primary) 14%, transparent);
-      }
-
-      .answer-box .part-title {
-        margin-top: 0;
-      }
-
-      .points {
-        font-variant-numeric: tabular-nums;
-      }
-
-      .part-title {
-        margin: 1rem 0 0.25rem;
-        font-size: 0.875rem;
-        text-transform: none;
-      }
-
-      .variables,
-      .answer {
-        display: grid;
-        gap: 0.25rem;
-        margin: 0;
-        padding-left: 1.25rem;
-      }
-
-      .variables {
-        grid-auto-flow: row;
-      }
-
-      .part-label {
-        font-weight: 600;
-      }
-
-      .ai-assisted {
-        margin: 0.75rem 0 0;
-      }
-
-      .feedback {
-        margin: 0;
-        white-space: pre-wrap;
-      }
-
-      .appeal {
-        margin-top: 1rem;
-      }
-    `,
-  ],
+  styleUrls: ['./attempt-review-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptReviewPageComponent {
   readonly roadmapReturn = inject(RoadmapReturnContext);
   private readonly reviews = inject(AttemptReviewService);
+  private readonly lifeOutcomeService = inject(AttemptLifeOutcomeService);
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
@@ -570,6 +449,33 @@ export class AttemptReviewPageComponent {
   readonly attemptId = input.required<string>();
   readonly courseId = input<string>();
   readonly challengeId = input<string>();
+
+  /** Inside the result tabs of the attempt: no back link, no title and no breadcrumb of its own. */
+  readonly embedded = input(false);
+  private readonly lifeOutcomeNonce = signal(0);
+  readonly lifeOutcome = rxResource({
+    params: () =>
+      this.source()?.result.submitted &&
+      this.source()?.result.attemptId === this.attemptId() &&
+      !isDevAttempt(this.attemptId())
+        ? { attemptId: this.attemptId(), nonce: this.lifeOutcomeNonce() }
+        : undefined,
+    stream: ({ params }) => this.lifeOutcomeService.resolve(params.attemptId),
+  });
+  readonly feedbackConfirmed = computed(
+    () =>
+      isDevAttempt(this.attemptId()) ||
+      (!this.lifeOutcome.isLoading() &&
+        this.lifeOutcome.hasValue() &&
+        this.lifeOutcome.value()?.kind === 'confirmed'),
+  );
+  /** A failed read can be retried; a settled-but-unusable state (e.g. forbidden) cannot change. */
+  readonly canRetryLife = computed(() =>
+    this.lifeOutcome.hasValue() ? canRetryLifeOutcome(this.lifeOutcome.value()) : true,
+  );
+  retryLifeOutcome(): void {
+    this.lifeOutcomeNonce.update(value => value + 1);
+  }
 
   /** True while the data is on its way. */
   readonly loading = signal(true);
@@ -631,17 +537,23 @@ export class AttemptReviewPageComponent {
     return this.courseId() && challengeId ? { challengeId } : null;
   });
 
-  /** The name of the destination of the back link. */
+  /** The name of the destination of the back link: whichever view opened the review. */
   readonly backLabelKey = computed(() => {
-    if (this.roadmapReturn.target()) return 'challengePreview.backToRoadmap';
-    return this.courseId() ? 'myAttempts.title' : 'theoretical.attempt.review.back';
+    switch (this.roadmapReturn.target()?.kind) {
+      case 'world':
+        return 'challengePreview.backToRoadmap';
+      case 'course':
+        return 'challengePreview.backToCourse';
+      default:
+        return this.courseId() ? 'myAttempts.title' : 'theoretical.attempt.review.back';
+    }
   });
 
   /** The notice of a state without a final grade, or null. */
   readonly notice = computed(() => STATUS_NOTICES[this.review()?.status ?? ''] ?? null);
 
   constructor() {
-    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
+    this.breadcrumbs.bindParentCrumb(() => (this.embedded() ? null : this.parentCrumb()));
     effect(() => {
       const attemptId = this.attemptId();
       untracked(() => this.load(attemptId));

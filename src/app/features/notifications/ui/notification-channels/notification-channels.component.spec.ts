@@ -158,6 +158,45 @@ describe('NotificationChannelsComponent', () => {
     expect(reloads).toBe(1);
   });
 
+  describe('discarding the unsaved changes from the save bar', () => {
+    const dialog = (): Element | null =>
+      host().querySelector('generic-confirm-modal [role="alertdialog"]');
+    const press = (): void => {
+      host().querySelector<HTMLElement>('.save-bar generic-button')!.click();
+      fixture.detectChanges();
+    };
+
+    it('asks first and drops the changes only on confirm', () => {
+      component.setCategory('telegram', 'SYSTEM', true);
+      fixture.detectChanges();
+
+      press();
+
+      expect(dialog()).not.toBeNull();
+      expect(dialog()!.textContent).toContain('Descartar cambios');
+      expect(component.isDirty()).toBe(true);
+
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      fixture.detectChanges();
+
+      expect(component.isDirty()).toBe(false);
+      expect(dialog()).toBeNull();
+    });
+
+    it('keeps the changes when the discard is cancelled', () => {
+      component.setCategory('telegram', 'SYSTEM', true);
+      fixture.detectChanges();
+
+      press();
+      dialog()!.querySelector<HTMLButtonElement>('button')!.click();
+      fixture.detectChanges();
+
+      expect(component.isDirty()).toBe(true);
+      expect(dialog()).toBeNull();
+    });
+  });
+
   it('discards the local changes', () => {
     component.setCategory('telegram', 'SYSTEM', true);
     component.discardChanges();
@@ -232,12 +271,23 @@ describe('NotificationChannelsComponent', () => {
   });
 
   describe('HU2/29 Web Preferences & Sound Alert Toggles', () => {
-    it('renders the web column as always active for each category', () => {
-      const alwaysActiveCells = host().querySelectorAll('.prefs-always');
+    it('renders the web column as always active, Mensajes on the chat button', () => {
+      const alwaysActiveCells = [...host().querySelectorAll('.prefs-always')];
       expect(alwaysActiveCells.length).toBe(ALL_NOTIFICATION_CATEGORIES.length);
-      for (const cell of alwaysActiveCells) {
-        expect(cell.textContent).toContain('Siempre activa');
-      }
+      ALL_NOTIFICATION_CATEGORIES.forEach((category, index) => {
+        expect(alwaysActiveCells[index]?.textContent?.trim()).toBe(
+          category === 'CHAT' ? 'En el botón del chat' : 'Siempre activa',
+        );
+      });
+    });
+
+    it('offers no bell mute switch on the Mensajes row, which never reaches the bell', () => {
+      const rows = [...host().querySelectorAll('.prefs-row:not(.prefs-head)')];
+      ALL_NOTIFICATION_CATEGORIES.forEach((category, index) => {
+        expect(rows[index]?.querySelector('app-notification-mute') === null).toBe(
+          category === 'CHAT',
+        );
+      });
     });
 
     it('calls updatePreferences on sound toggle and notifies success (CA4)', () => {

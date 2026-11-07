@@ -1,18 +1,8 @@
-import { HttpHeaders } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import {
-  ClonedRubric,
-  DerivedGoldenSet,
-  PresetDetail,
-  PresetPage,
-  RubricPack,
-  RubricPackInput,
-  ShadowRun,
-  ShadowRunRequest,
-} from './catalogs.models';
+import { RubricPack, ShadowRun, ShadowRunRequest } from './catalogs.models';
 import { Page } from './calibration.models';
 import {
   CalibrationResource,
@@ -49,67 +39,6 @@ export class EvaluatorSkillCatalogService {
   }
 }
 
-/** Shared evaluation presets: a rubric and a Golden Set a course can start from. */
-@Injectable({ providedIn: 'root' })
-export class EvaluationPresetsService {
-  private readonly http = inject(HttpGenericService);
-
-  /** With `course_id` the list also has the presets shared only with that course. */
-  presetsResource(
-    query: () => { courseId: string; q: string; page: number; size: number } | undefined,
-  ): CalibrationResource<PresetPage> {
-    return safe(
-      this.http.resource<PresetPage>(() => {
-        const value = query();
-        if (!value) {
-          return undefined;
-        }
-        const q = value.q.trim();
-        return {
-          url: '/llm/evaluation-presets',
-          params: {
-            course_id: value.courseId,
-            page: value.page,
-            size: value.size,
-            ...(q ? { q } : {}),
-          },
-          context: WIRE.context,
-        };
-      }),
-    );
-  }
-
-  detailResource(
-    ids: () => { courseId: string; presetId: string } | undefined,
-  ): CalibrationResource<PresetDetail> {
-    return safe(
-      this.http.resource<PresetDetail>(() => {
-        const value = ids();
-        return value
-          ? {
-              url: `/llm/evaluation-presets/${encodeURIComponent(value.presetId)}`,
-              params: { course_id: value.courseId },
-              context: WIRE.context,
-            }
-          : undefined;
-      }),
-    );
-  }
-
-  /** Copies the preset's rubric into the course as a new draft. */
-  cloneToCourse(
-    presetId: string,
-    courseId: string,
-    idempotencyKey?: string,
-  ): Observable<ClonedRubric> {
-    return this.http.post<ClonedRubric>(
-      `/llm/evaluation-presets/${encodeURIComponent(presetId)}/clone-to-course/${encodeURIComponent(courseId)}`,
-      null,
-      idempotent(idempotencyKey, WIRE),
-    );
-  }
-}
-
 /** Rubric packs of a course: free dimensions, published together with a Golden Set. */
 @Injectable({ providedIn: 'root' })
 export class CourseRubricPacksService {
@@ -140,53 +69,6 @@ export class CourseRubricPacksService {
           : undefined;
       }),
     );
-  }
-
-  create(courseId: string, input: RubricPackInput): Observable<RubricPack> {
-    return this.http.post<RubricPack>(this.path(courseId), input, WIRE);
-  }
-
-  /** `revision` is the optimistic lock: a 409 means another device saved first. */
-  save(
-    courseId: string,
-    versionId: string,
-    revision: number,
-    input: RubricPackInput,
-  ): Observable<RubricPack> {
-    return this.http.patch<RubricPack>(this.path(courseId, versionId), input, {
-      ...WIRE,
-      headers: new HttpHeaders({ 'If-Match': String(revision) }),
-    });
-  }
-
-  /** Publishes the pack with a published Golden Set of the course. */
-  publish(courseId: string, versionId: string, goldenSetVersionId: string): Observable<RubricPack> {
-    return this.http.post<RubricPack>(
-      `${this.path(courseId, versionId)}/publish`,
-      { golden_set_version_id: goldenSetVersionId },
-      WIRE,
-    );
-  }
-
-  /** Makes a Golden Set draft prepared for the pack's dimensions from a published one. */
-  deriveGoldenSet(
-    courseId: string,
-    versionId: string,
-    goldenSetVersionId: string,
-  ): Observable<DerivedGoldenSet> {
-    return this.http.post<DerivedGoldenSet>(
-      `${this.path(courseId, versionId)}/derive-golden-set`,
-      { golden_set_version_id: goldenSetVersionId },
-      WIRE,
-    );
-  }
-
-  nextVersion(courseId: string, versionId: string): Observable<RubricPack> {
-    return this.http.post<RubricPack>(`${this.path(courseId, versionId)}/next-version`, {}, WIRE);
-  }
-
-  remove(courseId: string, versionId: string): Observable<void> {
-    return this.http.delete<void>(this.path(courseId, versionId), WIRE);
   }
 }
 

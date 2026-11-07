@@ -3,10 +3,13 @@
     <div>
       <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
       <div class="title-row">
-        <generic-title [level]="1">{{ 'admin.teacherPanel.page.title' | t }}</generic-title>
+        <!-- In the tab of a course the course layout owns the h1. -->
+        <generic-title [level]="inCourse() ? 2 : 1">
+          {{ 'admin.teacherPanel.page.title' | t }}
+        </generic-title>
         <app-help-hint [topic]="help.teacherPanel" />
       </div>
-      <p class="context">{{ 'admin.teacherPanel.page.context' | t }}</p>
+      <generic-subtitle>{{ 'admin.teacherPanel.page.context' | t }}</generic-subtitle>
     </div>
     <!-- Without freshness (or without sources to measure it from) there is nothing true to show. -->
     @if (panel() && hasFreshness()) {
@@ -16,32 +19,37 @@
     }
   </header>
 
-  <!-- Course picker and heading toolbar grouped to prevent dead areas (Taiga #11109) -->
-  <div class="course-selection-bar">
-    <!-- An account that only reads the whole platform has no course to pick. -->
-    @if (!aggregateOnly()) {
-      <app-teacher-panel-course-form
-        class="course-picker-control"
-        [courseId]="course()"
-        [allowPlatform]="canSeePlatform()"
-        [extraCourseIds]="knownCourseIds()"
-        (courseSelected)="onCourseSelected($event)"
-      />
-    }
+  <!-- Course picker and heading toolbar grouped to prevent dead areas (Taiga #11109). The tab of a
+       course has neither: the course is the one of the tab and its layout already names it. -->
+  @if (!inCourse()) {
+    <div class="course-selection-bar">
+      <!-- An account that only reads the whole platform has no course to pick. -->
+      @if (!aggregateOnly()) {
+        <app-teacher-panel-course-form
+          class="course-picker-control"
+          [courseId]="course()"
+          [allowPlatform]="canSeePlatform()"
+          [extraCourseIds]="knownCourseIds()"
+          (courseSelected)="onCourseSelected($event)"
+        />
+      }
 
-    @if (courseHeading(); as heading) {
-      <!-- The course by its name; when no name could be read it says so, never the identifier. -->
-      <div class="course-heading">
-        <generic-title [level]="2">{{ heading.name }}</generic-title>
-        <p class="course-detail">{{ heading.detail }}</p>
-      </div>
-    } @else if (isPlatform()) {
-      <div class="course-heading">
-        <generic-title [level]="2">{{ 'admin.teacherPanel.page.platformTitle' | t }}</generic-title>
-        <p class="course-detail">{{ 'admin.teacherPanel.page.platformDetail' | t }}</p>
-      </div>
-    }
-  </div>
+      @if (courseHeading(); as heading) {
+        <!-- The course by its name; when no name could be read it says so, never the identifier. -->
+        <div class="course-heading">
+          <generic-title [level]="2">{{ heading.name }}</generic-title>
+          <p class="course-detail">{{ heading.detail }}</p>
+        </div>
+      } @else if (isPlatform()) {
+        <div class="course-heading">
+          <generic-title [level]="2">
+            {{ 'admin.teacherPanel.page.platformTitle' | t }}
+          </generic-title>
+          <p class="course-detail">{{ 'admin.teacherPanel.page.platformDetail' | t }}</p>
+        </div>
+      }
+    </div>
+  }
 
   @if (!course() && !isPlatform()) {
     <generic-empty-state
@@ -113,7 +121,9 @@
       />
     } @else {
       <div class="toolbar">
-        <p class="order-note">{{ 'admin.teacherPanel.page.orderNote' | t }}</p>
+        @if (!sortedByHeader()) {
+          <p class="order-note">{{ 'admin.teacherPanel.page.orderNote' | t }}</p>
+        }
         <div class="filters">
           <generic-input
             class="search"
@@ -170,6 +180,8 @@
 
       @if (searchNote(); as note) {
         <p class="search-note">{{ note }}</p>
+      } @else if (sortNote(); as note) {
+        <p class="search-note">{{ note }}</p>
       } @else if (searchTooShort()) {
         <!-- Only on the page: the polite region does not speak at every key. -->
         <p class="search-note">{{ 'admin.teacherPanel.page.searchTooShort' | t }}</p>
@@ -202,11 +214,19 @@
           [columns]="columns()"
           [rows]="tableRows()"
           [actions]="actions()"
+          actionsMode="menu"
+          actionsLabelKey="studentText"
           [pageSize]="pageSize"
           [searchable]="false"
           [caption]="'admin.teacherPanel.tableCaption' | t"
           (actionClick)="onTableAction($event)"
+          (sortChange)="onSortChange($event)"
         >
+          <!-- These cells hold what their column sorts by; the words shown live in `<key>Text`. -->
+          <ng-template genericTableCell="legajo" let-row>{{ row['legajoText'] }}</ng-template>
+
+          <ng-template genericTableCell="student" let-row>{{ row['studentText'] }}</ng-template>
+
           <ng-template genericTableCell="challenges" let-row>
             @if (studentRow(row); as student) {
               <div class="table-challenges-cell">
@@ -223,7 +243,7 @@
                 />
               </div>
             } @else {
-              {{ row['challenges'] }}
+              {{ row['challengesText'] }}
             }
           </ng-template>
 
@@ -233,7 +253,7 @@
                 {{ student.riskWords }}
               </generic-badge>
             } @else {
-              {{ row['status'] }}
+              {{ row['statusText'] }}
             }
           </ng-template>
 
@@ -262,7 +282,7 @@
                 }
               </div>
             } @else {
-              {{ row['gamification'] }}
+              {{ row['gamificationText'] }}
             }
           </ng-template>
         </generic-table>

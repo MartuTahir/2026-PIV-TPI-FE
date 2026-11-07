@@ -1,7 +1,7 @@
 .test-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3, 0.75rem);
+  gap: var(--space-2, 0.5rem);
 }
 
 .test-card-header {
@@ -39,6 +39,12 @@
 }
 
 .test-card-class {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.test-card-component {
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
   overflow-wrap: anywhere;
@@ -91,36 +97,66 @@
 .test-card-body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3, 0.75rem);
+  gap: var(--space-2, 0.5rem);
 }
 
-.test-card-groups {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: var(--space-3, 0.75rem);
-}
-
-.test-group {
+/*
+ * One flat, wrapping row of fields: no boxes, and no stretching to the tallest item, so each field
+ * is as tall as its own content. The widths are bases, so the row wraps by itself and on a phone
+ * every field takes the whole line.
+ */
+.test-card-fields {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3, 0.75rem);
-  min-width: 0;
-  margin: 0;
-  padding: var(--space-3, 0.75rem);
-  border: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-control);
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
 }
 
-.test-group > legend {
-  padding: 0 var(--space-1, 0.25rem);
-  font-family: var(--font-ui);
-  font-size: var(--fs-ui);
-  font-weight: 700;
-  color: var(--tpi-text);
+.field-name {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+
+.field-class {
+  flex: 1.4 1 14rem;
+  min-width: 0;
+}
+
+.field-weight {
+  display: flex;
+  flex: 0 1 11rem;
+  align-items: flex-end;
+  gap: var(--space-2, 0.5rem);
+  min-width: 0;
+}
+
+.field-weight-input {
+  flex: 1 1 5rem;
+  min-width: 0;
+}
+
+.field-scoring {
+  flex: 0 1 12rem;
+}
+
+@media (width <= 40rem) {
+  .field-name,
+  .field-class {
+    flex-basis: 100%;
+  }
+
+  /* Weight and scoring mode still share a line on a phone. */
+  .field-weight {
+    flex-basis: 45%;
+  }
+
+  .field-scoring {
+    flex: 1 1 45%;
+  }
 }
 
 .methods-block {
-  margin-top: var(--space-3, 0.75rem);
+  margin-top: 0;
 }
 
 .methods-block > generic-callout {
@@ -139,6 +175,15 @@
  * field keeps its full width (same pattern as challenge-create). Half of --space-1 lifts it onto
  * the label line; the kit has no smaller spacing token.
  */
+.points-percentage {
+  margin: 0;
+  padding-block: var(--space-2, 0.5rem);
+  white-space: nowrap;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  color: var(--tpi-text-secondary);
+}
+
 .field-with-help {
   position: relative;
   min-width: 0;
@@ -148,4 +193,44 @@
   position: absolute;
   top: calc(var(--space-1) / -2);
   right: 0;
+}
+
+/*
+ * "Qué ve el alumno" on one line: its label, then the options side by side, then the help. The
+ * shared selector keeps its own look everywhere else; only inside the card it is laid out in a row.
+ */
+.field-visibility {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1, 0.25rem) var(--space-3, 0.75rem);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.field-visibility > legend {
+  float: left;
+  padding: 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  color: var(--tpi-text);
+}
+
+.field-visibility app-visibility-selector {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* ui-review: UI-004; the kit radio group is a column unless it is told to be horizontal. */
+.field-visibility ::ng-deep .tpi-radio-group {
+  flex-flow: row wrap;
+  column-gap: var(--space-4, 1rem);
+}
+
+/* ui-review: UI-004; the help sits over the end of the field box, so it needs room not to cover the last option. */
+.field-visibility ::ng-deep .field-with-help {
+  padding-inline-end: var(--space-6, 1.5rem);
 }

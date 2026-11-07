@@ -10,6 +10,7 @@ import {
   inject,
   input,
   output,
+  signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -18,14 +19,17 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericDisclosure,
+  GenericEmptyState,
   GenericIcon,
   GenericIconName,
+  GenericItemIcon,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { RegionalFormatService } from '../../../../core/format';
+import { RegionalFormatService, formatPlatformNumber } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { foldText } from '../../../../core/utils/fold-text';
 import {
   myAttemptAction,
   MyAttemptAction,
@@ -40,7 +44,9 @@ import {
   CourseGradeBreakdown,
   GRADE_SCALE_MAX,
   GradeAttemptStatus,
+  GradeCellState,
   GradeClosureReason,
+  GradeContentType,
   GradeVerdict,
   GradebookColumn,
 } from '../../data-access/cohort-grades.models';
@@ -50,6 +56,7 @@ import {
   orderedBreakdown,
 } from '../../data-access/cohort-grades.view';
 import type { AttemptAnnulmentTarget } from '../attempt-annulment-modal/attempt-annulment-modal.component';
+import { CohortGradeBreakdownFiltersComponent } from '../cohort-grade-breakdown-filters/cohort-grade-breakdown-filters.component';
 
 /** Load state of the breakdown, decided by the page that owns the request. */
 export type BreakdownLoadState = 'loading' | 'error' | 'ready';
@@ -102,6 +109,8 @@ interface ChallengeView {
   thresholdLabel: string | null;
   /** State of the challenge in words, next to its counted score. */
   stateLabel: string;
+  /** Badge tone of that state in the compact card: green passed, red failed. */
+  stateTone: 'success' | 'danger' | 'gold' | 'primary' | 'neutral';
   scoreLabel: string | null;
   scoreState: AttemptScoreState;
   /** The attempt Motor counts (the newest one while nothing counts yet); never behind a click. */
@@ -116,6 +125,16 @@ interface ChallengeView {
   practical: boolean;
   theoretical: boolean;
   attemptsRatioLabel: string | null;
+  /** Whether the student has at least one attempt in it; the others are hidden by default. */
+  hasAttempts: boolean;
+  /** Modality of the challenge, when Motor or the roadmap knows it. */
+  contentType: GradeContentType | null;
+  /** What the card header states: not started, in progress, pending correction, passed or failed. */
+  cellState: GradeCellState;
+  /** How far the student got: not started, in progress, or finished whatever the result. */
+  progress: 'notStarted' | 'inProgress' | 'finished';
+  /** When the newest submitted attempt was handed in (ms), or null when none was. */
+  latestSubmittedAt: number | null;
   xpLabel: string | null;
   coinsLabel: string | null;
 }
@@ -123,6 +142,66 @@ interface ChallengeView {
 /** Joins the meaningful parts of a line, e.g. the challenge meta, separated by a middle dot. */
 function summaryLine(parts: (string | null)[]): string {
   return parts.filter((part): part is string => part !== null && part.length > 0).join(' · ');
+}
+
+/** When an attempt was handed in (ms), or null when it was not or the date is unreadable. */
+function submissionTime(attempt: CourseGradeAttempt): number | null {
+  const time = attempt.submittedAt ? Date.parse(attempt.submittedAt) : Number.NaN;
+  return Number.isFinite(time) ? time : null;
+}
+
+/** The newest submission among the attempts of a challenge, or null when none was handed in. */
+function latestSubmissionTime(attempts: CourseGradeAttempt[]): number | null {
+  const times = attempts.map(submissionTime).filter((time): time is number => time !== null);
+  return times.length ? Math.max(...times) : null;
+}
+
+/** Newest submission first; what was never handed in goes last, by attempt number. */
+function newestSubmittedFirst(a: CourseGradeAttempt, b: CourseGradeAttempt): number {
+  const first = submissionTime(a);
+  const second = submissionTime(b);
+  if (first !== null && second !== null && first !== second) {
+    return second - first;
+  }
+  if (first === null && second !== null) {
+    return 1;
+  }
+  if (first !== null && second === null) {
+    return -1;
+  }
+  return (b.attemptNumber ?? -1) - (a.attemptNumber ?? -1);
+}
+
+/** Challenges with the newest submission first; the ones never handed in keep the roadmap order. */
+function byLatestSubmission(a: ChallengeView, b: ChallengeView): number {
+  const first = a.latestSubmittedAt;
+  const second = b.latestSubmittedAt;
+  if (first === second) {
+    return 0;
+  }
+  if (first === null) {
+    return 1;
+  }
+  if (second === null) {
+    return -1;
+  }
+  return second - first;
+}
+
+/** Badge tone of the state a card states: green when passed, red when failed, softer for the rest. */
+function stateTone(state: GradeCellState): ChallengeView['stateTone'] {
+  switch (state) {
+    case 'passed':
+      return 'success';
+    case 'failed':
+      return 'danger';
+    case 'pendingCorrection':
+      return 'gold';
+    case 'inProgress':
+      return 'primary';
+    default:
+      return 'neutral';
+  }
 }
 
 /** Smooth scrolling is motion the person may have asked their system to remove. */
@@ -175,12 +254,15 @@ function scrollBehavior(): ScrollBehavior {
   selector: 'app-cohort-grade-breakdown',
   standalone: true,
   imports: [
+    CohortGradeBreakdownFiltersComponent,
     ErrorStateComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericDisclosure,
+    GenericEmptyState,
     GenericIcon,
+    GenericItemIcon,
     GenericSkeleton,
     NgTemplateOutlet,
     TPipe,
@@ -189,6 +271,7 @@ function scrollBehavior(): ScrollBehavior {
   templateUrl: './cohort-grade-breakdown.component.html',
   styleUrl: './cohort-grade-breakdown.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.compact]': 'compact()' },
 })
 export class CohortGradeBreakdownComponent {
   private readonly i18n = inject(I18nPort);
@@ -212,6 +295,26 @@ export class CohortGradeBreakdownComponent {
   readonly expandedChallengeId = input<string | null>(null);
   /** Course score banner; hidden when the page already shows it, e.g. inside a challenge drawer. */
   readonly showSummary = input(true);
+  /**
+   * Adds the search and filter bar. By default only the challenges with attempts are listed, since
+   * Motor answers every challenge of the course; the rest stay one filter away.
+   */
+  readonly filterable = input(false);
+  /**
+   * Shows the summary like "Mis intentos" does: the grade with its star, the state as a badge, and
+   * the XP and coins the student earned in the course.
+   */
+  readonly showRewards = input(false);
+  /**
+   * Lists the challenges, and the attempts inside each one, with the newest submission first. The
+   * challenges that were never handed in follow in roadmap order.
+   */
+  readonly latestFirst = input(false);
+  /**
+   * Denser cards for a drawer: the notes of a challenge share one line and each attempt is a short
+   * row. The data is the same except the category of a normal attempt, which says nothing new.
+   */
+  readonly compact = input(false);
 
   readonly retry = output<void>();
   /** The professor asked to cancel an open attempt; the page owns the request and its dialog. */
@@ -253,6 +356,30 @@ export class CohortGradeBreakdownComponent {
       : null;
   });
 
+  /**
+   * What the student earned in the course: the XP and coins each counted attempt awarded, the same
+   * rule Motor uses for the totals of the student's own history. It adds up every challenge of the
+   * breakdown, so the filters of the list never change it.
+   */
+  protected readonly rewardTotals = computed(() => {
+    const challenges = this.breakdown()?.challenges ?? [];
+    return {
+      xp: challenges.reduce((sum, challenge) => sum + (challenge.xpReward ?? challenge.xp ?? 0), 0),
+      coins: challenges.reduce(
+        (sum, challenge) => sum + (challenge.coinsReward ?? challenge.coins ?? 0),
+        0,
+      ),
+    };
+  });
+
+  protected readonly totalXpLabel = computed(() =>
+    formatPlatformNumber(this.rewardTotals().xp, '1.0-0', this.i18n.locale()),
+  );
+
+  protected readonly totalCoinsLabel = computed(() =>
+    formatPlatformNumber(this.rewardTotals().coins, '1.0-2', this.i18n.locale()),
+  );
+
   protected readonly challenges = computed<ChallengeView[]>(() => {
     this.i18n.lang();
     const breakdown = this.breakdown();
@@ -261,7 +388,8 @@ export class CohortGradeBreakdownComponent {
     }
     const locale = this.i18n.locale();
     const columnById = new Map(this.columns().map(column => [column.challengeId, column]));
-    return orderedBreakdown(breakdown, this.columns()).map(challenge => {
+    const latestFirst = this.latestFirst();
+    const views: ChallengeView[] = orderedBreakdown(breakdown, this.columns()).map(challenge => {
       const column = columnById.get(challenge.challengeId);
       const contentType = challenge.contentType ?? column?.contentType ?? null;
       const practical = contentType === 'PRACTICAL';
@@ -279,7 +407,20 @@ export class CohortGradeBreakdownComponent {
                 : 'courses.grades.breakdown.optional',
             );
       const threshold = challenge.approvalThreshold ?? breakdown.approvalThreshold;
-      const attempts = challenge.attempts.map(attempt => ({
+      const hasAllStartDates = challenge.attempts.every(
+        attempt => attempt.startedAt && Number.isFinite(Date.parse(attempt.startedAt)),
+      );
+      const orderedAttempts = latestFirst
+        ? [...challenge.attempts].sort(newestSubmittedFirst)
+        : this.studentView()
+          ? [...challenge.attempts].sort((a, b) => {
+              if (hasAllStartDates) {
+                return Date.parse(b.startedAt ?? '') - Date.parse(a.startedAt ?? '');
+              }
+              return (b.attemptNumber ?? -1) - (a.attemptNumber ?? -1);
+            })
+          : challenge.attempts;
+      const attempts = orderedAttempts.map(attempt => ({
         ...this.attemptView(
           attempt,
           attempt.attemptId === challenge.countedAttemptId,
@@ -295,20 +436,45 @@ export class CohortGradeBreakdownComponent {
       // Motor names the attempt that counts; while none counts yet (pending, in progress) the
       // newest attempt is still the one the professor needs to see first.
       const countedIndex = attempts.findIndex(attempt => attempt.counted);
-      const primaryIndex = countedIndex >= 0 ? countedIndex : attempts.length - 1;
+      const firstPassedIndex = attempts.reduce(
+        (index, attempt, current) => (attempt.verdict === 'PASSED' ? current : index),
+        -1,
+      );
+      const primaryIndex = this.studentView()
+        ? firstPassedIndex >= 0
+          ? firstPassedIndex
+          : 0
+        : countedIndex >= 0
+          ? countedIndex
+          : latestFirst
+            ? 0
+            : attempts.length - 1;
       const scoreState: AttemptScoreState =
         state === 'passed' ? 'passed' : state === 'failed' ? 'failed' : 'neutral';
       const scoreLabel = formatScoreOutOfMax(challenge.countedScore, locale, this.i18n);
-      const attemptsUsed = challenge.attemptsUsed ?? challenge.attempts.length;
+      const extraAttempts = challenge.attempts.filter(
+        attempt => attempt.category === 'RECOVERY' || attempt.category === 'LLM',
+      ).length;
+      const attemptsUsed = challenge.attemptsUsed ?? challenge.attempts.length - extraAttempts;
       const attemptsLeft = challenge.attemptsLeft ?? 0;
       const totalAttempts = attemptsUsed + attemptsLeft;
+      const extraLabel = extraAttempts
+        ? this.i18n.t(
+            extraAttempts === 1
+              ? 'courses.attempts.table.extraOne'
+              : 'courses.attempts.table.extraMany',
+            { count: extraAttempts },
+          )
+        : null;
       const attemptsRatioLabel =
-        totalAttempts > 0
-          ? this.i18n.t('courses.grades.breakdown.attemptsProgress', {
-              used: attemptsUsed,
-              total: totalAttempts,
-            })
-          : null;
+        extraLabel && attemptsUsed === 0
+          ? extraLabel
+          : totalAttempts > 0
+            ? this.i18n.t('courses.grades.breakdown.attemptsProgress', {
+                used: attemptsUsed,
+                total: totalAttempts,
+              }) + (extraLabel ? ` · ${extraLabel}` : '')
+            : null;
       const xpAmount = challenge.xpReward ?? challenge.xp ?? null;
       const coinsAmount = challenge.coinsReward ?? challenge.coins ?? null;
       const xpLabel =
@@ -333,6 +499,7 @@ export class CohortGradeBreakdownComponent {
                 threshold: challenge.approvalThreshold,
               }),
         stateLabel: this.i18n.t('courses.grades.cell.' + state),
+        stateTone: stateTone(state),
         scoreLabel,
         scoreState,
         primary,
@@ -343,11 +510,78 @@ export class CohortGradeBreakdownComponent {
         practical,
         theoretical,
         attemptsRatioLabel,
+        hasAttempts: challenge.attempts.length > 0 || (challenge.attemptsUsed ?? 0) > 0,
+        contentType,
+        cellState: state,
+        progress:
+          challenge.status === 'NOT_STARTED'
+            ? 'notStarted'
+            : challenge.status === 'IN_PROGRESS'
+              ? 'inProgress'
+              : 'finished',
+        latestSubmittedAt: latestSubmissionTime(challenge.attempts),
         xpLabel,
         coinsLabel,
       };
     });
+    return latestFirst ? [...views].sort(byLatestSubmission) : views;
   });
+
+  /** Search text; it stays while the professor steps through students, so they can compare. */
+  protected readonly search = signal('');
+  /** Whether challenges without attempts are listed too. */
+  protected readonly showUnattempted = signal(false);
+  /** `PRACTICAL`, `THEORETICAL` or `''` for both. */
+  protected readonly typeFilter = signal('');
+  /** The state of the card header the professor wants to see, or `''` for any. */
+  protected readonly resultFilter = signal('');
+  /** How far the student got, or `''` for any. */
+  protected readonly progressFilter = signal('');
+  /** Whether anything but the default "only challenges with attempts" narrows the list. */
+  protected readonly hasNarrowingFilter = computed(
+    () =>
+      this.search().trim().length > 0 ||
+      Boolean(this.typeFilter() || this.resultFilter() || this.progressFilter()),
+  );
+
+  /**
+   * The challenges the filters leave, or all of them when the breakdown is not filterable. The
+   * request is never narrowed: Motor grades the whole scope, so a smaller one would change the
+   * final grade. The challenge a deep link points at stays even without attempts.
+   */
+  protected readonly visibleChallenges = computed<ChallengeView[]>(() => {
+    const all = this.challenges();
+    if (!this.filterable()) {
+      return all;
+    }
+    const query = foldText(this.search().trim());
+    const type = this.typeFilter();
+    const result = this.resultFilter();
+    const progress = this.progressFilter();
+    // Asking for the challenges that were not started is asking for the ones without attempts.
+    const showUnattempted = this.showUnattempted() || progress === 'notStarted';
+    const focused = this.expandedChallengeId();
+    return all.filter(
+      challenge =>
+        (showUnattempted || challenge.hasAttempts || challenge.id === focused) &&
+        (!query || foldText(challenge.title).includes(query)) &&
+        (!type || challenge.contentType === type) &&
+        (!result || challenge.cellState === result) &&
+        (!progress || challenge.progress === progress),
+    );
+  });
+
+  protected showUnattemptedChallenges(): void {
+    this.showUnattempted.set(true);
+  }
+
+  protected clearFilters(): void {
+    this.search.set('');
+    this.showUnattempted.set(false);
+    this.typeFilter.set('');
+    this.resultFilter.set('');
+    this.progressFilter.set('');
+  }
 
   /**
    * Brings the challenge a deep link points at into view once its card exists, so coming back from

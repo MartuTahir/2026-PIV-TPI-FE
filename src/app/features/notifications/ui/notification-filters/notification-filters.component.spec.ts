@@ -20,6 +20,7 @@ const DICTIONARY = {
   'notifications.filters.tabs.ALERTS': 'Alertas',
   'notifications.filters.tabs.CHAT': 'Mensajes',
   'notifications.filters.tabs.MARKET': 'Mercado',
+  'notifications.filters.tabs.COMMUNITY': 'Comunidad',
   'notifications.filters.tabs.SYSTEM': 'Sistema',
   'notifications.filters.unreadShort': 'No leídas',
   'notifications.filters.invalidRange': 'Rango inválido',
@@ -95,15 +96,15 @@ describe('NotificationFiltersComponent', () => {
     expect(emitted).toEqual([EMPTY_NOTIFICATION_FILTERS]);
   });
 
-  it('shows the six category tabs across the row', () => {
+  it('shows the six category tabs across the row, without Mensajes', () => {
     create('compact');
 
     expect(tabs().map(tab => tab.textContent?.trim())).toEqual([
       'Calificaciones',
       'Desafíos',
       'Alertas',
-      'Mensajes',
       'Mercado',
+      'Comunidad',
       'Sistema',
     ]);
     expect((fixture.nativeElement as ParentNode).querySelector('generic-checkbox')).toBeNull();
@@ -122,17 +123,17 @@ describe('NotificationFiltersComponent', () => {
     fixture.detectChanges();
     tabs()[3]?.click();
 
-    expect(emitted.map(filters => filters.categories)).toEqual([['CHAT'], []]);
+    expect(emitted.map(filters => filters.categories)).toEqual([['MARKET'], []]);
   });
 
   it('marks the tab whose codes are applied', () => {
-    create('full', { ...EMPTY_NOTIFICATION_FILTERS, categories: ['CHAT'] });
+    create('full', { ...EMPTY_NOTIFICATION_FILTERS, categories: ['MARKET'] });
     expect(tabs()[3]?.classList.contains('is-on')).toBe(true);
     expect(tabs()[3]?.getAttribute('aria-selected')).toBe('true');
 
     fixture.componentRef.setInput('filters', {
       ...EMPTY_NOTIFICATION_FILTERS,
-      categories: ['CHAT', 'CUSTOM'],
+      categories: ['MARKET', 'CUSTOM'],
     });
     fixture.detectChanges();
 
@@ -187,6 +188,26 @@ describe('NotificationFiltersComponent', () => {
     expect(emitted).toEqual([
       { ...EMPTY_NOTIFICATION_FILTERS, from: '2026-10-20', to: '2026-10-25' },
     ]);
+  });
+
+  it('opens "Hasta" on today without applying it, and keeps today out of the filters', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 3, 22, 30));
+    create('full');
+
+    expect((child(GenericInput, 0).componentInstance as GenericInput).value()).toBe('');
+    expect((child(GenericInput, 1).componentInstance as GenericInput).value()).toBe('2026-11-03');
+    expect(emitted).toEqual([]);
+
+    // "Desde" alone keeps the whole history up to now: today is not sent as the end.
+    fire(GenericInput, 'valueChange', '2026-10-01', 0);
+    expect(emitted).toEqual([{ ...EMPTY_NOTIFICATION_FILTERS, from: '2026-10-01', to: null }]);
+
+    // A "Desde" after the "Hasta" on screen is an inverted range, as with any other end.
+    fire(GenericInput, 'valueChange', '2026-11-10', 0);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Rango inválido');
+    expect(emitted).toEqual([{ ...EMPTY_NOTIFICATION_FILTERS, from: '2026-10-01', to: null }]);
   });
 
   it('allows filtering by only "to" date when "from" is empty', () => {
