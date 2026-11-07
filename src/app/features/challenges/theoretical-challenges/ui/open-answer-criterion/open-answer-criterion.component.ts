@@ -36,7 +36,7 @@ import {
   RubricRef,
   RubricSuggestion,
 } from '../../data-access/open-answer-rubric.models';
-import { weightsSumHundredths } from '../../data-access/open-answer-criteria.rules';
+import { formatWeight, weightsSumHundredths } from '../../data-access/open-answer-criteria.rules';
 import { OpenAnswerRubricService } from '../../data-access/open-answer-rubric.service';
 import { OpenAnswerGradingCriterion } from '../../data-access/theory-bank.models';
 import {
@@ -139,9 +139,7 @@ export class OpenAnswerCriterionComponent {
     this.i18n.lang();
     const rows = this.criteria();
     if (rows.length > 0) {
-      const sum = new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 }).format(
-        weightsSumHundredths(rows) / 100,
-      );
+      const sum = formatWeight(weightsSumHundredths(rows) / 100, this.i18n.locale());
       const key = rows.length === 1 ? 'criteriaOne' : 'criteria';
       return {
         badge: '',
@@ -174,7 +172,11 @@ export class OpenAnswerCriterionComponent {
   private readonly moreNeedsAttention = computed(
     () => this.presetError() !== '' || this.catalogFailed(),
   );
-  protected readonly moreOpen = linkedSignal(() => this.moreNeedsAttention());
+  /** Opens on the false-to-true transition only; the professor can close it afterwards. */
+  protected readonly moreOpen = linkedSignal<boolean, boolean>({
+    source: this.moreNeedsAttention,
+    computation: (needs, previous) => needs || (previous?.value ?? false),
+  });
 
   /** The description of the chosen predefined rubric, as a hint. */
   protected readonly chosenDescription = computed(

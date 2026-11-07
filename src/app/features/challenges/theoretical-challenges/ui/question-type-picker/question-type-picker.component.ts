@@ -13,6 +13,8 @@ import { TPipe } from '../../../../../core/i18n';
 import { TheoryItemType } from '../../data-access/theory-bank.models';
 import { QuestionTypeIconComponent } from '../question-type-icon/question-type-icon.component';
 
+let nextPickerId = 0;
+
 /** One type of question the professor can pick: its name and what it asks for, in a line. */
 export interface QuestionTypeChoice {
   type: TheoryItemType;
@@ -90,6 +92,7 @@ const ARROW_STEP: Readonly<Record<string, number>> = {
                 [class.selected]="choice.type === value()"
                 [attr.aria-checked]="choice.type === value()"
                 [attr.aria-label]="choice.title"
+                [attr.aria-describedby]="collapsed() ? null : describedBy(choice.type)"
                 [attr.tabindex]="choice.type === tabStop() ? 0 : -1"
                 [disabled]="locked() && choice.type !== value()"
                 (click)="picked.emit(choice.type)"
@@ -101,7 +104,9 @@ const ARROW_STEP: Readonly<Record<string, number>> = {
                 @if (!collapsed()) {
                   <span class="type-text">
                     <span class="type-title">{{ choice.title }}</span>
-                    <span class="type-description">{{ choice.description }}</span>
+                    <span class="type-description" [id]="describedBy(choice.type)">
+                      {{ choice.description }}
+                    </span>
                   </span>
                 }
               </button>
@@ -264,6 +269,7 @@ const ARROW_STEP: Readonly<Record<string, number>> = {
 })
 export class QuestionTypePickerComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly uid = nextPickerId++;
 
   readonly choices = input.required<readonly QuestionTypeChoice[]>();
   /** The type being written, checked in the list. */
@@ -295,11 +301,18 @@ export class QuestionTypePickerComponent {
     ].filter(group => group.choices.length > 0),
   );
 
+  /** The id of the description of a type, unique per picker, for `aria-describedby`. */
+  protected describedBy(type: TheoryItemType): string {
+    return `question-type-desc-${this.uid}-${type}`;
+  }
+
   /**
-   * Whether the rail may show its tooltips. Folding the panel under the pointer would open the
-   * tooltip of the row just clicked while the panel is still shrinking, and the kit tooltip keeps
-   * the place it opened at (it does not follow its row). So after folding they wait until the
-   * pointer leaves the list or the keyboard is used; a rail that opens already folded shows them.
+   * Workaround: whether the rail may show its tooltips. The kit `GenericTooltip` keeps the position
+   * where it opened and does not follow its origin during a layout animation, so folding the panel
+   * under the pointer would open the tooltip of the row just clicked while the panel is still
+   * shrinking, at a place the row has left. After folding they wait until the pointer leaves the
+   * list or the keyboard is used; a rail that opens already folded shows them.
+   * TODO(ui-kit): drop when GenericTooltip repositions on layout changes.
    */
   protected readonly tipsArmed = linkedSignal<boolean, boolean>({
     source: this.collapsed,

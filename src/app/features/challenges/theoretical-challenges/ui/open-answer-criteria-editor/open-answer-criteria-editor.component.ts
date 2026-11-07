@@ -29,6 +29,7 @@ import {
   CriterionField,
   criterionKey,
   criterionProblem,
+  formatWeight,
   FULL_WEIGHT_HUNDREDTHS,
   weightsSumHundredths,
 } from '../../data-access/open-answer-criteria.rules';
@@ -167,9 +168,7 @@ export class OpenAnswerCriteriaEditorComponent {
   }
 
   private format(hundredths: number): string {
-    return new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 }).format(
-      hundredths / 100,
-    );
+    return formatWeight(hundredths / 100, this.i18n.locale());
   }
 
   /** The weight as the box shows it: empty when it is not a number. */
@@ -188,7 +187,7 @@ export class OpenAnswerCriteriaEditorComponent {
     this.focusAfterRender('.criterion-row:last-child input');
   }
 
-  /** Gives every row a whole share of 100; the last one takes what the rounding leaves. */
+  /** Gives every row a whole share of 100; the first rows take the remainder, one point each. */
   splitEvenly(): void {
     const rows = this.criteria();
     if (rows.length === 0) {
@@ -196,12 +195,8 @@ export class OpenAnswerCriteriaEditorComponent {
     }
     const whole = FULL_WEIGHT_HUNDREDTHS / 100;
     const share = Math.floor(whole / rows.length);
-    this.write(
-      rows.map((row, i) => ({
-        ...row,
-        weight: i === rows.length - 1 ? whole - share * (rows.length - 1) : share,
-      })),
-    );
+    const remainder = whole - share * rows.length;
+    this.write(rows.map((row, i) => ({ ...row, weight: share + (i < remainder ? 1 : 0) })));
   }
 
   /**

@@ -21,6 +21,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
   viewChildren,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -1838,6 +1839,13 @@ export class ComposeQuizPageComponent {
    */
   readonly addedAndNext = signal<number | null>(null);
 
+  /** The live region says the last question went in only until the professor edits the next one. */
+  readonly addedAndNextCount = computed(() =>
+    this.editorForm()?.dirty() ? null : this.addedAndNext(),
+  );
+
+  private readonly workspace = viewChild(QuestionWorkspaceComponent);
+
   /**
    * Ctrl+Enter (or Cmd+Enter) adds a new question and leaves the editor ready for the next one.
    * Only a new question that goes to the quiz: an edit keeps its own button.
@@ -1846,6 +1854,9 @@ export class ComposeQuizPageComponent {
   addAndNextShortcut(event: Event): void {
     const state = this.editor();
     if (state?.key !== null || state.intoBank) return;
+    if (!this.editorReady() || this.editorCourseLoading()) return;
+    // Only inside the form itself: not on the X, the card's buttons, the types or the sidebar toggle.
+    if (!(event.target instanceof Element) || !event.target.closest('.editor-body')) return;
     const key = event as KeyboardEvent;
     if (key.repeat || key.isComposing || key.defaultPrevented) return;
     // Enter inside a menu, listbox or dialog opened in the editor belongs to it. The editor is
@@ -1914,14 +1925,7 @@ export class ComposeQuizPageComponent {
         this.addedAndNext.set(this.selected().length);
         // The new session draws new forms and the focused field goes with the old one: put the
         // focus on the first field of the blank form, as the bank editor does after saving.
-        afterNextRender(
-          () =>
-            this.host.nativeElement
-              .querySelector('app-question-workspace .editor-card')
-              ?.querySelector<HTMLElement>('textarea, input:not([type="hidden"])')
-              ?.focus(),
-          { injector: this.injector },
-        );
+        afterNextRender(() => this.workspace()?.focusEditor(), { injector: this.injector });
         return;
       }
     } else {

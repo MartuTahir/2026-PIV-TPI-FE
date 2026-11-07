@@ -631,12 +631,15 @@
           </generic-callout>
         }
       }
-      @if (addedAndNext(); as count) {
-        <!-- After "Agregar y crear otra" the form is blank: this says the last one went in. -->
-        <p class="editor-status" role="status">
+      <!--
+        After "Agregar y crear otra" the form is blank: this says the last one went in. The region
+        is always rendered and only its text changes, which is what screen readers announce.
+      -->
+      <p class="editor-status" role="status">
+        @if (addedAndNextCount(); as count) {
           {{ 'myQuiz.composer.addedAndNext' | t: { count } }}
-        </p>
-      }
+        }
+      </p>
       @if (editorProblems().length) {
         <generic-callout tone="danger" [title]="'myQuiz.composer.editorProblems' | t">
           <ul class="editor-problems">

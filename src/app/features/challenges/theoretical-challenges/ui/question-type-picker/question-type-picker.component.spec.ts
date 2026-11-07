@@ -72,6 +72,20 @@ describe('QuestionTypePickerComponent (HU122)', () => {
     expect(rowOf('TRUE_FALSE').textContent).toContain('Descripción TRUE_FALSE');
   });
 
+  it('points each radio to its own description while expanded, and to none when collapsed', () => {
+    const ids = rows().map(row => row.getAttribute('aria-describedby'));
+
+    expect(new Set(ids).size).toBe(QUESTION_TYPE_PRIORITY.length);
+    for (const row of rows()) {
+      const type = row.getAttribute('aria-label')!.replace('Título ', '');
+      const target = host().querySelector(`#${row.getAttribute('aria-describedby')}`);
+      expect(target?.textContent?.trim()).toBe(`Descripción ${type}`);
+    }
+
+    setInputs({ collapsed: true });
+    expect(rows().every(row => !row.hasAttribute('aria-describedby'))).toBe(true);
+  });
+
   it('shows only the icon while collapsed, keeping the accessible name', () => {
     setInputs({ collapsed: true });
 

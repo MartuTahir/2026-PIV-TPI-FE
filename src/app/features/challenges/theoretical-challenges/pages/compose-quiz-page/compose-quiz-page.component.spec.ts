@@ -1097,6 +1097,71 @@ describe('ComposeQuizPageComponent', () => {
         ).find(each => each.textContent?.trim() === label);
       const status = (): string =>
         element.querySelector('app-question-workspace .editor-status')?.textContent?.trim() ?? '';
+      const pressCtrlEnter = (target: Element): void => {
+        target.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }),
+        );
+        fixture.detectChanges();
+      };
+
+      it('keeps one live region while the editor is open, empty until a question is added', async () => {
+        await start();
+        page.bankOpen.set(false);
+        await writeOpenAnswer('HTTP no guarda estado.');
+
+        const region = element.querySelector('app-question-workspace .editor-status');
+        expect(region?.getAttribute('role')).toBe('status');
+        expect(status()).toBe('');
+
+        button('Agregar y crear otra')!.click();
+        fixture.detectChanges();
+        await answerCourse();
+
+        expect(element.querySelector('app-question-workspace .editor-status')).toBe(region);
+        expect(status()).toBe('Pregunta agregada · 1 en el cuestionario');
+      });
+
+      it('empties the message once the professor edits the next question', async () => {
+        await start();
+        page.bankOpen.set(false);
+        await writeOpenAnswer('HTTP no guarda estado.');
+        button('Agregar y crear otra')!.click();
+        fixture.detectChanges();
+        await answerCourse();
+        expect(status()).toBe('Pregunta agregada · 1 en el cuestionario');
+
+        editorForm().statement.set('Otra pregunta');
+        fixture.detectChanges();
+
+        expect(status()).toBe('');
+      });
+
+      it('ignores Ctrl+Enter pressed outside the form card', async () => {
+        await start();
+        page.bankOpen.set(false);
+        await writeOpenAnswer('HTTP no guarda estado.');
+        const confirm = vi.spyOn(page, 'confirmEditor');
+
+        pressCtrlEnter(button('Cancelar')!);
+        pressCtrlEnter(element.querySelector('app-question-workspace .types-toggle')!);
+
+        expect(confirm).not.toHaveBeenCalled();
+        expect(page.selected()).toEqual([]);
+      });
+
+      it('ignores Ctrl+Enter while the editor course is still loading', async () => {
+        await start();
+        page.bankOpen.set(false);
+        page.openNewQuestion();
+        page.chooseNewType('OPEN_ANSWER');
+        fixture.detectChanges();
+        const confirm = vi.spyOn(page, 'confirmEditor');
+
+        pressCtrlEnter(element.querySelector('app-question-workspace .editor-body')!);
+
+        expect(page.editorCourseLoading()).toBe(true);
+        expect(confirm).not.toHaveBeenCalled();
+      });
 
       it('adds the question and keeps the editor open, blank, with the same type', async () => {
         await start();
@@ -1118,12 +1183,7 @@ describe('ComposeQuizPageComponent', () => {
         page.bankOpen.set(false);
         await writeOpenAnswer('HTTP no guarda estado.');
 
-        element
-          .querySelector('app-question-workspace')!
-          .dispatchEvent(
-            new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }),
-          );
-        fixture.detectChanges();
+        pressCtrlEnter(element.querySelector('app-question-workspace .editor-card textarea')!);
 
         expect(page.selected()).toHaveLength(1);
         expect(page.editor()?.type).toBe('OPEN_ANSWER');
@@ -1138,7 +1198,7 @@ describe('ComposeQuizPageComponent', () => {
         fixture.detectChanges();
         // HU123: the reopened editor reads its course again; unanswered, the page never settles.
         await answerCourse();
-        await new Promise<void>(resolve => setTimeout(resolve));
+        await fixture.whenStable();
         fixture.detectChanges();
 
         const focused = document.activeElement;
@@ -1161,7 +1221,7 @@ describe('ComposeQuizPageComponent', () => {
         press(workspace, { repeat: true });
         const listbox = document.createElement('div');
         listbox.setAttribute('role', 'listbox');
-        workspace.querySelector('.editor-card')!.appendChild(listbox);
+        workspace.querySelector('.editor-body')!.appendChild(listbox);
         press(listbox);
 
         expect(page.selected()).toEqual([]);

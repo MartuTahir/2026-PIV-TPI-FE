@@ -47,6 +47,17 @@ describe('TheoryChoiceEditorComponent', () => {
     });
   });
 
+  it('is a group labelled by its heading', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const group = root.querySelector('section[role="group"]');
+    const heading = root.querySelector('h3.section-legend');
+
+    expect(group).not.toBeNull();
+    expect(group?.hasAttribute('aria-label')).toBe(false);
+    expect(heading?.id).toBeTruthy();
+    expect(group?.getAttribute('aria-labelledby')).toBe(heading?.id);
+  });
+
   it('puts the heading and the scoring control on the same row', () => {
     const head = (fixture.nativeElement as HTMLElement).querySelector('.answers-head');
 

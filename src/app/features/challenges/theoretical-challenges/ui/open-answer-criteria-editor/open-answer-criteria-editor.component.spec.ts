@@ -139,17 +139,23 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
     expect(over).toContain('se pasan de 4000 caracteres');
   });
 
-  it('splits 100 into whole parts, the last row taking the rounding', () => {
+  it('splits 100 into whole parts, the first rows taking the rounding one point each', () => {
     const fixture = render([row('a', 10), row('b', 20), row('c', 30)]);
     element(fixture).querySelector<HTMLButtonElement>('.split-evenly')?.click();
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.criteria().map(each => each.weight)).toEqual([33, 33, 34]);
+    expect(fixture.componentInstance.criteria().map(each => each.weight)).toEqual([34, 33, 33]);
     expect(text(fixture)).toContain('Suma: 100 / 100');
 
     const four = render([row('a', 1), row('b', 1), row('c', 1), row('d', 1)]);
     four.componentInstance.splitEvenly();
     expect(four.componentInstance.criteria().map(each => each.weight)).toEqual([25, 25, 25, 25]);
+
+    const seven = render(Array.from({ length: 7 }, (_, i) => row(String(i), 1)));
+    seven.componentInstance.splitEvenly();
+    expect(seven.componentInstance.criteria().map(each => each.weight)).toEqual([
+      15, 15, 14, 14, 14, 14, 14,
+    ]);
   });
 
   it('says how much is missing or over next to the sum', () => {

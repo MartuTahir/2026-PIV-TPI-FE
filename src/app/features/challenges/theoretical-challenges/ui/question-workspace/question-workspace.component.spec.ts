@@ -109,6 +109,29 @@ describe('QuestionWorkspaceComponent (HU122)', () => {
     });
   });
 
+  it('leaves the radiogroup as the only place that names the types', () => {
+    create();
+
+    expect(sidebar().hasAttribute('aria-label')).toBe(false);
+  });
+
+  describe('focusEditor', () => {
+    const fill = (html: string): void => {
+      host().querySelector('.editor-body')!.innerHTML = html;
+    };
+
+    it('focuses the first enabled field of the editor card and skips a disabled one', () => {
+      create({ value: 'TRUE_FALSE' });
+      fill(
+        '<input type="hidden" /><textarea id="a" disabled></textarea><input id="b" /><textarea id="c"></textarea>',
+      );
+
+      fixture.componentInstance.focusEditor();
+
+      expect(document.activeElement?.id).toBe('b');
+    });
+  });
+
   it('lists every type in one radio group', () => {
     create();
 
@@ -129,6 +152,7 @@ describe('QuestionWorkspaceComponent (HU122)', () => {
 
   it('switches type from the rail without expanding it again', () => {
     create();
+    radio('TRUE_FALSE').click();
     setInputs({ value: 'TRUE_FALSE' });
     const picked = vi.fn();
     fixture.componentInstance.picked.subscribe(picked);

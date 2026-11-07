@@ -2,7 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
+  ElementRef,
+  inject,
   input,
   linkedSignal,
   output,
@@ -89,7 +90,7 @@ let nextSidebarId = 0;
               />
             }
           </div>
-          <aside class="types-sidebar" [id]="sidebarId" [attr.aria-label]="typesLabel()">
+          <aside class="types-sidebar" [id]="sidebarId">
             <div class="types-head">
               <button
                 genericIconButton
@@ -335,7 +336,7 @@ export class QuestionWorkspaceComponent {
   readonly title = input.required<string>();
   readonly subtitle = input('');
   readonly closeLabel = input('');
-  /** Accessible name of the list of types and of the sidebar that holds it. */
+  /** Accessible name of the list of types (the radiogroup inside the sidebar). */
   readonly typesLabel = input('');
   /** Accessible name of the card with the form. */
   readonly editorLabel = input('');
@@ -358,16 +359,18 @@ export class QuestionWorkspaceComponent {
     computation: () => untracked(this.value) !== null,
   });
 
-  constructor() {
-    // The first type of the session folds the sidebar; after that only the toggle moves it.
-    let hadType = false;
-    effect(() => {
-      const hasType = this.value() !== null;
-      if (hasType && !hadType) untracked(() => this.collapsed.set(true));
-      hadType = hasType;
-    });
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Puts the focus on the first enabled field of the editor card, e.g. after a blank form shows. */
+  focusEditor(): void {
+    this.host.nativeElement
+      .querySelector<HTMLElement>(
+        '.editor-card :is(textarea:not([disabled]), input:not([type="hidden"]):not([disabled]))',
+      )
+      ?.focus();
   }
 
+  /** The first type of the session folds the sidebar; after that only the toggle moves it. */
   onPicked(type: TheoryItemType): void {
     if (this.value() === null) this.collapsed.set(true);
     this.picked.emit(type);

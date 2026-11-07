@@ -422,7 +422,7 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
           order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING,
         ).toBeTruthy();
       }
-      expect(host().querySelector('h4')?.textContent).toContain('Qué mira la IA');
+      expect(host().querySelector('h3')?.textContent).toContain('Qué mira la IA');
     });
 
     it('says a predefined rubric is predefined, with its title and whether it is recommended', () => {
@@ -480,6 +480,17 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
       setup({}, null, true);
 
       expect(disclosure()?.textContent).toContain('No pudimos traer las rúbricas predefinidas');
+      expect(opened()).toBe(true);
+    });
+
+    it('keeps "Más opciones" as the professor left it once the preset error clears', () => {
+      setup();
+      fixture.componentRef.setInput('presetError', 'La rúbrica no existe');
+      fixture.detectChanges();
+      expect(opened()).toBe(true);
+
+      fixture.componentRef.setInput('presetError', '');
+      fixture.detectChanges();
       expect(opened()).toBe(true);
     });
 
