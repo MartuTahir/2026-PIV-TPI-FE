@@ -103,7 +103,7 @@ describe('ChallengeIntroPageComponent', () => {
     checkingEntry.set(false);
   });
   /** Gate answer the page reads when it opens; a test pushes a refusal through the same stream. */
-  let gateAnswer: BehaviorSubject<ChallengeEligibility>;
+  let gateAnswer: BehaviorSubject<ChallengeEligibility | null>;
   const eligibilityOf = vi.fn(() => gateAnswer.asObservable());
   const gateRefusalText = vi.fn((reason: string | null) =>
     reason === 'no_lives' ? 'No te quedan vidas libres.' : 'No podés entrar a este desafío.',
@@ -153,13 +153,7 @@ describe('ChallengeIntroPageComponent', () => {
     checkingEntry.set(false);
     confirmEntry.mockClear();
     cancelEntry.mockClear();
-    gateAnswer = new BehaviorSubject<ChallengeEligibility>({
-      eligible: true,
-      reason: null,
-      challengeId: 'challenge-1',
-      attemptType: 'NORMAL',
-      aiAllowed: true,
-    });
+    gateAnswer = new BehaviorSubject<ChallengeEligibility | null>(null);
     eligibilityOf.mockClear();
     gateRefusalText.mockClear();
     await TestBed.configureTestingModule({
@@ -507,6 +501,81 @@ describe('ChallengeIntroPageComponent', () => {
       expect(startButton().disabled).toBe(false);
     });
 
+    it('does not warn about a life while the history is still unknown', () => {
+      setIntro({ retries: 0 });
+
+      expect(page().historyReady()).toBe(false);
+      expect(page().risksLife()).toBe(false);
+      expect(root().textContent).not.toContain('Tu próximo intento arriesga una vida');
+    });
+
+    it('uses the attempt kind the gate reports over the node policy copy', async () => {
+      gateAnswer.next({
+        eligible: true,
+        reason: null,
+        challengeId: 'challenge-1',
+        attemptType: 'LIVES',
+        aiAllowed: true,
+      });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      setHistory([own({ attemptsLeft: 0 }, ['FAILED', 'FAILED', 'FAILED'])]);
+
+      expect(page().risksLife()).toBe(false);
+      expect(startButton().disabled).toBe(false);
+      expect(root().textContent).not.toContain('Tu próximo intento arriesga una vida');
+    });
+
+    it('does not warn about a life on an approved challenge, whose repeat costs nothing', () => {
+      setHistory([
+        own({ attemptsLeft: 0, verdict: 'PASSED', status: 'COMPLETED' }, [
+          'FAILED',
+          'FAILED',
+          'COMPLETED',
+        ]),
+      ]);
+
+      expect(page().alreadyPassed()).toBe(true);
+      expect(page().risksLife()).toBe(false);
+      expect(startButton().disabled).toBe(false);
+    });
+
+    it.each(['SUBMITTED', 'EVALUATING', 'PENDING_MANUAL'] as const)(
+      'waits for the correction (%s) instead of offering a new attempt',
+      status => {
+        setHistory([
+          own({ attemptsLeft: 0, pendingCorrection: null }, ['FAILED', 'FAILED', status]),
+        ]);
+
+        expect(page().awaitingCorrection()).toBe(true);
+        expect(page().risksLife()).toBe(false);
+        expect(startButton().disabled).toBe(true);
+        expect(root().textContent).toContain('Tu entrega está pendiente de corrección');
+        startButton().click();
+        expect(open).not.toHaveBeenCalled();
+      },
+    );
+
+    it('trusts the gradebook pendingCorrection flag over the attempt list', () => {
+      setHistory([own({ attemptsLeft: 0, pendingCorrection: true })]);
+
+      expect(page().awaitingCorrection()).toBe(true);
+      expect(startButton().disabled).toBe(true);
+    });
+
+    it('treats a completed challenge as approved even without a verdict', () => {
+      setHistory([
+        own({ attemptsLeft: 0, status: 'COMPLETED', verdict: null }, [
+          'FAILED',
+          'FAILED',
+          'COMPLETED',
+        ]),
+      ]);
+
+      expect(page().alreadyPassed()).toBe(true);
+      expect(page().risksLife()).toBe(false);
+    });
+
     it('blocks a normal challenge only when the gate reports no free lives', async () => {
       gateAnswer.next({
         eligible: false,
@@ -555,6 +624,22 @@ describe('ChallengeIntroPageComponent', () => {
       expect(page().exhausted()).toBe(true);
     });
 
+    it('uses the gate exam kind over the node type in the route', async () => {
+      gateAnswer.next({
+        eligible: true,
+        reason: null,
+        challengeId: 'challenge-1',
+        attemptType: 'EXAM',
+        aiAllowed: false,
+      });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      setHistory([own({ attemptsLeft: 0 }, ['FAILED'])]);
+
+      expect(page().exhausted()).toBe(true);
+      expect(startButton().disabled).toBe(true);
+    });
+
     it('uses the node exam allowance over the challenge attempt count', () => {
       fixture.componentRef.setInput('nodeType', 'boss');
       fixture.componentRef.setInput('nodeAllowedRetries', '0');
@@ -590,6 +675,7 @@ describe('ChallengeIntroPageComponent', () => {
 
     it('says to open from the map instead of warning about a life when the route misses the node', () => {
       setIntro({ retries: 0 });
+      setHistory([own({ attemptsLeft: 1 }, ['FAILED'])]);
       fixture.componentRef.setInput('nodeId', undefined);
       fixture.detectChanges();
 

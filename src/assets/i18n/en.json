@@ -22266,6 +22266,7 @@
       "resume": "Resume attempt",
       "exhausted": "You have used every attempt of this challenge.",
       "risksLife": "Your next attempt risks a life.",
+      "awaitingCorrection": "Your submission is pending correction. You will be able to try again once the correction finishes.",
       "openFromMap": "Open the challenge from the course map to start it.",
       "errorTitle": "We could not load the challenge",
       "errorDescription": "Try again in a few seconds.",

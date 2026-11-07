@@ -5,7 +5,7 @@ pool rule come with the roadmap backend PR
 [#406](https://github.com/2026-P4-BE/tpi-roadmap/pull/406) (open). §2 depends on the Motor restoring
 the uncapped retry rule of issue
 [#449](https://github.com/2026-P4-BE/tpi-engine-challenge/issues/449): this frontend change only
-takes effect once that Motor PR is deployed. Last update: November 5, 2026.
+takes effect once that Motor PR is deployed. Last update: November 7, 2026.
 
 ## 1. "It says I have no lives and the counter shows one"
 
@@ -94,6 +94,14 @@ The budget still comes from the node override, the version and the cohort ceilin
 first attempt of the series. An attempt the professor annuls stops counting: the student gets that
 attempt back. The introduction never blocks a normal challenge for having spent its free attempts:
 it warns that the next one risks a life and lets the gate decide, which blocks only at `no_lives`.
+
+Two exceptions keep the warning honest:
+
+- Repeating a challenge the student already approved earns nothing and costs no life
+  ([Motor #509](https://github.com/2026-P4-BE/tpi-engine-challenge/pull/509), already merged), so
+  the introduction does not warn about a life there.
+- While a delivery waits for its correction (`SUBMITTED`, `EVALUATING` or `PENDING_MANUAL`) the
+  introduction does not offer a new attempt: it says the delivery is pending correction.
 
 ## 3. Challenge pool: only your own challenges
 

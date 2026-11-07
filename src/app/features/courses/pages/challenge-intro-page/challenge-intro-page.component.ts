@@ -28,8 +28,10 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ChallengeDescriptionComponent } from '../../../challenges/ui/challenge-description/challenge-description.component';
 import {
+  AttemptKind,
   AttemptNodeType,
   OpenAttemptCommand,
+  attemptKindOf,
   nextAttemptRisksLife,
 } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
@@ -41,8 +43,11 @@ import { ChallengeIntroService } from '../../data-access/challenge-intro.service
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 
-/** Attempt statuses that are still running, so the student resumes instead of starting over. */
-const RUNNING_STATUSES = new Set(['PROVISIONING', 'STARTED', 'SUBMITTED', 'EVALUATING']);
+/** Attempt statuses that can still be resumed, so the student continues instead of starting over. */
+const RUNNING_STATUSES = new Set(['PROVISIONING', 'STARTED']);
+
+/** Attempt statuses waiting for a correction: a new attempt must not be offered. */
+const AWAITING_CORRECTION_STATUSES = new Set(['SUBMITTED', 'EVALUATING', 'PENDING_MANUAL']);
 
 /** Read error statuses that a retry cannot fix: the challenge is not there for this student. */
 const UNAVAILABLE_STATUSES = new Set([403, 404]);
@@ -173,6 +178,22 @@ export class ChallengeIntroPageComponent {
     () => this.ownChallenge()?.attemptsUsed ?? this.ownChallenge()?.attempts.length ?? 0,
   );
 
+  /** Whether the challenge is already approved: repeating it earns nothing and costs no life. */
+  readonly alreadyPassed = computed(() => {
+    const challenge = this.ownChallenge();
+    return challenge?.verdict === 'PASSED' || challenge?.status === 'COMPLETED';
+  });
+
+  /** Whether the last delivery still waits for a correction, so a new attempt cannot open. */
+  readonly awaitingCorrection = computed(() => {
+    const challenge = this.ownChallenge();
+    // The gradebook flag is authoritative: it also covers a payload without the attempt list.
+    if (challenge?.pendingCorrection != null) return challenge.pendingCorrection;
+    return (
+      challenge?.attempts.some(attempt => AWAITING_CORRECTION_STATUSES.has(attempt.status)) ?? false
+    );
+  });
+
   /** Free attempts: the node override, or the challenge's own value when it sets none. */
   readonly effectiveRetries = computed<number | null>(() => {
     const override = countOrNull(this.nodeAllowedRetries());
@@ -210,7 +231,7 @@ export class ChallengeIntroPageComponent {
    * life until the gate reports no free lives; a recovery or LLM node is never numbered.
    */
   readonly exhausted = computed(() => {
-    if (!this.isExam()) return false;
+    if (this.effectiveAttemptKind() !== 'EXAM') return false;
     const retries = this.effectiveRetries();
     // Without the history the screen cannot tell; the Motor still refuses an attempt too many.
     if (!this.historyReady() || this.running() || retries === null) return false;
@@ -231,9 +252,15 @@ export class ChallengeIntroPageComponent {
    */
   readonly risksLife = computed(
     () =>
-      !this.isExam() &&
+      this.historyReady() &&
       !this.running() &&
-      nextAttemptRisksLife(this.attemptsLeft(), this.livesPolicyKind()),
+      !this.awaitingCorrection() &&
+      !this.alreadyPassed() &&
+      nextAttemptRisksLife(
+        this.attemptsLeft(),
+        this.livesPolicyKind(),
+        this.effectiveAttemptKind(),
+      ),
   );
 
   /** Whether the node is an exam (boss): the attempt opens as an exam, without lives at stake. */
@@ -245,6 +272,15 @@ export class ChallengeIntroPageComponent {
     return (LIVES_POLICIES as readonly string[]).includes(policy ?? '')
       ? (policy as LivesPolicy)
       : undefined;
+  });
+
+  /**
+   * Attempt kind the gate reports, or the node policy when it cannot be consulted. The gate is
+   * authoritative: the route copy can be stale after a professor edits the node.
+   */
+  private readonly effectiveAttemptKind = computed<AttemptKind>(() => {
+    const eligibility = this.gate.hasValue() ? this.gate.value() : null;
+    return eligibility?.attemptType ?? attemptKindOf(this.livesPolicyKind(), this.isExam());
   });
 
   /**
@@ -401,7 +437,16 @@ export class ChallengeIntroPageComponent {
     const challengeId = this.challengeId();
     const nodeId = this.nodeId();
     const nodeType = this.attemptNodeType();
-    if (!cohortId || !challengeId || !nodeId || !nodeType || this.exhausted()) return;
+    if (
+      !cohortId ||
+      !challengeId ||
+      !nodeId ||
+      !nodeType ||
+      this.exhausted() ||
+      this.awaitingCorrection()
+    ) {
+      return;
+    }
     // The gate already refused this node: the Motor would refuse the attempt too, and the notice
     // on screen says why. Nothing to ask the shared service for.
     if (this.gateRefusal()) return;

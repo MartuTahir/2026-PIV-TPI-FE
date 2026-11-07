@@ -84,6 +84,10 @@
                   <p class="notice" role="status">{{ 'courses.challengeIntro.exhausted' | t }}</p>
                 } @else if (!canStart()) {
                   <p class="notice" role="status">{{ 'courses.challengeIntro.openFromMap' | t }}</p>
+                } @else if (awaitingCorrection()) {
+                  <p class="notice" role="status">
+                    {{ 'courses.challengeIntro.awaitingCorrection' | t }}
+                  </p>
                 } @else if (risksLife()) {
                   <p class="notice" role="status">{{ 'courses.challengeIntro.risksLife' | t }}</p>
                 }
@@ -93,7 +97,12 @@
                   variant="primary"
                   class="start"
                   [disabled]="
-                    !!gateRefusal() || exhausted() || !canStart() || opening() || entryLocked()
+                    !!gateRefusal() ||
+                    exhausted() ||
+                    awaitingCorrection() ||
+                    !canStart() ||
+                    opening() ||
+                    entryLocked()
                   "
                   [attr.aria-busy]="opening() || checkingEntry() || null"
                   (click)="start()"
