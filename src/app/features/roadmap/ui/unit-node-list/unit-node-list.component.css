@@ -68,6 +68,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .node-type {
@@ -99,10 +100,33 @@
 .node-status-badge {
   margin-left: auto;
   flex-shrink: 0;
+  max-width: min(100%, 18rem);
+  white-space: normal;
+  text-align: left;
+}
+
+/* Width of the status column of a locked node; the breakpoint below repeats it (media queries
+   cannot read custom properties). */
+.node-card-locked {
+  --locked-status-width: 36rem;
 }
 
 .node-card-locked .node-title {
   color: var(--tpi-text-secondary);
+}
+
+.node-card-locked .node-status-badge {
+  display: flex;
+  flex: 0 1 var(--locked-status-width);
+  max-width: 100%;
+  box-sizing: border-box;
+  justify-content: flex-start;
+}
+
+@media (width <= 36rem) {
+  .node-card-locked .node-status-badge {
+    flex-basis: 100%;
+  }
 }
 
 /* The title is the link of the row: it reads as the title, and shows focus for the keyboard. */
@@ -143,6 +167,15 @@
   color: var(--tpi-text);
 }
 
+/* Keep the lock explanation under the status column instead of starting at the icon. */
+.node-card-locked .node-reason,
+.node-card-locked .node-pending,
+.node-card-locked .node-fog {
+  align-self: flex-end;
+  width: min(100%, var(--locked-status-width));
+  text-align: left;
+}
+
 /* Text cue for the current and the next node: color alone would not tell them apart. */
 .node-here,
 .node-next {
@@ -164,6 +197,13 @@
   white-space: normal;
   text-align: left;
   overflow-wrap: anywhere;
+}
+
+@media (width <= 48rem) {
+  .node-head {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
 }
 
 .compact-nodes {

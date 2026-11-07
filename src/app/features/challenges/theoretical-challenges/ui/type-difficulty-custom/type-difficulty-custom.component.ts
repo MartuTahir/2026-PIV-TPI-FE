@@ -27,6 +27,7 @@ import {
 import {
   DifficultyCount,
   MAX_CHOICE_OPTIONS,
+  MAX_QUESTIONS,
   MIN_CHOICE_OPTIONS,
   TypeDifficultyPlan,
   assignedDifficultyOf,
@@ -41,10 +42,18 @@ const isValidChoice = ({ options, correct }: ChoiceConfig): boolean =>
   correct >= 1 &&
   correct < options;
 
+/** What the professor set for one type: how many questions it asks for, and how they spread. */
+export interface TypeCustomization {
+  count: number;
+  plan: TypeDifficultyPlan;
+}
+
 /**
  * The custom split of one type: how many questions of each difficulty and, for a multiple choice,
- * the options and right answers of each question. It works on a copy: "Listo" hands it over and
- * "Volver al pedido" drops it. Presentational.
+ * the options and right answers of each question. The sum of the difficulties is the questions of
+ * the type, so asking for more or fewer here changes the request, and the multiple choice gets one
+ * row per question. It works on a copy: "Listo" hands it over and "Volver al pedido" drops it.
+ * Presentational.
  */
 @Component({
   selector: 'app-type-difficulty-custom',
@@ -73,8 +82,13 @@ const isValidChoice = ({ options, correct }: ChoiceConfig): boolean =>
       <app-generator-section
         [number]="1"
         [heading]="'theoretical.generator.custom.byDifficulty' | t"
-        [badge]="'theoretical.generator.custom.assigned' | t: { count: assigned(), total: count() }"
-        [tone]="sumMatches() ? 'success' : 'neutral'"
+        [badge]="
+          (assigned() === 1
+            ? 'theoretical.generator.custom.assignedOne'
+            : 'theoretical.generator.custom.assigned'
+          ) | t: { count: assigned() }
+        "
+        [tone]="assigned() > 0 ? 'success' : 'neutral'"
       >
         <div class="levels">
           @for (difficulty of difficulties; track difficulty) {
@@ -82,24 +96,23 @@ const isValidChoice = ({ options, correct }: ChoiceConfig): boolean =>
               compact
               [label]="difficultyLabels[difficulty] | t"
               [value]="levelCount(difficulty)"
-              [max]="count()"
+              [max]="levelMax(difficulty)"
               (valueChange)="setLevel(difficulty, $event)"
             />
           }
         </div>
-        <p class="hint" [class.error]="tried() && !sumMatches()">
-          {{
-            'theoretical.generator.custom.sumHint'
-              | t: { type: typeLabels[type()] | t, count: count() }
-          }}
-        </p>
+        @if (empty()) {
+          <p class="hint error">
+            {{ 'theoretical.generator.custom.emptyError' | t: { type: typeLabels[type()] | t } }}
+          </p>
+        }
       </app-generator-section>
 
       @if (isChoice()) {
         <app-generator-section
           [number]="2"
           [heading]="'theoretical.generator.custom.eachQuestion' | t"
-          [badge]="'theoretical.generator.custom.questions' | t: { count: count() }"
+          [badge]="'theoretical.generator.custom.questions' | t: { count: assigned() }"
           [hint]="'theoretical.generator.custom.eachQuestionHint' | t"
         >
           <div class="columns" aria-hidden="true">
@@ -154,12 +167,14 @@ const isValidChoice = ({ options, correct }: ChoiceConfig): boolean =>
 export class TypeDifficultyCustomComponent {
   /** The type being customized. */
   readonly type = input.required<GeneratedQuestionType>();
-  /** The questions the request asks for of this type. */
+  /** The questions the request asks for of this type, where the split starts from. */
   readonly count = input.required<number>();
+  /** The most questions the type may ask for: what the request has left besides the other types. */
+  readonly room = input(MAX_QUESTIONS);
   /** What the type has now; a new custom split starts from what it asks for. */
   readonly plan = input<TypeDifficultyPlan | undefined>(undefined);
-  /** The professor finished: the new plan of the type. */
-  readonly applied = output<TypeDifficultyPlan>();
+  /** The professor finished: the questions of the type and its new plan. */
+  readonly applied = output<TypeCustomization>();
   /** The professor went back without keeping the changes. */
   readonly cancelled = output<void>();
 
@@ -175,29 +190,41 @@ export class TypeDifficultyCustomComponent {
   private readonly split = linkedSignal<DifficultyCount>(() =>
     difficultyOfPlan(this.plan(), this.count()),
   );
+  /**
+   * The shape of every question set so far. It may hold more than the questions asked for: a
+   * question taken away and given back keeps its shape until "Listo".
+   */
   private readonly choices = linkedSignal<ChoiceConfig[]>(() =>
     choicesOfType(this.plan()?.choices ?? [], this.count()),
   );
 
+  /** The questions of the type: the sum of its difficulties. */
   protected readonly assigned = computed(() => assignedDifficultyOf(this.split()));
-  protected readonly sumMatches = computed(() => this.assigned() === this.count());
-  protected readonly choicesValid = computed(() => this.choices().every(isValidChoice));
+  /** The shape of each question asked for, one per question. */
+  private readonly askedChoices = computed(() => choicesOfType(this.choices(), this.assigned()));
+  protected readonly choicesValid = computed(() => this.askedChoices().every(isValidChoice));
+  /** "Listo" without a question would take the type out of the request. */
+  protected readonly empty = computed(() => this.tried() && this.assigned() === 0);
 
   /** Each question in order of difficulty, the order the request sends the shapes in. */
   protected readonly rows = computed(() => {
     const levels = this.difficulties.flatMap(difficulty =>
       Array.from({ length: this.levelCount(difficulty) || 0 }, () => difficulty),
     );
-    return this.choices().map((choice, index) => ({
+    return this.askedChoices().map((choice, index) => ({
       index,
       choice,
-      // While the sum does not match, a question may not have its level yet.
-      difficulty: levels[index] ?? levels.at(-1) ?? 'MEDIUM',
+      difficulty: levels[index] ?? 'MEDIUM',
     }));
   });
 
   protected levelCount(difficulty: GeneratedQuestionDifficulty): number {
     return this.split()[DIFFICULTY_PERCENT_FIELD[difficulty]];
+  }
+
+  /** A level goes up only while the type still has room in the request. */
+  protected levelMax(difficulty: GeneratedQuestionDifficulty): number {
+    return Math.max(this.room() - (this.assigned() - this.levelCount(difficulty)), 0);
   }
 
   protected setLevel(difficulty: GeneratedQuestionDifficulty, count: number): void {
@@ -224,19 +251,24 @@ export class TypeDifficultyCustomComponent {
 
   protected apply(): void {
     this.tried.set(true);
-    if (!this.sumMatches() || (this.isChoice() && !this.choicesValid())) {
+    if (this.assigned() === 0 || (this.isChoice() && !this.choicesValid())) {
       return;
     }
     this.applied.emit({
-      mode: 'CUSTOM',
-      custom: this.split(),
-      choices: this.isChoice() ? this.choices() : [],
+      count: this.assigned(),
+      plan: {
+        mode: 'CUSTOM',
+        custom: this.split(),
+        choices: this.isChoice() ? this.askedChoices() : [],
+      },
     });
   }
 
   private setChoice(index: number, change: (choice: ChoiceConfig) => ChoiceConfig): void {
     this.choices.update(choices =>
-      choices.map((choice, other) => (other === index ? change(choice) : choice)),
+      choicesOfType(choices, Math.max(choices.length, this.assigned())).map((choice, other) =>
+        other === index ? change(choice) : choice,
+      ),
     );
   }
 }

@@ -6352,6 +6352,23 @@
       "blockedTitle": "It cannot be saved yet",
       "modes": {}
     },
+    "aiPending": {
+      "title": "{{ count }} AI questions are still to review",
+      "message": "If you save now, they do not go into the quiz or the bank. The request stays in \"Your requests\" in the generator in case you want to pick them up.",
+      "confirm": "Save without them",
+      "review": "Go back to review"
+    },
+    "aiReview": {
+      "pending": "AI · to review",
+      "approved": "AI · approved",
+      "view": "View",
+      "hide": "Hide",
+      "viewAria": "View AI-generated question {{ position }}",
+      "approve": "Approve",
+      "approveAria": "Approve question {{ position }}",
+      "discard": "Discard",
+      "discardAria": "Discard question {{ position }}"
+    },
     "help": {
       "quizComposer": {
         "title": "Quiz builder",
@@ -10024,9 +10041,8 @@
     },
     "aiQuiz": {
       "title": "Create a quiz with AI",
-      "subtitle": "Ask for the questions and the quiz is built for you to review before saving it.",
+      "subtitle": "Ask for the questions and review them in the quiz before adding them.",
       "close": "Close",
-      "notice": "Questions are approved automatically and saved in this course's bank. The quiz only exists once you save it.",
       "loadingMaterial": "Loading the course material…",
       "noMaterialTitle": "This course has no material",
       "noMaterial": "Generating questions needs material in the course. Upload documents and try again.",
@@ -10040,20 +10056,19 @@
         "importingCount": "Saving the questions in the bank ({{ done }} of {{ total }})"
       },
       "cancel": "Cancel",
-      "cancelHint": "If you cancel, the generator keeps working on the request, but the quiz is not built.",
+      "cancelHint": "If you cancel, the generator keeps working on the request and you can pick it up from \"Your requests\".",
       "failedTitle": "The quiz could not be created",
       "back": "Back to the request",
       "reviewDraft": "Review the draft",
       "historyLink": "See your requests in the generator",
       "historyLinkNewTab": "(opens in a new tab)",
       "errors": {
-        "nothing": "The generator left no question that can be approved automatically. Review the draft by hand.",
+        "nothing": "The generator could not write any question from that material. Try other material or review the request in the generator.",
         "importAll": "None of the questions could be saved in the course bank. Review the draft and import them from there."
       },
       "done": {
-        "added": "{{ count }} AI-generated questions were added. Review them before saving the quiz.",
-        "partial": "{{ count }} AI-generated questions were added. {{ missing }} did not make it: the ones that could not be generated, the ones the generator flagged as suspect and the ones the bank rejected. Review them before saving the quiz.",
-        "title": "Quiz built with AI"
+        "added": "{{ count }} AI-generated questions were added to the quiz.",
+        "partial": "{{ count }} AI-generated questions were added. {{ missing }} could not be saved in the course bank: you can review it from \"Your requests\" in the generator."
       }
     },
     "generator": {
@@ -10275,8 +10290,7 @@
         "hint": "Set how many questions of each difficulty you want. The generator writes them accordingly.",
         "hintChoice": "Set how many questions of each difficulty you want and how each one is built.",
         "byDifficulty": "Questions by difficulty",
-        "assigned": "{{ count }} of {{ total }}",
-        "sumHint": "The sum must match the {{ type }} questions of the request ({{ count }}).",
+        "assigned": "{{ count }} questions",
         "eachQuestion": "Each question",
         "questions": "{{ count }}",
         "eachQuestionHint": "The difficulty of each question comes from step 1. Here you only set the options and the correct answers.",
@@ -10285,7 +10299,9 @@
         "options": "Options",
         "correct": "Correct answers",
         "choicesError": "Each question takes {{ min }} to {{ max }} options, at least one correct and at least one wrong.",
-        "done": "Done"
+        "done": "Done",
+        "assignedOne": "1 question",
+        "emptyError": "Ask for at least one {{ type }} question."
       }
     },
     "draftQuestion": {
@@ -10379,6 +10395,16 @@
       "select": "Select question {{ number }}",
       "moreActions": "More actions for question {{ number }}",
       "correctOptions": "Mark the {{ count }} correct options"
+    },
+    "aiReview": {
+      "title": "AI-generated questions",
+      "summary": "{{ pending }} to review · {{ approved }} approved",
+      "hint": "Approve the ones you want in the quiz. Only the approved ones are saved in the course bank; the rest are left out.",
+      "actionFailed": "The change could not be applied",
+      "addFailed": "The questions could not be added",
+      "adding": "Adding the questions…",
+      "dismiss": "Close without adding",
+      "add": "Add {{ count }} to the quiz"
     }
   },
   "languageCatalog": {
@@ -16577,6 +16603,7 @@
     "inventory": {
       "uses": "{{ left }} of {{ max }} uses",
       "backpackOf": "{{ course }} backpack",
+      "backpackPicture": "{{ backpack }}: {{ used }}",
       "search": "Search an item",
       "noAvailable": "You have no available items in this course.",
       "emptySlot": "No items equipped in {{ scope }}",
@@ -16855,8 +16882,8 @@
       "seeMore": "See all item movements"
     },
     "staffEconomy": {
-      "title": "Course economy",
-      "subtitle": "All the coin, life and item activity of the cohort",
+      "title": "Coins and movements",
+      "subtitle": "Review every recorded coins, lives and items movement of the course.",
       "period": {
         "month": "This month",
         "week": "This week",
@@ -16898,12 +16925,23 @@
       "salesCut": "The period has more sales than can be read: some chests may show up as purchases. Pick a shorter period.",
       "revertedMark": "reversed",
       "tableCaption": "Course movements",
+      "legajo": "ID {{ number }}",
+      "balanceNone": "No coins balance",
+      "totals": {
+        "movements": "Movements",
+        "earned": "Credited",
+        "spent": "Used",
+        "net": "Net",
+        "failed": "We could not load the totals."
+      },
       "col": {
         "date": "Date",
         "student": "Student",
         "type": "Type",
         "detail": "Detail",
-        "amount": "Amount"
+        "amount": "Amount",
+        "movement": "Movement",
+        "balance": "Balance"
       },
       "chip": {
         "challenge": "Challenge",
@@ -18216,6 +18254,7 @@
         "cloneName": "You need to enter a name for the new course.",
         "originRequired": "You need to pick a source course to clone.",
         "subjectRequired": "You need to pick a subject.",
+        "subjectUnavailable": "The chosen subject is not available. Pick another one.",
         "startBeforeToday": "The start date can't be earlier than today.",
         "startRequired": "The start date is required.",
         "endBeforeStart": "The end date must be after the start date.",
@@ -20791,7 +20830,9 @@
         "noStudentsDescription": "Grades show up once students have a validated enrollment.",
         "filteredTitle": "No student matches the filters",
         "filteredDescription": "Try another search or clear the filters.",
-        "clearFilters": "Clear filters"
+        "clearFilters": "Clear filters",
+        "pageErrorTitle": "We could not load this page of grades",
+        "pageErrorDescription": "It may be a connection problem or one of the services. Try again in a few seconds."
       },
       "pagination": {
         "noun": "students",
@@ -20807,6 +20848,21 @@
         "openShort": "Show breakdown",
         "close": "Close breakdown",
         "focused": "Focused challenge",
+        "filters": {
+          "region": "Search and filter challenges",
+          "searchLabel": "Search challenge",
+          "searchPlaceholder": "Search by challenge",
+          "clearSearch": "Clear search",
+          "panelTitle": "Challenge filters",
+          "showUnattempted": "Show challenges without attempts",
+          "typeLabel": "Type",
+          "resultLabel": "Result",
+          "progressLabel": "Status",
+          "finished": "Finished",
+          "count": "Challenges: {{ shown }} of {{ total }}",
+          "noAttemptsTitle": "This student has no attempts yet",
+          "noAttemptsDescription": "Show the challenges without attempts to see each one's detail."
+        },
         "loading": "Loading the breakdown…",
         "errorTitle": "We could not load the breakdown",
         "errorDescription": "Try again in a few seconds.",
@@ -20881,7 +20937,9 @@
       "export": {
         "button": "Export CSV",
         "done": "Downloaded the CSV with {{ count }} students.",
-        "fileName": "grades-course-{{ id }}.csv"
+        "fileName": "grades-course-{{ id }}.csv",
+        "exporting": "Exporting…",
+        "failed": "We could not export the grades. Try again."
       },
       "csv": {
         "studentNumber": "File number"
@@ -23987,7 +24045,8 @@
       "z3ta": "Z3-TA",
       "atlas": "Atlas",
       "archibaldo": "Archibaldo",
-      "panda": "Master Panda"
+      "panda": "Master Panda",
+      "professor": "Professor"
     },
     "greeting": {
       "zorg": "Bzzt bzzt!",
@@ -24298,7 +24357,7 @@
       "challenge_unavailable": "This node's challenge is no longer available",
       "date_restricted": "Available on {{ date }}",
       "exam_date_restricted": "Available on {{ date }} at {{ time }}",
-      "lives_available": "You still have lives: this challenge opens when you run out of them."
+      "lives_available": "Unlocks when you run out of lives."
     },
     "material": {
       "FILE": "File",
@@ -24311,15 +24370,15 @@
   "studentNodeStatus": {
     "viewed": "Viewed",
     "redo": "Redo",
-    "redoWithGradeAndRetries": "Redo · {{ score }}/10 · {{ count }} attempts that do not consume lives",
-    "redoWithGradeAndOneRetry": "Redo · {{ score }}/10 · 1 attempt that does not consume a life",
-    "redoWithGrade": "Redo · {{ score }}/10",
+    "redoWithGradeAndRetries": "Redo · {{ score }}/100 · {{ count }} attempts that do not consume lives",
+    "redoWithGradeAndOneRetry": "Redo · {{ score }}/100 · 1 attempt that does not consume a life",
+    "redoWithGrade": "Redo · {{ score }}/100",
     "redoWithRetries": "Redo · {{ count }} attempts that do not consume lives",
     "redoWithOneRetry": "Redo · 1 attempt that does not consume a life",
     "redoRiskLife": "Redo · next attempt risks a life",
-    "redoRiskLifeWithGrade": "Redo · {{ score }}/10 · next attempt risks a life",
+    "redoRiskLifeWithGrade": "Redo · {{ score }}/100 · next attempt risks a life",
     "passed": "Passed",
-    "passedWithGrade": "Passed · {{ score }}/10",
+    "passedWithGrade": "Passed · {{ score }}/100",
     "toGrade": "To be graded",
     "pendingReading": "Pending reading",
     "read": "Read"
@@ -24978,6 +25037,7 @@
     "materialHintNone": "This unit has no files in Subjects. Upload them in its section to be able to link them.",
     "materialPlaceholder": "Choose the material…",
     "materialRequired": "Choose the material: a reading cannot be left without content.",
+    "materialRequiredToAdvance": "Complete the content to continue.",
     "materialSourceLabel": "Where does the content come from?",
     "materialSourceUnit": "Unit material",
     "materialSourceUnitHint": "Pick a file already uploaded to this unit.",
@@ -25034,6 +25094,7 @@
     },
     "availableFrom": "Available from",
     "availableUntil": "Available until",
+    "alwaysAvailable": "Always available",
     "date": "Date",
     "windowHint": "Outside the availability window the student sees the node but cannot start it.",
     "windowOrder": "\"From\" has to be earlier than \"until\".",
@@ -36550,7 +36611,7 @@
     },
     "hub": {
       "title": "Calibration",
-      "intro": "Calibrating means testing the AI evaluator with sample conversations to see whether it gives the scores you would give.",
+      "intro": "Test the AI evaluator with sample conversations to see whether it gives the scores you would give.",
       "current": "Current calibration:",
       "currentUnnamed": "a rubric no longer listed in the course",
       "currentUnknown": "could not be checked.",
