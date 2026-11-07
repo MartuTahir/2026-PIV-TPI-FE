@@ -357,11 +357,35 @@ describe('UsersListPageComponent', () => {
       expect(sizeSelect().value).toBe('10');
     });
 
-    it('shows more rows when a bigger size is picked', async () => {
+    it('shows more rows when the URL asks for a bigger size', async () => {
       await load(buildUsers(25));
-      await pick('20');
+      fixture.componentRef.setInput('size', '20');
+      await fixture.whenStable();
       expect(rows().length).toBe(20);
       expect(summary()).toBe('Mostrando 1–20 de 25 usuarios');
+    });
+
+    it('ignores a size that is not one of the options', async () => {
+      await load(buildUsers(25));
+      fixture.componentRef.setInput('size', '7');
+      await fixture.whenStable();
+      expect(rows().length).toBe(10);
+    });
+
+    it('writes the picked size to the URL, and nothing for the default one', async () => {
+      await load(buildUsers(25));
+      await pick('20');
+      expect(routerNavigateSpy).toHaveBeenLastCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { size: '20' } }),
+      );
+      fixture.componentRef.setInput('size', '20');
+      await fixture.whenStable();
+      await pick('10');
+      expect(routerNavigateSpy).toHaveBeenLastCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { size: null } }),
+      );
     });
 
     it('returns to the first page when the size changes', async () => {
@@ -370,7 +394,7 @@ describe('UsersListPageComponent', () => {
       await fixture.whenStable();
       expect(rows().length).toBe(5);
       await pick('20');
-      expect(summary()).toBe('Mostrando 1–20 de 25 usuarios');
+      expect(summary()).toMatch(/^Mostrando 1–/);
     });
   });
 

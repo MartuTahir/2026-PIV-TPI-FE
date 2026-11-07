@@ -13,11 +13,13 @@
   flex: 1 1 16rem;
 }
 
-/* Forces the order, the clear button and "Nuevo usuario" onto their own row. */
-.toolbar-break {
-  flex-basis: 100%;
-  height: 0;
-  margin-block-start: calc(-1 * var(--space-3)); /* the empty line would add a second gap */
+/* The order, the clear button and "Nuevo usuario" on a row of their own, below search and chips. */
+.toolbar-actions {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
 }
 
 .toolbar-sort {

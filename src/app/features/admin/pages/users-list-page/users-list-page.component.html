@@ -28,35 +28,36 @@
       [value]="statusFilter()"
       (valueChange)="setStatus($event)"
     />
-    <!-- Line break: the order and "Nuevo usuario" share the second row, whatever the screen. -->
-    <div class="toolbar-break" aria-hidden="true"></div>
-    <!-- The order lives here, not on the headers: the table gets one page at a time, and a
+    <!-- Second row: the order, the clear button and "Nuevo usuario", whatever the screen. -->
+    <div class="toolbar-actions">
+      <!-- The order lives here, not on the headers: the table gets one page at a time, and a
          header can neither show the order that comes from the URL nor sort the whole list
          (TODO(ui-kit#K2): controlled sort in GenericTable). -->
-    <generic-select
-      class="toolbar-sort"
-      [label]="'admin.usersList.sort.label' | t"
-      [options]="sortOptions()"
-      [value]="sortValue()"
-      (valueChange)="setSort($event)"
-    />
-    <div class="toolbar-clear">
-      @if (hasFilters()) {
-        <generic-button variant="ghost" size="md" (click)="clearFilters()">
-          {{ 'common.actions.clearFilters' | t }}
+      <generic-select
+        class="toolbar-sort"
+        [label]="'admin.usersList.sort.label' | t"
+        [options]="sortOptions()"
+        [value]="sortValue()"
+        (valueChange)="setSort($event)"
+      />
+      <div class="toolbar-clear">
+        @if (hasFilters()) {
+          <generic-button variant="ghost" size="md" (click)="clearFilters()">
+            {{ 'common.actions.clearFilters' | t }}
+          </generic-button>
+        }
+      </div>
+      @if (perms.can('manageWhitelist')) {
+        <generic-button
+          class="toolbar-new"
+          variant="primary"
+          [attr.aria-expanded]="creating()"
+          (click)="openCreate()"
+        >
+          {{ 'admin.usersList.newUser' | t }}
         </generic-button>
       }
     </div>
-    @if (perms.can('manageWhitelist')) {
-      <generic-button
-        class="toolbar-new"
-        variant="primary"
-        [attr.aria-expanded]="creating()"
-        (click)="openCreate()"
-      >
-        {{ 'admin.usersList.newUser' | t }}
-      </generic-button>
-    }
   </div>
 
   <p class="visually-hidden" role="status" aria-live="polite">

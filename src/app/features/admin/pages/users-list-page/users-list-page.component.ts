@@ -142,7 +142,7 @@ type RowAction = 'profile' | 'role' | 'delete' | 'access';
 
 /** Query params that `updateParams` may write; `null` removes the param from the URL. */
 type ParamsPatch = Partial<
-  Record<'q' | 'role' | 'status' | 'page' | 'sort' | 'dir', string | null>
+  Record<'q' | 'role' | 'status' | 'page' | 'size' | 'sort' | 'dir', string | null>
 >;
 
 /** Splits a comma-joined query param into its allowed values, dropping unknown entries. */
@@ -214,6 +214,7 @@ export class UsersListPageComponent {
   readonly role = input<string>();
   readonly status = input<string>();
   readonly page = input<string>();
+  readonly size = input<string>();
   readonly sort = input<string>();
   readonly dir = input<string>();
 
@@ -239,8 +240,11 @@ export class UsersListPageComponent {
   protected readonly deleteTarget = signal<UserDeleteTarget | null>(null);
 
   protected readonly skeletonRows = SKELETON_ROWS;
-  /** Rows per page; the ADMIN picks it in the paginator and it resets to the first page. */
-  protected readonly pageSize = signal(DEFAULT_PAGE_SIZE);
+  /** Rows per page from the URL (`?size=`), so a deep link or back/forward keeps the same slice; an unknown value falls back to the default. */
+  protected readonly pageSize = computed(() => {
+    const requested = Number(this.size());
+    return PAGE_SIZES.includes(requested) ? requested : DEFAULT_PAGE_SIZE;
+  });
   protected readonly pageSizes = PAGE_SIZES;
   protected readonly statusOptions = computed(() => {
     this.i18n.lang();
@@ -511,9 +515,9 @@ export class UsersListPageComponent {
   }
 
   protected setPageSize(size: number): void {
-    this.pageSize.set(size);
+    // The kit already sends the paginator to page 0 (`pageChange`), which clears `page`.
     this.pageIndex.set(0);
-    this.updateParams({ page: null });
+    this.updateParams({ size: size === DEFAULT_PAGE_SIZE ? null : String(size) });
   }
 
   protected clearFilters(): void {
