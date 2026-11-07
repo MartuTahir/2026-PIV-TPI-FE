@@ -364,8 +364,11 @@ export class CohortGradeBreakdownComponent {
   protected readonly rewardTotals = computed(() => {
     const challenges = this.breakdown()?.challenges ?? [];
     return {
-      xp: challenges.reduce((sum, challenge) => sum + (challenge.xp ?? 0), 0),
-      coins: challenges.reduce((sum, challenge) => sum + (challenge.coins ?? 0), 0),
+      xp: challenges.reduce((sum, challenge) => sum + (challenge.xpReward ?? challenge.xp ?? 0), 0),
+      coins: challenges.reduce(
+        (sum, challenge) => sum + (challenge.coinsReward ?? challenge.coins ?? 0),
+        0,
+      ),
     };
   });
 

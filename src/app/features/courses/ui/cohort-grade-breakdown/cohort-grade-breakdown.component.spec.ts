@@ -820,6 +820,20 @@ describe('CohortGradeBreakdownComponent', () => {
       expect(total('coins')).toBe('52,5');
     });
 
+    it('counts the reward Motor sends in xp_reward like the cards do', () => {
+      const data = structuredClone(breakdown);
+      for (const challenge of data.challenges) {
+        delete challenge.xp;
+        delete challenge.coins;
+      }
+      data.challenges[0].xpReward = 30;
+      data.challenges[0].coinsReward = 4;
+      setRewards(data);
+
+      expect(total('xp')).toBe('30');
+      expect(total('coins')).toBe('4');
+    });
+
     it('shows zero when nothing was awarded or Motor does not report it', () => {
       const data = structuredClone(breakdown);
       for (const challenge of data.challenges) {
