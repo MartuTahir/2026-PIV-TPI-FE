@@ -27862,6 +27862,8 @@
     "editAria": "Editar el contenido de {{ label }}",
     "retry": "Reintentar",
     "retryAria": "Reintentar la creación de {{ label }}",
+    "remove": "Eliminar",
+    "removeAria": "Eliminar {{ label }} de la bolsa",
     "loading": "Cargando variantes…",
     "empty": "Todavía no hay variantes.",
     "loadError": {

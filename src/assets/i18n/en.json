@@ -27862,6 +27862,8 @@
     "editAria": "Edit the content of {{ label }}",
     "retry": "Retry",
     "retryAria": "Retry the creation of {{ label }}",
+    "remove": "Remove",
+    "removeAria": "Remove {{ label }} from the pool",
     "loading": "Loading variants…",
     "empty": "There are no variants yet.",
     "loadError": {
