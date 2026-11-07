@@ -18389,6 +18389,10 @@
     "layout": {
       "loading": "Cargando datos del curso...",
       "errorTitle": "Error al cargar el curso",
+      "membershipErrorTitle": "No pudimos comprobar tu acceso",
+      "membershipError": "No pudimos verificar el acceso al curso. Revisá tu conexión o reintentá en unos instantes; no hace falta volver a iniciar sesión.",
+      "retryMembership": "Reintentar consulta",
+      "retryingMembership": "Reintentando...",
       "backToCourses": "Volver a Mis Cursos",
       "archivedTitle": "Curso archivado",
       "archivedBody": "Este curso está archivado: podés consultar su información, pero ya no se puede modificar.",
