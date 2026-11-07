@@ -2883,7 +2883,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       // Only the lines the professor wrote are kept as text: the default greeting (also when it
       // was stored translated by an older version) is left undefined so `dialogue()` translates it
       // into the active language, and follows a language change while the box is open.
-      const custom = customProfessorLines(npc.professor?.dialogues);
+      const custom = customProfessorLines(npc.professor?.dialogues, npc.professor?.professorName);
       npc.currentLine =
         custom.length > 0 ? custom[Math.floor(Math.random() * custom.length)] : undefined;
     }
