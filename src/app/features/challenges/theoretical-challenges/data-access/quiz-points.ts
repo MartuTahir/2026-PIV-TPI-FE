@@ -35,9 +35,6 @@ const fixedCents = (raw: string): number => {
 /** Most the points of a quiz may drift from the full score: 0,05, in cents. */
 const MAX_SUM_TOLERANCE_CENTS = 5;
 
-/** The full score the tolerance is measured on, in cents. */
-const FULL_SCORE_CENTS = 10000;
-
 /**
  * How far the points of N questions may stay from the full score, in cents on 100: 0,005 per
  * question up to 0,05. Whole cents only, so N/2 cents become floor(N/2).
@@ -64,11 +61,11 @@ export const isWithinSumTolerance = (
 ): boolean => Math.abs(totalCents - fullScoreCents) * (100 / scale) <= sumToleranceCents(questions);
 
 /**
- * Splits what the fixed questions leave of the full score between the automatic ones, each one
- * getting the same amount rounded to the cent. The total is not forced to the full score: the
- * rounding can leave it a cent or two off, which the tolerance accepts (33,33 x 3 is 99,99).
- * Fixed values are never touched. With nothing left, the automatic questions get 0 and the quiz
- * reports it.
+ * Splits what the fixed questions leave of the full score between the automatic ones, so the
+ * total is always exact: each gets the same amount and the cents that do not divide go one by one
+ * to the last automatic questions (33,33 + 33,33 + 33,34). A professor who wants the cent
+ * elsewhere types it in that question, which fixes it, and the rest is split again. Fixed values
+ * are never touched. With nothing left, the automatic questions get 0 and the quiz reports it.
  * @param entries the questions, in order
  * @param fullScore the full score of the quiz, in cents
  * @param locale the locale the filled-in points are written in
@@ -86,20 +83,13 @@ export function rebalancePoints<T extends QuizPointsEntry>(
     0,
   );
   const pool = Math.max(0, fullScore - fixed);
-  // Half up, in whole cents: (2 x pool + automatic) / (2 x automatic), rounded down.
-  const share = Math.floor((2 * pool + automatic) / (2 * automatic));
-  // With many questions the equal rounded shares can drift past what the backend accepts (22 x 4,55);
-  // only then the leftover cents are handed out one by one so the total stays exact.
-  const allowedDrift = Math.floor(
-    (fullScore * sumToleranceCents(entries.length)) / FULL_SCORE_CENTS,
-  );
-  const spread = Math.abs(share * automatic - pool) > allowedDrift;
   const base = Math.floor(pool / automatic);
-  let leftover = pool - base * automatic;
+  // The first `automatic - leftover` automatic questions get the base; the last ones a cent more.
+  const plainCount = automatic - (pool - base * automatic);
+  let seen = 0;
   return entries.map(entry => {
     if (entry.locked) return entry;
-    const cents = spread ? base + (leftover > 0 ? 1 : 0) : share;
-    if (spread && leftover > 0) leftover--;
+    const cents = seen++ < plainCount ? base : base + 1;
     return { ...entry, pointsInput: formatCents(cents, locale) };
   });
 }
