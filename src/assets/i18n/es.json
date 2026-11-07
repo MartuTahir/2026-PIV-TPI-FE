@@ -30485,6 +30485,7 @@
       "locked": "Ya hay entregas de alumnos: el destino no se puede cambiar.",
       "lockedLabel": "Destino bloqueado",
       "errorTitle": "No se pudo asignar el destino",
+      "loading": "Cargando destinos de ejecución...",
       "saveFailed": "No se pudo guardar el destino. Probá de nuevo.",
       "unavailable": "El destino elegido ya no está disponible. Elegí otro y probá de nuevo."
     },

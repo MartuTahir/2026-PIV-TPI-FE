@@ -105,7 +105,6 @@ interface LimitsSnapshot {
     TPipe,
     ValidationErrorsComponent,
   ],
-  providers: [ExecutionTargetStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './auto-grading-page.component.html',
   styleUrl: './auto-grading-page.component.css',
@@ -261,6 +260,18 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   });
 
   private lastEmittedYaml: string | null = null;
+
+  /** True when the store is already loading this scope, or holds its loaded assignment. */
+  private targetsCover(scope: TestsScope): boolean {
+    const { status, assignment } = this.executionTarget;
+    if (status() === 'loading') return true;
+    const loaded = assignment();
+    return (
+      status() === 'loaded' &&
+      loaded?.testsRepo === scope.testsRepo &&
+      loaded.testsPath === scope.testsPath
+    );
+  }
   /**
    * Suites last read from or written to `gradingYaml`. A card change that leaves them equal (for
    * example collapsing a card) is not written back.
@@ -537,9 +548,11 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
     effect(() => {
       const scope = this.testsScope();
-      untracked(() =>
-        scope === null ? this.executionTarget.reset() : this.executionTarget.load(scope),
-      );
+      // The host loads the targets early; this only reloads when the scope is not already covered.
+      untracked(() => {
+        if (scope === null) this.executionTarget.reset();
+        else if (!this.targetsCover(scope)) this.executionTarget.load(scope);
+      });
     });
 
     // The saved baseline is the canonical YAML the store compiles right after the profiles load.

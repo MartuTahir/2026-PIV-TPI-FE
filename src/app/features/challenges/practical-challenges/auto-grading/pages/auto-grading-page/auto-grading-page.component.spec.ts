@@ -13,6 +13,7 @@ import { AutoGradingProfilesStatus, AutoGradingStore } from '../../data-access/a
 import { TestCard } from '../../data-access/cards/test-card.model';
 import { of, throwError } from 'rxjs';
 import { ExecutionTargetAssignment } from '../../data-access/execution-target/execution-target.models';
+import { ExecutionTargetStore } from '../../data-access/execution-target/execution-target.store';
 import { ExecutionTargetService } from '../../data-access/execution-target/execution-target.service';
 import {
   compileGradingYaml,
@@ -169,6 +170,7 @@ describe('AutoGradingPageComponent', () => {
       providers: [
         { provide: AutoGradingStore, useValue: storeMock },
         { provide: ExecutionTargetService, useValue: targetService },
+        ExecutionTargetStore,
         provideFakeI18n({
           'autoGrading.title': 'Ejecución y límites',
           'autoGrading.configure': 'Configurar',

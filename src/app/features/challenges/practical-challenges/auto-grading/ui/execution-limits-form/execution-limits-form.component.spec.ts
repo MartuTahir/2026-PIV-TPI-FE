@@ -58,6 +58,7 @@ describe('ExecutionLimitsFormComponent', () => {
           'autoGrading.limitWholeNumber': 'Escribí un número entero de 1 o más.',
           'autoGrading.validation.profileRequired': 'Debe seleccionar un perfil',
           'autoGrading.target.label': 'Destino de ejecución',
+          'autoGrading.target.loading': 'Cargando destinos de ejecución...',
           'autoGrading.target.lockedLabel': 'Destino bloqueado',
           'autoGrading.target.errorTitle': 'No se pudo asignar el destino',
         }),
@@ -411,6 +412,29 @@ describe('ExecutionLimitsFormComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelector('[data-testid="target-segmented"]');
     const buttons = (): HTMLButtonElement[] =>
       Array.from(segmented()?.querySelectorAll('button') ?? []);
+
+    it('showsALoadingStateWhileTheTargetsLoad', () => {
+      fixture.componentRef.setInput('targetsLoading', true);
+      fixture.detectChanges();
+
+      const loading = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="target-loading"]',
+      );
+      expect(loading).not.toBeNull();
+      expect(loading?.querySelector('generic-spinner')).not.toBeNull();
+      expect(segmented()).toBeNull();
+    });
+
+    it('hidesTheLoadingStateOnceTheTargetsLoaded', () => {
+      fixture.componentRef.setInput('targetsLoading', false);
+      fixture.componentRef.setInput('targetOptions', KINDS);
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="target-loading"]'),
+      ).toBeNull();
+      expect(segmented()).not.toBeNull();
+    });
 
     it('hidesTheFieldUntilThereAreTargets', () => {
       fixture.detectChanges();

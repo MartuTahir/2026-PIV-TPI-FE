@@ -17,6 +17,7 @@ import {
   GenericSegmentedOption,
   GenericSelect,
   GenericSelectOption,
+  GenericSpinner,
   GenericStatusLabel,
 } from '@2026-p4-fe/ui';
 
@@ -64,6 +65,7 @@ function customText(
   selector: 'app-execution-limits-form',
   standalone: true,
   imports: [
+    GenericSpinner,
     FormField,
     GenericCallout,
     GenericInput,
@@ -93,6 +95,8 @@ export class ExecutionLimitsFormComponent {
   readonly timeoutServerError = input('');
   readonly memoryServerError = input('');
   /** The CIs the challenge can run on (Jenkins, GitHub Actions); empty hides the field. */
+  /** True while the execution targets are being requested. */
+  readonly targetsLoading = input(false);
   readonly targetOptions = input<GenericSegmentedOption[]>([]);
   /** Value of the chosen CI. */
   readonly selectedTarget = input('');

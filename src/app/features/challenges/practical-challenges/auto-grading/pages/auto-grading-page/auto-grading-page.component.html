@@ -153,6 +153,7 @@
               [profileServerError]="executionErrorTexts().profile"
               [timeoutServerError]="executionErrorTexts().timeoutSec"
               [memoryServerError]="executionErrorTexts().memoryMb"
+              [targetsLoading]="executionTarget.status() === 'loading'"
               [targetOptions]="targetOptions()"
               [selectedTarget]="draftTarget()"
               [targetLockedReason]="targetLockedReason()"

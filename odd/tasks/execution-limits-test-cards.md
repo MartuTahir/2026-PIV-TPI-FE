@@ -35,7 +35,7 @@ tab opens.
 - [x] T1 Show test cards for every language with a grading profile (JS, TS, C#), keep SQL on the
       text. Review the profile note and other `javaTestSelectors` branches. Route: delegated
       (writer; reading the cards section, test tree and texts prepares the write).
-- [ ] T2 Load execution targets as soon as the repository is known, independent of the grading
+- [x] T2 Load execution targets as soon as the repository is known, independent of the grading
       file, and show a loading state instead of hiding the field. Route: delegated (writer; 2+
       non-trivial files: authoring page, auto-grading page, limits form).
 
@@ -62,6 +62,19 @@ tab opens.
   - Plain JS/TS/C# have no test tree (tree reads Java and component Vitest files only), so the
     cards run with free-typed selectors validated by the dialect (`treeStatus` 'manual').
 
+- T1 commit: 96d979313
+- T2 done (delegated writer). `ExecutionTargetStore` is now provided by the authoring page, which loads
+  it from `testsScope` in its constructor (only host of `<app-auto-grading-page>`). The auto-grading
+  page lost its own provider and keeps a guarded effect (reset on null scope, load only when the
+  store is not already loading or loaded for that scope), so it still works standalone and in its
+  own spec (which now provides the store). The limits form got `targetsLoading` and shows a
+  `generic-spinner` (key `autoGrading.target.loading`, es/en/pt) instead of hiding the field.
+  - RED (a): `npx ng test --no-watch --include=<template-authoring-v2-page spec> --filter="requests the execution targets"`:
+    1 failed ("Expected one matching request ... found none").
+  - RED (b)(c): `npx ng test --no-watch --include=<execution-limits-form spec>`: 2 failed, 38 passed
+    (NG0303: `targetsLoading` is not an input yet).
+  - GREEN: same specs plus auto-grading-page spec in one run: 3 files passed, 519 tests passed.
+
 ## Next step
 
-T2.
+Full `npm run test` and `npm run lint:all` in CI/the main checkout (not run here: memory limit).
