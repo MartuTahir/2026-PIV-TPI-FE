@@ -11,7 +11,7 @@ import { WorkspaceFileDto } from '../../../data-access/practical-challenges.mode
 import { GradingProfile } from '../../data-access/auto-grading.models';
 import { AutoGradingProfilesStatus, AutoGradingStore } from '../../data-access/auto-grading.store';
 import { TestCard } from '../../data-access/cards/test-card.model';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { ExecutionTargetAssignment } from '../../data-access/execution-target/execution-target.models';
 import { ExecutionTargetStore } from '../../data-access/execution-target/execution-target.store';
 import { ExecutionTargetService } from '../../data-access/execution-target/execution-target.service';
@@ -480,6 +480,22 @@ describe('AutoGradingPageComponent', () => {
         'JENKINS',
         'GITHUB_ACTIONS',
       ]);
+    });
+
+    it('keepsTheLoadedTargetsInTheFormWhileTheyAreRequestedAgain', () => {
+      component.openLimitsEditor();
+      fixture.detectChanges();
+      targetService.get.mockReturnValueOnce(new Subject<ExecutionTargetAssignment>());
+
+      // A reload, or the reload after a save, asks again while the old answer is still valid.
+      component.executionTarget.load({ testsRepo: 'org/repo', testsPath: 'tests' });
+      fixture.detectChanges();
+
+      const form = fixture.debugElement.query(By.directive(ExecutionLimitsFormComponent))
+        .componentInstance as ExecutionLimitsFormComponent;
+      expect(component.executionTarget.status()).toBe('loading');
+      expect(form.targetsLoading()).toBe(false);
+      expect(form.targetOptions().length).toBe(2);
     });
 
     it('countsAChangedTargetAsUnsavedChanges', () => {

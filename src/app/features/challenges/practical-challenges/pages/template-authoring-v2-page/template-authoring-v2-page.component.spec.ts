@@ -5255,6 +5255,38 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(fixture.componentInstance.gradingFile()).toBeFalsy();
   });
 
+  it('does not request the execution targets again when the challenge reloads the same repository', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    // Like render(), but the challenge value is a signal so a reload can be simulated.
+    const loaded = signal({ ...challenge, repositoryUrl: 'https://github.com/utn/suma' });
+    api.challenge.hasValue = (): boolean => true;
+    api.challenge.value = (): unknown => loaded();
+    api.templateFiles.hasValue = (): boolean => true;
+    api.templateFiles.value = (): unknown => [{ path: 'Main.java', content: 'class Main {}' }];
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    TestBed.tick();
+    const http = TestBed.inject(HttpTestingController);
+    http
+      .expectOne(req => req.url.endsWith('/grading/targets/assignment'))
+      .flush({
+        testsRepo: 'utn/suma',
+        testsPath: 'tests',
+        assignedTargetId: null,
+        effectiveTargetId: 1,
+        locked: false,
+        lockReason: null,
+        availableTargets: [],
+      });
+
+    // A reload of the challenge resource answers a new object with the same repository.
+    loaded.set({ ...challenge, repositoryUrl: 'https://github.com/utn/suma' });
+    TestBed.tick();
+
+    http.expectNone(req => req.url.endsWith('/grading/targets/assignment'));
+    expect(fixture.debugElement.injector.get(ExecutionTargetStore).status()).toBe('loaded');
+  });
+
   it('mounts the execution tab, keeps save actions visible, and hides content panel', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([

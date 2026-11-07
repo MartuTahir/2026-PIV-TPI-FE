@@ -94,9 +94,9 @@ export class ExecutionLimitsFormComponent {
   readonly profileServerError = input('');
   readonly timeoutServerError = input('');
   readonly memoryServerError = input('');
-  /** The CIs the challenge can run on (Jenkins, GitHub Actions); empty hides the field. */
   /** True while the execution targets are being requested. */
   readonly targetsLoading = input(false);
+  /** The CIs the challenge can run on (Jenkins, GitHub Actions); empty hides the field. */
   readonly targetOptions = input<GenericSegmentedOption[]>([]);
   /** Value of the chosen CI. */
   readonly selectedTarget = input('');

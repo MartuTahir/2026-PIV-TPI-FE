@@ -14,8 +14,12 @@ tab opens.
 
 - `auto-grading-page.component.ts:134` gates the cards on `javaTestSelectors || hasComposition`, so
   any non-Java challenge without `.tpi/composition.json` gets the "edit the test files" text.
-- The backend already supports these languages: `node22-vitest` and `dotnet10-mstest` profiles are
-  active on the deployed server with their `card_types`; `SelectorSyntax.DOTNET` validates C# names
+- The backend already supports these languages: `node22-vitest` is seeded by migration
+  `V45__seed_node22_vitest_profile.sql`; `dotnet10-mstest` has no migration by design and is
+  registered through the admin profile API from `images/dotnet10-mstest/profile.template.json`
+  (which carries its `card_types`), see `docs/app_doc/csharp-runtime.md` in `tpi-sandbox`. Whether
+  it is registered and active on the deployed Sandbox is not verified from this repository.
+  `SelectorSyntax.DOTNET` validates C# names
   with the Java rules (`isValidBinaryClassName` + `isValidJavaIdentifier`), which the front already
   applies to C# (`selectorKindForLanguage` returns `'java'`).
 - Targets: `<app-auto-grading-page>` mounts only after the grading file loads
@@ -27,7 +31,8 @@ tab opens.
 ## Scope
 
 - In: the card gate and the texts that branch on it; loading the targets early and a loading state.
-- Out: backend changes (a migration seeding `dotnet10-mstest` is a separate follow-up), the server
+- Out: backend changes (registering and activating `dotnet10-mstest` on the deployed Sandbox
+  through the admin API, if it is not active yet), the server
   target name (renamed to "Jenkins" directly on the server, 2026-11-07).
 
 ## Tasks
@@ -110,6 +115,24 @@ tab opens.
     (all new hidden-tests specs received `[]`).
   - GREEN: same command, 20 passed (20).
 
+- Review fixes (PR #2414, review comment of 2026-11-07), inline:
+  - 2.1 Card nouns follow the selector dialect: `TestCardsSectionComponent` says class/method only
+    for a tree of Java style selectors, file/test for Vitest. RED: 1 failed (expected 'clase' to be
+    'archivo'); GREEN.
+  - 2.2 No spinner flash: `testsScope` uses `equal: sameTestsScope`, so a challenge reload with the
+    same repository does not request the targets again (RED: "Expected zero matching requests,
+    found 1"); the form spinner shows only while nothing is loaded yet (`targetsFirstLoad`), which
+    also covers the reload after a save (RED: expected true to be false). GREEN.
+  - 2.3 The doc comment of `targetOptions` is back on its input.
+  - 2.4 The backend note above now says how `dotnet10-mstest` is provisioned.
+  - Scanner: regular expression literals are skipped and a `describe` without an inline body no
+    longer names the next block. RED: 2 failed; GREEN.
+  - The provisioning spec of the authoring page now provides `ExecutionTargetStore` (54 specs
+    failed with NG0201 at the PR head).
+  - `npx ng test --no-watch --include src/app/features/challenges/practical-challenges`:
+    4791 passed, 1 expected fail.
+
 ## Next step
 
-Final cross-spec run (cards section + auto-grading page), then pre-push verify. Full `npm run test` and `npm run lint:all` run in the pre-push verify (not here: memory limit).
+Pre-push verify, then a new review of the PR. The deployed `dotnet10-mstest` profile still has to be
+confirmed with the Sandbox team.

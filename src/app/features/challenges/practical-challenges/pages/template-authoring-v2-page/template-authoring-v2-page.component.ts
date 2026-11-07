@@ -212,7 +212,10 @@ import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-auth
 import { EDITED_CHALLENGE_PARAM } from '../../../../courses/ui/edited-challenge-notice/edited-challenge-notice.component';
 import { RetestNoticeComponent } from '../../retest/ui/retest-notice/retest-notice.component';
 import { ExecutionTargetStore } from '../../auto-grading/data-access/execution-target/execution-target.store';
-import { buildTestsScope } from '../../auto-grading/data-access/execution-target/execution-target.models';
+import {
+  buildTestsScope,
+  sameTestsScope,
+} from '../../auto-grading/data-access/execution-target/execution-target.models';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
 import { AutoGradingStore } from '../../auto-grading/data-access/auto-grading.store';
 import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
@@ -2415,9 +2418,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   /** Identifies the current save so a late result from an old challenge cannot clear a new one. */
   private saveToken = 0;
   private readonly commitMessageField = viewChild<ElementRef<HTMLElement>>('commitMessageField');
-  /** Where the tests of this challenge live, which the execution target is assigned to. */
-  readonly testsScope = computed(() =>
-    buildTestsScope(this.service.challenge.value()?.repositoryUrl),
+  /**
+   * Where the tests of this challenge live, which the execution target is assigned to. A reload
+   * of the challenge rebuilds the scope, so it only changes when the repository or path do.
+   */
+  readonly testsScope = computed(
+    () => buildTestsScope(this.service.challenge.value()?.repositoryUrl),
+    { equal: sameTestsScope },
   );
   private readonly baseline = signal<WorkspaceFileDto[]>([]);
   /** Where the current baseline came from; SNAPSHOT until the repository content is verified. */

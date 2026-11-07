@@ -56,7 +56,10 @@ import {
 } from '../../data-access/validation/grading-validation.models';
 import { serverErrorsText } from '../../data-access/validation/server-error-text';
 import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
-import { TestsScope } from '../../data-access/execution-target/execution-target.models';
+import {
+  sameTestsScope,
+  TestsScope,
+} from '../../data-access/execution-target/execution-target.models';
 import { ExecutionTargetKind } from '../../data-access/execution-target/execution-target.models';
 import { ExecutionTargetStore } from '../../data-access/execution-target/execution-target.store';
 import { ValidationErrorsComponent } from '../../ui/validation-errors/validation-errors.component';
@@ -262,15 +265,18 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   private lastEmittedYaml: string | null = null;
 
   /** True when the store is already loading this scope, or holds its loaded assignment. */
+  /**
+   * True only while the targets are requested with nothing to show yet. A reload (of the challenge,
+   * or the one after a save) keeps the loaded targets on screen instead of flashing the spinner.
+   */
+  readonly targetsFirstLoad = computed(
+    () => this.executionTarget.status() === 'loading' && this.executionTarget.assignment() === null,
+  );
+
   private targetsCover(scope: TestsScope): boolean {
     const { status, assignment } = this.executionTarget;
     if (status() === 'loading') return true;
-    const loaded = assignment();
-    return (
-      status() === 'loaded' &&
-      loaded?.testsRepo === scope.testsRepo &&
-      loaded.testsPath === scope.testsPath
-    );
+    return status() === 'loaded' && sameTestsScope(assignment(), scope);
   }
   /**
    * Suites last read from or written to `gradingYaml`. A card change that leaves them equal (for
