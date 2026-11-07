@@ -15,7 +15,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { Observable } from 'rxjs';
 
@@ -108,6 +108,7 @@ const SUCCESS_TOAST: Readonly<Record<ChestCommand, string>> = {
 export class ChestsManagePageComponent {
   readonly celebration = createMarketCelebration<number>();
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
   private readonly chestService = inject(ChestManageService);
   private readonly contextService = inject(CourseMarketContextService);
   private readonly permissions = inject(PermissionsService);
@@ -265,6 +266,11 @@ export class ChestsManagePageComponent {
       const lastPage = Math.max(0, response.page.totalPages - 1);
       if (untracked(() => this.page()) > lastPage) this.page.set(lastPage);
     });
+  }
+
+  protected openChest(id: number, edit = false): void {
+    const segments = edit ? [id, 'edit'] : [id];
+    void this.router.navigate(this.link(this.courseId(), 'chests', ...segments));
   }
 
   protected onViewModeChange(mode: ViewMode): void {

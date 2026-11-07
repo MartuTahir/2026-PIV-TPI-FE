@@ -171,6 +171,19 @@ describe('offer publication duration', () => {
     expect(component.durationSubmitError()).toBe(true);
   });
 
+  it('keeps the picked closing minute stable while the live clock advances', () => {
+    vi.setSystemTime(new Date('2026-11-30T02:00:20Z'));
+    const target = '2026-11-30T02:30';
+    component.onUntilChange(target);
+    const picked = component.publicationUntil();
+    expect(picked).toBe(target);
+    const duration = component.publicationDuration();
+    vi.advanceTimersByTime(90000);
+    fixture.detectChanges();
+    expect(component.publicationUntil()).toBe(picked);
+    expect(component.publicationDuration()).toBe(duration);
+  });
+
   it('prefills the picker and always sends duration in edit saves', () => {
     expect(component.publicationDuration()).toBe(90);
     expect(component.publicationUntil()).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);

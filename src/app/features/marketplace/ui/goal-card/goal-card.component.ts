@@ -7,7 +7,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
@@ -213,7 +213,6 @@ const NEAR_DEADLINE_MS = 3 * 24 * 60 * 60 * 1000;
 export class GoalCardComponent {
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
-  private readonly router = inject(Router);
 
   protected readonly link = injectManageMarketLink();
 
@@ -224,6 +223,8 @@ export class GoalCardComponent {
   /** Clock the closing state is resolved against; the page ticks it so the card updates on its own. */
   readonly now = input(new Date());
 
+  readonly viewDetail = output<number>();
+  readonly edit = output<number>();
   readonly publish = output<number>();
   readonly cancelGoal = output<number>();
   readonly discard = output<number>();
@@ -334,11 +335,9 @@ export class GoalCardComponent {
 
   pick(item: GenericMenuItem): void {
     const id = this.goal().goalId;
-    if (item.id === 'viewDetail')
-      void this.router.navigate(this.link(this.courseId(), 'goals', id));
-    else if (item.id === 'edit') {
-      void this.router.navigate(this.link(this.courseId(), 'goals', id, 'edit'));
-    } else if (item.id === 'discardDraft') this.request('discard', id);
+    if (item.id === 'viewDetail') this.viewDetail.emit(id);
+    else if (item.id === 'edit') this.edit.emit(id);
+    else if (item.id === 'discardDraft') this.request('discard', id);
   }
 
   coins(amount: number): string {

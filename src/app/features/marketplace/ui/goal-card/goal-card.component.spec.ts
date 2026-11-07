@@ -159,17 +159,17 @@ describe('GoalCardComponent', () => {
     expect(discardedId).toBe(42);
   });
 
-  it('opens the detail and the editor from the menu', () => {
-    const router = TestBed.inject(Router);
-    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-
+  it('emits detail and edit requests without navigating from the card', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const view = vi.fn();
+    const edit = vi.fn();
+    component.viewDetail.subscribe(view);
+    component.edit.subscribe(edit);
     component.pick(menu()[0]);
     component.pick(menu()[1]);
-
-    expect(navigate.mock.calls.map(call => (call[0] as unknown[]).join('/'))).toEqual([
-      '/courses/COURSE_PROG4_2026/market/goals/42',
-      '/courses/COURSE_PROG4_2026/market/goals/42/edit',
-    ]);
+    expect(view).toHaveBeenCalledWith(42);
+    expect(edit).toHaveBeenCalledWith(42);
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('makes the whole card a link to the goal detail', () => {

@@ -950,6 +950,8 @@ export class OfferFormComponent {
   readonly publicationMinutes = signal('');
   readonly durationUnits = ['days', 'hours', 'minutes'] as const;
   readonly now = signal(new Date());
+  /** Fixed reference for the date picker; the live validation clock must not move a selection. */
+  private readonly publicationReference = signal(new Date());
   readonly durationSubmitError = signal(false);
   readonly remainingMinutes = computed(() =>
     remainingPublicationMinutes(this.cohortEndDate(), this.now()),
@@ -966,7 +968,9 @@ export class OfferFormComponent {
   /** The expiry the duration fields add up to, for the picker; '' while there is no own duration. */
   readonly publicationUntil = computed(() => {
     const total = this.publicationDuration();
-    return total ? toLocalInput(new Date(this.now().getTime() + total * 60000)) : '';
+    return total
+      ? toLocalInput(new Date(this.publicationReference().getTime() + total * 60000))
+      : '';
   });
   readonly untilMin = computed(() => toLocalInput(new Date(this.now().getTime() + 60000)));
   /** Last minute the offer can be on sale: the cohort's cutoff is exclusive. */
@@ -1678,6 +1682,7 @@ export class OfferFormComponent {
     if (this.durationDisabled() || Number.isNaN(target)) return;
     const minutes = Math.min(Math.ceil((target - now.getTime()) / 60000), this.remainingMinutes());
     if (minutes < 1) return;
+    this.publicationReference.set(now);
     const part = (n: number): string => (n ? String(n) : '');
     this.publicationDays.set(part(Math.floor(minutes / 1440)));
     this.publicationHours.set(part(Math.floor((minutes % 1440) / 60)));
@@ -2004,6 +2009,7 @@ export class OfferFormComponent {
     this.totalStock.set(offer.totalStock !== undefined ? String(offer.totalStock) : '');
     this.active.set(offer.active);
     const duration = offer.publicationDurationMinutes;
+    this.publicationReference.set(new Date());
     this.publicationDays.set(duration == null ? '' : String(Math.floor(duration / 1440)));
     this.publicationHours.set(duration == null ? '' : String(Math.floor((duration % 1440) / 60)));
     this.publicationMinutes.set(duration == null ? '' : String(duration % 60));

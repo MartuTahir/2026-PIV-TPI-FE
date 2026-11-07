@@ -15,7 +15,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericButton,
@@ -250,6 +250,8 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                         [readOnly]="readOnly()"
                         [now]="now()"
                         [busy]="actionInFlight() !== null"
+                        (viewDetail)="openGoal($event)"
+                        (edit)="openGoal($event, true)"
                         (publish)="openPublishModal($event)"
                         (cancelGoal)="openCancelModal($event)"
                         (discard)="openDiscardModal($event)"
@@ -348,6 +350,7 @@ export class CourseGoalsManagePageComponent {
   /** The responses of a mutation may arrive after the user left the page: no focus work then. */
   private destroyed = false;
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
   private readonly goalsService = inject(CourseGoalsManageService);
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
@@ -396,6 +399,11 @@ export class CourseGoalsManagePageComponent {
   readonly loadingPlaceholders = computed(() =>
     Array.from({ length: this.pageSize() }, (_, i) => i),
   );
+
+  protected openGoal(id: number, edit = false): void {
+    const segments = edit ? [id, 'edit'] : [id];
+    void this.router.navigate(this.link(this.courseId(), 'goals', ...segments));
+  }
 
   onViewModeChange(mode: ViewMode): void {
     if (mode === this.viewMode()) return;

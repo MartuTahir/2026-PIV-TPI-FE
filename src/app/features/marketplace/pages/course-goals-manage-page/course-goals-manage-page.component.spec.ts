@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { expect, vi } from 'vitest';
 
@@ -22,6 +22,7 @@ import { memoryStorage } from '../../../../testing/memory-storage.testing';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { GoalSummary } from '../../data-access/course-goals-manage.models';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
+import { GoalCardComponent } from '../../ui/goal-card/goal-card.component';
 import { CourseGoalsManagePageComponent } from './course-goals-manage-page.component';
 
 const GOALS_BASE_URL = '/api/market/courses/C1/goals';
@@ -414,6 +415,38 @@ describe('CourseGoalsManagePageComponent', () => {
     );
     req.flush({ content: [], page: { size: 12, number: 0, totalElements: 0, totalPages: 0 } });
     await settle();
+  });
+
+  it('handles card menu navigation in the page', async () => {
+    await renderAs('PROFESSOR');
+    http
+      .expectOne(r => isGoalsPageRequest(r))
+      .flush({
+        content: sampleGoals,
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+      });
+    await settle();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const card = fixture.debugElement.query(By.directive(GoalCardComponent))
+      .componentInstance as GoalCardComponent;
+    card.pick({ id: 'viewDetail', label: 'View' });
+    card.pick({ id: 'edit', label: 'Edit' });
+    expect(navigate).toHaveBeenCalledTimes(2);
+    expect(navigate).toHaveBeenNthCalledWith(1, [
+      '/courses',
+      'C1',
+      'market',
+      'goals',
+      card.goal().goalId,
+    ]);
+    expect(navigate).toHaveBeenNthCalledWith(2, [
+      '/courses',
+      'C1',
+      'market',
+      'goals',
+      card.goal().goalId,
+      'edit',
+    ]);
   });
 
   it('publishes a draft goal and reloads list', async () => {

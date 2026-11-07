@@ -148,16 +148,17 @@ describe('ChestManageCardComponent', () => {
       expect(menu().map(item => item.label)).toEqual(['Ver detalle', 'Editar']);
     });
 
-    it('opens the detail and the editor from the menu', () => {
+    it('emits detail and edit requests without navigating from the card', () => {
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
+      const view = vi.fn();
+      const edit = vi.fn();
+      fixture.componentInstance.viewDetail.subscribe(view);
+      fixture.componentInstance.edit.subscribe(edit);
       fixture.componentInstance.pick(menu()[0]);
       fixture.componentInstance.pick(menu()[1]);
-
-      expect(navigate.mock.calls.map(call => (call[0] as unknown[]).join('/'))).toEqual([
-        '/courses/course-1/market/chests/42',
-        '/courses/course-1/market/chests/42/edit',
-      ]);
+      expect(view).toHaveBeenCalledWith(MOCK_CHEST);
+      expect(edit).toHaveBeenCalledWith(MOCK_CHEST);
+      expect(navigate).not.toHaveBeenCalled();
     });
 
     it('uses the variants of goal-card', () => {

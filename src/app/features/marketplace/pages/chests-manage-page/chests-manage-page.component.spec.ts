@@ -2,10 +2,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { Observable, Subject } from 'rxjs';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -14,6 +14,7 @@ import { courseMarketContextDouble } from '../../../../testing/course-market-con
 import { ChestManageService, ChestPageQuery } from '../../data-access/chest-manage.service';
 import { ChestPageResponse } from '../../data-access/chest.models';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
+import { ChestManageCardComponent } from '../../ui/chest-manage-card/chest-manage-card.component';
 import { ChestsManagePageComponent } from './chests-manage-page.component';
 
 const MOCK_PAGE: ChestPageResponse = {
@@ -116,6 +117,17 @@ describe('ChestsManagePageComponent', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+  it('handles card menu navigation in the page', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const card = fixture.debugElement.query(By.directive(ChestManageCardComponent))
+      .componentInstance as ChestManageCardComponent;
+    card.pick({ id: 'viewDetail', label: 'View' });
+    card.pick({ id: 'edit', label: 'Edit' });
+    expect(navigate).toHaveBeenCalledTimes(2);
+    expect(navigate).toHaveBeenNthCalledWith(1, ['/courses', 'C1', 'market', 'chests', 1]);
+    expect(navigate).toHaveBeenNthCalledWith(2, ['/courses', 'C1', 'market', 'chests', 1, 'edit']);
+  });
 
   it('renders the chests cards by default', () => {
     expect(host().textContent).toContain('Cofre Novato');

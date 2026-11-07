@@ -9,6 +9,7 @@ import {
 
 import { isItemTint, type ItemIconColor, type ItemTint } from '../../data-access/item-icon';
 
+// TODO(ui-kit#408): replace free-tint rendering with the kit tint input when available.
 // The kit's pixel-art item sprites, read as data: the markup for an item in the colour the
 // professor chose (one of the kit's palettes or a free tint), and its pixel runs, which the flat
 // tinted icon and the 3D icon draw.
