@@ -226,7 +226,6 @@ export class ChallengeIntroBackpackComponent {
   });
 
   private readonly blockedUnits = computed(() => {
-    const course = this.accounting().value();
     const itemOf = this.byUnit();
     const layout = this.layout();
     const units: OwnedUnit[] = [];
@@ -265,7 +264,7 @@ export class ChallengeIntroBackpackComponent {
         freeLabel: this.i18n.t('accounting.inventory.emptySlot', {
           scope: this.i18n.t(section.labelKey),
         }),
-        cells: layout[row].map((id, index) => {
+        cells: layout[row].map(id => {
           const item = id === null ? null : (byUnit.get(id) ?? null);
           const unitId = id;
           return {
