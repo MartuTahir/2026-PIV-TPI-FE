@@ -157,8 +157,15 @@ export class ActiveAlertsListComponent {
   /** Status picked in the filter. */
   readonly statusFilter = signal<AlertStatusFilter>('ACTIVE');
 
-  /** Order picked on a header, as the backend names it (`triggered_at,desc`); none by default. */
-  readonly sort = signal<string | undefined>(undefined);
+  /**
+   * Order picked on a header, as the backend names it (`triggered_at,desc`); none by default. It
+   * starts over with the filters and the page size: those rebuild the table, which comes back
+   * without its sorted header, so the query must not keep an order the screen does not show.
+   */
+  readonly sort = linkedSignal<unknown, string | undefined>({
+    source: () => ({ filters: this.filters(), size: this.pageSize() }),
+    computation: () => undefined,
+  });
 
   /** Cards or table, remembered for this screen. */
   readonly mode = signal<ViewMode>(savedView());

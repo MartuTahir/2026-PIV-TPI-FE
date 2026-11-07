@@ -663,6 +663,26 @@ describe('ActiveAlertsListComponent', () => {
       },
     );
 
+    it('filterChange_afterSorting_queryDropsTheOrderTheRebuiltTableNoLongerShows', () => {
+      // GIVEN a list sorted from its header
+      render(mockAlerts);
+      component.setMode('list');
+      fixture.detectChanges();
+      const table = fixture.debugElement.query(By.directive(GenericTable));
+      const sent: (string | undefined)[] = [];
+      component.queryChange.subscribe(query => sent.push(query.sort));
+      table.triggerEventHandler('sortChange', { key: 'value', direction: 'asc' });
+      fixture.detectChanges();
+      expect(sent.at(-1)).toBe('current_value,asc');
+
+      // WHEN a filter changes: the rows of the old filter go, and the table is rebuilt
+      component.statusFilter.set('RESOLVED');
+      fixture.detectChanges();
+
+      // THEN the query asks without the order, so it matches the header the table shows
+      expect(sent.at(-1)).toBeUndefined();
+    });
+
     it('indicatorHeader_isNotASortButton_becauseTheServerOrdersByCodeAndThePersonReadsTheName', () => {
       // GIVEN / WHEN
       render(mockAlerts);
