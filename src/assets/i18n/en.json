@@ -15352,6 +15352,12 @@
           "step2": "If you turn it off, onboarding ends with the tour and each student can link their account later from their profile.",
           "step3": "It is on by default, and while no provider is configured nobody has to link."
         },
+        "trustedDevices": {
+          "title": "Trusted devices",
+          "step1": "A trusted device is a browser where someone chose «Remember this device» when signing in: for 10 days we do not ask them for the verification code. The password is always asked.",
+          "step2": "Here you set how many each user can have, from 0 to 10. At 0 the feature is turned off. Until your organization sets its own value, the platform value applies.",
+          "step3": "If you lower the maximum, each user loses their oldest devices. Everyone reviews and revokes their own from their profile."
+        },
         "globalGit": {
           "step1": "This connection links a GitHub organization for global challenge templates.",
           "step2": "Choose the organization and install the app on GitHub; when you finish, you return to this screen.",

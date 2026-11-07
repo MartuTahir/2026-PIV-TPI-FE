@@ -15352,6 +15352,12 @@
           "step2": "Si la apagás, el onboarding termina con el recorrido y cada estudiante puede vincular su cuenta más tarde desde el perfil.",
           "step3": "Viene encendida por defecto, y si no hay ningún proveedor configurado nadie está obligado a vincular."
         },
+        "trustedDevices": {
+          "title": "Dispositivos de confianza",
+          "step1": "Un dispositivo de confianza es un navegador en el que alguien eligió «Recordar este dispositivo» al ingresar: durante 10 días no le pedimos el código de verificación. La contraseña se pide siempre.",
+          "step2": "Acá definís cuántos puede tener cada usuario, de 0 a 10. Con 0 la función se apaga. Mientras tu organización no fije su valor, rige el de la plataforma.",
+          "step3": "Si bajás el máximo, a cada usuario se le quitan sus dispositivos más antiguos. Cada uno revisa y revoca los suyos desde su perfil."
+        },
         "globalGit": {
           "step1": "Esta vinculación conecta una organización de GitHub para las plantillas globales de desafíos.",
           "step2": "Elegí la organización e instalá la app en GitHub; al terminar, volvés a esta pantalla.",

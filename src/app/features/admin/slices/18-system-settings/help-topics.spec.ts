@@ -40,6 +40,7 @@ describe('SYSTEM_SETTINGS_HELP_TOPICS', () => {
       'overview',
       'region',
       'reportPeriod',
+      'trustedDevices',
     ]);
   });
 

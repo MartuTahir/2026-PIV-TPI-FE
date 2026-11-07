@@ -53,6 +53,18 @@ const GIT_LINK_ONBOARDING =
 /** The definition of repository linking was written and approved by the author of the switch. */
 const GIT_LINK_OWNER = 'defined by Martina Tahir (users-service), 2026-10-19';
 
+/** What a trusted device skips (the code, never the password) and for how long: 10 days. */
+const TRUSTED_DEVICE_LOGIN =
+  '2026-PIV-TPI-FE@55fd6947b:src/assets/i18n/es.json (auth.help.rememberDevice, profile.trustedDevices.lead)';
+
+/** The organization value, 0 to 10, and the platform value (PAR-27) until the organization sets one. */
+const TRUSTED_DEVICES_SETTING =
+  '2026-PIV-TPI-FE@55fd6947b:src/app/features/admin/slices/18-system-settings/data-access/trusted-devices-settings.service.ts';
+
+/** Lowering the maximum removes the oldest devices of each user, who sees it on their profile. */
+const TRUSTED_DEVICES_TRIM =
+  '2026-PIV-TPI-FE@55fd6947b:src/assets/i18n/es.json (profile.trustedDevices.trimmed, revoke)';
+
 /**
  * Evidence behind the text of each help. Only the spec and the documentation read this file, so
  * nothing here travels in the bundle. The type asks for one entry per topic of
@@ -72,6 +84,12 @@ export const SYSTEM_SETTINGS_HELP_SOURCES: Readonly<
   region: [`${CATALOG} (L33-34)`, `${LANG_PREFERENCE} (L6-18)`, OWNER],
   formats: [`${CATALOG} (L35-36)`, FORMAT_OPTIONS, OWNER],
   reportPeriod: [`${CATALOG} (L37)`, `${RULES} (L164, L186)`, OWNER],
+  trustedDevices: [
+    TRUSTED_DEVICE_LOGIN,
+    TRUSTED_DEVICES_SETTING,
+    TRUSTED_DEVICES_TRIM,
+    'proposed for Group 06 (Backoffice) by the fix task of 2026-11-06; to be approved by the screen owner',
+  ],
   gitLink: [
     `${GIT_LINK_MIGRATION} (L1-6)`,
     `${GIT_LINK_RULE} (L86-94)`,
