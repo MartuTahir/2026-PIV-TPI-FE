@@ -3439,6 +3439,7 @@ describe('EntityEditorDialogComponent — resources already published for a read
     component = fixture.componentInstance;
     fixture.componentRef.setInput('kind', 'node');
     fixture.componentRef.setInput('isNew', false);
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
     fixture.componentRef.setInput('initialTitle', 'Lectura 1');
     fixture.componentRef.setInput('initialNodeType', 'theory');
     fixture.componentRef.setInput('materials', READY);
