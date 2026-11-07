@@ -37,15 +37,32 @@
         <ol class="sources">
           @for (citation of citations(); track $index) {
             <li class="source">
-              <div class="source-header">
+              <button
+                type="button"
+                class="source-toggle"
+                [attr.aria-expanded]="isExpanded($index)"
+                [attr.aria-controls]="isExpanded($index) ? excerptId($index) : null"
+                (click)="toggleSource($index)"
+              >
                 <span class="source-name">{{ citation.documentName }}</span>
                 @if (citation.pageNumber) {
                   <span class="source-page">
                     {{ 'agent.sources.page' | t: { page: citation.pageNumber } }}
                   </span>
                 }
-              </div>
-              <blockquote class="source-excerpt">{{ citation.excerpt }}</blockquote>
+                <generic-icon
+                  class="source-chevron"
+                  [class.is-open]="isExpanded($index)"
+                  name="chevron"
+                  [size]="12"
+                  aria-hidden="true"
+                />
+              </button>
+              @if (isExpanded($index)) {
+                <blockquote class="source-excerpt" [id]="excerptId($index)">
+                  {{ citation.excerpt }}
+                </blockquote>
+              }
             </li>
           }
         </ol>

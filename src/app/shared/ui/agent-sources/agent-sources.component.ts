@@ -57,6 +57,25 @@ export class AgentSourcesComponent {
   /** Whether the source excerpts are currently displayed. */
   readonly isOpen = computed(() => this.pinned() || this.hovered());
 
+  /** Sources whose excerpt is shown; each opens on its own and keeps its state while the list lives. */
+  private readonly expanded = signal<ReadonlySet<number>>(new Set());
+
+  protected isExpanded(index: number): boolean {
+    return this.expanded().has(index);
+  }
+
+  protected excerptId(index: number): string {
+    return `${this.contentId}-excerpt-${index}`;
+  }
+
+  protected toggleSource(index: number): void {
+    this.expanded.update(current => {
+      const next = new Set(current);
+      if (!next.delete(index)) next.add(index);
+      return next;
+    });
+  }
+
   protected readonly contentId = `agent-sources-content-${++nextSourcesId}`;
 
   constructor() {
@@ -131,12 +150,17 @@ export class AgentSourcesComponent {
   }
 
   /**
-   * Scrolls the opened excerpts into view: inside a scrolling log (the course chat) they open below
-   * the visible area and would otherwise look like nothing happened.
+   * Scrolls the toggle, now under the last excerpt, into view: inside a scrolling log (the course
+   * chat) the excerpts open below the visible area and would otherwise look like nothing happened.
    */
   private revealContent(): void {
     afterNextRender(
-      () => this.document.getElementById(this.contentId)?.scrollIntoView({ block: 'nearest' }),
+      () =>
+        this.document
+          .getElementById(this.contentId)
+          ?.closest('.agent-sources')
+          ?.querySelector('.agent-sources-toggle')
+          ?.scrollIntoView?.({ block: 'nearest' }),
       { injector: this.injector },
     );
   }

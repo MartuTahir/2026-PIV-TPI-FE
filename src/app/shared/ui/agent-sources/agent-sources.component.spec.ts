@@ -70,9 +70,19 @@ describe('AgentSourcesComponent', () => {
     expect(sources.length).toBe(3);
     expect(sources[0].textContent).toContain('apunte.pdf');
     expect(sources[0].textContent).toContain('pág. 3');
-    expect(sources[0].textContent).toContain('Una pila es LIFO.');
     expect(sources[2].textContent).toContain('TUP_4C_PIV_BE_TEO_U3_Docker.pdf');
-    expect(sources[2].textContent).toContain('Docker Daemon.');
+    // Only the names show; each excerpt opens on its own and the others stay closed.
+    expect(host.querySelector('.source-excerpt')).toBeNull();
+    const toggles = host.querySelectorAll<HTMLButtonElement>('.source-toggle');
+    expect(toggles[0].getAttribute('aria-expanded')).toBe('false');
+    toggles[0].click();
+    fixture.detectChanges();
+    expect(toggles[0].getAttribute('aria-expanded')).toBe('true');
+    expect(sources[0].textContent).toContain('Una pila es LIFO.');
+    expect(sources[2].textContent).not.toContain('Docker Daemon.');
+    toggles[0].click();
+    fixture.detectChanges();
+    expect(host.querySelector('.source-excerpt')).toBeNull();
 
     const chevron = host.querySelector('.agent-sources-chevron');
     expect(chevron?.classList).toContain('is-open');
