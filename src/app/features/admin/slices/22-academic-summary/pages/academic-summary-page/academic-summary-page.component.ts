@@ -17,6 +17,7 @@ import {
   GenericPagination,
   GenericSearchField,
   GenericSkeleton,
+  GenericSubtitle,
   GenericTitle,
   GenericViewToggle,
   ViewMode,
@@ -47,6 +48,7 @@ export const ACADEMIC_SUMMARY_POLL_INTERVAL_MS = 30_000;
   selector: 'app-academic-summary-page',
   standalone: true,
   imports: [
+    GenericSubtitle,
     GenericTitle,
     GenericCallout,
     GenericEmptyState,

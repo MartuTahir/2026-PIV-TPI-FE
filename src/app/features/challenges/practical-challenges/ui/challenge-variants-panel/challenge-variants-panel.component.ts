@@ -65,8 +65,10 @@ interface VariantTableRow extends GenericTableRow {
   reason: string;
   created: string;
   retryable: boolean;
+  removable: boolean;
   editLabel: string;
   retryLabel: string;
+  removeLabel: string;
 }
 
 /**
@@ -112,6 +114,8 @@ export class ChallengeVariantsPanelComponent {
   readonly creating = input(false);
   /** Id of the variant whose retry is in flight. */
   readonly retryingId = input<string | null>(null);
+  /** Id of the variant whose removal is in flight. */
+  readonly removingId = input<string | null>(null);
   readonly actionError = input<VariantErrorKind | null>(null);
   /** Id of the row an add just created: focus moves to its edit link. */
   readonly focusRowId = input<string | null>(null);
@@ -119,6 +123,7 @@ export class ChallengeVariantsPanelComponent {
   /** The teacher confirmed the add dialog; the name is trimmed and empty when none was typed. */
   readonly addRequested = output<string>();
   readonly retryRequested = output<string>();
+  readonly removeRequested = output<string>();
   readonly reloadRequested = output<void>();
 
   readonly pageSize = TABLE_PAGE_SIZE;
@@ -175,8 +180,10 @@ export class ChallengeVariantsPanelComponent {
         reason: row.provisioningStatus === 'FAILED' ? this.failureReason(row) : '',
         created: this.format.dateTime(row.creationDatetime),
         retryable: row.retryable && row.provisioningStatus === 'FAILED',
+        removable: row.provisioningStatus === 'FAILED' && !row.isBase,
         editLabel: this.i18n.t('challengeVariants.editAria', { label }),
         retryLabel: this.i18n.t('challengeVariants.retryAria', { label }),
+        removeLabel: this.i18n.t('challengeVariants.removeAria', { label }),
       };
     });
   });
@@ -235,5 +242,10 @@ export class ChallengeVariantsPanelComponent {
   /** Forwards a retry for the row id the table template holds as an untyped value. */
   requestRetry(id: unknown): void {
     if (typeof id === 'string') this.retryRequested.emit(id);
+  }
+
+  /** Forwards a removal for the row id the table template holds as an untyped value. */
+  requestRemove(id: unknown): void {
+    if (typeof id === 'string') this.removeRequested.emit(id);
   }
 }
