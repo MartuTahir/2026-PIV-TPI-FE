@@ -412,7 +412,10 @@ describe('AuctionsManagePageComponent', () => {
     const request = http.expectOne(`${BASE}/draft-1/open`);
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({ version: 1 });
+    expect(cardOf('Turbo de XP').hasAttribute('data-celebrate')).toBe(false);
     request.flush({ id: 'draft-1', status: 'OPEN', mode: 'BLIND', version: 2 });
+    fixture.detectChanges();
+    expect(cardOf('Turbo de XP').getAttribute('data-celebrate')).toBe('true');
     TestBed.tick();
     flushReloads();
     await settle();
@@ -553,6 +556,7 @@ describe('AuctionsManagePageComponent', () => {
       version: 1,
     });
     request.flush({ id: 'draft-1', status: 'SCHEDULED', mode: 'BLIND', version: 2 });
+    expect(page.celebration.active().has('draft-1')).toBe(true);
     TestBed.tick();
     flushReloads();
     await settle();
@@ -578,6 +582,7 @@ describe('AuctionsManagePageComponent', () => {
     expect(page.scheduleAt()).toBe('2026-10-28T09:00');
     expect(page.busyId()).toBeNull();
     // One message, inside the dialog, instead of a toast.
+    expect(page.celebration.active().size).toBe(0);
     expect(page.scheduleFailure()).toBeTruthy();
     expect(error).not.toHaveBeenCalled();
 

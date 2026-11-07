@@ -1,4 +1,6 @@
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { By } from '@angular/platform-browser';
+import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
@@ -56,23 +58,18 @@ describe('OfferPreviewComponent', () => {
     expect(text()).not.toContain('Activa');
   });
 
-  it('draws the picked shape and colour with the kit item icon', () => {
-    const host = fixture.nativeElement as HTMLElement;
-    const art = (): string => host.querySelector('generic-item-icon svg')?.innerHTML ?? '';
+  it('passes the picked shape and colour to the animated item preview', () => {
     fixture.componentRef.setInput('offer', VIEW);
     fixture.detectChanges();
-    const classic = art();
-
-    fixture.componentRef.setInput('offer', { ...VIEW, variant: 'emerald' });
-    fixture.detectChanges();
-    const emerald = art();
-
+    const art = fixture.debugElement.query(By.directive(ItemIcon3dComponent))
+      .componentInstance as ItemIcon3dComponent;
+    expect(art.kind()).toBe('shield');
+    expect(art.tier()).toBe(2);
+    expect(art.size()).toBe(72);
     fixture.componentRef.setInput('offer', { ...VIEW, tier: 4, variant: 'emerald' });
     fixture.detectChanges();
-
-    expect(classic).not.toBe('');
-    expect(emerald).not.toBe(classic);
-    expect(art()).not.toBe(emerald);
+    expect(art.tier()).toBe(4);
+    expect(art.variant()).toBe('emerald');
   });
 
   it('shows a Comprar action that cannot be pressed', () => {

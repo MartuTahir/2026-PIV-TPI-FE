@@ -1,7 +1,8 @@
-import { GenericOfferFact, ItemIconVariant, ItemKind, Tone } from '@2026-p4-fe/ui';
+import { GenericOfferFact, ItemKind, Tone } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 import { CourseCatalogManageOffer, ItemType } from '../../data-access/catalog-manage.models';
+import type { ItemIconColor } from '../../data-access/item-icon';
 import { describeItemType } from '../../data-access/offer-effect.text';
 import { OfferPublicationState } from '../../data-access/offer-publication';
 
@@ -31,7 +32,7 @@ export interface CatalogOfferView<Price extends number | null = number> {
   /** Icon shape the professor picked, as the kit's `tier`. */
   readonly tier: number;
   /** Icon colour the professor picked. */
-  readonly variant: ItemIconVariant;
+  readonly variant: ItemIconColor;
   readonly state: OfferPublicationState;
   readonly statusLabel: string;
   /** Greys the art out: anything that is not on sale. */

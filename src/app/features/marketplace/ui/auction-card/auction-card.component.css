@@ -11,19 +11,63 @@ generic-card {
   display: grid;
   height: 100%;
   border-radius: var(--radius-card);
-  transition: box-shadow var(--duration-fast) ease;
+  transition:
+    transform 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-radius 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow var(--duration-fast) ease,
+    filter var(--duration-fast) ease,
+    opacity var(--duration-fast) ease;
 }
 
-:host(:hover) generic-card,
+/* Over, cancelled or switched off: in grey, as the other closed things of the market. */
+generic-card:is(
+  [data-status='CLOSED'],
+  [data-status='CANCELLED'],
+  [data-status='MARKED_DESERTED'],
+  [data-status='FAILED_SETTLEMENT']
+) {
+  filter: grayscale(1) brightness(0.6);
+  opacity: 0.9;
+}
+
+/* Keyboard focus: the kit's listing-card ring (GenericContentCard). */
 :host(:focus-within) generic-card {
   box-shadow:
     var(--shadow-card),
     0 0 0 3px var(--focus-glow);
 }
 
+/* With a real pointer the card rises, rounds its corners and lights its edge. */
+@media (hover: hover) and (pointer: fine) {
+  :host(:hover) generic-card {
+    z-index: 1;
+    overflow: hidden;
+    border-radius: var(--tpi-radius-lg);
+    box-shadow:
+      var(--shadow-card),
+      0 0 0 2px color-mix(in srgb, var(--tpi-primary) 70%, transparent);
+    transform: translateY(-3px);
+  }
+}
+
+:host(:hover)
+  generic-card:is(
+    [data-status='CLOSED'],
+    [data-status='CANCELLED'],
+    [data-status='MARKED_DESERTED'],
+    [data-status='FAILED_SETTLEMENT']
+  ) {
+  filter: grayscale(1) brightness(0.75);
+  opacity: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   generic-card {
     transition: none;
+  }
+
+  :host(:hover) generic-card {
+    transform: none;
   }
 }
 
@@ -55,7 +99,8 @@ generic-card {
 }
 
 /* Ended or cancelled: the lot loses its colour, like a paused offer (ui/catalog-offer). */
-.is-inactive .lot generic-item-icon {
+.is-inactive .lot generic-item-icon,
+.is-inactive .lot app-item-icon-3d {
   filter: grayscale(1);
   opacity: 0.5;
 }
@@ -71,9 +116,11 @@ generic-card {
   text-decoration: none;
 }
 
-/* Two lines at most: a long lot name does not push the figures down the card. */
+/* Always two lines tall: a short name keeps the room and a long one is cut, so every card puts
+   its figures at the same height. */
 .lot-name {
   display: -webkit-box;
+  min-block-size: 2.6em;
   margin: 0;
   overflow: hidden;
   overflow-wrap: anywhere;
@@ -107,16 +154,21 @@ generic-card {
   color: var(--tpi-primary);
 }
 
+/* One line: the kind and the lot summary end in an ellipsis; the detail page shows them whole. */
 .lot-meta {
   margin: 0;
+  overflow: hidden;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+/* One row of badges in every card (status, mode and, in the final phase, its flag). */
 .badges {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow: hidden;
   align-items: center;
   gap: var(--space-2);
 }
@@ -129,18 +181,22 @@ generic-card {
   margin: 0;
 }
 
+/* Same box in every card: a one-line label, the figure and room for the increment chip. */
 .figure {
   display: grid;
   align-content: start;
   gap: var(--space-1);
   min-width: 0;
-  height: 100%;
+  min-block-size: 6rem;
   padding: var(--space-2) var(--space-3);
   background: var(--bg-surface-alt);
   border-radius: var(--radius-control);
 }
 
 .figure dt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
   font-weight: 700;
@@ -180,23 +236,13 @@ generic-card {
   font-size: var(--fs-small);
 }
 
+/* Kept in every card, empty or not, so the actions always start at the same height. */
 .when-row {
   display: flex;
   align-items: center;
-  min-height: 1.5rem;
+  min-height: 2.75rem;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
-}
-
-/* ui-kit#313: the kit countdown has no size; it is the main time cue of the card. */
-.when-row generic-countdown-timer ::ng-deep .tpi-countdown {
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-ui);
-}
-
-.when-row:empty {
-  display: none;
 }
 
 .when {
@@ -211,6 +257,7 @@ generic-card {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-2);
   margin-top: auto;
   padding-top: var(--space-3);

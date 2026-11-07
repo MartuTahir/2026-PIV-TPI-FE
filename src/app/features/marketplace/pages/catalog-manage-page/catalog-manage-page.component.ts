@@ -1,7 +1,9 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   effect,
   inject,
@@ -61,7 +63,14 @@ import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 const CLOCK_TICK_MS = 30_000;
-const PAGE_SIZE = 8;
+/** Rows of cards per page: a page fits on one screen. */
+const CARD_ROWS = 2;
+/** Rows per page in the list view. */
+const LIST_PAGE_SIZE = 10;
+/** Narrowest card track of the offers grid (18rem); the columns that fit set the page size. */
+const MIN_CARD_REM = 18;
+/** Columns assumed until the grid is measured (a wide window). */
+const DEFAULT_COLUMNS = 5;
 const VIEW_KEY = 'tpi.view.marketplace.store';
 
 const NO_PAGE_SIZE_CHOICES: number[] = [];
@@ -168,7 +177,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
         @if (loadingFirstTime()) {
           <div aria-busy="true">
             <div class="offers" aria-hidden="true" [attr.data-view]="view()">
-              @for (placeholder of loadingPlaceholders; track placeholder) {
+              @for (placeholder of loadingPlaceholders(); track placeholder) {
                 @if (view() === 'list') {
                   <generic-skeleton variant="text" [lines]="2" />
                 } @else {
@@ -280,13 +289,13 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
               </div>
             }
 
-            @if (total() > pageSize) {
+            @if (total() > pageSize()) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination
                   [noun]="'marketplace.manage.noun' | t"
                   [total]="total()"
-                  [pageSize]="pageSize"
+                  [pageSize]="pageSize()"
                   [pageSizeOptions]="noPageSizeChoices"
                   [page]="page()"
                   [showingLabel]="'common.pagination.showing' | t"
@@ -358,7 +367,7 @@ export class CatalogManagePageComponent {
     q: () => this.appliedSearch(),
     sort: () => SORT_PARAM[this.sort()],
     page: () => this.requestedPage(),
-    size: () => PAGE_SIZE,
+    size: () => this.pageSize(),
   });
 
   /** The last page that arrived, kept while the next one loads so the list does not flicker. */
@@ -397,10 +406,11 @@ export class CatalogManagePageComponent {
   readonly now = signal(new Date());
 
   constructor() {
+    this.followColumns();
     clampToLastPage(
       this.requestedPage,
       () => (this.catalog.hasValue() ? this.catalog.value().page.totalElements : undefined),
-      () => PAGE_SIZE,
+      () => this.pageSize(),
     );
     // The reloaded catalog is what proves a toggle took effect: only then are its offers free again.
     effect(() => {
@@ -456,10 +466,17 @@ export class CatalogManagePageComponent {
     }));
   });
   readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
-  readonly pageSize = PAGE_SIZE;
+  /** Card columns that fit the page width, measured from the grid's minimum track. */
+  private readonly columns = signal(DEFAULT_COLUMNS);
+  /** Two rows of cards (as many as fit side by side) or ten list rows per page. */
+  readonly pageSize = computed(() =>
+    this.view() === 'list' ? LIST_PAGE_SIZE : this.columns() * CARD_ROWS,
+  );
 
   /** One skeleton per offer of the first page, shaped like the view, while the catalog loads. */
-  protected readonly loadingPlaceholders = Array.from({ length: PAGE_SIZE }, (_, index) => index);
+  protected readonly loadingPlaceholders = computed(() =>
+    Array.from({ length: this.pageSize() }, (_, index) => index),
+  );
 
   readonly selectedCategory = signal<string>('all');
   readonly searchQuery = signal<string>('');
@@ -606,6 +623,30 @@ export class CatalogManagePageComponent {
         next.delete(offerId);
       }
       return next;
+    });
+  }
+
+  /**
+   * Keeps the columns in step with the width of the page: as many 18rem tracks (plus the gap)
+   * as fit, as the offers grid lays them out. Without ResizeObserver (tests) the default stays.
+   */
+  private followColumns(): void {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      if (typeof ResizeObserver === 'undefined') return;
+      const measure = (): void => {
+        const style = getComputedStyle(host);
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        const gap = parseFloat(style.getPropertyValue('--space-3')) || 12;
+        const track = MIN_CARD_REM * rem;
+        const fit = Math.floor((host.clientWidth + gap) / (track + gap));
+        this.columns.set(Math.max(1, fit));
+      };
+      const observer = new ResizeObserver(measure);
+      observer.observe(host);
+      measure();
+      destroyRef.onDestroy(() => observer.disconnect());
     });
   }
 }

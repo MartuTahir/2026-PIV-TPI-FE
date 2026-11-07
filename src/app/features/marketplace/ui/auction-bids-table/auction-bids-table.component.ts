@@ -5,6 +5,7 @@ import {
   GenericTable,
   GenericTableColumn,
   GenericTableRow,
+  GenericTablePaginationLabels,
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
@@ -41,6 +42,7 @@ const STATUS_KEYS: Record<AuctionBidStatus, string> = {
           [columns]="columns()"
           [rows]="rows()"
           [pageSize]="10"
+          [paginationLabels]="paginationLabels()"
           [searchable]="false"
         />
       </div>
@@ -54,6 +56,21 @@ export class AuctionBidsTableComponent {
   private readonly format = inject(RegionalFormatService);
 
   readonly bids = input<readonly AuctionBidHistoryItem[]>([]);
+
+  protected readonly paginationLabels = computed<GenericTablePaginationLabels>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(`common.pagination.${key}`);
+    return {
+      noun: this.i18n.t('marketplace.professor.auctions.bids.title'),
+      showingLabel: t('showing'),
+      ofLabel: t('of'),
+      pageSizeLabel: t('pageSize'),
+      navLabel: t('nav'),
+      previousLabel: t('previous'),
+      nextLabel: t('next'),
+      pageLabel: t('page'),
+    };
+  });
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();

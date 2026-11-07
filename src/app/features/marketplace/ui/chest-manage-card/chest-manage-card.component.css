@@ -10,19 +10,52 @@ generic-card {
   display: grid;
   height: 100%;
   border-radius: var(--radius-card);
-  transition: box-shadow var(--duration-fast) ease;
+  transition:
+    transform 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-radius 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow var(--duration-fast) ease,
+    filter var(--duration-fast) ease,
+    opacity var(--duration-fast) ease;
 }
 
-:host(:hover) generic-card,
+/* Over, cancelled or switched off: in grey, as the other closed things of the market. */
+generic-card:is([data-status='DEACTIVATED']) {
+  filter: grayscale(1) brightness(0.6);
+  opacity: 0.9;
+}
+
+/* Keyboard focus: the kit's listing-card ring (GenericContentCard). */
 :host(:focus-within) generic-card {
   box-shadow:
     var(--shadow-card),
     0 0 0 3px var(--focus-glow);
 }
 
+/* With a real pointer the card rises, rounds its corners and lights its edge. */
+@media (hover: hover) and (pointer: fine) {
+  :host(:hover) generic-card {
+    z-index: 1;
+    overflow: hidden;
+    border-radius: var(--tpi-radius-lg);
+    box-shadow:
+      var(--shadow-card),
+      0 0 0 2px color-mix(in srgb, var(--tpi-primary) 70%, transparent);
+    transform: translateY(-3px);
+  }
+}
+
+:host(:hover) generic-card:is([data-status='DEACTIVATED']) {
+  filter: grayscale(1) brightness(0.75);
+  opacity: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   generic-card {
     transition: none;
+  }
+
+  :host(:hover) generic-card {
+    transform: none;
   }
 }
 
@@ -97,15 +130,17 @@ generic-card {
   outline-offset: var(--focus-ring-offset);
 }
 
+/* Always two lines tall, as the auction lot name: every card starts its figures at one height. */
 .chest-title {
   display: -webkit-box;
+  min-block-size: 2.6em;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   margin: 0;
-  font-size: var(--fs-h3);
-  font-weight: 600;
+  font-size: var(--fs-ui);
+  font-weight: 700;
   line-height: 1.3;
   color: var(--tpi-text);
   overflow-wrap: anywhere;
@@ -115,12 +150,11 @@ generic-card {
   color: var(--color-brand);
 }
 
+/* One line; its title shows it whole. */
 .chest-description {
-  display: -webkit-box;
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   margin: 0;
   font-size: var(--fs-small);
   color: var(--text-secondary);
@@ -129,17 +163,19 @@ generic-card {
 /* Price and prizes side by side, each in its own tile like the auction figures. */
 .card-body {
   display: grid;
-  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
   margin: 0;
   min-width: 0;
 }
 
+/* Same box in every card, as the auction figures. */
 .metric {
   display: grid;
   align-content: start;
   gap: var(--space-1);
   min-width: 0;
+  min-block-size: 5.5rem;
   padding: var(--space-2) var(--space-3);
   background: var(--bg-surface-alt);
   border-radius: var(--radius-control);
@@ -162,20 +198,23 @@ generic-card {
   font-size: var(--fs-lead);
 }
 
+/* The prize sprites on one row and the count under them, whatever the number of prizes. */
 .prizes-value {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
   font-size: var(--fs-small);
   color: var(--text-primary);
 }
 
 .prize-icons {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-1);
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .more-prizes {
@@ -192,14 +231,18 @@ generic-card {
   min-width: 0;
 }
 
-/* Up to four actions, like goal-card: they wrap instead of squeezing the labels. */
+/* Up to four actions, like goal-card: they wrap instead of squeezing the labels. A divider
+   separates them from the card, as in the store and auction cards. */
 .card-actions {
   position: relative;
   z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--tpi-border);
 }
 
 .limit-text {

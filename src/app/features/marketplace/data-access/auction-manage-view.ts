@@ -238,6 +238,7 @@ export interface AuctionCardView {
   readonly incrementText: string;
   /** Close of an open auction, for the countdown. */
   readonly endsAt: string | null;
+  readonly durationMinutes?: number | null;
   /** Opening, closing or cancellation line for the auctions that are not running. */
   readonly timeText: string;
   readonly canOpenNow: boolean;
@@ -326,6 +327,7 @@ export function toAuctionCardView(
         ? t('increment', { amount: number.format(auction.minIncrement) })
         : '',
     endsAt: open ? auctionInstant(auction.endsAt) : null,
+    durationMinutes: auction.durationMinutes,
     timeText,
     canOpenNow: AUCTION_OPEN_NOW_AVAILABLE && auction.status === 'DRAFT',
     canSchedule: auction.status === 'DRAFT',

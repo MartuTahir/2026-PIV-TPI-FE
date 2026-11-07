@@ -22,9 +22,12 @@
   border-left: var(--border-width) solid var(--tpi-border);
 }
 
+/* Every row as tall as the tallest card of the page, so all the cards share one size, in the same
+   row or not. The countdown is a slim strip on the cards, so that size stays compact. */
 .auctions-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  grid-auto-rows: 1fr;
   gap: var(--space-4);
   margin: 0;
   padding: 0;

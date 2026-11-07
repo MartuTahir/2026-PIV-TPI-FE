@@ -243,65 +243,73 @@ function defaultStart(now: Date): string {
               <fieldset class="pane" tabindex="-1">
                 <legend class="pane-title">{{ t('rulesTitle') }}</legend>
                 <p class="pane-sub">{{ t('rulesHint') }} {{ t('requiredNote') }}</p>
-                <generic-option-cards
-                  name="auction-mode"
-                  [label]="t('modeLabel')"
-                  [options]="modeOptions()"
-                  [value]="value().mode"
-                  (valueChange)="patch({ mode: $event === 'BLIND' ? 'BLIND' : 'VISIBLE' })"
-                />
+                <!-- The two mode cards and the timing side by side: the kit grid leaves the rest
+                     of the row empty, so the timing takes it instead of a row of its own. -->
+                <div class="rules-top">
+                  <generic-option-cards
+                    class="mode-cards"
+                    name="auction-mode"
+                    [label]="t('modeLabel')"
+                    [options]="modeOptions()"
+                    [value]="value().mode"
+                    (valueChange)="patch({ mode: $event === 'BLIND' ? 'BLIND' : 'VISIBLE' })"
+                  />
 
-                <!-- Time first (how long it runs and when bids go blind), then the coin amounts. -->
-                <fieldset class="group">
-                  <legend class="group-title">{{ t('timingGroup') }}</legend>
-                  <div class="group-grid">
-                    <fieldset class="duration">
-                      <legend>{{ t('durationLegend') }}</legend>
-                      <div class="duration-fields">
+                  <!-- Time first (how long it runs and when bids go blind), then the coin amounts. -->
+                  <fieldset class="group timing-group">
+                    <legend class="group-title">{{ t('timingGroup') }}</legend>
+                    <!-- Days, hours and the final phase in three equal columns: labels, inputs and
+                       hints on one line each. "Duración" stays for screen readers; the group
+                       title already says it. -->
+                    <div class="timing-grid">
+                      <fieldset class="duration">
+                        <legend class="tpi-sr-only">{{ t('durationLegend') }}</legend>
+                        <div class="duration-fields">
+                          <generic-input
+                            type="text"
+                            inputmode="numeric"
+                            class="tpi-num"
+                            [appCodeField]="digitChar"
+                            [maxlength]="fieldLength.auctionDays"
+                            [label]="t('days')"
+                            [value]="value().days"
+                            (valueChange)="patch({ days: $event })"
+                          />
+                          <generic-input
+                            type="text"
+                            inputmode="numeric"
+                            class="tpi-num"
+                            [appCodeField]="digitChar"
+                            [maxlength]="fieldLength.auctionHours"
+                            [label]="t('hours')"
+                            [value]="value().hours"
+                            (valueChange)="patch({ hours: $event })"
+                          />
+                        </div>
+                        @if (errors().duration) {
+                          <p class="error" role="alert">{{ error('duration') }}</p>
+                        } @else {
+                          <p class="hint">{{ t('durationHint') }}</p>
+                        }
+                      </fieldset>
+                      @if (value().mode === 'VISIBLE') {
                         <generic-input
                           type="text"
                           inputmode="numeric"
                           class="tpi-num"
                           [appCodeField]="digitChar"
-                          [maxlength]="fieldLength.auctionDays"
-                          [label]="t('days')"
-                          [value]="value().days"
-                          (valueChange)="patch({ days: $event })"
+                          [maxlength]="fieldLength.finalPhase"
+                          [label]="t('finalPhase')"
+                          [hint]="t('finalPhaseHint')"
+                          [required]="true"
+                          [error]="error('finalPhase')"
+                          [value]="value().finalPhase"
+                          (valueChange)="patch({ finalPhase: $event })"
                         />
-                        <generic-input
-                          type="text"
-                          inputmode="numeric"
-                          class="tpi-num"
-                          [appCodeField]="digitChar"
-                          [maxlength]="fieldLength.auctionHours"
-                          [label]="t('hours')"
-                          [value]="value().hours"
-                          (valueChange)="patch({ hours: $event })"
-                        />
-                      </div>
-                      @if (errors().duration) {
-                        <p class="error" role="alert">{{ error('duration') }}</p>
-                      } @else {
-                        <p class="hint">{{ t('durationHint') }}</p>
                       }
-                    </fieldset>
-                    @if (value().mode === 'VISIBLE') {
-                      <generic-input
-                        type="text"
-                        inputmode="numeric"
-                        class="tpi-num"
-                        [appCodeField]="digitChar"
-                        [maxlength]="fieldLength.finalPhase"
-                        [label]="t('finalPhase')"
-                        [hint]="t('finalPhaseHint')"
-                        [required]="true"
-                        [error]="error('finalPhase')"
-                        [value]="value().finalPhase"
-                        (valueChange)="patch({ finalPhase: $event })"
-                      />
-                    }
-                  </div>
-                </fieldset>
+                    </div>
+                  </fieldset>
+                </div>
 
                 <fieldset class="group">
                   <legend class="group-title">{{ t('amountsGroup') }}</legend>
@@ -403,6 +411,8 @@ function defaultStart(now: Date): string {
         </form>
       </generic-card>
 
+      <!-- Beside the form, as in the offer editor: the card starts on the form's top line and its
+           heading sits above it. -->
       <aside class="preview" aria-labelledby="auction-preview-title">
         <header class="preview-heading">
           <h2 id="auction-preview-title">{{ t('previewTitle') }}</h2>

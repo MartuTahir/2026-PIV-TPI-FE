@@ -56,13 +56,14 @@ describe('CatalogOfferComponent', () => {
     }).compileComponents(),
   );
 
-  describe('cards view', () => {
-    it('draws the kit offer card with the offer facts', () => {
-      const terms = Array.from(render().querySelectorAll('dt')).map(dt => dt.textContent?.trim());
-      expect(terms).toContain('Dato');
+  describe('cards view (professor)', () => {
+    it('draws the compact card with the offer facts', () => {
+      // GIVEN / WHEN
       const root = render();
 
-      expect(root.querySelector('generic-offer-card')).not.toBeNull();
+      // THEN
+      expect(root.querySelector('generic-offer-card')).toBeNull();
+      expect(root.querySelector('generic-card .mc')).not.toBeNull();
       const text = root.textContent ?? '';
       expect(text).toContain('Escudo Arcano');
       expect(text).toContain('Escudo');
@@ -71,70 +72,89 @@ describe('CatalogOfferComponent', () => {
       expect(text).toContain('4 de 10 disponibles');
       expect(text).toContain('6 vendidas');
       expect(text).toContain('Activa');
-      expect(root.querySelector('generic-item-icon')).not.toBeNull();
+      const terms = Array.from(root.querySelectorAll('dt')).map(dt => dt.textContent?.trim());
+      expect(terms).toEqual(['Stock', 'Ventas']);
     });
 
-    it('draws the art at the size the card stylesheet uses', () => {
-      // The 3D item on trial (MARKET_ART_3D) draws a canvas, or the kit sprite inside it when the
-      // kind has no model; without the trial the kit sprite is the art itself.
-      const art = render().querySelector('.art-icon');
+    it('draws the art in the side strip, smaller than in the shop card', () => {
+      // GIVEN / WHEN: the 3D item on trial (MARKET_ART_3D) draws a canvas, or the kit sprite
+      // inside it when the kind has no model; without the trial the kit sprite is the art itself.
+      const art = render().querySelector('.mc-art .art-icon');
       const canvas = art?.querySelector('canvas');
       const sprite = art?.matches('generic-item-icon')
         ? art.querySelector('svg')
         : art?.querySelector('generic-item-icon svg');
 
+      // THEN
       expect(canvas ? canvas.style.width : sprite?.getAttribute('width')).toBe(
-        canvas ? '60px' : '60',
+        canvas ? '44px' : '44',
       );
     });
 
-    it('puts the stock and the sold count on lines of their own', () => {
-      const root = render();
-      const info = root.querySelector<HTMLElement>('.tpi-offer-info');
-      if (!info) throw new Error('No offer facts');
+    it('puts the price and the actions together in the footer', () => {
+      // GIVEN / WHEN
+      const foot = render().querySelector('.mc-foot');
 
-      expect(Array.from(info.querySelectorAll('dd')).map(dd => dd.textContent?.trim())).toEqual([
-        '4 de 10 disponibles',
-        '6 vendidas',
-      ]);
-      expect(getComputedStyle(info).flexDirection).toBe('column');
+      // THEN
+      expect(foot?.querySelector('.mc-price')?.textContent).toContain('350');
+      expect(foot?.querySelector('.mc-actions')?.textContent).toContain('Pausar');
+      expect(foot?.querySelector('.mc-actions')?.textContent).toContain('Editar');
     });
 
     it('clamps a long name to two lines and shows it whole only on the title', () => {
+      // GIVEN
       const name = 'W'.repeat(150);
       fixture = TestBed.createComponent(CatalogOfferComponent);
       fixture.componentRef.setInput('offer', {
         ...toCatalogOfferView(i18n, OFFER, 'ACTIVE'),
         name,
       });
-      fixture.detectChanges();
-      const root = fixture.nativeElement as HTMLElement;
-      const title = root.querySelector<HTMLElement>('.tpi-offer-name');
-      if (!title) throw new Error('No offer name');
 
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      const root = fixture.nativeElement as HTMLElement;
+      const title = root.querySelector<HTMLElement>('.mc-name');
+      if (!title) throw new Error('No offer name');
+      expect(title.tagName).toBe('H2');
       expect(title.textContent?.trim()).toBe(name);
       expect(title.getAttribute('title')).toBe(name);
       expect(root.hasAttribute('title')).toBe(false);
-      // An unbroken name wraps first, so the clamp can cut it at the second line.
       const style = getComputedStyle(title);
       expect(style.overflowWrap).toBe('anywhere');
       expect(style.overflow).toBe('hidden');
-      // jsdom resolves the reserved `2lh` height to pixels, so the clamp is checked instead.
-      expect(style.display).toBe('-webkit-box');
       expect(style.getPropertyValue('-webkit-line-clamp')).toBe('2');
-      expect(style.getPropertyValue('line-clamp')).toBe('2');
     });
 
     it('keeps the title tooltip in step with a renamed offer', () => {
+      // GIVEN
       render();
+
+      // WHEN
       fixture.componentRef.setInput('offer', {
         ...toCatalogOfferView(i18n, OFFER, 'ACTIVE'),
         name: 'Escudo renombrado',
       });
       fixture.detectChanges();
 
-      const title = (fixture.nativeElement as HTMLElement).querySelector('.tpi-offer-name');
+      // THEN
+      const title = (fixture.nativeElement as HTMLElement).querySelector('.mc-name');
       expect(title?.getAttribute('title')).toBe('Escudo renombrado');
+    });
+
+    it('shows the publication expiry when the offer has one', () => {
+      // GIVEN / WHEN
+      fixture = TestBed.createComponent(CatalogOfferComponent);
+      fixture.componentRef.setInput('offer', {
+        ...toCatalogOfferView(i18n, OFFER, 'ACTIVE'),
+        publicationExpiry: 'Disponible hasta 30/11/2026',
+      });
+      fixture.detectChanges();
+
+      // THEN
+      const validity = (fixture.nativeElement as HTMLElement).querySelector('.mc-validity');
+      expect(validity?.textContent).toContain('Disponible hasta 30/11/2026');
     });
   });
 
@@ -163,9 +183,7 @@ describe('CatalogOfferComponent', () => {
 
       fixture.componentRef.setInput('view', 'cards');
       fixture.detectChanges();
-      expect(root.querySelector('generic-offer-card .tpi-offer-name')?.getAttribute('title')).toBe(
-        'Escudo Arcano',
-      );
+      expect(root.querySelector('.mc-name')?.getAttribute('title')).toBe('Escudo Arcano');
     });
 
     it('draws one compact row with the same content', () => {

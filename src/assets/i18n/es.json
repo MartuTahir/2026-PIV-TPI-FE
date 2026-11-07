@@ -6684,11 +6684,39 @@
           "amber": "Ámbar",
           "emerald": "Esmeralda",
           "crimson": "Carmesí"
+        },
+        "tintTitle": "Color libre",
+        "tintNote": "Elegí uno sugerido o mové el tono hasta el que quieras.",
+        "tintAria": "Elegir cualquier color para el ícono",
+        "tintName": "color {{ hex }}",
+        "tints": {
+          "red": "Rojo",
+          "orange": "Naranja",
+          "yellow": "Amarillo",
+          "lime": "Lima",
+          "green": "Verde",
+          "teal": "Turquesa",
+          "cyan": "Cian",
+          "blue": "Azul",
+          "indigo": "Índigo",
+          "violet": "Violeta",
+          "pink": "Rosa",
+          "brown": "Marrón",
+          "slate": "Gris",
+          "black": "Negro"
+        },
+        "palette": {
+          "presets": "Colores sugeridos",
+          "spectrum": "Saturación y brillo",
+          "hue": "Tono",
+          "hex": "Código hex",
+          "clear": "Quitar color"
         }
       },
       "durationHint": "Hasta 20.160 minutos (14 días).",
       "attemptsHint": "Hasta 99 intentos.",
-      "coinsMultiplierHint": "Por ejemplo 1.5 da 50% más de monedas. Hasta x10."
+      "coinsMultiplierHint": "Por ejemplo 1.5 da 50% más de monedas. Hasta x10.",
+      "pricePlaceholder": "Ej. {{ n }}"
     },
     "errors": {
       "cancel": {
@@ -7498,7 +7526,16 @@
           "chargesHint": "De 1 a 99.",
           "attemptsHint": "De 1 a 99.",
           "multiplierHint": "De x1.10 a x10.",
-          "amountMaxHint": "Hasta 9.999.999.999 monedas."
+          "amountMaxHint": "Hasta 9.999.999.999 monedas.",
+          "steps": {
+            "data": "Datos",
+            "benefit": "Beneficio",
+            "contributions": "Aportes y cierre",
+            "review": "Revisar"
+          },
+          "next": "Siguiente",
+          "previous": "Anterior",
+          "customization": "Personalizar nombre y descripción (opcional)"
         },
         "cohortFailedCreate": "Sin eso no sabemos si podés crear metas acá.",
         "cohortFailedEdit": "Sin eso no sabemos si podés editar metas acá.",
@@ -7927,7 +7964,7 @@
         "closedAt": "Cerró el {{ date }}",
         "cancelled": "Cancelada",
         "notScheduled": "Sin programar",
-        "countdown": "Tiempo restante",
+        "countdown": "Termina en",
         "countdownEnded": "Cerrando",
         "actions": {
           "openNow": "Abrir ahora",
@@ -8135,6 +8172,13 @@
             "WITHDRAWN": "Retirada",
             "UNKNOWN": "Sin estado"
           }
+        },
+        "elapsed": "Tiempo transcurrido",
+        "urgency": {
+          "calm": "En curso",
+          "warning": "Cierre próximo",
+          "urgent": "Último tramo",
+          "ended": "Finalizada"
         }
       },
       "time": {

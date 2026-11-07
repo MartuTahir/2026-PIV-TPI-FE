@@ -33,6 +33,7 @@ import {
 import { ItemIcon, itemIconOf } from '../../data-access/item-icon';
 import { DIGIT_CHAR, MARKET_FIELD_LENGTH } from '../../data-access/market-input-limits';
 import { TYPE_KINDS, TYPE_TONES } from '../catalog-offer/catalog-offer-view';
+import { ItemArtComponent } from '../item-art/item-art.component';
 
 const MY_TONES: Record<StudentBidState, string> = {
   NONE: 'neutral',
@@ -66,6 +67,7 @@ const MY_ICONS: Record<StudentBidState, GenericIconName> = {
     GenericModal,
     OverlayFocusDirective,
     TPipe,
+    ItemArtComponent,
   ],
   template: `
     <generic-card
@@ -77,10 +79,10 @@ const MY_ICONS: Record<StudentBidState, GenericIconName> = {
       <article [class]="'auction' + (layout() === 'row' ? ' is-row' : '')">
         <header class="art">
           <div class="art-frame">
-            <generic-item-icon
+            <app-item-art
               [kind]="itemKind()"
               [tier]="itemIcon().shape"
-              [variant]="itemIcon().variant"
+              [color]="itemIcon().variant"
               [size]="layout() === 'row' ? 48 : 64"
             />
           </div>
@@ -287,10 +289,10 @@ const MY_ICONS: Record<StudentBidState, GenericIconName> = {
       >
         <div class="auction-detail-modal">
           <div class="detail-header">
-            <generic-item-icon
+            <app-item-art
               [kind]="itemKind()"
               [tier]="itemIcon().shape"
-              [variant]="itemIcon().variant"
+              [color]="itemIcon().variant"
               [size]="36"
             />
             <div class="detail-titles">

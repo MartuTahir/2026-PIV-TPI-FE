@@ -6684,11 +6684,39 @@
           "amber": "Amber",
           "emerald": "Emerald",
           "crimson": "Crimson"
+        },
+        "tintTitle": "Any colour",
+        "tintNote": "Pick a suggested one or slide the hue to the one you want.",
+        "tintAria": "Choose any colour for the icon",
+        "tintName": "colour {{ hex }}",
+        "tints": {
+          "red": "Red",
+          "orange": "Orange",
+          "yellow": "Yellow",
+          "lime": "Lime",
+          "green": "Green",
+          "teal": "Teal",
+          "cyan": "Cyan",
+          "blue": "Blue",
+          "indigo": "Indigo",
+          "violet": "Violet",
+          "pink": "Pink",
+          "brown": "Brown",
+          "slate": "Grey",
+          "black": "Black"
+        },
+        "palette": {
+          "presets": "Suggested colours",
+          "spectrum": "Saturation and brightness",
+          "hue": "Hue",
+          "hex": "Hex code",
+          "clear": "Clear colour"
         }
       },
       "durationHint": "Up to 20,160 minutes (14 days).",
       "attemptsHint": "Up to 99 attempts.",
-      "coinsMultiplierHint": "For example, 1.5 gives 50% more coins. Up to x10."
+      "coinsMultiplierHint": "For example, 1.5 gives 50% more coins. Up to x10.",
+      "pricePlaceholder": "E.g. {{ n }}"
     },
     "errors": {
       "cancel": {
@@ -7498,7 +7526,16 @@
           "chargesHint": "From 1 to 99.",
           "attemptsHint": "From 1 to 99.",
           "multiplierHint": "From x1.10 to x10.",
-          "amountMaxHint": "Up to 9,999,999,999 coins."
+          "amountMaxHint": "Up to 9,999,999,999 coins.",
+          "steps": {
+            "data": "Details",
+            "benefit": "Benefit",
+            "contributions": "Contributions and closing",
+            "review": "Review"
+          },
+          "next": "Next",
+          "previous": "Previous",
+          "customization": "Customize name and description (optional)"
         },
         "cohortFailedCreate": "Without it we can't tell whether you can create goals here.",
         "cohortFailedEdit": "Without it we can't tell whether you can edit goals here.",
@@ -7927,7 +7964,7 @@
         "closedAt": "Closed on {{ date }}",
         "cancelled": "Cancelled",
         "notScheduled": "Not scheduled",
-        "countdown": "Time left",
+        "countdown": "Ends in",
         "countdownEnded": "Closing",
         "actions": {
           "openNow": "Open now",
@@ -8135,6 +8172,13 @@
             "WITHDRAWN": "Withdrawn",
             "UNKNOWN": "No status"
           }
+        },
+        "elapsed": "Time elapsed",
+        "urgency": {
+          "calm": "In progress",
+          "warning": "Closing soon",
+          "urgent": "Final stretch",
+          "ended": "Ended"
         }
       },
       "time": {

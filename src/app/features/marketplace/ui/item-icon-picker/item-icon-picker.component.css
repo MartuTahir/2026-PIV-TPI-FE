@@ -210,3 +210,15 @@
     transform: none;
   }
 }
+
+/* Free colour: a short note, then the kit's palette picker (suggested colours, a hue wheel). */
+.tint-note {
+  margin: 0;
+  font-size: var(--fs-micro);
+  color: var(--text-muted);
+}
+
+.tint-picker {
+  display: block;
+  min-width: 0;
+}

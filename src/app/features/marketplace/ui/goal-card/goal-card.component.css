@@ -6,24 +6,64 @@
 
 /* generic-card draws the only frame. As a grid its inner card stretches to the full
    height of the grid cell, so every card in a row ends at the same line. */
+
+/* The containing block of the stretched title link: the whole card opens the goal. */
 generic-card {
+  position: relative;
   display: grid;
   height: 100%;
   border-radius: var(--radius-card);
-  transition: box-shadow var(--duration-fast) ease;
+  transition:
+    transform 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-radius 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow var(--duration-fast) ease,
+    filter var(--duration-fast) ease,
+    opacity var(--duration-fast) ease;
 }
 
-/* Same highlight as the kit's listing card (GenericContentCard). */
-:host(:hover) generic-card,
+/* Over or cancelled: in grey, as the other closed things of the market. */
+generic-card:is(
+  [data-status='CANCELLED'],
+  [data-status='FAILED'],
+  [data-status='FORFEITING'],
+  [data-status='SETTLING']
+) {
+  filter: grayscale(1) brightness(0.6);
+  opacity: 0.9;
+}
+
+/* Keyboard focus: the kit's listing-card ring (GenericContentCard). */
 :host(:focus-within) generic-card {
   box-shadow:
     var(--shadow-card),
     0 0 0 3px var(--focus-glow);
 }
 
+/* With a real pointer the card rises, rounds its corners and lights its edge. */
+@media (hover: hover) and (pointer: fine) {
+  :host(:hover) generic-card {
+    z-index: 1;
+    overflow: hidden;
+    border-radius: var(--tpi-radius-lg);
+    box-shadow:
+      var(--shadow-card),
+      0 0 0 2px color-mix(in srgb, var(--tpi-primary) 70%, transparent);
+    transform: translateY(-3px);
+  }
+}
+
+:host(:hover) generic-card:is([data-status='CANCELLED'], [data-status='FAILED']) {
+  filter: grayscale(1) brightness(0.75);
+  opacity: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   generic-card {
     transition: none;
+  }
+
+  :host(:hover) generic-card {
+    transform: none;
   }
 }
 
@@ -42,7 +82,10 @@ generic-card {
   gap: var(--space-2);
 }
 
+/* Over the stretched link, so the badge explanations still open. */
 .badges {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -53,9 +96,9 @@ generic-card {
   display: flex;
   align-items: center;
 
-  /* Room for two title lines (line-height 1.4), so cards line up and a one-line title stays
+  /* Room for two title lines (line-height 1.3), so cards line up and a one-line title stays
      centred on the icon instead of sitting on top of an empty second line. */
-  min-block-size: calc(var(--fs-h3) * 2.8);
+  min-block-size: calc(var(--fs-h3) * 2.6);
   gap: var(--space-2);
   min-width: 0;
   text-decoration: none;
@@ -77,10 +120,13 @@ generic-card {
   line-clamp: 2;
   min-width: 0;
   margin: 0;
-  font-family: var(--font-retro);
+
+  /* The card names read in the UI font, as the store and auction cards: the retro font is kept
+     for page titles, where a long goal title does not have to fit in a third of the row. */
+  font-family: var(--font-ui);
   font-size: var(--fs-h3);
-  font-weight: 400;
-  line-height: 1.4;
+  font-weight: 700;
+  line-height: 1.3;
   color: var(--tpi-text);
   overflow-wrap: anywhere;
 }
@@ -156,11 +202,59 @@ generic-card {
   white-space: nowrap;
 }
 
+/* The time left in colour: calm, near, closing. The text says it too (date and "quedan …"). */
+.deadline[data-tone='success'] {
+  color: var(--tpi-success);
+}
+
+.deadline[data-tone='gold'] {
+  color: var(--tpi-warning);
+}
+
+.deadline[data-tone='danger'] {
+  color: var(--tpi-danger);
+  font-weight: 700;
+}
+
+/* The last day: the clock blinks, slow and soft, as the student's auction clock does. */
+@media (prefers-reduced-motion: no-preference) {
+  .deadline[data-tone='danger'] generic-icon {
+    animation: goal-clock-blink 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes goal-clock-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* Over the stretched link: the buttons and the menu keep their own clicks. */
 .card-actions {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-2);
   margin-top: auto;
   padding-top: var(--space-2);
+}
+
+/* Stretched link: one tab stop and one click target for the whole card, no click handler on a div. */
+.goal-title-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
+}
+
+.goal-title-link:focus-visible {
+  outline: none;
+}
+
+.goal-title-link:focus-visible::after {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }

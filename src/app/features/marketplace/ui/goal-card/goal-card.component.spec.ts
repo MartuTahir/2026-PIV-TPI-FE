@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
-import { describe, expect, it, beforeEach } from 'vitest';
+import { Router, provideRouter } from '@angular/router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -107,11 +107,17 @@ describe('GoalCardComponent', () => {
     expect(component.statusTone()).toBe('primary');
   });
 
+  /** Visible texts of the buttons and links; the menu trigger has no text and is left out. */
   function actionLabels(): string[] {
     const root = fixture.nativeElement as HTMLElement;
-    return Array.from(root.querySelectorAll('button, a[genericButton]')).map(
-      action => action.textContent?.trim() ?? '',
-    );
+    return Array.from(root.querySelectorAll('.card-actions button, .card-actions a'))
+      .map(action => action.textContent?.trim() ?? '')
+      .filter(Boolean);
+  }
+
+  /** The entries of the "more" menu, as the card hands them to the kit dropdown. */
+  function menu(): { id: string; label: string; danger?: boolean }[] {
+    return component.menuItems();
   }
 
   function clickAction(label: string): void {
@@ -121,19 +127,18 @@ describe('GoalCardComponent', () => {
       ?.click();
   }
 
-  it('offers edit and cancel on an OPEN goal, and cancelling emits its id', () => {
+  it('keeps only cancelling in view on an OPEN goal; seeing and editing go in the menu', () => {
     let cancelledId: number | null = null;
     component.cancelGoal.subscribe(id => (cancelledId = id));
 
-    expect(actionLabels()).toEqual(expect.arrayContaining(['Editar', 'Cancelar meta']));
-    expect(actionLabels()).not.toContain('Publicar meta');
-    expect(actionLabels()).not.toContain('Descartar borrador');
+    expect(actionLabels()).toEqual(['Cancelar meta']);
+    expect(menu().map(item => item.label)).toEqual(['Ver detalle', 'Editar']);
 
     clickAction('Cancelar meta');
     expect(cancelledId).toBe(42);
   });
 
-  it('offers publish, edit and discard on a DRAFT goal, and each emits its id', () => {
+  it('keeps only publishing in view on a DRAFT goal; discarding goes last and in red', () => {
     fixture.componentRef.setInput('goal', { ...mockGoal, status: 'DRAFT' });
     fixture.detectChanges();
     let publishedId: number | null = null;
@@ -141,15 +146,35 @@ describe('GoalCardComponent', () => {
     component.publish.subscribe(id => (publishedId = id));
     component.discard.subscribe(id => (discardedId = id));
 
-    expect(actionLabels()).toEqual(
-      expect.arrayContaining(['Publicar meta', 'Editar', 'Descartar borrador']),
-    );
-    expect(actionLabels()).not.toContain('Cancelar meta');
+    expect(actionLabels()).toEqual(['Publicar meta']);
+    expect(menu()).toEqual([
+      { id: 'viewDetail', label: 'Ver detalle' },
+      { id: 'edit', label: 'Editar' },
+      { id: 'discardDraft', label: 'Descartar borrador', danger: true },
+    ]);
 
     clickAction('Publicar meta');
-    clickAction('Descartar borrador');
+    component.pick(menu()[2]);
     expect(publishedId).toBe(42);
     expect(discardedId).toBe(42);
+  });
+
+  it('opens the detail and the editor from the menu', () => {
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    component.pick(menu()[0]);
+    component.pick(menu()[1]);
+
+    expect(navigate.mock.calls.map(call => (call[0] as unknown[]).join('/'))).toEqual([
+      '/courses/COURSE_PROG4_2026/market/goals/42',
+      '/courses/COURSE_PROG4_2026/market/goals/42/edit',
+    ]);
+  });
+
+  it('makes the whole card a link to the goal detail', () => {
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a.goal-title-link');
+    expect(link?.getAttribute('href')).toBe('/courses/COURSE_PROG4_2026/market/goals/42');
   });
 
   it('turns only the pressed action into its busy text while the card is busy', () => {
@@ -161,7 +186,6 @@ describe('GoalCardComponent', () => {
     fixture.detectChanges();
 
     expect(actionLabels()).toContain('Publicando…');
-    expect(actionLabels()).toContain('Descartar borrador');
     expect(actionLabels()).not.toContain('Publicar meta');
 
     fixture.componentRef.setInput('busy', false);

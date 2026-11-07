@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
-import { it } from 'vitest';
+import { it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ChestResponse } from '../../data-access/chest.models';
@@ -116,8 +116,11 @@ describe('ChestManageCardComponent', () => {
   });
 
   describe('status actions (Taiga #14150)', () => {
+    /** The visible buttons; the menu trigger has no text and is left out. */
     const controls = (): HTMLElement[] =>
-      Array.from(host().querySelectorAll<HTMLElement>('.card-actions button, .card-actions a'));
+      Array.from(host().querySelectorAll<HTMLElement>('.card-actions button')).filter(
+        c => !!c.textContent?.trim(),
+      );
     const labels = (): string[] => controls().map(c => c.textContent?.trim() ?? '');
     const control = (label: string): HTMLElement | undefined =>
       controls().find(c => c.textContent?.trim() === label);
@@ -125,25 +128,41 @@ describe('ChestManageCardComponent', () => {
       Array.from(control(label)?.classList ?? [])
         .find(name => /^tpi-btn-(?!sm|md|lg)/.test(name))
         ?.replace('tpi-btn-', '');
+    /** The entries of the "more" menu, as the card hands them to the kit dropdown. */
+    const menu = (): { id: string; label: string }[] => fixture.componentInstance.menuItems();
     const setChest = (patch: Partial<ChestResponse>): void => {
       fixture.componentRef.setInput('chest', { ...MOCK_CHEST, ...patch });
       fixture.detectChanges();
     };
 
     it.each<[ChestResponse['status'], string[]]>([
-      ['DRAFT', ['Ver detalle', 'Publicar', 'Editar', 'Descartar borrador']],
-      ['PUBLISHED', ['Ver detalle', 'Editar', 'Desactivar']],
-      ['DEACTIVATED', ['Ver detalle', 'Reactivar', 'Editar']],
-    ])('offers a %s chest its actions in the order of Metas', (status, expected) => {
+      ['DRAFT', ['Publicar', 'Descartar borrador']],
+      ['PUBLISHED', ['Desactivar']],
+      ['DEACTIVATED', ['Reactivar']],
+    ])('keeps the commands of a %s chest in view', (status, expected) => {
       setChest({ status });
       expect(labels()).toEqual(expected);
     });
 
+    it('puts seeing and editing the chest in the menu', () => {
+      expect(menu().map(item => item.label)).toEqual(['Ver detalle', 'Editar']);
+    });
+
+    it('opens the detail and the editor from the menu', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      fixture.componentInstance.pick(menu()[0]);
+      fixture.componentInstance.pick(menu()[1]);
+
+      expect(navigate.mock.calls.map(call => (call[0] as unknown[]).join('/'))).toEqual([
+        '/courses/course-1/market/chests/42',
+        '/courses/course-1/market/chests/42/edit',
+      ]);
+    });
+
     it('uses the variants of goal-card', () => {
       setChest({ status: 'DRAFT' });
-      expect(variantOf('Ver detalle')).toBe('secondary');
       expect(variantOf('Publicar')).toBe('primary');
-      expect(variantOf('Editar')).toBe('ghost');
       expect(variantOf('Descartar borrador')).toBe('danger');
       setChest({ status: 'PUBLISHED' });
       expect(variantOf('Desactivar')).toBe('danger');
@@ -151,18 +170,9 @@ describe('ChestManageCardComponent', () => {
       expect(variantOf('Reactivar')).toBe('primary');
     });
 
-    it('links Editar to the edit page', () => {
-      expect(control('Editar')?.getAttribute('href')).toContain(
-        '/courses/course-1/market/chests/42/edit',
-      );
-    });
-
-    it('names every action with the chest, since every card repeats them', () => {
+    it('names every command with the chest, since every card repeats them', () => {
       setChest({ status: 'DRAFT' });
       expect(control('Publicar')?.getAttribute('aria-label')).toBe('Publicar: Cofre Legendario');
-      expect(control('Ver detalle')?.getAttribute('aria-label')).toBe(
-        'Ver detalle: Cofre Legendario',
-      );
     });
 
     it('emits the chest of each command', () => {
@@ -195,8 +205,6 @@ describe('ChestManageCardComponent', () => {
       expect(control('Descartar borrador')?.hasAttribute('disabled')).toBe(true);
       control('Publicar')?.click();
       expect(emitted).toBe(false);
-      // The links keep working: they change nothing.
-      expect(control('Ver detalle')?.hasAttribute('disabled')).toBe(false);
     });
 
     it('shows the busy text only on the command running on this chest', () => {
@@ -204,7 +212,7 @@ describe('ChestManageCardComponent', () => {
       fixture.componentRef.setInput('busy', true);
       fixture.componentRef.setInput('running', 'reactivate');
       fixture.detectChanges();
-      expect(labels()).toEqual(['Ver detalle', 'Reactivando…', 'Editar']);
+      expect(labels()).toEqual(['Reactivando…']);
       expect(control('Reactivando…')?.getAttribute('aria-label')).toBe(
         'Reactivando…: Cofre Legendario',
       );
@@ -218,7 +226,8 @@ describe('ChestManageCardComponent', () => {
       setChest({ status: 'DRAFT' });
       fixture.componentRef.setInput('readOnly', true);
       fixture.detectChanges();
-      expect(labels()).toEqual(['Ver detalle']);
+      expect(labels()).toEqual([]);
+      expect(menu().map(item => item.label)).toEqual(['Ver detalle']);
     });
   });
 });

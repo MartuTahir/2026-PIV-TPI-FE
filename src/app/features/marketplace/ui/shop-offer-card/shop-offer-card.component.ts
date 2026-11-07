@@ -13,6 +13,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
 import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view';
+import { ItemArtComponent } from '../item-art/item-art.component';
 
 /**
  * Offer of the student's shop. The compact card (cards view) is a dense tile: a wide art column,
@@ -31,6 +32,7 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
     GenericIcon,
     GenericItemIcon,
     TPipe,
+    ItemArtComponent,
   ],
   template: `
     <article
@@ -41,10 +43,10 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
     >
       <!-- Full-height category art keeps the original pixel sprite. -->
       <div class="tpi-offer-art art">
-        <generic-item-icon
+        <app-item-art
           [kind]="offer().kind"
           [tier]="offer().tier"
-          [variant]="offer().variant"
+          [color]="offer().variant"
           [size]="view() === 'list' ? 40 : isCompact() ? 48 : 44"
         />
         @if (discount() && view() !== 'list') {

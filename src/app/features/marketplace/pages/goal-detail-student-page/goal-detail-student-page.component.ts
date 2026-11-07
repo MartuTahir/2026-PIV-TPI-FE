@@ -54,6 +54,7 @@ import { GoalContributionFormComponent } from '../../ui/goal-contribution-form/g
 import { GoalContributionStatusComponent } from '../../ui/goal-contribution-status/goal-contribution-status.component';
 import { FitToWindowDirective } from '../../ui/fit-to-window/fit-to-window.directive';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
+import { ItemArtComponent } from '../../ui/item-art/item-art.component';
 
 const STUDENT = 'marketplace.goals.student';
 /** Characters from which the goal title drops to the section heading size. */
@@ -85,6 +86,7 @@ const LONG_TITLE_LENGTH = 60;
     FitToWindowDirective,
     MarketHeaderComponent,
     TPipe,
+    ItemArtComponent,
   ],
   template: `
     <app-market-header
@@ -170,10 +172,10 @@ const LONG_TITLE_LENGTH = 60;
               </h3>
               @if (g.benefitType === 'ITEM' && g.rewardItem; as item) {
                 <div class="reward-item">
-                  <generic-item-icon
+                  <app-item-art
                     [kind]="rewardItemKind()"
                     [tier]="rewardItemIcon().shape"
-                    [variant]="rewardItemIcon().variant"
+                    [color]="rewardItemIcon().variant"
                     [size]="28"
                   />
                   <div class="reward-info">

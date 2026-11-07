@@ -54,6 +54,7 @@ import { chestErrorMessage, isMarketForbidden } from '../../data-access/market-a
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { chestRarityLabelKey, chestRarityTone } from '../../ui/chest-rarity';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
+import { ItemArtComponent } from '../../ui/item-art/item-art.component';
 
 /** Below this width the prizes table hides its secondary columns (type and store price). */
 const NARROW_QUERY = '(width <= 640px)';
@@ -92,6 +93,7 @@ const STATUS_TONES: Readonly<Record<ChestStatus, Tone>> = {
     CourseClosedNoticeComponent,
     ManageForbiddenStateComponent,
     TPipe,
+    ItemArtComponent,
   ],
   templateUrl: './chest-detail-manage-page.component.html',
   styleUrl: './chest-detail-manage-page.component.css',

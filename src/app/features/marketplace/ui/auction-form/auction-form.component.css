@@ -3,27 +3,47 @@
   min-width: 0;
 }
 
-/* Form on the left, the preview on the right once both fit. */
+/* Same layout as the offer editor (ui/offer-form): the form, and the preview in a fixed column on
+   its right. The preview card starts on the form card's top line; its heading sits above it. */
 .editor {
   display: grid;
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr) 21.25rem;
+  gap: var(--space-5);
   align-items: start;
-}
-
-@media (width > 1100px) {
-  .editor {
-    grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
-  }
-
-  .preview {
-    position: sticky;
-    top: var(--space-4);
-  }
 }
 
 .form-card {
   display: block;
   min-width: 0;
+}
+
+.preview {
+  position: relative;
+  min-width: 0;
+}
+
+.preview-heading {
+  position: absolute;
+  bottom: calc(100% + var(--space-3));
+  inset-inline: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+@media (width <= 61.25rem) {
+  .editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* One column: the heading goes back into the flow, above the card. */
+  .preview {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .preview-heading {
+    position: static;
+  }
 }
 
 .form {
@@ -115,47 +135,89 @@
   }
 }
 
+/* Mode cards (two kit cards, about 22rem) and the timing beside them, split by a line. */
+.rules-top {
+  display: grid;
+  grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+
+.rules-top > .timing-group {
+  padding: 0 0 0 var(--space-5);
+  border-top: 0;
+  border-inline-start: var(--border-width) solid var(--tpi-border);
+}
+
+@media (width <= 72rem) {
+  .rules-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rules-top > .timing-group {
+    padding: var(--space-4) 0 0;
+    border-top: var(--border-width) solid var(--tpi-border);
+    border-inline-start: 0;
+  }
+}
+
+/* Days | hours | final phase: three equal tracks, so the three labels, inputs and hints line up.
+   The duration takes the first two tracks and lays its fields on the same gap. */
+.timing-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-3) var(--space-4);
+  clear: both;
+}
+
 .duration {
   display: grid;
-  gap: var(--space-2);
+  grid-column: span 2;
+  gap: var(--space-1);
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.duration legend {
-  padding: 0;
-  margin-bottom: var(--space-2);
-  font-size: var(--fs-small);
-  font-weight: 700;
-}
-
 .duration-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: var(--space-4);
+}
+
+@media (width <= 48rem) {
+  .timing-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .duration {
+    grid-column: auto;
+  }
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--space-2);
-}
-
-.preview {
-  display: grid;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.preview-heading {
-  display: grid;
-  gap: var(--space-1);
 }
 
 .preview-heading h2 {
   margin: 0;
   color: var(--tpi-text);
   font-size: var(--fs-h3);
+}
+
+/* Beside the mode cards the column is narrow: days and hours on the first row, the final phase on
+   the second one under the days, so no label wraps and every input keeps its line. */
+@media (width > 72rem) {
+  .rules-top .timing-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rules-top .duration {
+    grid-column: 1 / -1;
+  }
 }

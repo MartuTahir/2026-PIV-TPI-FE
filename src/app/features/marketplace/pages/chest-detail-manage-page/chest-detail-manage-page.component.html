@@ -7,13 +7,12 @@
     [backLink]="link(courseId(), 'chests')"
     [backLabel]="'marketplace.chests.manage.backToSection' | t"
   >
+    @if (chest(); as c) {
+      <generic-badge titleAside size="md" [tone]="statusTone()">
+        {{ 'marketplace.chests.manage.status.' + c.status | t }}
+      </generic-badge>
+    }
     <div actions class="head-actions">
-      @if (chest(); as c) {
-        <generic-badge size="md" [tone]="statusTone()">
-          {{ 'marketplace.chests.manage.status.' + c.status | t }}
-        </generic-badge>
-      }
-
       @if (canManage() && chest(); as c) {
         <a genericButton variant="secondary" size="sm" [routerLink]="editLink()">
           <generic-icon name="edit" [size]="16" />
@@ -198,10 +197,10 @@
             @if (prizeOf(row); as prize) {
               <span class="prize-info">
                 @if (prizeIcon(prize); as icon) {
-                  <generic-item-icon
+                  <app-item-art
                     [kind]="prizeKind(prize)"
                     [tier]="icon.shape"
-                    [variant]="icon.variant"
+                    [color]="icon.variant"
                     [size]="28"
                   />
                 }

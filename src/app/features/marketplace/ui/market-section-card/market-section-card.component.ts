@@ -26,11 +26,12 @@ import {
   GenericItemIcon,
   GenericProgress,
   GenericSkeleton,
-  ItemIconVariant,
   ItemKind,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import type { ItemIconColor } from '../../data-access/item-icon';
+import { ItemArtComponent } from '../item-art/item-art.component';
 
 let nextId = 0;
 
@@ -41,7 +42,7 @@ export interface MarketFeaturedItem {
   readonly icon: {
     readonly kind: ItemKind;
     readonly tier: number;
-    readonly variant: ItemIconVariant;
+    readonly variant: ItemIconColor;
   };
   /** Short lines under the name; `coins` puts the coin icon before the text. */
   readonly facts: readonly { readonly text: string; readonly coins?: boolean }[];
@@ -74,6 +75,7 @@ const MIN_SCALE = 0.9;
     GenericItemIcon,
     GenericProgress,
     GenericSkeleton,
+    ItemArtComponent,
     TPipe,
   ],
   template: `
@@ -92,10 +94,10 @@ const MIN_SCALE = 0.9;
           @if (loading()) {
             <generic-skeleton variant="avatar" aria-hidden="true" />
           } @else if (featured(); as item) {
-            <generic-item-icon
+            <app-item-art
               [kind]="item.icon.kind"
               [tier]="item.icon.tier"
-              [variant]="item.icon.variant"
+              [color]="item.icon.variant"
               [size]="44"
               aria-hidden="true"
             />

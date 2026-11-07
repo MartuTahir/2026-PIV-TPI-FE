@@ -246,8 +246,11 @@ describe('ChestsManagePageComponent status actions (Taiga #14150)', () => {
     Array.from(cardOf(name).querySelectorAll<HTMLButtonElement>('button')).find(
       b => b.textContent?.trim() === label,
     );
+  /** The command buttons of the cards; the icon-only "more" trigger (seeing, editing) is left out. */
   const commandButtons = (): HTMLButtonElement[] =>
-    Array.from(host().querySelectorAll<HTMLButtonElement>('.chests-grid button'));
+    Array.from(host().querySelectorAll<HTMLButtonElement>('.chests-grid button')).filter(
+      b => !!b.textContent?.trim(),
+    );
   const conflict = (status: number, slug: string, code: string): HttpErrorResponse =>
     new HttpErrorResponse({
       status,
@@ -262,12 +265,15 @@ describe('ChestsManagePageComponent status actions (Taiga #14150)', () => {
 
     page().confirmPublish();
     fixture.detectChanges();
+    expect(page().celebration.active().has(2)).toBe(false);
     expect(calls).toEqual(['publish C1 2']);
     expect(page().publishModalOpen()).toBe(false);
 
     reply.next({});
     reply.complete();
     fixture.detectChanges();
+    expect(page().celebration.active().has(2)).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-celebrate]')).not.toBeNull();
     expect(toast.success).toHaveBeenCalledWith('Publicaste «Cofre Maestro».');
     expect(resource.reload).toHaveBeenCalled();
   });
@@ -307,6 +313,10 @@ describe('ChestsManagePageComponent status actions (Taiga #14150)', () => {
     fixture.detectChanges();
     button('Cofre Dormido', 'Reactivar')?.click();
     expect(calls).toEqual(['deactivate C1 1', 'publish C1 3']);
+    expect(page().celebration.active().has(3)).toBe(false);
+    reply.next({});
+    reply.complete();
+    expect(page().celebration.active().has(3)).toBe(true);
   });
 
   it('disables every command of the list while one runs and shows its busy text', () => {

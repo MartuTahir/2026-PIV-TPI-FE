@@ -11,7 +11,6 @@ import {
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
-  GenericCountdownTimer,
   GenericIcon,
   GenericItemIcon,
   GenericPageLoading,
@@ -43,6 +42,9 @@ import { AuctionBidsTableComponent } from '../../ui/auction-bids-table/auction-b
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
+
+import { ItemIcon3dComponent } from '../../ui/item-icon-3d/item-icon-3d.component';
+import { AuctionCountdownComponent } from '../../ui/auction-countdown/auction-countdown.component';
 
 /** Callout that tells how an auction ended (or that it has not yet). */
 interface AuctionResult {
@@ -84,6 +86,8 @@ function isPendingBidsConflict(error: unknown): boolean {
 @Component({
   selector: 'app-auction-detail-manage-page',
   imports: [
+    AuctionCountdownComponent,
+    ItemIcon3dComponent,
     ErrorStateComponent,
     GenericBadge,
     GenericButton,
@@ -91,7 +95,6 @@ function isPendingBidsConflict(error: unknown): boolean {
     GenericCallout,
     GenericCard,
     GenericConfirmModal,
-    GenericCountdownTimer,
     GenericIcon,
     GenericItemIcon,
     GenericPageLoading,
@@ -198,48 +201,45 @@ function isPendingBidsConflict(error: unknown): boolean {
                     {{ 'marketplace.professor.auctions.finalPhase' | t }}
                   </generic-badge>
                 }
+              </div>
+
+              <div class="lot-and-time">
+                <section class="lot" aria-labelledby="auction-lot-title">
+                  <h2 id="auction-lot-title" class="section-title">
+                    {{ 'marketplace.professor.auctions.detail.lot' | t }}
+                  </h2>
+                  <div class="lot-row">
+                    <span class="lot-art" aria-hidden="true">
+                      <app-item-icon-3d
+                        [kind]="auction.itemKind"
+                        [tier]="auction.itemIcon.shape"
+                        [variant]="auction.itemIcon.variant"
+                        [size]="88"
+                      />
+                    </span>
+                    <div class="lot-info">
+                      <span class="lot-name">{{ auction.name }}</span>
+                      <span class="lot-meta">
+                        {{ auction.typeLabel }}
+                        @if (auction.lotSummary) {
+                          · {{ auction.lotSummary }}
+                        }
+                      </span>
+                      @if (description()) {
+                        <span class="lot-meta">{{ description() }}</span>
+                      }
+                    </div>
+                  </div>
+                </section>
                 @if (auction.endsAt; as endsAt) {
-                  <generic-countdown-timer
-                    [pauseLabel]="'kit.countdown.pause' | t"
-                    [resumeLabel]="'kit.countdown.resume' | t"
-                    format="compact"
+                  <app-auction-countdown
                     [endsAt]="endsAt"
-                    [label]="'marketplace.professor.auctions.countdown' | t"
-                    [expiredLabel]="'marketplace.professor.auctions.countdownEnded' | t"
-                    [dayUnit]="'marketplace.professor.time.dayUnit' | t"
-                    [hourUnit]="'marketplace.professor.time.hourUnit' | t"
-                    [minuteUnit]="'marketplace.professor.time.minuteUnit' | t"
+                    [durationMinutes]="auction.durationMinutes ?? null"
                   />
                 }
               </div>
 
-              <section class="lot" aria-labelledby="auction-lot-title">
-                <h2 id="auction-lot-title" class="section-title">
-                  {{ 'marketplace.professor.auctions.detail.lot' | t }}
-                </h2>
-                <div class="lot-row">
-                  <generic-item-icon
-                    [kind]="auction.itemKind"
-                    [tier]="auction.itemIcon.shape"
-                    [variant]="auction.itemIcon.variant"
-                    [size]="44"
-                  />
-                  <div class="lot-info">
-                    <span class="lot-name">{{ auction.name }}</span>
-                    <span class="lot-meta">
-                      {{ auction.typeLabel }}
-                      @if (auction.lotSummary) {
-                        · {{ auction.lotSummary }}
-                      }
-                    </span>
-                    @if (description()) {
-                      <span class="lot-meta">{{ description() }}</span>
-                    }
-                  </div>
-                </div>
-              </section>
-
-              <dl class="stats tpi-stat-strip">
+              <dl class="stats">
                 <div>
                   <dt class="tpi-k">
                     <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />

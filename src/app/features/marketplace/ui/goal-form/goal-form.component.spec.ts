@@ -380,6 +380,10 @@ describe('GoalFormComponent', () => {
   });
 
   describe('template description as placeholder (Task-11816, D2)', () => {
+    beforeEach(() => {
+      component.customizationOpen.set(true);
+      fixture.detectChanges();
+    });
     const templateDescription = 'Absorbe un intento fallido de un desafío.';
 
     function descriptionPlaceholder(): string | undefined {
@@ -1386,6 +1390,64 @@ describe('GoalFormComponent', () => {
       editGoal({ ...editableGoal, publishedAt: '2026-10-19T02:00:00' });
 
       expect(new Date(component.maxClosesAtValue()).getTime()).toBe(Date.UTC(2026, 11, 19, 2, 0));
+    });
+  });
+  describe('step navigation', () => {
+    it('exposes only the current pane and focuses the first invalid field before advancing', () => {
+      component.goToStep(1);
+      fixture.detectChanges();
+      expect(component.step()).toBe(0);
+      const root = fixture.nativeElement as HTMLElement;
+      const title = root.querySelector<HTMLInputElement>('.form-section:not([hidden]) input');
+      expect(title?.getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(title);
+      expect(root.querySelectorAll('.form-section:not([hidden])')).toHaveLength(1);
+    });
+
+    it('cannot skip an invalid reward step and keeps entered data when moving back', () => {
+      component.title.set('Team reward');
+      component.targetAmountStr.set('500');
+      component.goToStep(1);
+      fixture.detectChanges();
+      expect(component.step()).toBe(1);
+      component.goToStep(3);
+      fixture.detectChanges();
+      expect(component.step()).toBe(1);
+      component.selectedOfferIdStr.set('1');
+      component.goToStep(3);
+      fixture.detectChanges();
+      expect(component.step()).toBe(3);
+      expect(
+        (fixture.nativeElement as HTMLElement)
+          .querySelector('.review-actions')
+          ?.hasAttribute('hidden'),
+      ).toBe(false);
+      component.goToStep(0);
+      expect(component.title()).toBe('Team reward');
+      expect(component.selectedOfferIdStr()).toBe('1');
+    });
+
+    it('locks navigation while submitting and opens the step of a rejected server field', () => {
+      fixture.componentRef.setInput('submitting', true);
+      fixture.detectChanges();
+      component.goToStep(1);
+      expect(component.step()).toBe(0);
+      fixture.componentRef.setInput('submitting', false);
+      fixture.componentRef.setInput('serverFieldErrors', {
+        closes_at: 'Choose a later closing time',
+      });
+      fixture.detectChanges();
+      expect(component.step()).toBe(2);
+    });
+    it('opens optional customization on the review step when the server rejects its name', () => {
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-shield');
+      fixture.componentRef.setInput('serverFieldErrors', {
+        'reward_item.custom_name': 'Choose a shorter name',
+      });
+      fixture.detectChanges();
+      expect(component.step()).toBe(3);
+      expect(component.customizationOpen()).toBe(true);
     });
   });
 });

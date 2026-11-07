@@ -14,6 +14,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
 import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
 
 /**
@@ -27,6 +28,7 @@ import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
   standalone: true,
   imports: [
     NgTemplateOutlet,
+    ItemIcon3dComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -46,11 +48,11 @@ import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
       <div class="preview-content">
         @if (offer(); as view) {
           <ng-template #art>
-            <generic-item-icon
+            <app-item-icon-3d
               [kind]="view.kind"
               [tier]="view.tier"
               [variant]="view.variant"
-              [size]="44"
+              [size]="72"
             />
           </ng-template>
           <ng-template #coin>
@@ -98,11 +100,15 @@ import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
                   <dl class="pending-facts">
                     <div>
                       <dt class="visually-hidden">{{ 'marketplace.shop.priceTerm' | t }}</dt>
+                      <!-- Blank until the professor types a price: the card fills in as the form
+                           does. Screen readers still hear that the price is pending. -->
                       <dd class="pending-price">
                         <span class="pending-coin" aria-hidden="true">
                           <ng-container [ngTemplateOutlet]="coin" />
                         </span>
-                        {{ 'marketplace.offerForm.pricePending' | t }}
+                        <span class="visually-hidden">
+                          {{ 'marketplace.offerForm.pricePending' | t }}
+                        </span>
                       </dd>
                     </div>
                     @for (fact of facts(); track factText(fact)) {
@@ -134,7 +140,7 @@ import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
               <!-- GenericDisclosure hides closed content; the kit button keeps a three-line summary visible. -->
               <button
                 genericButton
-                variant="link"
+                variant="ghost"
                 size="sm"
                 type="button"
                 [attr.aria-expanded]="descriptionExpanded()"

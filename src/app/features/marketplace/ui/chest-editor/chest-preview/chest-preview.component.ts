@@ -28,6 +28,7 @@ import { CHEST_PRIZE_BLOCK_KEYS } from '../../../data-access/chest-prize-offers'
 import { formatProbability } from '../../../data-access/chest.models';
 import { formatCoinAmount } from '../../../data-access/coin-amount.format';
 import { chestRarityLabelKey, chestRarityTone } from '../../chest-rarity';
+import { ItemArtComponent } from '../../item-art/item-art.component';
 
 /**
  * Presentational live preview of the chest being built in the wizard.
@@ -38,7 +39,15 @@ import { chestRarityLabelKey, chestRarityTone } from '../../chest-rarity';
 @Component({
   selector: 'app-chest-preview',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericCard, GenericIcon, GenericItemIcon, TPipe],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCard,
+    GenericIcon,
+    GenericItemIcon,
+    TPipe,
+    ItemArtComponent,
+  ],
   templateUrl: './chest-preview.component.html',
   styleUrl: './chest-preview.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

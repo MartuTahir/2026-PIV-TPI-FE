@@ -16,7 +16,6 @@ import {
   GenericRadioOption,
   GenericSwitch,
   GenericTextarea,
-  ItemIconVariant,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -35,6 +34,7 @@ import {
   chestVariantForShape,
   pickableChestVariants,
 } from '../../../../data-access/chest-icon';
+import { isItemTint, type ItemIconColor } from '../../../../data-access/item-icon';
 import { ItemIconPickerComponent } from '../../../item-icon-picker/item-icon-picker.component';
 import { CHEST_EDITOR_HELP_TOPICS } from '../../chest-editor-help';
 
@@ -138,7 +138,9 @@ export class ChestStepDataComponent {
     });
   }
 
-  onIconVariantChange(iconVariant: ItemIconVariant): void {
+  /** Chests keep the kit's palettes: the picker offers no free colour for them. */
+  onIconVariantChange(iconVariant: ItemIconColor): void {
+    if (isItemTint(iconVariant)) return;
     this.formChange.emit({
       ...this.form(),
       iconVariant,

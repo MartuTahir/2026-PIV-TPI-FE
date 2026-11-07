@@ -48,6 +48,7 @@ import {
   GoalSummary,
 } from '../../data-access/course-goals-manage.models';
 import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
+import { createMarketCelebration } from '../../data-access/market-celebration';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { GoalCardComponent } from '../../ui/goal-card/goal-card.component';
@@ -243,6 +244,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                   @for (goal of displayedGoals(); track goal.goalId) {
                     <li class="goal-item">
                       <app-goal-card
+                        [attr.data-celebrate]="celebration.active().has(goal.goalId) ? true : null"
                         [courseId]="courseId()"
                         [goal]="goal"
                         [readOnly]="readOnly()"
@@ -338,6 +340,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseGoalsManagePageComponent {
+  readonly celebration = createMarketCelebration<number>();
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
   /** The control that opened the current dialog, to return focus to it if the action fails. */
@@ -603,6 +606,7 @@ export class CourseGoalsManagePageComponent {
     this.focusStableTarget();
     this.goalsService.publish(this.courseId(), goalId).subscribe({
       next: () => {
+        this.celebration.play(goalId);
         this.actionInFlight.set(null);
         this.toast.success(this.i18n.t('marketplace.goals.manage.toasts.published'));
         this.reloadGoals();

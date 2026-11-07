@@ -49,6 +49,7 @@ import { suggestRarity } from '../../../../data-access/chest.models';
 import { DIGIT_CHAR, MARKET_FIELD_LENGTH } from '../../../../data-access/market-input-limits';
 import { CatalogOfferView } from '../../../catalog-offer/catalog-offer-view';
 import { chestRarityLabelKey } from '../../../chest-rarity';
+import { ItemArtComponent } from '../../../item-art/item-art.component';
 
 /** One course offer of the prize grid: the prize rule and the catalog card. */
 export interface ChestPickerOffer {
@@ -108,6 +109,7 @@ function normalized(text: string): string {
     GenericSearchField,
     RouterLink,
     TPipe,
+    ItemArtComponent,
   ],
   templateUrl: './chest-step-prizes.component.html',
   styleUrl: './chest-step-prizes.component.css',

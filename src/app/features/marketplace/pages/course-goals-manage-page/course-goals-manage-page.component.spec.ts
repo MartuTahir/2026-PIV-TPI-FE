@@ -434,7 +434,9 @@ describe('CourseGoalsManagePageComponent', () => {
 
     const publishReq = http.expectOne(`${GOALS_BASE_URL}/11/publish`);
     expect(publishReq.request.method).toBe('POST');
+    expect(fixture.componentInstance.celebration.active().has(11)).toBe(false);
     publishReq.flush({});
+    expect(fixture.componentInstance.celebration.active().has(11)).toBe(true);
     fixture.detectChanges();
 
     expect(successSpy).toHaveBeenCalledWith('Meta publicada.');
@@ -448,6 +450,7 @@ describe('CourseGoalsManagePageComponent', () => {
 
     // BDD-1: the published goal is listed as OPEN.
     const card = element().querySelector('app-goal-card');
+    expect(card?.getAttribute('data-celebrate')).toBe('true');
     expect(card?.textContent).toContain('Borrador de meta');
     expect(card?.querySelector('generic-badge')?.textContent?.trim()).toBe('Abierta');
   });
@@ -1244,9 +1247,10 @@ describe('CourseGoalsManagePageComponent', () => {
       expect(fixture.componentInstance.discardModalOpen()).toBe(false);
       expect(fixture.componentInstance.publishModalOpen()).toBe(false);
 
+      // The command buttons; the "more" menu trigger has no text.
       const cardButtons = Array.from(
         element().querySelectorAll<HTMLButtonElement>('app-goal-card .card-actions button'),
-      );
+      ).filter(b => !!b.textContent?.trim());
       expect(cardButtons.length).toBeGreaterThan(0);
       expect(cardButtons.every(b => b.disabled)).toBe(true);
 

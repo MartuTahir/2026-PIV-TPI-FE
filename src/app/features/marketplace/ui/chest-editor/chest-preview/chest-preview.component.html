@@ -1,14 +1,13 @@
 <aside class="chest-preview" aria-labelledby="chest-preview-title">
-  <header class="preview-header">
-    <h2 id="chest-preview-title" class="preview-title">
-      {{ 'marketplace.chests.editor.preview.title' | t }}
-    </h2>
-    <generic-badge size="sm" tone="primary">
-      {{ 'marketplace.chests.editor.preview.badge' | t }}
-    </generic-badge>
-  </header>
-
   <generic-card padding="md" class="preview-card">
+    <header class="preview-header">
+      <h2 id="chest-preview-title" class="preview-title">
+        {{ 'marketplace.chests.editor.preview.title' | t }}
+      </h2>
+      <generic-badge size="sm" tone="primary">
+        {{ 'marketplace.chests.editor.preview.badge' | t }}
+      </generic-badge>
+    </header>
     <div class="card-inner">
       <div class="chest-art-wrap" aria-hidden="true">
         <generic-item-icon [kind]="icon().kind" [variant]="icon().variant" [size]="80" />
@@ -100,10 +99,10 @@
       >
         @for (item of prizes(); track item.id; let index = $index) {
           <li class="prize-row" [class.is-blocked]="!!item.blockedReason">
-            <generic-item-icon
+            <app-item-art
               [kind]="item.kind"
               [tier]="item.icon.shape"
-              [variant]="item.icon.variant"
+              [color]="item.icon.variant"
               [size]="20"
             />
             <span class="prize-text">

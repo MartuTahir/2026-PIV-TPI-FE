@@ -9,7 +9,34 @@ import { ItemType } from './catalog-manage.models';
  */
 export interface ItemIcon {
   readonly shape: number;
-  readonly variant: ItemIconVariant;
+  readonly variant: ItemIconColor;
+}
+
+/** A colour the professor mixed freely, `#rrggbb`; stored in the same `iconVariant` field. */
+export type ItemTint = `#${string}`;
+
+/** Colour of an item's icon: one of the kit's palettes or a free tint. */
+export type ItemIconColor = ItemIconVariant | ItemTint;
+
+const TINT_PATTERN = /^#[0-9a-f]{6}$/i;
+
+/**
+ * Whether a colour is a free tint (`#rrggbb`) rather than one of the kit's palettes.
+ * @param value the stored or picked colour
+ * @returns true for a six-digit hex colour
+ */
+export function isItemTint(value: unknown): value is ItemTint {
+  return typeof value === 'string' && TINT_PATTERN.test(value);
+}
+
+/**
+ * Colour to draw from a stored value: a kit palette, a free tint (in lower case), or `default`.
+ * @param value `iconVariant` as the backend sends it
+ * @returns a colour the item icons can draw
+ */
+export function itemIconColorOf(value: unknown): ItemIconColor {
+  if (isItemIconVariant(value)) return value;
+  return isItemTint(value) ? (value.toLowerCase() as ItemTint) : 'default';
 }
 
 /** Icon fields as tpi-market sends them, after the case converter; absent on an older backend. */
@@ -95,7 +122,7 @@ export function itemIconOf(
       : typeof shape === 'number'
         ? clampShape(shape, MAX_ICON_SHAPE[itemType])
         : derivedIconShape(itemType, config),
-    variant: isItemIconVariant(variant) ? variant : 'default',
+    variant: itemIconColorOf(variant),
   };
 }
 

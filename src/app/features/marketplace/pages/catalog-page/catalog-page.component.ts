@@ -49,6 +49,7 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { isLivesCapBlocked, livesCapOf } from '../../data-access/lives-cap';
+import { isItemTint } from '../../data-access/item-icon';
 import { parseEnrollmentError } from '../../data-access/enrollment-notice.models';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
@@ -1046,7 +1047,12 @@ export class CatalogPageComponent {
     // Once the success step is gone, so the credited item leaves from where the modal was.
     const offer = this.selectedOffer();
     if (this.purchaseSuccess() && offer) {
-      this.walletFlight.fly(toShopOffer(this.i18n, offer, null).view);
+      const view = toShopOffer(this.i18n, offer, null).view;
+      // The flight is drawn by the kit's icon, which knows only its own palettes.
+      this.walletFlight.fly({
+        ...view,
+        variant: isItemTint(view.variant) ? 'default' : view.variant,
+      });
     }
     this.purchaseSuccess.set(null);
   }

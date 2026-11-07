@@ -94,7 +94,7 @@
             <span class="team-summary-text">{{ teamSummary() }}</span>
             @if (tutorsList().length > 1) {
               <generic-button
-                variant="link"
+                variant="ghost"
                 size="sm"
                 [attr.aria-expanded]="teamExpanded()"
                 (click)="toggleTeam()"

@@ -353,7 +353,7 @@ describe('offer coin price boundaries', () => {
     expect(text()).toContain('Llegaste al máximo de 999.999 monedas');
   });
 
-  it('does not exempt an out-of-range template default on create or alter it', () => {
+  it('does not fill a template default into the price on create, not even an out-of-range one', () => {
     fixture.componentRef.setInput('mode', 'create');
     fixture.componentRef.setInput('initialValue', undefined);
     fixture.componentRef.setInput('templates', [
@@ -367,13 +367,15 @@ describe('offer coin price boundaries', () => {
       },
     ]);
     fixture.detectChanges();
+    component.coinPrice.set('');
     component.onTemplateChange('shield');
     component.activeStepId.set('pricing');
     fixture.detectChanges();
-    expect(component.coinPrice()).toBe('1000000');
-    expect(component.coinPriceRawError()).not.toBe('');
-    expect(field().getAttribute('aria-invalid')).toBe('true');
+    // The professor types the price: the template's only shows as the field's example.
+    expect(component.coinPrice()).toBe('');
+    expect(component.pricePlaceholder()).toBe('Ej. 1000000');
     expect(component.parsedCoinPrice()).toBeNull();
+    // Nothing is published without a price.
     expect(submit()).toEqual([]);
   });
 });

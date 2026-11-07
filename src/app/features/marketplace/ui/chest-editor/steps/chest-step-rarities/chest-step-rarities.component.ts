@@ -13,13 +13,7 @@ import {
 import { CdkDrag, CdkDropList } from '@angular/cdk/drag-drop';
 import type { CdkDragDrop } from '@angular/cdk/drag-drop';
 
-import {
-  GenericButton,
-  GenericCallout,
-  GenericIcon,
-  GenericInput,
-  GenericItemIcon,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericIcon, GenericInput } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CodeFieldDirective } from '../../../../../../core/ui/code-field/code-field.directive';
@@ -45,6 +39,7 @@ import {
 } from '../../../../data-access/chest.models';
 import { DIGIT_CHAR, MARKET_FIELD_LENGTH } from '../../../../data-access/market-input-limits';
 import { chestRarityLabelKey, chestRarityToken } from '../../../chest-rarity';
+import { ItemArtComponent } from '../../../item-art/item-art.component';
 
 /** From this many prizes a column shows each one in a single compact line. */
 export const CHEST_RARITY_DENSE_AT = 4;
@@ -74,8 +69,8 @@ function dropListId(rarity: ChestRarity): string {
     GenericCallout,
     GenericIcon,
     GenericInput,
-    GenericItemIcon,
     TPipe,
+    ItemArtComponent,
   ],
   templateUrl: './chest-step-rarities.component.html',
   styleUrl: './chest-step-rarities.component.css',

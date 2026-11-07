@@ -127,6 +127,7 @@
               @for (chest of allChests(); track chest.chestId) {
                 <li class="chest-item">
                   <app-chest-manage-card
+                    [attr.data-celebrate]="celebration.active().has(chest.chestId) ? true : null"
                     [courseId]="courseId()"
                     [chest]="chest"
                     [readOnly]="readOnly()"

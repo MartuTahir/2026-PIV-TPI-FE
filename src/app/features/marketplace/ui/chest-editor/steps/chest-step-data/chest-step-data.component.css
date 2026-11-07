@@ -12,14 +12,14 @@
 
 .fields-grid {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
   align-items: start;
 }
 
 /* Room for the slot's caption, which hangs below it. */
 .field-icon {
-  padding-bottom: var(--space-4);
+  padding-bottom: 0;
 }
 
 @media (width <= 40rem) {
@@ -67,7 +67,7 @@
 
 .limit-controls {
   display: grid;
-  grid-template-columns: minmax(0, 10rem) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
   align-items: start;
   padding-top: var(--space-2);
@@ -83,4 +83,17 @@
 .limit-max-wrap,
 .limit-period-wrap {
   min-width: 0;
+}
+
+.field-desc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-3);
+}
+
+@media (width <= 40rem) {
+  .field-desc {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

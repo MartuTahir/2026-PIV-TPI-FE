@@ -69,7 +69,6 @@
 
 .name-link:hover {
   color: var(--tpi-primary);
-  text-decoration: underline;
 }
 
 .lot-meta {

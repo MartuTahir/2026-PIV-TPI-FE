@@ -34,19 +34,6 @@
         (valueChange)="onPriceChange($event)"
       />
     </div>
-
-    <app-item-icon-picker
-      class="field-icon"
-      kind="chest"
-      noteKey="marketplace.chests.iconNote"
-      [shapeKinds]="iconKinds"
-      [shapeNameKeys]="iconNameKeys"
-      [variants]="iconVariants()"
-      [shape]="form().iconShape"
-      [variant]="form().iconVariant"
-      (shapeSelect)="onIconShapeChange($event)"
-      (variantSelect)="onIconVariantChange($event)"
-    />
   </div>
 
   <div class="field-desc">
@@ -59,6 +46,18 @@
       [rows]="3"
       [error]="showError('description') ? errorOf('description') : ''"
       (valueChange)="onDescriptionChange($event)"
+    />
+    <app-item-icon-picker
+      class="field-icon"
+      kind="chest"
+      noteKey="marketplace.chests.iconNote"
+      [shapeKinds]="iconKinds"
+      [shapeNameKeys]="iconNameKeys"
+      [variants]="iconVariants()"
+      [shape]="form().iconShape"
+      [variant]="form().iconVariant"
+      (shapeSelect)="onIconShapeChange($event)"
+      (variantSelect)="onIconVariantChange($event)"
     />
   </div>
 

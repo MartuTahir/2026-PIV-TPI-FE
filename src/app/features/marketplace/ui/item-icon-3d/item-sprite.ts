@@ -1,0 +1,109 @@
+import {
+  ITEM_SPRITES,
+  applyItemVariant,
+  hexToRgb,
+  hsvToHex,
+  rgbToHsv,
+  type ItemKind,
+} from '@2026-p4-fe/ui';
+
+import { isItemTint, type ItemIconColor, type ItemTint } from '../../data-access/item-icon';
+
+// The kit's pixel-art item sprites, read as data: the markup for an item in the colour the
+// professor chose (one of the kit's palettes or a free tint), and its pixel runs, which the flat
+// tinted icon and the 3D icon draw.
+
+/** The sprites are drawn on a 20 by 20 grid (`viewBox="0 0 20 20"`). */
+export const SPRITE_GRID = 20;
+
+/** Shapes the tiered kinds grow through, as the kit draws them. */
+const MAX_TIER: Readonly<Partial<Record<ItemKind, number>>> = {
+  shield: 4,
+  heart: 3,
+  'xp-boost': 3,
+  'coins-boost': 3,
+};
+
+/**
+ * The kit's `azure` ramp, darkest first. A free tint is laid through the kit's own palette slots:
+ * the sprite is first painted azure, then each azure step is swapped for the same step of the
+ * tint's ramp, so the highlights and rims the kit keeps stay as they are.
+ */
+const AZURE_RAMP: readonly string[] = ['#0b3564', '#146d9b', '#2a97cf', '#3fafe9', '#a7e1f7'];
+
+/** One run of pixels of the sprite: a filled rectangle of one colour. */
+export interface PixelRun {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly color: string;
+}
+
+/** Item kinds a free tint recolours: the ones the kit paints through its five-step ramps. */
+export function isTintableKind(kind: ItemKind): boolean {
+  return MAX_TIER[kind] !== undefined;
+}
+
+/**
+ * Five steps of one colour, darkest first, with the picked colour as the middle one: the shadow,
+ * the shade, the colour, the light and the shine of a sprite.
+ * @param tint the picked colour, `#rrggbb`
+ * @returns five `#rrggbb` colours
+ */
+export function tintRamp(tint: ItemTint): readonly string[] {
+  const rgb = hexToRgb(tint) ?? { r: 0, g: 0, b: 0 };
+  const { h, s, v } = rgbToHsv(rgb.r, rgb.g, rgb.b);
+  const clamp = (value: number): number => Math.min(100, Math.max(0, value));
+  return [
+    hsvToHex(h, clamp(s + 10), clamp(v * 0.32)),
+    hsvToHex(h, clamp(s + 5), clamp(v * 0.58)),
+    hsvToHex(h, s, v),
+    hsvToHex(h, clamp(s * 0.78), clamp(v + (100 - v) * 0.55)),
+    hsvToHex(h, clamp(s * 0.38), clamp(v + (100 - v) * 0.9)),
+  ].map(hex => hex.toLowerCase());
+}
+
+/**
+ * The sprite markup the kit draws for an item, in the chosen colour: the kit's own catalog and
+ * rules (tier clamped to the kind's range; chest kinds ignore it). A free tint on a kind the kit
+ * does not ramp keeps the kit's own colours. Nothing for a kind the kit has no sprite for.
+ */
+export function itemSpriteMarkup(
+  kind: ItemKind,
+  tier: number,
+  color: ItemIconColor,
+): string | undefined {
+  const max = MAX_TIER[kind];
+  const shape = max ? Math.min(max, Math.max(1, Math.round(tier) || 1)) : undefined;
+  const sprite = ITEM_SPRITES[shape ? `${kind}${shape}` : kind];
+  if (!sprite) return undefined;
+  if (!isItemTint(color)) return applyItemVariant(sprite, kind, color);
+  if (!isTintableKind(kind)) return sprite;
+  const ramp = tintRamp(color);
+  return applyItemVariant(sprite, kind, 'azure').replace(/#[0-9a-f]{6}/gi, hex => {
+    const step = AZURE_RAMP.indexOf(hex.toLowerCase());
+    return step === -1 ? hex : ramp[step];
+  });
+}
+
+/**
+ * Reads the pixel runs of a sprite. The kit writes each colour as one path of `M x y h w v h H x z`
+ * rectangles, one per horizontal run of pixels.
+ */
+export function parsePixelRuns(markup: string): PixelRun[] {
+  const runs: PixelRun[] = [];
+  for (const path of markup.matchAll(/<path d="([^"]+)" fill="(#[0-9a-f]{6})"/gi)) {
+    const [, d, color] = path;
+    for (const rect of d.matchAll(/M(\d+) (\d+)h(\d+)v(\d+)H\d+z/g)) {
+      runs.push({
+        x: Number(rect[1]),
+        y: Number(rect[2]),
+        width: Number(rect[3]),
+        height: Number(rect[4]),
+        color: color.toLowerCase(),
+      });
+    }
+  }
+  return runs;
+}

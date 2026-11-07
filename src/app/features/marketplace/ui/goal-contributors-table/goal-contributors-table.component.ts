@@ -60,7 +60,7 @@ const CONTRIBUTION_STATUS_KEYS: Record<GoalContributionStatus, string> = {
               "
               [columns]="contributorColumns()"
               [rows]="contributorRows()"
-              [pageSize]="50"
+              [pageSize]="10"
               [searchable]="false"
             />
           </div>
@@ -92,7 +92,7 @@ const CONTRIBUTION_STATUS_KEYS: Record<GoalContributionStatus, string> = {
               "
               [columns]="nonContributorColumns()"
               [rows]="nonContributorRows()"
-              [pageSize]="50"
+              [pageSize]="10"
               [searchable]="false"
             />
           </div>

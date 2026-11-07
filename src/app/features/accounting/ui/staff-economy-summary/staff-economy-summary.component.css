@@ -1,10 +1,13 @@
 :host {
-  display: block;
+  display: grid;
+  grid-template-rows: subgrid;
   min-width: 0;
 }
 
 .aside-title {
-  margin: 0 0 var(--space-3);
+  margin: 0;
+  display: flex;
+  align-items: center;
   color: var(--text-muted);
   font-size: var(--fs-micro);
   font-weight: 700;
@@ -123,4 +126,23 @@ dd {
 .card-link {
   gap: var(--space-1);
   font-size: var(--fs-micro);
+}
+
+aside {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+}
+
+.summary-cards {
+  min-width: 0;
+}
+
+@media (width <= 61.25rem) {
+  :host,
+  aside {
+    display: grid;
+    grid-template-rows: auto;
+    gap: var(--space-3);
+  }
 }

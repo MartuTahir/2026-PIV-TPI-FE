@@ -22,6 +22,7 @@ import { GoalMyContribution, GoalSummary } from '../../data-access/course-goals-
 import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
 import { goalRemainingMs } from '../../data-access/goal-deadline';
 import { remainingTimeText } from '../../data-access/goal-remaining-time';
+import { ItemArtComponent } from '../item-art/item-art.component';
 
 /** One tag of the card. */
 interface CardBadge {
@@ -46,6 +47,7 @@ interface CardBadge {
     GenericItemIcon,
     GenericProgress,
     TPipe,
+    ItemArtComponent,
   ],
   template: `
     <generic-card class="goal-card" padding="none">
@@ -67,10 +69,10 @@ interface CardBadge {
         </header>
         <div class="reward-preview">
           <div class="reward-art">
-            <generic-item-icon
+            <app-item-art
               [kind]="rewardKind()"
               [tier]="rewardIcon().shape"
-              [variant]="rewardIcon().variant"
+              [color]="rewardIcon().variant"
               [size]="48"
               [label]="rewardName()"
             />

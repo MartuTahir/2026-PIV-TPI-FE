@@ -113,11 +113,11 @@
               [class.is-off]="column.cannotBeDrawn"
               [attr.data-prize]="row.prize.id"
             >
-              <generic-item-icon
+              <app-item-art
                 class="prize-icon"
                 [kind]="row.item.kind"
                 [tier]="row.item.icon.shape"
-                [variant]="row.item.icon.variant"
+                [color]="row.item.icon.variant"
                 [size]="20"
               />
               <span class="prize-text">

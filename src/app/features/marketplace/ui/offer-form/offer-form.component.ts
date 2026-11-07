@@ -31,7 +31,6 @@ import {
   GenericStepper,
   GenericSwitch,
   GenericTextarea,
-  ItemIconVariant,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -48,7 +47,11 @@ import {
   ShieldConfiguration,
   TemplateParameter,
 } from '../../data-access/catalog-manage.models';
-import { MAX_ICON_SHAPE, pickableIconVariants } from '../../data-access/item-icon';
+import {
+  MAX_ICON_SHAPE,
+  pickableIconVariants,
+  type ItemIconColor,
+} from '../../data-access/item-icon';
 import {
   DECIMAL_CHAR,
   DIGIT_CHAR,
@@ -234,6 +237,7 @@ function cardOf(
                 [kind]="itemKind()"
                 [maxShape]="maxIconShape()"
                 [variants]="iconVariants()"
+                [allowTint]="true"
                 [shape]="iconShape()"
                 [variant]="iconVariant()"
                 (shapeSelect)="iconShape.set($event)"
@@ -283,6 +287,7 @@ function cardOf(
                     inputmode="numeric"
                     [required]="true"
                     [value]="coinPrice()"
+                    [placeholder]="pricePlaceholder()"
                     [hint]="coinPriceError() ? '' : ('marketplace.offerForm.priceHelp' | t)"
                     (keydown)="onCoinPriceKeydown($event)"
                     (paste)="onCoinPricePaste($event)"
@@ -836,7 +841,7 @@ export class OfferFormComponent {
     computation: () => 1,
   });
   /** Picked icon colour; back to `default` whenever the item type changes. */
-  readonly iconVariant = linkedSignal<ItemType, ItemIconVariant>({
+  readonly iconVariant = linkedSignal<ItemType, ItemIconColor>({
     source: this.itemType,
     computation: () => 'default',
   });
@@ -1021,6 +1026,19 @@ export class OfferFormComponent {
     () => this.itemType() === 'BOOST_XP' || this.itemType() === 'BOOST_COINS',
   );
 
+  /** Price of the chosen template, shown as the price field's example; `null` without a template. */
+  readonly suggestedPrice = computed(() => {
+    const template = this.templates().find(t => t.templateId === this.templateId());
+    return template ? template.defaultCoinPrice : null;
+  });
+
+  /** The price field's example ("Ej. 400"), empty until a template is chosen. */
+  readonly pricePlaceholder = computed(() => {
+    this.i18n.lang();
+    const n = this.suggestedPrice();
+    return n === null ? '' : this.i18n.t('marketplace.offerForm.pricePlaceholder', { n });
+  });
+
   readonly parsedCoinPrice = computed(() => {
     return this.legacyCoinPriceIntact() || isOfferPriceText(this.coinPrice())
       ? Number(this.coinPrice())
@@ -1093,7 +1111,8 @@ export class OfferFormComponent {
         courseId: offer?.courseId ?? '',
         templateId: this.templateId(),
         itemType: this.itemType(),
-        customName: this.customName().trim() || this.i18n.t('marketplace.offerForm.unnamed'),
+        // Mirrors the field as it is: blank until the professor names the offer.
+        customName: this.customName().trim(),
         coinPrice: this.parsedCoinPrice(),
         totalStock,
         unitsSold,
@@ -1786,7 +1805,8 @@ export class OfferFormComponent {
     if (!template) return;
 
     this.itemType.set(template.itemType);
-    this.coinPrice.set(String(template.defaultCoinPrice));
+    // The price is not filled in for the professor: the card preview stays blank until they type
+    // it, and the template's price only shows as the field's example (`suggestedPrice`).
     this.applyDefaultConfiguration(template);
   }
 

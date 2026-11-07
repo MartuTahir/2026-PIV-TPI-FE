@@ -109,7 +109,9 @@ generic-offer-card {
   margin: 0;
 }
 
+/* Keeps one line while the name is still blank, so the card does not jump when it is typed. */
 .pending-name {
+  min-block-size: 1lh;
   font-family: var(--font-retro);
   font-size: var(--fs-h3-px);
   font-weight: 400;

@@ -68,6 +68,206 @@ generic-offer-card ::ng-deep .tpi-offer-card {
   opacity: 0.5;
 }
 
+/* ---- The professor's compact card ---------------------------------------------------------- */
+
+/* `fill` makes the kit card a flex column that stretches; the host gives it the grid row's height. */
+.manage-card {
+  height: 100%;
+  border-radius: var(--radius-card);
+  transition:
+    transform 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-radius 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow var(--duration-fast) ease,
+    filter var(--duration-fast) ease,
+    opacity var(--duration-fast) ease;
+}
+
+/* Paused or expired: the whole card in grey, as the other things that are off in the market. */
+.manage-card[data-off] {
+  filter: grayscale(1) brightness(0.6);
+  opacity: 0.9;
+}
+
+/* Keyboard focus inside the card: the kit's listing-card ring. */
+.manage-card:focus-within {
+  box-shadow:
+    var(--shadow-card),
+    0 0 0 3px var(--focus-glow);
+}
+
+/* With a real pointer the card rises, rounds its corners and lights its edge. */
+@media (hover: hover) and (pointer: fine) {
+  .manage-card:hover {
+    z-index: 1;
+    overflow: hidden;
+    border-radius: var(--tpi-radius-lg);
+    box-shadow:
+      var(--shadow-card),
+      0 0 0 2px color-mix(in srgb, var(--tpi-primary) 70%, transparent);
+    transform: translateY(-3px);
+  }
+
+  .manage-card[data-off]:hover {
+    filter: grayscale(1) brightness(0.75);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .manage-card {
+    transition: none;
+  }
+
+  .manage-card:hover {
+    transform: none;
+  }
+}
+
+/* The item in a tinted strip at the side, the offer on the right. */
+.mc {
+  --offer: var(--accent-primary-fill);
+
+  display: grid;
+  flex: 1;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  min-width: 0;
+}
+
+.mc.tone-secondary {
+  --offer: var(--accent-secondary-fill);
+}
+
+.mc.tone-gold {
+  --offer: var(--accent-gold-fill);
+}
+
+.mc.tone-danger {
+  --offer: var(--accent-danger-fill);
+}
+
+.mc-art {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--offer) 16%, var(--bg-surface-alt));
+  border-inline-end: 1px solid var(--border-subtle);
+  border-start-start-radius: var(--radius-card);
+  border-end-start-radius: var(--radius-card);
+}
+
+.mc-art .art-icon {
+  --offer-art-size: 44px;
+}
+
+/* Every block keeps one height, so all the cards of the grid share one format: one row of
+   badges, two lines of name, two of effect and one of facts, then the footer. */
+.mc-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+}
+
+.mc-meta {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.mc-name,
+.mc-effect {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.mc-name {
+  min-block-size: 2.6em;
+  font-size: var(--fs-ui);
+  line-height: 1.3;
+}
+
+.mc-effect {
+  min-block-size: 2.8em;
+  font-size: var(--fs-small);
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+
+.mc-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.mc-facts dd {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.mc-facts .urgent {
+  color: var(--urgent);
+  font-weight: 600;
+}
+
+.mc-validity {
+  flex-basis: 100%;
+}
+
+/* Price on the left, the actions on the right, under a divider. */
+.mc-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.mc-price {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  color: var(--accent-gold);
+}
+
+.mc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Paused or expired: the art loses its colour, as in the list row. */
+.mc.is-paused .mc-art generic-item-icon,
+.mc.is-paused .mc-art app-item-icon-3d {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
+/* A narrow card keeps the strip, thinner. */
+@container (width < 20rem) {
+  .mc {
+    grid-template-columns: 4rem minmax(0, 1fr);
+  }
+}
+
+/* ---- List row --------------------------------------------------------------------------------- */
+
 .row {
   --offer: var(--accent-primary-fill);
 
