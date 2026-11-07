@@ -4,7 +4,11 @@
     [class.is-left-edge]="bubbleEdge() === 'left'"
     [class.is-below]="panelSide() === 'below'"
     [class.is-beside]="panelSide() === 'beside'"
+    [class.is-moving]="dragging()"
     [style.--agent-chat-bottom.px]="bubbleBottom()"
+    [style.--agent-chat-bubble-size.px]="bubbleSize"
+    [style.--agent-chat-target-size.px]="targetSize"
+    [style.--agent-chat-target-offset.px]="targetOffset"
   >
     @if (state.open()) {
       <aside class="agent-chat-panel" [id]="panelId" [attr.aria-labelledby]="titleId">

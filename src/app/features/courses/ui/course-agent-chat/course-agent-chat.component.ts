@@ -35,6 +35,9 @@ import { AGENT_CHAT_MAX_LENGTH, AgentChatMessage } from '../../data-access/agent
 import { AgentChatService } from '../../data-access/agent-chat.service';
 import {
   BUBBLE_MARGIN,
+  BUBBLE_SIZE,
+  HIDE_TARGET_OFFSET,
+  HIDE_TARGET_SIZE,
   BubbleEdge,
   PANEL_GAP,
   PanelSide,
@@ -101,6 +104,10 @@ export class CourseAgentChatComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly maxLength = AGENT_CHAT_MAX_LENGTH;
+  /** Sizes of the bubble and its hide target: the stylesheet takes them from here, so they agree. */
+  protected readonly bubbleSize = BUBBLE_SIZE;
+  protected readonly targetSize = HIDE_TARGET_SIZE;
+  protected readonly targetOffset = HIDE_TARGET_OFFSET;
   readonly panelId = `agent-chat-panel-${++nextId}`;
   readonly titleId = `${this.panelId}-title`;
 
@@ -252,8 +259,7 @@ export class CourseAgentChatComponent {
       clearTimeout(this.tooltipTimer);
       this.suppressTooltip.set(true);
       this.settledAt = beginDragMotion(press.bubble);
-      // The panel is anchored to the bubble: it makes way while the bubble is on the move.
-      this.state.open.set(false);
+      // The panel is anchored to the bubble: it stays open but out of sight while it moves.
     }
     const offset = { x: at.x - press.from.x, y: at.y - press.from.y };
     this.offset = offset;
@@ -281,8 +287,9 @@ export class CourseAgentChatComponent {
     this.swallowTimer = setTimeout(() => (this.swallowClick = false), SWALLOW_CLICK_MS);
     press.bubble.blur();
     const hide = this.overHideTarget();
-    this.endPress();
     if (hide) {
+      this.endPress();
+      this.state.open.set(false);
       animateHide(press.bubble, offset, () => this.bubble.hide());
       return;
     }
@@ -293,8 +300,17 @@ export class CourseAgentChatComponent {
     this.bubbleEdge.set(edge);
     saveBubbleBottom(bottom);
     saveBubbleEdge(edge);
+    // An open panel comes back where the bubble now is, on the side that has room.
+    if (this.state.open()) this.updatePanelSide(bottom);
+    this.endPress();
     // It keeps its dragged look until the new place is rendered, then glides there.
-    this.afterRender(() => animateDrop(press.bubble, dropped));
+    this.afterRender(() => {
+      animateDrop(press.bubble, dropped);
+      if (this.state.open()) {
+        this.scrollToEnd();
+        this.focusComposerOrLog();
+      }
+    });
   }
 
   /** A resized window changes the room around the bubble: the open panel picks its side again. */
@@ -303,12 +319,16 @@ export class CourseAgentChatComponent {
   }
 
   /** Chooses the side of the bubble with room for the panel, from where the bubble really is. */
-  private updatePanelSide(): void {
+  private updatePanelSide(restBottom?: number): void {
     const bubble = this.query<HTMLElement>('.agent-chat-launcher');
     if (!bubble) return;
-    const rect = bubble.getBoundingClientRect();
-    const spaceAbove = rect.top - PANEL_GAP - BUBBLE_MARGIN;
-    const spaceBelow = window.innerHeight - rect.bottom - PANEL_GAP - this.bottomFloor();
+    // Right after a drop the bubble is still drawn where it was let go: its resting place is given.
+    const top =
+      restBottom === undefined
+        ? bubble.getBoundingClientRect().top
+        : window.innerHeight - restBottom - BUBBLE_SIZE;
+    const spaceAbove = top - PANEL_GAP - BUBBLE_MARGIN;
+    const spaceBelow = window.innerHeight - (top + BUBBLE_SIZE) - PANEL_GAP - this.bottomFloor();
     this.panelSide.set(choosePanelSide(spaceAbove, spaceBelow));
   }
 

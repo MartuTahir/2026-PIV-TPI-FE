@@ -394,13 +394,28 @@ describe('CourseAgentChatComponent', () => {
       expect(launcher().style.pointerEvents).toBe('');
     });
 
-    it('closes the open panel when the bubble starts to move', async () => {
+    it('keeps the open panel, out of sight, while the bubble moves and brings it back on the drop', async () => {
       await open();
-      expect(host.querySelector('.agent-chat-panel')).not.toBeNull();
-
       await drag({ x: 500, y: 300 });
 
-      expect(host.querySelector('.agent-chat-panel')).toBeNull();
+      expect(fixture.componentInstance.state.open()).toBe(true);
+      expect(host.querySelector('.agent-chat')?.classList).toContain('is-moving');
+
+      pointer('pointerup', 500, 300);
+      await render();
+
+      expect(host.querySelector('.agent-chat')?.classList).not.toContain('is-moving');
+      expect(host.querySelector('.agent-chat-panel')).not.toBeNull();
+    });
+
+    it('closes the open panel when the bubble is hidden', async () => {
+      await open();
+      await drag({ x: 500, y: 760 });
+      fixture.componentInstance.overHideTarget.set(true);
+      pointer('pointerup', 500, 760);
+      await render();
+
+      expect(fixture.componentInstance.state.open()).toBe(false);
     });
 
     it('stays where it was dropped, at the right edge, and remembers it', async () => {
@@ -466,6 +481,31 @@ describe('CourseAgentChatComponent', () => {
 
       expect(fixture.componentInstance.panelSide()).toBe('below');
       expect(host.querySelector('.agent-chat')?.classList).toContain('is-below');
+    });
+
+    it('keeps the panel off the floor the stylesheet resolved (bottom navigation, safe area)', async () => {
+      placeBubble(40);
+      const real = window.getComputedStyle.bind(window);
+      const spy = vi
+        .spyOn(window, 'getComputedStyle')
+        .mockImplementation((element: Element): CSSStyleDeclaration => {
+          const style = real(element);
+          return new Proxy(style, {
+            get: (target, key): unknown =>
+              key === 'getPropertyValue'
+                ? (name: string): string =>
+                    name === '--agent-chat-floor' ? '400px' : target.getPropertyValue(name)
+                : (Reflect.get(target, key) as unknown),
+          });
+        });
+      try {
+        await open();
+
+        // Below the bubble there are 664 px minus that floor: no room, and none above either.
+        expect(fixture.componentInstance.panelSide()).toBe('beside');
+      } finally {
+        spy.mockRestore();
+      }
     });
 
     it('opens the panel beside the bubble when neither side has room', async () => {

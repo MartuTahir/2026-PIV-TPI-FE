@@ -1,8 +1,11 @@
-/* Registered as a length so the browser resolves its calc() (nav height, safe area): the component reads it. */
+/*
+ * Registered as a length so the browser resolves its calc() (nav height, safe area) and the
+ * component can read it. .agent-chat always sets it, so the initial value is never used.
+ */
 @property --agent-chat-floor {
   syntax: '<length>';
   inherits: true;
-  initial-value: 0.5rem;
+  initial-value: 0;
 }
 
 /* Floating, non-modal: the student keeps reading the material next to it. */
@@ -16,7 +19,7 @@
   /* Where the student left the bubble (--agent-chat-bottom), kept on screen at any viewport. */
   --agent-chat-end: min(
     max(var(--agent-chat-bottom, 0px), var(--agent-chat-floor)),
-    calc(100dvh - 3.5rem - var(--space-2))
+    calc(100dvh - var(--agent-chat-bubble-size) - var(--space-2))
   );
 
   position: fixed;
@@ -59,7 +62,10 @@
   inline-size: min(26rem, calc(100vw - 2 * var(--space-4)));
 
   /* Opens above the bubble: never taller than the room there, wherever the bubble is. */
-  max-block-size: min(36rem, calc(100dvh - var(--agent-chat-end) - 3.5rem - 2 * var(--space-2)));
+  max-block-size: min(
+    36rem,
+    calc(100dvh - var(--agent-chat-end) - var(--agent-chat-bubble-size) - 2 * var(--space-2))
+  );
   padding: var(--space-3);
   background: var(--tpi-surface);
   color: var(--tpi-text);
@@ -68,9 +74,14 @@
   box-shadow: var(--shadow-card);
 }
 
+/* The bubble is being dragged: the open panel waits out of sight and comes back on the drop. */
+.agent-chat.is-moving .agent-chat-panel {
+  display: none;
+}
+
 /* Bubble too high for the panel above it: the panel opens under the bubble. */
 .agent-chat.is-below {
-  inset-block: calc(100dvh - var(--agent-chat-end) - 3.5rem) auto;
+  inset-block: calc(100dvh - var(--agent-chat-end) - var(--agent-chat-bubble-size)) auto;
   flex-direction: column-reverse;
 }
 
@@ -88,13 +99,16 @@
 .agent-chat.is-beside .agent-chat-panel {
   position: fixed;
   inset-block-end: var(--agent-chat-floor);
-  inset-inline: auto calc(var(--agent-chat-gutter) + 3.5rem + var(--space-2));
-  inline-size: min(26rem, calc(100vw - var(--agent-chat-gutter) - 3.5rem - 2 * var(--space-2)));
+  inset-inline: auto calc(var(--agent-chat-gutter) + var(--agent-chat-bubble-size) + var(--space-2));
+  inline-size: min(
+    26rem,
+    calc(100vw - var(--agent-chat-gutter) - var(--agent-chat-bubble-size) - 2 * var(--space-2))
+  );
   max-block-size: calc(100dvh - var(--agent-chat-floor) - var(--space-2));
 }
 
 .agent-chat.is-beside.is-left-edge .agent-chat-panel {
-  inset-inline: calc(var(--agent-chat-gutter) + 3.5rem + var(--space-2)) auto;
+  inset-inline: calc(var(--agent-chat-gutter) + var(--agent-chat-bubble-size) + var(--space-2)) auto;
 }
 
 .agent-chat-header {
@@ -173,9 +187,9 @@
 
 /* Round icon-only bubble; its name comes from the aria-label and the hover tooltip. */
 .agent-chat-launcher {
-  inline-size: 3.5rem;
-  block-size: 3.5rem;
-  min-inline-size: 3.5rem;
+  inline-size: var(--agent-chat-bubble-size);
+  block-size: var(--agent-chat-bubble-size);
+  min-inline-size: var(--agent-chat-bubble-size);
   padding: 0;
 
   /* The kit sizes the glyph itself with --tpi-icon-glyph (12px inside a button), not the box. */
@@ -208,13 +222,13 @@
 /* Appears only while the bubble is dragged: drop the bubble here to hide it. */
 .agent-chat-hide-target {
   position: fixed;
-  inset-block-end: 1.5rem;
+  inset-block-end: var(--agent-chat-target-offset);
   inset-inline-start: 50%;
   translate: -50% 0;
   display: grid;
   place-items: center;
-  inline-size: 4rem;
-  block-size: 4rem;
+  inline-size: var(--agent-chat-target-size);
+  block-size: var(--agent-chat-target-size);
   border: 2px solid var(--tpi-border);
   border-radius: 50%;
   background: var(--tpi-surface);
