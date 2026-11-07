@@ -47,6 +47,22 @@ describe('AgentSourcesComponent', () => {
     expect(toggles[1].getAttribute('aria-expanded')).toBe('true');
   });
 
+  it('opens only one of two excerpts of the same page that carry no chunk index', () => {
+    const host = render([
+      { documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'Una pila es LIFO.' },
+      { documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'Una cola es FIFO.' },
+    ]);
+    host.querySelector<HTMLButtonElement>('.agent-sources-toggle')?.click();
+    fixture.detectChanges();
+
+    host.querySelectorAll<HTMLButtonElement>('.source-toggle')[0].click();
+    fixture.detectChanges();
+
+    const toggles = host.querySelectorAll<HTMLButtonElement>('.source-toggle');
+    expect(toggles[0].getAttribute('aria-expanded')).toBe('true');
+    expect(toggles[1].getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('draws nothing when the answer has no sources', () => {
     const host = render([]);
 

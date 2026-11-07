@@ -67,7 +67,12 @@ export class AgentSourcesComponent {
   private readonly expanded = signal<ReadonlySet<string>>(new Set());
 
   private static sourceKey(citation: AgentCitation): string {
-    return [citation.documentId ?? citation.documentName, citation.pageNumber, citation.chunkIndex]
+    return [
+      citation.documentId ?? citation.documentName,
+      citation.pageNumber,
+      citation.chunkIndex,
+      citation.excerpt,
+    ]
       .map(part => part ?? '')
       .join('|');
   }
