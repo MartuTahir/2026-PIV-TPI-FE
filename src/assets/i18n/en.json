@@ -34849,9 +34849,8 @@
         "preview": "Preview",
         "previewDisabled": "No file to preview",
         "menu": "Actions for {{ audience }}",
-        "uploadVersion": "Upload new version",
-        "retire": "Retire",
-        "retireDisabled": "Cannot retire while indexing"
+        "uploadVersion": "Upload manual",
+        "discard": "Discard failed attempt"
       },
       "empty": {
         "title": "We could not load the manuals",
@@ -34860,7 +34859,7 @@
       },
       "loading": "Loading help manuals…",
       "upload": {
-        "title": "Upload new version",
+        "title": "Upload manual",
         "audience": {
           "label": "Audience",
           "hint": "Who the chatbot using this manual talks to."
@@ -34869,18 +34868,17 @@
           "label": "PDF file",
           "dropzone": "Drag a PDF here or click to choose one",
           "format": "Format: PDF",
-          "limit": "Limit: 10 MB.",
+          "limit": "Limit: 50 MB.",
           "ready": "Ready to upload",
           "chooseAnother": "Choose another file",
           "preview": "Preview file",
           "errors": {
             "invalidType": "The file must be a PDF.",
-            "tooLarge": "The PDF exceeds 10 MB. Choose a lighter file."
+            "tooLarge": "The PDF exceeds 50 MB. Choose a lighter file."
           }
         },
         "info": {
-          "autoVersion": "The system assigns the version number automatically; the file does not need to include it in its name.",
-          "currentKeepsWorking": "The current version of {{ audience }} keeps answering until the new one finishes loading. If it fails, the current one stays."
+          "currentKeepsWorking": "Replaces the current {{ audience }} manual once indexing finishes. If it fails, the current one stays active."
         },
         "buttons": {
           "cancel": "Cancel",
@@ -34888,23 +34886,19 @@
           "uploading": "Uploading and indexing…"
         },
         "toast": {
-          "success": "New version of {{ audience }} uploaded.",
+          "success": "The {{ audience }} manual was sent. It is being indexed.",
           "invalidType": "The file must be a PDF.",
-          "tooLarge": "The PDF is too large. The limit is 10 MB.",
-          "conflict": "There is already an upload in progress for this audience. Wait for it to finish and try again.",
+          "tooLarge": "The PDF is too large. The limit is 50 MB.",
+          "conflict": "This audience already has an indexing in progress. Wait for it to finish and try again.",
           "unprocessable": "Text could not be extracted from the PDF. Is it scanned? Upload a PDF with selectable text.",
           "forbidden": "You do not have permission to upload help manuals.",
           "serverError": "We could not upload the manual. Try again in a few minutes."
-        }
-      },
-      "retire": {
-        "title": "Retire the manual of {{ audience }}?",
-        "message": "This audience will be left without a manual and its chat will stop answering until a new one is uploaded.",
-        "confirm": "Retire",
-        "cancel": "Cancel",
-        "toast": {
-          "success": "The manual of {{ audience }} was retired.",
-          "error": "We could not retire the manual. Try again."
+        },
+        "confirm": {
+          "title": "Publish the manual?",
+          "messageReplace": "You are about to publish “{{ file }}” for {{ audience }}. It replaces the current manual. Confirm?",
+          "messageNew": "You are about to publish “{{ file }}” for {{ audience }}. Confirm?",
+          "confirm": "Publish"
         }
       },
       "preview": {
@@ -34928,6 +34922,16 @@
         "notFound": "The manual no longer exists. The list was refreshed.",
         "forbidden": "You don't have permission to view this manual.",
         "error": "The PDF could not be loaded. Try again in a few minutes."
+      },
+      "discard": {
+        "title": "Discard the failed attempt for {{ audience }}?",
+        "message": "The failed attempt is deleted. This audience's active manual, if any, keeps answering.",
+        "confirm": "Discard",
+        "cancel": "Cancel",
+        "toast": {
+          "success": "The failed attempt for {{ audience }} was discarded.",
+          "error": "We couldn't discard the attempt. Try again."
+        }
       }
     },
     "platformAccounts": {

@@ -34849,9 +34849,8 @@
         "preview": "Vista previa",
         "previewDisabled": "No hay archivo para previsualizar",
         "menu": "Acciones de {{ audience }}",
-        "uploadVersion": "Subir nueva versión",
-        "retire": "Retirar",
-        "retireDisabled": "No se puede retirar mientras se indexa"
+        "uploadVersion": "Subir manual",
+        "discard": "Descartar intento fallido"
       },
       "empty": {
         "title": "No se pudieron cargar los manuales",
@@ -34860,7 +34859,7 @@
       },
       "loading": "Cargando manuales de ayuda…",
       "upload": {
-        "title": "Subir nueva versión",
+        "title": "Subir manual",
         "audience": {
           "label": "Audiencia",
           "hint": "A quién le llega el chatbot que usa este manual."
@@ -34869,18 +34868,17 @@
           "label": "Archivo PDF",
           "dropzone": "Arrastrá un PDF acá o hacé clic para elegirlo",
           "format": "Formato: PDF",
-          "limit": "Límite: 10 MB.",
+          "limit": "Límite: 50 MB.",
           "ready": "Listo para subir",
           "chooseAnother": "Elegir otro archivo",
           "preview": "Vista previa del archivo",
           "errors": {
             "invalidType": "El archivo tiene que ser un PDF.",
-            "tooLarge": "El PDF supera los 10 MB. Elegí un archivo más liviano."
+            "tooLarge": "El PDF supera los 50 MB. Elegí un archivo más liviano."
           }
         },
         "info": {
-          "autoVersion": "El sistema asigna el número de versión automáticamente; el archivo no necesita incluirlo en el nombre.",
-          "currentKeepsWorking": "La versión actual de {{ audience }} sigue respondiendo hasta que la nueva termine de cargarse. Si falla, se mantiene la actual."
+          "currentKeepsWorking": "Reemplaza al manual actual de {{ audience }} cuando termine de indexarse. Si falla, el actual sigue activo."
         },
         "buttons": {
           "cancel": "Cancelar",
@@ -34888,23 +34886,19 @@
           "uploading": "Subiendo e indexando…"
         },
         "toast": {
-          "success": "Se subió la nueva versión de {{ audience }}.",
+          "success": "Se envió el manual de {{ audience }}. Se está indexando.",
           "invalidType": "El archivo tiene que ser un PDF.",
-          "tooLarge": "El PDF es demasiado pesado. El límite es 10 MB.",
-          "conflict": "Ya hay una carga en curso para esta audiencia. Esperá a que termine y volvé a intentar.",
+          "tooLarge": "El PDF es demasiado pesado. El límite es 50 MB.",
+          "conflict": "Ya hay una indexación en curso para esta audiencia. Esperá a que termine y volvé a intentar.",
           "unprocessable": "No se pudo extraer texto del PDF. ¿Está escaneado? Subí un PDF con texto seleccionable.",
           "forbidden": "No tenés permiso para subir manuales de ayuda.",
           "serverError": "No pudimos subir el manual. Probá de nuevo en unos minutos."
-        }
-      },
-      "retire": {
-        "title": "¿Retirar el manual de {{ audience }}?",
-        "message": "Esta audiencia se queda sin manual y su chat dejará de responder hasta que se suba uno nuevo.",
-        "confirm": "Retirar",
-        "cancel": "Cancelar",
-        "toast": {
-          "success": "Se retiró el manual de {{ audience }}.",
-          "error": "No pudimos retirar el manual. Probá de nuevo."
+        },
+        "confirm": {
+          "title": "¿Publicar el manual?",
+          "messageReplace": "Vas a publicar «{{ file }}» para {{ audience }}. Reemplaza al manual actual. ¿Confirmás?",
+          "messageNew": "Vas a publicar «{{ file }}» para {{ audience }}. ¿Confirmás?",
+          "confirm": "Publicar"
         }
       },
       "preview": {
@@ -34928,6 +34922,16 @@
         "notFound": "El manual ya no existe. Se actualizó la lista.",
         "forbidden": "No tenés permiso para ver este manual.",
         "error": "No se pudo cargar el PDF. Probá de nuevo en unos minutos."
+      },
+      "discard": {
+        "title": "¿Descartar el intento fallido de {{ audience }}?",
+        "message": "Se borra el intento que falló. El manual activo de esta audiencia, si lo hay, sigue respondiendo.",
+        "confirm": "Descartar",
+        "cancel": "Cancelar",
+        "toast": {
+          "success": "Se descartó el intento fallido de {{ audience }}.",
+          "error": "No pudimos descartar el intento. Probá de nuevo."
+        }
       }
     },
     "platformAccounts": {

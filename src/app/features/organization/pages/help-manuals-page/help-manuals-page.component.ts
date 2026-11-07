@@ -135,7 +135,19 @@ export class HelpManualsPageComponent {
   /** El manual de una fila, cuando lo tiene (cualquier estado). */
   manualForRow(row: GenericTableRow): HelpManual | null {
     const audience = row['audience'] as HelpManualAudience;
-    return this.manuals().find(manual => manual.audience === audience) ?? null;
+    const ofAudience = this.manuals().filter(manual => manual.audience === audience);
+    return (
+      ofAudience.find(manual => manual.status === 'ACTIVE') ??
+      ofAudience.find(manual => manual.status === 'INDEXING') ??
+      ofAudience.find(manual => manual.status === 'FAILED') ??
+      null
+    );
+  }
+
+  /** El intento fallido de una fila: es el único manual que el backend deja borrar. */
+  failedForRow(row: GenericTableRow): HelpManual | null {
+    const audience = row['audience'] as HelpManualAudience;
+    return this.manuals().find(m => m.audience === audience && m.status === 'FAILED') ?? null;
   }
 
   /** Etiqueta accesible del menú de acciones de una fila. */
@@ -155,11 +167,11 @@ export class HelpManualsPageComponent {
         disabled,
       },
     ];
-    const manual = this.manualForRow(row);
-    if (manual) {
+    const failed = this.failedForRow(row);
+    if (failed) {
       items.push({
-        id: 'retire',
-        label: this.i18n.t('organization.helpManuals.actions.retire'),
+        id: 'discard',
+        label: this.i18n.t('organization.helpManuals.actions.discard'),
         danger: true,
         disabled,
       });
@@ -172,16 +184,18 @@ export class HelpManualsPageComponent {
     const manual = this.manualForRow(row);
     if (item.id === 'uploadVersion') {
       this.openUpload(manual);
-    } else if (item.id === 'retire' && manual) {
-      this.retire(manual);
+    } else if (item.id === 'discard') {
+      const failed = this.failedForRow(row);
+      if (failed) this.discard(failed);
     }
   }
 
   private rowFor(audience: HelpManualAudience): GenericTableRow {
-    const manual = this.manuals().find(m => m.audience === audience) ?? null;
-    const active = manual?.status === 'ACTIVE' ? manual : null;
-    const indexing = manual?.status === 'INDEXING' ? manual : null;
-    const failed = manual?.status === 'FAILED' ? manual : null;
+    const ofAudience = this.manuals().filter(m => m.audience === audience);
+    const active = ofAudience.find(m => m.status === 'ACTIVE') ?? null;
+    const indexing = ofAudience.find(m => m.status === 'INDEXING') ?? null;
+    const failed = ofAudience.find(m => m.status === 'FAILED') ?? null;
+    const manual = active ?? indexing ?? failed;
     const file = active?.file ?? indexing?.file ?? failed?.file ?? null;
     const status = active
       ? {
@@ -256,10 +270,10 @@ export class HelpManualsPageComponent {
     this.uploadOpen.set(true);
   }
 
-  /** Pide el retiro de un manual con su diálogo de confirmación. */
-  retire(manual: HelpManual): void {
-    this.retireTarget.set(manual);
-    this.retireOpen.set(true);
+  /** Pide descartar un intento fallido, con su diálogo de confirmación. */
+  discard(manual: HelpManual): void {
+    this.discardTarget.set(manual);
+    this.discardOpen.set(true);
   }
 
   /** Reintenta la lectura de la lista tras un fallo. */
@@ -275,16 +289,47 @@ export class HelpManualsPageComponent {
   protected readonly uploading = signal(false);
   protected readonly uploadError = signal<string | null>(null);
 
-  protected readonly retireTitle = computed(() => {
-    const manual = this.retireTarget();
+  protected readonly discardTitle = computed(() => {
+    const manual = this.discardTarget();
     return manual
-      ? this.i18n.t('organization.helpManuals.retire.title', {
+      ? this.i18n.t('organization.helpManuals.discard.title', {
           audience: this.audienceName(manual.audience),
         })
       : '';
   });
 
+  /** Antes de publicar se confirma archivo y audiencia: el servicio no puede validarlo. */
+  protected readonly confirmUploadOpen = signal(false);
+  protected readonly pendingUpload = signal<{ file: File; audience: HelpManualAudience } | null>(
+    null,
+  );
+  protected readonly confirmUploadMessage = computed(() => {
+    const pending = this.pendingUpload();
+    if (!pending) return '';
+    const replaces = this.manuals().some(
+      m => m.audience === pending.audience && m.status === 'ACTIVE',
+    );
+    return this.i18n.t(
+      replaces
+        ? 'organization.helpManuals.upload.confirm.messageReplace'
+        : 'organization.helpManuals.upload.confirm.messageNew',
+      { file: pending.file.name, audience: this.audienceName(pending.audience) },
+    );
+  });
+
   protected onUploadRequested(request: { file: File; audience: HelpManualAudience }): void {
+    this.pendingUpload.set(request);
+    this.confirmUploadOpen.set(true);
+  }
+
+  protected confirmUpload(): void {
+    const request = this.pendingUpload();
+    this.confirmUploadOpen.set(false);
+    this.pendingUpload.set(null);
+    if (request) this.upload(request);
+  }
+
+  private upload(request: { file: File; audience: HelpManualAudience }): void {
     this.uploading.set(true);
     this.uploadError.set(null);
     this.service.upload(request).subscribe({
@@ -333,28 +378,28 @@ export class HelpManualsPageComponent {
 
   // ── Diálogo de retiro ──────────────────────────────────────────────
 
-  protected readonly retireOpen = signal(false);
-  protected readonly retireTarget = signal<HelpManual | null>(null);
-  protected readonly retiring = signal(false);
+  protected readonly discardOpen = signal(false);
+  protected readonly discardTarget = signal<HelpManual | null>(null);
+  protected readonly discarding = signal(false);
 
-  protected confirmRetire(): void {
-    const manual = this.retireTarget();
-    this.retireOpen.set(false);
-    this.retireTarget.set(null);
+  protected confirmDiscard(): void {
+    const manual = this.discardTarget();
+    this.discardOpen.set(false);
+    this.discardTarget.set(null);
     if (!manual) return;
-    this.retiring.set(true);
-    this.service.retire(manual.id).subscribe({
+    this.discarding.set(true);
+    this.service.discard(manual.id).subscribe({
       next: () => {
-        this.retiring.set(false);
+        this.discarding.set(false);
         this.toast.success(
-          this.i18n.t('organization.helpManuals.retire.toast.success', {
+          this.i18n.t('organization.helpManuals.discard.toast.success', {
             audience: this.audienceName(manual.audience),
           }),
         );
         this.manualsResource.reload();
       },
       error: error => {
-        this.retiring.set(false);
+        this.discarding.set(false);
         this.toast.error(this.mapError(error));
       },
     });

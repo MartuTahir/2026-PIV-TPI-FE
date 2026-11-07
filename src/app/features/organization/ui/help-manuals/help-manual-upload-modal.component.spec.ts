@@ -12,7 +12,7 @@ const pdfFile = (name: string, size: number): File => {
 };
 
 const bigPdfFile = (): File =>
-  new File(['x'.repeat(11 * 1024 * 1024)], 'grande.pdf', { type: 'application/pdf' });
+  new File(['x'.repeat(51 * 1024 * 1024)], 'grande.pdf', { type: 'application/pdf' });
 
 interface Internals {
   open: WritableSignal<boolean>;
@@ -99,12 +99,12 @@ describe('HelpManualUploadModalComponent', () => {
     expect(instance.fileError()).toBe('El archivo tiene que ser un PDF.');
   });
 
-  it('rechaza un PDF que supera los 10 MB', () => {
+  it('rechaza un PDF que supera los 50 MB', () => {
     const instance = internals();
     const file = bigPdfFile();
     instance.pickFile(file);
     expect(instance.selectedFile()).toBeNull();
-    expect(instance.fileError()).toBe('El PDF supera los 10 MB. Elegí un archivo más liviano.');
+    expect(instance.fileError()).toBe('El PDF supera los 50 MB. Elegí un archivo más liviano.');
   });
 
   it('descartar el archivo vuelve al estado inicial', () => {

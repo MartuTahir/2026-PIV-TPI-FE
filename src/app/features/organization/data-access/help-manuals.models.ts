@@ -27,6 +27,32 @@ export interface HelpManual {
   readonly failureReason: string | null;
 }
 
+/**
+ * Forma que devuelve el backend (`HelpManualResponse`), ya en camelCase por el interceptor.
+ * `version` es un entero y el archivo llega en campos planos.
+ */
+export interface HelpManualDto {
+  readonly id: string;
+  readonly audience: HelpManualAudience;
+  readonly version: number;
+  readonly status: HelpManualStatus;
+  readonly fileName: string;
+  readonly fileSizeBytes: number;
+  readonly failureReason?: string | null;
+}
+
+/** Adapta la respuesta del backend al modelo de la pantalla (`v1`, archivo anidado). */
+export function toHelpManual(dto: HelpManualDto): HelpManual {
+  return {
+    id: dto.id,
+    audience: dto.audience,
+    version: `v${dto.version}`,
+    status: dto.status,
+    file: dto.fileName ? { name: dto.fileName, size: dto.fileSizeBytes } : null,
+    failureReason: dto.failureReason ?? null,
+  };
+}
+
 /** Cuerpo de `POST /help/manuals`: el archivo y la audiencia a la que pertenece. */
 export interface UploadHelpManualRequest {
   readonly file: File;
@@ -41,8 +67,8 @@ export const HELP_MANUAL_AUDIENCES: readonly HelpManualAudience[] = [
   'ADMIN',
 ];
 
-/** Tamaño máximo del PDF subido: 10 MB. */
-export const HELP_MANUAL_MAX_FILE_SIZE_MB = 10;
+/** Tamaño máximo del PDF subido: 50 MB. */
+export const HELP_MANUAL_MAX_FILE_SIZE_MB = 50;
 export const HELP_MANUAL_MAX_FILE_SIZE_BYTES = HELP_MANUAL_MAX_FILE_SIZE_MB * 1024 * 1024;
 
 /** Extensión y tipo de medio aceptados para el PDF. */

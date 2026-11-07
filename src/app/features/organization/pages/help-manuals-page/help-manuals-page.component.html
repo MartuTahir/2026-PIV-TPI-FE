@@ -103,19 +103,30 @@
   />
 }
 
-@if (retireOpen() && retireTarget(); as manual) {
+@if (confirmUploadOpen()) {
   <generic-confirm-modal
-    [(open)]="retireOpen"
-    [title]="retireTitle()"
+    [(open)]="confirmUploadOpen"
+    [title]="'organization.helpManuals.upload.confirm.title' | t"
+    [message]="confirmUploadMessage()"
+    [confirmLabel]="'organization.helpManuals.upload.confirm.confirm' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    (confirmed)="confirmUpload()"
+  />
+}
+
+@if (discardOpen() && discardTarget(); as manual) {
+  <generic-confirm-modal
+    [(open)]="discardOpen"
+    [title]="discardTitle()"
     [message]="
-      'organization.helpManuals.retire.message' | t: { audience: audienceName(manual.audience) }
+      'organization.helpManuals.discard.message' | t: { audience: audienceName(manual.audience) }
     "
-    [confirmLabel]="'organization.helpManuals.retire.confirm' | t"
+    [confirmLabel]="'organization.helpManuals.discard.confirm' | t"
     [cancelLabel]="'common.actions.cancel' | t"
     [destructive]="true"
     [closeOnConfirm]="false"
-    [confirmDisabled]="retiring()"
-    [cancelDisabled]="retiring()"
-    (confirmed)="confirmRetire()"
+    [confirmDisabled]="discarding()"
+    [cancelDisabled]="discarding()"
+    (confirmed)="confirmDiscard()"
   />
 }

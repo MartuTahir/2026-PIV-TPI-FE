@@ -1,10 +1,15 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 
 import { API } from '../../../core/config/api.config';
 import { HttpGenericService, skipErrorToast } from '../../../core/http';
-import { HelpManual, UploadHelpManualRequest } from './help-manuals.models';
+import {
+  HelpManual,
+  HelpManualDto,
+  toHelpManual,
+  UploadHelpManualRequest,
+} from './help-manuals.models';
 
 /**
  * Los manuales de ayuda del chatbot: un PDF por audiencia en un catálogo global.
@@ -20,10 +25,13 @@ export class HelpManualsService {
 
   /** Lista de manuales del catálogo global, una por audiencia. Se re-lee tras cada cambio. */
   manuals(): HttpResourceRef<HelpManual[] | undefined> {
-    return this.http.resource<HelpManual[]>(() => ({
-      url: API.helpManuals,
-      context: skipErrorToast(),
-    }));
+    return this.http.resource<HelpManual[]>(
+      () => ({
+        url: API.helpManuals,
+        context: skipErrorToast(),
+      }),
+      { parse: raw => (raw as HelpManualDto[]).map(toHelpManual) },
+    );
   }
 
   /** Sube una nueva versión (multipart: `file` + `audience`). El backend indexa y activa. */
@@ -31,9 +39,9 @@ export class HelpManualsService {
     const body = new FormData();
     body.append('file', request.file);
     body.append('audience', request.audience);
-    return this.http.post<HelpManual, FormData>(API.helpManuals, body, {
-      context: skipErrorToast(),
-    });
+    return this.http
+      .post<HelpManualDto, FormData>(API.helpManuals, body, { context: skipErrorToast() })
+      .pipe(map(toHelpManual));
   }
 
   /**
@@ -45,8 +53,8 @@ export class HelpManualsService {
     return this.http.getBlob(API.helpManualFile(id), { context: skipErrorToast() });
   }
 
-  /** Retiro lógico: el manual pasa a `RETIRED` y su audiencia se queda sin manual. */
-  retire(id: string): Observable<void> {
+  /** Descarta un intento `FAILED`. Un manual activo no se borra: el backend responde 409. */
+  discard(id: string): Observable<void> {
     return this.http.delete<void>(API.helpManual(id), { context: skipErrorToast() });
   }
 }

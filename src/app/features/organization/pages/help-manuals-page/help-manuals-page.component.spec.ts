@@ -66,8 +66,8 @@ interface Internals {
   uploadAudience: WritableSignal<HelpManualAudience>;
   uploadError: WritableSignal<string | null>;
   uploading: WritableSignal<boolean>;
-  retireOpen: WritableSignal<boolean>;
-  retireTarget: WritableSignal<HelpManual | null>;
+  discardOpen: WritableSignal<boolean>;
+  discardTarget: WritableSignal<HelpManual | null>;
   previewOpen: WritableSignal<boolean>;
   previewSource: WritableSignal<string | null>;
   previewLoading: WritableSignal<boolean>;
@@ -76,7 +76,9 @@ interface Internals {
   retry: () => void;
   onUploadRequested: (request: { file: File; audience: HelpManualAudience }) => void;
   openUpload: (manual: HelpManual | null) => void;
-  retire: (manual: HelpManual) => void;
+  discard: (manual: HelpManual) => void;
+  confirmUpload: () => void;
+  confirmUploadOpen: WritableSignal<boolean>;
   menuItems: (row: {
     audience: HelpManualAudience;
     indexing: boolean;
@@ -107,7 +109,7 @@ describe('HelpManualsPageComponent', () => {
           useValue: {
             manuals: vi.fn(() => resource),
             upload: vi.fn((): Observable<HelpManual> => of(undefined as unknown as HelpManual)),
-            retire: vi.fn((): Observable<void> => of(undefined)),
+            discard: vi.fn((): Observable<void> => of(undefined)),
             file: fileRequest,
           },
         },
@@ -167,33 +169,23 @@ describe('HelpManualsPageComponent', () => {
     expect(root().textContent).toContain('Indexando…');
   });
 
-  it('ofrece subir nueva versión y retirar solo cuando hay manual', () => {
-    manualsValue([sampleManual('PROFESSOR')]);
+  it('ofrece descartar solo cuando la audiencia tiene un intento fallido', () => {
+    const failed: HelpManual = {
+      ...sampleManual('PROFESSOR', { status: 'FAILED', failureReason: 'Estructura inválida' }),
+    };
+    manualsValue([sampleManual('STUDENT'), failed]);
     const instance = internals();
-    const without: { audience: HelpManualAudience; indexing: boolean } = {
-      audience: 'STUDENT',
+    const row = (
+      audience: HelpManualAudience,
+    ): { audience: HelpManualAudience; indexing: boolean } => ({
+      audience,
       indexing: false,
-    };
-    const withManual: { audience: HelpManualAudience; indexing: boolean } = {
-      audience: 'PROFESSOR',
-      indexing: false,
-    };
-    expect(instance.menuItems(without).map(item => item.id)).toEqual(['uploadVersion']);
-    const items = instance.menuItems(withManual);
-    expect(items.map(item => item.id)).toEqual(['uploadVersion', 'retire']);
-    expect(items.find(item => item.id === 'retire')?.danger).toBe(true);
-  });
-
-  it('el botón del encabezado abre el diálogo de subida sin manual previo', () => {
-    manualsValue([]);
-    const button = Array.from(root().querySelectorAll('generic-button')).find(b =>
-      b.textContent?.includes('Subir manual'),
-    );
-    expect(button).toBeDefined();
-    button!.querySelector('button')!.click();
-    fixture.detectChanges();
-    expect(internals().uploadOpen()).toBe(true);
-    expect(internals().uploadAudience()).toBe('STUDENT');
+    });
+    expect(instance.menuItems(row('STUDENT')).map(item => item.id)).toEqual(['uploadVersion']);
+    expect(instance.menuItems(row('GESTOR')).map(item => item.id)).toEqual(['uploadVersion']);
+    const items = instance.menuItems(row('PROFESSOR'));
+    expect(items.map(item => item.id)).toEqual(['uploadVersion', 'discard']);
+    expect(items.find(item => item.id === 'discard')?.danger).toBe(true);
   });
 
   it('abre el diálogo de subida con la audiencia de la fila preseleccionada y se cierra', () => {
@@ -202,22 +194,22 @@ describe('HelpManualsPageComponent', () => {
     fixture.detectChanges();
     expect(instance.uploadOpen()).toBe(true);
     expect(instance.uploadAudience()).toBe('GESTOR');
-    expect(root().textContent).toContain('Subir nueva versión');
+    expect(root().textContent).toContain('Subir manual');
     instance.uploadOpen.set(false);
     fixture.detectChanges();
-    expect(root().textContent).not.toContain('Subir nueva versión');
+    expect(root().textContent).not.toContain('Reemplaza al manual actual de Gestores');
   });
 
-  it('abre el diálogo de retiro con el aviso de que el chat se queda sin manual', () => {
+  it('abre el diálogo para descartar un intento fallido', () => {
     const instance = internals();
-    instance.retire(sampleManual('ADMIN'));
+    instance.discard(sampleManual('ADMIN', { status: 'FAILED' }));
     fixture.detectChanges();
-    expect(instance.retireOpen()).toBe(true);
-    expect(root().textContent).toContain('¿Retirar el manual de Administradores?');
-    expect(root().textContent).toContain('se queda sin manual');
-    instance.retireOpen.set(false);
+    expect(instance.discardOpen()).toBe(true);
+    expect(root().textContent).toContain('¿Descartar el intento fallido de Administradores?');
+    expect(root().textContent).toContain('sigue respondiendo');
+    instance.discardOpen.set(false);
     fixture.detectChanges();
-    expect(root().textContent).not.toContain('¿Retirar el manual de Administradores?');
+    expect(root().textContent).not.toContain('¿Descartar el intento fallido de Administradores?');
   });
 
   it('muestra el estado de error de la lista y reintenta al hacer clic', () => {
@@ -239,9 +231,14 @@ describe('HelpManualsPageComponent', () => {
   it('al subir con éxito: cierra el diálogo, tosta y recarga la lista', () => {
     const instance = internals();
     const file = new File(['%PDF-1.4 fake'], 'manual.pdf', { type: 'application/pdf' });
+    const service = TestBed.inject(HelpManualsService);
     instance.openUpload(sampleManual('PROFESSOR'));
     fixture.detectChanges();
     instance.onUploadRequested({ file, audience: 'PROFESSOR' });
+    fixture.detectChanges();
+    expect(root().textContent).toContain('Vas a publicar «manual.pdf» para Docentes');
+    expect(service.upload).not.toHaveBeenCalled();
+    instance.confirmUpload();
     fixture.detectChanges();
     expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Docentes'));
     expect(resource.reload).toHaveBeenCalled();
@@ -264,10 +261,11 @@ describe('HelpManualsPageComponent', () => {
     instance.openUpload(sampleManual('STUDENT'));
     fixture.detectChanges();
     instance.onUploadRequested({ file, audience: 'STUDENT' });
+    instance.confirmUpload();
     fixture.detectChanges();
     expect(instance.uploadOpen()).toBe(true);
     expect(instance.uploading()).toBe(false);
-    expect(root().textContent).toContain('Ya hay una carga en curso para esta audiencia');
+    expect(root().textContent).toContain('Ya hay una indexación en curso para esta audiencia');
     expect(toast.error).not.toHaveBeenCalled();
   });
   describe('vista previa de un manual guardado', () => {
