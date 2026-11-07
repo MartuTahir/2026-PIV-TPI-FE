@@ -34836,13 +34836,13 @@
         "indexingTooltip": "A version is being indexed for this audience. Meanwhile it keeps answering with the current one.",
         "none": "No manual",
         "noneDescription": "This audience has no manual uploaded yet.",
-        "failed": "Last upload failed",
         "failedTooltip": "The active version is still in use. The last upload failed: {{ reason }}"
       },
       "file": {
         "name": "{{ name }}",
         "size": "{{ size }}",
-        "none": "No file uploaded"
+        "none": "No file uploaded",
+        "loadError": "Load error."
       },
       "actions": {
         "upload": "Upload manual",
@@ -34850,7 +34850,8 @@
         "previewDisabled": "No file to preview",
         "menu": "Actions for {{ audience }}",
         "discard": "Delete",
-        "update": "Update"
+        "update": "Update",
+        "reupload": "Re-upload"
       },
       "empty": {
         "title": "We could not load the manuals",

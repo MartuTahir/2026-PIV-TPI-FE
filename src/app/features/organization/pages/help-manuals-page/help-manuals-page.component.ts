@@ -227,6 +227,7 @@ export class HelpManualsPageComponent {
       fileName: file ? file.name : this.i18n.t('organization.helpManuals.file.none'),
       fileSize: file ? formatFileSize(file.size) : null,
       hasFile: !!file,
+      failed: !!failed,
       fileManualId: (active ?? indexing ?? failed)?.id ?? null,
       indexing: !!indexing,
       id: manual?.id ?? audience,
@@ -261,6 +262,11 @@ export class HelpManualsPageComponent {
         if (httpStatusOf(error) === 404) this.manualsResource.reload();
       },
     });
+  }
+
+  /** Vuelve a subir el manual de una fila cuyo último intento falló. */
+  reupload(row: GenericTableRow): void {
+    this.openUpload(this.manualForRow(row));
   }
 
   /** Abre el diálogo de subida con la audiencia de la fila preseleccionada. */

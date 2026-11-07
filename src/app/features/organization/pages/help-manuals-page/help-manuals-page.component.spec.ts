@@ -23,15 +23,6 @@ const sampleManual = (
   ...overrides,
 });
 
-const noneManual = (audience: HelpManualAudience): HelpManual => ({
-  id: `manual-${audience}`,
-  audience,
-  version: 'v1',
-  status: 'ACTIVE',
-  file: null,
-  failureReason: null,
-});
-
 const indexingManual = (audience: HelpManualAudience): HelpManual => ({
   id: `manual-${audience}`,
   audience,
@@ -156,12 +147,25 @@ describe('HelpManualsPageComponent', () => {
     expect(root().textContent).toContain('Sin archivo cargado');
   });
 
-  it('deshabilita la vista previa cuando la fila no tiene archivo', () => {
-    manualsValue([noneManual('STUDENT')]);
-    const buttons = Array.from(root().querySelectorAll('generic-button'));
-    const preview = buttons.find(button => button.textContent?.includes('Vista previa'));
-    expect(preview).not.toBeNull();
-    expect(preview!.querySelector('button')?.hasAttribute('disabled')).toBe(true);
+  it('sin manual cargado no muestra vista previa ni el menú de acciones', () => {
+    manualsValue([]);
+    expect(root().textContent).not.toContain('Vista previa');
+    expect(root().querySelector('generic-dropdown')).toBeNull();
+  });
+
+  it('con un intento fallido muestra el error y deja resubir el manual', () => {
+    manualsValue([
+      sampleManual('ADMIN', { status: 'FAILED', failureReason: 'Estructura inválida' }),
+    ]);
+    expect(root().textContent).toContain('Error al cargar.');
+    expect(root().textContent).not.toContain('Estructura inválida');
+    const button = Array.from(root().querySelectorAll('generic-button')).find(b =>
+      b.textContent?.includes('Resubir'),
+    );
+    button!.querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(internals().uploadOpen()).toBe(true);
+    expect(internals().uploadAudience()).toBe('ADMIN');
   });
 
   it('muestra Indexando cuando hay una carga en curso', () => {

@@ -43,28 +43,37 @@
       <ng-template genericTableCell="status" let-row>
         <div class="status-cell">
           <generic-badge [tone]="row['statusTone']">{{ row['statusLabel'] }}</generic-badge>
-          @if (row['failureHint']) {
-            <p class="status-hint">
-              {{ 'organization.helpManuals.status.failed' | t }}: {{ row['failureHint'] }}
-            </p>
-          }
         </div>
       </ng-template>
       <ng-template genericTableCell="file" let-row>
-        @if (row['hasFile']) {
-          <div class="file-cell">
+        <div class="file-row">
+          @if (row['hasFile']) {
+            <div class="file-cell">
+              {{ row['fileName'] }}
+              <span class="file-size">{{ row['fileSize'] }}</span>
+            </div>
+          } @else {
             {{ row['fileName'] }}
-            <span class="file-size">{{ row['fileSize'] }}</span>
-          </div>
-        } @else {
-          {{ row['fileName'] }}
-        }
+          }
+          @if (row['failed']) {
+            <div class="file-error">
+              <span class="file-error-text" [attr.title]="row['failureHint']">
+                {{ 'organization.helpManuals.file.loadError' | t }}
+              </span>
+              <generic-button variant="secondary" size="sm" (click)="reupload(row)">
+                {{ 'organization.helpManuals.actions.reupload' | t }}
+              </generic-button>
+            </div>
+          }
+        </div>
       </ng-template>
       <ng-template genericTableCell="actions" let-row>
         <div class="actions-cell">
-          <generic-button [disabled]="!row['hasFile']" (click)="openPreview(row)">
-            {{ 'organization.helpManuals.actions.preview' | t }}
-          </generic-button>
+          @if (row['hasFile']) {
+            <generic-button (click)="openPreview(row)">
+              {{ 'organization.helpManuals.actions.preview' | t }}
+            </generic-button>
+          }
           @if (menuItems(row).length) {
             <generic-dropdown
               [iconOnly]="true"

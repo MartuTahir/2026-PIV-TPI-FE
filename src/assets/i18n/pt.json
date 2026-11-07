@@ -35803,13 +35803,13 @@
         "indexingTooltip": "Uma versão está sendo indexada para este público. Enquanto isso, continua respondendo com a atual.",
         "none": "Sem manual",
         "noneDescription": "Este público ainda não tem nenhum manual carregado.",
-        "failed": "Último upload falhou",
         "failedTooltip": "A versão ativa continua em uso. O último upload falhou: {{ reason }}"
       },
       "file": {
         "name": "{{ name }}",
         "size": "{{ size }}",
-        "none": "Nenhum arquivo carregado"
+        "none": "Nenhum arquivo carregado",
+        "loadError": "Erro ao carregar."
       },
       "actions": {
         "upload": "Enviar manual",
@@ -35817,7 +35817,8 @@
         "previewDisabled": "Não há arquivo para pré-visualizar",
         "menu": "Ações de {{ audience }}",
         "discard": "Excluir",
-        "update": "Atualizar"
+        "update": "Atualizar",
+        "reupload": "Reenviar"
       },
       "empty": {
         "title": "Não foi possível carregar os manuais",

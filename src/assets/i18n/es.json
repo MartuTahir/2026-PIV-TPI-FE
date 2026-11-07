@@ -34836,13 +34836,13 @@
         "indexingTooltip": "Una versión se está indexando para esta audiencia. Mientras tanto sigue respondiendo la actual.",
         "none": "Sin manual",
         "noneDescription": "Esta audiencia todavía no tiene ningún manual cargado.",
-        "failed": "Última carga con error",
         "failedTooltip": "La versión activa se sigue usando. La última carga falló: {{ reason }}"
       },
       "file": {
         "name": "{{ name }}",
         "size": "{{ size }}",
-        "none": "Sin archivo cargado"
+        "none": "Sin archivo cargado",
+        "loadError": "Error al cargar."
       },
       "actions": {
         "upload": "Subir manual",
@@ -34850,7 +34850,8 @@
         "previewDisabled": "No hay archivo para previsualizar",
         "menu": "Acciones de {{ audience }}",
         "discard": "Borrar",
-        "update": "Actualizar"
+        "update": "Actualizar",
+        "reupload": "Resubir"
       },
       "empty": {
         "title": "No se pudieron cargar los manuales",
