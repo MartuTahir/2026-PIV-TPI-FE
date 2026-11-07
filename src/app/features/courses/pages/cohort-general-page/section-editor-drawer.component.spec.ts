@@ -330,4 +330,42 @@ describe('SectionEditorDrawerComponent', () => {
     );
     restrictionsStub.getRestrictions.mockReturnValue(of({ conditions: [] }));
   });
+
+  it('lists every roadmap group next to outside groups when none is checked', () => {
+    restrictionsStub.getRestrictions.mockReturnValue(
+      of({
+        operator: 'ALL',
+        onUnmet: 'LOCKED',
+        conditions: [{ type: 'GROUP', cohortGroupId: 'outside-group' }],
+      }),
+    );
+    fixture = TestBed.createComponent(SectionEditorDrawerComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('section', mockSection);
+    fixture.componentRef.setInput('roadmapGroupIds', ['group-1', 'group-2']);
+    fixture.detectChanges();
+    Object.defineProperty(component, 'settingsEditor', {
+      value: () => ({ collect: () => ({ ...mockSection, settings: DEFAULT_SECTION_SETTINGS }) }),
+    });
+    Object.assign(sectionsStub, {
+      replaceSectionSettings: vi.fn().mockReturnValue(of(DEFAULT_SECTION_SETTINGS_RESPONSE)),
+      invalidateListingCache: vi.fn(),
+    });
+    component.setVisibleFrom('2026-11-10T10:00');
+
+    component.save();
+
+    expect(restrictionsStub.replaceRestrictions).toHaveBeenLastCalledWith(
+      'section-1',
+      expect.objectContaining({
+        conditions: [
+          { type: 'GROUP', cohortGroupId: 'outside-group' },
+          { type: 'GROUP', cohortGroupId: 'group-1' },
+          { type: 'GROUP', cohortGroupId: 'group-2' },
+          expect.objectContaining({ type: 'DATE' }),
+        ],
+      }),
+    );
+    restrictionsStub.getRestrictions.mockReturnValue(of({ conditions: [] }));
+  });
 });

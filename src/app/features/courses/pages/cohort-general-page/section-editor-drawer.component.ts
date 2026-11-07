@@ -658,7 +658,14 @@ export class SectionEditorDrawerComponent implements OnInit {
   private saveVisibility(): Observable<void> {
     if (!this.restrictionsLoaded || !this.visibilityDirty()) return of(void 0);
     const conditions = [...this.otherConditions()];
-    const groups = this.selectedGroupIds();
+    const selected = this.selectedGroupIds();
+    const roadmapGroupIds = this.roadmapGroupIds();
+    // GROUP conditions are OR-ed, so keeping only outside groups would hide the section from
+    // the whole roadmap. "None checked" means every roadmap group, so they are listed too.
+    const groups =
+      selected.length > 0 && !selected.some(id => roadmapGroupIds.includes(id))
+        ? [...selected, ...roadmapGroupIds]
+        : selected;
     const from = this.visibleFrom();
     const until = this.visibleUntil();
     for (const cohortGroupId of groups) conditions.push({ type: 'GROUP', cohortGroupId });
