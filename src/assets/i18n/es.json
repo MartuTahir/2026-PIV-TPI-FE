@@ -17044,10 +17044,6 @@
       },
       "filters": {
         "button": "Filtros",
-        "activeCount": "(activos: {{ count }})",
-        "active": "Filtros activos",
-        "clear": "Limpiar filtros",
-        "removeOne": "Quitar filtro: {{ label }}",
         "group": {
           "period": "Período",
           "type": "Tipo de movimiento",
@@ -17062,14 +17058,7 @@
         "amountFrom": "Desde",
         "amountTo": "Hasta",
         "amountInvalid": "Ingresá un número mayor o igual a 0.",
-        "amountOrder": "El importe mínimo no puede superar al máximo.",
-        "chip": {
-          "range": "Del {{ from }} al {{ to }}",
-          "rangeFrom": "Desde el {{ from }}",
-          "rangeTo": "Hasta el {{ to }}",
-          "amountMin": "Importe desde {{ amount }}",
-          "amountMax": "Importe hasta {{ amount }}"
-        }
+        "amountOrder": "El importe mínimo no puede superar al máximo."
       },
       "export": {
         "button": "Exportar",

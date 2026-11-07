@@ -1,4 +1,39 @@
-import { staffMovementParts, type FilteredMovement } from './staff-economy';
+import {
+  applyFilter,
+  staffMovementParts,
+  type FilteredMovement,
+  type MovementFilter,
+  type StaffMovement,
+} from './staff-economy';
+
+/**
+ * The transactions of any of several types, in the order of the list. None picked is every type.
+ * "Ítems" shows only the item of a purchase when it is alone; beside another type that takes the
+ * same transaction, the transaction shows whole.
+ */
+export function applyTypes(
+  transactions: readonly StaffMovement[],
+  types: readonly MovementFilter[],
+  chestOrders: ReadonlySet<string>,
+): FilteredMovement[] {
+  if (types.length <= 1) return applyFilter(transactions, types[0] ?? 'all', chestOrders);
+  const shown = new Map<string, FilteredMovement>();
+  // A purchase whole before its item alone: the other types show every part.
+  for (const type of [...types].sort((a, b) => Number(a === 'items') - Number(b === 'items'))) {
+    for (const item of applyFilter(transactions, type, chestOrders)) {
+      if (!shown.has(item.movement.id)) shown.set(item.movement.id, item);
+    }
+  }
+  return transactions.flatMap(movement => shown.get(movement.id) ?? []);
+}
+
+/** Credits, debits, both or neither picked, as one direction: both or neither is every one. */
+export function directionOf(picks: readonly string[]): MovementDirection {
+  const credit = picks.includes('credit');
+  const debit = picks.includes('debit');
+  if (credit === debit) return 'all';
+  return credit ? 'credit' : 'debit';
+}
 
 /** Which side of the coins ledger a transaction is on; labels are `…staffEconomy.filters.direction.*`. */
 export type MovementDirection = 'all' | 'credit' | 'debit';

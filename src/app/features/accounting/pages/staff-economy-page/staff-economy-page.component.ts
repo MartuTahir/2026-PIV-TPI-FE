@@ -2,8 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  Injector,
-  afterNextRender,
   computed,
   effect,
   inject,
@@ -18,24 +16,30 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import {
   GenericBadge,
   GenericButton,
-  GenericButtonStyle,
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
+  GenericInput,
   GenericPagination,
   GenericSearchField,
+  GenericSelect,
   GenericSkeleton,
   GenericCallout,
+  GenericPopover,
+  type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
-import { formatInstant, formatIsoDay } from '../../../../core/format';
+import { formatInstant } from '../../../../core/format';
 import { valueOr } from '../../../../core/http';
-import { I18nPort, TPipe, type I18nParams } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ExportService, type CsvColumn } from '../../../../core/services/export.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
+import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
+import type { MultiSelectOption } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
 import { CohortGradesService } from '../../../courses/data-access/cohort-grades.service';
 import {
   CatalogManageService,
@@ -77,6 +81,9 @@ import {
   amountRangeProblem,
   applyDirectionAndAmount,
   coinsAmountOf,
+  parseAmountBound,
+  applyTypes,
+  directionOf,
   type MovementDirection,
 } from '../../data-access/staff-filters';
 import { isOrderRef } from '../../data-access/movement-transactions';
@@ -89,13 +96,15 @@ import {
   type CatalogFigures,
 } from '../../ui/staff-economy-summary/staff-economy-summary.component';
 import { StaffEconomyTotalsComponent } from '../../ui/staff-economy-totals/staff-economy-totals.component';
-import { StaffFiltersPanelComponent } from '../../ui/staff-filters-panel/staff-filters-panel.component';
 import {
   StaffMovementsTableComponent,
   type StaffMovementRow,
 } from '../../ui/staff-movements-table/staff-movements-table.component';
 
 type MovementsPage = BackendHistoryPage<BackendStaffMovement>;
+
+/** The two boxes of "Créditos y débitos": both, or neither, is every transaction. */
+const CHECKED_DIRECTIONS: readonly MovementDirection[] = ['credit', 'debit'];
 
 /** One line of the exported file: what a row of the table shows, as plain values. */
 interface StaffExportRow extends Record<string, unknown> {
@@ -123,13 +132,6 @@ const EXPORT_COLUMNS: readonly (keyof StaffExportRow & string)[] = [
 /** Sortable in a spreadsheet, on the clock of the screen. */
 const EXPORT_DATE_TIME = 'yyyy-MM-dd HH:mm';
 
-/** A filter of the panel that is not at its start value, shown as a chip that removes it. */
-interface ActiveFilter {
-  key: string;
-  label: string;
-  remove: () => void;
-}
-
 /** Transactions per page, the standard of a list. */
 const PAGE_SIZE = 10;
 /** Wait after the last keystroke: the search asks the server, and typing a year emits partial dates. */
@@ -154,19 +156,22 @@ const courseLastDay = (): string => argentinaDay(new Date());
     ErrorStateComponent,
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericDrawer,
     GenericEmptyState,
     GenericIcon,
+    GenericInput,
     GenericPagination,
+    GenericPopover,
+    ListFilterBarComponent,
     GenericSearchField,
+    GenericSelect,
+    MultiSelectDropdownComponent,
     GenericSkeleton,
     ManageForbiddenStateComponent,
     OverlayFocusDirective,
     StaffEconomySummaryComponent,
     StaffEconomyTotalsComponent,
-    StaffFiltersPanelComponent,
     StaffMovementsTableComponent,
     TPipe,
   ],
@@ -180,7 +185,6 @@ export class StaffEconomyPageComponent {
   private readonly economy = inject(StaffEconomyService);
   private readonly grades = inject(CohortGradesService);
   private readonly catalogService = inject(CatalogManageService);
-  private readonly injector = inject(Injector);
   private readonly exporter = inject(ExportService);
 
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
@@ -197,14 +201,23 @@ export class StaffEconomyPageComponent {
   protected readonly fromDay = signal('');
   protected readonly toDay = signal(courseLastDay());
   protected readonly search = signal('');
-  protected readonly filter = signal<MovementFilter>('all');
-  /** Credits, debits or both: worked out on what was read, never asked to the server. */
-  protected readonly direction = signal<MovementDirection>('all');
+  /** Types picked; none is every type. */
+  protected readonly types = signal<readonly MovementFilter[]>([]);
+  /** What the server is asked for: one type alone, or every one when several are picked. */
+  private readonly filter = computed<MovementFilter>(() => {
+    const types = this.types();
+    return types.length === 1 ? types[0] : 'all';
+  });
+  /** Purchases and chests tell each other apart with Mercado's sales. */
+  private readonly needsSales = computed(() =>
+    this.types().some(type => type === 'purchase' || type === 'chest'),
+  );
+  /** Credits, debits, both or neither, as checked: worked out on what was read, never asked. */
+  protected readonly directionPicks = signal<readonly MovementDirection[]>([]);
+  private readonly direction = computed(() => directionOf(this.directionPicks()));
   /** Amount bounds as typed; applied on what was read, like the direction. */
   protected readonly minAmount = signal('');
   protected readonly maxAmount = signal('');
-  /** Whether the filters panel is open. */
-  protected readonly panelOpen = signal(false);
 
   /** Search and dates once typing has paused. */
   private readonly applied = signal(
@@ -226,70 +239,71 @@ export class StaffEconomyPageComponent {
   );
   private readonly amountRange = computed(() => amountRangeOf(this.minAmount(), this.maxAmount()));
 
+  /** The error goes on the field that has it: the bound that is not a number, or "to" when out of order. */
+  protected readonly minAmountError = computed(() =>
+    this.amountProblem() === 'invalid' && parseAmountBound(this.minAmount()) === undefined
+      ? this.i18n.t('accounting.staffEconomy.filters.amountInvalid')
+      : '',
+  );
+  protected readonly maxAmountError = computed(() => {
+    const problem = this.amountProblem();
+    if (problem === 'order') return this.i18n.t('accounting.staffEconomy.filters.amountOrder');
+    return problem === 'invalid' && parseAmountBound(this.maxAmount()) === undefined
+      ? this.i18n.t('accounting.staffEconomy.filters.amountInvalid')
+      : '';
+  });
+
   /** The days of the whole course (no "from", "to" on today) are the start, not a filter. */
   private readonly customDays = computed(
     () => this.fromDay() !== '' || this.toDay() !== courseLastDay(),
   );
 
   protected readonly isFiltered = computed(
-    () =>
-      this.filter() !== 'all' ||
-      this.search().trim() !== '' ||
-      this.customDays() ||
-      this.direction() !== 'all' ||
-      this.minAmount().trim() !== '' ||
-      this.maxAmount().trim() !== '',
+    () => this.search().trim() !== '' || this.activeCount() > 0,
   );
 
-  /** One chip per filter of the panel that is not at its start value, in the order of the panel. */
-  protected readonly activeFilters = computed<ActiveFilter[]>(() => {
+  /** Every period, the custom window included: typing a date picks it. */
+  protected readonly periodOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    const t = (key: string, params?: I18nParams): string =>
-      this.i18n.t(`accounting.staffEconomy.${key}`, params);
-    const chips: ActiveFilter[] = [];
-    const toCourse = (): void => this.pickPeriod('course');
-    const period = this.period();
-    if (period !== 'course' && period !== 'custom') {
-      chips.push({ key: 'period', label: t(`period.${period}`), remove: toCourse });
-    } else if (period === 'custom' && this.customDays()) {
-      chips.push({ key: 'period', label: this.rangeLabel(), remove: toCourse });
-    }
-    const filter = this.filter();
-    if (filter !== 'all') {
-      chips.push({
-        key: 'type',
-        label: t(`filter.${filter}`),
-        remove: () => this.filter.set('all'),
-      });
-    }
-    const direction = this.direction();
-    if (direction !== 'all') {
-      chips.push({
-        key: 'direction',
-        label: t(`filters.direction.${direction}`),
-        remove: () => this.direction.set('all'),
-      });
-    }
-    // Only the bounds that filter: one being typed wrong says so in its field instead.
-    const { min, max } = this.amountRange();
-    if (min !== null) {
-      chips.push({
-        key: 'min',
-        label: t('filters.chip.amountMin', { amount: this.number(min) }),
-        remove: () => this.minAmount.set(''),
-      });
-    }
-    if (max !== null) {
-      chips.push({
-        key: 'max',
-        label: t('filters.chip.amountMax', { amount: this.number(max) }),
-        remove: () => this.maxAmount.set(''),
-      });
-    }
-    return chips;
+    return ECONOMY_PERIODS.map(value => ({
+      value,
+      label: this.i18n.t(`accounting.staffEconomy.period.${value}`),
+    }));
   });
 
-  protected readonly activeCount = computed(() => this.activeFilters().length);
+  protected readonly typeOptions = computed<MultiSelectOption[]>(() => {
+    this.i18n.lang();
+    // "Todos" is no option: nothing checked is every type.
+    return MOVEMENT_FILTER_NAMES.filter(value => value !== 'all').map(value => ({
+      value,
+      label: this.i18n.t(`accounting.staffEconomy.filter.${value}`),
+    }));
+  });
+
+  protected readonly directionOptions = computed<MultiSelectOption[]>(() => {
+    this.i18n.lang();
+    return CHECKED_DIRECTIONS.map(value => ({
+      value,
+      label: this.i18n.t(`accounting.staffEconomy.filters.direction.${value}`),
+    }));
+  });
+
+  // The multi-selects take a mutable list.
+  protected readonly selectedTypes = computed(() => [...this.types()]);
+  protected readonly selectedDirections = computed(() => [...this.directionPicks()]);
+
+  /** Filters in use, for the count on "Filtros": the search has its own clear button. */
+  protected readonly activeCount = computed(() => {
+    const { min, max } = this.amountRange();
+    const period = this.period();
+    return (
+      (period === 'course' || (period === 'custom' && !this.customDays()) ? 0 : 1) +
+      (this.types().length ? 1 : 0) +
+      (this.direction() === 'all' ? 0 : 1) +
+      (min !== null ? 1 : 0) +
+      (max !== null ? 1 : 0)
+    );
+  });
 
   // --- Roster ---
 
@@ -326,7 +340,7 @@ export class StaffEconomyPageComponent {
   private readonly listKey = computed(() =>
     JSON.stringify([
       this.window(),
-      this.filter(),
+      this.types(),
       this.studentIds(),
       this.direction(),
       this.amountRange(),
@@ -378,7 +392,7 @@ export class StaffEconomyPageComponent {
    */
   private readonly filtered = computed(() =>
     applyDirectionAndAmount(
-      applyFilter(this.transactions(), this.filter(), this.chestOrders()),
+      applyTypes(this.transactions(), this.types(), this.chestOrders()),
       this.direction(),
       this.amountRange(),
     ),
@@ -410,9 +424,7 @@ export class StaffEconomyPageComponent {
 
   /** The purchases and chests tell each other apart with the sales: the list waits for them. */
   protected readonly loading = computed(
-    () =>
-      this.movements.isLoading() ||
-      ((this.filter() === 'purchase' || this.filter() === 'chest') && this.sales.isLoading()),
+    () => this.movements.isLoading() || (this.needsSales() && this.sales.isLoading()),
   );
   protected readonly firstLoad = computed(
     () =>
@@ -463,9 +475,7 @@ export class StaffEconomyPageComponent {
    * The sales could not be read, and the filter depends on them: a chest that gave an item reads
    * as a purchase, so "Compras" may show it and "Cofres" may leave it out.
    */
-  protected readonly salesFailed = computed(
-    () => !!this.sales.error() && (this.filter() === 'purchase' || this.filter() === 'chest'),
-  );
+  protected readonly salesFailed = computed(() => !!this.sales.error() && this.needsSales());
 
   /** The sales of the period by order; empty while they are read or when they failed. */
   private readonly salesByOrder = computed(
@@ -477,9 +487,7 @@ export class StaffEconomyPageComponent {
    * among the rest read as purchases.
    */
   protected readonly salesCut = computed(
-    () =>
-      !!valueOr(this.sales, undefined)?.cut &&
-      (this.filter() === 'purchase' || this.filter() === 'chest'),
+    () => !!valueOr(this.sales, undefined)?.cut && this.needsSales(),
   );
 
   /** Chest orders of the period: Accounting pays a chest as a purchase. */
@@ -646,8 +654,6 @@ export class StaffEconomyPageComponent {
   });
 
   private readonly main = viewChild<ElementRef<HTMLElement>>('main');
-  private readonly filtersButton = viewChild<ElementRef<HTMLButtonElement>>('filtersButton');
-  private readonly activeList = viewChild<ElementRef<HTMLElement>>('activeList');
 
   constructor() {
     effect(onCleanup => {
@@ -689,42 +695,25 @@ export class StaffEconomyPageComponent {
     this.period.set('custom');
   }
 
-  protected pickFilter(value: string): void {
-    const filter = MOVEMENT_FILTER_NAMES.find(candidate => candidate === value);
-    if (filter) this.filter.set(filter);
+  protected pickTypes(values: readonly string[]): void {
+    this.types.set(MOVEMENT_FILTER_NAMES.filter(name => name !== 'all' && values.includes(name)));
   }
 
-  protected setAmount(bound: 'min' | 'max', text: string): void {
-    (bound === 'min' ? this.minAmount : this.maxAmount).set(text);
-  }
-
-  /** Removes one active filter; the focus goes to the chip that takes its place, or to "Filtros". */
-  protected removeFilter(chip: ActiveFilter, index: number): void {
-    chip.remove();
-    afterNextRender(
-      () => {
-        const chips =
-          this.activeList()?.nativeElement.querySelectorAll<HTMLButtonElement>(
-            'button.active-chip',
-          ) ?? [];
-        const next = chips.length ? chips[Math.min(index, chips.length - 1)] : null;
-        (next ?? this.filtersButton()?.nativeElement)?.focus();
-      },
-      { injector: this.injector },
-    );
+  protected pickDirections(values: readonly string[]): void {
+    this.directionPicks.set(CHECKED_DIRECTIONS.filter(value => values.includes(value)));
   }
 
   /** A link of a card narrows the table and takes the reader to it. */
   protected pickFromCard(filter: MovementFilter): void {
-    this.filter.set(filter);
+    this.types.set(filter === 'all' ? [] : [filter]);
     this.main()?.nativeElement.scrollIntoView({ block: 'start' });
   }
 
   /** Every filter back to its start value; the panel stays as it is. */
   protected clearFilters(): void {
-    this.filter.set('all');
+    this.types.set([]);
     this.search.set('');
-    this.direction.set('all');
+    this.directionPicks.set([]);
     this.minAmount.set('');
     this.maxAmount.set('');
     this.pickPeriod('course');
@@ -854,22 +843,5 @@ export class StaffEconomyPageComponent {
 
   private ownTitle(movement: StaffMovement): string {
     return this.i18n.t(movement.titleKey, { item: movement.itemName ?? '' });
-  }
-
-  /** "Del 01/11/2026 al 05/11/2026", or one side alone when the other is open. */
-  private rangeLabel(): string {
-    const locale = this.i18n.locale();
-    const from = formatIsoDay(this.fromDay(), locale);
-    const to = formatIsoDay(this.toDay(), locale);
-    const key = 'accounting.staffEconomy.filters.chip';
-    if (from && to) return this.i18n.t(`${key}.range`, { from, to });
-    return from
-      ? this.i18n.t(`${key}.rangeFrom`, { from })
-      : this.i18n.t(`${key}.rangeTo`, { to: to ?? '' });
-  }
-
-  // The same format as the table and the cards of this screen.
-  private number(value: number): string {
-    return new Intl.NumberFormat(this.i18n.locale()).format(value);
   }
 }

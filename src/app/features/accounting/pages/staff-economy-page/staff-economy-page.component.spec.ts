@@ -7,13 +7,13 @@ import { provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
 
-import { GenericPagination } from '@2026-p4-fe/ui';
+import { GenericFilter, GenericInput, GenericPagination } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ExportService } from '../../../../core/services/export.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
 import { argentinaDay } from '../../data-access/staff-economy';
-import { StaffFiltersPanelComponent } from '../../ui/staff-filters-panel/staff-filters-panel.component';
 import { StaffEconomyPageComponent } from './staff-economy-page.component';
 
 /** Every figure is unique, so finding it on screen proves which answer it came from. */
@@ -89,18 +89,21 @@ describe('StaffEconomyPageComponent', () => {
     await settle();
   }
 
-  const filtersButton = (): HTMLButtonElement =>
-    host().querySelector<HTMLButtonElement>('button.filters-button')!;
-  const panel = (): DebugElement | null =>
-    fixture.debugElement.query(By.directive(StaffFiltersPanelComponent));
-  const chips = (): HTMLButtonElement[] =>
-    Array.from(host().querySelectorAll<HTMLButtonElement>('button.active-chip'));
-
-  /** Opens the filters panel, where the period, the dates and the other filters are. */
-  async function openFilters(): Promise<void> {
-    if (!panel()) filtersButton().click();
-    await settle();
-  }
+  /** The kit filter button: period, type and credits or debits. */
+  const filterButton = (): DebugElement => fixture.debugElement.query(By.directive(GenericFilter));
+  /** What the filter button picked, as it reports it. */
+  const pick = (selection: Record<string, string[]>): void =>
+    filterButton().triggerEventHandler('valueChange', selection);
+  /** "Desde" and "Hasta" of the days, then of the amount, under "Más filtros". */
+  const moreInputs = (): DebugElement[] =>
+    fixture.debugElement
+      .query(By.directive(ListFilterBarComponent))
+      .queryAll(By.directive(GenericInput));
+  const typeAmount = (bound: 'min' | 'max', text: string): void =>
+    moreInputs()[bound === 'min' ? 2 : 3].triggerEventHandler('valueChange', text);
+  /** "Limpiar filtros (n)" of the bar; null while no filter is on. */
+  const clearAll = (): HTMLButtonElement | null =>
+    host().querySelector<HTMLButtonElement>('app-list-filter-bar .clear button');
 
   const backend = (url: string): object | undefined => {
     if (url.endsWith('/economy/movements')) return MOVEMENTS;
@@ -440,7 +443,7 @@ describe('StaffEconomyPageComponent', () => {
     }
   });
 
-  describe('filters panel', () => {
+  describe('filters', () => {
     // A purchase of 151 coins and a challenge that gave 40.
     const credit = {
       ...MOVEMENTS.content[0],
@@ -461,100 +464,91 @@ describe('StaffEconomyPageComponent', () => {
     const rows = (): number => host().querySelectorAll('button.more').length;
     const movementReads = (): number =>
       http.match(request => request.url.endsWith('/economy/movements')).length;
-    const badge = (): string =>
-      filtersButton().querySelector('generic-badge')?.textContent?.trim() ?? '';
+    const kit = (): GenericFilter => filterButton().componentInstance as GenericFilter;
 
     beforeEach(async () => {
       await answer(twoMovements);
-      await openFilters();
     });
 
-    it('opens and closes from "Filtros", which says so', async () => {
-      expect(filtersButton().getAttribute('aria-expanded')).toBe('true');
-      expect(filtersButton().getAttribute('aria-controls')).toBe('staff-filters-panel');
-      expect(host().querySelector('#staff-filters-panel')).not.toBeNull();
-      filtersButton().click();
-      await settle();
-      expect(filtersButton().getAttribute('aria-expanded')).toBe('false');
-      expect(panel()).toBeNull();
-    });
-
-    it('moves the period out of the header and into the panel', () => {
+    it('offers the period, the type and credits or debits in the kit filter button', () => {
       expect(host().querySelector('.head-row generic-select')).toBeNull();
-      expect(host().querySelector('.head-row generic-button')).not.toBeNull();
-      expect(panel()?.query(By.css('generic-filter-chips'))).not.toBeNull();
+      const [period, type, direction] = kit().groups();
+      expect(period.options.map(option => option.value)).toEqual([
+        'today',
+        'days7',
+        'days30',
+        'week',
+        'month',
+      ]);
+      // Nothing picked is every type: "Todos" is no option.
+      expect(type.options.map(option => option.value)).not.toContain('all');
+      expect(direction.options.map(option => option.value)).toEqual(['credit', 'debit']);
+      expect(moreInputs().length).toBe(4);
     });
 
     it('keeps only the debits without reading the movements again', async () => {
       expect(rows()).toBe(2);
-      panel()?.triggerEventHandler('directionPick', 'debit');
+      pick({ period: [], type: [], direction: ['debit'] });
       await settle();
       expect(rows()).toBe(1);
       expect(movementReads()).toBe(0);
+
+      // Both checked is every transaction again.
+      pick({ period: [], type: [], direction: ['debit', 'credit'] });
+      await settle();
+      expect(rows()).toBe(2);
+      expect(kit().value()['direction']).toEqual(['credit', 'debit']);
+    });
+
+    it('keeps one period: checking another replaces it, unchecking goes back to the course', async () => {
+      pick({ period: ['days7'], type: [], direction: [] });
+      await answer(twoMovements);
+      pick({ period: ['days7', 'today'], type: [], direction: [] });
+      await answer(twoMovements);
+      expect(kit().value()['period']).toEqual(['today']);
+      const today = argentinaDay(new Date());
+      expect(moreInputs().map(input => (input.componentInstance as GenericInput).value())).toEqual([
+        today,
+        today,
+        '',
+        '',
+      ]);
+
+      pick({ period: [], type: [], direction: [] });
+      await answer(twoMovements);
+      expect((moreInputs()[0].componentInstance as GenericInput).value()).toBe('');
+      expect(clearAll()).toBeNull();
     });
 
     it('filters by amount on what was read, and an invalid range filters nothing', async () => {
-      panel()?.triggerEventHandler('amountChange', { bound: 'min', text: '100' });
+      typeAmount('min', '100');
       await settle();
       expect(rows()).toBe(1);
       expect(movementReads()).toBe(0);
 
-      panel()?.triggerEventHandler('amountChange', { bound: 'max', text: '50' });
+      typeAmount('max', '50');
       await settle();
       expect(rows()).toBe(2);
-      expect(host().querySelector('#staff-filters-panel')?.textContent).toContain(
+      expect((moreInputs()[3].componentInstance as GenericInput).error()).toBe(
         'accounting.staffEconomy.filters.amountOrder',
       );
-      expect(chips().length).toBe(0);
     });
 
-    it('counts the active filters on "Filtros" and lists each one as a chip', async () => {
-      expect(badge()).toBe('');
-      panel()?.triggerEventHandler('directionPick', 'credit');
-      panel()?.triggerEventHandler('periodPick', 'days7');
+    it('counts the filters in use and clears them all', async () => {
+      expect(clearAll()).toBeNull();
+      pick({ period: ['days7'], type: ['coins'], direction: ['credit'] });
+      typeAmount('min', '1');
       await answer(twoMovements);
-      expect(badge()).toBe('2');
-      expect(filtersButton().textContent).toContain('accounting.staffEconomy.filters.activeCount');
-      expect(chips().map(chip => chip.textContent?.trim())).toEqual([
-        'accounting.staffEconomy.period.days7',
-        'accounting.staffEconomy.filters.direction.credit',
-      ]);
-      expect(chips()[0].getAttribute('aria-label')).toBe(
-        'accounting.staffEconomy.filters.removeOne',
-      );
-    });
+      expect(clearAll()?.textContent).toContain('common.actions.clearFiltersCount');
+      const bar = fixture.debugElement.query(By.directive(ListFilterBarComponent))
+        .componentInstance as ListFilterBarComponent;
+      expect(bar.activeCount()).toBe(4);
 
-    it('removes one filter from its chip and moves the focus to the next one, then to "Filtros"', async () => {
-      panel()?.triggerEventHandler('directionPick', 'debit');
-      panel()?.triggerEventHandler('amountChange', { bound: 'max', text: '500' });
-      await settle();
-      expect(rows()).toBe(1);
-
-      chips()[0].click();
-      await settle();
+      clearAll()!.click();
+      await answer(twoMovements);
+      expect(clearAll()).toBeNull();
+      expect(kit().value()).toEqual({ period: [], type: [], direction: [] });
       expect(rows()).toBe(2);
-      expect(chips().length).toBe(1);
-      expect(document.activeElement).toBe(chips()[0]);
-
-      chips()[0].click();
-      await settle();
-      expect(chips().length).toBe(0);
-      expect(document.activeElement).toBe(filtersButton());
-    });
-
-    it('clears every filter, and the panel stays open', async () => {
-      panel()?.triggerEventHandler('directionPick', 'debit');
-      panel()?.triggerEventHandler('filterPick', 'coins');
-      panel()?.triggerEventHandler('amountChange', { bound: 'min', text: '1' });
-      await answer(twoMovements);
-      expect(chips().length).toBe(3);
-
-      host().querySelector<HTMLButtonElement>('.active-filters generic-button button')!.click();
-      await answer(twoMovements);
-      expect(chips().length).toBe(0);
-      expect(badge()).toBe('');
-      expect(rows()).toBe(2);
-      expect(panel()).not.toBeNull();
     });
   });
 
@@ -593,8 +587,7 @@ describe('StaffEconomyPageComponent', () => {
           ? { content: [...purchases, credit], page: 0, size: 100, totalElements: 13 }
           : backend(url),
       );
-      await openFilters();
-      panel()?.triggerEventHandler('directionPick', 'debit');
+      pick({ period: [], type: [], direction: ['debit'] });
       await settle();
       expect(host().querySelectorAll('button.more').length).toBe(10);
 
@@ -662,7 +655,6 @@ describe('StaffEconomyPageComponent', () => {
       fixture = TestBed.createComponent(StaffEconomyPageComponent);
       fixture.componentRef.setInput('courseId', 'c1');
       await settle();
-      await openFilters();
 
       expect(dateInputs().map(input => input.value)).toEqual(['', '2026-11-03']);
       const movements = http.match(request => request.url.endsWith('/economy/movements'))[0];
@@ -675,7 +667,6 @@ describe('StaffEconomyPageComponent', () => {
       expect(host().querySelector('generic-empty-state')).not.toBeNull();
       expect(clearButton()).toBeNull();
 
-      await openFilters();
       const to = dateInputs()[1];
       to.value = '2026-10-01';
       to.dispatchEvent(new Event('input'));
