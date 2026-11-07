@@ -307,6 +307,15 @@ export function staffMovementParts(movement: StaffMovement): readonly StaffMovem
   return movement.legs?.length ? [movement, ...movement.legs] : [movement];
 }
 
+/**
+ * Coins balance right after a transaction, for the "Saldo" column. Looks at every part of the
+ * transaction (a purchase is the coins debit plus the item it gave) and takes the coins one.
+ * Null when no part is a coins movement (an item or lives movement alone).
+ */
+export function coinsBalanceAfter(movement: StaffMovement): number | null {
+  return staffMovementParts(movement).find(part => part.resource === 'coins')?.after ?? null;
+}
+
 /** Which movement heads a transaction (see `partRank`), the same rule the student's list uses. */
 export const staffPartRank = (movement: StaffMovement): number =>
   partRank(movement.resource, movement.movementType);

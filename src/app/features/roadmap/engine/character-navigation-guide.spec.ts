@@ -46,6 +46,9 @@ interface World3dInternals {
   fogWall: unknown[];
   attachmentFogBounds: Map<string, unknown>;
   groups: Map<string, unknown>;
+  nodeMarks: Map<string, unknown>;
+  nodeMarksToAnimate: Set<string>;
+  nodeSpots: Map<string, unknown>;
   colliders: unknown[];
   walk: Set<string>;
   roadKeys: Set<string>;
@@ -221,6 +224,9 @@ describe('Character Navigation Guide (Floor Ring & Arrow)', () => {
       internals.fogWall = [];
       internals.attachmentFogBounds = new Map();
       internals.groups = new Map();
+      internals.nodeMarks = new Map();
+      internals.nodeMarksToAnimate = new Set();
+      internals.nodeSpots = new Map();
       internals.colliders = [];
       internals.walk = new Set();
       internals.roadKeys = new Set();

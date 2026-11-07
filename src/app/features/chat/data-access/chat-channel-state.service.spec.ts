@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MessageBlockedFeedback, SendStompChatMessagePayload } from './chat.models';
 import type { ChatMessageModeratedEvent } from './chat-reports.models';
 import { ChatChannelStateService, CHAT_FEEDBACK_DESTINATION } from './chat-channel-state.service';
+import { ChatRecencyService } from './chat-recency.service';
 import { ChatStompService } from './chat-stomp.service';
 
 class MockChatStompService {
@@ -393,6 +394,41 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(messages[0].authorId).toBe('other-user');
       expect(messages[0].text).toBe('Hola compañero');
       expect(messages[0].status).toBe('DELIVERED');
+    });
+  });
+
+  describe('Order of the chat list', () => {
+    it('moves the room to the top for a message of the person and of anyone else', () => {
+      const recency = new ChatRecencyService();
+      const injector = Injector.create({
+        providers: [
+          ChatChannelStateService,
+          { provide: ChatStompService, useValue: stompMock },
+          { provide: DestroyRef, useValue: { onDestroy: vi.fn() } },
+          { provide: ChatRecencyService, useValue: recency },
+        ],
+      });
+      const state = injector.get(ChatChannelStateService);
+      state.initializeChannel('channel-101');
+      state.sendMessage('user-99', 'Mio');
+
+      stompMock.emitToDestination('/topic/channels/channel-101', {
+        messageId: 'server-1',
+        channelId: 'channel-101',
+        authorId: 'user-99',
+        body: 'Mio',
+        createdAt: '2026-11-06T12:00:00Z',
+      });
+      expect(recency.latest().get('channel-101')).toBe('2026-11-06T12:00:00Z');
+
+      stompMock.emitToDestination('/topic/channels/channel-101', {
+        messageId: 'server-2',
+        channelId: 'channel-101',
+        authorId: 'other-user',
+        body: 'Respuesta',
+        createdAt: '2026-11-06T12:05:00Z',
+      });
+      expect(recency.latest().get('channel-101')).toBe('2026-11-06T12:05:00Z');
     });
   });
 

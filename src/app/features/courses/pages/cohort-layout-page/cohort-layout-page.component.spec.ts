@@ -625,6 +625,36 @@ describe('CohortLayoutPageComponent', () => {
     });
   });
 
+  describe('question bank button', () => {
+    @Component({ template: '' })
+    class BlankBankPageComponent {}
+
+    async function bankOpenAt(url: string): Promise<boolean> {
+      router.resetConfig([{ path: '**', component: BlankBankPageComponent }]);
+      await router.navigateByUrl(url);
+      const layout = TestBed.createComponent(CohortLayoutPageComponent);
+      facade.isLoading.set(false);
+      facade.cohort.set(mockCohort);
+      layout.detectChanges();
+      await layout.whenStable();
+      const header = layout.debugElement.query(By.directive(CohortProfessorHeaderComponent))
+        .componentInstance as CohortProfessorHeaderComponent;
+      return header.questionBankOpen();
+    }
+
+    it('tells the header the bank is on screen, filters included', async () => {
+      expect(await bankOpenAt('/courses/cohort-300/question-bank')).toBe(true);
+      expect(await bankOpenAt('/courses/cohort-300/question-bank?type=TRUE_FALSE')).toBe(true);
+      // Behind the organization prefix, as the app routes it.
+      expect(await bankOpenAt('/o/tup/courses/cohort-300/question-bank')).toBe(true);
+    });
+
+    it('keeps the button anywhere else, the editor of a bank question included', async () => {
+      expect(await bankOpenAt('/courses/cohort-300/general')).toBe(false);
+      expect(await bankOpenAt('/courses/cohort-300/question-bank/items/new')).toBe(false);
+    });
+  });
+
   describe('student agent chat', () => {
     @Component({ template: '' })
     class BlankPageComponent {}

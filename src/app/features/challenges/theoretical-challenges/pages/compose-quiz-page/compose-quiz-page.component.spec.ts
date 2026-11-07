@@ -23,6 +23,7 @@ import { AuthService } from '../../../../../core/auth/auth.service';
 import { unsavedChangesGuard } from '../../../../../core/guards/unsaved-changes.guard';
 import { providePermissionsFromAuthRole } from '../../testing-permissions';
 import { ApiError } from '../../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../../core/services/toast.service';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import {
@@ -48,9 +49,10 @@ import {
   NOT_AUTHORED_TYPES,
   QUIZ_QUESTION_TYPES,
 } from '../../ui/quiz-composer/quiz-composer.models';
+import { AiQuizDialogComponent } from '../../ui/ai-quiz-dialog/ai-quiz-dialog.component';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 import { provideOpenAnswerRubricStub } from '../../ui/open-answer-criterion/open-answer-criterion.testing';
-import { AiQuizResult } from '../../data-access/ai-quiz.rules';
+import { AiQuizDraft, AiQuizResult } from '../../data-access/ai-quiz.rules';
 import { BANK_SEARCH_DEBOUNCE_MS, ComposeQuizPageComponent } from './compose-quiz-page.component';
 import {
   BreadcrumbService,
@@ -155,6 +157,8 @@ describe('ComposeQuizPageComponent', () => {
   let fetchAll: ReturnType<typeof vi.fn>;
   /** HU123: whether the course the composer writes for has AI; off unless a test says otherwise. */
   let courseAiEnabled: boolean;
+  /** The challenges of the professor, which the composer looks its own up in. */
+  let authoredCatalog: Record<string, unknown>[];
 
   beforeEach(async () => {
     conflictsResource = vi.fn(() => ({ value: () => [], hasValue: () => true, reload: vi.fn() }));
@@ -173,6 +177,7 @@ describe('ComposeQuizPageComponent', () => {
     previewEditsImpact = vi.fn().mockReturnValue(of(noStudents));
     fetchAll = vi.fn().mockReturnValue(of([firstQuestion, secondQuestion]));
     courseAiEnabled = false;
+    authoredCatalog = [];
     await TestBed.configureTestingModule({
       imports: [ComposeQuizPageComponent],
       providers: [
@@ -234,7 +239,10 @@ describe('ComposeQuizPageComponent', () => {
               hasValue: () => true,
               reload: vi.fn(),
             }),
-            getCatalogResource: () => ({ value: () => ({ content: [] }), hasValue: () => true }),
+            getCatalogResource: () => ({
+              value: () => ({ content: authoredCatalog }),
+              hasValue: () => true,
+            }),
             updateChallengeStatus: vi.fn(() => of({})),
           },
         },
@@ -3332,6 +3340,104 @@ describe('ComposeQuizPageComponent', () => {
         .flush({ items: [] });
     });
 
+    const openAiDialog = (): AiQuizDialogComponent => {
+      aiButton()?.querySelector('button')?.click();
+      fixture.detectChanges();
+      return fixture.debugElement.query(By.directive(AiQuizDialogComponent))
+        .componentInstance as AiQuizDialogComponent;
+    };
+
+    it('starts the request from the challenge being composed, as plain text', async () => {
+      authoredCatalog = [
+        {
+          id: challengeId,
+          title: '<p>Normalización</p>',
+          description: '<p>Formas normales de <strong>1FN a 3FN</strong>.</p>',
+          difficulty: 'ADVANCED',
+        },
+      ];
+      await start();
+
+      expect(openAiDialog().context()).toEqual({
+        title: 'Normalización',
+        description: 'Formas normales de 1FN a 3FN.',
+        difficulty: 'ADVANCED',
+      });
+      TestBed.tick();
+      http
+        .expectOne(
+          candidate =>
+            candidate.url === `/api/llm/v1/courses/${courseCohortId}/generation-material/documents`,
+        )
+        .flush({ items: [] });
+    });
+
+    it('takes what the page that holds it is writing, ahead of everything else', async () => {
+      fixture.componentRef.setInput('hostChallenge', {
+        title: 'Transacciones',
+        description: 'ACID',
+        difficulty: 'BASIC',
+      });
+      await start();
+
+      expect(openAiDialog().context()).toEqual({
+        title: 'Transacciones',
+        description: 'ACID',
+        difficulty: 'BASIC',
+      });
+      TestBed.tick();
+      http
+        .expectOne(
+          candidate =>
+            candidate.url === `/api/llm/v1/courses/${courseCohortId}/generation-material/documents`,
+        )
+        .flush({ items: [] });
+    });
+
+    it('takes the challenge the previous screen handed over, as plain text', async () => {
+      const getState = vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue({
+        challenge: {
+          id: challengeId,
+          title: '<p>Joins</p>',
+          description: '<p>INNER y <em>OUTER</em> JOIN.</p>',
+          type: 'THEORETICAL',
+          difficulty: 'BASIC',
+          retries: 3,
+          approvalThreshold: 70,
+          currentVersion: 1,
+        },
+      });
+      try {
+        await start();
+
+        expect(page.aiQuizContext()).toEqual({
+          title: 'Joins',
+          description: 'INNER y OUTER JOIN.',
+          difficulty: 'BASIC',
+        });
+      } finally {
+        getState.mockRestore();
+      }
+    });
+
+    it('falls back to the title of the link when no challenge is known yet', async () => {
+      route.snapshot = {
+        queryParamMap: convertToParamMap({ courseCohortId, title: 'Árboles B' }),
+      };
+      // The page reads its query params when it is created: it is created again with the title.
+      fixture.destroy();
+      fixture = TestBed.createComponent(ComposeQuizPageComponent);
+      page = fixture.componentInstance;
+      element = fixture.nativeElement as HTMLElement;
+      await start();
+
+      expect(page.aiQuizContext()).toEqual({
+        title: 'Árboles B',
+        description: '',
+        difficulty: undefined,
+      });
+    });
+
     it('does not offer it without a course: the questions would have nowhere to land', async () => {
       route.snapshot = { queryParamMap: convertToParamMap({}) };
       // The page reads its query params when it is created: it is created again without the course.
@@ -3344,26 +3450,94 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.aiQuizCohortId()).toBeUndefined();
     });
 
-    it('brings the AI questions in, splits the points evenly and opens the review (CA2, CA7)', async () => {
+    const aiDraft = (status: 'PENDING' | 'DISCARDED' = 'PENDING'): AiQuizDraft => ({
+      requestId: 'req-1',
+      draft: {
+        generationRequestId: 'req-1',
+        version: 1,
+        status: 'IN_REVIEW',
+        counts: { pending: 2, approved: 0, discarded: 0 },
+        questions: [1, 2].map(position => ({
+          id: `q-${position}`,
+          position,
+          type: 'MULTIPLE_CHOICE' as const,
+          difficulty: 'MEDIUM' as const,
+          statement: `¿Pregunta generada ${position}?`,
+          options: ['Uno', 'Dos'],
+          correctOptionIndex: 0,
+          reviewStatus: status,
+          edited: false,
+          regenerationsUsed: 0,
+          regenerationsLeft: 3,
+          generationFailed: false,
+          failureReasons: [],
+        })),
+      },
+    });
+
+    it('shows the generated questions to review in the quiz, without adding any yet', async () => {
       await start();
-      page.onAiQuizCompleted(aiResult());
+      page.onAiDraftGenerated(aiDraft());
       fixture.detectChanges();
 
-      expect(page.step()).toBe('review');
+      expect(element.querySelector('app-ai-draft-review')).not.toBeNull();
+      expect(element.textContent).toContain('2 por revisar · 0 aprobadas');
+      expect(page.selected()).toEqual([]);
+      // One review at a time: a second request would hide the first one.
+      expect(aiButton()?.querySelector('button')?.disabled).toBe(true);
+    });
+
+    it('lists the generated questions inside the scrolling quiz list, numbered after its questions', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.onAiDraftGenerated(aiDraft());
+      fixture.detectChanges();
+
+      // One list with one scroll: the review is not a box above it that the frame cuts off.
+      const frame = element.querySelector('.quiz-list-frame');
+      expect(frame?.querySelector('app-ai-draft-review')).not.toBeNull();
+      const numbers = [...(frame?.querySelectorAll('li[app-quiz-question-row]') ?? [])].map(row =>
+        row.querySelector('.question-number')?.textContent?.trim(),
+      );
+      expect(numbers).toEqual(['1', '2', '3']);
+    });
+
+    it('shows the generated questions even before the quiz has any question', async () => {
+      await start();
+      page.onAiDraftGenerated(aiDraft());
+      fixture.detectChanges();
+
+      expect(element.querySelector('.quiz-list-frame generic-empty-state')).toBeNull();
+      expect(element.querySelector('.quiz-list-frame app-ai-draft-review')).not.toBeNull();
+    });
+
+    it('adds only what the review approved, splits the points evenly and keeps composing (CA2, CA7)', async () => {
+      await start();
+      const success = vi.spyOn(TestBed.inject(ToastService), 'success');
+      page.onAiDraftGenerated(aiDraft());
+      page.onAiDraftAdded(aiResult());
+      fixture.detectChanges();
+
+      expect(page.step()).toBe('compose');
+      expect(element.querySelector('app-ai-draft-review')).toBeNull();
       expect(page.selected().map(selection => selection.kind)).toEqual(['bank', 'bank', 'bank']);
       // Each question gets the same share rounded to the cent, as the composer does: 3 x 33,33 is
       // 99,99, a sum the backend accepts within its tolerance.
       expect(points()).toEqual(['33,33', '33,33', '33,33']);
       expect(page.totalLabel()).toBe('100,00');
-      expect(element.querySelector('.review-facts')?.textContent).toContain('100,00 / 100,00');
-      expect(element.textContent).toContain('Se agregaron 3 preguntas generadas con IA');
+      // Told by a toast that goes away on its own, not by a notice that stays over the quiz.
+      expect(success).toHaveBeenCalledWith(
+        expect.stringContaining('Se agregaron 3 preguntas generadas con IA'),
+      );
+      expect(element.textContent).not.toContain('Preguntas de IA agregadas');
       // Nothing is saved until the professor says so (CA3).
       expect(compose).not.toHaveBeenCalled();
     });
 
-    it('says how many questions did not get in, when some were left out or rejected (CA6)', async () => {
+    it('says how many approved questions the bank rejected, not the ones left out (CA6)', async () => {
       await start();
-      page.onAiQuizCompleted(
+      const warning = vi.spyOn(TestBed.inject(ToastService), 'warning');
+      page.onAiDraftAdded(
         aiResult({
           items: aiItems.slice(0, 2),
           imports: [
@@ -3371,14 +3545,73 @@ describe('ComposeQuizPageComponent', () => {
             { position: 2, outcome: 'existing' },
             { position: 3, outcome: 'failed', reason: 'rechazada' },
           ],
-          skipped: 1,
+          skipped: 4,
         }),
       );
       fixture.detectChanges();
       expect(points()).toEqual(['50,00', '50,00']);
-      expect(element.textContent).toContain(
-        'Se agregaron 2 preguntas generadas con IA. 2 no entraron',
+      expect(warning).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Se agregaron 2 preguntas generadas con IA. 1 no se pudo guardar en el banco',
+        ),
       );
+    });
+
+    it('closes the review without adding anything', async () => {
+      await start();
+      page.onAiDraftGenerated(aiDraft());
+      page.onAiDraftDismissed();
+      fixture.detectChanges();
+
+      expect(element.querySelector('app-ai-draft-review')).toBeNull();
+      expect(page.selected()).toEqual([]);
+    });
+
+    describe('saving with AI questions still to review', () => {
+      it('asks first, and saves without them when the professor goes on', async () => {
+        await start();
+        vi.spyOn(router, 'navigate').mockResolvedValue(true);
+        page.addItem(firstQuestion);
+        page.onAiDraftGenerated(aiDraft());
+
+        page.save();
+        fixture.detectChanges();
+
+        expect(compose).not.toHaveBeenCalled();
+        expect(element.textContent).toContain('Quedan 2 preguntas de IA por revisar');
+
+        page.saveWithoutAiQuestions();
+
+        expect(compose).toHaveBeenCalledTimes(1);
+        expect(page.aiDraft()).toBeNull();
+      });
+
+      it('goes back to the review when the professor wants to look at them', async () => {
+        await start();
+        page.addItem(firstQuestion);
+        page.onAiDraftGenerated(aiDraft());
+        page.goToStep(1);
+
+        page.save();
+        page.reviewAiQuestions();
+        fixture.detectChanges();
+
+        expect(compose).not.toHaveBeenCalled();
+        expect(page.step()).toBe('compose');
+        expect(page.aiDraft()).not.toBeNull();
+        expect(element.textContent).not.toContain('Quedan 2 preguntas de IA por revisar');
+      });
+
+      it('does not ask when every generated question was discarded', async () => {
+        await start();
+        vi.spyOn(router, 'navigate').mockResolvedValue(true);
+        page.addItem(firstQuestion);
+        page.onAiDraftGenerated(aiDraft('DISCARDED'));
+
+        page.save();
+
+        expect(compose).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('goes to the review of the draft when the flow leaves it to be reviewed by hand', async () => {
