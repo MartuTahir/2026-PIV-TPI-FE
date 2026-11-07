@@ -55,4 +55,9 @@ describe('presentedCategory', () => {
       ),
     ).toBe('ALERTS');
   });
+
+  it('shows manual coin grants as market/economy notices', () => {
+    expect(presentedCategory(notice({ notificationType: 'MANUAL_GRANT_CREDIT' }))).toBe('MARKET');
+    expect(presentedCategory(notice({ notificationType: 'MANUAL_GRANT_DEBIT' }))).toBe('MARKET');
+  });
 });
