@@ -5,7 +5,7 @@ import { By } from '@angular/platform-browser';
 
 import { GenericTable } from '@2026-p4-fe/ui';
 
-import { afterEach, expect, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -633,57 +633,35 @@ describe('ActiveAlertsListComponent', () => {
       );
     });
 
-    it('sortChange_everyMappedColumn_emitsItsWireField', () => {
-      // GIVEN
-      render(mockAlerts);
-      component.setMode('list');
-      fixture.detectChanges();
-      const table = fixture.debugElement.query(By.directive(GenericTable));
-      const sent: (string | undefined)[] = [];
-      component.queryChange.subscribe(query => sent.push(query.sort));
-
-      // WHEN
-      for (const key of ['status', 'value', 'triggeredAt', 'notification']) {
-        table.triggerEventHandler('sortChange', { key, direction: 'asc' });
+    it.each(['asc', 'desc'] as const)(
+      'sortChange_everyMappedColumn_%s_emitsItsWireField',
+      direction => {
+        // GIVEN
+        render(mockAlerts);
+        component.setMode('list');
         fixture.detectChanges();
-      }
-      table.triggerEventHandler('sortChange', { key: 'course', direction: 'desc' });
-      table.triggerEventHandler('sortChange', { key: 'indicator', direction: 'desc' });
-      fixture.detectChanges();
+        const table = fixture.debugElement.query(By.directive(GenericTable));
+        const sent: (string | undefined)[] = [];
+        component.queryChange.subscribe(query => sent.push(query.sort));
 
-      // THEN: the course is a name of another service and the indicator a translated label, so
-      // asking for them changes nothing
-      expect(sent).toEqual([
-        'status,asc',
-        'current_value,asc',
-        'triggered_at,asc',
-        'notified_at,asc',
-      ]);
-    });
-
-    it('sortChange_everyMappedColumnDescending_emitsItsWireFieldInDescendingOrder', () => {
-      // GIVEN
-      render(mockAlerts);
-      component.setMode('list');
-      fixture.detectChanges();
-      const table = fixture.debugElement.query(By.directive(GenericTable));
-      const sent: (string | undefined)[] = [];
-      component.queryChange.subscribe(query => sent.push(query.sort));
-
-      // WHEN
-      for (const key of ['status', 'value', 'triggeredAt', 'notification']) {
-        table.triggerEventHandler('sortChange', { key, direction: 'desc' });
+        // WHEN
+        for (const key of ['status', 'value', 'triggeredAt', 'notification']) {
+          table.triggerEventHandler('sortChange', { key, direction });
+          fixture.detectChanges();
+        }
+        // THEN: the course is a name of another service and the indicator a translated label, so
+        // asking for them changes nothing
+        table.triggerEventHandler('sortChange', { key: 'course', direction });
+        table.triggerEventHandler('sortChange', { key: 'indicator', direction });
         fixture.detectChanges();
-      }
 
-      // THEN
-      expect(sent).toEqual([
-        'status,desc',
-        'current_value,desc',
-        'triggered_at,desc',
-        'notified_at,desc',
-      ]);
-    });
+        expect(sent).toEqual(
+          ['status', 'current_value', 'triggered_at', 'notified_at'].map(
+            field => `${field},${direction}`,
+          ),
+        );
+      },
+    );
 
     it('indicatorHeader_isNotASortButton_becauseTheServerOrdersByCodeAndThePersonReadsTheName', () => {
       // GIVEN / WHEN
