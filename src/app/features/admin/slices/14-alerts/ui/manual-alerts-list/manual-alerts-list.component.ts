@@ -59,6 +59,9 @@ export class ManualAlertsListComponent {
   readonly alerts = input<ManualAlert[]>([]);
   readonly total = input(0);
 
+  /** Whether the page is being read: with nothing to show, a skeleton, not the empty state. */
+  readonly loading = input(false);
+
   /** Course names by id. */
   readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
 

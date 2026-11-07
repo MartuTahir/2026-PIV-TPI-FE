@@ -57,6 +57,19 @@ describe('ManualAlertsListComponent', () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
+  it('loadingWithNothingToShow_showsTheLoadingNotTheEmptyState', () => {
+    // GIVEN the page is read again after a failure, so no rows are held
+    fixture.componentRef.setInput('alerts', []);
+    fixture.componentRef.setInput('loading', true);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN a loading status, never "there are no manual alerts" while the list is on its way
+    expect(root().querySelector('[role="status"]')).not.toBeNull();
+    expect(root().textContent).not.toContain('Todavía no se enviaron alertas manuales');
+  });
+
   it('rows_nameTheCourseTheAuthorAndTheReachNeverByIds', () => {
     // GIVEN
     fixture.componentRef.setInput('alerts', [

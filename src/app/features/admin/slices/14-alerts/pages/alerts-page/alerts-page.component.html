@@ -108,6 +108,7 @@
         <app-manual-alerts-list
           [alerts]="manualAlerts()"
           [total]="manualTotal()"
+          [loading]="manualAlertsResource.isLoading()"
           [(page)]="manualPage"
           (sortChange)="setManualSort($event)"
           [courseNames]="courses.names()"

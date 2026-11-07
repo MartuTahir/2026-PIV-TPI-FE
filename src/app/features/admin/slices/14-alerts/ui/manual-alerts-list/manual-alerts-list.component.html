@@ -1,4 +1,7 @@
-@if (alerts().length === 0) {
+@if (loading() && alerts().length === 0) {
+  <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
+  <span class="tpi-sr-only" role="status">{{ 'admin.alerts.loading' | t }}</span>
+} @else if (alerts().length === 0) {
   <generic-empty-state
     [title]="'admin.alerts.manual.list.emptyTitle' | t"
     [description]="'admin.alerts.manual.list.emptyDescription' | t"
