@@ -708,6 +708,28 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     );
   });
 
+  it('saves a node-only time limit on the node and not on the challenge', async () => {
+    page.setNodeRuleSettings({ ...page.nodeRuleSettings(), timeLimitMinutes: 60 });
+    page.submit();
+    await settle();
+    expect(updateChallenge).not.toHaveBeenCalled();
+    expect(store.saveNodeEdit.mock.calls[0][2]).toMatchObject({
+      timeLimitMinutes: 60,
+      replaceBoundaries: true,
+    });
+  });
+
+  it('keeps the general rule edits after switching back to this node', async () => {
+    page.setRuleScope('challenge');
+    page.form.retries.set('3');
+    page.setRuleScope('node');
+    page.submit();
+    await settle();
+    expect(updateChallenge).toHaveBeenCalledOnce();
+    expect(updateChallenge.mock.calls[0][1].retries).toBe(3);
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+  });
+
   it('does not save the node when the general challenge update fails', async () => {
     page.setRuleScope('challenge');
     page.form.title.set('Broken update');

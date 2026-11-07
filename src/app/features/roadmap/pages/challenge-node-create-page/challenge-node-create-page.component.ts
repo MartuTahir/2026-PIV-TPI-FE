@@ -556,9 +556,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   // ---- 1. The challenge.
   readonly source = signal<ChallengeSource>('new');
   readonly ruleScope = signal<'challenge' | 'node'>('node');
+  /** The general rules were opened: their edits are saved even if the switch went back to the node. */
+  private readonly generalEdited = signal(false);
   setRuleScope(value: string): void {
     if (value === 'node' || (value === 'challenge' && this.permissions.can('authorChallenges'))) {
       this.ruleScope.set(value);
+      if (value === 'challenge') this.generalEdited.set(true);
     }
   }
   readonly ruleScopeOptions = computed<GenericSegmentedOption[]>(() => [
@@ -2325,6 +2328,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (source === 'replacement') this.existingId.set('');
     this.source.set(source);
     this.ruleScope.set('node');
+    this.generalEdited.set(false);
     // A challenge that will be published cannot leave its content for later.
     if (this.ownsChallenge() && this.publishVisible()) this.contentTiming.set('now');
     this.triedStep.set(null);
@@ -2481,7 +2485,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       !generalSaved &&
       !!this.nodeId() &&
       this.source() !== 'replacement' &&
-      this.ruleScope() === 'challenge' &&
+      this.generalEdited() &&
       this.challengeSnapshot() !== this.editSnapshot
     ) {
       const version = this.loadedVersion();
@@ -2564,7 +2568,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       () => {
         if (this.source() === 'replacement' || changedChallenge || generalSaved) {
           this.finishEditedNode();
-        } else if (this.ruleScope() === 'challenge') {
+        } else if (this.generalEdited()) {
           this.saveEditedChallenge();
         } else {
           this.finishEditedNode();
@@ -2697,7 +2701,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (this.source() === 'existing' || saved) {
       if (
         this.source() === 'existing' &&
-        this.ruleScope() === 'challenge' &&
+        this.generalEdited() &&
         this.challengeSnapshot() !== this.editSnapshot
       ) {
         const version = this.loadedVersion();
