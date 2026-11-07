@@ -8,6 +8,15 @@ import { AbstractControl, ValidationErrors } from '@angular/forms';
 export const NAMES_MAX_LENGTH = 25;
 export const LEGAJO_MAX_LENGTH = 20;
 
+/**
+ * Shortest password users-service accepts (`PasswordPolicy.MIN_CHARACTERS`). Every form and every
+ * hint reads it from here, so a change in the service is one edit in the front.
+ */
+export const PASSWORD_MIN_LENGTH = 12;
+
+/** The character classes `PasswordPolicy` asks for: a lowercase, an uppercase and a digit. */
+export const PASSWORD_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/;
+
 /** BCrypt stops at 72 bytes (`PasswordPolicy`), and an accented letter takes more than one. */
 const PASSWORD_MAX_BYTES = 72;
 
