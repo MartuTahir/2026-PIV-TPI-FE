@@ -710,7 +710,7 @@ export class AdminDashboardHomeComponent {
   // ── Attention queue ───────────────────────────────────────────────────────────────────────────
   readonly attention = computed(() => {
     this.i18n.lang();
-    return buildAttentionItems(
+    const queue = buildAttentionItems(
       {
         alerts: this.status.alerts(),
         sources: this.status.sources(),
@@ -721,6 +721,10 @@ export class AdminDashboardHomeComponent {
       },
       (key, params) => this.i18n.t(key, params),
     );
+    // The open alerts the banner could not read (more than it carries) are still open: they count
+    // as left out, so the queue never says fewer than the navigation counter does.
+    const unread = this.status.activeAlertOverflow();
+    return { ...queue, total: queue.total + unread, hidden: queue.hidden + unread };
   });
 
   /** "Alertas abiertas" and "see more" open the list of alerts, not the thresholds tab. */

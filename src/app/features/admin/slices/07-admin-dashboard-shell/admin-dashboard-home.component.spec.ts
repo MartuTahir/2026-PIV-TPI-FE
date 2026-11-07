@@ -43,6 +43,8 @@ const NOT_FOUND = Symbol('not found');
 const FORBIDDEN = Symbol('forbidden');
 
 const ALERTS = '/backoffice/reports/alerts/paged';
+/** The open alerts come in pages of 100; a response is keyed by its page, never by the shared prefix. */
+const ALERTS_PAGE = (page: number): string => `${ALERTS}?status=ACTIVE&page=${page}&size=100`;
 const FRESHNESS = '/backoffice/reports/health/freshness';
 const PLATFORM = '/backoffice/reports/platform';
 const AUDIT = '/backoffice/audit';
@@ -173,7 +175,11 @@ type Responses = Record<string, unknown>;
 const HEALTHY: Responses = {
   // First: its url also contains the one of the satisfaction list.
   [OVERVIEW]: overview(),
-  [ALERTS]: alertPage([alert('a1', 'C-1', 120), alert('a2', 'C-1', 10), alert('a3', 'C-2', 5)]),
+  [ALERTS_PAGE(0)]: alertPage([
+    alert('a1', 'C-1', 120),
+    alert('a2', 'C-1', 10),
+    alert('a3', 'C-2', 5),
+  ]),
   [FRESHNESS]: [source('T02', false, 5), source('T03', true, 47)],
   [PLATFORM]: [kpi(null, 82), kpi('C-1', 90), kpi('C-2', 70)],
   [COURSE_CATALOG]: courseCatalog([
@@ -362,7 +368,7 @@ describe('AdminDashboardHomeComponent', () => {
     it('keeps offering every course with data to a platform session, and only the catalog to an organization', async () => {
       const legacy: Responses = {
         ...HEALTHY,
-        [ALERTS]: alertPage([alert('legacy-alert', 'LEGACY-1')]),
+        [ALERTS_PAGE(0)]: alertPage([alert('legacy-alert', 'LEGACY-1')]),
         [PLATFORM]: [kpi(null, 90), kpi('LEGACY-1', 50)],
         [panelOf('LEGACY-1')]: panel('LEGACY-1', 1, 1, 1),
       };
@@ -713,41 +719,98 @@ describe('AdminDashboardHomeComponent', () => {
       create('all');
       await settle({
         ...HEALTHY,
-        [ALERTS]: alertPage([alert('a1', 'C-1'), alert('a2', 'ALL')]),
+        [ALERTS_PAGE(0)]: alertPage([alert('a1', 'C-1'), alert('a2', 'ALL')]),
       });
 
       expect(courseOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
     });
 
-    it('asks for the open alerts in one page of the paged route, never the unbounded list', async () => {
+    /** `count` open alerts of C-1 named `<prefix>0`, `<prefix>1`, ... all triggered `minutesAgo` ago. */
+    const openAlerts = (count: number, prefix: string, minutesAgo = 60): unknown[] =>
+      Array.from({ length: count }, (_, index) => alert(`${prefix}${index}`, 'C-1', minutesAgo));
+
+    /** 230 open alerts in three pages: the oldest one is on the last page. */
+    const THREE_PAGES: Responses = {
+      ...HEALTHY,
+      [ALERTS_PAGE(0)]: alertPage(openAlerts(100, 'new', 10), 230),
+      [ALERTS_PAGE(1)]: alertPage(openAlerts(100, 'mid', 500), 230),
+      [ALERTS_PAGE(2)]: alertPage(
+        [...openAlerts(29, 'old', 3000), alert('oldest', 'C-1', 9000)],
+        230,
+      ),
+    };
+
+    const alertReads = (): string[] => requested.filter(url => url.includes('/reports/alerts'));
+
+    it('asks once for the open alerts, in one page of the paged route, when they fit in it', async () => {
       create('all');
       await settle();
 
-      expect(
-        requested.some(url =>
-          url.endsWith('/backoffice/reports/alerts/paged?status=ACTIVE&page=0&size=100'),
-        ),
-      ).toBe(true);
-      expect(requested.some(url => /\/backoffice\/reports\/alerts(\?|$)/.test(url))).toBe(false);
+      const reads = alertReads();
+      expect(reads.length).toBe(1);
+      expect(reads[0].endsWith(ALERTS_PAGE(0))).toBe(true);
     });
 
-    it('counts the open alerts from the total of the page, not from the ones that came in it', async () => {
+    it('reads every page of the open alerts, so the oldest ones reach the attention queue', async () => {
+      create('all');
+      await settle(THREE_PAGES);
+
+      const status = TestBed.inject(BackofficeStatusService);
+      expect(status.alerts().length).toBe(230);
+      expect(status.alerts().some(item => item.id === 'oldest')).toBe(true);
+      expect(status.activeAlertCount()).toBe(230);
+      expect(status.activeAlertOverflow()).toBe(0);
+      // Three pages and no more: the third one is the last that the total asks for.
+      expect(
+        alertReads()
+          .map(url => url.slice(url.indexOf('page=')))
+          .sort(),
+      ).toEqual(['page=0&size=100', 'page=1&size=100', 'page=2&size=100']);
+      expect(fixture.componentInstance.attention().items[0].id).toBe('alert-oldest');
+    });
+
+    it('does not repeat an alert the backend returned on two pages', async () => {
       create('all');
       await settle({
         ...HEALTHY,
-        [ALERTS]: alertPage([alert('a1', 'C-1'), alert('a2', 'C-2')], 130),
+        [ALERTS_PAGE(0)]: alertPage([alert('a1', 'C-1'), alert('a2', 'C-1')], 101),
+        [ALERTS_PAGE(1)]: alertPage([alert('a2', 'C-1')], 101),
       });
 
+      expect(TestBed.inject(BackofficeStatusService).alerts().length).toBe(2);
+    });
+
+    it('keeps the last complete list when a later page fails to reload', async () => {
+      create('all');
+      await settle(THREE_PAGES);
       const status = TestBed.inject(BackofficeStatusService);
-      expect(status.activeAlertCount()).toBe(130);
-      expect(status.alerts().length).toBe(2);
+
+      status.reload();
+      await settle({ ...THREE_PAGES, [ALERTS_PAGE(2)]: FAIL });
+
+      // The list is not cut to the pages that did arrive, and the screen says it is stale.
+      expect(status.alerts().length).toBe(230);
+      expect(status.activeAlertCount()).toBe(230);
+      expect(status.refreshFailed()).toBe(true);
+    });
+
+    it('stops at ten pages and counts what it could not read as left out of the queue', async () => {
+      create('all');
+      // The pages after the first one answer empty here: only the total and the page count matter.
+      await settle({ ...HEALTHY, [ALERTS_PAGE(0)]: alertPage(openAlerts(100, 'new', 10), 1500) });
+
+      const status = TestBed.inject(BackofficeStatusService);
+      expect(alertReads().length).toBe(10);
+      expect(status.activeAlertCount()).toBe(1500);
+      expect(status.activeAlertOverflow()).toBe(1400);
+      expect(fixture.componentInstance.attention().hidden).toBeGreaterThanOrEqual(1400);
     });
 
     it('uses an organization catalog course when alert and KPI data contains a legacy id', async () => {
       create(['editGlobalConfig']);
       await settle({
         ...HEALTHY,
-        [ALERTS]: alertPage([alert('legacy-alert', 'TUP-BO-FIX-2026')]),
+        [ALERTS_PAGE(0)]: alertPage([alert('legacy-alert', 'TUP-BO-FIX-2026')]),
         [PLATFORM]: [kpi(null, 90), kpi('TUP-BO-FIX-2026', 50)],
       });
 
@@ -834,7 +897,7 @@ describe('AdminDashboardHomeComponent', () => {
       create('all');
       await settle({
         ...HEALTHY,
-        [ALERTS]: alertPage([]),
+        [ALERTS_PAGE(0)]: alertPage([]),
         [FRESHNESS]: [
           source('T02', false, 5),
           {
@@ -860,7 +923,7 @@ describe('AdminDashboardHomeComponent', () => {
       create('all');
       await settle({
         ...HEALTHY,
-        [ALERTS]: alertPage([]),
+        [ALERTS_PAGE(0)]: alertPage([]),
         [FRESHNESS]: [source('T02', false, 5)],
         [PLATFORM]: [kpi(null, 90)],
         [OVERVIEW]: overview('AVAILABLE', [0, 2, 10]),
@@ -1285,7 +1348,7 @@ describe('AdminDashboardHomeComponent', () => {
 
     it('fails the queue when the alerts cannot be read, rather than saying all is fine', async () => {
       create('all');
-      await settle({ ...HEALTHY, [ALERTS]: FAIL });
+      await settle({ ...HEALTHY, [ALERTS_PAGE(0)]: FAIL });
 
       const queue = host().querySelector('#attention-title')?.closest('section');
       expect(queue?.textContent).toContain('No se pudieron cargar estos datos.');
@@ -1305,7 +1368,7 @@ describe('AdminDashboardHomeComponent', () => {
 
     it('retries only alerts from the attention queue', async () => {
       create('all');
-      await settle({ ...HEALTHY, [ALERTS]: FAIL });
+      await settle({ ...HEALTHY, [ALERTS_PAGE(0)]: FAIL });
 
       host()
         .querySelector<HTMLElement>('#attention-title')
@@ -1422,7 +1485,7 @@ describe('AdminDashboardHomeComponent', () => {
       /** An organization with one course and nothing else: no students, teacher, alerts nor surveys. */
       const EMPTY_COURSE: Responses = {
         ...HEALTHY,
-        [ALERTS]: alertPage([]),
+        [ALERTS_PAGE(0)]: alertPage([]),
         [PLATFORM]: [],
         [COURSE_CATALOG]: courseCatalog([{ id: 'C-EMPTY', name: 'Curso vacío' }]),
         [panelOf('C-EMPTY')]: NOT_FOUND,

@@ -1,20 +1,33 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { Injectable, computed, inject } from '@angular/core';
+import { Injectable, ResourceStatus, computed, inject } from '@angular/core';
 
 import { API } from '../../../../../core/config/api.config';
 import { HttpGenericService, withSkipErrorToast } from '../../../../../core/http';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
+import { RequestLike } from '../../../../../core/utils/block-state';
 
 import { WhitelistRequestPageResponse } from '../../../data-access/admin-users.model';
 import { ALERTS_ENDPOINT, Alert, AlertPage } from '../../14-alerts/data-access/alerts.models';
 import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
 import { SOURCES_FRESHNESS_ENDPOINT } from '../../16-teacher-panel/data-access/teacher-panel.models';
 import { hasSourceActivity } from './attention';
-import { lastLoaded, sessionScope } from './when-allowed';
+import { LoadedRequest, lastLoaded, sessionScope } from './when-allowed';
 
 /** Most open alerts one request carries: the backend caps a page at 100. */
 const ACTIVE_ALERTS_PAGE_SIZE = 100;
+
+/** Pages read after the first one; with it the banner reads up to 1000 open alerts. */
+const ACTIVE_ALERTS_EXTRA_PAGES = 9;
+
+const activeAlertsUrl = (page: number): string =>
+  `${ALERTS_ENDPOINT}/paged?status=ACTIVE&page=${page}&size=${ACTIVE_ALERTS_PAGE_SIZE}`;
+
+/** What the overview needs from the open alerts, whatever number of pages they come in. */
+export interface ActiveAlertsRequest extends RequestLike, LoadedRequest<AlertPage<Alert>> {
+  status(): ResourceStatus;
+  reload(): boolean;
+}
 
 /**
  * Platform health signals the Backoffice shows twice: as counters in its navigation and as the
@@ -45,27 +58,79 @@ export class BackofficeStatusService {
     this.permissions.can('followSourcesFreshness'),
   );
 
-  /**
-   * Open alerts, newest first (`GET /backoffice/reports/alerts/paged?status=ACTIVE`); idle while
-   * the person may not read them. The route is the paged one with the same permission as the flat
-   * list it replaces, which the backend deprecated (tpi-backoffice#381).
-   *
-   * shortcut: one request, at most `ACTIVE_ALERTS_PAGE_SIZE` alerts. The Backoffice keeps one open
-   * alert per threshold and course (`ux_alert_active_per_threshold`), so this set is bounded by the
-   * thresholds and courses; past that the list shows the newest ones and `activeAlertCount` stays
-   * exact because it reads the total. Walk the pages if that ever stops being enough.
-   */
-  readonly activeAlerts: HttpResourceRef<AlertPage<Alert> | undefined> = this.http.resource<
-    AlertPage<Alert>
-  >(() => {
-    this.session();
-    // A background read: the banner keeps the last known state when it fails, so no toast.
-    return this.canReadHealth()
-      ? withSkipErrorToast(
-          `${ALERTS_ENDPOINT}/paged?status=ACTIVE&page=0&size=${ACTIVE_ALERTS_PAGE_SIZE}`,
-        )
-      : undefined;
+  /** First page of the open alerts; its total says how many more pages the rest needs. */
+  private readonly firstAlertsPage: HttpResourceRef<AlertPage<Alert> | undefined> =
+    this.http.resource<AlertPage<Alert>>(() => {
+      this.session();
+      // A background read: the banner keeps the last known state when it fails, so no toast.
+      return this.canReadHealth() ? withSkipErrorToast(activeAlertsUrl(0)) : undefined;
+    });
+
+  /** How many pages after the first one the open alerts need, as far as the first page says. */
+  private readonly extraAlertPages = computed(() => {
+    if (!this.firstAlertsPage.hasValue()) return 0;
+    const pages = Math.ceil(this.firstAlertsPage.value().totalElements / ACTIVE_ALERTS_PAGE_SIZE);
+    return Math.min(Math.max(pages - 1, 0), ACTIVE_ALERTS_EXTRA_PAGES);
   });
+
+  /** The pages after the first one: each stays idle until the first page says it is needed. */
+  private readonly nextAlertsPages: HttpResourceRef<AlertPage<Alert> | undefined>[] = Array.from(
+    { length: ACTIVE_ALERTS_EXTRA_PAGES },
+    (_, index) =>
+      this.http.resource<AlertPage<Alert>>(() => {
+        this.session();
+        return this.canReadHealth() && index < this.extraAlertPages()
+          ? withSkipErrorToast(activeAlertsUrl(index + 1))
+          : undefined;
+      }),
+  );
+
+  /** Every page the open alerts need right now, the first one included. */
+  private readonly alertPages = computed(() => [
+    this.firstAlertsPage,
+    ...this.nextAlertsPages.slice(0, this.extraAlertPages()),
+  ]);
+
+  /** Whether every page the open alerts need has a value: a missing one would cut the list. */
+  private readonly allAlertPagesLoaded = computed(() =>
+    this.alertPages().every(page => page.hasValue()),
+  );
+
+  /**
+   * Open alerts, newest first, read from the paged route (`GET /backoffice/reports/alerts/paged
+   * ?status=ACTIVE`) a page of 100 at a time; idle while the person may not read them. The route
+   * has the same permission as the flat list it replaces, which the backend deprecated
+   * (tpi-backoffice#381).
+   *
+   * The pages after the first one start together once its total says they are needed, and the
+   * request only has a value when all of them do, so a page that fails keeps the last complete
+   * list on screen instead of a cut one. `status()` is the one of the first page.
+   *
+   * shortcut: at most `ACTIVE_ALERTS_EXTRA_PAGES + 1` pages (1000 alerts); past that the list
+   * keeps the newest ones and `activeAlertOverflow` says how many are missing. Nothing on the
+   * backend bounds the open alerts more tightly than thresholds times courses.
+   */
+  readonly activeAlerts: ActiveAlertsRequest = {
+    status: () => this.firstAlertsPage.status(),
+    error: () =>
+      this.alertPages()
+        .find(page => page.error())
+        ?.error(),
+    isLoading: () => this.alertPages().some(page => page.isLoading()),
+    hasValue: () => this.allAlertPagesLoaded(),
+    value: () => {
+      if (!this.allAlertPagesLoaded()) return undefined;
+      const first = this.firstAlertsPage.value();
+      const content = this.alertPages().flatMap(page => page.value()?.content ?? []);
+      // The backend orders by date only, so an alert can show up on two pages if the list moved.
+      const unique = new Map(content.map((alert): [string, Alert] => [alert.id, alert]));
+      return first && { ...first, content: [...unique.values()] };
+    },
+    reload: () => {
+      this.nextAlertsPages.forEach(page => page.reload());
+      return this.firstAlertsPage.reload();
+    },
+  };
 
   /** Per-source ingestion counters and freshness; idle while the person may not read them. */
   readonly freshness: HttpResourceRef<SourceIngestionStats[] | undefined> = this.http.resource<
@@ -108,16 +173,21 @@ export class BackofficeStatusService {
   readonly hasSources = computed(() => this.lastSources() !== undefined);
 
   /**
-   * Open alerts of the last read that worked (the newest ones if there are too many); empty until
-   * the first one does.
+   * Open alerts of the last read that worked, newest first; empty until the first one does. It is
+   * all of them up to 1000, and the newest ones past that (see `activeAlertOverflow`).
    */
   readonly alerts = computed<Alert[]>(() => this.lastAlerts()?.content ?? []);
 
   /** Sources of the last read that worked; empty until the first one does. */
   readonly sources = computed<SourceIngestionStats[]>(() => this.lastSources() ?? []);
 
-  /** Number of open alerts: the total of the page, not how many of them came in it. */
+  /** Number of open alerts: the total the backend counts, not how many of them were read. */
   readonly activeAlertCount = computed(() => this.lastAlerts()?.totalElements ?? 0);
+
+  /** Open alerts the banner could not read, the oldest ones: 0 unless there are more than 1000. */
+  readonly activeAlertOverflow = computed(() =>
+    Math.max(0, this.activeAlertCount() - this.alerts().length),
+  );
 
   /** Number of sources with real activity that stopped sending events for longer than their threshold. */
   readonly staleSourceCount = computed(
