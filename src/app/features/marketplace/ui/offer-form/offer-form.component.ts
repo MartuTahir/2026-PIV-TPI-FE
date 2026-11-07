@@ -21,6 +21,7 @@ import {
   GenericButton,
   GenericCard,
   GenericCallout,
+  GenericDateTimeField,
   GenericIcon,
   GenericInput,
   GenericRadioGroup,
@@ -122,6 +123,17 @@ function withOneDecimal(value: string): string {
   return match ? `${match[1]}.0` : value;
 }
 
+/**
+ * A date as the picker's value: `yyyy-MM-ddTHH:mm` in local time, like `datetime-local`.
+ * @param date the instant to write
+ * @returns the local date and time down to the minute
+ */
+function toLocalInput(date: Date): string {
+  const two = (n: number): string => String(n).padStart(2, '0');
+  const day = `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+  return `${day}T${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
 /** Mirrors tpi-market: an offer name holds 1 to 50 characters, counted as entered. */
 const MAX_NAME_LENGTH = 50;
 
@@ -204,6 +216,7 @@ let nextLegendGroup = 0;
     GenericCard,
     GenericStepper,
     GenericCallout,
+    GenericDateTimeField,
     GenericIcon,
     ItemIconPickerComponent,
     OfferPreviewComponent,
@@ -331,25 +344,23 @@ let nextLegendGroup = 0;
                     <app-help-hint [topic]="helpTopics.offerDuration" />
                   </legend>
                   <div class="duration-row">
-                    <div class="duration-grid">
-                      @for (unit of durationUnits; track unit) {
-                        <generic-input
-                          #durationInput
-                          [attr.data-duration]="unit"
-                          [label]="'marketplace.offerForm.duration.' + unit | t"
-                          type="text"
-                          inputmode="numeric"
-                          [value]="durationField(unit)()"
-                          [disabled]="durationDisabled()"
-                          [error]="durationFieldError(unit)"
-                          (keydown)="onDurationKeydown(unit, $event)"
-                          (beforeinput)="onDurationBeforeInput(unit, $event)"
-                          (paste)="onDurationPaste(unit, $event)"
-                          (input)="onDurationInput(unit, $event, durationInput)"
-                        />
+                    <div class="duration-pick">
+                      <generic-date-time-field
+                        [label]="'marketplace.offerForm.duration.until' | t"
+                        [hint]="'marketplace.offerForm.duration.untilHint' | t"
+                        [min]="untilMin()"
+                        [max]="untilMax()"
+                        [disabled]="durationDisabled()"
+                        [value]="publicationUntil()"
+                        (valueChange)="onUntilChange($event)"
+                      />
+                      @if (publicationDuration() > 0 && !durationDisabled()) {
+                        <generic-button variant="ghost" size="sm" (click)="clearUntil()">
+                          {{ 'marketplace.offerForm.duration.clearUntil' | t }}
+                        </generic-button>
                       }
                     </div>
-                    <!-- What the typed time means, first, and the cohort limit it has to fit in. -->
+                    <!-- What the picked time means, first, and the cohort limit it has to fit in. -->
                     <div class="duration-context">
                       @if (durationPreview(); as preview) {
                         <p class="duration-preview">
@@ -363,10 +374,6 @@ let nextLegendGroup = 0;
                       </p>
                     </div>
                   </div>
-                  <!-- TODO(ui-kit#153): link each input to shared rejection feedback when external describedby is supported. -->
-                  <p data-duration-notice class="duration-help" role="status" aria-live="polite">
-                    {{ durationNotice() }}
-                  </p>
                   @if (showRestartQuestion()) {
                     <!-- TODO(ui-kit#152): use an inline orientation when GenericRadioGroup supports it. -->
                     <generic-card class="restart-card" padding="sm">
@@ -920,7 +927,6 @@ export class OfferFormComponent {
   readonly publicationMinutes = signal('');
   readonly durationUnits = ['days', 'hours', 'minutes'] as const;
   readonly now = signal(new Date());
-  readonly durationNotice = signal('');
   readonly durationSubmitError = signal(false);
   readonly remainingMinutes = computed(() =>
     remainingPublicationMinutes(this.cohortEndDate(), this.now()),
@@ -934,6 +940,17 @@ export class OfferFormComponent {
       Number(this.publicationHours()) * 60 +
       Number(this.publicationMinutes()),
   );
+  /** The expiry the duration fields add up to, for the picker; '' while there is no own duration. */
+  readonly publicationUntil = computed(() => {
+    const total = this.publicationDuration();
+    return total ? toLocalInput(new Date(this.now().getTime() + total * 60000)) : '';
+  });
+  readonly untilMin = computed(() => toLocalInput(new Date(this.now().getTime() + 60000)));
+  /** Last minute the offer can be on sale: the cohort's cutoff is exclusive. */
+  readonly untilMax = computed(() => {
+    const cutoff = cohortPublicationCutoff(this.cohortEndDate());
+    return cutoff ? toLocalInput(new Date(cutoff.getTime() - 60000)) : '';
+  });
   readonly durationChanged = computed(
     () =>
       this.isEdit() &&
@@ -1598,18 +1615,6 @@ export class OfferFormComponent {
         : this.publicationMinutes;
   }
 
-  durationFieldError(unit: 'days' | 'hours' | 'minutes'): string {
-    const firstInvalid = this.durationUnits.find(candidate =>
-      this.durationError(candidate, this.durationField(candidate)()),
-    );
-    return firstInvalid === unit
-      ? this.visibleError(
-          'publicationDurationMinutes',
-          this.durationError(unit, this.durationField(unit)()),
-        )
-      : '';
-  }
-
   private durationError(unit: 'days' | 'hours' | 'minutes', value: string): string {
     const max = unit === 'hours' ? 23 : unit === 'minutes' ? 59 : Number.MAX_SAFE_INTEGER;
     if (!/^[0-9]*$/.test(value) || !Number.isSafeInteger(Number(value))) {
@@ -1638,73 +1643,32 @@ export class OfferFormComponent {
       : '';
   }
 
-  private durationRejection(unit: 'days' | 'hours' | 'minutes', reason: string): string {
-    return this.i18n.t('marketplace.offerForm.duration.rejectedValue', {
-      field: this.i18n.t(`marketplace.offerForm.duration.${unit}`),
-      reason: reason || this.i18n.t('marketplace.offerForm.duration.unavailable'),
-      previous:
-        this.durationField(unit)() || this.i18n.t('marketplace.offerForm.duration.emptyValue'),
-    });
+  /**
+   * The picker chose an expiry: the duration fields become the minutes from now to it, rounded up
+   * so the picker shows the same minute back, and never past the cohort's limit. The picker is
+   * `''` while only the date or only the time is set, which says nothing, so it is ignored.
+   */
+  onUntilChange(value: string): void {
+    const now = new Date();
+    this.now.set(now);
+    const target = value ? new Date(value).getTime() : NaN;
+    if (this.durationDisabled() || Number.isNaN(target)) return;
+    const minutes = Math.min(Math.ceil((target - now.getTime()) / 60000), this.remainingMinutes());
+    if (minutes < 1) return;
+    const part = (n: number): string => (n ? String(n) : '');
+    this.publicationDays.set(part(Math.floor(minutes / 1440)));
+    this.publicationHours.set(part(Math.floor((minutes % 1440) / 60)));
+    this.publicationMinutes.set(part(minutes % 60));
+    this.durationSubmitError.set(false);
   }
 
-  onDurationKeydown(unit: 'days' | 'hours' | 'minutes', event: KeyboardEvent): void {
-    if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return;
-    this.rejectDurationInsertion(unit, event, event.key);
-  }
-
-  onDurationPaste(unit: 'days' | 'hours' | 'minutes', event: ClipboardEvent): void {
-    this.rejectDurationInsertion(unit, event, event.clipboardData?.getData('text') ?? '');
-  }
-
-  onDurationBeforeInput(unit: 'days' | 'hours' | 'minutes', event: Event): void {
-    if (
-      event instanceof InputEvent &&
-      event.inputType.startsWith('insert') &&
-      event.data !== null
-    ) {
-      this.rejectDurationInsertion(unit, event, event.data);
-    }
-  }
-
-  private rejectDurationInsertion(
-    unit: 'days' | 'hours' | 'minutes',
-    event: Event,
-    inserted: string,
-  ): void {
-    const target = event.target;
-    const value = target instanceof HTMLInputElement ? target.value : this.durationField(unit)();
-    const start =
-      target instanceof HTMLInputElement ? (target.selectionStart ?? value.length) : value.length;
-    const end = target instanceof HTMLInputElement ? (target.selectionEnd ?? start) : start;
+  /** Back to no own expiry: the offer is available until the cohort ends. */
+  clearUntil(): void {
     this.now.set(new Date());
-    const error = this.durationError(unit, value.slice(0, start) + inserted + value.slice(end));
-    if (this.durationDisabled() || error) {
-      event.preventDefault();
-      this.durationNotice.set(this.durationRejection(unit, error));
-    }
-  }
-
-  onDurationInput(unit: 'days' | 'hours' | 'minutes', event: Event, input: GenericInput): void {
-    if (!(event.target instanceof HTMLInputElement)) return;
-    const value = event.target.value;
-    this.now.set(new Date());
-    const error = this.durationError(unit, value);
-    const previous = this.durationField(unit)();
-    // Deletion remains available to correct a duration after the cohort limit shrinks.
-    const deleting =
-      event instanceof InputEvent &&
-      event.inputType.startsWith('delete') &&
-      /^[0-9]*$/.test(value) &&
-      value.length < previous.length;
-    if (!this.durationDisabled() && (!error || deleting)) {
-      this.durationField(unit).set(value);
-      this.durationNotice.set('');
-      this.durationSubmitError.set(false);
-    } else {
-      this.durationNotice.set(this.durationRejection(unit, error));
-    }
-    input.value.set(this.durationField(unit)());
-    event.target.value = this.durationField(unit)();
+    this.publicationDays.set('');
+    this.publicationHours.set('');
+    this.publicationMinutes.set('');
+    this.durationSubmitError.set(false);
   }
 
   private formatDurationDate(date: Date): string {

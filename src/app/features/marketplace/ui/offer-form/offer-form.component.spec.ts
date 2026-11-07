@@ -374,6 +374,41 @@ describe('OfferFormComponent', () => {
       component.publicationDays.set('99999999');
       expect(component.publicationDurationRawError()).not.toBe('');
     });
+
+    describe('picker', () => {
+      const two = (n: number): string => String(n).padStart(2, '0');
+      const local = (d: Date): string =>
+        `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
+
+      it('fills the days, hours and minutes from a picked expiry and shows the same minute back', () => {
+        const picked = local(new Date(Date.now() + (2 * 1440 + 3 * 60 + 7) * 60000));
+
+        component.onUntilChange(picked);
+
+        expect(component.publicationDays()).toBe('2');
+        expect(component.publicationHours()).toBe('3');
+        expect(Number(component.publicationMinutes())).toBeGreaterThanOrEqual(6);
+        expect(component.publicationUntil()).toBe(picked);
+      });
+
+      it('goes back to no own expiry when the expiry is removed', () => {
+        component.publicationDays.set('3');
+
+        component.clearUntil();
+
+        expect(component.publicationDuration()).toBe(0);
+        expect(component.publicationUntil()).toBe('');
+      });
+
+      it('leaves the fields alone while only the date or the time is set, or the date is past', () => {
+        component.publicationDays.set('4');
+
+        component.onUntilChange('');
+        component.onUntilChange(local(new Date(Date.now() - 86400000)));
+
+        expect(component.publicationDays()).toBe('4');
+      });
+    });
   });
 
   describe('multiplier shown with at least one decimal (US-3684 T03)', () => {

@@ -247,10 +247,12 @@ app-template-picker {
   border-radius: var(--radius-control);
 }
 
-.duration-grid {
-  display: grid;
+/* The picker and its "remove" button, beside the meaning of the picked time. */
+.duration-pick {
+  display: flex;
   flex: none;
-  grid-template-columns: repeat(3, minmax(0, 6rem));
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-2);
 }
 
@@ -292,7 +294,7 @@ app-template-picker {
   gap: var(--space-4);
 }
 
-/* The meaning of the typed time, set off by an accent line beside the fields. */
+/* The meaning of the picked time, set off by an accent line beside the fields. */
 .duration-context {
   display: grid;
   flex: 1;
@@ -318,12 +320,6 @@ app-template-picker {
 .duration-preview generic-icon,
 .cohort-context generic-icon {
   flex: none;
-}
-
-.duration-help {
-  margin: var(--space-2) 0 0;
-  font-size: var(--fs-micro);
-  color: var(--text-muted);
 }
 
 .restart-band {
@@ -367,12 +363,5 @@ app-template-picker {
     padding: var(--space-2) 0 0;
     border-top: 3px solid var(--accent-primary-fill);
     border-left: 0;
-  }
-}
-
-@media (width <= 30rem) {
-  .duration-grid {
-    flex: 1;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
