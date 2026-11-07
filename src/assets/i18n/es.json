@@ -7670,7 +7670,13 @@
           },
           "next": "Siguiente",
           "previous": "Anterior",
-          "customization": "Personalizar nombre y descripción (opcional)"
+          "customization": "Personalizar nombre y descripción (opcional)",
+          "storePrice": "Precio en tienda",
+          "reviewReward": "Recompensa",
+          "reviewMinContribution": "Aporte mínimo por alumno",
+          "reviewMaxPerStudent": "Aporte máximo por alumno",
+          "reviewDescription": "Descripción",
+          "reviewNoLimit": "Sin límite"
         },
         "cohortFailedCreate": "Sin eso no sabemos si podés crear metas acá.",
         "cohortFailedEdit": "Sin eso no sabemos si podés editar metas acá.",
@@ -8244,9 +8250,6 @@
           "modeLabel": "Modalidad",
           "visibleDescription": "Todos ven la mejor oferta. En la fase final las ofertas pasan a ser ciegas.",
           "blindDescription": "Nadie ve las ofertas de los demás hasta el cierre.",
-          "durationLegend": "Duración",
-          "days": "Días",
-          "hours": "Horas",
           "durationHint": "De 1 hora a 14 días.",
           "base": "Base (opcional)",
           "baseHint": "Monto inicial en monedas, hasta 999.999. No tiene que ver con el precio de la tienda.",
@@ -8291,11 +8294,12 @@
             "multiplier": "Ingresá un multiplicador de x1,10 a x10, con hasta 2 decimales.",
             "boostDuration": "Ingresá de 1 a 20.160 minutos.",
             "attempts": "Ingresá de 1 a 99 intentos.",
-            "duration": "La duración tiene que ir de 1 hora a 14 días.",
+            "duration": "El cierre tiene que quedar entre 1 hora y 14 días después de la apertura.",
             "base": "Ingresá un monto entero de 0 a 999.999 monedas.",
             "increment": "Ingresá de 1 a 999.999 monedas.",
             "finalPhase": "Ingresá los minutos de la fase final; tiene que ser menor que la duración.",
-            "start": "Elegí una apertura en el futuro."
+            "start": "Elegí una apertura en el futuro.",
+            "startClose": "Con esta apertura, el cierre queda a menos de 1 hora o a más de 14 días. Mové la apertura o el cierre."
           },
           "requiredNote": "Los campos con * son obligatorios.",
           "timingGroup": "Duración y cierre",
@@ -8306,7 +8310,11 @@
           "minuteLabel": "Minutos",
           "chargesHint": "De 1 a 99.",
           "attemptsHint": "De 1 a 99.",
-          "boostDurationHint": "Hasta 20.160 minutos (14 días)."
+          "boostDurationHint": "Hasta 20.160 minutos (14 días).",
+          "closesLegend": "Cierre",
+          "closesDate": "Fecha de cierre",
+          "closesTime": "Hora de cierre",
+          "closesDuration": "Dura {{ duration }} desde la apertura (de 1 hora a 14 días)."
         },
         "viewLabel": "Vista de las subastas",
         "bids": {

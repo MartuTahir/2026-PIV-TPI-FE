@@ -7670,7 +7670,13 @@
           },
           "next": "Next",
           "previous": "Previous",
-          "customization": "Customize name and description (optional)"
+          "customization": "Customize name and description (optional)",
+          "storePrice": "Shop price",
+          "reviewReward": "Reward",
+          "reviewMinContribution": "Minimum per student",
+          "reviewMaxPerStudent": "Maximum per student",
+          "reviewDescription": "Description",
+          "reviewNoLimit": "No limit"
         },
         "cohortFailedCreate": "Without it we can't tell whether you can create goals here.",
         "cohortFailedEdit": "Without it we can't tell whether you can edit goals here.",
@@ -8244,9 +8250,6 @@
           "modeLabel": "Bidding",
           "visibleDescription": "Everyone sees the best bid. In the final phase bids become blind.",
           "blindDescription": "Nobody sees the others' bids until the end.",
-          "durationLegend": "Duration",
-          "days": "Days",
-          "hours": "Hours",
           "durationHint": "From 1 hour to 14 days.",
           "base": "Base (optional)",
           "baseHint": "Starting amount in coins, up to 999,999. It has nothing to do with the shop price.",
@@ -8291,11 +8294,12 @@
             "multiplier": "Enter a multiplier from x1.10 to x10, with up to 2 decimals.",
             "boostDuration": "Enter from 1 to 20,160 minutes.",
             "attempts": "Enter from 1 to 99 attempts.",
-            "duration": "The duration must be between 1 hour and 14 days.",
+            "duration": "The close must be 1 hour to 14 days after the opening.",
             "base": "Enter a whole amount from 0 to 999,999 coins.",
             "increment": "Enter from 1 to 999,999 coins.",
             "finalPhase": "Enter the final phase minutes; it must be shorter than the duration.",
-            "start": "Choose an opening in the future."
+            "start": "Choose an opening in the future.",
+            "startClose": "With this opening the close is less than 1 hour or more than 14 days away. Move the opening or the close."
           },
           "requiredNote": "Fields marked with * are required.",
           "timingGroup": "Duration and closing",
@@ -8306,7 +8310,11 @@
           "minuteLabel": "Minutes",
           "chargesHint": "From 1 to 99.",
           "attemptsHint": "From 1 to 99.",
-          "boostDurationHint": "Up to 20,160 minutes (14 days)."
+          "boostDurationHint": "Up to 20,160 minutes (14 days).",
+          "closesLegend": "Close",
+          "closesDate": "Closing date",
+          "closesTime": "Closing time",
+          "closesDuration": "Runs {{ duration }} from the opening (1 hour to 14 days)."
         },
         "viewLabel": "Auctions view",
         "bids": {

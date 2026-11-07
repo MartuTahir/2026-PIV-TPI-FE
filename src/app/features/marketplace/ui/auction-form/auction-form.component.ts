@@ -40,6 +40,7 @@ import {
   AuctionFormErrors,
   AuctionFormValue,
   auctionFormErrors,
+  durationOf,
   emptyAuctionForm,
   localDateTimeValue,
   toLaunchRequest,
@@ -270,39 +271,39 @@ let nextLegendGroup = 0;
                   <!-- Time first (how long it runs and when bids go blind), then the coin amounts. -->
                   <fieldset class="group timing-group">
                     <legend class="group-title">{{ t('timingGroup') }}</legend>
-                    <!-- Days, hours and the final phase in three equal columns: labels, inputs and
-                       hints on one line each. "Duración" stays for screen readers; the group
-                       title already says it. -->
+                    <!-- Close date and time, and the final phase, in three equal columns. The
+                       duration tpi-market stores runs from the opening to this close. -->
                     <div class="timing-grid">
                       <fieldset class="duration">
-                        <legend class="tpi-sr-only">{{ t('durationLegend') }}</legend>
+                        <legend class="tpi-sr-only">{{ t('closesLegend') }}</legend>
                         <div class="duration-fields">
-                          <generic-input
-                            type="text"
-                            inputmode="numeric"
-                            class="tpi-num"
-                            [appCodeField]="digitChar"
-                            [maxlength]="fieldLength.auctionDays"
-                            [label]="t('days')"
-                            [value]="value().days"
-                            (valueChange)="patch({ days: $event })"
+                          <generic-date-field
+                            [label]="t('closesDate')"
+                            [required]="true"
+                            [min]="minStart().slice(0, 10)"
+                            [error]="errors().duration && closesTime() ? error('duration') : ''"
+                            [placeholder]="'common.dateField.placeholder' | t"
+                            [pickerLabel]="'common.dateField.picker' | t"
+                            [previousMonthLabel]="'common.dateField.previousMonth' | t"
+                            [nextMonthLabel]="'common.dateField.nextMonth' | t"
+                            [invalidLabel]="'common.dateField.invalid' | t"
+                            [outOfRangeLabel]="'common.dateField.outOfRange' | t"
+                            [locale]="i18n.locale()"
+                            [value]="closesDate()"
+                            (valueChange)="setCloses($event, closesTime())"
                           />
-                          <generic-input
-                            type="text"
-                            inputmode="numeric"
-                            class="tpi-num"
-                            [appCodeField]="digitChar"
-                            [maxlength]="fieldLength.auctionHours"
-                            [label]="t('hours')"
-                            [value]="value().hours"
-                            (valueChange)="patch({ hours: $event })"
+                          <generic-time-field
+                            [label]="t('closesTime')"
+                            [required]="true"
+                            [minuteStep]="startMinuteStep"
+                            [error]="errors().duration && !closesTime() ? error('duration') : ''"
+                            [hourLabel]="t('hourLabel')"
+                            [minuteLabel]="t('minuteLabel')"
+                            [value]="closesTime()"
+                            (valueChange)="setCloses(closesDate(), $event)"
                           />
                         </div>
-                        @if (errors().duration) {
-                          <p class="error" role="alert">{{ error('duration') }}</p>
-                        } @else {
-                          <p class="hint">{{ t('durationHint') }}</p>
-                        }
+                        <p class="hint" aria-live="polite">{{ durationSummary() }}</p>
                       </fieldset>
                       @if (value().mode === 'VISIBLE') {
                         <generic-input
@@ -659,6 +660,28 @@ export class AuctionFormComponent {
     if (!this.startDate()) return 'date';
     if (!this.startTime()) return 'time';
     return this.startDate() === localDateTimeValue(new Date()).slice(0, 10) ? 'time' : 'date';
+  });
+
+  /** Day and time of the close, split like the opening's. */
+  protected readonly closesDate = linkedSignal<string, string>({
+    source: () => this.value().closes,
+    computation: (closes, previous) => (closes ? closes.slice(0, 10) : (previous?.value ?? '')),
+  });
+  protected readonly closesTime = linkedSignal<string, string>({
+    source: () => this.value().closes,
+    computation: (closes, previous) => (closes ? closes.slice(11, 16) : (previous?.value ?? '')),
+  });
+
+  protected setCloses(date: string, time: string): void {
+    this.closesDate.set(date);
+    this.closesTime.set(time);
+    this.patch({ closes: date && time ? `${date}T${time}` : '' });
+  }
+
+  /** How long the picked close makes the auction last, with the allowed range. */
+  protected readonly durationSummary = computed(() => {
+    const text = formatAuctionDuration(this.i18n, durationOf(this.value()));
+    return text ? this.t('closesDuration', { duration: text }) : this.t('durationHint');
   });
 
   /** Keeps each half while the other one is incomplete; the opening exists once both are set. */

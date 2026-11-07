@@ -11,7 +11,6 @@ import {
   AuctionPatchRequest,
   AuctionResponse,
 } from './auction-manage.models';
-import { minutesFromParts, partsFromMinutes } from './auction-manage-view';
 import { toLocalDateTimeInput, toMarketDateTime } from './goal-closes-at';
 import {
   isBoostMultiplierWithinCap,
@@ -45,8 +44,8 @@ export interface AuctionFormValue {
   readonly attempts: string;
   readonly consumption: ConsumptionRule;
   readonly mode: AuctionMode;
-  readonly days: string;
-  readonly hours: string;
+  /** Close of the auction, `yyyy-MM-ddTHH:mm`: the duration runs from the opening to it. */
+  readonly closes: string;
   readonly base: string;
   readonly increment: string;
   readonly finalPhase: string;
@@ -59,6 +58,9 @@ export interface AuctionFormValue {
 export type AuctionFormErrors = Partial<Record<keyof AuctionFormValue | 'duration', string>>;
 
 export function emptyAuctionForm(): AuctionFormValue {
+  // Three days from the next full hour, so it reads as a whole three days.
+  const now = new Date();
+  now.setHours(now.getHours() + 1, 0, 0, 0);
   return {
     templateId: '',
     itemType: '',
@@ -72,8 +74,7 @@ export function emptyAuctionForm(): AuctionFormValue {
     attempts: '1',
     consumption: 'ALWAYS_CONSUME',
     mode: 'VISIBLE',
-    days: '3',
-    hours: '0',
+    closes: closesOf(now.getTime(), 3 * 1440),
     base: '',
     increment: '',
     finalPhase: '30',
@@ -104,8 +105,25 @@ function wholeOf(text: string): number | null {
   return value !== null && Number.isInteger(value) ? value : null;
 }
 
-function durationOf(value: AuctionFormValue): number | null {
-  return minutesFromParts(value.days, value.hours);
+/**
+ * Minutes from the opening to the picked close: the scheduled start, else now (an auction opened
+ * now, or a draft, which tpi-market stores as a duration). `null` while the close is unset.
+ */
+export function durationOf(value: AuctionFormValue, now = Date.now()): number | null {
+  if (!value.closes) return null;
+  const opening =
+    value.launch === 'SCHEDULED' && value.start ? new Date(value.start).getTime() : now;
+  const minutes = Math.round((new Date(value.closes).getTime() - opening) / 60000);
+  return Number.isFinite(minutes) ? minutes : null;
+}
+
+function isDurationValid(duration: number | null): duration is number {
+  return duration !== null && duration >= AUCTION_MIN_MINUTES && duration <= AUCTION_MAX_MINUTES;
+}
+
+/** The close of an auction that opens at `opening` and lasts `minutes`, as the field takes it. */
+function closesOf(opening: number, minutes: number): string {
+  return localDateTimeValue(new Date(opening + minutes * 60000));
 }
 
 /** The errors of one step; an empty object means the step can be left. */
@@ -142,7 +160,7 @@ export function auctionFormErrors(value: AuctionFormValue, step: number): Auctio
   }
   if (step === 2) {
     const duration = durationOf(value);
-    if (duration === null || duration < AUCTION_MIN_MINUTES || duration > AUCTION_MAX_MINUTES) {
+    if (!isDurationValid(duration)) {
       errors.duration = 'duration';
     }
     const base = wholeOf(value.base);
@@ -166,7 +184,12 @@ export function auctionFormErrors(value: AuctionFormValue, step: number): Auctio
     }
   }
   if (step === 3 && value.launch === 'SCHEDULED') {
-    if (!value.start || new Date(value.start).getTime() <= Date.now()) errors.start = 'start';
+    if (!value.start || new Date(value.start).getTime() <= Date.now()) {
+      errors.start = 'start';
+    } else if (!isDurationValid(durationOf(value))) {
+      // The close was picked in the rules step: a later opening can leave it too near or too far.
+      errors.start = 'startClose';
+    }
   }
   return errors;
 }
@@ -261,7 +284,8 @@ function text(value: number | null | undefined, fallback: string): string {
 export function formFromAuction(auction: AuctionResponse): AuctionFormValue {
   const empty = emptyAuctionForm();
   const config = auction.lot?.configuration;
-  const duration = auction.durationMinutes ? partsFromMinutes(auction.durationMinutes) : null;
+  const start = toLocalDateTimeInput(auction.scheduledStartAt);
+  const opening = start ? new Date(start).getTime() : Date.now();
   return {
     ...empty,
     templateId: auction.lot?.templateId ?? '',
@@ -276,12 +300,11 @@ export function formFromAuction(auction: AuctionResponse): AuctionFormValue {
     attempts: text(config?.attempts, empty.attempts),
     consumption: config?.consumptionRule ?? empty.consumption,
     mode: auction.mode,
-    days: duration ? String(duration.days) : '',
-    hours: duration ? String(duration.hours) : '',
+    closes: auction.durationMinutes ? closesOf(opening, auction.durationMinutes) : '',
     base: text(auction.baseAmount, ''),
     increment: text(auction.minIncrement, ''),
     finalPhase: text(auction.finalPhaseMinutes, ''),
     launch: auction.status === 'SCHEDULED' ? 'SCHEDULED' : 'DRAFT',
-    start: toLocalDateTimeInput(auction.scheduledStartAt),
+    start,
   };
 }

@@ -30,6 +30,7 @@ import {
   GenericStepper,
   GenericStep,
   GenericDataList,
+  GenericItemIcon,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -43,6 +44,11 @@ import {
   ItemType,
 } from '../../data-access/catalog-manage.models';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
+import { goalClosingDate } from '../../data-access/goal-manage-display';
+import type { ItemIconColor } from '../../data-access/item-icon';
+import { describeItemType } from '../../data-access/offer-effect.text';
+import { TYPE_KINDS, TYPE_TONES } from '../catalog-offer/catalog-offer-view';
+import { MarketItemCardComponent } from '../market-item-card/market-item-card.component';
 import {
   GoalBenefitType,
   GoalContributionMode,
@@ -109,6 +115,8 @@ function parseAmount(raw: string): number | undefined {
     GenericTextarea,
     GenericStepper,
     GenericDataList,
+    GenericItemIcon,
+    MarketItemCardComponent,
     TPipe,
   ],
   template: `
@@ -331,6 +339,28 @@ function parseAmount(raw: string): number | undefined {
                   />
                 }
               }
+              @if (rewardPreview(); as item) {
+                <app-market-item-card
+                  class="reward-preview"
+                  density="compact"
+                  [interactive]="false"
+                  [name]="item.name"
+                  [typeLabel]="item.typeLabel"
+                  [tone]="item.tone"
+                  [kind]="item.kind"
+                  [tier]="item.tier"
+                  [variant]="item.variant"
+                  [effect]="item.description"
+                >
+                  <dl facts class="reward-price">
+                    <dt>{{ 'marketplace.goals.manage.form.storePrice' | t }}</dt>
+                    <dd>
+                      <generic-item-icon kind="coin" [size]="18" />
+                      <span class="tpi-num">{{ item.price }}</span>
+                    </dd>
+                  </dl>
+                </app-market-item-card>
+              }
             </div>
           } @else {
             <!-- One field under the other: side by side, the input and the taller textarea never
@@ -539,7 +569,7 @@ function parseAmount(raw: string): number | undefined {
           <legend class="pane-title">
             {{ 'marketplace.goals.manage.form.steps.review' | t }}
           </legend>
-          <generic-data-list [items]="reviewItems()" [columns]="4" />
+          <generic-data-list [items]="reviewItems()" [columns]="3" />
           @if (benefitType() === 'ITEM' && rewardItemSource() === 'template') {
             <generic-disclosure
               class="customization"
@@ -697,20 +727,40 @@ export class GoalFormComponent {
   readonly reviewItems = computed(() => {
     this.i18n.lang();
     const label = (key: string): string => this.i18n.t(`marketplace.goals.manage.form.${key}`);
+    const coins = (text: string): string => {
+      const amount = parseAmount(text);
+      return amount === undefined
+        ? label('reviewNoLimit')
+        : `${formatCoinAmount(this.i18n, amount)} ${this.i18n.t('marketplace.goals.manage.units.coins')}`;
+    };
+    const free = this.contributionMode() === 'FREE';
+    const reward =
+      this.benefitType() === 'ITEM' ? this.rewardPreview()?.name : this.externalBenefitTitle();
+    const closesAt = toMarketDateTime(this.closesAt());
     return [
       { label: label('title'), value: this.title() },
+      { label: label('targetAmount'), value: coins(this.targetAmountStr()) },
       {
-        label: label('targetAmount'),
-        value: formatCoinAmount(this.i18n, Number(this.targetAmountStr())),
+        label: label('closesAt'),
+        value: closesAt ? goalClosingDate(this.i18n, this.format, closesAt) : '—',
       },
       {
         label: label('benefitType'),
         value: this.i18n.t(`marketplace.goals.manage.benefitType.${this.benefitType()}`),
       },
+      { label: label('reviewReward'), value: (reward ?? '') || '—' },
+      { label: label('contributionMode'), value: label(free ? 'modeFree' : 'modeFixed') },
+      ...(free
+        ? [
+            { label: label('reviewMinContribution'), value: coins(this.minContributionStr()) },
+            { label: label('reviewMaxPerStudent'), value: coins(this.maxPerStudentStr()) },
+          ]
+        : [{ label: label('fixedAmount'), value: coins(this.fixedAmountStr()) }]),
       {
-        label: label('contributionMode'),
-        value: label(this.contributionMode() === 'FREE' ? 'modeFree' : 'modeFixed'),
+        label: label('onFailure'),
+        value: label(this.onFailure() === 'FORFEIT' ? 'onFailureForfeit' : 'onFailureRefund'),
       },
+      { label: label('reviewDescription'), value: this.description().trim() || '—' },
     ];
   });
 
@@ -796,11 +846,57 @@ export class GoalFormComponent {
     }),
   );
 
+  // A template reward is always saved as a PER_EXAM boost (see the reward payload), whatever the
+  // template's own default mode, so only its item type decides whether it can be a reward.
   readonly eligibleTemplates = computed(() =>
-    this.templates().filter(template =>
-      isRewardItemAllowed(template.itemType, template.defaultConfiguration?.boostMode ?? undefined),
-    ),
+    this.templates().filter(template => isRewardItemAllowed(template.itemType, 'PER_EXAM')),
   );
+
+  /** The picked reward item as the student's shop shows it: icon, name, description and price. */
+  readonly rewardPreview = computed(() => {
+    this.i18n.lang();
+    if (this.benefitType() !== 'ITEM') return null;
+    const item = (
+      itemType: ItemType,
+      name: string,
+      description: string,
+      price: number,
+      tier = 1,
+      variant: ItemIconColor = 'default',
+    ) => ({
+      name,
+      description,
+      price: formatCoinAmount(this.i18n, price),
+      tier,
+      variant,
+      typeLabel: describeItemType(this.i18n, itemType),
+      tone: TYPE_TONES[itemType],
+      kind: TYPE_KINDS[itemType],
+    });
+    if (this.rewardItemSource() === 'offer') {
+      const offer = this.eligibleOffers().find(o => o.id === Number(this.selectedOfferIdStr()));
+      return offer
+        ? item(
+            offer.itemType,
+            offer.customName,
+            // An empty custom description falls back to the effect, like the shop card.
+            (offer.customDescription ?? '') || (offer.effectSummary ?? ''),
+            offer.coinPrice,
+            offer.icon.shape,
+            offer.icon.variant,
+          )
+        : null;
+    }
+    const tpl = this.eligibleTemplates().find(t => t.templateId === this.selectedTemplateId());
+    return tpl
+      ? item(
+          tpl.itemType,
+          this.rewardCustomName() || tpl.name,
+          this.rewardCustomDescription() || (tpl.description ?? ''),
+          tpl.defaultCoinPrice,
+        )
+      : null;
+  });
 
   // Form signals
   readonly title = signal('');

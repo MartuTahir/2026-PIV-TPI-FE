@@ -7670,7 +7670,13 @@
           },
           "next": "Próximo",
           "previous": "Anterior",
-          "customization": "Personalizar nome e descrição (opcional)"
+          "customization": "Personalizar nome e descrição (opcional)",
+          "storePrice": "Preço na loja",
+          "reviewReward": "Recompensa",
+          "reviewMinContribution": "Contribuição mínima por aluno",
+          "reviewMaxPerStudent": "Contribuição máxima por aluno",
+          "reviewDescription": "Descrição",
+          "reviewNoLimit": "Sem limite"
         },
         "cohortFailedCreate": "Sem isso não sabemos se você pode criar metas aqui.",
         "cohortFailedEdit": "Sem isso não sabemos se você pode editar metas aqui.",
@@ -8244,9 +8250,6 @@
           "modeLabel": "Modalidade",
           "visibleDescription": "Todos veem o melhor lance. Na fase final os lances passam a ser cegos.",
           "blindDescription": "Ninguém vê os lances dos demais até o fechamento.",
-          "durationLegend": "Duração",
-          "days": "Dias",
-          "hours": "Horas",
           "durationHint": "De 1 hora a 14 dias.",
           "base": "Base (opcional)",
           "baseHint": "Valor inicial em moedas, até 999.999. Não tem relação com o preço da loja.",
@@ -8291,11 +8294,12 @@
             "multiplier": "Digite um multiplicador de x1,10 a x10, com até 2 casas decimais.",
             "boostDuration": "Digite de 1 a 20.160 minutos.",
             "attempts": "Digite de 1 a 99 tentativas.",
-            "duration": "A duração deve ir de 1 hora a 14 dias.",
+            "duration": "O encerramento deve ficar entre 1 hora e 14 dias após a abertura.",
             "base": "Digite um valor inteiro de 0 a 999.999 moedas.",
             "increment": "Digite de 1 a 999.999 moedas.",
             "finalPhase": "Insira os minutos da fase final; Tem que ser menor que a duração.",
-            "start": "Escolha uma abertura no futuro."
+            "start": "Escolha uma abertura no futuro.",
+            "startClose": "Com esta abertura, o encerramento fica a menos de 1 hora ou a mais de 14 dias. Mude a abertura ou o encerramento."
           },
           "requiredNote": "Os campos com * são obrigatórios.",
           "timingGroup": "Duração e encerramento",
@@ -8306,7 +8310,11 @@
           "minuteLabel": "Minutos",
           "chargesHint": "De 1 a 99.",
           "attemptsHint": "De 1 a 99.",
-          "boostDurationHint": "Até 20.160 minutos (14 dias)."
+          "boostDurationHint": "Até 20.160 minutos (14 dias).",
+          "closesLegend": "Encerramento",
+          "closesDate": "Data de encerramento",
+          "closesTime": "Hora de encerramento",
+          "closesDuration": "Dura {{ duration }} desde a abertura (de 1 hora a 14 dias)."
         },
         "viewLabel": "Visualização dos leilões",
         "bids": {

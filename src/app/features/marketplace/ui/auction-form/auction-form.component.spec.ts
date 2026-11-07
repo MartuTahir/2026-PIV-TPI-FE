@@ -52,7 +52,6 @@ describe('AuctionFormComponent', () => {
     form.patch({
       templateId: 'shield',
       itemType: 'SHIELD',
-      days: '1',
       finalPhase: '30',
       launch: 'SCHEDULED',
       start: '',

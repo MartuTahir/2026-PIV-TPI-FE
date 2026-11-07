@@ -22,6 +22,7 @@
 
 /* Room for the slot's caption, which hangs below it. */
 .field-icon {
+  place-self: center center;
   padding-bottom: 0;
 }
 

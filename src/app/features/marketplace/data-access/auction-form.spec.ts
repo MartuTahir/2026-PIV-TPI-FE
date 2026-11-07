@@ -1,8 +1,9 @@
-import { expect } from 'vitest';
+import { afterEach, beforeEach, expect, vi } from 'vitest';
 
 import {
   AuctionFormValue,
   auctionFormErrors,
+  durationOf,
   emptyAuctionForm,
   formFromAuction,
   localDateTimeValue,
@@ -10,6 +11,12 @@ import {
   toLaunchRequest,
 } from './auction-form';
 import { toLocalDateTimeInput, toMarketDateTime } from './goal-closes-at';
+
+// Every duration is measured from this local "now": 2026-10-20 12:00.
+const NOW = new Date(2026, 9, 20, 12, 0);
+/** The close field `minutes` after NOW. */
+const closesIn = (minutes: number): string =>
+  localDateTimeValue(new Date(NOW.getTime() + minutes * 60000));
 
 const shield: AuctionFormValue = {
   ...emptyAuctionForm(),
@@ -19,14 +26,19 @@ const shield: AuctionFormValue = {
   charges: '2',
   applies: 'THEORETICAL_ONLY',
   mode: 'VISIBLE',
-  days: '3',
-  hours: '0',
+  closes: closesIn(4320),
   base: '120',
   increment: '10',
   finalPhase: '30',
 };
 
 describe('auction-form', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => vi.useRealTimers());
+
   it('builds the swagger launch body of a visible shield auction', () => {
     expect(toLaunchRequest(shield)).toEqual({
       mode: 'VISIBLE',
@@ -53,8 +65,7 @@ describe('auction-form', () => {
         attempts: '1',
         consumption: 'CONSUME_ON_PASS_ONLY',
         mode: 'BLIND',
-        days: '',
-        hours: '2',
+        closes: closesIn(120),
         increment: '10',
         finalPhase: '30',
       }),
@@ -88,17 +99,17 @@ describe('auction-form', () => {
         1,
       ),
     ).toEqual({ multiplier: 'multiplier', boostDuration: 'boostDuration' });
-    expect(auctionFormErrors({ ...shield, days: '15', hours: '0' }, 2)).toEqual({
+    expect(auctionFormErrors({ ...shield, closes: closesIn(15 * 1440) }, 2)).toEqual({
       duration: 'duration',
     });
-    expect(auctionFormErrors({ ...shield, days: '0', hours: '0' }, 2)).toEqual({
+    expect(auctionFormErrors({ ...shield, closes: closesIn(59) }, 2)).toEqual({
       duration: 'duration',
     });
     // The final phase is required for a visible auction and shorter than the duration.
     expect(auctionFormErrors({ ...shield, finalPhase: '' }, 2)).toEqual({
       finalPhase: 'finalPhase',
     });
-    expect(auctionFormErrors({ ...shield, days: '', hours: '1', finalPhase: '60' }, 2)).toEqual({
+    expect(auctionFormErrors({ ...shield, closes: closesIn(60), finalPhase: '60' }, 2)).toEqual({
       finalPhase: 'finalPhase',
     });
     expect(auctionFormErrors({ ...shield, mode: 'BLIND', finalPhase: '' }, 2)).toEqual({});
@@ -106,6 +117,13 @@ describe('auction-form', () => {
       start: 'start',
     });
     expect(auctionFormErrors({ ...shield, launch: 'DRAFT' }, 3)).toEqual({});
+    // A later opening can leave the close picked in the rules step less than an hour away.
+    expect(auctionFormErrors({ ...shield, launch: 'SCHEDULED', start: closesIn(4300) }, 3)).toEqual(
+      { start: 'startClose' },
+    );
+    expect(auctionFormErrors({ ...shield, launch: 'SCHEDULED', start: closesIn(1440) }, 3)).toEqual(
+      {},
+    );
   });
 
   it('fills the form from a saved draft', () => {
@@ -131,8 +149,10 @@ describe('auction-form', () => {
         name: 'Escudo',
         charges: '3',
         applies: 'ALL',
-        days: '1',
-        hours: '1',
+        // The close is the scheduled opening plus the stored duration.
+        closes: localDateTimeValue(
+          new Date(new Date(toLocalDateTimeInput('2026-10-28T09:00:00')).getTime() + 1500 * 60000),
+        ),
         base: '',
         finalPhase: '30',
         launch: 'SCHEDULED',
@@ -180,15 +200,19 @@ describe('auction-form', () => {
     );
   });
 
-  it('rejects days, hours and minutes that are not whole numbers', () => {
-    expect(auctionFormErrors({ ...shield, days: '1,5' }, 2)).toEqual({ duration: 'duration' });
-    expect(auctionFormErrors({ ...shield, days: '2', hours: 'x' }, 2)).toEqual({
+  it('measures the duration from the opening to the close, and needs a close', () => {
+    expect(durationOf({ ...shield, closes: closesIn(90) })).toBe(90);
+    expect(
+      durationOf({ ...shield, launch: 'SCHEDULED', start: closesIn(60), closes: closesIn(90) }),
+    ).toBe(30);
+    expect(auctionFormErrors({ ...shield, closes: '' }, 2)).toEqual({ duration: 'duration' });
+    expect(auctionFormErrors({ ...shield, closes: closesIn(-60) }, 2)).toEqual({
       duration: 'duration',
     });
-    expect(auctionFormErrors({ ...shield, days: '-1', hours: '5' }, 2)).toEqual({
-      duration: 'duration',
-    });
-    expect(auctionFormErrors({ ...shield, days: '2', hours: '12' }, 2)).toEqual({});
+    expect(auctionFormErrors({ ...shield, closes: closesIn(14 * 1440) }, 2)).toEqual({});
+  });
+
+  it('rejects a booster duration that is not a whole number', () => {
     expect(
       auctionFormErrors(
         { ...shield, itemType: 'BOOST_XP', boostMode: 'TTL', boostDuration: '90,5' },

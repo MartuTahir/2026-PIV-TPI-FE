@@ -186,3 +186,32 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The picked reward item, as the shop draws it: one card, never stretched across both columns. */
+.reward-preview {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: 22rem;
+}
+
+.reward-price {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+}
+
+.reward-price dt {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.reward-price dd {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  margin: 0;
+  font-weight: 700;
+  color: var(--accent-gold);
+}

@@ -105,10 +105,11 @@ describe('GoalFormComponent', () => {
   });
 
   it('filters reward items to only SHIELD and PER_EXAM boosts (CA2, D28)', () => {
-    expect(component.eligibleTemplates()).toHaveLength(2);
+    // A template reward is always saved as PER_EXAM, so a TTL boost template is offered too.
     expect(component.eligibleTemplates().map(t => t.templateId)).toEqual([
       'tpl-shield',
       'tpl-boost-exam',
+      'tpl-boost-ttl',
     ]);
 
     expect(component.eligibleOffers()).toHaveLength(1);
