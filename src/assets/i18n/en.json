@@ -7673,7 +7673,11 @@
             "minContribution": "The least a student must put in on their first contribution; after that they can add any amount. The contribution that completes the goal can be smaller. Empty: no minimum.",
             "maxPerStudent": "The most each student can put into this goal, adding up all their contributions. It keeps one student from paying for the whole goal. Empty: no limit.",
             "fixedAmount": "What each student contributes, in one go and all the same. If the goal needs less, the last student puts in only what is missing."
-          }
+          },
+          "previewTitle": "How your students see it",
+          "previewSub": "The goal reward and what they get.",
+          "previewEmpty": "Pick the reward item to see its card.",
+          "previewExternalPending": "External benefit without a title"
         },
         "cohortFailedCreate": "Without it we can't tell whether you can create goals here.",
         "cohortFailedEdit": "Without it we can't tell whether you can edit goals here.",
@@ -8311,7 +8315,8 @@
           "closesLegend": "Close",
           "closesDate": "Closing date",
           "closesTime": "Closing time",
-          "closesDuration": "Runs {{ duration }} from the opening (1 hour to 14 days)."
+          "closesDuration": "Runs {{ duration }} from the opening (1 hour to 14 days).",
+          "mechanicsGroup": "Item mechanics"
         },
         "viewLabel": "Auctions view",
         "bids": {

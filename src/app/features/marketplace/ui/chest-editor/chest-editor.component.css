@@ -19,6 +19,7 @@
 .form-card {
   display: block;
   min-width: 0;
+  overflow: hidden;
 }
 
 .form-wrapper {
@@ -74,4 +75,15 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-3);
+}
+
+/* Same shell as the offer and goal editors: the stepper runs edge to edge across the top of the
+   card, the step has the card's padding and the buttons sit on a footer under a line. */
+.form-wrapper > :not(generic-stepper, .actions, .tpi-sr-only) {
+  margin-inline: var(--space-5);
+}
+
+.form-wrapper > .actions {
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--tpi-border);
 }

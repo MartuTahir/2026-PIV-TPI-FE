@@ -109,7 +109,7 @@ let nextLegendGroup = 0;
   ],
   template: `
     <div class="editor">
-      <generic-card class="form-card">
+      <generic-card class="form-card" padding="none">
         <form class="form" novalidate (submit)="$event.preventDefault()">
           <generic-stepper
             [steps]="steps()"
@@ -168,85 +168,91 @@ let nextLegendGroup = 0;
                     [value]="value().description"
                     (valueChange)="patch({ description: $event })"
                   />
-                  @if (value().itemType === 'SHIELD') {
-                    <generic-input
-                      type="text"
-                      inputmode="numeric"
-                      class="tpi-num"
-                      [appCodeField]="digitChar"
-                      [maxlength]="fieldLength.charges"
-                      [label]="t('charges')"
-                      [hint]="t('chargesHint')"
-                      [required]="true"
-                      [error]="error('charges')"
-                      [value]="value().charges"
-                      (valueChange)="patch({ charges: $event })"
-                    />
-                    <generic-select
-                      [label]="t('applies')"
-                      [options]="appliesOptions()"
-                      [value]="value().applies"
-                      (valueChange)="patchApplies($event)"
-                    />
-                  } @else {
-                    <generic-input
-                      inputmode="decimal"
-                      class="tpi-num"
-                      [appCodeField]="decimalChar"
-                      [maxlength]="fieldLength.multiplier"
-                      [label]="t('multiplier')"
-                      [hint]="t('multiplierHint')"
-                      [required]="true"
-                      [error]="error('multiplier')"
-                      [value]="value().multiplier"
-                      (valueChange)="patch({ multiplier: $event })"
-                    />
-                    <generic-radio-group
-                      name="auction-boost-mode"
-                      [label]="t('boostMode')"
-                      [options]="boostModeOptions()"
-                      [value]="value().boostMode"
-                      (valueChange)="
-                        patch({ boostMode: $event === 'PER_EXAM' ? 'PER_EXAM' : 'TTL' })
-                      "
-                    />
-                    @if (value().boostMode === 'TTL') {
+                </div>
+                <!-- The item's mechanics in a block of their own, like the goal reward. -->
+                <fieldset class="group mechanics-group">
+                  <legend class="group-title">{{ t('mechanicsGroup') }}</legend>
+                  <div class="grid group-body">
+                    @if (value().itemType === 'SHIELD') {
                       <generic-input
                         type="text"
                         inputmode="numeric"
                         class="tpi-num"
                         [appCodeField]="digitChar"
-                        [maxlength]="fieldLength.boostDuration"
-                        [label]="t('boostDuration')"
-                        [hint]="t('boostDurationHint')"
+                        [maxlength]="fieldLength.charges"
+                        [label]="t('charges')"
+                        [hint]="t('chargesHint')"
                         [required]="true"
-                        [error]="error('boostDuration')"
-                        [value]="value().boostDuration"
-                        (valueChange)="patch({ boostDuration: $event })"
+                        [error]="error('charges')"
+                        [value]="value().charges"
+                        (valueChange)="patch({ charges: $event })"
+                      />
+                      <generic-select
+                        [label]="t('applies')"
+                        [options]="appliesOptions()"
+                        [value]="value().applies"
+                        (valueChange)="patchApplies($event)"
                       />
                     } @else {
                       <generic-input
-                        type="text"
-                        inputmode="numeric"
+                        inputmode="decimal"
                         class="tpi-num"
-                        [appCodeField]="digitChar"
-                        [maxlength]="fieldLength.attempts"
-                        [label]="t('attempts')"
-                        [hint]="t('attemptsHint')"
+                        [appCodeField]="decimalChar"
+                        [maxlength]="fieldLength.multiplier"
+                        [label]="t('multiplier')"
+                        [hint]="t('multiplierHint')"
                         [required]="true"
-                        [error]="error('attempts')"
-                        [value]="value().attempts"
-                        (valueChange)="patch({ attempts: $event })"
+                        [error]="error('multiplier')"
+                        [value]="value().multiplier"
+                        (valueChange)="patch({ multiplier: $event })"
                       />
-                      <generic-select
-                        [label]="t('consumption')"
-                        [options]="consumptionOptions()"
-                        [value]="value().consumption"
-                        (valueChange)="patchConsumption($event)"
+                      <generic-radio-group
+                        name="auction-boost-mode"
+                        [label]="t('boostMode')"
+                        [options]="boostModeOptions()"
+                        [value]="value().boostMode"
+                        (valueChange)="
+                          patch({ boostMode: $event === 'PER_EXAM' ? 'PER_EXAM' : 'TTL' })
+                        "
                       />
+                      @if (value().boostMode === 'TTL') {
+                        <generic-input
+                          type="text"
+                          inputmode="numeric"
+                          class="tpi-num"
+                          [appCodeField]="digitChar"
+                          [maxlength]="fieldLength.boostDuration"
+                          [label]="t('boostDuration')"
+                          [hint]="t('boostDurationHint')"
+                          [required]="true"
+                          [error]="error('boostDuration')"
+                          [value]="value().boostDuration"
+                          (valueChange)="patch({ boostDuration: $event })"
+                        />
+                      } @else {
+                        <generic-input
+                          type="text"
+                          inputmode="numeric"
+                          class="tpi-num"
+                          [appCodeField]="digitChar"
+                          [maxlength]="fieldLength.attempts"
+                          [label]="t('attempts')"
+                          [hint]="t('attemptsHint')"
+                          [required]="true"
+                          [error]="error('attempts')"
+                          [value]="value().attempts"
+                          (valueChange)="patch({ attempts: $event })"
+                        />
+                        <generic-select
+                          [label]="t('consumption')"
+                          [options]="consumptionOptions()"
+                          [value]="value().consumption"
+                          (valueChange)="patchConsumption($event)"
+                        />
+                      }
                     }
-                  }
-                </div>
+                  </div>
+                </fieldset>
               </fieldset>
             }
             @case (2) {

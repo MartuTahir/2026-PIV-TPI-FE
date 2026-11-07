@@ -123,617 +123,650 @@ function parseAmount(raw: string): number | undefined {
     TPipe,
   ],
   template: `
-    <form class="goal-form" data-fit-viewport (submit)="$event.preventDefault()">
-      @if (hasContributions()) {
-        <generic-callout
-          tone="info"
-          [title]="'marketplace.goals.manage.form.restrictedNotice' | t"
+    <div class="goal-editor">
+      <form class="goal-form tpi-card" data-fit-viewport (submit)="$event.preventDefault()">
+        @if (hasContributions()) {
+          <generic-callout
+            tone="info"
+            [title]="'marketplace.goals.manage.form.restrictedNotice' | t"
+          />
+        }
+
+        <generic-stepper
+          [steps]="steps()"
+          [currentIndex]="step()"
+          (stepClick)="goToStep($event.index)"
         />
-      }
+        <!-- Step 1: Goal Information -->
+        <div class="form-section" [hidden]="step() !== 0">
+          <fieldset class="pane data-pane" tabindex="-1" [attr.aria-labelledby]="legendId('1')">
+            <legend class="pane-title">
+              <span [id]="legendId('1')">{{ 'marketplace.goals.manage.form.legend' | t }}</span>
+              <app-help-hint [topic]="helpTopics.goalInfo" />
+            </legend>
 
-      <generic-stepper
-        [steps]="steps()"
-        [currentIndex]="step()"
-        (stepClick)="goToStep($event.index)"
-      />
-      <!-- Step 1: Goal Information -->
-      <generic-card padding="sm" class="form-section" [hidden]="step() !== 0">
-        <fieldset class="pane data-pane" tabindex="-1" [attr.aria-labelledby]="legendId('1')">
-          <legend class="pane-title">
-            <span [id]="legendId('1')">{{ 'marketplace.goals.manage.form.legend' | t }}</span>
-            <app-help-hint [topic]="helpTopics.goalInfo" />
-          </legend>
-
-          <generic-input
-            [label]="'marketplace.goals.manage.form.title' | t"
-            [maxlength]="maxTitleLength"
-            [placeholder]="'marketplace.goals.manage.form.titlePlaceholder' | t"
-            [error]="fieldError('title')"
-            [disabled]="submitting()"
-            [(value)]="title"
-          />
-
-          <generic-input
-            type="text"
-            inputmode="numeric"
-            class="tpi-num"
-            [maxlength]="fieldLength.goalAmount"
-            [label]="'marketplace.goals.manage.form.targetAmount' | t"
-            [placeholder]="'marketplace.goals.manage.form.targetAmountPlaceholder' | t"
-            [error]="fieldError('targetAmount')"
-            [hint]="
-              hasContributions()
-                ? ('marketplace.goals.manage.form.studentFavorHelp' | t)
-                : ('marketplace.goals.manage.form.amountMaxHint' | t)
-            "
-            [disabled]="submitting()"
-            [value]="targetAmountStr()"
-            (valueChange)="onTargetAmountChange($event)"
-            (focusout)="clampTargetAmount()"
-            (keydown)="rejectNonDigits($event)"
-            (paste)="rejectNonDigits($event)"
-            (beforeinput)="rejectNonDigits($event)"
-          />
-          <generic-textarea
-            [rows]="2"
-            [label]="'marketplace.goals.manage.form.description' | t"
-            [maxLength]="maxDescriptionLength"
-            [showCount]="true"
-            [placeholder]="'marketplace.goals.manage.form.descriptionPlaceholder' | t"
-            [error]="fieldError('description')"
-            [disabled]="submitting()"
-            [(value)]="description"
-          />
-        </fieldset>
-      </generic-card>
-      <!-- Step 2: Benefit Type & Details -->
-      <generic-card padding="sm" class="form-section" [hidden]="step() !== 1">
-        <fieldset class="pane" tabindex="-1" [attr.aria-labelledby]="legendId('2')">
-          <legend class="pane-title">
-            <span [id]="legendId('2')">{{ 'marketplace.goals.manage.form.benefitType' | t }}</span>
-            <app-help-hint [topic]="helpTopics.goalBenefit" />
-          </legend>
-
-          <!-- The kit control has no description input: the wrapper group carries it. -->
-          <div
-            role="group"
-            class="control-group"
-            [attr.aria-label]="'marketplace.goals.manage.form.benefitType' | t"
-            [attr.aria-describedby]="describedBy('benefitType', hasContributions())"
-            [attr.data-invalid]="fieldError('benefitType') ? '' : null"
-          >
-            <generic-segmented
-              [label]="'marketplace.goals.manage.form.benefitType' | t"
-              [options]="benefitTypeOptions()"
-              [(value)]="benefitType"
+            <generic-input
+              [label]="'marketplace.goals.manage.form.title' | t"
+              [maxlength]="maxTitleLength"
+              [placeholder]="'marketplace.goals.manage.form.titlePlaceholder' | t"
+              [error]="fieldError('title')"
+              [disabled]="submitting()"
+              [(value)]="title"
             />
-            @if (fieldError('benefitType')) {
-              <p class="field-error" role="alert" [id]="errorId('benefitType')">
-                {{ fieldError('benefitType') }}
-              </p>
-            }
-            @if (hasContributions()) {
-              <p class="help-text" [id]="helpId('benefitType')">
-                {{ 'marketplace.goals.manage.form.restrictedLockedHelp' | t }}
-              </p>
-            }
-          </div>
 
-          @if (benefitType() === 'ITEM') {
-            <div
-              class="nested-fields"
-              [class.boost-fields]="
-                rewardItemSource() === 'template' &&
-                (selectedTemplateItemType() === 'BOOST_XP' ||
-                  selectedTemplateItemType() === 'BOOST_COINS')
+            <generic-input
+              type="text"
+              inputmode="numeric"
+              class="tpi-num"
+              [maxlength]="fieldLength.goalAmount"
+              [label]="'marketplace.goals.manage.form.targetAmount' | t"
+              [placeholder]="'marketplace.goals.manage.form.targetAmountPlaceholder' | t"
+              [error]="fieldError('targetAmount')"
+              [hint]="
+                hasContributions()
+                  ? ('marketplace.goals.manage.form.studentFavorHelp' | t)
+                  : ('marketplace.goals.manage.form.amountMaxHint' | t)
               "
-            >
-              <!-- One reward-level error for the whole source choice, linked to the group. -->
-              <div
-                role="group"
-                class="control-group"
-                [attr.aria-label]="'marketplace.goals.manage.form.rewardItemSource' | t"
-                [attr.aria-describedby]="describedBy('rewardItem', hasContributions())"
-                [attr.data-invalid]="fieldError('rewardItem') ? '' : null"
-              >
-                <generic-radio-group
-                  name="rewardItemSource"
-                  orientation="horizontal"
-                  [label]="'marketplace.goals.manage.form.rewardItemSource' | t"
-                  [options]="rewardSourceOptions()"
-                  [(value)]="rewardItemSource"
-                  [error]="fieldError('rewardItem')"
-                />
-                @if (hasContributions()) {
-                  <p class="help-text" [id]="helpId('rewardItem')">
-                    {{ 'marketplace.goals.manage.form.restrictedLockedHelp' | t }}
-                  </p>
-                }
-              </div>
+              [disabled]="submitting()"
+              [value]="targetAmountStr()"
+              (valueChange)="onTargetAmountChange($event)"
+              (focusout)="clampTargetAmount()"
+              (keydown)="rejectNonDigits($event)"
+              (paste)="rejectNonDigits($event)"
+              (beforeinput)="rejectNonDigits($event)"
+            />
+            <generic-textarea
+              [rows]="2"
+              [label]="'marketplace.goals.manage.form.description' | t"
+              [maxLength]="maxDescriptionLength"
+              [showCount]="true"
+              [placeholder]="'marketplace.goals.manage.form.descriptionPlaceholder' | t"
+              [error]="fieldError('description')"
+              [disabled]="submitting()"
+              [(value)]="description"
+            />
+          </fieldset>
+        </div>
+        <!-- Step 2: Benefit Type & Details -->
+        <div class="form-section" [hidden]="step() !== 1">
+          <fieldset class="pane" tabindex="-1" [attr.aria-labelledby]="legendId('2')">
+            <legend class="pane-title">
+              <span [id]="legendId('2')">
+                {{ 'marketplace.goals.manage.form.benefitType' | t }}
+              </span>
+              <app-help-hint [topic]="helpTopics.goalBenefit" />
+            </legend>
 
-              @if (rewardItemSource() === 'offer') {
-                @if (offerSelectOptions().length === 0) {
-                  <generic-callout
-                    tone="warning"
-                    [title]="'marketplace.goals.manage.form.noEligibleOffers' | t"
+            <!-- The kit control has no description input: the wrapper group carries it. -->
+            <div
+              role="group"
+              class="control-group"
+              [attr.aria-label]="'marketplace.goals.manage.form.benefitType' | t"
+              [attr.aria-describedby]="describedBy('benefitType', hasContributions())"
+              [attr.data-invalid]="fieldError('benefitType') ? '' : null"
+            >
+              <generic-segmented
+                [label]="'marketplace.goals.manage.form.benefitType' | t"
+                [options]="benefitTypeOptions()"
+                [(value)]="benefitType"
+              />
+              @if (fieldError('benefitType')) {
+                <p class="field-error" role="alert" [id]="errorId('benefitType')">
+                  {{ fieldError('benefitType') }}
+                </p>
+              }
+              @if (hasContributions()) {
+                <p class="help-text" [id]="helpId('benefitType')">
+                  {{ 'marketplace.goals.manage.form.restrictedLockedHelp' | t }}
+                </p>
+              }
+            </div>
+
+            @if (benefitType() === 'ITEM') {
+              <div
+                class="nested-fields"
+                [class.boost-fields]="
+                  rewardItemSource() === 'template' &&
+                  (selectedTemplateItemType() === 'BOOST_XP' ||
+                    selectedTemplateItemType() === 'BOOST_COINS')
+                "
+              >
+                <!-- One reward-level error for the whole source choice, linked to the group. -->
+                <div
+                  role="group"
+                  class="control-group"
+                  [attr.aria-label]="'marketplace.goals.manage.form.rewardItemSource' | t"
+                  [attr.aria-describedby]="describedBy('rewardItem', hasContributions())"
+                  [attr.data-invalid]="fieldError('rewardItem') ? '' : null"
+                >
+                  <generic-radio-group
+                    name="rewardItemSource"
+                    orientation="horizontal"
+                    [label]="'marketplace.goals.manage.form.rewardItemSource' | t"
+                    [options]="rewardSourceOptions()"
+                    [(value)]="rewardItemSource"
+                    [error]="fieldError('rewardItem')"
                   />
+                  @if (hasContributions()) {
+                    <p class="help-text" [id]="helpId('rewardItem')">
+                      {{ 'marketplace.goals.manage.form.restrictedLockedHelp' | t }}
+                    </p>
+                  }
+                </div>
+
+                @if (rewardItemSource() === 'offer') {
+                  @if (offerSelectOptions().length === 0) {
+                    <generic-callout
+                      tone="warning"
+                      [title]="'marketplace.goals.manage.form.noEligibleOffers' | t"
+                    />
+                  } @else {
+                    <generic-select
+                      [label]="'marketplace.goals.manage.form.selectOffer' | t"
+                      [options]="offerSelectOptions()"
+                      [hint]="offerSelectHint()"
+                      [disabled]="submitting() || hasContributions()"
+                      [(value)]="selectedOfferIdStr"
+                    />
+                    @if (offerStatusNotice()) {
+                      <generic-callout
+                        tone="danger"
+                        density="compact"
+                        [live]="true"
+                        [title]="offerStatusNotice()"
+                      />
+                    }
+                  }
                 } @else {
                   <generic-select
-                    [label]="'marketplace.goals.manage.form.selectOffer' | t"
-                    [options]="offerSelectOptions()"
-                    [hint]="offerSelectHint()"
+                    [label]="'marketplace.goals.manage.form.selectTemplate' | t"
+                    [options]="templateSelectOptions()"
+                    [hint]="
+                      hasContributions()
+                        ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                        : ''
+                    "
                     [disabled]="submitting() || hasContributions()"
-                    [(value)]="selectedOfferIdStr"
+                    [(value)]="selectedTemplateId"
                   />
-                  @if (offerStatusNotice()) {
-                    <generic-callout
-                      tone="danger"
-                      density="compact"
-                      [live]="true"
-                      [title]="offerStatusNotice()"
+
+                  @if (selectedTemplateItemType() === 'SHIELD') {
+                    <generic-input
+                      type="text"
+                      inputmode="numeric"
+                      class="tpi-num"
+                      [appCodeField]="digitChar"
+                      [maxlength]="fieldLength.charges"
+                      [label]="'marketplace.goals.manage.form.charges' | t"
+                      [error]="fieldError('rewardCharges')"
+                      [hint]="
+                        hasContributions()
+                          ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                          : ('marketplace.goals.manage.form.chargesHint' | t)
+                      "
+                      [disabled]="submitting() || hasContributions()"
+                      [(value)]="rewardChargesStr"
+                    />
+                    <div class="tip-field">
+                      <app-field-tip
+                        [label]="'marketplace.offerForm.whereTerm' | t"
+                        [tip]="'marketplace.offerForm.tips.where' | t"
+                      />
+                      <generic-select
+                        [label]="'marketplace.offerForm.whereTerm' | t"
+                        [labelHidden]="true"
+                        [options]="appliesOptions()"
+                        [disabled]="submitting() || hasContributions()"
+                        [(value)]="rewardApplies"
+                      />
+                    </div>
+                  } @else if (
+                    selectedTemplateItemType() === 'BOOST_XP' ||
+                    selectedTemplateItemType() === 'BOOST_COINS'
+                  ) {
+                    <generic-input
+                      type="text"
+                      inputmode="decimal"
+                      class="tpi-num"
+                      [appCodeField]="decimalChar"
+                      [maxlength]="fieldLength.multiplier"
+                      [label]="'marketplace.goals.manage.form.multiplier' | t"
+                      [error]="fieldError('rewardMultiplier')"
+                      [hint]="
+                        hasContributions()
+                          ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                          : ('marketplace.goals.manage.form.multiplierHint' | t)
+                      "
+                      [disabled]="submitting() || hasContributions()"
+                      [(value)]="rewardMultiplierStr"
+                    />
+                    <generic-input
+                      type="text"
+                      inputmode="numeric"
+                      class="tpi-num"
+                      [appCodeField]="digitChar"
+                      [maxlength]="fieldLength.attempts"
+                      [label]="'marketplace.goals.manage.form.attempts' | t"
+                      [error]="fieldError('rewardAttempts')"
+                      [hint]="
+                        hasContributions()
+                          ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                          : ('marketplace.goals.manage.form.attemptsHint' | t)
+                      "
+                      [disabled]="submitting() || hasContributions()"
+                      [(value)]="rewardAttemptsStr"
+                    />
+                    <div class="tip-field">
+                      <app-field-tip
+                        [label]="'marketplace.offerForm.ruleLabel' | t"
+                        [tip]="'marketplace.offerForm.tips.rule' | t"
+                      />
+                      <generic-select
+                        [label]="'marketplace.offerForm.ruleLabel' | t"
+                        [labelHidden]="true"
+                        [options]="consumptionOptions()"
+                        [disabled]="submitting() || hasContributions()"
+                        [(value)]="rewardConsumption"
+                      />
+                    </div>
+                  }
+                  @if (selectedTemplateItemType()) {
+                    <!-- The whole item is set up here: its name and description too. -->
+                    <generic-input
+                      [maxlength]="maxTitleLength"
+                      [label]="'marketplace.goals.manage.form.customName' | t"
+                      [placeholder]="rewardPreview()?.name ?? ''"
+                      [error]="fieldError('rewardCustomName')"
+                      [hint]="
+                        hasContributions()
+                          ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                          : ''
+                      "
+                      [disabled]="submitting() || hasContributions()"
+                      [(value)]="rewardCustomName"
+                    />
+                    <generic-textarea
+                      [rows]="2"
+                      [maxLength]="maxDescriptionLength"
+                      [showCount]="true"
+                      [label]="'marketplace.goals.manage.form.customDescription' | t"
+                      [placeholder]="templateDescription()"
+                      [error]="fieldError('rewardCustomDescription')"
+                      [hint]="
+                        hasContributions()
+                          ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                          : ''
+                      "
+                      [disabled]="submitting() || hasContributions()"
+                      [(value)]="rewardCustomDescription"
                     />
                   }
                 }
-              } @else {
-                <generic-select
-                  [label]="'marketplace.goals.manage.form.selectTemplate' | t"
-                  [options]="templateSelectOptions()"
+              </div>
+            } @else {
+              <!-- One field under the other: side by side, the input and the taller textarea never
+                 lined up. -->
+              <div class="nested-fields stacked">
+                <generic-input
+                  [maxlength]="maxTitleLength"
+                  [label]="'marketplace.goals.manage.form.externalBenefit' | t"
+                  [placeholder]="'marketplace.goals.manage.form.externalBenefitPlaceholder' | t"
+                  [error]="fieldError('externalBenefitTitle') || fieldError('externalBenefit')"
                   [hint]="
                     hasContributions()
                       ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
                       : ''
                   "
                   [disabled]="submitting() || hasContributions()"
-                  [(value)]="selectedTemplateId"
+                  [(value)]="externalBenefitTitle"
                 />
 
-                @if (selectedTemplateItemType() === 'SHIELD') {
-                  <generic-input
-                    type="text"
-                    inputmode="numeric"
-                    class="tpi-num"
-                    [appCodeField]="digitChar"
-                    [maxlength]="fieldLength.charges"
-                    [label]="'marketplace.goals.manage.form.charges' | t"
-                    [error]="fieldError('rewardCharges')"
-                    [hint]="
-                      hasContributions()
-                        ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                        : ('marketplace.goals.manage.form.chargesHint' | t)
-                    "
-                    [disabled]="submitting() || hasContributions()"
-                    [(value)]="rewardChargesStr"
-                  />
-                  <div class="tip-field">
-                    <app-field-tip
-                      [label]="'marketplace.offerForm.whereTerm' | t"
-                      [tip]="'marketplace.offerForm.tips.where' | t"
-                    />
-                    <generic-select
-                      [label]="'marketplace.offerForm.whereTerm' | t"
-                      [labelHidden]="true"
-                      [options]="appliesOptions()"
-                      [disabled]="submitting() || hasContributions()"
-                      [(value)]="rewardApplies"
-                    />
-                  </div>
-                } @else if (
-                  selectedTemplateItemType() === 'BOOST_XP' ||
-                  selectedTemplateItemType() === 'BOOST_COINS'
-                ) {
-                  <generic-input
-                    type="text"
-                    inputmode="decimal"
-                    class="tpi-num"
-                    [appCodeField]="decimalChar"
-                    [maxlength]="fieldLength.multiplier"
-                    [label]="'marketplace.goals.manage.form.multiplier' | t"
-                    [error]="fieldError('rewardMultiplier')"
-                    [hint]="
-                      hasContributions()
-                        ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                        : ('marketplace.goals.manage.form.multiplierHint' | t)
-                    "
-                    [disabled]="submitting() || hasContributions()"
-                    [(value)]="rewardMultiplierStr"
-                  />
-                  <generic-input
-                    type="text"
-                    inputmode="numeric"
-                    class="tpi-num"
-                    [appCodeField]="digitChar"
-                    [maxlength]="fieldLength.attempts"
-                    [label]="'marketplace.goals.manage.form.attempts' | t"
-                    [error]="fieldError('rewardAttempts')"
-                    [hint]="
-                      hasContributions()
-                        ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                        : ('marketplace.goals.manage.form.attemptsHint' | t)
-                    "
-                    [disabled]="submitting() || hasContributions()"
-                    [(value)]="rewardAttemptsStr"
-                  />
-                  <div class="tip-field">
-                    <app-field-tip
-                      [label]="'marketplace.offerForm.ruleLabel' | t"
-                      [tip]="'marketplace.offerForm.tips.rule' | t"
-                    />
-                    <generic-select
-                      [label]="'marketplace.offerForm.ruleLabel' | t"
-                      [labelHidden]="true"
-                      [options]="consumptionOptions()"
-                      [disabled]="submitting() || hasContributions()"
-                      [(value)]="rewardConsumption"
-                    />
-                  </div>
-                }
-                @if (selectedTemplateItemType()) {
-                  <!-- The whole item is set up here: its name and description too. -->
-                  <generic-input
-                    [maxlength]="maxTitleLength"
-                    [label]="'marketplace.goals.manage.form.customName' | t"
-                    [placeholder]="rewardPreview()?.name ?? ''"
-                    [error]="fieldError('rewardCustomName')"
-                    [hint]="
-                      hasContributions()
-                        ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                        : ''
-                    "
-                    [disabled]="submitting() || hasContributions()"
-                    [(value)]="rewardCustomName"
-                  />
-                  <generic-textarea
-                    [rows]="2"
-                    [maxLength]="maxDescriptionLength"
-                    [showCount]="true"
-                    [label]="'marketplace.goals.manage.form.customDescription' | t"
-                    [placeholder]="templateDescription()"
-                    [error]="fieldError('rewardCustomDescription')"
-                    [hint]="
-                      hasContributions()
-                        ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                        : ''
-                    "
-                    [disabled]="submitting() || hasContributions()"
-                    [(value)]="rewardCustomDescription"
-                  />
-                }
-              }
-              @if (rewardPreview(); as item) {
-                <app-market-item-card
-                  class="reward-preview"
-                  density="compact"
-                  [interactive]="false"
-                  [name]="item.name"
-                  [typeLabel]="item.typeLabel"
-                  [tone]="item.tone"
-                  [kind]="item.kind"
-                  [tier]="item.tier"
-                  [variant]="item.variant"
-                  [effect]="item.description"
-                >
-                  <!-- What the student gets, line by line, as the shop explains it. -->
-                  <dl notes class="reward-lines">
-                    @for (line of item.lines; track line.label) {
-                      <div>
-                        <dt>{{ line.label }}</dt>
-                        <dd>{{ line.value }}</dd>
-                      </div>
-                    }
-                  </dl>
-                  <!-- A template copy never was on sale: only an existing offer has a shop price. -->
-                  @if (item.price; as price) {
-                    <dl facts class="reward-price">
-                      <dt>{{ 'marketplace.goals.manage.form.storePrice' | t }}</dt>
-                      <dd>
-                        <generic-item-icon kind="coin" [size]="18" />
-                        <span class="tpi-num">{{ price }}</span>
-                      </dd>
-                    </dl>
-                  }
-                </app-market-item-card>
-              }
-            </div>
-          } @else {
-            <!-- One field under the other: side by side, the input and the taller textarea never
-                 lined up. -->
-            <div class="nested-fields stacked">
-              <generic-input
-                [maxlength]="maxTitleLength"
-                [label]="'marketplace.goals.manage.form.externalBenefit' | t"
-                [placeholder]="'marketplace.goals.manage.form.externalBenefitPlaceholder' | t"
-                [error]="fieldError('externalBenefitTitle') || fieldError('externalBenefit')"
-                [hint]="
-                  hasContributions()
-                    ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                    : ''
-                "
-                [disabled]="submitting() || hasContributions()"
-                [(value)]="externalBenefitTitle"
-              />
-
-              <generic-textarea
-                [rows]="2"
-                [maxLength]="maxDescriptionLength"
-                [showCount]="true"
-                [label]="'marketplace.goals.manage.form.externalDesc' | t"
-                [placeholder]="'marketplace.goals.manage.form.externalDescPlaceholder' | t"
-                [error]="fieldError('externalBenefitDescription')"
-                [hint]="
-                  hasContributions()
-                    ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                    : ''
-                "
-                [disabled]="submitting() || hasContributions()"
-                [(value)]="externalBenefitDescription"
-              />
-            </div>
-          }
-        </fieldset>
-      </generic-card>
-      <!-- Step 3: Modality, Limits & Policy -->
-      <generic-card padding="sm" class="form-section" [hidden]="step() !== 2">
-        <fieldset class="pane contributions-pane" tabindex="-1">
-          <legend class="pane-title">
-            {{ 'marketplace.goals.manage.form.contributionMode' | t }}
-          </legend>
-
-          <div class="contribution-fields">
-            <div
-              role="group"
-              class="control-group"
-              [attr.aria-label]="'marketplace.goals.manage.form.contributionMode' | t"
-              [attr.aria-describedby]="describedBy('contributionMode', hasContributions())"
-              [attr.data-invalid]="fieldError('contributionMode') ? '' : null"
-            >
-              <generic-segmented
-                [label]="'marketplace.goals.manage.form.contributionMode' | t"
-                [options]="contributionModeOptions()"
-                [value]="contributionMode()"
-                (valueChange)="onContributionModeChange($event)"
-              />
-              @if (fieldError('contributionMode')) {
-                <p class="field-error" role="alert" [id]="errorId('contributionMode')">
-                  {{ fieldError('contributionMode') }}
-                </p>
-              }
-              @if (hasContributions()) {
-                <p class="help-text" [id]="helpId('contributionMode')">
-                  {{ 'marketplace.goals.manage.form.restrictedLockedHelp' | t }}
-                </p>
-              }
-            </div>
-
-            @if (contributionMode() === 'FREE') {
-              <p class="help-text">{{ 'marketplace.goals.manage.form.modeFreeDesc' | t }}</p>
-              <div class="fields-row">
-                <div class="field-container">
-                  <app-field-tip
-                    class="contribution-tip"
-                    [label]="'marketplace.goals.manage.form.minContribution' | t"
-                    [tip]="'marketplace.goals.manage.form.tips.minContribution' | t"
-                  />
-                  <generic-input
-                    type="text"
-                    inputmode="numeric"
-                    class="tpi-num"
-                    [maxlength]="fieldLength.goalAmount"
-                    [label]="'marketplace.goals.manage.form.minContribution' | t"
-                    [labelHidden]="true"
-                    [placeholder]="'marketplace.goals.manage.form.minContributionPlaceholder' | t"
-                    [error]="fieldError('minContribution')"
-                    [hint]="
-                      hasContributions()
-                        ? initialMinContribution() !== undefined
-                          ? ('marketplace.goals.manage.form.studentFavorHelp' | t)
-                          : ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                        : ('marketplace.goals.manage.form.amountMaxHint' | t)
-                    "
-                    [disabled]="
-                      submitting() || (hasContributions() && initialMinContribution() === undefined)
-                    "
-                    [value]="minContributionStr()"
-                    (valueChange)="onMinContributionChange($event)"
-                    (focusout)="clampMinContribution()"
-                    (keydown)="rejectNonDigits($event)"
-                    (paste)="rejectNonDigits($event)"
-                    (beforeinput)="rejectNonDigits($event)"
-                  />
-                </div>
-
-                <div class="field-container">
-                  <app-field-tip
-                    class="contribution-tip"
-                    [label]="'marketplace.goals.manage.form.maxPerStudent' | t"
-                    [tip]="'marketplace.goals.manage.form.tips.maxPerStudent' | t"
-                  />
-                  <generic-input
-                    type="text"
-                    inputmode="numeric"
-                    class="tpi-num"
-                    [maxlength]="fieldLength.goalAmount"
-                    [label]="'marketplace.goals.manage.form.maxPerStudent' | t"
-                    [labelHidden]="true"
-                    [placeholder]="'marketplace.goals.manage.form.maxPerStudentPlaceholder' | t"
-                    [error]="fieldError('maxPerStudent')"
-                    [hint]="
-                      hasContributions()
-                        ? initialMaxPerStudent() !== undefined
-                          ? ('marketplace.goals.manage.form.studentFavorHelp' | t)
-                          : ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                        : ('marketplace.goals.manage.form.amountMaxHint' | t)
-                    "
-                    [disabled]="
-                      submitting() || (hasContributions() && initialMaxPerStudent() === undefined)
-                    "
-                    [value]="maxPerStudentStr()"
-                    (valueChange)="onMaxPerStudentChange($event)"
-                    (focusout)="clampMaxPerStudent()"
-                    (keydown)="rejectNonDigits($event)"
-                    (paste)="rejectNonDigits($event)"
-                    (beforeinput)="rejectNonDigits($event)"
-                  />
-                </div>
-              </div>
-            } @else {
-              <p class="help-text">{{ 'marketplace.goals.manage.form.modeFixedDesc' | t }}</p>
-              <div class="field-container">
-                <app-field-tip
-                  class="contribution-tip"
-                  [label]="'marketplace.goals.manage.form.fixedAmount' | t"
-                  [tip]="'marketplace.goals.manage.form.tips.fixedAmount' | t"
-                />
-                <generic-input
-                  type="text"
-                  inputmode="numeric"
-                  class="tpi-num"
-                  [maxlength]="fieldLength.goalAmount"
-                  [label]="'marketplace.goals.manage.form.fixedAmount' | t"
-                  [labelHidden]="true"
-                  [placeholder]="'marketplace.goals.manage.form.fixedAmountPlaceholder' | t"
-                  [error]="fieldError('fixedAmount')"
+                <generic-textarea
+                  [rows]="2"
+                  [maxLength]="maxDescriptionLength"
+                  [showCount]="true"
+                  [label]="'marketplace.goals.manage.form.externalDesc' | t"
+                  [placeholder]="'marketplace.goals.manage.form.externalDescPlaceholder' | t"
+                  [error]="fieldError('externalBenefitDescription')"
                   [hint]="
                     hasContributions()
                       ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                      : ('marketplace.goals.manage.form.amountMaxHint' | t)
+                      : ''
                   "
                   [disabled]="submitting() || hasContributions()"
-                  [(value)]="fixedAmountStr"
-                  (keydown)="rejectNonDigits($event)"
-                  (paste)="rejectNonDigits($event)"
-                  (beforeinput)="rejectNonDigits($event)"
+                  [(value)]="externalBenefitDescription"
                 />
               </div>
             }
-          </div>
-          <div class="policy-fields">
-            <div class="divider"></div>
+          </fieldset>
+        </div>
+        <!-- Step 3: Modality, Limits & Policy -->
+        <div class="form-section" [hidden]="step() !== 2">
+          <fieldset class="pane contributions-pane" tabindex="-1">
+            <legend class="pane-title">
+              {{ 'marketplace.goals.manage.form.contributionMode' | t }}
+            </legend>
 
-            <div
-              role="group"
-              class="control-group"
-              [attr.aria-label]="'marketplace.goals.manage.form.onFailure' | t"
-              [attr.aria-describedby]="describedBy('onFailure', hasContributions())"
-              [attr.data-invalid]="fieldError('onFailure') ? '' : null"
-            >
-              <generic-radio-group
-                name="onFailurePolicy"
-                [label]="'marketplace.goals.manage.form.onFailure' | t"
-                [options]="onFailureOptions()"
-                [(value)]="onFailure"
-                [error]="fieldError('onFailure')"
-              />
-              @if (hasContributions()) {
-                <p class="help-text" [id]="helpId('onFailure')">
-                  {{ 'marketplace.goals.manage.form.studentFavorHelp' | t }}
-                </p>
+            <div class="contribution-fields">
+              <div
+                role="group"
+                class="control-group"
+                [attr.aria-label]="'marketplace.goals.manage.form.contributionMode' | t"
+                [attr.aria-describedby]="describedBy('contributionMode', hasContributions())"
+                [attr.data-invalid]="fieldError('contributionMode') ? '' : null"
+              >
+                <generic-segmented
+                  [label]="'marketplace.goals.manage.form.contributionMode' | t"
+                  [options]="contributionModeOptions()"
+                  [value]="contributionMode()"
+                  (valueChange)="onContributionModeChange($event)"
+                />
+                @if (fieldError('contributionMode')) {
+                  <p class="field-error" role="alert" [id]="errorId('contributionMode')">
+                    {{ fieldError('contributionMode') }}
+                  </p>
+                }
+                @if (hasContributions()) {
+                  <p class="help-text" [id]="helpId('contributionMode')">
+                    {{ 'marketplace.goals.manage.form.restrictedLockedHelp' | t }}
+                  </p>
+                }
+              </div>
+
+              @if (contributionMode() === 'FREE') {
+                <p class="help-text">{{ 'marketplace.goals.manage.form.modeFreeDesc' | t }}</p>
+                <div class="fields-row">
+                  <div class="field-container">
+                    <app-field-tip
+                      class="contribution-tip"
+                      [label]="'marketplace.goals.manage.form.minContribution' | t"
+                      [tip]="'marketplace.goals.manage.form.tips.minContribution' | t"
+                    />
+                    <generic-input
+                      type="text"
+                      inputmode="numeric"
+                      class="tpi-num"
+                      [maxlength]="fieldLength.goalAmount"
+                      [label]="'marketplace.goals.manage.form.minContribution' | t"
+                      [labelHidden]="true"
+                      [placeholder]="'marketplace.goals.manage.form.minContributionPlaceholder' | t"
+                      [error]="fieldError('minContribution')"
+                      [hint]="
+                        hasContributions()
+                          ? initialMinContribution() !== undefined
+                            ? ('marketplace.goals.manage.form.studentFavorHelp' | t)
+                            : ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                          : ('marketplace.goals.manage.form.amountMaxHint' | t)
+                      "
+                      [disabled]="
+                        submitting() ||
+                        (hasContributions() && initialMinContribution() === undefined)
+                      "
+                      [value]="minContributionStr()"
+                      (valueChange)="onMinContributionChange($event)"
+                      (focusout)="clampMinContribution()"
+                      (keydown)="rejectNonDigits($event)"
+                      (paste)="rejectNonDigits($event)"
+                      (beforeinput)="rejectNonDigits($event)"
+                    />
+                  </div>
+
+                  <div class="field-container">
+                    <app-field-tip
+                      class="contribution-tip"
+                      [label]="'marketplace.goals.manage.form.maxPerStudent' | t"
+                      [tip]="'marketplace.goals.manage.form.tips.maxPerStudent' | t"
+                    />
+                    <generic-input
+                      type="text"
+                      inputmode="numeric"
+                      class="tpi-num"
+                      [maxlength]="fieldLength.goalAmount"
+                      [label]="'marketplace.goals.manage.form.maxPerStudent' | t"
+                      [labelHidden]="true"
+                      [placeholder]="'marketplace.goals.manage.form.maxPerStudentPlaceholder' | t"
+                      [error]="fieldError('maxPerStudent')"
+                      [hint]="
+                        hasContributions()
+                          ? initialMaxPerStudent() !== undefined
+                            ? ('marketplace.goals.manage.form.studentFavorHelp' | t)
+                            : ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                          : ('marketplace.goals.manage.form.amountMaxHint' | t)
+                      "
+                      [disabled]="
+                        submitting() || (hasContributions() && initialMaxPerStudent() === undefined)
+                      "
+                      [value]="maxPerStudentStr()"
+                      (valueChange)="onMaxPerStudentChange($event)"
+                      (focusout)="clampMaxPerStudent()"
+                      (keydown)="rejectNonDigits($event)"
+                      (paste)="rejectNonDigits($event)"
+                      (beforeinput)="rejectNonDigits($event)"
+                    />
+                  </div>
+                </div>
+              } @else {
+                <p class="help-text">{{ 'marketplace.goals.manage.form.modeFixedDesc' | t }}</p>
+                <div class="field-container">
+                  <app-field-tip
+                    class="contribution-tip"
+                    [label]="'marketplace.goals.manage.form.fixedAmount' | t"
+                    [tip]="'marketplace.goals.manage.form.tips.fixedAmount' | t"
+                  />
+                  <generic-input
+                    type="text"
+                    inputmode="numeric"
+                    class="tpi-num"
+                    [maxlength]="fieldLength.goalAmount"
+                    [label]="'marketplace.goals.manage.form.fixedAmount' | t"
+                    [labelHidden]="true"
+                    [placeholder]="'marketplace.goals.manage.form.fixedAmountPlaceholder' | t"
+                    [error]="fieldError('fixedAmount')"
+                    [hint]="
+                      hasContributions()
+                        ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                        : ('marketplace.goals.manage.form.amountMaxHint' | t)
+                    "
+                    [disabled]="submitting() || hasContributions()"
+                    [(value)]="fixedAmountStr"
+                    (keydown)="rejectNonDigits($event)"
+                    (paste)="rejectNonDigits($event)"
+                    (beforeinput)="rejectNonDigits($event)"
+                  />
+                </div>
               }
             </div>
-            @if (onFailure() === 'FORFEIT') {
-              <generic-callout
-                tone="warning"
-                [title]="'marketplace.goals.manage.form.forfeitWarningTitle' | t"
+            <div class="policy-fields">
+              <div class="divider"></div>
+
+              <div
+                role="group"
+                class="control-group"
+                [attr.aria-label]="'marketplace.goals.manage.form.onFailure' | t"
+                [attr.aria-describedby]="describedBy('onFailure', hasContributions())"
+                [attr.data-invalid]="fieldError('onFailure') ? '' : null"
               >
-                <p>{{ 'marketplace.goals.manage.form.forfeitWarningText' | t }}</p>
-              </generic-callout>
-            }
+                <generic-radio-group
+                  name="onFailurePolicy"
+                  [label]="'marketplace.goals.manage.form.onFailure' | t"
+                  [options]="onFailureOptions()"
+                  [(value)]="onFailure"
+                  [error]="fieldError('onFailure')"
+                />
+                @if (hasContributions()) {
+                  <p class="help-text" [id]="helpId('onFailure')">
+                    {{ 'marketplace.goals.manage.form.studentFavorHelp' | t }}
+                  </p>
+                }
+              </div>
+              @if (onFailure() === 'FORFEIT') {
+                <generic-callout
+                  tone="warning"
+                  [title]="'marketplace.goals.manage.form.forfeitWarningTitle' | t"
+                >
+                  <p>{{ 'marketplace.goals.manage.form.forfeitWarningText' | t }}</p>
+                </generic-callout>
+              }
 
-            <div class="divider"></div>
-            <!-- The closing date sits under the policy: both columns end at about one height. -->
-            <generic-date-time-field
-              [label]="'marketplace.goals.manage.form.closesAt' | t"
-              [error]="fieldError('closesAt')"
-              [hint]="
-                hasContributions()
-                  ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                  : ('marketplace.goals.manage.form.closesAtHelp' | t)
-              "
-              [disabled]="submitting() || hasContributions()"
-              [max]="maxClosesAtValue()"
-              [attr.max]="maxClosesAtValue()"
-              [(value)]="closesAt"
-            />
-          </div>
-        </fieldset>
-      </generic-card>
-      <generic-card padding="sm" class="form-section" [hidden]="step() !== 3">
-        <fieldset class="pane" tabindex="-1">
-          <legend class="pane-title">
-            {{ 'marketplace.goals.manage.form.steps.review' | t }}
-          </legend>
-          <generic-data-list [items]="reviewItems()" [columns]="3" />
-        </fieldset>
-      </generic-card>
-      <!-- Action buttons -->
-      <div class="actions">
-        <generic-button variant="ghost" [disabled]="submitting()" (click)="cancelled.emit()">
-          {{ 'marketplace.goals.manage.form.cancel' | t }}
-        </generic-button>
+              <div class="divider"></div>
+              <!-- The closing date sits under the policy: both columns end at about one height. -->
+              <generic-date-time-field
+                [label]="'marketplace.goals.manage.form.closesAt' | t"
+                [error]="fieldError('closesAt')"
+                [hint]="
+                  hasContributions()
+                    ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                    : ('marketplace.goals.manage.form.closesAtHelp' | t)
+                "
+                [disabled]="submitting() || hasContributions()"
+                [max]="maxClosesAtValue()"
+                [attr.max]="maxClosesAtValue()"
+                [(value)]="closesAt"
+              />
+            </div>
+          </fieldset>
+        </div>
+        <div class="form-section" [hidden]="step() !== 3">
+          <fieldset class="pane" tabindex="-1">
+            <legend class="pane-title">
+              {{ 'marketplace.goals.manage.form.steps.review' | t }}
+            </legend>
+            <generic-data-list [items]="reviewItems()" [columns]="3" />
+          </fieldset>
+        </div>
+        <!-- Action buttons -->
+        <div class="actions">
+          <generic-button variant="ghost" [disabled]="submitting()" (click)="cancelled.emit()">
+            {{ 'marketplace.goals.manage.form.cancel' | t }}
+          </generic-button>
 
-        @if (step() > 0) {
-          <generic-button variant="ghost" [disabled]="submitting()" (click)="goToStep(step() - 1)">
-            {{ 'marketplace.goals.manage.form.previous' | t }}
-          </generic-button>
-        }
-        @if (step() < 3) {
-          <generic-button
-            variant="primary"
-            [disabled]="submitting()"
-            (click)="goToStep(step() + 1)"
-          >
-            {{ 'marketplace.goals.manage.form.next' | t }}
-          </generic-button>
-        }
-        <span class="review-actions" [hidden]="step() !== 3">
-          @if (!isEdit()) {
+          @if (step() > 0) {
             <generic-button
-              variant="secondary"
+              variant="ghost"
               [disabled]="submitting()"
-              (click)="submitCreate(false)"
+              (click)="goToStep(step() - 1)"
             >
-              {{
-                (isSubmitting('draft')
-                  ? 'marketplace.goals.manage.form.savingDraft'
-                  : 'marketplace.goals.manage.form.saveDraft'
-                ) | t
-              }}
+              {{ 'marketplace.goals.manage.form.previous' | t }}
             </generic-button>
-
+          }
+          @if (step() < 3) {
             <generic-button
               variant="primary"
               [disabled]="submitting()"
-              (click)="submitCreate(true)"
+              (click)="goToStep(step() + 1)"
             >
-              {{
-                (isSubmitting('publish')
-                  ? 'marketplace.goals.manage.form.publishingGoal'
-                  : 'marketplace.goals.manage.form.publishGoal'
-                ) | t
-              }}
+              {{ 'marketplace.goals.manage.form.next' | t }}
             </generic-button>
-          } @else {
-            @if (isDraft()) {
+          }
+          <span class="review-actions" [hidden]="step() !== 3">
+            @if (!isEdit()) {
               <generic-button
                 variant="secondary"
                 [disabled]="submitting()"
-                (click)="submitSaveAndPublish()"
+                (click)="submitCreate(false)"
               >
-                {{ 'marketplace.goals.manage.form.saveAndPublish' | t }}
+                {{
+                  (isSubmitting('draft')
+                    ? 'marketplace.goals.manage.form.savingDraft'
+                    : 'marketplace.goals.manage.form.saveDraft'
+                  ) | t
+                }}
+              </generic-button>
+
+              <generic-button
+                variant="primary"
+                [disabled]="submitting()"
+                (click)="submitCreate(true)"
+              >
+                {{
+                  (isSubmitting('publish')
+                    ? 'marketplace.goals.manage.form.publishingGoal'
+                    : 'marketplace.goals.manage.form.publishGoal'
+                  ) | t
+                }}
+              </generic-button>
+            } @else {
+              @if (isDraft()) {
+                <generic-button
+                  variant="secondary"
+                  [disabled]="submitting()"
+                  (click)="submitSaveAndPublish()"
+                >
+                  {{ 'marketplace.goals.manage.form.saveAndPublish' | t }}
+                </generic-button>
+              }
+
+              <generic-button variant="primary" [disabled]="submitting()" (click)="submitUpdate()">
+                {{
+                  (isSubmitting('update')
+                    ? 'marketplace.goals.manage.form.savingChanges'
+                    : 'marketplace.goals.manage.form.saveChanges'
+                  ) | t
+                }}
               </generic-button>
             }
+          </span>
+        </div>
+      </form>
 
-            <generic-button variant="primary" [disabled]="submitting()" (click)="submitUpdate()">
-              {{
-                (isSubmitting('update')
-                  ? 'marketplace.goals.manage.form.savingChanges'
-                  : 'marketplace.goals.manage.form.saveChanges'
-                ) | t
-              }}
-            </generic-button>
+      <!-- Same shell as the offer, auction and chest editors: the live preview in its own column. -->
+      <aside class="goal-preview" aria-labelledby="goal-preview-title">
+        <header class="preview-heading">
+          <h2 id="goal-preview-title">{{ 'marketplace.goals.manage.form.previewTitle' | t }}</h2>
+          <p class="sub">{{ 'marketplace.goals.manage.form.previewSub' | t }}</p>
+        </header>
+        @if (benefitType() === 'ITEM') {
+          @if (rewardPreview(); as item) {
+            <app-market-item-card
+              class="reward-preview"
+              density="compact"
+              [interactive]="false"
+              [name]="item.name"
+              [typeLabel]="item.typeLabel"
+              [tone]="item.tone"
+              [kind]="item.kind"
+              [tier]="item.tier"
+              [variant]="item.variant"
+              [effect]="item.description"
+            >
+              <!-- What the student gets, line by line, as the shop explains it. -->
+              <dl notes class="reward-lines">
+                @for (line of item.lines; track line.label) {
+                  <div>
+                    <dt>{{ line.label }}</dt>
+                    <dd>{{ line.value }}</dd>
+                  </div>
+                }
+              </dl>
+              <!-- A template copy never was on sale: only an existing offer has a shop price. -->
+              @if (item.price; as price) {
+                <dl facts class="reward-price">
+                  <dt>{{ 'marketplace.goals.manage.form.storePrice' | t }}</dt>
+                  <dd>
+                    <generic-item-icon kind="coin" [size]="18" />
+                    <span class="tpi-num">{{ price }}</span>
+                  </dd>
+                </dl>
+              }
+            </app-market-item-card>
+          } @else {
+            <p class="preview-empty">{{ 'marketplace.goals.manage.form.previewEmpty' | t }}</p>
           }
-        </span>
-      </div>
-    </form>
+        } @else {
+          <generic-card padding="md" class="external-preview">
+            <p class="external-title">
+              {{
+                externalBenefitTitle() ||
+                  ('marketplace.goals.manage.form.previewExternalPending' | t)
+              }}
+            </p>
+            @if (externalBenefitDescription()) {
+              <p class="external-desc">{{ externalBenefitDescription() }}</p>
+            }
+          </generic-card>
+        }
+      </aside>
+    </div>
   `,
   styleUrl: './goal-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -15,6 +15,7 @@
 .form-card {
   display: block;
   min-width: 0;
+  overflow: hidden;
 }
 
 .preview {
@@ -220,4 +221,28 @@
   .rules-top .duration {
     grid-column: 1 / -1;
   }
+}
+
+/* The item's mechanics on a soft panel, the same one the goal reward uses. */
+.mechanics-group {
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  background-color: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-md);
+}
+
+.group-body {
+  clear: both;
+}
+
+/* Same shell as the offer and goal editors: the stepper runs edge to edge across the top of the
+   card, the step has the card's padding and the buttons sit on a footer under a line. */
+.form > :not(generic-stepper, .actions, .tpi-sr-only) {
+  margin-inline: var(--space-5);
+}
+
+.form > .actions {
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--tpi-border);
 }

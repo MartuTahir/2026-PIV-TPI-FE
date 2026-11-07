@@ -7673,7 +7673,11 @@
             "minContribution": "O mínimo que um aluno precisa colocar na primeira contribuição; depois pode somar o valor que quiser. A contribuição que completa a meta pode ser menor. Vazio: sem mínimo.",
             "maxPerStudent": "O máximo que cada aluno pode contribuir para esta meta, somando todas as suas contribuições. Evita que um só aluno pague a meta inteira. Vazio: sem limite.",
             "fixedAmount": "O que cada aluno contribui, de uma vez e todos o mesmo valor. Se faltar menos para a meta, o último coloca só o que falta."
-          }
+          },
+          "previewTitle": "Como seus alunos a veem",
+          "previewSub": "A recompensa da meta e o que eles recebem.",
+          "previewEmpty": "Escolha o item de recompensa para ver o cartão.",
+          "previewExternalPending": "Benefício externo sem título"
         },
         "cohortFailedCreate": "Sem isso não sabemos se você pode criar metas aqui.",
         "cohortFailedEdit": "Sem isso não sabemos se você pode editar metas aqui.",
@@ -8311,7 +8315,8 @@
           "closesLegend": "Encerramento",
           "closesDate": "Data de encerramento",
           "closesTime": "Hora de encerramento",
-          "closesDuration": "Dura {{ duration }} desde a abertura (de 1 hora a 14 dias)."
+          "closesDuration": "Dura {{ duration }} desde a abertura (de 1 hora a 14 dias).",
+          "mechanicsGroup": "Mecânica do item"
         },
         "viewLabel": "Visualização dos leilões",
         "bids": {
