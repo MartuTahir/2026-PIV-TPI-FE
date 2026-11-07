@@ -852,6 +852,43 @@ export function registerProfessorMarketDemo(app, { requireSession, courses }) {
       ),
     ),
   );
+  // Every auction of the course for staff, as tpi-market's `/auctions/manage`: filtered by status
+  // group, mode and name, ordered and paged by the server.
+  const STATUS_GROUPS = {
+    OPEN: LIVE,
+    SCHEDULED: ['SCHEDULED'],
+    DRAFT: ['DRAFT'],
+    ENDED: ['CLOSED', 'MARKED_DESERTED', 'FAILED_SETTLEMENT'],
+    CANCELLED: ['CANCELLED'],
+  };
+  // Live and scheduled ones by their next moment, then drafts, then the ended ones, latest first.
+  const nextMoment = a => a.endsAt ?? a.scheduledStartAt ?? a.startsAt ?? '9999';
+  const sortGroup = a =>
+    LIVE.includes(a.status) ? 0 : a.status === 'SCHEDULED' ? 1 : a.status === 'DRAFT' ? 2 : 3;
+  const AUCTION_SORTS = {
+    schedule: (a, b) =>
+      sortGroup(a) - sortGroup(b) ||
+      (sortGroup(a) === 3
+        ? nextMoment(b).localeCompare(nextMoment(a))
+        : nextMoment(a).localeCompare(nextMoment(b))),
+    updated_desc: (a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''),
+    created_desc: (a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''),
+  };
+  app.get(
+    `${M}/auctions/manage`,
+    route((req, res, market) => {
+      const statuses = STATUS_GROUPS[req.query.status];
+      const term = String(req.query.q ?? '')
+        .trim()
+        .toLowerCase();
+      const list = market.auctions
+        .filter(a => !statuses || statuses.includes(a.status))
+        .filter(a => !req.query.mode || a.mode === req.query.mode)
+        .filter(a => !term || (a.lot?.name ?? '').toLowerCase().includes(term))
+        .sort(AUCTION_SORTS[req.query.sort] ?? AUCTION_SORTS.schedule);
+      res.json(springPage(list, req, 20));
+    }),
+  );
   const auctionRoute = handler =>
     route((req, res, market, user) => {
       const auction = market.auctions.find(a => a.id === req.params.auctionId);
@@ -962,13 +999,20 @@ export function registerProfessorMarketDemo(app, { requireSession, courses }) {
     `${M}/goals`,
     route((req, res, market) => {
       const status = req.query.status;
-      res.json(
-        springPage(
-          market.goals.filter(g => !status || g.status === status),
-          req,
-          12,
-        ),
-      );
+      const term = String(req.query.q ?? '')
+        .trim()
+        .toLowerCase();
+      // The finished ones (shown in grey) go last, as the store does with paused offers; the order
+      // of the rest is kept. TODO(backend): tpi-market still orders goals only by creation.
+      const OVER = ['CANCELLED', 'FAILED', 'FORFEITING', 'SETTLING'];
+      const list = market.goals
+        .filter(g => !status || g.status === status)
+        .filter(g => !req.query.benefit_type || g.benefitType === req.query.benefit_type)
+        .filter(g => !term || g.title.toLowerCase().includes(term))
+        .map((g, index) => ({ g, index }))
+        .sort((a, b) => OVER.includes(a.g.status) - OVER.includes(b.g.status) || a.index - b.index)
+        .map(({ g }) => g);
+      res.json(springPage(list, req, 12));
     }),
   );
   app.get(
