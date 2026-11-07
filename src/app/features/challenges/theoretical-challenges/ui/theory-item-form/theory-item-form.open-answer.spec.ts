@@ -256,6 +256,34 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       expect(criterion).not.toHaveProperty('savedRubricRef');
     });
 
+    it('is not complete while a weight is out of range, and says why', () => {
+      const form = render('OPEN_ANSWER').componentInstance;
+      form.statement.set('Explain dependency inversion');
+      form.openCriteria.set([{ key: 'a', name: 'A', description: 'd', weight: 100100 }]);
+
+      expect(form.isComplete()).toBe(false);
+      expect(form.problems()).toContain('El peso tiene que ser mayor que 0 y hasta 100');
+    });
+
+    it('is not complete while the weights do not add up to 100', () => {
+      const form = render('OPEN_ANSWER').componentInstance;
+      form.statement.set('Explain dependency inversion');
+      form.openCriteria.set([
+        { key: 'a', name: 'A', description: 'd', weight: 50 },
+        { key: 'b', name: 'B', description: 'd', weight: 40 },
+      ]);
+
+      expect(form.problems()).toContain('Los pesos tienen que sumar 100');
+    });
+
+    it('is complete with valid weights that add up to 100', () => {
+      const form = render('OPEN_ANSWER').componentInstance;
+      form.statement.set('Explain dependency inversion');
+      form.openCriteria.set(CRITERIA.map(each => ({ ...each })));
+
+      expect(form.isComplete()).toBe(true);
+    });
+
     describe('course library references (T-R4)', () => {
       const FROM_LIBRARY = CRITERIA.map((each, i) => ({
         ...each,

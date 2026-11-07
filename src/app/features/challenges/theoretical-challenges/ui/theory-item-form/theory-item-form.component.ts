@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { draftIdsFor, newDraftId } from './draft-ids';
+import { criteriaProblems } from '../../data-access/open-answer-criteria.rules';
 import { RubricRef } from '../../data-access/open-answer-rubric.models';
 import { shuffledCopy } from '../../data-access/shuffled-copy';
 import { OpenAnswerCriteriaLibraryComponent } from '../open-answer-criteria-library/open-answer-criteria-library.component';
@@ -1244,6 +1245,13 @@ export class TheoryItemFormComponent {
       }
       case 'CLOZE':
         found.push(...this.clozeProblems());
+        break;
+      case 'OPEN_ANSWER':
+        found.push(
+          ...criteriaProblems(this.openCriteria(), this.openGradingInstructions()).map(code =>
+            i18n.t(`theoryBank.errors.item.criterion.open_answer.${code}`),
+          ),
+        );
         break;
       case 'CALCULATED':
       case 'CALCULATED_SIMPLE':

@@ -131,3 +131,36 @@ export const criteriaTextFits = (
   criteria: readonly OpenAnswerGradingCriterion[],
   generalInstructions: string,
 ): boolean => criteriaTextLength(criteria, generalInstructions) <= MAX_GRADING_INSTRUCTIONS_LENGTH;
+
+/**
+ * Everything the front can tell is wrong with the weighted criteria before sending, as the codes
+ * the back uses (D24), without repeats. Empty names and descriptions are left to the back.
+ * A rubric without criteria has no problem here.
+ * @param criteria the criteria of the rubric
+ * @param generalInstructions the general instruction
+ * @returns the distinct problem codes, in a stable order
+ */
+export const criteriaProblems = (
+  criteria: readonly OpenAnswerGradingCriterion[],
+  generalInstructions: string,
+): string[] => {
+  if (criteria.length === 0) {
+    return [];
+  }
+  const found = new Set<string>();
+  for (const criterion of criteria) {
+    for (const field of ['name', 'description', 'weight'] as const) {
+      const problem = criterionProblem(criterion, field);
+      if (problem) {
+        found.add(problem);
+      }
+    }
+  }
+  if (!weightsAddUp(criteria)) {
+    found.add('criteria_weights_sum');
+  }
+  if (!criteriaTextFits(criteria, generalInstructions)) {
+    found.add('criteria_text_too_long');
+  }
+  return [...found];
+};

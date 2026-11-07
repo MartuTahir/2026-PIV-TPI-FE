@@ -94,6 +94,13 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
     expect(text(fixture)).not.toContain('Los pesos tienen que sumar 100');
   });
 
+  it('does not accept a sum of 100 made with a weight out of range', () => {
+    const fixture = render([row('a', 150), row('b', -50)]);
+
+    expect(text(fixture)).toContain('Suma: 100 / 100');
+    expect(text(fixture)).toContain('Los pesos tienen que sumar 100');
+  });
+
   it('warns while the sum is 99,99', () => {
     const fixture = render([row('a', 50), row('b', 49.99)]);
 
