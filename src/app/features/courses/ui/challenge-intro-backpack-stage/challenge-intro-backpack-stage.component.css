@@ -108,7 +108,7 @@ app-item-viewer-3d {
 .emblem {
   color: var(--tpi-text);
   font-family: var(--font-retro);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-small);
   font-weight: 700;
 }
 
