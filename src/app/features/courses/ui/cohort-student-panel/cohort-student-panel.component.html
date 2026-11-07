@@ -98,8 +98,8 @@
     </generic-tooltip>
 
     @if (agentAvailable()) {
-      <!-- Courses with an agent: always laid out, only shown once the bubble is hidden: the slot is reserved, so bringing
-           the agent back never makes the panel grow or shifts the other controls. -->
+      <!-- Only in courses with an agent. Always laid out and only shown once the bubble is hidden:
+           the reserved slot means bringing the agent back never grows the panel. -->
       <generic-tooltip
         class="hud-item hud-inventory-item hud-agent-slot"
         [class.is-reserved]="!agentHidden()"

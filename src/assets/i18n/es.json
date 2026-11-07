@@ -30795,7 +30795,6 @@
         "close": "Cerrar el chat del agente",
         "title": "Agente",
         "placeholder": "Tu pregunta",
-        "send": "Enviar",
         "thinking": "Pensando…",
         "retry": "Reintentar",
         "remaining": "Te quedan {{ count }} preguntas hoy",

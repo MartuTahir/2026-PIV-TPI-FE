@@ -30930,7 +30930,6 @@
         "close": "Fechar o chat do agente",
         "title": "Agente do curso",
         "placeholder": "Sua pergunta",
-        "send": "Enviar",
         "thinking": "Pensando…",
         "retry": "Tentar de novo",
         "remaining": "Restam {{ count }} perguntas hoje",
