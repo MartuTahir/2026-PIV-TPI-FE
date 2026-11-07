@@ -109,7 +109,7 @@ describe('StudentCourseCardComponent', () => {
         expect(row?.classList).toContain('tpi-card');
         fixture.componentRef.setInput('opensAdventure', true);
         fixture.detectChanges();
-        expect(element().querySelector('.row-action generic-icon')).not.toBeNull();
+        expect(element().querySelector('.row-action svg.ranking-icon')).not.toBeNull();
       });
     });
   }
