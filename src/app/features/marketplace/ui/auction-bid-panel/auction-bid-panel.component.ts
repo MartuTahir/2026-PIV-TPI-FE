@@ -31,6 +31,7 @@ import {
 } from '../../data-access/auction-bid-rules';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { StudentAuctionItem } from '../../data-access/course-auctions-student.models';
+import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { DIGIT_CHAR, MARKET_FIELD_LENGTH } from '../../data-access/market-input-limits';
 
 const KEY = 'marketplace.studentAuctions.';
@@ -258,7 +259,8 @@ export class AuctionBidPanelComponent {
 
   protected readonly isClosed = computed(() => {
     const a = this.auction();
-    return a.status !== 'OPEN' || !a.endsAt || Date.parse(a.endsAt) <= this.now();
+    const endsAt = parseMarketDateTime(a.endsAt)?.getTime();
+    return a.status !== 'OPEN' || endsAt === undefined || endsAt <= this.now();
   });
 
   /** In the final blind phase only who already bid may raise. */

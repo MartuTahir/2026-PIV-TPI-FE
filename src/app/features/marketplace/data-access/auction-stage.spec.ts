@@ -39,3 +39,26 @@ describe('auctionStage', () => {
     expect(auctionStage({ status: 'OPEN', endsAt: at(6.5 * 24 * HOUR) }, NOW).stage).toBe('green');
   });
 });
+
+describe('auctionStage without an offset', () => {
+  // tpi-market sends UTC without offset: 10 h from 12:00Z to 22:00Z.
+  const zoneless = {
+    status: 'OPEN',
+    startsAt: '2026-11-05T12:00:00',
+    endsAt: '2026-11-05T22:00:00',
+  };
+
+  it('reads start and end as UTC', () => {
+    expect(auctionStage(zoneless, Date.parse('2026-11-05T17:00:00Z'))).toEqual({
+      stage: 'yellow',
+      pct: 50,
+    });
+  });
+
+  it('is closed once the UTC end has passed', () => {
+    expect(auctionStage(zoneless, Date.parse('2026-11-05T22:00:01Z'))).toEqual({
+      stage: 'closed',
+      pct: 100,
+    });
+  });
+});

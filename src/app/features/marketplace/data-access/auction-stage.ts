@@ -1,3 +1,5 @@
+import { parseMarketDateTime } from './offer-publication';
+
 /** How far along an auction is: from its start (green) to the last stretch before it closes. */
 export type AuctionStage = 'green' | 'yellow' | 'red' | 'bordo' | 'closed';
 
@@ -46,11 +48,12 @@ const FALLBACK_DURATION_MS = 7 * 24 * 3_600_000;
  * is not OPEN, has no end, or whose end has passed is `closed`.
  */
 export function auctionStage(auction: StageClock, now: number): AuctionStageInfo {
-  const end = auction.endsAt ? Date.parse(auction.endsAt) : NaN;
+  // tpi-market sends zoneless UTC: `Date.parse` would read it in the browser's zone.
+  const end = parseMarketDateTime(auction.endsAt)?.getTime() ?? NaN;
   if ((auction.status && auction.status !== 'OPEN') || !Number.isFinite(end) || end <= now) {
     return { stage: 'closed', pct: 100 };
   }
-  const parsedStart = auction.startsAt ? Date.parse(auction.startsAt) : NaN;
+  const parsedStart = parseMarketDateTime(auction.startsAt)?.getTime() ?? NaN;
   const start = Number.isFinite(parsedStart) ? parsedStart : end - FALLBACK_DURATION_MS;
   const span = end - start;
   const elapsed = span > 0 ? Math.min(1, Math.max(0, (now - start) / span)) : 1;

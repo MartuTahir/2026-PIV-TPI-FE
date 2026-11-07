@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { GenericIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
+import { parseMarketDateTime } from '../../data-access/offer-publication';
 
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
@@ -71,7 +72,10 @@ export class CountdownComponent {
   readonly now = input.required<number>();
   readonly size = input<'md' | 'lg'>('md');
 
-  private readonly remaining = computed(() => Date.parse(this.end()) - this.now());
+  private readonly remaining = computed(
+    // tpi-market sends zoneless UTC: `Date.parse` would read it in the browser's zone.
+    () => (parseMarketDateTime(this.end())?.getTime() ?? Number.NaN) - this.now(),
+  );
   private readonly parts = computed(() => countdownParts(this.remaining()));
 
   protected readonly critical = computed(() => this.remaining() < COUNTDOWN_CRITICAL_BELOW_MS);

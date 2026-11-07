@@ -6,6 +6,7 @@ import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort } from '../../../../core/i18n';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { StudentAuctionItem } from '../../data-access/course-auctions-student.models';
+import { parseMarketDateTime } from '../../data-access/offer-publication';
 
 const KEY = 'marketplace.studentAuctions.rules.';
 
@@ -49,7 +50,7 @@ export class AuctionRulesComponent {
         : []),
       {
         label: this.i18n.t(KEY + 'closes'),
-        value: a.endsAt ? this.format.dateTime(a.endsAt) : null,
+        value: a.endsAt ? this.format.dateTime(parseMarketDateTime(a.endsAt)) : null,
       },
     ];
   });

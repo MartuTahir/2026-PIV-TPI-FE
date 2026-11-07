@@ -31,6 +31,7 @@ import { CourseMarketContextService } from '../../data-access/course-market-cont
 import { StudentAuctionItem } from '../../data-access/course-auctions-student.models';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
+import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { FitToWindowDirective } from '../../ui/fit-to-window/fit-to-window.directive';
 import { StudentAuctionCardComponent } from '../../ui/student-auction-card/student-auction-card.component';
@@ -59,8 +60,9 @@ const HELD_STATUSES: ReadonlySet<string> = new Set(['ACTIVE', 'OUTBID']);
  */
 export function isAuctionClosed(auction: StudentAuctionItem, now: number = Date.now()): boolean {
   if (auction.status && auction.status !== 'OPEN') return true;
-  if (!auction.endsAt) return true;
-  return new Date(auction.endsAt).getTime() <= now;
+  // tpi-market sends zoneless UTC: `new Date` would read it in the browser's zone.
+  const endsAt = parseMarketDateTime(auction.endsAt)?.getTime();
+  return endsAt === undefined || endsAt <= now;
 }
 
 function lotNameOf(auction: StudentAuctionItem): string {
@@ -370,7 +372,7 @@ export class CourseAuctionsStudentPageComponent {
     const now = this.now();
     return this.auctions().filter(a => {
       if (isAuctionClosed(a, now)) return false;
-      const diff = new Date(a.endsAt!).getTime() - now;
+      const diff = (parseMarketDateTime(a.endsAt)?.getTime() ?? Number.NaN) - now;
       return diff > 0 && diff < 86_400_000;
     }).length;
   });
@@ -419,8 +421,8 @@ export class CourseAuctionsStudentPageComponent {
       const cmp = lotNameOf(a).localeCompare(lotNameOf(b), undefined, { sensitivity: 'base' });
       if (cmp !== 0) return cmp;
 
-      const aEnds = a.endsAt ? new Date(a.endsAt).getTime() : 0;
-      const bEnds = b.endsAt ? new Date(b.endsAt).getTime() : 0;
+      const aEnds = parseMarketDateTime(a.endsAt)?.getTime() ?? 0;
+      const bEnds = parseMarketDateTime(b.endsAt)?.getTime() ?? 0;
       return aEnds - bEnds;
     });
   });

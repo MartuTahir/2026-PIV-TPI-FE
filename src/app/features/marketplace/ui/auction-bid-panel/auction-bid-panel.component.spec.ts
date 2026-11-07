@@ -212,4 +212,10 @@ describe('AuctionBidPanelComponent', () => {
       .map(button => button.injector.get(GenericButtonStyle));
     expect(style.some(button => button.variant() === 'primary')).toBe(true);
   });
+
+  it('closes the form when the end, sent as UTC without offset, has passed', () => {
+    // 11:00Z is before the 12:00Z NOW. Read as local time (UTC-3) it would still be open.
+    show({ ...visible, endsAt: '2026-11-05T11:00:00' });
+    expect(host().textContent).toContain('marketplace.studentAuctions.bidPanel.closedNotice');
+  });
 });

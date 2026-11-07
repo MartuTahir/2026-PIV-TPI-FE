@@ -1,3 +1,5 @@
+import { parseMarketDateTime } from '../../marketplace/data-access/offer-publication';
+
 /** Close enough to deserve a line on the home. */
 const CLOSING_HOURS = 48;
 /** Only a good position is mentioned: the ranking must not discourage on arrival. */
@@ -25,7 +27,8 @@ export interface ReminderSources {
 
 /** Whole hours until an instant, or `null` when it passed or is not close yet. */
 function hoursLeft(instant: string | null | undefined, now: number): number | null {
-  const left = instant ? (Date.parse(instant) - now) / 3_600_000 : Number.NaN;
+  // tpi-market sends zoneless UTC: `Date.parse` would read it in the browser's zone.
+  const left = ((parseMarketDateTime(instant)?.getTime() ?? Number.NaN) - now) / 3_600_000;
   return left > 0 && left <= CLOSING_HOURS ? Math.ceil(left) : null;
 }
 
