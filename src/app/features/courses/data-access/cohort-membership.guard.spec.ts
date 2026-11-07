@@ -51,7 +51,7 @@ describe('cohortMembershipGuard', () => {
         provideSpanishI18n(),
         provideRouter([]),
         { provide: CohortMembershipService, useValue: membershipService },
-        { provide: PermissionsService, useValue: { can: () => canEditRoadmap } },
+        { provide: PermissionsService, useValue: { can: (): boolean => canEditRoadmap } },
       ],
     });
   });
