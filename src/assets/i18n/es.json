@@ -16520,8 +16520,6 @@
     },
     "page": {
       "title": "Economía",
-      "walletSubtitle": "Tus vidas, monedas, XP e ítems en cada curso, con el detalle de cada movimiento.",
-      "inventorySubtitle": "Tus ítems de cada curso: los disponibles y los equipados para usar en los desafíos.",
       "wallet": "Recursos",
       "inventory": "Equipamiento",
       "loadingCourses": "Cargando tus cursos...",
@@ -16613,6 +16611,11 @@
       "EQUIPPED": "Equipado",
       "RESERVED": "En uso en un desafío",
       "CONSUMED": "Consumido"
+    },
+    "wallet": {
+      "heroLabel": "Tus monedas en el curso",
+      "onlyHere": "Disponibles para usar únicamente en {{ course }}.",
+      "seeMovements": "Ver movimientos de monedas"
     },
     "stats": {
       "ariaLabel": "Resumen del curso",
