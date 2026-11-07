@@ -834,10 +834,10 @@ describe('AdminAuditPageComponent', () => {
     fixture.componentInstance.goToPage(1);
 
     // WHEN
-    fixture.componentInstance.setSort('entity_key,asc');
+    fixture.componentInstance.setSort('entity_name,asc');
 
     // THEN: the whole history is ordered by the backend, so the page starts over
-    expect(capturedQuery?.()?.sort).toBe('entity_key,asc');
+    expect(capturedQuery?.()?.sort).toBe('entity_name,asc');
     expect(capturedQuery?.()?.offset).toBe(0);
   });
 
@@ -852,6 +852,26 @@ describe('AdminAuditPageComponent', () => {
     // THEN
     expect(without).toEqual(['json', 'csv', 'pdf']);
     expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv']);
+  });
+
+  it('setSort_clickingTheRecordNameHeader_asksTheBackendForEntityName', async () => {
+    // GIVEN a history on screen, rendered by the real table
+    await createFixture({ value: { items: [entry], total: 45, nextOffset: AUDIT_PAGE_SIZE } });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const label = spanishI18n().t('admin.backoffice.audit.table.columns.resource');
+    const header = Array.from(element().querySelectorAll<HTMLButtonElement>('th button.sort')).find(
+      button => button.textContent?.includes(label),
+    );
+    expect(header).toBeDefined();
+
+    // WHEN the admin clicks the header
+    header?.click();
+    fixture.detectChanges();
+
+    // THEN the whole history is asked ordered by the column the backend stores
+    expect(capturedQuery?.()?.sort).toBe('entity_name,asc');
+    expect(capturedQuery?.()?.offset).toBe(0);
   });
 
   it('setSort_descendingHeader_asksTheBackendInDescendingOrder', async () => {
@@ -879,7 +899,7 @@ describe('AdminAuditPageComponent', () => {
     // WHEN a header sort reaches the backend: the resource drops its value while it loads
     state.isLoading = true;
     resource.setValue(undefined as unknown as AuditPage);
-    fixture.componentInstance.setSort('entity_key,asc');
+    fixture.componentInstance.setSort('entity_name,asc');
     fixture.detectChanges();
 
     // THEN the same table stays (its sorted header with it), not the skeleton
@@ -911,7 +931,7 @@ describe('AdminAuditPageComponent', () => {
   it('applyFilters_withACustomSort_startsTheOrderOverAndOffersThePdfAgain', async () => {
     // GIVEN a history ordered from a header, so the PDF is off
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
-    fixture.componentInstance.setSort('entity_key,asc');
+    fixture.componentInstance.setSort('entity_name,asc');
     expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv']);
 
     // WHEN other filters are applied: the table comes back without its sorted header
@@ -926,7 +946,7 @@ describe('AdminAuditPageComponent', () => {
   it('setPageSize_withACustomSort_startsTheOrderOver', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 45, nextOffset: AUDIT_PAGE_SIZE } });
-    fixture.componentInstance.setSort('entity_key,asc');
+    fixture.componentInstance.setSort('entity_name,asc');
     const other = fixture.componentInstance.pageSizeOptions.find(size => size !== AUDIT_PAGE_SIZE);
 
     // WHEN
@@ -939,7 +959,7 @@ describe('AdminAuditPageComponent', () => {
   it('view_toggledWithACustomSort_startsTheOrderOver', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
-    fixture.componentInstance.setSort('entity_key,asc');
+    fixture.componentInstance.setSort('entity_name,asc');
 
     // WHEN the table is rebuilt by the view toggle
     fixture.componentInstance.view.set('cards');
@@ -948,24 +968,54 @@ describe('AdminAuditPageComponent', () => {
     expect(fixture.componentInstance.sort()).toBeUndefined();
   });
 
+  it('view_toggledWhileOnALaterPage_goesBackToTheFirstPage', async () => {
+    // GIVEN the third page of the list
+    await createFixture({ value: { items: [entry], total: 90, nextOffset: AUDIT_PAGE_SIZE } });
+    fixture.componentInstance.goToPage(2);
+
+    // WHEN the view changes: the window of the other view means nothing
+    fixture.componentInstance.view.set('cards');
+
+    // THEN the cards ask for the first page, not the offset of the list
+    expect(fixture.componentInstance.offset()).toBe(0);
+    expect(capturedQuery?.()?.offset).toBe(0);
+  });
+
+  it('retry_failedReadWithRowsOnScreenAndAnOrder_keepsTheOrderAndReadsAgain', async () => {
+    // GIVEN a sorted history whose next read failed while its rows stay on screen
+    await createFixture({ value: { items: [entry], total: 45, nextOffset: AUDIT_PAGE_SIZE } });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    fixture.componentInstance.setSort('entity_name,asc');
+    resource.setValue(undefined as unknown as AuditPage);
+    fixture.detectChanges();
+
+    // WHEN the admin retries
+    fixture.componentInstance.retry();
+
+    // THEN the table had rows, so the retry reads the same query again and keeps the order
+    expect(resource.reloadCalls).toBe(1);
+    expect(fixture.componentInstance.sort()).toBe('entity_name,asc');
+  });
+
   it('setSort_sameValueAsBefore_stillGoesBackToTheFirstPage', async () => {
     // GIVEN a sorted history on its third page, whose header was rebuilt and clicked again
     await createFixture({ value: { items: [entry], total: 90, nextOffset: AUDIT_PAGE_SIZE } });
-    fixture.componentInstance.setSort('entity_key,asc');
+    fixture.componentInstance.setSort('entity_name,asc');
     fixture.componentInstance.goToPage(2);
 
     // WHEN the same order is asked once more
-    fixture.componentInstance.setSort('entity_key,asc');
+    fixture.componentInstance.setSort('entity_name,asc');
 
     // THEN the click is not swallowed
     expect(fixture.componentInstance.offset()).toBe(0);
-    expect(capturedQuery?.()?.sort).toBe('entity_key,asc');
+    expect(capturedQuery?.()?.sort).toBe('entity_name,asc');
   });
 
   it('retry_failedReadWithNothingOnScreen_startsTheOrderOverBecauseTheTableComesBack', async () => {
     // GIVEN a failed read with no records (the error state replaced the table) under an order
     await createFixture({ error: backendError(500, 'boom') });
-    fixture.componentInstance.setSort('entity_key,asc');
+    fixture.componentInstance.setSort('entity_name,asc');
 
     // WHEN the admin retries
     fixture.componentInstance.retry();
@@ -1032,9 +1082,38 @@ describe('AdminAuditPageComponent', () => {
 
       // THEN
       expect(fixture.componentInstance.showingHeldPage()).toBe(false);
-      expect(element().querySelector('app-admin-audit-table')?.getAttribute('aria-busy')).toBe(
-        'false',
-      );
+      expect(
+        element().querySelector('app-admin-audit-table')?.getAttribute('aria-busy'),
+      ).toBeNull();
+    });
+
+    it('showingHeldPage_backgroundRefreshAfterAFailure_staysFalseSoNothingIsAnnounced', async () => {
+      // GIVEN a held page whose read failed, and the 10-second refresh asking again
+      const state: FakeResourceState<AuditPage> = {
+        value: { items: [entry], total: 90, nextOffset: AUDIT_PAGE_SIZE },
+      };
+      await createFixture(state);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      state.error = backendError(500, 'boom');
+      state.isLoading = true;
+      resource.setValue(undefined as unknown as AuditPage);
+      fixture.detectChanges();
+
+      // THEN the error stays on screen and the loading text is not announced again
+      expect(fixture.componentInstance.showingHeldPage()).toBe(false);
+      expect(
+        element().querySelector('app-admin-audit-table')?.getAttribute('aria-busy'),
+      ).toBeNull();
+    });
+
+    it('paginatorPage_nextWindowLoading_marksThePageAskedFor', async () => {
+      // GIVEN / WHEN
+      await heldPage();
+
+      // THEN the paginator marks the page the admin asked for, while the old rows stay
+      expect(fixture.componentInstance.paginatorPage()).toBe(2);
+      expect(fixture.componentInstance.pageIndex()).toBe(0);
     });
 
     it('rangeLabel_nextWindowLoading_keepsTheRangeOfTheRowsOnScreen', async () => {
@@ -1060,7 +1139,7 @@ describe('AdminAuditPageComponent', () => {
     const before = fixture.componentInstance.exportFormats();
 
     // WHEN a header orders the history
-    fixture.componentInstance.setSort('entity_key,asc');
+    fixture.componentInstance.setSort('entity_name,asc');
 
     // THEN only the exports that follow the order stay on offer
     expect(before).toEqual(['json', 'csv', 'pdf']);

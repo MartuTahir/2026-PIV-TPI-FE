@@ -125,7 +125,7 @@
           </div>
           <!-- The next window is on its way while the last one stays: busy, and announced above. -->
           <app-admin-audit-table
-            [attr.aria-busy]="showingHeldPage()"
+            [attr.aria-busy]="showingHeldPage() || null"
             [view]="view()"
             [entries]="entries()"
             [names]="personNames()"
@@ -143,7 +143,6 @@
           @if (entries().length > 0) {
             <div class="pager-row">
               <generic-pagination
-                appAnnouncePagination
                 [noun]="'admin.backoffice.audit.page.noun' | t"
                 [navLabel]="'admin.backoffice.audit.page.navLabel' | t"
                 [showingLabel]="'common.pagination.showing' | t"
@@ -153,7 +152,7 @@
                 [nextLabel]="'common.pagination.next' | t"
                 [pageLabel]="'common.pagination.page' | t"
                 [summaryText]="rangeLabel()"
-                [page]="pageIndex()"
+                [page]="paginatorPage()"
                 [pageSize]="pageSize()"
                 [pageSizeOptions]="pageSizeOptions"
                 [total]="pagerTotal()"

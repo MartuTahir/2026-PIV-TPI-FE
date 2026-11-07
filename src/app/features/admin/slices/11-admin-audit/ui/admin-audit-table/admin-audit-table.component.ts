@@ -196,7 +196,7 @@ export class AdminAuditTableComponent {
   /** Emitted with the `eventId` of the entry whose detail the ADMIN opens. */
   readonly changeRequested = output<string>();
 
-  /** Emitted with the order the ADMIN picked on a header, as the backend names it (`entity_key,asc`). */
+  /** Emitted with the order the ADMIN picked on a header, as the backend names it (`entity_name,asc`). */
   readonly sortRequested = output<string>();
 
   /** Passes the sort of a header on, once it is one the backend can order by. */

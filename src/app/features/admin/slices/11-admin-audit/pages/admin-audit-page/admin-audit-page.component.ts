@@ -66,7 +66,6 @@ import { auditActorLabelKey, eventLabelKey } from '../../data-access/audit-event
 import { AdminAuditExportComponent } from '../../ui/admin-audit-export/admin-audit-export.component';
 import { AdminAuditFiltersComponent } from '../../ui/admin-audit-filters/admin-audit-filters.component';
 import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit-table.component';
-import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { AuditChangeDrawerComponent } from '../../ui/audit-change-drawer/audit-change-drawer.component';
 import { refreshWhileVisible } from '../../data-access/audit-live-refresh';
 import { ADMIN_AUDIT_HELP_TOPICS } from '../../help-topics';
@@ -116,7 +115,6 @@ export class AuditPdfJobError extends Error {
   standalone: true,
   imports: [
     GenericSubtitle,
-    AnnouncePaginationDirective,
     GenericSkeleton,
     GenericButton,
     GenericCallout,
@@ -232,7 +230,11 @@ export class AdminAuditPageComponent {
    * carries the period it shows: the page asks nothing before, so it never queries twice on start.
    */
   readonly appliedFilters = signal<AuditFilters | null>(null);
-  readonly offset = linkedSignal({ source: this.scope, computation: () => 0 });
+  /** Starts over with the session, the view: the window of the other view means nothing. */
+  readonly offset = linkedSignal({
+    source: () => ({ scope: this.scope(), view: this.view() }),
+    computation: () => 0,
+  });
   /** Whether the page shows as a table or as cards. */
   readonly view = signal<ViewMode>('list');
   /** Rows per page the ADMIN picked; the backend pages by offset, so changing it starts over. */
@@ -250,7 +252,7 @@ export class AdminAuditPageComponent {
   });
 
   /**
-   * Order the ADMIN picked on a header, as the backend names it (`entity_key,asc`); `undefined`
+   * Order the ADMIN picked on a header, as the backend names it (`entity_name,asc`); `undefined`
    * is the newest first the backend answers by itself. It starts over whenever the table comes
    * back without its sorted header (the kit cannot draw a sort it was not given): another session,
    * other filters, another page size or the other view. Its source reads those directly, not the
@@ -295,9 +297,12 @@ export class AdminAuditPageComponent {
   /**
    * The last page read for the query on screen. A failed refresh leaves the resource in error,
    * where it holds no value; this keeps the records already read so the failure can show inline
-   * above them. Other filters (or another page size or session) drop it: the records of another
-   * filter never sit under this one. A header sort or a page does not: the resource loses its value
-   * while the new window loads, and showing nothing would rebuild the table and its sorted header.
+   * above them (UI-072: keep loaded records visible during a partial refresh failure). Other
+   * filters (or another page size or session) drop it: the records of another filter never sit
+   * under this one. A header sort or a page does not: the resource loses its value while the new
+   * window loads, and showing nothing would rebuild the table and its sorted header. Consequence,
+   * on purpose: when a sort or a page fails, the rows are the last ones read, under the failure
+   * notice, while the header shows the order asked for.
    */
   private readonly lastRead = linkedSignal<
     AuditDataScope | undefined,
@@ -322,9 +327,13 @@ export class AdminAuditPageComponent {
 
   /**
    * The next page is being read while the last one stays on screen. A silent refresh keeps the
-   * resource's value, so it is not this.
+   * resource's value, so it is not this. Nor is a read that runs again after a failure: the error
+   * stays until the read answers, and the background refresh would otherwise announce "Loading"
+   * every few seconds while the person reads the error.
    */
-  readonly showingHeldPage = computed(() => this.rowsAreHeld() && this.auditResource.isLoading());
+  readonly showingHeldPage = computed(
+    () => this.rowsAreHeld() && this.auditResource.isLoading() && !this.auditResource.error(),
+  );
 
   /** Offset of the rows on screen: the held page was read at its own offset, not the asked one. */
   private readonly shownOffset = computed(() =>
@@ -459,6 +468,14 @@ export class AdminAuditPageComponent {
 
   /** Zero-based page of the library paginator, derived from the offset on screen. */
   readonly pageIndex = computed(() => Math.floor(this.shownOffset() / this.pageSize()));
+
+  /**
+   * Page the paginator marks. While a page is on its way it marks the one asked for; once the read
+   * fails, the rows on screen are the held ones, so it marks those again.
+   */
+  readonly paginatorPage = computed(() =>
+    this.failure() === null ? Math.floor(this.offset() / this.pageSize()) : this.pageIndex(),
+  );
 
   /**
    * Records the paginator counts. Without a backend total it knows only what was read so far,
