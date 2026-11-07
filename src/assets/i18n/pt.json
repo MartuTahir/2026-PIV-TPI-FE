@@ -10290,8 +10290,7 @@
         "hint": "Defina a quantidade de perguntas por dificuldade. O gerador as elabora de acordo com esses valores.",
         "hintChoice": "Defina a quantidade de perguntas por dificuldade e a configuração de cada uma.",
         "byDifficulty": "Quantidade por dificuldade",
-        "assigned": "{{ count }} de {{ total }}",
-        "sumHint": "A soma deve coincidir com a quantidade de perguntas de {{ type }} do pedido ({{ count }}).",
+        "assigned": "{{ count }} perguntas",
         "eachQuestion": "Cada pergunta",
         "questions": "{{ count }}",
         "eachQuestionHint": "A dificuldade de cada pergunta vem do passo 1. Aqui você define apenas as opções e as respostas corretas.",
@@ -10300,7 +10299,9 @@
         "options": "Opções",
         "correct": "Respostas corretas",
         "choicesError": "Cada pergunta leva de {{ min }} a {{ max }} opções, pelo menos uma correta e pelo menos uma incorreta.",
-        "done": "Pronto"
+        "done": "Pronto",
+        "assignedOne": "1 pergunta",
+        "emptyError": "Peça pelo menos uma pergunta de {{ type }}."
       }
     },
     "draftQuestion": {

@@ -10290,8 +10290,7 @@
         "hint": "Set how many questions of each difficulty you want. The generator writes them accordingly.",
         "hintChoice": "Set how many questions of each difficulty you want and how each one is built.",
         "byDifficulty": "Questions by difficulty",
-        "assigned": "{{ count }} of {{ total }}",
-        "sumHint": "The sum must match the {{ type }} questions of the request ({{ count }}).",
+        "assigned": "{{ count }} questions",
         "eachQuestion": "Each question",
         "questions": "{{ count }}",
         "eachQuestionHint": "The difficulty of each question comes from step 1. Here you only set the options and the correct answers.",
@@ -10300,7 +10299,9 @@
         "options": "Options",
         "correct": "Correct answers",
         "choicesError": "Each question takes {{ min }} to {{ max }} options, at least one correct and at least one wrong.",
-        "done": "Done"
+        "done": "Done",
+        "assignedOne": "1 question",
+        "emptyError": "Ask for at least one {{ type }} question."
       }
     },
     "draftQuestion": {
