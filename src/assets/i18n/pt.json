@@ -16577,6 +16577,7 @@
     "inventory": {
       "uses": "{{ left }} de {{ max }} usos",
       "backpackOf": "Mochila de {{ course }}",
+      "backpackPicture": "{{ backpack }}: {{ used }}",
       "search": "Pesquise um item",
       "noAvailable": "Você não tem itens disponíveis neste curso.",
       "emptySlot": "Sem itens equipados em {{ scope }}",
@@ -16855,8 +16856,8 @@
       "seeMore": "Ver todas as movimentações de itens"
     },
     "staffEconomy": {
-      "title": "Economia do curso",
-      "subtitle": "Toda a atividade de moedas, vidas e itens da turma",
+      "title": "Coins e movimentos",
+      "subtitle": "Consulte cada movimento registrado de coins, vidas e itens do curso.",
       "period": {
         "month": "Este mês",
         "week": "Esta semana",
@@ -16898,12 +16899,23 @@
       "salesCut": "O período tem mais vendas do que é possível ler: alguns baús podem aparecer como compras. Escolha um período mais curto.",
       "revertedMark": "revertido",
       "tableCaption": "Movimentos do curso",
+      "legajo": "Matrícula {{ number }}",
+      "balanceNone": "Sem saldo de coins",
+      "totals": {
+        "movements": "Movimentos",
+        "earned": "Creditados",
+        "spent": "Utilizados",
+        "net": "Líquido",
+        "failed": "Não conseguimos carregar os totais."
+      },
       "col": {
         "date": "Data",
         "student": "Aluno",
         "type": "Tipo",
         "detail": "Detalhe",
-        "amount": "Valor"
+        "amount": "Valor",
+        "movement": "Movimento",
+        "balance": "Saldo"
       },
       "chip": {
         "challenge": "Desafio",
@@ -18216,6 +18228,7 @@
         "cloneName": "Você deve indicar um nome para o novo curso.",
         "originRequired": "Você deve selecionar um curso de origem para clonar.",
         "subjectRequired": "Você precisa selecionar uma disciplina.",
+        "subjectUnavailable": "A disciplina escolhida não está disponível. Escolha outra.",
         "startBeforeToday": "A data de início não pode ser anterior a hoje.",
         "startRequired": "A data de início é obrigatória.",
         "endBeforeStart": "A data de término deve ser posterior à data de início.",
@@ -22820,6 +22833,9 @@
     "submitFailedFallback": "Não foi possível entregar. Verifique sua conexão e tente novamente.",
     "actionSubmit": "entregar",
     "evaluationStartFailed": "A entrega foi registrada, mas a avaliação não pôde ser iniciada. Tente novamente em alguns minutos.",
+    "receiptTitle": "Entrega recebida",
+    "receiptBody": "Seu trabalho ficou congelado. A correção pode levar alguns minutos; você pode fechar esta tela.",
+    "reviewDetail": "Ver a correção completa",
     "pending": {
       "reset": {
         "title": "Restaurar arquivos originais?",
@@ -22950,7 +22966,13 @@
       "noCompile": "Sua entrega contém erros de compilação.",
       "error": "Não conseguimos concluir a avaliação. Ficou pendente de revisão.",
       "passed": "Sua entrega passou nos testes automáticos do desafio.",
-      "notPassed": "Sua entrega não passou nos testes automáticos do desafio."
+      "notPassed": "Sua entrega não passou nos testes automáticos do desafio.",
+      "waitingBody": "A correção roda em segundo plano. Você não precisa esperar nesta tela.",
+      "waitingHint": "Costuma levar alguns minutos. Se fechar, o resultado fica salvo e você o vê ao voltar.",
+      "stageReceived": "Entrega recebida",
+      "stageRunning": "Executando os testes",
+      "stageResult": "Publicando o resultado",
+      "reviewHint": "Você pode ver o detalhe por critério na correção completa."
     },
     "draftConflict": {
       "title": "Você tem alterações não salvas",
@@ -24956,6 +24978,7 @@
     "materialHintNone": "Esta unidade não tem arquivos em Disciplinas. Carregue-os na seção dela para poder vinculá-los.",
     "materialPlaceholder": "Escolha o material…",
     "materialRequired": "Escolha o material: uma leitura não pode ficar sem conteúdo.",
+    "materialRequiredToAdvance": "Complete o conteúdo para avançar.",
     "materialSourceLabel": "De onde vem o conteúdo?",
     "materialSourceUnit": "Material da unidade",
     "materialSourceUnitHint": "Escolha um arquivo que já está carregado nesta unidade.",
@@ -25013,6 +25036,7 @@
     },
     "availableFrom": "Disponível em",
     "availableUntil": "Disponível até",
+    "alwaysAvailable": "Sempre disponível",
     "date": "Data",
     "windowHint": "Fora da disponibilidade o aluno vê o nó, mas não pode iniciá-lo.",
     "windowOrder": "“Desde” deve ser anterior a “até”.",
@@ -28001,6 +28025,8 @@
     "editAria": "Editar o conteúdo de {{ label }}",
     "retry": "Tentar de novo",
     "retryAria": "Tentar de novo a criação de {{ label }}",
+    "remove": "Remover",
+    "removeAria": "Remover {{ label }} da bolsa",
     "loading": "Carregando variantes…",
     "empty": "Ainda não há variantes.",
     "loadError": {
@@ -36427,6 +36453,8 @@
       "heading": "Resultado da reavaliação",
       "running": "Corrigindo as tentativas… Esta tela se atualiza sozinha.",
       "loadFailed": "Não conseguimos ler o lote.",
+      "retry": "Tentar novamente",
+      "retryFailed": "Não conseguimos reenfileirar a tentativa.",
       "confirmedBy": "Confirmado em {{ date }}.",
       "summary": {
         "total": "Tentativas",
@@ -36508,7 +36536,8 @@
     "notice": {
       "title": "Há tentativas corrigidas com versões anteriores",
       "body": "{{ count }} tentativas entregues foram corrigidas com testes ou uma rubrica que o desafio não tem mais. Você pode corrigi-las de novo; nada muda até você confirmar.",
-      "action": "Reavaliar tentativas"
+      "action": "Reavaliar tentativas",
+      "open": "Reavaliar tentativas"
     }
   },
   "calibrationFlow": {
