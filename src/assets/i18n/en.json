@@ -30187,6 +30187,14 @@
       "RANKING_PERCENTILE_REACHED": {
         "title": "Ranking alert",
         "body": "Reached the {{ percentile }} percentile of the ranking."
+      },
+      "MANUAL_GRANT_CREDIT": {
+        "title": "Coins credited to you",
+        "body": "Amount: {{ amount }} coins. Reason: {{ reason }}."
+      },
+      "MANUAL_GRANT_DEBIT": {
+        "title": "Coins deducted from you",
+        "body": "Amount: {{ amount }} coins. Reason: {{ reason }}."
       }
     }
   },
