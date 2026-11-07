@@ -559,6 +559,35 @@ describe('UnitNodeListComponent', () => {
     expect(el.textContent).toContain('Se habilita el 24/10/2026 a las 14:30');
   });
 
+  it('never prints "Se habilita el" without a date when the window already closed', () => {
+    const expired: UnitNodeEntry = {
+      ...locked('closed', 'date_restricted'),
+      availableUntil: '2020-01-01T00:00:00Z',
+    };
+    const el = render([expired]);
+    expect(el.textContent).toContain('Estuvo disponible hasta');
+    expect(el.textContent).not.toContain('Se habilita el');
+  });
+
+  it('falls back to a plain date lock when the backend gives no date at all', () => {
+    const el = render([locked('undated', 'date_restricted')]);
+    expect(el.textContent).toContain('No está disponible por fecha.');
+    expect(el.textContent).not.toContain('Se habilita el');
+  });
+
+  it('writes the availability in the compact row itself, on the line of the name and without a tooltip', () => {
+    const soon = new Date(Date.now() + 10 * 60 * 60 * 1000).toISOString();
+    const el = render([{ ...pending, availableUntil: soon }]);
+    fixtures.get(el)!.componentRef.setInput('compact', true);
+    fixtures.get(el)!.detectChanges();
+    const row = el.querySelector('.compact-node')!;
+    expect(row.querySelector('.availability-chip')?.textContent).toContain('Últimas horas');
+    expect(row.querySelector('.availability-chip-danger')).not.toBeNull();
+    expect(row.querySelector('.compact-node-name')?.nextElementSibling?.className).toContain(
+      'availability-chip',
+    );
+  });
+
   describe('what the student lacks for a node rule (HU-59 CA4, T-59.3)', () => {
     const done: UnitNodeEntry = { ...read, id: 'a', title: 'Variables' };
     const open: UnitNodeEntry = { ...pending, id: 'b', title: 'Condicionales' };

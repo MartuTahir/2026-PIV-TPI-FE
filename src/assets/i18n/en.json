@@ -24149,7 +24149,15 @@
       "scheduledTitle": "This content is not available yet",
       "scheduledBody": "It will become available on {{ dateTime }}.",
       "expiredTitle": "The access period has ended",
-      "expiredBody": "This content was available until {{ dateTime }}. If you need access again, ask your teacher."
+      "expiredBody": "This content was available until {{ dateTime }}. If you need access again, ask your teacher.",
+      "dateLocked": "Not available because of its dates.",
+      "short": {
+        "availableFrom": "From {{ dateTime }}",
+        "availableUntil": "Until {{ dateTime }}",
+        "expiresSoon": "Expires soon",
+        "lastHours": "Last hours",
+        "expired": "Closed {{ date }}"
+      }
     }
   },
   "nodeWizard": {

@@ -199,8 +199,10 @@ import {
   type OutOfLivesNotice,
 } from '../../data-access/lives/lives-notice.service';
 import {
+  availabilityNoticeOf,
   availabilityWindowStateOf,
   effectiveAvailabilityWindowOf,
+  type AvailabilityNotice,
   isUnitLocked,
   loadUnitContent,
   unitNodeEntriesOf,
@@ -1002,46 +1004,18 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     return unitNodeEntriesOf(section, this.store.progress(), this.unitNodes());
   });
-  /** Short availability notice shown on the 3D content card and its detail eye. */
-  protected readonly contentAvailabilityNotice = computed(
-    (): { label: string; icon: 'calendar' | 'clock' | 'alert' } | undefined => {
-      const nodeId = this.detailNodeId();
-      const entry = this.unitEntries().find(candidate => candidate.id === nodeId);
-      if (!entry) return undefined;
-      this.i18n.lang();
-      const state = availabilityWindowStateOf(entry);
-      const dateTime = (value: string): string => this.regional.dateTime(value);
-      if (state === 'scheduled' && entry.availableFrom) {
-        return {
-          label: this.i18n.t('unitNodeList.availability.availableFrom', {
-            dateTime: dateTime(entry.availableFrom),
-          }),
-          icon: 'calendar',
-        };
-      }
-      if (!entry.availableUntil) return undefined;
-      const params = { dateTime: dateTime(entry.availableUntil) };
-      switch (state) {
-        case 'expired':
-          return { label: this.i18n.t('unitNodeList.availability.expired', params), icon: 'clock' };
-        case 'last-hours':
-          return {
-            label: this.i18n.t('unitNodeList.availability.lastHours', params),
-            icon: 'alert',
-          };
-        case 'expires-soon':
-          return {
-            label: this.i18n.t('unitNodeList.availability.expiresSoon', params),
-            icon: 'clock',
-          };
-        default:
-          return {
-            label: this.i18n.t('unitNodeList.availability.availableUntil', params),
-            icon: 'calendar',
-          };
-      }
-    },
-  );
+  /** Availability notice shown on the 3D content card and its detail eye. */
+  protected readonly contentAvailabilityNotice = computed((): AvailabilityNotice | undefined => {
+    const nodeId = this.detailNodeId();
+    const entry = this.unitEntries().find(candidate => candidate.id === nodeId);
+    if (!entry) return undefined;
+    this.i18n.lang();
+    return availabilityNoticeOf(entry, {
+      translate: (key, params) => this.i18n.t(key, params),
+      dateTime: value => this.regional.dateTime(value),
+      date: value => this.regional.date(value),
+    });
+  });
   /** Exact reason and instant for a date-locked content node; other locks keep the generic copy. */
   protected readonly contentAvailabilityCopy = computed(
     (): { title: string; body: string } | undefined => {

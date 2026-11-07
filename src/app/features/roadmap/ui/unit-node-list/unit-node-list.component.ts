@@ -26,7 +26,9 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { NodeCountedAttempt } from '../../../challenges/data-access/node-feedback.service';
 import type { MissingRule, NodeType } from '../../data-access/roadmap/roadmap.models';
 import {
+  availabilityNoticeOf,
   availabilityWindowStateOf,
+  type AvailabilityNotice,
   type UnitNodeEntry,
 } from '../../data-access/roadmap/unit-content';
 import { VisitService } from '../../data-access/roadmap/visit.service';
@@ -73,10 +75,11 @@ interface RowAction {
 }
 
 /** Availability window written next to the status; color is never its only cue. */
-export interface NodeAvailabilityNotice {
-  label: string;
-  tone: 'neutral' | 'gold' | 'danger';
-  icon: GenericIconName;
+export type NodeAvailabilityNotice = AvailabilityNotice;
+
+/** The lock comes from the date window, not from a prerequisite. */
+function isDateLocked(node: UnitNodeEntry): boolean {
+  return node.blockReason === 'date_restricted' || node.blockReason === 'exam_date_restricted';
 }
 
 /** One row of the list, already resolved for the template. */
@@ -105,6 +108,8 @@ export interface NodeRow {
   fog: string;
   /** Opening or closing date, with an explicit urgency label when the deadline is close. */
   availability?: NodeAvailabilityNotice;
+  /** True when the lock is the date window itself, which `availability` already explains. */
+  dateLocked?: boolean;
   /** The rule marked with what the student did, when the backend says what is left (T-59.3). */
   missingRule?: { explained: ExplainedGroup; missing: MissingRule };
   action?: RowAction;
@@ -342,6 +347,7 @@ export class UnitNodeListComponent {
       notes,
       fog: '',
       availability: this.availabilityOf(node),
+      dateLocked: isDateLocked(node),
       missingRule,
       action: target && targetName ? this.goToAction(target, targetName) : undefined,
       locate: this.locateAction(node.id, title),
@@ -488,6 +494,19 @@ export class UnitNodeListComponent {
       const { date, time } = this.formatUnlockDate(node.availableAt);
       return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], { date, time });
     }
+    if (isDateLocked(node)) {
+      // No unlock instant: never print "Se habilita el" with nothing after it. A node whose window
+      // already closed does not open again, and the availability notice says so.
+      const state = availabilityWindowStateOf(node);
+      if (state === 'expired') return '';
+      if (state === 'scheduled' && node.availableFrom && node.blockReason) {
+        return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], {
+          date: this.regional.date(node.availableFrom),
+          time: this.regional.time(node.availableFrom),
+        });
+      }
+      return this.i18n.t('unitNodeList.availability.dateLocked');
+    }
     return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason ?? 'unknown']);
   }
 
@@ -540,44 +559,10 @@ export class UnitNodeListComponent {
 
   /** Date window of a node, with stronger language only as its closing instant approaches. */
   private availabilityOf(node: UnitNodeEntry): NodeAvailabilityNotice | undefined {
-    const state = availabilityWindowStateOf(node);
-    if (!state) return undefined;
-    if (state === 'scheduled' && node.availableFrom) {
-      return {
-        label: this.i18n.t('unitNodeList.availability.availableFrom', {
-          dateTime: this.regional.dateTime(node.availableFrom),
-        }),
-        tone: 'neutral',
-        icon: 'calendar',
-      };
-    }
-    if (!node.availableUntil) return undefined;
-    const dateTime = this.regional.dateTime(node.availableUntil);
-    switch (state) {
-      case 'expired':
-        return {
-          label: this.i18n.t('unitNodeList.availability.expired', { dateTime }),
-          tone: 'neutral',
-          icon: 'clock',
-        };
-      case 'last-hours':
-        return {
-          label: this.i18n.t('unitNodeList.availability.lastHours', { dateTime }),
-          tone: 'danger',
-          icon: 'alert',
-        };
-      case 'expires-soon':
-        return {
-          label: this.i18n.t('unitNodeList.availability.expiresSoon', { dateTime }),
-          tone: 'gold',
-          icon: 'clock',
-        };
-      default:
-        return {
-          label: this.i18n.t('unitNodeList.availability.availableUntil', { dateTime }),
-          tone: 'neutral',
-          icon: 'calendar',
-        };
-    }
+    return availabilityNoticeOf(node, {
+      translate: (key, params) => this.i18n.t(key, params),
+      dateTime: value => this.regional.dateTime(value),
+      date: value => this.regional.date(value),
+    });
   }
 }

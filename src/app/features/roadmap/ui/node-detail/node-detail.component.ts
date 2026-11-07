@@ -21,6 +21,17 @@ import type { NodeDetail, UnlockedNodeDetail } from '../../data-access/roadmap/r
     @if (unlocked(); as d) {
       <section class="node-detail">
         <p class="node-detail-title">{{ displayTitle(d.title) }}</p>
+        @if (availabilityLabel()) {
+          <!-- Right under the title, tinted by urgency: it is the first thing the student reads. -->
+          <p
+            class="node-detail-availability"
+            [class.node-detail-availability-gold]="availabilityTone() === 'gold'"
+            [class.node-detail-availability-danger]="availabilityTone() === 'danger'"
+          >
+            <generic-icon [name]="availabilityIcon()" [size]="16" />
+            {{ availabilityLabel() }}
+          </p>
+        }
         <div class="node-detail-badges">
           <generic-badge [tone]="d.isMandatory ? 'gold' : 'neutral'" size="sm">
             {{ (d.isMandatory ? 'nodeDetail.mandatory' : 'nodeDetail.optional') | t }}
@@ -33,12 +44,6 @@ import type { NodeDetail, UnlockedNodeDetail } from '../../data-access/roadmap/r
             {{ (d.readByMe ? 'studentNodeStatus.read' : 'studentNodeStatus.pendingReading') | t }}
           </generic-badge>
         </div>
-        @if (availabilityLabel()) {
-          <p class="node-detail-availability">
-            <generic-icon [name]="availabilityIcon()" [size]="14" />
-            {{ availabilityLabel() }}
-          </p>
-        }
       </section>
     } @else {
       <generic-callout tone="warning" [title]="lockedTitle() || ('nodeDetail.lockedTitle' | t)">
@@ -51,6 +56,7 @@ export class NodeDetailComponent {
   readonly detail = input.required<NodeDetail>();
   readonly availabilityLabel = input<string>();
   readonly availabilityIcon = input<GenericIconName>('calendar');
+  readonly availabilityTone = input<'neutral' | 'gold' | 'danger'>('neutral');
   readonly lockedTitle = input<string>();
   readonly lockedBody = input<string>();
 

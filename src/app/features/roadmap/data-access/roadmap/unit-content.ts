@@ -198,6 +198,85 @@ export function availabilityWindowStateOf(
   return 'open';
 }
 
+/** Student-facing notice of an availability window, written once for every view. */
+export interface AvailabilityNotice {
+  state: AvailabilityWindowState;
+  /** Full sentence with the exact date; for detail views and assistive technology. */
+  label: string;
+  /** Few words for tight rows; the exact date stays in `label`. */
+  shortLabel: string;
+  tone: 'neutral' | 'gold' | 'danger';
+  icon: 'calendar' | 'clock' | 'alert';
+}
+
+/** What the notice needs from the host: translation and regional date formatting. */
+export interface AvailabilityNoticeFormat {
+  translate: (key: string, params?: Record<string, string>) => string;
+  dateTime: (value: string) => string;
+  date: (value: string) => string;
+}
+
+/**
+ * The notice of a node's effective window, or undefined when there is nothing to say.
+ * The list, the map panel and the node detail all read it, so they cannot drift apart.
+ */
+export function availabilityNoticeOf(
+  window: Pick<UnitNodeEntry, 'availableFrom' | 'availableUntil'>,
+  format: AvailabilityNoticeFormat,
+  now = Date.now(),
+): AvailabilityNotice | undefined {
+  const state = availabilityWindowStateOf(window, now);
+  if (!state) return undefined;
+  const t = (key: string, params?: Record<string, string>): string =>
+    format.translate(`unitNodeList.availability.${key}`, params);
+  if (state === 'scheduled' && window.availableFrom) {
+    const dateTime = format.dateTime(window.availableFrom);
+    return {
+      state,
+      label: t('availableFrom', { dateTime }),
+      shortLabel: t('short.availableFrom', { dateTime }),
+      tone: 'neutral',
+      icon: 'calendar',
+    };
+  }
+  if (!window.availableUntil) return undefined;
+  const dateTime = format.dateTime(window.availableUntil);
+  switch (state) {
+    case 'expired':
+      return {
+        state,
+        label: t('expired', { dateTime }),
+        shortLabel: t('short.expired', { date: format.date(window.availableUntil) }),
+        tone: 'neutral',
+        icon: 'clock',
+      };
+    case 'last-hours':
+      return {
+        state,
+        label: t('lastHours', { dateTime }),
+        shortLabel: t('short.lastHours'),
+        tone: 'danger',
+        icon: 'alert',
+      };
+    case 'expires-soon':
+      return {
+        state,
+        label: t('expiresSoon', { dateTime }),
+        shortLabel: t('short.expiresSoon'),
+        tone: 'gold',
+        icon: 'clock',
+      };
+    default:
+      return {
+        state,
+        label: t('availableUntil', { dateTime }),
+        shortLabel: t('short.availableUntil', { dateTime }),
+        tone: 'neutral',
+        icon: 'calendar',
+      };
+  }
+}
+
 /**
  * Names of the nodes the student can see in the whole roadmap, by id, so a rule can name a
  * prerequisite of another unit. A node that is locked or hidden for the student is left out

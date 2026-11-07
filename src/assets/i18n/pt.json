@@ -24149,7 +24149,15 @@
       "scheduledTitle": "Este conteúdo ainda não está disponível",
       "scheduledBody": "Será habilitado em {{ dateTime }}.",
       "expiredTitle": "O período de acesso terminou",
-      "expiredBody": "Este conteúdo esteve disponível até {{ dateTime }}. Se precisar acessá-lo novamente, consulte seu professor."
+      "expiredBody": "Este conteúdo esteve disponível até {{ dateTime }}. Se precisar acessá-lo novamente, consulte seu professor.",
+      "dateLocked": "Indisponível por data.",
+      "short": {
+        "availableFrom": "A partir de {{ dateTime }}",
+        "availableUntil": "Até {{ dateTime }}",
+        "expiresSoon": "Vence em breve",
+        "lastHours": "Últimas horas",
+        "expired": "Encerrou em {{ date }}"
+      }
     }
   },
   "nodeWizard": {

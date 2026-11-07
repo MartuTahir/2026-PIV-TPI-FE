@@ -13,6 +13,7 @@ import type {
   Section,
 } from './roadmap.models';
 import {
+  availabilityNoticeOf,
   contentNodeIdsOf,
   isUnitLocked,
   loadUnitContent,
@@ -560,5 +561,44 @@ describe('unitNodeEntriesOf (HU-14)', () => {
     await firstValueFrom(loadUnitContent(adapter, COURSE_SEED_ID, section.id, 'g-2'));
 
     expect(getRoadmap).toHaveBeenCalledWith(COURSE_SEED_ID, 'g-2', { quiet: true });
+  });
+});
+
+describe('availabilityNoticeOf', () => {
+  const now = Date.parse('2026-11-07T12:00:00Z');
+  const hours = (n: number): string => new Date(now + n * 3_600_000).toISOString();
+  const format = {
+    translate: (key: string): string => key.replace('unitNodeList.availability.', ''),
+    dateTime: (value: string): string => value,
+    date: (value: string): string => value,
+  };
+
+  it('says nothing without a window', () => {
+    expect(availabilityNoticeOf({}, format, now)).toBeUndefined();
+  });
+
+  it('describes a window that has not opened yet', () => {
+    expect(availabilityNoticeOf({ availableFrom: hours(5) }, format, now)).toMatchObject({
+      state: 'scheduled',
+      label: 'availableFrom',
+      shortLabel: 'short.availableFrom',
+      tone: 'neutral',
+    });
+  });
+
+  it('raises the tone only as the closing instant approaches', () => {
+    const toneAt = (h: number): string | undefined =>
+      availabilityNoticeOf({ availableUntil: hours(h) }, format, now)?.tone;
+    expect(toneAt(200)).toBe('neutral');
+    expect(toneAt(48)).toBe('gold');
+    expect(toneAt(10)).toBe('danger');
+  });
+
+  it('describes a window that already closed', () => {
+    expect(availabilityNoticeOf({ availableUntil: hours(-1) }, format, now)).toMatchObject({
+      state: 'expired',
+      shortLabel: 'short.expired',
+      icon: 'clock',
+    });
   });
 });

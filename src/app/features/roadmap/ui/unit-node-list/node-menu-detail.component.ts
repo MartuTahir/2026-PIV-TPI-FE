@@ -46,7 +46,8 @@ import type { NodeRow } from './unit-node-list.component';
           @if (node.next) {
             <p>{{ 'unitNodeList.next' | t }}</p>
           }
-          @if (node.reason) {
+          <!-- A date lock is already said by the notice above; repeating it only contradicts it. -->
+          @if (node.reason && !(node.dateLocked && node.availability)) {
             <p>{{ node.reason }}</p>
           }
           @if (node.missingRule; as rule) {
