@@ -121,7 +121,7 @@ export class OpenAnswerCriteriaLibraryComponent {
   protected readonly maxDescription = MAX_SAVED_RUBRIC_DESCRIPTION;
 
   /** Only a question of a course has a library to use. */
-  protected readonly available = computed(() => this.cohortId() !== undefined);
+  readonly available = computed(() => this.cohortId() !== undefined);
   protected readonly full = computed(() => this.criteria().length >= MAX_CRITERIA);
   /** The saved criteria the question already has, so the same one is not added twice. */
   protected readonly takenIds = computed(() =>
@@ -158,8 +158,12 @@ export class OpenAnswerCriteriaLibraryComponent {
   protected readonly rubricFieldErrors = signal<FieldErrors>({});
   protected readonly rubricProblems = signal<readonly RubricProblem[]>([]);
 
-  /** The professor asked to look in the library for a rubric or a loose criterion. */
-  protected openPicker(kind: SavedLibraryKind): void {
+  /**
+   * The professor asked to look in the library for a rubric or a loose criterion. The host calls it
+   * for "Load a saved rubric", which lives in the "More options" of the criterion.
+   * @param kind what to look for
+   */
+  openPicker(kind: SavedLibraryKind): void {
     this.pickerKind.set(kind);
     this.pickerOpen.set(true);
   }
