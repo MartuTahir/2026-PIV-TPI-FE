@@ -25,9 +25,6 @@
           {{ 'challengeCreate.rules.gradingLockedTheoretical' | t }}
         </div>
       }
-      @if (editableFields()) {
-        <small>{{ 'challengeNodeCreate.scope.generalOnly' | t }}</small>
-      }
     </div>
 
     <div class="field field-rounding">
@@ -43,9 +40,6 @@
         [disabled]="generalFieldDisabled()"
         (valueChange)="updateRounding($event)"
       />
-      @if (editableFields()) {
-        <small>{{ 'challengeNodeCreate.scope.generalOnly' | t }}</small>
-      }
     </div>
 
     <div class="field field-threshold">
@@ -70,9 +64,6 @@
         (valueChange)="updateThreshold($event)"
       />
       <p class="threshold-hint" [id]="thresholdHintId">{{ thresholdHint() }}</p>
-      @if (editableFields()) {
-        <small>{{ 'challengeNodeCreate.scope.generalOnly' | t }}</small>
-      }
     </div>
 
     <div class="field field-retries">
@@ -108,9 +99,6 @@
         @if (validationErrors()['retries']) {
           <p class="err" id="retriesError" role="alert">{{ validationErrors()['retries'] }}</p>
         }
-      }
-      @if (editableFields() && !editableFields()!.has('retries')) {
-        <small>{{ 'challengeNodeCreate.scope.generalOnly' | t }}</small>
       }
     </div>
 
@@ -174,9 +162,6 @@
           (valueChange)="updateTimeLimit($event)"
         />
       }
-      @if (editableFields() && !editableFields()!.has('timeLimit')) {
-        <small>{{ 'challengeNodeCreate.scope.generalOnly' | t }}</small>
-      }
     </div>
 
     @if (itemsField()) {
@@ -215,9 +200,6 @@
         [disabled]="generalFieldDisabled() || timeLimit() === null"
         (valueChange)="updateTimeLimitAction($event)"
       />
-      @if (editableFields()) {
-        <small>{{ 'challengeNodeCreate.scope.generalOnly' | t }}</small>
-      }
     </div>
 
     @if (!aiHidden()) {
@@ -283,9 +265,6 @@
         </div>
         @if (evaluatorReasonText(); as reason) {
           <div class="hint hint-notice" id="aiEvalReason">{{ reason }}</div>
-        }
-        @if (editableFields() && !editableFields()!.has('ai')) {
-          <small>{{ 'challengeNodeCreate.scope.generalOnly' | t }}</small>
         }
       </div>
     }

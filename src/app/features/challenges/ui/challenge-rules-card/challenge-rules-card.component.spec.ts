@@ -38,9 +38,6 @@ describe('ChallengeRulesCardComponent', () => {
     fixture.detectChanges();
     expect(component.fieldDisabled('retries')).toBe(false);
     expect(component.generalFieldDisabled()).toBe(true);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Solo se cambia en la configuración general.',
-    );
   });
 
   describe('choices instead of steppers (course challenge page)', () => {
