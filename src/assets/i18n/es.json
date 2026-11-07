@@ -3453,6 +3453,7 @@
     "publishNamed": "Publicar {{ title }}",
     "publication": {
       "invalidState": "El estado actual del desafío no permite publicarlo. Actualiza la página para consultar su estado.",
+      "freezeRejected": "La configuración del desafío todavía no se puede publicar: el servicio práctico rechazó congelar su contenido. Revisá la configuración del práctico y volvé a guardar.",
       "forbidden": "No tienes permisos para publicar este desafío.",
       "success": "«{{ title }}» se publicó correctamente.",
       "incomplete": "Para publicar el desafío, completa la consigna y el contenido requerido.",
