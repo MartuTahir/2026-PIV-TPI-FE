@@ -281,6 +281,22 @@ describe('CourseCohortFormModalComponent', () => {
     expect(component.selectedCourseName()).toBe('Redes');
   });
 
+  it('says when the subject given by the parent is not one that can be picked, and does not go on', () => {
+    fixture.componentRef.setInput('initialCourseBaseId', 'course-base-inactive');
+    fixture.detectChanges();
+
+    expect(component.courseBaseIdError()).toBe(
+      'La materia elegida no está disponible. Elegí otra.',
+    );
+    expect(component.isStep0Valid()).toBe(false);
+  });
+
+  it('finds a subject by its id in the subject picker', () => {
+    typeIn(picker('Materia *'), 'course-base-2');
+
+    expect(optionTexts()).toEqual(['Bases de Datos']);
+  });
+
   it('filters the subjects by what is typed in the subject picker, ignoring accents', () => {
     typeIn(picker('Materia *'), 'datos');
 
@@ -366,6 +382,19 @@ describe('CourseCohortFormModalComponent', () => {
     expect(component.inheritProfessors()).toBe(true);
   });
 
+  it('picks the only subject once, and a subject the user cleared stays cleared', () => {
+    fixture.componentRef.setInput('courseBases', [MOCK_COURSE_BASES[0]]);
+    fixture.detectChanges();
+    expect(component.courseBaseId()).toBe(MOCK_COURSE_BASES[0].id);
+
+    component.courseBaseId.set('');
+    // The form reads its inputs again (a new list from the page, say).
+    fixture.componentRef.setInput('courseBases', [{ ...MOCK_COURSE_BASES[0] }]);
+    fixture.detectChanges();
+
+    expect(component.courseBaseId()).toBe('');
+  });
+
   it('lists the course bases in alphabetical order', () => {
     fixture.componentRef.setInput('courseBases', [
       ...MOCK_COURSE_BASES,
@@ -404,7 +433,7 @@ describe('CourseCohortFormModalComponent', () => {
   });
 
   it('keeps the course base chosen to create a course after trying the clone mode', () => {
-    component.selectCourseBase(MOCK_COURSE_BASES[1]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[1].id);
 
     component.setCreationMode('CLONE');
     expect(component.courseBaseId()).toBe('');
@@ -577,7 +606,7 @@ describe('CourseCohortFormModalComponent', () => {
   });
 
   it('shows the picked course base in the subject picker', () => {
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     fixture.detectChanges();
 
     expect(component.courseBaseId()).toBe('course-base-1');
@@ -597,7 +626,7 @@ describe('CourseCohortFormModalComponent', () => {
 
   it('navigates stepper forward when step validation passes', () => {
     expect(component.currentStep()).toBe(0);
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
 
     component.nextStep();
     expect(component.currentStep()).toBe(1);
@@ -634,7 +663,7 @@ describe('CourseCohortFormModalComponent', () => {
   });
 
   it('blocks nextStep and direct jump to step 2 when dates are invalid in step 1', () => {
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     component.currentStep.set(1);
     component.startDate.set('2020-01-01');
     component.endDate.set('2027-07-31');
@@ -649,7 +678,7 @@ describe('CourseCohortFormModalComponent', () => {
   });
 
   it('rejects when startDate is after endDate', () => {
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     component.currentStep.set(1);
     component.startDate.set('2027-08-01');
     component.endDate.set('2027-04-01');
@@ -698,7 +727,7 @@ describe('CourseCohortFormModalComponent', () => {
     });
 
     it('blocks step 1 while a date text is not a valid date', () => {
-      component.selectCourseBase(MOCK_COURSE_BASES[0]);
+      component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
       component.currentStep.set(1);
       component.onStartDateText('15/03/2027');
       component.onEndDateText('15/09/20');
@@ -733,7 +762,7 @@ describe('CourseCohortFormModalComponent', () => {
     let payload: CreateCourseCohortRequest | undefined;
     component.submitted.subscribe(value => (payload = value));
 
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     component.addProfessor(MOCK_PROFESSORS[0]);
     component.addProfessor(MOCK_PROFESSORS[1]);
     component.startDate.set('2027-04-01');
@@ -790,7 +819,7 @@ describe('CourseCohortFormModalComponent', () => {
     let payload: CreateCourseCohortRequest | undefined;
     component.submitted.subscribe(value => (payload = value));
 
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     component.startDate.set('2027-04-01');
     component.endDate.set('2027-07-31');
     expect(component.suggestedDisplayName()).toBe('Programación IV-2027');
@@ -802,7 +831,7 @@ describe('CourseCohortFormModalComponent', () => {
   });
 
   it('explains the suggested name in a hint instead of the placeholder', () => {
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     component.startDate.set('2027-04-01');
     fixture.detectChanges();
 
@@ -811,7 +840,7 @@ describe('CourseCohortFormModalComponent', () => {
   });
 
   it('shows a taken name on the name field and goes back to the first step', () => {
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     component.startDate.set('2027-04-01');
     component.currentStep.set(2);
 
@@ -864,7 +893,7 @@ describe('CourseCohortFormModalComponent', () => {
     function chooseBase(base: CourseBaseResponse): void {
       const others = [englishBase, frenchBase].filter(other => other.id !== base.id);
       fixture.componentRef.setInput('courseBases', [...MOCK_COURSE_BASES, ...others, base]);
-      component.selectCourseBase(base);
+      component.courseBaseId.set(base.id);
       fixture.detectChanges();
     }
 
@@ -913,7 +942,7 @@ describe('CourseCohortFormModalComponent', () => {
     let payload: CreateCourseCohortRequest | undefined;
     component.submitted.subscribe(value => (payload = value));
 
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     component.startDate.set('2027-04-01');
     component.endDate.set('2027-07-31');
     component.description.set('  Inglés para ingeniería  ');
@@ -927,7 +956,7 @@ describe('CourseCohortFormModalComponent', () => {
     let payload: CreateCourseCohortRequest | undefined;
     component.submitted.subscribe(value => (payload = value));
 
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     component.startDate.set('2027-04-01');
     component.endDate.set('2027-07-31');
     component.aiEnabled.set(false);
@@ -1109,7 +1138,7 @@ describe('CourseCohortFormModalComponent', () => {
     let payload: CreateCourseCohortRequest | undefined;
     component.submitted.subscribe(value => (payload = value));
 
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     component.gitOrganization.set('utn-frc-piv-2026');
     component.startDate.set('2027-04-01');
     component.endDate.set('2027-07-31');
@@ -1159,7 +1188,7 @@ describe('CourseCohortFormModalComponent', () => {
 
     let submittedPayload: CreateCourseCohortRequest | undefined;
     profComp.submitted.subscribe(p => (submittedPayload = p));
-    profComp.selectCourseBase(MOCK_COURSE_BASES[0]);
+    profComp.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     profComp.startDate.set('2027-04-01');
     profComp.endDate.set('2027-07-31');
     profComp.submit(new Event('submit') as SubmitEvent);
@@ -1647,7 +1676,7 @@ describe('CourseCohortFormModalComponent: course import', () => {
     const submittedImport = vi.fn();
     component.submitted.subscribe(submitted);
     component.importSubmitted.subscribe(submittedImport);
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
     component.startDate.set('2027-04-01');
     component.endDate.set('2027-07-31');
 

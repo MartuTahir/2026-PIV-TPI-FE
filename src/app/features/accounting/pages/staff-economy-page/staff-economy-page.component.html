@@ -26,6 +26,14 @@
       </div>
     </div>
 
+    <app-staff-economy-totals
+      [movements]="totalsMovements()"
+      [earned]="totalsEarned()"
+      [spent]="totalsSpent()"
+      [failed]="!!summary.error()"
+      (retry)="summary.reload()"
+    />
+
     <div class="grid">
       <div #main class="main">
         <div

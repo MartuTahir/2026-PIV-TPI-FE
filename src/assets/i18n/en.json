@@ -16578,6 +16578,7 @@
     "inventory": {
       "uses": "{{ left }} of {{ max }} uses",
       "backpackOf": "{{ course }} backpack",
+      "backpackPicture": "{{ backpack }}: {{ used }}",
       "search": "Search an item",
       "noAvailable": "You have no available items in this course.",
       "emptySlot": "No items equipped in {{ scope }}",
@@ -16856,8 +16857,8 @@
       "seeMore": "See all item movements"
     },
     "staffEconomy": {
-      "title": "Course economy",
-      "subtitle": "All the coin, life and item activity of the cohort",
+      "title": "Coins and movements",
+      "subtitle": "Review every recorded coins, lives and items movement of the course.",
       "period": {
         "month": "This month",
         "week": "This week",
@@ -16899,12 +16900,23 @@
       "salesCut": "The period has more sales than can be read: some chests may show up as purchases. Pick a shorter period.",
       "revertedMark": "reversed",
       "tableCaption": "Course movements",
+      "legajo": "ID {{ number }}",
+      "balanceNone": "No coins balance",
+      "totals": {
+        "movements": "Movements",
+        "earned": "Credited",
+        "spent": "Used",
+        "net": "Net",
+        "failed": "We could not load the totals."
+      },
       "col": {
         "date": "Date",
         "student": "Student",
         "type": "Type",
         "detail": "Detail",
-        "amount": "Amount"
+        "amount": "Amount",
+        "movement": "Movement",
+        "balance": "Balance"
       },
       "chip": {
         "challenge": "Challenge",
@@ -18217,6 +18229,7 @@
         "cloneName": "You need to enter a name for the new course.",
         "originRequired": "You need to pick a source course to clone.",
         "subjectRequired": "You need to pick a subject.",
+        "subjectUnavailable": "The chosen subject is not available. Pick another one.",
         "startBeforeToday": "The start date can't be earlier than today.",
         "startRequired": "The start date is required.",
         "endBeforeStart": "The end date must be after the start date.",
@@ -20790,7 +20803,9 @@
         "noStudentsDescription": "Grades show up once students have a validated enrollment.",
         "filteredTitle": "No student matches the filters",
         "filteredDescription": "Try another search or clear the filters.",
-        "clearFilters": "Clear filters"
+        "clearFilters": "Clear filters",
+        "pageErrorTitle": "We could not load this page of grades",
+        "pageErrorDescription": "It may be a connection problem or one of the services. Try again in a few seconds."
       },
       "pagination": {
         "noun": "students",
@@ -20806,6 +20821,21 @@
         "openShort": "Show breakdown",
         "close": "Close breakdown",
         "focused": "Focused challenge",
+        "filters": {
+          "region": "Search and filter challenges",
+          "searchLabel": "Search challenge",
+          "searchPlaceholder": "Search by challenge",
+          "clearSearch": "Clear search",
+          "panelTitle": "Challenge filters",
+          "showUnattempted": "Show challenges without attempts",
+          "typeLabel": "Type",
+          "resultLabel": "Result",
+          "progressLabel": "Status",
+          "finished": "Finished",
+          "count": "Challenges: {{ shown }} of {{ total }}",
+          "noAttemptsTitle": "This student has no attempts yet",
+          "noAttemptsDescription": "Show the challenges without attempts to see each one's detail."
+        },
         "loading": "Loading the breakdown…",
         "errorTitle": "We could not load the breakdown",
         "errorDescription": "Try again in a few seconds.",
@@ -20880,7 +20910,9 @@
       "export": {
         "button": "Export CSV",
         "done": "Downloaded the CSV with {{ count }} students.",
-        "fileName": "grades-course-{{ id }}.csv"
+        "fileName": "grades-course-{{ id }}.csv",
+        "exporting": "Exporting…",
+        "failed": "We could not export the grades. Try again."
       },
       "csv": {
         "studentNumber": "File number"
@@ -22821,6 +22853,9 @@
     "submitFailedFallback": "Could not submit. Check your connection and try again.",
     "actionSubmit": "submit",
     "evaluationStartFailed": "The submission was recorded, but the evaluation could not be started. Try again in a few minutes.",
+    "receiptTitle": "Submission received",
+    "receiptBody": "Your work is frozen. The correction can take a few minutes; you can close this screen.",
+    "reviewDetail": "See the full correction",
     "pending": {
       "reset": {
         "title": "Restore the original files?",
@@ -22951,7 +22986,13 @@
       "noCompile": "Your submission has compilation errors.",
       "error": "We could not complete the evaluation. It is pending review.",
       "passed": "Your submission passed the challenge's automated tests.",
-      "notPassed": "Your submission did not pass the challenge's automated tests."
+      "notPassed": "Your submission did not pass the challenge's automated tests.",
+      "waitingBody": "The correction runs in the background. You do not need to wait on this screen.",
+      "waitingHint": "It usually takes a few minutes. If you close it, the result is kept and you will see it when you come back.",
+      "stageReceived": "Submission received",
+      "stageRunning": "Running the tests",
+      "stageResult": "Publishing the result",
+      "reviewHint": "You can see the detail per criterion in the full correction."
     },
     "draftConflict": {
       "title": "You have unsaved changes",
@@ -24968,6 +25009,7 @@
     "materialHintNone": "This unit has no files in Subjects. Upload them in its section to be able to link them.",
     "materialPlaceholder": "Choose the material…",
     "materialRequired": "Choose the material: a reading cannot be left without content.",
+    "materialRequiredToAdvance": "Complete the content to continue.",
     "materialSourceLabel": "Where does the content come from?",
     "materialSourceUnit": "Unit material",
     "materialSourceUnitHint": "Pick a file already uploaded to this unit.",
@@ -25024,6 +25066,7 @@
     },
     "availableFrom": "Available from",
     "availableUntil": "Available until",
+    "alwaysAvailable": "Always available",
     "date": "Date",
     "windowHint": "Outside the availability window the student sees the node but cannot start it.",
     "windowOrder": "\"From\" has to be earlier than \"until\".",
@@ -27999,6 +28042,8 @@
     "editAria": "Edit the content of {{ label }}",
     "retry": "Retry",
     "retryAria": "Retry the creation of {{ label }}",
+    "remove": "Remove",
+    "removeAria": "Remove {{ label }} from the pool",
     "loading": "Loading variants…",
     "empty": "There are no variants yet.",
     "loadError": {
@@ -36425,6 +36470,8 @@
       "heading": "Result of the retest",
       "running": "Grading the attempts… This screen updates by itself.",
       "loadFailed": "We could not read the batch.",
+      "retry": "Run again",
+      "retryFailed": "We could not queue the attempt again.",
       "confirmedBy": "Confirmed on {{ date }}.",
       "summary": {
         "total": "Attempts",
@@ -36506,7 +36553,8 @@
     "notice": {
       "title": "Some attempts were graded with earlier versions",
       "body": "{{ count }} submitted attempts were graded with tests or a rubric the challenge no longer has. You can grade them again; nothing changes until you confirm.",
-      "action": "Retest attempts"
+      "action": "Retest attempts",
+      "open": "Retest attempts"
     }
   },
   "calibrationFlow": {

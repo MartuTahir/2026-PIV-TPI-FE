@@ -339,7 +339,10 @@ export class ChallengeAttemptService {
     }
     this._checkingEntry.set(true);
     this.entryCommand = command;
+    // The gate is asked next to the items: a student it refuses is told so, not asked first
+    // whether to enter with their items only to be refused after confirming.
     this.entryCheck = forkJoin({
+      gate: this.evaluateGate(command.courseId, command.nodeId),
       entry: this.entryItems.forChallenge(command.courseId, command.challengeId, command.nodeType, {
         nodeId: command.nodeId,
         exam: command.isExam === true,
@@ -354,10 +357,15 @@ export class ChallengeAttemptService {
           this.entryCheck = undefined;
         }),
       )
-      .subscribe(({ entry, resuming }) => {
-        if (resuming) {
+      .subscribe(({ gate, entry, resuming }) => {
+        // A refusal already known is said first, even for an attempt to resume: opening the
+        // preparing screen only to leave it at once would just flash it.
+        if (this.refusedBeforeAsking(command, gate)) {
           this.entryCommand = undefined;
-          this.begin(command, studentId);
+        } else if (resuming) {
+          this.entryCommand = undefined;
+          // Nothing was asked in between: the gate's answer is still the one to follow.
+          this.begin(command, studentId, [], { eligibility: gate });
         } else
           this._entryConfirmation.set({
             command,
@@ -398,13 +406,38 @@ export class ChallengeAttemptService {
   }
 
   /**
+   * Whether the gate, read before the entry question, already refuses the attempt: it is said the
+   * way {@link begin} says it, and nothing is asked. A gate that could not be read refuses only a
+   * recovery node, which is offered just without free lives.
+   * @param command the attempt the student asked for
+   * @param gate the gate's answer, null when it could not be read
+   */
+  private refusedBeforeAsking(
+    command: OpenAttemptCommand,
+    gate: ChallengeEligibility | null,
+  ): boolean {
+    if (gate && !gate.eligible) {
+      this.showBlocked(gate.reason, command.courseId);
+      return true;
+    }
+    if (!gate && asksGateFirst(command)) {
+      this.toast.error(this.i18n.t('attemptGate.openFailed'));
+      return true;
+    }
+    return false;
+  }
+
+  /**
    * Asks the gate and then the Motor for the attempt (the flow before the entry question).
    * @param entryItems the items the student agreed to enter with, kept for the attempt's screen
+   * @param known the gate's answer when it was just read and nothing was asked since; otherwise
+   *     it is read again, since the student may have spent a while on the question
    */
   private begin(
     command: OpenAttemptCommand,
     studentId: string,
     entryItems: readonly EntryItem[] = [],
+    known?: { eligibility: ChallengeEligibility | null },
   ): void {
     command.entering?.();
     this._opening.set(true);
@@ -413,12 +446,12 @@ export class ChallengeAttemptService {
     this.setPending({ command, studentId, challengeId: command.challengeId });
     const practical = command.nodeType !== 'theoretical-challenge';
     // Recovery nodes must pass eligibility before entering the attempt screen.
-    const gateFirst = practical && attemptKindOf(command.livesPolicy, command.isExam) === 'LIVES';
+    const gateFirst = asksGateFirst(command);
     if (practical && !gateFirst) {
       this.openPendingScreen(command, studentId);
     }
     this.run(
-      this.evaluateGate(command.courseId, command.nodeId).pipe(
+      (known ? of(known.eligibility) : this.evaluateGate(command.courseId, command.nodeId)).pipe(
         switchMap(eligibility => {
           if (eligibility && !eligibility.eligible) {
             this.showBlocked(eligibility.reason, command.courseId);
@@ -1005,4 +1038,15 @@ export class ChallengeAttemptService {
     if (command.returnUrl) back['returnUrl'] = command.returnUrl;
     return back;
   }
+}
+
+/**
+ * Whether the attempt waits for the gate before anything shows: a practical recovery node is only
+ * offered with no free lives, so its preparing screen must not open just to bounce back.
+ */
+function asksGateFirst(command: OpenAttemptCommand): boolean {
+  return (
+    command.nodeType !== 'theoretical-challenge' &&
+    attemptKindOf(command.livesPolicy, command.isExam) === 'LIVES'
+  );
 }
