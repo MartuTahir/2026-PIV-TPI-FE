@@ -284,6 +284,8 @@ export class CohortInvitationsPageComponent {
   );
 
   readonly isLoadingActions = signal(false);
+  /** A single-entry resend is in flight: the row menu says so instead of looking idle. */
+  readonly isResending = signal(false);
 
   /** "Más acciones" of the header: refresh and the export of the mails that did not arrive. */
   readonly headerMenuItems = computed<GenericMenuItem[]>(() => {
@@ -306,8 +308,10 @@ export class CohortInvitationsPageComponent {
     return [
       {
         id: 'resend',
-        label: this.i18n.t('cohort.invitations.resend'),
-        disabled: this.isLoadingActions(),
+        label: this.i18n.t(
+          this.isResending() ? 'cohort.invitations.resending' : 'cohort.invitations.resend',
+        ),
+        disabled: this.isLoadingActions() || this.isResending(),
       },
     ];
   });
@@ -356,7 +360,7 @@ export class CohortInvitationsPageComponent {
   }
 
   openSendConfirmation(): void {
-    if (!this.canWrite() || this.isLoadingActions()) return;
+    if (!this.canWrite() || this.isLoadingActions() || this.isResending()) return;
     this.confirmSendOpen.set(true);
   }
 
@@ -370,7 +374,7 @@ export class CohortInvitationsPageComponent {
    */
   sendPending(): void {
     const cohortId = this.effectiveCohortId();
-    if (!cohortId || !this.canWrite() || this.isLoadingActions()) return;
+    if (!cohortId || !this.canWrite() || this.isLoadingActions() || this.isResending()) return;
 
     this.confirmSendOpen.set(false);
     this.isLoadingActions.set(true);
@@ -396,12 +400,20 @@ export class CohortInvitationsPageComponent {
     const entryId = typeof row['id'] === 'string' ? row['id'] : String(row['id'] ?? '');
     const email = typeof row['email'] === 'string' ? row['email'] : String(row['email'] ?? '');
     const canResend = Boolean(row['canResend']);
-    if (!cohortId || !this.canWrite() || !canResend || this.isLoadingActions()) return;
+    if (!cohortId || !this.canWrite() || !canResend || this.isResending()) return;
+    if (this.isLoadingActions()) {
+      // A bulk send is running: say so instead of ignoring the pick.
+      this.toast.warning(
+        this.i18n.t('cohort.invitations.actions.busyTitle'),
+        this.i18n.t('cohort.invitations.actions.busy'),
+      );
+      return;
+    }
 
-    this.isLoadingActions.set(true);
+    this.isResending.set(true);
     this.service
       .resendInvitations(cohortId, [entryId])
-      .pipe(finalize(() => this.isLoadingActions.set(false)))
+      .pipe(finalize(() => this.isResending.set(false)))
       .subscribe({
         next: response => {
           if (response.resent > 0) {

@@ -16369,6 +16369,7 @@
       },
       "resendFor": "Reenviar convite para {{ email }}",
       "resend": "Reenviar",
+      "resending": "Reenviando…",
       "pagination": {
         "label": "Paginação",
         "noun": "convites",
@@ -16405,6 +16406,8 @@
         "resendSuccessTitle": "Convite reenviado",
         "resendSuccess": "Um novo link foi gerado e enviado para {{ email }}.",
         "cannotResend": "O convite não pode ser reenviado.",
+        "busyTitle": "Ação em andamento",
+        "busy": "Há outra ação em andamento. Aguarde o término e tente novamente.",
         "resendRejectedTitle": "Não foi reenviado",
         "exportFailedTitle": "Não foi possível exportar",
         "exportFailed": "Não foi possível gerar o CSV de não entregues.",

@@ -16369,6 +16369,7 @@
       },
       "resendFor": "Reenviar invitación a {{ email }}",
       "resend": "Reenviar",
+      "resending": "Reenviando…",
       "pagination": {
         "label": "Paginación de",
         "noun": "invitaciones",
@@ -16405,6 +16406,8 @@
         "resendSuccessTitle": "Invitación reenviada",
         "resendSuccess": "Se generó y envió un link nuevo a {{ email }}.",
         "cannotResend": "La invitación no se puede reenviar.",
+        "busyTitle": "Acción en curso",
+        "busy": "Hay otra acción en curso. Esperá a que termine e intentá de nuevo.",
         "resendRejectedTitle": "No se reenvió",
         "exportFailedTitle": "No se pudo exportar",
         "exportFailed": "No pudimos generar el CSV de no entregadas.",
