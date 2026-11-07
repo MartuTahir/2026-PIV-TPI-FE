@@ -11115,6 +11115,7 @@
         "emptyTitle": "No hay alertas registradas",
         "emptyDescription": "No se detectaron transgresiones de umbrales en los indicadores monitoreados.",
         "searchLabel": "Buscar alertas",
+        "indicatorFilter": { "label": "Indicador", "all": "Todos los indicadores" },
         "searchPlaceholder": "Indicador, curso o detalle…",
         "status": {
           "label": "Estado",
@@ -29790,6 +29791,11 @@
     "actionSuccess": "Acción ejecutada con éxito.",
     "actionError": "No se pudo ejecutar la acción.",
     "bell": {
+      "caughtUp": {
+        "title": "Estás al día con tus notificaciones",
+        "hint": "Las que ya leíste siguen en el historial.",
+        "filtered": "No tenés avisos sin leer en esta categoría."
+      },
       "trigger": "Centro de notificaciones",
       "triggerWithUnread": "Centro de notificaciones, {{ count }} sin leer",
       "panelLabel": "Notificaciones recientes",
@@ -30218,6 +30224,14 @@
       "RANKING_PERCENTILE_REACHED": {
         "title": "Alerta de ranking",
         "body": "Se alcanzó el percentil {{ percentile }} del ranking."
+      },
+      "MANUAL_GRANT_CREDIT": {
+        "title": "Te acreditaron monedas",
+        "body": "Monto: {{ amount }} monedas. Motivo: {{ reason }}."
+      },
+      "MANUAL_GRANT_DEBIT": {
+        "title": "Te descontaron monedas",
+        "body": "Monto: {{ amount }} monedas. Motivo: {{ reason }}."
       }
     }
   },
