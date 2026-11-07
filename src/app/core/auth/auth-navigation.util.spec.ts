@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   authScopedPath,
   defaultAuthenticatedPath,
   gateReturnUrl,
   safeAuthReturnUrl,
+  sessionNamespaceFromLocation,
   signOutLoginPath,
 } from './auth-navigation.util';
 
@@ -68,5 +69,35 @@ describe('auth navigation utilities', () => {
         { organizationSlug: () => null, organizationId: () => undefined },
       ),
     ).toBe('/login');
+  });
+});
+
+describe('sessionNamespaceFromLocation', () => {
+  afterEach(() => history.replaceState({}, '', '/'));
+
+  it('reads the platform namespace from the browser URL before the router resolves', () => {
+    history.replaceState({}, '', '/platform/organizations');
+
+    expect(sessionNamespaceFromLocation()).toBe('platform');
+  });
+
+  it('reads an organization namespace from the /o/:slug path', () => {
+    history.replaceState({}, '', '/o/tup/dashboard?tab=grades#top');
+
+    expect(sessionNamespaceFromLocation()).toBe('organization');
+  });
+
+  it('reads a root auth screen as platform and its organization return target as organization', () => {
+    history.replaceState({}, '', '/login');
+    expect(sessionNamespaceFromLocation()).toBe('platform');
+
+    history.replaceState({}, '', '/login?returnUrl=%2Fo%2Ftup%2Fdashboard');
+    expect(sessionNamespaceFromLocation()).toBe('organization');
+  });
+
+  it('treats the bare root as the platform entry it redirects to', () => {
+    history.replaceState({}, '', '/');
+
+    expect(sessionNamespaceFromLocation()).toBe('platform');
   });
 });

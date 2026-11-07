@@ -20,6 +20,9 @@ function meFor(overrides: Partial<MeResponse> = {}): MeResponse {
   };
 }
 
+/** Captures the listener the service registers, so a spec can deliver another tab's message. */
+let receiveMessage: ((data: unknown) => void) | null = null;
+
 describe('TokenStoreService', () => {
   let service: TokenStoreService;
   let postedMessages: unknown[] = [];
@@ -29,6 +32,28 @@ describe('TokenStoreService', () => {
     // roadmap mock, for instance) is never read as something this service stored.
     localStorage.clear();
     postedMessages = [];
+    receiveMessage = null;
+    // The URL the browser shows: no claims means the tab takes its namespace from here.
+    history.replaceState({}, '', '/platform/organizations');
+    // Capture the listener the service registers, so a spec can deliver another tab's message
+    // without depending on the test runner's BroadcastChannel implementation.
+    if (typeof BroadcastChannel !== 'undefined') {
+      const addEventListener = BroadcastChannel.prototype.addEventListener;
+      vi.spyOn(BroadcastChannel.prototype, 'addEventListener').mockImplementation(function (
+        this: BroadcastChannel,
+        type: string,
+        listener: EventListenerOrEventListenerObject,
+        options?: boolean | AddEventListenerOptions,
+      ) {
+        if (type === 'message') {
+          receiveMessage =
+            typeof listener === 'function'
+              ? (data: unknown): void => listener({ data } as MessageEvent)
+              : (data: unknown): void => listener.handleEvent({ data } as MessageEvent);
+        }
+        addEventListener.call(this, type, listener, options);
+      });
+    }
     TestBed.configureTestingModule({
       providers: [provideRouter([]), TokenStoreService],
     });
@@ -44,22 +69,34 @@ describe('TokenStoreService', () => {
   });
 
   afterEach(() => {
+    history.replaceState({}, '', '/');
     TestBed.resetTestingModule();
     vi.restoreAllMocks();
   });
 
-  it('broadcasts SESSION_CLEARED when clear() is called with default options', () => {
-    service.markSessionEstablished();
-    expect(service.isAuthenticated()).toBe(true);
+  function receive(data: unknown): void {
+    if (!receiveMessage) throw new Error('The service did not register a message listener');
+    receiveMessage(data);
+  }
+
+  it('broadcasts SESSION_CLEARED with the platform namespace when clear() is called with default options', () => {
+    service.setFromMe(meFor({ organizationId: null, organizationSlug: null }));
+    postedMessages = [];
 
     service.clear();
 
     expect(service.isAuthenticated()).toBe(false);
     expect(service.claims()).toBeNull();
-    const channel = (service as unknown as { channel: BroadcastChannel | null }).channel;
-    if (channel) {
-      expect(postedMessages).toContain('session-cleared');
-    }
+    expect(postedMessages).toContainEqual({ type: 'session-cleared', namespace: 'platform' });
+  });
+
+  it('broadcasts SESSION_CLEARED with the organization namespace for an organization session', () => {
+    service.setFromMe(meFor({ organizationId: 'org-tup', organizationSlug: 'tup' }));
+    postedMessages = [];
+
+    service.clear();
+
+    expect(postedMessages).toContainEqual({ type: 'session-cleared', namespace: 'organization' });
   });
 
   it('does NOT broadcast when clear({ broadcast: false }) is called', () => {
@@ -125,70 +162,166 @@ describe('TokenStoreService', () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
-  describe('session hint', () => {
-    const HINT_KEY = 'fu-session-hint';
+  describe('session channel namespaces', () => {
+    beforeEach(() => {
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    });
 
-    beforeEach(() => localStorage.removeItem(HINT_KEY));
-    afterEach(() => localStorage.removeItem(HINT_KEY));
+    it('announces the namespace of the session it loads from /me', () => {
+      service.setFromMe(meFor({ organizationId: 'org-tup', organizationSlug: 'tup' }));
+
+      expect(postedMessages).toContainEqual({
+        type: 'session-changed',
+        namespace: 'organization',
+        userId: 'u1',
+        organizationId: 'org-tup',
+        organizationSlug: 'tup',
+      });
+    });
+
+    it('ignores a sign-out broadcast from the other namespace', () => {
+      service.setFromMe(meFor({ organizationId: null, organizationSlug: null }));
+      const revision = service.scopeRevision();
+
+      receive({ type: 'session-cleared', namespace: 'organization' });
+
+      expect(service.isAuthenticated()).toBe(true);
+      expect(service.claims()?.sub).toBe('u1');
+      expect(service.scopeRevision()).toBe(revision);
+      expect(TestBed.inject(Router).navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('acts on a sign-out broadcast from its own namespace', () => {
+      service.setFromMe(meFor({ organizationId: null, organizationSlug: null }));
+
+      receive({ type: 'session-cleared', namespace: 'platform' });
+
+      expect(service.isAuthenticated()).toBe(false);
+      expect(service.claims()).toBeNull();
+      expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalled();
+    });
+
+    it('still acts on a legacy sign-out broadcast without a namespace', () => {
+      service.setFromMe(meFor({ organizationId: 'org-tup', organizationSlug: 'tup' }));
+
+      receive('session-cleared');
+
+      expect(service.isAuthenticated()).toBe(false);
+    });
+
+    it('ignores a session change of the other namespace instead of reloading the tab', () => {
+      service.setFromMe(meFor({ organizationId: null, organizationSlug: null }));
+      const revision = service.scopeRevision();
+
+      receive({
+        type: 'session-changed',
+        namespace: 'organization',
+        userId: 'u2',
+        organizationId: 'org-tup',
+        organizationSlug: 'tup',
+      });
+
+      expect(service.isAuthenticated()).toBe(true);
+      expect(service.claims()?.sub).toBe('u1');
+      expect(service.scopeRevision()).toBe(revision);
+    });
+
+    it('does not navigate a signed-out tab on a sign-out of the other namespace', () => {
+      receive({ type: 'session-cleared', namespace: 'organization' });
+
+      expect(TestBed.inject(Router).navigateByUrl).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('session hint', () => {
+    const PLATFORM_KEY = 'fu-session-hint:platform';
+    const ORGANIZATION_KEY = 'fu-session-hint:organization';
+    const LEGACY_KEY = 'fu-session-hint';
+
+    beforeEach(() => localStorage.clear());
+    afterEach(() => localStorage.clear());
 
     it('is unknown on a browser with no recorded answer', () => {
-      expect(service.sessionHint()).toBe('unknown');
+      expect(service.sessionHint('platform')).toBe('unknown');
+      expect(service.sessionHint('organization')).toBe('unknown');
     });
 
-    it('is signed-in when the session is established', () => {
-      service.markSessionEstablished();
+    it('is signed-in for the platform namespace when those claims come from /me', () => {
+      service.setFromMe(meFor({ organizationId: null, organizationSlug: null }));
 
-      expect(service.sessionHint()).toBe('signed-in');
+      expect(service.sessionHint('platform')).toBe('signed-in');
+      expect(service.sessionHint('organization')).toBe('unknown');
     });
 
-    it('is signed-in when the claims come from /me', () => {
-      service.setFromMe(meFor());
+    it('is signed-in for the organization namespace when those claims come from /me', () => {
+      service.setFromMe(meFor({ organizationId: 'org-tup', organizationSlug: 'tup' }));
 
-      expect(service.sessionHint()).toBe('signed-in');
+      expect(service.sessionHint('organization')).toBe('signed-in');
+      expect(service.sessionHint('platform')).toBe('unknown');
     });
 
-    it('is signed-out when the session is cleared, with or without broadcast', () => {
-      service.markSessionEstablished();
+    it('is signed-out for the namespace of the session that is cleared', () => {
+      service.setFromMe(meFor({ organizationId: 'org-tup', organizationSlug: 'tup' }));
       service.clear();
-      expect(service.sessionHint()).toBe('signed-out');
+      expect(service.sessionHint('organization')).toBe('signed-out');
+      expect(service.sessionHint('platform')).toBe('unknown');
 
-      service.markSessionEstablished();
+      service.setFromMe(meFor({ organizationId: null, organizationSlug: null }));
       service.clear({ broadcast: false });
-      expect(service.sessionHint()).toBe('signed-out');
+      expect(service.sessionHint('platform')).toBe('signed-out');
+      expect(service.sessionHint('organization')).toBe('signed-out');
     });
 
     it('keeps the previous answer when clear() is asked to keep the hint', () => {
-      service.markSessionEstablished();
+      service.setFromMe(meFor({ organizationId: 'org-tup', organizationSlug: 'tup' }));
 
       service.clear({ broadcast: false, keepHint: true });
 
       expect(service.isAuthenticated()).toBe(false);
-      expect(service.sessionHint()).toBe('signed-in');
+      expect(service.sessionHint('organization')).toBe('signed-in');
     });
 
-    it('is signed-out after rememberSignedOut()', () => {
-      service.rememberSignedOut();
+    it('is signed-out only for the requested namespace after rememberSignedOut()', () => {
+      service.rememberSignedOut('organization');
 
-      expect(service.sessionHint()).toBe('signed-out');
+      expect(service.sessionHint('organization')).toBe('signed-out');
+      expect(service.sessionHint('platform')).toBe('unknown');
     });
 
-    it('is signed-out when another tab signs out', () => {
+    it('is signed-out for its namespace when another tab of that namespace signs out', () => {
       vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-      service.markSessionEstablished();
+      service.setFromMe(meFor({ organizationId: 'org-tup', organizationSlug: 'tup' }));
 
       (service as unknown as { clearRemote(): void }).clearRemote();
 
-      expect(service.sessionHint()).toBe('signed-out');
+      expect(service.sessionHint('organization')).toBe('signed-out');
+      expect(service.sessionHint('platform')).toBe('unknown');
     });
 
-    it('stores a plain flag under the fixed key, never a token or a role', () => {
+    it('stores a plain flag under the namespaced key, never a token or a role', () => {
       const writes = vi.spyOn(Storage.prototype, 'setItem');
 
-      service.setFromMe(meFor({ role: 'ADMIN' }));
+      service.setFromMe(meFor({ role: 'ADMIN', organizationId: null }));
 
-      expect(localStorage.getItem(HINT_KEY)).toBe('1');
+      expect(localStorage.getItem(PLATFORM_KEY)).toBe('1');
       // Other features may already have stored data; verify every write made by this service.
-      expect(writes.mock.calls).toEqual([[HINT_KEY, '1']]);
+      expect(writes.mock.calls).toEqual([[PLATFORM_KEY, '1']]);
+    });
+
+    it('does not read the legacy shared key, which cannot say which namespace it described', () => {
+      localStorage.setItem(LEGACY_KEY, '0');
+
+      expect(service.sessionHint('platform')).toBe('unknown');
+      expect(service.sessionHint('organization')).toBe('unknown');
+    });
+
+    it('deletes the legacy shared key as soon as it writes a namespaced hint', () => {
+      localStorage.setItem(LEGACY_KEY, '0');
+
+      service.setFromMe(meFor({ organizationId: 'org-tup', organizationSlug: 'tup' }));
+
+      expect(localStorage.getItem(LEGACY_KEY)).toBeNull();
+      expect(localStorage.getItem(ORGANIZATION_KEY)).toBe('1');
     });
 
     it('is unknown, so the boot asks the server, when the storage is blocked', () => {
@@ -200,7 +333,7 @@ describe('TokenStoreService', () => {
       });
 
       expect(() => service.markSessionEstablished()).not.toThrow();
-      expect(service.sessionHint()).toBe('unknown');
+      expect(service.sessionHint('platform')).toBe('unknown');
     });
   });
 

@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { SessionNamespace, sessionNamespaceFromLocation } from '../auth/auth-navigation.util';
 import { MeResponse, Role, SessionClaims } from '../models/auth.model';
 import { organizationLoginTree } from '../organization/organization-route.util';
 
@@ -14,12 +15,21 @@ const SESSION_CHANGED = 'session-changed';
  * created before the hint existed). It is the one reviewed exception to FORBIDDEN #10 (AGENTS.md),
  * allowed only because it is a data-less flag. Do not store anything else auth-related here.
  *
+ * There is one hint per namespace (`:platform`, `:organization`): a browser can hold a platform
+ * session in one tab and an organization session in another, and signing out of one must not make
+ * the boot of the other skip `GET /me`. The old single key is never read (it cannot say which
+ * namespace answered) and is deleted as soon as a namespaced hint is written.
+ *
  * MIGRATION: everything that depends on where this lives is `sessionHint()` and
  * `writeSessionHint()`. If the gateway ever sends a presence cookie (non-HttpOnly, same expiry as
  * the refresh cookie), read it in `sessionHint()`, delete `writeSessionHint()` and its callers,
  * and drop the eslint-disable in it plus the exception in AGENTS.md #10.
  */
 const SESSION_HINT_KEY = 'fu-session-hint';
+const SESSION_HINT_KEYS: Readonly<Record<SessionNamespace, string>> = {
+  platform: `${SESSION_HINT_KEY}:platform`,
+  organization: `${SESSION_HINT_KEY}:organization`,
+};
 
 /** What the browser knows before asking the server: see SESSION_HINT_KEY. */
 export type SessionHint = 'signed-in' | 'signed-out' | 'unknown';
@@ -112,7 +122,7 @@ export class TokenStoreService {
 
   constructor() {
     this.channel?.addEventListener('message', (event: MessageEvent) => {
-      if (event.data === SESSION_CLEARED) this.clearRemote();
+      if (this.isSessionClearedMessage(event.data)) this.clearRemote();
       if (this.isSessionChangedMessage(event.data)) this.handleRemoteSessionChange(event.data);
     });
     // The root injector lives as long as the tab, so this only matters for injectors that are
@@ -133,6 +143,7 @@ export class TokenStoreService {
   /** After login, refresh, or the app bootstrap: populates the session from /me. */
   setFromMe(me: MeResponse): void {
     const claims = claimsFromMe(me);
+    const namespace = namespaceOfClaims(claims);
     if (this.identityKey(this._claims()) !== this.identityKey(claims)) {
       this._scopeRevision.update(revision => revision + 1);
     }
@@ -141,11 +152,12 @@ export class TokenStoreService {
     this.lastOrganizationSlug = claims.organizationSlug ?? null;
     this.channel?.postMessage({
       type: SESSION_CHANGED,
+      namespace,
       userId: me.id,
       organizationId: me.organizationId ?? null,
       organizationSlug: me.organizationSlug ?? null,
     });
-    this.writeSessionHint(true);
+    this.writeSessionHint(namespace, true);
   }
 
   /**
@@ -158,12 +170,14 @@ export class TokenStoreService {
   }
 
   /**
-   * What this browser remembers about the session. Only 'signed-out' lets the boot skip the
-   * server: 'unknown' covers fresh browsers and sessions that predate the hint, and both must ask.
+   * What this browser remembers about the session of `namespace`. Only 'signed-out' lets the boot
+   * skip the server: 'unknown' covers fresh browsers and sessions that predate the hint, and both
+   * must ask. The legacy, namespace-less key always answers 'unknown': it cannot say which session
+   * it described, and guessing would hide a valid session of the other namespace.
    */
-  sessionHint(): SessionHint {
+  sessionHint(namespace: SessionNamespace): SessionHint {
     try {
-      const stored = localStorage.getItem(SESSION_HINT_KEY);
+      const stored = localStorage.getItem(SESSION_HINT_KEYS[namespace]);
       if (stored === '1') return 'signed-in';
       if (stored === '0') return 'signed-out';
       return 'unknown';
@@ -174,8 +188,8 @@ export class TokenStoreService {
   }
 
   /** The server answered that there is no session here: the next boot won't ask again. */
-  rememberSignedOut(): void {
-    this.writeSessionHint(false);
+  rememberSignedOut(namespace: SessionNamespace = this.currentNamespace()): void {
+    this.writeSessionHint(namespace, false);
   }
 
   /**
@@ -189,7 +203,7 @@ export class TokenStoreService {
    */
   markSessionEstablished(): void {
     this._authenticated.set(true);
-    this.writeSessionHint(true);
+    this.writeSessionHint(this.currentNamespace(), true);
   }
 
   /** Partial merge with no network call — optimistic shortcut after finishing onboarding. */
@@ -209,14 +223,15 @@ export class TokenStoreService {
    * the other tabs, and clearRemote() is what does it for them.
    */
   clear(options: { broadcast?: boolean; keepHint?: boolean } = {}): void {
+    const namespace = this.currentNamespace();
     if (this._claims() || this._authenticated()) {
       this._scopeRevision.update(revision => revision + 1);
     }
     this._claims.set(null);
     this._authenticated.set(false);
-    if (!options.keepHint) this.writeSessionHint(false);
+    if (!options.keepHint) this.writeSessionHint(namespace, false);
     if (options.broadcast ?? true) {
-      this.channel?.postMessage(SESSION_CLEARED);
+      this.channel?.postMessage({ type: SESSION_CLEARED, namespace });
     }
   }
 
@@ -234,18 +249,44 @@ export class TokenStoreService {
     }
   }
 
+  private isSessionClearedMessage(value: unknown): boolean {
+    // A string is what a tab running the previous bundle still sends: handle it as before.
+    if (value === SESSION_CLEARED) return true;
+    if (typeof value !== 'object' || value === null) return false;
+    const message = value as Record<string, unknown>;
+    return message['type'] === SESSION_CLEARED && this.isOwnNamespace(message['namespace']);
+  }
+
   private isSessionChangedMessage(value: unknown): value is {
     type: typeof SESSION_CHANGED;
+    namespace?: SessionNamespace;
     userId: string;
     organizationId: string | null;
     organizationSlug: string | null;
   } {
+    if (typeof value !== 'object' || value === null) return false;
+    const message = value as Record<string, unknown>;
     return (
-      typeof value === 'object' &&
-      value !== null &&
-      (value as Record<string, unknown>)['type'] === SESSION_CHANGED &&
-      typeof (value as Record<string, unknown>)['userId'] === 'string'
+      message['type'] === SESSION_CHANGED &&
+      typeof message['userId'] === 'string' &&
+      this.isOwnNamespace(message['namespace'])
     );
+  }
+
+  /**
+   * A message without a namespace predates the platform/organization split: treat it as before.
+   * One that names another namespace belongs to a tab whose session is independent from this one.
+   */
+  private isOwnNamespace(namespace: unknown): boolean {
+    if (namespace === undefined || namespace === null) return true;
+    return namespace === this.currentNamespace();
+  }
+
+  /** The namespace of this tab's session; before any claims, the one named by the browser URL. */
+  private currentNamespace(): SessionNamespace {
+    const claims = this._claims();
+    if (!claims) return sessionNamespaceFromLocation();
+    return namespaceOfClaims(claims);
   }
 
   private handleRemoteSessionChange(message: {
@@ -274,12 +315,19 @@ export class TokenStoreService {
     return claims ? `${claims.organizationId ?? 'platform'}:${claims.sub}` : null;
   }
 
-  private writeSessionHint(signedIn: boolean): void {
+  private writeSessionHint(namespace: SessionNamespace, signedIn: boolean): void {
     try {
-      // eslint-disable-next-line no-restricted-syntax -- FORBIDDEN #10 reviewed exception (AGENTS.md): data-less flag, no token/role/claim
-      localStorage.setItem(SESSION_HINT_KEY, signedIn ? '1' : '0');
+      // FORBIDDEN #10 reviewed exception (AGENTS.md): a data-less flag, no token/role/claim.
+      localStorage.setItem(SESSION_HINT_KEYS[namespace], signedIn ? '1' : '0');
+      // The old shared key cannot say which session it described: drop it now that both
+      // namespaces are recorded separately, so no code reads it again.
+      localStorage.removeItem(SESSION_HINT_KEY);
     } catch {
       /* storage blocked: the boot falls back to asking the server */
     }
   }
+}
+
+function namespaceOfClaims(claims: SessionClaims): SessionNamespace {
+  return (claims.organizationId ?? null) === null ? 'platform' : 'organization';
 }
