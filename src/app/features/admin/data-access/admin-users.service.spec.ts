@@ -383,7 +383,8 @@ describe('AdminUsersService · whitelist request contract', () => {
     service.listWhitelistRequests().subscribe(value => (response = value));
     const request = http.expectOne(r => r.url === '/api/users/whitelist/requests/paged');
     expect(request.request.method).toBe('GET');
-    expect(request.request.params.get('size')).toBe('20');
+    // No size: the server applies the page size it is configured to support.
+    expect(request.request.params.has('size')).toBe(false);
     // The page shows its own callout, so the interceptor must not toast the same failure.
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({
@@ -404,7 +405,7 @@ describe('AdminUsersService · whitelist request contract', () => {
     const second = http.expectOne(
       r => r.url === '/api/users/whitelist/requests/paged' && r.params.get('page') === '1',
     );
-    expect(second.request.params.get('size')).toBe('20');
+    expect(second.request.params.has('size')).toBe(false);
     second.flush({
       content: [
         {

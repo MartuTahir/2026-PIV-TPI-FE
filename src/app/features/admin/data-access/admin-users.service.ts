@@ -21,13 +21,6 @@ import {
   WhitelistRequestStatus,
 } from './admin-users.model';
 
-/**
- * Rows per request when the whole review queue is read. The route's ceiling is a deployment
- * setting (`users.pagination.max-size`), so this stays well below any sensible value instead of
- * borrowing the users directory's.
- */
-const WHITELIST_QUEUE_PAGE_SIZE = 20;
-
 @Injectable({ providedIn: 'root' })
 export class AdminUsersService {
   private readonly http = inject(HttpGenericService);
@@ -136,7 +129,10 @@ export class AdminUsersService {
    */
   listWhitelistRequests(): Observable<WhitelistRequest[]> {
     return fetchAllPages(page =>
-      this.listWhitelistRequestsPage({ page, size: WHITELIST_QUEUE_PAGE_SIZE, quiet: true }).pipe(
+      // No `size`: the route's default and ceiling are a deployment setting
+      // (`users.pagination.default-size` / `max-size`), so the server picks the size it supports
+      // and the walk follows the `totalPages` it answers.
+      this.listWhitelistRequestsPage({ page, size: null, quiet: true }).pipe(
         map(body => ({ items: body.content, totalPages: body.totalPages })),
       ),
     );
@@ -147,19 +143,18 @@ export class AdminUsersService {
    * GET /api/users/whitelist/requests/paged. Its `totalElements` counts the whole filtered
    * queue, so a caller can show "N pending" without downloading every request.
    * `quiet` skips the interceptor's error toast, for a caller that explains the failure itself.
+   * `size: null` sends no size, so the server applies its configured default.
    */
   listWhitelistRequestsPage(
     options: {
       status?: WhitelistRequestStatus;
       page?: number;
-      size?: number;
+      size?: number | null;
       quiet?: boolean;
     } = {},
   ): Observable<WhitelistRequestPageResponse> {
-    const params: Record<string, string | number> = {
-      page: options.page ?? 0,
-      size: options.size ?? 10,
-    };
+    const params: Record<string, string | number> = { page: options.page ?? 0 };
+    if (options.size !== null) params['size'] = options.size ?? 10;
     if (options.status) params['status'] = options.status;
     return this.http.get<WhitelistRequestPageResponse>(API.whitelistRequestsPaged, {
       params,
