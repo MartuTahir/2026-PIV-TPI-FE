@@ -10461,6 +10461,7 @@
     "h2Role": "With Java",
     "h2Description": "An in-memory H2 database inside the Java app, loaded from your schema.sql and data.sql.",
     "h2RemovedWithJava": "The H2 database was unticked because it requires Java.",
+    "typeMoved": "The challenge type changed from {{ from }} to {{ to }} because the selected technology does not support {{ from }}.",
     "h2NeedsJava": "H2 runs inside a Java app: select Java first.",
     "legend": "Technologies",
     "hint": "Choose what the student works with. Dimmed options are unavailable in this environment.",

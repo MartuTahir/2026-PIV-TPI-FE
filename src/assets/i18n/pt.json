@@ -10540,6 +10540,7 @@
     "h2Role": "Com Java",
     "h2Description": "Banco H2 em memória dentro do app Java, carregado com o seu schema.sql e data.sql.",
     "h2RemovedWithJava": "O banco H2 foi desmarcado porque requer Java.",
+    "typeMoved": "O tipo de desafio mudou de {{ from }} para {{ to }} porque a tecnologia selecionada não suporta {{ from }}.",
     "h2NeedsJava": "O H2 é usado dentro de um app Java: marque Java primeiro.",
     "blocks": {
       "STANDS_ALONE": "Não se combina com a tecnologia escolhida.",

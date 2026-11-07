@@ -323,6 +323,38 @@ describe('TechnologySelectionStore', () => {
       expect(store.challengeType()).toBe('ALGORITHMS');
     });
 
+    it('reports the move so the author is told the modality changed', () => {
+      store.challengeType.set('ALGORITHMS');
+      store.toggle('sql', true);
+      expect(store.challengeType()).toBe('SQL_QUERY');
+      expect(store.typeMoved()).toEqual({ from: 'ALGORITHMS', to: 'SQL_QUERY' });
+    });
+
+    it('reports nothing when the picked technology accepts the current modality', () => {
+      store.challengeType.set('ALGORITHMS');
+      store.toggle('java', true);
+      expect(store.typeMoved()).toBeNull();
+    });
+
+    it('reports nothing when no modality was chosen yet', () => {
+      store.toggle('sql', true);
+      expect(store.typeMoved()).toBeNull();
+    });
+
+    it('clears the move notice on the next toggle and on replace', () => {
+      store.challengeType.set('ALGORITHMS');
+      store.toggle('sql', true);
+      expect(store.typeMoved()).not.toBeNull();
+      store.toggle('sql', false);
+      expect(store.typeMoved()).toBeNull();
+
+      store.challengeType.set('ALGORITHMS');
+      store.toggle('sql', true);
+      expect(store.typeMoved()).not.toBeNull();
+      store.replace(['java']);
+      expect(store.typeMoved()).toBeNull();
+    });
+
     it('does not send an SQL query together with another technology', async () => {
       store.challengeType.set('SQL_QUERY');
       store.toggle('sql', true);
