@@ -104,6 +104,8 @@ export const PLATFORM_ROUTES: Routes = [
             path: 'help-manuals',
             title: () => inject(I18nPort).t('organization.platform.navigation.helpManuals'),
             canMatch: [permissionGuard('manageHelpManuals', '/platform/access-denied')],
+            // El título de la pantalla ya es el encabezado: la miga de pan lo repetiría.
+            data: { breadcrumbHidden: true },
             loadComponent: () =>
               import('./pages/help-manuals-page/help-manuals-page.component').then(
                 m => m.HelpManualsPageComponent,
