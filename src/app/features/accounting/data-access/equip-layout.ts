@@ -138,20 +138,33 @@ function copy(layout: BagLayout): Record<BagRow, (string | null)[]> {
  * that came without a row is not placed: Accounting no longer knows where it goes, so the backpack
  * does not guess. Units beyond the slots of their row (equipped from elsewhere) are added after the
  * last slot, so nothing equipped is hidden.
+ *
+ * Accounting keeps the row of a unit, not its slot. With `previous`, the backpack drawn before, a
+ * unit still in the same row keeps its slot, so a challenge that starts or ends never moves the
+ * others; the rest take the free slots left.
  */
-export function buildLayout(placed: readonly AccountingItem[]): BagLayout {
+export function buildLayout(placed: readonly AccountingItem[], previous?: BagLayout): BagLayout {
   const layout = emptyLayout();
+  const pending: { id: string; row: BagRow }[] = [];
   for (const item of placed) {
     for (const id of unitIds(item)) {
       const row = item.instanceRows?.[id];
       // A row the screen does not know (it also arrives in the answer of the save) has no slots.
       if (!row || !BAG_ROWS.includes(row)) continue;
-      const free = layout[row].indexOf(null);
-      if (free >= 0) {
-        layout[row][free] = id;
+      const before = previous?.[row].indexOf(id) ?? -1;
+      if (before >= 0 && before < SLOTS_PER_ROW && layout[row][before] === null) {
+        layout[row][before] = id;
       } else {
-        layout[row].push(id);
+        pending.push({ id, row });
       }
+    }
+  }
+  for (const { id, row } of pending) {
+    const free = layout[row].indexOf(null);
+    if (free >= 0) {
+      layout[row][free] = id;
+    } else {
+      layout[row].push(id);
     }
   }
   return layout;
@@ -159,12 +172,13 @@ export function buildLayout(placed: readonly AccountingItem[]): BagLayout {
 
 /**
  * Items that take a slot of the backpack: the equipped ones and the ones in use in a challenge,
- * which keep their slot and go back to it. Those in use come first so they keep theirs.
+ * which keep their slot and go back to it. The equipped come first, so without an earlier backpack
+ * a unit in use never pushes an equipped one out of its slot.
  */
 export function backpackItems(
   course: Pick<CourseAccounting, 'equippedItems' | 'reservedItems'>,
 ): AccountingItem[] {
-  return [...course.reservedItems, ...course.equippedItems];
+  return [...course.equippedItems, ...course.reservedItems];
 }
 
 /** True when a row holds more units than its slots, because they were equipped from elsewhere. */

@@ -142,11 +142,49 @@ describe('equip layout', () => {
         }),
       );
 
-      expect(layout.PRACTICAL).toEqual(['r1', 'g1', null]);
+      expect(layout.PRACTICAL).toEqual(['g1', 'r1', null]);
       expect(layoutSelection(layout)).toEqual([
-        { itemInstanceId: 'r1', row: 'PRACTICAL' },
         { itemInstanceId: 'g1', row: 'PRACTICAL' },
+        { itemInstanceId: 'r1', row: 'PRACTICAL' },
       ]);
+    });
+
+    it('keeps every unit in the slot it had when a challenge starts or ends', () => {
+      const before = buildLayout([
+        item('p', 'PRACTICAL_ONLY', ['a', 'b', 'c'], rowsFor(3, 'PRACTICAL')),
+      ]);
+
+      // "b" goes into a challenge: Accounting now lists it apart, after the equipped ones.
+      const during = buildLayout(
+        backpackItems({
+          equippedItems: [item('p', 'PRACTICAL_ONLY', ['a', 'c'], rowsFor(2, 'PRACTICAL'))],
+          reservedItems: [item('p', 'PRACTICAL_ONLY', ['b'], ['PRACTICAL'])],
+        }),
+        before,
+      );
+      const after = buildLayout(
+        [item('p', 'PRACTICAL_ONLY', ['a', 'c', 'b'], rowsFor(3, 'PRACTICAL'))],
+        during,
+      );
+
+      expect(during.PRACTICAL).toEqual(['a', 'b', 'c']);
+      expect(after.PRACTICAL).toEqual(['a', 'b', 'c']);
+    });
+
+    it('never pushes an equipped unit out for one in use: the extra one goes past the last slot', () => {
+      const before = buildLayout([
+        item('p', 'PRACTICAL_ONLY', ['a', 'b', 'c'], rowsFor(3, 'PRACTICAL')),
+      ]);
+      const layout = buildLayout(
+        backpackItems({
+          equippedItems: [item('p', 'PRACTICAL_ONLY', ['a', 'b', 'c'], rowsFor(3, 'PRACTICAL'))],
+          reservedItems: [item('d', 'PRACTICAL_ONLY', ['d1'], ['PRACTICAL'])],
+        }),
+        before,
+      );
+
+      expect(layout.PRACTICAL).toEqual(['a', 'b', 'c', 'd1']);
+      expect(isOverflowing(layout)).toBe(true);
     });
 
     it('says when a row holds more units than its slots, and keeps them all', () => {

@@ -846,20 +846,21 @@ describe('EconomyInventoryComponent', () => {
     const locked = (): HTMLElement | null =>
       host.querySelector<HTMLElement>('.compartment .tpi-slot.locked');
 
-    it('holds its slot, counts as used and says so to a screen reader', () => {
+    it('holds its slot and counts as used', () => {
       show({ ...course, equippedItems: [], reservedItems: [inUse] });
 
-      expect(locked()?.getAttribute('aria-label')).toContain('en uso en un desafío');
+      expect(locked()).not.toBeNull();
       expect(host.querySelector('.suitcase .meta')?.textContent?.trim()).toBe('1 ranura ocupada');
     });
 
-    it('shows a visible "En uso" mark and the tile names it too', () => {
+    it('shows a visible "En uso" mark and a screen reader hears it once, on the tile', () => {
       show({ ...course, equippedItems: [], reservedItems: [inUse] });
 
       expect(locked()?.querySelector('.in-use')?.textContent?.trim()).toBe('En uso');
       expect(locked()?.querySelector('button')?.getAttribute('aria-label')).toContain(
         'en uso en un desafío',
       );
+      expect(locked()?.getAttribute('aria-label')).toBe('Escudo en uso en Prácticos');
     });
 
     it('opens no popup and says why, so the student cannot take it out', () => {
@@ -869,6 +870,16 @@ describe('EconomyInventoryComponent', () => {
 
       expect(popup()).toBeNull();
       expect(text()).toContain('Este ítem está en uso en un desafío');
+    });
+
+    it('drops the "in use" notice once the student does something else', () => {
+      show({ ...course, equippedItems: [], reservedItems: [inUse] });
+
+      click(locked()?.querySelector('button'));
+      click(poolTile('Caja de herramientas'));
+      press('Equipar');
+
+      expect(text()).not.toContain('Este ítem está en uso en un desafío');
     });
 
     it('stays in the selection when another item is equipped', () => {

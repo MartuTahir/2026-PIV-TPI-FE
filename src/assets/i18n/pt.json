@@ -16581,7 +16581,6 @@
       "search": "Pesquise um item",
       "noAvailable": "Você não tem itens disponíveis neste curso.",
       "emptySlot": "Sem itens equipados em {{ scope }}",
-      "slotInUse": "{{ item }} em {{ scope }}, em uso em um desafio",
       "inUseBadge": "Em uso",
       "inUseNotice": "Este item está em uso em um desafio: volta para a sua fila quando terminar.",
       "overflow": "Você tem mais itens equipados do que cabem: remova algum.",

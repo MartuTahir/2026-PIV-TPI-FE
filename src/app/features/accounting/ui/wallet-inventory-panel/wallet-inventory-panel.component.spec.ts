@@ -116,7 +116,13 @@ describe('WalletInventoryPanelComponent', () => {
       ],
     });
 
+    const slot = host.querySelector<HTMLElement>('.compartment .tpi-slot.tpi-filled');
     expect(host.querySelectorAll('.compartment .tpi-slot.tpi-filled').length).toBe(1);
+    // Marked as in use, and counted with what is drawn.
+    expect(slot?.classList).toContain('in-use');
+    expect(slot?.querySelector('.in-use-mark')?.textContent?.trim()).toBe('En uso');
+    expect(slot?.getAttribute('aria-label')).toBe('Escudo · en uso en un desafío');
+    expect(host.querySelector('.subhead .muted')?.textContent?.trim()).toBe('1 ítems');
   });
 
   it('marks no unit as a spare, even with two of the same effect', () => {
