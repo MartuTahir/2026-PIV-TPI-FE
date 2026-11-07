@@ -16632,6 +16632,7 @@
     "inventory": {
       "uses": "{{ left }} de {{ max }} usos",
       "backpackOf": "Maleta de {{ course }}",
+      "backpackPicture": "{{ backpack }}: {{ used }}",
       "search": "Buscá un ítem",
       "noAvailable": "No tenés ítems disponibles en este curso.",
       "emptySlot": "Sin ítems equipados en {{ scope }}",
@@ -16910,8 +16911,8 @@
       "seeMore": "Ver todos los movimientos de ítems"
     },
     "staffEconomy": {
-      "title": "Economía del curso",
-      "subtitle": "Toda la actividad de monedas, vidas e ítems de la cohorte",
+      "title": "Coins y movimientos",
+      "subtitle": "Consultá cada movimiento registrado de coins, vidas e ítems del curso.",
       "period": {
         "month": "Este mes",
         "week": "Esta semana",
@@ -16953,12 +16954,23 @@
       "salesCut": "Hay más ventas en el período de las que se pueden leer: algunos cofres pueden figurar como compras. Elegí un período más corto.",
       "revertedMark": "revertido",
       "tableCaption": "Movimientos del curso",
+      "legajo": "Legajo {{ number }}",
+      "balanceNone": "Sin saldo de coins",
+      "totals": {
+        "movements": "Movimientos",
+        "earned": "Acreditados",
+        "spent": "Utilizados",
+        "net": "Neto",
+        "failed": "No pudimos cargar los totales."
+      },
       "col": {
         "date": "Fecha",
         "student": "Alumno",
         "type": "Tipo",
         "detail": "Detalle",
-        "amount": "Monto"
+        "amount": "Monto",
+        "movement": "Movimiento",
+        "balance": "Saldo"
       },
       "chip": {
         "challenge": "Desafío",
@@ -18271,6 +18283,7 @@
         "cloneName": "Tenés que indicar un nombre para el nuevo curso.",
         "originRequired": "Tenés que seleccionar un curso de origen para clonar.",
         "subjectRequired": "Tenés que seleccionar una materia.",
+        "subjectUnavailable": "La materia elegida no está disponible. Elegí otra.",
         "startBeforeToday": "La fecha de inicio no puede ser anterior a hoy.",
         "startRequired": "La fecha de inicio es obligatoria.",
         "endBeforeStart": "La fecha de fin debe ser posterior a la fecha de inicio.",
@@ -20844,7 +20857,9 @@
         "noStudentsDescription": "Las notas aparecen cuando hay alumnos con la inscripción validada.",
         "filteredTitle": "Ningún alumno coincide con los filtros",
         "filteredDescription": "Probá con otra búsqueda o limpiá los filtros.",
-        "clearFilters": "Limpiar filtros"
+        "clearFilters": "Limpiar filtros",
+        "pageErrorTitle": "No pudimos cargar esta página de calificaciones",
+        "pageErrorDescription": "Puede ser un problema de conexión o de alguno de los servicios. Probá de nuevo en unos segundos."
       },
       "pagination": {
         "noun": "alumnos",
@@ -20860,6 +20875,21 @@
         "openShort": "Ver desglose",
         "close": "Cerrar desglose",
         "focused": "Desafío consultado",
+        "filters": {
+          "region": "Buscar y filtrar desafíos",
+          "searchLabel": "Buscar desafío",
+          "searchPlaceholder": "Buscar por desafío",
+          "clearSearch": "Borrar búsqueda",
+          "panelTitle": "Filtros de desafíos",
+          "showUnattempted": "Mostrar desafíos sin intentos",
+          "typeLabel": "Tipo",
+          "resultLabel": "Resultado",
+          "progressLabel": "Estado",
+          "finished": "Finalizado",
+          "count": "Desafíos: {{ shown }} de {{ total }}",
+          "noAttemptsTitle": "Este alumno todavía no tiene intentos",
+          "noAttemptsDescription": "Mostrá los desafíos sin intentos para ver el detalle de cada uno."
+        },
         "loading": "Cargando el desglose…",
         "errorTitle": "No pudimos cargar el desglose",
         "errorDescription": "Probá de nuevo en unos segundos.",
@@ -20934,7 +20964,9 @@
       "export": {
         "button": "Exportar CSV",
         "done": "Se descargó el CSV con {{ count }} alumnos.",
-        "fileName": "calificaciones-curso-{{ id }}.csv"
+        "fileName": "calificaciones-curso-{{ id }}.csv",
+        "exporting": "Exportando…",
+        "failed": "No pudimos exportar las calificaciones. Probá de nuevo."
       },
       "csv": {
         "studentNumber": "Legajo"
@@ -25031,6 +25063,7 @@
     "materialHintNone": "Esta unidad no tiene archivos en Materias. Cargalos en su sección para poder vincularlos.",
     "materialPlaceholder": "Elegí el material…",
     "materialRequired": "Elegí el material: una lectura no puede quedar sin contenido.",
+    "materialRequiredToAdvance": "Completá el contenido para avanzar.",
     "materialSourceLabel": "¿De dónde sale el contenido?",
     "materialSourceUnit": "Material de la unidad",
     "materialSourceUnitHint": "Elegí un archivo que ya está cargado en esta unidad.",
@@ -25087,6 +25120,7 @@
     },
     "availableFrom": "Disponible desde",
     "availableUntil": "Disponible hasta",
+    "alwaysAvailable": "Siempre disponible",
     "date": "Fecha",
     "windowHint": "Fuera de la disponibilidad el alumno ve el nodo, pero no puede empezarlo.",
     "windowOrder": "«Desde» tiene que ser anterior a «hasta».",
@@ -36603,7 +36637,7 @@
     },
     "hub": {
       "title": "Calibración",
-      "intro": "Calibrar es probar al evaluador de IA con conversaciones de ejemplo para ver si pone las notas que pondrías vos.",
+      "intro": "Probá al evaluador de IA con conversaciones de ejemplo para ver si pone las notas que pondrías vos.",
       "current": "Calibración actual:",
       "currentUnnamed": "una rúbrica que ya no figura en el curso",
       "currentUnknown": "no se pudo consultar.",

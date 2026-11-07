@@ -66,6 +66,9 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+
+  /* A long name (even one unbroken word) wraps instead of scrolling the panel sideways. */
+  overflow-wrap: anywhere;
 }
 
 .entry-label {

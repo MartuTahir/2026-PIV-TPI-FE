@@ -17,34 +17,39 @@
     }
   </ng-template>
 
-  <!-- Every cell is one line, cut with an ellipsis: all rows have the same height. The detail
-       repeats the student and the title whole. -->
+  <!-- Every line is cut with an ellipsis, and no cell grows past the two lines of the amounts:
+       all rows have the same height. The detail repeats the student and the title whole. -->
   <ng-template genericTableCell="student" let-row>
     @if (movement(row); as m) {
-      <span class="line student">
-        {{ m.student }}
-        @if (m.studentNumber) {
-          <span class="file-number">({{ m.studentNumber }})</span>
-        }
+      <span class="who">
+        <!-- Decorative: the name is right beside it, and the avatar would read it again. -->
+        <generic-avatar aria-hidden="true" size="sm" [name]="m.student" />
+        <span class="who-text">
+          <span class="line student">{{ m.student }}</span>
+          <!-- Only when the roster has it: Cursos may leave it empty, and nothing fills it in. -->
+          @if (m.studentNumber) {
+            <span class="line file-number">
+              {{ 'accounting.staffEconomy.legajo' | t: { number: m.studentNumber } }}
+            </span>
+          }
+        </span>
       </span>
     }
   </ng-template>
 
-  <ng-template genericTableCell="type" let-row>
+  <!-- What kind of movement it is and what it was, in one column: the chip, then the title. -->
+  <ng-template genericTableCell="movement" let-row>
     @if (movement(row); as m) {
-      <generic-badge size="sm" [tone]="m.chip.tone">
-        {{ 'accounting.staffEconomy.chip.' + m.chip.label | t }}
-      </generic-badge>
-    }
-  </ng-template>
-
-  <ng-template genericTableCell="detail" let-row>
-    @if (movement(row); as m) {
-      <span class="line title">
-        {{ m.title }}
-        @if (linkOf(m, 'reversedBy')) {
-          <span class="reverted-mark">· {{ 'accounting.staffEconomy.revertedMark' | t }}</span>
-        }
+      <span class="movement">
+        <generic-badge size="sm" [tone]="m.chip.tone">
+          {{ 'accounting.staffEconomy.chip.' + m.chip.label | t }}
+        </generic-badge>
+        <span class="line title">
+          {{ m.title }}
+          @if (linkOf(m, 'reversedBy')) {
+            <span class="reverted-mark">· {{ 'accounting.staffEconomy.revertedMark' | t }}</span>
+          }
+        </span>
       </span>
     }
   </ng-template>
@@ -52,6 +57,21 @@
   <ng-template genericTableCell="amount" let-row>
     @if (movement(row); as m) {
       <ng-container *ngTemplateOutlet="amounts; context: { $implicit: m, inline: true }" />
+    }
+  </ng-template>
+
+  <!-- The coins left after the transaction. A 0 is a balance too: only null has none. -->
+  <ng-template genericTableCell="balance" let-row>
+    @if (movement(row); as m) {
+      @if (balanceOf(m); as balance) {
+        <span class="balance">
+          {{ balance }}
+          <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
+        </span>
+      } @else {
+        <span class="balance zero" aria-hidden="true">—</span>
+        <span class="tpi-sr-only">{{ 'accounting.staffEconomy.balanceNone' | t }}</span>
+      }
     }
   </ng-template>
 
