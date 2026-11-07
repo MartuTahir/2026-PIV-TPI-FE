@@ -10,6 +10,7 @@ import {
   parsePixelRuns,
 } from '../item-icon-3d/item-sprite';
 
+// TODO(ui-kit#408): replace free-tint rendering with the kit tint input when available.
 /**
  * A market item drawn flat, in the colour the professor chose. A kit palette is the kit's own
  * `GenericItemIcon`; a free tint redraws the kit's sprite with its ramp swapped, pixel for pixel,

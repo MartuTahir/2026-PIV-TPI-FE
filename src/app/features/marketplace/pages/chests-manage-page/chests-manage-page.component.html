@@ -133,6 +133,8 @@
                     [readOnly]="readOnly()"
                     [busy]="inFlight() !== null"
                     [running]="runningOn(chest)"
+                    (viewDetail)="openChest($event.chestId)"
+                    (edit)="openChest($event.chestId, true)"
                     (publish)="openPublishModal($event)"
                     (discard)="openDiscardModal($event)"
                     (deactivate)="deactivate($event)"

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 
 import {
   CurrentButtonVariant,
@@ -168,7 +168,6 @@ const CARD_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
 })
 export class ChestManageCardComponent {
   private readonly i18n = inject(I18nPort);
-  private readonly router = inject(Router);
   private readonly link = injectManageMarketLink();
 
   /** The variants of `goal-card`; the two state changes Metas lacks follow publish and cancel. */
@@ -182,6 +181,8 @@ export class ChestManageCardComponent {
   /** The command in flight on this chest, whose button shows its busy text. */
   readonly running = input<ChestCommand | null>(null);
 
+  readonly viewDetail = output<ChestResponse>();
+  readonly edit = output<ChestResponse>();
   readonly publish = output<ChestResponse>();
   readonly discard = output<ChestResponse>();
   readonly deactivate = output<ChestResponse>();
@@ -203,7 +204,8 @@ export class ChestManageCardComponent {
   );
 
   pick(item: GenericMenuItem): void {
-    void this.router.navigate(item.id === 'edit' ? this.editLink() : this.detailLink());
+    if (item.id === 'viewDetail') this.viewDetail.emit(this.chest());
+    else if (item.id === 'edit') this.edit.emit(this.chest());
   }
 
   protected request(command: ChestCommand): void {
@@ -217,10 +219,6 @@ export class ChestManageCardComponent {
 
   protected readonly detailLink = computed(() =>
     this.link(this.courseId(), 'chests', this.chest().chestId),
-  );
-
-  protected readonly editLink = computed(() =>
-    this.link(this.courseId(), 'chests', this.chest().chestId, 'edit'),
   );
 
   /**
