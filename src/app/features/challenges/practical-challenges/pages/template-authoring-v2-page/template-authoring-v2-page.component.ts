@@ -1057,7 +1057,20 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                     </button>
                   }
                 </div>
-                @if (centralPreview(); as preview) {
+                @if (editorWait(); as wait) {
+                  <!-- Monaco opens only on the real repository content, never on the snapshot. -->
+                  <div class="code-editor editor-wait" data-testid="editor-repository-wait">
+                    @if (wait === 'loading') {
+                      <generic-page-loading
+                        [title]="'practicalAuthoringV2.editorWait.loadingTitle' | t"
+                        [description]="'practicalAuthoringV2.editorWait.loadingBody' | t"
+                        [level]="3"
+                      />
+                    } @else {
+                      <p role="status">{{ 'practicalAuthoringV2.editorWait.unavailable' | t }}</p>
+                    }
+                  </div>
+                } @else if (centralPreview(); as preview) {
                   <div class="diff-review" data-testid="copilot-central-diff">
                     <div class="diff-review-header">
                       <div class="diff-review-title">
@@ -2422,6 +2435,19 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private readonly seededSource = signal<TemplateSource>('REPOSITORY');
   readonly verifyingBaseline = signal(false);
   readonly verifyFailed = signal(false);
+  /**
+   * Why the code editor is not shown yet, or null when it is. Monaco only opens on the real
+   * repository content: while the repository is being created (on the first visit or because a
+   * save found it provisioning), failed, or its content is still compared with the snapshot,
+   * the editor area holds a loading notice and the rest of the page stays usable.
+   */
+  readonly editorWait = computed<'loading' | 'unavailable' | null>(() => {
+    const status = this.provisioning.status();
+    if (status === 'FAILED' || this.verifyFailed()) return 'unavailable';
+    return status !== 'READY' || this.seededSource() === 'SNAPSHOT' || this.verifyingBaseline()
+      ? 'loading'
+      : null;
+  });
   /** Paths where the repository and the local draft differ and the professor must review. */
   readonly conflictPaths = signal<string[]>([]);
   /**

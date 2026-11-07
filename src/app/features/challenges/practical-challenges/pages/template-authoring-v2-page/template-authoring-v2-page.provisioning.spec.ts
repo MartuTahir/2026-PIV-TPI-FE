@@ -637,6 +637,101 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     expect(api.provisioningStatus).toHaveBeenCalledTimes(1);
   });
 
+  describe('code editor while the repository is not ready', () => {
+    const editorWait = (): HTMLElement | null =>
+      host().querySelector('[data-testid="editor-repository-wait"]');
+    const monaco = (): HTMLElement | null => host().querySelector('app-monaco-editor');
+
+    it('shows a repository loading notice instead of Monaco and keeps the rest of the page', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('PROVISIONING')));
+      render({ source: 'SNAPSHOT' });
+
+      expect(monaco()).toBeNull();
+      expect(editorWait()?.textContent).toContain('Cargando repositorio');
+      // The explorer, the open files bar and the banner stay on screen.
+      expect(host().querySelector('app-authoring-worktree')).not.toBeNull();
+      expect(host().querySelector('app-authoring-open-files')).not.toBeNull();
+      expect(banner()).not.toBeNull();
+    });
+
+    it('waits for the challenge detail status before opening Monaco', () => {
+      render({ hasDetail: false });
+
+      expect(monaco()).toBeNull();
+      expect(editorWait()?.textContent).toContain('Cargando repositorio');
+    });
+
+    it('opens Monaco once the repository is READY and its content was verified', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: true })));
+      api.readTemplateBaseline.mockReturnValue(readOf(snapshot));
+      render({ source: 'SNAPSHOT' });
+      expect(monaco()).toBeNull();
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(editorWait()).toBeNull();
+      expect(monaco()).not.toBeNull();
+    });
+
+    it('keeps Monaco closed while the READY content is still being compared', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('READY')));
+      render({ source: 'SNAPSHOT' });
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.verifyingBaseline()).toBe(true);
+      expect(monaco()).toBeNull();
+      expect(editorWait()?.textContent).toContain('Cargando repositorio');
+    });
+
+    it('points to the notice above instead of loading when the repository failed', () => {
+      render({ source: 'SNAPSHOT', status: 'FAILED', errorCode: 'GITHUB_RATE_LIMIT' });
+
+      expect(monaco()).toBeNull();
+      expect(editorWait()?.textContent).not.toContain('Cargando repositorio');
+      expect(editorWait()?.querySelector('[role="status"]')?.textContent).toContain(
+        'aviso de arriba',
+      );
+    });
+
+    it('opens Monaco right away for a repository that is already READY', () => {
+      render({ status: 'READY' });
+
+      expect(editorWait()).toBeNull();
+      expect(monaco()).not.toBeNull();
+    });
+
+    it('closes Monaco when a save finds the repository being created', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('PROVISIONING')));
+      api.syncTemplate.mockReturnValue(
+        throwError(
+          () =>
+            new ChallengeAuthoringWriteError(409, 'provisioning', {
+              type: 'https://tpi.utn.frc/errors/challenge-provisioning',
+              title: undefined,
+              detail: undefined,
+              retryAfter: '3',
+            }),
+        ),
+      );
+      render({});
+      expect(monaco()).not.toBeNull();
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+      fixture.detectChanges();
+
+      saveWithPrompt();
+      fixture.detectChanges();
+
+      expect(monaco()).toBeNull();
+      expect(editorWait()?.textContent).toContain('Cargando repositorio');
+      expect(fixture.componentInstance.draftFiles().find(f => f.path === MAIN)?.content).toBe(
+        'class Main { int a; }',
+      );
+    });
+  });
+
   it('stops polling when the page is destroyed', () => {
     api.provisioningStatus.mockReturnValue(of(reply('PROVISIONING')));
     render({ source: 'SNAPSHOT' });

@@ -17,6 +17,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericIcon,
+  GenericPageLoading,
   GenericPopover,
   GenericRadioGroup,
   GenericRadioOption,
@@ -92,6 +93,7 @@ let nextAuthoringId = 0;
     GenericBadge,
     GenericButton,
     GenericIcon,
+    GenericPageLoading,
     GenericPopover,
     GenericRadioGroup,
     GenericSpinner,
@@ -176,7 +178,20 @@ let nextAuthoringId = 0;
                 }}
               </generic-button>
             </div>
-            @if (phase() === 'code') {
+            @if (phase() === 'code' && editorWait(); as wait) {
+              <!-- The repository is not ready: the editor waits, the rest stays usable. -->
+              <div class="monaco loading" data-testid="editor-repository-wait">
+                @if (wait === 'loading') {
+                  <generic-page-loading
+                    [title]="'practicalAuthoringV2.editorWait.loadingTitle' | t"
+                    [description]="'practicalAuthoringV2.editorWait.loadingBody' | t"
+                    [level]="3"
+                  />
+                } @else {
+                  <p role="status">{{ 'practicalAuthoringV2.editorWait.unavailable' | t }}</p>
+                }
+              </div>
+            } @else if (phase() === 'code') {
               <div class="monaco">
                 @defer {
                   <app-monaco-editor
@@ -472,6 +487,11 @@ export class InlineAuthoringWorkbenchComponent {
    * when the page leaves it empty.
    */
   readonly saveLabel = input('');
+  /**
+   * Why the code editor holds a notice instead of Monaco: `loading` while the repository is being
+   * created, `unavailable` when it failed; null shows the editor.
+   */
+  readonly editorWait = input<'loading' | 'unavailable' | null>(null);
   /** Emits the edited code. */
   readonly sourceChange = output<string>();
   /** Emits the edited answer key. */
