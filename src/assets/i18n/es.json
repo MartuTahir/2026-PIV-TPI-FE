@@ -16932,7 +16932,8 @@
           "balance": "Saldo",
           "credited": "Acreditados",
           "consumed": "Consumidos",
-          "movements": "Movimientos"
+          "movements": "Movimientos",
+          "partial": "Solo de los movimientos leídos"
         }
       },
       "salesFailed": "No pudimos leer las ventas de Mercado: algunos cofres pueden figurar como compras.",

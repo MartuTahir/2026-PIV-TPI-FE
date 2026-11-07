@@ -16932,7 +16932,8 @@
           "balance": "Saldo",
           "credited": "Creditados",
           "consumed": "Consumidos",
-          "movements": "Movimentos"
+          "movements": "Movimentos",
+          "partial": "Só dos movimentos lidos"
         }
       },
       "salesFailed": "Não conseguimos ler as vendas do Mercado: alguns baús podem aparecer como compras.",

@@ -86,12 +86,6 @@ h2 {
   gap: var(--space-2);
 }
 
-.history-count {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--fs-small);
-}
-
 /* Under this width the table needs the whole row, and the cards follow it. */
 @media (width <= 61.25rem) {
   .grid {

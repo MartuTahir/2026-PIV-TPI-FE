@@ -308,6 +308,31 @@ describe('StaffEconomyPageComponent', () => {
     expect(table?.textContent).toContain('152');
   });
 
+  /** Each figure card of the student panel, as its label and value read. */
+  const figures = (): string[] =>
+    Array.from(host().querySelectorAll('generic-drawer .figures generic-stat')).map(
+      stat => stat.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    );
+
+  it('says when the figures of the student cover only the movements read', async () => {
+    await answer(backend);
+    host().querySelector<HTMLButtonElement>('button.more')?.click();
+    await settle();
+    host().querySelector<HTMLButtonElement>('.student-action button')?.click();
+    await settle();
+    // The student has more movements than one read takes: the read was cut.
+    await answer(url =>
+      url.endsWith('/economy/movements') ? { ...MOVEMENTS, totalElements: 5000 } : backend(url),
+    );
+
+    const partial = 'accounting.staffEconomy.history.figures.partial';
+    const [balance, ...sums] = figures();
+    // The balance is the current one whatever was read; the sums and the count are not.
+    expect(balance).not.toContain(partial);
+    expect(sums.length).toBe(3);
+    for (const figure of sums) expect(figure).toContain(partial);
+  });
+
   it('opens every movement of the student of a row in a panel, for the whole course', async () => {
     await answer(backend);
     host().querySelector<HTMLButtonElement>('button.more')?.click();
@@ -333,14 +358,18 @@ describe('StaffEconomyPageComponent', () => {
     expect(list?.textContent).toContain('151');
     expect(list?.querySelector('[id="history-more-coins-c1"]')).not.toBeNull();
     // The figures of the student over the whole course: balance, credited, used, transactions.
-    const figures = Array.from(drawer?.querySelectorAll('.figures generic-stat') ?? []).map(
-      stat => stat.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    expect(figures()).toEqual([
+      'accounting.staffEconomy.history.figures.balance 152',
+      'accounting.staffEconomy.history.figures.credited 0',
+      'accounting.staffEconomy.history.figures.consumed 151',
+      'accounting.staffEconomy.history.figures.movements 1',
+    ]);
+    // The count is shown once, on its card: no line repeats it under the cards. The status for
+    // screen readers still announces it.
+    expect(drawer?.querySelector('.history-count')).toBeNull();
+    expect(drawer?.querySelector('[role="status"]')?.textContent).toContain(
+      'accounting.staffEconomy.history.count',
     );
-    expect(figures.length).toBe(4);
-    expect(figures[0]).toContain('152');
-    expect(figures[1]).toContain('0');
-    expect(figures[2]).toContain('151');
-    expect(figures[3]).toContain('1');
 
     // The close button of the panel takes it away, and the table behind it stays.
     drawer?.querySelector<HTMLButtonElement>('button[aria-label="common.actions.close"]')?.click();

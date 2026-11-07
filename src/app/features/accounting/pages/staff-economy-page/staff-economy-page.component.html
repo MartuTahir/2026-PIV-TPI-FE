@@ -253,7 +253,8 @@
           />
         } @else {
           <!-- What the panel read of the student: the whole course, or its most recent part when
-               the notice above says it was cut. -->
+               the notice above says it was cut. The balance is always the current one; the sums
+               and the count say when they cover only what was read. -->
           <div
             class="figures"
             role="group"
@@ -268,21 +269,21 @@
               tone="success"
               [label]="'accounting.staffEconomy.history.figures.credited' | t"
               [value]="historyFigures().credited"
+              [hint]="historyFigures().partial"
             />
             <generic-stat
               tone="danger"
               [label]="'accounting.staffEconomy.history.figures.consumed' | t"
               [value]="historyFigures().consumed"
+              [hint]="historyFigures().partial"
             />
             <generic-stat
               tone="neutral"
               [label]="'accounting.staffEconomy.history.figures.movements' | t"
               [value]="historyFigures().movements"
+              [hint]="historyFigures().partial"
             />
           </div>
-          <p class="history-count" aria-hidden="true">
-            {{ 'accounting.staffEconomy.history.count' | t: { count: historyTotal() } }}
-          </p>
           <app-staff-movements-table
             idPrefix="history-"
             [showStudent]="false"

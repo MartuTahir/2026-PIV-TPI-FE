@@ -16932,7 +16932,8 @@
           "balance": "Balance",
           "credited": "Credited",
           "consumed": "Used",
-          "movements": "Movements"
+          "movements": "Movements",
+          "partial": "Only from the movements read"
         }
       },
       "salesFailed": "We could not read the Mercado sales: some chests may show up as purchases.",

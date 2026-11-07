@@ -460,13 +460,18 @@ export class StaffEconomyPageComponent {
 
   /** Balance, coins credited and used, and transactions of the student, as the panel reads them. */
   protected readonly historyFigures = computed(() => {
-    const figures = studentFigures(this.historyFiltered().map(({ movement }) => movement));
+    this.i18n.lang();
+    const figures = studentFigures(this.historyTransactions());
     const number = new Intl.NumberFormat(this.i18n.locale());
     return {
       balance: figures.balance === null ? '—' : number.format(figures.balance),
       credited: number.format(figures.credited),
       consumed: number.format(figures.consumed),
-      movements: number.format(figures.movements),
+      movements: number.format(this.historyTotal()),
+      // The read was cut: the sums and the count cover only the movements read.
+      partial: this.historyTruncatedAt()
+        ? this.i18n.t('accounting.staffEconomy.history.figures.partial')
+        : '',
     };
   });
 

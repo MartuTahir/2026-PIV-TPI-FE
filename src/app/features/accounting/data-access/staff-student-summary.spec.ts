@@ -34,7 +34,7 @@ const movement = (
 
 describe('studentFigures', () => {
   it('counts nothing and has no balance without movements', () => {
-    expect(studentFigures([])).toEqual({ balance: null, credited: 0, consumed: 0, movements: 0 });
+    expect(studentFigures([])).toEqual({ balance: null, credited: 0, consumed: 0 });
   });
 
   it('adds credits and debits apart and takes the balance of the newest', () => {
@@ -44,18 +44,16 @@ describe('studentFigures', () => {
       balance: 170,
       credited: 200,
       consumed: 30,
-      movements: 2,
     });
   });
 
-  it('counts the coins of a purchase, not the item it gave, as one movement', () => {
+  it('counts the coins of a purchase, not the item it gave', () => {
     const purchase = movement('coins', -50, 150, { legs: [movement('items', 1, null)] });
 
     expect(studentFigures([purchase])).toEqual({
       balance: 150,
       credited: 0,
       consumed: 50,
-      movements: 1,
     });
   });
 
@@ -73,14 +71,19 @@ describe('studentFigures', () => {
       balance: 200,
       credited: 50,
       consumed: 50,
-      movements: 2,
     });
   });
 
   it('skips the balance of rows with no coins and takes the newest that has them', () => {
     const rows = [movement('lives', 1, 3), movement('coins', 10, 90)];
 
-    expect(studentFigures(rows)).toEqual({ balance: 90, credited: 10, consumed: 0, movements: 2 });
+    expect(studentFigures(rows)).toEqual({ balance: 90, credited: 10, consumed: 0 });
+  });
+
+  it('does not take an older balance when the newest coins movement does not say it', () => {
+    const rows = [movement('coins', 10, null), movement('coins', 20, 80)];
+
+    expect(studentFigures(rows).balance).toBeNull();
   });
 
   it('has no coins balance nor sums with lives alone', () => {
@@ -88,7 +91,6 @@ describe('studentFigures', () => {
       balance: null,
       credited: 0,
       consumed: 0,
-      movements: 1,
     });
   });
 
@@ -97,7 +99,6 @@ describe('studentFigures', () => {
       balance: 40,
       credited: 0,
       consumed: 0,
-      movements: 1,
     });
   });
 });
