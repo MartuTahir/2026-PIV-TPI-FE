@@ -295,9 +295,17 @@ export class WalletMovementsComponent {
     return movementParts(movement);
   }
 
-  /** Total coins balance after a row, reserved coins included; null when it moved no coins. */
-  protected balanceOf(movement: WalletMovement): number | null {
-    return coinsBalanceOf(movement);
+  /**
+   * "Saldo total 180" after a row, reserved coins included; null when it moved no coins. A text,
+   * so a balance of 0 still shows: the template only checks for null.
+   */
+  protected balanceLabel(movement: WalletMovement): string | null {
+    const balance = coinsBalanceOf(movement);
+    if (balance === null) {
+      return null;
+    }
+    this.i18n.lang();
+    return this.i18n.t('accounting.movements.balanceAfter', { balance: this.format(balance) });
   }
 
   /** The items a joined transaction gave, which its detail names without asking Mercado. */

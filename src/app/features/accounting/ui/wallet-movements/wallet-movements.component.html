@@ -85,14 +85,13 @@
             [hint]="'accounting.movements.stats.periodHint' | t"
           />
         </li>
-        @let reserved = reservedCoins();
-        @if (reserved !== null) {
+        @if (reservedCoins() !== null) {
           <li>
             <generic-stat
               layout="inline"
               appearance="plain"
               [label]="'accounting.movements.stats.reserved' | t"
-              [value]="format(reserved)"
+              [value]="format(reservedCoins() ?? 0)"
               [hint]="'accounting.movements.stats.nowHint' | t"
             />
           </li>
@@ -212,12 +211,8 @@
                       [unit]="unit(part)"
                     />
                   }
-                  @let balance = balanceOf(movement);
-                  <!-- 0 is a balance too, so it compares with null. -->
-                  @if (balance !== null) {
-                    <span class="balance">
-                      {{ 'accounting.movements.balanceAfter' | t: { balance: format(balance) } }}
-                    </span>
+                  @if (balanceLabel(movement); as balance) {
+                    <span class="balance">{{ balance }}</span>
                   }
                 </p>
                 <button
@@ -335,11 +330,8 @@
                           />
                         </dd>
                       }
-                      @let total = balanceOf(movement);
-                      @if (total !== null) {
-                        <dd class="balance">
-                          {{ 'accounting.movements.balanceAfter' | t: { balance: format(total) } }}
-                        </dd>
+                      @if (balanceLabel(movement); as balance) {
+                        <dd class="balance">{{ balance }}</dd>
                       }
                     </div>
                   </dl>
