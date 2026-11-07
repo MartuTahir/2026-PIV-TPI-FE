@@ -41,13 +41,38 @@ describe("with a comma, in the title", () => {
 describe('vitestTestNames', () => {
   it('reads the describe and it titles of a component test file', () => {
     expect(vitestTestNames(SUITE)).toEqual([
-      'sums two numbers',
-      'keeps the sign',
-      'adds, but slowly',
-      'adds %i',
-      'runs alone',
-      'is skipped',
-      'works',
+      'sum > sums two numbers',
+      'sum > keeps the sign',
+      'sum > adds, but slowly',
+      'sum > adds %i',
+      'sum > runs alone',
+      'sum > is skipped',
+      'with a comma, in the title > works',
+    ]);
+  });
+
+  it('joins nested describe blocks of any depth with " > "', () => {
+    const content = `
+      describe('math', () => {
+        describe.skip('nested', () => {
+          it('divides', () => {});
+        });
+        it('after the nested block', () => {});
+      });
+      it('top level', () => {});
+    `;
+
+    expect(vitestTestNames(content)).toEqual([
+      'math > nested > divides',
+      'math > after the nested block',
+      'top level',
+    ]);
+  });
+
+  it('keeps the bare title of a test outside any describe', () => {
+    expect(vitestTestNames(`test('alone', () => {}); it("also alone", () => {});`)).toEqual([
+      'alone',
+      'also alone',
     ]);
   });
 
@@ -89,6 +114,10 @@ describe('isValidVitestTestName', () => {
   it('accepts a bare test title, with spaces and commas', () => {
     expect(isValidVitestTestName('sums two numbers')).toBe(true);
     expect(isValidVitestTestName('adds, but slowly')).toBe(true);
+  });
+
+  it('accepts a full name with its describe path', () => {
+    expect(isValidVitestTestName('math > nested > divides')).toBe(true);
   });
 
   it('refuses a blank title or one that holds the list separator', () => {

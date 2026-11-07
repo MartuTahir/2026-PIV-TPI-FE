@@ -153,7 +153,7 @@ describe('sum', () => {
       },
       {
         name: 'src/sum.spec.ts',
-        methods: ['sums two numbers', 'keeps the sign'],
+        methods: ['sum > sums two numbers', 'sum > keeps the sign'],
         component: 'web',
         selectorKind: 'vitest',
       },
@@ -185,7 +185,7 @@ describe('sum', () => {
     expect(tree).toEqual([
       {
         name: 'tests/deep/sum.spec.ts',
-        methods: ['sums two numbers', 'keeps the sign'],
+        methods: ['sum > sums two numbers', 'sum > keeps the sign'],
         component: 'web',
         selectorKind: 'vitest',
       },

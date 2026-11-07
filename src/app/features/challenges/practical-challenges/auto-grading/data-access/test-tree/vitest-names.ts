@@ -16,21 +16,50 @@ export const VITEST_TEST_FILE_PATTERN = /\.(?:test|spec)\.[cm]?[jt]s$/i;
 /** A call to `it` or `test` at the position the scanner is at. */
 const TEST_CALL = /^(?:it|test)(?:\.[\w$]+)*\s*\(/;
 
+/** A call to `describe` (and `describe.skip`, `describe.only`, ...) at the scanner position. */
+const DESCRIBE_CALL = /^describe(?:\.[\w$]+)*\s*\(/;
+
+/** Separator the Sandbox puts between a `describe` title and the test title in a full name. */
+const DESCRIBE_SEPARATOR = ' > ';
+
 /** Words that can precede a call and must stop the match: `habit(`, `object.it(`. */
 const CALL_PREFIX = /[\w$.]/;
 
 /**
- * Reads the titles of the `it` and `test` calls of a Vitest file, in source order and without
- * repeats. Comments, strings and interpolated titles are skipped. Pure; never throws.
+ * Reads the names of the `it` and `test` calls of a Vitest file, in source order and without
+ * repeats. The Sandbox matches the full name, so a test inside `describe` blocks is named by their
+ * titles and its own joined with " > " (`math > nested > divides`); a top-level test keeps its bare
+ * title. Comments, strings and interpolated titles are skipped. Pure; never throws.
+ * ponytail: a `describe` with a non-literal title is not tracked, so its tests get a bare name.
  * @param content source of the test file
- * @returns the titles the Sandbox can select by name
+ * @returns the names the Sandbox can select
  */
 export function vitestTestNames(content: string): string[] {
   const names: string[] = [];
   const seen = new Set<string>();
+  const describes: { title: string; depth: number }[] = [];
+  let pending: string | null = null;
+  let depth = 0;
   let index = 0;
   while (index < content.length) {
     const char = content[index];
+    if (char === '{') {
+      depth++;
+      if (pending !== null) {
+        describes.push({ title: pending, depth });
+        pending = null;
+      }
+      index++;
+      continue;
+    }
+    if (char === '}') {
+      if (describes.at(-1)?.depth === depth) {
+        describes.pop();
+      }
+      depth--;
+      index++;
+      continue;
+    }
     if (char === '/' && content[index + 1] === '/') {
       index = lineEnd(content, index);
       continue;
@@ -43,17 +72,24 @@ export function vitestTestNames(content: string): string[] {
       index = skipString(content, index);
       continue;
     }
-    if (CALL_PREFIX.test(content[index - 1] ?? '') || !TEST_CALL.test(content.slice(index))) {
+    const rest = content.slice(index);
+    const isDescribe = DESCRIBE_CALL.test(rest);
+    if (CALL_PREFIX.test(content[index - 1] ?? '') || (!isDescribe && !TEST_CALL.test(rest))) {
       index++;
       continue;
     }
-    const call = TEST_CALL.exec(content.slice(index))![0];
+    const call = (isDescribe ? DESCRIBE_CALL : TEST_CALL).exec(rest)![0];
     const after = skipChainedArguments(content, index + call.length, call);
     const title = readTitle(content, after);
     if (title !== null) {
-      if (!seen.has(title.title)) {
-        seen.add(title.title);
-        names.push(title.title);
+      if (isDescribe) {
+        pending = title.title;
+      } else {
+        const name = [...describes.map(entry => entry.title), title.title].join(DESCRIBE_SEPARATOR);
+        if (!seen.has(name)) {
+          seen.add(name);
+          names.push(name);
+        }
       }
       index = title.end;
     } else {

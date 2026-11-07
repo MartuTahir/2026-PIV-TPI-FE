@@ -39,6 +39,17 @@ tab opens.
       file, and show a loading state instead of hiding the field. Route: delegated (writer; 2+
       non-trivial files: authoring page, auto-grading page, limits form).
 
+- [ ] T3 Build the test tree for plain (non-composition) Vitest and C# challenges from
+      `tests/hidden/`, so the class is a dropdown and the methods are checkboxes like Java. Vitest:
+      class = path relative to `tests/` (`hidden/index.spec.js`), methods = test names. C#: class =
+      `Namespace.Class` of each `[TestClass]` (file-scoped and block namespaces), methods = the
+      `[TestMethod]` ones. Route: delegated (writer). Evidence: sandbox `TestsArchive.java:106-115`,
+      `VitestNormalizer.java:150-151`, `TrxNormalizer.java:81-83`, `runner.sh:17`, docs
+      `csharp-runtime.md:23-55`.
+- [x] T4 Vitest test names include their `describe` blocks joined by `" > "`, as the backend
+      matches them exactly (`GradingSelect.java:30-31`, `SuiteSelection.java:38-40`). Fixes
+      composition cards too. Route: delegated (same writer).
+
 ## Acceptance criteria
 
 - A JAVASCRIPT, TYPESCRIPT or CSHARP challenge without a composition shows `app-test-cards-section`.
@@ -46,9 +57,15 @@ tab opens.
 - The target request starts without waiting for the grading file, and the field area shows a
   loading state while `status() === 'loading'`; failures keep the existing error callout.
 
+- A JS/TS challenge with `tests/hidden/sum.spec.js` offers `hidden/sum.spec.js` in the class
+  dropdown and its tests (with `describe > it` names) as checkboxes.
+- A C# challenge with `tests/hidden/AdditionTests.cs` offers `Exercise.Hidden.AdditionTests` and its
+  `[TestMethod]` methods.
+
 ## Checks
 
-- Focused specs per task (RED then GREEN), then `npm run test` and `npm run lint:all`.
+- Focused specs per task (RED then GREEN) and lint of touched files. The full suite and
+  `lint:all` run only in the pre-push verify (the machine runs out of RAM otherwise).
 
 ## Progress
 
@@ -75,6 +92,16 @@ tab opens.
     (NG0303: `targetsLoading` is not an input yet).
   - GREEN: same specs plus auto-grading-page spec in one run: 3 files passed, 519 tests passed.
 
+- T4 done (delegated writer, done before T3). `vitestTestNames` tracks brace depth and a stack of
+  `describe` titles (any depth, `describe.skip/only/each` count), returning `a > b > it`; top-level
+  tests stay bare. `it.each` titles keep their `%s`/`%i` placeholders as written (the backend
+  report shows them expanded, so those cases need the manual editor). `isValidVitestTestName`
+  already accepts " > " (guard spec added). Composition spec expectations updated.
+  - RED: `npx ng test --no-watch --include=<vitest-names spec>`: 2 failed | 10 passed (nested
+    names and describe-prefixed names; top-level unchanged test passed as a guard). Then
+    composition spec in test-tree-from-files.spec.ts failed on the same names until updated.
+  - GREEN: vitest-names + test-tree-from-files + class-methods-validation specs: 3 files, 38+ passed.
+
 ## Next step
 
-Full `npm run test` and `npm run lint:all` in CI/the main checkout (not run here: memory limit).
+T3, then T4. Full `npm run test` and `npm run lint:all` run in the pre-push verify (not here: memory limit).
