@@ -16923,18 +16923,10 @@
         "open": "See every movement of {{ student }}",
         "subtitle": "Every movement in the course",
         "subtitleWithNumber": "File {{ number }} · every movement in the course",
-        "count": "Transactions: {{ count }}",
-        "truncated": "Only their {{ count }} most recent movements are shown.",
+        "count": "Movements: {{ count }}",
+        "truncated": "Only their {{ count }} most recent movements are shown: the totals come from those, and the balance is the current one.",
         "emptyTitle": "No movements yet",
-        "emptyDescription": "When they earn or spend coins, lives or items in the course, they will show up here.",
-        "figures": {
-          "label": "Student summary",
-          "balance": "Balance",
-          "credited": "Credited",
-          "consumed": "Used",
-          "movements": "Movements",
-          "partial": "Only from the movements read"
-        }
+        "emptyDescription": "When they earn or spend coins, lives or items in the course, they will show up here."
       },
       "salesFailed": "We could not read the Mercado sales: some chests may show up as purchases.",
       "salesCut": "The period has more sales than can be read: some chests may show up as purchases. Pick a shorter period.",
@@ -16943,6 +16935,7 @@
       "legajo": "ID {{ number }}",
       "balanceNone": "No coins balance",
       "totals": {
+        "balance": "Balance",
         "movements": "Movements",
         "earned": "Credited",
         "spent": "Used",

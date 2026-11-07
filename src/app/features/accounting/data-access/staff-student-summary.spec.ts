@@ -34,7 +34,7 @@ const movement = (
 
 describe('studentFigures', () => {
   it('counts nothing and has no balance without movements', () => {
-    expect(studentFigures([])).toEqual({ balance: null, credited: 0, consumed: 0 });
+    expect(studentFigures([])).toEqual({ balance: null, earned: 0, spent: 0 });
   });
 
   it('adds credits and debits apart and takes the balance of the newest', () => {
@@ -42,8 +42,8 @@ describe('studentFigures', () => {
 
     expect(studentFigures(rows)).toEqual({
       balance: 170,
-      credited: 200,
-      consumed: 30,
+      earned: 200,
+      spent: 30,
     });
   });
 
@@ -52,8 +52,8 @@ describe('studentFigures', () => {
 
     expect(studentFigures([purchase])).toEqual({
       balance: 150,
-      credited: 0,
-      consumed: 50,
+      earned: 0,
+      spent: 50,
     });
   });
 
@@ -69,15 +69,15 @@ describe('studentFigures', () => {
 
     expect(studentFigures([refund, purchase])).toEqual({
       balance: 200,
-      credited: 50,
-      consumed: 50,
+      earned: 50,
+      spent: 50,
     });
   });
 
   it('skips the balance of rows with no coins and takes the newest that has them', () => {
     const rows = [movement('lives', 1, 3), movement('coins', 10, 90)];
 
-    expect(studentFigures(rows)).toEqual({ balance: 90, credited: 10, consumed: 0 });
+    expect(studentFigures(rows)).toEqual({ balance: 90, earned: 10, spent: 0 });
   });
 
   it('does not take an older balance when the newest coins movement does not say it', () => {
@@ -89,16 +89,16 @@ describe('studentFigures', () => {
   it('has no coins balance nor sums with lives alone', () => {
     expect(studentFigures([movement('lives', -1, 2)])).toEqual({
       balance: null,
-      credited: 0,
-      consumed: 0,
+      earned: 0,
+      spent: 0,
     });
   });
 
   it('leaves out an amount of a type the front does not know', () => {
     expect(studentFigures([movement('coins', null, 40)])).toEqual({
       balance: 40,
-      credited: 0,
-      consumed: 0,
+      earned: 0,
+      spent: 0,
     });
   });
 });

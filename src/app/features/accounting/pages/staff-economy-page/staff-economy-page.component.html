@@ -252,38 +252,16 @@
             [description]="'accounting.staffEconomy.history.emptyDescription' | t"
           />
         } @else {
-          <!-- What the panel read of the student: the whole course, or its most recent part when
-               the notice above says it was cut. The balance is always the current one; the sums
-               and the count say when they cover only what was read. -->
-          <div
-            class="figures"
-            role="group"
-            [attr.aria-label]="'accounting.staffEconomy.history.figures.label' | t"
-          >
-            <generic-stat
-              tone="gold"
-              [label]="'accounting.staffEconomy.history.figures.balance' | t"
-              [value]="historyFigures().balance"
-            />
-            <generic-stat
-              tone="success"
-              [label]="'accounting.staffEconomy.history.figures.credited' | t"
-              [value]="historyFigures().credited"
-              [hint]="historyFigures().partial"
-            />
-            <generic-stat
-              tone="danger"
-              [label]="'accounting.staffEconomy.history.figures.consumed' | t"
-              [value]="historyFigures().consumed"
-              [hint]="historyFigures().partial"
-            />
-            <generic-stat
-              tone="neutral"
-              [label]="'accounting.staffEconomy.history.figures.movements' | t"
-              [value]="historyFigures().movements"
-              [hint]="historyFigures().partial"
-            />
-          </div>
+          <!-- The figures of what the panel read of the student: the whole course, or its most
+               recent part when the notice above says it was cut. The balance is always the
+               current one. The same totals as the period above the table, with the balance. -->
+          <app-staff-economy-totals
+            class="history-totals"
+            [balance]="historyFigures().balance"
+            [movements]="historyTotal()"
+            [earned]="historyFigures().earned"
+            [spent]="historyFigures().spent"
+          />
           <app-staff-movements-table
             idPrefix="history-"
             [showStudent]="false"

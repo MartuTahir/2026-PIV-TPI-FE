@@ -16923,18 +16923,10 @@
         "open": "Ver todos los movimientos de {{ student }}",
         "subtitle": "Todos sus movimientos en la cursada",
         "subtitleWithNumber": "Legajo {{ number }} · todos sus movimientos en la cursada",
-        "count": "Transacciones: {{ count }}",
-        "truncated": "Se muestran solo sus {{ count }} movimientos más recientes.",
+        "count": "Movimientos: {{ count }}",
+        "truncated": "Se muestran solo sus {{ count }} movimientos más recientes: los totales salen de esos y el saldo es el actual.",
         "emptyTitle": "Todavía no tiene movimientos",
-        "emptyDescription": "Cuando gane o gaste monedas, vidas o ítems en el curso, van a aparecer acá.",
-        "figures": {
-          "label": "Resumen del estudiante",
-          "balance": "Saldo",
-          "credited": "Acreditados",
-          "consumed": "Consumidos",
-          "movements": "Movimientos",
-          "partial": "Solo de los movimientos leídos"
-        }
+        "emptyDescription": "Cuando gane o gaste monedas, vidas o ítems en el curso, van a aparecer acá."
       },
       "salesFailed": "No pudimos leer las ventas de Mercado: algunos cofres pueden figurar como compras.",
       "salesCut": "Hay más ventas en el período de las que se pueden leer: algunos cofres pueden figurar como compras. Elegí un período más corto.",
@@ -16943,6 +16935,7 @@
       "legajo": "Legajo {{ number }}",
       "balanceNone": "Sin saldo de coins",
       "totals": {
+        "balance": "Saldo",
         "movements": "Movimientos",
         "earned": "Acreditados",
         "spent": "Utilizados",

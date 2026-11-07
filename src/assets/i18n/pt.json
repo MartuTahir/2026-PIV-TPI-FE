@@ -16923,18 +16923,10 @@
         "open": "Ver todas as movimentações de {{ student }}",
         "subtitle": "Todas as suas movimentações no curso",
         "subtitleWithNumber": "Matrícula {{ number }} · todas as suas movimentações no curso",
-        "count": "Transações: {{ count }}",
-        "truncated": "Mostramos apenas as suas {{ count }} movimentações mais recentes.",
+        "count": "Movimentos: {{ count }}",
+        "truncated": "Mostramos apenas as suas {{ count }} movimentações mais recentes: os totais saem delas e o saldo é o atual.",
         "emptyTitle": "Ainda não há movimentações",
-        "emptyDescription": "Quando ganhar ou gastar moedas, vidas ou itens no curso, elas vão aparecer aqui.",
-        "figures": {
-          "label": "Resumo do estudante",
-          "balance": "Saldo",
-          "credited": "Creditados",
-          "consumed": "Consumidos",
-          "movements": "Movimentos",
-          "partial": "Só dos movimentos lidos"
-        }
+        "emptyDescription": "Quando ganhar ou gastar moedas, vidas ou itens no curso, elas vão aparecer aqui."
       },
       "salesFailed": "Não conseguimos ler as vendas do Mercado: alguns baús podem aparecer como compras.",
       "salesCut": "O período tem mais vendas do que é possível ler: alguns baús podem aparecer como compras. Escolha um período mais curto.",
@@ -16943,6 +16935,7 @@
       "legajo": "Matrícula {{ number }}",
       "balanceNone": "Sem saldo de coins",
       "totals": {
+        "balance": "Saldo",
         "movements": "Movimentos",
         "earned": "Creditados",
         "spent": "Utilizados",

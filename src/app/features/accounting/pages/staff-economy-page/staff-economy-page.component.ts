@@ -23,7 +23,6 @@ import {
   GenericSearchField,
   GenericSelect,
   GenericSkeleton,
-  GenericStat,
   GenericCallout,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
@@ -118,7 +117,6 @@ const courseLastDay = (): string => argentinaDay(new Date());
     GenericSearchField,
     GenericSelect,
     GenericSkeleton,
-    GenericStat,
     ManageForbiddenStateComponent,
     OverlayFocusDirective,
     StaffEconomySummaryComponent,
@@ -432,10 +430,13 @@ export class StaffEconomyPageComponent {
 
   protected readonly historyTotal = computed(() => this.historyFiltered().length);
 
-  /** Movements the read left out: the student has more than a read takes. */
+  /**
+   * The read left movements out (the student has more than a read takes): how many transactions it
+   * did read, the same count as the figures and the status, or null when nothing was left out.
+   */
   protected readonly historyTruncatedAt = computed(() => {
     const read = this.historyRead();
-    return read && read.content.length < read.totalElements ? read.content.length : null;
+    return read && read.content.length < read.totalElements ? this.historyTotal() : null;
   });
 
   /** Zero-based page of the panel; back to the first one for another student. */
@@ -458,22 +459,8 @@ export class StaffEconomyPageComponent {
     );
   });
 
-  /** Balance, coins credited and used, and transactions of the student, as the panel reads them. */
-  protected readonly historyFigures = computed(() => {
-    this.i18n.lang();
-    const figures = studentFigures(this.historyTransactions());
-    const number = new Intl.NumberFormat(this.i18n.locale());
-    return {
-      balance: figures.balance === null ? '—' : number.format(figures.balance),
-      credited: number.format(figures.credited),
-      consumed: number.format(figures.consumed),
-      movements: number.format(this.historyTotal()),
-      // The read was cut: the sums and the count cover only the movements read.
-      partial: this.historyTruncatedAt()
-        ? this.i18n.t('accounting.staffEconomy.history.figures.partial')
-        : '',
-    };
-  });
+  /** Balance and coins credited and used of the student, out of the transactions the panel read. */
+  protected readonly historyFigures = computed(() => studentFigures(this.historyTransactions()));
 
   /** The first read of a student: the skeleton, not the list of the one shown before. */
   protected readonly historyFirstLoad = computed(
