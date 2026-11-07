@@ -97,6 +97,34 @@ describe('CourseAgentChatComponent', () => {
     await render();
   });
 
+  describe('telling the course page the course has an agent', () => {
+    const bubble = (): AgentChatBubbleService => TestBed.inject(AgentChatBubbleService);
+
+    it('says so while the chat is available, even with the bubble hidden', async () => {
+      expect(bubble().available()).toBe(true);
+
+      bubble().hide();
+      await render();
+
+      expect(host.querySelector('.agent-chat-launcher')).toBeNull();
+      expect(bubble().available()).toBe(true);
+    });
+
+    it('says the opposite when the agent is unavailable, and when the widget goes away', async () => {
+      service.value.set({ available: false, remainingQuestions: 0, messages: [] });
+      await render();
+      expect(bubble().available()).toBe(false);
+
+      service.value.set({ available: true, remainingQuestions: 1, messages: [] });
+      await render();
+      fixture.destroy();
+
+      expect(bubble().available()).toBe(false);
+    });
+
+    afterEach(() => sessionStorage.clear());
+  });
+
   it('shows nothing while the chat is not available', async () => {
     service.value.set({ available: false, remainingQuestions: 0, messages: [] });
     await render();
@@ -305,6 +333,30 @@ describe('CourseAgentChatComponent', () => {
       launcher().dispatchEvent(new MouseEvent('pointerenter'));
 
       expect(fixture.componentInstance.suppressTooltip()).toBe(false);
+    });
+
+    it('ignores a second finger while a press is in progress', async () => {
+      pointer('pointerdown', 500, 500);
+      const second = new MouseEvent('pointerdown', { clientX: 100, clientY: 100, button: 0 });
+      Object.assign(second, { pointerId: 2 });
+      launcher().dispatchEvent(second);
+      pointer('pointermove', 500, 300);
+      await render();
+
+      expect(fixture.componentInstance.dragging()).toBe(true);
+      expect(launcher().style.transform).toBe(dragTransform(0, -200));
+    });
+
+    it('swallows only the click that follows a drop, not the next one', async () => {
+      await drag({ x: 500, y: 300 });
+      pointer('pointerup', 500, 300);
+      launcher().click();
+      await render();
+      expect(host.querySelector('.agent-chat-panel')).toBeNull();
+
+      launcher().click();
+      await render();
+      expect(host.querySelector('.agent-chat-panel')).not.toBeNull();
     });
 
     it('ignores the pointer while the dropped bubble glides to its place', async () => {

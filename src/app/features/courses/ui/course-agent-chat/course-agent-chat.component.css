@@ -1,3 +1,10 @@
+/* Registered as a length so the browser resolves its calc() (nav height, safe area): the component reads it. */
+@property --agent-chat-floor {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0.5rem;
+}
+
 /* Floating, non-modal: the student keeps reading the material next to it. */
 .agent-chat {
   /* The lowest the bubble goes; narrow screens raise it above the bottom navigation. */

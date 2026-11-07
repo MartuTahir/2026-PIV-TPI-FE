@@ -63,6 +63,9 @@ import { AgentChatState, agentChatFailure } from './course-agent-chat.state';
 
 let nextId = 0;
 
+/** How long a drop waits for the click it may be followed by before giving up on it. */
+const SWALLOW_CLICK_MS = 250;
+
 /**
  * Private chat of the student with the course agent: a launcher at the bottom right and a
  * non-modal panel, so the student keeps reading the material next to it. It only shows when the
@@ -140,6 +143,7 @@ export class CourseAgentChatComponent {
   private settledAt = 0;
   /** A drag ends in a click event that must not open or close the panel. */
   private swallowClick = false;
+  private swallowTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** The course has an agent this student can use, whether or not they hid its bubble. */
   private readonly available = computed(
@@ -151,6 +155,7 @@ export class CourseAgentChatComponent {
   constructor() {
     this.destroyRef.onDestroy(() => {
       clearTimeout(this.tooltipTimer);
+      clearTimeout(this.swallowTimer);
       this.bubble.available.set(false);
     });
     effect(() => this.bubble.available.set(this.available()));
@@ -183,7 +188,11 @@ export class CourseAgentChatComponent {
   );
 
   toggle(event?: MouseEvent): void {
-    if (this.swallowClick) return;
+    if (this.swallowClick) {
+      this.swallowClick = false;
+      clearTimeout(this.swallowTimer);
+      return;
+    }
     if (this.state.open()) this.close(event);
     else this.openPanel();
   }
@@ -218,7 +227,8 @@ export class CourseAgentChatComponent {
 
   /** Starts tracking a press on the bubble; it becomes a drag once the pointer travels enough. */
   onBubblePointerDown(event: PointerEvent): void {
-    if (event.button !== 0) return;
+    // A second finger must not take over a press in progress.
+    if (event.button !== 0 || this.press) return;
     const bubble = event.currentTarget as HTMLElement;
     const rect = bubble.getBoundingClientRect();
     this.press = {
@@ -265,7 +275,9 @@ export class CourseAgentChatComponent {
     const dropped = { x: press.center.x + offset.x, y: press.center.y + offset.y };
     // The click that follows a drag must not toggle the panel.
     this.swallowClick = true;
-    setTimeout(() => (this.swallowClick = false));
+    // Gone with that click; the timer covers a browser that sends none (released off the bubble).
+    clearTimeout(this.swallowTimer);
+    this.swallowTimer = setTimeout(() => (this.swallowClick = false), SWALLOW_CLICK_MS);
     press.bubble.blur();
     const hide = this.overHideTarget();
     this.endPress();
@@ -299,14 +311,13 @@ export class CourseAgentChatComponent {
     this.panelSide.set(choosePanelSide(spaceAbove, spaceBelow));
   }
 
-  /** The lowest the panel may reach: the screen margin, plus the bottom navigation on narrow screens. */
+  /** The lowest the panel may reach, as the stylesheet resolved it (screen margin plus bottom nav). */
   private bottomFloor(): number {
-    if (!window.matchMedia?.('(width <= 820px)').matches) return BUBBLE_MARGIN;
-    const raw = getComputedStyle(document.documentElement)
-      .getPropertyValue('--shell-bottom-nav-height')
-      .trim();
-    const nav = parseFloat(raw) * (raw.endsWith('rem') ? 16 : 1);
-    return BUBBLE_MARGIN + (Number.isFinite(nav) ? nav : 0);
+    const container = this.query<HTMLElement>('.agent-chat');
+    const floor = container
+      ? parseFloat(getComputedStyle(container).getPropertyValue('--agent-chat-floor'))
+      : Number.NaN;
+    return Number.isFinite(floor) ? floor : BUBBLE_MARGIN;
   }
 
   /**
