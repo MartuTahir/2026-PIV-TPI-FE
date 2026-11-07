@@ -14,6 +14,7 @@ import {
   GenericEmptyState,
   GenericPagination,
   GenericTable,
+  GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
@@ -28,6 +29,16 @@ const KEYS = 'admin.alerts.manual.list';
 
 /** Rows per page, as the other admin lists. */
 export const MANUAL_ALERTS_PAGE_SIZE = 10;
+
+/**
+ * Field the backend sorts the whole history by, per sortable column (`/manual/page?sort=`). The
+ * course, the recipients and the author are names only this screen knows, so they have no arrow.
+ */
+export const MANUAL_ALERT_SORT_FIELDS: Readonly<Record<string, string>> = {
+  title: 'title',
+  notices: 'notices_count',
+  sentAt: 'created_at',
+};
 
 /**
  * Manual alerts already sent (#11865), newest first. A table only: the alerts are compared by
@@ -68,6 +79,15 @@ export class ManualAlertsListComponent {
   /** "Nueva alerta" from the empty state. */
   readonly create = output<void>();
 
+  /** "Eliminar" in a row's ⋮ menu: the page confirms before deleting. */
+  readonly delete = output<ManualAlert>();
+
+  /**
+   * The backend order the admin picked with a column arrow, as `field,asc|desc`. The page asks for
+   * the whole history in that order, so the arrow never reorders only the rows on screen.
+   */
+  readonly sortChange = output<string>();
+
   readonly pageSize = MANUAL_ALERTS_PAGE_SIZE;
 
   /** The container requests this zero-based window from the backend. */
@@ -77,22 +97,46 @@ export class ManualAlertsListComponent {
   /** Keep keyboard navigation at the start of the changed results. */
   changePage(page: number): void {
     this.page.set(page);
+    this.focusResults();
+  }
+
+  /** Keeps keyboard focus in the results when the action's row is removed. */
+  focusResults(): void {
     this.element.nativeElement.focus();
+  }
+
+  /** A column arrow: the backend sorts every alert by it, and the list starts again on page 1. */
+  setSort(event: { key: string; direction: 'asc' | 'desc' }): void {
+    const field = MANUAL_ALERT_SORT_FIELDS[event.key];
+    if (field) {
+      this.sortChange.emit(`${field},${event.direction}`);
+    }
   }
 
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (column: string): string => this.i18n.t(`${KEYS}.columns.${column}`);
     return [
-      { key: 'title', header: header('title') },
+      { key: 'title', header: header('title'), sortable: true },
       { key: 'course', header: header('course') },
       { key: 'recipients', header: header('recipients'), priority: 'secondary' },
-      { key: 'notices', header: header('notices'), align: 'right' },
-      { key: 'sentAt', header: header('sentAt') },
+      { key: 'notices', header: header('notices'), align: 'right', sortable: true },
+      { key: 'sentAt', header: header('sentAt'), sortable: true },
       { key: 'author', header: header('author'), priority: 'secondary' },
     ];
   });
 
+  /**
+   * The only row action: deleting, in the kit's ⋮ menu like the threshold alerts and every table of
+   * the platform with a destructive action (`ui-standardization` tables §4.2).
+   */
+  readonly rowActions = computed<GenericTableAction[]>(() => {
+    this.i18n.lang();
+    return [{ id: 'delete', label: this.i18n.t('common.actions.delete'), danger: true }];
+  });
+
+  // Each sortable cell holds what the backend sorts by (the text, the count, the instant), and its
+  // template the words, so the arrow and the server agree on the order of the page on screen.
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     return this.visible().map(alert => ({
@@ -103,14 +147,24 @@ export class ManualAlertsListComponent {
       recipients: this.i18n.t(
         `${KEYS}.recipients.${alert.recipients === 'SELECTED' ? 'selected' : 'allCourse'}`,
       ),
-      notices: this.i18n.t(
+      notices: alert.noticesCount,
+      noticesLabel: this.i18n.t(
         `${KEYS}.${alert.noticesCount === 1 ? 'noticesCountOne' : 'noticesCount'}`,
         {
           count: alert.noticesCount,
         },
       ),
-      sentAt: this.format.dateTime(alert.createdAt),
+      sentAt: alert.createdAt,
+      sentAtLabel: this.format.dateTime(alert.createdAt),
       author: this.authorNames().get(alert.createdBy) ?? this.i18n.t(`${KEYS}.unnamedAuthor`),
     }));
   });
+
+  /** A pick in a row's ⋮ menu: the page confirms before deleting. */
+  onRowAction(row: GenericTableRow): void {
+    const alert = this.visible().find(candidate => candidate.id === row['id']);
+    if (alert) {
+      this.delete.emit(alert);
+    }
+  }
 }

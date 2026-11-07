@@ -130,6 +130,7 @@ export class AlertsService {
       value.indicators?.forEach(indicator => params.append('indicators', indicator));
       value.courses?.forEach(course => params.append('courses', course));
       if (value.globalMatch) params.set('globalMatch', 'true');
+      if (value.sort) params.set('sort', value.sort);
       const url = `${endpoint}/page?${params}`;
       return explained ? { url, context: skipErrorToast() } : url;
     });
@@ -179,6 +180,20 @@ export class AlertsService {
   /** Logically removes a monitoring alert, preserving its record on the server. */
   deleteAlert(id: string): Observable<void> {
     return this.http.delete<void>(`${ALERTS_ENDPOINT}/${encodeURIComponent(id)}`, {
+      context: new HttpContext()
+        .set(SKIP_ERROR_TOAST, true)
+        .set(SKIP_ADMIN_ERROR_NOTIFICATION, true),
+    });
+  }
+
+  /**
+   * Logically removes a manual alert. The record stays on the server and the notices already sent
+   * are not withdrawn. The page shows a failure in its callout, so no toast or banner repeats it.
+   *
+   * @param id manual alert unique identifier.
+   */
+  deleteManualAlert(id: string): Observable<void> {
+    return this.http.delete<void>(`${MANUAL_ALERTS_ENDPOINT}/${encodeURIComponent(id)}`, {
       context: new HttpContext()
         .set(SKIP_ERROR_TOAST, true)
         .set(SKIP_ADMIN_ERROR_NOTIFICATION, true),

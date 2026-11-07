@@ -88,6 +88,7 @@ export const ALERTS_POLL_INTERVAL_MS = 5 * 60 * 1000;
 export class AlertsPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly alertsList = viewChild(ActiveAlertsListComponent);
+  private readonly manualList = viewChild(ManualAlertsListComponent);
   readonly alertToDelete = signal<Alert | null>(null);
   readonly isDeleteAlertOpen = signal(false);
   readonly isDeletingAlert = signal(false);
@@ -186,11 +187,17 @@ export class AlertsPageComponent {
     },
   );
   readonly manualPage = signal(0);
+  /** Backend order of the manual history picked with a column arrow; none is newest first. */
+  readonly manualSort = signal<string | undefined>(undefined);
   readonly alertsResource = this.alertsService.alertsPage(
     this.alertQuery,
     computed(() => this.activeTab() === 'alerts'),
   );
-  readonly manualQuery = computed(() => ({ page: this.manualPage(), size: 10 }));
+  readonly manualQuery = computed<AlertPageQuery>(() => ({
+    page: this.manualPage(),
+    size: 10,
+    sort: this.manualSort(),
+  }));
   readonly manualAlertsResource = this.alertsService.manualAlertsPage(
     this.manualQuery,
     computed(() => this.activeTab() === 'manual'),
@@ -270,6 +277,11 @@ export class AlertsPageComponent {
   /** Success feedback */
   readonly feedbackSuccess = signal<string | null>(null);
 
+  /** Manual alert deletion: the confirmation and the request in flight. */
+  readonly manualAlertToDelete = signal<ManualAlert | null>(null);
+  readonly isDeleteManualAlertOpen = signal(false);
+  readonly isDeletingManualAlert = signal(false);
+
   /** Manual alert drawer (#11865). */
   readonly isManualAlertOpen = signal(false);
   readonly isSendingManualAlert = signal(false);
@@ -334,6 +346,7 @@ export class AlertsPageComponent {
       intervalMs: ALERTS_POLL_INTERVAL_MS,
       isBusy: () =>
         this.isDeletingAlert() ||
+        this.isDeletingManualAlert() ||
         this.summaryResource.isLoading() ||
         this.alertsResource.isLoading() ||
         this.manualAlertsResource.isLoading(),
@@ -463,6 +476,66 @@ export class AlertsPageComponent {
       this.feedbackSuccess.set(this.i18n.t('admin.alerts.feedback.alertDeleted'));
     }
     this.alertsResource.reload();
+    this.summaryResource.reload();
+  }
+
+  /**
+   * A column arrow of the manual alerts: the backend sorts the whole history by it, so the list
+   * starts again on its first page.
+   */
+  sortManualAlerts(sort: string): void {
+    this.manualSort.set(sort);
+    this.manualPage.set(0);
+  }
+
+  requestDeleteManualAlert(alert: ManualAlert): void {
+    if (this.isDeletingManualAlert()) return;
+    this.feedbackError.set(null);
+    this.feedbackSuccess.set(null);
+    this.manualAlertToDelete.set(alert);
+    this.isDeleteManualAlertOpen.set(true);
+  }
+
+  cancelDeleteManualAlert(): void {
+    this.isDeleteManualAlertOpen.set(false);
+    this.manualAlertToDelete.set(null);
+  }
+
+  confirmDeleteManualAlert(): void {
+    const alert = this.manualAlertToDelete();
+    if (!alert || this.isDeletingManualAlert()) return;
+    this.cancelDeleteManualAlert();
+    this.isDeletingManualAlert.set(true);
+    this.feedbackError.set(null);
+    this.feedbackSuccess.set(null);
+    this.alertsService
+      .deleteManualAlert(alert.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.finishManualAlertDeletion(),
+        error: (error: unknown) => {
+          // Another administrator may have already removed the same alert.
+          if (backofficeErrorStatus(error) === 404) {
+            this.finishManualAlertDeletion();
+            return;
+          }
+          this.isDeletingManualAlert.set(false);
+          this.manualList()?.focusResults();
+          if (this.activeTab() === 'manual') {
+            this.feedbackError.set(this.i18n.t('admin.alerts.manual.feedback.deleteFailed'));
+          }
+        },
+      });
+  }
+
+  private finishManualAlertDeletion(): void {
+    this.isDeletingManualAlert.set(false);
+    this.manualList()?.focusResults();
+    if (this.activeTab() === 'manual') {
+      this.feedbackSuccess.set(this.i18n.t('admin.alerts.manual.feedback.deleted'));
+    }
+    // The page clamps itself when the removed alert was the only one of the last page.
+    this.manualAlertsResource.reload();
     this.summaryResource.reload();
   }
 

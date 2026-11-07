@@ -11036,7 +11036,8 @@
             "recipients": "Destinatários",
             "notices": "Avisos",
             "sentAt": "Enviado",
-            "author": "Autor"
+            "author": "Autor",
+            "actions": "Ações"
           },
           "recipients": {
             "allCourse": "Todo o curso",
@@ -11063,6 +11064,14 @@
           "students": "Escolha pelo menos um aluno.",
           "send": "O alerta não pôde ser enviado. Verifique os dados e tente novamente.",
           "forbidden": "Você não pode enviar alertas para esse curso."
+        },
+        "removeDialog": {
+          "title": "Excluir este alerta manual?",
+          "message": "O alerta deixará de aparecer na lista e no contador. Seu registro será preservado, e os avisos que os alunos já receberam não serão retirados."
+        },
+        "feedback": {
+          "deleted": "Alerta manual excluído.",
+          "deleteFailed": "Não foi possível excluir o alerta manual. Tente novamente."
         }
       },
       "list": {

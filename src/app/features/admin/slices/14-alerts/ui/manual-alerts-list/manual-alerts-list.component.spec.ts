@@ -71,7 +71,7 @@ describe('ManualAlertsListComponent', () => {
     expect(first['course']).toBe('Algoritmos 2W2');
     expect(first['author']).toBe('Ana Paz');
     expect(first['recipients']).toBe('Alumnos elegidos');
-    expect(first['notices']).toBe('2 avisos');
+    expect(first['noticesLabel']).toBe('2 avisos');
     expect(second['course']).toBe('Curso sin nombre');
     expect(second['author']).toBe('Usuario sin nombre');
     expect(second['recipients']).toBe('Todo el curso');
@@ -88,7 +88,7 @@ describe('ManualAlertsListComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    expect(component.rows()[0]['notices']).toBe('1 aviso');
+    expect(component.rows()[0]['noticesLabel']).toBe('1 aviso');
   });
 
   it('table_hasACaption', () => {
@@ -98,6 +98,64 @@ describe('ManualAlertsListComponent', () => {
 
     // THEN
     expect(root().textContent).toContain('Alertas manuales enviadas');
+  });
+
+  it('rows_holdWhatTheBackendSortsByAndShowTheWords', () => {
+    // GIVEN
+    fixture.componentRef.setInput('alerts', [alert(1, { noticesCount: 12 })]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN the sortable cells keep the raw count and instant; the table shows the words
+    const [row] = component.rows();
+    expect(row['notices']).toBe(12);
+    expect(row['sentAt']).toBe('2026-10-21T18:00:00Z');
+    expect(root().textContent).toContain('12 avisos');
+    expect(root().textContent).not.toContain('2026-10-21T18:00:00Z');
+  });
+
+  it('columns_onlyTheOnesTheBackendSortsByHaveAnArrow', () => {
+    // GIVEN / WHEN
+    const sortable = component
+      .columns()
+      .filter(column => column.sortable)
+      .map(column => column.key);
+
+    // THEN the course, the recipients and the author are names only this screen knows
+    expect(sortable).toEqual(['title', 'notices', 'sentAt']);
+  });
+
+  it('setSort_asksTheBackendForTheWholeHistoryInThatOrder', () => {
+    // GIVEN
+    const sorts: string[] = [];
+    component.sortChange.subscribe(sort => sorts.push(sort));
+
+    // WHEN
+    component.setSort({ key: 'notices', direction: 'desc' });
+    component.setSort({ key: 'sentAt', direction: 'asc' });
+    component.setSort({ key: 'title', direction: 'asc' });
+    component.setSort({ key: 'course', direction: 'asc' });
+
+    // THEN
+    expect(sorts).toEqual(['notices_count,desc', 'created_at,asc', 'title,asc']);
+  });
+
+  it('rowMenu_offersDeleteNamedByTheAlertAndEmitsIt', () => {
+    // GIVEN
+    const removed: ManualAlert[] = [];
+    component.delete.subscribe(picked => removed.push(picked));
+    fixture.componentRef.setInput('alerts', [alert(1), alert(2)]);
+    fixture.detectChanges();
+
+    // WHEN
+    component.onRowAction(component.rows()[1]);
+    component.onRowAction({ id: 'gone' });
+
+    // THEN only the alert of the row is asked for, and the row menu says what it deletes
+    expect(removed.map(picked => picked.id)).toEqual(['ma-2']);
+    expect(component.rowActions()).toEqual([{ id: 'delete', label: 'Eliminar', danger: true }]);
+    expect(root().querySelector('[aria-label="Acciones: Aviso 2"]')).not.toBeNull();
   });
 
   it('renders the server window without slicing it again', () => {

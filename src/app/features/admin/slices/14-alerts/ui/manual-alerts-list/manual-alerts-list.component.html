@@ -8,6 +8,7 @@
     </generic-button>
   </generic-empty-state>
 } @else {
+  <!-- The table holds one page as it came: the arrows and the pager ask the backend for the rest. -->
   <generic-table
     rowKey="id"
     [columns]="columns()"
@@ -16,12 +17,20 @@
     [pageSize]="rows().length"
     [caption]="'admin.alerts.manual.list.caption' | t"
     [emptyMessage]="'admin.alerts.manual.list.emptyTitle' | t"
+    [actionsHeader]="'admin.alerts.manual.list.columns.actions' | t"
+    actionsMode="menu"
+    actionsLabelKey="title"
+    [actions]="rowActions()"
+    (actionClick)="onRowAction($event.row)"
+    (sortChange)="setSort($event)"
   >
     <!-- The message under its title: what the students read, in the row that names it. -->
     <ng-template genericTableCell="title" let-row>
       <span class="alert-title">{{ row.title }}</span>
       <span class="alert-message">{{ row.message }}</span>
     </ng-template>
+    <ng-template genericTableCell="notices" let-row>{{ row.noticesLabel }}</ng-template>
+    <ng-template genericTableCell="sentAt" let-row>{{ row.sentAtLabel }}</ng-template>
   </generic-table>
 
   @if (total() > pageSize) {

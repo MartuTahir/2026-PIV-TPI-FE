@@ -180,6 +180,8 @@ export interface AlertPageQuery {
   indicators?: AlertIndicator[];
   courses?: string[];
   globalMatch?: boolean;
+  /** Backend order of the whole history, `field,asc` or `field,desc` (e.g. `title,asc`). */
+  sort?: string;
 }
 
 /** Tab counters obtained without downloading either history. */

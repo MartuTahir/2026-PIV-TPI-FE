@@ -11036,7 +11036,8 @@
             "recipients": "Recipients",
             "notices": "Notices",
             "sentAt": "Sent",
-            "author": "Author"
+            "author": "Author",
+            "actions": "Actions"
           },
           "recipients": {
             "allCourse": "Whole course",
@@ -11063,6 +11064,14 @@
           "students": "Pick at least one student.",
           "send": "The alert could not be sent. Check the data and try again.",
           "forbidden": "You cannot send alerts to that course."
+        },
+        "removeDialog": {
+          "title": "Delete this manual alert?",
+          "message": "The alert will no longer appear in the list or in the counter. Its record is preserved, and the notices the students already received are not withdrawn."
+        },
+        "feedback": {
+          "deleted": "Manual alert deleted.",
+          "deleteFailed": "We could not delete the manual alert. Try again."
         }
       },
       "list": {

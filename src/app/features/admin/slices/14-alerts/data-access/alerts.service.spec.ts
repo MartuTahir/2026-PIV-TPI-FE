@@ -97,6 +97,15 @@ describe('AlertsService', () => {
     expect(call.options?.context?.get(SKIP_ADMIN_ERROR_NOTIFICATION)).toBe(true);
   });
 
+  it('deletes only the selected manual alert and leaves error feedback to the page', () => {
+    service.deleteManualAlert('manual/one').subscribe();
+    const call = httpStub.capturedCalls[0];
+    expect(call.method).toBe('DELETE');
+    expect(call.endpoint).toBe(`${MANUAL_ALERTS_ENDPOINT}/manual%2Fone`);
+    expect(call.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(call.options?.context?.get(SKIP_ADMIN_ERROR_NOTIFICATION)).toBe(true);
+  });
+
   describe('thresholdsResource', () => {
     it('configures resource URL without courseId filter', () => {
       service.thresholdsResource();
@@ -190,6 +199,17 @@ describe('AlertsService', () => {
       const summary = httpStub.capturedResourceFns.at(-1)?.() as HttpResourceRequest;
       expect(summary.url).toBe(ALERTS_ENDPOINT + '/summary');
       expect(summary.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('asks the backend to sort the whole manual history by the picked column', () => {
+      service.manualAlertsPage(
+        signal({ page: 0, size: 10, sort: 'notices_count,desc' }),
+        signal(true),
+      );
+      const manual = httpStub.capturedResourceFns.at(-1)?.() as HttpResourceRequest;
+      expect(manual.url).toBe(
+        MANUAL_ALERTS_ENDPOINT + '/page?page=0&size=10&sort=notices_count%2Cdesc',
+      );
     });
   });
 
