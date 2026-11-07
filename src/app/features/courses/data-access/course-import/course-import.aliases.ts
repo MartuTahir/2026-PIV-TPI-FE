@@ -251,3 +251,69 @@ export function canonicalEnumValue(name: CourseImportEnumName, raw: string): str
   }
   return value;
 }
+
+/** Language the teacher wrote an object's keys in: Spanish or Portuguese aliases, if any. */
+export type CourseImportKeyLanguage = 'es' | 'pt';
+
+/**
+ * Language of the keys of one object, from its raw keys: the first alias of a key is Spanish, the
+ * second Portuguese. Undefined when the keys are the canonical English names or none is an alias.
+ */
+export function courseImportLanguageOf(
+  rawKeys: readonly string[],
+): CourseImportKeyLanguage | undefined {
+  let language: CourseImportKeyLanguage | undefined;
+  for (const rawKey of rawKeys) {
+    const key = courseImportKeyOf(rawKey);
+    if (key === undefined) continue;
+    const index = COURSE_IMPORT_KEY_ALIASES[key].indexOf(normalizeImportKey(rawKey));
+    if (index === 0) return 'es';
+    if (index === 1) language ??= 'pt';
+  }
+  return language;
+}
+
+/**
+ * The name a key has in the teacher's language, for a message about a key the teacher did not
+ * write (a missing one). Falls back to the canonical name when the language has no alias.
+ */
+export function courseImportDisplayKey(
+  key: string,
+  language: CourseImportKeyLanguage | undefined,
+): string {
+  if (language === undefined || !(key in COURSE_IMPORT_KEY_ALIASES)) return key;
+  const alias = COURSE_IMPORT_KEY_ALIASES[key as CourseImportKey][language === 'es' ? 0 : 1];
+  return alias ?? key;
+}
+
+/**
+ * A path the server reports (`payload.cohort.start_date`, `units[0].sections[1]`) in the teacher's
+ * own keys: the `payload.` prefix goes, each snake_case segment becomes its canonical key and then
+ * the name the teacher wrote for it, per object (`keyLanguages`, keyed by canonical path). Array
+ * indices stay. A segment that is not a known key stays as the server wrote it.
+ * @param path the server path
+ * @param keyLanguages the language of each object of the document, by canonical path
+ * @returns the path in the teacher's keys
+ */
+export function courseImportServerPath(
+  path: string,
+  keyLanguages: Readonly<Record<string, CourseImportKeyLanguage>>,
+): string {
+  const body = path.startsWith('payload.') ? path.slice('payload.'.length) : path;
+  let shown = '';
+  let canonical = '';
+  for (const match of body.matchAll(/\[(\d+)\]|([^.[\]]+)/g)) {
+    if (match[1] !== undefined) {
+      shown += `[${match[1]}]`;
+      canonical += `[${match[1]}]`;
+      continue;
+    }
+    const name = match[2] ?? '';
+    const key = name.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+    const known = Object.prototype.hasOwnProperty.call(COURSE_IMPORT_KEY_ALIASES, key);
+    const label = known ? courseImportDisplayKey(key, keyLanguages[canonical]) : name;
+    shown = shown === '' ? label : `${shown}.${label}`;
+    canonical = canonical === '' ? key : `${canonical}.${key}`;
+  }
+  return shown === '' ? path : shown;
+}

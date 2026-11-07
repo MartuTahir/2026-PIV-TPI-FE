@@ -381,26 +381,8 @@ describe('PostEditorComponent', () => {
     expect(component.forumId()).toBe('f-1');
   });
 
-  it('does not offer the agent the teacher turned off', () => {
-    fixture.componentRef.setInput('agentAvailable', false);
-    fixture.detectChanges();
-
-    expect((fixture.nativeElement as HTMLElement).querySelector('.agent-mention')).toBeNull();
-  });
-
-  it('offers to mention the course agent, never in a challenge resolution', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    const mention = (): HTMLButtonElement | null =>
-      compiled.querySelector<HTMLButtonElement>('.agent-mention button');
-    expect(compiled.querySelector('.agent-mention')?.textContent).toContain('Mencionar al agente');
-
-    component.content.set('¿Qué es una pila?');
-    mention()!.click();
-    expect(component.content()).toBe('¿Qué es una pila? @agente ');
-
-    component.selectedType.set('CHALLENGE_RESOLUTION');
-    fixture.detectChanges();
-    expect(mention()).toBeNull();
+  it('offers no button to mention the agent', () => {
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Mencionar al agente');
   });
 
   it('blocks submission when an attachment item is invalid', () => {
@@ -629,28 +611,22 @@ describe('PostEditorComponent', () => {
     expect(dirty.at(-1)).toBe(false);
   });
 
-  it.each(['loading', 'postAlreadyCreated'])(
-    'locks the draft and agent mention while %s is true',
-    state => {
-      component.content.set('Existing question');
-      fixture.componentRef.setInput(state, true);
-      fixture.detectChanges();
-      const host = fixture.nativeElement as HTMLElement;
-      const title = host.querySelector<HTMLInputElement>('generic-input input')!;
-      const mention = host.querySelector<HTMLButtonElement>('.agent-mention button')!;
-      expect(title.disabled).toBe(true);
-      expect(mention.disabled).toBe(true);
-      const typeButtons = host.querySelectorAll<HTMLButtonElement>('generic-segmented button');
-      expect(typeButtons).toHaveLength(2);
-      for (const button of typeButtons) expect(button.disabled).toBe(true);
-      typeButtons[1].click();
-      expect(component.selectedType()).toBe('QUESTION');
-      mention.click();
-      component.edit('title', 'Replacement title');
-      expect(component.title()).toBe('');
-      expect(component.content()).toBe('Existing question');
-    },
-  );
+  it.each(['loading', 'postAlreadyCreated'])('locks the draft while %s is true', state => {
+    component.content.set('Existing question');
+    fixture.componentRef.setInput(state, true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const title = host.querySelector<HTMLInputElement>('generic-input input')!;
+    expect(title.disabled).toBe(true);
+    const typeButtons = host.querySelectorAll<HTMLButtonElement>('generic-segmented button');
+    expect(typeButtons).toHaveLength(2);
+    for (const button of typeButtons) expect(button.disabled).toBe(true);
+    typeButtons[1].click();
+    expect(component.selectedType()).toBe('QUESTION');
+    component.edit('title', 'Replacement title');
+    expect(component.title()).toBe('');
+    expect(component.content()).toBe('Existing question');
+  });
 
   it('shows a retry callout, without a text field, when the challenges cannot be loaded', () => {
     const retry = vi.fn();

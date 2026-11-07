@@ -9,6 +9,7 @@ import type {
 } from './chat.models';
 import { chatRole, courseChatPeople } from './course-people.logic';
 import type { CourseChatPerson, RosterPerson } from './course-people.logic';
+import { foldText } from '../../../core/utils/fold-text';
 
 /** One course row of the floating chat panel, with its total unread count. */
 export interface PanelCourse {
@@ -327,7 +328,7 @@ export interface SearchPeopleArgs {
  * order. A blank query returns nothing.
  */
 export function searchPeople(args: SearchPeopleArgs): readonly PanelSearchResult[] {
-  const needle = normaliseSearch(args.query);
+  const needle = foldText(args.query);
   if (!needle) {
     return [];
   }
@@ -411,7 +412,7 @@ function existingPeerIds(args: SearchPeopleArgs): ReadonlySet<string> {
 
 /** Whether the name or the legajo contains the already normalised needle. */
 function queryMatches(name: string, legajo: string | null, needle: string): boolean {
-  return normaliseSearch(name).includes(needle) || normaliseSearch(legajo ?? '').includes(needle);
+  return foldText(name).includes(needle) || foldText(legajo ?? '').includes(needle);
 }
 
 /**
@@ -476,14 +477,25 @@ function roomsOutsideRoster(
 }
 
 /**
- * Lower-cased, accent-insensitive form of a text, for the panel search comparisons.
- * Decomposes the ligatures (NFD) and drops the combining marks, so `Pérez` and
- * `perez` match the same query. It lives here, not in `course-people.logic`, because
- * only the floating panel matches accents this way.
+ * Most recent conversation first, by the time of its last message. Rows with no known message keep
+ * their order after the rest, and so do rows with the same time.
  */
-function normaliseSearch(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
+export function byRecentMessage(
+  rows: readonly PanelRow[],
+  lastMessageAt: (row: PanelRow) => string | null | undefined,
+): PanelRow[] {
+  return rows
+    .map((row, index) => ({ row, index, at: timeOf(lastMessageAt(row)) }))
+    .sort((a, b) => {
+      if (a.at === null || b.at === null) {
+        return a.at === b.at ? a.index - b.index : a.at === null ? 1 : -1;
+      }
+      return b.at - a.at || a.index - b.index;
+    })
+    .map(entry => entry.row);
+}
+
+function timeOf(at: string | null | undefined): number | null {
+  const time = at ? Date.parse(at) : Number.NaN;
+  return Number.isNaN(time) ? null : time;
 }

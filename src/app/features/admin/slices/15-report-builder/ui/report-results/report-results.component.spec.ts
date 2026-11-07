@@ -315,6 +315,27 @@ describe('ReportResultsComponent', () => {
       expect(helpButton()).toBeNull();
     });
 
+    it('render_promotionAndDropoutRun_hasNoSurveyHelpNorNotice', async () => {
+      // GIVEN / WHEN
+      await render(
+        response({
+          metrics: ['PROMOTION_RATE', 'DROPOUT_RATE'],
+          groupBy: ['COURSE'],
+          rows: [
+            {
+              dimensions: { COURSE: 'c-01' },
+              values: { PROMOTION_RATE: 62.5, DROPOUT_RATE: 12.5 },
+            },
+          ],
+          totalElements: 1,
+        }),
+      );
+
+      // THEN: the survey explanation does not apply to them and nothing else is added
+      expect(helpButton()).toBeNull();
+      expect(host().querySelector('generic-callout')).toBeNull();
+    });
+
     it('render_surveyRunWithoutRows_stillSaysThereAreNoResults', async () => {
       // GIVEN / WHEN
       await render(surveyRun({ rows: [], totalElements: 0 }));

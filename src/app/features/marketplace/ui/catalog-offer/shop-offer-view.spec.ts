@@ -59,17 +59,19 @@ describe('toShopOffer', () => {
   });
 
   it('says the stock in plain words and keeps no professor facts', () => {
-    expect(toShopOffer(i18n, offer(), 0).view.facts).toEqual([
-      { text: 'Stock ilimitado', urgent: false },
-    ]);
+    expect(toShopOffer(i18n, offer(), 0).view.sold).toBe('');
+    expect(toShopOffer(i18n, offer(), 0).view.stock).toEqual({
+      text: 'Stock ilimitado',
+      urgent: false,
+    });
     expect(
       toShopOffer(i18n, offer({ limitedStock: true, totalStock: 10, availableStock: 4 }), 0).view
-        .facts,
-    ).toEqual([{ text: '4 de 10 disponibles', urgent: false }]);
+        .stock,
+    ).toEqual({ text: '4 de 10 disponibles', urgent: false });
     expect(
       toShopOffer(i18n, offer({ limitedStock: true, availableStock: 4, totalStock: null }), 0).view
-        .facts,
-    ).toEqual([{ text: '4 disponibles', urgent: false }]);
+        .stock,
+    ).toEqual({ text: '4 disponibles', urgent: false });
   });
 
   it('flags a sold-out offer as urgent and unbuyable', () => {
@@ -80,7 +82,7 @@ describe('toShopOffer', () => {
     );
 
     expect(shop.soldOut).toBe(true);
-    expect(shop.view.facts).toEqual([{ text: 'Agotada', urgent: true }]);
+    expect(shop.view.stock).toEqual({ text: 'Agotada', urgent: true });
   });
 
   it('counts the coins missing, never below zero', () => {
@@ -115,7 +117,7 @@ describe('toShopOffer', () => {
     expect([soldOut.soldOut, soldOut.unavailable]).toEqual([true, false]);
   });
 
-  it('formats publication expiration into validity and facts when present', () => {
+  it('formats publication expiration into validity when present', () => {
     const expiredShop = toShopOffer(
       i18n,
       offer({ publicationExpiresAt: '2026-11-30T23:59:59Z' }),
@@ -123,15 +125,12 @@ describe('toShopOffer', () => {
       format,
     );
     expect(expiredShop.view.publicationExpiry).toBe('Disponible hasta 30/11/2026');
-    expect(expiredShop.view.facts).toEqual([
-      { text: 'Stock ilimitado', urgent: false },
-      'Disponible hasta 30/11/2026',
-    ]);
+    expect(expiredShop.view.stock).toEqual({ text: 'Stock ilimitado', urgent: false });
   });
 
   it('leaves validity null when publicationExpiresAt is absent', () => {
     const shop = toShopOffer(i18n, offer({ publicationExpiresAt: null }), 1000);
     expect(shop.view.publicationExpiry).toBeNull();
-    expect(shop.view.facts).toEqual([{ text: 'Stock ilimitado', urgent: false }]);
+    expect(shop.view.stock).toEqual({ text: 'Stock ilimitado', urgent: false });
   });
 });

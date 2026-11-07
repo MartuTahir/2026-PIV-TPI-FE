@@ -188,8 +188,7 @@ export class CohortProfessorHeaderComponent {
       items.push({ id: 'settings', label: this.i18n.t('courses.nav.settings') });
       items.push({ id: 'groups', label: this.i18n.t('courses.nav.groups') });
       items.push({ id: 'parameters', label: this.i18n.t('courses.nav.parameters') });
-      // The bank is a tool of the course, not content: it lives in this menu, not in the tabs.
-      items.push({ id: 'question-bank', label: this.i18n.t('courses.nav.questionBank') });
+      // The question bank is not here: it is a daily tool, so it has its own header button.
     }
     return items;
   });
@@ -215,10 +214,6 @@ export class CohortProfessorHeaderComponent {
     }
     if (item.id === 'parameters') {
       this.openParameters.emit();
-      return;
-    }
-    if (item.id === 'question-bank') {
-      this.openQuestionBank.emit();
     }
   }
 

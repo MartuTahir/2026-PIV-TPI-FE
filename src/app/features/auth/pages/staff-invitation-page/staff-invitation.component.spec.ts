@@ -1,8 +1,8 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { Location } from '@angular/common';
 import { ChangeDetectorRef, signal, WritableSignal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +13,7 @@ import { TermsOfServiceDocument } from '../../../../core/models/auth.model';
 import { ApiError, ErrorTypeSlug } from '../../../../core/models/problem-details.model';
 import { StaffInvitationService } from '../../data-access/staff-invitation.service';
 import { TermsService } from '../../data-access/terms.service';
+import { InvitationPhotoComponent } from '../../ui/invitation-photo/invitation-photo.component';
 import { StaffInvitationComponent } from './staff-invitation.component';
 
 const CURRENT_TERMS: TermsOfServiceDocument = {
@@ -73,6 +74,28 @@ function stubTermsService(
 }
 
 describe('StaffInvitationComponent', () => {
+  // The crop dialog of the photo screen measures its frame; jsdom has no ResizeObserver.
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(): void {
+          // The frame width is not needed by these specs.
+        }
+        unobserve(): void {
+          // Nothing was observed.
+        }
+        disconnect(): void {
+          // Nothing was observed.
+        }
+      },
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   let fixture: ComponentFixture<StaffInvitationComponent>;
   let location: { path: ReturnType<typeof vi.fn>; replaceState: ReturnType<typeof vi.fn> };
   let adoptSession: ReturnType<typeof vi.fn>;
@@ -156,11 +179,27 @@ describe('StaffInvitationComponent', () => {
     );
   }
 
-  function selectPhoto(file: File): void {
-    const component = fixture.componentInstance as unknown as {
-      onPhotoSelected(files: File[]): void;
+  /** The shared picker of the photo screen, which checks the file and opens the crop. */
+  function photoPicker(): { onSelected(files: File[]): void; cancel(): void } {
+    return fixture.debugElement.query(By.directive(InvitationPhotoComponent)).componentInstance as {
+      onSelected(files: File[]): void;
+      cancel(): void;
     };
-    component.onPhotoSelected([file]);
+  }
+
+  function selectPhoto(file: File): void {
+    (
+      fixture.componentInstance as unknown as { registerPhase: { set(v: string): void } }
+    ).registerPhase.set('photo');
+    fixture.detectChanges();
+    photoPicker().onSelected([file]);
+    fixture.detectChanges();
+  }
+
+  /** Confirms the crop dialog, which is what uploads the picked picture. */
+  function applyPhoto(file: File): void {
+    const component = fixture.componentInstance as unknown as { applyPhoto(file: File): void };
+    component.applyPhoto(file);
     fixture.detectChanges();
   }
 
@@ -233,7 +272,18 @@ describe('StaffInvitationComponent', () => {
 
     selectPhoto(file);
 
+    // The picture is adjusted first: nothing is uploaded until the crop is confirmed.
+    expect(api.uploadAvatar).not.toHaveBeenCalled();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-image-crop-dialog'),
+    ).not.toBeNull();
+
+    applyPhoto(file);
+
     expect(api.uploadAvatar).toHaveBeenCalledWith('private-token', file);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-image-crop-dialog'),
+    ).toBeNull();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Quitar');
 
     const component = fixture.componentInstance as unknown as {
@@ -326,12 +376,69 @@ describe('StaffInvitationComponent', () => {
     create();
     continueFromLink();
     api.uploadAvatar.mockReturnValueOnce(throwError(() => new Error('storage down')));
+    (
+      fixture.componentInstance as unknown as { registerPhase: { set(v: string): void } }
+    ).registerPhase.set('photo');
+    fixture.detectChanges();
 
+    const file = new File(['x'], 'ana.png', { type: 'image/png' });
+    selectPhoto(file);
+    applyPhoto(file);
+
+    // The crop stays open so the person can retry, and shows the failure.
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-image-crop-dialog')).not.toBeNull();
+    expect(host.textContent).toContain('No pudimos subir la foto');
+  });
+
+  it('cancelling the crop discards the picked picture without uploading', () => {
+    create();
+    continueFromLink();
+    (
+      fixture.componentInstance as unknown as { registerPhase: { set(v: string): void } }
+    ).registerPhase.set('photo');
     selectPhoto(new File(['x'], 'ana.png', { type: 'image/png' }));
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'No pudimos subir la foto',
-    );
+    photoPicker().cancel();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-image-crop-dialog')).toBeNull();
+    expect(api.uploadAvatar).not.toHaveBeenCalled();
+  });
+
+  it('names the photo screen button "Siguiente" and warns that skipping still creates the account', () => {
+    create();
+    continueFromLink();
+    (
+      fixture.componentInstance as unknown as { registerPhase: { set(v: string): void } }
+    ).registerPhase.set('photo');
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Siguiente');
+    expect(text).not.toContain('Finalizar');
+    expect(text).toContain('creamos tu cuenta igual');
+  });
+
+  it('limits the first and last names to 25 characters', () => {
+    create();
+    continueFromLink();
+    const { form } = fixture.componentInstance as unknown as {
+      form: {
+        controls: Record<'firstNames' | 'lastNames', { setValue(v: string): void; valid: boolean }>;
+      };
+    };
+
+    form.controls.firstNames.setValue('a'.repeat(25));
+    form.controls.lastNames.setValue('b'.repeat(25));
+    expect(form.controls.firstNames.valid).toBe(true);
+    expect(form.controls.lastNames.valid).toBe(true);
+
+    form.controls.firstNames.setValue('a'.repeat(26));
+    form.controls.lastNames.setValue('b'.repeat(26));
+    expect(form.controls.firstNames.valid).toBe(false);
+    expect(form.controls.lastNames.valid).toBe(false);
   });
 
   it('words the acceptance as a sentence whose "Términos y Condiciones" open the current terms', () => {
@@ -1074,33 +1181,117 @@ describe('StaffInvitationComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ingresá tu nombre.');
   });
 
-  it('goes back from the code to the photo without registering again', () => {
-    create();
-    continueFromLink();
-    const component = fixture.componentInstance as unknown as {
+  describe('going back from the code to the photo', () => {
+    interface Page {
       form: { setValue(value: unknown): void };
       submitRegistration(): void;
       backToPhoto(): void;
+      applyPhoto(file: File): void;
+      backFromPhoto(): void;
+      avatarKey(): string | null;
+      message(): string;
+      otpForm: { controls: { code: { value: string; setValue(v: string): void } } };
       state(): string;
       registerPhase(): string;
-    };
-    component.form.setValue({
-      firstNames: 'Ana',
-      lastNames: 'Paz',
-      password: 'StrongPassword42',
-      passwordConfirmation: 'StrongPassword42',
-      acceptedTerms: true,
+    }
+
+    function registerWithoutPhoto(): Page {
+      create();
+      continueFromLink();
+      const component = fixture.componentInstance as unknown as Page;
+      component.form.setValue({
+        firstNames: 'Ana',
+        lastNames: 'Paz',
+        password: 'StrongPassword42',
+        passwordConfirmation: 'StrongPassword42',
+        acceptedTerms: true,
+      });
+      component.submitRegistration();
+      fixture.detectChanges();
+      expect(component.state()).toBe('otp');
+      return component;
+    }
+
+    it('offers "Volver" at the code step and reopens the photo screen', () => {
+      const component = registerWithoutPhoto();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Volver');
+
+      component.backToPhoto();
+      expect(component.state()).toBe('register');
+      expect(component.registerPhase()).toBe('photo');
     });
-    component.submitRegistration();
-    expect(component.state()).toBe('otp');
 
-    component.backToPhoto();
-    expect(component.state()).toBe('register');
-    expect(component.registerPhase()).toBe('photo');
+    it('keeps the code screen reachable when registering again fails', () => {
+      const component = registerWithoutPhoto();
+      component.backToPhoto();
+      component.applyPhoto(new File(['x'], 'ana.png', { type: 'image/png' }));
+      api.register.mockReturnValueOnce(throwError(() => new Error('gone')));
 
-    component.submitRegistration();
-    expect(component.state()).toBe('otp');
-    expect(api.register).toHaveBeenCalledTimes(1);
+      component.submitRegistration();
+
+      // Not the "invalid invitation" screen: the photo screen explains and offers the way back.
+      expect(component.state()).toBe('register');
+      expect(component.message()).toContain('No pudimos actualizar la foto');
+
+      component.backFromPhoto();
+      expect(component.state()).toBe('otp');
+      expect(component.avatarKey()).toBeNull();
+      expect(api.register).toHaveBeenCalledTimes(2);
+    });
+
+    it('clears what was typed for the old code once it registers again', () => {
+      const component = registerWithoutPhoto();
+      component.otpForm.controls.code.setValue('123456');
+      component.backToPhoto();
+      component.applyPhoto(new File(['x'], 'ana.png', { type: 'image/png' }));
+
+      component.submitRegistration();
+
+      expect(api.register).toHaveBeenCalledTimes(2);
+      expect(component.otpForm.controls.code.value).toBe('');
+    });
+
+    it('compares everything the registration sends, not only the photo', () => {
+      const component = registerWithoutPhoto();
+      component.backToPhoto();
+      (component as unknown as { form: { enable(): void } }).form.enable();
+      (component as unknown as { form: { patchValue(v: unknown): void } }).form.patchValue({
+        firstNames: 'Anita',
+      });
+
+      component.submitRegistration();
+
+      expect(api.register).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the same code when the photo did not change', () => {
+      const component = registerWithoutPhoto();
+      component.backToPhoto();
+
+      component.submitRegistration();
+
+      expect(component.state()).toBe('otp');
+      expect(api.register).toHaveBeenCalledTimes(1);
+    });
+
+    it('registers again with the new photo when it changed, warning about the new code beforehand', () => {
+      const component = registerWithoutPhoto();
+      component.backToPhoto();
+      fixture.detectChanges();
+      // Said before the click: skipping or removing the photo also asks for another code.
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('código nuevo');
+
+      component.applyPhoto(new File(['x'], 'ana.png', { type: 'image/png' }));
+      fixture.detectChanges();
+
+      component.submitRegistration();
+
+      expect(api.register).toHaveBeenCalledTimes(2);
+      expect(api.register).toHaveBeenLastCalledWith(
+        expect.objectContaining({ avatarKey: expect.any(String) as string }),
+      );
+      expect(component.state()).toBe('otp');
+    });
   });
 
   it('shows Spanish inline validation messages after an incomplete submit', () => {

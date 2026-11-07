@@ -204,11 +204,16 @@
             >
               <p>{{ 'rubricAuthoring.gradingPlan.conflictBody' | t }}</p>
               <div action class="conflict-actions">
-                <generic-button variant="secondary" size="sm" (click)="loadCurrent()">
-                  {{ 'rubricAuthoring.gradingPlan.conflictLoad' | t }}
-                </generic-button>
-                <generic-button variant="quiet" size="sm" (click)="keepEditing()">
+                <generic-button variant="ghost" size="sm" (click)="keepEditing()">
                   {{ 'rubricAuthoring.gradingPlan.conflictKeep' | t }}
+                </generic-button>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [destructive]="true"
+                  (click)="loadCurrent()"
+                >
+                  {{ 'rubricAuthoring.gradingPlan.conflictLoad' | t }}
                 </generic-button>
               </div>
             </generic-callout>
@@ -226,6 +231,11 @@
                     | t: { count: pendingItemIds().length }
                 }}
               </p>
+              <div action class="conflict-actions">
+                <generic-button variant="primary" size="sm" (click)="focusPromptReview()">
+                  {{ 'rubricAuthoring.gradingPlan.prompt.review' | t }}
+                </generic-button>
+              </div>
             </generic-callout>
           }
 
@@ -298,6 +308,7 @@
               [approving]="approving() !== null"
               [draft]="!showReview()"
               [instructions]="doc.promptInstructions ?? null"
+              [criteria]="promptCriteria()"
               (instructionsChange)="changePromptInstructions($event)"
               (approve)="approvePrompts($event)"
               (retry)="showReview() ? retryPrompts() : refreshDraftPrompts()"

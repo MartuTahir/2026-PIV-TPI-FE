@@ -17,7 +17,9 @@
       <path class="shade" d="M7 28h3v2H7zm15 0h3v2h-3z" />
     </svg>
     <span class="emblem">
-      @if (backpack().emblemIcon; as icon) {
+      @if (emblem(); as text) {
+        <span class="emblem-text">{{ text }}</span>
+      } @else if (backpack().emblemIcon; as icon) {
         <generic-icon [name]="icon" [size]="28" />
       } @else if (backpack().emblemText) {
         <span class="emblem-text">{{ backpack().emblemText }}</span>

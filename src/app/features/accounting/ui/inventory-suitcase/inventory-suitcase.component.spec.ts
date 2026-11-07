@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
 import type { AccountingItem } from '../../data-access/accounting.models';
@@ -7,6 +8,7 @@ import type { BagSlot } from '../../data-access/equip-layout';
 import { InventorySuitcaseComponent } from './inventory-suitcase.component';
 import type { SuitcaseRow } from './inventory-suitcase.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ItemViewer3dComponent } from '../item-viewer-3d/item-viewer-3d.component';
 
 const BOOK: AccountingItem = {
   id: 'i1',
@@ -71,6 +73,24 @@ describe('InventorySuitcaseComponent', () => {
     expect(host.getAttribute('aria-label')).toBe('Maleta de Angular');
     expect(host.querySelectorAll('.slot-meter i').length).toBe(2);
     expect(host.querySelectorAll('.slot-meter i.on').length).toBe(1);
+  });
+
+  it('has the backpack show how many items are equipped, not the course initials', () => {
+    const viewer = fixture.debugElement.query(By.directive(ItemViewer3dComponent))
+      .componentInstance as ItemViewer3dComponent;
+    // The picture shown while the 3D model loads, or with no WebGL, says the same.
+    const picture = (): string =>
+      host.querySelector('app-accounting-backpack .emblem')?.textContent?.trim() ?? '';
+    expect(viewer.plateText()).toBe('1');
+    expect(picture()).toBe('1');
+    // A screen reader hears the count too: the picture is named with it.
+    expect(viewer.label()).toBe('Maleta de Angular: 1 de 2 espacios usados');
+
+    fixture.componentRef.setInput('used', 3);
+    fixture.detectChanges();
+    expect(viewer.plateText()).toBe('3');
+    expect(picture()).toBe('3');
+    expect(picture()).not.toContain('AN');
   });
 
   it('puts the title with the help of the items a challenge uses first, the meter with the equip help next and the slots in use last', () => {

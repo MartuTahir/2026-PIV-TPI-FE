@@ -13,25 +13,33 @@ import { translatedOr } from './risk-labels';
 export const METRIC_LABELS: Record<ReportMetric, string> = {
   ACTIVE_STUDENTS: 'Alumnos activos',
   WEEKLY_ACTIVITY: 'Actividad semanal',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   RESOLUTION_PACE: 'Ritmo de resolución (desafíos por alumno por semana)',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   APPROVAL_RATE: 'Tasa de aprobación',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   FAILURE_RATE: 'Tasa de reprobación',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   AVG_RESOLUTION_TIME: 'Tiempo promedio de resolución',
   AI_TUTOR_USAGE: 'Uso del tutor IA',
   XP_EARNED: 'XP ganada',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   RISK_DISTRIBUTION: 'Distribución de riesgo',
   CSAT_SATISFIED_PCT: 'CSAT: % satisfechos',
   CSAT_DETRACTOR_PCT: 'CSAT: % detractores',
   SURVEY_RESPONSES: 'Respuestas de encuesta',
   SURVEY_ABSTENTIONS: 'Abstenciones de encuesta',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   PROMOTION_RATE: 'Tasa de promoción',
   DROPOUT_RATE: 'Tasa de abandono',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   LATE_SUBMISSIONS: 'Entregas tardías',
 };
 
 /** UI label of every dimension a report can be grouped by (there is no teacher dimension). */
 export const DIMENSION_LABELS: Record<ReportDimension, string> = {
   WEEK: 'Semana',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   CHALLENGE: 'Desafío',
   RISK_LEVEL: 'Nivel de riesgo',
   COURSE: 'Curso',
@@ -45,6 +53,7 @@ export const DIMENSION_LABELS: Record<ReportDimension, string> = {
  * @returns the name of the metric.
  */
 export function metricLabel(metric: ReportMetric, i18n?: I18nPort): string {
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   const fallback = Object.hasOwn(METRIC_LABELS, metric) ? METRIC_LABELS[metric] : 'Otra métrica';
   const key = Object.hasOwn(METRIC_LABELS, metric) ? translationKey(metric) : 'unknown';
   return translatedOr(i18n, `admin.reportBuilder.metrics.${key}`, fallback);

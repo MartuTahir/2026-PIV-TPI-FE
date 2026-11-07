@@ -157,13 +157,14 @@
             [canDuplicate]="store.canAddCard()"
             [treeStatus]="treeStatus()"
             [classes]="treeClasses()"
+            [selectorKind]="selectorKindFor(card)"
             [serverErrors]="cardServerErrors().get(card.uid) ?? []"
             [allTouched]="store.allTouched()"
             [usedMethodsByOther]="usedMethodsByOther().get(card.uid) ?? noUsedMethods"
             (patch)="onPatch(card.uid, $event)"
             (visibilityChange)="onVisibilityChange(card.uid, $event)"
             (duplicate)="onDuplicate(card.uid)"
-            (remove)="onRemove(card.uid)"
+            (remove)="askRemove(card.uid)"
             (toggleCollapsed)="onToggleCollapsed(card.uid)"
           />
         </li>
@@ -195,5 +196,16 @@
     [classLabel]="classLabel()"
     [methodsLabel]="methodNounPlural()"
     (imported)="onImported($event)"
+  />
+
+  <generic-confirm-modal
+    destructive
+    [open]="removalUid() !== null"
+    [title]="'autoGrading.cards.removeConfirm.title' | t: { name: removalName() }"
+    [message]="'autoGrading.cards.removeConfirm.message' | t"
+    [confirmLabel]="'autoGrading.cards.removeConfirm.confirm' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    (confirmed)="confirmRemove()"
+    (cancelled)="cancelRemove()"
   />
 </section>

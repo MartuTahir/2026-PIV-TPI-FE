@@ -16,6 +16,7 @@ import {
 } from '../../data-access/section.models';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { GeneralSubsectionCardComponent } from './general-subsection-card.component';
+import { SectionResourcesContainerComponent } from './section-resources-container.component';
 import { SectionCardAction } from './general-section-card.component';
 
 const SUBSECTION_L2: SectionResponse = {
@@ -117,6 +118,32 @@ describe('GeneralSubsectionCardComponent', () => {
       { id: 'add-repository', label: 'Repositorio de GitHub' },
       { id: 'add-challenge', label: 'Desafío' },
     ]);
+  });
+
+  it('opens the subsection first when its unit rules are asked for while it is collapsed', async () => {
+    const openUnitRules = vi
+      .spyOn(SectionResourcesContainerComponent.prototype, 'openUnitRules')
+      .mockImplementation(() => undefined);
+    try {
+      fixture.componentInstance.expanded.set(false);
+      fixture.detectChanges();
+      expect(
+        fixture.debugElement.query(By.directive(SectionResourcesContainerComponent)),
+      ).toBeNull();
+
+      fixture.componentInstance.onSectionAction(SUBSECTION_L2, {
+        id: 'unit-rules',
+        label: 'Reglas de la unidad',
+      });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.expanded()).toBe(true);
+      expect(openUnitRules).toHaveBeenCalledTimes(1);
+    } finally {
+      openUnitRules.mockRestore();
+    }
   });
 
   it('limits OWN subsection actions to its roadmap controls and hides Courses restrictions', () => {

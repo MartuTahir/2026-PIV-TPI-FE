@@ -25,7 +25,7 @@
     (htmlPageRequested)="openHtmlPageEditor()"
   />
   <footer>
-    <generic-button variant="secondary" (click)="goBack()">
+    <generic-button variant="secondary" [disabled]="uploading()" (click)="goBack()">
       {{ 'courses.resourcesEditor.back' | t }}
     </generic-button>
   </footer>

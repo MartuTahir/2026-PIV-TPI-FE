@@ -37,6 +37,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   BaseTemplate,
   BoostConfiguration,
@@ -75,6 +76,7 @@ import {
   isPublicationExpired,
   publicationState,
 } from '../../data-access/offer-publication';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import {
   CatalogOfferView,
   TYPE_KINDS,
@@ -171,6 +173,8 @@ function cardOf(
   };
 }
 
+let nextLegendGroup = 0;
+
 /**
  * Four-step wizard (type, information, price and stock, mechanics) with a live
  * student-side card preview, to create and edit course catalog offers.
@@ -185,6 +189,7 @@ function cardOf(
   selector: 'app-offer-form',
   standalone: true,
   imports: [
+    HelpHintComponent,
     TPipe,
     CodeFieldDirective,
     GenericRadioGroup,
@@ -212,9 +217,11 @@ function cardOf(
 
         @switch (activeStepId()) {
           @case ('template') {
-            <fieldset class="offer-pane">
-              <legend class="pane-title">{{ 'marketplace.offerForm.pickTitle' | t }}</legend>
-              <p class="pane-sub">{{ 'marketplace.offerForm.pickSub' | t }}</p>
+            <fieldset class="offer-pane" [attr.aria-labelledby]="legendId('1')">
+              <legend class="pane-title">
+                <span [id]="legendId('1')">{{ 'marketplace.offerForm.pickTitle' | t }}</span>
+                <app-help-hint [topic]="helpTopics.offerPick" />
+              </legend>
               <app-template-picker
                 [cards]="cards()"
                 [selectedId]="templateId()"
@@ -225,9 +232,10 @@ function cardOf(
           }
 
           @case ('general') {
-            <fieldset class="offer-pane has-aside">
+            <fieldset class="offer-pane has-aside" [attr.aria-labelledby]="legendId('2')">
               <legend class="pane-title beside-aside">
-                {{ 'marketplace.offerForm.generalTitle' | t }}
+                <span [id]="legendId('2')">{{ 'marketplace.offerForm.generalTitle' | t }}</span>
+                <app-help-hint [topic]="helpTopics.offerGeneral" />
               </legend>
               <app-item-icon-picker
                 class="pane-aside"
@@ -239,7 +247,6 @@ function cardOf(
                 (shapeSelect)="iconShape.set($event)"
                 (variantSelect)="iconVariant.set($event)"
               />
-              <p class="pane-sub beside-aside">{{ 'marketplace.offerForm.generalSub' | t }}</p>
               <!-- Always rendered so the notice is announced when it fills in. -->
               <p class="sr-only" role="status" aria-live="polite">{{ nameLimitNotice() }}</p>
               <div class="tpi-form-grid">
@@ -271,9 +278,11 @@ function cardOf(
           }
 
           @case ('pricing') {
-            <fieldset class="offer-pane pricing-pane">
-              <legend class="pane-title">{{ 'marketplace.offerForm.pricingTitle' | t }}</legend>
-              <p class="pane-sub">{{ 'marketplace.offerForm.pricingSub' | t }}</p>
+            <fieldset class="offer-pane pricing-pane" [attr.aria-labelledby]="legendId('3')">
+              <legend class="pane-title">
+                <span [id]="legendId('3')">{{ 'marketplace.offerForm.pricingTitle' | t }}</span>
+                <app-help-hint [topic]="helpTopics.offerPricing" />
+              </legend>
               <div class="tpi-form-grid pricing-grid">
                 <div class="price-field">
                   <generic-input
@@ -309,11 +318,13 @@ function cardOf(
                   (paste)="onStockPaste($event)"
                   [error]="stockError()"
                 />
-                <fieldset class="duration-fields tpi-full">
+                <fieldset class="duration-fields tpi-full" [attr.aria-labelledby]="legendId('4')">
                   <legend class="duration-heading">
-                    <span>{{ 'marketplace.offerForm.duration.title' | t }}</span>
+                    <span [id]="legendId('4')">
+                      {{ 'marketplace.offerForm.duration.title' | t }}
+                    </span>
+                    <app-help-hint [topic]="helpTopics.offerDuration" />
                   </legend>
-                  <p class="duration-hint">{{ 'marketplace.offerForm.duration.hint' | t }}</p>
                   <div class="duration-row">
                     <div class="duration-grid">
                       @for (unit of durationUnits; track unit) {
@@ -645,6 +656,8 @@ function cardOf(
 
       <app-offer-preview
         [offer]="previewView()"
+        [namePending]="previewNamePending()"
+        [showStock]="previewShowsStock()"
         [paused]="!active()"
         [description]="customDescription().trim()"
       >
@@ -674,6 +687,14 @@ function cardOf(
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferFormComponent {
+  private readonly legendPrefix = 'offer-form-legend-' + nextLegendGroup++;
+
+  /** Id of the title of a group that has a help button: the group is named by it, not by the whole legend. */
+  protected legendId(key: string): string {
+    return this.legendPrefix + '-' + key;
+  }
+
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
 
@@ -713,6 +734,11 @@ export class OfferFormComponent {
 
   readonly activeStepId = signal<StepId>('template');
   readonly activeStepIndex = computed(() => STEP_IDS.indexOf(this.activeStepId()));
+  /** Furthest step the professor has been on; going back keeps what the preview already revealed. */
+  private readonly furthestStepIndex = linkedSignal<number, number>({
+    source: this.activeStepIndex,
+    computation: (index, previous) => Math.max(index, previous?.value ?? 0),
+  });
   readonly isLastStep = computed(() => this.activeStepIndex() === STEP_IDS.length - 1);
 
   /** Done steps can be revisited; the ones still ahead are locked until "Siguiente" validates. */
@@ -1029,25 +1055,29 @@ export class OfferFormComponent {
       : null;
   });
 
+  /**
+   * The effect line of the preview. A value the line is built on that is still empty leaves the
+   * line out ('' ) instead of an invented one; a boost mode without its number just drops the mode.
+   */
   readonly previewEffectSummary = computed(() => {
     this.i18n.lang();
     switch (this.itemType()) {
       case 'SHIELD': {
-        const c = this.charges().trim() || '1';
-        return this.i18n.t('marketplace.offerForm.summaryShield', { n: c });
+        const c = this.charges().trim();
+        return c ? this.i18n.t('marketplace.offerForm.summaryShield', { n: c }) : '';
       }
       case 'BOOST_XP':
       case 'BOOST_COINS': {
-        const m = withOneDecimal(this.multiplier().trim() || '1');
+        const raw = this.multiplier().trim();
+        if (!raw) return '';
+        const m = withOneDecimal(raw);
         let mode = '';
-        if (this.boostMode() === 'TTL') {
-          mode = this.i18n.t('marketplace.offerForm.summaryMinutes', {
-            n: this.durationMinutes().trim() || '?',
-          });
-        } else if (this.boostMode() === 'PER_EXAM') {
-          mode = this.i18n.t('marketplace.offerForm.summaryAttempts', {
-            n: this.attempts().trim() || '?',
-          });
+        const minutes = this.durationMinutes().trim();
+        const attempts = this.attempts().trim();
+        if (this.boostMode() === 'TTL' && minutes) {
+          mode = this.i18n.t('marketplace.offerForm.summaryMinutes', { n: minutes });
+        } else if (this.boostMode() === 'PER_EXAM' && attempts) {
+          mode = this.i18n.t('marketplace.offerForm.summaryAttempts', { n: attempts });
         }
         const target = this.i18n.t(
           this.itemType() === 'BOOST_XP'
@@ -1057,12 +1087,33 @@ export class OfferFormComponent {
         return this.i18n.t('marketplace.offerForm.summaryBoost', { target, factor: m, mode });
       }
       case 'LIFE': {
-        const l = this.livesGranted().trim() || '1';
-        return this.i18n.t('marketplace.offerForm.summaryLife', { n: l });
+        const l = this.livesGranted().trim();
+        return l ? this.i18n.t('marketplace.offerForm.summaryLife', { n: l }) : '';
       }
       default:
         return '';
     }
+  });
+
+  /** Preview: the name shows once the professor wrote one, also when an edit clears it. */
+  readonly previewNamePending = computed(() => !this.customName().trim());
+
+  /** Preview: the price and the stock show once pricing was reached or their field was touched. */
+  private readonly pricingRevealed = computed(
+    () => this.isEdit() || this.furthestStepIndex() >= STEP_IDS.indexOf('pricing'),
+  );
+  readonly previewShowsPrice = computed(
+    () => this.pricingRevealed() || this.touchedFields().has('coinPrice'),
+  );
+  readonly previewShowsStock = computed(
+    () => this.pricingRevealed() || this.touchedFields().has('totalStock'),
+  );
+
+  /** Preview: the effect shows once mechanics was reached or one of its fields was touched. */
+  readonly previewShowsEffect = computed(() => {
+    if (this.isEdit() || this.furthestStepIndex() >= STEP_IDS.indexOf('mechanics')) return true;
+    const touched = this.touchedFields();
+    return STEP_FIELDS.mechanics.some(field => touched.has(field));
   });
 
   /** Whether there is something to preview: a type is picked, or the offer already has one. */
@@ -1095,15 +1146,15 @@ export class OfferFormComponent {
         courseId: offer?.courseId ?? '',
         templateId: this.templateId(),
         itemType: this.itemType(),
-        customName: this.customName().trim() || this.i18n.t('marketplace.offerForm.unnamed'),
-        coinPrice: this.parsedCoinPrice(),
+        customName: this.customName().trim(),
+        coinPrice: this.previewShowsPrice() ? this.parsedCoinPrice() : null,
         totalStock,
         unitsSold,
         availableStock: totalStock === undefined ? undefined : Math.max(0, totalStock - unitsSold),
         active: true,
         configuration: this.buildConfiguration(),
         icon: { shape: this.iconShape(), variant: this.iconVariant() },
-        effectSummary: this.previewEffectSummary(),
+        effectSummary: this.previewShowsEffect() ? this.previewEffectSummary() : '',
       },
       'ACTIVE',
     );
@@ -1111,8 +1162,7 @@ export class OfferFormComponent {
       return view;
     }
     const stock = { text: this.i18n.t('marketplace.offerForm.previewStockInvalid'), urgent: true };
-    // Swapped by identity: toCatalogOfferView reuses its `stock` object as the stock fact.
-    return { ...view, stock, facts: view.facts.map(fact => (fact === view.stock ? stock : fact)) };
+    return { ...view, stock };
   });
 
   readonly applicableChallengesDisplay = computed(() => {

@@ -158,11 +158,15 @@
     @if (hintVisible()) {
       <p class="hex-hint ui-font">{{ 'hexWorld.hintLine' | t: { hint: hint() } }}</p>
     }
-    @if (opening()) {
-      <p class="hex-hint ui-font" role="status" data-testid="challenge-opening">
-        {{ 'attemptPreparing.opening' | t }}
-      </p>
-    }
+    <!-- Always mounted, so a screen reader announces the text when it appears: it is the only
+         answer to the click for up to 3 s while the gate and the items are read. -->
+    <div role="status" data-testid="challenge-opening-status">
+      @if (opening()) {
+        <p class="hex-hint ui-font" data-testid="challenge-opening">
+          {{ 'attemptPreparing.opening' | t }}
+        </p>
+      }
+    </div>
 
     <!-- HU-05/HU-14: every node of this unit with its status and, if locked, why; each visible
          one takes the character to it: a content to its chest (node detail and reading), a
@@ -471,7 +475,11 @@
           </div>
         } @else if (fb.status === 'error') {
           <generic-callout tone="danger" [title]="'hexWorld.feedback.error' | t" />
-          <generic-button variant="secondary" size="sm" (click)="viewFeedback(fb.tower)">
+          <generic-button
+            variant="secondary"
+            size="sm"
+            (click)="viewFeedback(fb.tower, fb.recapAttemptId)"
+          >
             {{ 'hexWorld.feedback.retryRead' | t }}
           </generic-button>
         } @else if (fb.counted; as counted) {

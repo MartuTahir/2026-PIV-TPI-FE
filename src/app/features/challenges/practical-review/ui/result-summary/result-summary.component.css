@@ -563,7 +563,8 @@ button.xp-journey-segment:focus-visible,
   outline-offset: 2px;
 }
 
-.compact > :not(.compact-review-action) {
+.compact > :not(.compact-review-action),
+.bar-only > :not(.compact-review-action) {
   position: relative;
   z-index: 2;
   pointer-events: none;
@@ -692,6 +693,7 @@ button.xp-journey-segment:focus-visible,
 }
 
 .result.bar-only {
+  position: relative;
   display: block;
   padding: 0;
   border: 0;

@@ -1,0 +1,215 @@
+import { WritableSignal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { GenericButton, GenericButtonStyle } from '@2026-p4-fe/ui';
+
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { StudentAuctionItem } from '../../data-access/course-auctions-student.models';
+import { AuctionBidPanelComponent } from './auction-bid-panel.component';
+
+const NOW = Date.parse('2026-11-05T12:00:00Z');
+const HOUR = 3_600_000;
+
+const visible: StudentAuctionItem = {
+  id: 'a-1',
+  status: 'OPEN',
+  mode: 'VISIBLE',
+  startsAt: new Date(NOW - HOUR).toISOString(),
+  endsAt: new Date(NOW + 24 * HOUR).toISOString(),
+  bestBid: 1000,
+  inFinalPhase: false,
+  baseAmount: 500,
+  minIncrement: 50,
+};
+
+const blind: StudentAuctionItem = {
+  ...visible,
+  mode: 'BLIND',
+  bestBid: null,
+  baseAmount: 300,
+  minIncrement: null,
+};
+
+describe('AuctionBidPanelComponent', () => {
+  let fixture: ComponentFixture<AuctionBidPanelComponent>;
+  let bids: number[];
+  let withdrawals: number;
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const submit = (): HTMLButtonElement =>
+    host().querySelector<HTMLButtonElement>('button[genericButton][block]:not([destructive])')!;
+  const amountInput = (): HTMLInputElement => host().querySelector('input')!;
+  const chips = (): string[] =>
+    Array.from(host().querySelectorAll('.quick generic-button')).map(
+      chip => chip.textContent?.trim() ?? '',
+    );
+  const show = (
+    auction: StudentAuctionItem,
+    inputs: { myBid?: number; balance?: number | null } = {},
+  ): void => {
+    fixture.componentRef.setInput('auction', auction);
+    fixture.componentRef.setInput('myBid', inputs.myBid);
+    fixture.componentRef.setInput('balance', inputs.balance === undefined ? 4200 : inputs.balance);
+    fixture.detectChanges();
+  };
+
+  beforeEach(async () => {
+    bids = [];
+    withdrawals = 0;
+    await TestBed.configureTestingModule({
+      imports: [AuctionBidPanelComponent],
+      providers: [provideFakeI18n()],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(AuctionBidPanelComponent);
+    fixture.componentRef.setInput('now', NOW);
+    fixture.componentInstance.bid.subscribe(amount => bids.push(amount));
+    fixture.componentInstance.withdraw.subscribe(() => withdrawals++);
+  });
+
+  it('starts at the minimum bid: the leader plus the increment', () => {
+    show(visible);
+    expect(amountInput().value).toBe('1050');
+    expect(host().textContent).toContain('marketplace.studentAuctions.bidPanel.leaderBid');
+    expect(host().textContent).toMatch(/4[.,]?200/);
+  });
+
+  it('sends the amount of the field', () => {
+    show(visible);
+    submit().click();
+    expect(bids).toEqual([1050]);
+  });
+
+  it('offers the minimum and three steps over it, and a chip sets the amount', () => {
+    show(visible);
+    const quick = host().querySelectorAll('.quick generic-button');
+    expect(quick.length).toBe(4);
+
+    fixture.debugElement
+      .queryAll(By.css('.quick generic-button'))[1]
+      .triggerEventHandler('click', null);
+    fixture.detectChanges();
+    // 1050 (minimum) + 2 increments of 50.
+    expect(amountInput().value).toBe('1150');
+    expect(chips()[1]).toContain('marketplace.studentAuctions.bidPanel.plus');
+
+    fixture.debugElement
+      .queryAll(By.css('.quick generic-button'))[0]
+      .triggerEventHandler('click', null);
+    fixture.detectChanges();
+    expect(amountInput().value).toBe('1050');
+  });
+
+  it('counts the quick amounts of a blind auction in tens', () => {
+    show(blind);
+    expect(amountInput().value).toBe('300');
+
+    fixture.debugElement
+      .queryAll(By.css('.quick generic-button'))[3]
+      .triggerEventHandler('click', null);
+    fixture.detectChanges();
+    // 300 + 10 steps of 10 coins.
+    expect(amountInput().value).toBe('400');
+  });
+
+  it('does not offer a quick amount that the balance cannot cover', () => {
+    show(visible, { balance: 1100 });
+    const disabled = fixture.debugElement
+      .queryAll(By.css('.quick generic-button'))
+      .map(chip => (chip.componentInstance as GenericButton).disabled());
+
+    // The minimum (1050) fits; 1150, 1300 and 1550 do not.
+    expect(disabled).toEqual([false, true, true, true]);
+  });
+
+  it('moves the amount by the increment with the stepper and never under the minimum', () => {
+    show(visible);
+    const [down, up] = Array.from(
+      host().querySelectorAll<HTMLButtonElement>('.stepper button[genericButton]'),
+    );
+    expect(down.disabled).toBe(true);
+
+    up.click();
+    fixture.detectChanges();
+    expect(amountInput().value).toBe('1100');
+
+    down.click();
+    fixture.detectChanges();
+    expect(amountInput().value).toBe('1050');
+  });
+
+  it('refuses an amount over what the balance covers, and tells the most that it does', () => {
+    show(visible, { balance: 2000 });
+    (fixture.componentInstance as unknown as { amount: WritableSignal<string> }).amount.set('2500');
+    fixture.detectChanges();
+
+    expect(submit().disabled).toBe(true);
+    expect(host().querySelector('.after')?.textContent).toContain(
+      'marketplace.studentAuctions.errorMax',
+    );
+  });
+
+  it('never reads an unknown balance as 0: the minimum stays offered', () => {
+    show(visible, { balance: null });
+    expect(amountInput().value).toBe('1050');
+    expect(host().textContent).not.toContain('marketplace.studentAuctions.notEnough');
+    expect(submit().disabled).toBe(false);
+  });
+
+  it('keeps the blind bid behind the acknowledgement of the notice', () => {
+    show(blind);
+    expect(host().querySelector('generic-callout')?.textContent).toContain(
+      'marketplace.studentAuctions.bidPanel.blindWarning',
+    );
+    expect(submit().disabled).toBe(true);
+
+    fixture.debugElement
+      .query(By.css('generic-checkbox'))
+      .triggerEventHandler('checkedChange', true);
+    fixture.detectChanges();
+    expect(submit().disabled).toBe(false);
+
+    submit().click();
+    expect(bids).toEqual([300]);
+  });
+
+  it('asks for no acknowledgement in a visible auction', () => {
+    show(visible);
+    expect(host().querySelector('generic-checkbox')).toBeNull();
+  });
+
+  it('lets the student withdraw the bid of a blind auction only', () => {
+    show(blind, { myBid: 300 });
+    const withdraw = host().querySelector<HTMLButtonElement>('button[destructive]');
+    expect(withdraw?.textContent).toContain('marketplace.studentAuctions.withdraw');
+    withdraw?.click();
+    expect(withdrawals).toBe(1);
+
+    show(visible, { myBid: 700 });
+    expect(host().querySelector('button[destructive]')).toBeNull();
+  });
+
+  it('warns the student who was outbid', () => {
+    show(visible, { myBid: 700 });
+    expect(host().textContent).toContain('marketplace.studentAuctions.bidPanel.outbid');
+
+    show(visible, { myBid: 1000 });
+    expect(host().textContent).not.toContain('marketplace.studentAuctions.bidPanel.outbid');
+  });
+
+  it('only tells that the auction closed, without a form', () => {
+    show({ ...visible, endsAt: new Date(NOW - HOUR).toISOString() });
+    expect(host().textContent).toContain('marketplace.studentAuctions.bidPanel.closedNotice');
+    expect(host().querySelector('input')).toBeNull();
+  });
+
+  it('keeps the bid button of the panel a styled native button', () => {
+    show(visible);
+    const style = fixture.debugElement
+      .queryAll(By.directive(GenericButtonStyle))
+      .map(button => button.injector.get(GenericButtonStyle));
+    expect(style.some(button => button.variant() === 'primary')).toBe(true);
+  });
+});

@@ -81,6 +81,7 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import {
   errorCodeMessage,
   HttpGenericService,
@@ -156,6 +157,7 @@ import { ItemCategoryPickerComponent } from '../../ui/item-category-picker/item-
 import { AiQuizResult } from '../../data-access/ai-quiz.rules';
 import { GENERATOR_ENABLED } from '../../generator-flag';
 import { AiQuizDialogComponent } from '../../ui/ai-quiz-dialog/ai-quiz-dialog.component';
+import { THEORY_HELP_TOPICS } from '../../help-topics';
 import { QuizBankPanelComponent } from '../../ui/quiz-composer/quiz-bank-panel.component';
 import {
   DraftSelection,
@@ -373,6 +375,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericViewToggle,
     RouterLink,
     TPipe,
+    HelpHintComponent,
     QuizBankPanelComponent,
     QuizQuestionRowComponent,
     QuizReviewStepComponent,
@@ -387,6 +390,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
   host: { '[class.is-embedded]': 'embedded()' },
 })
 export class ComposeQuizPageComponent {
+  protected readonly helpTopics = THEORY_HELP_TOPICS;
   private readonly httpService = inject(HttpGenericService);
   private readonly contentCatalog = inject(ContentCatalogService);
   private readonly corrections = inject(ManualCorrectionService);
@@ -906,16 +910,6 @@ export class ComposeQuizPageComponent {
     ];
   });
 
-  /** What the navigation mode picked does, shown under its selector (HU74). */
-  readonly navigationHint = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(
-      this.navigation() === 'FREE'
-        ? 'myQuiz.mode.navigationFreeHint'
-        : 'myQuiz.mode.navigationForwardHint',
-    );
-  });
-
   /** What the random order does, under its switch (HU100). */
   readonly randomOrderHint = computed(() => {
     this.i18n.lang();
@@ -1088,7 +1082,15 @@ export class ComposeQuizPageComponent {
       ? poolShareCents(this.fullScore(), this.drawAmount()) * this.drawAmount()
       : this.selected().reduce((sum, selection) => sum + toCents(selection.pointsInput), 0),
   );
-  readonly totalLabel = computed(() => formatCents(this.totalCents(), this.i18n.locale()));
+  /**
+   * What the footer shows as the sum. Within the tolerance it reads as the full score ("100,00"),
+   * not as the cent or two the rounding leaves (33,33 x 3): the backend normalises the grade.
+   */
+  readonly totalLabel = computed(() =>
+    this.sumWithinTolerance()
+      ? this.fullScoreLabel()
+      : formatCents(this.totalCents(), this.i18n.locale()),
+  );
   /** Whether the points add up to the full score within the tolerance the backend accepts. */
   readonly sumWithinTolerance = computed(() =>
     isWithinSumTolerance(

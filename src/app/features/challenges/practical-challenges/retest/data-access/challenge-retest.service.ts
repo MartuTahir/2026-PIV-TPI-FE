@@ -12,6 +12,7 @@ import {
   CreateRetestRequest,
   GradeReview,
   RetestBatch,
+  RetestBatchesResponse,
   RetestCandidatesResponse,
 } from './challenge-retest.models';
 
@@ -66,6 +67,17 @@ export class ChallengeRetestService {
   }
 
   /**
+   * Lists the batches of the challenge, the newest first, with their headers only.
+   * @param challengeId challenge identifier
+   * @returns the batches, without their attempts
+   */
+  batches(challengeId: string): Observable<RetestBatchesResponse> {
+    return this.httpService.get<RetestBatchesResponse>(retestBatchesEndpoint(challengeId), {
+      context: this.ownErrors(),
+    });
+  }
+
+  /**
    * Asks for a batch. A repeated call with the same key and body answers with the batch already created.
    * @param challengeId challenge identifier
    * @param request the attempts, the reason and what to do with the AI scores and the rubric
@@ -96,6 +108,21 @@ export class ChallengeRetestService {
   batch(challengeId: string, batchId: string): Observable<RetestBatch> {
     return this.httpService.get<RetestBatch>(
       `${retestBatchesEndpoint(challengeId)}/${encodeURIComponent(batchId)}`,
+      { context: this.ownErrors() },
+    );
+  }
+
+  /**
+   * Puts a failed attempt of a batch back in the queue, when the failure is one a retry can change.
+   * @param challengeId challenge identifier
+   * @param batchId batch identifier
+   * @param attemptId attempt of the failed item
+   * @returns the batch with the item queued again
+   */
+  retry(challengeId: string, batchId: string, attemptId: string): Observable<RetestBatch> {
+    return this.httpService.post<RetestBatch, Record<string, never>>(
+      `${retestBatchesEndpoint(challengeId)}/${encodeURIComponent(batchId)}/attempts/${encodeURIComponent(attemptId)}/retry`,
+      {},
       { context: this.ownErrors() },
     );
   }
