@@ -5,12 +5,10 @@ import {
   Route,
   convertToParamMap,
   provideRouter,
-  Router,
   UrlTree,
 } from '@angular/router';
 import { Observable, of } from 'rxjs';
 
-import { AuthService } from '../../../core/auth/auth.service';
 import { BreadcrumbPath } from '../../../core/layout/breadcrumb/breadcrumb.service';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { Role } from '../../../core/models/auth.model';
@@ -22,7 +20,7 @@ import {
 import { unsavedChangesGuard } from '../../../core/guards/unsaved-changes.guard';
 import { fakeTokenStore, runCanMatchGuard } from '../../../testing/route-guard.testing';
 import { cohortProfessorGuard } from '../../courses/data-access/cohort-professor.guard';
-import { localRoleGuard, THEORETICAL_CHALLENGES_ROUTES } from './theoretical-challenges.routes';
+import { THEORETICAL_CHALLENGES_ROUTES } from './theoretical-challenges.routes';
 
 /** HU86/HU87: the review of a generated draft. */
 const DRAFT_REVIEW_PATH = 'generator/:cohortId/requests/:requestId';
@@ -76,6 +74,16 @@ const EXPECTED_GATES: Record<string, { role: Role; permission: string }> = {
     role: 'STUDENT',
     permission: 'theoretical-challenge.attempt.read',
   },
+  // Grading an attempt and deciding a recalculation conflict are corrections (issue #2287): the
+  // route reads the same capability as the course queue, not a role of its own.
+  'teacher/attempts/:attemptId': {
+    role: 'PROFESSOR',
+    permission: 'theoretical-challenge.correction.write',
+  },
+  'recalculation-conflicts': {
+    role: 'PROFESSOR',
+    permission: 'theoretical-challenge.correction.write',
+  },
 };
 
 describe('theoretical screens gated by a catalogue code', () => {
@@ -127,24 +135,9 @@ describe('theoretical screens gated by a catalogue code', () => {
 });
 
 describe('theoretical challenge authorization', () => {
-  const role = signal<Role | undefined>(undefined);
-  const tokenStore = {
-    hasAnyRole: (allowed: Role[]): boolean => {
-      const current = role();
-      return current !== undefined && allowed.includes(current);
-    },
-  };
-
   beforeEach(() => {
-    role.set(undefined);
     TestBed.configureTestingModule({
-      providers: [
-        provideRouter([]),
-        provideSpanishI18n(),
-        { provide: TokenStoreService, useValue: tokenStore },
-        // AuthService keeps the legacy role names; the guard must not read them.
-        { provide: AuthService, useValue: { roles: signal('teacher') } },
-      ],
+      providers: [provideRouter([]), provideSpanishI18n()],
     });
   });
 
@@ -158,42 +151,12 @@ describe('theoretical challenge authorization', () => {
     }
   });
 
-  for (const required of ['PROFESSOR', 'STUDENT'] as const) {
-    it(`allows the ${required} role`, () => {
-      role.set(required);
-      expect(TestBed.runInInjectionContext(() => localRoleGuard(required)())).toBe(true);
-    });
-
-    for (const actual of [
-      undefined,
-      'ADMIN',
-      required === 'PROFESSOR' ? 'STUDENT' : 'PROFESSOR',
-    ] as const) {
-      it(`denies ${actual ?? 'missing role'} when ${required} is required`, () => {
-        role.set(actual);
-        const result = TestBed.runInInjectionContext(() => localRoleGuard(required)());
-        expect(result instanceof UrlTree).toBe(true);
-        expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe('/dashboard');
-      });
-    }
-  }
-
   for (const route of ROUTES.filter(route => route.loadComponent)) {
-    it(`protects the mounted ${route.path} route`, () => {
-      if (route.canMatch) {
-        // A capability decides, see permissions.service.spec.ts.
-        expect(route.canMatch.length).toBe(1);
-        // HU123: the review of a request also checks the course, after the capability.
-        expect(route.canActivate?.length).toBe(route.path === DRAFT_REVIEW_PATH ? 1 : undefined);
-        return;
-      }
-      const required = 'PROFESSOR';
-      expect(route.canActivate?.length).toBe(1);
-      const guard = route.canActivate![0] as () => true | UrlTree;
-      role.set(required);
-      expect(TestBed.runInInjectionContext(guard)).toBe(true);
-      role.set('STUDENT');
-      expect(TestBed.runInInjectionContext(guard) instanceof UrlTree).toBe(true);
+    it(`protects the mounted ${route.path} route with a capability`, () => {
+      // A capability decides, see permissions.service.spec.ts: no route keeps a role of its own.
+      expect(route.canMatch?.length).toBe(1);
+      // HU123: the review of a request also checks the course, after the capability.
+      expect(route.canActivate?.length).toBe(route.path === DRAFT_REVIEW_PATH ? 1 : undefined);
     });
 
     it(`resolves the ${route.path} route title to its translated heading`, () => {
