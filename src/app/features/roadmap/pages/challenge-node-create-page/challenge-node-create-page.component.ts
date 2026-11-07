@@ -387,7 +387,6 @@ const NOTHING_SAVED: Progress = {
     GenericDataList,
     GenericDateTimeField,
     GenericIcon,
-    GenericInput,
     GenericIconPicker,
     GenericIconPickerPreview,
     GenericPageLoading,
