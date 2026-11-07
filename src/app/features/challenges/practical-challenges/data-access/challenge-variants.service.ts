@@ -64,6 +64,8 @@ export class ChallengeVariantsService {
   readonly creating = signal(false);
   /** Id of the variant whose retry is in flight. */
   readonly retryingId = signal<string | null>(null);
+  /** Id of the variant whose removal is in flight. */
+  readonly removingId = signal<string | null>(null);
   /** Kind of the last failed add or retry, shown by the panel. */
   readonly actionError = signal<VariantErrorKind | null>(null);
   /** Id of the row an add just created: the panel moves focus to it once. */
@@ -219,6 +221,35 @@ export class ChallengeVariantsService {
             this.watchProvisioning(variantId);
             return;
           }
+          this.actionError.set(variantErrorKind(error));
+        },
+      });
+  }
+
+  /**
+   * Logically removes a FAILED variant from the pool and reloads the list. The row stays on the
+   * backend for audit; the pool stops listing it.
+   * @param variantId id of the variant row
+   */
+  removeVariant(variantId: string): void {
+    const baseId = this.challengeId();
+    if (!baseId || this.removingId()) return;
+    this.removingId.set(variantId);
+    this.actionError.set(null);
+    this.httpService
+      .delete<void>(`${variantsEndpoint(baseId)}/${encodeURIComponent(variantId)}`, {
+        context: quietContext(),
+      })
+      .subscribe({
+        next: () => {
+          if (baseId !== this.challengeId()) return;
+          this.removingId.set(null);
+          this.createdRows.update(rows => rows.filter(row => row.id !== variantId));
+          this.list.reload();
+        },
+        error: (error: unknown) => {
+          if (baseId !== this.challengeId()) return;
+          this.removingId.set(null);
           this.actionError.set(variantErrorKind(error));
         },
       });
