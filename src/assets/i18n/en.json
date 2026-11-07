@@ -13978,7 +13978,8 @@
         "tabs": {
           "label": "Audit sources",
           "parameters": "Parameters",
-          "users": "Users and access"
+          "users": "Users and access",
+          "coinGrants": "Coin adjustments"
         },
         "users": {
           "filters": {
@@ -14210,6 +14211,81 @@
           "futureDate": "You cannot choose a future date.",
           "entity": "Entity / Topic",
           "allEntities": "All topics"
+        },
+        "coinGrants": {
+          "intro": "Coins credited or debited by hand by teachers and administrators.",
+          "filters": {
+            "label": "Coin adjustment filters",
+            "course": "Course",
+            "allCourses": "All courses",
+            "responsible": "Responsible",
+            "student": "Student",
+            "period": "Period",
+            "anyone": "Anyone"
+          },
+          "table": {
+            "caption": "Manual coin adjustments",
+            "emptyTitle": "No adjustments with these filters",
+            "emptyDescription": "When a teacher or an administrator credits or debits coins, it shows here.",
+            "viewDetail": "View detail",
+            "viewDetailOf": "View detail of the adjustment of {{ name }}",
+            "columns": {
+              "when": "Date and time",
+              "responsible": "Responsible",
+              "type": "Type",
+              "student": "Student",
+              "amount": "Amount",
+              "actions": "Actions"
+            },
+            "loading": "Loading the coin adjustments…",
+            "loadErrorTitle": "We could not load the adjustments",
+            "loadError": "Accounting did not answer. Try again in a few minutes.",
+            "unavailable": "The list of adjustments of the whole organization is not available in Accounting yet.",
+            "forbidden": "You are not allowed to see the coin adjustments of the organization.",
+            "range": "Adjustments {{ from }}–{{ to }} of {{ total }}",
+            "noun": "adjustments",
+            "navLabel": "Coin adjustment pages"
+          },
+          "operation": {
+            "credit": "Credit",
+            "debit": "Debit"
+          },
+          "status": {
+            "active": "In force",
+            "voided": "Voided"
+          },
+          "people": {
+            "loading": "Loading name…",
+            "unnamed": "Unnamed"
+          },
+          "roles": {
+            "PROFESSOR": "Professor",
+            "ADMIN": "Administrator"
+          },
+          "detail": {
+            "close": "Close the detail",
+            "reason": "Reason",
+            "noReason": "No reason recorded",
+            "statusTitle": "Status",
+            "voidUnavailable": "Voiding writes a movement that offsets this adjustment and marks it as voided, without deleting it. It is not available in Accounting yet.",
+            "void": "Void",
+            "voidedOn": "Voided on {{ when }} by {{ who }}. The original adjustment stays in the history.",
+            "fields": {
+              "when": "Date and time",
+              "responsible": "Responsible",
+              "student": "Student",
+              "course": "Course",
+              "concept": "Concept",
+              "amount": "Amount"
+            }
+          },
+          "adjust": {
+            "subtitle": "Pick the course, then the students",
+            "course": "Course of the adjustment",
+            "courseHint": "Each adjustment belongs to one course: its students are listed.",
+            "pickCourse": "Pick a course to see its students.",
+            "loading": "Loading what you can adjust in this course…"
+          }
         }
       },
       "notifications": {

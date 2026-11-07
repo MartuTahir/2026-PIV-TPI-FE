@@ -13978,7 +13978,8 @@
         "tabs": {
           "label": "Fontes de auditoria",
           "parameters": "Parâmetros",
-          "users": "Usuários e acessos"
+          "users": "Usuários e acessos",
+          "coinGrants": "Ajustes de moedas"
         },
         "users": {
           "filters": {
@@ -14210,6 +14211,81 @@
           "futureDate": "Você não pode escolher uma data futura.",
           "entity": "Entidade/Tema",
           "allEntities": "Todos os tópicos"
+        },
+        "coinGrants": {
+          "intro": "Créditos e débitos de moedas feitos manualmente por docentes e administradores.",
+          "filters": {
+            "label": "Filtros de ajustes de moedas",
+            "course": "Curso",
+            "allCourses": "Todos os cursos",
+            "responsible": "Responsável",
+            "student": "Aluno",
+            "period": "Período",
+            "anyone": "Qualquer um"
+          },
+          "table": {
+            "caption": "Ajustes manuais de moedas",
+            "emptyTitle": "Não há ajustes com estes filtros",
+            "emptyDescription": "Quando um docente ou um administrador creditar ou debitar moedas, vai aparecer aqui.",
+            "viewDetail": "Ver detalhe",
+            "viewDetailOf": "Ver detalhe do ajuste de {{ name }}",
+            "columns": {
+              "when": "Data e hora",
+              "responsible": "Responsável",
+              "type": "Tipo",
+              "student": "Aluno",
+              "amount": "Valor",
+              "actions": "Ações"
+            },
+            "loading": "Carregando os ajustes de moedas…",
+            "loadErrorTitle": "Não conseguimos carregar os ajustes",
+            "loadError": "Accounting não respondeu. Tente de novo em alguns minutos.",
+            "unavailable": "A lista de ajustes de toda a organização ainda não está disponível em Accounting.",
+            "forbidden": "Você não tem permissão para ver os ajustes de moedas da organização.",
+            "range": "Ajustes {{ from }}–{{ to }} de {{ total }}",
+            "noun": "ajustes",
+            "navLabel": "Páginas de ajustes de moedas"
+          },
+          "operation": {
+            "credit": "Crédito",
+            "debit": "Débito"
+          },
+          "status": {
+            "active": "Vigente",
+            "voided": "Anulado"
+          },
+          "people": {
+            "loading": "Carregando nome…",
+            "unnamed": "Sem nome"
+          },
+          "roles": {
+            "PROFESSOR": "Professor",
+            "ADMIN": "Administrador"
+          },
+          "detail": {
+            "close": "Fechar o detalhe",
+            "reason": "Motivo",
+            "noReason": "Sem motivo registrado",
+            "statusTitle": "Estado",
+            "voidUnavailable": "Anular registra um movimento que compensa este ajuste e o marca como anulado, sem apagá-lo. Ainda não está disponível em Accounting.",
+            "void": "Anular",
+            "voidedOn": "Anulado em {{ when }} por {{ who }}. O ajuste original continua no histórico.",
+            "fields": {
+              "when": "Data e hora",
+              "responsible": "Responsável",
+              "student": "Aluno",
+              "course": "Curso",
+              "concept": "Conceito",
+              "amount": "Valor"
+            }
+          },
+          "adjust": {
+            "subtitle": "Escolha o curso e depois os alunos",
+            "course": "Curso do ajuste",
+            "courseHint": "Cada ajuste é de um só curso: seus alunos são listados.",
+            "pickCourse": "Escolha um curso para ver seus alunos.",
+            "loading": "Carregando o que você pode ajustar neste curso…"
+          }
         }
       },
       "notifications": {

@@ -1,0 +1,23 @@
+/* The reason, the data and the state, one under the other. */
+:host {
+  display: contents;
+}
+
+.reason-block,
+.event-context,
+.void-block {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+/* The written reason keeps its line breaks: it is what the student read. */
+.reason-block .summary {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}

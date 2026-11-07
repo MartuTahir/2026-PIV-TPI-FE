@@ -137,7 +137,9 @@ describe('AdminAuditPageComponent', () => {
   async function createFixture(
     state: FakeResourceState<AuditPage>,
     i18n: Provider = provideSpanishI18n(),
-    granted: (capability: Capability) => boolean = (): boolean => true,
+    // The coin adjustments tab has its own tests: the others see the two sources they were written for.
+    granted: (capability: Capability) => boolean = capability =>
+      capability !== 'viewOrganizationEconomy',
   ): Promise<void> {
     lookupStub = {
       users: signal<ReadonlyMap<string, UserLookup>>(new Map()),
@@ -526,7 +528,7 @@ describe('AdminAuditPageComponent', () => {
       await createFixture(
         { value: { items: [entry], total: 1, nextOffset: null } },
         provideSpanishI18n(),
-        capability => capability !== 'readUsersAudit',
+        capability => capability !== 'readUsersAudit' && capability !== 'viewOrganizationEconomy',
       );
 
       // WHEN the users tab is asked for anyway
@@ -541,6 +543,48 @@ describe('AdminAuditPageComponent', () => {
       expect(parameters?.hidden).toBe(false);
       expect(parameters?.getAttribute('role')).toBeNull();
       expect(parameters?.getAttribute('aria-labelledby')).toBeNull();
+    });
+
+    it('withTheEconomyCode_offersTheCoinAdjustmentsTab_andMountsItOnlyWhenOpened', async () => {
+      // GIVEN a session with the economy of the organization
+      await createFixture(
+        { value: { items: [entry], total: 1, nextOffset: null } },
+        provideSpanishI18n(),
+        () => true,
+      );
+
+      // THEN the tab is offered, but Accounting is not asked before it opens
+      expect(fixture.componentInstance.tabs().map(tab => tab.id)).toEqual([
+        'parameters',
+        'users',
+        'coinGrants',
+      ]);
+      expect(element().querySelector('app-coin-grants-audit-panel')).toBeNull();
+
+      // WHEN it is opened
+      fixture.componentInstance.selectTab('coinGrants');
+      fixture.detectChanges();
+
+      // THEN its panel shows and the parameters step aside
+      expect(fixture.componentInstance.activeTab()).toBe('coinGrants');
+      expect(element().querySelector('app-coin-grants-audit-panel')).not.toBeNull();
+      expect(element().querySelector<HTMLElement>('#audit-tabs-panel-parameters')?.hidden).toBe(
+        true,
+      );
+    });
+
+    it('withoutTheEconomyCode_neverOpensTheCoinAdjustmentsTab', async () => {
+      // GIVEN the default session of these tests, without accounting.economy.read
+      await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+
+      // WHEN the tab is asked for anyway
+      fixture.componentInstance.selectTab('coinGrants');
+      fixture.detectChanges();
+
+      // THEN it stays on the parameters
+      expect(fixture.componentInstance.tabs().map(tab => tab.id)).not.toContain('coinGrants');
+      expect(fixture.componentInstance.activeTab()).toBe('parameters');
+      expect(element().querySelector('app-coin-grants-audit-panel')).toBeNull();
     });
 
     it('selectTab_unknownId_isIgnored', async () => {

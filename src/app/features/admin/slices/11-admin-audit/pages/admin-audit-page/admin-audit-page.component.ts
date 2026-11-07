@@ -69,10 +69,17 @@ import { AnnouncePaginationDirective } from '../../../../../../core/a11y/paginat
 import { AuditChangeDrawerComponent } from '../../ui/audit-change-drawer/audit-change-drawer.component';
 import { refreshWhileVisible } from '../../data-access/audit-live-refresh';
 import { ADMIN_AUDIT_HELP_TOPICS } from '../../help-topics';
+import { CoinGrantsAuditPanelComponent } from '../coin-grants-audit-panel/coin-grants-audit-panel.component';
 import { UsersAuditPanelComponent } from '../users-audit-panel/users-audit-panel.component';
 
 /** The audit sources the screen shows, one tab each. */
-export type AuditTab = 'parameters' | 'users';
+export type AuditTab = 'parameters' | 'users' | 'coinGrants';
+
+const AUDIT_TABS: readonly AuditTab[] = ['parameters', 'users', 'coinGrants'];
+
+function isAuditTab(id: string): id is AuditTab {
+  return (AUDIT_TABS as readonly string[]).includes(id);
+}
 
 /** Shown when the export stopped at the cap: the file does not hold every match. */
 
@@ -122,6 +129,7 @@ export class AuditPdfJobError extends Error {
     AdminAuditFiltersComponent,
     AdminAuditTableComponent,
     AuditChangeDrawerComponent,
+    CoinGrantsAuditPanelComponent,
     UsersAuditPanelComponent,
     TPipe,
     HelpHintComponent,
@@ -169,12 +177,26 @@ export class AdminAuditPageComponent {
   readonly canReadUsersAudit = computed(() => this.permissions.can('readUsersAudit'));
 
   /**
-   * The tab on screen: the Backoffice parameters, or users and access (users-service). It starts
-   * over on the parameters whenever the users code is lost or granted, so a session that loses
-   * `users.audit.read` with the users tab open is never left on a tab it cannot read.
+   * Whether the manual coin adjustments are offered: the economy of the organization
+   * (`accounting.economy.read`), apart from the Backoffice code the route asks.
    */
-  readonly activeTab = linkedSignal<boolean, AuditTab>({
-    source: this.canReadUsersAudit,
+  readonly canReadCoinGrants = computed(() => this.permissions.can('viewOrganizationEconomy'));
+
+  /** More than one source to show: then the screen has tabs. */
+  readonly hasTabs = computed(() => this.canReadUsersAudit() || this.canReadCoinGrants());
+
+  /** What the session may read, so losing or getting a code starts the tabs over. */
+  private readonly readableTabs = computed(
+    () => `${this.canReadUsersAudit()}|${this.canReadCoinGrants()}`,
+  );
+
+  /**
+   * The tab on screen: the Backoffice parameters, users and access (users-service) or the manual
+   * coin adjustments (Accounting). It starts over on the parameters whenever a code is lost or
+   * granted, so a session is never left on a tab it cannot read.
+   */
+  readonly activeTab = linkedSignal<string, AuditTab>({
+    source: this.readableTabs,
     computation: () => 'parameters',
   });
   /**
@@ -185,27 +207,43 @@ export class AdminAuditPageComponent {
     source: this.canReadUsersAudit,
     computation: () => false,
   });
+  /** The same for the coin adjustments: Accounting is asked only once the tab is wanted. */
+  readonly coinGrantsTabOpened = linkedSignal<boolean, boolean>({
+    source: this.canReadCoinGrants,
+    computation: () => false,
+  });
 
   readonly tabs = computed<GenericTabItem[]>(() => {
     // t() does not read the language signal: reading it here re-labels the tabs on a switch.
     this.i18n.lang();
     return [
       { id: 'parameters', label: this.i18n.t('admin.backoffice.audit.tabs.parameters') },
-      { id: 'users', label: this.i18n.t('admin.backoffice.audit.tabs.users') },
+      ...(this.canReadUsersAudit()
+        ? [{ id: 'users', label: this.i18n.t('admin.backoffice.audit.tabs.users') }]
+        : []),
+      ...(this.canReadCoinGrants()
+        ? [{ id: 'coinGrants', label: this.i18n.t('admin.backoffice.audit.tabs.coinGrants') }]
+        : []),
     ];
   });
 
   selectTab(id: string): void {
-    if ((id !== 'parameters' && id !== 'users') || this.platformScope()) {
+    if (!isAuditTab(id) || this.platformScope()) {
       return;
     }
     if (id === 'users' && !this.canReadUsersAudit()) {
+      return;
+    }
+    if (id === 'coinGrants' && !this.canReadCoinGrants()) {
       return;
     }
     this.closeChange();
     this.activeTab.set(id);
     if (id === 'users') {
       this.usersTabOpened.set(true);
+    }
+    if (id === 'coinGrants') {
+      this.coinGrantsTabOpened.set(true);
     }
   }
 

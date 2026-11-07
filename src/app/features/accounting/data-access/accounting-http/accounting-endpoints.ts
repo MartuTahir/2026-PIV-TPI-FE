@@ -45,6 +45,11 @@ export const ACCOUNTING_ENDPOINTS = {
   /** PROFESSOR of the cohort, ADMIN (POST): credits or debits coins by hand to some students. */
   coinGrants: (courseId: string): string =>
     `/accounting/courses/${encodeURIComponent(courseId)}/coin-grants`,
+  /**
+   * ADMIN: every manual adjustment of the organization, one entry per student, paged. PROPOSED in
+   * the backend issue of the audit tab: it answers 404 until Accounting ships it.
+   */
+  organizationCoinGrantEntries: (): string => '/accounting/coin-grants/entries',
   /** PROFESSOR of the cohort, ADMIN: what they may adjust; 403 for anyone else. */
   coinGrantPolicy: (courseId: string): string =>
     `/accounting/courses/${encodeURIComponent(courseId)}/coin-grants/policy`,
