@@ -225,6 +225,49 @@ describe('AiQuizDialogComponent', () => {
     expect(requestForm().value().instructions).toBe('Sin código.');
   });
 
+  it('sets the level again only when the challenge changes it, so the split the professor chose stays', () => {
+    fixture.componentRef.setInput('context', { difficulty: 'BASIC' });
+    openDialog();
+    const modeOf = (): string | undefined => requestForm().value().typePlans.MULTIPLE_CHOICE?.mode;
+    expect(modeOf()).toBe('EASY');
+
+    // The professor picks another split for one type.
+    requestForm().value.update(value => ({
+      ...value,
+      typePlans: {
+        ...value.typePlans,
+        MULTIPLE_CHOICE: { ...value.typePlans.MULTIPLE_CHOICE!, mode: 'RANDOM' },
+      },
+    }));
+    fixture.detectChanges();
+
+    // The challenge changes something else: the professor's split stays.
+    fixture.componentRef.setInput('context', { title: 'Índices', difficulty: 'BASIC' });
+    fixture.detectChanges();
+    expect(modeOf()).toBe('RANDOM');
+    expect(requestForm().value().focusTopic).toBe('Índices');
+
+    // The challenge changes its level: every type follows it again.
+    fixture.componentRef.setInput('context', { title: 'Índices', difficulty: 'ADVANCED' });
+    fixture.detectChanges();
+    expect(
+      Object.values(requestForm().value().typePlans).every(plan => plan?.mode === 'HARD'),
+    ).toBe(true);
+  });
+
+  it('drops the documents chosen when the course changes, and keeps the rest of the form', () => {
+    fixture.componentRef.setInput('context', { title: 'Normalización' });
+    openDialog();
+    fillForm({ focusTopic: 'Normalización' });
+
+    fixture.componentRef.setInput('cohortId', 'c-2');
+    fixture.detectChanges();
+
+    // The documents belong to the course: another one has other material.
+    expect(requestForm().value().documents).toEqual([]);
+    expect(requestForm().value().focusTopic).toBe('Normalización');
+  });
+
   it('starts the flow with the course, the payload and a key, and shows its steps (CA1)', () => {
     openDialog();
     fillForm();

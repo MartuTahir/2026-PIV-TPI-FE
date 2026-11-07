@@ -257,6 +257,23 @@ describe('AiDraftReviewComponent', () => {
     expect(added).toHaveBeenCalledWith(RESULT);
   });
 
+  it('locks the review while adding, so the draft is not changed or closed halfway', () => {
+    show([question(1, 'APPROVED'), question(2)]);
+
+    button('Agregar 1 al cuestionario')!.click();
+    fixture.detectChanges();
+
+    expect(button('Cerrar sin agregar')?.disabled).toBe(true);
+    expect(button('Aprobar')?.disabled).toBe(true);
+    expect(button('Descartar')?.disabled).toBe(true);
+
+    adding.error(new AiQuizError('importAll', REQUEST));
+    fixture.detectChanges();
+    // A failed add gives the review back.
+    expect(button('Cerrar sin agregar')?.disabled).toBe(false);
+    expect(button('Aprobar')?.disabled).toBe(false);
+  });
+
   it('says why the questions could not be added, and lets the professor try again', () => {
     show([question(1, 'APPROVED')]);
 

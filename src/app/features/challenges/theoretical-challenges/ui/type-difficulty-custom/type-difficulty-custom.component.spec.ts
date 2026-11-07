@@ -150,4 +150,31 @@ describe('TypeDifficultyCustomComponent', () => {
       { options: 4, correct: 1 },
     ]);
   });
+  it('takes the right answers down with the options, so a question always keeps a wrong one', () => {
+    create('MULTIPLE_CHOICE', 1);
+    // 4 options: up to 3 right answers.
+    increase('.question app-count-field', 1);
+    increase('.question app-count-field', 1);
+    decrease('.question app-count-field', 0);
+    done().click();
+
+    expect(applied[0].plan.choices).toEqual([{ options: 3, correct: 2 }]);
+  });
+
+  it('does not finish with a question shape the generator cannot write, and says why', () => {
+    create('MULTIPLE_CHOICE', 1);
+    fixture.componentRef.setInput('plan', {
+      mode: 'CUSTOM',
+      custom: { easy: 1, medium: 0, hard: 0 },
+      choices: [{ options: 8, correct: 1 }],
+    });
+    fixture.detectChanges();
+    done().click();
+    fixture.detectChanges();
+
+    expect(applied).toEqual([]);
+    expect(element().querySelector('.hint.error')?.textContent).toContain(
+      'Cada pregunta lleva de 2 a 6 opciones',
+    );
+  });
 });

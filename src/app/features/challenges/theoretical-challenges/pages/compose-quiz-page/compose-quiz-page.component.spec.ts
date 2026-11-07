@@ -3394,6 +3394,50 @@ describe('ComposeQuizPageComponent', () => {
         .flush({ items: [] });
     });
 
+    it('takes the challenge the previous screen handed over, as plain text', async () => {
+      const getState = vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue({
+        challenge: {
+          id: challengeId,
+          title: '<p>Joins</p>',
+          description: '<p>INNER y <em>OUTER</em> JOIN.</p>',
+          type: 'THEORETICAL',
+          difficulty: 'BASIC',
+          retries: 3,
+          approvalThreshold: 70,
+          currentVersion: 1,
+        },
+      });
+      try {
+        await start();
+
+        expect(page.aiQuizContext()).toEqual({
+          title: 'Joins',
+          description: 'INNER y OUTER JOIN.',
+          difficulty: 'BASIC',
+        });
+      } finally {
+        getState.mockRestore();
+      }
+    });
+
+    it('falls back to the title of the link when no challenge is known yet', async () => {
+      route.snapshot = {
+        queryParamMap: convertToParamMap({ courseCohortId, title: 'Árboles B' }),
+      };
+      // The page reads its query params when it is created: it is created again with the title.
+      fixture.destroy();
+      fixture = TestBed.createComponent(ComposeQuizPageComponent);
+      page = fixture.componentInstance;
+      element = fixture.nativeElement as HTMLElement;
+      await start();
+
+      expect(page.aiQuizContext()).toEqual({
+        title: 'Árboles B',
+        description: '',
+        difficulty: undefined,
+      });
+    });
+
     it('does not offer it without a course: the questions would have nowhere to land', async () => {
       route.snapshot = { queryParamMap: convertToParamMap({}) };
       // The page reads its query params when it is created: it is created again without the course.
