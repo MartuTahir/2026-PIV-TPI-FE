@@ -8316,7 +8316,11 @@
           "closesDate": "Fecha de cierre",
           "closesTime": "Hora de cierre",
           "closesDuration": "Dura {{ duration }} desde la apertura (de 1 hora a 14 días).",
-          "mechanicsGroup": "Mecánica del ítem"
+          "mechanicsGroup": "Mecánica del ítem",
+          "tips": {
+            "base": "La oferta más baja que se acepta: nadie puede ofertar menos que esto. Vacío: la subasta arranca desde 1 moneda. Es independiente del precio del ítem en la tienda.",
+            "increment": "Cuánto tiene que superar cada oferta a la mejor del momento. Por ejemplo, con 10, si la mejor es 100 la siguiente tiene que ser de 110 o más. Vacío: alcanza con superarla por 1 moneda. Solo existe en la puja visible."
+          }
         },
         "viewLabel": "Vista de las subastas",
         "bids": {

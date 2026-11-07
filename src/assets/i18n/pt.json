@@ -8316,7 +8316,11 @@
           "closesDate": "Data de encerramento",
           "closesTime": "Hora de encerramento",
           "closesDuration": "Dura {{ duration }} desde a abertura (de 1 hora a 14 dias).",
-          "mechanicsGroup": "Mecânica do item"
+          "mechanicsGroup": "Mecânica do item",
+          "tips": {
+            "base": "O menor lance aceito: ninguém pode oferecer menos do que isso. Vazio: o leilão começa em 1 moeda. Não depende do preço do item na loja.",
+            "increment": "Quanto cada lance precisa superar o melhor do momento. Por exemplo, com 10, se o melhor é 100 o próximo precisa ser 110 ou mais. Vazio: basta superar por 1 moeda. Só existe no lance visível."
+          }
         },
         "viewLabel": "Visualização dos leilões",
         "bids": {

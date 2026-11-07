@@ -8316,7 +8316,11 @@
           "closesDate": "Closing date",
           "closesTime": "Closing time",
           "closesDuration": "Runs {{ duration }} from the opening (1 hour to 14 days).",
-          "mechanicsGroup": "Item mechanics"
+          "mechanicsGroup": "Item mechanics",
+          "tips": {
+            "base": "The lowest bid accepted: nobody can bid less than this. Empty: the auction starts from 1 coin. It is independent of the item price in the shop.",
+            "increment": "How much each bid has to beat the current best by. For example, with 10, if the best is 100 the next one has to be 110 or more. Empty: beating it by 1 coin is enough. Only for visible bidding."
+          }
         },
         "viewLabel": "Auctions view",
         "bids": {

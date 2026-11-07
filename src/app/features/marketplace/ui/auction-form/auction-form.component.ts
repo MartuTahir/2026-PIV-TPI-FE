@@ -57,6 +57,7 @@ import {
   MARKET_FIELD_LENGTH,
 } from '../../data-access/market-input-limits';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
+import { FieldTipComponent } from '../field-tip/field-tip.component';
 import { AuctionCardComponent } from '../auction-card/auction-card.component';
 
 /** A base template the professor can auction (lives are left out by the page). */
@@ -91,6 +92,7 @@ let nextLegendGroup = 0;
 @Component({
   selector: 'app-auction-form',
   imports: [
+    FieldTipComponent,
     HelpHintComponent,
     AuctionCardComponent,
     CodeFieldDirective,
@@ -333,31 +335,39 @@ let nextLegendGroup = 0;
                 <fieldset class="group">
                   <legend class="group-title">{{ t('amountsGroup') }}</legend>
                   <div class="group-grid">
-                    <generic-input
-                      type="text"
-                      inputmode="numeric"
-                      class="tpi-num"
-                      [appCodeField]="digitChar"
-                      [maxlength]="fieldLength.auctionAmount"
-                      [label]="t('base')"
-                      [hint]="t('baseHint')"
-                      [error]="error('base')"
-                      [value]="value().base"
-                      (valueChange)="patch({ base: $event })"
-                    />
-                    @if (value().mode === 'VISIBLE') {
+                    <div class="tip-field">
+                      <app-field-tip [label]="t('base')" [tip]="t('tips.base')" />
                       <generic-input
                         type="text"
                         inputmode="numeric"
                         class="tpi-num"
                         [appCodeField]="digitChar"
                         [maxlength]="fieldLength.auctionAmount"
-                        [label]="t('increment')"
-                        [hint]="t('incrementHint')"
-                        [error]="error('increment')"
-                        [value]="value().increment"
-                        (valueChange)="patch({ increment: $event })"
+                        [label]="t('base')"
+                        [labelHidden]="true"
+                        [hint]="t('baseHint')"
+                        [error]="error('base')"
+                        [value]="value().base"
+                        (valueChange)="patch({ base: $event })"
                       />
+                    </div>
+                    @if (value().mode === 'VISIBLE') {
+                      <div class="tip-field">
+                        <app-field-tip [label]="t('increment')" [tip]="t('tips.increment')" />
+                        <generic-input
+                          type="text"
+                          inputmode="numeric"
+                          class="tpi-num"
+                          [appCodeField]="digitChar"
+                          [maxlength]="fieldLength.auctionAmount"
+                          [label]="t('increment')"
+                          [labelHidden]="true"
+                          [hint]="t('incrementHint')"
+                          [error]="error('increment')"
+                          [value]="value().increment"
+                          (valueChange)="patch({ increment: $event })"
+                        />
+                      </div>
                     }
                   </div>
                   <generic-callout tone="info" [title]="t('reservedTitle')" [live]="false">

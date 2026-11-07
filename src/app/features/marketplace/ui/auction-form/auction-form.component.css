@@ -246,3 +246,11 @@
   padding: var(--space-4) var(--space-5);
   border-top: 1px solid var(--tpi-border);
 }
+
+/* A field whose title explains it in a tooltip: the title sits right above the control. */
+.tip-field {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  min-width: 0;
+}
