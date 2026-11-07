@@ -1682,6 +1682,7 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
         available: result.available ?? true,
         availableFrom: result.availableFrom,
         availableUntil: result.availableUntil,
+        alwaysAvailable: result.alwaysAvailable,
         allowedRetries: result.allowedRetries ?? null,
         timeLimitMinutes: result.timeLimitMinutes ?? null,
         allowedItemEffects: result.allowedItemEffects,

@@ -16577,6 +16577,7 @@
     "inventory": {
       "uses": "{{ left }} of {{ max }} uses",
       "backpackOf": "{{ course }} backpack",
+      "backpackPicture": "{{ backpack }}: {{ used }}",
       "search": "Search an item",
       "noAvailable": "You have no available items in this course.",
       "emptySlot": "No items equipped in {{ scope }}",
@@ -16855,8 +16856,8 @@
       "seeMore": "See all item movements"
     },
     "staffEconomy": {
-      "title": "Course economy",
-      "subtitle": "All the coin, life and item activity of the cohort",
+      "title": "Coins and movements",
+      "subtitle": "Review every recorded coins, lives and items movement of the course.",
       "period": {
         "month": "This month",
         "week": "This week",
@@ -16898,12 +16899,23 @@
       "salesCut": "The period has more sales than can be read: some chests may show up as purchases. Pick a shorter period.",
       "revertedMark": "reversed",
       "tableCaption": "Course movements",
+      "legajo": "ID {{ number }}",
+      "balanceNone": "No coins balance",
+      "totals": {
+        "movements": "Movements",
+        "earned": "Credited",
+        "spent": "Used",
+        "net": "Net",
+        "failed": "We could not load the totals."
+      },
       "col": {
         "date": "Date",
         "student": "Student",
         "type": "Type",
         "detail": "Detail",
-        "amount": "Amount"
+        "amount": "Amount",
+        "movement": "Movement",
+        "balance": "Balance"
       },
       "chip": {
         "challenge": "Challenge",
@@ -18216,6 +18228,7 @@
         "cloneName": "You need to enter a name for the new course.",
         "originRequired": "You need to pick a source course to clone.",
         "subjectRequired": "You need to pick a subject.",
+        "subjectUnavailable": "The chosen subject is not available. Pick another one.",
         "startBeforeToday": "The start date can't be earlier than today.",
         "startRequired": "The start date is required.",
         "endBeforeStart": "The end date must be after the start date.",
@@ -20789,7 +20802,9 @@
         "noStudentsDescription": "Grades show up once students have a validated enrollment.",
         "filteredTitle": "No student matches the filters",
         "filteredDescription": "Try another search or clear the filters.",
-        "clearFilters": "Clear filters"
+        "clearFilters": "Clear filters",
+        "pageErrorTitle": "We could not load this page of grades",
+        "pageErrorDescription": "It may be a connection problem or one of the services. Try again in a few seconds."
       },
       "pagination": {
         "noun": "students",
@@ -20805,6 +20820,21 @@
         "openShort": "Show breakdown",
         "close": "Close breakdown",
         "focused": "Focused challenge",
+        "filters": {
+          "region": "Search and filter challenges",
+          "searchLabel": "Search challenge",
+          "searchPlaceholder": "Search by challenge",
+          "clearSearch": "Clear search",
+          "panelTitle": "Challenge filters",
+          "showUnattempted": "Show challenges without attempts",
+          "typeLabel": "Type",
+          "resultLabel": "Result",
+          "progressLabel": "Status",
+          "finished": "Finished",
+          "count": "Challenges: {{ shown }} of {{ total }}",
+          "noAttemptsTitle": "This student has no attempts yet",
+          "noAttemptsDescription": "Show the challenges without attempts to see each one's detail."
+        },
         "loading": "Loading the breakdown…",
         "errorTitle": "We could not load the breakdown",
         "errorDescription": "Try again in a few seconds.",
@@ -20879,7 +20909,9 @@
       "export": {
         "button": "Export CSV",
         "done": "Downloaded the CSV with {{ count }} students.",
-        "fileName": "grades-course-{{ id }}.csv"
+        "fileName": "grades-course-{{ id }}.csv",
+        "exporting": "Exporting…",
+        "failed": "We could not export the grades. Try again."
       },
       "csv": {
         "studentNumber": "File number"
@@ -24309,15 +24341,15 @@
   "studentNodeStatus": {
     "viewed": "Viewed",
     "redo": "Redo",
-    "redoWithGradeAndRetries": "Redo · {{ score }}/10 · {{ count }} attempts that do not consume lives",
-    "redoWithGradeAndOneRetry": "Redo · {{ score }}/10 · 1 attempt that does not consume a life",
-    "redoWithGrade": "Redo · {{ score }}/10",
+    "redoWithGradeAndRetries": "Redo · {{ score }}/100 · {{ count }} attempts that do not consume lives",
+    "redoWithGradeAndOneRetry": "Redo · {{ score }}/100 · 1 attempt that does not consume a life",
+    "redoWithGrade": "Redo · {{ score }}/100",
     "redoWithRetries": "Redo · {{ count }} attempts that do not consume lives",
     "redoWithOneRetry": "Redo · 1 attempt that does not consume a life",
     "redoRiskLife": "Redo · next attempt risks a life",
-    "redoRiskLifeWithGrade": "Redo · {{ score }}/10 · next attempt risks a life",
+    "redoRiskLifeWithGrade": "Redo · {{ score }}/100 · next attempt risks a life",
     "passed": "Passed",
-    "passedWithGrade": "Passed · {{ score }}/10",
+    "passedWithGrade": "Passed · {{ score }}/100",
     "toGrade": "To be graded",
     "pendingReading": "Pending reading",
     "read": "Read"
@@ -24976,6 +25008,7 @@
     "materialHintNone": "This unit has no files in Subjects. Upload them in its section to be able to link them.",
     "materialPlaceholder": "Choose the material…",
     "materialRequired": "Choose the material: a reading cannot be left without content.",
+    "materialRequiredToAdvance": "Complete the content to continue.",
     "materialSourceLabel": "Where does the content come from?",
     "materialSourceUnit": "Unit material",
     "materialSourceUnitHint": "Pick a file already uploaded to this unit.",
@@ -25032,6 +25065,7 @@
     },
     "availableFrom": "Available from",
     "availableUntil": "Available until",
+    "alwaysAvailable": "Always available",
     "date": "Date",
     "windowHint": "Outside the availability window the student sees the node but cannot start it.",
     "windowOrder": "\"From\" has to be earlier than \"until\".",
@@ -36548,7 +36582,7 @@
     },
     "hub": {
       "title": "Calibration",
-      "intro": "Calibrating means testing the AI evaluator with sample conversations to see whether it gives the scores you would give.",
+      "intro": "Test the AI evaluator with sample conversations to see whether it gives the scores you would give.",
       "current": "Current calibration:",
       "currentUnnamed": "a rubric no longer listed in the course",
       "currentUnknown": "could not be checked.",

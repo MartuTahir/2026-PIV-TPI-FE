@@ -3,12 +3,6 @@
   gap: var(--page-gap);
 }
 
-.lead {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-ui);
-}
-
 /* The title and the actions share a row, on one baseline (the text of the buttons on the line
    of the title); the lead goes under both. */
 .page-head {
