@@ -1,5 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { Component, signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -792,6 +796,91 @@ describe('AdminDashboardHomeComponent', () => {
       expect(status.alerts().length).toBe(230);
       expect(status.activeAlertCount()).toBe(230);
       expect(status.refreshFailed()).toBe(true);
+    });
+
+    describe('when the list moves between two reads', () => {
+      /**
+       * 201 open alerts, then 202 after a new one appears: it takes the first place, so every
+       * page hands one alert to the next (`a99` goes to page 1, `b99` to page 2). Reading page 0 of
+       * the new round with pages 1 and 2 of the old one would lose `a99`.
+       */
+      const BEFORE = {
+        page0: openAlerts(100, 'a'),
+        page1: openAlerts(100, 'b'),
+        page2: [alert('c0', 'C-1')],
+      };
+      const AFTER = {
+        page0: [alert('n', 'C-1'), ...openAlerts(99, 'a')],
+        page1: [alert('a99', 'C-1'), ...openAlerts(99, 'b')],
+        page2: [alert('b99', 'C-1'), alert('c0', 'C-1')],
+      };
+      const FIRST_ROUND: Responses = {
+        ...HEALTHY,
+        [ALERTS_PAGE(0)]: alertPage(BEFORE.page0, 201),
+        [ALERTS_PAGE(1)]: alertPage(BEFORE.page1, 201),
+        [ALERTS_PAGE(2)]: alertPage(BEFORE.page2, 201),
+      };
+      const flushPage = (request: TestRequest, items: unknown[], total: number): void =>
+        request.flush(alertPage(items, total) as object);
+      const idsOf = (alerts: readonly unknown[]): string[] =>
+        alerts.map(item => (item as { id: string }).id).sort();
+
+      /** The three pages of the new round, still open; any other request gets its empty answer. */
+      async function startNewRound(status: BackofficeStatusService): Promise<TestRequest[]> {
+        status.reload();
+        await tick();
+        const pages: TestRequest[] = [];
+        for (const request of http.match(() => true)) {
+          const url = request.request.urlWithParams;
+          const page = [0, 1, 2].find(index => url.endsWith(ALERTS_PAGE(index)));
+          if (page === undefined) request.flush([]);
+          else pages[page] = request;
+        }
+        return pages;
+      }
+
+      it('keeps the whole last list until every page of the new read has arrived', async () => {
+        create('all');
+        await settle(FIRST_ROUND);
+        const status = TestBed.inject(BackofficeStatusService);
+        const before = idsOf([...BEFORE.page0, ...BEFORE.page1, ...BEFORE.page2]);
+        expect(idsOf(status.alerts())).toEqual(before);
+
+        const pages = await startNewRound(status);
+        flushPage(pages[0], AFTER.page0, 202);
+        await tick();
+
+        // Only page 0 is new: showing it with the old pages 1 and 2 would drop `a99`.
+        expect(idsOf(status.alerts())).toEqual(before);
+        expect(status.activeAlertCount()).toBe(201);
+
+        flushPage(pages[1], AFTER.page1, 202);
+        flushPage(pages[2], AFTER.page2, 202);
+        await tick();
+
+        expect(idsOf(status.alerts())).toEqual(
+          idsOf([...AFTER.page0, ...AFTER.page1, ...AFTER.page2]),
+        );
+        expect(status.activeAlertCount()).toBe(202);
+      });
+
+      it('keeps the last whole list, not a mix, when a page of the new read fails', async () => {
+        create('all');
+        await settle(FIRST_ROUND);
+        const status = TestBed.inject(BackofficeStatusService);
+        const before = idsOf([...BEFORE.page0, ...BEFORE.page1, ...BEFORE.page2]);
+
+        const pages = await startNewRound(status);
+        flushPage(pages[0], AFTER.page0, 202);
+        await tick();
+        pages[2].flush('boom', { status: 500, statusText: 'Server Error' });
+        flushPage(pages[1], AFTER.page1, 202);
+        await tick();
+
+        expect(idsOf(status.alerts())).toEqual(before);
+        expect(status.activeAlertCount()).toBe(201);
+        expect(status.refreshFailed()).toBe(true);
+      });
     });
 
     it('stops at ten pages and counts what it could not read as left out of the queue', async () => {

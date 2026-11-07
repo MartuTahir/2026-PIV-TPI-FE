@@ -91,9 +91,14 @@ export class BackofficeStatusService {
     ...this.nextAlertsPages.slice(0, this.extraAlertPages()),
   ]);
 
-  /** Whether every page the open alerts need has a value: a missing one would cut the list. */
+  /**
+   * Whether every page the open alerts need has settled in the same round: it has a value and is
+   * not being read again. A resource keeps its previous value while it reloads, so `hasValue()`
+   * alone would let the pages that already answered mix with the ones of the last round that have
+   * not, and a list shifted by a new alert would lose the ones that moved between pages.
+   */
   private readonly allAlertPagesLoaded = computed(() =>
-    this.alertPages().every(page => page.hasValue()),
+    this.alertPages().every(page => page.hasValue() && !page.isLoading()),
   );
 
   /**
@@ -102,9 +107,10 @@ export class BackofficeStatusService {
    * has the same permission as the flat list it replaces, which the backend deprecated
    * (tpi-backoffice#381).
    *
-   * The pages after the first one start together once its total says they are needed, and the
-   * request only has a value when all of them do, so a page that fails keeps the last complete
-   * list on screen instead of a cut one. `status()` is the one of the first page.
+   * The pages after the first one start together once its total says they are needed. The request
+   * only has a value when all of them have settled in the same round, so while one is still being
+   * read, or if one fails, the last complete list stays on screen instead of a cut or mixed one.
+   * `status()` is the one of the first page.
    *
    * shortcut: at most `ACTIVE_ALERTS_EXTRA_PAGES + 1` pages (1000 alerts); past that the list
    * keeps the newest ones and `activeAlertOverflow` says how many are missing. Nothing on the
