@@ -16895,7 +16895,10 @@
         "month": "Este mês",
         "week": "Esta semana",
         "course": "Todo o curso",
-        "custom": "Personalizado"
+        "custom": "Personalizado",
+        "today": "Hoje",
+        "days7": "Últimos 7 dias",
+        "days30": "Últimos 30 dias"
       },
       "reload": "Atualizar",
       "filtersLabel": "Filtros dos movimentos",
@@ -17037,6 +17040,47 @@
           "title": "Itens",
           "step1": "São os itens que os alunos ativos têm hoje, de acordo com o seu estado.",
           "step2": "Não dependem do período escolhido: mostram como estão agora."
+        }
+      },
+      "filters": {
+        "button": "Filtros",
+        "activeCount": "(ativos: {{ count }})",
+        "active": "Filtros ativos",
+        "clear": "Limpar filtros",
+        "removeOne": "Remover filtro: {{ label }}",
+        "group": {
+          "period": "Período",
+          "type": "Tipo de movimento",
+          "direction": "Créditos e débitos",
+          "amount": "Valor"
+        },
+        "direction": {
+          "all": "Créditos e débitos",
+          "credit": "Só créditos",
+          "debit": "Só débitos"
+        },
+        "amountFrom": "De",
+        "amountTo": "Até",
+        "amountInvalid": "Digite um número maior ou igual a 0.",
+        "amountOrder": "O valor mínimo não pode ser maior que o máximo.",
+        "chip": {
+          "range": "De {{ from }} a {{ to }}",
+          "rangeFrom": "Desde {{ from }}",
+          "rangeTo": "Até {{ to }}",
+          "amountMin": "Valor a partir de {{ amount }}",
+          "amountMax": "Valor até {{ amount }}"
+        }
+      },
+      "export": {
+        "button": "Exportar",
+        "col": {
+          "date": "Data e hora",
+          "student": "Aluno",
+          "legajo": "Matrícula",
+          "type": "Tipo",
+          "movement": "Movimento",
+          "amount": "Valor em moedas",
+          "balance": "Saldo de moedas"
         }
       }
     }
