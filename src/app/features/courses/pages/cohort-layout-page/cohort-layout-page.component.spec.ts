@@ -144,6 +144,21 @@ describe('CohortLayoutPageComponent', () => {
     expect(can).toHaveBeenCalledWith('configureCohortParameters');
   });
 
+  it('offers the teacher panel tab on the course capability, never on the Backoffice one', () => {
+    // GIVEN only the Backoffice panel is allowed, as for an ADMIN visiting the course
+    can.mockImplementation(capability => capability === 'viewTeacherPanel');
+
+    // WHEN / THEN the tab stays hidden
+    expect(fixture.componentInstance.canViewTeacherPanel()).toBe(false);
+
+    // AND with the course capability, as for the staff of the course, it is offered
+    can.mockImplementation(capability => capability === 'viewCourseTeacherPanel');
+    const staff = TestBed.createComponent(CohortLayoutPageComponent);
+    expect(staff.componentInstance.canViewTeacherPanel()).toBe(true);
+    expect(can).toHaveBeenCalledWith('viewCourseTeacherPanel');
+    expect(can).not.toHaveBeenCalledWith('viewTeacherPanel');
+  });
+
   it('renders the page loading state when loading and no cohort is present', () => {
     facade.isLoading.set(true);
     facade.cohort.set(null);

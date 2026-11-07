@@ -211,9 +211,43 @@
   font-size: var(--fs-micro);
 }
 
-.bell-unread-empty {
-  margin: 0;
+/* What an empty bell shows where the list would be: a faded background, not a notice. */
+.bell-caught-up {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 14rem;
+  padding: var(--space-6) var(--space-4);
   color: var(--tpi-text-secondary);
+  text-align: center;
+}
+
+.bell-caught-up-art {
+  position: relative;
+  display: inline-flex;
+  margin-block-end: var(--space-2);
+  opacity: 0.45;
+}
+
+.bell-caught-up-check {
+  position: absolute;
+  inset-block-end: 0.15rem;
+  inset-inline-end: -0.35rem;
+}
+
+.bell-caught-up-title,
+.bell-caught-up-hint {
+  margin: 0;
+}
+
+.bell-caught-up-title {
+  font-weight: 600;
+}
+
+.bell-caught-up-hint {
+  font-size: var(--fs-micro);
 }
 
 .bell-loading {

@@ -13,6 +13,7 @@ import { cohortCapabilityGuard } from './data-access/cohort-capability.guard';
 import { cohortDashboardGuard } from './data-access/cohort-dashboard-access.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { roadmapCreationGuard } from './data-access/roadmap-creation.guard';
+import { courseTeacherPanelGuard } from './data-access/course-teacher-panel.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
 import { subjectsManagerGuard } from './data-access/subjects-manager.guard';
@@ -376,11 +377,13 @@ export const COURSES_ROUTES: Routes = [
       // The teacher panel of the cohort (HU12), moved from the Backoffice into the course of the
       // professor. The route asks the teaching membership of the cohort (manager, professor or
       // read-only professor, the same staff roles the Backoffice accepts from T02) and the panel
-      // code; the Backoffice checks the T02 membership again on every read.
+      // of the course staff (PROFESSOR or GESTOR, never an ADMIN visiting the course); the
+      // Backoffice checks the T02 membership again on every read.
       {
         path: 'teacher-panel',
         title: titleOf('courses.routes.teacherPanel.title'),
-        canMatch: [permissionGuard('viewTeacherPanel')],
+        // An ADMIN following a link to the tab lands on the same course in the Backoffice panel.
+        canMatch: [courseTeacherPanelGuard],
         canActivate: [cohortProfessorGuard],
         providers: [BackofficeStatusService],
         loadComponent: () =>
