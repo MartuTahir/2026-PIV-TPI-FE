@@ -320,27 +320,18 @@ export class SectionEditorDrawerComponent implements OnInit {
         next: configuration => {
           this.restrictionsLoaded = true;
           const conditions = configuration.conditions ?? [];
-          const groupConditions = conditions.filter(
-            condition => condition.type === 'GROUP' && condition.cohortGroupId,
-          );
-          const roadmapGroupIds = new Set(this.roadmapGroupIds());
           const date = conditions.find(condition => condition.type === 'DATE');
+          // Every persisted group is kept here, even one outside the roadmap (not shown as a
+          // checkbox), so saving never drops it, whenever the roadmap groups arrive.
+          const groupIds = conditions.flatMap(condition =>
+            condition.type === 'GROUP' && condition.cohortGroupId ? [condition.cohortGroupId] : [],
+          );
           this.otherConditions.set(
-            conditions.filter(
-              condition =>
-                condition !== date &&
-                (condition.type !== 'GROUP' ||
-                  !condition.cohortGroupId ||
-                  !roadmapGroupIds.has(condition.cohortGroupId)),
-            ),
+            conditions.filter(condition => condition !== date && condition.type !== 'GROUP'),
           );
           this.operator.set(configuration.operator);
           this.onUnmet.set(configuration.onUnmet);
-          this.selectedGroupIds.set(
-            groupConditions
-              .map(condition => condition.cohortGroupId)
-              .filter((groupId): groupId is string => !!groupId && roadmapGroupIds.has(groupId)),
-          );
+          this.selectedGroupIds.set([...new Set(groupIds)]);
           this.visibleFrom.set(this.toLocalValue(date?.from));
           this.visibleUntil.set(this.toLocalValue(date?.until));
         },
