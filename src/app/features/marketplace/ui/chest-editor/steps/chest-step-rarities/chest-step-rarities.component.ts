@@ -51,6 +51,7 @@ import {
   MAX_CHEST_RARITY_WEIGHT,
 } from '../../../../data-access/market-input-limits';
 import { chestRarityLabelKey, chestRarityToken } from '../../../chest-rarity';
+import { ItemArtComponent } from '../../../item-art/item-art.component';
 import { CHEST_EDITOR_HELP_TOPICS } from '../../chest-editor-help';
 
 let nextKeysHintId = 0;
@@ -85,6 +86,7 @@ function dropListId(rarity: ChestRarity): string {
     GenericTooltip,
     HelpHintComponent,
     TPipe,
+    ItemArtComponent,
   ],
   templateUrl: './chest-step-rarities.component.html',
   styleUrl: './chest-step-rarities.component.css',

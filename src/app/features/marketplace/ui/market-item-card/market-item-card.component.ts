@@ -5,12 +5,12 @@ import {
   GenericCard,
   GenericIcon,
   GenericIconName,
-  GenericItemIcon,
-  ItemIconVariant,
   ItemKind,
   Tone,
 } from '@2026-p4-fe/ui';
 
+import type { ItemIconColor } from '../../data-access/item-icon';
+import { ItemArtComponent } from '../item-art/item-art.component';
 import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
 
 /**
@@ -27,7 +27,7 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
  */
 @Component({
   selector: 'app-market-item-card',
-  imports: [GenericBadge, GenericCard, GenericIcon, GenericItemIcon, ItemIcon3dComponent],
+  imports: [GenericBadge, GenericCard, GenericIcon, ItemArtComponent, ItemIcon3dComponent],
   template: `
     <generic-card padding="none" [fill]="true" [stack]="true">
       <div [class]="itemClass()">
@@ -42,10 +42,10 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
                 [size]="iconSize()"
               />
             } @else {
-              <generic-item-icon
+              <app-item-art
                 [kind]="kind()"
-                [tier]="tier()"
-                [variant]="variant()"
+                [tier]="tier() ?? 1"
+                [color]="variant()"
                 [size]="iconSize()"
               />
             }
@@ -100,7 +100,7 @@ export class MarketItemCardComponent {
   readonly tone = input<Tone>('primary');
   readonly kind = input.required<ItemKind>();
   readonly tier = input<number | undefined>(undefined);
-  readonly variant = input<ItemIconVariant>('default');
+  readonly variant = input<ItemIconColor>('default');
   /** Draws the icon as the 3D item on trial (`app-item-icon-3d`) instead of the kit's flat sprite. */
   readonly art3d = input(false);
   readonly effect = input('');
