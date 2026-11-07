@@ -394,13 +394,19 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
 
   describe('structure of the section', () => {
     const status = (): string =>
-      [...host().querySelectorAll('[role="status"].state > *')]
-        .map(each => each.textContent?.trim())
-        .join(' ');
+      [...host().querySelectorAll('.state > *')].map(each => each.textContent?.trim()).join(' ');
     const disclosure = (): HTMLElement | null => host().querySelector('generic-disclosure');
     const opened = (): boolean =>
       disclosure()?.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded') ===
       'true';
+
+    it('does not announce the summary on its own: the sum of the criteria already does', () => {
+      const state = host().querySelector('.state');
+
+      expect(state).not.toBeNull();
+      expect(state?.getAttribute('role')).toBeNull();
+      expect(state?.getAttribute('aria-live')).toBeNull();
+    });
 
     it('puts the text first, then the assistant, then the options', () => {
       setup();

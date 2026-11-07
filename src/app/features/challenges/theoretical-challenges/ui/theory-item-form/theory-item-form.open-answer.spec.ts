@@ -248,8 +248,7 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
     it('tells what the AI looks at, and sums the criteria once there are some', () => {
       const fixture = aiForm();
       const state = (): string =>
-        element(fixture).querySelector('app-open-answer-criterion [role="status"].state')
-          ?.textContent ?? '';
+        element(fixture).querySelector('app-open-answer-criterion .state')?.textContent ?? '';
       expect(state()).toContain('Sin criterio de corrección');
 
       fixture.componentInstance.openCriteria.set([

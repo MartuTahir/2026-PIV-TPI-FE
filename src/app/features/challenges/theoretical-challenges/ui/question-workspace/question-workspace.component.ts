@@ -382,7 +382,7 @@ export class QuestionWorkspaceComponent {
    * @param event the press on the space around the form
    */
   protected pressStart(event: Event): void {
-    this.pressedOutside = event.target === event.currentTarget;
+    this.pressedOutside = this.isEmptySpace(event);
   }
 
   /**
@@ -391,8 +391,22 @@ export class QuestionWorkspaceComponent {
    * @param event the release on the space around the form
    */
   protected pressEnd(event: Event): void {
-    const outside = this.pressedOutside && event.target === event.currentTarget;
+    const outside = this.pressedOutside && this.isEmptySpace(event);
     this.pressedOutside = false;
     if (outside) this.closed.emit();
+  }
+
+  /**
+   * A main-button press on the space itself: not on the form, not a right or middle click, and not
+   * on the scrollbar of the space (it belongs to the same element, past its client width).
+   * @param event the press or release
+   * @returns whether it counts as pressing the empty space
+   */
+  private isEmptySpace(event: Event): boolean {
+    if (event.target !== event.currentTarget) return false;
+    const press = event as MouseEvent;
+    if (press.button > 0) return false;
+    const space = event.currentTarget as HTMLElement;
+    return !(space.clientWidth > 0 && press.offsetX >= space.clientWidth);
   }
 }

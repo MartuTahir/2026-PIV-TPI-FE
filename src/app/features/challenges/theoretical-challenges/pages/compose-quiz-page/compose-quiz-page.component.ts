@@ -1846,6 +1846,14 @@ export class ComposeQuizPageComponent {
   addAndNextShortcut(event: Event): void {
     const state = this.editor();
     if (state?.key !== null || state.intoBank) return;
+    const key = event as KeyboardEvent;
+    if (key.repeat || key.isComposing || key.defaultPrevented) return;
+    // Enter inside a menu, listbox or dialog opened in the editor belongs to it. The editor is
+    // itself a dialog (the drawer), so only a popup nested in it counts.
+    const popup = '[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]';
+    const drawer = (event.currentTarget as Element | null)?.querySelector('[role="dialog"]');
+    const inside = event.target instanceof Element ? event.target.closest(popup) : null;
+    if (inside && inside !== drawer) return;
     event.preventDefault();
     this.confirmEditor(true);
   }
@@ -1904,6 +1912,16 @@ export class ComposeQuizPageComponent {
       if (next) {
         this.openEditor({ key: null, type: state.type, visited: [state.type], fieldErrors: {} });
         this.addedAndNext.set(this.selected().length);
+        // The new session draws new forms and the focused field goes with the old one: put the
+        // focus on the first field of the blank form, as the bank editor does after saving.
+        afterNextRender(
+          () =>
+            this.host.nativeElement
+              .querySelector('app-question-workspace .editor-card')
+              ?.querySelector<HTMLElement>('textarea, input:not([type="hidden"])')
+              ?.focus(),
+          { injector: this.injector },
+        );
         return;
       }
     } else {

@@ -1129,6 +1129,44 @@ describe('ComposeQuizPageComponent', () => {
         expect(page.editor()?.type).toBe('OPEN_ANSWER');
       });
 
+      it('puts the focus on the first field of the blank form, ready to type the next one', async () => {
+        await start();
+        page.bankOpen.set(false);
+        await writeOpenAnswer('HTTP no guarda estado.');
+
+        button('Agregar y crear otra')!.click();
+        fixture.detectChanges();
+        // HU123: the reopened editor reads its course again; unanswered, the page never settles.
+        await answerCourse();
+        await new Promise<void>(resolve => setTimeout(resolve));
+        fixture.detectChanges();
+
+        const focused = document.activeElement;
+        expect(focused?.matches('textarea, input')).toBe(true);
+        expect(element.querySelector('app-question-workspace')?.contains(focused)).toBe(true);
+      });
+
+      it('ignores Ctrl+Enter held down, and Ctrl+Enter inside a menu or a dialog of the editor', async () => {
+        await start();
+        page.bankOpen.set(false);
+        await writeOpenAnswer('HTTP no guarda estado.');
+        const workspace = element.querySelector('app-question-workspace')!;
+        const press = (target: Element, init: KeyboardEventInit = {}): void => {
+          target.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, ...init }),
+          );
+          fixture.detectChanges();
+        };
+
+        press(workspace, { repeat: true });
+        const listbox = document.createElement('div');
+        listbox.setAttribute('role', 'listbox');
+        workspace.querySelector('.editor-card')!.appendChild(listbox);
+        press(listbox);
+
+        expect(page.selected()).toEqual([]);
+      });
+
       it('keeps the editor and adds nothing while the question is incomplete', async () => {
         await start();
         page.bankOpen.set(false);
@@ -1147,7 +1185,7 @@ describe('ComposeQuizPageComponent', () => {
         await writeOpenAnswer('HTTP no guarda estado.');
         expect(button('Agregar y crear otra')).toBeDefined();
         expect(button('Agregar y crear otra')?.getAttribute('aria-keyshortcuts')).toBe(
-          'Control+Enter',
+          'Control+Enter Meta+Enter',
         );
 
         page.confirmEditor();

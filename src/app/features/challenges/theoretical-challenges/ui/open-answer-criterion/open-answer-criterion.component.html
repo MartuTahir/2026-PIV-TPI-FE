@@ -1,6 +1,8 @@
 <div class="section-head">
   <h4 class="section-title">{{ 'theoretical.rubric.status.title' | t }}</h4>
-  <p class="state" role="status">
+  <!-- Not a live region: typing a weight would announce it on every key, and the sum of the
+       criteria is already announced by the criteria editor. -->
+  <p class="state">
     @if (status().badge; as badge) {
       <generic-badge tone="success" appearance="soft" size="sm">{{ badge }}</generic-badge>
     }

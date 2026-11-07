@@ -86,6 +86,19 @@ describe('QuestionWorkspaceComponent (HU122)', () => {
       expect(closed).not.toHaveBeenCalled();
     });
 
+    it('stays open on a right or middle click around the form', () => {
+      create({ value: 'TRUE_FALSE' });
+      const closed = listen();
+
+      for (const button of [1, 2]) {
+        area().dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button }));
+        area().dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button }));
+      }
+      fixture.detectChanges();
+
+      expect(closed).not.toHaveBeenCalled();
+    });
+
     it('stays open when the list of types is pressed', () => {
       create({ value: 'TRUE_FALSE' });
       const closed = listen();
