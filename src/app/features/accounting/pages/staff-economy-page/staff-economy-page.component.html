@@ -62,6 +62,14 @@
               </span>
             }
           </button>
+          <generic-button
+            variant="secondary"
+            size="md"
+            [disabled]="!canExport()"
+            (click)="exportCsv()"
+          >
+            {{ 'accounting.staffEconomy.export.button' | t }}
+          </generic-button>
         </div>
 
         @if (panelOpen()) {

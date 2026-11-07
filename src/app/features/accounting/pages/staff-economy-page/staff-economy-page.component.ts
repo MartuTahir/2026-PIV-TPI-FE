@@ -30,9 +30,10 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
-import { formatIsoDay } from '../../../../core/format';
+import { formatInstant, formatIsoDay } from '../../../../core/format';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe, type I18nParams } from '../../../../core/i18n';
+import { ExportService, type CsvColumn } from '../../../../core/services/export.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { CohortGradesService } from '../../../courses/data-access/cohort-grades.service';
@@ -46,11 +47,13 @@ import { ManageForbiddenStateComponent } from '../../../marketplace/ui/manage-fo
 import { generalErrorMessageKey, toAccountingLoadError } from '../../data-access/accounting-error';
 import type { BackendHistoryPage } from '../../data-access/accounting-http/backend-accounting.dto';
 import {
+  ARGENTINA_TIME_ZONE,
   ECONOMY_PERIODS,
   MAX_STUDENT_IDS,
   applyFilter,
   chestOrdersOf,
   chipOf,
+  coinsBalanceAfter,
   MOVEMENT_FILTER_NAMES,
   argentinaDay,
   economyWindow,
@@ -73,6 +76,7 @@ import {
   amountRangeOf,
   amountRangeProblem,
   applyDirectionAndAmount,
+  coinsAmountOf,
   type MovementDirection,
 } from '../../data-access/staff-filters';
 import { isOrderRef } from '../../data-access/movement-transactions';
@@ -92,6 +96,32 @@ import {
 } from '../../ui/staff-movements-table/staff-movements-table.component';
 
 type MovementsPage = BackendHistoryPage<BackendStaffMovement>;
+
+/** One line of the exported file: what a row of the table shows, as plain values. */
+interface StaffExportRow extends Record<string, unknown> {
+  date: string;
+  student: string;
+  legajo: string;
+  type: string;
+  movement: string;
+  /** Signed coins of the transaction; empty when it moved no coins. */
+  amount: number | '';
+  balance: number | '';
+}
+
+/** Columns of the file, in order; headers are `accounting.staffEconomy.export.col.*`. */
+const EXPORT_COLUMNS: readonly (keyof StaffExportRow & string)[] = [
+  'date',
+  'student',
+  'legajo',
+  'type',
+  'movement',
+  'amount',
+  'balance',
+];
+
+/** Sortable in a spreadsheet, on the clock of the screen. */
+const EXPORT_DATE_TIME = 'yyyy-MM-dd HH:mm';
 
 /** A filter of the panel that is not at its start value, shown as a chip that removes it. */
 interface ActiveFilter {
@@ -151,6 +181,7 @@ export class StaffEconomyPageComponent {
   private readonly grades = inject(CohortGradesService);
   private readonly catalogService = inject(CatalogManageService);
   private readonly injector = inject(Injector);
+  private readonly exporter = inject(ExportService);
 
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
   readonly courseId = input.required<string>();
@@ -458,6 +489,11 @@ export class StaffEconomyPageComponent {
     this.toRows(this.ledger(), this.salesByOrder(), this.chestOrders()),
   );
 
+  /** There is something to export, read and with valid dates. */
+  protected readonly canExport = computed(
+    () => !this.loading() && this.filtered().length > 0 && !this.rangeError(),
+  );
+
   // --- Every movement of one student, in the side panel ---
 
   /** The student whose whole history is open; null while the panel is closed. */
@@ -725,6 +761,32 @@ export class StaffEconomyPageComponent {
 
   protected reloadSales(): void {
     this.sales.reload();
+  }
+
+  /**
+   * Downloads every transaction the filters show, not only the page open, as a CSV file. It is
+   * built from what was read: when the period has more than a read takes, the notice of the cut
+   * already says so, and the file has the same rows as the list. No new request.
+   */
+  protected exportCsv(): void {
+    if (!this.canExport()) return;
+    const items = this.filtered();
+    const rows = this.toRows(items, this.salesByOrder(), this.chestOrders());
+    const locale = this.i18n.locale();
+    const data = rows.map<StaffExportRow>((row, index) => ({
+      date: formatInstant(row.occurredAt, EXPORT_DATE_TIME, locale, ARGENTINA_TIME_ZONE),
+      student: row.student,
+      legajo: row.studentNumber ?? '',
+      type: this.i18n.t(`accounting.staffEconomy.chip.${row.chip.label}`),
+      movement: row.title,
+      amount: coinsAmountOf(items[index]) ?? '',
+      balance: coinsBalanceAfter(items[index].movement) ?? '',
+    }));
+    const columns: CsvColumn<StaffExportRow>[] = EXPORT_COLUMNS.map(key => ({
+      key,
+      header: this.i18n.t(`accounting.staffEconomy.export.col.${key}`),
+    }));
+    this.exporter.exportToCsv(data, `coins-movimientos-${argentinaDay(new Date())}`, columns);
   }
 
   protected reload(): void {

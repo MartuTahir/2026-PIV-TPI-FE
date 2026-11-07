@@ -10,6 +10,7 @@ import { vi } from 'vitest';
 import { GenericPagination } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ExportService } from '../../../../core/services/export.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { argentinaDay } from '../../data-access/staff-economy';
 import { StaffFiltersPanelComponent } from '../../ui/staff-filters-panel/staff-filters-panel.component';
@@ -61,6 +62,7 @@ const MOVEMENTS = {
 describe('StaffEconomyPageComponent', () => {
   let fixture: ComponentFixture<StaffEconomyPageComponent>;
   let http: HttpTestingController;
+  const exporter = { exportToCsv: vi.fn() };
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const cards = (): string =>
@@ -135,6 +137,7 @@ describe('StaffEconomyPageComponent', () => {
         provideRouter([]),
         provideFakeI18n({ 'accounting.staffEconomy.legajo': 'Legajo {{ number }}' }),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        { provide: ExportService, useValue: exporter },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -552,6 +555,90 @@ describe('StaffEconomyPageComponent', () => {
       expect(badge()).toBe('');
       expect(rows()).toBe(2);
       expect(panel()).not.toBeNull();
+    });
+  });
+
+  describe('export', () => {
+    const exportButton = (): HTMLButtonElement | null =>
+      Array.from(
+        host().querySelectorAll<HTMLButtonElement>('.filter-bar generic-button button'),
+      ).find(button => button.textContent?.includes('accounting.staffEconomy.export.button')) ??
+      null;
+
+    beforeEach(() => exporter.exportToCsv.mockClear());
+
+    it('exports every filtered transaction, not only the page, with translated headers', async () => {
+      // Twelve purchases and one credit: the page shows ten, the debits are twelve.
+      const purchases = Array.from({ length: 12 }, (_, index) => ({
+        ...MOVEMENTS.content[0],
+        coins: {
+          ...MOVEMENTS.content[0].coins,
+          id: `c${index}`,
+          sourceReferenceId: `order-${index}`,
+          createdDatetime: new Date(Date.UTC(2026, 9, 8, 21, 47 - index)).toISOString(),
+        },
+      }));
+      const credit = {
+        ...MOVEMENTS.content[0],
+        coins: {
+          ...MOVEMENTS.content[0].coins,
+          id: 'credit',
+          amount: 40,
+          movementType: 'CHALLENGE_CREDIT',
+          sourceReferenceId: 'attempt-1',
+        },
+      };
+      await answer(url =>
+        url.endsWith('/economy/movements')
+          ? { content: [...purchases, credit], page: 0, size: 100, totalElements: 13 }
+          : backend(url),
+      );
+      await openFilters();
+      panel()?.triggerEventHandler('directionPick', 'debit');
+      await settle();
+      expect(host().querySelectorAll('button.more').length).toBe(10);
+
+      exportButton()?.click();
+      expect(exporter.exportToCsv).toHaveBeenCalledTimes(1);
+      const [data, filename, columns] = exporter.exportToCsv.mock.calls[0] as [
+        Record<string, unknown>[],
+        string,
+        { key: string; header: string }[],
+      ];
+      expect(data.length).toBe(12);
+      expect(data[0]).toEqual({
+        // 21:47 UTC is 18:47 in Argentina.
+        date: '2026-10-08 18:47',
+        student: 'Ana Real',
+        legajo: '45678',
+        type: 'accounting.staffEconomy.chip.purchase',
+        movement: data[0]['movement'],
+        amount: -151,
+        balance: 152,
+      });
+      expect(columns.map(column => column.header)).toEqual([
+        'accounting.staffEconomy.export.col.date',
+        'accounting.staffEconomy.export.col.student',
+        'accounting.staffEconomy.export.col.legajo',
+        'accounting.staffEconomy.export.col.type',
+        'accounting.staffEconomy.export.col.movement',
+        'accounting.staffEconomy.export.col.amount',
+        'accounting.staffEconomy.export.col.balance',
+      ]);
+      expect(filename).toBe(`coins-movimientos-${argentinaDay(new Date())}`);
+      // Exporting reads nothing new.
+      expect(http.match(request => request.url.endsWith('/economy/movements')).length).toBe(0);
+    });
+
+    it('cannot export without rows', async () => {
+      await answer(url =>
+        url.endsWith('/economy/movements')
+          ? { ...MOVEMENTS, content: [], totalElements: 0 }
+          : backend(url),
+      );
+      expect(exportButton()?.disabled).toBe(true);
+      exportButton()?.click();
+      expect(exporter.exportToCsv).not.toHaveBeenCalled();
     });
   });
 
