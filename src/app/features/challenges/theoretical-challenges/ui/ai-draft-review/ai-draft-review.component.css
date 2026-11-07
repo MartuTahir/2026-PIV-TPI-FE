@@ -1,0 +1,62 @@
+:host {
+  display: block;
+}
+
+/* A group of the quiz list, after its questions: a line above it, not a box of its own. */
+.ai-review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--tpi-border);
+}
+
+.ai-review-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.ai-review-head h3 {
+  margin: 0;
+}
+
+.summary,
+.hint,
+.progress {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+/* The same list as the quiz questions above, so both read as one. */
+.ai-review-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Where the quiz rows have their drag handle: same width, so the columns line up. */
+.drag-handle {
+  width: 1.75rem;
+}
+
+.ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.ai-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.progress {
+  flex: 1 1 auto;
+}

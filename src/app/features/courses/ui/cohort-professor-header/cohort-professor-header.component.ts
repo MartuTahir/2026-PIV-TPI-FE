@@ -95,6 +95,8 @@ export class CohortProfessorHeaderComponent {
   readonly roleLabel = input<string>('');
   /** The cohort has a Git organization, so the student panel offers the practical environment. */
   readonly hasGitOrganization = input<boolean>(false);
+  /** Whether the question bank is on screen: its button would only open the same page. */
+  readonly questionBankOpen = input<boolean>(false);
 
   /** Asks the host to open the professor assignment modal. */
   readonly assignProfessors = output<void>();
