@@ -344,6 +344,50 @@ describe('TechnologySelectionStore', () => {
       http.match(URL);
     });
   });
+  // B0 characterization: these pin what the store does TODAY to the modality when a technology is
+  // ticked, so B1 changes them on purpose. They are not the desired behaviour.
+  describe('B0 characterization: the store rewrites the modality', () => {
+    const JAVA = option('java', {
+      language: 'JAVA',
+      combinations: [pair('BUG_FIXING', true), pair('ALGORITHMS', true)],
+    });
+    const CSHARP = option('csharp', {
+      language: 'CSHARP',
+      combinations: [pair('BUG_FIXING', false, 'Not for C#'), pair('ALGORITHMS', true)],
+    });
+    const SQL = option('sql', {
+      language: 'SQL',
+      kind: 'neutral',
+      combinations: [pair('BUG_FIXING', false), pair('ALGORITHMS', false), pair('SQL_QUERY', true)],
+    });
+
+    beforeEach(() => fakeLanguageCatalog().options.set([JAVA, CSHARP, SQL]));
+
+    it('moves a chosen BUG_FIXING to the first available type when C# is ticked', () => {
+      store.challengeType.set('BUG_FIXING');
+      store.toggle('csharp', true);
+      expect(store.challengeType()).toBe('ALGORITHMS');
+      http.match(URL);
+    });
+
+    it('leaves BUG_FIXING alone when Java is ticked', () => {
+      store.challengeType.set('BUG_FIXING');
+      store.toggle('java', true);
+      expect(store.challengeType()).toBe('BUG_FIXING');
+      http.match(URL);
+    });
+
+    it('writes SQL_QUERY on ticking SQL and ALGORITHMS back on unticking it', () => {
+      store.challengeType.set('BUG_FIXING');
+      store.toggle('sql', true);
+      expect(store.challengeType()).toBe('SQL_QUERY');
+      store.toggle('sql', false);
+      // The explicit BUG_FIXING choice is gone: the store restores a fixed default, not the previous one.
+      expect(store.challengeType()).toBe('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      http.match(URL);
+    });
+  });
+
   describe('SQL query and H2 transitions', () => {
     const OPTIONS = [
       option('java', { language: 'JAVA' }),
