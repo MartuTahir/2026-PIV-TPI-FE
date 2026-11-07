@@ -13,6 +13,7 @@ import {
   GenericButton,
   GenericEmptyState,
   GenericPagination,
+  GenericSkeleton,
   GenericTable,
   GenericTableAction,
   GenericTableCell,
@@ -52,6 +53,7 @@ export const MANUAL_ALERT_SORT_FIELDS: Readonly<Record<string, string>> = {
     GenericButton,
     GenericEmptyState,
     GenericPagination,
+    GenericSkeleton,
     GenericTable,
     GenericTableCell,
     TPipe,
@@ -69,6 +71,9 @@ export class ManualAlertsListComponent {
   /** Manual alerts, newest first as the backend sends them. */
   readonly alerts = input<ManualAlert[]>([]);
   readonly total = input(0);
+
+  /** Whether the page is being read: with nothing to show yet, a skeleton, not the empty state. */
+  readonly loading = input(false);
 
   /** Course names by id. */
   readonly courseNames = input<ReadonlyMap<string, string>>(new Map());

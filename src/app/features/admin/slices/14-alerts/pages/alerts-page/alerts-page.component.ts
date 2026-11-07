@@ -33,6 +33,7 @@ import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { generateIdempotencyKey } from '../../../02-parameter-mutation/data-access/idempotency-key';
 import {
   Alert,
+  AlertPage,
   AlertPageQuery,
   AlertNotificationRequest,
   AlertStatus,
@@ -187,8 +188,15 @@ export class AlertsPageComponent {
     },
   );
   readonly manualPage = signal(0);
-  /** Backend order of the manual history picked with a column arrow; none is newest first. */
-  readonly manualSort = signal<string | undefined>(undefined);
+  /**
+   * Backend order of the manual history picked with a column arrow; none is newest first. It
+   * starts over with the tab: the table is rebuilt when the tab comes back, and the kit cannot draw
+   * an arrow it was not given.
+   */
+  readonly manualSort = linkedSignal<string, string | undefined>({
+    source: this.activeTab,
+    computation: () => undefined,
+  });
   readonly alertsResource = this.alertsService.alertsPage(
     this.alertQuery,
     computed(() => this.activeTab() === 'alerts'),
@@ -209,9 +217,27 @@ export class AlertsPageComponent {
   readonly alertsTotal = computed(() =>
     this.alertsResource.hasValue() ? this.alertsResource.value().totalElements : 0,
   );
-  readonly manualTotal = computed(() =>
-    this.manualAlertsResource.hasValue() ? this.manualAlertsResource.value().totalElements : 0,
-  );
+  /**
+   * The last manual page read, kept while the tab is on screen. A sort or a page change resets the
+   * resource's value while it loads; showing nothing then would swap the table for the empty state,
+   * and the table that comes back would have lost the sorted header (the second click on a header
+   * would ask for the same order again). Leaving the tab drops it.
+   */
+  private readonly lastManualPage = linkedSignal<boolean, AlertPage<ManualAlert> | undefined>({
+    source: () => this.activeTab() === 'manual',
+    computation: () => undefined,
+  });
+
+  /**
+   * The manual page to show: the one just read, or the last one while the next is on its way.
+   * After a failure nothing is held, so the old rows never pass for the current ones.
+   */
+  private readonly manualPageRead = computed<AlertPage<ManualAlert> | undefined>(() => {
+    if (this.manualAlertsResource.hasValue()) return this.manualAlertsResource.value();
+    return this.manualAlertsResource.isLoading() ? this.lastManualPage() : undefined;
+  });
+
+  readonly manualTotal = computed(() => this.manualPageRead()?.totalElements ?? 0);
 
   /** Thresholds list */
   // value() throws while a resource is in error (Angular 22): read it only when there is one.
@@ -225,9 +251,7 @@ export class AlertsPageComponent {
   );
 
   /** Manual alerts already sent (#11865), newest first. */
-  readonly manualAlerts = computed<ManualAlert[]>(() =>
-    this.manualAlertsResource.hasValue() ? this.manualAlertsResource.value().content : [],
-  );
+  readonly manualAlerts = computed<ManualAlert[]>(() => this.manualPageRead()?.content ?? []);
 
   /** Who wrote each manual alert, by user id: the list never shows the id. */
   readonly manualAlertAuthors = computed<ReadonlyMap<string, string>>(() => {
@@ -334,6 +358,15 @@ export class AlertsPageComponent {
     });
     // The manual alerts list names their authors.
     effect(() => this.userLookup.request(this.manualAlerts().map(alert => alert.createdBy)));
+    // Remember every manual page read, for the loads that follow; a failed read holds nothing.
+    effect(() => {
+      if (this.manualAlertsResource.hasValue()) {
+        this.lastManualPage.set(this.manualAlertsResource.value());
+      }
+    });
+    effect(() => {
+      if (this.manualAlertsResource.error()) this.lastManualPage.set(undefined);
+    });
     effect(() => {
       if (this.manualAlertsResource.hasValue()) {
         const last = Math.max(0, Math.ceil(this.manualTotal() / 10) - 1);
@@ -483,9 +516,22 @@ export class AlertsPageComponent {
    * A column arrow of the manual alerts: the backend sorts the whole history by it, so the list
    * starts again on its first page.
    */
-  sortManualAlerts(sort: string): void {
+  setManualSort(sort: string): void {
     this.manualSort.set(sort);
     this.manualPage.set(0);
+  }
+
+  /**
+   * "Reintentar" of the manual alerts. The failed read replaced the table with a callout, so the
+   * table comes back without its sorted header: the order starts over with the new read.
+   */
+  retryManualAlerts(): void {
+    if (this.manualSort() !== undefined) {
+      // The query changes, so the resource reads again by itself.
+      this.manualSort.set(undefined);
+      return;
+    }
+    this.manualAlertsResource.reload();
   }
 
   requestDeleteManualAlert(alert: ManualAlert): void {

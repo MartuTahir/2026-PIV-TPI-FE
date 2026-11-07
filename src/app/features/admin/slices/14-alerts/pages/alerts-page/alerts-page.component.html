@@ -100,7 +100,7 @@
       } @else if (manualAlertsResource.error()) {
         <generic-callout tone="danger" [title]="'admin.alerts.manual.list.loadErrorTitle' | t">
           <p>{{ 'admin.alerts.manual.list.loadErrorBody' | t }}</p>
-          <generic-button action variant="ghost" size="sm" (click)="manualAlertsResource.reload()">
+          <generic-button action variant="ghost" size="sm" (click)="retryManualAlerts()">
             {{ 'common.actions.retry' | t }}
           </generic-button>
         </generic-callout>
@@ -109,10 +109,11 @@
           [alerts]="manualAlerts()"
           [total]="manualTotal()"
           [(page)]="manualPage"
+          [loading]="manualAlertsResource.isLoading()"
           [courseNames]="courses.names()"
           [authorNames]="manualAlertAuthors()"
           (create)="openManualAlert()"
-          (sortChange)="sortManualAlerts($event)"
+          (sortChange)="setManualSort($event)"
           (delete)="requestDeleteManualAlert($event)"
         />
       }

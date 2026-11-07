@@ -1223,12 +1223,25 @@ describe('AlertsPageComponent', () => {
       expect(stub().manualReloads).toBe(before + 1);
     });
 
-    it('sortManualAlerts_asksForTheWholeHistoryInThatOrderFromTheFirstPage', () => {
+    it('manualSort_startsOverWhenTheTabComesBack', () => {
+      // GIVEN a sorted manual history
+      component.selectTab('manual');
+      component.setManualSort('title,asc');
+
+      // WHEN the admin leaves the tab and comes back, which rebuilds the table without its arrow
+      component.selectTab('alerts');
+      component.selectTab('manual');
+
+      // THEN the order the backend is asked for matches the table again
+      expect(component.manualQuery().sort).toBeUndefined();
+    });
+
+    it('setManualSort_asksForTheWholeHistoryInThatOrderFromTheFirstPage', () => {
       // GIVEN the admin is on a later page
       component.manualPage.set(2);
 
       // WHEN a column arrow is picked
-      component.sortManualAlerts('notices_count,desc');
+      component.setManualSort('notices_count,desc');
 
       // THEN the window restarts and carries the order to the backend
       expect(component.manualQuery()).toEqual({ page: 0, size: 10, sort: 'notices_count,desc' });

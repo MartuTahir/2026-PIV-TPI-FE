@@ -54,6 +54,32 @@ describe('ManualAlertsListComponent', () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
+  it('loadingWithNothingToShow_showsTheLoadingNotTheEmptyState', () => {
+    // GIVEN the first page is on its way, so no rows are held yet
+    fixture.componentRef.setInput('alerts', []);
+    fixture.componentRef.setInput('loading', true);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN a loading status, never "no manual alerts were sent" while the list is on its way
+    expect(root().querySelector('[role="status"]')?.textContent).toContain('Cargando');
+    expect(root().textContent).not.toContain('Todavía no se enviaron alertas manuales');
+  });
+
+  it('loadingWithRowsHeld_keepsTheTable', () => {
+    // GIVEN the container holds the last page while a sorted one loads
+    fixture.componentRef.setInput('alerts', [alert(1)]);
+    fixture.componentRef.setInput('loading', true);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN the table stays, so its sorted header is not lost
+    expect(root().querySelector('generic-table')).not.toBeNull();
+    expect(root().querySelector('generic-skeleton')).toBeNull();
+  });
+
   it('rows_nameTheCourseTheAuthorAndTheReachNeverByIds', () => {
     // GIVEN
     fixture.componentRef.setInput('alerts', [
