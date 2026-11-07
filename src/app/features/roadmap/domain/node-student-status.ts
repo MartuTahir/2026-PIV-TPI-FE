@@ -16,6 +16,17 @@ export interface StudentNodeBadge {
   readonly icon: GenericIconName;
 }
 
+/** Top of the score scale when the Motor does not say it: the default max score of a challenge. */
+export const DEFAULT_MAX_SCORE = 100;
+
+/**
+ * Top of the scale a counted score is shown on («80/100», «45/50»), so the card never shows a
+ * fixed denominator that does not match the score (front issue #2374: «80/10»).
+ */
+function maxScoreOf(maxScore: number | null | undefined): number {
+  return typeof maxScore === 'number' && maxScore > 0 ? maxScore : DEFAULT_MAX_SCORE;
+}
+
 export interface StudentNodeStatusInput {
   /** Node type: 'theory' | 'practical-challenge' | 'theoretical-challenge' | string */
   readonly nodeType: string;
@@ -29,6 +40,8 @@ export interface StudentNodeStatusInput {
   readonly countedAttempt?: {
     readonly state?: string | null;
     readonly countedScore?: number | null;
+    /** Top of the scale the counted score is on (the challenge max score); 100 when absent. */
+    readonly maxScore?: number | null;
     readonly verdict?: string | null;
     readonly attemptsLeft?: number | null;
   } | null;
@@ -66,6 +79,7 @@ export function resolveStudentNodeStatus(input: StudentNodeStatusInput): Student
   // Challenge nodes (practical, theoretical, boss, milestone)
   const attempt = input.countedAttempt;
   if (attempt) {
+    const max = maxScoreOf(attempt.maxScore);
     const isPassed =
       attempt.verdict === 'PASSED' || (attempt.state === 'COUNTED' && attempt.verdict === 'PASSED');
     if (isPassed) {
@@ -73,7 +87,7 @@ export function resolveStudentNodeStatus(input: StudentNodeStatusInput): Student
         ? {
             kind: 'passed',
             labelKey: 'studentNodeStatus.passedWithGrade',
-            labelParams: { score: attempt.countedScore },
+            labelParams: { score: attempt.countedScore, max },
             tone: 'success',
             icon: 'check',
           }
@@ -112,7 +126,7 @@ export function resolveStudentNodeStatus(input: StudentNodeStatusInput): Student
             score != null
               ? 'studentNodeStatus.redoRiskLifeWithGrade'
               : 'studentNodeStatus.redoRiskLife',
-          ...(score != null ? { labelParams: { score } } : {}),
+          ...(score != null ? { labelParams: { score, max } } : {}),
           tone: 'danger',
           icon: 'alert',
         };
@@ -125,7 +139,7 @@ export function resolveStudentNodeStatus(input: StudentNodeStatusInput): Student
             retries === 1
               ? 'studentNodeStatus.redoWithGradeAndOneRetry'
               : 'studentNodeStatus.redoWithGradeAndRetries',
-          labelParams: { score, count: retries },
+          labelParams: { score, max, count: retries },
           tone: 'danger',
           icon: 'alert',
         };
@@ -134,7 +148,7 @@ export function resolveStudentNodeStatus(input: StudentNodeStatusInput): Student
         return {
           kind: 'redo',
           labelKey: 'studentNodeStatus.redoWithGrade',
-          labelParams: { score },
+          labelParams: { score, max },
           tone: 'danger',
           icon: 'alert',
         };

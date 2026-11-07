@@ -510,6 +510,8 @@ export interface NodeCountedAttempt {
   state: string;
   countedAttemptId?: string | null;
   countedScore?: number | string | null;
+  /** Top of the scale the counted score is on (`max_score`); 100 when absent. */
+  maxScore?: number | null;
   verdict?: string | null;
   /** `BEST`, `LAST` or `FIRST_PASSED`. */
   countedAttemptRule?: string | null;

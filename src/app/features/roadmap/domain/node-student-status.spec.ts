@@ -60,7 +60,7 @@ describe('resolveStudentNodeStatus', () => {
       ).toEqual({
         kind: 'passed',
         labelKey: 'studentNodeStatus.passedWithGrade',
-        labelParams: { score: 8 },
+        labelParams: { score: 8, max: 100 },
         tone: 'success',
         icon: 'check',
       });
@@ -112,7 +112,7 @@ describe('resolveStudentNodeStatus', () => {
       ).toEqual({
         kind: 'redo',
         labelKey: 'studentNodeStatus.redoRiskLifeWithGrade',
-        labelParams: { score: 4 },
+        labelParams: { score: 4, max: 100 },
         tone: 'danger',
         icon: 'alert',
       });
@@ -131,7 +131,7 @@ describe('resolveStudentNodeStatus', () => {
       ).toEqual({
         kind: 'redo',
         labelKey: 'studentNodeStatus.redoWithGradeAndRetries',
-        labelParams: { score: 4, count: 2 },
+        labelParams: { score: 4, max: 100, count: 2 },
         tone: 'danger',
         icon: 'alert',
       });
@@ -151,7 +151,7 @@ describe('resolveStudentNodeStatus', () => {
       ).toEqual({
         kind: 'redo',
         labelKey: 'studentNodeStatus.redoWithGradeAndOneRetry',
-        labelParams: { score: 5, count: 1 },
+        labelParams: { score: 5, max: 100, count: 1 },
         tone: 'danger',
         icon: 'alert',
       });
@@ -170,7 +170,7 @@ describe('resolveStudentNodeStatus', () => {
       ).toEqual({
         kind: 'redo',
         labelKey: 'studentNodeStatus.redoWithGrade',
-        labelParams: { score: 4 },
+        labelParams: { score: 4, max: 100 },
         tone: 'danger',
         icon: 'alert',
       });
