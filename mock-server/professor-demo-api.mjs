@@ -33,16 +33,72 @@ function seeded(seed) {
 }
 
 const FIRST_NAMES = [
-  'Valentina', 'Mateo', 'Sofía', 'Benjamín', 'Martina', 'Joaquín', 'Catalina', 'Thiago',
-  'Lucía', 'Santiago', 'Camila', 'Facundo', 'Julieta', 'Tomás', 'Abril', 'Agustín',
-  'Milagros', 'Lautaro', 'Florencia', 'Nicolás', 'Agustina', 'Franco', 'Delfina', 'Ignacio',
-  'Rocío', 'Bautista', 'Micaela', 'Gonzalo', 'Antonella', 'Ezequiel', 'Paula', 'Emiliano',
+  'Valentina',
+  'Mateo',
+  'Sofía',
+  'Benjamín',
+  'Martina',
+  'Joaquín',
+  'Catalina',
+  'Thiago',
+  'Lucía',
+  'Santiago',
+  'Camila',
+  'Facundo',
+  'Julieta',
+  'Tomás',
+  'Abril',
+  'Agustín',
+  'Milagros',
+  'Lautaro',
+  'Florencia',
+  'Nicolás',
+  'Agustina',
+  'Franco',
+  'Delfina',
+  'Ignacio',
+  'Rocío',
+  'Bautista',
+  'Micaela',
+  'Gonzalo',
+  'Antonella',
+  'Ezequiel',
+  'Paula',
+  'Emiliano',
 ];
 const LAST_NAMES = [
-  'González', 'Rodríguez', 'Fernández', 'López', 'Martínez', 'Pérez', 'Gómez', 'Sánchez',
-  'Romero', 'Díaz', 'Álvarez', 'Torres', 'Ruiz', 'Ramírez', 'Flores', 'Acosta',
-  'Benítez', 'Medina', 'Herrera', 'Suárez', 'Aguirre', 'Giménez', 'Molina', 'Castro',
-  'Ortiz', 'Silva', 'Rojas', 'Luna', 'Ríos', 'Vega', 'Paz', 'Ferreyra',
+  'González',
+  'Rodríguez',
+  'Fernández',
+  'López',
+  'Martínez',
+  'Pérez',
+  'Gómez',
+  'Sánchez',
+  'Romero',
+  'Díaz',
+  'Álvarez',
+  'Torres',
+  'Ruiz',
+  'Ramírez',
+  'Flores',
+  'Acosta',
+  'Benítez',
+  'Medina',
+  'Herrera',
+  'Suárez',
+  'Aguirre',
+  'Giménez',
+  'Molina',
+  'Castro',
+  'Ortiz',
+  'Silva',
+  'Rojas',
+  'Luna',
+  'Ríos',
+  'Vega',
+  'Paz',
+  'Ferreyra',
 ];
 
 /** The courses of the demo professor. The first one is the richest. */
@@ -123,18 +179,38 @@ function buildStudents(course, courseIndex) {
         : risk === 'YELLOW'
           ? between(rand, 2, 9)
           : between(rand, 0, 3);
-    const attempts =
-      factors?.includes('INSUFFICIENT_SAMPLE') ? between(rand, 0, 2) : between(rand, 6, 34);
+    const attempts = factors?.includes('INSUFFICIENT_SAMPLE')
+      ? between(rand, 0, 2)
+      : between(rand, 6, 34);
     const passRate =
-      risk === 'RED' ? 0.2 + rand() * 0.2 : risk === 'YELLOW' ? 0.45 + rand() * 0.2 : 0.7 + rand() * 0.28;
+      risk === 'RED'
+        ? 0.2 + rand() * 0.2
+        : risk === 'YELLOW'
+          ? 0.45 + rand() * 0.2
+          : 0.7 + rand() * 0.28;
     const passed = Math.round(attempts * passRate);
-    const level = risk === 'RED' ? between(rand, 1, 3) : risk === 'YELLOW' ? between(rand, 3, 6) : between(rand, 5, 12);
+    const level =
+      risk === 'RED'
+        ? between(rand, 1, 3)
+        : risk === 'YELLOW'
+          ? between(rand, 3, 6)
+          : between(rand, 5, 12);
     const levelXp = 500 + level * 250;
     const maxLives = 5;
-    const lives = factors?.includes('LIVES_EXHAUSTED') ? 0 : risk === 'RED' ? between(rand, 0, 2) : between(rand, 2, 5);
+    const lives = factors?.includes('LIVES_EXHAUSTED')
+      ? 0
+      : risk === 'RED'
+        ? between(rand, 0, 2)
+        : between(rand, 2, 5);
     const previousRoll = rand();
     const previous =
-      previousRoll < 0.55 ? risk : previousRoll < 0.75 ? 'GREEN' : previousRoll < 0.9 ? 'YELLOW' : null;
+      previousRoll < 0.55
+        ? risk
+        : previousRoll < 0.75
+          ? 'GREEN'
+          : previousRoll < 0.9
+            ? 'YELLOW'
+            : null;
     students.push({
       id,
       first,
@@ -174,7 +250,10 @@ function buildStudents(course, courseIndex) {
 }
 
 export function registerProfessorDemoMock(app, { requireSession, db }) {
-  const courses = COURSES.map((course, index) => ({ ...course, roster: buildStudents(course, index) }));
+  const courses = COURSES.map((course, index) => ({
+    ...course,
+    roster: buildStudents(course, index),
+  }));
   const byId = new Map(courses.map(course => [course.id, course]));
   registerProfessorMarketDemo(app, { requireSession, courses });
 
@@ -251,7 +330,10 @@ export function registerProfessorDemoMock(app, { requireSession, db }) {
       ),
     ),
   );
-  app.get('/api/course/course-cohorts/:cohortId', route((req, res, _u, course) => res.json(cohortDetail(course))));
+  app.get(
+    '/api/course/course-cohorts/:cohortId',
+    route((req, res, _u, course) => res.json(cohortDetail(course))),
+  );
   app.get(
     '/api/course/course-cohorts/:cohortId/membership',
     route((req, res, _u, course) =>
@@ -362,7 +444,9 @@ export function registerProfessorDemoMock(app, { requireSession, db }) {
   app.get(
     '/api/roadmap/courses/:cohortId/progress/summary',
     route((req, res, _u, course) => {
-      const xp = course.roster.map(s => s.activity.level * 600 + s.activity.current_xp).sort((a, b) => a - b);
+      const xp = course.roster
+        .map(s => s.activity.level * 600 + s.activity.current_xp)
+        .sort((a, b) => a - b);
       const at = q => xp[Math.min(xp.length - 1, Math.floor(q * xp.length))];
       const total = xp.reduce((sum, value) => sum + value, 0);
       res.json({
@@ -373,10 +457,20 @@ export function registerProfessorDemoMock(app, { requireSession, db }) {
           status: 'AVAILABLE',
           total_enrolled: course.roster.length,
           active_last7_days: course.roster.filter(
-            s => s.activity.last_activity_at && NOW - new Date(s.activity.last_activity_at) < 7 * DAY,
+            s =>
+              s.activity.last_activity_at && NOW - new Date(s.activity.last_activity_at) < 7 * DAY,
           ).length,
-          xp: { total, average: Math.round(total / xp.length), median: at(0.5), p10: at(0.1), p90: at(0.9) },
-          nodes: { completed_pct_average: 46.5, by_status: { completed: 212, enabled: 87, blocked: 141 } },
+          xp: {
+            total,
+            average: Math.round(total / xp.length),
+            median: at(0.5),
+            p10: at(0.1),
+            p90: at(0.9),
+          },
+          nodes: {
+            completed_pct_average: 46.5,
+            by_status: { completed: 212, enabled: 87, blocked: 141 },
+          },
         },
       });
     }),
@@ -390,7 +484,10 @@ export function registerProfessorDemoMock(app, { requireSession, db }) {
         return {
           period: monday.toISOString().slice(0, 10),
           xp_total: Math.round((900 + week * 260) * (0.75 + rand() * 0.5)),
-          active_students: Math.min(course.roster.length, between(rand, course.roster.length * 0.55, course.roster.length)),
+          active_students: Math.min(
+            course.roster.length,
+            between(rand, course.roster.length * 0.55, course.roster.length),
+          ),
         };
       });
       res.json({
@@ -437,7 +534,8 @@ export function registerProfessorDemoMock(app, { requireSession, db }) {
         points: 100,
         previous_points: 55,
         grade_scale: 'PERCENTAGE',
-        reason: 'Creo que mencioné el principio abierto/cerrado y di el ejemplo pedido, pero se me descontó como si faltara.',
+        reason:
+          'Creo que mencioné el principio abierto/cerrado y di el ejemplo pedido, pero se me descontó como si faltara.',
         created_at: daysAgo(index + 1),
       };
     });
@@ -536,7 +634,11 @@ export function registerProfessorDemoMock(app, { requireSession, db }) {
   });
   app.get('/api/notifications/stream', (req, res) => {
     if (!requireSession(req, res)) return;
-    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+    });
     res.write(': professor demo\n\n');
     const keepAlive = setInterval(() => res.write(': ping\n\n'), 25000);
     req.on('close', () => clearInterval(keepAlive));
