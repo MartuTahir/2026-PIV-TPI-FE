@@ -27,12 +27,6 @@
   background-color: var(--tpi-surface-subtle);
 }
 
-.drop-hint {
-  margin: 0;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
 .import-button {
   justify-self: center;
 }

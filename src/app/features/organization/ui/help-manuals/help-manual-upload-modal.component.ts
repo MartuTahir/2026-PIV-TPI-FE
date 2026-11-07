@@ -87,7 +87,7 @@ export class HelpManualUploadModalComponent {
   readonly audienceOptions = computed<GenericSelectOption[]>(() =>
     HELP_MANUAL_AUDIENCES.map(audience => ({
       value: audience,
-      label: `${this.audienceDisplayName(audience)} (${audience})`,
+      label: this.audienceDisplayName(audience),
     })),
   );
 

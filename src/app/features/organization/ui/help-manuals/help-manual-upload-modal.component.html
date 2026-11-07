@@ -10,7 +10,6 @@
     <div class="field">
       <generic-select
         [label]="'organization.helpManuals.upload.audience.label' | t"
-        [hint]="'organization.helpManuals.upload.audience.hint' | t"
         [options]="audienceOptions()"
         [(value)]="selectedAudience"
         (valueChange)="onAudienceChange($event)"
@@ -24,35 +23,20 @@
       (dragleave)="onDragLeave()"
       (drop)="onDrop($event)"
     >
-      <p class="drop-hint">{{ 'organization.helpManuals.upload.file.dropzone' | t }}</p>
-      <generic-import-button
-        accept=".pdf"
-        [label]="chooseLabel()"
-        [disabled]="uploading()"
-        (filesSelected)="pickFiles($event)"
-      />
+      @if (!chosenFile()) {
+        <generic-import-button
+          class="import-button"
+          accept=".pdf"
+          [label]="chooseLabel()"
+          [disabled]="uploading()"
+          (filesSelected)="pickFiles($event)"
+        />
+      }
       @if (chosenFile(); as file) {
         <div class="chosen">
           <span class="chosen-name">{{ file.name }}</span>
           <span class="chosen-size">{{ file.size }}</span>
           <span class="chosen-ready">{{ 'organization.helpManuals.upload.file.ready' | t }}</span>
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [disabled]="uploading()"
-            (click)="chooseAnother()"
-          >
-            {{ 'organization.helpManuals.upload.file.chooseAnother' | t }}
-          </generic-button>
-          <generic-button
-            variant="secondary"
-            size="sm"
-            [disabled]="uploading()"
-            (click)="previewSelected()"
-          >
-            <generic-icon name="eye" [size]="14" aria-hidden="true" />
-            {{ 'organization.helpManuals.upload.file.preview' | t }}
-          </generic-button>
         </div>
         <p class="limits">
           {{ 'organization.helpManuals.upload.file.format' | t }} ·

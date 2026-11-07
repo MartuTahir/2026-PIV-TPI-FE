@@ -67,11 +67,12 @@ describe('HelpManualUploadModalComponent', () => {
     const instance = internals();
     const options = instance.audienceOptions();
     expect(options.map(option => option.value)).toEqual(HELP_MANUAL_AUDIENCES);
-    expect(options.map(option => option.label)).toEqual(
-      HELP_MANUAL_AUDIENCES.map(
-        (audience: HelpManualAudience) => `${instance.audienceDisplayName(audience)} (${audience})`,
-      ),
-    );
+    expect(options.map(option => option.label)).toEqual([
+      'Alumnos',
+      'Docentes',
+      'Gestores',
+      'Administradores',
+    ]);
     expect(instance.selectedAudience()).toBe('STUDENT');
     instance.onAudienceChange('GESTOR');
     expect(instance.selectedAudience()).toBe('GESTOR');
