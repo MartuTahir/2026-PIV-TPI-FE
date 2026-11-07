@@ -24,6 +24,7 @@ import {
   typingRemainingMs,
 } from './chat-channel-events';
 import { referenceTo } from './chat-reply.logic';
+import { ChatRecencyService } from './chat-recency.service';
 import { ChatMessageModeratedEvent } from './chat-reports.models';
 import { ChatSoundService } from './chat-sound.service';
 import { ChatStompService } from './chat-stomp.service';
@@ -84,6 +85,7 @@ export class ChatChannelStateService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly sound = inject(ChatSoundService, { optional: true });
   private readonly chat = inject(ChatService, { optional: true });
+  private readonly recency = inject(ChatRecencyService, { optional: true });
 
   /** Active channel/room identifier currently loaded in the session. */
   readonly currentChannelId = signal<string | null>(null);
@@ -693,6 +695,9 @@ export class ChatChannelStateService {
     if (!broadcast?.messageId) {
       return;
     }
+    // Every published message moves its room to the top of the list, the person's own included:
+    // the activity queue does not tell an author about their own message.
+    this.recency?.touch(broadcast.channelId || this.currentChannelId(), broadcast.createdAt);
 
     const pending = this.messages().find(
       message =>

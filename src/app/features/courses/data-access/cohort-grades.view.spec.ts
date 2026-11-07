@@ -10,11 +10,9 @@ import {
   CourseGradeMatrixCell,
   GradebookColumn,
   GradebookStudent,
-  NO_GRADEBOOK_FILTERS,
 } from './cohort-grades.models';
 import {
   challengeSubmissions,
-  filterGradebookRows,
   formatGradeScore,
   gradebookCsv,
   gradeCellState,
@@ -24,6 +22,8 @@ import {
   gradebookStudents,
   gradedColumns,
   orderedBreakdown,
+  sameGradebookScope,
+  toGradebookStudents,
 } from './cohort-grades.view';
 
 // The score formatting reads the locale data the app registers at startup (provide-i18n.ts).
@@ -240,6 +240,31 @@ describe('gradebookStudents', () => {
   });
 });
 
+describe('toGradebookStudents', () => {
+  const participant = (overrides: Partial<CohortParticipant>): CohortParticipant => ({
+    id: 'enrollment',
+    userId: 'user',
+    email: 'student@utn.edu.ar',
+    role: 'STUDENT',
+    status: 'VALIDATED',
+    ...overrides,
+  });
+
+  it('keeps validated active students in original backend order without sorting', () => {
+    const students = toGradebookStudents([
+      participant({ userId: 'u2', fullName: 'Zoe Diaz' }),
+      participant({ userId: 'u1', fullName: 'Ana Alvarez' }),
+      participant({ userId: 'u3', status: 'PENDING', fullName: 'Pending' }),
+      participant({ userId: 'u4', role: 'PROFESSOR', fullName: 'Teacher' }),
+      participant({ userId: 'u5', status: 'INACTIVE', fullName: 'Inactive' }),
+    ]);
+
+    expect(students.map(s => s.userId)).toEqual(['u2', 'u1']);
+    expect(students[0].fullName).toBe('Zoe Diaz');
+    expect(students[1].fullName).toBe('Ana Alvarez');
+  });
+});
+
 describe('gradeCellState', () => {
   it.each([
     [undefined, 'notStarted'],
@@ -297,46 +322,6 @@ describe('gradebookRows', () => {
       pendingCorrections: 0,
     });
     expect(rows[1].cells.map(item => item.state)).toEqual(['notStarted', 'notStarted']);
-  });
-});
-
-describe('filterGradebookRows', () => {
-  const rows = gradebookRows(
-    [student('u1', ['g1']), student('u2', ['g2'])],
-    [column('c1')],
-    matrix({
-      rows: [
-        {
-          studentId: 'u1',
-          finalScore: null,
-          status: 'IN_PROGRESS',
-          cells: [cell({ challengeId: 'c1', pendingCorrection: true })],
-        },
-        { studentId: 'u2', finalScore: 90, status: 'APPROVED', cells: [] },
-      ],
-    }),
-  );
-  const ids = (filtered: typeof rows): string[] => filtered.map(row => row.student.userId);
-  const none = NO_GRADEBOOK_FILTERS;
-
-  it('matches the search against name and file number, ignoring case and accents', () => {
-    const named = gradebookRows(
-      [
-        { userId: 'u1', fullName: 'Pérez, Ana', studentNumber: '41200', groupIds: [] },
-        { userId: 'u2', fullName: 'Gómez, Luis', studentNumber: null, groupIds: [] },
-      ],
-      [],
-      null,
-    );
-
-    expect(ids(filterGradebookRows(named, { ...none, search: '  PEREZ ' }))).toEqual(['u1']);
-    expect(ids(filterGradebookRows(named, { ...none, search: '412' }))).toEqual(['u1']);
-    expect(ids(filterGradebookRows(named, { ...none, search: 'gomez' }))).toEqual(['u2']);
-  });
-
-  it('narrows by group', () => {
-    expect(ids(filterGradebookRows(rows, none))).toEqual(['u1', 'u2']);
-    expect(ids(filterGradebookRows(rows, { ...none, groupId: 'g2' }))).toEqual(['u2']);
   });
 });
 
@@ -627,5 +612,22 @@ describe('challengeSubmissions', () => {
         pendingCorrection: 0,
       },
     ]);
+  });
+});
+
+describe('sameGradebookScope', () => {
+  it('is true for new objects with the same challenges, order and mandatory ones', () => {
+    expect(
+      sameGradebookScope([column('c1'), column('c2', false)], [column('c1'), column('c2', false)]),
+    ).toBe(true);
+    expect(sameGradebookScope([], [])).toBe(true);
+  });
+
+  it('is false when a challenge, the order or the mandatory flag changes', () => {
+    const base = [column('c1'), column('c2')];
+    expect(sameGradebookScope(base, [column('c1')])).toBe(false);
+    expect(sameGradebookScope(base, [column('c2'), column('c1')])).toBe(false);
+    expect(sameGradebookScope(base, [column('c1'), column('c3')])).toBe(false);
+    expect(sameGradebookScope(base, [column('c1'), column('c2', false)])).toBe(false);
   });
 });

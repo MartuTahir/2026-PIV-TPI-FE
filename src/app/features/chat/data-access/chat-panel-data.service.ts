@@ -16,6 +16,7 @@ import type { MyCohortSummary } from '../../courses/data-access/course-cohort.mo
 import { CoursesService } from '../../courses/data-access/courses.service';
 import { ChatMessageRequestsService } from './chat-message-requests.service';
 import { ChatMuteService } from './chat-mute.service';
+import { ChatRecencyService } from './chat-recency.service';
 import { ChatPeopleDirectory } from './chat-people-directory';
 import type {
   GroupRowsArgs,
@@ -25,6 +26,7 @@ import type {
   PendingRecipient,
 } from './chat-panel.logic';
 import {
+  byRecentMessage,
   courseTag,
   courseUnread,
   friendGroupRows,
@@ -111,6 +113,7 @@ export class ChatPanelDataService {
   private readonly tokenStore = inject(TokenStoreService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nPort);
+  private readonly recency = inject(ChatRecencyService);
 
   private readonly statusState = signal<ChatPanelDataStatus>('idle');
   private readonly failedCoursesState = signal<ReadonlySet<string>>(new Set());
@@ -179,6 +182,14 @@ export class ChatPanelDataService {
   readonly roomNames = computed<ReadonlyMap<string, string>>(() => {
     const rooms = this.chat.rooms.error() ? [] : (this.chat.rooms.value() ?? []);
     return new Map(rooms.map(room => [room.id, room.name]));
+  });
+  /** Time of the newest message of each room, as the conversations answer said, by channel id. */
+  private readonly storedLastMessages = computed<ReadonlyMap<string, string>>(() => {
+    const times = new Map<string, string>();
+    for (const conversation of this.conversations()) {
+      if (conversation.lastMessageAt) times.set(conversation.id, conversation.lastMessageAt);
+    }
+    return times;
   });
   /** Courses of the caller, with their unread count. */
   readonly courses = computed<readonly PanelCourse[]>(() => {
@@ -299,7 +310,7 @@ export class ChatPanelDataService {
         unread: this.unreadState(),
         muted: this.mute.muted(),
       };
-      return [
+      return this.newestFirst([
         ...groupRows(args),
         ...friendGroupRows({
           conversations: this.conversations(),
@@ -307,7 +318,7 @@ export class ChatPanelDataService {
           unread: this.unreadState(),
           muted: this.mute.muted(),
         }),
-      ];
+      ]);
     }
     const args: IndividualRowsArgs = {
       courseId,
@@ -319,7 +330,7 @@ export class ChatPanelDataService {
       roleOf: userId => this.directory.roleOf(userId),
       locale: this.i18n.locale(),
     };
-    return individualRows(args);
+    return this.newestFirst(individualRows(args));
   }
 
   /**
@@ -456,7 +467,7 @@ export class ChatPanelDataService {
       })),
     );
     const unbound = individualRows({ ...shared, courseId: null });
-    return [...courseRows, ...unbound];
+    return this.newestFirst([...courseRows, ...unbound]);
   }
 
   /** Who each room with a request of the caller that nobody accepted was addressed to, by room id. */
@@ -499,7 +510,7 @@ export class ChatPanelDataService {
         muted,
       }).map(row => ({ ...row, title: course.name, courseTag: courseTag(course.name) })),
     );
-    return [
+    return this.newestFirst([
       ...courseRows,
       ...friendGroupRows({
         conversations: this.conversations(),
@@ -507,7 +518,24 @@ export class ChatPanelDataService {
         unread,
         muted,
       }),
-    ];
+    ]);
+  }
+
+  /**
+   * The room with the most recent message first. Rooms with no message keep their usual order
+   * (unread first, then by name) after the rest.
+   */
+  private newestFirst(rows: readonly PanelRow[]): PanelRow[] {
+    const stored = this.storedLastMessages();
+    const live = this.recency.latest();
+    return byRecentMessage(rows, row => {
+      const channelId =
+        row.target.kind === 'course'
+          ? this.groupChannelsState().get(row.target.courseId)?.id
+          : row.target.conversationId;
+      if (!channelId) return null;
+      return newerTime(stored.get(channelId), live.get(channelId));
+    });
   }
 
   /** Role of the signed-in person, as the chat directory understands it. */
@@ -770,4 +798,10 @@ function withCourses<T extends PanelDirectoryPerson>(
     }
   }
   return rows;
+}
+
+/** The later of two instants, either of which may be missing. */
+function newerTime(a: string | undefined, b: string | undefined): string | null {
+  if (!a || !b) return a ?? b ?? null;
+  return Date.parse(b) > Date.parse(a) ? b : a;
 }
