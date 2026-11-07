@@ -190,19 +190,6 @@ describe('CourseAgentChatComponent', () => {
     expect(service.ask).toHaveBeenCalledTimes(1);
   });
 
-  it('sends with the send button, which is off without a question', async () => {
-    await open();
-    const sendButton = host.querySelector<HTMLButtonElement>('.agent-chat-send');
-    expect(sendButton?.getAttribute('aria-label')).toBe('Enviar');
-    expect(sendButton?.disabled).toBe(true);
-
-    fixture.componentInstance.state.setDraft('Hola');
-    await render();
-    sendButton?.click();
-
-    expect(service.ask).toHaveBeenCalledWith('c1', 'Hola', expect.any(String));
-  });
-
   it('drops the answer of a question asked in another course', async () => {
     await open();
     await ask('¿Qué es un join?');

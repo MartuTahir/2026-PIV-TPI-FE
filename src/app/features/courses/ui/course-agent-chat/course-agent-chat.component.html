@@ -112,16 +112,6 @@
             (valueChange)="state.setDraft($event)"
             (keydown)="onComposerKeydown($event)"
           />
-          <button
-            genericIconButton
-            type="button"
-            class="agent-chat-send"
-            [disabled]="!state.canSend()"
-            [attr.aria-label]="'agent.chat.widget.send' | t"
-            (click)="send()"
-          >
-            <generic-icon name="arrow-right" aria-hidden="true" />
-          </button>
         </div>
 
         <p class="agent-chat-usage">
