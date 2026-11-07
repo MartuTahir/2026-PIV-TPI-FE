@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { timezoneOptions } from './timezone-options';
+import { resetTimezoneOptionsCache, timezoneOptions } from './timezone-options';
 
 /** The name this engine lists a zone under: browsers keep different aliases of the same zone. */
 function listedName(timeZone: string): string {
@@ -36,5 +36,46 @@ describe('timezoneOptions', () => {
     const options = timezoneOptions(saved);
     expect(options[0].value).toBe(saved);
     expect(options.length).toBe(listed.length + 1);
+  });
+});
+
+describe('timezoneOptions without Intl.supportedValuesOf', () => {
+  const original = Object.getOwnPropertyDescriptor(Intl, 'supportedValuesOf');
+  /** The fallback list: the browser's own zone and UTC, once each. */
+  const fallback = [
+    ...new Set([new Intl.DateTimeFormat().resolvedOptions().timeZone, 'UTC']),
+  ].filter(Boolean);
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    // An engine that never had the API gets no `supportedValuesOf: undefined` left behind.
+    if (original) Object.defineProperty(Intl, 'supportedValuesOf', original);
+    else delete (Intl as unknown as Record<string, unknown>)['supportedValuesOf'];
+    // The next spec loads the list again from the real engine.
+    resetTimezoneOptionsCache();
+  });
+
+  it('falls back to the browser zone and UTC when the API does not exist', () => {
+    Object.defineProperty(Intl, 'supportedValuesOf', { value: undefined, configurable: true });
+    resetTimezoneOptionsCache();
+
+    expect(timezoneOptions('').map(option => option.value)).toEqual(fallback);
+  });
+
+  it('falls back to the browser zone and UTC when the API throws', () => {
+    vi.spyOn(Intl, 'supportedValuesOf').mockImplementation(() => {
+      throw new RangeError('unsupported');
+    });
+    resetTimezoneOptionsCache();
+
+    expect(timezoneOptions('').map(option => option.value)).toEqual(fallback);
+  });
+
+  it('still shows the saved zone with the fallback list', () => {
+    Object.defineProperty(Intl, 'supportedValuesOf', { value: undefined, configurable: true });
+    resetTimezoneOptionsCache();
+
+    const values = timezoneOptions('America/Argentina/Cordoba').map(option => option.value);
+    expect(values.filter(value => value === 'America/Argentina/Cordoba').length).toBe(1);
   });
 });

@@ -113,11 +113,12 @@ export class ChallengePoolStore {
 
 /** Loading/empty/error/ready state the editor shows for one modality. */
 function choicesOf(pool: PoolResource, enabled: boolean): ChallengePoolChoices {
+  if (pool.isLoading()) return { status: 'loading', challenges: [] };
   if (pool.error()) return { status: 'error', challenges: [] };
   // `idle` is «no request was made». A screen that asked for the pool but has no open course is
   // not «there are no challenges»: the course read is what failed, and saying «empty» hides it.
   if (pool.status() === 'idle') return { status: enabled ? 'error' : 'empty', challenges: [] };
-  const items = pool.isLoading() ? undefined : pool.value();
+  const items = pool.value();
   if (!items) return { status: 'loading', challenges: [] };
   return items.length > 0
     ? { status: 'ready', challenges: items }

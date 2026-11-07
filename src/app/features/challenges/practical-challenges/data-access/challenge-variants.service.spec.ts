@@ -58,7 +58,7 @@ const apiError = (status: number, code?: string): ApiError =>
 
 describe('ChallengeVariantsService', () => {
   interface Call {
-    readonly method: 'GET' | 'POST';
+    readonly method: 'GET' | 'POST' | 'DELETE';
     readonly path: string;
     readonly body?: unknown;
   }
@@ -67,6 +67,7 @@ describe('ChallengeVariantsService', () => {
   let listed: ChallengeVariant[] | undefined;
   let getReply: (path: string) => Observable<unknown>;
   let postReply: () => Observable<unknown>;
+  let deleteReply: () => Observable<unknown>;
   const reloadSpy = vi.fn();
 
   const httpStub = {
@@ -84,6 +85,10 @@ describe('ChallengeVariantsService', () => {
       calls.push({ method: 'POST', path, body });
       return postReply();
     },
+    delete: (path: string): Observable<unknown> => {
+      calls.push({ method: 'DELETE', path });
+      return deleteReply();
+    },
   };
 
   const service = (): ChallengeVariantsService => {
@@ -100,6 +105,7 @@ describe('ChallengeVariantsService', () => {
     reloadSpy.mockReset();
     getReply = () => of(statusBody('variant-new', 'READY'));
     postReply = () => of({ id: 'variant-new', challengeId: BASE_ID });
+    deleteReply = () => of(undefined);
   });
 
   afterEach(() => {
@@ -373,6 +379,33 @@ describe('ChallengeVariantsService', () => {
 
       expect(variants.actionError()).toBe('forbidden');
       expect(variants.retryingId()).toBeNull();
+    });
+  });
+
+  describe('removing a failed variant', () => {
+    it('deletes it and reloads the pool', () => {
+      const variants = service();
+      variants.select(BASE_ID);
+
+      variants.removeVariant('variant-b');
+
+      expect(calls.at(-1)).toEqual({
+        method: 'DELETE',
+        path: `${variantsEndpoint(BASE_ID)}/variant-b`,
+      });
+      expect(reloadSpy).toHaveBeenCalled();
+      expect(variants.removingId()).toBeNull();
+    });
+
+    it('shows the kind of a refused removal', () => {
+      const variants = service();
+      variants.select(BASE_ID);
+      deleteReply = () => throwError(() => apiError(422));
+
+      variants.removeVariant('variant-b');
+
+      expect(variants.actionError()).toBe('not-allowed');
+      expect(variants.removingId()).toBeNull();
     });
   });
 });
