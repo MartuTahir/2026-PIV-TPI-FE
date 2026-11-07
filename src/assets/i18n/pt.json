@@ -7685,9 +7685,6 @@
             "fromTemplate": "Monte um item novo só para esta meta, sem publicá-lo na loja."
           },
           "previewEmpty": "Escolha o item de recompensa para ver o cartão.",
-          "previewTitle": "Assim seus alunos a veem",
-          "previewSub": "O cartão do item que ganham se a meta for atingida.",
-          "previewExternal": "Um benefício externo não tem item: os alunos veem o título e a descrição na meta.",
           "onFailureRefundShort": "Reembolso total",
           "onFailureForfeitShort": "Reter moedas"
         },

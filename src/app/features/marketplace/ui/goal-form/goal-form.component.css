@@ -3,53 +3,6 @@
   min-width: 0;
 }
 
-/* Same layout as the offer editor (ui/offer-form): the form, and the reward preview in a fixed
-   column on its right. The preview card starts on the form card's top line; its heading sits
-   above it. */
-.editor {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 21.25rem;
-  gap: var(--space-5);
-  align-items: start;
-}
-
-.preview {
-  position: sticky;
-  top: var(--space-4);
-  display: grid;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.preview-heading {
-  position: absolute;
-  bottom: calc(100% + var(--space-3));
-  inset-inline: 0;
-  display: grid;
-  gap: var(--space-1);
-}
-
-.preview-heading h2 {
-  margin: 0;
-  color: var(--tpi-text);
-  font-size: var(--fs-h3);
-}
-
-@media (width <= 61.25rem) {
-  .editor {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* One column: the heading goes back into the flow, above the card. */
-  .preview {
-    position: static;
-  }
-
-  .preview-heading {
-    position: static;
-  }
-}
-
 .goal-form {
   display: flex;
   flex-direction: column;
@@ -162,8 +115,26 @@
    item up. */
 .reward-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 44rem) 20rem;
+  justify-content: start;
   gap: var(--space-4);
+  align-items: start;
+}
+
+.reward-card-col {
+  position: sticky;
+  top: var(--space-4);
+  min-width: 0;
+}
+
+@media (width <= 61.25rem) {
+  .reward-layout {
+    grid-template-columns: minmax(0, 44rem);
+  }
+
+  .reward-card-col {
+    position: static;
+  }
 }
 
 .review-actions {
