@@ -345,12 +345,72 @@ describe('UsersListPageComponent', () => {
     expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–10 de 25 usuarios');
   });
 
-  it('does not offer a page size selector: the row count is fixed at 10', async () => {
-    await load(buildUsers(25));
-    expect(host().querySelector('.page-size')).toBeNull();
-    expect(rows().length).toBe(10);
-    const summary = host().querySelector('.tpi-pager-summary')?.textContent ?? '';
-    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–10 de 25 usuarios');
+  describe('rows per page', () => {
+    const sizeSelect = (): HTMLSelectElement =>
+      host().querySelector<HTMLSelectElement>('generic-pagination select')!;
+    const pick = async (size: string): Promise<void> => {
+      const select = sizeSelect();
+      select.value = size;
+      select.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const summary = (): string =>
+      (host().querySelector('.tpi-pager-summary')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+    it('offers 10, 20 and 50 rows with 10 selected', async () => {
+      await load(buildUsers(25));
+      const options = Array.from(sizeSelect().options).map(option => option.value);
+      expect(options).toEqual(['10', '20', '50']);
+      expect(sizeSelect().value).toBe('10');
+    });
+
+    it('shows more rows when the URL asks for a bigger size', async () => {
+      await load(buildUsers(25));
+      fixture.componentRef.setInput('size', '20');
+      await fixture.whenStable();
+      expect(rows().length).toBe(20);
+      expect(summary()).toBe('Mostrando 1–20 de 25 usuarios');
+    });
+
+    it('ignores a size that is not one of the options', async () => {
+      await load(buildUsers(25));
+      fixture.componentRef.setInput('size', '7');
+      await fixture.whenStable();
+      expect(rows().length).toBe(10);
+    });
+
+    it('writes the picked size to the URL, and nothing for the default one', async () => {
+      await load(buildUsers(25));
+      await pick('20');
+      expect(routerNavigateSpy).toHaveBeenLastCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { size: '20', page: null } }),
+      );
+      fixture.componentRef.setInput('size', '20');
+      await fixture.whenStable();
+      await pick('10');
+      expect(routerNavigateSpy).toHaveBeenLastCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { size: null, page: null } }),
+      );
+    });
+
+    it('shows one skeleton row per row of the chosen size while loading', async () => {
+      fixture.componentRef.setInput('size', '20');
+      fixture.detectChanges();
+      expect(host().querySelectorAll('.table-skeleton generic-skeleton').length).toBe(20);
+      await load(buildUsers(3));
+    });
+
+    it('returns to the first page when the size changes', async () => {
+      await load(buildUsers(25));
+      fixture.componentRef.setInput('page', '3');
+      await fixture.whenStable();
+      expect(rows().length).toBe(5);
+      await pick('20');
+      expect(summary()).toMatch(/^Mostrando 1–/);
+    });
   });
 
   it('names the actions button of each row after its user', async () => {
