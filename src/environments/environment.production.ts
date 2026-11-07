@@ -22,4 +22,7 @@ export const environment = {
   // (tpi-course#287). Turned on before that was confirmed deployed and the id confirmed random (v4): with
   // the older Cursos the browser still receives them newest first. Turn it off if that is the case.
   surveyCommentsEnabled: true,
+  // A normal challenge keeps opening after its free attempts and pays with a life (Motor issue
+  // #449). Off until the Motor removes its hard 1 + retries cap; turn it on with that deployment.
+  lifePaidAttemptsEnabled: false,
 };

@@ -144,6 +144,21 @@ describe('CohortLayoutPageComponent', () => {
     expect(can).toHaveBeenCalledWith('configureCohortParameters');
   });
 
+  it('offers the teacher panel tab on the course capability, never on the Backoffice one', () => {
+    // GIVEN only the Backoffice panel is allowed, as for an ADMIN visiting the course
+    can.mockImplementation(capability => capability === 'viewTeacherPanel');
+
+    // WHEN / THEN the tab stays hidden
+    expect(fixture.componentInstance.canViewTeacherPanel()).toBe(false);
+
+    // AND with the course capability, as for the staff of the course, it is offered
+    can.mockImplementation(capability => capability === 'viewCourseTeacherPanel');
+    const staff = TestBed.createComponent(CohortLayoutPageComponent);
+    expect(staff.componentInstance.canViewTeacherPanel()).toBe(true);
+    expect(can).toHaveBeenCalledWith('viewCourseTeacherPanel');
+    expect(can).not.toHaveBeenCalledWith('viewTeacherPanel');
+  });
+
   it('renders the page loading state when loading and no cohort is present', () => {
     facade.isLoading.set(true);
     facade.cohort.set(null);
@@ -622,6 +637,36 @@ describe('CohortLayoutPageComponent', () => {
       await fixture.whenStable();
 
       expect(coursesService.getProfessors).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('question bank button', () => {
+    @Component({ template: '' })
+    class BlankBankPageComponent {}
+
+    async function bankOpenAt(url: string): Promise<boolean> {
+      router.resetConfig([{ path: '**', component: BlankBankPageComponent }]);
+      await router.navigateByUrl(url);
+      const layout = TestBed.createComponent(CohortLayoutPageComponent);
+      facade.isLoading.set(false);
+      facade.cohort.set(mockCohort);
+      layout.detectChanges();
+      await layout.whenStable();
+      const header = layout.debugElement.query(By.directive(CohortProfessorHeaderComponent))
+        .componentInstance as CohortProfessorHeaderComponent;
+      return header.questionBankOpen();
+    }
+
+    it('tells the header the bank is on screen, filters included', async () => {
+      expect(await bankOpenAt('/courses/cohort-300/question-bank')).toBe(true);
+      expect(await bankOpenAt('/courses/cohort-300/question-bank?type=TRUE_FALSE')).toBe(true);
+      // Behind the organization prefix, as the app routes it.
+      expect(await bankOpenAt('/o/tup/courses/cohort-300/question-bank')).toBe(true);
+    });
+
+    it('keeps the button anywhere else, the editor of a bank question included', async () => {
+      expect(await bankOpenAt('/courses/cohort-300/general')).toBe(false);
+      expect(await bankOpenAt('/courses/cohort-300/question-bank/items/new')).toBe(false);
     });
   });
 

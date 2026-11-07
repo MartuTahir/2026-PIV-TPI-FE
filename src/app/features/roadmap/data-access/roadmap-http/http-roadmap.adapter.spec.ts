@@ -1434,6 +1434,62 @@ describe('HttpRoadmapAdapter', () => {
     expect(detail).toEqual({ id: 'n-1', status: 'locked' });
   });
 
+  it('treats a date-restricted node detail as locked instead of failing the 3D content list', () => {
+    httpService.getHandler = (): Observable<never> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            statusText: 'Forbidden',
+            error: {
+              type: 'about:blank',
+              title: 'Forbidden',
+              status: 403,
+              code: 'ROADMAP_DATE_RESTRICTED',
+              params: { nodeId: 'n-1' },
+            },
+          }),
+      );
+
+    let detail: NodeDetail | undefined;
+    let failure: unknown;
+    adapter.getNodeDetail('c-1', 'n-1').subscribe({
+      next: value => (detail = value),
+      error: (error: unknown) => (failure = error),
+    });
+
+    expect(failure).toBeUndefined();
+    expect(detail).toEqual({ id: 'n-1', status: 'locked' });
+  });
+
+  it('keeps a real out-of-course 403 as an error', () => {
+    httpService.getHandler = (): Observable<never> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            statusText: 'Forbidden',
+            error: {
+              type: 'about:blank',
+              title: 'Forbidden',
+              status: 403,
+              code: 'ROADMAP_NODE_OUT_OF_COURSE',
+            },
+          }),
+      );
+
+    let failure: RoadmapApiError | undefined;
+    adapter.getNodeDetail('c-1', 'n-1').subscribe({
+      error: (error: RoadmapApiError) => (failure = error),
+    });
+
+    expect(failure).toMatchObject({
+      status: 403,
+      code: 'ROADMAP_NODE_OUT_OF_COURSE',
+      backendCode: 'ROADMAP_NODE_OUT_OF_COURSE',
+    });
+  });
+
   it('marks a node as read, then refetches progress (the endpoint only confirms the reading)', () => {
     let progress: Progress | undefined;
     adapter.markContentRead('stu-1', 'c-1', 'n-1').subscribe(p => (progress = p));

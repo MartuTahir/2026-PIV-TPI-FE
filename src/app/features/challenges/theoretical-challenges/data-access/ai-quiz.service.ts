@@ -19,16 +19,14 @@ import { I18nPort } from '../../../../core/i18n';
 import { skipErrorToast } from '../../../../core/http';
 
 import {
+  AiQuizDraft,
   AiQuizError,
   AiQuizProgress,
   AiQuizResult,
-  approvedAfter,
-  planDraftReview,
   uniqueByVersion,
 } from './ai-quiz.rules';
+import { canApproveQuestion } from './draft-review.rules';
 import {
-  DraftQuestion,
-  DraftQuestionReviewStatus,
   DraftView,
   GenerationRequest,
   GenerationRequestPayload,
@@ -45,12 +43,13 @@ import {
 import { TheoryItem } from './theory-bank.models';
 
 /**
- * Builds the questions of a whole quiz from one request: asks the generator, follows the request,
- * reviews the draft without a person, imports the approved questions into the bank and hands them
- * back, so the composer can show the quiz ready to save.
+ * Builds the questions of a whole quiz from one request, in two moves with the professor between
+ * them: {@link generate} asks and follows the request up to its draft, and {@link addApproved}
+ * imports into the bank only what the professor approved. Nothing generated is approved without a
+ * person, so a wrong question never reaches the bank or the students unseen.
  *
- * It calls the same endpoints, in the same order, as the generator and the draft review pages. It
- * does not create the quiz: that is left to the professor, who saves it from the composer's review.
+ * It calls the same endpoints as the generator and the draft review pages. It does not create the
+ * quiz: the composer adds the bank questions and the professor saves it.
  */
 @Injectable({ providedIn: 'root' })
 export class AiQuizService {
@@ -59,27 +58,56 @@ export class AiQuizService {
   private readonly i18n = inject(I18nPort);
 
   /**
-   * Runs the whole flow. Unsubscribing stops the checks and the calls still to come; the request
-   * already made keeps going in llm-service, and asking again with the same key picks it up.
+   * Asks the generator and follows the request until its draft is ready, reviewing nothing.
+   * Unsubscribing stops the checks; the request already made keeps going in llm-service, and asking
+   * again with the same key picks it up.
    * @param cohortId the course the questions are for, where they land in the bank
    * @param payload what to generate
    * @param idempotencyKey one key per submission: the same key again returns the same request
    * @param report called at each step with where the flow is
-   * @returns the bank questions once the flow ends, or an error naming the step that failed
+   * @returns the draft to review, or an error naming the step that failed
    */
-  run(
+  generate(
     cohortId: string,
     payload: GenerationRequestPayload,
     idempotencyKey: string,
     report: (progress: AiQuizProgress) => void,
-  ): Observable<AiQuizResult> {
+  ): Observable<AiQuizDraft> {
     report({ stage: 'requesting', done: 0, total: 0 });
     return this.generator.createRequest(cohortId, payload, idempotencyKey).pipe(
       switchMap(created => this.follow(cohortId, created, report)),
-      switchMap(request => this.review(cohortId, request.id, report)),
-      switchMap(({ requestId, draft, skipped }) =>
-        this.importApproved(cohortId, requestId, draft, skipped, report),
-      ),
+      switchMap(request => this.generator.fetchDraft(cohortId, request.id)),
+      switchMap(draft => {
+        const requestId = draft.generationRequestId;
+        // Nothing that could be approved: a review would only show failures.
+        return draft.questions.some(canApproveQuestion)
+          ? of<AiQuizDraft>({ requestId, draft })
+          : throwError(() => new AiQuizError('nothing', requestId));
+      }),
+    );
+  }
+
+  /**
+   * Imports into the bank the questions the professor approved and leaves the rest out: the pending
+   * ones are discarded first, because llm-service does not approve a set with pending questions.
+   * @param cohortId the course of the request
+   * @param requestId the request whose draft the professor reviewed
+   * @param report called at each step with where the flow is
+   * @returns the bank questions, or an error naming the step that failed
+   */
+  addApproved(
+    cohortId: string,
+    requestId: string,
+    report: (progress: AiQuizProgress) => void,
+  ): Observable<AiQuizResult> {
+    return this.generator.fetchDraft(cohortId, requestId).pipe(
+      switchMap(draft => this.closeReview(cohortId, requestId, draft, report)),
+      switchMap(approved => {
+        const skipped = approved.questions.filter(
+          question => question.reviewStatus !== 'APPROVED',
+        ).length;
+        return this.importApproved(cohortId, requestId, approved, skipped, report);
+      }),
     );
   }
 
@@ -107,54 +135,46 @@ export class AiQuizService {
   }
 
   /**
-   * Reviews the draft one question at a time (E6), because llm-service does not approve a set with
-   * pending questions, and then approves the set (E8).
+   * Ends the professor's review: discards the questions left pending (E6) and approves the set (E8).
+   * A draft already approved, by an earlier attempt, is imported as it is.
    */
-  private review(
+  private closeReview(
     cohortId: string,
     requestId: string,
+    draft: DraftView,
     report: (progress: AiQuizProgress) => void,
-  ): Observable<{ requestId: string; draft: DraftView; skipped: number }> {
-    return this.generator.fetchDraft(cohortId, requestId).pipe(
-      switchMap(draft => {
-        const plan = planDraftReview(draft);
-        if (approvedAfter(draft, plan) === 0) {
-          return throwError(() => new AiQuizError('nothing', requestId));
-        }
-        const steps: { question: DraftQuestion; status: DraftQuestionReviewStatus }[] = [
-          ...plan.approve.map(question => ({ question, status: 'APPROVED' as const })),
-          ...plan.discard.map(question => ({ question, status: 'DISCARDED' as const })),
-        ];
-        let done = 0;
-        report({ stage: 'reviewing', done, total: steps.length });
-        const reviewed$: Observable<unknown> = steps.length
-          ? from(steps).pipe(
-              concatMap(({ question, status }) =>
-                this.generator.reviewQuestion(cohortId, requestId, question.id, status, {
-                  context: skipErrorToast(),
-                }),
-              ),
-              tap(() => report({ stage: 'reviewing', done: ++done, total: steps.length })),
-              last(),
-            )
-          : of(undefined);
-        const failedAs =
-          (kind: 'review' | 'approval') =>
-          (error: unknown): Observable<never> =>
-            throwError(() => new AiQuizError(kind, requestId, undefined, error));
-        return reviewed$.pipe(
-          catchError(failedAs('review')),
-          // A draft that an earlier run already approved is imported as it is.
-          switchMap(() =>
-            draft.status === 'IN_REVIEW'
-              ? this.generator
-                  .approveDraft(cohortId, requestId, {}, { context: skipErrorToast() })
-                  .pipe(catchError(failedAs('approval')))
-              : of(draft),
+  ): Observable<DraftView> {
+    if (draft.status !== 'IN_REVIEW') {
+      return of(draft);
+    }
+    if (!draft.questions.some(question => question.reviewStatus === 'APPROVED')) {
+      return throwError(() => new AiQuizError('nothing', requestId));
+    }
+    const pending = draft.questions.filter(question => question.reviewStatus === 'PENDING');
+    let done = 0;
+    report({ stage: 'reviewing', done, total: pending.length });
+    const failedAs =
+      (kind: 'review' | 'approval') =>
+      (error: unknown): Observable<never> =>
+        throwError(() => new AiQuizError(kind, requestId, undefined, error));
+    const discarded$: Observable<unknown> = pending.length
+      ? from(pending).pipe(
+          concatMap(question =>
+            this.generator.reviewQuestion(cohortId, requestId, question.id, 'DISCARDED', {
+              context: skipErrorToast(),
+            }),
           ),
-          map(approved => ({ requestId, draft: approved, skipped: plan.discard.length })),
-        );
-      }),
+          tap(() => report({ stage: 'reviewing', done: ++done, total: pending.length })),
+          last(),
+        )
+      : of(undefined);
+    return discarded$.pipe(
+      catchError(failedAs('review')),
+      switchMap(() =>
+        this.generator
+          .approveDraft(cohortId, requestId, {}, { context: skipErrorToast() })
+          .pipe(catchError(failedAs('approval'))),
+      ),
     );
   }
 

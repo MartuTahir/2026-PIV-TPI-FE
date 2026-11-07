@@ -744,6 +744,25 @@ describe('SectionResourcesContainerComponent', () => {
       }
     });
 
+    it('writes the window of the unit with the same notice as the node lists', () => {
+      const store = TestBed.inject(RoadmapStore);
+      const node = challenge({});
+      const closesIn10Hours = new Date(Date.now() + 10 * 60 * 60 * 1000).toISOString();
+      const unit: Section = {
+        id: 'unit-1',
+        name: 'Unidad 1',
+        xpThreshold: 0,
+        order: 1,
+        activities: [node],
+        availableUntil: closesIn10Hours,
+      };
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue(unit);
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.challengeDetails(node)).toContain('Últimas horas');
+    });
+
     it('leaves out the difficulty and the XP of the challenge', () => {
       const details = fixture.componentInstance.challengeDetails(
         challenge({ difficulty: 'MEDIUM' }),

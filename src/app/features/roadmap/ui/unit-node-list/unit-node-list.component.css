@@ -162,6 +162,25 @@
   color: var(--tpi-text-secondary);
 }
 
+.node-availability {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+}
+
+/* Semantic gold: --tpi-warning is dark slate in the light theme and would read as plain text. */
+.node-availability-warning {
+  color: var(--accent-gold-semantic);
+}
+
+.node-availability-danger {
+  color: var(--tpi-danger);
+}
+
 .node-pending {
   font-weight: 600;
   color: var(--tpi-text);
@@ -230,13 +249,65 @@
   border-radius: var(--radius-control);
 }
 
-.compact-node-name {
-  flex: 1;
+/* Name and chip share one block that takes what the buttons leave; it never pushes them out. */
+.compact-node-copy {
+  flex: 1 1 0;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+/* Icons and buttons keep their size: only the copy gives way. */
+.compact-node > :not(.compact-node-copy) {
+  flex-shrink: 0;
+}
+
+.compact-node-name {
+  max-width: 100%;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-small);
+}
+
+/* Short written notice on the same line as the name: it takes no extra height and no tooltip. */
+.availability-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid color-mix(in srgb, var(--tpi-primary) 38%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
+  color: var(--tpi-primary);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.availability-chip > span:not(.visually-hidden) {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--fs-small);
+}
+
+.availability-chip-gold {
+  border-color: color-mix(in srgb, var(--accent-gold-semantic) 50%, transparent);
+  background: color-mix(in srgb, var(--accent-gold-semantic) 14%, transparent);
+  color: var(--accent-gold-semantic);
+}
+
+.availability-chip-danger {
+  border-color: color-mix(in srgb, var(--tpi-danger) 50%, transparent);
+  background: color-mix(in srgb, var(--tpi-danger) 14%, transparent);
+  color: var(--tpi-danger);
 }
 
 .visually-hidden {
