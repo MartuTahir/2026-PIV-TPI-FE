@@ -90,33 +90,35 @@ export class CourseHtmlPageService {
     title: string,
     fragment: string,
   ): Observable<HtmlPageReplacement> {
-    return this.publish(courseCohortId, courseSectionId, title, fragment).pipe(
-      switchMap(content =>
-        this.relink.nodesLinking(courseCohortId, previousContentId).pipe(
-          switchMap(nodes =>
+    return this.relink.nodesLinking(courseCohortId, previousContentId).pipe(
+      switchMap(nodes =>
+        this.publish(courseCohortId, courseSectionId, title, fragment).pipe(
+          switchMap(content =>
             this.relink
               .link(nodes, content.id)
               .pipe(
                 catchError((error: unknown) =>
                   this.undoRelink(nodes, previousContentId, content.id, error),
                 ),
+              )
+              .pipe(
+                switchMap(moved =>
+                  this.contents.deleteContent(previousContentId, { quiet: true }).pipe(
+                    map((): HtmlPageReplacement => ({
+                      content,
+                      relinkedNodes: moved.length,
+                      previousRemoved: true,
+                    })),
+                    catchError(() =>
+                      of<HtmlPageReplacement>({
+                        content,
+                        relinkedNodes: moved.length,
+                        previousRemoved: false,
+                      }),
+                    ),
+                  ),
+                ),
               ),
-          ),
-          switchMap(moved =>
-            this.contents.deleteContent(previousContentId, { quiet: true }).pipe(
-              map((): HtmlPageReplacement => ({
-                content,
-                relinkedNodes: moved.length,
-                previousRemoved: true,
-              })),
-              catchError(() =>
-                of<HtmlPageReplacement>({
-                  content,
-                  relinkedNodes: moved.length,
-                  previousRemoved: false,
-                }),
-              ),
-            ),
           ),
         ),
       ),

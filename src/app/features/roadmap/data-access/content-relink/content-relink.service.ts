@@ -79,8 +79,7 @@ export class ContentRelinkService {
   /** Every roadmap of the course, retaining the existing primary-route fallback on list failure. */
   private roadmapPaths(courseCohortId: string): Observable<string[]> {
     const course = `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseCohortId)}`;
-    // Preserve the existing caller contract: HTML replacement publishes before discovery
-    // and does not compensate a discovery error. Changing that requires a separate Courses fix.
+    // Roadmap discovery precedes publishing in HTML replacement to avoid leaving orphaned content.
     return this.http
       .get<ApiResponse<CourseRoadmap[]> | null>(`${course}/roadmaps`, { context: skipErrorToast() })
       .pipe(
