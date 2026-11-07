@@ -281,6 +281,14 @@
   justify-content: flex-end;
 }
 
+/* The total balance under the amount: secondary, so the amount still reads first. */
+.balance {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+  font-weight: 400;
+}
+
 /* While the detail is open the amount is shown there, so the line only keeps its place. */
 .row.open .amount {
   visibility: hidden;

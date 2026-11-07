@@ -212,6 +212,13 @@
                       [unit]="unit(part)"
                     />
                   }
+                  @let balance = balanceOf(movement);
+                  <!-- 0 is a balance too, so it compares with null. -->
+                  @if (balance !== null) {
+                    <span class="balance">
+                      {{ 'accounting.movements.balanceAfter' | t: { balance: format(balance) } }}
+                    </span>
+                  }
                 </p>
                 <button
                   genericButton
@@ -326,6 +333,12 @@
                             [unit]="unit(part)"
                             [size]="22"
                           />
+                        </dd>
+                      }
+                      @let total = balanceOf(movement);
+                      @if (total !== null) {
+                        <dd class="balance">
+                          {{ 'accounting.movements.balanceAfter' | t: { balance: format(total) } }}
                         </dd>
                       }
                     </div>

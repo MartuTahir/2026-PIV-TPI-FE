@@ -202,6 +202,41 @@ describe('WalletMovementsComponent', () => {
     expect(fixture.componentInstance.resource()).toBe('coins');
   });
 
+  describe('balance of each row', () => {
+    const balances = (): string[] =>
+      Array.from(host.querySelectorAll('li.row .line .balance')).map(
+        balance => balance.textContent?.trim() ?? '',
+      );
+
+    it('shows the total balance under each coins movement, 0 included', () => {
+      show(
+        [
+          { ...coin('a', 20, 'Quiz'), balanceAfter: 180, createdDatetime: '2026-10-07T11:00:00' },
+          { ...coin('b', -160, 'Poción'), balanceAfter: 0 },
+        ],
+        [life('c', -1)],
+      );
+
+      expect(balances()).toEqual(['Saldo total 180', 'Saldo total 0']);
+    });
+
+    it('shows no balance on a movement of lives', () => {
+      show([], [life('c', -1)]);
+
+      expect(rows()).toBe(1);
+      expect(balances()).toEqual([]);
+    });
+
+    it('keeps the balance in the open detail', () => {
+      show([{ ...coin('a', 20, 'Quiz'), balanceAfter: 180 }]);
+
+      host.querySelector<HTMLElement>('.more')?.click();
+      fixture.detectChanges();
+
+      expect(host.querySelector('.detail .balance')?.textContent?.trim()).toBe('Saldo total 180');
+    });
+  });
+
   describe('coins figures', () => {
     const stat = (label: string): string =>
       Array.from(host.querySelectorAll('.stats li'))
@@ -613,7 +648,8 @@ describe('WalletMovementsComponent', () => {
 
       // The item comes from the ledger: no Mercado answer is needed to name it.
       expect(field('Ítem adquirido')).toBe('Escudo');
-      expect(host.querySelectorAll('.amount-field dd').length).toBe(2);
+      // One amount per part; the total balance goes under them.
+      expect(host.querySelectorAll('.amount-field dd:not(.balance)').length).toBe(2);
     });
 
     it('shows no item for a movement that bought nothing', () => {

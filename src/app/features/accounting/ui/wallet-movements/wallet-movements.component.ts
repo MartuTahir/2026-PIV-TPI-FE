@@ -31,6 +31,7 @@ import {
   CUSTOM_PERIOD,
   MOVEMENT_DIRECTIONS,
   MOVEMENT_PERIODS,
+  coinsBalanceOf,
   filterMovements,
   groupMovementsByDay,
   isMovementPeriod,
@@ -292,6 +293,11 @@ export class WalletMovementsComponent {
   /** What a row moved, one entry per resource: the coins of a purchase and the item it gave. */
   protected parts(movement: WalletMovement): readonly WalletMovement[] {
     return movementParts(movement);
+  }
+
+  /** Total coins balance after a row, reserved coins included; null when it moved no coins. */
+  protected balanceOf(movement: WalletMovement): number | null {
+    return coinsBalanceOf(movement);
   }
 
   /** The items a joined transaction gave, which its detail names without asking Mercado. */
