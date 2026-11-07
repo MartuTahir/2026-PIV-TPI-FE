@@ -6,6 +6,7 @@ import {
   toProblemDetails,
 } from '../../../core/models/problem-details.model';
 
+import { PublicationFreezeRejectedError } from './publication-freeze-rejected.error';
 import { challengeErrorStatus } from './challenge-error-message';
 
 const GIT_AUTHORING_ERROR_KEYS: Readonly<Record<string, string>> = {
@@ -62,6 +63,9 @@ export function challengeLoadErrorKey(error: unknown, namespace: string): string
 
 /** Publication refusals name the missing content only when the response confirms that cause. */
 export function challengePublicationErrorKey(error: unknown): string {
+  if (error instanceof PublicationFreezeRejectedError) {
+    return 'teacherCatalog.publication.freezeRejected';
+  }
   const slug =
     error instanceof ApiError
       ? error.slug

@@ -3453,6 +3453,7 @@
     "publishNamed": "Publish {{ title }}",
     "publication": {
       "invalidState": "The challenge cannot be published in its current state. Refresh the page to check its state.",
+      "freezeRejected": "The challenge setup cannot be published yet: the practical service refused to freeze its content. Review the practical configuration and save again.",
       "forbidden": "You do not have permission to publish this challenge.",
       "success": "\"{{ title }}\" was published successfully.",
       "incomplete": "To publish the challenge, complete the instructions and required content.",
