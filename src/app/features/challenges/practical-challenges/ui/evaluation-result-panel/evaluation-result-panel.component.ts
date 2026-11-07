@@ -20,12 +20,31 @@ import { EvaluationStatus, EvaluationVerdict } from '../../data-access/practical
     @switch (state()) {
       @case ('evaluating') {
         <section class="result-panel result-panel-evaluating" aria-live="polite">
-          <generic-spinner size="md" [label]="evaluatingMessage()" />
-          <p class="result-panel-status">{{ evaluatingMessage() }}</p>
+          <div class="result-panel-head">
+            <generic-spinner size="md" [label]="evaluatingMessage()" />
+            <div>
+              <h3 class="result-panel-title">{{ evaluatingMessage() }}</h3>
+              <p class="result-panel-status">
+                {{ 'practicalUi.evaluation.waitingBody' | t }}
+              </p>
+            </div>
+          </div>
+          <ol class="result-panel-stages">
+            <li class="is-done">{{ 'practicalUi.evaluation.stageReceived' | t }}</li>
+            <li class="is-current">{{ 'practicalUi.evaluation.stageRunning' | t }}</li>
+            <li>{{ 'practicalUi.evaluation.stageResult' | t }}</li>
+          </ol>
+          <p class="result-panel-hint">
+            {{ 'practicalUi.evaluation.waitingHint' | t }}
+          </p>
         </section>
       }
       @case ('evaluated') {
-        <generic-callout [tone]="verdictTone()" [title]="verdictTitle()">
+        <generic-callout
+          class="result-panel-revealed"
+          [tone]="verdictTone()"
+          [title]="verdictTitle()"
+        >
           @if (qualityLabel(); as grade) {
             <p class="result-panel-grade">{{ 'practicalUi.evaluation.grade' | t: { grade } }}</p>
           }
@@ -37,6 +56,7 @@ import { EvaluationStatus, EvaluationVerdict } from '../../data-access/practical
               }
             </ul>
           }
+          <p class="result-panel-hint">{{ 'practicalUi.evaluation.reviewHint' | t }}</p>
         </generic-callout>
       }
       @case ('unavailable') {

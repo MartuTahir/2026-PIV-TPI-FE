@@ -89,8 +89,12 @@ describe('AdminAuditPageComponent with the real wire payload (cross-testing S3-1
 
   /** Opens the detail of the row at `position`, as the ADMIN clicks "Ver cambio". */
   function openRow(position: number): void {
-    const buttons = root().querySelectorAll<HTMLElement>('button.view-change');
+    const buttons = root().querySelectorAll<HTMLElement>(
+      'app-admin-audit-table generic-dropdown button[aria-haspopup="menu"]',
+    );
     buttons[position].click();
+    fixture.detectChanges();
+    document.body.querySelector<HTMLButtonElement>('[role="menuitem"]')?.click();
     fixture.detectChanges();
   }
 
@@ -161,11 +165,40 @@ describe('AdminAuditPageComponent with the real wire payload (cross-testing S3-1
 
     // WHEN the comparison is on screen
     // THEN it carries one changed badge per changed key, with a text and not only a colour
-    const changed = i18n.t('admin.backoffice.audit.diff.changed');
+    const changed = i18n.t('admin.backoffice.audit.detail.changed');
     const badgeCount = Array.from(root().querySelectorAll<HTMLElement>('generic-badge')).filter(
       badge => badge.textContent?.trim() === changed,
     ).length;
     expect(badgeCount).toBe(2);
+  });
+
+  it('keyboardMenu_detailClosesBackToThePersistentThreeDotTrigger', async () => {
+    await answerAudit();
+    const trigger = root().querySelector<HTMLButtonElement>(
+      'app-admin-audit-table generic-dropdown button[aria-haspopup="menu"]',
+    );
+    expect(trigger).not.toBeNull();
+    trigger!.focus();
+    trigger!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const item = document.body.querySelector<HTMLButtonElement>('[role="menuitem"]');
+    expect(item).not.toBeNull();
+    expect(document.activeElement).toBe(item);
+
+    item!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(root().querySelector('app-audit-diff')).not.toBeNull();
+    expect(document.body.querySelector('[role="menu"]')).toBeNull();
+    const close = root().querySelector<HTMLButtonElement>(
+      'generic-drawer button[aria-label="Cerrar"]',
+    );
+    expect(close).not.toBeNull();
+    close!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('creation_rendersTheNewRecordWithoutChangedBadges', async () => {
@@ -189,7 +222,7 @@ describe('AdminAuditPageComponent with the real wire payload (cross-testing S3-1
       i18n.t('admin.backoffice.audit.diff.field'),
       i18n.t('admin.backoffice.audit.diff.initialValue'),
     ]);
-    const changed = i18n.t('admin.backoffice.audit.diff.changed');
+    const changed = i18n.t('admin.backoffice.audit.detail.changed');
     expect(
       Array.from(root().querySelectorAll<HTMLElement>('generic-badge')).some(
         badge => badge.textContent?.trim() === changed,
