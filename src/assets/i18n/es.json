@@ -7683,7 +7683,12 @@
             "fromOffer": "Copia un ítem que ya vendés en la vitrina, con su configuración.",
             "fromTemplate": "Armá un ítem nuevo solo para esta meta, sin publicarlo en la tienda."
           },
-          "previewEmpty": "Elegí el ítem de recompensa para ver la tarjeta."
+          "previewEmpty": "Elegí el ítem de recompensa para ver la tarjeta.",
+          "previewTitle": "Así la ven tus alumnos",
+          "previewSub": "La tarjeta del ítem que ganan si se completa la meta.",
+          "previewExternal": "Un beneficio externo no tiene ítem: los alumnos ven su título y descripción en la meta.",
+          "onFailureRefundShort": "Reembolso total",
+          "onFailureForfeitShort": "Retener monedas"
         },
         "cohortFailedCreate": "Sin eso no sabemos si podés crear metas acá.",
         "cohortFailedEdit": "Sin eso no sabemos si podés editar metas acá.",

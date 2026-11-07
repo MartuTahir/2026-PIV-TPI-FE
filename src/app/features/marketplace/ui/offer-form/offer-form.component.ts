@@ -676,12 +676,7 @@ let nextLegendGroup = 0;
           @if (footerError(); as message) {
             <span class="footer-err" role="alert">{{ message }}</span>
           }
-          <generic-button
-            class="next"
-            type="submit"
-            [variant]="isLastStep() ? 'success' : 'primary'"
-            [disabled]="saving()"
-          >
+          <generic-button class="next" type="submit" variant="primary" [disabled]="saving()">
             {{ nextLabel() }}
             @if (!isLastStep()) {
               <!-- ui-kit#103: no arrow-right icon -->

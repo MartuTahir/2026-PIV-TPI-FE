@@ -91,6 +91,19 @@ const NEAR_DEADLINE_MS = 3 * 24 * 60 * 60 * 1000;
                 {{ 'marketplace.goals.manage.overTarget.label' | t }}
               </generic-badge>
             }
+            <!-- Seeing, editing and discarding: the "more" menu in the top right corner. -->
+            @if (menuItems().length > 0) {
+              <div class="card-menu">
+                <generic-dropdown
+                  iconOnly
+                  align="right"
+                  [disabled]="busy()"
+                  [label]="'marketplace.professor.auctions.moreActions' | t: { name: goal().title }"
+                  [items]="menuItems()"
+                  (itemSelect)="pick($event)"
+                />
+              </div>
+            }
           </div>
 
           <a class="goal-title-link" [routerLink]="link(courseId(), 'goals', goal().goalId)">
@@ -153,8 +166,7 @@ const NEAR_DEADLINE_MS = 3 * 24 * 60 * 60 * 1000;
           </span>
         </div>
 
-        <!-- Only the decisive action stays in view (publish a draft, cancel an open goal); seeing,
-             editing and discarding go in the "more" menu, as on the auction cards. -->
+        <!-- Only the decisive action stays in view (publish a draft, cancel an open goal). -->
         <div class="card-actions">
           @for (action of visibleActions(); track action) {
             @switch (action) {
@@ -190,16 +202,6 @@ const NEAR_DEADLINE_MS = 3 * 24 * 60 * 60 * 1000;
                 </generic-button>
               }
             }
-          }
-          @if (menuItems().length > 0) {
-            <generic-dropdown
-              iconOnly
-              align="right"
-              [disabled]="busy()"
-              [label]="'marketplace.professor.auctions.moreActions' | t: { name: goal().title }"
-              [items]="menuItems()"
-              (itemSelect)="pick($event)"
-            />
           }
         </div>
       </div>

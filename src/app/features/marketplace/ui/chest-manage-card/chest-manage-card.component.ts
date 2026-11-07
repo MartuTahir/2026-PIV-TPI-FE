@@ -72,6 +72,18 @@ const CARD_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
                 {{ warningCountLabel() }}
               </generic-badge>
             }
+            <!-- Seeing and editing the chest: the "more" menu in the top right corner. -->
+            @if (menuItems().length > 0) {
+              <div class="card-menu">
+                <generic-dropdown
+                  iconOnly
+                  align="right"
+                  [label]="'marketplace.professor.auctions.moreActions' | t: { name: chest().name }"
+                  [items]="menuItems()"
+                  (itemSelect)="pick($event)"
+                />
+              </div>
+            }
           </div>
 
           <div class="identity">
@@ -131,8 +143,7 @@ const CARD_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
             <span>{{ limitText() }}</span>
           </p>
 
-          <!-- The actions that change the chest stay as buttons; seeing and editing it go in the
-               "more" menu, as on the auction cards. -->
+          <!-- The actions that change the chest stay as buttons. -->
           <div class="card-actions">
             @for (item of commandActions(); track item.action) {
               @if (item.command; as command) {
@@ -146,15 +157,6 @@ const CARD_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
                   {{ item.text }}
                 </generic-button>
               }
-            }
-            @if (menuItems().length > 0) {
-              <generic-dropdown
-                iconOnly
-                align="right"
-                [label]="'marketplace.professor.auctions.moreActions' | t: { name: chest().name }"
-                [items]="menuItems()"
-                (itemSelect)="pick($event)"
-              />
             }
           </div>
         </footer>

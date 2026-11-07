@@ -7683,7 +7683,12 @@
             "fromOffer": "Copia um item que você já vende na vitrine, com a configuração dele.",
             "fromTemplate": "Monte um item novo só para esta meta, sem publicá-lo na loja."
           },
-          "previewEmpty": "Escolha o item de recompensa para ver o cartão."
+          "previewEmpty": "Escolha o item de recompensa para ver o cartão.",
+          "previewTitle": "Assim seus alunos a veem",
+          "previewSub": "O cartão do item que ganham se a meta for atingida.",
+          "previewExternal": "Um benefício externo não tem item: os alunos veem o título e a descrição na meta.",
+          "onFailureRefundShort": "Reembolso total",
+          "onFailureForfeitShort": "Reter moedas"
         },
         "cohortFailedCreate": "Sem isso não sabemos se você pode criar metas aqui.",
         "cohortFailedEdit": "Sem isso não sabemos se você pode editar metas aqui.",

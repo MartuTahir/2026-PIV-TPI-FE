@@ -7683,7 +7683,12 @@
             "fromOffer": "Copies an item you already sell in the shop, with its setup.",
             "fromTemplate": "Build a new item just for this goal, without publishing it in the shop."
           },
-          "previewEmpty": "Pick the reward item to see its card."
+          "previewEmpty": "Pick the reward item to see its card.",
+          "previewTitle": "How your students see it",
+          "previewSub": "The card of the item they win if the goal is reached.",
+          "previewExternal": "An external benefit has no item: students see its title and description on the goal.",
+          "onFailureRefundShort": "Full refund",
+          "onFailureForfeitShort": "Keep the coins"
         },
         "cohortFailedCreate": "Without it we can't tell whether you can create goals here.",
         "cohortFailedEdit": "Without it we can't tell whether you can edit goals here.",

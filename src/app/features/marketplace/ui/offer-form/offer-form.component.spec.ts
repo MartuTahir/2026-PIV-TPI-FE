@@ -873,7 +873,7 @@ describe('OfferFormComponent', () => {
 
       click('Siguiente');
       expect(footerLabels()).toEqual(['Volver a precio y stock', 'Publicar oferta']);
-      expect(host().querySelector('.offer-actions .tpi-btn-success')).not.toBeNull();
+      expect(host().querySelector('.offer-actions .tpi-btn-success')).toBeNull();
     });
 
     it('does not advance without a type and says why in the footer alert', () => {

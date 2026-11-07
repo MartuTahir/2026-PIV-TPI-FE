@@ -66,6 +66,19 @@ import { AuctionCountdownComponent } from '../auction-countdown/auction-countdow
               }
             </p>
           </div>
+          @if (!preview()) {
+            <!-- The "more" menu in the top right corner, as on every card of the market. -->
+            <div class="card-menu">
+              <app-auction-actions
+                part="menu"
+                [auction]="auction()"
+                [detailLink]="detailLink()"
+                [readOnly]="readOnly()"
+                [busy]="busy()"
+                (action)="action.emit($event)"
+              />
+            </div>
+          }
         </div>
 
         <div class="badges">
@@ -155,6 +168,7 @@ import { AuctionCountdownComponent } from '../auction-countdown/auction-countdow
         @if (!preview()) {
           <div class="card-actions">
             <app-auction-actions
+              part="buttons"
               [auction]="auction()"
               [detailLink]="detailLink()"
               [readOnly]="readOnly()"
