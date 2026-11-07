@@ -14,10 +14,12 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
+import { EMPTY, expand, reduce } from 'rxjs';
 
 import {
   GenericButton,
   GenericButtonStyle,
+  GenericCallout,
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
@@ -44,17 +46,20 @@ import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import {
   CourseGradeBreakdown,
   CourseGradeStatus,
+  GRADEBOOK_CSV_BATCH_SIZE,
+  GRADEBOOK_PAGE_SIZE,
+  GradeBreakdownContext,
   GradeCellState,
-  GradebookFilters,
+  GradebookPage,
+  GradebookPageQuery,
   GradebookRow,
-  GradebookSnapshot,
   NO_GRADEBOOK_FILTERS,
 } from '../../data-access/cohort-grades.models';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import {
-  filterGradebookRows,
   gradebookCsv,
   gradebookRows,
+  sameGradebookScope,
 } from '../../data-access/cohort-grades.view';
 import { readGradesView, storeGradesView } from '../../data-access/grades-view-preference';
 import {
@@ -69,7 +74,7 @@ import { CohortGradesCardsComponent } from '../../ui/cohort-grades-cards/cohort-
 import { CohortGradesTableComponent } from '../../ui/cohort-grades-table/cohort-grades-table.component';
 import { CohortGradesToolbarComponent } from '../../ui/cohort-grades-toolbar/cohort-grades-toolbar.component';
 
-const PAGE_SIZE = 10;
+const SEARCH_DEBOUNCE_MS = 300;
 
 const COURSE_STATUSES: CourseGradeStatus[] = ['APPROVED', 'FAILED', 'IN_PROGRESS', 'NOT_STARTED'];
 const CELL_STATES: GradeCellState[] = [
@@ -83,6 +88,21 @@ const CELL_STATES: GradeCellState[] = [
 /** What the page shows instead of (or as) the gradebook. */
 type GradebookView = 'loading' | 'error' | 'noChallenges' | 'noStudents' | 'filtered' | 'ready';
 
+/** Whether two breakdown reads ask for the same student with the same scope. */
+function sameBreakdownContext(
+  a: GradeBreakdownContext | undefined,
+  b: GradeBreakdownContext | undefined,
+): boolean {
+  if (!a || !b) {
+    return a === b;
+  }
+  return (
+    a.cohortId === b.cohortId &&
+    a.studentId === b.studentId &&
+    sameGradebookScope(a.columns, b.columns)
+  );
+}
+
 /** Fields and pickers own the arrow keys, so the drawer shortcut never steals them mid-edit. */
 function isArrowKeyField(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
@@ -93,13 +113,12 @@ function isArrowKeyField(target: EventTarget | null): boolean {
 }
 
 /**
- * "Calificaciones" tab of a cohort: the read-only gradebook Motor computes for each student.
+ * "Calificaciones" tab of a cohort: the paged gradebook Motor computes for each student.
  * Defaults to the list view, since it is dense tabular data; the layout choice is remembered.
- * The whole cohort is loaded once and every filter, and the pagination, runs locally.
+ * Courses pages the roster, and Motor grades only the students on the active page.
  * A student's breakdown opens in a drawer, so the grid, its scroll position and the pager stay put;
- * the footer of that drawer walks the filtered roster with two buttons and the arrow keys.
+ * the footer of that drawer walks the filtered roster across pages with two buttons and the arrow keys.
  */
-// ui-review: the cards/list GenericViewToggle lives in CohortGradesToolbarComponent.
 @Component({
   selector: 'app-cohort-grades-page',
   standalone: true,
@@ -110,6 +129,7 @@ function isArrowKeyField(target: EventTarget | null): boolean {
     CohortGradeBreakdownComponent,
     GenericButton,
     GenericButtonStyle,
+    GenericCallout,
     GenericDrawer,
     GenericEmptyState,
     GenericIcon,
@@ -151,73 +171,98 @@ export class CohortGradesPageComponent {
     const id = this.facade.cohort()?.id?.trim();
     return id?.length ? id : undefined;
   });
+
   readonly studentId = input<string>();
-
-  /** A direct return from telemetry restores the student even on a later roster page. */
-  private readonly restoreSelection = effect(() => {
-    const id = this.studentId();
-    const rows = this.visibleRows();
-    const index = rows.findIndex(row => row.student.userId === id);
-    if (id && index >= 0) {
-      untracked(() => {
-        this.page.set(Math.floor(index / this.pageSize));
-        this.selectedStudentId.set(id);
-      });
-    }
-  });
-
-  readonly gradebook = this.gradesService.gradebook(() => {
-    const cohortId = this.cohortId();
-    return cohortId ? { cohortId } : undefined;
-  });
-  /** Only feeds the group filter, which stays empty when the load fails: no global toast. */
-  private readonly groups = this.groupsService.listGroups(() => this.cohortId(), { quiet: true });
-
-  readonly search = signal('');
-  readonly groupId = signal('');
-  /** `challengeId` query param: the telemetry back link sets it and the toolbar filter keeps it. */
   readonly challengeId = input<string>();
+
   /**
    * Challenge filter of the toolbar and of the student drawer, which expands that challenge. It
    * follows the query param, and `setChallengeFilter` writes it back so both stay in step.
    */
   readonly challengeFilter = linkedSignal(() => this.challengeId() ?? '');
+
+  /** Deep link student from route; resolved once the response returns focus. */
+  readonly deepLinkTarget = linkedSignal<string | undefined, string | undefined>({
+    source: () => this.studentId(),
+    computation: source => source,
+  });
+
   readonly viewMode = signal<ViewMode>(readGradesView());
-  /** Fixed by the screen: the kit's pager no longer offers a page size select. */
-  readonly pageSize = PAGE_SIZE;
+  readonly pageSize = GRADEBOOK_PAGE_SIZE;
+
+  readonly search = signal('');
+  readonly debouncedSearch = signal('');
+  readonly groupId = signal('');
+  readonly page = signal(0);
+
+  /** Stepping across page boundaries in drawer sets 'first' or 'last' to pick once page loads. */
+  readonly pendingDrawerSelection = signal<'first' | 'last' | null>(null);
+
+  /** Student whose breakdown is open in the drawer, or null. */
+  readonly selectedStudentId = signal<string | null>(null);
+  readonly lastSelectedStudent = signal<GradebookRow | null>(null);
+
+  readonly exporting = signal(false);
+  private readonly shouldFocusResultsAfterLoad = signal(false);
 
   /** Remembers the layout as a UI preference (never a token, so storage is allowed). */
   private readonly rememberView = effect(() => storeGradesView(this.viewMode()));
 
-  private readonly filters = computed<GradebookFilters>(() => ({
-    search: this.search(),
-    groupId: this.groupId() ?? null,
-    challengeId: this.challengeFilter(),
-  }));
+  /** Only feeds the group filter, which stays empty when the load fails: no global toast. */
+  private readonly groups = this.groupsService.listGroups(() => this.cohortId(), { quiet: true });
 
-  /** Changing a filter goes back to the first page; toggling the view does not. */
-  readonly page = linkedSignal<GradebookFilters, number>({
-    source: this.filters,
-    computation: () => 0,
+  readonly query = computed<GradebookPageQuery | undefined>(() => {
+    const cohortId = this.cohortId();
+    if (!cohortId) return undefined;
+    const search = this.debouncedSearch().trim();
+    const groupId = this.groupId().trim();
+    const focusUserId = this.deepLinkTarget();
+
+    return {
+      cohortId,
+      page: this.page(),
+      size: this.pageSize,
+      search: search || undefined,
+      groupId: groupId || undefined,
+      focusUserId: focusUserId ?? undefined,
+    };
   });
 
-  /** A failed load must not throw from `value()`; the error has its own state. */
-  private readonly snapshot = computed<GradebookSnapshot | undefined>(() =>
-    this.gradebook.hasValue() ? this.gradebook.value() : undefined,
+  readonly gradebookPage = this.gradesService.gradebookPage(this.query);
+
+  /** Retain previous successful response during background refetch or subsequent page error. */
+  readonly lastResponse = linkedSignal<GradebookPage | undefined, GradebookPage | undefined>({
+    source: () => (this.gradebookPage.hasValue() ? this.gradebookPage.value() : undefined),
+    computation: (next, previous) => {
+      if (this.gradebookPage.status() === 'error') return previous?.value;
+      return next ?? previous?.value;
+    },
+  });
+
+  readonly response = computed(() =>
+    this.gradebookPage.hasValue() ? this.gradebookPage.value() : this.lastResponse(),
   );
 
-  readonly columns = computed(() => this.snapshot()?.columns ?? []);
-
-  private readonly rows = computed<GradebookRow[]>(() => {
-    const snapshot = this.snapshot();
-    return snapshot ? gradebookRows(snapshot.students, snapshot.columns, snapshot.matrix) : [];
+  /** Retain the last successful graded response so empty search/filter keeps graded columns and policy. */
+  private readonly lastGradedResponse = linkedSignal<GradebookPage | null, GradebookPage | null>({
+    source: () => (this.response()?.matrix ? (this.response() ?? null) : null),
+    computation: (next, previous) => next ?? previous?.value ?? null,
   });
 
-  readonly visibleRows = computed(() => filterGradebookRows(this.rows(), this.filters()));
+  readonly columns = computed(() => {
+    const lastGraded = this.lastGradedResponse();
+    const current = this.response();
+    if (current?.matrix) return current.columns;
+    return lastGraded?.columns ?? current?.columns ?? [];
+  });
+  readonly totalElements = computed(() => this.response()?.pagination.totalElements ?? 0);
+  readonly totalPages = computed(() => this.response()?.pagination.totalPages ?? 0);
+  readonly canExport = computed(() => this.totalElements() > 0);
 
-  readonly pageRows = computed(() => {
-    const start = this.page() * this.pageSize;
-    return this.visibleRows().slice(start, start + this.pageSize);
+  readonly rows = computed<GradebookRow[]>(() => {
+    const res = this.response();
+    if (!res) return [];
+    return gradebookRows(res.students, res.columns, res.matrix);
   });
 
   /** A chosen challenge narrows the grade detail while student/group filters narrow the roster. */
@@ -232,8 +277,8 @@ export class CohortGradesPageComponent {
 
   readonly shownRows = computed<GradebookRow[]>(() => {
     const challengeId = this.challengeFilter();
-    if (!challengeId) return this.visibleRows();
-    return this.visibleRows().map(row => {
+    if (!challengeId) return this.rows();
+    return this.rows().map(row => {
       const cells = row.cells.filter(cell => cell.challengeId === challengeId);
       return {
         ...row,
@@ -244,23 +289,29 @@ export class CohortGradesPageComponent {
     });
   });
 
-  readonly shownPageRows = computed<GradebookRow[]>(() => {
-    const start = this.page() * this.pageSize;
-    return this.shownRows().slice(start, start + this.pageSize);
-  });
+  readonly isRefreshing = computed(
+    () => this.gradebookPage.isLoading() && Boolean(this.lastResponse()),
+  );
+  readonly isPageError = computed(
+    () => this.gradebookPage.status() === 'error' && Boolean(this.lastResponse()),
+  );
 
   readonly view = computed<GradebookView>(() => {
-    const snapshot = this.snapshot();
-    if (!snapshot) {
-      return this.gradebook.status() === 'error' ? 'error' : 'loading';
+    if (!this.lastResponse() && this.gradebookPage.isLoading()) {
+      return 'loading';
     }
-    if (!snapshot.columns.length) {
+    if (!this.lastResponse() && this.gradebookPage.status() === 'error') {
+      return 'error';
+    }
+    const res = this.response();
+    if (!res || !this.columns().length) {
       return 'noChallenges';
     }
-    if (!snapshot.students.length) {
-      return 'noStudents';
+    if (this.totalElements() === 0) {
+      const hasFilters = Boolean(this.debouncedSearch().trim() || this.groupId());
+      return hasFilters ? 'filtered' : 'noStudents';
     }
-    return this.visibleRows().length ? 'ready' : 'filtered';
+    return 'ready';
   });
 
   readonly groupOptions = computed<GenericSelectOption[]>(() => {
@@ -283,14 +334,8 @@ export class CohortGradesPageComponent {
   });
 
   readonly canCorrectTheory = computed(() => this.permissions.can('correctTheoreticalAnswers'));
-
-  /** Cancelling an open attempt: the Motor checks the reason and the staff role on its side. */
   readonly canAnnulAttempts = computed(() => this.permissions.can('annulAttempts'));
 
-  /**
-   * TEMPORARY, while the challenges screen is retired: correcting stays reachable from here. The submissions
-   * page lists every challenge with its counts and follows the authoring capability, like its route.
-   */
   readonly submissionsLink = computed(() => {
     const cohortId = this.cohortId();
     return cohortId && this.permissions.can('authorChallenges')
@@ -298,10 +343,6 @@ export class CohortGradesPageComponent {
       : null;
   });
 
-  /**
-   * Recalculating grades is offered for one practical challenge at a time, the one the toolbar filters: it is
-   * the way into the recalculation page that does not depend on having just edited the challenge.
-   */
   readonly recalculationLink = computed(() => {
     const challengeId = this.challengeFilter();
     const column = this.columns().find(candidate => candidate.challengeId === challengeId);
@@ -313,10 +354,9 @@ export class CohortGradesPageComponent {
       : null;
   });
 
-  /** How Motor computed the final grade, so the number can be read without guessing. */
   readonly policy = computed<string | null>(() => {
     this.i18n.lang();
-    const matrix = this.snapshot()?.matrix;
+    const matrix = this.response()?.matrix ?? this.lastGradedResponse()?.matrix;
     if (!matrix) {
       return null;
     }
@@ -327,7 +367,10 @@ export class CohortGradesPageComponent {
   });
 
   readonly approvalThreshold = computed<number>(
-    () => this.snapshot()?.matrix?.approvalThreshold ?? 60,
+    () =>
+      this.response()?.matrix?.approvalThreshold ??
+      this.lastGradedResponse()?.matrix?.approvalThreshold ??
+      60,
   );
 
   readonly helpText = computed<string>(() => {
@@ -337,7 +380,6 @@ export class CohortGradesPageComponent {
     return policy ? `${intro} ${policy}` : intro;
   });
 
-  /** Spoken status of the list: loading, then how many students the filters leave. */
   readonly liveStatus = computed<string>(() => {
     this.i18n.lang();
     switch (this.view()) {
@@ -345,59 +387,73 @@ export class CohortGradesPageComponent {
         return this.i18n.t('courses.grades.states.loading');
       case 'ready':
       case 'filtered':
-        return this.i18n.t('courses.grades.states.loaded', { count: this.visibleRows().length });
+        return this.i18n.t('courses.grades.states.loaded', { count: this.totalElements() });
       default:
         return '';
     }
   });
 
-  /** Student whose breakdown is open in the drawer, or null; a new filter or page closes it. */
-  readonly selectedStudentId = linkedSignal<unknown, string | null>({
-    source: () => [this.filters(), this.page()],
-    computation: () => null,
+  readonly selectedStudent = computed<GradebookRow | null>(() => {
+    const id = this.selectedStudentId();
+    if (!id) return null;
+    const found = this.rows().find(row => row.student.userId === id);
+    return found ?? this.lastSelectedStudent();
   });
 
-  /** The row behind the drawer: its name is the drawer heading, so it is read from the grid. */
-  readonly selectedStudent = computed<GradebookRow | null>(
-    () => this.visibleRows().find(row => row.student.userId === this.selectedStudentId()) ?? null,
-  );
+  readonly selectedStudentIndex = computed<number>(() => {
+    const id = this.selectedStudentId();
+    if (!id) return -1;
+    return this.rows().findIndex(row => row.student.userId === id);
+  });
 
-  /** Position of the open student in the filtered roster; -1 while the drawer is closed. */
-  readonly selectedStudentIndex = computed<number>(() =>
-    this.visibleRows().findIndex(row => row.student.userId === this.selectedStudentId()),
-  );
-
-  readonly hasPreviousStudent = computed<boolean>(() => this.selectedStudentIndex() > 0);
-
-  readonly hasNextStudent = computed<boolean>(() => {
+  readonly globalIndex = computed<number>(() => {
     const index = this.selectedStudentIndex();
-    return index >= 0 && index < this.visibleRows().length - 1;
+    if (index < 0) return -1;
+    const displayedPage = this.response()?.pagination.page ?? this.page();
+    return displayedPage * this.pageSize + index;
   });
 
-  /** What the drawer footer says while walking the roster: `Estudiante X de Y`. */
+  readonly hasPreviousStudent = computed(
+    () => this.globalIndex() > 0 && !this.pendingDrawerSelection(),
+  );
+
+  readonly hasNextStudent = computed(() => {
+    const index = this.globalIndex();
+    return index >= 0 && index < this.totalElements() - 1 && !this.pendingDrawerSelection();
+  });
+
   readonly selectedStudentPosition = computed<string>(() => {
     this.i18n.lang();
-    const index = this.selectedStudentIndex();
+    const index = this.globalIndex();
     return index < 0
       ? ''
       : this.i18n.t('courses.grades.drawer.counter', {
           index: index + 1,
-          total: this.visibleRows().length,
+          total: this.totalElements(),
         });
   });
 
-  /** Second line of the drawer: the student's file number, when the roster has one. */
   readonly selectedStudentSubtitle = computed<string>(() => {
     this.i18n.lang();
     const number = this.selectedStudent()?.student.studentNumber;
     return number ? this.i18n.t('courses.grades.table.studentNumber', { number }) : '';
   });
 
-  readonly breakdown = this.gradesService.breakdown(() => {
-    const cohortId = this.cohortId();
-    const studentId = this.selectedStudentId();
-    return cohortId && studentId ? { cohortId, studentId, columns: this.columns() } : undefined;
-  });
+  /**
+   * What the breakdown request depends on. The same student and the same scope are the same read:
+   * reloading the page (after annulling an attempt, for instance) brings new column objects, and
+   * without this comparison that would read the open student's breakdown a second time.
+   */
+  private readonly breakdownContext = computed<GradeBreakdownContext | undefined>(
+    () => {
+      const cohortId = this.cohortId();
+      const studentId = this.selectedStudentId();
+      return cohortId && studentId ? { cohortId, studentId, columns: this.columns() } : undefined;
+    },
+    { equal: sameBreakdownContext },
+  );
+
+  readonly breakdown = this.gradesService.breakdown(this.breakdownContext);
 
   readonly breakdownState = computed<BreakdownLoadState>(() => {
     if (this.breakdown.hasValue()) {
@@ -410,29 +466,191 @@ export class CohortGradesPageComponent {
     this.breakdown.hasValue() ? (this.breakdown.value() ?? null) : null,
   );
 
+  /** Attempt the professor chose to cancel; the modal owns the reason until it confirms. */
+  readonly annulTarget = signal<AttemptAnnulmentTarget | null>(null);
+  readonly annulSaving = signal(false);
+  readonly annulError = signal('');
+
+  private prevGroupId = '';
+
+  constructor() {
+    this.gradesService.resetGradebookCaches();
+    this.destroyRef.onDestroy(() => {
+      this.gradesService.resetGradebookCaches();
+    });
+
+    // Reset page, close drawer and clear cache when groupId changes
+    effect(() => {
+      const current = this.groupId();
+      if (this.prevGroupId !== current) {
+        this.prevGroupId = current;
+        untracked(() => {
+          this.page.set(0);
+          this.selectedStudentId.set(null);
+          this.lastSelectedStudent.set(null);
+          this.gradesService.clearGradebookCache();
+        });
+      }
+    });
+
+    // Handle page errors when drawer navigation was pending
+    effect(() => {
+      if (this.gradebookPage.status() === 'error') {
+        const pending = untracked(() => this.pendingDrawerSelection());
+        if (pending) {
+          this.pendingDrawerSelection.set(null);
+          const lastPage = untracked(() => this.lastResponse()?.pagination.page);
+          if (lastPage !== undefined && lastPage !== untracked(() => this.page())) {
+            this.page.set(lastPage);
+          }
+        }
+      }
+    });
+
+    // Debounce search typing ~300ms before it updates debouncedSearch; reset page synchronously
+    effect(onCleanup => {
+      const next = this.search().trim();
+      if (next === untracked(this.debouncedSearch)) return;
+      this.gradesService.clearGradebookCache();
+      if (next === '') {
+        this.page.set(0);
+        this.debouncedSearch.set('');
+        return;
+      }
+      const timer = setTimeout(() => {
+        this.page.set(0);
+        this.debouncedSearch.set(next);
+      }, SEARCH_DEBOUNCE_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
+
+    // Handle responses: drawer pending step, deep link focus, vanished page, prefetch
+    effect(() => {
+      const res = this.gradebookPage.hasValue() ? this.gradebookPage.value() : undefined;
+      if (!res) return;
+
+      // 1. Resolve pending drawer navigation across page boundary
+      const pending = untracked(this.pendingDrawerSelection);
+      if (pending) {
+        this.pendingDrawerSelection.set(null);
+        if (untracked(this.selectedStudentId)) {
+          const currentRows = this.rows();
+          if (currentRows.length > 0) {
+            const target =
+              pending === 'first' ? currentRows[0] : currentRows[currentRows.length - 1];
+            this.selectedStudentId.set(target.student.userId);
+            this.lastSelectedStudent.set(target);
+          }
+        }
+      }
+
+      // 2. Resolve deep link focus
+      const deepId = untracked(this.deepLinkTarget);
+      if (res.focus) {
+        if (res.focus.found) {
+          this.deepLinkTarget.set(undefined);
+          if (res.focus.page !== null && res.focus.page !== untracked(this.page)) {
+            this.page.set(res.focus.page);
+          }
+          if (deepId) {
+            this.selectedStudentId.set(deepId);
+            const foundRow = this.rows().find(r => r.student.userId === deepId) ?? null;
+            if (foundRow) {
+              this.lastSelectedStudent.set(foundRow);
+            }
+          }
+        } else {
+          this.deepLinkTarget.set(undefined);
+          this.selectedStudentId.set(null);
+          this.lastSelectedStudent.set(null);
+        }
+      } else if (deepId) {
+        this.deepLinkTarget.set(undefined);
+        const match = this.rows().find(r => r.student.userId === deepId);
+        if (match) {
+          this.selectedStudentId.set(deepId);
+          this.lastSelectedStudent.set(match);
+        }
+      }
+
+      // 3. Vanished page: totalElements > 0 and page >= totalPages and students is empty
+      const currentPage = untracked(this.page);
+      if (
+        res.students.length === 0 &&
+        res.pagination.totalElements > 0 &&
+        currentPage >= res.pagination.totalPages
+      ) {
+        this.page.set(Math.max(0, res.pagination.totalPages - 1));
+      }
+
+      // 4. Focus results after page load (not when page was requested)
+      if (untracked(this.shouldFocusResultsAfterLoad)) {
+        this.shouldFocusResultsAfterLoad.set(false);
+        this.focusResults();
+      }
+
+      // 5. Prefetch next page if available
+      const p = untracked(this.page);
+      const totalP = res.pagination.totalPages;
+      const cId = untracked(this.cohortId);
+      if (cId && p + 1 < totalP) {
+        this.gradesService
+          .prefetchGradebookPage({
+            cohortId: cId,
+            page: p + 1,
+            size: this.pageSize,
+            search: untracked(this.debouncedSearch).trim() || undefined,
+            groupId: untracked(this.groupId).trim() || undefined,
+          })
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe(); // error-toast-exempt: prefetch failures are silent and non-blocking
+      }
+    });
+  }
+
   selectStudent(studentId: string | null): void {
     this.selectedStudentId.set(studentId);
+    if (studentId) {
+      const match = this.rows().find(row => row.student.userId === studentId) ?? null;
+      if (match) {
+        this.lastSelectedStudent.set(match);
+      }
+    } else {
+      this.lastSelectedStudent.set(null);
+    }
   }
 
-  /** Drawer footer: walks back one student of the filtered roster, page included. */
   selectPreviousStudent(): void {
-    if (this.hasPreviousStudent()) {
-      this.selectStudentAt(this.selectedStudentIndex() - 1);
+    if (!this.hasPreviousStudent()) return;
+    const index = this.selectedStudentIndex();
+    if (index > 0) {
+      const prev = this.rows()[index - 1];
+      if (prev) {
+        this.selectedStudentId.set(prev.student.userId);
+        this.lastSelectedStudent.set(prev);
+      }
+    } else if (this.page() > 0) {
+      this.pendingDrawerSelection.set('last');
+      this.page.set(this.page() - 1);
     }
   }
 
-  /** Drawer footer: walks forward one student of the filtered roster, page included. */
   selectNextStudent(): void {
-    if (this.hasNextStudent()) {
-      this.selectStudentAt(this.selectedStudentIndex() + 1);
+    if (!this.hasNextStudent()) return;
+    const index = this.selectedStudentIndex();
+    const currentRows = this.rows();
+    if (index >= 0 && index < currentRows.length - 1) {
+      const next = currentRows[index + 1];
+      if (next) {
+        this.selectedStudentId.set(next.student.userId);
+        this.lastSelectedStudent.set(next);
+      }
+    } else if (this.page() < this.totalPages() - 1) {
+      this.pendingDrawerSelection.set('first');
+      this.page.set(this.page() + 1);
     }
   }
 
-  /**
-   * Left and right arrows move through the roster while the breakdown is open, the way a professor
-   * reads a class list. Fields keep their own arrow-key behaviour, and with the drawer closed the
-   * keys mean nothing here.
-   */
   onDrawerKeydown(event: KeyboardEvent): void {
     if (
       this.annulTarget() !== null ||
@@ -455,24 +673,9 @@ export class CohortGradesPageComponent {
     }
   }
 
-  /** Moves the drawer and the grid behind it together, so closing it lands on the same student. */
-  private selectStudentAt(index: number): void {
-    const row = this.visibleRows()[index];
-    if (!row) {
-      return;
-    }
-    this.page.set(Math.floor(index / this.pageSize));
-    this.selectedStudentId.set(row.student.userId);
-  }
-
   retryBreakdown(): void {
     this.breakdown.reload();
   }
-
-  /** Attempt the professor chose to cancel; the modal owns the reason until it confirms. */
-  readonly annulTarget = signal<AttemptAnnulmentTarget | null>(null);
-  readonly annulSaving = signal(false);
-  readonly annulError = signal('');
 
   openAnnulAttempt(target: AttemptAnnulmentTarget): void {
     this.annulError.set('');
@@ -499,16 +702,15 @@ export class CohortGradesPageComponent {
           this.annulSaving.set(false);
           this.annulTarget.set(null);
           this.toast.success(this.i18n.t('courses.grades.annul.done'));
-          // The attempt stays in the history as CANCELLED.
+          this.gradesService.clearGradebookCache();
           this.breakdown.reload();
-          this.gradebook.reload();
+          this.gradebookPage.reload();
         },
         error: (err: unknown) => {
           this.annulSaving.set(false);
           this.annulError.set(
             userErrorMessage(err, this.i18n, this.i18n.t('courses.grades.annul.failed')),
           );
-          // A 409 means the attempt closed meanwhile: the stale Cancel button must go away.
           if (httpStatusOf(err) === 409) this.breakdown.reload();
         },
       });
@@ -517,50 +719,112 @@ export class CohortGradesPageComponent {
   /** Downloads what the professor is looking at: every page of the current filters. */
   exportCsv(): void {
     const id = this.cohortId();
-    const rows = this.shownRows();
-    if (!id || !rows.length) {
+    if (!id || this.totalElements() === 0 || this.exporting()) {
       return;
     }
-    const t = (key: string): string => this.i18n.t('courses.grades.' + key);
-    const csv = gradebookCsv(
-      this.shownColumns(),
-      rows,
-      {
-        student: t('table.student'),
-        studentNumber: t('csv.studentNumber'),
-        final: t('table.final'),
-        status: t('table.status'),
-        cellState: Object.fromEntries(
-          CELL_STATES.map(state => [state, t('cell.' + state)]),
-        ) as Record<GradeCellState, string>,
-        courseStatus: Object.fromEntries(
-          COURSE_STATUSES.map(status => [status, t('status.' + status)]),
-        ) as Record<CourseGradeStatus, string>,
-      },
-      this.i18n.locale(),
-    );
-    this.exportService.saveBlob(
-      new Blob([csv], { type: 'text/csv;charset=utf-8' }),
-      this.i18n.t('courses.grades.export.fileName', { id }),
-    );
-    this.toast.success(this.i18n.t('courses.grades.export.done', { count: rows.length }));
+    this.exporting.set(true);
+    const columns = this.columns();
+    const queryBase: GradebookPageQuery = {
+      cohortId: id,
+      page: 0,
+      size: GRADEBOOK_CSV_BATCH_SIZE,
+      search: this.debouncedSearch().trim() || undefined,
+      groupId: this.groupId().trim() || undefined,
+    };
+
+    this.gradesService
+      .loadGradebookBatch(queryBase, columns)
+      .pipe(
+        expand(
+          batch =>
+            batch.page + 1 < batch.totalPages
+              ? this.gradesService.loadGradebookBatch(
+                  { ...queryBase, page: batch.page + 1 },
+                  columns,
+                )
+              : EMPTY,
+          1,
+        ),
+        reduce((all: GradebookRow[], batch) => all.concat(batch.rows), []),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: rows => {
+          this.exporting.set(false);
+          const challengeId = this.challengeFilter();
+          const rowsToExport = challengeId
+            ? rows.map(row => {
+                const cells = row.cells.filter(cell => cell.challengeId === challengeId);
+                return {
+                  ...row,
+                  cells,
+                  passedChallenges: cells.filter(cell => cell.state === 'passed').length,
+                  pendingCorrections: cells.filter(cell => cell.state === 'pendingCorrection')
+                    .length,
+                };
+              })
+            : rows;
+
+          const t = (key: string): string => this.i18n.t('courses.grades.' + key);
+          const csv = gradebookCsv(
+            this.shownColumns(),
+            rowsToExport,
+            {
+              student: t('table.student'),
+              studentNumber: t('csv.studentNumber'),
+              final: t('table.final'),
+              status: t('table.status'),
+              cellState: Object.fromEntries(
+                CELL_STATES.map(state => [state, t('cell.' + state)]),
+              ) as Record<GradeCellState, string>,
+              courseStatus: Object.fromEntries(
+                COURSE_STATUSES.map(status => [status, t('status.' + status)]),
+              ) as Record<CourseGradeStatus, string>,
+            },
+            this.i18n.locale(),
+          );
+          this.exportService.saveBlob(
+            new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+            this.i18n.t('courses.grades.export.fileName', { id }),
+          );
+          this.toast.success(
+            this.i18n.t('courses.grades.export.done', { count: rowsToExport.length }),
+          );
+        },
+        error: (err: unknown) => {
+          this.exporting.set(false);
+          this.toast.error(
+            userErrorMessage(err, this.i18n, this.i18n.t('courses.grades.export.failed')),
+          );
+        },
+      });
   }
 
   retry(): void {
-    this.gradebook.reload();
+    this.gradesService.clearGradebookCache();
+    this.gradebookPage.reload();
+  }
+
+  setGroupId(groupId: string): void {
+    if (this.groupId() === groupId) return;
+    this.groupId.set(groupId);
   }
 
   clearFilters(): void {
+    this.gradesService.clearGradebookCache();
     this.search.set(NO_GRADEBOOK_FILTERS.search);
+    this.debouncedSearch.set('');
     this.groupId.set('');
+    this.page.set(0);
     this.setChallengeFilter('');
   }
 
-  /** Keeps the URL in step with the filter, so a reload or a shared link lands on the same view. */
   setChallengeFilter(challengeId: string): void {
-    // Setting the same value again would only add a navigation nobody asked for.
     if (challengeId === this.challengeFilter()) return;
     this.challengeFilter.set(challengeId);
+    this.page.set(0);
+    this.selectedStudentId.set(null);
+    this.lastSelectedStudent.set(null);
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { challengeId: challengeId || null },
@@ -569,7 +833,14 @@ export class CohortGradesPageComponent {
     });
   }
 
-  /** A page change keeps keyboard and screen reader users at the top of the new results. */
+  onPageChange(newPage: number): void {
+    this.pendingDrawerSelection.set(null);
+    this.selectedStudentId.set(null);
+    this.lastSelectedStudent.set(null);
+    this.page.set(newPage);
+    this.shouldFocusResultsAfterLoad.set(true);
+  }
+
   focusResults(): void {
     this.results()?.nativeElement.focus();
   }

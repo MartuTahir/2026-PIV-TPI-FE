@@ -270,7 +270,13 @@ export class RoadmapLayoutStore {
       try {
         result = await firstValueFrom(this.port.saveLayout(this.roadmapId, document, this.etag));
       } catch (error) {
-        if (!error || typeof error !== 'object' || !('status' in error) || error.status !== 412)
+        if (
+          generation !== this.generation ||
+          !error ||
+          typeof error !== 'object' ||
+          !('status' in error) ||
+          error.status !== 412
+        )
           throw error;
         const latest = await firstValueFrom(this.port.loadLayout(this.roadmapId));
         if (!latest || generation !== this.generation) throw error;
@@ -291,9 +297,13 @@ export class RoadmapLayoutStore {
         this.base = result.document;
       }
       this.writeSynced(backupKey);
-      // Only the backup this save confirmed goes: a later edit (made while it was in flight) keeps
-      // its copy, and its marker, for the next open.
-      if (revision === this.revision && this.hasPending(backupKey)) this.settlePending(backupKey);
+      // Revisions restart when switching maps. Only the current editor can confirm its backup.
+      if (
+        generation === this.generation &&
+        revision === this.revision &&
+        this.hasPending(backupKey)
+      )
+        this.settlePending(backupKey);
     } catch {
       if (generation === this.generation) {
         this.remote = false;

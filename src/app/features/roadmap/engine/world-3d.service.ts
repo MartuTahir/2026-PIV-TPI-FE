@@ -4070,7 +4070,7 @@ export class World3dService {
           role: 'professor',
           moduleId: prof.professorId,
           character: {
-            name: 'professor',
+            name: 'npc.name.professor',
             displayName: prof.professorName,
             kind: 'adventurer',
             file: '',
