@@ -9,6 +9,7 @@ import {
 import { Observable, firstValueFrom, isObservable, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../core/services/permissions.service';
 import { CohortMembership } from './cohort-membership.model';
 import { CohortMembershipService } from './cohort-membership.service';
 import { ACCESS_DENIED_PATH, cohortMembershipGuard } from './cohort-membership.guard';
@@ -26,8 +27,12 @@ class CohortMembershipServiceStub {
   }
 }
 
-function routeSnapshotWith(params: Record<string, string>): ActivatedRouteSnapshot {
+function routeSnapshotWith(
+  params: Record<string, string>,
+  childPath?: string,
+): ActivatedRouteSnapshot {
   return {
+    firstChild: childPath ? { routeConfig: { path: childPath } } : null,
     paramMap: {
       get: (key: string) => params[key] ?? null,
     },
@@ -36,22 +41,25 @@ function routeSnapshotWith(params: Record<string, string>): ActivatedRouteSnapsh
 
 describe('cohortMembershipGuard', () => {
   let membershipService: CohortMembershipServiceStub;
+  let canEditRoadmap: boolean;
 
   beforeEach(() => {
+    canEditRoadmap = false;
     membershipService = new CohortMembershipServiceStub();
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
         { provide: CohortMembershipService, useValue: membershipService },
+        { provide: PermissionsService, useValue: { can: () => canEditRoadmap } },
       ],
     });
   });
 
   /** Runs the guard and always resolves to a single result, whatever shape the guard returned. */
-  function runGuard(params: Record<string, string>): Promise<unknown> {
+  function runGuard(params: Record<string, string>, childPath?: string): Promise<unknown> {
     const result = TestBed.runInInjectionContext(() =>
-      cohortMembershipGuard(routeSnapshotWith(params), {} as RouterStateSnapshot),
+      cohortMembershipGuard(routeSnapshotWith(params, childPath), {} as RouterStateSnapshot),
     );
     const result$ = isObservable(result) ? result : of(result);
     return firstValueFrom(result$);
@@ -91,5 +99,49 @@ describe('cohortMembershipGuard', () => {
     const result = await runGuard({ cohortId: 'cohort-1' });
 
     expect((result as UrlTree).toString()).toBe(ACCESS_DENIED_PATH);
+  });
+
+  describe('roadmap authoring without cohort membership', () => {
+    const authoringPaths = [
+      'general/content/new',
+      'general/sections/:sectionId/challenge/new',
+      'general/sections/:sectionId/subsection/new',
+      'general/content/:nodeId/edit',
+      'general/sections/:sectionId/content/:nodeId/edit',
+      'general/challenge/:nodeId/edit',
+      'general/sections/:sectionId/challenge/:nodeId/edit',
+    ];
+
+    beforeEach(() => {
+      membershipService.nextResponse = throwError(() => new HttpErrorResponse({ status: 403 }));
+    });
+
+    for (const path of authoringPaths) {
+      it(`lets editRoadmap open ${path}`, async () => {
+        canEditRoadmap = true;
+
+        expect(await runGuard({ cohortId: 'cohort-1' }, path)).toBe(true);
+      });
+    }
+
+    for (const path of authoringPaths) {
+      it(`still denies ${path} without editRoadmap`, async () => {
+        const result = await runGuard({ cohortId: 'cohort-1' }, path);
+
+        expect(result).toBeInstanceOf(UrlTree);
+        expect((result as UrlTree).toString()).toBe(ACCESS_DENIED_PATH);
+      });
+    }
+
+    it('does not bypass membership on other cohort routes', async () => {
+      canEditRoadmap = true;
+
+      const result = await runGuard(
+        { cohortId: 'cohort-1' },
+        'general/sections/:sectionId/settings',
+      );
+
+      expect(result).toBeInstanceOf(UrlTree);
+    });
   });
 });

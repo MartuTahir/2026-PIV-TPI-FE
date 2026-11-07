@@ -51,7 +51,9 @@ export const cohortMembershipGuard: CanActivateFn = route => {
 
   const childPath = route.firstChild?.routeConfig?.path ?? '';
   if (
-    /^general\/(?:sections\/:sectionId\/)?(?:content|challenge|subsection)\/new$/.test(childPath) &&
+    /^general\/(?:sections\/:sectionId\/)?(?:(?:content|challenge|subsection)\/new|(?:content|challenge)\/:nodeId\/edit)$/.test(
+      childPath,
+    ) &&
     permissions.can('editRoadmap')
   ) {
     cohortFacade.loadCohort(cohortId);
