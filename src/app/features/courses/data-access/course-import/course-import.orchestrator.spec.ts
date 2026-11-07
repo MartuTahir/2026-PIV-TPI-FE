@@ -543,15 +543,35 @@ describe('CourseImportOrchestrator', () => {
           pathOf(request) === '/engine-challenge/challenges' &&
           bodyTitle(request) === 'Teorico'
         ) {
-          return refused(status, { code: 'ANY' });
+          return refused(status, {
+            code: 'ANY',
+            detail: 'A valid identity is required for this request',
+          });
         }
         return happyRoute(request);
       });
 
-      expect(statusOf(lastOf(states), 'challenge:d1')).toMatchObject({
+      expect(bodyOf(stepPath('challenge:d1'))).toEqual({
+        service: 'engine',
+        status: 'FAILED',
+        errorCode: code,
+      });
+
+      const last = lastOf(states);
+      expect(statusOf(last, 'challenge:d1')).toMatchObject({
         status: 'failed',
         errorCode: code,
       });
+      expect(statusOf(last, 'challenge:d1')?.errorDetail).toBeUndefined();
+
+      for (const dependent of [
+        'theory-item:q1',
+        'theory-item:q2',
+        'theory-content:d1',
+        'roadmap-node:d1',
+      ]) {
+        expect(statusOf(last, dependent)?.status).toBe('blocked');
+      }
     },
   );
 

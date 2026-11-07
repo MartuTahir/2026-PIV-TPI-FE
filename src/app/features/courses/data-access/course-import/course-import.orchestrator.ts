@@ -870,7 +870,10 @@ export class CourseImportOrchestrator {
           }
           const failed = conflict || spec.failure.status === 'failed';
           const code = conflict ? conflictCode(ctx, spec) : refinedCode(spec.failure.code, status);
-          const detail = errorDetail(result.error) ?? undefined;
+          const detail =
+            code === 'COURSE_IMPORT_STEP_FORBIDDEN'
+              ? undefined
+              : (errorDetail(result.error) ?? undefined);
           return this.settle(ctx, spec, failed ? 'failed' : 'pending', code, detail);
         }),
       ),
