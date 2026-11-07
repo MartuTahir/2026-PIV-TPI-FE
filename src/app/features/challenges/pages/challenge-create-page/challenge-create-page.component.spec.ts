@@ -873,12 +873,20 @@ describe('ChallengeCreatePageComponent', () => {
     fillRequired();
     component.practicalType.set(PracticalChallengeType.Refactoring);
     settle();
+    // The chosen modality stays renderable even though the language does not publish it.
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
+      PracticalChallengeType.AlgorithmsWithAutomaticTests,
+      PracticalChallengeType.BugHunting,
+      PracticalChallengeType.Refactoring,
+    ]);
     expect(component.pendingType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
     expect(component.practicalConfigurationValid()).toBe(false);
 
     fakeLanguageCatalog().options.set([publishingOption('JAVA', 'Java', [])]);
     settle();
-    expect(component.practicalTypeOptions()).toEqual([]);
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
+      PracticalChallengeType.Refactoring,
+    ]);
     expect(component.pendingType()).toBeNull();
     expect(component.practicalConfigurationValid()).toBe(false);
     component.onSubmit();
@@ -895,6 +903,7 @@ describe('ChallengeCreatePageComponent', () => {
 
     expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
       PracticalChallengeType.AlgorithmsWithAutomaticTests,
+      PracticalChallengeType.BugHunting,
     ]);
     expect(component.practicalType()).toBe(PracticalChallengeType.BugHunting);
     expect(component.pendingType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
@@ -2573,11 +2582,20 @@ describe('ChallengeCreatePageComponent', () => {
     ]);
   });
 
-  it('turns the modality into the SQL query as soon as SQL resolves, without asking', () => {
+  it('keeps the chosen modality when SQL resolves and only proposes the query for the author to confirm', () => {
     catalogWith('SQL');
     fakeSelection().resolveAs(resolvedSelection(['sql-query'], { language: 'SQL' }));
     settle();
-    expect(component.practicalTypeOptions().map(option => option.value)).toEqual(['SQL_QUERY']);
+    // Nothing rewrote the modality: it stays as chosen, still renderable, and submitting is refused.
+    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
+      'SQL_QUERY',
+      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+    ]);
+    expect(component.pendingType()).toBe(PracticalChallengeType.SqlQuery);
+    expect(component.practicalConfigurationValid()).toBe(false);
+    component.confirmTypeReplacement();
+    settle();
     expect(component.practicalType()).toBe(PracticalChallengeType.SqlQuery);
     expect(component.pendingType()).toBeNull();
     expect(component.practicalConfigurationValid()).toBe(true);
@@ -2606,10 +2624,10 @@ describe('ChallengeCreatePageComponent', () => {
       },
     ]);
 
+    // Leaving SQL never takes the query modality back by itself either.
     fakeSelection().resolveAs(resolvedSelection(['java']));
     settle();
-    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
-    expect(component.pendingType()).toBeNull();
+    expect(component.practicalType()).toBe(PracticalChallengeType.SqlQuery);
   });
 
   it('keeps an inline modality when SQL resolves: SQL is the language of the file', () => {

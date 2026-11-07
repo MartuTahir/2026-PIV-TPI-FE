@@ -2133,16 +2133,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     effect(() => {
       this.selection.challengeType.set(this.selectedType());
     });
-    // Picking a technology the chosen type does not accept moves the type to one it accepts.
-    effect(() => {
-      const type = this.selection.challengeType();
-      if (!type || !isChallengeType(type)) return;
-      untracked(() => {
-        if (this.courseForm.controls.type.value !== type) {
-          this.courseForm.controls.type.setValue(type);
-        }
-      });
-    });
+    // The type is the author's: the store only reads it, and no pick writes it back to the form.
 
     // Prefill route context without submitting: authors confirm the complete multi-pick.
     effect(() => {

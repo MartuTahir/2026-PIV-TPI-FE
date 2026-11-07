@@ -461,3 +461,21 @@ Resume prompt:
 - Scope kept to Spring Boot without a database. Plain Java, `spring-boot-jpa-h2` and ASP.NET stay silent, covered by a test.
 - Specs: 6 new page cases (bug fixing, refactoring, gone after the sample, silent for other stacks and types, silent while the template arrives, silent after a manual replacement). Page, composed-stack and the two Spring fixture specs: 415 passed.
 - Not run: browser check, `/impeccable audit` of the changed screen (required by the design skill for UI PRs), screen reader pass, `npm run verify`.
+
+### B1 progress (2026-11-07) - Implemented, verified by specs, not committed
+
+- Agent/date: Claude, 2026-11-07, FE worktree `New-types-of-challenges`. Not browser-checked (mesh stack is down).
+- Removed the four writers of the modality found in B0:
+  1. `TechnologySelectionStore.toggle` no longer calls `compatibleTypeOf` (the function and its spec were deleted: nothing else used it).
+  2. `toggle` no longer writes `SQL_QUERY` on ticking SQL nor a fixed default on unticking it. Unticking SQL only drops SQL and its H2.
+  3. `challenge-draft-form.ts`: removed the store-to-form mirror effect and the effect that forced `SQL_QUERY` or `ALGORITHMS` from the resolver's answer (and the `sqlResolved` signal it used).
+  4. `challenge-content-page`: removed the same store-to-form mirror for its `type` control.
+     `practicalType` (form) is now the only owner; the store's `challengeType` is only a copy that the form writes. Deliberate hydration (route type, edit, `selection.replace`) is untouched.
+- Replacement behaviour, to avoid a dead end once nothing rewrites the modality:
+  - `practicalTypeOptions` always includes the modality the author chose, even when the pick does not publish it, so a deliberate choice is never lost or hidden. Submitting it is still refused (`practicalChoiceValid` needs the chosen type to be creatable), and the existing confirm/cancel proposal (`pendingType`) still offers the modality the pick takes.
+  - `creatableTypes` reads the language of what is ticked now (`pickedLanguage`, one language only) before falling back to the last resolved language. This is the minimum needed so ticking SQL offers `SQL_QUERY` immediately; the wider history-independence work stays in B2.
+- Tests: new `challenge-draft-form.spec.ts` (7 cases) driven through the REAL store and form: modality unchanged for any tick order, SQL tick/untick keeps it, no restoration of an earlier SQL modality, query modality offered as soon as SQL is ticked, offered options equal for the same final pick reached in different orders, incompatible modality refuses submit until the author changes one side, hydration still sets a modality. Mutation check: against the previous store, models and form the new spec fails 4 of 7. The B0 characterization cases in the store spec were flipped on purpose, and the create-page case "turns the modality into the SQL query as soon as SQL resolves, without asking" was rewritten to "keeps the chosen modality ... and only proposes the query".
+- Run: the 15 specs that touch the store, the draft form or the three pages: 674 passed. eslint and prettier clean on the changed files (the only warning, the missing return type of `createChallengeDraftForm`, predates this change).
+- Not done: browser check; `/impeccable audit` of the roadmap and create screens; the hint texts that mention the old automatic switch (not searched yet, see B3); `npm run verify`.
+- Open question for B2: the real catalogue decides which modalities each language publishes, so whether C# or TypeScript really offer only three modalities is still unverified.
+- Next single action: B2.

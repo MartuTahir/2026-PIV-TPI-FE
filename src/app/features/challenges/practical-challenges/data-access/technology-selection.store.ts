@@ -13,7 +13,6 @@ import {
 } from './component-add.wire';
 import { isInlineType } from './inline-attempt.models';
 import { LanguageCatalogService } from './language-catalog.service';
-import { ChallengeType } from './practical-challenges.models';
 import {
   CompatibilityInput,
   STANDALONE_LANGUAGE,
@@ -33,7 +32,6 @@ import {
   SelectionResolution,
   TechnologyOption,
   WebStackOption,
-  compatibleTypeOf,
   isStandaloneLanguage,
   parseSelectionResolution,
   unavailableReasonOf,
@@ -358,7 +356,8 @@ export class TechnologySelectionStore {
 
   /**
    * Why a technology cannot be ticked, or null when it can. The current challenge type never
-   * disables it: ticking a technology that needs another type moves the type (see `toggle`).
+   * disables it and ticking never moves the type: whether the pair is possible is the resolver's
+   * answer, and the author decides which of the two to change.
    */
   disabledReason(option: TechnologyOption): string | null {
     return unavailableReasonOf(option);
@@ -371,10 +370,10 @@ export class TechnologySelectionStore {
 
   /**
    * Ticks or unticks one technology; the answer to a function question never outlives its pick.
-   * Ticking one the current challenge type does not accept (SQL under algorithms) moves the type to
-   * one it does, so the pick and the type are chosen together instead of blocking each other. Under
-   * a type that takes a single language, ticking one replaces the pick, and a standalone language
-   * never moves the type: SQL there is the language of the file, not a SQL query challenge.
+   * It never writes the challenge type: ticking a technology the current type does not accept (SQL
+   * under algorithms) leaves the type as the author chose it, and the resolver says the pair does
+   * not work. Under a type that takes a single language, ticking one replaces the pick; SQL there is
+   * the language of the file, not a SQL query challenge.
    */
   toggle(id: string, checked: boolean): void {
     const next = new Set(this.picked());
@@ -393,12 +392,6 @@ export class TechnologySelectionStore {
     this.h2RemovedWithJava.set(false);
     if (checked) {
       next.add(id);
-      const target = this.options().find(entry => entry.id === id);
-      const current = this.challengeType();
-      const keepsInlineType =
-        target != null && this.singleTechnology() && isStandaloneLanguage(target);
-      const compatible = target && !keepsInlineType ? compatibleTypeOf(target, current) : null;
-      if (compatible && compatible !== current) this.challengeType.set(compatible);
       if (this.singleTechnology()) {
         next.clear();
         next.add(id);
@@ -406,14 +399,8 @@ export class TechnologySelectionStore {
     } else {
       next.delete(id);
       // The SQL row also stands for the H2 persistence of a Java project: unticking it drops both.
-      // Leaving a SQL-alone pick also leaves its modality, which only fits a query: the default
-      // one comes back so the other languages are never narrowed by a type nobody asked for.
-      if (sql?.id === id) {
-        if (h2) next.delete(h2.id);
-        if (this.challengeType() === ChallengeType.SqlQuery) {
-          this.challengeType.set(ChallengeType.AlgorithmsWithAutomaticTests);
-        }
-      }
+      // The modality is never touched: it belongs to the author, whatever is ticked or unticked.
+      if (sql?.id === id && h2) next.delete(h2.id);
       if (option?.language === 'JAVA' && h2 && next.delete(h2.id)) {
         this.h2RemovedWithJava.set(true);
       }

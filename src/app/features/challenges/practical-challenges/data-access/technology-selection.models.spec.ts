@@ -1,5 +1,4 @@
 import {
-  compatibleTypeOf,
   disabledReasonOf,
   isStandaloneLanguage,
   parseSelectionResolution,
@@ -167,7 +166,7 @@ describe('disabledReasonOf', () => {
   });
 });
 
-describe('compatibleTypeOf', () => {
+describe('unavailableReasonOf', () => {
   const sql = parseTechnologyOptions([
     {
       id: 'sql',
@@ -180,16 +179,12 @@ describe('compatibleTypeOf', () => {
     },
   ])[0];
 
-  it('moves to the one type SQL supports and keeps a supported type', () => {
-    expect(compatibleTypeOf(sql, 'ALGORITHMS')).toBe('SQL_QUERY');
-    expect(compatibleTypeOf(sql, undefined)).toBe('SQL_QUERY');
-    expect(compatibleTypeOf(sql, 'SQL_QUERY')).toBe('SQL_QUERY');
+  it('does not block a technology that some type accepts, whatever the current type', () => {
+    expect(unavailableReasonOf(sql)).toBeNull();
   });
 
-  it('offers nothing for a technology that is unavailable or accepts no type', () => {
+  it('blocks a technology that is unavailable', () => {
     const off = parseTechnologyOptions([{ id: 'x', available: false }])[0];
-    expect(compatibleTypeOf(off, 'ALGORITHMS')).toBeNull();
-    expect(unavailableReasonOf(sql)).toBeNull();
     expect(unavailableReasonOf(off)).toBe('');
   });
 });

@@ -1,0 +1,217 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { I18nPort } from '../../../core/i18n';
+import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import { PermissionsService } from '../../../core/services/permissions.service';
+import {
+  fakeLanguageCatalog,
+  provideFakeLanguageCatalog,
+} from '../practical-challenges/data-access/language-catalog-testing';
+import { TechnologyOption } from '../practical-challenges/data-access/technology-selection.models';
+import { TechnologySelectionStore } from '../practical-challenges/data-access/technology-selection.store';
+import { createChallengeDraftForm } from './challenge-draft-form';
+
+const URL = '/api/practical-challenge/technology-catalog/composition';
+
+function option(
+  id: string,
+  language: string | null,
+  published: readonly string[],
+  overrides: Partial<TechnologyOption> = {},
+): TechnologyOption {
+  return {
+    id,
+    name: id,
+    language,
+    kind: 'backend',
+    available: true,
+    reason: null,
+    combinations: published.map(challengeType => ({
+      challengeType,
+      frontendKind: 'none',
+      persistenceKind: 'none',
+      available: true,
+      reason: null,
+    })),
+    ...overrides,
+  };
+}
+
+const ALGORITHMS = 'ALGORITHMS_WITH_AUTOMATIC_TESTS';
+const ALL_JAVA = [ALGORITHMS, 'BUG_FIXING', 'REFACTORING', 'BUG_HUNTING', 'CODE_COMPLETION'];
+
+const CATALOG = [
+  option('java', 'JAVA', ALL_JAVA),
+  option('csharp', 'CSHARP', [ALGORITHMS, 'BUG_HUNTING', 'CODE_COMPLETION']),
+  option('typescript', 'TYPESCRIPT', [ALGORITHMS, 'BUG_HUNTING', 'CODE_COMPLETION']),
+  option('sql-query', 'SQL', ['SQL_QUERY', 'BUG_HUNTING', 'CODE_COMPLETION'], { kind: 'neutral' }),
+  option('h2', null, [], { kind: 'persistence' }),
+];
+
+// B1 acceptance, driven through the REAL store and the REAL form (no fake store): no technology
+// event may rewrite the modality, SQL has a direct way out, and the options come from what is
+// ticked now.
+describe('createChallengeDraftForm with the real selection store', () => {
+  let form: ReturnType<typeof createChallengeDraftForm>;
+  let http: HttpTestingController;
+
+  const settle = (): void => {
+    TestBed.tick();
+    TestBed.tick();
+  };
+  const tick = (...ids: string[]): void => {
+    for (const id of ids) form.selection.toggle(id, true);
+    settle();
+  };
+  const untick = (...ids: string[]): void => {
+    for (const id of ids) form.selection.toggle(id, false);
+    settle();
+  };
+  const offered = (): string[] => form.practicalTypeOptions().map(entry => String(entry.value));
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        provideFakeLanguageCatalog([], { options: CATALOG }),
+        TechnologySelectionStore,
+        { provide: PermissionsService, useValue: { can: (): boolean => false } },
+        {
+          provide: I18nPort,
+          useValue: { lang: signal('es'), t: (key: string): string => key },
+        },
+      ],
+    });
+    form = TestBed.runInInjectionContext((): ReturnType<typeof createChallengeDraftForm> =>
+      createChallengeDraftForm(),
+    );
+    http = TestBed.inject(HttpTestingController);
+    settle();
+  });
+
+  afterEach(() => {
+    http.match(() => true);
+    http.verify();
+  });
+
+  it('never changes a chosen modality when technologies are ticked in any order', () => {
+    for (const sequence of [
+      ['csharp'],
+      ['typescript'],
+      ['java', 'csharp'],
+      ['csharp', 'java'],
+      ['typescript', 'java', 'csharp'],
+    ]) {
+      form.selection.replace([]);
+      form.practicalType.set('BUG_FIXING');
+      settle();
+      for (const id of sequence) tick(id);
+      expect(form.practicalType()).toBe('BUG_FIXING');
+      expect(form.selection.challengeType()).toBe('BUG_FIXING');
+    }
+  });
+
+  it('keeps the modality when SQL is ticked and lets SQL be removed directly', () => {
+    form.practicalType.set('BUG_FIXING');
+    settle();
+
+    tick('sql-query');
+    expect(form.practicalType()).toBe('BUG_FIXING');
+    untick('sql-query');
+
+    expect(form.selection.selection()).toEqual([]);
+    expect(form.practicalType()).toBe('BUG_FIXING');
+    tick('java');
+    expect(form.practicalType()).toBe('BUG_FIXING');
+  });
+
+  it('does not bring back the modality of an earlier SQL pick', () => {
+    tick('sql-query');
+    form.practicalType.set('SQL_QUERY');
+    settle();
+    untick('sql-query');
+    form.practicalType.set('REFACTORING');
+    settle();
+    tick('java');
+
+    expect(form.practicalType()).toBe('REFACTORING');
+  });
+
+  it('offers the query modality as soon as SQL is ticked, so SQL never dead-ends', () => {
+    form.practicalType.set('BUG_FIXING');
+    settle();
+    tick('java');
+    expect(offered()).toContain('REFACTORING');
+
+    form.selection.replace([]);
+    tick('sql-query');
+
+    expect(offered()).toContain('SQL_QUERY');
+    expect(offered()).not.toContain('REFACTORING');
+    // The author's choice stays visible even though SQL does not publish it.
+    expect(offered()).toContain('BUG_FIXING');
+  });
+
+  it('derives the offered modalities from the current pick, not from the order it was made in', () => {
+    const finals: string[][] = [];
+    for (const sequence of [
+      ['csharp', 'java', 'java'],
+      ['java', 'csharp', 'csharp'],
+      ['typescript', 'java', 'typescript'],
+    ]) {
+      form.selection.replace([]);
+      form.practicalType.set(ALGORITHMS);
+      settle();
+      for (const id of sequence)
+        form.selection.toggle(id, !form.selection.selection().includes(id));
+      settle();
+      if (form.selection.selection().join() === 'java') finals.push(offered());
+    }
+
+    expect(finals.length).toBeGreaterThan(1);
+    for (const options of finals) expect(options).toEqual(finals[0]);
+  });
+
+  it('refuses to submit a modality the pick does not take, until the author changes one of them', () => {
+    form.practicalType.set('REFACTORING');
+    settle();
+    tick('csharp');
+
+    form.selection.replace(['csharp']);
+    settle();
+    const request = http.match(URL).at(-1);
+    request?.flush({
+      catalog_version: 1,
+      selection: ['csharp'],
+      status: 'RESOLVED',
+      language: 'CSHARP',
+      frontend_kind: 'NONE',
+      composition_version: 1,
+      components: [],
+    });
+    settle();
+
+    expect(form.practicalType()).toBe('REFACTORING');
+    expect(form.practicalChoiceValid()).toBe(false);
+    expect(offered()).toContain('REFACTORING');
+
+    form.practicalType.set(ALGORITHMS);
+    settle();
+    expect(form.practicalType()).toBe(ALGORITHMS);
+    http.match(URL);
+  });
+
+  it('still lets a route or an edit start from a modality', () => {
+    form.practicalType.set('REFACTORING');
+    form.selection.replace(['java']);
+    settle();
+
+    expect(form.practicalType()).toBe('REFACTORING');
+    expect(form.selection.selection()).toEqual(['java']);
+    expect(fakeLanguageCatalog().options().length).toBeGreaterThan(0);
+  });
+});

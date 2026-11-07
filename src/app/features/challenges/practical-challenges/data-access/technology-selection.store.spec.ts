@@ -306,14 +306,14 @@ describe('TechnologySelectionStore', () => {
       expect(store.disabledReason(JAVA)).toBeNull();
     });
 
-    it('moves the modality to SQL_QUERY when SQL is picked', async () => {
+    it('keeps the modality when SQL is picked and asks the resolver about that pair', async () => {
       store.challengeType.set('ALGORITHMS');
       store.toggle('sql', true);
-      expect(store.challengeType()).toBe('SQL_QUERY');
+      expect(store.challengeType()).toBe('ALGORITHMS');
       await settle();
       expect(http.expectOne(URL).request.body).toEqual({
         technologies: ['sql'],
-        challenge_type: 'SQL_QUERY',
+        challenge_type: 'ALGORITHMS',
       });
     });
 
@@ -344,9 +344,8 @@ describe('TechnologySelectionStore', () => {
       http.match(URL);
     });
   });
-  // B0 characterization: these pin what the store does TODAY to the modality when a technology is
-  // ticked, so B1 changes them on purpose. They are not the desired behaviour.
-  describe('B0 characterization: the store rewrites the modality', () => {
+  // B1: the modality belongs to the author. These are the B0 characterization cases, flipped on purpose.
+  describe('the store never rewrites the modality', () => {
     const JAVA = option('java', {
       language: 'JAVA',
       combinations: [pair('BUG_FIXING', true), pair('ALGORITHMS', true)],
@@ -363,10 +362,24 @@ describe('TechnologySelectionStore', () => {
 
     beforeEach(() => fakeLanguageCatalog().options.set([JAVA, CSHARP, SQL]));
 
-    it('moves a chosen BUG_FIXING to the first available type when C# is ticked', () => {
+    it('keeps a chosen BUG_FIXING when C# is ticked, even though C# does not offer it', () => {
       store.challengeType.set('BUG_FIXING');
       store.toggle('csharp', true);
-      expect(store.challengeType()).toBe('ALGORITHMS');
+      expect(store.challengeType()).toBe('BUG_FIXING');
+      http.match(URL);
+    });
+
+    it('keeps the modality whatever the order the technologies are ticked and unticked in', () => {
+      for (const sequence of [
+        ['csharp', 'java'],
+        ['java', 'csharp'],
+        ['java', 'java', 'csharp'],
+      ]) {
+        store.replace([]);
+        store.challengeType.set('BUG_FIXING');
+        for (const id of sequence) store.toggle(id, !store.selection().includes(id));
+        expect(store.challengeType()).toBe('BUG_FIXING');
+      }
       http.match(URL);
     });
 
@@ -377,13 +390,23 @@ describe('TechnologySelectionStore', () => {
       http.match(URL);
     });
 
-    it('writes SQL_QUERY on ticking SQL and ALGORITHMS back on unticking it', () => {
+    it('leaves the modality alone when SQL is ticked and unticked, so SQL can be removed directly', () => {
       store.challengeType.set('BUG_FIXING');
       store.toggle('sql', true);
-      expect(store.challengeType()).toBe('SQL_QUERY');
+      expect(store.challengeType()).toBe('BUG_FIXING');
       store.toggle('sql', false);
-      // The explicit BUG_FIXING choice is gone: the store restores a fixed default, not the previous one.
-      expect(store.challengeType()).toBe('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      expect(store.selection()).toEqual([]);
+      expect(store.challengeType()).toBe('BUG_FIXING');
+      http.match(URL);
+    });
+
+    it('does not bring back the modality of an earlier SQL pick', () => {
+      store.challengeType.set('SQL_QUERY');
+      store.toggle('sql', true);
+      store.challengeType.set('BUG_FIXING');
+      store.toggle('sql', false);
+      store.toggle('java', true);
+      expect(store.challengeType()).toBe('BUG_FIXING');
       http.match(URL);
     });
   });
@@ -404,15 +427,15 @@ describe('TechnologySelectionStore', () => {
 
     beforeEach(() => fakeLanguageCatalog().options.set(OPTIONS));
 
-    it('restores the modality after SQL is unticked and permits a multi-technology pick', async () => {
+    it('keeps the modality after SQL is unticked and permits a multi-technology pick', async () => {
       store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
       store.toggle('sql-query', true);
       expect(store.selection()).toEqual(['sql-query']);
-      expect(store.challengeType()).toBe('SQL_QUERY');
+      expect(store.challengeType()).toBe('ALGORITHMS_WITH_AUTOMATIC_TESTS');
       await settle();
       expect(http.expectOne(URL).request.body).toEqual({
         technologies: ['sql-query'],
-        challenge_type: 'SQL_QUERY',
+        challenge_type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
       });
 
       store.toggle('sql-query', false);
@@ -475,6 +498,7 @@ describe('TechnologySelectionStore', () => {
     });
 
     it('does not combine SQL with C# or let another technology join SQL', async () => {
+      store.challengeType.set('SQL_QUERY');
       store.toggle('csharp', true);
       store.toggle('sql-query', true);
       expect(store.selection()).toEqual(['csharp']);
@@ -573,12 +597,12 @@ describe('TechnologySelectionStore', () => {
       });
     });
 
-    it('still moves another type to SQL_QUERY when SQL is picked', async () => {
+    it('no longer moves another type to SQL_QUERY when SQL is picked', async () => {
       store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
       store.toggle('sql-query', true);
       await settle();
 
-      expect(store.challengeType()).toBe('SQL_QUERY');
+      expect(store.challengeType()).toBe('ALGORITHMS_WITH_AUTOMATIC_TESTS');
       http.match(URL);
     });
 
