@@ -208,10 +208,23 @@
   border-radius: var(--radius-control);
 }
 
-/* The name has priority over the chip: it wraps to two lines and keeps at least half the row. */
+/* Name and chip share one block that takes what the buttons leave; it never pushes them out. */
+.compact-node-copy {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+/* Icons and buttons keep their size: only the copy gives way. */
+.compact-node > :not(.compact-node-copy) {
+  flex-shrink: 0;
+}
+
 .compact-node-name {
-  flex: 1 1 50%;
-  min-width: 50%;
+  max-width: 100%;
   overflow: hidden;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -226,11 +239,11 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  flex: 0 1 auto;
   min-width: 0;
-  max-width: 45%;
+  max-width: 100%;
   padding: 0 var(--space-2);
-  border-radius: var(--radius-pill, 999px);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-pill);
   background: var(--bg-surface-alt);
   color: var(--tpi-text-secondary);
   font-size: var(--fs-micro);

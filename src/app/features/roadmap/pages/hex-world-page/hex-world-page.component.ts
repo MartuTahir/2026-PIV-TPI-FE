@@ -998,6 +998,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         type: activity.type,
         status: 'enabled' as const,
         isMandatory: activity.isMandatory,
+        livesPolicy: activity.livesPolicy,
         title: activity.name,
         ...effectiveAvailabilityWindowOf(section, activity),
       }));
