@@ -291,9 +291,13 @@ export class RoadmapLayoutStore {
         this.base = result.document;
       }
       this.writeSynced(backupKey);
-      // Only the backup this save confirmed goes: a later edit (made while it was in flight) keeps
-      // its copy, and its marker, for the next open.
-      if (revision === this.revision && this.hasPending(backupKey)) this.settlePending(backupKey);
+      // Revisions restart when switching maps. Only the current editor can confirm its backup.
+      if (
+        generation === this.generation &&
+        revision === this.revision &&
+        this.hasPending(backupKey)
+      )
+        this.settlePending(backupKey);
     } catch {
       if (generation === this.generation) {
         this.remote = false;

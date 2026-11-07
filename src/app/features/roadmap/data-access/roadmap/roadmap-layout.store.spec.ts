@@ -365,6 +365,43 @@ describe('RoadmapLayoutStore remote saves', () => {
     expect(localStorage.getItem(`${key}.pending`)).not.toBeNull();
   });
 
+  it('keeps the previous map backup when the new map reaches the same revision', async () => {
+    const previousSave = new Subject<{ document: RoadmapLayoutDocument; etag: string }>();
+    const nextKey = `${key}.next`;
+    const port = {
+      loadLayout: () => of({ document: region(0), etag: 'e1' }),
+      saveLayout: (id: string, document: RoadmapLayoutDocument) =>
+        id === 'previous' ? previousSave : of({ document, etag: 'e2' }),
+    };
+    TestBed.configureTestingModule({
+      providers: [RoadmapLayoutStore, { provide: RoadmapDataPort, useValue: port }],
+    });
+    const store = TestBed.inject(RoadmapLayoutStore);
+    try {
+      store.configure('previous', key, true, new Map());
+      await vi.advanceTimersByTimeAsync(0);
+      store.setOffsets(new Map([['A', { x: 10, y: 0 }]]));
+      await vi.advanceTimersByTimeAsync(600);
+      // The first save only carries x=10. The later edit is backed up before switching maps.
+      store.setOffsets(new Map([['A', { x: 20, y: 0 }]]));
+
+      store.configure('next', nextKey, true, new Map());
+      await vi.advanceTimersByTimeAsync(0);
+      store.setOffsets(new Map([['A', { x: 30, y: 0 }]]));
+      previousSave.next({ document: region(10), etag: 'e2' });
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(JSON.parse(localStorage.getItem(key) ?? '[]')).toEqual([['A', { x: 20, y: 0 }]]);
+      expect(JSON.parse(localStorage.getItem(`${key}.pending`) ?? 'null')).toEqual(region(0));
+      expect(store.regionOffsets().get('A')).toEqual({ x: 30, y: 0 });
+      await vi.advanceTimersByTimeAsync(600);
+      expect(localStorage.getItem(`${nextKey}.pending`)).toBeNull();
+    } finally {
+      for (const suffix of ['', '.routes', '.pending', '.synced'])
+        localStorage.removeItem(nextKey + suffix);
+    }
+  });
+
   it('resends the backup left by a save on leaving instead of replacing it with the server copy', async () => {
     localStorage.setItem(key, JSON.stringify([['A', { x: 5, y: 0 }]]));
     localStorage.setItem(`${key}.pending`, JSON.stringify(region(0)));
