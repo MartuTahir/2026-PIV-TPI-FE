@@ -9,6 +9,7 @@ import type {
   DirectoryPerson,
 } from './chat.models';
 import {
+  byRecentMessage,
   courseTag,
   courseUnread,
   friendGroupRows,
@@ -714,5 +715,50 @@ describe('courseTag', () => {
 
   it('never grows past four letters', () => {
     expect(courseTag('Taller de Diseño Web Avanzado Final')).toBe('TDWA');
+  });
+});
+
+describe('chat panel order by most recent message', () => {
+  function row(key: string): PanelRow {
+    return {
+      key,
+      target: { kind: 'direct', conversationId: key },
+      title: key,
+      peerId: null,
+      isGroup: false,
+      isProfessor: false,
+      memberCount: null,
+      unread: 0,
+      muted: false,
+    };
+  }
+
+  it('puts the newest message first and the rooms without one last, in their given order', () => {
+    const times: Record<string, string | null> = {
+      older: '2026-11-06T10:00:00Z',
+      silentA: null,
+      newest: '2026-11-06T12:00:00.500Z',
+      silentB: 'not a date',
+      middle: '2026-11-06T11:00:00Z',
+    };
+    const rows = ['older', 'silentA', 'newest', 'silentB', 'middle'].map(row);
+
+    const sorted = byRecentMessage(rows, entry => times[entry.key]);
+
+    expect(sorted.map(entry => entry.key)).toEqual([
+      'newest',
+      'middle',
+      'older',
+      'silentA',
+      'silentB',
+    ]);
+  });
+
+  it('keeps the given order between rooms with the same time', () => {
+    const rows = ['first', 'second'].map(row);
+
+    const sorted = byRecentMessage(rows, () => '2026-11-06T10:00:00Z');
+
+    expect(sorted.map(entry => entry.key)).toEqual(['first', 'second']);
   });
 });

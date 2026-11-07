@@ -229,6 +229,68 @@ describe('CohortAttemptsPageComponent', () => {
     expect(page.totalItems()).toBe(1);
   });
 
+  describe('clear filters beside the funnel', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const clearButton = (): HTMLButtonElement | undefined =>
+      [...host().querySelectorAll<HTMLButtonElement>('.filter-group button')].find(button =>
+        button.textContent?.trim().startsWith('Limpiar filtros'),
+      );
+
+    it('is hidden while no filter is active', () => {
+      expect(fixture.componentInstance.filtering()).toBe(false);
+      expect(clearButton()).toBeUndefined();
+    });
+
+    it('shows up right after the funnel, outside its popover, once a filter is active', () => {
+      fixture.componentInstance.setStateFilter('passed');
+      fixture.detectChanges();
+
+      const button = clearButton();
+      expect(button?.textContent?.trim()).toBe('Limpiar filtros (1)');
+      expect(button?.closest('generic-popover')).toBeNull();
+      expect(button?.closest('generic-button')?.previousElementSibling?.tagName).toBe(
+        'GENERIC-POPOVER',
+      );
+      expect(button?.closest('.toolbar')).toBe(host().querySelector('.toolbar'));
+    });
+
+    it('counts the search together with the state and the type', () => {
+      const page = fixture.componentInstance;
+      page.setSearch('zzz');
+      page.setStateFilter('passed');
+      page.setTypeFilter('THEORETICAL');
+      fixture.detectChanges();
+
+      expect(clearButton()?.textContent?.trim()).toBe('Limpiar filtros (3)');
+    });
+
+    it('clears every filter and hides itself', () => {
+      const page = fixture.componentInstance;
+      page.setSearch('zzz');
+      page.setStateFilter('passed');
+      fixture.detectChanges();
+
+      clearButton()?.click();
+      fixture.detectChanges();
+
+      expect(page.filtering()).toBe(false);
+      expect(page.search()).toBe('');
+      expect(page.stateFilter()).toBe('ALL');
+      expect(clearButton()).toBeUndefined();
+    });
+
+    it('keeps only the close button inside the filters panel', () => {
+      fixture.componentInstance.setStateFilter('passed');
+      fixture.componentInstance.filtersOpen.set(true);
+      fixture.detectChanges();
+
+      const labels = [
+        ...document.querySelectorAll<HTMLButtonElement>('.filters-actions button'),
+      ].map(button => button.textContent?.trim());
+      expect(labels).toEqual(['Cerrar']);
+    });
+  });
+
   it('closes the filters without clearing their selection', () => {
     const page = fixture.componentInstance;
     page.setStateFilter('passed');

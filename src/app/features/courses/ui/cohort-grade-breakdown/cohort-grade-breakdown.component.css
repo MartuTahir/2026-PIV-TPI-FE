@@ -86,6 +86,35 @@
   color: var(--tpi-text-secondary);
 }
 
+/* With the rewards the summary reads like the one of "Mis intentos": compact values with their icon. */
+.summary-banner.rewards .final {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-ui);
+  line-height: 1.4;
+  letter-spacing: 0;
+  color: var(--tpi-primary);
+}
+
+.summary-banner.rewards .final.passed {
+  color: var(--tpi-success);
+}
+
+.summary-banner.rewards .final.failed {
+  color: var(--tpi-danger);
+}
+
+.reward {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--tpi-primary);
+}
+
 .policy,
 .muted {
   margin: 0;
@@ -327,6 +356,100 @@
   align-self: flex-end;
   justify-content: flex-end;
   margin-top: var(--space-1);
+}
+
+/* Compact mode (the grade drawer): the same data with far less height. */
+:host(.compact) .challenges {
+  gap: var(--space-2);
+}
+
+:host(.compact) .challenge {
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+}
+
+/* The title leads the card. */
+:host(.compact) .challenge-title {
+  font-size: var(--fs-h3);
+  font-weight: 700;
+}
+
+/* Only the state badge carries a color: the score and the reward tags stay plain. */
+:host(.compact) .challenge-score,
+:host(.compact) .challenge-score.passed,
+:host(.compact) .challenge-score.failed {
+  color: var(--tpi-text);
+}
+
+/* The notes of the challenge share one line instead of one line each. */
+:host(.compact) .challenge-subhead {
+  flex-flow: row wrap;
+  gap: var(--space-1) var(--space-2);
+  margin-top: calc(-1 * var(--space-2));
+}
+
+:host(.compact) .challenge-subhead > p + p {
+  padding-left: var(--space-2);
+  border-left: 1px solid var(--tpi-border);
+}
+
+/* The "other attempts" title reads like the rest of the drawer: the body font, at the small size. */
+:host(.compact) generic-disclosure {
+  --font-retro: var(--font-body);
+  --fs-h2: var(--fs-small);
+  --fs-h2-px: var(--fs-small);
+}
+
+/* Each attempt is a short row: name and score on top, the facts inline, the actions on the right. */
+:host(.compact) .attempts {
+  gap: var(--space-1);
+  padding-top: 0;
+}
+
+:host(.compact) .attempt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+
+:host(.compact) .attempt-head,
+:host(.compact) .attempt-facts {
+  grid-column: 1;
+}
+
+:host(.compact) .attempt-head {
+  justify-content: flex-start;
+}
+
+:host(.compact) .attempt-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+
+:host(.compact) .attempt-fact {
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--space-1);
+}
+
+/* One text style inside the attempt row: names, labels and values share size and case. */
+:host(.compact) .attempt-fact dt,
+:host(.compact) .attempt-score-label {
+  font-size: var(--fs-small);
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+:host(.compact) .attempt-action,
+:host(.compact) .attempt-actions {
+  grid-column: 2;
+  align-self: center;
+  margin-top: 0;
 }
 
 .visually-hidden {
