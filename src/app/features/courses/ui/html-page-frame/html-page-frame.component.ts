@@ -17,8 +17,9 @@ const MIN_HEIGHT_PX = 240;
 /**
  * Shows an HTML page of a section as a web page, isolated from the app. The document must come
  * from `renderHtmlPage` (sanitized and wrapped in a policy that blocks scripts); on top of that the
- * sandbox has no `allow-scripts`, so nothing in it runs. `allow-same-origin` only lets the frame
- * grow to the height of the page, so it never scrolls on its own.
+ * sandbox has no `allow-scripts`, so nothing in it runs. The frame grows with the page up to the
+ * viewport limit; longer pages scroll inside the frame. The limit prevents viewport-relative CSS
+ * from feeding back into the frame height indefinitely.
  */
 @Component({
   selector: 'app-html-page-frame',
@@ -44,6 +45,7 @@ const MIN_HEIGHT_PX = 240;
     .frame {
       display: block;
       width: 100%;
+      max-height: 80vh;
       border: 1px solid var(--tpi-border);
       border-radius: var(--radius-control);
       background: var(--tpi-surface);
@@ -80,8 +82,10 @@ export class HtmlPageFrameComponent {
     const doc = this.frame().nativeElement.contentDocument;
     this.observer?.disconnect();
     if (!doc?.body) return;
+    // Measure the content box, not the document viewport. Including the viewport height here
+    // feeds iframe sizing back into viewport-relative CSS such as `100vh`, causing unbounded growth.
     const fit = (): void =>
-      this.height.set(Math.max(MIN_HEIGHT_PX, Math.ceil(doc.documentElement.scrollHeight)));
+      this.height.set(Math.max(MIN_HEIGHT_PX, Math.ceil(doc.body.scrollHeight)));
     fit();
     if (typeof ResizeObserver !== 'undefined') {
       this.observer = new ResizeObserver(fit);
