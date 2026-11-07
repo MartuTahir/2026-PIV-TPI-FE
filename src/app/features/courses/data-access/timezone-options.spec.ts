@@ -48,7 +48,9 @@ describe('timezoneOptions without Intl.supportedValuesOf', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    // An engine that never had the API gets no `supportedValuesOf: undefined` left behind.
     if (original) Object.defineProperty(Intl, 'supportedValuesOf', original);
+    else delete (Intl as unknown as Record<string, unknown>)['supportedValuesOf'];
     // The next spec loads the list again from the real engine.
     resetTimezoneOptionsCache();
   });
