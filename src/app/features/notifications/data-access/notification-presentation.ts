@@ -29,6 +29,9 @@ export function presentedCategory(item: UserNotification): string | null {
   if (type.startsWith('CHALLENGE_') || type.startsWith('DESAFIO_')) {
     return 'CHALLENGES';
   }
+  if (type === 'MANUAL_GRANT_CREDIT' || type === 'MANUAL_GRANT_DEBIT') {
+    return 'MARKET';
+  }
   const stored = item.category?.trim();
   if (!stored) return null;
   return stored.toUpperCase() === 'NOTAS' ? 'GRADES' : stored;

@@ -6352,6 +6352,23 @@
       "blockedTitle": "Todavía no se puede guardar",
       "modes": {}
     },
+    "aiPending": {
+      "title": "Quedan {{ count }} preguntas de IA por revisar",
+      "message": "Si guardás ahora, no entran al cuestionario ni al banco. El pedido queda en «Tus pedidos» del generador por si las querés retomar.",
+      "confirm": "Guardar sin ellas",
+      "review": "Volver a revisar"
+    },
+    "aiReview": {
+      "pending": "IA · sin revisar",
+      "approved": "IA · aprobada",
+      "view": "Ver",
+      "hide": "Ocultar",
+      "viewAria": "Ver la pregunta {{ position }} generada con IA",
+      "approve": "Aprobar",
+      "approveAria": "Aprobar la pregunta {{ position }}",
+      "discard": "Descartar",
+      "discardAria": "Descartar la pregunta {{ position }}"
+    },
     "help": {
       "quizComposer": {
         "title": "Armado del cuestionario",
@@ -7006,6 +7023,7 @@
         "pausedOne": "pausada o vencida",
         "pausedMany": "pausadas o vencidas",
         "noOffers": "Todavía no publicaste ofertas",
+        "noOffersStudent": "Todavía no hay ofertas en este curso",
         "summaryUnavailable": "Resumen no disponible",
         "build": "Armar vitrina",
         "manage": "Gestionar vitrina",
@@ -10092,9 +10110,8 @@
     },
     "aiQuiz": {
       "title": "Crear cuestionario con IA",
-      "subtitle": "Pedí las preguntas y el cuestionario queda armado para que lo revises antes de guardarlo.",
+      "subtitle": "Pedí las preguntas y revisalas en el cuestionario antes de agregarlas.",
       "close": "Cerrar",
-      "notice": "Las preguntas se aprueban solas y se guardan en el banco de este curso. El cuestionario recién se crea cuando lo guardás.",
       "loadingMaterial": "Cargando el material del curso…",
       "noMaterialTitle": "Este curso no tiene material",
       "noMaterial": "Para generar preguntas hace falta material en el curso. Subí documentos y volvé a intentarlo.",
@@ -10108,20 +10125,19 @@
         "importingCount": "Guardando las preguntas en el banco ({{ done }} de {{ total }})"
       },
       "cancel": "Cancelar",
-      "cancelHint": "Si cancelás, el generador sigue con el pedido, pero no se arma el cuestionario.",
+      "cancelHint": "Si cancelás, el generador sigue con el pedido y lo podés retomar desde «Tus pedidos».",
       "failedTitle": "No se pudo crear el cuestionario",
       "back": "Volver al pedido",
       "reviewDraft": "Revisar el borrador",
       "historyLink": "Ver tus pedidos en el generador",
       "historyLinkNewTab": "(se abre en otra pestaña)",
       "errors": {
-        "nothing": "El generador no dejó ninguna pregunta que se pueda aprobar sola. Revisá el borrador a mano.",
+        "nothing": "El generador no pudo escribir ninguna pregunta con ese material. Probá con otro material o revisá el pedido en el generador.",
         "importAll": "Ninguna de las preguntas se pudo guardar en el banco del curso. Revisá el borrador e importalas desde ahí."
       },
       "done": {
-        "added": "Se agregaron {{ count }} preguntas generadas con IA. Revisalas antes de guardar el cuestionario.",
-        "partial": "Se agregaron {{ count }} preguntas generadas con IA. {{ missing }} no entraron: las que no se pudieron generar, las que el generador marcó como sospechosas y las que el banco rechazó. Revisalas antes de guardar el cuestionario.",
-        "title": "Cuestionario armado con IA"
+        "added": "Se agregaron {{ count }} preguntas generadas con IA al cuestionario.",
+        "partial": "Se agregaron {{ count }} preguntas generadas con IA. {{ missing }} no se pudo guardar en el banco del curso: la podés revisar desde «Tus pedidos» del generador."
       }
     },
     "generator": {
@@ -10343,8 +10359,7 @@
         "hint": "Definí la cantidad de preguntas por dificultad. El generador las elabora según esos valores.",
         "hintChoice": "Definí la cantidad de preguntas por dificultad y la configuración de cada una.",
         "byDifficulty": "Cantidad por dificultad",
-        "assigned": "{{ count }} de {{ total }}",
-        "sumHint": "La suma debe coincidir con la cantidad de preguntas de {{ type }} de la solicitud ({{ count }}).",
+        "assigned": "{{ count }} preguntas",
         "eachQuestion": "Cada pregunta",
         "questions": "{{ count }}",
         "eachQuestionHint": "La dificultad de cada pregunta se establece en el paso 1. Acá solo se definen las opciones y las respuestas correctas.",
@@ -10353,7 +10368,9 @@
         "options": "Opciones",
         "correct": "Respuestas correctas",
         "choicesError": "Cada pregunta lleva de {{ min }} a {{ max }} opciones, al menos una correcta y al menos una incorrecta.",
-        "done": "Listo"
+        "done": "Listo",
+        "assignedOne": "1 pregunta",
+        "emptyError": "Pedí al menos una pregunta de {{ type }}."
       }
     },
     "draftQuestion": {
@@ -10447,6 +10464,16 @@
       "select": "Seleccionar la pregunta {{ number }}",
       "moreActions": "Más acciones de la pregunta {{ number }}",
       "correctOptions": "Marcá las {{ count }} opciones correctas"
+    },
+    "aiReview": {
+      "title": "Preguntas generadas con IA",
+      "summary": "{{ pending }} por revisar · {{ approved }} aprobadas",
+      "hint": "Aprobá las que quieras sumar al cuestionario. Solo las aprobadas se guardan en el banco del curso; las demás quedan afuera.",
+      "actionFailed": "No se pudo aplicar el cambio",
+      "addFailed": "No se pudieron agregar las preguntas",
+      "adding": "Agregando las preguntas…",
+      "dismiss": "Cerrar sin agregar",
+      "add": "Agregar {{ count }} al cuestionario"
     }
   },
   "languageCatalog": {
@@ -15116,9 +15143,9 @@
         "noFilterMatchBody": "Elegí otras opciones o volvé a ver a todos los alumnos.",
         "compare": "Comparar alumnos",
         "noticeList": "Avisar a la lista ({{ count }})",
-        "noticeListPlatform": "En toda la plataforma cada aviso va al curso de su fila: el aviso a la lista se ofrece al elegir un curso.",
+        "noticeListPlatform": "Con todos los cursos, cada aviso va al curso de su fila: el aviso a la lista se ofrece al elegir un curso.",
         "noticeListTooLong": "El aviso a la lista llega hasta {{ max }} estudiantes. Ajustá los filtros para enviarlo a la lista filtrada.",
-        "platformTitle": "Toda la plataforma",
+        "platformTitle": "Todos los cursos",
         "platformDetail": "Los alumnos de todos los cursos. Un alumno inscripto en dos cursos aparece una vez por curso."
       },
       "courseForm": {
@@ -15419,6 +15446,12 @@
           "step1": "Define si cada estudiante tiene que vincular su cuenta de GitHub o Bitbucket para terminar el onboarding.",
           "step2": "Si la apagás, el onboarding termina con el recorrido y cada estudiante puede vincular su cuenta más tarde desde el perfil.",
           "step3": "Viene encendida por defecto, y si no hay ningún proveedor configurado nadie está obligado a vincular."
+        },
+        "trustedDevices": {
+          "title": "Dispositivos de confianza",
+          "step1": "Un dispositivo de confianza es un navegador en el que alguien eligió «Recordar este dispositivo» al ingresar: durante 10 días no le pedimos el código de verificación. La contraseña se pide siempre.",
+          "step2": "Acá definís cuántos puede tener cada usuario, de 0 a 10. Con 0 la función se apaga. Mientras tu organización no fije su valor, rige el de la plataforma.",
+          "step3": "Si bajás el máximo, a cada usuario se le quitan sus dispositivos más antiguos. Cada uno revisa y revoca los suyos desde su perfil."
         },
         "globalGit": {
           "step1": "Esta vinculación conecta una organización de GitHub para las plantillas globales de desafíos.",
@@ -22333,6 +22366,8 @@
       "start": "Empezar desafío",
       "resume": "Continuar intento",
       "exhausted": "Ya usaste todos los intentos de este desafío.",
+      "risksLife": "Tu próximo intento arriesga una vida.",
+      "awaitingCorrection": "Tu entrega está pendiente de corrección. Vas a poder intentarlo de nuevo cuando termine la corrección.",
       "openFromMap": "Abrí el desafío desde el mapa del curso para empezarlo.",
       "errorTitle": "No pudimos cargar el desafío",
       "errorDescription": "Volvé a intentarlo en unos segundos.",
@@ -24085,7 +24120,8 @@
       "z3ta": "Z3-TA",
       "atlas": "Atlas",
       "archibaldo": "Archibaldo",
-      "panda": "Maestro Panda"
+      "panda": "Maestro Panda",
+      "professor": "Profesor"
     },
     "greeting": {
       "zorg": "¡Bzzt bzzt!",
@@ -24396,7 +24432,7 @@
       "challenge_unavailable": "El desafío de este nodo ya no está disponible",
       "date_restricted": "Se habilita el {{ date }}",
       "exam_date_restricted": "Se habilita el {{ date }} a las {{ time }}",
-      "lives_available": "Ya tenés vidas disponibles: este desafío abre cuando te quedes sin ninguna."
+      "lives_available": "Se habilita cuando te quedes sin vidas."
     },
     "material": {
       "FILE": "Archivo",
@@ -24497,7 +24533,26 @@
     "hiddenAlsoMany": "También faltan {{ count }} nodos bloqueantes que no están visibles.",
     "missingXp": "Te faltan {{ xp }} XP.",
     "goTo": "Ir a {{ name }}",
-    "goToInUnit": "Ir a {{ name }} ({{ unit }})"
+    "goToInUnit": "Ir a {{ name }} ({{ unit }})",
+    "availability": {
+      "availableFrom": "Se habilitará el {{ dateTime }}.",
+      "availableUntil": "Disponible hasta el {{ dateTime }}.",
+      "expiresSoon": "Vence pronto · Disponible hasta el {{ dateTime }}.",
+      "lastHours": "Últimas horas · Disponible hasta el {{ dateTime }}.",
+      "expired": "Estuvo disponible hasta el {{ dateTime }}.",
+      "scheduledTitle": "Este contenido todavía no está disponible",
+      "scheduledBody": "Se habilitará el {{ dateTime }}.",
+      "expiredTitle": "Finalizó el período de acceso",
+      "expiredBody": "Este contenido estuvo disponible hasta el {{ dateTime }}. Si necesitás acceder nuevamente, consultale a tu docente.",
+      "dateLocked": "No está disponible por fecha.",
+      "short": {
+        "availableFrom": "Desde el {{ dateTime }}",
+        "availableUntil": "Hasta el {{ dateTime }}",
+        "expiresSoon": "Vence pronto",
+        "lastHours": "Últimas horas",
+        "expired": "Cerró el {{ date }}"
+      }
+    }
   },
   "nodeWizard": {
     "discard": {
@@ -29772,6 +29827,11 @@
     "actionSuccess": "Acción ejecutada con éxito.",
     "actionError": "No se pudo ejecutar la acción.",
     "bell": {
+      "caughtUp": {
+        "title": "Estás al día con tus notificaciones",
+        "hint": "Las que ya leíste siguen en el historial.",
+        "filtered": "No tenés avisos sin leer en esta categoría."
+      },
       "trigger": "Centro de notificaciones",
       "triggerWithUnread": "Centro de notificaciones, {{ count }} sin leer",
       "panelLabel": "Notificaciones recientes",
@@ -30200,6 +30260,14 @@
       "RANKING_PERCENTILE_REACHED": {
         "title": "Alerta de ranking",
         "body": "Se alcanzó el percentil {{ percentile }} del ranking."
+      },
+      "MANUAL_GRANT_CREDIT": {
+        "title": "Te acreditaron monedas",
+        "body": "Monto: {{ amount }} monedas. Motivo: {{ reason }}."
+      },
+      "MANUAL_GRANT_DEBIT": {
+        "title": "Te descontaron monedas",
+        "body": "Monto: {{ amount }} monedas. Motivo: {{ reason }}."
       }
     }
   },

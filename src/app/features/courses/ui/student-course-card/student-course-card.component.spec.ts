@@ -71,7 +71,7 @@ describe('StudentCourseCardComponent', () => {
     expect(gridLink?.getAttribute('aria-label')).toBe(
       'Ver el ranking de Metodología de Sistemas II',
     );
-    expect(gridLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
+    expect(gridLink?.querySelector('svg.ranking-icon')).not.toBeNull();
 
     // List view
     fixture.componentRef.setInput('view', 'list');
@@ -83,7 +83,7 @@ describe('StudentCourseCardComponent', () => {
     expect(rowLink?.getAttribute('aria-label')).toBe(
       'Ver el ranking de Metodología de Sistemas II',
     );
-    expect(rowLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
+    expect(rowLink?.querySelector('svg.ranking-icon')).not.toBeNull();
   });
 
   for (const appearance of ['arcade', 'sober'] as const) {
@@ -109,7 +109,7 @@ describe('StudentCourseCardComponent', () => {
         expect(row?.classList).toContain('tpi-card');
         fixture.componentRef.setInput('opensAdventure', true);
         fixture.detectChanges();
-        expect(element().querySelector('.row-action generic-icon')).not.toBeNull();
+        expect(element().querySelector('.row-action svg.ranking-icon')).not.toBeNull();
       });
     });
   }
