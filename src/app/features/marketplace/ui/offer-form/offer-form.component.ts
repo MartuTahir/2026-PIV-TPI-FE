@@ -1692,6 +1692,7 @@ export class OfferFormComponent {
     if (this.durationDisabled() || Number.isNaN(target)) return;
     this.setPublicationMinutes(
       Math.min(Math.ceil((target - now.getTime()) / 60000), this.remainingMinutes()),
+      now,
     );
   }
 
@@ -1701,12 +1702,14 @@ export class OfferFormComponent {
       this.clearUntil();
       return;
     }
-    this.now.set(new Date());
+    const now = new Date();
+    this.now.set(now);
     if (this.durationDisabled()) return;
-    this.setPublicationMinutes(Math.min(WEEK_MINUTES, this.remainingMinutes()));
+    this.setPublicationMinutes(Math.min(WEEK_MINUTES, this.remainingMinutes()), now);
   }
 
-  private setPublicationMinutes(minutes: number): void {
+  /** Sets the own duration, read from `now`: the picker shows the expiry from that moment. */
+  private setPublicationMinutes(minutes: number, now: Date): void {
     if (minutes < 1) return;
     this.publicationReference.set(now);
     const part = (n: number): string => (n ? String(n) : '');
