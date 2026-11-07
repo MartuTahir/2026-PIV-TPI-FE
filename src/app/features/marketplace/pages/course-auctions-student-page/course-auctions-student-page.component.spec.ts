@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { NEVER, Observable, of } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GenericToast, ToastService as UiToastService } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
@@ -13,7 +13,6 @@ import { CourseMarketContextService } from '../../data-access/course-market-cont
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import {
-  AuctionBidAttemptStatus,
   AuctionOwnBidResponse,
   StudentAuctionItem,
   AuctionBidStatus,
@@ -97,10 +96,6 @@ describe('CourseAuctionsStudentPageComponent', () => {
         bids: { ...mockOwnBids },
         hasErrors: false,
       }),
-    placeBid: (): Observable<{ attemptId: number; status: AuctionBidAttemptStatus }> =>
-      of({ attemptId: 10, status: 'PENDING' as const }),
-    withdrawBid: (): Observable<{ bidId: number; status: 'WITHDRAWN' }> =>
-      of({ bidId: 1, status: 'WITHDRAWN' as const }),
   };
 
   const mockContext = {
@@ -173,6 +168,49 @@ describe('CourseAuctionsStudentPageComponent', () => {
     const el = fixture.nativeElement as HTMLElement;
     const cards = el.querySelectorAll('app-student-auction-card');
     expect(cards.length).toBe(2);
+  });
+
+  describe('empty state', () => {
+    interface EmptyStatePage {
+      setViewMode: (mode: 'cards' | 'list') => void;
+      setSearch: (value: string) => void;
+      setMode: (mode: string) => void;
+    }
+    const pageOf = (): EmptyStatePage => fixture.componentInstance as unknown as EmptyStatePage;
+    const textOf = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    afterEach(() => pageOf().setViewMode('cards'));
+
+    it.each(['cards', 'list'] as const)('says the course has no auctions yet (%s view)', view => {
+      auctionsSignal.set([]);
+      pageOf().setViewMode(view);
+      fixture.detectChanges();
+
+      expect(textOf()).toContain('marketplace.studentAuctions.emptyTitle');
+      expect(textOf()).not.toContain('marketplace.studentAuctions.noResults');
+    });
+
+    it.each(['cards', 'list'] as const)(
+      'keeps the filters message when the search hides every auction (%s view)',
+      view => {
+        pageOf().setViewMode(view);
+        pageOf().setSearch('sin coincidencias');
+        fixture.detectChanges();
+
+        expect(textOf()).toContain('marketplace.studentAuctions.noResults');
+        expect(textOf()).not.toContain('marketplace.studentAuctions.emptyTitle');
+      },
+    );
+
+    it('keeps the filters message when the mode filter hides every auction', () => {
+      auctionsSignal.set([mockAuctions[0]]); // only a VISIBLE auction
+      pageOf().setViewMode('cards');
+      pageOf().setMode('BLIND');
+      fixture.detectChanges();
+
+      expect(textOf()).toContain('marketplace.studentAuctions.noResults');
+      expect(textOf()).not.toContain('marketplace.studentAuctions.emptyTitle');
+    });
   });
 
   it('correctly identifies closed auctions', () => {
@@ -299,31 +337,43 @@ describe('CourseAuctionsStudentPageComponent', () => {
     pending.mockRestore();
   });
 
-  it('hands the cards an unknown balance, not 0, while the wallet loads', async () => {
-    TestBed.resetTestingModule();
-    wallet = undefined;
-    await TestBed.configureTestingModule({
-      imports: [CourseAuctionsStudentPageComponent],
-      providers: [
-        provideRouter([]),
-        { provide: I18nPort, useValue: new FakeI18nPort() },
-        { provide: CourseAuctionsStudentService, useValue: mockAuctionService },
-        { provide: CourseMarketContextService, useValue: mockContext },
-        { provide: MarketHeaderDataService, useValue: mockHeaderData },
-        { provide: ToastService, useValue: mockToast },
-      ],
-    }).compileComponents();
-    const loading = TestBed.createComponent(CourseAuctionsStudentPageComponent);
-    loading.componentRef.setInput('courseId', 'course-prog4');
-    loading.detectChanges();
-
-    const balances = loading.debugElement
+  it('hands each card its course, the page clock and the own bid of its auction', () => {
+    const cards = fixture.debugElement
       .queryAll(By.directive(StudentAuctionCardComponent))
-      .map(card => (card.componentInstance as StudentAuctionCardComponent).balance());
-    expect(balances).toEqual([null, null]);
-    expect((loading.nativeElement as HTMLElement).textContent).not.toContain(
-      'marketplace.studentAuctions.notEnough',
+      .map(card => card.componentInstance as StudentAuctionCardComponent);
+
+    expect(cards.map(card => card.courseId())).toEqual(['course-prog4', 'course-prog4']);
+    expect(cards.map(card => card.myBid())).toEqual([45, undefined]);
+    expect(cards.every(card => card.now() > 0)).toBe(true);
+  });
+
+  it('shows the key of the stage colours above the results, in order', () => {
+    const items = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.legend .legend-item'),
     );
+
+    expect(items.map(item => item.getAttribute('data-stage'))).toEqual([
+      'green',
+      'yellow',
+      'red',
+      'bordo',
+      'closed',
+    ]);
+    expect(items[0]?.textContent).toContain('marketplace.studentAuctions.legend.green');
+  });
+
+  it('draws the auctions as horizontal rows in the list view', () => {
+    (fixture.componentInstance as unknown as { setViewMode: (mode: string) => void }).setViewMode(
+      'list',
+    );
+    fixture.detectChanges();
+
+    const rows = fixture.debugElement
+      .queryAll(By.directive(StudentAuctionCardComponent))
+      .map(card => (card.componentInstance as StudentAuctionCardComponent).layout());
+    expect(rows).toEqual(['row', 'row']);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.list-head')).toBeNull();
+    localStorage.removeItem('tpi.view.marketplace.auctions-student');
   });
 
   it('shows the error state when the auctions fail to load', () => {
@@ -436,162 +486,6 @@ describe('CourseAuctionsStudentPageComponent', () => {
 
       secondPage.destroy();
       toastFixture.destroy();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('triggers headerData.reloadAccount() when a bid stays PENDING for longer than 6s and then confirms', () => {
-    vi.useFakeTimers();
-    try {
-      let callCount = 0;
-      vi.spyOn(mockAuctionService, 'getOwnBid').mockImplementation(() => {
-        callCount++;
-        // First 5 polls (at 800ms, 1800ms, 2800ms, 4800ms, 6800ms) return PENDING (HOLD_REQUESTED).
-        // On 6th poll (at 9800ms, well past 6s), it returns confirmed ACTIVE.
-        if (callCount < 6) {
-          return of({
-            bidId: 1,
-            auctionId: 'auc-1',
-            amount: 50,
-            status: 'HOLD_REQUESTED' as const,
-            createdAt: '2026-10-24T12:00:00Z',
-          });
-        }
-        return of({
-          bidId: 1,
-          auctionId: 'auc-1',
-          amount: 50,
-          status: 'ACTIVE' as const,
-          createdAt: '2026-10-24T12:00:00Z',
-        });
-      });
-
-      const card = fixture.debugElement.query(By.directive(StudentAuctionCardComponent));
-      card.triggerEventHandler('bid', 50);
-
-      // Initial placeBid call: info toast shown, reloadAccount NOT yet called
-      expect(mockToast.info).toHaveBeenCalledWith(
-        'marketplace.studentAuctions.bidPendingTitle',
-        'marketplace.studentAuctions.bidPendingDetail',
-      );
-      expect(mockHeaderData.reloadAccount).not.toHaveBeenCalled();
-
-      // Advance through 6.5s (poll 1 at 800ms, poll 2 at 1800ms, poll 3 at 2800ms, poll 4 at 4800ms)
-      // At 6.5s, 4 polls occurred, bid is still pending, reloadAccount must NOT have been called.
-      vi.advanceTimersByTime(6500);
-      expect(callCount).toBe(4);
-      expect(mockHeaderData.reloadAccount).not.toHaveBeenCalled();
-
-      // At 6.8s (poll 5), still pending:
-      vi.advanceTimersByTime(300);
-      expect(callCount).toBe(5);
-      expect(mockHeaderData.reloadAccount).not.toHaveBeenCalled();
-
-      // Next poll interval is 3000ms (at 9.8s). Advance 3000ms:
-      vi.advanceTimersByTime(3000);
-      expect(callCount).toBe(6);
-
-      // Now confirmed! reloadAccount and auctionsResource.reload must be called
-      expect(mockHeaderData.reloadAccount).toHaveBeenCalledTimes(1);
-      expect(auctionsResource.reload).toHaveBeenCalledTimes(1);
-      expect(mockToast.success).toHaveBeenCalledWith(
-        'marketplace.studentAuctions.bidSuccessTitle',
-        'marketplace.studentAuctions.bidSuccessDetail',
-      );
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('stops polling and gives up after the polling window (~30s) when bid remains PENDING', () => {
-    vi.useFakeTimers();
-    try {
-      const getOwnBidSpy = vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(
-        of({
-          bidId: 1,
-          auctionId: 'auc-1',
-          amount: 50,
-          status: 'HOLD_REQUESTED' as const,
-          createdAt: '2026-10-24T12:00:00Z',
-        }),
-      );
-
-      const card = fixture.debugElement.query(By.directive(StudentAuctionCardComponent));
-      card.triggerEventHandler('bid', 50);
-
-      expect(mockHeaderData.reloadAccount).not.toHaveBeenCalled();
-
-      // Advance through the entire ~30s window (29,800ms)
-      vi.advanceTimersByTime(30_000);
-
-      // It should have given up and called reloadAccount & info toast
-      expect(mockToast.info).toHaveBeenCalledWith(
-        'marketplace.studentAuctions.bidPendingHoldTitle',
-        'marketplace.studentAuctions.bidPendingHoldDetail',
-      );
-      expect(mockHeaderData.reloadAccount).toHaveBeenCalledTimes(1);
-
-      const callsAfterWindow = getOwnBidSpy.mock.calls.length;
-      expect(callsAfterWindow).toBe(10); // initial 800ms + 9 retries
-
-      // Advancing further should NOT trigger any new polls
-      vi.advanceTimersByTime(30_000);
-      expect(getOwnBidSpy.mock.calls.length).toBe(callsAfterWindow);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('reloads account and auctions when the first response has status REJECTED', () => {
-    vi.spyOn(mockAuctionService, 'placeBid').mockReturnValueOnce(
-      of({ attemptId: 10, status: 'REJECTED' as const }),
-    );
-
-    const card = fixture.debugElement.query(By.directive(StudentAuctionCardComponent));
-    card.triggerEventHandler('bid', 50);
-
-    expect(mockToast.error).toHaveBeenCalledWith(
-      'marketplace.studentAuctions.bidErrorTitle',
-      'marketplace.studentAuctions.bidErrorDetail',
-    );
-    expect(mockHeaderData.reloadAccount).toHaveBeenCalledTimes(1);
-    expect(auctionsResource.reload).toHaveBeenCalledTimes(1);
-  });
-
-  it('stops pending poll timer and avoids firing requests when component is destroyed', () => {
-    vi.useFakeTimers();
-    try {
-      const getOwnBidSpy = vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(
-        of({
-          bidId: 1,
-          auctionId: 'auc-1',
-          amount: 50,
-          status: 'HOLD_REQUESTED' as const,
-          createdAt: '2026-10-24T12:00:00Z',
-        }),
-      );
-
-      const card = fixture.debugElement.query(By.directive(StudentAuctionCardComponent));
-      card.triggerEventHandler('bid', 50);
-
-      // Advance to 800ms: poll 1 executes
-      vi.advanceTimersByTime(800);
-      expect(getOwnBidSpy).toHaveBeenCalledTimes(1);
-
-      // Now a timer is scheduled for 1000ms later (at 1800ms).
-      // Advance to 1200ms (timer is pending)
-      vi.advanceTimersByTime(400);
-
-      // Destroy the fixture
-      fixture.destroy();
-
-      // Advance time by 30 seconds
-      vi.advanceTimersByTime(30_000);
-
-      // No additional poll should have fired
-      expect(getOwnBidSpy).toHaveBeenCalledTimes(1);
-      expect(mockHeaderData.reloadAccount).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }

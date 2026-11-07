@@ -2,12 +2,13 @@
   <header class="pack-head">
     <app-item-viewer-3d
       class="pack-art"
-      [label]="label()"
+      [label]="'accounting.inventory.backpackPicture' | t: { backpack: label(), used: usedLabel() }"
       [modelUrl]="backpack().modelUrl ?? null"
       [model]="model()"
       [stashMove]="stashMove()"
+      [plateText]="plateText()"
     >
-      <app-accounting-backpack [backpack]="backpack()" [label]="label()" />
+      <app-accounting-backpack [backpack]="backpack()" [emblem]="plateText()" [label]="label()" />
     </app-item-viewer-3d>
     <div class="pack-meta">
       <div class="title-row">

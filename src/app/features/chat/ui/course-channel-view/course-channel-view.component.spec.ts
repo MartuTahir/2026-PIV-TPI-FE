@@ -615,51 +615,88 @@ describe('CourseChannelViewComponent', () => {
     });
   });
 
-  describe('the course @agente', () => {
-    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  it('keeps the typing indicator closed while nobody else writes', () => {
+    fixture.detectChanges();
 
-    it('announces that the agent is preparing an answer from a region that is always there', () => {
-      fixture.detectChanges();
-      const region = host().querySelector('.channel__agent-status');
-      expect(region?.getAttribute('role')).toBe('status');
-      expect(region?.textContent?.trim()).toBe('');
+    const indicator = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-chat-typing-indicator',
+    );
+    expect(indicator?.classList.contains('chat-typing-active')).toBe(false);
+  });
 
-      fixture.componentRef.setInput('agentThinking', true);
-      fixture.detectChanges();
-
-      expect(host().querySelector('.channel__agent-status')?.textContent).toContain(
-        'El agente está preparando una respuesta',
-      );
+  describe('days of the feed', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-06T15:00:00Z') });
     });
 
-    it('explains why the agent did not answer, with the wait in minutes, until dismissed', () => {
-      const dismissed = vi.fn();
-      fixture.componentInstance.agentNoticeDismiss.subscribe(dismissed);
-      fixture.componentRef.setInput('agentNotice', {
-        reason: 'QUOTA_EXCEEDED',
-        retryAfterSeconds: 61,
-      });
-      fixture.detectChanges();
-
-      const notice = host().querySelector('generic-callout')!;
-      expect(notice.textContent).toContain('Llegaste al límite de consultas al agente por hoy.');
-      expect(notice.textContent).toContain('Probá de nuevo en 2 min.');
-      // The live region says it, hidden; the notice is not live, so its button is not read out.
-      const region = host().querySelector('.channel__agent-status span');
-      expect(region?.textContent).toContain('Llegaste al límite de consultas al agente por hoy.');
-      expect(region?.classList.contains('channel__sr-only')).toBe(true);
-      expect(notice.querySelector('[role="status"]')).toBeNull();
-
-      notice.querySelector<HTMLButtonElement>('button')!.click();
-      expect(dismissed).toHaveBeenCalled();
+    afterEach(() => {
+      vi.useRealTimers();
     });
 
-    it('does not promise a wait when the service gave none', () => {
-      fixture.componentRef.setInput('agentNotice', { reason: 'FAILED', retryAfterSeconds: null });
+    function days(): { label: string; messages: number }[] {
+      const host = fixture.nativeElement as HTMLElement;
+      return Array.from(host.querySelectorAll('.channel__day')).map(day => ({
+        label: day.querySelector('app-chat-day-separator')?.textContent?.trim() ?? '',
+        messages: day.querySelectorAll('app-channel-message-item').length,
+      }));
+    }
+
+    it('puts each message under its day, read in the system zone', () => {
+      fixture.componentRef.setInput('messages', [
+        { ...message, id: 'old', createdAt: '2026-11-01T15:00:00Z' },
+        // Already the 5th in UTC, still the 4th in the system zone.
+        { ...message, id: 'night', createdAt: '2026-11-05T02:30:00Z' },
+        { ...message, id: 'y1', createdAt: '2026-11-05T15:00:00Z' },
+        { ...message, id: 'y2', createdAt: '2026-11-05T16:00:00Z' },
+        { ...message, id: 't', createdAt: '2026-11-06T14:00:00Z' },
+      ]);
       fixture.detectChanges();
 
-      expect(host().textContent).toContain('El agente no está disponible ahora.');
-      expect(host().textContent).not.toContain('Probá de nuevo en');
+      expect(days()).toEqual([
+        { label: '01/11/2026', messages: 1 },
+        { label: '04/11/2026', messages: 1 },
+        { label: 'Ayer', messages: 2 },
+        { label: 'Hoy', messages: 1 },
+      ]);
+    });
+
+    it('names next to the header controls the day on top of the feed while scrolling', () => {
+      const host = fixture.nativeElement as HTMLElement;
+      const shownDay = () =>
+        host.querySelector('.channel__controls app-chat-day-separator')?.textContent?.trim();
+      const scrollToDay = (index: number) => {
+        host.querySelectorAll('.channel__day').forEach((day, i) => {
+          day.getBoundingClientRect = () => ({ top: (i - index) * 100 }) as DOMRect;
+        });
+        const feed = host.querySelector<HTMLElement>('[role="log"]')!;
+        feed.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+        feed.dispatchEvent(new Event('scroll'));
+        fixture.detectChanges();
+      };
+
+      fixture.componentRef.setInput('messages', [
+        { ...message, id: 'old', createdAt: '2026-11-01T15:00:00Z' },
+        { ...message, id: 'y', createdAt: '2026-11-05T15:00:00Z' },
+        { ...message, id: 't', createdAt: '2026-11-06T14:00:00Z' },
+      ]);
+      fixture.detectChanges();
+
+      scrollToDay(2);
+      expect(shownDay()).toBe('Hoy');
+      scrollToDay(1);
+      expect(shownDay()).toBe('Ayer');
+      scrollToDay(0);
+      expect(shownDay()).toBe('01/11/2026');
+    });
+
+    it('names no day when the messages carry no date', () => {
+      fixture.componentRef.setInput('messages', [message]);
+      fixture.detectChanges();
+
+      expect(days()).toEqual([{ label: '', messages: 1 }]);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-chat-day-separator'),
+      ).toBeNull();
     });
   });
 });

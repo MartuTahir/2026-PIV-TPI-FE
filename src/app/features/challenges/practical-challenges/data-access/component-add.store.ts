@@ -14,6 +14,7 @@ import {
   CompositionReadWire,
   ScaffoldPreviewWire,
   toAddTechnologies,
+  toCompositionWarnings,
   toExistingComponents,
   toInitialPreviewRequest,
   toScaffoldPreviewRequest,
@@ -79,6 +80,14 @@ export class ComponentAddStore {
       this.composition.hasValue() ? this.composition.value() : undefined,
       this.pending(),
     ),
+  );
+
+  /**
+   * What the composition read warns about before the save that publishes it, with the component
+   * each warning is about. Empty until the read answers, and when it warned about nothing.
+   */
+  readonly warnings = computed(() =>
+    toCompositionWarnings(this.composition.hasValue() ? this.composition.value() : undefined),
   );
 
   /**

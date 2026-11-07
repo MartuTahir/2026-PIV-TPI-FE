@@ -86,17 +86,9 @@
       <app-terms-section-change [role]="role()" [from]="previousDoc()" [to]="current" />
       <div class="terms-text"><app-legal-text [source]="current.sections[role()]" /></div>
       <div footer class="actions">
-        @if (acceptable()) {
-          <generic-button
-            class="accept"
-            variant="primary"
-            size="sm"
-            [disabled]="accepting()"
-            (click)="accept()"
-          >
-            {{ (accepting() ? 'termsHistory.accepting' : 'termsHistory.accept') | t }}
-          </generic-button>
-        }
+        <generic-button variant="ghost" size="sm" (click)="closeCurrent()">
+          {{ 'termsHistory.close' | t }}
+        </generic-button>
         @if (revocable()) {
           <generic-button
             class="revoke"
@@ -108,9 +100,17 @@
             {{ 'termsHistory.revoke' | t }}
           </generic-button>
         }
-        <generic-button variant="ghost" size="sm" (click)="closeCurrent()">
-          {{ 'termsHistory.close' | t }}
-        </generic-button>
+        @if (acceptable()) {
+          <generic-button
+            class="accept"
+            variant="primary"
+            size="sm"
+            [disabled]="accepting()"
+            (click)="accept()"
+          >
+            {{ (accepting() ? 'termsHistory.accepting' : 'termsHistory.accept') | t }}
+          </generic-button>
+        }
       </div>
     </generic-drawer>
   }

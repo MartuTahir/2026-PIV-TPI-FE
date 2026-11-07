@@ -320,16 +320,29 @@ export class CohortGradeBreakdownComponent {
       const scoreState: AttemptScoreState =
         state === 'passed' ? 'passed' : state === 'failed' ? 'failed' : 'neutral';
       const scoreLabel = formatScoreOutOfMax(challenge.countedScore, locale, this.i18n);
-      const attemptsUsed = challenge.attemptsUsed ?? challenge.attempts.length;
+      const extraAttempts = challenge.attempts.filter(
+        attempt => attempt.category === 'RECOVERY' || attempt.category === 'LLM',
+      ).length;
+      const attemptsUsed = challenge.attemptsUsed ?? challenge.attempts.length - extraAttempts;
       const attemptsLeft = challenge.attemptsLeft ?? 0;
       const totalAttempts = attemptsUsed + attemptsLeft;
+      const extraLabel = extraAttempts
+        ? this.i18n.t(
+            extraAttempts === 1
+              ? 'courses.attempts.table.extraOne'
+              : 'courses.attempts.table.extraMany',
+            { count: extraAttempts },
+          )
+        : null;
       const attemptsRatioLabel =
-        totalAttempts > 0
-          ? this.i18n.t('courses.grades.breakdown.attemptsProgress', {
-              used: attemptsUsed,
-              total: totalAttempts,
-            })
-          : null;
+        extraLabel && attemptsUsed === 0
+          ? extraLabel
+          : totalAttempts > 0
+            ? this.i18n.t('courses.grades.breakdown.attemptsProgress', {
+                used: attemptsUsed,
+                total: totalAttempts,
+              }) + (extraLabel ? ` · ${extraLabel}` : '')
+            : null;
       const xpAmount = challenge.xpReward ?? challenge.xp ?? null;
       const coinsAmount = challenge.coinsReward ?? challenge.coins ?? null;
       const xpLabel =

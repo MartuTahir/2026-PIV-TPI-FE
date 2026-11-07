@@ -1,30 +1,43 @@
-import { By } from '@angular/platform-browser';
-import { GenericItemIcon } from '@2026-p4-fe/ui';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { By } from '@angular/platform-browser';
+import { Router, provideRouter } from '@angular/router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GenericProgress } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { GoalSummary } from '../../data-access/course-goals-student.models';
+import { AuctionTimeComponent } from '../auction-time/auction-time.component';
 import { GoalStudentCardComponent } from './goal-student-card.component';
+
+const NOW = Date.parse('2026-11-05T12:00:00Z');
+const HOUR = 3_600_000;
+/** A deadline of the platform clock (UTC) this many ms from `NOW`. */
+const closesIn = (ms: number): string => new Date(NOW + ms).toISOString().slice(0, 19);
+
+const goal: GoalSummary = {
+  goalId: 12,
+  title: 'Sesión de práctica extra',
+  status: 'OPEN',
+  benefitType: 'ITEM',
+  rewardItem: { customName: 'Escudo del parcial', customDescription: 'Absorbe 2 fallos.' },
+  contributionMode: 'FIXED',
+  targetAmount: 2500,
+  confirmedAmount: 1750,
+  progressPercent: 70,
+  contributorsCount: 5,
+  closesAt: closesIn(24 * HOUR),
+  remainingSeconds: 86_400,
+};
 
 describe('GoalStudentCardComponent', () => {
   let fixture: ComponentFixture<GoalStudentCardComponent>;
-  const goal: GoalSummary = {
-    goalId: 42,
-    title: 'Escudo para el parcial',
-    status: 'OPEN',
-    benefitType: 'ITEM',
-    contributionMode: 'FREE',
-    targetAmount: 1000,
-    confirmedAmount: 400,
-    progressPercent: 40,
-    contributorsCount: 4,
-    closesAt: '2026-12-01T23:59:59',
-    remainingSeconds: 3 * 86400,
-  };
 
-  const native = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const show = (patch: Partial<GoalSummary> = {}): void => {
+    fixture.componentRef.setInput('goal', { ...goal, ...patch });
+    fixture.detectChanges();
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -33,195 +46,138 @@ describe('GoalStudentCardComponent', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(GoalStudentCardComponent);
-    fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
-    fixture.componentRef.setInput('goal', goal);
-    fixture.detectChanges();
+    fixture.componentRef.setInput('courseId', 'course-1');
+    fixture.componentRef.setInput('now', NOW);
+    show();
   });
 
-  it('shows the confirmed progress and time left, not the contributors', () => {
-    const text = native().textContent ?? '';
-    expect(text).toContain('Escudo para el parcial');
-    expect(text).toContain('400 / 1.000 monedas');
-    expect(text).toContain('Faltan 600 monedas');
-    expect(text).toContain('40 %');
-    expect(text).not.toContain('aportantes');
-    expect(text).toContain('quedan 3 días');
+  it('names the goal, its status and how many contributed', () => {
+    expect(host().querySelector('.name')?.textContent).toContain('Sesión de práctica extra');
+    expect(host().querySelector('.badges')?.textContent).toContain('Abierta');
+    expect(host().querySelector('.badges')?.textContent).toContain('5 aportantes');
+    expect(host().querySelector('.shared')?.textContent).toContain('Meta compartida');
   });
 
-  it('uses the local chest without inventing a reward when summary data is absent', () => {
-    expect(native().querySelector('.reward-name')?.textContent).toContain('Recompensa de la meta');
-    expect(native().querySelector('.reward-description')).toBeNull();
-    expect(fixture.componentInstance.rewardKind()).toBe('chest');
+  it('shows the confirmed progress with what is missing, as a named progress bar', () => {
+    const progress = host().querySelector('.progress')?.textContent ?? '';
+    expect(progress).toContain('70%');
+    expect(progress).toContain('1.750 / 2.500 monedas');
+    expect(progress).toContain('Faltan 750 monedas');
+
+    const bar = fixture.debugElement.query(By.directive(GenericProgress))
+      .componentInstance as GenericProgress;
+    expect(bar.value()).toBe(70);
   });
 
-  it('uses the supplied item name, description and Marketplace sprite', () => {
-    fixture.componentRef.setInput('goal', {
-      ...goal,
-      rewardItem: {
-        itemType: 'SHIELD',
-        customName: 'Escudo del Estudiante',
-        customDescription: 'Una recompensa del curso.',
-      },
-    });
-    fixture.detectChanges();
-    expect(fixture.componentInstance.rewardKind()).toBe('shield');
-    expect(native().querySelector('.reward-name')?.textContent).toContain('Escudo del Estudiante');
-    expect(native().querySelector('.reward-description')?.textContent).toContain(
-      'Una recompensa del curso.',
+  it('counts down to the deadline of the platform, with the stage named by a badge', () => {
+    const time = fixture.debugElement.query(By.directive(AuctionTimeComponent))
+      .componentInstance as AuctionTimeComponent;
+
+    expect(time.auction().endsAt).toBe(new Date(NOW + 24 * HOUR).toISOString());
+    expect(host().querySelector('app-countdown')).toBeTruthy();
+    expect(host().querySelector('app-auction-time .stage')).toBeTruthy();
+    // The goal has no opening date, so a week is assumed from the end: 6 days in, one day left.
+    expect(host().getAttribute('data-stage')).toBe('red');
+  });
+
+  it('says the closing date next to the link to the goal', () => {
+    expect(host().querySelector('.footer .closes')?.textContent).toContain('Cierra el');
+    const link = host().querySelector<HTMLAnchorElement>('a[genericButton]');
+    expect(link?.getAttribute('href')).toBe('/courses/course-1/market/goals/12');
+    expect(link?.textContent).toContain('Ver meta');
+    expect(link?.getAttribute('aria-label')).toContain('Sesión de práctica extra');
+  });
+
+  it('lists the benefit in one line of the card from what the list sends', () => {
+    expect(host().querySelector('.reward')?.textContent).toContain('Absorbe 2 fallos.');
+
+    show({ rewardItem: null, benefitType: 'EXTERNAL', externalBenefit: { title: 'Clase extra' } });
+    expect(host().querySelector('.reward')?.textContent).toContain('Clase extra');
+
+    show({ rewardItem: null, externalBenefit: null });
+    expect(host().querySelector('.reward')).toBeNull();
+  });
+
+  it('turns grey and says it ended once the goal is not open any more', () => {
+    show({ status: 'FUNDED' });
+
+    expect(host().getAttribute('data-stage')).toBe('closed');
+    expect(host().querySelector('app-countdown')).toBeNull();
+    expect(host().querySelector('app-auction-time')?.textContent).toContain('Finalizada');
+    expect(host().querySelector('.badges')?.textContent).toContain('Cumplida');
+    // It was funded before its date: it never "closed on" that day.
+    expect(host().querySelector('.footer .closes')?.textContent).toContain(
+      'Terminó antes del cierre',
     );
   });
 
-  it('renders only the benefit matching the goal type', () => {
-    fixture.componentRef.setInput('goal', {
-      ...goal,
-      benefitType: 'EXTERNAL',
-      externalBenefit: { title: 'Taller del curso', description: 'Actividad grupal' },
-      rewardItem: { customName: 'No mostrar' },
-    });
+  it('is a row of the list in row layout, with the benefit and the mode under the title', () => {
+    fixture.componentRef.setInput('layout', 'row');
     fixture.detectChanges();
-    expect(native().querySelector('.reward-name')?.textContent).toContain('Taller del curso');
-    expect(native().querySelector('.reward-description')?.textContent).toContain(
-      'Actividad grupal',
-    );
-    expect(native().textContent).not.toContain('No mostrar');
-    expect(fixture.componentInstance.rewardKind()).toBe('trophy');
+
+    expect(host().querySelector('.goal.is-row')).toBeTruthy();
+    expect(host().querySelector('.badges')?.textContent).toContain('Ítem para quienes aportan');
+    expect(host().querySelector('.meta')?.textContent).toContain('5 aportantes · Cuota fija');
+    expect(host().querySelector('.shared')).toBeNull();
+    expect(host().querySelector('.footer .closes')).toBeNull();
   });
 
-  it('never shows a negative amount remaining when the goal is exceeded', () => {
-    fixture.componentRef.setInput('goal', { ...goal, confirmedAmount: 1200, progressPercent: 120 });
-    fixture.detectChanges();
-    expect(native().querySelector('.remaining-coins')?.textContent?.trim()).toBe(
-      'Faltan 0 monedas',
-    );
-  });
-  it('uses the exact source offer from the shop for the reward the list sends', () => {
-    fixture.componentRef.setInput('goal', {
-      ...goal,
-      rewardItem: { sourceOfferId: 17, itemType: 'BOOST_XP', customName: 'Nombre anterior' },
-    });
-    fixture.componentRef.setInput('offers', [
-      {
-        id: 17,
-        courseId: 'COURSE_PROG4_2026',
-        templateId: 'xp',
-        itemType: 'BOOST_XP',
-        name: 'Pócima XP de la tienda',
-        description: 'El mismo ítem.',
-        coinPrice: 100,
-        limitedStock: false,
-        iconShape: 3,
-        iconVariant: 'default',
-      },
-      { id: 18, name: 'Otro ítem con el mismo tipo', itemType: 'BOOST_XP' },
-    ]);
-    fixture.detectChanges();
-    expect(native().querySelector('.reward-name')?.textContent).toContain('Pócima XP de la tienda');
-    const icon = fixture.debugElement.query(By.directive(GenericItemIcon))
-      .componentInstance as GenericItemIcon;
-    expect(icon.kind()).toBe('xp-boost');
-    expect(icon.tier()).toBe(3);
-    expect(icon.variant()).toBe('default');
+  it('opens the goal on a click anywhere on the card, not on its own link', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    host().querySelector<HTMLElement>('.name')?.click();
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'course-1', 'market', 'goals', '12']);
+
+    navigate.mockClear();
+    const link = host().querySelector<HTMLElement>('a[genericButton]');
+    fixture.debugElement.triggerEventHandler('click', { target: link });
+    expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('keeps the reward snapshot if the source offer is no longer in the shop', () => {
-    fixture.componentRef.setInput('goal', {
-      ...goal,
-      rewardItem: {
-        sourceOfferId: 17,
-        itemType: 'LIFE',
-        customName: 'Vida del curso',
-        iconShape: 2,
-        iconVariant: 'default',
-      },
-    });
-    fixture.detectChanges();
-    expect(fixture.componentInstance.rewardKind()).toBe('heart');
-    expect(fixture.componentInstance.rewardIcon().shape).toBe(2);
-    expect(native().querySelector('.reward-name')?.textContent).toContain('Vida del curso');
-  });
-  it('labels the status in words, not only by color', () => {
-    expect(native().textContent).toContain('Abierta');
-  });
+  it('tells the own contribution only when the list sends it', () => {
+    expect(host().querySelector('.mine')).toBeNull();
 
-  it('hides the own contribution while the list does not send it (H1)', () => {
-    const text = native().textContent ?? '';
-    expect(text).not.toContain('Tu aporte');
-    expect(text).not.toContain('Sin aportes');
-  });
-
-  it('shows the own contribution when it is known', () => {
     fixture.componentRef.setInput('myContribution', {
       confirmedAmount: 150,
-      pendingAmount: 20,
-      status: 'INCREASE_REQUESTED',
-      remainingAllowance: 0,
+      pendingAmount: 0,
+      status: 'CONFIRMED',
+      remainingAllowance: 100,
     });
     fixture.detectChanges();
-    expect(native().textContent).toContain('Tu aporte: 150 monedas (20 en proceso)');
-  });
-
-  it('has a single link to the detail, named after the goal', () => {
-    const links = native().querySelectorAll('a');
-    expect(links).toHaveLength(1);
-    expect(links[0].getAttribute('href')).toBe('/courses/COURSE_PROG4_2026/market/goals/42');
-    expect(links[0].getAttribute('aria-label')).toBe('Ver la meta Escudo para el parcial');
+    expect(host().querySelector('.mine')?.textContent).toContain('Tu aporte: 150 monedas');
   });
 
   describe('a goal that is not open (Task-11815)', () => {
-    beforeEach(() => {
-      vi.useFakeTimers({ toFake: ['Date'] });
-      // Before `goal` closes (2026-12-01).
-      vi.setSystemTime(new Date(Date.UTC(2026, 10, 15, 12, 0, 0)));
-    });
-
-    afterEach(() => vi.useRealTimers());
-
-    function show(patch: Partial<GoalSummary>): string {
-      fixture.componentRef.setInput('goal', { ...goal, remainingSeconds: 0, ...patch });
-      fixture.detectChanges();
-      return native().textContent ?? '';
+    /** The card reads its clock from `now`; `goal` closes 24 hours after `NOW`. */
+    function showClosed(patch: Partial<GoalSummary>, now = NOW): string {
+      fixture.componentRef.setInput('now', now);
+      show({ remainingSeconds: 0, ...patch });
+      return host().textContent ?? '';
     }
 
-    it('shows the closing date without time left once that date has passed', () => {
-      vi.setSystemTime(new Date(Date.UTC(2026, 11, 5, 12, 0, 0)));
-      const text = show({ status: 'FUNDED' });
+    it('shows the closing date once that date has passed', () => {
+      const text = showClosed({ status: 'FUNDED' }, NOW + 48 * HOUR);
       expect(text).toContain('Cerró el');
-      expect(text).toContain('Cumplida');
       expect(text).not.toContain('quedan');
     });
 
     it('does not invent a closing date for a cancelled goal whose date has not come', () => {
-      const text = show({ status: 'CANCELLED' });
+      const text = showClosed({ status: 'CANCELLED' });
       expect(text).toContain('Se canceló antes del cierre');
       expect(text).not.toContain('Cerró el');
     });
 
+    it('keeps a cancelled goal as cancelled once its scheduled date has passed', () => {
+      const text = showClosed({ status: 'CANCELLED' }, NOW + 48 * HOUR);
+      expect(text).toContain('Se canceló');
+      expect(text).not.toContain('Cerró el');
+      expect(text).not.toContain('antes del cierre');
+    });
+
     it('does not invent a closing date for a funded goal that ended before its date', () => {
-      const text = show({ status: 'FUNDED' });
+      const text = showClosed({ status: 'FUNDED' });
       expect(text).toContain('Terminó antes del cierre');
       expect(text).not.toContain('Cerró el');
     });
-  });
-
-  it('never renders other students or their amounts (D16)', () => {
-    expect(native().querySelector('table, generic-table')).toBeNull();
-  });
-
-  it('exposes the progress as a named progressbar with its values (Taiga #9570)', () => {
-    const bar = native().querySelector('[role="progressbar"]');
-    expect(bar?.getAttribute('aria-valuenow')).toBe('40');
-    expect(bar?.getAttribute('aria-valuemin')).toBe('0');
-    expect(bar?.getAttribute('aria-valuemax')).toBe('100');
-    expect(bar?.getAttribute('aria-valuetext')).toBe('400 de 1.000 monedas (40%)');
-    expect(bar?.getAttribute('aria-label')).toBe('Progreso de la meta');
-  });
-
-  it('keeps the full title available for long names', () => {
-    const longTitle = 'Escudo para el parcial '.repeat(12).trim();
-    fixture.componentRef.setInput('goal', { ...goal, title: longTitle });
-    fixture.detectChanges();
-
-    expect(native().querySelector('.goal-title')?.textContent.trim()).toBe(longTitle);
-    expect(native().querySelector('[role="tooltip"]')).toBeNull();
   });
 });

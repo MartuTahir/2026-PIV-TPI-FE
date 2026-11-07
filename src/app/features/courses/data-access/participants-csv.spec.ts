@@ -152,6 +152,31 @@ describe('participantsCsv', () => {
   it('writes only the header when no participant matches the filters', () => {
     expect(lines(participantsCsv([], ['email', 'role'], LABELS, 'es-AR'))).toEqual(['Email;Rol']);
   });
+
+  it('neutralizes a name or an email that would run as a formula', () => {
+    const csv = participantsCsv(
+      [participant({ fullName: '=HYPERLINK("http://x","click")', email: '@cmd' })],
+      ['fullName', 'email'],
+      LABELS,
+      'es-AR',
+    );
+
+    expect(lines(csv)).toEqual([
+      'Nombre completo;Email',
+      '"\'=HYPERLINK(""http://x"",""click"")";\'@cmd',
+    ]);
+  });
+
+  it('neutralizes a group name that starts with a sign', () => {
+    const csv = participantsCsv(
+      [participant({ groups: [{ id: 'g-1', courseCohortId: 'c-1', name: '+Alpha' }] })],
+      ['groups'],
+      LABELS,
+      'es-AR',
+    );
+
+    expect(lines(csv)).toEqual(['Grupos', "'+Alpha"]);
+  });
 });
 
 describe('formatCsvDateTime', () => {

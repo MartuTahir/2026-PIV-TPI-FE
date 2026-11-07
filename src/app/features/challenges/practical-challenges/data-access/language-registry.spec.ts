@@ -156,4 +156,31 @@ describe('language registry', () => {
     expect(unknown.monacoId).toBe('plaintext');
     expect(monacoLanguageForPath('src/main.new')).toBe('plaintext');
   });
+
+  it('accepts the hidden tests of a composition under its component folder', () => {
+    const typescript = languageDefinition('TYPESCRIPT');
+    const javascript = languageDefinition('JAVASCRIPT');
+
+    expect(validLanguageTestPath('tests/components/web/src/sum.spec.ts', typescript)).toBe(true);
+    expect(validLanguageTestPath('tests/components/web/src/sum.test.ts', typescript)).toBe(true);
+    expect(validLanguageTestPath('tests/components/web/tests/deep/sum.spec.ts', typescript)).toBe(
+      true,
+    );
+    expect(validLanguageTestPath('tests/components/api/index.test.js', javascript)).toBe(true);
+  });
+
+  it('keeps refusing the test paths it refused before', () => {
+    const typescript = languageDefinition('TYPESCRIPT');
+    const javascript = languageDefinition('JAVASCRIPT');
+
+    expect(validLanguageTestPath('src/leak.test.ts', typescript)).toBe(false);
+    expect(validLanguageTestPath('visible/helper.ts', typescript)).toBe(false);
+    expect(validLanguageTestPath('src/leak.test.js', javascript)).toBe(false);
+    expect(validLanguageTestPath('tests/sum.spec.ts', typescript)).toBe(false);
+    expect(validLanguageTestPath('tests/components/sum.spec.ts', typescript)).toBe(false);
+    // Inside a component folder, as inside the hidden one, a test-named file must be a test.
+    expect(validLanguageTestPath('tests/components/web/helper.ts', typescript)).toBe(false);
+    expect(validLanguageTestPath('tests/components/web/fixtures.json', typescript)).toBe(true);
+    expect(validLanguageTestPath('tests/components/web/sum.spec.ts', javascript)).toBe(true);
+  });
 });

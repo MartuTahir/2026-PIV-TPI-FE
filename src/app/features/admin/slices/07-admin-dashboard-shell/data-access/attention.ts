@@ -83,6 +83,22 @@ function ago(minutes: number, t: Translate): string {
 /** Position of a kind among the ones with the same severity: alerts, then risk, then sources. */
 const KIND_ORDER: Record<AttentionKind, number> = { alert: 0, risk: 1, stale: 2 };
 
+/**
+ * Whether a source from the freshness endpoint has real ingestion data (events or failures) rather
+ * than being an uninitialized or idle catalog entry that has never published any events.
+ *
+ * @param source per-source ingestion counters and freshness.
+ * @returns true when the source has reported activity or failures.
+ */
+export function hasSourceActivity(source: SourceIngestionStats): boolean {
+  return (
+    source.minutesSinceLastEvent !== null ||
+    source.lastEventAt !== null ||
+    source.eventsProcessed > 0 ||
+    source.deadLettered > 0
+  );
+}
+
 interface Ranked {
   item: AttentionItem;
   /** Larger means older or longer without events, which is more urgent inside a kind. */
@@ -157,7 +173,9 @@ export function buildAttentionItems(
     });
   }
 
-  for (const source of input.sources.filter(candidate => candidate.stale)) {
+  for (const source of input.sources.filter(
+    candidate => candidate.stale && hasSourceActivity(candidate),
+  )) {
     const silent = source.minutesSinceLastEvent;
     ranked.push({
       age: silent ?? Number.MAX_SAFE_INTEGER,
@@ -175,6 +193,10 @@ export function buildAttentionItems(
               }),
         action: t(`${KEYS}.stale.action`),
         route: scope('/admin/ingestion'),
+        queryParams:
+          source.deadLettered > 0
+            ? { view: 'errors', source: source.sourceTeam }
+            : { source: source.sourceTeam },
       },
     });
   }

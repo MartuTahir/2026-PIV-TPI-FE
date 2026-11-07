@@ -104,6 +104,17 @@ describe('AttendanceObservationComponent', () => {
     expect(saved).toEqual(['Se retiró a las 21']);
   });
 
+  it('shows Cancelar as a ghost button, before the primary Guardar', async () => {
+    render({ value: 'Nota', editable: true });
+    await open();
+
+    const cancel = button('Cancelar')!;
+    expect(cancel.classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(cancel.classList.contains('tpi-btn-secondary')).toBe(false);
+    const actions = Array.from(overlay().querySelectorAll<HTMLButtonElement>('.actions button'));
+    expect(actions.map(item => item.textContent?.trim())).toEqual(['Cancelar', 'Guardar']);
+  });
+
   it('does not save anything when the window is cancelled', async () => {
     render({ value: 'Nota', editable: true });
     await open();
