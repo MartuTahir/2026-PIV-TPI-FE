@@ -269,7 +269,7 @@ describe('CourseAgentChatComponent', () => {
     it('does not open the chat when a drag ends', async () => {
       await drag({ x: 500, y: 300 });
       pointer('pointerup', 500, 300);
-      launcher().click();
+      pointerClick();
       await render();
 
       expect(host.querySelector('.agent-chat-panel')).toBeNull();
@@ -347,16 +347,40 @@ describe('CourseAgentChatComponent', () => {
       expect(launcher().style.transform).toBe(dragTransform(0, -200));
     });
 
+    const pointerClick = (): void => {
+      launcher().dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
+    };
+
     it('swallows only the click that follows a drop, not the next one', async () => {
+      await drag({ x: 500, y: 300 });
+      pointer('pointerup', 500, 300);
+      pointerClick();
+      await render();
+      expect(host.querySelector('.agent-chat-panel')).toBeNull();
+
+      pointerClick();
+      await render();
+      expect(host.querySelector('.agent-chat-panel')).not.toBeNull();
+    });
+
+    it('does not swallow a keyboard activation right after a drop', async () => {
       await drag({ x: 500, y: 300 });
       pointer('pointerup', 500, 300);
       launcher().click();
       await render();
-      expect(host.querySelector('.agent-chat-panel')).toBeNull();
 
-      launcher().click();
-      await render();
       expect(host.querySelector('.agent-chat-panel')).not.toBeNull();
+    });
+
+    it('lets a new press start after the browser took the pointer back', async () => {
+      pointer('pointerdown', 500, 500);
+      launcher().dispatchEvent(new Event('lostpointercapture'));
+      pointer('pointermove', 500, 300);
+      await render();
+      expect(fixture.componentInstance.dragging()).toBe(false);
+
+      await drag({ x: 500, y: 300 });
+      expect(fixture.componentInstance.dragging()).toBe(true);
     });
 
     it('ignores the pointer while the dropped bubble glides to its place', async () => {

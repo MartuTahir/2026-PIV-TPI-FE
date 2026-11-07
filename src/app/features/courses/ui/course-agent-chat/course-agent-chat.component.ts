@@ -188,7 +188,8 @@ export class CourseAgentChatComponent {
   );
 
   toggle(event?: MouseEvent): void {
-    if (this.swallowClick) {
+    // Only a pointer click (detail > 0) can be the one that follows a drop; a keyboard one never is.
+    if (this.swallowClick && (event?.detail ?? 0) > 0) {
       this.swallowClick = false;
       clearTimeout(this.swallowTimer);
       return;
@@ -337,6 +338,7 @@ export class CourseAgentChatComponent {
     this.suppressTooltip.set(false);
   }
 
+  /** The browser took the pointer back (or it was lost): the press can never end by itself. */
   onBubblePointerCancel(): void {
     const bubble = this.press?.bubble;
     this.endPress();
