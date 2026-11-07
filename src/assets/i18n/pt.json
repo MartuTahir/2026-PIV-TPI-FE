@@ -15048,9 +15048,9 @@
         "noFilterMatchBody": "Escolha outras opções ou veja todos os alunos novamente.",
         "compare": "Comparar alunos",
         "noticeList": "Avisar a lista ({{ count }})",
-        "noticeListPlatform": "Em toda a plataforma cada aviso vai para o curso da sua linha: o aviso à lista é oferecido ao escolher um curso.",
+        "noticeListPlatform": "Com todos os cursos, cada aviso vai para o curso da sua linha: o aviso à lista é oferecido ao escolher um curso.",
         "noticeListTooLong": "O aviso à lista chega a até {{ max }} alunos. Ajuste os filtros para enviá-lo à lista filtrada.",
-        "platformTitle": "Toda a plataforma",
+        "platformTitle": "Todos os cursos",
         "platformDetail": "Os alunos de todos os cursos. Um aluno inscrito em dois cursos aparece uma vez por curso."
       },
       "courseForm": {
