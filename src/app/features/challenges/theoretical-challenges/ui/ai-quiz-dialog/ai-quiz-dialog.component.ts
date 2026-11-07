@@ -17,7 +17,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericModal,
+  GenericDrawer,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
@@ -34,7 +34,6 @@ import {
   AiQuizProgress,
   AiQuizStage,
   aiQuizErrorView,
-  hasChallengeContext,
   withChallengeContext,
 } from '../../data-access/ai-quiz.rules';
 import { AiQuizService } from '../../data-access/ai-quiz.service';
@@ -63,6 +62,9 @@ interface StepLine {
  * "Crear con IA" of the composer: asks for a whole quiz (the same form as the question generator),
  * follows the generation of {@link AiQuizService} and hands the draft back when it is ready. Nothing
  * is approved here: the composer shows the questions for the professor to review.
+ *
+ * It opens in a side panel the whole height of the screen, as the bank of the quiz does: both add
+ * questions to the same quiz, so the professor finds them in the same place.
  */
 @Component({
   selector: 'app-ai-quiz-dialog',
@@ -70,7 +72,7 @@ interface StepLine {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericModal,
+    GenericDrawer,
     GenericSkeleton,
     GenerationRequestFormComponent,
     OverlayFocusDirective,
@@ -79,9 +81,10 @@ interface StepLine {
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './ai-quiz-dialog.component.css',
   template: `
-    <generic-modal
+    <generic-drawer
       [(open)]="open"
-      size="lg"
+      side="right"
+      size="xl"
       [title]="'theoretical.aiQuiz.title' | t"
       [subtitle]="'theoretical.aiQuiz.subtitle' | t"
       [closeLabel]="'theoretical.aiQuiz.close' | t"
@@ -123,10 +126,6 @@ interface StepLine {
               <p>{{ 'theoretical.aiQuiz.noMaterial' | t }}</p>
             </generic-callout>
           } @else {
-            <p class="hint">{{ 'theoretical.aiQuiz.notice' | t }}</p>
-            @if (prefilled()) {
-              <p class="hint">{{ 'theoretical.aiQuiz.prefilled' | t }}</p>
-            }
             <app-generation-request-form
               [(value)]="form"
               [material]="documents()"
@@ -149,7 +148,7 @@ interface StepLine {
           </a>
         }
       }
-      <!-- Each branch has one root, so the modal can project it into its footer. -->
+      <!-- Each branch has one root, so the drawer can project it into its footer. -->
       @if (phase() === 'running') {
         <div footer class="footer">
           <generic-button variant="secondary" (click)="cancel()">
@@ -168,7 +167,7 @@ interface StepLine {
           </generic-button>
         </div>
       }
-    </generic-modal>
+    </generic-drawer>
   `,
 })
 export class AiQuizDialogComponent {
@@ -203,9 +202,6 @@ export class AiQuizDialogComponent {
   protected readonly documents = computed(() =>
     this.material.hasValue() ? (this.material.value()?.items ?? []) : [],
   );
-
-  /** Whether the form starts from the challenge, which the dialog says. */
-  protected readonly prefilled = computed(() => hasChallengeContext(this.context()));
 
   private readonly formSource = computed(() => ({
     cohortId: this.cohortId(),

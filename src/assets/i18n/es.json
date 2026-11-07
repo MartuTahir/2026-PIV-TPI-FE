@@ -10043,7 +10043,6 @@
       "title": "Crear cuestionario con IA",
       "subtitle": "Pedí las preguntas y revisalas en el cuestionario antes de agregarlas.",
       "close": "Cerrar",
-      "notice": "Las preguntas llegan al cuestionario para que las revises: solo las que apruebes se guardan en el banco del curso.",
       "loadingMaterial": "Cargando el material del curso…",
       "noMaterialTitle": "Este curso no tiene material",
       "noMaterial": "Para generar preguntas hace falta material en el curso. Subí documentos y volvé a intentarlo.",
@@ -10069,10 +10068,8 @@
       },
       "done": {
         "added": "Se agregaron {{ count }} preguntas generadas con IA al cuestionario.",
-        "partial": "Se agregaron {{ count }} preguntas generadas con IA. {{ missing }} no se pudo guardar en el banco del curso: la podés revisar desde «Tus pedidos» del generador.",
-        "title": "Preguntas de IA agregadas"
-      },
-      "prefilled": "Lo completamos con los datos del desafío. Podés cambiar lo que quieras antes de enviarlo."
+        "partial": "Se agregaron {{ count }} preguntas generadas con IA. {{ missing }} no se pudo guardar en el banco del curso: la podés revisar desde «Tus pedidos» del generador."
+      }
     },
     "generator": {
       "steps": {

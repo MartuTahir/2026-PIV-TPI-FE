@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import {
   AiQuizError,
   aiQuizErrorView,
-  hasChallengeContext,
   uniqueByVersion,
   withChallengeContext,
 } from './ai-quiz.rules';
@@ -116,17 +115,6 @@ describe('AI quiz rules', () => {
       const start = { ...form(), typePlans: { TRUE_FALSE: drawnPlan(() => 0.1) } };
       expect(withChallengeContext(start, {})).toEqual(start);
       expect(withChallengeContext(start, { title: '   ', description: null })).toEqual(start);
-    });
-  });
-
-  describe('hasChallengeContext', () => {
-    it('tells whether the challenge brings something to start the request from', () => {
-      expect(hasChallengeContext({})).toBe(false);
-      expect(hasChallengeContext({ title: ' ', description: null, difficulty: 'MEDIUM' })).toBe(
-        false,
-      );
-      expect(hasChallengeContext({ title: 'Normalización' })).toBe(true);
-      expect(hasChallengeContext({ difficulty: 'BASIC' })).toBe(true);
     });
   });
 });

@@ -89,6 +89,7 @@ import {
   skipErrorToast,
 } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ToastService } from '../../../../../core/services/toast.service';
 
 import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detail.models';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
@@ -411,6 +412,7 @@ export class ComposeQuizPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly title = inject(Title);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
   private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly courses = inject(CoursesService);
 
@@ -625,9 +627,6 @@ export class ComposeQuizPageComponent {
   private readonly queryParamMap = toSignal(this.route?.queryParamMap ?? EMPTY, {
     initialValue: this.route?.snapshot.queryParamMap ?? convertToParamMap({}),
   });
-
-  /** What the last AI review added, and how many approved questions the bank rejected. */
-  readonly aiNotice = signal<{ count: number; missing: number } | null>(null);
 
   /**
    * The questions "Crear con IA" generated, waiting for the professor's review; null when there are
@@ -1600,7 +1599,6 @@ export class ComposeQuizPageComponent {
 
   /** The generated questions arrive to be reviewed here; nothing joins the quiz yet. */
   onAiDraftGenerated(draft: AiQuizDraft): void {
-    this.aiNotice.set(null);
     this.aiDraft.set(draft);
   }
 
@@ -1614,7 +1612,13 @@ export class ComposeQuizPageComponent {
     const rejected = result.imports.filter(
       line => line.outcome !== 'created' && line.outcome !== 'existing',
     );
-    this.aiNotice.set({ count: result.items.length, missing: rejected.length });
+    // A toast that goes away on its own: the quiz below already shows the new questions.
+    const params = { count: result.items.length, missing: rejected.length };
+    if (rejected.length > 0) {
+      this.toast.warning(this.i18n.t('theoretical.aiQuiz.done.partial', params));
+    } else {
+      this.toast.success(this.i18n.t('theoretical.aiQuiz.done.added', params));
+    }
     this.aiDraft.set(null);
   }
 

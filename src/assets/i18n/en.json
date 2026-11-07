@@ -10043,7 +10043,6 @@
       "title": "Create a quiz with AI",
       "subtitle": "Ask for the questions and review them in the quiz before adding them.",
       "close": "Close",
-      "notice": "The questions come to the quiz for you to review: only the ones you approve are saved in the course bank.",
       "loadingMaterial": "Loading the course material…",
       "noMaterialTitle": "This course has no material",
       "noMaterial": "Generating questions needs material in the course. Upload documents and try again.",
@@ -10069,10 +10068,8 @@
       },
       "done": {
         "added": "{{ count }} AI-generated questions were added to the quiz.",
-        "partial": "{{ count }} AI-generated questions were added. {{ missing }} could not be saved in the course bank: you can review it from \"Your requests\" in the generator.",
-        "title": "AI questions added"
-      },
-      "prefilled": "We filled it in from the challenge. You can change anything before sending it."
+        "partial": "{{ count }} AI-generated questions were added. {{ missing }} could not be saved in the course bank: you can review it from \"Your requests\" in the generator."
+      }
     },
     "generator": {
       "steps": {

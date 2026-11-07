@@ -320,22 +320,6 @@
               </generic-button>
             </generic-callout>
           }
-          @if (aiNotice(); as notice) {
-            <generic-callout
-              tone="info"
-              [live]="true"
-              [title]="'theoretical.aiQuiz.done.title' | t"
-            >
-              <p>
-                {{
-                  (notice.missing > 0
-                    ? 'theoretical.aiQuiz.done.partial'
-                    : 'theoretical.aiQuiz.done.added'
-                  ) | t: { count: notice.count, missing: notice.missing }
-                }}
-              </p>
-            </generic-callout>
-          }
           <div class="quiz-list-frame">
             @if (selected().length === 0 && !aiDraft()) {
               <generic-empty-state [title]="'myQuiz.empty.title' | t">

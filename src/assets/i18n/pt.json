@@ -10043,7 +10043,6 @@
       "title": "Criar questionário com IA",
       "subtitle": "Peça as perguntas e revise-as no questionário antes de adicioná-las.",
       "close": "Fechar",
-      "notice": "As perguntas chegam ao questionário para você revisar: só as que você aprovar são salvas no banco do curso.",
       "loadingMaterial": "Carregando o material do curso…",
       "noMaterialTitle": "Este curso não tem material",
       "noMaterial": "Para gerar perguntas é preciso ter material no curso. Envie documentos e tente novamente.",
@@ -10069,10 +10068,8 @@
       },
       "done": {
         "added": "Foram adicionadas {{ count }} perguntas geradas com IA ao questionário.",
-        "partial": "Foram adicionadas {{ count }} perguntas geradas com IA. {{ missing }} não pôde ser salva no banco do curso: você pode revisá-la em «Seus pedidos» do gerador.",
-        "title": "Perguntas de IA adicionadas"
-      },
-      "prefilled": "Preenchemos com os dados do desafio. Você pode alterar o que quiser antes de enviar."
+        "partial": "Foram adicionadas {{ count }} perguntas geradas com IA. {{ missing }} não pôde ser salva no banco do curso: você pode revisá-la em «Seus pedidos» do gerador."
+      }
     },
     "generator": {
       "steps": {

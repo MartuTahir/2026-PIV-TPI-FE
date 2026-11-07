@@ -46,15 +46,6 @@ const CONTEXT_MODE: Partial<Record<ChallengeDifficulty, TypeDifficultyMode>> = {
 };
 
 /**
- * Whether the challenge brings something to start the request from.
- * @param context what the challenge says about itself
- */
-export const hasChallengeContext = (context: AiQuizContext): boolean =>
-  !!context.title?.trim() ||
-  !!context.description?.trim() ||
-  (!!context.difficulty && !!CONTEXT_MODE[context.difficulty]);
-
-/**
  * The request form started from the challenge: its title is the focus, its description the
  * instructions and its level the difficulty of every type asked for. Only what the professor left
  * empty is filled, and every value is cut to what llm-service accepts.

@@ -4,6 +4,8 @@ import { By } from '@angular/platform-browser';
 import { Observable, Subject } from 'rxjs';
 import { type Mock, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { GenericDrawer, GenericModal } from '@2026-p4-fe/ui';
+
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { AiQuizDraft, AiQuizError, AiQuizProgress } from '../../data-access/ai-quiz.rules';
@@ -116,6 +118,17 @@ describe('AiQuizDialogComponent', () => {
     fixture.detectChanges();
   };
 
+  it('opens in a side panel the whole height of the screen, as the bank of the quiz does', () => {
+    openDialog();
+
+    const drawer = fixture.debugElement.query(By.directive(GenericDrawer))
+      .componentInstance as GenericDrawer;
+    expect(drawer.side()).toBe('right');
+    expect(drawer.size()).toBe('xl');
+    expect(drawer.title()).toBe('Crear cuestionario con IA');
+    expect(fixture.debugElement.query(By.directive(GenericModal))).toBeNull();
+  });
+
   it('links the requests of the course in the generator, in another tab so the quiz is kept', () => {
     openDialog();
 
@@ -148,10 +161,10 @@ describe('AiQuizDialogComponent', () => {
     expect(materialCohort?.()).toBe(COHORT);
   });
 
-  it('asks for the quiz with the same form as the generator, and says the questions are reviewed first', () => {
+  it('asks for the quiz with the same form as the generator, with nothing in between', () => {
     openDialog();
     expect(text()).toContain('Crear cuestionario con IA');
-    expect(text()).toContain('solo las que apruebes se guardan en el banco');
+    expect(text()).not.toContain('solo las que apruebes se guardan en el banco');
     expect(requestForm()).toBeTruthy();
   });
 
@@ -169,7 +182,7 @@ describe('AiQuizDialogComponent', () => {
     expect(text()).toContain('Elegí al menos un documento');
   });
 
-  it('starts the request from the challenge being composed, and says so', () => {
+  it('starts the request from the challenge being composed, without a notice about it', () => {
     fixture.componentRef.setInput('context', {
       title: 'Normalización',
       description: 'Formas normales de 1FN a 3FN.',
@@ -182,7 +195,7 @@ describe('AiQuizDialogComponent', () => {
     expect(
       Object.values(requestForm().value().typePlans).every(plan => plan?.mode === 'EASY'),
     ).toBe(true);
-    expect(text()).toContain('Lo completamos con los datos del desafío');
+    expect(text()).not.toContain('Lo completamos con los datos del desafío');
 
     requestForm().value.update(value => ({
       ...value,
@@ -199,7 +212,6 @@ describe('AiQuizDialogComponent', () => {
 
   it('takes the challenge once it loads, without undoing what the professor wrote', () => {
     openDialog();
-    expect(text()).not.toContain('Lo completamos con los datos del desafío');
     requestForm().value.update(value => ({ ...value, instructions: 'Sin código.' }));
     fixture.detectChanges();
 

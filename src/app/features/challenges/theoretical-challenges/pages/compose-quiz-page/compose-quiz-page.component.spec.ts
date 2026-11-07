@@ -23,6 +23,7 @@ import { AuthService } from '../../../../../core/auth/auth.service';
 import { unsavedChangesGuard } from '../../../../../core/guards/unsaved-changes.guard';
 import { providePermissionsFromAuthRole } from '../../testing-permissions';
 import { ApiError } from '../../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../../core/services/toast.service';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import {
@@ -3468,6 +3469,7 @@ describe('ComposeQuizPageComponent', () => {
 
     it('adds only what the review approved, splits the points evenly and keeps composing (CA2, CA7)', async () => {
       await start();
+      const success = vi.spyOn(TestBed.inject(ToastService), 'success');
       page.onAiDraftGenerated(aiDraft());
       page.onAiDraftAdded(aiResult());
       fixture.detectChanges();
@@ -3479,13 +3481,18 @@ describe('ComposeQuizPageComponent', () => {
       // 99,99, a sum the backend accepts within its tolerance.
       expect(points()).toEqual(['33,33', '33,33', '33,33']);
       expect(page.totalLabel()).toBe('100,00');
-      expect(element.textContent).toContain('Se agregaron 3 preguntas generadas con IA');
+      // Told by a toast that goes away on its own, not by a notice that stays over the quiz.
+      expect(success).toHaveBeenCalledWith(
+        expect.stringContaining('Se agregaron 3 preguntas generadas con IA'),
+      );
+      expect(element.textContent).not.toContain('Preguntas de IA agregadas');
       // Nothing is saved until the professor says so (CA3).
       expect(compose).not.toHaveBeenCalled();
     });
 
     it('says how many approved questions the bank rejected, not the ones left out (CA6)', async () => {
       await start();
+      const warning = vi.spyOn(TestBed.inject(ToastService), 'warning');
       page.onAiDraftAdded(
         aiResult({
           items: aiItems.slice(0, 2),
@@ -3499,8 +3506,10 @@ describe('ComposeQuizPageComponent', () => {
       );
       fixture.detectChanges();
       expect(points()).toEqual(['50,00', '50,00']);
-      expect(element.textContent).toContain(
-        'Se agregaron 2 preguntas generadas con IA. 1 no se pudo guardar en el banco',
+      expect(warning).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Se agregaron 2 preguntas generadas con IA. 1 no se pudo guardar en el banco',
+        ),
       );
     });
 
