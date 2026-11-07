@@ -358,8 +358,9 @@ export interface ResourceEntry {
       font-size: var(--fs-small);
       font-weight: 600;
     }
+    /* Semantic gold: --tpi-warning is dark slate in the light theme and would read as plain text. */
     .resource-availability-warning {
-      color: var(--tpi-warning);
+      color: var(--accent-gold-semantic);
     }
     .resource-availability-danger {
       color: var(--tpi-danger);
