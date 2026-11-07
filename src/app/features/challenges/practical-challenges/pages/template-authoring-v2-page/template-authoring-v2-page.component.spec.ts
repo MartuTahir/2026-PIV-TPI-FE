@@ -6429,6 +6429,143 @@ describe('TemplateAuthoringV2PageComponent', () => {
         component.provisioning.stop();
       });
 
+      describe('races while a Spring Boot sample loads (A5)', () => {
+        const KINDS = ['BUG_FIXING', 'REFACTORING'] as const;
+        const readmeKey = (type: string): string =>
+          type === 'REFACTORING' ? REFACTORING_README : BUG_FIXING_README;
+        const EXERCISE = 'components/api/src/main/java/ar/edu/utn/student/StudentService.java';
+
+        it('does not apply a sample whose stack was changed by an edit while it loaded', async () => {
+          for (const type of KINDS) {
+            fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+            render(springDraft(), { type });
+            const component = fixture.componentInstance;
+
+            const loading = component.loadSample();
+            component.editContent(composition('aspnet-core'), '.tpi/composition.json');
+            await loading;
+
+            expect(paths(component.draftFiles())).toEqual(paths(springDraft()));
+            expect(component.sampleAvailable()).toBe(false);
+            fixture.destroy();
+          }
+        });
+
+        it('keeps an edit made to the exercise while the sample was loading', async () => {
+          for (const type of KINDS) {
+            fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+            render(springDraft(), { type });
+            const component = fixture.componentInstance;
+
+            const loading = component.loadSample();
+            component.editContent('class Edited {}', EXERCISE);
+            await loading;
+
+            expect(component.draftFiles().find(file => file.path === EXERCISE)?.content).toBe(
+              'class Edited {}',
+            );
+            expect(paths(component.draftFiles())).toEqual(paths(springDraft()));
+            fixture.destroy();
+          }
+        });
+
+        it('applies a double call once and never saves or commits by itself', async () => {
+          for (const type of KINDS) {
+            api.syncTemplate.mockClear();
+            fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+            render(springDraft(), { type });
+            const component = fixture.componentInstance;
+            const translate = vi.spyOn(TestBed.inject(I18nPort), 't');
+
+            await Promise.all([component.loadSample(), component.loadSample()]);
+
+            expect(translate.mock.calls.filter(([key]) => key === readmeKey(type))).toHaveLength(1);
+            expect(paths(component.draftFiles())).not.toContain(EXERCISE);
+            expect(api.syncTemplate).not.toHaveBeenCalled();
+            expect(component.saving()).toBe(false);
+            translate.mockRestore();
+            fixture.destroy();
+          }
+        });
+
+        it('leaves the draft intact and says so when the Spring sample cannot be built', async () => {
+          for (const type of KINDS) {
+            fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+            render(springDraft(), { type });
+            const i18n = TestBed.inject(I18nPort);
+            const original = i18n.t.bind(i18n);
+            const spy = vi
+              .spyOn(i18n, 't')
+              .mockImplementation((key: string, params?: Parameters<typeof original>[1]) => {
+                if (key === readmeKey(type)) throw new Error('the fixture could not be built');
+                return original(key, params);
+              });
+            const component = fixture.componentInstance;
+
+            await component.loadSample();
+
+            expect(paths(component.draftFiles())).toEqual(paths(springDraft()));
+            expect(component.saveError()).toBe(original('practicalAuthoringV2.loadSample.error'));
+            spy.mockRestore();
+            fixture.destroy();
+          }
+        });
+
+        it('keeps a frontend component and its files untouched next to the Spring Boot one', async () => {
+          const withFrontend = [
+            {
+              path: '.tpi/composition.json',
+              content: JSON.stringify({
+                composition_version: 2,
+                components: [
+                  { id: 'api', root: 'components/api', stack_id: 'spring-boot' },
+                  { id: 'web', root: 'frontend' },
+                ],
+              }),
+            },
+            ...springDraft().filter(file => file.path !== '.tpi/composition.json'),
+            { path: 'frontend/package.json', content: '{"name":"web"}' },
+            { path: 'frontend/src/main.ts', content: 'bootstrap();' },
+          ];
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(withFrontend, { type: 'BUG_FIXING' });
+          const component = fixture.componentInstance;
+
+          expect(component.sampleAvailable()).toBe(true);
+          await component.loadSample();
+
+          const loaded = component.draftFiles();
+          for (const kept of [
+            'frontend/package.json',
+            'frontend/src/main.ts',
+            '.tpi/composition.json',
+          ]) {
+            expect(loaded.find(file => file.path === kept)).toEqual(
+              withFrontend.find(file => file.path === kept),
+            );
+          }
+          expect(paths(loaded)).toContain(springBootSampleMainPath('components/api'));
+        });
+
+        it('does nothing while a save is running or after the confirmation is cancelled', async () => {
+          for (const type of KINDS) {
+            fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+            render(springDraft(), { type });
+            const component = fixture.componentInstance;
+
+            component.requestSampleLoad();
+            expect(component.sampleConfirmOpen()).toBe(true);
+            component.cancelSampleLoad();
+            component.saving.set(true);
+            await component.loadSample();
+
+            expect(component.sampleConfirmOpen()).toBe(false);
+            expect(paths(component.draftFiles())).toEqual(paths(springDraft()));
+            fixture.destroy();
+          }
+        });
+      });
+
       describe('warning about the untouched base template', () => {
         const callout = (): HTMLElement | null =>
           (fixture.nativeElement as HTMLElement).querySelector(
