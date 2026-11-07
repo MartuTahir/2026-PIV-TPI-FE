@@ -495,7 +495,8 @@ export class CourseRoadmapsPageComponent {
   // ── Primary ────────────────────────────────────────────────────────────────
 
   makePrimary(roadmap: CourseRoadmap): void {
-    if (this.saving() || this.readOnly() || roadmap.isPrimary) return;
+    if (this.saving() || this.readOnly() || roadmap.isPrimary || roadmap.sectionSource === 'OWN')
+      return;
     this.saving.set(true);
     this.service.update(roadmap.roadmapId, { isPrimary: true }).subscribe({
       next: () => {

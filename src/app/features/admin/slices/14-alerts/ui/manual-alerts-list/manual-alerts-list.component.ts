@@ -23,23 +23,13 @@ import {
 
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { ManualAlert } from '../../data-access/alerts.models';
+import { MANUAL_ALERT_SORT_FIELDS, ManualAlert, sortParam } from '../../data-access/alerts.models';
 
 /** i18n prefix of the list texts. */
 const KEYS = 'admin.alerts.manual.list';
 
 /** Rows per page, as the other admin lists. */
 export const MANUAL_ALERTS_PAGE_SIZE = 10;
-
-/**
- * Field the backend sorts the whole history by, per sortable column (`/manual/page?sort=`). The
- * course, the recipients and the author are names only this screen knows, so they have no arrow.
- */
-export const MANUAL_ALERT_SORT_FIELDS: Readonly<Record<string, string>> = {
-  title: 'title',
-  notices: 'notices_count',
-  sentAt: 'created_at',
-};
 
 /**
  * Manual alerts already sent (#11865), newest first. A table only: the alerts are compared by
@@ -72,7 +62,7 @@ export class ManualAlertsListComponent {
   readonly alerts = input<ManualAlert[]>([]);
   readonly total = input(0);
 
-  /** Whether the page is being read: with nothing to show yet, a skeleton, not the empty state. */
+  /** Whether the page is being read: with nothing to show, a skeleton, not the empty state. */
   readonly loading = input(false);
 
   /** Course names by id. */
@@ -99,6 +89,14 @@ export class ManualAlertsListComponent {
   readonly page = model(0);
   readonly visible = computed(() => this.alerts());
 
+  /** Passes the sort of a header on, once it is one the backend can order by. */
+  protected onSortChange(event: { key: string; direction: string }): void {
+    const sort = sortParam(MANUAL_ALERT_SORT_FIELDS, event.key, event.direction);
+    if (sort !== undefined) {
+      this.sortChange.emit(sort);
+    }
+  }
+
   /** Keep keyboard navigation at the start of the changed results. */
   changePage(page: number): void {
     this.page.set(page);
@@ -110,18 +108,13 @@ export class ManualAlertsListComponent {
     this.element.nativeElement.focus();
   }
 
-  /** A column arrow: the backend sorts every alert by it, and the list starts again on page 1. */
-  setSort(event: { key: string; direction: 'asc' | 'desc' }): void {
-    const field = MANUAL_ALERT_SORT_FIELDS[event.key];
-    if (field) {
-      this.sortChange.emit(`${field},${event.direction}`);
-    }
-  }
-
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (column: string): string => this.i18n.t(`${KEYS}.columns.${column}`);
     return [
+      // Only the columns the backend orders (MANUAL_ALERT_SORT_FIELDS) sort, so a header always
+      // orders the whole history. The course and the author are names read from other services,
+      // and the recipients are a label: sorting them would order only the page on screen (AD-03).
       { key: 'title', header: header('title'), sortable: true },
       { key: 'course', header: header('course') },
       { key: 'recipients', header: header('recipients'), priority: 'secondary' },
@@ -152,15 +145,17 @@ export class ManualAlertsListComponent {
       recipients: this.i18n.t(
         `${KEYS}.recipients.${alert.recipients === 'SELECTED' ? 'selected' : 'allCourse'}`,
       ),
+      // The table also sorts the rows of the page it shows, so each sortable cell holds what the
+      // backend sorts by (a number, an instant) and its template shows the words (`*Text`).
       notices: alert.noticesCount,
-      noticesLabel: this.i18n.t(
+      noticesText: this.i18n.t(
         `${KEYS}.${alert.noticesCount === 1 ? 'noticesCountOne' : 'noticesCount'}`,
         {
           count: alert.noticesCount,
         },
       ),
       sentAt: alert.createdAt,
-      sentAtLabel: this.format.dateTime(alert.createdAt),
+      sentAtText: this.format.dateTime(alert.createdAt),
       author: this.authorNames().get(alert.createdBy) ?? this.i18n.t(`${KEYS}.unnamedAuthor`),
     }));
   });

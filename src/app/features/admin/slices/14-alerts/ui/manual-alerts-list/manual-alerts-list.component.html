@@ -27,15 +27,16 @@
     actionsLabelKey="title"
     [actions]="rowActions()"
     (actionClick)="onRowAction($event.row)"
-    (sortChange)="setSort($event)"
+    (sortChange)="onSortChange($event)"
   >
+    <!-- The cells hold what the backend sorts by; each template shows the words. -->
+    <ng-template genericTableCell="notices" let-row>{{ row.noticesText }}</ng-template>
+    <ng-template genericTableCell="sentAt" let-row>{{ row.sentAtText }}</ng-template>
     <!-- The message under its title: what the students read, in the row that names it. -->
     <ng-template genericTableCell="title" let-row>
       <span class="alert-title">{{ row.title }}</span>
       <span class="alert-message">{{ row.message }}</span>
     </ng-template>
-    <ng-template genericTableCell="notices" let-row>{{ row.noticesLabel }}</ng-template>
-    <ng-template genericTableCell="sentAt" let-row>{{ row.sentAtLabel }}</ng-template>
   </generic-table>
 
   @if (total() > pageSize) {

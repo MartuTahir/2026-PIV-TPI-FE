@@ -24,7 +24,7 @@ import { TokenStoreService } from '../../../../../core/services/token-store.serv
 import {
   ALERT_THRESHOLDS_ENDPOINT,
   ALERTS_ENDPOINT,
-  AlertStatus,
+  AlertPageQuery,
   AlertThresholdRequest,
   MANUAL_ALERTS_ENDPOINT,
   ManualAlertRequest,
@@ -145,30 +145,6 @@ describe('AlertsService', () => {
     });
   });
 
-  describe('alertsResource', () => {
-    it('configures resource URL without filters', () => {
-      service.alertsResource();
-      expect(httpStub.capturedResourceFns.length).toBe(1);
-      const request = httpStub.capturedResourceFns[0]() as HttpResourceRequest;
-      expect(request.url).toBe(ALERTS_ENDPOINT);
-    });
-
-    it('configures resource URL with status and courseId filters', () => {
-      const statusSig = signal<AlertStatus | null>('ACTIVE');
-      const courseSig = signal<string | null>('CURS-2W2');
-      service.alertsResource(statusSig, courseSig);
-      expect(httpStub.capturedResourceFns.length).toBe(1);
-      const request = httpStub.capturedResourceFns[0]() as HttpResourceRequest;
-      expect(request.url).toBe(`${ALERTS_ENDPOINT}?status=ACTIVE&courseId=CURS-2W2`);
-    });
-
-    it('reads the open alerts of the Backoffice counters without a global toast', () => {
-      service.alertsResource(signal<AlertStatus | null>('ACTIVE'));
-      const request = httpStub.capturedResourceFns[0]() as HttpResourceRequest;
-      expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
-    });
-  });
-
   describe('bounded history resources', () => {
     it('does not request a hidden tab and tracks its visible page and filters', () => {
       const query = signal({
@@ -187,6 +163,57 @@ describe('AlertsService', () => {
       );
       query.set({ ...query(), page: 3 });
       expect(url()).toContain('page=3');
+    });
+
+    it('alertsPage_sortSet_sendsTheWireValueAsTheSortParam', () => {
+      // GIVEN
+      const query = signal<AlertPageQuery>({ page: 0, size: 6 });
+      service.alertsPage(query, signal(true));
+      const url = httpStub.capturedResourceFns.at(-1)!;
+
+      // WHEN / THEN: no sort, no param
+      expect(url()).toBe(ALERTS_ENDPOINT + '/page?page=0&size=6');
+      query.set({ page: 0, size: 6, sort: 'triggered_at,desc' });
+      const sent = new URLSearchParams((url() as string).split('?')[1]);
+      expect(sent.get('sort')).toBe('triggered_at,desc');
+    });
+
+    it('alertsPage_indicatorSet_sendsTheExactIndicatorParamOnlyThen', () => {
+      // GIVEN
+      const query = signal<AlertPageQuery>({ page: 0, size: 6 });
+      service.alertsPage(query, signal(true));
+      const url = httpStub.capturedResourceFns.at(-1)!;
+
+      // WHEN / THEN: no indicator, no param (and the search candidates are another param)
+      expect(new URLSearchParams((url() as string).split('?')[1]).has('indicator')).toBe(false);
+      query.set({ page: 0, size: 6, indicator: 'FAILURE_RATE' });
+      const sent = new URLSearchParams((url() as string).split('?')[1]);
+      expect(sent.get('indicator')).toBe('FAILURE_RATE');
+      expect(sent.has('indicators')).toBe(false);
+    });
+
+    it('manualAlertsPage_indicatorNeverSent_becauseTheManualPageHasNoSuchFilter', () => {
+      // GIVEN
+      const query = signal<AlertPageQuery>({ page: 0, size: 10 });
+
+      // WHEN
+      service.manualAlertsPage(query, signal(true));
+      const request = httpStub.capturedResourceFns.at(-1)?.() as HttpResourceRequest;
+
+      // THEN
+      expect(new URLSearchParams(request.url.split('?')[1]).has('indicator')).toBe(false);
+    });
+
+    it('manualAlertsPage_sortSet_sendsTheWireValueAsTheSortParam', () => {
+      // GIVEN
+      const query = signal<AlertPageQuery>({ page: 1, size: 10, sort: 'notices_count,asc' });
+
+      // WHEN
+      service.manualAlertsPage(query, signal(true));
+      const request = httpStub.capturedResourceFns.at(-1)?.() as HttpResourceRequest;
+
+      // THEN
+      expect(new URLSearchParams(request.url.split('?')[1]).get('sort')).toBe('notices_count,asc');
     });
 
     it('requests a manual window and aggregate counters, never entire histories', () => {
@@ -300,14 +327,6 @@ describe('AlertsService', () => {
       expect(call.options?.headers).toEqual({ 'Idempotency-Key': 'key-1' });
       // The drawer shows the failure: no toast, no Backoffice banner.
       expect(call.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
-    });
-
-    it('manualAlertsResource_readsTheManualAlertsEndpoint', () => {
-      // GIVEN / WHEN
-      service.manualAlertsResource();
-
-      // THEN
-      expect(httpStub.capturedResourceFns.at(-1)?.()).toBe(MANUAL_ALERTS_ENDPOINT);
     });
 
     it('courseStudentsResource_readsTheTeacherPanelOfTheCourseOnlyOnceOneIsPicked', () => {

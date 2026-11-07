@@ -545,7 +545,7 @@ export class AttemptReviewPageComponent {
       case 'course':
         return 'challengePreview.backToCourse';
       default:
-        return this.courseId() ? 'myAttempts.title' : 'theoretical.attempt.review.back';
+        return this.courseId() ? 'myAttempts.title' : 'theoretical.attempt.review.backToAttempts';
     }
   });
 

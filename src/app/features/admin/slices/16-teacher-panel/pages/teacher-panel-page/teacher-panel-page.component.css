@@ -23,11 +23,6 @@
   gap: var(--space-1);
 }
 
-.context {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-}
-
 .course-selection-bar {
   display: flex;
   flex-wrap: wrap;

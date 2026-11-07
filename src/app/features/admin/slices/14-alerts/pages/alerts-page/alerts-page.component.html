@@ -108,8 +108,8 @@
         <app-manual-alerts-list
           [alerts]="manualAlerts()"
           [total]="manualTotal()"
-          [(page)]="manualPage"
           [loading]="manualAlertsResource.isLoading()"
+          [(page)]="manualPage"
           [courseNames]="courses.names()"
           [authorNames]="manualAlertAuthors()"
           (create)="openManualAlert()"

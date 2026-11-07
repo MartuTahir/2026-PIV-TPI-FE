@@ -53,3 +53,18 @@ describe('studentReminders', () => {
     expect(studentReminders({ ...base, position: 4 }, NOW)).toEqual([]);
   });
 });
+
+describe('studentReminders with an auction end sent without offset', () => {
+  it('counts the hours to the UTC deadline', () => {
+    // 22:27Z to 02:42:26Z is 4 h 15 min, so 5 whole hours. Read as local (UTC-3) it said 8.
+    const reminders = studentReminders(
+      {
+        ...base,
+        auction: { endsAt: '2026-11-07T02:42:26.764754', lot: { name: 'Subasta piola' } },
+      },
+      Date.parse('2026-11-06T22:27:00Z'),
+    );
+    expect(reminders).toHaveLength(1);
+    expect(reminders[0].params['hours']).toBe(5);
+  });
+});

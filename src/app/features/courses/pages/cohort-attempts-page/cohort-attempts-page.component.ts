@@ -152,38 +152,42 @@ const SEARCH_DEBOUNCE_MS = 300;
           [value]="search()"
           (valueChange)="setSearch($event)"
         />
-        <generic-popover
-          [triggerLabel]="'common.filters.regionLabel' | t"
-          [panelLabel]="'common.filters.regionLabel' | t"
-          alignment="end"
-          [(open)]="filtersOpen"
-        >
-          <span popoverTrigger class="filter-trigger">
-            <generic-icon name="filter" [size]="18" label="" />
-          </span>
-          <div class="filters-panel">
-            <generic-select
-              [label]="'courses.attempts.filters.state' | t"
-              [options]="stateOptions()"
-              [value]="stateFilter()"
-              (valueChange)="setStateFilter($event)"
-            />
-            <generic-select
-              [label]="'courses.attempts.filters.type' | t"
-              [options]="typeOptions()"
-              [value]="typeFilter()"
-              (valueChange)="setTypeFilter($event)"
-            />
-            <div class="filters-actions">
-              <generic-button variant="secondary" size="sm" (click)="clearAttemptFilters()">
-                {{ 'common.filters.clearSelection' | t }}
-              </generic-button>
-              <generic-button variant="secondary" size="sm" (click)="filtersOpen.set(false)">
-                {{ 'common.actions.close' | t }}
-              </generic-button>
+        <div class="filter-group">
+          <generic-popover
+            [triggerLabel]="'common.filters.regionLabel' | t"
+            [panelLabel]="'common.filters.regionLabel' | t"
+            alignment="end"
+            [(open)]="filtersOpen"
+          >
+            <span popoverTrigger class="filter-trigger">
+              <generic-icon name="filter" [size]="18" label="" />
+            </span>
+            <div class="filters-panel">
+              <generic-select
+                [label]="'courses.attempts.filters.state' | t"
+                [options]="stateOptions()"
+                [value]="stateFilter()"
+                (valueChange)="setStateFilter($event)"
+              />
+              <generic-select
+                [label]="'courses.attempts.filters.type' | t"
+                [options]="typeOptions()"
+                [value]="typeFilter()"
+                (valueChange)="setTypeFilter($event)"
+              />
+              <div class="filters-actions">
+                <generic-button variant="secondary" size="sm" (click)="filtersOpen.set(false)">
+                  {{ 'common.actions.close' | t }}
+                </generic-button>
+              </div>
             </div>
-          </div>
-        </generic-popover>
+          </generic-popover>
+          @if (filtering()) {
+            <generic-button variant="ghost" size="sm" (click)="clearFilters()">
+              {{ 'common.actions.clearFilters' | t }} ({{ activeFiltersCount() }})
+            </generic-button>
+          }
+        </div>
         <generic-button
           class="refresh-attempts"
           variant="quiet"
@@ -396,6 +400,14 @@ export class CohortAttemptsPageComponent {
 
   readonly filtering = computed(
     () => !!this.search().trim() || this.stateFilter() !== ALL || this.typeFilter() !== ALL,
+  );
+
+  /** How many of the search, the state and the type narrow the list. */
+  readonly activeFiltersCount = computed(
+    () =>
+      (this.search().trim() ? 1 : 0) +
+      (this.stateFilter() !== ALL ? 1 : 0) +
+      (this.typeFilter() !== ALL ? 1 : 0),
   );
 
   readonly isRefreshing = computed(() => this.history.isLoading() && !!this.lastResponse());
@@ -654,12 +666,6 @@ export class CohortAttemptsPageComponent {
     this.typeFilter.set(value);
     this.page.set(0);
     this.closeIfFilteredOut();
-  }
-
-  clearAttemptFilters(): void {
-    this.pendingSelection.set(null);
-    this.setStateFilter(ALL);
-    this.setTypeFilter(ALL);
   }
 
   clearFilters(): void {

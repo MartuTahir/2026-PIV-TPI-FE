@@ -318,6 +318,11 @@ export interface EditorResult {
   availableFrom?: string;
   availableUntil?: string;
   /**
+   * «Siempre disponible» was on: the node has no window. Only a draft reads it, so a new node
+   * comes back with the switch on instead of the default week.
+   */
+  alwaysAvailable?: boolean;
+  /**
    * Attempts a challenge node allows, overriding the Motor's own (P-23). Absent is not zero: it
    * leaves the Motor deciding.
    */
@@ -509,6 +514,8 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Availability window of the node, as ISO-8601 instants; absent means no bound. */
   readonly initialAvailableFrom = input<string | undefined>(undefined);
   readonly initialAvailableUntil = input<string | undefined>(undefined);
+  /** A new node restored from a draft that was «Siempre disponible» starts with the switch on. */
+  readonly initialAlwaysAvailable = input(false);
   /** Attempts override and time limit of a challenge node; absent leaves them unset. */
   readonly initialAllowedRetries = input<number | undefined>(undefined);
   readonly initialTimeLimitMinutes = input<number | undefined>(undefined);
@@ -798,6 +805,8 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly contentId = signal(NO_MATERIAL);
   /** Whether the material field was left once: only then does a missing material show as an error. */
   readonly materialTouched = signal(false);
+  /** What the teacher last tried without material: «Siguiente» or «Guardar», for its message. */
+  private readonly materialAttempt = signal<'advance' | 'save'>('save');
   /** Rule of the node: what has to be completed before it (edited in this same dialog). */
   readonly ruleIds = signal<string[]>([]);
   readonly ruleMode = signal<PrerequisiteMode>('AND');
@@ -814,6 +823,11 @@ export class EntityEditorDialogComponent implements OnInit {
   /** «Now» as the field writes it, read once when the dialog opens. */
   private readonly nowField = signal(dateTimeFieldValue(new Date()));
   readonly availableUntilField = signal('');
+  /**
+   * «Siempre disponible»: the node is saved with no window. The dates stay in their fields,
+   * disabled, so turning it off again brings back what the teacher had.
+   */
+  readonly alwaysAvailable = signal(false);
   readonly allowedRetriesField = signal('');
   readonly timeLimitField = signal('');
   /** Effects of the items the node allows, as the editor keeps them. */
@@ -1427,16 +1441,26 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /**
    * Whether the current step can be left. Only the information tab gates the way forward: a node
-   * without a name cannot be saved, and saying it here saves the trip to the last step. The rest of
+   * without a name, or a reading without its material, cannot be saved, and saying it here saves
+   * the trip to the last step. The rest of
    * the form is checked when it is saved, where the blocking error already covers every tab.
    */
-  readonly canAdvance = computed(() => !this.titleError() && !!this.title().trim());
+  readonly canAdvance = computed(
+    () =>
+      !this.titleError() &&
+      !!this.title().trim() &&
+      // A reading picks its material on the first step: without it the later steps lead to a
+      // save that cannot happen.
+      (this.kind() !== 'node' || this.nodeType() !== 'theory' || this.hasMaterial()),
+  );
 
   /** Moves to the next step, or says what the current one is missing. */
   nextStep(): void {
     if (this.isLastStep()) return;
     if (!this.canAdvance()) {
       this.submitted.set(true);
+      this.materialTouched.set(true);
+      this.materialAttempt.set('advance');
       return;
     }
     const tabs = this.tabs();
@@ -1540,6 +1564,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.iconKey.set(this.initialIconKey());
     this.contentId.set(this.initialContentId() ?? NO_MATERIAL);
     this.materialTouched.set(false);
+    this.materialAttempt.set('save');
     this.ruleIds.set([...this.initialRuleIds()]);
     this.ruleMode.set(this.initialRuleMode());
 
@@ -1562,9 +1587,12 @@ export class EntityEditorDialogComponent implements OnInit {
           ? isoToLocalDateTime(this.initialAvailableUntil())
           : dateTimeFieldValue(now, 7),
       );
+      this.alwaysAvailable.set(this.initialAlwaysAvailable());
     } else {
       this.availableFromField.set(isoToLocalDateTime(this.initialAvailableFrom()));
       this.availableUntilField.set(isoToLocalDateTime(this.initialAvailableUntil()));
+      // A saved node with no bound at all is the one that is always available.
+      this.alwaysAvailable.set(!this.initialAvailableFrom() && !this.initialAvailableUntil());
     }
     this.allowedRetriesField.set(this.textOfCount(this.initialAllowedRetries()));
     this.timeLimitField.set(this.textOfCount(this.initialTimeLimitMinutes()));
@@ -2564,8 +2592,14 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly materialError = computed(() => {
     this.i18n.lang();
     if (!this.materialTouched()) return '';
-    if (this.materials().materials.length === 0 || this.hasMaterial()) return '';
-    return this.i18n.t('entityEditor.materialRequired');
+    // Also with no files in the unit yet: otherwise the save is blocked without saying why.
+    if (this.hasMaterial()) return '';
+    // Said for what was tried: «Siguiente» is held until the content is complete; a save says why.
+    return this.i18n.t(
+      this.materialAttempt() === 'advance'
+        ? 'entityEditor.materialRequiredToAdvance'
+        : 'entityEditor.materialRequired',
+    );
   });
 
   /**
@@ -2594,8 +2628,24 @@ export class EntityEditorDialogComponent implements OnInit {
   });
 
   /** Availability window as ISO-8601 instants, ready to save; absent when the field is empty. */
-  readonly availableFromIso = computed(() => localDateTimeToIso(this.availableFromField()));
-  readonly availableUntilIso = computed(() => localDateTimeToIso(this.availableUntilField()));
+  readonly availableFromIso = computed(() =>
+    this.alwaysAvailable() ? undefined : localDateTimeToIso(this.availableFromField()),
+  );
+  readonly availableUntilIso = computed(() =>
+    this.alwaysAvailable() ? undefined : localDateTimeToIso(this.availableUntilField()),
+  );
+
+  /**
+   * Turns «Siempre disponible» on or off. Turning it off with both dates empty (a node saved with
+   * no window) starts from the default of a new node: open now, closed a week later.
+   */
+  setAlwaysAvailable(on: boolean): void {
+    this.alwaysAvailable.set(on);
+    if (on || this.availableFromField().trim() || this.availableUntilField().trim()) return;
+    const now = new Date();
+    this.availableFromField.set(dateTimeFieldValue(now));
+    this.availableUntilField.set(dateTimeFieldValue(now, 7));
+  }
 
   /** The node cannot open after it closes: said next to the field, never saved (T-01.1). */
   readonly windowError = computed(() => {
@@ -2648,6 +2698,17 @@ export class EntityEditorDialogComponent implements OnInit {
       return this.i18n.t('challengePool.required');
     }
     return '';
+  });
+
+  /**
+   * The footer's copy of {@link blockingError}: left out while the title field is on screen and
+   * already says the same under itself, so the error is not read twice.
+   */
+  readonly footerError = computed(() => {
+    const error = this.blockingError();
+    const titleOnScreen =
+      !this.challengeSelectionOpen() && (!this.showTabs() || this.activeTab() === 'identity');
+    return titleOnScreen && error === this.titleFieldError() ? '' : error;
   });
 
   /**
@@ -3095,8 +3156,8 @@ export class EntityEditorDialogComponent implements OnInit {
    * the configuration of a resource has.
    */
   private windowSummary(): string {
-    const from = this.availableFromField().trim();
-    const until = this.availableUntilField().trim();
+    const from = this.alwaysAvailable() ? '' : this.availableFromField().trim();
+    const until = this.alwaysAvailable() ? '' : this.availableUntilField().trim();
     if (!from && !until) return this.i18n.t('entityEditor.overrides.windowAlways');
     if (from && until) return this.i18n.t('entityEditor.overrides.windowBetween', { from, until });
     return from
@@ -3585,6 +3646,8 @@ export class EntityEditorDialogComponent implements OnInit {
     this.timeLimitOrigin.set('own');
     this.availableFromField.set(dateTimeFieldValue(now));
     this.availableUntilField.set(dateTimeFieldValue(now, EXAM_PROFILE_WINDOW_HOURS));
+    // An exam lives in its window: the preset turns «Siempre disponible» off.
+    this.alwaysAvailable.set(false);
     this.allowedRetriesField.set('0');
     this.retriesOrigin.set('own');
     this.difficultyOrigin.set('own');
@@ -4117,6 +4180,7 @@ export class EntityEditorDialogComponent implements OnInit {
       this.submitted.set(true);
       // A reading without material only says so once its field was left: leaving is trying.
       this.materialTouched.set(true);
+      this.materialAttempt.set('save');
       return;
     }
     this.saveResult.emit(this.snapshot());
@@ -4183,6 +4247,7 @@ export class EntityEditorDialogComponent implements OnInit {
       difficulty: this.supportsChallengeConfig() ? this.sentDifficulty() : undefined,
       availableFrom: this.availableFromIso(),
       availableUntil: this.availableUntilIso(),
+      alwaysAvailable: this.alwaysAvailable(),
       allowedRetries:
         this.supportsChallengeConfig() && this.retriesOrigin() === 'own'
           ? countOf(this.allowedRetriesField())
