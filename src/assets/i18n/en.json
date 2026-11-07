@@ -16420,6 +16420,7 @@
       },
       "resendFor": "Resend invitation to {{ email }}",
       "resend": "Resend",
+      "resending": "Resending…",
       "pagination": {
         "label": "Pagination of",
         "noun": "invitations",
@@ -16456,6 +16457,8 @@
         "resendSuccessTitle": "Invitation resent",
         "resendSuccess": "A new link was created and sent to {{ email }}.",
         "cannotResend": "This invitation cannot be resent.",
+        "busyTitle": "Action in progress",
+        "busy": "Another action is in progress. Wait for it to finish and try again.",
         "resendRejectedTitle": "Not resent",
         "exportFailedTitle": "Could not export",
         "exportFailed": "We couldn't generate the undelivered CSV.",
