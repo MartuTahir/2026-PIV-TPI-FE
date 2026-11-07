@@ -5538,7 +5538,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       page.createEntry();
       expect(
         page.draftFiles().find(file => file.path === 'tests/hidden/addition.test.js')?.content,
-      ).toContain("'../../src/index.js'");
+      ).toContain("'../src/index.js'");
     } finally {
       challenge.language = 'JAVA';
     }
