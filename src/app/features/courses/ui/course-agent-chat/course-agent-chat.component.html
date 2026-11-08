@@ -57,7 +57,11 @@
               </span>
               <p class="agent-chat-text">{{ message.text }}</p>
               @if (hasSources) {
-                <app-agent-sources [citations]="message.citations" [openOnHover]="false" />
+                <app-agent-sources
+                  [citations]="message.citations"
+                  [openOnHover]="false"
+                  [collapsibleExcerpts]="true"
+                />
               }
               @if (hour) {
                 <!-- Decoration for sighted readers: the log would read it after every message. -->

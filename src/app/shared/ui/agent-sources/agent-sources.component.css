@@ -12,7 +12,7 @@
 
 /* Open, the toggle goes under the last source: opening pushes the view down to it and the
    student collapses from there. Only the visual order changes; the toggle stays one element. */
-.agent-sources.is-open {
+.agent-sources.is-collapsible.is-open {
   flex-direction: column-reverse;
 }
 
@@ -68,8 +68,13 @@
 }
 
 .agent-sources-content {
-  margin-bottom: var(--space-2);
+  margin-top: var(--space-2);
   min-width: 0;
+}
+
+.is-collapsible .agent-sources-content {
+  margin-top: 0;
+  margin-bottom: var(--space-2);
 }
 
 .sources {
@@ -85,6 +90,15 @@
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-control);
   background: color-mix(in srgb, currentcolor 5%, transparent);
+  min-width: 0;
+}
+
+.source-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
   min-width: 0;
 }
 
@@ -141,7 +155,7 @@
 }
 
 .source-excerpt {
-  margin: var(--space-1) 0 0;
+  margin: 0;
   padding-inline-start: var(--space-3);
   border-inline-start: 2px solid color-mix(in srgb, currentcolor 25%, transparent);
   color: var(--tpi-text-secondary);
@@ -153,4 +167,8 @@
   word-break: normal;
   hyphens: none;
   min-width: 0;
+}
+
+.is-collapsible .source-excerpt {
+  margin: var(--space-1) 0 0;
 }

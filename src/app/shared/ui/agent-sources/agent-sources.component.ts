@@ -46,6 +46,11 @@ export class AgentSourcesComponent {
   readonly citations = input.required<readonly AgentCitation[]>();
   /** Whether hovering the sources opens them. Off, only a click (or key) opens them. */
   readonly openOnHover = input(true);
+  /**
+   * Each source folds to its name and page and opens its own excerpt on click, and the toggle goes
+   * under the last source once open. Off, every excerpt is shown as soon as the sources open.
+   */
+  readonly collapsibleExcerpts = input(false);
 
   private readonly toggle = viewChild<ElementRef<HTMLElement>>('toggle');
   private readonly document = inject(DOCUMENT);
@@ -202,6 +207,7 @@ export class AgentSourcesComponent {
    * chat) the excerpts open below the visible area and would otherwise look like nothing happened.
    */
   private revealContent(): void {
+    if (!this.collapsibleExcerpts()) return;
     afterNextRender(() => this.toggle()?.nativeElement.scrollIntoView?.({ block: 'nearest' }), {
       injector: this.injector,
     });

@@ -13,7 +13,7 @@ describe('AgentSourcesComponent', () => {
   let fixture: ComponentFixture<AgentSourcesComponent>;
   let component: AgentSourcesComponent;
 
-  function render(citations: readonly AgentCitation[]): HTMLElement {
+  function render(citations: readonly AgentCitation[], collapsible = true): HTMLElement {
     TestBed.configureTestingModule({
       imports: [AgentSourcesComponent],
       providers: [provideSpanishI18n()],
@@ -21,6 +21,7 @@ describe('AgentSourcesComponent', () => {
     fixture = TestBed.createComponent(AgentSourcesComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('citations', citations);
+    fixture.componentRef.setInput('collapsibleExcerpts', collapsible);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
@@ -91,6 +92,20 @@ describe('AgentSourcesComponent', () => {
 
     // It came back: it was forgotten while away, so it starts folded.
     expect(host.querySelectorAll('.source-toggle')[0].getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('by default shows every excerpt at once and keeps the toggle on top, as before', () => {
+    const host = render(sampleCitations, false);
+    host.querySelector<HTMLButtonElement>('.agent-sources-toggle')?.click();
+    fixture.detectChanges();
+
+    expect(host.querySelectorAll('.source-toggle').length).toBe(0);
+    expect([...host.querySelectorAll('.source-excerpt')].map(e => e.textContent?.trim())).toEqual([
+      'Una pila es LIFO.',
+      'Push y pop.',
+      'Docker Daemon.',
+    ]);
+    expect(host.querySelector('.agent-sources')?.classList).not.toContain('is-collapsible');
   });
 
   it('draws nothing when the answer has no sources', () => {
