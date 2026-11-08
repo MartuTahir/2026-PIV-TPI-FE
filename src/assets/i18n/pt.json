@@ -24615,6 +24615,7 @@
     "missingXp": "Faltam {{ xp }} XP.",
     "goTo": "Ir para {{ name }}",
     "goToInUnit": "Ir para {{ name }} ({{ unit }})",
+    "recoveryWaiting": "Somente sem vidas",
     "availability": {
       "availableFrom": "Será habilitado em {{ dateTime }}.",
       "availableUntil": "Disponível até {{ dateTime }}.",

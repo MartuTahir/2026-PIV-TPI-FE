@@ -463,6 +463,33 @@ describe('PlayComponent', () => {
     const panel = html(fixture).querySelector('aside.hud-panel-center');
     expect(panel?.textContent).toContain('Recuperar vida');
     expect(panel?.textContent).not.toContain('Repetir');
+    expect(panel?.textContent).not.toContain('Torre superada');
+    expect(panel?.textContent).not.toContain('Ver intentos');
+    expect(panel?.textContent).not.toContain('Ver feedback');
+  });
+
+  it('offers the recovery again after a failed attempt, without its attempts list', async () => {
+    const { fixture } = await mountStudentWorld(() => Promise.resolve(), 'student', { lives: 0 });
+    const comp = fixture.componentInstance;
+    const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+    vi.spyOn(comp, 'towerDisplayState').mockReturnValue('failed');
+    vi.spyOn(comp, 'activityOf').mockReturnValue({
+      id: 'u1-a3',
+      name: 'Recuperación de vida',
+      type: 'practical-challenge',
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+      challengeId: 'chal-recovery',
+      livesPolicy: 'RECOVERY',
+    } as never);
+    comp.nearTower.set(tower);
+    fixture.detectChanges();
+
+    const panel = html(fixture).querySelector('aside.hud-panel-center');
+    expect(panel?.textContent).toContain('Recuperar vida');
+    expect(panel?.textContent).not.toContain('Ver intentos');
+    expect(panel?.textContent).not.toContain('Repetir');
   });
 
   it('explains a recovery tower before entry and disables it while the student still has lives', async () => {
