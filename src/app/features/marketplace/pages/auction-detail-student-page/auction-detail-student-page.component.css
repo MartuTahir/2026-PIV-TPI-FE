@@ -57,6 +57,7 @@
   --sem: var(--text-muted);
 }
 
+/* Info and clock share the row height: both cards stretch and fill it. */
 .info-card {
   grid-area: info;
   align-self: stretch;
@@ -64,6 +65,7 @@
 
 .clock-card {
   grid-area: clock;
+  align-self: stretch;
 }
 
 .ranking-card {

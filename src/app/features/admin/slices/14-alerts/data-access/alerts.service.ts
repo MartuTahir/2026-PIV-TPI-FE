@@ -155,6 +155,20 @@ export class AlertsService {
   }
 
   /**
+   * Logically removes a manual alert. The record stays on the server and the notices already sent
+   * are not withdrawn. The page shows a failure in its callout, so no toast or banner repeats it.
+   *
+   * @param id manual alert unique identifier.
+   */
+  deleteManualAlert(id: string): Observable<void> {
+    return this.http.delete<void>(`${MANUAL_ALERTS_ENDPOINT}/${encodeURIComponent(id)}`, {
+      context: new HttpContext()
+        .set(SKIP_ERROR_TOAST, true)
+        .set(SKIP_ADMIN_ERROR_NOTIFICATION, true),
+    });
+  }
+
+  /**
    * Dispatches manual notification to students affected by an active alert (HU23 / S3-28 / S3-30).
    *
    * @param id alert unique identifier.
