@@ -1157,7 +1157,8 @@ export class RankingPageComponent {
       return null;
     const view = this.view();
     if (view?.role === 'STUDENT' && view.visibility && view.cutoffs) {
-      return Math.max(0, view.cutoffs.p90.xpTotal - m.xp);
+      const cutoffXp = view.cutoffs.p90.xpTotal;
+      return cutoffXp == null ? null : Math.max(0, cutoffXp - m.xp);
     }
     const last = this.lines().find(l => l.coursePlace === cutoffs.p90);
     return last ? Math.max(0, last.xp - m.xp) : null;

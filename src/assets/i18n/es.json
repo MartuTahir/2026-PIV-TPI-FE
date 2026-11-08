@@ -207,6 +207,7 @@
       "ROADMAP_NODE_RECOVERY_NODE_REFERENCED": "Ese nodo todavía es prerrequisito de otro nodo: quitá esa dependencia antes de pasarlo a recuperación.",
       "ROADMAP_COURSE_ARCHIVED": "El curso está archivado: sus roadmaps son de solo lectura.",
       "ROADMAP_COURSE_NOT_OWNER": "Solo el profesor a cargo del curso puede gestionar sus roadmaps.",
+      "ROADMAP_RANKING_ORDER_REQUIRES_PRIMARY": "Para ordenar por notas, creá un roadmap principal o elegí XP.",
       "ROADMAP_NODE_UNAVAILABLE": "Este nodo no está disponible. Consultá al profesor sobre su habilitación antes de registrar la lectura.",
       "ROADMAP_NODE_PREREQUISITE_PENDING": "Todavía hay requisitos pendientes. Completá los contenidos o unidades requeridos y volvé a intentar.",
       "ROADMAP_SECTION_PREREQUISITE_PENDING": "Todavía hay requisitos pendientes. Completá los contenidos o unidades requeridos y volvé a intentar.",

@@ -64,7 +64,7 @@
             />
           }
           @if (stored.error() || roster.error() || preview.error()) {
-            <p role="alert">{{ 'ranking.picker.errorBody' | t }}</p>
+            <p role="alert">{{ previewErrorMessage() }}</p>
           } @else if (
             stored.isLoading() || roster.isLoading() || (preview.isLoading() && !displayedPreview())
           ) {
@@ -122,8 +122,8 @@
       </generic-card>
     </section>
     <div class="settings-actions">
-      @if (saveFailed()) {
-        <span role="alert">{{ 'ranking.settings.saveFailed' | t }}</span>
+      @if (saveErrorMessage(); as message) {
+        <span role="alert">{{ message }}</span>
       }
       <generic-button
         variant="primary"

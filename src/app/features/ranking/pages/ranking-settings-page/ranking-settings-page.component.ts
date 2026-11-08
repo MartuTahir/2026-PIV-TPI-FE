@@ -30,12 +30,12 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
-import { HttpGenericService, skipErrorToast } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast, userErrorMessage } from '../../../../core/http';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { RankingDataPort } from '../../data-access/ranking-data.port';
 import type {
-  BackendRankingRow,
+  BackendRankingCutoff,
   BackendStudentRankingView,
 } from '../../data-access/ranking-http/backend-ranking.dto';
 import { RANKING_PROVIDERS } from '../../ranking.providers';
@@ -150,7 +150,16 @@ export class RankingSettingsPageComponent {
     },
   });
   protected readonly saving = signal(false);
-  protected readonly saveFailed = signal(false);
+  private readonly saveError = signal<unknown>(null);
+  protected readonly saveErrorMessage = computed(() => {
+    const error = this.saveError();
+    return error == null
+      ? null
+      : userErrorMessage(error, this.i18n, this.i18n.t('ranking.settings.saveFailed'));
+  });
+  protected readonly previewErrorMessage = computed(() =>
+    userErrorMessage(this.preview.error(), this.i18n, this.i18n.t('ranking.picker.errorBody')),
+  );
   protected readonly details = ['level', 'metric', 'badges', 'percentile', 'standing'] as const;
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
@@ -217,9 +226,11 @@ export class RankingSettingsPageComponent {
     return items;
   });
 
-  private metric(row: BackendRankingRow, order?: RankingOrder): string {
-    if (order !== 'SCORE') return this.i18n.t('ranking.page.meXp', { xp: row.xpTotal });
-    const score = row.stats.avgScore;
+  private metric(row: BackendRankingCutoff, order?: RankingOrder): string {
+    if (order !== 'SCORE') {
+      return row.xpTotal == null ? '—' : this.i18n.t('ranking.page.meXp', { xp: row.xpTotal });
+    }
+    const score = row.stats?.avgScore;
     return score == null
       ? this.i18n.t('ranking.page.noScore')
       : this.i18n.t('ranking.page.meScore', {
@@ -251,7 +262,7 @@ export class RankingSettingsPageComponent {
     const endpoint = this.endpoint();
     if (!draft || !endpoint || this.saving()) return;
     this.saving.set(true);
-    this.saveFailed.set(false);
+    this.saveError.set(null);
     this.http
       .put<ApiResponse<Settings>>(endpoint, draft, { context: skipErrorToast() })
       .pipe(
@@ -264,8 +275,8 @@ export class RankingSettingsPageComponent {
           this.stored.set(response.data);
           this.toast.success(this.i18n.t('ranking.settings.saved'));
         },
-        error: () => {
-          if (this.endpoint() === endpoint) this.saveFailed.set(true);
+        error: error => {
+          if (this.endpoint() === endpoint) this.saveError.set(error);
         },
       });
   }
