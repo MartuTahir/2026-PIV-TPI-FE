@@ -123,3 +123,20 @@ The final integrated application TypeScript check (`tsc --noEmit -p tsconfig.app
 `npm run verify` passed. ESLint reported 488 existing warnings and **0 errors** on this
 new develop base; stylelint, formatting, overlay focus, back links, tokens, UI kit,
 i18n, error-toast and commit checks all passed. Normal Git hooks remain enabled.
+
+## Final node-creation integration
+
+Develop advanced again to `71181f39fb7d` before publication. Integrated source
+`e887c0b90e64` resolves the sole conflict by retaining develop's exact challenge-entry
+assertions. That spec now has no diff against develop; the Portuguese dictionary repair
+remains isolated in its original commit.
+
+- **7,156 tests passed in 434 files** on this integrated source: all Core/Roadmap specs,
+  course routes, cohort membership and general-page specs, challenge-rule cards and quiz
+  composition. This supersedes the earlier Core/Roadmap result above.
+- Application TypeScript and `npm run verify` passed again. ESLint reported **0 errors**
+  and 491 existing warnings on the new base; normal hooks remain enabled.
+- TPI readiness checked `e887c0b90e64` against `71181f39fb7d`: **0 errors**, with the same
+  pre-existing Marketplace `/o/tup` warning.
+- The earlier 1,233-test Accounting/authoring run and Chrome evidence remain separate
+  checks; their source scopes were not replaced by this node-creation merge.
