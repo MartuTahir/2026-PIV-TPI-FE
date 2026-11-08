@@ -108,6 +108,40 @@ describe('AgentSourcesComponent', () => {
     expect(host.querySelector('.agent-sources')?.classList).not.toContain('is-collapsible');
   });
 
+  describe('scrolling to what opened', () => {
+    const scrolled = (): Element[] => {
+      const spy = Element.prototype.scrollIntoView as unknown as ReturnType<typeof vi.fn>;
+      return spy.mock.contexts as Element[];
+    };
+
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = vi.fn();
+    });
+
+    // jsdom has no scrollIntoView: leave it as it was found.
+    afterEach(() => void Reflect.deleteProperty(Element.prototype, 'scrollIntoView'));
+
+    it('brings the opened content into view in the default mode, as it always did', async () => {
+      const host = render(sampleCitations, false);
+
+      host.querySelector<HTMLButtonElement>('.agent-sources-toggle')?.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(scrolled().map(el => el.className)).toEqual(['agent-sources-content']);
+    });
+
+    it('brings the toggle under the last excerpt into view when the excerpts collapse', async () => {
+      const host = render(sampleCitations, true);
+
+      host.querySelector<HTMLButtonElement>('.agent-sources-toggle')?.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(scrolled().map(el => el.classList.contains('agent-sources-toggle'))).toEqual([true]);
+    });
+  });
+
   it('draws nothing when the answer has no sources', () => {
     const host = render([]);
 

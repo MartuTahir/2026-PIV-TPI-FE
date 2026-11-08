@@ -102,21 +102,25 @@
   min-width: 0;
 }
 
-/* The whole row is the toggle: name, page and a bare chevron (no square button around it). */
+/* The whole row is the toggle: name, page and a bare chevron (no square button around it). The kit
+   button is a fixed-height pill; here it is a text row that grows with its content. */
 .source-toggle {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
+  justify-content: flex-start;
   gap: var(--space-2);
   inline-size: 100%;
   min-width: 0;
+  height: auto;
+  min-height: 1.5rem;
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
   text-align: start;
-  cursor: pointer;
+  white-space: normal;
 }
 
 .source-toggle:focus-visible {

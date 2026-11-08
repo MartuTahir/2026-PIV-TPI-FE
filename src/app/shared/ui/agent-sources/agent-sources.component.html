@@ -41,6 +41,9 @@
             <li class="source">
               @if (collapsibleExcerpts()) {
                 <button
+                  genericButton
+                  variant="quiet"
+                  size="sm"
                   type="button"
                   class="source-toggle"
                   [attr.aria-expanded]="isExpanded(sourceKeys()[$index])"

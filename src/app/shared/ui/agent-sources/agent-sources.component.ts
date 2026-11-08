@@ -15,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericIcon, GenericIconButton, GenericTooltip } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericIcon, GenericIconButton, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../core/i18n/t.pipe';
 import { AgentCitation } from '../../agent/agent.models';
@@ -37,7 +37,7 @@ const TOOLTIP_RELEASE_DELAY_MS = 400;
 @Component({
   selector: 'app-agent-sources',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericIcon, GenericIconButton, GenericTooltip, TPipe],
+  imports: [GenericButtonStyle, GenericIcon, GenericIconButton, GenericTooltip, TPipe],
   templateUrl: './agent-sources.component.html',
   styleUrl: './agent-sources.component.css',
 })
@@ -203,14 +203,20 @@ export class AgentSourcesComponent {
   }
 
   /**
-   * Scrolls the toggle, now under the last excerpt, into view: inside a scrolling log (the course
-   * chat) the excerpts open below the visible area and would otherwise look like nothing happened.
+   * Brings what opened into view: inside a scrolling parent the excerpts open below the visible area
+   * and would otherwise look like nothing happened. With collapsible excerpts the toggle is under
+   * the last one, so that is what is scrolled to; otherwise it is the content.
    */
   private revealContent(): void {
-    if (!this.collapsibleExcerpts()) return;
-    afterNextRender(() => this.toggle()?.nativeElement.scrollIntoView?.({ block: 'nearest' }), {
-      injector: this.injector,
-    });
+    afterNextRender(
+      () => {
+        const target = this.collapsibleExcerpts()
+          ? this.toggle()?.nativeElement
+          : this.document.getElementById(this.contentId);
+        target?.scrollIntoView?.({ block: 'nearest' });
+      },
+      { injector: this.injector },
+    );
   }
 
   private close(): void {
