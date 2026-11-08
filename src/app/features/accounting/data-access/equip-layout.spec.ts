@@ -208,6 +208,25 @@ describe('equip layout', () => {
     expect(firstFreeSlot(full, 'NO_EXAMS')).toEqual({ row: 'EXERCISES_ONLY', index: 0 });
   });
 
+  it('puts a general item in the preferred row first, the one of the challenge (issue #2436)', () => {
+    const empty = buildLayout([]);
+
+    expect(firstFreeSlot(empty, 'ALL')).toEqual({ row: 'PRACTICAL', index: 0 });
+    expect(firstFreeSlot(empty, 'ALL', 'THEORETICAL')).toEqual({ row: 'THEORETICAL', index: 0 });
+  });
+
+  it('keeps an item out of a preferred row it does not admit, and goes on when that row is full', () => {
+    const theoryFull = buildLayout([
+      item('t', 'THEORETICAL_ONLY', ['d', 'e', 'f'], rowsFor(3, 'THEORETICAL')),
+    ]);
+
+    expect(firstFreeSlot(buildLayout([]), 'PRACTICAL_ONLY', 'THEORETICAL')).toEqual({
+      row: 'PRACTICAL',
+      index: 0,
+    });
+    expect(firstFreeSlot(theoryFull, 'ALL', 'THEORETICAL')).toEqual({ row: 'PRACTICAL', index: 0 });
+  });
+
   it('leaves out a unit whose row the screen does not know instead of breaking', () => {
     const odd = item('a', 'ALL', ['a1', 'a2'], ['PRACTICAL']);
     const withUnknown = {

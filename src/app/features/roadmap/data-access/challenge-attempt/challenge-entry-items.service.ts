@@ -11,6 +11,7 @@ import {
   type ChallengeItemRules,
   unitsBlockedByChallenge,
   unitsForChallenge,
+  unitsInAnotherRow,
 } from '../../../accounting/data-access/item-use';
 import type { AttemptStatus } from '../../../challenges/data-access/my-attempts.models';
 import {
@@ -41,6 +42,18 @@ const OPEN_STATUSES: readonly AttemptStatus[] = ['STARTED', 'PROVISIONING'];
  */
 const OPEN_ATTEMPTS_PAGE_SIZE = 48;
 
+/** Row of the backpack a challenge of this node takes items from, besides the exercises row. */
+export type EntryRow = 'PRACTICAL' | 'THEORETICAL';
+
+/**
+ * The backpack row a challenge of this node uses, as the reservation tells them apart: a
+ * theoretical challenge takes the Teóricos row and every other challenge the Prácticos one.
+ * @param nodeType type of the challenge node
+ */
+export function entryRowOf(nodeType: AttemptNodeType): EntryRow {
+  return nodeType === 'theoretical-challenge' ? 'THEORETICAL' : 'PRACTICAL';
+}
+
 /** One equipped unit the challenge would reserve, as the entry confirmation names it. */
 export interface EntryItem {
   itemInstanceId: string;
@@ -57,6 +70,11 @@ export interface EntryItem {
 export interface EntryItems {
   items: EntryItem[];
   blocked: EntryItem[];
+  /**
+   * Equipped units the challenge leaves out only because they sit in another row: moved to the
+   * row it uses, they would go in (issue #2436).
+   */
+  otherRow: EntryItem[];
   /**
    * Whether the challenge takes some item at all, as far as the front can tell: false when it
    * takes none (its intro) or its node allows no effect, so equipping is not the way in.
@@ -114,7 +132,7 @@ export class ChallengeEntryItemsService {
     nodeType: AttemptNodeType,
     options: EntryItemsOptions = {},
   ): Observable<EntryItems | null> {
-    const content = nodeType === 'theoretical-challenge' ? 'THEORETICAL' : 'PRACTICAL';
+    const content = entryRowOf(nodeType);
     return forkJoin({
       inventory: this.accounting.getMyItems(courseId),
       policy: this.itemPolicy(courseId, challengeId, options.nodeId),
@@ -138,13 +156,16 @@ export class ChallengeEntryItemsService {
     courseId: string,
     challengeId: string,
     units: BackendInventoryItem[],
-    content: 'THEORETICAL' | 'PRACTICAL',
+    content: EntryRow,
     options: EntryItemsOptions,
   ): Observable<EntryItems> {
     const exam = options.exam === true;
-    // The intro only matters when some equipped unit would go in by its row; a screen that
-    // already shows it passes its answer, so it is never read twice.
-    const applies = unitsForChallenge(units, content, exam).length > 0;
+    // The intro only matters when some equipped unit would go in by its row, or would once moved
+    // to the row the challenge uses; a screen that already shows it passes its answer, so it is
+    // never read twice.
+    const applies =
+      unitsForChallenge(units, content, exam).length > 0 ||
+      unitsInAnotherRow(units, content, exam, {}).length > 0;
     const itemsAllowed$ =
       options.itemsAllowed !== undefined
         ? of(options.itemsAllowed)
@@ -230,7 +251,7 @@ export class ChallengeEntryItemsService {
  */
 function exactEntry(
   units: BackendInventoryItem[],
-  content: 'THEORETICAL' | 'PRACTICAL',
+  content: EntryRow,
   policy: ChallengeItemPolicy,
 ): EntryItems {
   const effects = policy.allowedItemEffects ?? [];
@@ -243,7 +264,7 @@ function exactEntry(
 
 function entryFor(
   units: BackendInventoryItem[],
-  content: 'THEORETICAL' | 'PRACTICAL',
+  content: EntryRow,
   exam: boolean,
   exact: boolean,
   rules: ChallengeItemRules,
@@ -251,6 +272,7 @@ function entryFor(
   return {
     items: unitsForChallenge(units, content, exam, rules).map(toEntryItem),
     blocked: unitsBlockedByChallenge(units, content, exam, rules).map(toEntryItem),
+    otherRow: unitsInAnotherRow(units, content, exam, rules).map(toEntryItem),
     acceptsItems:
       rules.itemsAllowed !== false && rules.allowedEffects?.length !== 0 && rules.maxItems !== 0,
     exact,

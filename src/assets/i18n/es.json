@@ -26558,6 +26558,12 @@
       "badge": "Bloqueado por el desafío",
       "note": "El desafío no permite estos ítems: siguen equipados y no se gastan."
     },
+    "otherRow": {
+      "message": "Tus ítems equipados están en otra fila de la mochila, así que entrás sin ítems.",
+      "listLabel": "Ítems equipados en otra fila",
+      "badge": "En otra fila",
+      "note": "Cada ítem se usa solo en los desafíos de la fila donde lo equipás. Para usarlo en este desafío, movelo a la fila {{ row }} en tu inventario."
+    },
     "unknown": {
       "message": "No pudimos ver tus ítems equipados. Si tenés alguno que sirva, se reserva recién cuando el intento empieza; al empezar revisamos que siga disponible."
     },

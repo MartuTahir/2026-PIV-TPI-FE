@@ -140,6 +140,8 @@
   [open]="entryConfirmation() !== null"
   [items]="entryItems()"
   [blocked]="entryBlocked()"
+  [otherRow]="entryConfirmation()?.otherRow ?? []"
+  [row]="entryConfirmation()?.row ?? null"
   [acceptsItems]="entryConfirmation()?.acceptsItems ?? true"
   [exact]="entryConfirmation()?.exact ?? false"
   [courseId]="entryConfirmation()?.command?.courseId ?? ''"

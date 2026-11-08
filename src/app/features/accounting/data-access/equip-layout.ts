@@ -80,6 +80,11 @@ export function scopeOfRow(row: BagRow): ItemScope {
   return SCOPE_OF_ROW[row];
 }
 
+/** True when `value` names a row of the backpack, as a row read from an address may not. */
+export function isBagRow(value: string | null | undefined): value is BagRow {
+  return BAG_ROWS.some(row => row === value);
+}
+
 /** True when an item of `scope` can go in `row`. */
 export function canEquipIn(scope: ItemScope, row: BagRow): boolean {
   return rowsOf(scope).includes(row);
@@ -183,9 +188,22 @@ export function slotOf(layout: BagLayout, instanceId: string): BagSlot | null {
   return null;
 }
 
-/** First free slot an item of `scope` fits in, in the order of its rows; `null` when there is none. */
-export function firstFreeSlot(layout: BagLayout, scope: ItemScope): BagSlot | null {
-  for (const row of rowsOf(scope)) {
+/**
+ * First free slot an item of `scope` fits in, in the order of its rows; `null` when there is none.
+ * @param preferred row to look in first when the item admits it: the row of the challenge the
+ *   student came from, so a general item does not land in Prácticos before a theoretical one
+ */
+export function firstFreeSlot(
+  layout: BagLayout,
+  scope: ItemScope,
+  preferred: BagRow | null = null,
+): BagSlot | null {
+  const rows = rowsOf(scope);
+  const ordered =
+    preferred && rows.includes(preferred)
+      ? [preferred, ...rows.filter(row => row !== preferred)]
+      : rows;
+  for (const row of ordered) {
     const index = layout[row].indexOf(null);
     if (index >= 0) return { row, index };
   }

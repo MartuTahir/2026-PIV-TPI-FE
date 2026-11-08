@@ -26558,6 +26558,12 @@
       "badge": "Blocked by the challenge",
       "note": "The challenge does not allow these items: they stay equipped and are not spent."
     },
+    "otherRow": {
+      "message": "Your equipped items are in another row of the backpack, so you enter without items.",
+      "listLabel": "Items equipped in another row",
+      "badge": "In another row",
+      "note": "Each item is used only in the challenges of the row you equip it in. To use it in this challenge, move it to the {{ row }} row in your inventory."
+    },
     "unknown": {
       "message": "We could not see your equipped items. If one works in this challenge, it is reserved only when the attempt starts; when it starts we check it is still available."
     },

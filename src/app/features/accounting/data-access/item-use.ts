@@ -1,5 +1,5 @@
-import type { AccountingItem } from './accounting.models';
-import { layoutSelection } from './equip-layout';
+import type { AccountingItem, ItemScope } from './accounting.models';
+import { canEquipIn, layoutSelection } from './equip-layout';
 import type { BagLayout, BagRow } from './equip-layout';
 
 /** A challenge as the reservation tells them apart: what it is about and whether it is an exam. */
@@ -68,6 +68,8 @@ export interface OwnedUnit {
   itemEffect?: string | null;
   /** Row of the backpack the unit is equipped in (`equipped_row`); null when it is not. */
   equippedRow?: BagRow | null;
+  /** Challenges the item is meant for (`applicable_challenge_scope`): the rows it can go in. */
+  applicableChallengeScope?: string | null;
   createdDatetime?: string;
   remainingUses?: number;
 }
@@ -206,6 +208,35 @@ export function unitsBlockedByChallenge<T extends OwnedUnit>(
   if (!hasCap(rules)) return byEffect;
   const overCap = pickedBeforeCap(units, content, exam, rules).slice(rules.maxItems ?? 0);
   return [...byEffect, ...overCap];
+}
+
+/**
+ * Equipped units the challenge leaves out only because of the row they sit in: the item can also
+ * go in the row the challenge uses and the rules allow its effect, so moving it there is the way
+ * to use it (a general item equipped in Prácticos, before a theoretical challenge). A unit whose
+ * item has no other row, or whose effect the challenge does not take, is not listed: moving it
+ * would not help.
+ * @param units every instance of the student in the course
+ * @param content what the challenge is about, which names the row it uses
+ * @param exam whether the attempt is an exam
+ * @param rules what the front knows of the challenge's item rules
+ */
+export function unitsInAnotherRow<T extends OwnedUnit>(
+  units: readonly T[],
+  content: ChallengeContext['content'],
+  exam: boolean,
+  rules: ChallengeItemRules,
+): T[] {
+  if (rules.maxItems === 0) return [];
+  return units.filter(
+    unit =>
+      unit.status === 'EQUIPPED' &&
+      unit.equippedRow != null &&
+      !appliesTo(unit.equippedRow, { content, exam }) &&
+      !!unit.applicableChallengeScope &&
+      canEquipIn(unit.applicableChallengeScope as ItemScope, content) &&
+      challengeAllowsEffect(rules, unit.itemEffect),
+  );
 }
 
 function boughtAt(item: AccountingItem, id: string): number {

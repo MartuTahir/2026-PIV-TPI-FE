@@ -5,6 +5,7 @@ import {
   spareUnits,
   unitsBlockedByChallenge,
   unitsForChallenge,
+  unitsInAnotherRow,
   type OwnedUnit,
 } from './item-use';
 
@@ -347,5 +348,54 @@ describe('challengeAllowsEffect', () => {
   it('lets in no unit when the node allows no effect, nor one without effect under a list', () => {
     expect(challengeAllowsEffect({ allowedEffects: [] }, 'BOOST_XP')).toBe(false);
     expect(challengeAllowsEffect({ allowedEffects: ['SHIELD'] }, null)).toBe(false);
+  });
+});
+
+describe('unitsInAnotherRow (issue #2436)', () => {
+  function equipped(id: string, scope: string, row: BagRow, effect = 'ABSORB_FAILURE'): OwnedUnit {
+    return {
+      itemInstanceId: id,
+      status: 'EQUIPPED',
+      itemEffect: effect,
+      equippedRow: row,
+      applicableChallengeScope: scope,
+      createdDatetime: MONDAY,
+      remainingUses: 1,
+    };
+  }
+
+  const ids = (units: OwnedUnit[]): string[] => units.map(unit => unit.itemInstanceId);
+
+  it('names a general item equipped in the row the challenge does not use', () => {
+    const units = [
+      equipped('general-practical', 'ALL', 'PRACTICAL'),
+      equipped('general-theory', 'ALL', 'THEORETICAL', 'BOOST_XP'),
+      equipped('practical-only', 'PRACTICAL_ONLY', 'PRACTICAL', 'BOOST_COINS'),
+      equipped('exercises', 'NO_EXAMS', 'EXERCISES_ONLY', 'BOOST_COINS'),
+    ];
+
+    // Only the general one could move to Teóricos; the others already go in or have no other row.
+    expect(ids(unitsInAnotherRow(units, 'THEORETICAL', false, {}))).toEqual(['general-practical']);
+    expect(ids(unitsInAnotherRow(units, 'PRACTICAL', false, {}))).toEqual(['general-theory']);
+  });
+
+  it('leaves out the units the challenge would not take even from its row', () => {
+    const units = [equipped('general', 'ALL', 'PRACTICAL')];
+
+    expect(unitsInAnotherRow(units, 'THEORETICAL', false, { itemsAllowed: false })).toEqual([]);
+    expect(
+      unitsInAnotherRow(units, 'THEORETICAL', false, { allowedEffects: ['BOOST_XP'] }),
+    ).toEqual([]);
+    expect(unitsInAnotherRow(units, 'THEORETICAL', false, { maxItems: 0 })).toEqual([]);
+  });
+
+  it('leaves out units that are not equipped or whose scope is unknown', () => {
+    const units = [
+      { ...equipped('in-bag', 'ALL', 'PRACTICAL'), status: 'AVAILABLE' },
+      { ...equipped('no-scope', 'ALL', 'PRACTICAL'), applicableChallengeScope: null },
+      equipped('odd-scope', 'SOMETHING_NEW', 'PRACTICAL'),
+    ];
+
+    expect(unitsInAnotherRow(units, 'THEORETICAL', false, {})).toEqual([]);
   });
 });

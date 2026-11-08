@@ -105,6 +105,64 @@ describe('ChallengeEntryItemsService', () => {
   const ids = (entries: readonly { itemInstanceId: string }[] | undefined): string[] =>
     (entries ?? []).map(entry => entry.itemInstanceId);
 
+  describe('items equipped in another row (issue #2436)', () => {
+    /** A general shield in Prácticos and a practical-only one, the case of the report. */
+    const inPractical = (): BackendInventoryItem[] => [
+      { ...unit('g', 'PRACTICAL'), applicableChallengeScope: 'ALL' },
+      { ...unit('p', 'PRACTICAL'), applicableChallengeScope: 'PRACTICAL_ONLY' },
+    ];
+
+    it('names the general item a theoretical challenge leaves out only by its row', async () => {
+      getMyItems.mockReturnValue(of({ items: inPractical() }));
+
+      const entry = firstValueFrom(service.forChallenge('c-1', 'chal-1', 'theoretical-challenge'));
+      answerPolicy(policy());
+
+      const answer = await entry;
+      expect(ids(answer?.items)).toEqual([]);
+      // The practical-only one has no other row: moving it would not get it in.
+      expect(answer?.otherRow).toEqual([entryOf('g')]);
+    });
+
+    it('does not name it when the challenge takes no items, so moving it would not help', async () => {
+      getMyItems.mockReturnValue(of({ items: inPractical() }));
+
+      const entry = firstValueFrom(service.forChallenge('c-1', 'chal-1', 'theoretical-challenge'));
+      answerPolicy(policy({ itemsAllowed: false }));
+
+      expect((await entry)?.otherRow).toEqual([]);
+    });
+
+    it('does not name it when the challenge does not allow its effect', async () => {
+      getMyItems.mockReturnValue(of({ items: inPractical() }));
+
+      const entry = firstValueFrom(service.forChallenge('c-1', 'chal-1', 'theoretical-challenge'));
+      answerPolicy(policy({ allowedItemEffects: ['BOOST_XP'] }));
+
+      expect((await entry)?.otherRow).toEqual([]);
+    });
+
+    it('reads the intro without the policy, since the item would go in once moved', async () => {
+      getMyItems.mockReturnValue(of({ items: inPractical() }));
+
+      const entry = firstValueFrom(service.forChallenge('c-1', 'chal-1', 'theoretical-challenge'));
+      answerIntro(false);
+
+      expect((await entry)?.otherRow).toEqual([]);
+    });
+
+    it('takes the item in from its own row: a practical challenge reserves it', async () => {
+      getMyItems.mockReturnValue(of({ items: inPractical() }));
+
+      const entry = firstValueFrom(service.forChallenge('c-1', 'chal-1', 'practical-challenge'));
+      answerPolicy(policy());
+
+      const answer = await entry;
+      expect(ids(answer?.items)).toEqual(['g', 'p']);
+      expect(answer?.otherRow).toEqual([]);
+    });
+  });
+
   describe('without the item policy (approximated)', () => {
     it('names the units the challenge type would reserve, by the backpack row they are in', async () => {
       getMyItems.mockReturnValue(
@@ -120,6 +178,7 @@ describe('ChallengeEntryItemsService', () => {
       expect(await entry).toEqual({
         items: [entryOf('t')],
         blocked: [],
+        otherRow: [],
         acceptsItems: true,
         exact: false,
       });
@@ -147,6 +206,7 @@ describe('ChallengeEntryItemsService', () => {
       expect(await entry).toEqual({
         items: [],
         blocked: [entryOf('t'), entryOf('x')],
+        otherRow: [],
         acceptsItems: false,
         exact: false,
       });
@@ -172,6 +232,7 @@ describe('ChallengeEntryItemsService', () => {
       expect(await entry).toEqual({
         items: [entryOf('s', 'ABSORB_FAILURE')],
         blocked: [entryOf('x', 'BOOST_XP'), entryOf('c', 'BOOST_COINS')],
+        otherRow: [],
         acceptsItems: true,
         exact: false,
       });
@@ -205,6 +266,7 @@ describe('ChallengeEntryItemsService', () => {
       expect(await entry).toEqual({
         items: [],
         blocked: [entryOf('t')],
+        otherRow: [],
         acceptsItems: false,
         exact: false,
       });
@@ -218,7 +280,13 @@ describe('ChallengeEntryItemsService', () => {
       noPolicy();
 
       // No equipped unit would go in, so whether the challenge takes items does not matter.
-      expect(await entry).toEqual({ items: [], blocked: [], acceptsItems: true, exact: false });
+      expect(await entry).toEqual({
+        items: [],
+        blocked: [],
+        otherRow: [],
+        acceptsItems: true,
+        exact: false,
+      });
       http().expectNone(req => req.url.includes('/intro'));
     });
 
@@ -245,6 +313,7 @@ describe('ChallengeEntryItemsService', () => {
       expect(await entry).toEqual({
         items: [entryOf('t')],
         blocked: [],
+        otherRow: [],
         acceptsItems: true,
         exact: false,
       });
@@ -260,6 +329,7 @@ describe('ChallengeEntryItemsService', () => {
       await expect(entry).resolves.toEqual({
         items: [entryOf('t')],
         blocked: [],
+        otherRow: [],
         acceptsItems: true,
         exact: false,
       });
@@ -291,6 +361,7 @@ describe('ChallengeEntryItemsService', () => {
       expect(await entry).toEqual({
         items: [entryOf('t')],
         blocked: [],
+        otherRow: [],
         acceptsItems: true,
         exact: false,
       });
@@ -309,6 +380,7 @@ describe('ChallengeEntryItemsService', () => {
       await expect(entry).resolves.toEqual({
         items: [],
         blocked: [entryOf('t')],
+        otherRow: [],
         acceptsItems: false,
         exact: false,
       });
@@ -353,6 +425,7 @@ describe('ChallengeEntryItemsService', () => {
       expect(await entry).toEqual({
         items: [entryOf('t'), entryOf('x')],
         blocked: [],
+        otherRow: [],
         acceptsItems: true,
         exact: true,
       });
@@ -379,6 +452,7 @@ describe('ChallengeEntryItemsService', () => {
       expect(await entry).toEqual({
         items: [],
         blocked: [entryOf('t'), entryOf('x')],
+        otherRow: [],
         acceptsItems: false,
         exact: true,
       });
