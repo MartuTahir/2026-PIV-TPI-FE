@@ -1,5 +1,5 @@
-import type { AccountingItem, ItemScope } from './accounting.models';
-import { canEquipIn, layoutSelection } from './equip-layout';
+import { type AccountingItem, itemScopeOf } from './accounting.models';
+import { SLOTS_PER_ROW, canEquipIn, isBagRow, layoutSelection } from './equip-layout';
 import type { BagLayout, BagRow } from './equip-layout';
 
 /** A challenge as the reservation tells them apart: what it is about and whether it is an exam. */
@@ -127,28 +127,41 @@ function equippedFor<T extends OwnedUnit>(
   return units.filter(
     unit =>
       unit.status === 'EQUIPPED' &&
-      unit.equippedRow != null &&
+      isBagRow(unit.equippedRow) &&
       appliesTo(unit.equippedRow, { content, exam }),
   );
 }
 
+/** What the selection order reads of an owned unit. */
+function selectionKey(unit: OwnedUnit): SelectionKey {
+  const parsed = Date.parse(unit.createdDatetime ?? '');
+  return {
+    id: unit.itemInstanceId,
+    bought: Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : parsed,
+    usesLeft: unit.remainingUses ?? 0,
+  };
+}
+
 /**
- * Equipped units a challenge would reserve when the student enters it, as Accounting
- * `ChallengeItemSelector` picks them: the ones whose backpack row applies and whose effect the
- * rules allow, oldest first, one per effect (units with no effect are all taken), then the cap.
- * @param units every instance of the student in the course
- * @param content what the challenge is about
- * @param exam whether the attempt is an exam; unknown here, so by default it is not
- * @param rules what the front knows of the challenge's item rules
+ * Units in the order a challenge picks them, one per effect: the first of each effect that is
+ * not in `taken` (units with no effect are all kept).
  */
-export function unitsForChallenge<T extends OwnedUnit>(
+function onePerEffect<T extends OwnedUnit>(
   units: readonly T[],
-  content: ChallengeContext['content'],
-  exam = false,
-  rules: ChallengeItemRules = {},
+  taken: Set<string> = new Set<string>(),
 ): T[] {
-  const picked = pickedBeforeCap(units, content, exam, rules);
-  return hasCap(rules) ? picked.slice(0, rules.maxItems ?? 0) : picked;
+  // The same order the backpack uses to tell the spare units apart (pickedFirst).
+  return units
+    .map(unit => ({ unit, order: selectionKey(unit) }))
+    .sort((a, b) => pickedFirst(a.order, b.order))
+    .map(({ unit }) => unit)
+    .filter(unit => {
+      if (!unit.itemEffect) return true;
+      // By the exact code, as Accounting's ChallengeItemSelector does (`seenEffects`).
+      if (taken.has(unit.itemEffect)) return false;
+      taken.add(unit.itemEffect);
+      return true;
+    });
 }
 
 /** A cap Accounting applies (`filter.maxItems() != null`); a negative one is treated as none. */
@@ -156,87 +169,93 @@ function hasCap(rules: ChallengeItemRules): boolean {
   return typeof rules.maxItems === 'number' && rules.maxItems >= 0;
 }
 
-/** The units the selection keeps before the cap cuts it, in Accounting's order. */
-function pickedBeforeCap<T extends OwnedUnit>(
-  units: readonly T[],
-  content: ChallengeContext['content'],
-  exam: boolean,
-  rules: ChallengeItemRules,
-): T[] {
-  // The same order the backpack uses to tell the spare units apart (pickedFirst).
-  const key = (unit: T): SelectionKey => {
-    const parsed = Date.parse(unit.createdDatetime ?? '');
-    return {
-      id: unit.itemInstanceId,
-      bought: Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : parsed,
-      usesLeft: unit.remainingUses ?? 0,
-    };
-  };
-  const seen = new Set<string>();
-  return equippedFor(units, content, exam)
-    .filter(unit => challengeAllowsEffect(rules, unit.itemEffect))
-    .map(unit => ({ unit, order: key(unit) }))
-    .sort((a, b) => pickedFirst(a.order, b.order))
-    .map(({ unit }) => unit)
-    .filter(unit => {
-      if (!unit.itemEffect) return true;
-      // By the exact code, as Accounting's ChallengeItemSelector does (`seenEffects`).
-      if (seen.has(unit.itemEffect)) return false;
-      seen.add(unit.itemEffect);
-      return true;
-    });
-}
-
 /**
- * Equipped units that would go into the challenge by their backpack row, but that its rules
- * leave out: the challenge takes no items, does not allow their effect, or its cap leaves no room
- * for them. They stay equipped and are not spent.
- * @param units every instance of the student in the course
- * @param content what the challenge is about
- * @param exam whether the attempt is an exam
- * @param rules what the front knows of the challenge's item rules
+ * What a challenge does with the student's equipped units, read once: the ones it would reserve,
+ * the ones its rules leave out and the ones it leaves out only by the row they sit in.
  */
-export function unitsBlockedByChallenge<T extends OwnedUnit>(
-  units: readonly T[],
-  content: ChallengeContext['content'],
-  exam: boolean,
-  rules: ChallengeItemRules,
-): T[] {
-  const byEffect = equippedFor(units, content, exam).filter(
-    unit => !challengeAllowsEffect(rules, unit.itemEffect),
-  );
-  if (!hasCap(rules)) return byEffect;
-  const overCap = pickedBeforeCap(units, content, exam, rules).slice(rules.maxItems ?? 0);
-  return [...byEffect, ...overCap];
+export interface ItemSelection<T extends OwnedUnit> {
+  /**
+   * Units the challenge would reserve, as Accounting `ChallengeItemSelector` picks them: the
+   * ones whose backpack row applies and whose effect the rules allow, oldest first, one per
+   * effect (units with no effect are all taken), then the cap.
+   */
+  items: T[];
+  /**
+   * Units that would go in by their backpack row but that the rules leave out: the challenge takes
+   * no items, does not allow their effect, or its cap leaves no room for them. They stay
+   * equipped and are not spent.
+   */
+  blocked: T[];
+  /**
+   * Units the challenge leaves out only because of the row they sit in, and that would go in once
+   * moved to the row it uses (a general item equipped in Prácticos, before a theoretical
+   * challenge; issue #2436). See `movableIn` for when moving a unit would not help.
+   */
+  otherRow: T[];
 }
 
 /**
- * Equipped units the challenge leaves out only because of the row they sit in: the item can also
- * go in the row the challenge uses and the rules allow its effect, so moving it there is the way
- * to use it (a general item equipped in Prácticos, before a theoretical challenge). A unit whose
- * item has no other row, or whose effect the challenge does not take, is not listed: moving it
- * would not help.
+ * The selection a challenge makes of the student's equipped units when the student enters it.
  * @param units every instance of the student in the course
  * @param content what the challenge is about, which names the row it uses
- * @param exam whether the attempt is an exam
+ * @param exam whether the attempt is an exam; unknown here, so by default it is not
  * @param rules what the front knows of the challenge's item rules
  */
-export function unitsInAnotherRow<T extends OwnedUnit>(
+export function itemSelection<T extends OwnedUnit>(
+  units: readonly T[],
+  content: ChallengeContext['content'],
+  exam = false,
+  rules: ChallengeItemRules = {},
+): ItemSelection<T> {
+  const byRow = equippedFor(units, content, exam);
+  const allowed = byRow.filter(unit => challengeAllowsEffect(rules, unit.itemEffect));
+  const picked = onePerEffect(allowed);
+  const cap = hasCap(rules) ? (rules.maxItems ?? 0) : picked.length;
+  return {
+    items: picked.slice(0, cap),
+    blocked: [
+      ...byRow.filter(unit => !challengeAllowsEffect(rules, unit.itemEffect)),
+      ...picked.slice(cap),
+    ],
+    otherRow: movableIn(units, content, exam, rules, picked),
+  };
+}
+
+/**
+ * Equipped units that would go into the challenge once moved to the row it uses. A unit is left
+ * out when moving it would not get it in: its item has no other row (or a scope this screen does
+ * not know), the challenge does not take its effect or already takes that effect from its own
+ * row, or there is no room for it: no free slot left in that row, or a cap already full. Two
+ * units of one effect count once, as the selection takes one per effect.
+ * @param picked the units the selection keeps before the cap, in its order
+ */
+function movableIn<T extends OwnedUnit>(
   units: readonly T[],
   content: ChallengeContext['content'],
   exam: boolean,
   rules: ChallengeItemRules,
+  picked: readonly T[],
 ): T[] {
-  if (rules.maxItems === 0) return [];
-  return units.filter(
-    unit =>
+  // The backpack draws only the EQUIPPED units, so they are the ones that fill a row's slots.
+  const usedSlots = units.filter(
+    unit => unit.status === 'EQUIPPED' && unit.equippedRow === content,
+  ).length;
+  const capRoom = hasCap(rules) ? (rules.maxItems ?? 0) - picked.length : Number.POSITIVE_INFINITY;
+  const room = Math.min(SLOTS_PER_ROW - usedSlots, capRoom);
+  if (room <= 0) return [];
+  const candidates = units.filter(unit => {
+    const scope = itemScopeOf(unit.applicableChallengeScope);
+    return (
       unit.status === 'EQUIPPED' &&
-      unit.equippedRow != null &&
+      isBagRow(unit.equippedRow) &&
       !appliesTo(unit.equippedRow, { content, exam }) &&
-      !!unit.applicableChallengeScope &&
-      canEquipIn(unit.applicableChallengeScope as ItemScope, content) &&
-      challengeAllowsEffect(rules, unit.itemEffect),
-  );
+      scope !== null &&
+      canEquipIn(scope, content) &&
+      challengeAllowsEffect(rules, unit.itemEffect)
+    );
+  });
+  const taken = new Set(picked.flatMap(unit => (unit.itemEffect ? [unit.itemEffect] : [])));
+  return onePerEffect(candidates, taken).slice(0, room);
 }
 
 function boughtAt(item: AccountingItem, id: string): number {

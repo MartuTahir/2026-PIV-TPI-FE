@@ -420,7 +420,10 @@ export class AccountingPageComponent {
     this.route.queryParamMap.pipe(map(params => params.get('returnTo'))),
     { initialValue: null },
   );
-  /** Row of the challenge the backpack was opened from (`?row=`), sent with `returnTo`. */
+  /**
+   * Row of the challenge the backpack was opened from (`?row=`). The entry question sends it next
+   * to `returnTo`, but it stands on its own: an address with only the row still places by it.
+   */
   private readonly rowParam = toSignal(
     this.route.queryParamMap.pipe(map(params => params.get('row'))),
     { initialValue: null },
@@ -449,15 +452,15 @@ export class AccountingPageComponent {
   });
 
   /**
-   * `returnTo` as it travels between the views of the page (wallet, movements, inventory), so a
-   * detour through the movements does not lose the way back; only an internal path goes on. The
-   * challenge's row travels with it, since it belongs to the same challenge.
+   * The challenge the student came from, as it travels between the views of the page (wallet,
+   * movements, inventory), so a detour through the movements loses neither the way back nor the
+   * row its items go to. Each goes on by itself: only an internal path, and only a row the
+   * backpack has. Changing the course drops both (`onCourseChange`).
    */
   private returnQuery(): { returnTo?: string; row?: string } {
     const url = safeReturnUrl(this.returnParam());
-    if (!url) return {};
     const row = this.rowParam();
-    return isBagRow(row) ? { returnTo: url, row } : { returnTo: url };
+    return { ...(url ? { returnTo: url } : {}), ...(isBagRow(row) ? { row } : {}) };
   }
 
   /**

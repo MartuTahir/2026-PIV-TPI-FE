@@ -44,8 +44,9 @@ export function challengeIntroQueryParams(node: Activity, sectionId: string): Pa
     nodeUsesAi: node.usesAi ?? null,
     nodeAiRoles: node.aiRoles === undefined ? null : node.aiRoles.join(','),
     nodeDifficulty: node.difficulty ?? null,
-    // The node's item rules, so the intro's entry question marks what it leaves out.
-    ...(node.allowedItemEffects ? { itemEffects: node.allowedItemEffects.join(',') } : {}),
+    // The node's item rules, so the intro's entry question marks what it leaves out; null when the
+    // node does not restrict them (an empty value means it allows none).
+    itemEffects: node.allowedItemEffects ? node.allowedItemEffects.join(',') : null,
   };
 }
 

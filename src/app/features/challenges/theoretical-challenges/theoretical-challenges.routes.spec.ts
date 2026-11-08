@@ -132,6 +132,22 @@ describe('theoretical screens gated by a catalogue code', () => {
       expect(guard() instanceof UrlTree).toBe(true);
     });
   }
+
+  for (const path of ['teacher/attempts/:attemptId', 'recalculation-conflicts']) {
+    it(`keeps a GESTOR or ADMIN out of ${path} even with correction.write`, () => {
+      // The Motor's `requireCorrector` asks for the PROFESSOR of the course on top of the code.
+      grants.add('theoretical-challenge.correction.write');
+      const guard = (): unknown =>
+        runCanMatchGuard(ROUTES.find(route => route.path === path)?.canMatch?.[0]);
+
+      for (const role of ['GESTOR', 'ADMIN'] as const) {
+        tokenStore.role.set(role);
+        expect(guard() instanceof UrlTree).toBe(true);
+      }
+      tokenStore.role.set('PROFESSOR');
+      expect(guard()).toBe(true);
+    });
+  }
 });
 
 describe('theoretical challenge authorization', () => {

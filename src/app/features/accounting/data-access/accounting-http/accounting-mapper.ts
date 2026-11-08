@@ -1,11 +1,5 @@
 import type { StudentLevel } from '../../../roadmap/data-access/roadmap/roadmap.models';
-import {
-  AccountingItem,
-  CourseAccounting,
-  CourseRef,
-  ITEM_SCOPE_SECTIONS,
-  ItemScope,
-} from '../accounting.models';
+import { AccountingItem, CourseAccounting, CourseRef, itemScopeOf } from '../accounting.models';
 import { itemArt } from '../item-art';
 import {
   BACKEND_EQUIPMENT_ROWS,
@@ -15,22 +9,6 @@ import {
   BackendInventoryItem,
   BackendItemStatus,
 } from './backend-accounting.dto';
-
-/** Scopes Accounting stores, a closed set. */
-const KNOWN_SCOPES: ReadonlySet<string> = new Set(
-  ITEM_SCOPE_SECTIONS.map(section => section.scope),
-);
-
-/**
- * Scope of an item: a null one means any challenge, as Accounting reads it.
- * @returns the scope, or `null` for a value outside the closed set
- */
-function scopeOf(raw: string | null | undefined): ItemScope | null {
-  if (raw === null || raw === undefined) {
-    return 'ALL';
-  }
-  return KNOWN_SCOPES.has(raw) ? (raw as ItemScope) : null;
-}
 
 /** Rows Accounting stores, a closed set. */
 const KNOWN_ROWS: ReadonlySet<string> = new Set(BACKEND_EQUIPMENT_ROWS);
@@ -52,7 +30,7 @@ function rowOf(raw: string | null | undefined): BackendEquipmentRow | null {
 export function unknownScopes(items: readonly BackendEquipSummaryItem[]): string[] {
   const unknown = items
     .map((item): string | null | undefined => item.applicableChallengeScope)
-    .filter((raw): raw is string => typeof raw === 'string' && scopeOf(raw) === null);
+    .filter((raw): raw is string => typeof raw === 'string' && itemScopeOf(raw) === null);
   return [...new Set(unknown)];
 }
 
@@ -89,7 +67,7 @@ function groupKey(instance: BackendEquipSummaryItem): string {
 export function backendItemsToAccountingItems(items: OwnedInstance[]): AccountingItem[] {
   const grouped = new Map<string, AccountingItem>();
   for (const instance of items) {
-    const scope = scopeOf(instance.applicableChallengeScope);
+    const scope = itemScopeOf(instance.applicableChallengeScope);
     if (scope === null) continue;
     const id = groupKey(instance);
     const row = rowOf(instance.equippedRow);

@@ -1,13 +1,19 @@
 import type { AccountingItem, ItemScope } from './accounting.models';
 import type { BagLayout, BagRow } from './equip-layout';
-import {
-  challengeAllowsEffect,
-  spareUnits,
-  unitsBlockedByChallenge,
-  unitsForChallenge,
-  unitsInAnotherRow,
-  type OwnedUnit,
-} from './item-use';
+import { challengeAllowsEffect, itemSelection, spareUnits, type OwnedUnit } from './item-use';
+
+/** The units a challenge would reserve. */
+const unitsForChallenge = (...args: Parameters<typeof itemSelection<OwnedUnit>>): OwnedUnit[] =>
+  itemSelection(...args).items;
+
+/** The units that would go in by their row but the challenge's rules leave out. */
+const unitsBlockedByChallenge = (
+  ...args: Parameters<typeof itemSelection<OwnedUnit>>
+): OwnedUnit[] => itemSelection(...args).blocked;
+
+/** The units that would go in once moved to the row the challenge uses. */
+const unitsInAnotherRow = (...args: Parameters<typeof itemSelection<OwnedUnit>>): OwnedUnit[] =>
+  itemSelection(...args).otherRow;
 
 /** One unit of an item, bought at `bought` with `usesLeft` uses. */
 function unit(
@@ -392,10 +398,64 @@ describe('unitsInAnotherRow (issue #2436)', () => {
   it('leaves out units that are not equipped or whose scope is unknown', () => {
     const units = [
       { ...equipped('in-bag', 'ALL', 'PRACTICAL'), status: 'AVAILABLE' },
-      { ...equipped('no-scope', 'ALL', 'PRACTICAL'), applicableChallengeScope: null },
       equipped('odd-scope', 'SOMETHING_NEW', 'PRACTICAL'),
+      equipped('odd-row', 'ALL', 'EXAMS' as BagRow),
     ];
 
     expect(unitsInAnotherRow(units, 'THEORETICAL', false, {})).toEqual([]);
+  });
+
+  it('reads a unit without scope as a general item, as Accounting does', () => {
+    const units = [{ ...equipped('no-scope', 'ALL', 'PRACTICAL'), applicableChallengeScope: null }];
+
+    expect(ids(unitsInAnotherRow(units, 'THEORETICAL', false, {}))).toEqual(['no-scope']);
+  });
+
+  it('leaves out an effect the challenge already takes from its own row', () => {
+    const units = [
+      equipped('practical-shield', 'ALL', 'PRACTICAL'),
+      equipped('theory-shield', 'THEORETICAL_ONLY', 'THEORETICAL'),
+    ];
+
+    expect(unitsInAnotherRow(units, 'THEORETICAL', false, {})).toEqual([]);
+  });
+
+  it('names one unit per effect, the one the challenge would pick first', () => {
+    const units = [
+      { ...equipped('new', 'ALL', 'PRACTICAL'), createdDatetime: TUESDAY },
+      equipped('old', 'ALL', 'PRACTICAL'),
+    ];
+
+    expect(ids(unitsInAnotherRow(units, 'THEORETICAL', false, {}))).toEqual(['old']);
+  });
+
+  it('names no more units than the free slots of the row the challenge uses', () => {
+    const general = [
+      equipped('shield', 'ALL', 'PRACTICAL'),
+      equipped('xp', 'ALL', 'PRACTICAL', 'BOOST_XP'),
+    ];
+    const theory = (count: number): OwnedUnit[] =>
+      Array.from({ length: count }, (_, i) =>
+        equipped(`theory-${i}`, 'THEORETICAL_ONLY', 'THEORETICAL', `OTHER_${i}`),
+      );
+
+    // A row holds three units: with two taken, only one of the two would fit.
+    expect(ids(unitsInAnotherRow([...general, ...theory(2)], 'THEORETICAL', false, {}))).toEqual([
+      'shield',
+    ]);
+    expect(unitsInAnotherRow([...general, ...theory(3)], 'THEORETICAL', false, {})).toEqual([]);
+  });
+
+  it('names none when the cap is already full, and no more than the cap leaves room for', () => {
+    const units = [
+      equipped('shield', 'ALL', 'PRACTICAL'),
+      equipped('xp', 'ALL', 'PRACTICAL', 'BOOST_XP'),
+      equipped('theory', 'THEORETICAL_ONLY', 'THEORETICAL', 'BOOST_COINS'),
+    ];
+
+    expect(unitsInAnotherRow(units, 'THEORETICAL', false, { maxItems: 1 })).toEqual([]);
+    expect(ids(unitsInAnotherRow(units, 'THEORETICAL', false, { maxItems: 2 }))).toEqual([
+      'shield',
+    ]);
   });
 });

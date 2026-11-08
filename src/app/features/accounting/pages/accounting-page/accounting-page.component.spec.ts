@@ -1064,6 +1064,16 @@ describe('AccountingPageComponent', () => {
         const toWallet = host.querySelector<HTMLAnchorElement>('app-back-link a');
         expect(toWallet?.getAttribute('href')).toContain('row=THEORETICAL');
       });
+
+      it('keeps the row through the detour even without a way back', async () => {
+        const { host } = await open(
+          `/accounting/movements?course=${first.courseId}&row=THEORETICAL`,
+        );
+
+        const toWallet = host.querySelector<HTMLAnchorElement>('app-back-link a');
+        expect(toWallet?.getAttribute('href')).toContain('row=THEORETICAL');
+        expect(toWallet?.getAttribute('href')).not.toContain('returnTo=');
+      });
     });
 
     it('offers no way back when the backpack opened another course than the challenge', async () => {

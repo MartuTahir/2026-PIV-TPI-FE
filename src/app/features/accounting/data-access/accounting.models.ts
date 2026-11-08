@@ -72,6 +72,17 @@ export function sectionOfScope(scope: ItemScope): ItemScopeSection {
   return ITEM_SCOPE_SECTIONS.find(section => section.scope === scope)!;
 }
 
+/**
+ * Scope of an item as Accounting reports it (`applicable_challenge_scope`): a null one means any
+ * challenge, as Accounting reads it.
+ * @param raw the scope as it comes from the wire
+ * @returns the scope, or `null` for a value outside the closed set
+ */
+export function itemScopeOf(raw: string | null | undefined): ItemScope | null {
+  if (raw === null || raw === undefined) return 'ALL';
+  return ITEM_SCOPE_SECTIONS.find(section => section.scope === raw)?.scope ?? null;
+}
+
 /** Items of one scope, in accounting order. */
 export interface ScopedItems {
   section: ItemScopeSection;

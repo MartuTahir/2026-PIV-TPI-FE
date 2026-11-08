@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 
 import { rxResource } from '@angular/core/rxjs-interop';
-import { catchError, of } from 'rxjs';
+import { catchError, map, of } from 'rxjs';
 
 import {
   GenericBadge,
@@ -39,8 +39,12 @@ import {
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
-import { LIVES_POLICIES, LivesPolicy } from '../../../roadmap/data-access/roadmap/roadmap.models';
-import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
+import {
+  LIVES_POLICIES,
+  LivesPolicy,
+  type Section,
+} from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { roadmapReturnTarget } from '../../../challenges/data-access/roadmap-return-context';
 import {
   attemptsLeftOf,
@@ -96,7 +100,7 @@ export class ChallengeIntroPageComponent {
   private readonly livesNotice = inject(LivesNoticeService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly roadmap = inject(RoadmapStore);
+  private readonly roadmapData = inject(RoadmapDataPort);
 
   /**
    * Entry this page asked for. The question «enter with these items?» lives in a shared service,
@@ -298,15 +302,26 @@ export class ChallengeIntroPageComponent {
     () => !this.nodeId() && !!this.cohortId() && !!this.challengeId(),
   );
 
-  /** Whether the course map this page needs is still being read: the course or its units. */
-  private readonly mapPending = computed(() => {
-    if (this.roadmap.courseCohortId() !== this.cohortId()) return true;
-    const status = this.roadmap.roadmapStatus();
-    return (status === 'idle' || status === 'loading') && this.roadmap.sections().length === 0;
+  /**
+   * The course map, read only while the address names no node, so the node can be looked up in
+   * it. The page reads it on its own instead of opening the shared roadmap store, which the course
+   * screens drive. A read that fails (a group to pick first, an error, no map yet) ends the lookup
+   * with no units, so the page never keeps waiting: the student opens the challenge from the map.
+   */
+  private readonly courseMap = rxResource({
+    params: () => {
+      const courseId = this.cohortId();
+      return this.missingNode() && courseId ? { courseId } : undefined;
+    },
+    stream: ({ params }) =>
+      this.roadmapData.getRoadmap(params.courseId, undefined, { quiet: true }).pipe(
+        map(roadmap => roadmap.sections),
+        catchError(() => of<Section[]>([])),
+      ),
   });
 
   /** The page is looking the node up in the course map; the button waits and says so. */
-  readonly locatingNode = computed(() => this.missingNode() && this.mapPending());
+  readonly locatingNode = computed(() => this.missingNode() && this.courseMap.isLoading());
 
   /**
    * The only node of the course map that opens this challenge for the student, once the map is
@@ -314,17 +329,8 @@ export class ChallengeIntroPageComponent {
    */
   private readonly nodeFromMap = computed(() => {
     const challengeId = this.challengeId();
-    if (!this.missingNode() || this.mapPending() || !challengeId) return null;
-    return introNodeOf(this.roadmap.sections(), challengeId);
-  });
-
-  /** Reads the course map when the address names no node, so the node can be looked up in it. */
-  private readonly openMapForNode = effect(() => {
-    const cohortId = this.cohortId();
-    if (!cohortId || !this.missingNode()) return;
-    untracked(() => {
-      if (this.roadmap.courseCohortId() !== cohortId) this.roadmap.open(cohortId);
-    });
+    if (!this.missingNode() || !challengeId || !this.courseMap.hasValue()) return null;
+    return introNodeOf(this.courseMap.value(), challengeId);
   });
 
   /**
@@ -336,13 +342,12 @@ export class ChallengeIntroPageComponent {
     const found = this.nodeFromMap();
     if (!found) return;
     untracked(() => {
-      const returnUrl = this.returnUrl();
+      // Merged into the address: its other parameters (the way back among them) stay, and the
+      // node's own ones replace whatever partial copy of them it carried.
       void this.router.navigate([], {
         relativeTo: this.route,
-        queryParams: {
-          ...challengeIntroQueryParams(found.node, found.sectionId),
-          ...(returnUrl ? { returnUrl } : {}),
-        },
+        queryParams: challengeIntroQueryParams(found.node, found.sectionId),
+        queryParamsHandling: 'merge',
         replaceUrl: true,
       });
     });

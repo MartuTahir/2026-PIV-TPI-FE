@@ -14,6 +14,16 @@ import {
   ITEM_POLICY_TIMEOUT_MS,
 } from './challenge-entry-items.service';
 
+/**
+ * The scope of an item that only goes in `row`: a unit without a scope is a general item, as
+ * Accounting reads it, which a theoretical challenge would list as equipped in another row.
+ */
+const SCOPE_OF_ROW = {
+  PRACTICAL: 'PRACTICAL_ONLY',
+  THEORETICAL: 'THEORETICAL_ONLY',
+  EXERCISES_ONLY: 'NO_EXAMS',
+} as const;
+
 function unit(
   id: string,
   row: BackendInventoryItem['equippedRow'],
@@ -25,6 +35,7 @@ function unit(
     itemType: 'SHIELD',
     itemEffect: `EFFECT_${id}`,
     equippedRow: row,
+    applicableChallengeScope: row ? SCOPE_OF_ROW[row] : null,
     status,
     createdDatetime: '2026-10-19T10:00:00Z',
     remainingUses: 1,
@@ -140,6 +151,18 @@ describe('ChallengeEntryItemsService', () => {
       answerPolicy(policy({ allowedItemEffects: ['BOOST_XP'] }));
 
       expect((await entry)?.otherRow).toEqual([]);
+    });
+
+    it('does not name it when the cap is already full with the units of the right row', async () => {
+      getMyItems.mockReturnValue(of({ items: [...inPractical(), unit('t', 'THEORETICAL')] }));
+
+      const entry = firstValueFrom(service.forChallenge('c-1', 'chal-1', 'theoretical-challenge'));
+      answerPolicy(policy({ maxItemsPerAttempt: 1 }));
+
+      const answer = await entry;
+      expect(ids(answer?.items)).toEqual(['t']);
+      // Moved to Teóricos it would still be left out: the challenge takes one item.
+      expect(answer?.otherRow).toEqual([]);
     });
 
     it('reads the intro without the policy, since the item would go in once moved', async () => {
@@ -290,15 +313,17 @@ describe('ChallengeEntryItemsService', () => {
       http().expectNone(req => req.url.includes('/intro'));
     });
 
-    it('tells that the challenge takes no item when its node allows none', async () => {
+    it('tells that the challenge takes no item when its node allows none, without the intro', async () => {
       getMyItems.mockReturnValue(of({ items: [unit('t', 'THEORETICAL')] }));
 
       const entry = firstValueFrom(
         service.forChallenge('c-1', 'chal-1', 'theoretical-challenge', { nodeEffects: [] }),
       );
-      answerIntro(true);
+      noPolicy();
 
       expect((await entry)?.acceptsItems).toBe(false);
+      // No unit would go in whatever the intro says, so it is not read.
+      http().expectNone(req => req.url.includes('/intro'));
     });
 
     it('keeps the items when the intro cannot be read, without blocking any', async () => {
