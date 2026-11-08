@@ -260,11 +260,15 @@ export class AuthoringFlowPageComponent {
   readonly now = signal(Date.now());
 
   constructor() {
+    // A rubric made or calibrated in this session may not be in the list the scope kept: read it
+    // again before starting from one of them (`from`), and wait for it.
+    if (this.query().get('from')) this.packs.reload();
     effect(() => {
       const courseId = this.courseId();
       if (
         !courseId ||
         !this.packs.value() ||
+        this.packs.isLoading?.() ||
         (this.templates && !this.templates.value()) ||
         this.catalogError() ||
         this.waitingForGoldenSets() ||

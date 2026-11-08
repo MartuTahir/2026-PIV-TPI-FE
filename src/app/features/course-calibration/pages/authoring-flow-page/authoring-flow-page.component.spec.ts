@@ -769,6 +769,26 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
     return { api, fixture, page: fixture.componentInstance };
   };
 
+  it('reads the rubrics again when it starts from one, which may be newer than the list', () => {
+    packs.reload.mockClear();
+    mount([goldenSet], baseCases, 'scores');
+    expect(packs.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not start from a rubric while the list is being read again', () => {
+    packs.isLoading.set(true);
+    try {
+      const { page } = mount([goldenSet], baseCases, 'scores');
+      expect(page.ready()).toBe(false);
+      packs.isLoading.set(false);
+      TestBed.tick();
+      expect(page.ready()).toBe(true);
+      expect(page.store.base()?.name).toBe('Entrega TP1');
+    } finally {
+      packs.isLoading.set(false);
+    }
+  });
+
   it('loads the levels and the cases of the base as a draft, ready to start from', () => {
     const { page } = mount([goldenSet], baseCases);
     expect(page.ready()).toBe(true);

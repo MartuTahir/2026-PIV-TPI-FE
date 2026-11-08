@@ -51,7 +51,8 @@ export interface ScopeRubric {
 }
 
 /** The part of a resource the flow reads. */
-export type ScopeResource<T> = Pick<SafeResource<T>, 'value' | 'error' | 'reload'>;
+export type ScopeResource<T> = Pick<SafeResource<T>, 'value' | 'error' | 'reload'> &
+  Partial<Pick<SafeResource<T>, 'isLoading'>>;
 
 /**
  * Where a rubric is built: a course (the teacher) or the platform (the admin, whose rubric is the
