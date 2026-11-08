@@ -14,6 +14,12 @@ export const COHORT_ID_PARAM = 'cohortId';
 /** Path of the page shown when the user does not belong to a Course Cohort. */
 export const ACCESS_DENIED_PATH = '/courses/access-denied';
 
+/** A membership refusal or a missing cohort is a confirmed access outcome, not a transient error. */
+export function isMembershipAccessDenied(error: unknown): boolean {
+  const status = errorStatus(error);
+  return status === 403 || status === 404;
+}
+
 /**
  * Where a guard of a restricted cohort tab sends the user when the membership read fails. A 403
  * or 404 is a real refusal: the access-denied page. A server or network failure is not a missing
@@ -24,9 +30,8 @@ export function membershipFailureRedirect(
   cohortId: string,
   error: unknown,
 ): UrlTree {
-  const status = errorStatus(error);
   return router.parseUrl(
-    status === 403 || status === 404 ? ACCESS_DENIED_PATH : `/courses/${cohortId}/general`,
+    isMembershipAccessDenied(error) ? ACCESS_DENIED_PATH : `/courses/${cohortId}/general`,
   );
 }
 
@@ -49,6 +54,15 @@ export const cohortMembershipGuard: CanActivateFn = route => {
     return router.parseUrl(ACCESS_DENIED_PATH);
   }
 
+  const isSurveyRoute = route.routeConfig?.path === `:${COHORT_ID_PARAM}/survey`;
+
+  // A transient failure already shown by the cohort layout needs an explicit retry, not another
+  // guard request each time a protected tab is entered. The survey sits outside that layout, so
+  // send it to the general tab where the failure can be shown.
+  if (cohortFacade.hasMembershipErrorFor(cohortId)) {
+    return isSurveyRoute ? router.parseUrl(`/courses/${cohortId}/general`) : true;
+  }
+
   const childPath = route.firstChild?.routeConfig?.path ?? '';
   if (
     /^general\/(?:sections\/:sectionId\/)?(?:(?:content|challenge|subsection)\/new|(?:content|challenge)\/:nodeId\/edit)$/.test(
@@ -67,14 +81,16 @@ export const cohortMembershipGuard: CanActivateFn = route => {
       return true;
     }),
     catchError((error: unknown): Observable<boolean | ReturnType<Router['parseUrl']>> => {
-      const status = errorStatus(error);
-      if (status === 403 || status === 404) {
+      if (isMembershipAccessDenied(error)) {
         return of(router.parseUrl(ACCESS_DENIED_PATH));
       }
       // A server or network failure is not a missing permission: open the cohort so its layout
-      // explains the failure and offers a retry instead of claiming access is denied.
+      // can explain the failure and offer a manual retry instead of claiming access is denied.
       logger.error('Failed to resolve cohort membership', error);
-      cohortFacade.loadCohort(cohortId);
+      cohortFacade.setMembershipFailure(cohortId);
+      if (isSurveyRoute) {
+        return of(router.parseUrl(`/courses/${cohortId}/general`));
+      }
       return of(true);
     }),
   );

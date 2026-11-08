@@ -10,6 +10,8 @@ import {
 } from '@angular/router';
 import { firstValueFrom, isObservable, Observable, of, throwError } from 'rxjs';
 
+import { vi } from 'vitest';
+
 import { AuthService } from '../../../core/auth/auth.service';
 import { cohortDashboardGuard } from './cohort-dashboard-access.guard';
 import { CohortContextFacade } from './cohort-context.facade';
@@ -49,17 +51,28 @@ describe('cohortDashboardGuard', () => {
   let router: RouterStub;
   let cachedMembership: WritableSignal<CohortMembershipResponse | null>;
   let platformRole: WritableSignal<{ role: string } | null>;
+  let hasMembershipErrorFor: ReturnType<typeof vi.fn>;
+  let setMembershipFailure: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     membershipService = new MembershipServiceStub();
     router = new RouterStub();
     cachedMembership = signal<CohortMembershipResponse | null>(null);
     platformRole = signal<{ role: string } | null>({ role: 'PROFESSOR' });
+    hasMembershipErrorFor = vi.fn(() => false);
+    setMembershipFailure = vi.fn();
 
     TestBed.configureTestingModule({
       providers: [
         { provide: CohortMembershipService, useValue: membershipService },
-        { provide: CohortContextFacade, useValue: { membership: cachedMembership } },
+        {
+          provide: CohortContextFacade,
+          useValue: {
+            membership: cachedMembership,
+            hasMembershipErrorFor,
+            setMembershipFailure,
+          },
+        },
         { provide: AuthService, useValue: { currentUser: platformRole } },
         { provide: Router, useValue: router },
       ],
@@ -159,6 +172,20 @@ describe('cohortDashboardGuard', () => {
     // THEN
     expect(result).toBe(router.redirect);
     expect(router.lastParsedUrl).toBe('/courses/cohort-123/general');
+    expect(setMembershipFailure).toHaveBeenCalledWith('cohort-123');
+  });
+
+  it('cohortDashboardGuard_membershipErrorAlreadyVisible_goesToTheGeneralTab', async () => {
+    // GIVEN
+    hasMembershipErrorFor.mockReturnValue(true);
+
+    // WHEN
+    const result = await resolve(routeOf('cohort-123'));
+
+    // THEN
+    expect(result).toBe(router.redirect);
+    expect(router.lastParsedUrl).toBe('/courses/cohort-123/general');
+    expect(membershipService.calls).toBe(0);
   });
 
   it('cohortDashboardGuard_membershipAlreadyCachedForTheCohort_addsNoRequest', async () => {

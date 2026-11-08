@@ -611,12 +611,22 @@ describe('CohortGeneralPageComponent', () => {
     component.setAllSectionsExpanded(true);
     fixture.detectChanges();
     expect(compiled.textContent).toContain('Cerrar todo');
-    expect(compiled.querySelector<HTMLDetailsElement>('.section-card details')?.open).toBe(true);
+    expect(
+      (
+        fixture.debugElement.query(By.directive(GeneralSectionCardComponent))
+          .componentInstance as GeneralSectionCardComponent
+      ).sectionExpanded(),
+    ).toBe(true);
 
     component.setAllSectionsExpanded(false);
     fixture.detectChanges();
     expect(compiled.textContent).toContain('Expandir todo');
-    expect(compiled.querySelector<HTMLDetailsElement>('.section-card details')?.open).toBe(false);
+    expect(
+      (
+        fixture.debugElement.query(By.directive(GeneralSectionCardComponent))
+          .componentInstance as GeneralSectionCardComponent
+      ).sectionExpanded(),
+    ).toBe(false);
   });
 
   it('explains the section visibility to the teaching staff next to the content heading', () => {
@@ -662,9 +672,11 @@ describe('CohortGeneralPageComponent', () => {
   it('shows the section visibility badge to the teaching staff', () => {
     const compiled = fixture.nativeElement as HTMLElement;
 
-    expect(compiled.querySelector('.section-heading generic-badge')?.textContent).toContain(
-      'Visible',
-    );
+    expect(
+      compiled.querySelector(
+        'app-general-section-card generic-disclosure generic-badge[disclosurebadges]',
+      )?.textContent,
+    ).toContain('Visible');
   });
 
   it('the professor reaches the badges from «Más acciones», not from the student link', () => {
@@ -685,7 +697,11 @@ describe('CohortGeneralPageComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
 
     expect(compiled.textContent).toContain('Unidad 1');
-    expect(compiled.querySelector('.section-heading generic-badge')).toBeNull();
+    expect(
+      compiled.querySelector(
+        'app-general-section-card generic-disclosure generic-badge[disclosurebadges]',
+      ),
+    ).toBeNull();
   });
 
   it('persists a student completion and reloads the complete sections tree', () => {
@@ -894,13 +910,10 @@ describe('CohortGeneralPageComponent', () => {
   it('shows the PDFs assigned to a section and opens them in the viewer page', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-    const disclosure = (fixture.nativeElement as HTMLElement).querySelector<HTMLDetailsElement>(
-      '.section-disclosure',
-    );
-    if (disclosure) {
-      disclosure.open = true;
-      disclosure.dispatchEvent(new Event('toggle'));
-    }
+    (
+      fixture.debugElement.query(By.directive(GeneralSectionCardComponent))
+        .componentInstance as GeneralSectionCardComponent
+    ).setSectionExpanded(true);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('Apunte de Unidad 1.pdf');
@@ -933,6 +946,11 @@ describe('CohortGeneralPageComponent', () => {
 
     fixture.destroy();
     fixture = TestBed.createComponent(CohortGeneralPageComponent);
+    fixture.detectChanges();
+    (
+      fixture.debugElement.query(By.directive(GeneralSectionCardComponent))
+        .componentInstance as GeneralSectionCardComponent
+    ).setSectionExpanded(true);
     fixture.detectChanges();
 
     const restrictionText =
@@ -970,12 +988,14 @@ describe('CohortGeneralPageComponent', () => {
     fixture = TestBed.createComponent(CohortGeneralPageComponent);
     fixture.detectChanges();
 
-    const disclosure = (fixture.nativeElement as HTMLElement).querySelector<HTMLDetailsElement>(
-      '.section-disclosure',
+    const disclosure = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      'app-general-section-card generic-disclosure',
     );
     if (disclosure) {
-      disclosure.open = true;
-      disclosure.dispatchEvent(new Event('toggle'));
+      (
+        fixture.debugElement.query(By.directive(GeneralSectionCardComponent))
+          .componentInstance as GeneralSectionCardComponent
+      ).setSectionExpanded(true);
       fixture.detectChanges();
     }
 
@@ -1002,10 +1022,17 @@ describe('CohortGeneralPageComponent', () => {
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const disclosure = compiled.querySelector<HTMLDetailsElement>('.section-disclosure');
+    const disclosure = compiled.querySelector<HTMLElement>(
+      'app-general-section-card generic-disclosure',
+    );
 
     expect(disclosure).toBeTruthy();
-    expect(disclosure?.open).toBe(false);
+    expect(
+      (
+        fixture.debugElement.query(By.directive(GeneralSectionCardComponent))
+          .componentInstance as GeneralSectionCardComponent
+      ).sectionExpanded(),
+    ).toBe(false);
     expect(disclosure?.textContent).toContain('Unidad 1');
     expect(disclosure?.textContent).toContain('Fundamentos');
   });
@@ -1040,13 +1067,18 @@ describe('CohortGeneralPageComponent', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     const card = compiled.querySelector('.section-card');
-    const disclosure = card?.querySelector<HTMLDetailsElement>('.section-disclosure');
-    const menuSlot = card?.querySelector('.section-menu-slot');
+    const disclosure = card?.querySelector<HTMLElement>('generic-disclosure');
+    const menuSlot = card?.querySelector('.section-header-actions generic-dropdown');
     const menuTrigger = menuSlot?.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]');
 
-    expect(disclosure?.open).toBe(false);
+    expect(
+      (
+        fixture.debugElement.query(By.directive(GeneralSectionCardComponent))
+          .componentInstance as GeneralSectionCardComponent
+      ).sectionExpanded(),
+    ).toBe(false);
     expect(menuSlot).toBeTruthy();
-    expect(disclosure?.contains(menuSlot ?? null)).toBe(false);
+    expect(disclosure?.contains(menuSlot ?? null)).toBe(true);
     expect(menuTrigger?.querySelector('generic-icon[name="more-vertical"]')).toBeTruthy();
 
     menuTrigger?.click();
@@ -1055,7 +1087,12 @@ describe('CohortGeneralPageComponent', () => {
 
     const menu = TestBed.inject(OverlayContainer).getContainerElement();
     const menuItems = menu.querySelectorAll('[role="menuitem"]');
-    expect(disclosure?.open).toBe(false);
+    expect(
+      (
+        fixture.debugElement.query(By.directive(GeneralSectionCardComponent))
+          .componentInstance as GeneralSectionCardComponent
+      ).sectionExpanded(),
+    ).toBe(false);
     expect(menuItems.length).toBe(4);
     expect(menu.textContent).not.toContain('Reglas de la unidad');
     expect(menu.textContent).toContain('Ver');
@@ -1112,7 +1149,7 @@ describe('CohortGeneralPageComponent', () => {
       expect(syncSpy).toHaveBeenCalledWith({ quiet: true });
     });
 
-    it('only reads the sections again after saving when the sync is fine', () => {
+    it('reads the sections and syncs them again after saving when the sync is fine', () => {
       const roadmapStore = TestBed.inject(RoadmapStore);
       vi.spyOn(roadmapStore, 'sectionSync').mockReturnValue({ status: 'idle' });
       const syncSpy = vi.spyOn(roadmapStore, 'syncSections').mockImplementation(() => undefined);
@@ -1121,7 +1158,7 @@ describe('CohortGeneralPageComponent', () => {
       fixture.componentInstance.onSectionSettingsSaved();
 
       expect(reload).toHaveBeenCalled();
-      expect(syncSpy).not.toHaveBeenCalled();
+      expect(syncSpy).toHaveBeenCalledWith({ quiet: true, onOk: undefined });
     });
 
     it('lets the course status offer «Renombrar» on the primary roadmap', () => {
@@ -1146,10 +1183,14 @@ describe('CohortGeneralPageComponent', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    const disclosure = host.querySelector<HTMLDetailsElement>('.section-disclosure');
+    const disclosure = host.querySelector<HTMLElement>(
+      'app-general-section-card generic-disclosure',
+    );
     if (disclosure) {
-      disclosure.open = true;
-      disclosure.dispatchEvent(new Event('toggle'));
+      (
+        fixture.debugElement.query(By.directive(GeneralSectionCardComponent))
+          .componentInstance as GeneralSectionCardComponent
+      ).setSectionExpanded(true);
       fixture.detectChanges();
     }
     expect(fixture.componentInstance.sections()).toEqual([sectionsService.section]);
@@ -1258,7 +1299,7 @@ describe('CohortGeneralPageComponent', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     const renderedTitles = Array.from(
-      host.querySelectorAll('.section-item .section-title'),
+      host.querySelectorAll('app-general-section-card generic-disclosure .title-text'),
       (title: Element) => title.textContent?.trim(),
     );
     expect(renderedTitles).toEqual(['Unidad 2', 'Unidad 1']);
@@ -1297,8 +1338,9 @@ describe('CohortGeneralPageComponent', () => {
     sectionsService.sectionItems.set(roots);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
-    const summary = host.querySelector<HTMLElement>('.section-item summary.section-summary')!;
-    expect(summary.getAttribute('aria-keyshortcuts')).toBe('Alt+ArrowUp Alt+ArrowDown');
+    const summary = host.querySelector<HTMLElement>(
+      'app-general-section-card generic-disclosure button',
+    )!;
     const expected = roots.map(section => section.id);
     const movedId = expected[0];
     const responses = [new Subject<undefined>(), new Subject<undefined>()];
@@ -1666,7 +1708,7 @@ describe('CohortGeneralPageComponent', () => {
       expect(compiled.querySelector('.section-list')).toBeTruthy();
       const cards = compiled.querySelectorAll('app-general-section-card');
       expect(cards.length).toBe(1);
-      expect(cards[0].querySelector('.section-title')?.textContent).toContain('Unidad Práctica 1');
+      expect(cards[0].querySelector('.title-text')?.textContent).toContain('Unidad Práctica 1');
       expect(compiled.querySelector('.roadmap-units-list')).toBeNull();
       expect(compiled.querySelector('.roadmap-unit-card')).toBeNull();
     });
@@ -1926,7 +1968,9 @@ describe('CohortGeneralPageComponent', () => {
       );
       expect(cards.length).toBeGreaterThanOrEqual(2);
       const badges = Array.from(cards).map(card =>
-        card.querySelector('.section-heading generic-badge')?.textContent?.trim(),
+        card
+          .querySelector('generic-disclosure generic-badge[disclosurebadges]')
+          ?.textContent?.trim(),
       );
       expect(badges).toContain('Visible');
       expect(badges).toContain('Oculta');

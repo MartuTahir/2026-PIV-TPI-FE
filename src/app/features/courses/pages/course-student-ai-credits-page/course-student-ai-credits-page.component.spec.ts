@@ -14,6 +14,7 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
+import { COURSE_CREDITS_POLL_MS } from '../../data-access/course-ai-credit-context';
 import type { CourseAiRoster } from '../../data-access/course-ai-consumption.models';
 import student from '../../testing/credits/professor-student.json';
 import history from '../../testing/credits/professor-history.json';
@@ -315,10 +316,9 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     const original = page.displayed();
     const host = fixture.nativeElement as HTMLElement;
 
-    page.refresh();
+    page.refreshDetail();
     tick();
     request(DETAIL).flush({}, { status: 503, statusText: 'Unavailable' });
-    flushHistory();
     await settle();
 
     expect(page.displayed()).toEqual(original);
@@ -329,43 +329,75 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     expect(callout).toBeDefined();
   });
 
-  it('refreshes on tab return without clearing the selected view, dates or displayed data', async () => {
-    tick();
-    request(DETAIL).flush(student);
-    flushHistory();
-    await settle();
-    const page = fixture.componentInstance;
-    page.setActivityType('RESERVATIONS');
-    tick();
-    flushHistory();
-    await settle();
-    const original = page.displayed();
-    const refresh = vi.spyOn(page, 'refreshDetail');
-    // A burst right after loading is ignored, so slow reads are not restarted.
-    document.dispatchEvent(new Event('visibilitychange'));
-    expect(refresh).not.toHaveBeenCalled();
-    const later = Date.now() + 20_000;
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(later);
-    document.dispatchEvent(new Event('visibilitychange'));
-    document.dispatchEvent(new Event('visibilitychange'));
-    clock.mockRestore();
-    tick();
-    expect(refresh).toHaveBeenCalledOnce();
-    expect(page.displayed()).toEqual(original);
-    expect(page.activityType()).toBe('RESERVATIONS');
-    expect((fixture.nativeElement as HTMLElement).querySelector('generic-skeleton')).toBeNull();
-    request(DETAIL).flush({}, { status: 503, statusText: 'Unavailable' });
-    await settle();
-    expect(page.displayed()).toEqual(original);
-    expect(text()).toContain('Reintent');
-    page.refresh();
-    tick();
-    request(DETAIL).flush({}, { status: 403, statusText: 'Denied' });
-    flushHistory();
-    await settle();
-    expect(page.displayed()).toBeUndefined();
-    page.refresh();
-    http.expectNone(() => true);
-    refresh.mockRestore();
+  it('reads the detail again on its own, keeping the selected view, dates and displayed data', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      fixture.destroy();
+      fixture = TestBed.createComponent(CourseStudentAiCreditsPageComponent);
+      tick();
+      request(DETAIL).flush(student);
+      flushHistory();
+      await settle();
+      const page = fixture.componentInstance;
+      page.setActivityType('RESERVATIONS');
+      tick();
+      flushHistory();
+      await settle();
+      const original = page.displayed();
+      // Nothing to press: the page has no refresh button and reads again on the poll.
+      expect(text()).not.toContain('Actualizar datos');
+      vi.advanceTimersByTime(COURSE_CREDITS_POLL_MS);
+      tick();
+      expect(page.displayed()).toEqual(original);
+      expect(page.activityType()).toBe('RESERVATIONS');
+      expect((fixture.nativeElement as HTMLElement).querySelector('generic-skeleton')).toBeNull();
+      request(DETAIL).flush({}, { status: 503, statusText: 'Unavailable' });
+      await settle();
+      expect(page.displayed()).toEqual(original);
+      expect(text()).toContain('Reintent');
+      vi.advanceTimersByTime(COURSE_CREDITS_POLL_MS);
+      tick();
+      request(DETAIL).flush({}, { status: 403, statusText: 'Denied' });
+      await settle();
+      expect(page.displayed()).toBeUndefined();
+      // A denial stops the reads.
+      vi.advanceTimersByTime(COURSE_CREDITS_POLL_MS);
+      tick();
+      http.expectNone(() => true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reads the history again only when a poll brings another account', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      fixture.destroy();
+      fixture = TestBed.createComponent(CourseStudentAiCreditsPageComponent);
+      tick();
+      request(DETAIL).flush(student);
+      flushHistory();
+      await settle();
+      vi.advanceTimersByTime(COURSE_CREDITS_POLL_MS);
+      tick();
+      request(DETAIL).flush(student);
+      await settle();
+      http.expectNone(req => req.url === BASE + '/history');
+      vi.advanceTimersByTime(COURSE_CREDITS_POLL_MS);
+      tick();
+      request(DETAIL).flush({
+        ...student,
+        financial_quality: { ...student.financial_quality, pending_attempts: 0 },
+      });
+      await new Promise(resolve => setTimeout(resolve));
+      tick();
+      const reread = http.match(req => req.url === BASE + '/history');
+      expect(reread).toHaveLength(1);
+      expect(reread[0].request.params.has('cursor')).toBe(false);
+      reread[0].flush({ ...history, student_id: student.student_id });
+      await settle();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

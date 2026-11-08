@@ -8,11 +8,14 @@ import {
 } from '@angular/router';
 import { Observable, firstValueFrom, isObservable, of, throwError } from 'rxjs';
 
+import { vi } from 'vitest';
+
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../core/services/permissions.service';
 import { CohortMembership } from './cohort-membership.model';
 import { CohortMembershipService } from './cohort-membership.service';
 import { ACCESS_DENIED_PATH, cohortMembershipGuard } from './cohort-membership.guard';
+import { CohortContextFacade } from './cohort-context.facade';
 
 class CohortMembershipServiceStub {
   nextResponse: Observable<CohortMembership> = of({
@@ -32,6 +35,7 @@ function routeSnapshotWith(
   childPath?: string,
 ): ActivatedRouteSnapshot {
   return {
+    routeConfig: childPath ? { path: childPath } : null,
     firstChild: childPath ? { routeConfig: { path: childPath } } : null,
     paramMap: {
       get: (key: string) => params[key] ?? null,
@@ -42,15 +46,28 @@ function routeSnapshotWith(
 describe('cohortMembershipGuard', () => {
   let membershipService: CohortMembershipServiceStub;
   let canEditRoadmap: boolean;
+  let hasMembershipErrorFor: ReturnType<typeof vi.fn>;
+  let setMembershipFailure: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     canEditRoadmap = false;
     membershipService = new CohortMembershipServiceStub();
+    hasMembershipErrorFor = vi.fn(() => false);
+    setMembershipFailure = vi.fn();
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
         { provide: CohortMembershipService, useValue: membershipService },
+        {
+          provide: CohortContextFacade,
+          useValue: {
+            hasMembershipErrorFor,
+            setMembershipFailure,
+            setMembership: vi.fn(),
+            loadCohort: vi.fn(),
+          },
+        },
         { provide: PermissionsService, useValue: { can: (): boolean => canEditRoadmap } },
       ],
     });
@@ -91,6 +108,26 @@ describe('cohortMembershipGuard', () => {
     const result = await runGuard({ cohortId: 'cohort-1' });
 
     expect(result).toBe(true);
+    expect(setMembershipFailure).toHaveBeenCalledWith('cohort-1');
+  });
+
+  it('redirects the survey to general when the membership read fails', async () => {
+    membershipService.nextResponse = throwError(() => new HttpErrorResponse({ status: 500 }));
+
+    const result = await runGuard({ cohortId: 'cohort-1' }, ':cohortId/survey');
+
+    expect(result).toBeInstanceOf(UrlTree);
+    expect((result as UrlTree).toString()).toBe('/courses/cohort-1/general');
+    expect(setMembershipFailure).toHaveBeenCalledWith('cohort-1');
+  });
+
+  it('redirects the survey when its membership error is already visible', async () => {
+    hasMembershipErrorFor.mockReturnValue(true);
+
+    const result = await runGuard({ cohortId: 'cohort-1' }, ':cohortId/survey');
+
+    expect(result).toBeInstanceOf(UrlTree);
+    expect((result as UrlTree).toString()).toBe('/courses/cohort-1/general');
   });
 
   it('redirects to access-denied when the cohort does not exist', async () => {

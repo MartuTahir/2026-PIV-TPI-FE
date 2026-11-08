@@ -93,6 +93,32 @@ describe('InlineAuthoringWorkbenchComponent', () => {
     expect(fixture.componentInstance.phase()).toBe('answer');
   });
 
+  it('holds a repository notice in place of the code editor while the repository is not ready', () => {
+    fixture.componentRef.setInput('editorWait', 'loading');
+    render(ChallengeType.BugHunting, '');
+    const wait = (): HTMLElement | null =>
+      elementOf(fixture).querySelector('[data-testid="editor-repository-wait"]');
+
+    expect(fixture.componentInstance.phase()).toBe('code');
+    expect(wait()?.textContent).toContain('Cargando repositorio');
+    expect(wait()?.getAttribute('aria-busy')).toBe('true');
+    expect(wait()?.querySelector('h2, [role="heading"][aria-level="2"]')?.textContent).toContain(
+      'Cargando repositorio',
+    );
+    expect(elementOf(fixture).querySelector('.monaco app-monaco-editor')).toBeNull();
+    // The rest of the workbench stays on screen.
+    expect(textOf(fixture)).toContain('Cuando las cuentas no cierran');
+
+    fixture.componentRef.setInput('editorWait', 'unavailable');
+    fixture.detectChanges();
+    expect(wait()?.textContent).toContain('aviso de arriba');
+    expect(wait()?.hasAttribute('aria-busy')).toBe(false);
+
+    fixture.componentRef.setInput('editorWait', null);
+    fixture.detectChanges();
+    expect(wait()).toBeNull();
+  });
+
   it('stays on the code while the professor writes the first lines', () => {
     render(ChallengeType.BugHunting, '');
 

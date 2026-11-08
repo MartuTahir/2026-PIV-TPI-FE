@@ -7,6 +7,8 @@ import { Subject, of, throwError } from 'rxjs';
 import { Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { MascotVisibilityService } from '../../../../../core/mascot/mascot-visibility.service';
+import type { MascotKind } from '../../../../../core/mascot/mascot.models';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 
 import {
@@ -105,6 +107,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
   let requests: FakeResource<GenerationRequestList>;
   let followed: FakeResource<GenerationRequest>;
   let createRequest: ReturnType<typeof vi.fn>;
+  const appMascot = signal<MascotKind>('ROBOT');
 
   beforeEach(() => {
     cohorts = fakeResource({
@@ -129,12 +132,14 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     requests = fakeResource<GenerationRequestList>({ items: [] });
     followed = fakeResource<GenerationRequest>();
     createRequest = vi.fn().mockReturnValue(of(request()));
+    appMascot.set('ROBOT');
 
     TestBed.configureTestingModule({
       imports: [QuestionGeneratorPageComponent],
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        { provide: MascotVisibilityService, useValue: { appMascot } },
         {
           provide: QuestionGeneratorService,
           useValue: {
@@ -682,6 +687,20 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
 
       expect(moods(fixture)).toEqual(['oops']);
       expect(text(fixture)).toContain('No pudimos cargar tus pedidos');
+      expect(text(fixture)).toContain('Reintentar');
+    });
+
+    it('leaves the states with their message and no mascot when the organization has none', () => {
+      appMascot.set('NONE');
+      cohorts.value.set(undefined);
+      cohorts.error.set(new Error('down'));
+      const fixture = render();
+
+      expect(moods(fixture)).toEqual([]);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-platform-mascot'),
+      ).toBeNull();
+      expect(text(fixture)).toContain('No pudimos cargar tus cursos');
       expect(text(fixture)).toContain('Reintentar');
     });
 

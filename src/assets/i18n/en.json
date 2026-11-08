@@ -1,4 +1,26 @@
 {
+  "mascot": {
+    "settings": {
+      "title": "Mascot",
+      "kind": "Mascot",
+      "none": "No mascot",
+      "places": "Where it is shown",
+      "onSignIn": "Sign-in and registration",
+      "forStudents": "Students",
+      "forStaff": "Other roles",
+      "hint": "The mascot accompanies the people of your organization. Choose which one and where it appears: on sign-in and registration, for students, or for the other roles (professors and administrators).",
+      "summary": {
+        "off": "No mascot",
+        "noPlaces": "nowhere",
+        "onSignIn": "sign-in",
+        "forStudents": "students",
+        "forStaff": "other roles"
+      }
+    },
+    "kinds": {
+      "robot": "Robot"
+    }
+  },
   "roadmap": {
     "help": {
       "nodeName": {
@@ -12866,7 +12888,8 @@
             "amountAmbiguous": "Use 2 or 4 decimal places: 3 read as thousands.",
             "maxLength": "Use a reason of up to 500 characters."
           },
-          "distributableHint": "What teachers can distribute among students now."
+          "distributableHint": "What teachers can distribute among students now.",
+          "revision": "Version {{ version }} · updated: {{ date }}"
         }
       }
     },
@@ -14539,6 +14562,7 @@
           "hide": "Hide",
           "required": "Fill in this field.",
           "httpsOnly": "It must be an HTTPS URL.",
+          "secretTooLong": "The key accepts up to {{ max }} characters.",
           "testOk": "Connection OK · {{ ms }} ms",
           "vaultNoteTitle": "The key is stored in the vault",
           "vaultNoteBody": "The database only keeps the reference and the mask. If the provider rejects it, nothing is stored.",
@@ -15262,11 +15286,13 @@
         "reports": "Report period",
         "gitLink": "Repository linking",
         "trustedDevices": "Trusted devices",
+        "mascot": "Mascot",
         "descriptions": {
           "organization": "Customize your institution's visual identity and the allowed domains.",
           "organizationGit": "Connect your GitHub organization to sync repositories.",
           "gitLink": "Define whether linking a repository provider is required during onboarding.",
           "trustedDevices": "Define how many trusted devices each user can have; 0 turns it off.",
+          "mascot": "Choose your organization's mascot and where it is shown.",
           "region": "Set the platform's default language and time zone.",
           "formats": "Define how dates, times and numbers are shown in reports, audit and dashboards.",
           "reports": "Set the range of days shown by default in reports."
@@ -15386,6 +15412,7 @@
         "trustedDevices": "Trusted devices",
         "trustedDevicesValue": "Up to {{ count }} per user",
         "trustedDevicesOff": "Turned off",
+        "mascot": "Mascot",
         "globalGit": "GitHub connection",
         "globalGitLinked": "Linked",
         "globalGitUnlinked": "Not linked",
@@ -15513,6 +15540,10 @@
         "loadError": "This option could not be loaded.",
         "saveError": "It could not be saved. Try again.",
         "conflict": "Someone else changed this option at the same time. Showing the current value."
+      },
+      "mascot": {
+        "loadError": "This option could not be loaded.",
+        "saveError": "It could not be saved. Try again."
       },
       "globalGit": {
         "title": "Connect GitHub",
@@ -16833,7 +16864,8 @@
         "itemLoading": "Loading the item bought",
         "itemFailed": "We could not read the item",
         "movedItem": "Item",
-        "usesLeft": "Uses left"
+        "usesLeft": "Uses left",
+        "note": "Reason"
       },
       "resource": "Resource",
       "resources": {
@@ -16909,7 +16941,9 @@
           "COLLECTIVE_PURCHASE_DEBIT": "Collective goal contribution",
           "COLLECTIVE_FORFEIT_DEBIT": "Coins lost in a collective goal",
           "COINS_REVERSAL": "Reversal of a movement",
-          "CHEST_REWARD_CREDIT": "Chest reward"
+          "CHEST_REWARD_CREDIT": "Chest reward",
+          "MANUAL_GRANT_CREDIT": "Manual credit",
+          "MANUAL_GRANT_DEBIT": "Manual debit"
         },
         "lives": {
           "INITIAL_CREDIT": "Starting lives",
@@ -17029,7 +17063,8 @@
         "goal": "Group goal",
         "lives": "Lives",
         "items": "Items",
-        "reversal": "Reversals"
+        "reversal": "Reversals",
+        "manual": "Manual adjustments"
       },
       "rosterFailed": "We could not load the roster: student names and the search are not available.",
       "searchCut": "More than 100 students match: narrow the search to see them all.",
@@ -17078,7 +17113,8 @@
         "reversal": "Reversal",
         "life": "Life",
         "item": "Item",
-        "coins": "Coins"
+        "coins": "Coins",
+        "manual": "Manual adjustment"
       },
       "itemTitle": {
         "ACQUIRED": "{{ item }} received",
@@ -17104,7 +17140,8 @@
         },
         "balanceAfter": "Balance after",
         "livesAfter": "Lives after",
-        "active": "In effect"
+        "active": "In effect",
+        "madeBy": "Made by"
       },
       "linked": {
         "reversed": "This movement was reversed.",
@@ -17189,6 +17226,105 @@
           "amount": "Coins amount",
           "balance": "Coins balance"
         }
+      }
+    },
+    "coinAdjustment": {
+      "open": "Credit adjustment",
+      "title": "Credit adjustment",
+      "subtitle": "Credit or debit coins by hand to students of the course",
+      "tabs": {
+        "credit": "Credit",
+        "debit": "Debit"
+      },
+      "students": {
+        "legend": "Students",
+        "search": "Search by name or student number",
+        "selectAll": "Select all",
+        "visibleCount": "{{ selected }}/{{ total }}",
+        "number": "Student number {{ number }}",
+        "loading": "Loading the students of the course…",
+        "loadFailed": "We could not load the students of the course.",
+        "empty": "The course has no students yet.",
+        "noMatch": "No student matches the search.",
+        "required": "Check the chosen students: they must be students of the course.",
+        "singleNotAllowed": "Picking a single student is not enabled: pick at least two.",
+        "selectedNotAllowed": "Picking several students is not enabled: pick only one.",
+        "tooMany": "You can pick up to {{ max }} students per movement."
+      },
+      "reason": {
+        "label": "Reason",
+        "placeholder": "Select a reason",
+        "empty": "There are no reasons available for this operation.",
+        "conceptInvalid": "That reason is no longer available for this operation: pick another one.",
+        "description": "Description",
+        "descriptionHint": "The student sees it in their history: do not include personal data.",
+        "descriptionRequired": "Write a description of up to 100 characters."
+      },
+      "amount": {
+        "label": "Amount per student",
+        "hint": "Maximum per student: {{ max }}. Up to 2 decimals, with a comma or a point.",
+        "errors": {
+          "required": "Write the amount.",
+          "format": "Write numbers only, with a comma or a point for decimals.",
+          "decimals": "Use up to 2 decimals.",
+          "positive": "The amount must be more than 0.",
+          "tooLarge": "The amount cannot exceed {{ max }} per student.",
+          "server": "Check the amount: more than 0, up to 2 decimals and within the maximum."
+        }
+      },
+      "missing": {
+        "concept": "Pick a reason to continue.",
+        "description": "Write the description of the reason to continue.",
+        "amount": "Write a valid amount to continue.",
+        "students": "Pick at least one student to continue."
+      },
+      "summary": {
+        "selected": "{{ count }} students selected",
+        "total": "Total {{ total }}"
+      },
+      "submit": {
+        "credit": "Credit",
+        "debit": "Debit",
+        "busy": "Sending…"
+      },
+      "confirm": {
+        "title": {
+          "credit": "Credit the coins?",
+          "debit": "Debit the coins?"
+        },
+        "message": {
+          "credit": "You are about to credit {{ amount }} coins to {{ count }} students (total {{ total }}). Reason: \"{{ reason }}\". This cannot be undone from here.",
+          "debit": "You are about to debit {{ amount }} coins from {{ count }} students (total {{ total }}). Reason: \"{{ reason }}\". This cannot be undone from here."
+        },
+        "back": "Go back"
+      },
+      "success": {
+        "credit": "{{ amount }} coins were credited to {{ count }} students.",
+        "debit": "{{ amount }} coins were debited from {{ count }} students."
+      },
+      "skipped": {
+        "title": "{{ count }} students did not get the movement",
+        "reason": {
+          "ACCOUNT_INACTIVE": "No longer active in the course",
+          "ACCOUNT_NOT_FOUND": "Has no account in this course",
+          "INSUFFICIENT_AVAILABLE_BALANCE": "Does not have enough available coins",
+          "unknown": "It could not be applied"
+        }
+      },
+      "errors": {
+        "validation": "Check the highlighted data and try again.",
+        "archived": "The course is archived: coins cannot be moved.",
+        "noEligible": "None of the chosen students can get this movement.",
+        "amountLimit": "The amount exceeds the maximum allowed per student.",
+        "overflow": "The amount is too large: the balance of some student would exceed the maximum. Nothing was applied; fix the amount.",
+        "debitDisabled": "Debiting coins is not enabled.",
+        "targetNotAllowed": "That way of picking students is not enabled.",
+        "tooManyStudents": "You picked more students than allowed.",
+        "idConflict": "The data changed since the confirmation. Check it and confirm again.",
+        "forbidden": "You are not allowed to move coins in this course.",
+        "session": "Your session expired. Sign in again and retry.",
+        "disabled": "Adjusting coins by hand is not enabled in this course yet.",
+        "retry": "We could not complete the operation. Try again."
       }
     }
   },
@@ -18413,6 +18549,7 @@
         "originRequired": "You need to pick a source course to clone.",
         "subjectRequired": "You need to pick a subject.",
         "subjectUnavailable": "The chosen subject is not available. Pick another one.",
+        "invalidGitHubOrganization": "Enter a valid organization name using letters, numbers, and hyphens; it can't start or end with a hyphen.",
         "startBeforeToday": "The start date can't be earlier than today.",
         "startRequired": "The start date is required.",
         "endBeforeStart": "The end date must be after the start date.",
@@ -18436,6 +18573,10 @@
     "layout": {
       "loading": "Loading course data...",
       "errorTitle": "Couldn't load the course",
+      "membershipErrorTitle": "We couldn't check your course access",
+      "membershipError": "We couldn't verify access to this course. Check your connection or try again shortly; you don't need to sign in again.",
+      "retryMembership": "Retry access check",
+      "retryingMembership": "Retrying...",
       "backToCourses": "Back to My Courses",
       "archivedTitle": "Archived course",
       "archivedBody": "This course is archived: you can view its information, but it can no longer be changed.",
@@ -18473,6 +18614,8 @@
       "inventoryTitle": "Open your backpack with items purchased in this course",
       "myBadges": "My badges",
       "myBadgesTooltip": "View the badges you unlocked in this course",
+      "showAgent": "Agent",
+      "showAgentTooltip": "Show the course agent bubble again",
       "invitationAria": "Course invitation code",
       "codeAria": "Code {{ code }}",
       "copyAria": "Copy invitation code {{ code }}",
@@ -18900,6 +19043,8 @@
       "gitLinked": "Linked",
       "gitNotLinked": "You haven't linked a GitHub organization yet. Use the button to choose one and install the course app.",
       "gitLink": "Link organization",
+      "gitChangeOrganization": "Change organization",
+      "gitChangeOrganizationHint": "GitHub will open so you can choose the organization where the course app should be installed.",
       "gitLinking": "Redirecting to GitHub…",
       "gitLinkHint": "You'll go to GitHub to choose and install the course app, then come back to this screen.",
       "gitUnsaved": "Save or discard your changes before linking the organization.",
@@ -18972,6 +19117,7 @@
       "newTitle": "New link",
       "name": "Name *",
       "namePlaceholder": "E.g. Discord server / Drive folder",
+      "characterCount": "{{ used }} of {{ max }} characters",
       "description": "Description (optional)",
       "descriptionPlaceholder": "E.g. Official channel for questions and announcements",
       "url": "Link / URL *",
@@ -18988,6 +19134,7 @@
       "deleteConfirmBody": "«{{ name }}» is removed from the course links.",
       "deleteConfirmAction": "Delete",
       "nameRequired": "Enter a name for the link.",
+      "nameTooLong": "The name cannot exceed {{ max }} characters.",
       "urlRequired": "Enter a URL.",
       "descriptionTooLong": "Description cannot exceed {{ max }} characters."
     },
@@ -19086,6 +19233,8 @@
     "sectionCard": {
       "expandSubsection": "Expand {{ title }}",
       "collapseSubsection": "Collapse {{ title }}",
+      "showMore": "Show more description",
+      "showLess": "Show less description",
       "outOfIndex": "Not in the index",
       "noDescription": "No description.",
       "restrictionsAria": "Restrictions of {{ title }}",
@@ -24574,15 +24723,15 @@
   "studentNodeStatus": {
     "viewed": "Viewed",
     "redo": "Redo",
-    "redoWithGradeAndRetries": "Redo · {{ score }}/100 · {{ count }} attempts that do not consume lives",
-    "redoWithGradeAndOneRetry": "Redo · {{ score }}/100 · 1 attempt that does not consume a life",
-    "redoWithGrade": "Redo · {{ score }}/100",
+    "redoWithGradeAndRetries": "Redo · {{ score }}/{{ max }} · {{ count }} attempts that do not consume lives",
+    "redoWithGradeAndOneRetry": "Redo · {{ score }}/{{ max }} · 1 attempt that does not consume a life",
+    "redoWithGrade": "Redo · {{ score }}/{{ max }}",
     "redoWithRetries": "Redo · {{ count }} attempts that do not consume lives",
     "redoWithOneRetry": "Redo · 1 attempt that does not consume a life",
     "redoRiskLife": "Redo · next attempt risks a life",
-    "redoRiskLifeWithGrade": "Redo · {{ score }}/100 · next attempt risks a life",
+    "redoRiskLifeWithGrade": "Redo · {{ score }}/{{ max }} · next attempt risks a life",
     "passed": "Passed",
-    "passedWithGrade": "Passed · {{ score }}/100",
+    "passedWithGrade": "Passed · {{ score }}/{{ max }}",
     "toGrade": "To be graded",
     "pendingReading": "Pending reading",
     "read": "Read"
@@ -25203,6 +25352,8 @@
     "description": "Description",
     "descriptionOptional": "Description (optional)",
     "descriptionPlaceholder": "Description or goals...",
+    "descriptionCount": "{used} of {max} characters",
+    "descriptionTooLong": "The description exceeds the {{ max }} character limit.",
     "color": "Color",
     "biome": "Biome (3D World)",
     "biomes": {
@@ -28458,7 +28609,7 @@
   },
   "challengeProvisioning": {
     "creatingTitle": "Creating the GitHub repository…",
-    "creatingBody": "You can already edit the template. We keep your changes in this browser and you will be able to save them to the repository as soon as it is ready.",
+    "creatingBody": "The code editor opens as soon as it is ready. Any changes you already made are kept in this browser and you will be able to save them to the repository.",
     "ready": "The repository is ready. You can save now.",
     "failedTitle": "We could not create the repository",
     "failedBody": "Your changes are still kept in this browser. Retry the creation to be able to save.",
@@ -28916,6 +29067,11 @@
     "loadingTitle": "Loading challenge…",
     "untitledChallenge": "Untitled challenge",
     "tabFocusHint": "Tab moves the focus · Ctrl+M to indent again",
+    "editorWait": {
+      "loadingTitle": "Loading repository",
+      "loadingBody": "The editor opens once the challenge repository is ready. Meanwhile you can review the rest of the page.",
+      "unavailable": "The editor opens once the repository is available. Check the notice above to retry."
+    },
     "statementPreviewTab": "Preview",
     "statementPreviewEmpty": "Write the statement in Content to see the preview.",
     "saveConflict": "The template changed in the repository since you opened it. We merged your changes with the current version: review them and save again.",
@@ -30734,6 +30890,7 @@
       "locked": "There are already student submissions: the target cannot change.",
       "lockedLabel": "Target locked",
       "errorTitle": "The target could not be assigned",
+      "loading": "Loading execution targets...",
       "saveFailed": "The target could not be saved. Try again.",
       "unavailable": "The chosen target is no longer available. Pick another one and try again."
     },
@@ -31040,8 +31197,10 @@
         "usage": "Daily usage",
         "open": "Ask the agent",
         "close": "Close the agent chat",
+        "legend": "Uses the course material",
+        "hideAria": "Hide the agent bubble",
         "title": "Agent",
-        "placeholder": "Your question",
+        "placeholder": "Write a message",
         "send": "Send",
         "thinking": "Thinking…",
         "retry": "Retry",
@@ -33918,6 +34077,9 @@
       "confirmAllocation": "The allocated total of {{ count }} student(s) will be set to {{ credits }} credits. It replaces their previous allocation.",
       "confirmTopUp": "Add {{ credits }} credits to the student’s current allocation.",
       "success": "Operation confirmed. Credit balances are being refreshed.",
+      "successTitle": "Credits added",
+      "successOne": "{{ name }} received +{{ credits }} credits. They now have {{ total }} allocated.",
+      "successMany": "Each of the {{ count }} students received +{{ credits }} credits ({{ total }} in total).",
       "saving": "Applying credits…",
       "invalidCredits": "Enter a positive integer multiple of 10, up to 13 digits, without separators.",
       "reasonRequired": "Write a comment for a top-up.",
@@ -33973,6 +34135,7 @@
       "PENDING_COURSE_POOL": "While the course has no budget, the AI assistance will not answer your questions. Let your teaching team know. You can keep working and submit as usual."
     },
     "updated": "Updated: {{ date }}",
+    "settling": "Some of your uses of AI assistance are still being confirmed: your balance may change.",
     "history": {
       "title": "Your movements",
       "reserved": "You have {{ amount }} credits reserved while your AI requests are answered. They are not a use: when each request ends, only what was used is deducted.",
