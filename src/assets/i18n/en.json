@@ -16966,7 +16966,7 @@
       },
       "itemUse": {
         "title": "Which items does a challenge use?",
-        "step1": "Only equipped items enter your challenges. Items a challenge does not spend stay equipped in their row.",
+        "step1": "Only equipped items enter your challenges. You can equip or remove one unless it is in use in a challenge; items a challenge does not spend stay equipped in their row.",
         "step2": "The row where you equip an item decides which challenges use it: a general one in Practical only goes into practical challenges.",
         "step3": "One item of each effect is used, starting with the one you have had the longest, up to the maximum the professor sets for the challenge."
       }

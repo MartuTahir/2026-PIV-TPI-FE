@@ -16966,7 +16966,7 @@
       },
       "itemUse": {
         "title": "¿Qué ítems se usan en un desafío?",
-        "step1": "Solo los equipados entran a tus desafíos. Los que no se gastan siguen equipados en su fila.",
+        "step1": "Solo los equipados entran a tus desafíos. Podés equipar o quitar uno salvo mientras está en uso en un desafío; los que no se gastan siguen equipados en su fila.",
         "step2": "La fila donde equipás un ítem decide en qué desafíos se usa: uno general en Prácticos solo entra en prácticos.",
         "step3": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo, hasta el máximo que fije el profesor para el desafío."
       }

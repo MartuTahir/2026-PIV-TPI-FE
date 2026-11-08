@@ -16718,7 +16718,7 @@
       "noAvailable": "Você não tem itens disponíveis neste curso.",
       "emptySlot": "Sem itens equipados em {{ scope }}",
       "inUseBadge": "Em uso",
-      "inUseNotice": "Este item está em uso em um desafio: volta para a sua fila quando terminar.",
+      "inUseNotice": "Este item está em uso em um desafio: volta para a sua fileira quando terminar.",
       "overflow": "Você tem mais itens equipados do que cabem: remova algum.",
       "slotsUsed": "{{ count }} slots ocupados",
       "slotsUsedOne": "1 slot ocupado",
@@ -16966,7 +16966,7 @@
       },
       "itemUse": {
         "title": "Quais itens são usados em um desafio?",
-        "step1": "Somente os itens equipados entram nos seus desafios. Os que não são gastos continuam equipados na sua fileira.",
+        "step1": "Somente os itens equipados entram nos seus desafios. Você pode equipar ou remover um, exceto enquanto estiver em uso em um desafio; os que não são gastos continuam equipados na sua fileira.",
         "step2": "A fileira onde você equipa um item decide em quais desafios ele é usado: um geral em Práticos só entra em desafios práticos.",
         "step3": "Um de cada efeito é usado, começando por aquele que você tem há mais tempo, até o máximo que o professor definir para o desafio."
       }
