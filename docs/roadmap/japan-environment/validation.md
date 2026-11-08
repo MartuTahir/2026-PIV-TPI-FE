@@ -4,7 +4,7 @@ Validated on 2026-11-07 (America/Buenos_Aires), after merging `origin/develop` f
 `f06347936839` and again at `b628c2dbd065`. Both merges completed without conflicts;
 no hooks were bypassed.
 
-## Results
+## Original implementation results
 
 The final integrated **Core + Roadmap** run passed **6,646 tests in 427 spec files**
 on the final merged base, using one worker.
@@ -83,3 +83,43 @@ See [the environment guide](../japan-environment.md) for exact unit, Angular and
 commands. The browser runner writes ignored artifacts under `test-results/japan/`; selected
 desktop/mobile captures and [the machine-readable browser report](browser-verification.json)
 are committed alongside this record.
+
+## PR review follow-up
+
+The review fixes retain the 3D apartment and connect it to explicit page shop entry/exit,
+while proximity continues to leave the coast visible. Procedural construction now releases
+partial resources and falls back to the tabletop on failure; toggling FX preserves that
+fallback, and a later successful build restores the immersive scene. Failed geometry merging
+is rejected before constructing a mesh. Duplicate navigation points are removed and boats
+require a positive finite circuit length. Ocean colors use the island center before the
+initial theme is built. Foam remains intentionally limited to the seven rocky islets.
+
+Focused validation: 23 pure geometry/navigation/ocean tests, 12 Angular world-service tests
+and 137 page tests passed. Chrome loaded the real apartment asset on entry and restored
+the coast on exit; the 20-minute sailing simulation, mobile viewport, reduced motion and
+FX checks passed with no browser errors. The machine-readable report includes both interior
+transitions. The initial review regressions reproduced the missing entry transition,
+zero-length boat creation and failed merge handling before their fixes.
+
+The challenge-entry assertion and Portuguese translation repairs remain isolated in their
+original commits so reviewers can distinguish those develop repairs from the Japan changes.
+
+The follow-up integrates `origin/develop` at `9e492f79d47c` and then `08fbcaef8a29`
+without conflicts. Final TPI readiness checked integrated source `de871d383e7b`: **0 errors and 1 pre-existing Marketplace warning** (`/o/tup`).
+Geometry failure tests use incompatible real attributes instead of module export mocks,
+so the same cases can run under both the Angular builder and direct Vitest.
+
+Review validation completed on 2026-11-08 (America/Buenos_Aires):
+
+- **6,662 tests in 428 files passed** for Core, Roadmap and the section editor on source
+  `0e2eb73b4d`, including all new Japan regressions.
+- After the final develop merge (`de871d383e7b`), **1,233 tests in 57 files passed** for
+  Accounting, template authoring, bug-line marking and shared dictionaries. These are
+  separate runs; dictionary tests overlap and their counts should not be added.
+- Chrome was rerun after the sailing-circuit extraction: apartment entry/exit, FX, reduced
+  motion, mobile sizing and 4,800 navigation samples passed without browser errors.
+
+The final integrated application TypeScript check (`tsc --noEmit -p tsconfig.app.json`) and
+`npm run verify` passed. ESLint reported 488 existing warnings and **0 errors** on this
+new develop base; stylelint, formatting, overlay focus, back links, tokens, UI kit,
+i18n, error-toast and commit checks all passed. Normal Git hooks remain enabled.
