@@ -26,9 +26,9 @@
   margin: 0;
 }
 
-/* What is left to use comes first and alone; what was received and used follows. */
+/* What is left to use comes first and alone, as wide as what was received and used below it. */
 .main {
-  max-inline-size: 24rem;
+  max-inline-size: 36rem;
 }
 
 .secondary {
