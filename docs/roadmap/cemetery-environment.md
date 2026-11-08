@@ -35,3 +35,7 @@ Grave plots include leaning and damaged headstones, exposed dark graves, displac
 `cemetery-haunting.ts` owns instanced low-poly apparitions, orbiting bat silhouettes, localized procedural fog and distant moon geometry. Spirit poses, bats and fog time freeze while hidden or in reduced motion. The haunting has no downloads, canvas textures, colliders, audio changes or jumpscares. Its geometries, materials and instance buffers are released once, independently of the shared asset cache. The existing FX toggle removes the whole immersive layer.
 
 The browser check now records both an overview and a closer player-camera view, and verifies the spirit matrices and fog time under reduced motion. The 12-mesh scenery budget includes the added atmosphere; triangle measurement multiplies instanced geometry by instance count. Whole-scene frame rate and a physical mobile device remain unmeasured.
+
+## Local Docker compiler limits
+
+Hot reloading the large application exhausted the local Docker VM's available memory and interrupted `ng serve` with `SIGKILL`, leaving the edge without its frontend upstream. Local recovery recreates only `webapp` with an extra ignored override, `templates/.cache/cemetery-runtime.yml`: `GOMAXPROCS=2`, `GOMEMLIMIT=768MiB`, and `UV_THREADPOOL_SIZE=4`. It is applied after the existing compose files and local runtime override. The existing Node heap limit and Angular worker setting are retained. No database, volume or mesh service is recreated, and no application setting is committed for this machine-specific recovery.
