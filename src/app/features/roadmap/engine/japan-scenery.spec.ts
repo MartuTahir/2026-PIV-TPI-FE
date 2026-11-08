@@ -1,9 +1,53 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { buildJapanScenery } from './japan-scenery';
+import * as routes from './japan-water-route';
+import * as geometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { genSectionWorld } from '../domain/world-gen/world-gen';
 
+vi.mock('three/examples/jsm/utils/BufferGeometryUtils.js', { spy: true });
+
 describe('Japanese landscape geometry', () => {
+  it('releases meshes completed before a later batch fails', () => {
+    const geometry = new THREE.BufferGeometry();
+    const release = vi.spyOn(geometry, 'dispose');
+    const merge = vi
+      .spyOn(geometryUtils, 'mergeGeometries')
+      .mockReturnValueOnce(geometry)
+      .mockReturnValueOnce(null as unknown as THREE.BufferGeometry);
+    try {
+      expect(() => buildJapanScenery(0, 0, 20)).toThrow(/merge/i);
+      expect(release).toHaveBeenCalledTimes(1);
+    } finally {
+      merge.mockRestore();
+    }
+  });
+  it('omits boats on a zero-length route without poisoning water animation', () => {
+    const route = vi.spyOn(routes, 'buildJapanWaterRoute').mockReturnValue([
+      { x: 1, z: 1 },
+      { x: 1, z: 1 },
+    ]);
+    try {
+      const scenery = buildJapanScenery(0, 0, 20);
+      scenery.update(5);
+      expect(scenery.group.getObjectByName('sailing-boat-0')).toBeUndefined();
+      const foam = scenery.group.getObjectByName('shoreline-foam') as THREE.InstancedMesh;
+      expect(Array.from(foam.instanceMatrix.array).every(Number.isFinite)).toBe(true);
+      scenery.dispose();
+    } finally {
+      route.mockRestore();
+    }
+  });
+  it('rejects failed geometry merging instead of creating an invalid mesh', () => {
+    const merge = vi
+      .spyOn(geometryUtils, 'mergeGeometries')
+      .mockReturnValue(null as unknown as THREE.BufferGeometry);
+    try {
+      expect(() => buildJapanScenery(0, 0, 20)).toThrow(/merge/i);
+    } finally {
+      merge.mockRestore();
+    }
+  });
   it('freezes both ships and water when hidden, and releases instance buffers only once', () => {
     const scenery = buildJapanScenery(0, 0, 20);
     const boat = scenery.group.getObjectByName('sailing-boat-0')!;

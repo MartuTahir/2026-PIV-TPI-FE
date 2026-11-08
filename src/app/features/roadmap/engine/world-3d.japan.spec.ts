@@ -26,6 +26,10 @@ interface JapanInternals {
   japanTabletopRidge: THREE.Object3D[];
   dirLight: THREE.DirectionalLight | null;
   accentLight1: THREE.PointLight | null;
+  islandCenterX: number;
+  islandCenterZ: number;
+  setupMaritimeEnvironment(radius: number): void;
+  buildJapanClouds(radius: number): void;
   addDistantCities(cx: number, cz: number, islandR: number): Promise<void>;
   resetJapanState(): void;
   npcBaseScale(kind: NpcKind, model: string): number | undefined;
@@ -53,6 +57,50 @@ function setup(load: () => Promise<THREE.Group>): {
 }
 
 describe('World3dService Japan scenery', () => {
+  it('centers the ocean color gradient on a translated island', () => {
+    const { internals } = setup(() => Promise.resolve(new THREE.Group()));
+    internals.islandCenterX = 70;
+    internals.islandCenterZ = -35;
+    vi.spyOn(internals, 'buildJapanClouds').mockImplementation(() => undefined);
+    internals.setupMaritimeEnvironment(20);
+    const geometry = internals.ocean!.mesh.geometry;
+    const positions = geometry.getAttribute('position');
+    const colors = geometry.getAttribute('color');
+    let index = 0;
+    for (let i = 0; i < positions.count; i++) {
+      if (Math.hypot(positions.getX(i) - 70, positions.getZ(i) + 35) < 1) index = i;
+    }
+    const shore = new THREE.Color(JAPAN_ATMOSPHERE.sea.shore);
+    expect(colors.getX(index)).toBeCloseTo(shore.r, 5);
+    expect(colors.getY(index)).toBeCloseTo(shore.g, 5);
+    expect(colors.getZ(index)).toBeCloseTo(shore.b, 5);
+    geometry.dispose();
+  });
+  it('keeps the tabletop usable after construction failure, including FX toggles', async () => {
+    const { world, internals, logger } = setup(() => Promise.resolve(new THREE.Group()));
+    internals.environmentGroup = new THREE.Group();
+    const ridge = new THREE.Group();
+    internals.japanTabletopRidge = [ridge];
+    const build = vi.spyOn(THREE.BufferGeometry.prototype, 'clone').mockImplementation(() => {
+      throw new Error('geometry failure');
+    });
+    try {
+      await expect(internals.addDistantCities(0, 0, 10)).resolves.toBeUndefined();
+      world.setEffectsEnabled(false);
+      world.setEffectsEnabled(true);
+      expect(internals.environmentGroup.visible).toBe(true);
+      expect(ridge.visible).toBe(true);
+      expect(internals.japanCityGroup).toBeNull();
+      expect(logger.error).toHaveBeenCalled();
+      build.mockRestore();
+      await internals.addDistantCities(0, 0, 10);
+      expect(internals.japanCityGroup).not.toBeNull();
+      expect(internals.environmentGroup.visible).toBe(false);
+      internals.resetJapanState();
+    } finally {
+      build.mockRestore();
+    }
+  });
   it('keeps the outdoor landscape visible when walking into and out of market proximity', async () => {
     const { world, internals } = setup(() => Promise.resolve(new THREE.Group()));
     await internals.addDistantCities(0, 0, 10);

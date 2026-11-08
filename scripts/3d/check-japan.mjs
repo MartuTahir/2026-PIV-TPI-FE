@@ -91,6 +91,16 @@ try {
   assert.equal(proximity.at(-1).nearMarket, null, 'The proximity test must leave the market');
 
   // Simulated time advances production animation so full circuits can be checked quickly.
+  const interior = await page.evaluate(async () => {
+    const world = window.japanPreview.world;
+    await world.setInStore(true);
+    const entered = !!world.japanApartmentGroup?.visible && !world.japanCityGroup.visible;
+    await world.setInStore(false);
+    return { entered, exited: !world.japanApartmentGroup?.visible && world.japanCityGroup.visible };
+  });
+  assert.equal(interior.entered, true, 'Explicit entry must show the real apartment asset');
+  assert.equal(interior.exited, true, 'Closing the shop must restore the coast');
+
   const navigation = await page.evaluate(() => {
     const { world, layout } = window.japanPreview;
     const land = [...layout.tiles, ...layout.roads, ...layout.islets].map(tile => {
@@ -171,7 +181,15 @@ try {
   );
   await page.screenshot({ path: resolve(output, 'mobile-fx-on.png') });
   assert.deepEqual(errors, [], 'The browser must have no request, page or shader errors');
-  const report = { navigation, proximity, reducedMotion: true, fxToggle: true, mobile, errors };
+  const report = {
+    navigation,
+    proximity,
+    interior,
+    reducedMotion: true,
+    fxToggle: true,
+    mobile,
+    errors,
+  };
   await writeFile(resolve(output, 'verification.json'), `${JSON.stringify(report, null, 2)}\n`);
   process.stdout.write(
     `Japan browser checks passed. Evidence: ${output}\n${JSON.stringify(navigation)}\n`,

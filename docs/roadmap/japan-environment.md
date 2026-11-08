@@ -2,9 +2,11 @@
 
 The Japan world has an immersive coastal landscape when FX is enabled: snow-capped Fuji,
 coastal villages, pine and cherry gardens, bamboo, a shrine with an arched bridge, sailing
-boats and breaking shoreline foam. FX OFF restores the existing tabletop environment.
+boats and breaking foam around the seven rocky islets. FX OFF restores the existing tabletop environment.
 The playable hexes, progression, player collisions and market entry controls keep their
 existing behavior. Walking near the market only offers entry; it does not hide the coast.
+Explicit shop entry calls `setInStore(true)` to load the apartment backdrop; closing calls
+`setInStore(false)` to restore the coast. The shop overlay remains available if the asset fails.
 
 ## Implementation
 
@@ -31,13 +33,14 @@ diagonal corner cuts and crossings whose endpoints happen to lie in water.
 
 Boats advance along cumulative route lengths at a fixed speed, independent of waypoint
 spacing. Only heading is eased; rounding positions could cut a shore corner. If no safe
-closed route exists, boats are omitted rather than placed on land. These boats are scenery,
+closed route with positive finite length exists, boats are omitted rather than placed on land. These boats are scenery,
 not player-controlled vehicles or gameplay colliders.
 
 ### Animation and resource ownership
 
 The renderer advances the environment using elapsed seconds. Boats follow the waves and
-roll gently. Instanced translucent shoreline bands expand and fade; wind streaks drift and
+roll gently. Instanced translucent foam bands around the seven rocky islets expand and fade;
+the main coastal bays do not have foam anchors. Wind streaks drift and
 fade too. Hidden scenery, FX OFF and reduced motion pause the new animation.
 
 Static objects are merged into vertex-colored batches. Two ship batches and two instanced
@@ -49,7 +52,9 @@ benchmark.
 
 Every generated geometry, material and instance buffer belongs to the scenery. `dispose()`
 is idempotent and subsequent updates do nothing. Cached GLTF assets remain owned by the
-existing asset cache.
+existing asset cache. Failed construction releases partial batches, logs the error and keeps
+the playable tabletop visible, including after subsequent FX toggles. Ocean color bands use
+the island center, initialized before the first maritime theme is built.
 
 ## Automated checks
 

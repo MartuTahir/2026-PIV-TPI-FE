@@ -906,6 +906,7 @@ export class World3dService {
   private meadowSceneryGroup: THREE.Group | null = null;
   private meadowCloudsGroup: THREE.Group | null = null;
   private meadowGeneration = 0;
+  private japanSceneryFailed = false;
   private japanCityGroup: THREE.Group | null = null;
   private japanScenery: JapanScenery | null = null;
   private japanTabletopRidge: THREE.Object3D[] = [];
@@ -2479,6 +2480,13 @@ export class World3dService {
     this.sz = size.z * 0.75;
     this.tileTop = box.max.y;
 
+    // Maritime colors need the layout center before the initial theme builds the ocean.
+    const islandPoints = this.layout.tiles.map(tile => this.ax(tile.q, tile.r));
+    this.islandCenterX =
+      islandPoints.reduce((sum, point) => sum + point[0], 0) / (islandPoints.length || 1);
+    this.islandCenterZ =
+      islandPoints.reduce((sum, point) => sum + point[1], 0) / (islandPoints.length || 1);
+
     // Apply the initial theme (table, lighting and accessories)
     this.applyTheme(initialTheme);
 
@@ -3271,7 +3279,10 @@ export class World3dService {
       const far = new THREE.Color(JAPAN_ATMOSPHERE.sea.deep);
       const color = new THREE.Color();
       for (let i = 0; i < positions.count; i++) {
-        const distance = Math.hypot(positions.getX(i), positions.getZ(i));
+        const distance = Math.hypot(
+          positions.getX(i) - this.islandCenterX,
+          positions.getZ(i) - this.islandCenterZ,
+        );
         color.copy(near).lerp(far, THREE.MathUtils.smoothstep(distance, 8, 150));
         colors.setXYZ(i, color.r, color.g, color.b);
       }
@@ -5655,6 +5666,7 @@ export class World3dService {
    * world must not leak into the next one, and a build still in flight finds `inStore` off.
    */
   private resetJapanState(): void {
+    this.japanSceneryFailed = false;
     this.japanScenery?.dispose();
     this.japanScenery = null;
     this.japanCityGroup = null;
@@ -5691,10 +5703,16 @@ export class World3dService {
     this.japanScenery = null;
     this.japanCityGroup = null;
     if (this.isDestroyed || this.biome !== 'japan') return Promise.resolve();
-    const scenery = buildJapanScenery(cx, cz, islandR, tiles, this.sx, land);
-    this.japanScenery = scenery;
-    this.japanCityGroup = scenery.group;
-    this.scene.add(scenery.group);
+    try {
+      const scenery = buildJapanScenery(cx, cz, islandR, tiles, this.sx, land);
+      this.japanScenery = scenery;
+      this.japanCityGroup = scenery.group;
+      this.scene.add(scenery.group);
+      this.japanSceneryFailed = false;
+    } catch (error) {
+      this.japanSceneryFailed = true;
+      this.logger.error('Failed to build Japan scenery; keeping the tabletop environment', error);
+    }
     this.applyJapanVisibility();
     return Promise.resolve();
   }
@@ -5954,6 +5972,8 @@ export class World3dService {
    */
   private applyJapanEffectsState(on: boolean): void {
     if (this.biome !== 'japan') return;
+    // Preserve the playable tabletop even when FX is toggled after a scenery failure.
+    on = on && !this.japanSceneryFailed;
     const style = BIOME_STYLE.japan;
     if (this.environmentGroup) this.environmentGroup.visible = !on;
     if (this.ocean) this.ocean.mesh.visible = on;

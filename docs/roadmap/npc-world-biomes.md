@@ -159,10 +159,11 @@ and Maestro Panda.
   end castle is the Japanese Train Station (`train_station.glb`, scale 0.9), and annexes use Japanese
   houses and market stalls (`House_4x5.gltf`, `MarketStall_Table_Flat.gltf`, `MarketStall_Table_Tiered.gltf`).
   Torii gates are placed along paths leading to challenge doors and endpoints.
-- **Terrain and Ambience:** Cherry blossom and Zen garden palette (`BIOME_STYLE.japan`: pale pink
-  sky `#ffeef2`, soft green foliage `#7fa382`, warm earth roads `#69584b`). The horizon features a ring of distant modern/historic
-  city clusters (`city_distant.glb`), and entering the market activates an apartment backdrop
-  environment (`apartment.glb`). Both groups implement explicit resource disposal (`disposeGroup`) and concurrency guards.
+- **Terrain and Ambience:** FX ON uses a blue sky (`JAPAN_ATMOSPHERE.sky`: `#b9dce6`),
+  procedural Fuji, coastal villages and gardens. The distant skyline no longer loads `city_distant.glb`.
+  Explicit market entry activates the cached `apartment.glb` backdrop; closing the shop restores
+  the coast. Walking near a market only offers entry. Procedural resources have idempotent disposal;
+  apartment loading retains concurrency and failure guards. See [Japan environment](japan-environment.md).
 - **Characters:** Maestro Panda (`panda.glb`) serves as the village librarian at the starting spawn,
   providing custom dialogue and Japanese greeting context while handing and tracking unit annexes.
 - **Asset Optimization:** The Maestro Panda character originally weighed 3.74 MB with 29 animation tracks.
@@ -172,9 +173,9 @@ and Maestro Panda.
   2. Deduplication, resampling, and mesh quantization via `@gltf-transform`, outputting a clean standard glTF 2.0
      binary weighing **348.76 KB** (~91% size reduction) without requiring Draco/Meshopt decoders in Three.js.
 - **Accessibility (A11y) Review Evidence:**
-  - **Color Contrast (WCAG 2.1 AA):** Text and UI overlay elements on top of the Japan biome palette
-    (sky `#ffeef2`, ground `#7fa382`, roads `#69584b`) were audited using Lighthouse and manual color-ratio
-    analysis, satisfying a contrast ratio > 4.5:1 for standard text and > 3:1 for large UI badges.
+  - **Color Contrast:** The earlier Lighthouse/color-ratio audit used the previous pink sky
+    (`#ffeef2`); it is historical evidence and does not validate the current blue FX sky.
+    Current visual and browser-check evidence is recorded in [Japan validation](japan-environment/validation.md).
   - **Non-Color Distinction:** Landmarks and challenge objectives use distinguishable structural silhouettes
     (multi-tiered pagoda roof, distinct torii gate, stone lanterns) so recognition never relies on color perception alone.
   - **Motion Sensitivity (`prefers-reduced-motion`):** Ambient animations (camera drifts, prop bobbing, particle motion)

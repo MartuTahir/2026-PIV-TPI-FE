@@ -64,9 +64,18 @@ class SceneryBatch {
     this.parts.push(g);
   }
 
+  dispose(): void {
+    this.parts.splice(0).forEach(part => part.dispose());
+  }
+
   finish(name: string, glow = false): THREE.Mesh {
-    const geometry = mergeGeometries(this.parts);
-    this.parts.forEach(part => part.dispose());
+    let geometry: THREE.BufferGeometry | null;
+    try {
+      geometry = mergeGeometries(this.parts);
+    } finally {
+      this.dispose();
+    }
+    if (!geometry) throw new Error('Could not merge Japan scenery geometry');
     const material = new THREE.MeshStandardMaterial({
       vertexColors: true,
       roughness: 0.88,
@@ -222,12 +231,48 @@ export function buildJapanScenery(
   const group = new THREE.Group();
   group.name = 'japan-landscape';
   group.position.set(cx, 0, cz);
-  const coast = new SceneryBatch();
-  const villages = new SceneryBatch();
-  const trees = new SceneryBatch();
-  const details = new SceneryBatch();
-  const lamps = new SceneryBatch();
-  const fuji = new SceneryBatch();
+  const batches: SceneryBatch[] = [];
+  const batch = (): SceneryBatch => {
+    const result = new SceneryBatch();
+    batches.push(result);
+    return result;
+  };
+  try {
+    return buildScenery(group, batch, cx, cz, islandRadius, tiles, tileWidth, land);
+  } catch (error) {
+    // Construction is transactional: a failed batch must not retain earlier GPU resources.
+    group.traverse(object => {
+      if (!(object instanceof THREE.Mesh)) return;
+      if (object instanceof THREE.InstancedMesh) object.dispose();
+      const mesh = object as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
+      mesh.geometry.dispose();
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      materials.forEach(material => material.dispose());
+    });
+    group.clear();
+    throw error;
+  } finally {
+    batches.forEach(part => part.dispose());
+  }
+}
+
+/** Builds into resources owned by the public transactional boundary. */
+function buildScenery(
+  group: THREE.Group,
+  batch: () => SceneryBatch,
+  cx: number,
+  cz: number,
+  islandRadius: number,
+  tiles: readonly { x: number; z: number; q?: number; r?: number }[],
+  tileWidth: number,
+  land: readonly JapanLandObstacle[],
+): JapanScenery {
+  const coast = batch();
+  const villages = batch();
+  const trees = batch();
+  const details = batch();
+  const lamps = batch();
+  const fuji = batch();
   const shoreAnchors: { x: number; z: number }[] = [];
   const waterAnchors: { x: number; z: number }[] = [];
   const boats: { mesh: THREE.Mesh; offset: number }[] = [];
@@ -446,7 +491,12 @@ export function buildJapanScenery(
     waterAnchors.push({ x: Math.cos(angle) * radius, z: Math.sin(angle) * radius });
   }
   // Small sailing boats establish scale between the board and the far coast.
-  const route = buildJapanWaterRoute(islandRadius + 7, distance - 12, obstacles);
+  const route = buildJapanWaterRoute(islandRadius + 7, distance - 12, obstacles).filter(
+    (point, index, points) => {
+      const next = points[(index + 1) % points.length];
+      return Math.hypot(next.x - point.x, next.z - point.z) > 0;
+    },
+  );
   // Arc lengths keep speed independent of the number and spacing of navigation waypoints.
   const lengths = [0];
   for (let i = 0; i < route.length; i++) {
@@ -454,8 +504,9 @@ export function buildJapanScenery(
     lengths.push(lengths[i] + Math.hypot(next.x - route[i].x, next.z - route[i].z));
   }
   const routeLength = lengths[lengths.length - 1];
-  for (let i = 0; i < (route.length ? 2 : 0); i++) {
-    const boat = new SceneryBatch();
+  const navigable = Number.isFinite(routeLength) && routeLength > 0;
+  for (let i = 0; i < (navigable ? 2 : 0); i++) {
+    const boat = batch();
     rock(boat, PALETTE.wood, 0, 0.08, 0, 1.4, 0.28, 0.48);
     boat.add(new THREE.CylinderGeometry(0.035, 0.05, 2.6, 6), PALETTE.wood, [0, 1.4, 0]);
     const sail = new THREE.Shape();
@@ -471,7 +522,7 @@ export function buildJapanScenery(
   }
 
   // Exact hex-edge skirts: decorate only exposed edges, below the gameplay surface.
-  const edgeBatch = new SceneryBatch();
+  const edgeBatch = batch();
   const tileSet = new Set(tiles.map(t => `${Math.round(t.x * 100)},${Math.round(t.z * 100)}`));
   const axialSet = new Set(tiles.map(t => `${t.q},${t.r}`));
   const neighbors = [
@@ -499,18 +550,17 @@ export function buildJapanScenery(
       rock(edgeBatch, PALETTE.grass, x, -0.18, z, tileWidth * 0.27, 0.07, tileWidth * 0.27);
     }
   }
-  group.add(
-    fuji.finish('mount-fuji'),
-    coast.finish('coastal-terrain'),
-    villages.finish('coastal-villages'),
-    trees.finish('coastal-gardens'),
-    details.finish('shrine-islets'),
-    lamps.finish('village-lanterns', true),
-  );
+  group.add(fuji.finish('mount-fuji'));
+  group.add(coast.finish('coastal-terrain'));
+  group.add(villages.finish('coastal-villages'));
+  group.add(trees.finish('coastal-gardens'));
+  group.add(details.finish('shrine-islets'));
+  group.add(lamps.finish('village-lanterns', true));
   if (tiles.length) group.add(edgeBatch.finish('island-rock-skirt'));
   const foam = buildWaterBands(shoreAnchors, true);
+  group.add(foam.mesh);
   const streaks = buildWaterBands(waterAnchors, false);
-  group.add(foam.mesh, streaks.mesh);
+  group.add(streaks.mesh);
   let disposed = false;
   let time = 0;
   const scenery: JapanScenery = {
@@ -518,7 +568,7 @@ export function buildJapanScenery(
     update(dt: number, reducedMotion = false): void {
       if (disposed || reducedMotion || !group.visible) return;
       time += Math.max(0, dt);
-      for (const boat of boats) {
+      for (const boat of navigable ? boats : []) {
         const progress = (time * 0.75 + boat.offset) % routeLength;
         let segment = 0;
         while (segment < route.length - 1 && lengths[segment + 1] < progress) segment++;
