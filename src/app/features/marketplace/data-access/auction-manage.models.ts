@@ -86,9 +86,18 @@ export interface AuctionListItem extends AuctionResponse {
   readonly inFinalPhase?: boolean | null;
 }
 
-/** Swagger `AuctionDetailDto`: the list item plus the closing result (reserved, always null). */
+/**
+ * Swagger `AuctionResultDto` as staff read it: only the fields the screens use. `finalAmount` is the
+ * winning amount of a settled auction.
+ */
+export interface AuctionResult {
+  readonly state?: string;
+  readonly finalAmount?: number | null;
+}
+
+/** Swagger `AuctionDetailDto`: the list item plus the closing result; `null` while in preparation. */
 export interface AuctionDetail extends AuctionListItem {
-  readonly result?: Readonly<Record<string, unknown>> | null;
+  readonly result?: AuctionResult | null;
 }
 
 /** Swagger `PageResponseDto` of `GET /auctions/manage`: an open auction carries its best bid. */

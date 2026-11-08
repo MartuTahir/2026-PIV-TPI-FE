@@ -8144,6 +8144,7 @@
           "hidden": "Hidden until the end",
           "hiddenShort": "Hidden",
           "none": "No bids yet",
+          "closedNoAmount": "See the result in the detail",
           "deserted": "Nobody bid"
         },
         "base": "Base: {{ amount }}",

@@ -8144,6 +8144,7 @@
           "hidden": "Oculta até o encerramento",
           "hiddenShort": "Oculto",
           "none": "Ainda sem ofertas",
+          "closedNoAmount": "Veja o resultado no detalhe",
           "deserted": "Ninguém deu lance"
         },
         "base": "Base: {{ amount }}",
