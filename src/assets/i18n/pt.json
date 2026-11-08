@@ -14374,7 +14374,7 @@
             "loading": "Carregando os ajustes de moedas…",
             "loadErrorTitle": "Não conseguimos carregar os ajustes",
             "loadError": "Accounting não respondeu. Tente de novo em alguns minutos.",
-            "unavailable": "A lista de ajustes de toda a organização ainda não está disponível em Accounting.",
+            "unavailable": "Os ajustes manuais de moedas estão desligados no Accounting.",
             "forbidden": "Você não tem permissão para ver os ajustes de moedas da organização.",
             "range": "Ajustes {{ from }}–{{ to }} de {{ total }}",
             "noun": "ajustes",
@@ -14401,9 +14401,16 @@
             "reason": "Motivo",
             "noReason": "Sem motivo registrado",
             "statusTitle": "Estado",
-            "voidUnavailable": "Anular registra um movimento que compensa este ajuste e o marca como anulado, sem apagá-lo. Ainda não está disponível em Accounting.",
+            "voidHint": "Anular registra um movimento que compensa este ajuste e o marca como anulado, sem apagá-lo. Se era um crédito, o aluno precisa ter essas moedas disponíveis.",
+            "voidReason": "Motivo da anulação (opcional)",
+            "voidReasonHint": "Fica no histórico do aluno. Sem motivo, aparece \"Anulação de um ajuste manual\".",
+            "voiding": "Anulando…",
             "void": "Anular",
             "voidedOn": "Anulado em {{ when }} por {{ who }}. O ajuste original continua no histórico.",
+            "voidReasonTitle": "Motivo da anulação",
+            "voidReasonLoading": "Carregando o motivo da anulação…",
+            "voidReasonUnavailable": "Não conseguimos ler o motivo da anulação. Tente abrir o detalhe de novo.",
+            "voidReasonNone": "Nenhum motivo foi registrado.",
             "fields": {
               "when": "Data e hora",
               "responsible": "Responsável",
@@ -14413,10 +14420,34 @@
               "amount": "Valor"
             }
           },
+          "void": {
+            "confirm": {
+              "title": "Anular este ajuste?",
+              "message": {
+                "credit": "Serão descontadas {{ amount }} moedas de {{ student }} para compensar o crédito. O ajuste original fica no histórico, marcado como anulado.",
+                "debit": "Serão devolvidas {{ amount }} moedas a {{ student }} para compensar o desconto. O ajuste original fica no histórico, marcado como anulado."
+              },
+              "back": "Voltar"
+            },
+            "success": "Ajuste de {{ student }} anulado.",
+            "errors": {
+              "alreadyVoided": "Este ajuste já estava anulado. Atualizamos a lista.",
+              "idConflict": "Não conseguimos anular o ajuste. Tente de novo.",
+              "insufficientBalance": "O aluno já gastou ou reservou essas moedas, então o crédito não pode ser anulado.",
+              "balanceOverflow": "Devolver essas moedas deixaria o saldo do aluno acima do máximo permitido.",
+              "notAuthor": "Você só pode anular os ajustes que fez.",
+              "notFound": "Este ajuste não existe mais nesse curso. Atualizamos a lista.",
+              "archived": "O curso está arquivado: seus ajustes não podem ser anulados.",
+              "inactive": "A conta do aluno neste curso está inativa.",
+              "forbidden": "Você não tem permissão para anular ajustes de moedas.",
+              "session": "Sua sessão expirou. Entre de novo e tente outra vez.",
+              "retry": "O Accounting não respondeu. Tente de novo em alguns minutos."
+            }
+          },
           "adjust": {
             "subtitle": "Escolha o curso e depois os alunos",
             "course": "Curso do ajuste",
-            "courseHint": "Cada ajuste é de um só curso: seus alunos são listados.",
+            "courseHint": "Só cursos ativos. Cada ajuste é de um só curso: seus alunos com a conta ativa são listados.",
             "pickCourse": "Escolha um curso para ver seus alunos.",
             "loading": "Carregando o que você pode ajustar neste curso…"
           }
@@ -17340,7 +17371,7 @@
         "number": "Matrícula {{ number }}",
         "loading": "Carregando os alunos do curso…",
         "loadFailed": "Não conseguimos carregar os alunos do curso.",
-        "empty": "O curso ainda não tem alunos.",
+        "empty": "O curso não tem alunos com a conta ativa.",
         "noMatch": "Nenhum aluno corresponde à busca.",
         "required": "Revise os alunos escolhidos: devem ser alunos do curso.",
         "singleNotAllowed": "Escolher um só aluno não está habilitado: escolha pelo menos dois.",
@@ -17400,6 +17431,8 @@
       },
       "skipped": {
         "title": "{{ count }} alunos não receberam o movimento",
+        "show": "Ver quais alunos não o receberam e por quê",
+        "hide": "Ocultar o detalhe dos alunos",
         "reason": {
           "ACCOUNT_INACTIVE": "Não está mais ativo no curso",
           "ACCOUNT_NOT_FOUND": "Não tem conta neste curso",

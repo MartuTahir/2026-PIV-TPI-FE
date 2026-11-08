@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
@@ -9,12 +10,15 @@ import {
   model,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericIcon,
+  GenericIconButton,
   GenericInput,
   GenericSearchField,
   GenericSelect,
@@ -63,6 +67,8 @@ export interface SkippedStudent {
     GenericButton,
     GenericCallout,
     GenericCheckbox,
+    GenericIcon,
+    GenericIconButton,
     GenericInput,
     GenericSearchField,
     GenericSelect,
@@ -91,6 +97,31 @@ export class CoinAdjustmentPanelComponent {
   readonly failure = input<CoinGrantFailure | null>(null);
   /** Students the last adjustment left out; empty when it reached everybody. */
   readonly skipped = input<readonly SkippedStudent[]>([]);
+
+  /**
+   * Tab of the adjustment the failure and the skipped belong to. They stay on that tab: the other
+   * one is another movement and starts clean. Null shows them on any tab.
+   */
+  readonly resultMode = input<CoinAdjustmentMode | null>(null);
+
+  /** Whether the result is of the tab open. */
+  private readonly resultHere = computed(() => {
+    const owner = this.resultMode();
+    return owner === null || owner === this.mode();
+  });
+  protected readonly shownFailure = computed(() => (this.resultHere() ? this.failure() : null));
+  protected readonly shownSkipped = computed(() => (this.resultHere() ? this.skipped() : []));
+  /**
+   * The failure notice of the tab. "Nobody could get it" never shows: the list of who was left out
+   * and why says it, and the flow always hands that list with it.
+   */
+  protected readonly visibleFailure = computed(() => {
+    const failure = this.shownFailure();
+    return failure?.kind === 'noEligible' ? null : failure;
+  });
+
+  /** Whether the list of who was left out is open; each new answer starts it closed. */
+  protected readonly skippedOpen = linkedSignal({ source: this.skipped, computation: () => false });
   /** Students already picked when the panel opens, e.g. the one whose history it came from. */
   readonly preselected = input<readonly string[]>([]);
 
@@ -134,6 +165,26 @@ export class CoinAdjustmentPanelComponent {
   // --- Amount ---
 
   protected readonly amountText = signal('');
+  private readonly amountField = viewChild('amountField', { read: GenericInput });
+  private readonly amountHost = viewChild<string, ElementRef<HTMLElement>>('amountField', {
+    read: ElementRef,
+  });
+
+  /**
+   * What is typed in the amount. A key that would take it over the cap of the policy is not taken:
+   * the field goes back to the last amount allowed, so nobody can write more than the maximum.
+   */
+  protected typeAmount(text: string): void {
+    const parsed = parseCoinAmount(text, this.maxAmount());
+    if ('problem' in parsed && parsed.problem === 'tooLarge') {
+      // The kit field keeps its own value, and the native input shows it: both go back.
+      this.amountField()?.value.set(this.amountText());
+      const input = this.amountHost()?.nativeElement.querySelector<HTMLInputElement>('input');
+      if (input) input.value = this.amountText();
+      return;
+    }
+    this.amountText.set(text);
+  }
   protected readonly maxAmount = computed(() => this.policy().maxAmount);
   private readonly parsedAmount = computed(() =>
     parseCoinAmount(this.amountText(), this.maxAmount()),
@@ -194,7 +245,7 @@ export class CoinAdjustmentPanelComponent {
    * missing: a field only complains about what was typed wrong, or what the backend pointed at.
    */
   private readonly serverFields = computed(() => {
-    const failure = this.failure();
+    const failure = this.shownFailure();
     return failure?.kind === 'validation' ? failure.fields : [];
   });
 
