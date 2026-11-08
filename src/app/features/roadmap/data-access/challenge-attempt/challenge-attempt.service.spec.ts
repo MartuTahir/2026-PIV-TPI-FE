@@ -1164,10 +1164,30 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     );
 
     expect(toastError).toHaveBeenCalledWith(
-      'Este intento arriesga una vida y no te queda ninguna libre. Podrás volver a intentarlo cuando recuperes una o se libere alguna reservada.',
+      'Este intento arriesga una vida y no te queda ninguna libre. Podrás volver a intentarlo cuando recuperes una.',
     );
     expect(navigate).not.toHaveBeenCalled();
     expect(service.opening()).toBe(false);
+  });
+
+  it('names the reserved lives only when the student has one held (#438)', () => {
+    balances = { courses: [{ courseId: 'c-1', lives: 1, reservedLives: 1 }] };
+    openConfirmed(theoretical);
+    skipTheGate();
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/accounting-reservation-rejected',
+        title: 'Conflict',
+        status: 409,
+        reason: 'INSUFFICIENT_LIVES',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(toastError).toHaveBeenCalledWith(
+      'Este intento arriesga una vida y no te queda ninguna libre. Podrás volver a intentarlo cuando recuperes una o se libere alguna reservada.',
+    );
   });
 
   it('keeps the generic message for any other Accounting refusal', () => {
@@ -1906,7 +1926,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       );
 
       expect(handoff.progress()?.failure).toBe(
-        'Este intento arriesga una vida y no te queda ninguna libre. Podrás volver a intentarlo cuando recuperes una o se libere alguna reservada.',
+        'Este intento arriesga una vida y no te queda ninguna libre. Podrás volver a intentarlo cuando recuperes una.',
       );
     });
 

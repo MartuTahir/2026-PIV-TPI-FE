@@ -47,6 +47,7 @@ import {
 } from './challenge-attempt.models';
 import { readAttemptItems, saveAttemptItems } from '../../../accounting/data-access/attempt-items';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import type { CourseBalance } from '../../../accounting/data-access/accounting.models';
 import { ChallengeEntryItemsService, EntryItem } from './challenge-entry-items.service';
 
 /** An attempt waiting for the student to confirm entering with the items it would reserve. */
@@ -149,7 +150,7 @@ function toGateReason(raw: string | null | undefined): GateReason | null {
  */
 function isInsufficientLives(error: ApiError): boolean {
   return (
-    (error.problem.type?.endsWith('/accounting-reservation-rejected') ?? false) &&
+    error.slug === 'accounting-reservation-rejected' &&
     error.problem.reason === 'INSUFFICIENT_LIVES'
   );
 }
@@ -900,10 +901,7 @@ export class ChallengeAttemptService {
    */
   private reasonText(reason: GateReason | null, courseId?: string): string {
     if (reason === 'no_lives' && courseId) {
-      const balance = this.injector
-        .get(AccountingService)
-        .userAccounting.value()
-        ?.courses.find(course => course.courseId === courseId);
+      const balance = this.courseLives(courseId);
       const reserved = balance?.reservedLives ?? 0;
       if (reserved > 0) {
         // Singular when one is left and when one is held: "1 vida", "1 está reservada".
@@ -919,6 +917,14 @@ export class ChallengeAttemptService {
     return this.i18n.t(`attemptGate.${reason ?? 'unknown'}`);
   }
 
+  /** The student's lives in the course, as the accounting screen last read them. */
+  private courseLives(courseId: string): CourseBalance | undefined {
+    return this.injector
+      .get(AccountingService)
+      .userAccounting.value()
+      ?.courses.find(course => course.courseId === courseId);
+  }
+
   /**
    * The Motor re-evaluates the gate and refuses with `403 student-not-eligible` plus the gate
    * `reason` (e.g. `origin_unavailable`): that reason is shown like the pre-check's. Any other
@@ -931,7 +937,7 @@ export class ChallengeAttemptService {
       return;
     }
     if (error instanceof ApiError) {
-      this.toast.error(this.describeApiError(error));
+      this.toast.error(this.describeApiError(error, courseId));
       return;
     }
     this.toast.error(this.i18n.t('attemptGate.openFailed'));
@@ -944,21 +950,30 @@ export class ChallengeAttemptService {
       return this.gateRefusalText(reason, courseId);
     }
     return error instanceof ApiError
-      ? this.describeApiError(error)
+      ? this.describeApiError(error, courseId)
       : this.i18n.t('attemptGate.openFailed');
   }
 
   /**
    * Maps the Motor refusal to a message of ours by its type and status, never by passing the
    * server text through: the attempts are used up, a cooldown is running, or the service is down.
+   * Without free lives, a reserved one is named only when the student does have one held.
    */
-  private describeApiError(error: ApiError): string {
+  private describeApiError(error: ApiError, courseId?: string): string {
     if (error.problem.code === STUDENT_GIT_NOT_CONFIGURED) {
       return this.i18n.t('attemptPreparing.failures.gitNotConfigured', {
         provider: gitProviderLabel(error.problem.params?.['provider']),
       });
     }
-    return this.i18n.t(`attemptPreparing.failures.${failureKey(error)}`);
+    const key = failureKey(error);
+    if (
+      key === 'insufficientLives' &&
+      courseId &&
+      (this.courseLives(courseId)?.reservedLives ?? 0) > 0
+    ) {
+      return this.i18n.t('attemptPreparing.failures.insufficientLivesReserved');
+    }
+    return this.i18n.t(`attemptPreparing.failures.${key}`);
   }
 
   /**
