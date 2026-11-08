@@ -97,6 +97,8 @@ export class CohortProfessorHeaderComponent {
   readonly hasGitOrganization = input<boolean>(false);
   /** Whether the question bank is on screen: its button would only open the same page. */
   readonly questionBankOpen = input<boolean>(false);
+  /** #204: the host resolves the bank capability, independently of practical authoring. */
+  readonly canOpenQuestionBank = input<boolean>(false);
 
   /** Asks the host to open the professor assignment modal. */
   readonly assignProfessors = output<void>();

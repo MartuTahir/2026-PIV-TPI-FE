@@ -118,6 +118,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           [isArchived]="isArchived()"
           [hasGitOrganization]="hasGitOrganization()"
           [questionBankOpen]="questionBankOpen()"
+          [canOpenQuestionBank]="canOpenQuestionBank()"
           (assignProfessors)="openAssignModal()"
           (openSettings)="goToCourseSection(currentCohort.id, 'settings')"
           (openGroups)="goToCourseSection(currentCohort.id, 'groups')"
@@ -325,6 +326,8 @@ export class CohortLayoutPageComponent {
   readonly canViewDashboard = this.facade.canViewDashboard;
   /** The teacher panel tab: course staff holding the panel code; the route asks the membership. */
   readonly canViewTeacherPanel = computed(() => this.permissions.can('viewCourseTeacherPanel'));
+  /** #204: the bank entry uses the same capability as its route. */
+  readonly canOpenQuestionBank = computed(() => this.permissions.can('readTheoreticalBank'));
   readonly isStudent = this.facade.isStudent;
   /**
    * The read-only notice follows the role, not `canWrite()`: that one is also false while the

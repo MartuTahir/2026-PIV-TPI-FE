@@ -65,6 +65,63 @@ function routeAt(path: string): Route {
 }
 
 describe('COURSES_ROUTES', () => {
+  describe('the course question bank (#204)', () => {
+    const bankRoute = (): Route | undefined =>
+      routeAt(':cohortId').children?.find(child => child.path === 'question-bank');
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('keeps the course membership and teaching membership checks around every bank screen', () => {
+      expect(routeAt(':cohortId').canActivate).toContain(cohortMembershipGuard);
+      expect(bankRoute()?.canActivate).toEqual([cohortProfessorGuard]);
+      expect(bankRoute()?.children?.map(child => child.path)).toEqual([
+        '',
+        'questions/new',
+        'questions/:itemId/edit',
+        'import',
+      ]);
+    });
+
+    it.each([
+      ['GESTOR', ['theoretical-challenge.item.read'], 'ready', true],
+      ['PROFESSOR', ['theoretical-challenge.item.read'], 'ready', true],
+      ['GESTOR', [], 'ready', false],
+      ['PROFESSOR', ['practical-challenge.challenge.write'], 'ready', false],
+      ['ADMIN', [], 'ready', false],
+      ['STUDENT', ['theoretical-challenge.attempt.read'], 'ready', false],
+      ['GESTOR', [], 'error', true],
+      ['PROFESSOR', [], 'error', true],
+      ['ADMIN', [], 'error', false],
+      ['STUDENT', [], 'error', false],
+    ] as const)('matches a %s with %j and a %s snapshot: %s', (role, granted, state, expected) => {
+      const tokenStore = fakeTokenStore();
+      tokenStore.role.set(role);
+      tokenStore.authenticated.set(true);
+      const grants = new Set<string>(granted);
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          { provide: TokenStoreService, useValue: tokenStore },
+          {
+            provide: UserCapabilitiesService,
+            useValue: {
+              state: signal<CapabilityLoadState>(state),
+              has: (permission: string): boolean => grants.has(permission),
+            },
+          },
+        ],
+      });
+
+      const result = runCanMatchGuard(bankRoute()?.canMatch?.[0]);
+      if (expected) {
+        expect(result).toBe(true);
+      } else {
+        expect(result).toBeInstanceOf(UrlTree);
+        expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe('/dashboard');
+      }
+    });
+  });
+
   it('resolves membership on the cohort route and guards professor subroutes', () => {
     expect(routeAt(':cohortId').canActivate).toEqual([cohortMembershipGuard, pendingSurveyGuard]);
     expect(routeAt(':cohortId').canActivateChild).toEqual([pendingSurveyGuard]);
