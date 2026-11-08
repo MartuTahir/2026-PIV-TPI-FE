@@ -1,266 +1,230 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  signal,
-  computed,
-} from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Router, ActivatedRoute } from '@angular/router';
+
 import { TPipe } from '../../../../../core/i18n';
-import { ToastService } from '../../../../../core/services/toast.service';
-import {
-  GenericButton,
-  GenericButtonStyle,
-  GenericInput,
-  GenericTitle,
-  GenericSpinner,
-} from '@2026-p4-fe/ui';
-import { ReviewChallengeAuthoringService, ReviewChallengeRequest } from '../../data-access/review-challenge-authoring.service';
+import { GenericButton, GenericModal, GenericSpinner } from '@2026-p4-fe/ui';
+
+import { ReviewChallengeAuthoringService } from '../data-access/review-challenge-authoring.service';
+import { VpcrReviewChallengeAuthoringResponse } from '../data-access/review-challenge.models';
 
 @Component({
   selector: 'app-review-challenge-authoring-page',
   standalone: true,
-  imports: [
-    CommonModule,
-    TPipe,
-    GenericButton,
-    GenericButtonStyle,
-    GenericInput,
-    GenericTitle,
-    GenericSpinner,
-  ],
+  imports: [CommonModule, TPipe, GenericButton, GenericModal, GenericSpinner],
   template: `
-    <div class="authoring-screen">
-      <header class="page-header">
-        <generic-title [level]="1">{{ 'reviewAuthoring.title' | t }}</generic-title>
-        <div class="actions">
-          <generic-button
-            variant="ghost"
-            size="md"
-            (click)="goBack()"
-          >
-            {{ 'common.cancel' | t }}
-          </generic-button>
-          <generic-button
-            variant="primary"
-            size="md"
-            [disabled]="saving() || !canSave()"
-            (click)="save()"
-          >
-            @if (saving()) {
-              <generic-spinner size="sm" />
-            } @else {
-              {{ 'common.save' | t }}
-            }
-          </generic-button>
+    <div class="review-challenge-authoring-page">
+      @if (authoringResource() && !authoringResource().value()) {
+        <div class="loading">
+          <generic-spinner size="large"></generic-spinner>
+          <p>{{ 'vpcr.loadingContent' | t }}</p>
         </div>
-      </header>
-
-      <main class="page-content">
-        <section class="form-section">
-          <generic-input
-            [label]="'reviewAuthoring.titleLabel' | t"
-            [required]="true"
-            [value]="title()"
-            (valueChange)="title.set($event)"
-          />
-          <generic-input
-            [label]="'reviewAuthoring.descriptionLabel' | t"
-            [required]="true"
-            [value]="description()"
-            (valueChange)="description.set($event)"
-          />
-        </section>
-
-        <div class="files-grid">
-          <section class="file-group">
-            <h3>{{ 'reviewAuthoring.originalFilesLabel' | t }}</h3>
-            <generic-input
-              [label]="'reviewAuthoring.uploadFilesLabel' | t"
-              accept="text/plain, .java, .py, .cpp, .cs"
-              (valueChange)="onFilesSelected($event, 'original')"
-            />
-            <ul class="file-list">
-              @for (path of originalFilesPaths(); track path) {
-                <li>{{ path }} <button genericButton variant="ghost" (click)="removeFile('original', path)">×</button></li>
-              }
-            </ul>
-          </section>
-
-          <section class="file-group">
-            <h3>{{ 'reviewAuthoring.modifiedFilesLabel' | t }}</h3>
-            <generic-input
-              [label]="'reviewAuthoring.uploadFilesLabel' | t"
-              accept="text/plain, .java, .py, .cpp, .cs"
-              (valueChange)="onFilesSelected($event, 'modified')"
-            />
-            <ul class="file-list">
-              @for (path of modifiedFilesPaths(); track path) {
-                <li>{{ path }} <button genericButton variant="ghost" (click)="removeFile('modified', path)">×</button></li>
-              }
-            </ul>
-          </section>
+      } @else {
+        <div class="authoring-page">
+          <header class="page-header">
+            <h1>{{ 'vpcr.authoringTitle' | t }}</h1>
+            <div class="page-actions">
+              <generic-button variant="primary" size="md" (click)="saveDraft()">
+                {{ 'common.saveDraft' | t }}
+              </generic-button>
+              <generic-button variant="secondary" size="md" (click)="markReady()">
+                {{ 'vpcr.markReady' | t }}
+              </generic-button>
+            </div>
+          </div>
+          <div class="authoring-content">
+            <div class="content-fields">
+              <div class="form-field">
+                <label>{{ 'vpcr.title' | t }}</label>
+                <div class="field-value">{{ authoringResource()?.value()?.title }}</div>
+              </div>
+              <div class="form-field">
+                <label>{{ 'vpcr.statement' | t }}</label>
+                <div class="field-value">{{ authoringResource()?.value()?.statement }}</div>
+              </div>
+              <div class="form-field">
+                <label>{{ 'vpcr.language' | t }}</label>
+                <div class="field-value">{{ authoringResource()?.value()?.language }}</div>
+              </div>
+              <div class="form-field">
+                <label>{{ 'vpcr.contentLanguage' | t }}</label>
+                <div class="field-value">{{ authoringResource()?.value()?.contentLanguage }}</div>
+              </div>
+              <div class="form-field">
+                <label>{{ 'vpcr.status' | t }}</label>
+                <div class="field-value">{{ authoringResource()?.value()?.status }}</div>
+              </div>
+            </div>
+            <div class="files-section">
+              <h3>{{ 'vpcr.files' | t }}</h3>
+              <div class="file-list">
+                @for (file of authoringResource()?.value()?.files || []; track file.path) {
+                  <div class="file-item">
+                    <span class="file-path">{{ file.path }}</span>
+                    <span class="file-status">{{ file.status }}</span>
+                    <span class="file-stats">+{{ file.additions }} / -{{ file.deletions }}</span>
+                  </div>
+                }
+              </div>
+            </div>
+            <div class="findings-section">
+              <h3>{{ 'vpcr.expectedFindings' | t }}</h3>
+              <div class="findings-list">
+                @for (finding of authoringResource()?.value()?.expectedFindings || []; track finding.title) {
+                  <div class="finding-item">
+                    <div class="finding-header">
+                      <span class="finding-title">{{ finding.title }}</span>
+                      <span class="finding-severity">{{ finding.severity }}</span>
+                      <span class="finding-stale" *ngIf="finding.stale">{{ 'vpcr.stale' | t }}</span>
+                    </div>
+                    <div class="finding-explanation">{{ finding.explanation }}</div>
+                    <div class="finding-anchors">
+                      @for (anchor of finding.anchors || []; track anchor.startLine) {
+                        <div class="finding-anchor">
+                          <span>{{ anchor.filePath }}:{{ anchor.startLine }}-{{ anchor.endLine }} [{{ anchor.side }}]</span>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
         </div>
-      </main>
+      }
     </div>
   `,
   styles: `
-    .authoring-screen {
-      display: flex;
-      flex-direction: column;
-      gap: 2rem;
-      padding: 2rem;
+    .review-challenge-authoring-page {
       max-width: 1200px;
       margin: 0 auto;
+      padding: 2rem;
     }
     .page-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      border-bottom: 1px solid var(--tpi-border);
-      padding-bottom: 1rem;
+      margin-bottom: 2rem;
     }
-    .actions {
+    .page-actions {
       display: flex;
       gap: 1rem;
     }
-    .page-content {
-      display: flex;
-      flex-direction: column;
-      gap: 2rem;
-    }
-    .form-section {
-      display: flex;
-      flex-direction: column;
-      gap: 1.5rem;
-    }
-    .files-grid {
+    .authoring-content {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 2rem;
     }
-    .file-group {
+    .content-fields {
       display: flex;
       flex-direction: column;
       gap: 1rem;
-      padding: 1.5rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--tpi-radius-md);
-      background: var(--tpi-surface);
     }
-    .file-input {
-      margin-bottom: 1rem;
-    }
-    .file-list {
-      list-style: none;
-      padding: 0;
-      margin: 0;
+    .form-field {
       display: flex;
       flex-direction: column;
       gap: 0.5rem;
     }
-    .file-list li {
+    .form-field label {
+      font-weight: 600;
+      color: var(--tpi-text-secondary);
+      font-size: 0.875rem;
+    }
+    .form-field .field-value {
+      font-family: monospace;
+      font-size: 0.875rem;
+      background: var(--tpi-bg);
+      padding: 0.75rem;
+      border-radius: var(--tpi-radius-sm);
+      border: 1px solid var(--tpi-border);
+    }
+    .content-header {
+      margin-bottom: 1rem;
+    }
+    .content-meta {
+      display: flex;
+      gap: 1rem;
+      font-size: 0.875rem;
+      color: var(--tpi-text-secondary);
+    }
+    .files-section, .findings-section {
+      margin-top: 2rem;
+    }
+    .files-section h3, .findings-section h3 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+    }
+    .file-item, .finding-item {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      padding: 0.75rem;
+      border: 1px solid var(--tpi-border);
+      border-radius: var(--tpi-radius-sm);
+      background: var(--tpi-bg);
+      margin-bottom: 0.5rem;
+    }
+    .finding-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 0.5rem;
-      background: var(--tpi-bg);
-      border-radius: var(--tpi-radius-sm);
-      font-size: 0.875rem;
+      margin-bottom: 0.5rem;
     }
-    .file-list button {
-      background: none;
-      border: none;
+    .finding-title {
+      font-weight: 600;
+    }
+    .finding-severity, .finding-stale {
+      font-size: 0.75rem;
+      padding: 0.25rem 0.5rem;
+      border-radius: var(--tpi-radius-sm);
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .finding-severity {
+      color: var(--tpi-text-secondary);
+    }
+    .finding-stale {
+      background: rgba(220, 53, 69, 0.1);
       color: var(--tpi-danger);
-      cursor: pointer;
-      font-size: 1.2rem;
-      line-height: 1;
+    }
+    .finding-anchors {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      margin-top: 0.5rem;
+    }
+    .finding-anchor {
+      font-size: 0.75rem;
+      font-family: monospace;
+      color: var(--tpi-text-secondary);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReviewChallengeAuthoringPageComponent {
-  private readonly service = inject(ReviewChallengeAuthoringService);
-  private readonly toast = inject(ToastService);
+  private readonly reviewChallengeAuthoringService = inject(ReviewChallengeAuthoringService);
   private readonly router = inject(Router);
-  private readonly i18n = inject(I18nPort);
 
-  readonly title = signal('');
-  readonly description = signal('');
-  
-  readonly originalFiles = signal<Record<string, string>>({});
-  readonly modifiedFiles = signal<Record<string, string>>({});
+  readonly challengeId = inject(ActivatedRoute).snapshot.paramMap.get('challengeId')!;
 
-  readonly originalFilesPaths = computed(() => Object.keys(this.originalFiles()));
-  readonly modifiedFilesPaths = computed(() => Object.keys(this.modifiedFiles()));
+  readonly authoringResource = this.reviewChallengeAuthoringService.getAuthoring(this.challengeId);
 
-  readonly saving = signal(false);
+  constructor() {}
 
-  readonly canSave = computed(() => {
-    return this.title().trim().length > 0 && 
-           this.description().trim().length > 0 && 
-           this.originalFilesPaths().length > 0 && 
-           this.modifiedFilesPaths().length > 0;
-  });
-
-  async onFilesSelected(event: Event, type: 'original' | 'modified') {
-    const input = event.target as HTMLInputElement;
-    if (!input.files) return;
-
-    const files = Array.from(input.files);
-    const newFiles: Record<string, string> = {};
-
-    await Promise.all(files.map(async file => {
-      const content = await file.text();
-      newFiles[file.name] = content;
-    }));
-
-    if (type === 'original') {
-      this.originalFiles.update(prev => ({ ...prev, ...newFiles }));
-    } else {
-      this.modifiedFiles.update(prev => ({ ...prev, ...newFiles }));
-    }
+  saveDraft() {
+    // TODO: Implement draft saving with form data
+    console.log('Save draft');
   }
 
-  removeFile(type: 'original' | 'modified', path: string) {
-    if (type === 'original') {
-      this.originalFiles.update(prev => {
-        const next = { ...prev };
-        delete next[path];
-        return next;
-      });
-    } else {
-      this.modifiedFiles.update(prev => {
-        const next = { ...prev };
-        delete next[path];
-        return next;
-      });
-    }
-  }
-
-  save() {
-    this.saving.set(true);
-    const request: ReviewChallengeRequest = {
-      title: this.title(),
-      description: this.description(),
-      files_original: this.originalFiles(),
-      files_modified: this.modifiedFiles(),
-    };
-
-    this.service.createChallenge(request).subscribe({
-      next: (response) => {
-        this.toast.success(this.i18n.t('common.saveSuccess'));
-        this.saving.set(false);
-        this.router.navigate(['/challenges']);
+  markReady() {
+    this.reviewChallengeAuthoringService.markReady(this.challengeId).subscribe({
+      next: () => {
+        console.log('Marked as ready');
       },
-      error: (err) => {
-        this.toast.error(this.i18n.t('common.saveError'));
-        this.saving.set(false);
+      error: () => {
+        console.error('Failed to mark as ready');
       },
     });
-  }
-
-  goBack() {
-    this.router.navigate(['/challenges']);
   }
 }
