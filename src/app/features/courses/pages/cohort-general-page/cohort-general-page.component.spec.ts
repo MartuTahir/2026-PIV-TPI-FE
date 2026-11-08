@@ -46,8 +46,6 @@ import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-da
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { COURSE_SEED_ID } from '../../../roadmap/data-access/mocks/seed';
-import { NodeDraftStorage } from '../../../roadmap/data-access/node-draft/node-draft.storage';
-import type { EditorResult } from '../../../roadmap/ui/entity-editor-dialog/entity-editor-dialog.component';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { CourseImportApi } from '../../data-access/course-import/course-import.api';
 import type { CourseImportResponse } from '../../data-access/course-import/course-import.api.models';
@@ -2132,86 +2130,17 @@ describe('CohortGeneralPageComponent', () => {
   });
 
   describe('recovery nodes of the sections list', () => {
-    const result = (overrides: Partial<EditorResult> = {}): EditorResult => ({
-      title: 'Recuperación',
-      description: '',
-      nodeType: 'practical-challenge',
-      livesPolicy: 'RECOVERY',
-      ...overrides,
-    });
-
-    beforeEach(() => {
-      // The banner needs the roadmap of the course: the page reads it from the store.
-      TestBed.inject(RoadmapStore).open(COURSE_SEED_ID);
-    });
-
-    it('falls back to the editor of the first unit without a recovery node', () => {
+    it('opens the recovery creation page for the first missing unit', () => {
       const store = TestBed.inject(RoadmapStore);
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      const component = fixture.componentInstance;
+      store.open(COURSE_SEED_ID);
       const missing = store.sectionsMissingRecovery();
-
-      component.openRecoveryNode();
-
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      fixture.componentInstance.openRecoveryNode();
       expect(missing.length).toBeGreaterThan(0);
-      expect(component.recoveryEditorOpen()).toBe(true);
-      expect(component.recoveryUnitId()).toBe(missing[0].id);
-      expect(component.assistantOpen()).toBe(false);
-      expect(navigate).not.toHaveBeenCalled();
-    });
-
-    it('creates the node in the unit it is on and walks to the next one', () => {
-      const store = TestBed.inject(RoadmapStore);
-      const missing = store.sectionsMissingRecovery();
-      const add = vi
-        .spyOn(store, 'addActivityAt')
-        .mockImplementation((_id, _node, _position, onOk) => onOk?.());
-      const component = fixture.componentInstance;
-      component.openRecoveryNode();
-
-      component.onRecoveryNodeSave(result());
-
-      expect(add).toHaveBeenCalledWith(
-        missing[0].id,
-        expect.objectContaining({ name: 'Recuperación', type: 'practical-challenge' }),
-        '__end',
-        expect.any(Function),
-      );
-      if (missing.length > 1) {
-        expect(component.recoveryEditorOpen()).toBe(true);
-        expect(component.recoveryUnitId()).toBe(missing[1].id);
-      } else {
-        expect(component.recoveryEditorOpen()).toBe(false);
-      }
-    });
-
-    it('forgets the queue as soon as the editor closes', () => {
-      const component = fixture.componentInstance;
-      component.openRecoveryNode();
-
-      component.closeRecoveryEditor();
-
-      expect(component.recoveryEditorOpen()).toBe(false);
-      expect(component.recoveryUnitId()).toBe('');
-    });
-
-    it('lets the teacher author the challenge for the unit it is on', () => {
-      const store = TestBed.inject(RoadmapStore);
-      const missing = store.sectionsMissingRecovery();
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      const drafts = TestBed.inject(NodeDraftStorage);
-      const component = fixture.componentInstance;
-      component.openRecoveryNode();
-
-      component.onRecoveryCreateChallenge(result({ title: 'Parcial de punteros' }));
-
-      expect(navigate).toHaveBeenCalledWith(['/challenges', 'new'], expect.anything());
-      const options = navigate.mock.calls[0]?.[1];
+      const [commands, options] = navigate.mock.calls[0];
+      expect(commands.slice(-2)).toEqual(['challenge', 'new']);
       expect(options?.queryParams?.['nodeUnitId']).toBe(missing[0].id);
-      expect(options?.queryParams?.['type']).toBe('PRACTICAL');
-      expect(drafts.peek(missing[0].id)?.intent).toBe('challenge');
-      expect(drafts.peek(missing[0].id)?.form.livesPolicy).toBe('RECOVERY');
-      drafts.clear();
+      expect(options?.queryParams?.['recoveryOnly']).toBe('1');
     });
   });
 });

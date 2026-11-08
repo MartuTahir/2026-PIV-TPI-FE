@@ -6,11 +6,6 @@
   height: 100%;
 }
 
-.inline-editor-header {
-  padding: var(--space-3);
-  border-bottom: 1px solid var(--tpi-border);
-}
-
 .inline-editor-body {
   min-height: 0;
   min-width: 0;

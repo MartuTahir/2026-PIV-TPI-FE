@@ -16998,12 +16998,14 @@
         "month": "This month",
         "week": "This week",
         "course": "Whole course",
-        "custom": "Custom"
+        "custom": "Custom",
+        "today": "Today",
+        "days7": "Last 7 days",
+        "days30": "Last 30 days"
       },
       "reload": "Refresh",
       "filtersLabel": "Movement filters",
       "searchPlaceholder": "Search student by name…",
-      "filterLabel": "Type",
       "filter": {
         "chest": "Chests",
         "all": "All types",
@@ -17039,9 +17041,9 @@
       "balanceNone": "No coins balance",
       "totals": {
         "movements": "Movements",
-        "earned": "Credited",
-        "spent": "Used",
-        "net": "Net",
+        "earned": "Credited (period)",
+        "spent": "Used (period)",
+        "net": "Net (period)",
         "failed": "We could not load the totals."
       },
       "col": {
@@ -17140,6 +17142,39 @@
           "title": "Items",
           "step1": "These are the items active students have today, by their state.",
           "step2": "They do not depend on the selected period: they show how things are now."
+        }
+      },
+      "filters": {
+        "button": "Filters",
+        "activeCountOne": "1 active",
+        "activeCountOther": "{{ count }} active",
+        "group": {
+          "period": "Period",
+          "type": "Movement type",
+          "direction": "Credits and debits",
+          "amount": "Amount"
+        },
+        "direction": {
+          "all": "Credits and debits",
+          "credit": "Credits only",
+          "debit": "Debits only"
+        },
+        "amountFrom": "From",
+        "amountTo": "To",
+        "amountInvalid": "Enter a whole number of 0 or more.",
+        "amountOrder": "The minimum amount cannot exceed the maximum."
+      },
+      "export": {
+        "button": "Export",
+        "filenamePrefix": "economy-movements",
+        "col": {
+          "date": "Date and time",
+          "student": "Student",
+          "legajo": "Student number",
+          "type": "Type",
+          "movement": "Movement",
+          "amount": "Coins amount",
+          "balance": "Coins balance"
         }
       }
     }
@@ -28828,6 +28863,9 @@
       "bugFixingReadme": "# Shipping: delivery cost\n\nSample project in Java 21, Maven and JUnit 5 for a **bug-fixing** challenge.\n\n## What it does\n\n`ShippingCalculator.shippingCostCents` computes what the customer pays for shipping. Amounts are integer cents, so there is no rounding.\n\n## Rules\n\n- Standard shipping costs 799 cents (7.99).\n- If the cart total is 5000 cents (50.00) **or more**, standard shipping is free.\n- The express service always adds 1500 cents (15.00), also when standard shipping is free.\n- A negative total is not valid: it is rejected with `IllegalArgumentException`.\n\n## What is asked\n\nThe project compiles and the visible tests pass, but there is a defect those tests do not detect. Find it and fix it without breaking the rest of the behavior. The correction tests, which you cannot see, check the rules above.\n\n## How to validate\n\n```\nmvn test\n```\n\nA compilation failure, or `mvn` not starting, is a different problem from the defect you have to fix: check your code before going on.",
       "refactoringReadme": "# Tickets: price table\n\nSample project in Java 21, Maven and JUnit 5 for a **refactoring** challenge.\n\n## What it does\n\n`TicketPricer.priceCents` computes the price of a ticket in cents (integers) from the age, whether the person is a student, whether it is a weekend and whether they are a member.\n\n## Rules (the current behavior is correct)\n\n| Category | Who | Base price | Weekend surcharge |\n| --- | --- | --- | --- |\n| Child | under 12 | 600 | 100 |\n| Senior | 65 or older | 800 | 100 |\n| Student | 12 to 64, student | 900 | 200 |\n| General | everyone else | 1200 | 200 |\n\n- Age decides before the student flag.\n- Being a member takes 100 cents off any ticket.\n- A negative age is rejected with `IllegalArgumentException`.\n\n## What is asked\n\nRefactor `TicketPricer` so the code is simpler and less repetitive **without changing any price**. The tests you cannot see check that the behavior is kept, and the challenge policy measures how much the code improved.\n\n## How to validate\n\n```\nmvn test\n```\n\nA compilation failure, or `mvn` not starting, is not part of the exercise: check your code before going on.",
       "error": "The sample challenge could not be loaded. The draft was not changed.",
+      "unavailableNotJava": "The sample challenge only exists for Java: this challenge uses another language.",
+      "unavailableComposed": "The sample challenge is not offered over a composed project (components/ folder), because it would leave it with two incompatible trees.",
+      "unavailablePending": "Wait until the repository template finishes preparing: then you can load the sample.",
       "tooltipBugFixing": "Replace the files with a bug-fixing sample: its starter code has a defect that a private test detects on purpose",
       "tooltipRefactoring": "Replace the files with a refactoring sample: its starter code works and the policy in tests/refactoring.yml measures how much it improves",
       "confirmMessageBugFixing": "The current draft will be replaced by a bug-fixing sample whose starter code fails a private test on purpose. Nothing is saved until you press Save.",
@@ -29355,6 +29393,7 @@
     },
     "marker": {
       "keyboardHint": "Use the arrows to move between lines. To mark a block, press Space on its first line and then on its last one. To mark a single line, press Space twice on it. Esc cancels the block you started.",
+      "mouseHint": "To mark a block, click its first line and then its last line. To mark a single line, click it twice.",
       "marked": "You marked line {{ line }}.",
       "unmarked": "You unmarked line {{ line }}.",
       "markedSpan": "You marked lines {{ from }} to {{ to }}.",
@@ -35591,9 +35630,9 @@
     "visibility": {
       "title": "Visibility",
       "summary": "Filter by group or commission and by date.",
-      "anyGroup": "Any group",
-      "hint": "If you pick a group, the section is only shown to its members. The dates limit when it is available; you can leave one or both empty.",
-      "loadError": "The current restrictions could not be read. The other changes are saved without touching them."
+      "hint": "If you do not select any, all groups in the roadmap can see it. Dates apply to the selected groups.",
+      "loadError": "The current restrictions could not be read. The other changes are saved without touching them.",
+      "groupsLegend": "Groups that see the section"
     },
     "rules": {
       "title": "Unit rules",
@@ -37458,6 +37497,7 @@
   },
   "challengeNodeCreate": {
     "title": "New challenge",
+    "editTitle": "Edit challenge",
     "backToCourse": "Course content",
     "loading": "Loading the section…",
     "readOnlyTitle": "Read only",
@@ -37474,6 +37514,7 @@
     "source": {
       "label": "Challenge source",
       "new": "New",
+      "linked": "Linked",
       "existing": "Existing",
       "lockedHint": "This challenge is already saved for the node. To add another one, go back to the course content and start a new one."
     },
@@ -37486,7 +37527,11 @@
       "noResults": "No challenge has that name.",
       "loadError": "We could not load your challenges. Try again.",
       "required": "Choose the challenge you want to add.",
-      "pickHint": "Search it by name: it joins the section with the icon you chose."
+      "pickHint": "Search it by name: it joins the section with the icon you chose.",
+      "filterLabel": "Filter by type",
+      "filters": {
+        "all": "All"
+      }
     },
     "icon": {
       "title": "Icon on the map",
@@ -37628,6 +37673,7 @@
     "items": {
       "on": "On",
       "off": "Off",
+      "nodeHint": "This selection applies only to this node; it does not change the challenge settings.",
       "offHint": "Students cannot use store items in this challenge.",
       "effectsRequired": "Choose at least one item, or turn item use off."
     },
@@ -37690,7 +37736,30 @@
         }
       }
     },
-    "lockedHint": "The challenge was already created as a draft to generate its content: its data and rules are changed from its editing page."
+    "lockedHint": "The challenge was already created as a draft to generate its content: its data and rules are changed from its editing page.",
+    "scope": {
+      "label": "Rules scope",
+      "node": "This node only",
+      "challenge": "Challenge-wide",
+      "nodeNotice": "You are editing this node only; the challenge will not change. Disabled rules can only be changed in the general settings.",
+      "challengeNotice": "You are editing the challenge for every course that uses it.",
+      "nodeTitle": "Rules for this node",
+      "challengeTitle": "General challenge rules",
+      "inherited": "This node inherits the challenge values.",
+      "own": "This node has its own values.",
+      "inherit": "Use the challenge value",
+      "generalNotice": "These changes affect the challenge in every course where it is used.",
+      "approval": "Approval threshold",
+      "rounding": "Rounding",
+      "grading": "Grading mode",
+      "timeout": "When time runs out",
+      "maxItems": "Maximum items per attempt",
+      "coins": "Coins",
+      "retries": "Retries that do not consume lives",
+      "timeLimit": "Time per attempt",
+      "ai": "AI use",
+      "inheritAll": "Use challenge values"
+    }
   },
   "gitLocalClone": {
     "title": "Clone on my PC",

@@ -3,6 +3,7 @@ import { CanActivateFn, Router, UrlTree } from '@angular/router';
 import { Observable, catchError, map, of } from 'rxjs';
 
 import { LoggerService } from '../../../core/logger/logger.service';
+import { PermissionsService } from '../../../core/services/permissions.service';
 import { CohortContextFacade } from './cohort-context.facade';
 import { CohortMembershipService } from './cohort-membership.service';
 import { errorStatus } from './http-error.utils';
@@ -45,6 +46,7 @@ export const cohortMembershipGuard: CanActivateFn = route => {
   const cohortFacade = inject(CohortContextFacade);
   const router = inject(Router);
   const logger = inject(LoggerService);
+  const permissions = inject(PermissionsService);
 
   const cohortId = route.paramMap.get(COHORT_ID_PARAM);
   if (!cohortId) {
@@ -55,6 +57,17 @@ export const cohortMembershipGuard: CanActivateFn = route => {
   // A transient failure already shown by the cohort layout needs an explicit retry, not another
   // guard request each time a protected tab is entered.
   if (cohortFacade.hasMembershipErrorFor(cohortId)) {
+    return true;
+  }
+
+  const childPath = route.firstChild?.routeConfig?.path ?? '';
+  if (
+    /^general\/(?:sections\/:sectionId\/)?(?:(?:content|challenge|subsection)\/new|(?:content|challenge)\/:nodeId\/edit)$/.test(
+      childPath,
+    ) &&
+    permissions.can('editRoadmap')
+  ) {
+    cohortFacade.loadCohort(cohortId);
     return true;
   }
 
