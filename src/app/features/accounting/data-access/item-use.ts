@@ -1,3 +1,4 @@
+import { goesIntoExams } from './accounting.models';
 import type { AccountingItem } from './accounting.models';
 import { layoutSelection } from './equip-layout';
 import type { BagLayout, BagRow } from './equip-layout';
@@ -136,10 +137,7 @@ function equippedFor<T extends OwnedUnit>(
     unit =>
       unit.status === 'EQUIPPED' &&
       unit.equippedRow != null &&
-      appliesTo(
-        { row: unit.equippedRow, usableInExams: unit.usableInExams !== false },
-        { content, exam },
-      ),
+      appliesTo({ row: unit.equippedRow, usableInExams: goesIntoExams(unit) }, { content, exam }),
   );
 }
 
@@ -250,7 +248,7 @@ export function spareUnits(
       id,
       effect: item.effect,
       row,
-      usableInExams: item.usableInExams !== false,
+      usableInExams: goesIntoExams(item),
       bought: boughtAt(item, id),
       usesLeft: item.remainingUses ?? 0,
     });

@@ -16669,16 +16669,13 @@
     },
     "scopes": {
       "ALL": {
-        "label": "Todos os desafios",
-        "description": "Servem em desafios práticos ou teóricos: são usados na fileira onde você os equipar."
+        "label": "Todos os desafios"
       },
       "PRACTICAL_ONLY": {
-        "label": "Práticos",
-        "description": "Desafios práticos."
+        "label": "Práticos"
       },
       "THEORETICAL_ONLY": {
-        "label": "Teóricos",
-        "description": "Desafios teóricos."
+        "label": "Teóricos"
       }
     },
     "rows": {
@@ -16784,7 +16781,7 @@
       "targetHint": "Espaço de {{ scope }} escolhido: dê um clique duplo em um item para equipá-lo ali. Toque de novo para soltá-lo.",
       "doesNotFitTarget": "{{ item }} não cabe na linha {{ scope }} que você escolheu.",
       "scopeHints": {
-        "ALL": "Servem em desafios práticos ou teóricos: são usados na fileira onde você os equipar.",
+        "ALL": "Servem tanto em desafios práticos quanto teóricos.",
         "PRACTICAL_ONLY": "Desafios práticos.",
         "THEORETICAL_ONLY": "Desafios teóricos."
       },

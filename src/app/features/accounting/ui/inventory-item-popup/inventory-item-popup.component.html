@@ -27,7 +27,7 @@
         [variant]="item().art.variant ?? 'default'"
         [size]="40"
       />
-      @if (item().usableInExams !== false) {
+      @if (usableInExams()) {
         <span class="exam-mark">{{ 'accounting.slot.examMark' | t }}</span>
       }
     </span>
@@ -40,7 +40,7 @@
         <generic-badge [tone]="section().tone" [appearance]="section().appearance" size="sm">
           {{ section().labelKey | t }}
         </generic-badge>
-        @if (item().usableInExams !== false) {
+        @if (usableInExams()) {
           <generic-badge tone="neutral" appearance="outline" size="sm">
             {{ 'accounting.inventory.exams.badge' | t }}
           </generic-badge>
@@ -58,9 +58,9 @@
       }
       <span class="muted">
         {{
-          (item().usableInExams === false
-            ? 'accounting.inventory.exams.notUsable'
-            : 'accounting.inventory.exams.usable'
+          (usableInExams()
+            ? 'accounting.inventory.exams.usable'
+            : 'accounting.inventory.exams.notUsable'
           ) | t
         }}
       </span>

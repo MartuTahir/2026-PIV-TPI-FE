@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ITEM_SCOPE_SECTIONS, sectionOfScope } from './accounting.models';
+import { goesIntoExams, ITEM_SCOPE_SECTIONS, sectionOfScope } from './accounting.models';
 import type { ItemScope } from './accounting.models';
 
 describe('ITEM_SCOPE_SECTIONS', () => {
@@ -30,5 +30,13 @@ describe('ITEM_SCOPE_SECTIONS', () => {
     const looks = sections.map(section => `${section.tone}/${section.appearance}`);
 
     expect(new Set(looks).size).toBe(looks.length);
+  });
+});
+
+describe('goesIntoExams', () => {
+  it('defaults a missing usableInExams value to true', () => {
+    expect(goesIntoExams({})).toBe(true);
+    expect(goesIntoExams({ usableInExams: true })).toBe(true);
+    expect(goesIntoExams({ usableInExams: false })).toBe(false);
   });
 });

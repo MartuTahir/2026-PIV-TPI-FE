@@ -16669,16 +16669,13 @@
     },
     "scopes": {
       "ALL": {
-        "label": "Todos los desafíos",
-        "description": "Sirven en prácticos o teóricos: se usan en la fila donde los equipes."
+        "label": "Todos los desafíos"
       },
       "PRACTICAL_ONLY": {
-        "label": "Prácticos",
-        "description": "Desafíos prácticos."
+        "label": "Prácticos"
       },
       "THEORETICAL_ONLY": {
-        "label": "Teóricos",
-        "description": "Desafíos teóricos."
+        "label": "Teóricos"
       }
     },
     "rows": {
@@ -16730,7 +16727,7 @@
       "slotsUsed": "{{ count }} ranuras ocupadas",
       "slotsUsedOne": "1 ranura ocupada",
       "scopeHints": {
-        "ALL": "Sirven en prácticos o teóricos: se usan en la fila donde los equipes.",
+        "ALL": "Sirven tanto en desafíos prácticos como teóricos.",
         "PRACTICAL_ONLY": "Desafíos prácticos.",
         "THEORETICAL_ONLY": "Desafíos teóricos."
       },

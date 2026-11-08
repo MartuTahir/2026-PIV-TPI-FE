@@ -14,15 +14,14 @@ export type BadgeAppearance = 'soft' | 'solid' | 'outline';
 export type ItemScope = 'ALL' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY';
 
 /**
- * How one item scope is rendered with `generic-badge`, wherever it appears. Label and
- * description are i18n keys (`accounting.scopes.<scope>.*`), translated by the views.
+ * How one item scope is rendered with `generic-badge`, wherever it appears. The label is an i18n
+ * key (`accounting.scopes.<scope>.label`), translated by the views.
  */
 export interface ItemScopeSection {
   scope: ItemScope;
   labelKey: string;
   tone: ArcadeTone;
   appearance: BadgeAppearance;
-  descriptionKey: string;
 }
 
 /**
@@ -37,21 +36,18 @@ export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
     labelKey: 'accounting.scopes.ALL.label',
     tone: 'gold',
     appearance: 'solid',
-    descriptionKey: 'accounting.scopes.ALL.description',
   },
   {
     scope: 'PRACTICAL_ONLY',
     labelKey: 'accounting.scopes.PRACTICAL_ONLY.label',
     tone: 'secondary',
     appearance: 'solid',
-    descriptionKey: 'accounting.scopes.PRACTICAL_ONLY.description',
   },
   {
     scope: 'THEORETICAL_ONLY',
     labelKey: 'accounting.scopes.THEORETICAL_ONLY.label',
     tone: 'primary',
     appearance: 'solid',
-    descriptionKey: 'accounting.scopes.THEORETICAL_ONLY.description',
   },
 ];
 
@@ -176,6 +172,11 @@ export interface AccountingItem {
    * can sit in different rows, so the row is kept per unit; a unit that is not equipped has none.
    */
   instanceRows?: Record<string, BackendEquipmentRow>;
+}
+
+/** Whether an item goes into exams; the absent wire field keeps the pre-contract behaviour. */
+export function goesIntoExams(item: Pick<AccountingItem, 'usableInExams'>): boolean {
+  return item.usableInExams !== false;
 }
 
 /**

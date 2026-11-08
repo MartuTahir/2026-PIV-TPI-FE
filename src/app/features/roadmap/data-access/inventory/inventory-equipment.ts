@@ -18,8 +18,7 @@ import type { InventoryItemView } from './inventory.models';
 
 /**
  * Equipment rules of the Roadmap inventory. The rules are the ones of the backpack of Accounting
- * (rows by scope, at most nine units), read from its own code so both screens always
- * agree.
+ * (rows by scope, at most nine units), read from its own code so both screens always agree.
  *
  * The student picks units into a selection and the whole selection is saved at once: Accounting
  * keeps EQUIPPED exactly the instances it is given, each in its row. This screen does not show

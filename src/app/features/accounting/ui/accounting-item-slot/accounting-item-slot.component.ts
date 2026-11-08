@@ -10,7 +10,8 @@ import {
 
 import { GenericItemIcon, GenericItemTile } from '@2026-p4-fe/ui';
 
-import { AccountingItem } from '../../data-access/accounting.models';
+import { goesIntoExams } from '../../data-access/accounting.models';
+import type { AccountingItem } from '../../data-access/accounting.models';
 import { tileScope } from '../../data-access/item-art';
 import { I18nPort } from '../../../../core/i18n';
 
@@ -93,7 +94,7 @@ export class AccountingItemSlotComponent {
   });
 
   /** The item also goes into exams (Accounting `usable_in_exams`); missing means it does. */
-  protected readonly usableInExams = computed(() => this.item().usableInExams !== false);
+  protected readonly usableInExams = computed(() => goesIntoExams(this.item()));
 
   /** Letter drawn on the icon of an item that goes into exams. */
   protected readonly examMark = computed(() => {

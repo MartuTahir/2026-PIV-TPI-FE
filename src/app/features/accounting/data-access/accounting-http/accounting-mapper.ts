@@ -3,6 +3,7 @@ import {
   AccountingItem,
   CourseAccounting,
   CourseRef,
+  goesIntoExams,
   ITEM_SCOPE_SECTIONS,
   ItemScope,
 } from '../accounting.models';
@@ -76,7 +77,7 @@ type OwnedInstance = BackendEquipSummaryItem &
 function groupKey(instance: BackendEquipSummaryItem): string {
   const catalog = instance.catalogItemId ?? `${instance.itemType}:${instance.itemName}`;
   const base = `${catalog}:${instance.remainingUses ?? ''}`;
-  const key = instance.usableInExams === false ? `${base}:no-exams` : base;
+  const key = goesIntoExams(instance) ? base : `${base}:no-exams`;
   const { iconShape, iconVariant } = instance;
   return iconShape == null && iconVariant == null
     ? key
@@ -119,7 +120,7 @@ export function backendItemsToAccountingItems(items: OwnedInstance[]): Accountin
       kind: instance.itemType,
       ...(instance.itemEffect ? { effect: instance.itemEffect } : {}),
       scope,
-      ...(instance.usableInExams === false ? { usableInExams: false } : {}),
+      ...(!goesIntoExams(instance) ? { usableInExams: false } : {}),
       quantity: 1,
       ...(instance.maxCharges !== undefined ? { maxCharges: instance.maxCharges } : {}),
       ...(instance.remainingUses !== undefined ? { remainingUses: instance.remainingUses } : {}),
