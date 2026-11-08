@@ -36023,6 +36023,23 @@
       "allowedDomainsSave": "Salvar domínios permitidos",
       "allowedDomainsDuplicate": "Esse domínio já está listado.",
       "reactivateAction": "Reativar organização",
+      "report": {
+        "open": "Baixar relatório",
+        "title": "Relatório do período",
+        "subtitle": "Cursos da organização dentro do período escolhido",
+        "from": "De",
+        "to": "Até",
+        "sourceNote": "O relatório lista os cursos que a sessão do administrador pode ler. Essa lista ainda não é verificada pelo serviço de cursos.",
+        "generate": "Gerar relatório",
+        "generating": "Gerando relatório…",
+        "errors": {
+          "required": "Escolha as duas datas do período.",
+          "inverted": "“Até” não pode ser anterior a “De”.",
+          "tooLong": "O período não pode passar de 366 dias.",
+          "future": "Nenhuma data pode ser futura.",
+          "courses": "Não foi possível ler os cursos. Verifique sua conexão e tente de novo."
+        }
+      },
       "description": "Gerencie organizações com sua conta da plataforma.",
       "listLabel": "Organizações da plataforma",
       "organizationDetails": "Dados da organização",

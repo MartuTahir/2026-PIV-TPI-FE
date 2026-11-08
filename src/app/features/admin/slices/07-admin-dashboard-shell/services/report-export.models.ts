@@ -5,7 +5,12 @@ import { ReportConfig } from '../../../data-access/reports.models';
  * out on purpose: the backend answers 501 until the T07 consumption data is integrated.
  */
 export type ReportExportType =
-  'COHORT_SUMMARY' | 'TEACHER_PANEL' | 'DYNAMIC_METRICS' | 'PARAMETERS_AUDIT' | 'STUDENTS_AT_RISK';
+  | 'COHORT_SUMMARY'
+  | 'TEACHER_PANEL'
+  | 'DYNAMIC_METRICS'
+  | 'PARAMETERS_AUDIT'
+  | 'STUDENTS_AT_RISK'
+  | 'ORGANIZATION_SUMMARY';
 
 /**
  * Lifecycle of an export job (HU09, ExportStatus).
@@ -66,11 +71,39 @@ export interface ReportExportAuditFilters {
 }
 
 /**
+ * One course of an ORGANIZATION_SUMMARY export, as the session read it from the courses service.
+ * The backend does not verify this list against the courses service yet.
+ */
+export interface OrganizationSummaryCourse {
+  id: string;
+  name: string;
+  cohort?: string;
+  status?: 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+  /** Planned start, YYYY-MM-DD. */
+  startDate?: string;
+  /** Planned end, YYYY-MM-DD. */
+  endDate?: string;
+}
+
+/**
+ * Period and courses of an ORGANIZATION_SUMMARY export. Both dates are inclusive days, YYYY-MM-DD.
+ */
+export interface OrganizationSummaryRequest {
+  from: string;
+  to: string;
+  courses: OrganizationSummaryCourse[];
+}
+
+/**
  * What the admin asks to export; the course is required by some reports.
  */
 export interface ReportExportRequest {
   exportType: ReportExportType;
   courseId?: string;
+  /** Organization the export is about; only for ORGANIZATION_SUMMARY, requested by a platform admin. */
+  organizationId?: string;
+  /** Period and courses; only for ORGANIZATION_SUMMARY. */
+  organizationSummary?: OrganizationSummaryRequest;
   /** CSV when absent. */
   format?: ReportExportFormat;
   /** Only for PARAMETERS_AUDIT: the backend refuses them on any other report. */

@@ -44,6 +44,9 @@
             </generic-button>
           }
         }
+        <generic-button variant="secondary" (click)="openReportDrawer()">
+          {{ 'organization.platform.report.open' | t }}
+        </generic-button>
         @if (canEdit()) {
           <generic-button variant="primary" (click)="startEdit()">
             {{ 'organization.platform.detail.edit' | t }}
@@ -238,4 +241,54 @@
       />
     }
   }
+  <generic-drawer
+    side="right"
+    size="lg"
+    [open]="reportDrawerOpen()"
+    (openChange)="reportDrawerOpen.set($event)"
+    [title]="'organization.platform.report.title' | t"
+    [subtitle]="'organization.platform.report.subtitle' | t"
+    [closeLabel]="'common.actions.close' | t"
+  >
+    <div class="report-form">
+      <p class="meta">{{ 'organization.platform.report.sourceNote' | t }}</p>
+      <generic-input
+        type="date"
+        name="reportFrom"
+        [label]="'organization.platform.report.from' | t"
+        [value]="reportPeriod().from"
+        (valueChange)="setReportFrom($event)"
+      />
+      <generic-input
+        type="date"
+        name="reportTo"
+        [label]="'organization.platform.report.to' | t"
+        [value]="reportPeriod().to"
+        (valueChange)="setReportTo($event)"
+      />
+      @if (reportProblemKey(); as problemKey) {
+        <p class="report-problem" role="alert">{{ problemKey | t }}</p>
+      }
+      @if (reportCourseErrorKey(); as errorKey) {
+        <generic-callout tone="danger">{{ errorKey | t }}</generic-callout>
+      }
+      @if (reportTracker.error(); as message) {
+        <generic-callout tone="danger">{{ message }}</generic-callout>
+      }
+      <div class="report-actions">
+        <generic-button
+          variant="primary"
+          [disabled]="reportBusy() || reportProblemKey() !== null"
+          (click)="generateReport()"
+        >
+          {{
+            (reportBusy()
+              ? 'organization.platform.report.generating'
+              : 'organization.platform.report.generate'
+            ) | t
+          }}
+        </generic-button>
+      </div>
+    </div>
+  </generic-drawer>
 </app-page>

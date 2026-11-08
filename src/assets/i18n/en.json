@@ -35049,6 +35049,23 @@
       "allowedDomainsSave": "Save allowed domains",
       "allowedDomainsDuplicate": "That domain is already in the list.",
       "reactivateAction": "Reactivate organization",
+      "report": {
+        "open": "Download report",
+        "title": "Period report",
+        "subtitle": "Organization courses within the chosen period",
+        "from": "From",
+        "to": "To",
+        "sourceNote": "The report lists the courses the administrator's session can read. That list is not yet verified by the courses service.",
+        "generate": "Generate report",
+        "generating": "Generating report…",
+        "errors": {
+          "required": "Choose both dates of the period.",
+          "inverted": "“To” cannot be earlier than “From”.",
+          "tooLong": "The period cannot exceed 366 days.",
+          "future": "No date can be in the future.",
+          "courses": "We could not read the courses. Check your connection and try again."
+        }
+      },
       "description": "Manage organizations from your platform account.",
       "listLabel": "Platform organizations",
       "organizationDetails": "Organization information",

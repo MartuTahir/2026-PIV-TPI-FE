@@ -35052,6 +35052,23 @@
       "allowedDomainsSave": "Guardar dominios permitidos",
       "allowedDomainsDuplicate": "Ese dominio ya está en la lista.",
       "reactivateAction": "Reactivar organización",
+      "report": {
+        "open": "Descargar informe",
+        "title": "Informe del período",
+        "subtitle": "Cursos de la organización dentro del período elegido",
+        "from": "Desde",
+        "to": "Hasta",
+        "sourceNote": "El informe lista los cursos que puede leer la sesión del administrador. Esa lista todavía no se verifica en el servicio de cursos.",
+        "generate": "Generar informe",
+        "generating": "Generando informe…",
+        "errors": {
+          "required": "Elegí las dos fechas del período.",
+          "inverted": "La fecha “Hasta” no puede ser anterior a “Desde”.",
+          "tooLong": "El período no puede superar los 366 días.",
+          "future": "Ninguna de las fechas puede ser futura.",
+          "courses": "No pudimos leer los cursos. Revisá tu conexión y probá de nuevo."
+        }
+      },
       "description": "Administrá organizaciones desde tu cuenta de plataforma.",
       "listLabel": "Organizaciones de la plataforma",
       "organizationDetails": "Datos de la organización",

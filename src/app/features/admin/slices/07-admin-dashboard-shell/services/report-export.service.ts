@@ -101,6 +101,8 @@ export class ReportExportService {
         ...(courseId ? { courseId } : {}),
         ...(filters ? { filters } : {}),
         ...(config ? { config } : {}),
+        ...(request.organizationId ? { organizationId: request.organizationId } : {}),
+        ...(request.organizationSummary ? { organizationSummary: request.organizationSummary } : {}),
       },
       quiet(),
     );
