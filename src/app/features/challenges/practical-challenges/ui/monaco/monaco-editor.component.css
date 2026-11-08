@@ -33,7 +33,7 @@
  * starts a stacking context, so they paint over a sticky bar of the page that covers the editor
  * (the slider showed through the actions bar). Isolating the code area keeps them inside the
  * editor; the overflowing widgets (suggestions, hovers) live outside it and still float on top.
- */
+ * ui-review: UI-004; the DOM belongs to Monaco (third party), not to a kit component. */
 :host ::ng-deep .monaco-editor .overflow-guard {
   isolation: isolate;
 }

@@ -652,6 +652,11 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
       expect(monaco()).toBeNull();
       expect(editorWait()?.textContent).toContain('Cargando repositorio');
+      // Busy for assistive technology, and its heading follows the page h1 (the explorer h2 is hidden).
+      expect(editorWait()?.getAttribute('aria-busy')).toBe('true');
+      expect(
+        editorWait()?.querySelector('h2, [role="heading"][aria-level="2"]')?.textContent,
+      ).toContain('Cargando repositorio');
       // The file explorer waits with the editor, and cannot be opened meanwhile.
       expect(explorerShown()).toBe(false);
       expect(host().querySelector('.editor-layout')?.classList).toContain('explorer-collapsed');
@@ -715,6 +720,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
       expect(monaco()).toBeNull();
       expect(editorWait()?.textContent).not.toContain('Cargando repositorio');
+      expect(editorWait()?.hasAttribute('aria-busy')).toBe(false);
       expect(editorWait()?.querySelector('[role="status"]')?.textContent).toContain(
         'aviso de arriba',
       );

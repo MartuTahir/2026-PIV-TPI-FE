@@ -101,6 +101,10 @@ describe('InlineAuthoringWorkbenchComponent', () => {
 
     expect(fixture.componentInstance.phase()).toBe('code');
     expect(wait()?.textContent).toContain('Cargando repositorio');
+    expect(wait()?.getAttribute('aria-busy')).toBe('true');
+    expect(wait()?.querySelector('h2, [role="heading"][aria-level="2"]')?.textContent).toContain(
+      'Cargando repositorio',
+    );
     expect(elementOf(fixture).querySelector('.monaco app-monaco-editor')).toBeNull();
     // The rest of the workbench stays on screen.
     expect(textOf(fixture)).toContain('Cuando las cuentas no cierran');
@@ -108,6 +112,7 @@ describe('InlineAuthoringWorkbenchComponent', () => {
     fixture.componentRef.setInput('editorWait', 'unavailable');
     fixture.detectChanges();
     expect(wait()?.textContent).toContain('aviso de arriba');
+    expect(wait()?.hasAttribute('aria-busy')).toBe(false);
 
     fixture.componentRef.setInput('editorWait', null);
     fixture.detectChanges();

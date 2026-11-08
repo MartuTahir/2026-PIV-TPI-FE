@@ -1059,12 +1059,17 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                 </div>
                 @if (editorWait(); as wait) {
                   <!-- Monaco opens only on the real repository content, never on the snapshot. -->
-                  <div class="code-editor editor-wait" data-testid="editor-repository-wait">
+                  <!-- Level 2: the explorer heading is hidden too, so this follows the page h1. -->
+                  <div
+                    class="code-editor editor-wait"
+                    data-testid="editor-repository-wait"
+                    [attr.aria-busy]="wait === 'loading' ? 'true' : null"
+                  >
                     @if (wait === 'loading') {
                       <generic-page-loading
                         [title]="'practicalAuthoringV2.editorWait.loadingTitle' | t"
                         [description]="'practicalAuthoringV2.editorWait.loadingBody' | t"
-                        [level]="3"
+                        [level]="2"
                       />
                     } @else {
                       <p role="status">{{ 'practicalAuthoringV2.editorWait.unavailable' | t }}</p>

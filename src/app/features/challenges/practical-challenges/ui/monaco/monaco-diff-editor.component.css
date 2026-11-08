@@ -9,7 +9,8 @@
   height: 100%;
 }
 
-/* Same as the editor: the scrollbars of each side stay inside it, under any sticky page bar. */
+/* Same as the editor: the scrollbars of each side stay inside it, under any sticky page bar.
+   ui-review: UI-004; the DOM belongs to Monaco (third party), not to a kit component. */
 :host ::ng-deep .monaco-editor .overflow-guard {
   isolation: isolate;
 }

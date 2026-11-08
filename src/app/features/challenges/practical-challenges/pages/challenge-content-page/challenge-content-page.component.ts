@@ -735,7 +735,11 @@ const writeEditorHeight = (key: string, height: number): void => {
                     >
                       <div class="editor-pane" #filePane>
                         @if (editorWait(); as wait) {
-                          <div class="files__editor-loading" data-testid="editor-repository-wait">
+                          <div
+                            class="files__editor-loading"
+                            data-testid="editor-repository-wait"
+                            [attr.aria-busy]="wait === 'loading' ? 'true' : null"
+                          >
                             @if (wait === 'loading') {
                               <generic-page-loading
                                 [title]="'practicalAuthoringV2.editorWait.loadingTitle' | t"

@@ -180,12 +180,17 @@ let nextAuthoringId = 0;
             </div>
             @if (phase() === 'code' && editorWait(); as wait) {
               <!-- The repository is not ready: the editor waits, the rest stays usable. -->
-              <div class="monaco loading" data-testid="editor-repository-wait">
+              <div
+                class="monaco loading"
+                data-testid="editor-repository-wait"
+                [attr.aria-busy]="wait === 'loading' ? 'true' : null"
+              >
                 @if (wait === 'loading') {
+                  <!-- Level 2: it comes right after the workbench h1, before the side panel h2. -->
                   <generic-page-loading
                     [title]="'practicalAuthoringV2.editorWait.loadingTitle' | t"
                     [description]="'practicalAuthoringV2.editorWait.loadingBody' | t"
-                    [level]="3"
+                    [level]="2"
                   />
                 } @else {
                   <p role="status">{{ 'practicalAuthoringV2.editorWait.unavailable' | t }}</p>
