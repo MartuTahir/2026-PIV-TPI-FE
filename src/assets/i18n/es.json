@@ -18970,6 +18970,8 @@
     "sectionCard": {
       "expandSubsection": "Desplegar {{ title }}",
       "collapseSubsection": "Plegar {{ title }}",
+      "showMore": "Mostrar más descripción",
+      "showLess": "Mostrar menos descripción",
       "outOfIndex": "Fuera del índice",
       "noDescription": "Sin descripción.",
       "restrictionsAria": "Restricciones de {{ title }}",

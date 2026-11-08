@@ -73,6 +73,9 @@
       flush
       [title]="section().title"
       [order]="position() + 1"
+      [previewLines]="section().settings.presentation.showDescription ? 3 : 0"
+      [previewMoreLabel]="'courses.sectionCard.showMore' | t"
+      [previewLessLabel]="'courses.sectionCard.showLess' | t"
       [open]="sectionExpanded()"
       (openChange)="setSectionExpanded($event)"
     >
@@ -148,13 +151,7 @@
         </div>
       }
       @if (sectionExpanded()) {
-        <div class="section-expanded">
-          @if (section().settings.presentation.showDescription) {
-            <app-rich-content
-              class="section-description"
-              [html]="section().description || ('courses.sectionCard.noDescription' | t)"
-            />
-          }
+        <div class="section-expanded" (dragstart)="$event.stopPropagation()">
           @if (!roadmapOnly() && restrictionsOf(section()).length > 0) {
             <section
               class="section-restrictions"
@@ -179,12 +176,18 @@
           <ng-container [ngTemplateOutlet]="sectionBody" />
         </div>
       }
+      @if (section().settings.presentation.showDescription) {
+        <app-rich-content
+          class="section-description"
+          [html]="section().description || ('courses.sectionCard.noDescription' | t)"
+        />
+      }
     </generic-disclosure>
   </article>
 }
 
 <ng-template #sectionBody>
-  <div class="section-body">
+  <div class="section-body" (dragstart)="$event.stopPropagation()">
     @if (sectionContent()) {
       @if (section().settings.content.format.toUpperCase() === 'MARKDOWN') {
         <app-section-markdown

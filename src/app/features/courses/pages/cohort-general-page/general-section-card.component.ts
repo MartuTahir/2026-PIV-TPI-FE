@@ -345,16 +345,18 @@ export class GeneralSectionCardComponent {
 
     this.pointerDownTime = 0;
     this.wasDragged = false;
-    event.preventDefault();
-    event.stopPropagation();
-    if (!moved && !dragging) this.setSectionExpanded(!this.sectionExpanded());
+    if (moved || dragging) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
   }
 
   setSectionExpanded(value: boolean | Event): void {
     const open =
       typeof value === 'boolean' ? value : (value.currentTarget as HTMLDetailsElement).open;
-    this.userOverrides.update(map => ({ ...map, [this.section().id]: open }));
-    this.sectionExpanded.set(open);
+    const next = this.section().settings.presentation.collapsible ? open : true;
+    this.userOverrides.update(map => ({ ...map, [this.section().id]: next }));
+    this.sectionExpanded.set(next);
   }
 
   private readonly i18n = inject(I18nPort);
