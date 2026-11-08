@@ -559,7 +559,12 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
         coinPrice: 10,
         active: false,
         publicationDurationMinutes: 90,
-        configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+        configuration: {
+          itemType: 'SHIELD',
+          charges: 1,
+          applicableChallenges: 'ALL',
+          usableInExams: true,
+        },
       })
       .subscribe();
     const publish = http.expectOne(CATALOG_URL);
@@ -657,7 +662,12 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
         itemType: 'SHIELD',
         customName: 'Escudo Rúnico',
         coinPrice: 350,
-        configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+        configuration: {
+          itemType: 'SHIELD',
+          charges: 2,
+          applicableChallenges: 'ALL',
+          usableInExams: true,
+        },
       })
       .subscribe(created => (offer = created));
     const request = http.expectOne(CATALOG_URL);
@@ -667,7 +677,12 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
       item_type: 'SHIELD',
       custom_name: 'Escudo Rúnico',
       coin_price: 350,
-      configuration: { item_type: 'SHIELD', charges: 2, applicable_challenges: 'ALL' },
+      configuration: {
+        item_type: 'SHIELD',
+        charges: 2,
+        applicable_challenges: 'ALL',
+        usable_in_exams: true,
+      },
     });
 
     request.flush({
@@ -689,6 +704,10 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
     expect(offer?.coinPrice).toBe(350);
     expect(offer?.unitsSold).toBe(0);
     expect(offer?.effectSummary).toBe('Absorbs 2 hits');
+    const configuration = offer?.configuration;
+    expect(configuration?.itemType === 'SHIELD' ? configuration.usableInExams : undefined).toBe(
+      true,
+    );
   });
 
   it('omits the intact legacy price from the actual PATCH body when toggling its status', () => {
@@ -702,7 +721,12 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
       unitsSold: 0,
       icon: { shape: 1, variant: 'default' },
       active: true,
-      configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+      configuration: {
+        itemType: 'SHIELD',
+        charges: 2,
+        applicableChallenges: 'ALL',
+        usableInExams: true,
+      },
     };
     service.update('C1', 7, togglePayload(offer, false)).subscribe();
     const request = http.expectOne(`${CATALOG_URL}/7`);
@@ -765,7 +789,12 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
         itemType: 'SHIELD',
         customName: 'Escudo Rúnico',
         coinPrice: 350,
-        configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+        configuration: {
+          itemType: 'SHIELD',
+          charges: 2,
+          applicableChallenges: 'ALL',
+          usableInExams: true,
+        },
       })
       .subscribe({ error: (error: HttpErrorResponse) => (failure = error) });
     http

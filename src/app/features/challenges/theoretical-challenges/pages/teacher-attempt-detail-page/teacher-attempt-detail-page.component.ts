@@ -45,6 +45,7 @@ import {
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { PendingCorrectionBarComponent } from '../../../../courses/ui/pending-correction-bar/pending-correction-bar.component';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
@@ -66,7 +67,7 @@ import {
   toScaleCents,
   toStoredCents,
 } from '../../data-access/grade-scale';
-import { typedCents } from '../../data-access/grade-input';
+import { hasTooManyDecimals, typedCents } from '../../data-access/grade-input';
 
 /** A field error the page shows next to the field it names (`points`, `grade` or `reason`). */
 export interface FieldError {
@@ -161,6 +162,7 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
   selector: 'app-teacher-attempt-detail-page',
   imports: [
     PageComponent,
+    PendingCorrectionBarComponent,
     RouterLink,
     GenericBadge,
     GenericButton,
@@ -184,6 +186,7 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
       [backLabel]="backLabel() | t"
     >
       <div class="teacher-page">
+        <app-pending-correction-bar [attemptId]="attemptId()" />
         <generic-page-loading
           [title]="'teacherAttempt.loading' | t"
           [level]="2"
@@ -1005,6 +1008,13 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
         };
         continue;
       }
+      if (hasTooManyDecimals(text)) {
+        errors[question.itemVersionId] = {
+          field: 'points',
+          message: this.i18n.t('manualCorrection.validation.gradeDecimals'),
+        };
+        continue;
+      }
       const points = toStoredCents(cents, scale) / 100;
       edits[String(question.itemVersionId)] = points;
       const before = question.pointsObtained === null ? null : centsOn100(question.pointsObtained);
@@ -1031,6 +1041,13 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
         error: this.i18n.t('teacherAttempt.errors.totalRange', {
           max: formatCents(maxCents, this.i18n.locale()),
         }),
+      };
+    }
+    if (hasTooManyDecimals(text)) {
+      return {
+        value: null,
+        scaleValue: null,
+        error: this.i18n.t('manualCorrection.validation.gradeDecimals'),
       };
     }
     return {

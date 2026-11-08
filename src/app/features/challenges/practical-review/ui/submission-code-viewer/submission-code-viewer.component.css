@@ -384,6 +384,7 @@
 }
 
 .thread,
+.round-summary,
 .composer {
   display: grid;
   gap: var(--space-2);
@@ -396,6 +397,22 @@
   color: var(--tpi-text);
   font-size: var(--fs-small);
   line-height: 1.5;
+}
+
+.round-summaries {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.round-summaries-title {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+}
+
+.round-summary {
+  margin: 0;
 }
 
 .thread-head {

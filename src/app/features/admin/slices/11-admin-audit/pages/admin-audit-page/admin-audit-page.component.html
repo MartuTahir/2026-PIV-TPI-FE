@@ -40,7 +40,7 @@
 
       <!-- Always mounted, so the start of a load is announced; the skeleton itself is hidden from readers -->
       <p class="tpi-sr-only" role="status">
-        @if (loading()) {
+        @if (loading() || showingHeldPage()) {
           {{ 'admin.backoffice.audit.table.loading' | t }}
         }
       </p>
@@ -123,7 +123,9 @@
               [listTitle]="'admin.backoffice.audit.table.viewList' | t"
             />
           </div>
+          <!-- The next window is on its way while the last one stays: busy, and announced above. -->
           <app-admin-audit-table
+            [attr.aria-busy]="showingHeldPage() || null"
             [view]="view()"
             [entries]="entries()"
             [names]="personNames()"
@@ -141,7 +143,6 @@
           @if (entries().length > 0) {
             <div class="pager-row">
               <generic-pagination
-                appAnnouncePagination
                 [noun]="'admin.backoffice.audit.page.noun' | t"
                 [navLabel]="'admin.backoffice.audit.page.navLabel' | t"
                 [showingLabel]="'common.pagination.showing' | t"
@@ -151,7 +152,7 @@
                 [nextLabel]="'common.pagination.next' | t"
                 [pageLabel]="'common.pagination.page' | t"
                 [summaryText]="rangeLabel()"
-                [page]="pageIndex()"
+                [page]="paginatorPage()"
                 [pageSize]="pageSize()"
                 [pageSizeOptions]="pageSizeOptions"
                 [total]="pagerTotal()"
@@ -182,6 +183,7 @@
       [entry]="openChange()"
       [heading]="openChangeTitle()"
       [subtitle]="openChangeSubtitle()"
+      [when]="openChangeMoment()"
       [actor]="openChangeActor()"
       (closed)="closeChange()"
     />

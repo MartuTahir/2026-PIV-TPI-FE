@@ -136,9 +136,42 @@
                     <h3 class="evidence-title" [id]="'breakdown-found-' + item.id">
                       {{ textKey() + '.found' | t }}
                     </h3>
-                    @if (item.lines.length === 0) {
+                    @if (item.components.length > 0) {
+                      <div class="components">
+                        <h4 class="evidence-title">
+                          {{ textKey() + '.components.title' | t }}
+                        </h4>
+                        <ul class="component-list">
+                          @for (part of item.components; track part.id) {
+                            <li class="component">
+                              <div class="component-head">
+                                <span class="component-name">{{ part.id }}</span>
+                                @if (part.stateText; as state) {
+                                  <generic-badge [tone]="part.tone ?? 'neutral'" size="sm">
+                                    {{ state }}
+                                  </generic-badge>
+                                }
+                                @if (part.pointsText; as points) {
+                                  <span class="component-points num">{{ points }}</span>
+                                }
+                              </div>
+                              @if (part.lines.length > 0) {
+                                <ul class="lines component-lines">
+                                  @for (line of part.lines; track line.key) {
+                                    <li class="line">
+                                      <span class="line-text">{{ line.text }}</span>
+                                    </li>
+                                  }
+                                </ul>
+                              }
+                            </li>
+                          }
+                        </ul>
+                      </div>
+                    }
+                    @if (item.lines.length === 0 && item.components.length === 0) {
                       <p class="muted">{{ textKey() + '.noEvidence' | t }}</p>
-                    } @else {
+                    } @else if (item.lines.length > 0) {
                       <ul class="lines">
                         @for (line of visibleLines(item); track line.key) {
                           <li class="line">

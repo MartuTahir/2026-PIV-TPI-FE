@@ -81,11 +81,15 @@
 /* The card and the hanging mascot spin a full turn together between steps. */
 .rig {
   position: relative;
+}
+
+/* Room for the mascot that peeks over the card; with no mascot the card starts at the top. */
+.rig.has-mascot {
   padding-top: 118px;
 }
 
 /* The mascot sits behind the top edge of the card, so the card hides its lower body. */
-app-mascot {
+app-platform-mascot {
   position: absolute;
   top: 0;
   left: 50%;

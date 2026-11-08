@@ -9,6 +9,11 @@ import { BehaviorSubject, Observable, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { PendingCorrectionQueue } from '../../../../courses/data-access/pending-correction-queue';
+import {
+  PendingCorrection,
+  PendingCorrectionsService,
+} from '../../../../courses/data-access/pending-corrections.service';
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { MeResponse } from '../../../../../core/models/auth.model';
@@ -22,7 +27,10 @@ import { EvidencePanelPageComponent } from '../../../practical-challenges/eviden
 import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
 import { GradingFeedbackComponent } from '../../ui/grading-feedback/grading-feedback.component';
 import { GradeAdjustActionComponent } from '../../ui/grade-adjust-action/grade-adjust-action.component';
-import { CODE_TOKENIZER } from '../../ui/submission-code-viewer/submission-code-viewer.component';
+import {
+  CODE_TOKENIZER,
+  SubmissionCodeViewerComponent,
+} from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import {
   BreadcrumbService,
   ParentCrumb,
@@ -244,6 +252,7 @@ describe('PracticalReviewPageComponent', () => {
             'challengeVariants',
             'navbar.items',
             'courses.routes.grades',
+            'courses.submissions.queue',
             'myAttempts',
           ),
         ),
@@ -1334,6 +1343,53 @@ describe('PracticalReviewPageComponent', () => {
     expect(text()).toContain('Texto legado.');
   });
 
+  it('never tells a run that only lacks hidden tests that it failed to compile', async () => {
+    const noHiddenTests = {
+      ...correction(),
+      status: 'NO_COMPILE',
+      technical_quality: null,
+      feedback_items: [],
+      dimensions: [
+        {
+          dimension: 'CORRECTNESS',
+          state: 'COMPLETED',
+          sub_score: 0,
+          weight: 100,
+          contribution: 0,
+          evidence: {
+            components: [
+              {
+                component_id: 'api',
+                status: 'COMPLETED',
+                compilation_status: 'NO_HIDDEN_TESTS',
+                compilation_reason: 'no_hidden_tests',
+                earned: 0,
+                max: 0,
+              },
+              {
+                component_id: 'web',
+                status: 'COMPLETED',
+                compilation_status: 'NO_HIDDEN_TESTS',
+                compilation_reason: 'no_hidden_tests',
+                earned: 0,
+                max: 0,
+              },
+            ],
+          },
+        },
+      ],
+    };
+    await openReady([], review({}, { correction: noHiddenTests }));
+    await answerDelivery();
+
+    expect(fixture.componentInstance.technical()).toBe('notScored');
+    expect(text()).toContain('practicalReview.technical.notScored');
+    expect(text()).toContain('practicalReview.resultBreakdown.components.state.doesNotScore');
+    expect(text()).not.toContain('practicalReview.technical.noCompile');
+    expect(text()).not.toContain('practicalReview.metrics.quality.noCompile');
+    expect(text()).not.toContain('practicalReview.resultBreakdown.components.state.failedCompile');
+  });
+
   for (const namedCriteria of [false, true]) {
     it(`keeps residual findings visible with ${namedCriteria ? 'named criteria' : 'dimension rows'}`, async () => {
       const criteria = namedCriteria
@@ -1575,6 +1631,30 @@ describe('PracticalReviewPageComponent', () => {
       expect(fixture.componentInstance.reviewList()?.published).toHaveLength(1);
     });
 
+    it('shows the student a round published with only a summary', async () => {
+      await openReady();
+      http
+        .expectOne(PRACTICAL('a1', 'submission'))
+        .flush({ attempt_id: 'a1', files_available: true });
+      await tick();
+      fixture.componentInstance.codeOpen.set(true);
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      http.expectOne(STUDENT_REVIEWS).flush({
+        published: [
+          {
+            summary: 'Buen trabajo, revisá los nombres.',
+            published_at: '2026-10-20T12:00:00Z',
+            comments: [],
+          },
+        ],
+      });
+      await tick();
+
+      const summary = (fixture.nativeElement as HTMLElement).querySelector('.round-summary');
+      expect(summary?.textContent).toContain('Buen trabajo, revisá los nombres.');
+    });
+
     it('keeps the code readable when the student cannot read the comments', async () => {
       await openReady();
       http
@@ -1705,6 +1785,26 @@ describe('PracticalReviewPageComponent', () => {
 
       expect(fixture.componentInstance.latestRegrade()?.status).toBe('PENDING');
       expect(fixture.componentInstance.reviewBusy()).toBe(false);
+    });
+
+    it('keeps re-grading the round with suggestions after a newer round without any', async () => {
+      const gradeOnly = { ...round(null), review_id: 'r2', comments: [] };
+      await openTeacherCode(
+        [gradeOnly, round('return total;')],
+        [regradeBody('COMPLETED', { quality: 80 })],
+      );
+
+      expect(fixture.componentInstance.regradeRound()?.reviewId).toBe('r1');
+      expect(fixture.componentInstance.regradeOffered()).toBe(true);
+      expect(fixture.componentInstance.latestRegrade()?.status).toBe('COMPLETED');
+
+      fixture.componentInstance.requestRegrade();
+      const post = http.expectOne(REGRADES);
+      expect(post.request.body).toEqual({ code_review_id: 'r1' });
+      post.flush(regradeBody('PENDING'), { status: 202, statusText: 'Accepted' });
+      await tick();
+      http.expectOne(REGRADES).flush({ regrades: [regradeBody('PENDING')] });
+      await tick();
     });
 
     it('shows only the re-correction of the last published round', async () => {
@@ -1893,6 +1993,39 @@ describe('PracticalReviewPageComponent', () => {
       expect(reread.request.method).toBe('GET');
       reread.flush(gradesBody());
       await tick();
+    });
+
+    it('does not publish while the draft is still being read', async () => {
+      await openTeacher();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      fixture.componentInstance.codeOpen.set(true);
+      await tick();
+      const reviews = http.expectOne(REVIEWS);
+      http.expectOne(REGRADES).flush({ regrades: [] });
+      http.expectOne(GRADES).flush(gradesBody());
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      await tick();
+      const viewer = (): SubmissionCodeViewerComponent =>
+        fixture.debugElement.query(By.directive(SubmissionCodeViewerComponent))
+          .componentInstance as SubmissionCodeViewerComponent;
+
+      expect(fixture.componentInstance.reviewReady()).toBe(false);
+      expect(viewer().canPublish()).toBe(false);
+      viewer().openPublish();
+      expect(viewer().publishOpen()).toBe(false);
+      fixture.componentInstance.publishReview({ summary: null, adjustment: null });
+      http.expectNone(PUBLISH);
+
+      reviews.flush({
+        published: [],
+        draft: { ...round(null), state: 'DRAFT', published_at: null },
+      });
+      await tick();
+      expect(fixture.componentInstance.reviewReady()).toBe(true);
+      expect(viewer().draftCount()).toBe(1);
+      expect(viewer().canPublish()).toBe(true);
     });
 
     it('confirms a grade for the newest published round without publishing', async () => {
@@ -3885,6 +4018,154 @@ describe('PracticalReviewPageComponent', () => {
       expect(text()).toContain('80');
       expect(text()).toContain('attemptRewards.lifeKept');
       http.match(() => true).forEach(req => req.flush({}));
+    });
+  });
+
+  describe('navigation between the attempts of the challenge', () => {
+    const history = (): unknown[] => [
+      motor({ attempt_id: 'a0', attempt_number: 1 }),
+      motor({ attempt_id: 'a1', attempt_number: 2 }),
+      motor({ attempt_id: 'a2', attempt_number: 3 }),
+    ];
+
+    /** The teacher opens a1 with the history of the student in hand. */
+    const openWithHistory = async (rows: unknown[] = history(), number = 2): Promise<void> => {
+      await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
+      http.expectOne(REVIEW('a1')).flush(review({ ...DELIVERED, attempt_number: number }));
+      await answerTeacherReads(rows);
+      await tick();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      await tick();
+    };
+
+    const arrows = (): HTMLAnchorElement[] =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>(
+          '.attempt-navigation a',
+        ),
+      );
+    /** Whether each arrow is dimmed for the screen reader (no neighbour in that direction). */
+    const dimmed = (): boolean[] => arrows().map(arrow => arrow.ariaDisabled === 'true');
+
+    it('shows the arrow, the number of the attempt and the arrow, like the student view', async () => {
+      await openWithHistory();
+
+      const group = (fixture.nativeElement as HTMLElement).querySelector('.attempt-navigation');
+      expect(group?.querySelectorAll('a').length).toBe(2);
+      expect(group?.querySelector('span')).not.toBeNull();
+      expect(fixture.componentInstance.attemptNavigation().number).toBe(2);
+      expect(dimmed()).toEqual([false, false]);
+      expect(arrows().map(arrow => arrow.getAttribute('href') !== null)).toEqual([true, true]);
+    });
+
+    it('disables the previous arrow on the first attempt', async () => {
+      await openWithHistory(
+        [
+          motor({ attempt_id: 'a1', attempt_number: 1 }),
+          motor({ attempt_id: 'a2', attempt_number: 2 }),
+        ],
+        1,
+      );
+
+      expect(dimmed()).toEqual([true, false]);
+      expect(arrows()[0].getAttribute('href')).toBeNull();
+    });
+
+    it('disables the next arrow on the last attempt', async () => {
+      await openWithHistory([
+        motor({ attempt_id: 'a0', attempt_number: 1 }),
+        motor({ attempt_id: 'a1', attempt_number: 2 }),
+      ]);
+
+      expect(dimmed()).toEqual([false, true]);
+      expect(arrows()[1].getAttribute('href')).toBeNull();
+    });
+
+    it('disables both arrows when the challenge has a single attempt', async () => {
+      await openWithHistory([motor({ attempt_id: 'a1', attempt_number: 1 })], 1);
+
+      expect(dimmed()).toEqual([true, true]);
+      expect(fixture.componentInstance.attemptNavigation().number).toBe(1);
+    });
+
+    it('keeps the arrows in the tab order at the ends, so the keyboard focus is not lost', async () => {
+      await openWithHistory([motor({ attempt_id: 'a1', attempt_number: 1 })], 1);
+
+      expect(arrows().map(arrow => arrow.tabIndex)).toEqual([0, 0]);
+      expect(arrows().map(arrow => arrow.getAttribute('role'))).toEqual(['link', 'link']);
+    });
+  });
+
+  describe('pending corrections bar', () => {
+    const pending = (id: string): PendingCorrection => ({
+      attemptId: id,
+      challengeId: 'c1',
+      challengeTitle: 'Sorting',
+      contentType: 'PRACTICAL',
+      studentId: 'student-1',
+      studentName: 'Ana',
+      attemptNumber: 1,
+      submittedAt: null,
+    });
+    const scope = { cohortId: 'cohort-1', challenges: [], students: new Map<string, string>() };
+    const bar = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-pending-correction-bar nav');
+
+    const answerTeacherScreen = async (): Promise<void> => {
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      await tick();
+    };
+
+    beforeEach(() => {
+      TestBed.overrideProvider(PendingCorrectionsService, {
+        useValue: {
+          load: () => of({ items: [pending('a1'), pending('a2')], failedChallenges: 0 }),
+        },
+      });
+    });
+
+    it('is not shown when the teacher did not come from the pending list', async () => {
+      await openTeacher();
+      await answerTeacherScreen();
+
+      expect(bar()).toBeNull();
+    });
+
+    it('is shown to the teacher for an attempt of the pending list', async () => {
+      await openTeacher();
+      await answerTeacherScreen();
+
+      TestBed.inject(PendingCorrectionQueue).start(scope, [pending('a1'), pending('a2')]);
+      await tick();
+
+      expect(bar()).not.toBeNull();
+    });
+
+    it('is not shown for an attempt that is not in the pending list', async () => {
+      await openTeacher();
+      await answerTeacherScreen();
+
+      TestBed.inject(PendingCorrectionQueue).start(scope, [pending('a8'), pending('a9')]);
+      await tick();
+
+      expect(bar()).toBeNull();
+    });
+
+    it('is never shown to a student, even with a queue in progress', async () => {
+      await openReady();
+
+      TestBed.inject(PendingCorrectionQueue).start(scope, [pending('a1'), pending('a2')]);
+      fixture.detectChanges();
+
+      expect(bar()).toBeNull();
+      // The delivery read the page starts once it has rendered again; answer it for the verify.
+      http
+        .match(PRACTICAL('a1', 'submission'))
+        .forEach(request => request.flush({ attempt_id: 'a1', files_available: true }));
     });
   });
 });

@@ -140,6 +140,10 @@ describe('QuestionEditorPageComponent', () => {
     return element;
   };
 
+  /** The title of the workspace: the question, then the type once there is one. */
+  const workspaceTitle = (): string | undefined =>
+    query('app-question-workspace .workspace-title').textContent?.replace(/s+/g, ' ').trim();
+
   const typeInto = (element: HTMLInputElement | HTMLTextAreaElement, value: string): void => {
     element.value = value;
     element.dispatchEvent(new Event('input'));
@@ -149,19 +153,12 @@ describe('QuestionEditorPageComponent', () => {
   const typeByPlaceholder = (placeholder: string, value: string): void =>
     typeInto(query<HTMLInputElement>(`input[placeholder="${placeholder}"]`), value);
 
-  /** Picks a type in the panel, turning its pages when the type is not on the one shown. */
+  /** Picks a type in the sidebar: every type is listed, so no page has to be turned. */
   const chooseType = (type: string): void => {
     const label = TestBed.inject(I18nPort).t(`myQuiz.types.${type}`);
-    const row = (): HTMLButtonElement | undefined =>
-      Array.from(
-        host().querySelectorAll<HTMLButtonElement>('app-question-type-picker .type-row'),
-      ).find(candidate => candidate.querySelector('.type-title')?.textContent?.trim() === label);
-    for (const control of ['Página siguiente', 'Página anterior', 'Página anterior']) {
-      if (row()) break;
-      query<HTMLButtonElement>(`generic-pagination button[aria-label="${control}"]`).click();
-      fixture.detectChanges();
-    }
-    const target = row();
+    const target = Array.from(
+      host().querySelectorAll<HTMLButtonElement>('app-question-type-picker [role="radio"]'),
+    ).find(candidate => candidate.getAttribute('aria-label') === label);
     if (!target) {
       throw new Error(`Type not offered by the panel: ${type}`);
     }
@@ -440,7 +437,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(getItem).toHaveBeenCalledWith(7);
       expect(form().statement()).toBe('What does HTTP stand for?');
       expect(page.selectedCategoryIds()).toEqual([8]);
-      expect(query('app-question-workspace .types-head p').textContent).toContain(
+      expect(query('app-question-workspace .workspace-subtitle').textContent).toContain(
         'Copia de una pregunta existente',
       );
       expect(pageText()).not.toContain('#7');
@@ -745,7 +742,9 @@ describe('QuestionEditorPageComponent', () => {
 
   describe('the panel of types (HU122)', () => {
     const rows = (): HTMLButtonElement[] =>
-      Array.from(host().querySelectorAll<HTMLButtonElement>('app-question-type-picker .type-row'));
+      Array.from(
+        host().querySelectorAll<HTMLButtonElement>('app-question-type-picker [role="radio"]'),
+      );
 
     for (const [mode, itemId] of [
       ['new', undefined],
@@ -787,9 +786,9 @@ describe('QuestionEditorPageComponent', () => {
       expect(page.selectedType()).toBe('MULTIPLE_CHOICE');
       expect(form().type()).toBe('MULTIPLE_CHOICE');
       expect(page.typeChoices()).toHaveLength(12);
-      // The first page holds the six most used; the preselected one is marked.
-      expect(rows()).toHaveLength(6);
-      expect(rows().filter(row => row.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
+      // Every type is listed, with no pages; the preselected one is checked.
+      expect(rows()).toHaveLength(12);
+      expect(rows().filter(row => row.getAttribute('aria-checked') === 'true')).toHaveLength(1);
     });
 
     it('starts a new question as the last type the professor created', () => {
@@ -839,7 +838,7 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(page.selectedType()).toBe('TRUE_FALSE');
       expect(
-        query('app-question-type-picker [aria-pressed="true"] .type-title').textContent?.trim(),
+        query('app-question-type-picker [aria-checked="true"]').getAttribute('aria-label'),
       ).toBe('Verdadero o falso');
       expect(form().type()).toBe('TRUE_FALSE');
     });
@@ -914,7 +913,7 @@ describe('QuestionEditorPageComponent', () => {
 
       const enabled = rows().filter(row => !row.disabled);
       expect(enabled).toHaveLength(1);
-      expect(enabled[0].getAttribute('aria-pressed')).toBe('true');
+      expect(enabled[0].getAttribute('aria-checked')).toBe('true');
       // A click on a locked row is not an event, and the page ignores it as well.
       page.chooseType('TRUE_FALSE');
       expect(page.selectedType()).toBe('MULTIPLE_CHOICE');
@@ -981,10 +980,8 @@ describe('QuestionEditorPageComponent', () => {
       render();
       chooseType('MULTIPLE_CHOICE');
 
-      expect(query('app-question-workspace .types-head h2').textContent?.trim()).toBe(
-        'Nueva pregunta',
-      );
-      expect(query('app-question-workspace .types-head p').textContent?.trim()).toBe(
+      expect(workspaceTitle()).toBe('Nueva pregunta · Opción múltiple');
+      expect(query('app-question-workspace .workspace-subtitle').textContent?.trim()).toBe(
         'Se guarda en el banco de preguntas de este curso.',
       );
       expect(pageText()).not.toContain('autocorregibles');
@@ -994,10 +991,8 @@ describe('QuestionEditorPageComponent', () => {
     it('names the version an edit will create instead of explaining it', () => {
       render('7');
 
-      expect(query('app-question-workspace .types-head h2').textContent?.trim()).toBe(
-        'Editar pregunta',
-      );
-      expect(query('app-question-workspace .types-head p').textContent?.trim()).toBe(
+      expect(workspaceTitle()).toBe('Editar pregunta · Opción múltiple');
+      expect(query('app-question-workspace .workspace-subtitle').textContent?.trim()).toBe(
         'Versión 1 de 1. El tipo no se puede cambiar.',
       );
       expect(pageText()).not.toContain('HU10');
@@ -1015,10 +1010,10 @@ describe('QuestionEditorPageComponent', () => {
       expect(form().statement()).toBe('What does HTTP stand for?');
       expect(form().mcOptions()).toEqual(['HyperText Transfer Protocol', 'High Transfer Protocol']);
       const enabled = Array.from(
-        host().querySelectorAll<HTMLButtonElement>('app-question-type-picker .type-row'),
+        host().querySelectorAll<HTMLButtonElement>('app-question-type-picker [role="radio"]'),
       ).filter(row => !row.disabled);
       expect(enabled).toHaveLength(1);
-      expect(enabled[0].getAttribute('aria-pressed')).toBe('true');
+      expect(enabled[0].getAttribute('aria-checked')).toBe('true');
       expect(pageText()).toContain('El tipo no se puede cambiar');
       expect(pageText()).toContain('Versión 1 de 1');
     });
@@ -2146,7 +2141,8 @@ describe('QuestionEditorPageComponent', () => {
   });
   describe('open answer (HU13)', () => {
     const INSTRUCTIONS = 'Ej.: «Explicalo con un ejemplo propio»';
-    const RUBRIC = 'Qué vas a mirar al corregir. El alumno no la ve.';
+    const RUBRIC =
+      'Una respuesta correcta y completa. Se usa para sugerir la corrección cuando no corrige la IA; el alumno no la ve.';
 
     const OPEN_ITEM: TheoryItem = {
       ...EXISTING_ITEM,
@@ -2707,12 +2703,25 @@ describe('QuestionEditorPageComponent', () => {
       expect(form().courseHasAi()).toBe(false);
     });
 
-    it('creates an open answer asking the AI correction when the course has AI', () => {
+    it('creates an open answer with the AI correction off by default when the course has AI', () => {
       withCohort({ id: 'course-1', aiEnabled: true });
       render();
       chooseType('OPEN_ANSWER');
       form().statement.set('Explain dependency inversion');
       form().openInstructions.set('Use an example');
+
+      submitForm();
+
+      expect(sentRequest(createItem)).toMatchObject({ type: 'OPEN_ANSWER', aiCorrection: false });
+    });
+
+    it('creates an open answer asking the AI correction when the professor turns it on', () => {
+      withCohort({ id: 'course-1', aiEnabled: true });
+      render();
+      chooseType('OPEN_ANSWER');
+      form().statement.set('Explain dependency inversion');
+      form().openInstructions.set('Use an example');
+      form().aiCorrection.set(true);
 
       submitForm();
 
@@ -2760,7 +2769,7 @@ describe('QuestionEditorPageComponent', () => {
       fixture.detectChanges();
       submitForm();
 
-      expect(sentRequest(createItem)).toMatchObject({ aiCorrection: true });
+      expect(sentRequest(createItem)).toMatchObject({ aiCorrection: false });
     });
 
     it('asks before leaving when only the switch changed', () => {

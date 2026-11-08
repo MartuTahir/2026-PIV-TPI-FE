@@ -30,11 +30,29 @@ describe('platform feature routes', () => {
     expect(rootChildren.some(route => route.path === '' && route.loadChildren)).toBe(true);
   });
 
+  it('answers an unknown path of a platform session with a 404 inside the layout, after sign-in', () => {
+    // Review #2444: a hidden route (/platform/profile/ai-keys) must land on a 404 with the topbar
+    // and sidebar, not on the bare app wildcard. The sign-in routes keep matching first.
+    const signIn = rootChildren.findIndex(route => route.path === '' && route.loadChildren);
+    const notFoundIndex = rootChildren.findIndex(
+      (route, index) => index > signIn && route.component === MainLayoutComponent,
+    );
+    const notFound = rootChildren[notFoundIndex];
+
+    expect(signIn).toBeGreaterThan(-1);
+    expect(notFoundIndex).toBeGreaterThan(signIn);
+    expect(notFound?.canMatch).toBeDefined();
+    expect(notFound?.canActivate).toBeDefined();
+    expect(notFound?.children?.map(route => route.path)).toEqual(['**']);
+    expect(rootChildren.at(-1)).toEqual({ path: '**', redirectTo: 'login' });
+  });
+
   it('mounts the organization directory, creation, detail, account access, and permissions screens', () => {
     expect(shell?.canActivate).toBeDefined();
     expect(shell?.canMatch).toBeDefined();
     expect(pages.map(route => route.path)).toEqual([
       'profile',
+      'terms',
       'organizations/new',
       'organizations/:organizationId',
       'accounts/:accountId/access',

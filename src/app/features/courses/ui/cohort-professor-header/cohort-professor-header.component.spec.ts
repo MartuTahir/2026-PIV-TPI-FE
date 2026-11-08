@@ -37,6 +37,17 @@ describe('CohortProfessorHeaderComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  it('takes the compact form only when the tab on screen asks for it', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.classList.contains('compact')).toBe(false);
+
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+
+    expect(host.classList.contains('compact')).toBe(true);
+    expect(compiled().querySelector('.course-title')).not.toBeNull();
+  });
+
   it('renders the course title', () => {
     expect(compiled().querySelector('.course-title')?.textContent).toContain(
       'Algoritmos y Estructuras de Datos',
@@ -105,12 +116,97 @@ describe('CohortProfessorHeaderComponent', () => {
     expect(opened).toBe(1);
   });
 
+  describe('question bank', () => {
+    const bankButton = (): HTMLElement | null =>
+      compiled().querySelector<HTMLElement>('.top-nav-bar .question-bank-button');
+
+    it('offers the bank in the header, outside the admin menu, and emits openQuestionBank', () => {
+      let opened = 0;
+      component.openQuestionBank.subscribe(() => opened++);
+
+      expect(bankButton()?.textContent).toContain('Banco de preguntas');
+      expect(component.adminItems().map(item => item.id)).not.toContain('question-bank');
+      bankButton()!.click();
+
+      expect(opened).toBe(1);
+    });
+
+    it('hides the bank button while the bank is on screen: it would only open the same page', () => {
+      fixture.componentRef.setInput('questionBankOpen', true);
+      fixture.detectChanges();
+
+      expect(bankButton()).toBeNull();
+    });
+
+    it('puts the bank first and Adventure Mode right before the admin menu', () => {
+      fixture.componentRef.setInput('hasGitOrganization', true);
+      fixture.detectChanges();
+
+      const order = [...compiled().querySelectorAll('.top-nav-bar > *')].map(element =>
+        element.classList.contains('question-bank-button')
+          ? 'bank'
+          : element.tagName === 'APP-PRACTICAL-ENVIRONMENT-BUTTON'
+            ? 'ide'
+            : element.getAttribute('variant') === 'gold'
+              ? 'roadmap'
+              : element.tagName === 'GENERIC-DROPDOWN'
+                ? 'admin'
+                : element.tagName,
+      );
+
+      expect(order).toEqual(['bank', 'ide', 'roadmap', 'admin']);
+    });
+
+    it('gives the IDE the same look as the bank, not the one of the student HUD', () => {
+      fixture.componentRef.setInput('hasGitOrganization', true);
+      fixture.detectChanges();
+
+      const ide = compiled().querySelector('.top-nav-bar app-practical-environment-button');
+      expect(ide).not.toBeNull();
+      expect(ide?.classList).not.toContain('in-hud');
+    });
+
+    it('never shows the bank to a student', () => {
+      fixture.componentRef.setInput('isStudent', true);
+      fixture.detectChanges();
+
+      expect(bankButton()).toBeNull();
+    });
+  });
+
   it('keeps the Adventure Mode button for students, inset to line up with their panel', () => {
     fixture.componentRef.setInput('isStudent', true);
     fixture.detectChanges();
 
     expect(compiled().querySelector('generic-button[variant="gold"]')).not.toBeNull();
     expect(compiled().querySelector('.top-nav-bar.top-nav-bar-student')).not.toBeNull();
+  });
+
+  describe('course description', () => {
+    const withDescription = (): void => {
+      fixture.componentRef.setInput('cohort', {
+        ...mockCohort,
+        settings: { longDescription: 'Materia Base de Datos' },
+      });
+    };
+
+    it('leaves it out of the teacher header: the title and the metadata are enough', () => {
+      withDescription();
+      fixture.detectChanges();
+
+      expect(compiled().querySelector('.course-description')).toBeNull();
+      expect(compiled().textContent).not.toContain('Materia Base de Datos');
+    });
+
+    it('keeps it for the student', () => {
+      withDescription();
+      fixture.componentRef.setInput('isStudent', true);
+      fixture.detectChanges();
+
+      expect(compiled().querySelector('.course-description')?.textContent).toContain(
+        'Materia Base de Datos',
+      );
+    });
   });
 
   it('has no back button: the breadcrumb goes up to Cursos', () => {
@@ -222,7 +318,6 @@ describe('CohortProfessorHeaderComponent', () => {
         'settings',
         'groups',
         'parameters',
-        'question-bank',
       ]);
       expect(compiled().textContent).toContain('Administrar curso');
     });
@@ -236,7 +331,6 @@ describe('CohortProfessorHeaderComponent', () => {
         'settings',
         'groups',
         'parameters',
-        'question-bank',
       ]);
     });
 
@@ -248,7 +342,6 @@ describe('CohortProfessorHeaderComponent', () => {
         'settings',
         'groups',
         'parameters',
-        'question-bank',
       ]);
       expect(compiled().textContent).toContain('Administrar curso');
     });
@@ -258,24 +351,20 @@ describe('CohortProfessorHeaderComponent', () => {
       let settings = false;
       let groups = false;
       let parameters = false;
-      let questionBank = false;
       component.assignProfessors.subscribe(() => (assigned = true));
       component.openSettings.subscribe(() => (settings = true));
       component.openGroups.subscribe(() => (groups = true));
       component.openParameters.subscribe(() => (parameters = true));
-      component.openQuestionBank.subscribe(() => (questionBank = true));
 
       component.onAdminAction({ id: 'assign-professors', label: '' });
       component.onAdminAction({ id: 'settings', label: '' });
       component.onAdminAction({ id: 'groups', label: '' });
       component.onAdminAction({ id: 'parameters', label: '' });
-      component.onAdminAction({ id: 'question-bank', label: '' });
 
       expect(assigned).toBe(true);
       expect(settings).toBe(true);
       expect(groups).toBe(true);
       expect(parameters).toBe(true);
-      expect(questionBank).toBe(true);
     });
   });
 });

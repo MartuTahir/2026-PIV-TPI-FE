@@ -44,7 +44,7 @@ describe('CohortGradesToolbarComponent', () => {
     expect(host.querySelector('section')?.getAttribute('aria-label')).toBe(
       'Filtros de calificaciones',
     );
-    expect(host.querySelector('.primary-row generic-button')?.textContent).toContain(
+    expect(host.querySelector('.primary-row .actions generic-button')?.textContent).toContain(
       'Exportar CSV',
     );
     expect(host.querySelector('generic-search-field')).not.toBeNull();
@@ -108,14 +108,24 @@ describe('CohortGradesToolbarComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     let requests = 0;
     fixture.componentInstance.exportRequested.subscribe(() => requests++);
+    const exportButton = (): HTMLButtonElement | null =>
+      host.querySelector<HTMLButtonElement>('.primary-row .actions generic-button button');
 
-    expect(
-      host.querySelector<HTMLButtonElement>('.primary-row generic-button button')?.disabled,
-    ).toBe(true);
+    expect(exportButton()?.disabled).toBe(true);
     fixture.componentRef.setInput('canExport', true);
     fixture.detectChanges();
-    host.querySelector<HTMLButtonElement>('.primary-row generic-button button')?.click();
+    exportButton()?.click();
 
+    expect(requests).toBe(1);
+
+    // While exporting, button is disabled, label swaps to 'Exportando…', and click is ignored
+    fixture.componentRef.setInput('exporting', true);
+    fixture.detectChanges();
+    expect(exportButton()?.disabled).toBe(true);
+    expect(host.querySelector('.primary-row .actions generic-button')?.textContent).toContain(
+      'Exportando…',
+    );
+    exportButton()?.click();
     expect(requests).toBe(1);
   });
 

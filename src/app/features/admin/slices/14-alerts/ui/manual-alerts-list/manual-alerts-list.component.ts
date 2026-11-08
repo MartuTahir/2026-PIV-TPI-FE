@@ -13,7 +13,9 @@ import {
   GenericButton,
   GenericEmptyState,
   GenericPagination,
+  GenericSkeleton,
   GenericTable,
+  GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
@@ -21,7 +23,7 @@ import {
 
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { ManualAlert } from '../../data-access/alerts.models';
+import { MANUAL_ALERT_SORT_FIELDS, ManualAlert, sortParam } from '../../data-access/alerts.models';
 
 /** i18n prefix of the list texts. */
 const KEYS = 'admin.alerts.manual.list';
@@ -41,6 +43,7 @@ export const MANUAL_ALERTS_PAGE_SIZE = 10;
     GenericButton,
     GenericEmptyState,
     GenericPagination,
+    GenericSkeleton,
     GenericTable,
     GenericTableCell,
     TPipe,
@@ -59,6 +62,9 @@ export class ManualAlertsListComponent {
   readonly alerts = input<ManualAlert[]>([]);
   readonly total = input(0);
 
+  /** Whether the page is being read: with nothing to show, a skeleton, not the empty state. */
+  readonly loading = input(false);
+
   /** Course names by id. */
   readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
 
@@ -68,15 +74,37 @@ export class ManualAlertsListComponent {
   /** "Nueva alerta" from the empty state. */
   readonly create = output<void>();
 
+  /** "Eliminar" in a row's ⋮ menu: the page confirms before deleting. */
+  readonly delete = output<ManualAlert>();
+
+  /**
+   * The backend order the admin picked with a column arrow, as `field,asc|desc`. The page asks for
+   * the whole history in that order, so the arrow never reorders only the rows on screen.
+   */
+  readonly sortChange = output<string>();
+
   readonly pageSize = MANUAL_ALERTS_PAGE_SIZE;
 
   /** The container requests this zero-based window from the backend. */
   readonly page = model(0);
   readonly visible = computed(() => this.alerts());
 
+  /** Passes the sort of a header on, once it is one the backend can order by. */
+  protected onSortChange(event: { key: string; direction: string }): void {
+    const sort = sortParam(MANUAL_ALERT_SORT_FIELDS, event.key, event.direction);
+    if (sort !== undefined) {
+      this.sortChange.emit(sort);
+    }
+  }
+
   /** Keep keyboard navigation at the start of the changed results. */
   changePage(page: number): void {
     this.page.set(page);
+    this.focusResults();
+  }
+
+  /** Keeps keyboard focus in the results when the action's row is removed. */
+  focusResults(): void {
     this.element.nativeElement.focus();
   }
 
@@ -84,15 +112,29 @@ export class ManualAlertsListComponent {
     this.i18n.lang();
     const header = (column: string): string => this.i18n.t(`${KEYS}.columns.${column}`);
     return [
-      { key: 'title', header: header('title') },
+      // Only the columns the backend orders (MANUAL_ALERT_SORT_FIELDS) sort, so a header always
+      // orders the whole history. The course and the author are names read from other services,
+      // and the recipients are a label: sorting them would order only the page on screen (AD-03).
+      { key: 'title', header: header('title'), sortable: true },
       { key: 'course', header: header('course') },
       { key: 'recipients', header: header('recipients'), priority: 'secondary' },
-      { key: 'notices', header: header('notices'), align: 'right' },
-      { key: 'sentAt', header: header('sentAt') },
+      { key: 'notices', header: header('notices'), align: 'right', sortable: true },
+      { key: 'sentAt', header: header('sentAt'), sortable: true },
       { key: 'author', header: header('author'), priority: 'secondary' },
     ];
   });
 
+  /**
+   * The only row action: deleting, in the kit's ⋮ menu like the threshold alerts and every table of
+   * the platform with a destructive action (`ui-standardization` tables §4.2).
+   */
+  readonly rowActions = computed<GenericTableAction[]>(() => {
+    this.i18n.lang();
+    return [{ id: 'delete', label: this.i18n.t('common.actions.delete'), danger: true }];
+  });
+
+  // Each sortable cell holds what the backend sorts by (the text, the count, the instant), and its
+  // template the words, so the arrow and the server agree on the order of the page on screen.
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     return this.visible().map(alert => ({
@@ -103,14 +145,26 @@ export class ManualAlertsListComponent {
       recipients: this.i18n.t(
         `${KEYS}.recipients.${alert.recipients === 'SELECTED' ? 'selected' : 'allCourse'}`,
       ),
-      notices: this.i18n.t(
+      // The table also sorts the rows of the page it shows, so each sortable cell holds what the
+      // backend sorts by (a number, an instant) and its template shows the words (`*Text`).
+      notices: alert.noticesCount,
+      noticesText: this.i18n.t(
         `${KEYS}.${alert.noticesCount === 1 ? 'noticesCountOne' : 'noticesCount'}`,
         {
           count: alert.noticesCount,
         },
       ),
-      sentAt: this.format.dateTime(alert.createdAt),
+      sentAt: alert.createdAt,
+      sentAtText: this.format.dateTime(alert.createdAt),
       author: this.authorNames().get(alert.createdBy) ?? this.i18n.t(`${KEYS}.unnamedAuthor`),
     }));
   });
+
+  /** A pick in a row's ⋮ menu: the page confirms before deleting. */
+  onRowAction(row: GenericTableRow): void {
+    const alert = this.visible().find(candidate => candidate.id === row['id']);
+    if (alert) {
+      this.delete.emit(alert);
+    }
+  }
 }

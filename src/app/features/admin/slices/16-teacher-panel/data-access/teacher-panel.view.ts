@@ -133,6 +133,7 @@ const TREND_GROUP_LABELS: Readonly<Record<RiskTrend, string>> = {
   WORSENED: 'Empeoraron',
   IMPROVED: 'Mejoraron',
   SAME: 'Sin cambios',
+  // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
   UNKNOWN: 'Primera medición',
 };
 
@@ -318,7 +319,8 @@ export function buildStudentActions(
       ? challengesPassed === 1
         ? i18n.t('admin.teacherPanel.actions.passedSingle')
         : i18n.t('admin.teacherPanel.actions.passedPlural', { count: challengesPassed })
-      : `Aprobó ${challengesPassed === 1 ? '1 desafío' : `${challengesPassed} desafíos`}`;
+      : // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
+        `Aprobó ${challengesPassed === 1 ? '1 desafío' : `${challengesPassed} desafíos`}`;
 
     const detailText = i18n
       ? i18n.t('admin.teacherPanel.actions.passedDetail')
@@ -339,11 +341,13 @@ export function buildStudentActions(
       ? student.failed === 1
         ? i18n.t('admin.teacherPanel.actions.failedSingle')
         : i18n.t('admin.teacherPanel.actions.failedPlural', { count: student.failed })
-      : `Registró ${student.failed === 1 ? '1 intento fallido' : `${student.failed} intentos fallidos`}`;
+      : // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
+        `Registró ${student.failed === 1 ? '1 intento fallido' : `${student.failed} intentos fallidos`}`;
 
     const detailText = i18n
       ? i18n.t('admin.teacherPanel.actions.failedDetail')
-      : 'Intentos pendientes de superación.';
+      : // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
+        'Intentos pendientes de superación.';
 
     actions.push({
       id: `act-fail-${student.studentId}`,
@@ -358,7 +362,8 @@ export function buildStudentActions(
   if (student.livesExhausted > 0) {
     const actionText = i18n
       ? i18n.t('admin.teacherPanel.actions.livesExhausted')
-      : 'Agotó vidas en la plataforma';
+      : // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
+        'Agotó vidas en la plataforma';
 
     const detailText = i18n
       ? student.livesExhausted === 1
@@ -366,7 +371,8 @@ export function buildStudentActions(
         : i18n.t('admin.teacherPanel.actions.livesExhaustedDetailPlural', {
             count: student.livesExhausted,
           })
-      : `Se quedó sin vidas ${student.livesExhausted === 1 ? '1 vez' : `${student.livesExhausted} veces`}.`;
+      : // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
+        `Se quedó sin vidas ${student.livesExhausted === 1 ? '1 vez' : `${student.livesExhausted} veces`}.`;
 
     actions.push({
       id: `act-lives-${student.studentId}`,
@@ -381,7 +387,8 @@ export function buildStudentActions(
   if (student.lastActivityAt) {
     const actionText = i18n
       ? i18n.t('admin.teacherPanel.actions.lastActivity')
-      : 'Última actividad en el curso';
+      : // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
+        'Última actividad en el curso';
 
     const detailText = i18n
       ? i18n.t('admin.teacherPanel.actions.lastActivityDetail', { name: studentName })
@@ -582,7 +589,9 @@ export const STUDENT_TABLE_COLUMNS: GenericTableColumn[] = [
   { key: 'student', header: 'Alumno', sortable: true },
   { key: 'email', header: 'Email', sortable: true },
   { key: 'challenges', header: 'Intentos', sortable: true },
+  // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
   { key: 'status', header: 'Estado académico', sortable: true },
+  // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
   { key: 'gamification', header: 'Gamificación', sortable: true },
 ];
 
@@ -908,6 +917,7 @@ function panelFailureOf(error: unknown): PanelFailure {
     case HTTP_FORBIDDEN:
       return {
         title: 'Sin acceso a este curso',
+        // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
         message: 'No tenés permiso para ver el panel de este curso.',
         retryable: false,
       };
@@ -915,18 +925,22 @@ function panelFailureOf(error: unknown): PanelFailure {
       return {
         title: 'No encontramos este curso en el panel',
         message:
+          // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
           'El curso no está disponible en el panel: puede que no exista, que todavía no tenga datos o que no tengas acceso. Revisá el curso elegido.',
         retryable: false,
       };
     case HTTP_BAD_REQUEST:
       return {
+        // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
         title: 'Identificador de curso inválido',
+        // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
         message: 'El identificador del curso no es válido. Revisalo e intentá de nuevo.',
         retryable: false,
       };
     default:
       return {
         title: 'No se pudo cargar el panel',
+        // i18n-exempt: Spanish fallback when there is no I18nPort; the dictionaries hold the translation
         message: 'Hubo un problema al leer el panel del curso. Podés intentar de nuevo.',
         retryable: true,
       };

@@ -38,6 +38,17 @@ describe('KpiStatCardComponent', () => {
     expect(getComputedStyle(host().querySelector('generic-stat')!).display).toBe('grid');
   });
 
+  it('forwards the semantic tone input to GenericStat', () => {
+    // GIVEN
+    fixture.componentRef.setInput('tone', 'success');
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    expect(host().querySelector('.tpi-v')?.classList.contains('tone-success')).toBe(true);
+  });
+
   function host(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
   }

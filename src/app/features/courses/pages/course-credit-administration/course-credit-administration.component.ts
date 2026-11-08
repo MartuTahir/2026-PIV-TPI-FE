@@ -21,16 +21,19 @@ import {
   GenericCheckbox,
   GenericConfirmModal,
   GenericInput,
-  GenericOptionCards,
   GenericSectionCard,
   GenericPagination,
-  type GenericOptionCard,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { errorBody, invalidFieldsOf, userErrorMessage } from '../../data-access/http-error.utils';
 import { formatCreditDecimal } from '../../../../shared/ai-credits/data-access/ai-credit-format';
-import type { CourseCreditQuery } from '../../data-access/course-ai-credit.models';
+import type {
+  CourseCreditQuery,
+  CreditBulkTopUpResult,
+  CreditTopUpResult,
+} from '../../data-access/course-ai-credit.models';
 import { searchableCreditName } from '../../data-access/course-ai-credit-context';
 import {
   CREDIT_COMMAND_LIMITS,
@@ -59,7 +62,6 @@ const MAX_CHIPS = 12;
     GenericCheckbox,
     GenericConfirmModal,
     GenericInput,
-    GenericOptionCards,
     GenericSectionCard,
     GenericPagination,
   ],
@@ -91,18 +93,15 @@ export class CourseCreditAdministrationComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly toast = inject(ToastService);
   private readonly reviewed = signal<CourseCreditCommand | null>(null);
-  readonly mode = signal<CourseCreditCommand['mode']>('topUp');
   readonly credits = signal('');
   readonly reason = signal('');
   readonly submitted = signal(false);
   readonly confirming = signal(false);
   readonly saving = signal(false);
   readonly error = signal('');
-  readonly success = signal(false);
   readonly invalidFields = signal<ReadonlySet<string>>(new Set());
-  /** Set when the form is cleared after a success, so that clearing does not hide the success. */
-  private keepSuccess = false;
   readonly amountError = computed(() => {
     if (this.invalidFields().has('credits')) return this.t('fieldInvalid');
     // A typed amount is checked as it is typed, since review stays disabled while it is invalid;
@@ -117,10 +116,8 @@ export class CourseCreditAdministrationComponent {
     // Comments over the contract limit are said as soon as they are typed, not only on review.
     if (this.reason().trim().length > CREDIT_COMMAND_LIMITS.reason)
       return this.t('reasonTooLong', { max: CREDIT_COMMAND_LIMITS.reason });
-    // Optional in an allocation; the top-up contract requires them.
-    return this.submitted() && this.mode() === 'topUp' && !this.reason().trim()
-      ? this.t('reasonRequired')
-      : '';
+    // The top-up contract requires them.
+    return this.submitted() && !this.reason().trim() ? this.t('reasonRequired') : '';
   });
   readonly recipientError = computed(() => {
     if (['student', 'studentId', 'studentIds'].some(field => this.invalidFields().has(field)))
@@ -187,7 +184,7 @@ export class CourseCreditAdministrationComponent {
   readonly valid = computed(
     () =>
       isValidCreditAllocation(this.credits()) &&
-      isValidCreditReason(this.reason(), this.mode()) &&
+      isValidCreditReason(this.reason()) &&
       this.recipients().length > 0 &&
       this.recipients().length <= CREDIT_COMMAND_LIMITS.recipients,
   );
@@ -199,33 +196,9 @@ export class CourseCreditAdministrationComponent {
       !!this.scope() &&
       !this.saving(),
   );
-  /** The two operations, each explained, so that replacing a total is never mistaken for adding. */
-  readonly modeOptions = computed<GenericOptionCard[]>(() =>
-    (['topUp', 'allocation'] as const).map(mode => ({
-      value: mode,
-      title: this.t(mode),
-      description: this.t(`${mode}Description`),
-      disabled: !this.editable(),
-    })),
-  );
-  /** Operation the texts speak of: the pending one while it waits for a retry. */
-  readonly shownMode = computed(() => this.pending()?.mode ?? this.mode());
-  setMode(value: string | undefined): void {
-    if (this.editable()) this.mode.set(value === 'allocation' ? 'allocation' : 'topUp');
-  }
   readonly confirmation = computed(() => {
     const command = this.pending() ?? this.reviewed() ?? this.currentCommand();
     if (!command || !isValidCreditAllocation(command.credits)) return '';
-    if (command.mode === 'allocation') {
-      // An absolute total is per student: multiplying it would read as an amount being added.
-      const replaced = this.t('confirmAllocation', {
-        credits: formatCreditDecimal(command.credits, this.i18n.locale()),
-        count: command.studentIds.length,
-      });
-      return command.reason
-        ? `${replaced} ${this.t('confirmReason', { reason: command.reason })}`
-        : replaced;
-    }
     return this.t('confirmIncrement', {
       credits: formatCreditDecimal(command.credits, this.i18n.locale()),
       count: command.studentIds.length,
@@ -258,23 +231,16 @@ export class CourseCreditAdministrationComponent {
       this.confirming.set(false);
       this.error.set('');
       this.invalidFields.set(new Set());
-      this.success.set(false);
     });
     effect(() => {
       if (!this.ready()) this.confirming.set(false);
     });
     effect(() => {
       this.selected();
-      this.mode();
       this.credits();
       this.reason();
       this.error.set('');
       this.invalidFields.set(new Set());
-      if (this.keepSuccess) {
-        this.keepSuccess = false;
-        return;
-      }
-      this.success.set(false);
     });
   }
   t(key: string, params?: Record<string, string | number>): string {
@@ -337,7 +303,6 @@ export class CourseCreditAdministrationComponent {
           subjectId: scope.subjectId,
           cohortId: scope.cohortId,
           studentIds: this.recipients(),
-          mode: this.mode(),
           credits: this.credits(),
           reason: this.reason().trim(),
         }
@@ -363,7 +328,7 @@ export class CourseCreditAdministrationComponent {
       .execute(command)
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
-        next: () => {
+        next: result => {
           if (
             this.destroyRef.destroyed ||
             `${this.scope()?.subjectId}/${this.scope()?.cohortId}` !== identity
@@ -371,13 +336,12 @@ export class CourseCreditAdministrationComponent {
             return;
           // The sent values are cleared: the idempotency key is gone after a success, so sending
           // them again would be a new operation, and a repeated top-up would add twice.
-          this.keepSuccess = true;
           this.selected.set([]);
           this.query.set('');
           this.credits.set('');
           this.reason.set('');
           this.submitted.set(false);
-          this.success.set(true);
+          this.toast.success(this.t('successTitle'), this.successDetail(result));
           this.saved.emit();
         },
         error: (error: unknown) => {
@@ -392,8 +356,26 @@ export class CourseCreditAdministrationComponent {
       });
   }
   /**
-   * What a rejected or unanswered command says. The extensions of the contract (available and
-   * minimum credits, seconds to wait) are optional: each sentence is used only when its value came.
+   * What the service confirmed, with the amounts it answered: one student and their new total, or
+   * how many students received the same credits and the total of the operation.
+   */
+  private successDetail(result: CreditTopUpResult | CreditBulkTopUpResult): string {
+    const locale = this.i18n.locale();
+    if ('items' in result)
+      return this.t('successMany', {
+        credits: formatCreditDecimal(result.items[0]?.delta.credits ?? '', locale),
+        count: result.items.length,
+        total: formatCreditDecimal(result.totalDelta.credits, locale),
+      });
+    return this.t('successOne', {
+      name: this.names().get(result.studentId) ?? '',
+      credits: formatCreditDecimal(result.delta.credits, locale),
+      total: formatCreditDecimal(result.allocated.credits, locale),
+    });
+  }
+  /**
+   * What a rejected or unanswered command says. The extensions of the contract (available credits,
+   * seconds to wait) are optional: each sentence is used only when its value came.
    */
   private commandError(error: unknown): string {
     if (error instanceof TimeoutError) return this.t('timeout');
@@ -402,11 +384,6 @@ export class CourseCreditAdministrationComponent {
     if (available !== null && isProblem(body, 'budget_exceeded', 'LLM_ALLOCATION_EXCEEDS_BUDGET'))
       return this.t('budgetExceeded', {
         available: formatCreditDecimal(available, this.i18n.locale()),
-      });
-    const minimum = problemNumber(body, 'minimumCredits');
-    if (minimum !== null && isProblem(body, 'invalid_amount', 'LLM_AMOUNT_BELOW_MINIMUM'))
-      return this.t('belowMinimum', {
-        minimum: formatCreditDecimal(minimum, this.i18n.locale()),
       });
     // Same key with another payload, or the same operation still running: it stays pending with
     // its key, and a new key is never made up to send it again.

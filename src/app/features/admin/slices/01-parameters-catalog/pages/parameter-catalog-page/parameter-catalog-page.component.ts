@@ -723,9 +723,12 @@ export class ParameterCatalogPageComponent {
     this.parametersResource.reload();
   }
 
-  /** Opens the create parameter definition drawer if the user is ADMIN. */
+  /**
+   * Opens the create parameter definition drawer if the user is ADMIN. The drawer creates a
+   * SYSTEM or a COURSE parameter, depending on the tab the page is showing.
+   */
   openCreateDrawer(): void {
-    if (this.isReadOnly() || this.activeTab() === 'course') {
+    if (this.isReadOnly()) {
       return;
     }
     this.createError.set(null);

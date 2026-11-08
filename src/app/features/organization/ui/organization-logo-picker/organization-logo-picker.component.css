@@ -3,8 +3,10 @@
 }
 
 .picker {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
+  height: 100%;
 }
 
 p {
@@ -24,6 +26,7 @@ p {
 
 /* Pushed to the right edge, with the main action ("Reemplazar") last, at the far right. */
 .actions {
+  margin-top: auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
