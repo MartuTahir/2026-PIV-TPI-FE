@@ -7,7 +7,6 @@ import { Router, UrlTree, provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject } from 'rxjs';
 
-import { environment } from '../../../../../environments/environment';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import {
@@ -238,7 +237,6 @@ describe('ChallengeIntroPageComponent', () => {
     fixture.componentRef.setInput('nodeType', 'practical-challenge');
     fixture.componentRef.setInput('sectionId', 'unit-1');
     fixture.componentRef.setInput('livesPolicy', 'STANDARD');
-    fixture.componentRef.setInput('lifePaidAttemptsEnabled', true);
     fixture.detectChanges();
   });
 
@@ -507,8 +505,9 @@ describe('ChallengeIntroPageComponent', () => {
     });
 
     it('keeps a normal challenge open when the free attempts are spent, warning the next one risks a life', () => {
-      setHistory([own({ attemptsLeft: 0 }, ['FAILED', 'FAILED', 'FAILED'])]);
+      setHistory([own({}, ['FAILED', 'FAILED', 'FAILED'])]);
 
+      expect(page().attemptsLeft()).toBe(1);
       expect(page().exhausted()).toBe(false);
       expect(page().risksLife()).toBe(true);
       expect(startButton().disabled).toBe(false);
@@ -519,24 +518,26 @@ describe('ChallengeIntroPageComponent', () => {
       expect(open).toHaveBeenCalledTimes(1);
     });
 
-    it('reads a route switch as a boolean and falls back to the environment when unmatched', () => {
-      fixture.componentRef.setInput('lifePaidAttemptsEnabled', 'false');
-      fixture.detectChanges();
-      expect(page().lifePaidAttemptsEnabled()).toBe(false);
+    it('derives the life warning from the retry series, not from the reported attempts_left', () => {
+      setHistory([own({ attemptsLeft: 0 }, ['FAILED'])]);
+      expect(page().attemptsUsed()).toBe(1);
+      expect(page().attemptsLeft()).toBe(3);
+      expect(page().risksLife()).toBe(false);
 
-      fixture.componentRef.setInput('lifePaidAttemptsEnabled', undefined);
-      fixture.detectChanges();
-      expect(page().lifePaidAttemptsEnabled()).toBe(environment.lifePaidAttemptsEnabled);
+      setHistory([own({ attemptsLeft: 5 }, ['FAILED', 'FAILED', 'FAILED'])]);
+      expect(page().attemptsUsed()).toBe(3);
+      expect(page().attemptsLeft()).toBe(1);
+      expect(page().risksLife()).toBe(true);
     });
 
-    it('keeps the hard retry limit while the Motor compatibility switch is off', () => {
-      fixture.componentRef.setInput('lifePaidAttemptsEnabled', false);
-      fixture.detectChanges();
+    it('never exhausts a normal challenge, even after the budget is spent', () => {
+      setIntro({ retries: 2 });
       setHistory([own({ attemptsLeft: 0 }, ['FAILED', 'FAILED', 'FAILED'])]);
 
-      expect(page().exhausted()).toBe(true);
-      expect(startButton().disabled).toBe(true);
-      expect(root().textContent).toContain('Ya usaste todos los intentos');
+      expect(page().attemptsLeft()).toBe(0);
+      expect(page().exhausted()).toBe(false);
+      expect(startButton().disabled).toBe(false);
+      expect(root().textContent).not.toContain('Ya usaste todos los intentos');
     });
 
     it('uses the node attempt override to decide the life risk', () => {
@@ -611,6 +612,26 @@ describe('ChallengeIntroPageComponent', () => {
       expect(startButton().disabled).toBe(true);
     });
 
+    it('does not let a false gradebook flag hide an attempt waiting for correction', () => {
+      setHistory([own({ pendingCorrection: false }, ['FAILED', 'SUBMITTED'])]);
+
+      expect(page().awaitingCorrection()).toBe(true);
+      expect(page().correctionBlocksStart()).toBe(true);
+      expect(startButton().disabled).toBe(true);
+      expect(root().textContent).toContain('Tu entrega está pendiente de corrección');
+    });
+
+    it('resumes the running attempt even when an older delivery waits for correction', () => {
+      setHistory([own({ pendingCorrection: true }, ['SUBMITTED', 'STARTED'])]);
+
+      expect(page().awaitingCorrection()).toBe(true);
+      expect(page().running()).toBe(true);
+      expect(page().correctionBlocksStart()).toBe(false);
+      expect(startButton().disabled).toBe(false);
+      startButton().click();
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
     it('treats a completed challenge as approved even without a verdict', () => {
       setHistory([
         own({ attemptsLeft: 0, status: 'COMPLETED', verdict: null }, [
@@ -682,7 +703,7 @@ describe('ChallengeIntroPageComponent', () => {
       });
       await fixture.whenStable();
       fixture.detectChanges();
-      setHistory([own({ attemptsLeft: 0 }, ['FAILED'])]);
+      setHistory([own({ attemptsLeft: 0 }, ['FAILED', 'FAILED', 'FAILED', 'FAILED'])]);
 
       expect(page().exhausted()).toBe(true);
       expect(startButton().disabled).toBe(true);
