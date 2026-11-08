@@ -8,7 +8,9 @@ import { beforeEach, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { AgentChat } from '../../data-access/agent-chat.models';
 import { AgentChatService } from '../../data-access/agent-chat.service';
@@ -124,6 +126,7 @@ describe('CohortLayoutPageComponent', () => {
         { provide: AuthService, useValue: authStub },
         { provide: AccountingService, useValue: accountingStub },
         { provide: PermissionsService, useValue: { can } },
+        { provide: TokenStoreService, useValue: { roles: signal<Role[]>(['PROFESSOR']) } },
         { provide: CoursesService, useClass: CoursesServiceStub },
         { provide: CohortParticipantsService, useClass: CohortParticipantsServiceStub },
         { provide: AgentChatService, useValue: agentChatStub },
@@ -136,10 +139,18 @@ describe('CohortLayoutPageComponent', () => {
     fixture = TestBed.createComponent(CohortLayoutPageComponent);
   });
 
-  it('hides from the nav the tabs whose permission the pack lacks', () => {
+  it('hides from the nav the tabs whose permission the pack lacks and the ones the sidebar has', () => {
     can.mockImplementation(capability => capability === 'readCourseAttendance');
 
-    expect(fixture.componentInstance.hiddenTabs()).toEqual(['general', 'parameters']);
+    expect(fixture.componentInstance.hiddenTabs()).toEqual([
+      'general',
+      'parameters',
+      'market',
+      'ranking',
+      'grades',
+      'ai-consumption',
+      'community',
+    ]);
     expect(can).toHaveBeenCalledWith('readCourseContent');
     expect(can).toHaveBeenCalledWith('configureCohortParameters');
   });

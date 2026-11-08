@@ -9,8 +9,9 @@ import {
   navigationFor,
   navigationForRole,
   NavItem,
-  primaryRole,
+  navItemLink,
   platformNavigation,
+  primaryRole,
   ROLES_WITH_CHAT,
 } from './navigation';
 
@@ -40,14 +41,29 @@ describe('shell navigation', () => {
     expect(primaryRole([])).toBe('STUDENT');
   });
 
-  it('gives students only the home and their courses', () => {
-    expect(primaryPaths('STUDENT')).toEqual(['/dashboard', '/courses']);
-    // Challenges are no longer entered from the rail: students reach them from the roadmap.
+  it('gives students the home, the courses and the sections of their last course, in menu order', () => {
+    expect(primaryPaths('STUDENT')).toEqual([
+      '/dashboard',
+      '/courses',
+      '/accounting',
+      '/courses/market',
+      '/courses/progress',
+      '/courses/community',
+    ]);
     expect(NAVIGATION_BY_ROLE.STUDENT.secondary).toEqual([]);
   });
 
-  it('gives professors only the home and their courses', () => {
-    expect(primaryPaths('PROFESSOR')).toEqual(['/dashboard', '/courses']);
+  it('gives professors the courses, the market, the ranking, the grades, the AI and the community', () => {
+    expect(primaryPaths('PROFESSOR')).toEqual([
+      '/dashboard',
+      '/courses',
+      '/courses/market',
+      '/courses/movements',
+      '/ranking',
+      '/courses/grades',
+      '/courses/ai',
+      '/courses/community',
+    ]);
     expect(NAVIGATION_BY_ROLE.PROFESSOR.secondary).toEqual([]);
   });
 
@@ -293,5 +309,43 @@ describe('isNavItemActive', () => {
         expect(active.map(item => item.path)).toEqual([path]);
       }
     }
+  });
+  const activeFor = (role: keyof typeof NAVIGATION_BY_ROLE, url: string): string[] =>
+    [...NAVIGATION_BY_ROLE[role].primary, ...NAVIGATION_BY_ROLE[role].secondary]
+      .filter(item => isNavItemActive(item, url))
+      .map(item => item.path);
+
+  it('lights the item of a course section inside any course, and not the courses', () => {
+    expect(activeFor('STUDENT', '/courses/c-1/progress/attempts')).toEqual(['/courses/progress']);
+    expect(activeFor('STUDENT', '/attempts/a-1/review')).toEqual(['/courses/progress']);
+    expect(activeFor('STUDENT', '/courses/c-1/inventory/equipment')).toEqual(['/accounting']);
+    expect(activeFor('STUDENT', '/courses/c-1/market/catalog')).toEqual(['/courses/market']);
+    expect(activeFor('STUDENT', '/marketplace')).toEqual(['/courses/market']);
+    expect(activeFor('STUDENT', '/o/tup/courses/c-1/community')).toEqual(['/courses/community']);
+    expect(activeFor('PROFESSOR', '/courses/c-1/grades/submissions')).toEqual(['/courses/grades']);
+    expect(activeFor('PROFESSOR', '/courses/c-1/ai-consumption/models')).toEqual(['/courses/ai']);
+    expect(activeFor('PROFESSOR', '/admin/ia-governance/calibration/c-1')).toEqual(['/courses/ai']);
+    expect(activeFor('PROFESSOR', '/courses/c-1/ranking')).toEqual(['/ranking']);
+    expect(activeFor('PROFESSOR', '/courses/c-1/market/auctions')).toEqual(['/courses/market']);
+    expect(activeFor('PROFESSOR', '/courses/c-1/market/movements')).toEqual(['/courses/movements']);
+  });
+
+  it('links a course section straight to the course on screen, and the rest to its own route', () => {
+    const progress = NAVIGATION_BY_ROLE.STUDENT.primary.find(
+      item => item.path === '/courses/progress',
+    )!;
+    const courses = NAVIGATION_BY_ROLE.STUDENT.primary.find(item => item.path === '/courses')!;
+
+    expect(navItemLink(progress, 'c-1')).toBe('/courses/c-1/progress');
+    expect(navItemLink(progress, null)).toBe('/courses/progress');
+    expect(navItemLink(courses, 'c-1')).toBe('/courses');
+  });
+
+  it('keeps the courses lit on the pages of a course that no item stands for', () => {
+    expect(activeFor('STUDENT', '/courses')).toEqual(['/courses']);
+    expect(activeFor('STUDENT', '/courses/c-1/general')).toEqual(['/courses']);
+    expect(activeFor('PROFESSOR', '/courses/c-1/participants')).toEqual(['/courses']);
+    // The manager has no course-section items: the ranking of a course is a page of the course.
+    expect(activeFor('GESTOR', '/courses/c-1/ranking')).toEqual(['/courses']);
   });
 });

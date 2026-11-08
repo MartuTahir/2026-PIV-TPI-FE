@@ -41,12 +41,12 @@ CI and runtime accessibility checks have not been performed for this change.
 
 ## Dependencies and PR handoff
 
-| Dependency | Owner | Condition |
-| --- | --- | --- |
-| Effective `theoretical-challenge.item.read` grant | Users / Identity | A ready snapshot must include it for the manager. This applies independently of the theoretical backend's authorization mode. |
-| API authorization | Companion theoretical backend PR for issue #204 | The backend must allow course managers and assigned professors while enforcing membership and operation-specific write checks. Its separate final validation passed 5,138 tests. |
-| Current teaching membership | Courses | The existing membership guards remain required; no Courses API or data-model changes are included. |
-| Required private UI package | Local environment / registry access | Restore the lockfile's 0.16.0 package and valid package-read access before rerunning frontend validation. The observed compile errors are in unchanged files and do not establish a UI kit defect. |
+| Dependency                                        | Owner                                           | Condition                                                                                                                                                                                          |
+| ------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Effective `theoretical-challenge.item.read` grant | Users / Identity                                | A ready snapshot must include it for the manager. This applies independently of the theoretical backend's authorization mode.                                                                      |
+| API authorization                                 | Companion theoretical backend PR for issue #204 | The backend must allow course managers and assigned professors while enforcing membership and operation-specific write checks. Its separate final validation passed 5,138 tests.                   |
+| Current teaching membership                       | Courses                                         | The existing membership guards remain required; no Courses API or data-model changes are included.                                                                                                 |
+| Required private UI package                       | Local environment / registry access             | Restore the lockfile's 0.16.0 package and valid package-read access before rerunning frontend validation. The observed compile errors are in unchanged files and do not establish a UI kit defect. |
 
 The frontend PR must keep its tests, `npm run verify`, CI and browser checks marked as pending.
 The passing backend suite is evidence for the backend PR only and does not validate this frontend change.

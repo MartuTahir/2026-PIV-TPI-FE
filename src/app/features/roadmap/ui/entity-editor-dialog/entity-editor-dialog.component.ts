@@ -27,7 +27,6 @@ import {
   GenericConfirmModal,
   GenericDateTimeField,
   GenericDisclosure,
-  GenericDrawer,
   GenericIcon,
   type GenericIconName,
   GenericInput,
@@ -310,7 +309,7 @@ export interface EditorResult {
    */
   difficulty?: Difficulty | null;
   /** Effects of the items the node allows; absent means no override, [] means none. */
-  allowedItemEffects?: ItemEffect[];
+  allowedItemEffects?: ItemEffect[] | null;
   /**
    * Availability window of the node, as ISO-8601 instants. Absent means no bound: the node is
    * always open on that side.
@@ -412,7 +411,6 @@ const CHALLENGE_CHANGE_LABELS: Readonly<Record<string, string>> = {
     GenericCheckbox,
     GenericConfirmModal,
     GenericDateTimeField,
-    GenericDrawer,
     GenericDisclosure,
     GenericBreadcrumb,
     GenericIcon,
@@ -451,7 +449,6 @@ const CHALLENGE_CHANGE_LABELS: Readonly<Record<string, string>> = {
 })
 export class EntityEditorDialogComponent implements OnInit {
   protected readonly help = ROADMAP_HELP_TOPICS;
-  readonly presentation = input<'drawer' | 'inline'>('drawer');
   readonly saving = input(false);
   readonly kind = input<EditorKind>('section');
   readonly heading = input('');
@@ -4206,6 +4203,15 @@ export class EntityEditorDialogComponent implements OnInit {
       // A reading without material only says so once its field was left: leaving is trying.
       this.materialTouched.set(true);
       this.materialAttempt.set('save');
+      if (this.hostedOnPage() && !this.isNew()) {
+        this.activeTab.set(
+          !this.title().trim() ||
+            this.titleError() ||
+            (this.nodeType() === 'theory' && !this.hasMaterial())
+            ? 'identity'
+            : 'availability',
+        );
+      }
       return;
     }
     this.saveResult.emit(this.snapshot());

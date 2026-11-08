@@ -123,6 +123,20 @@ describe('COURSES_ROUTES', () => {
     });
   });
 
+  it('registers both section and roadmap node edit pages with creation guards', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    for (const kind of ['content', 'challenge']) {
+      for (const prefix of ['general', 'general/sections/:sectionId']) {
+        const edit = children.find(route => route.path === `${prefix}/${kind}/:nodeId/edit`);
+        const create = children.find(route => route.path === `${prefix}/${kind}/new`);
+        expect(edit?.loadComponent).toBeDefined();
+        expect(edit?.canMatch?.length).toBe(create?.canMatch?.length);
+        expect(edit?.canActivate).toEqual(create?.canActivate);
+        expect(edit?.canDeactivate).toEqual([unsavedChangesGuard]);
+      }
+    }
+  });
+
   it('resolves membership on the cohort route and guards professor subroutes', () => {
     expect(routeAt(':cohortId').canActivate).toEqual([cohortMembershipGuard, pendingSurveyGuard]);
     expect(routeAt(':cohortId').canActivateChild).toEqual([pendingSurveyGuard]);
@@ -892,6 +906,23 @@ describe('legacy course AI redirects', () => {
       expect(children.find(route => route.path === path)?.canActivate).toEqual([
         cohortProfessorGuard,
       ]);
+    }
+  });
+});
+
+describe('course section shortcuts of the shell menu', () => {
+  it('sends /courses/<section> to that section of the last course, before the course routes take it as an id', () => {
+    const cohort = COURSES_ROUTES.findIndex(route => route.path === ':cohortId');
+
+    for (const path of ['progress', 'community', 'market', 'movements', 'grades', 'ai']) {
+      const index = COURSES_ROUTES.findIndex(route => route.path === path);
+      const route = COURSES_ROUTES[index];
+
+      expect(index).toBeGreaterThan(-1);
+      expect(index).toBeLessThan(cohort);
+      expect(route.pathMatch).toBe('full');
+      expect(route.canActivate?.length).toBe(1);
+      expect(route.children).toEqual([]);
     }
   });
 });
