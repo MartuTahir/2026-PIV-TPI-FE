@@ -418,7 +418,16 @@ describe('filterByName', () => {
   it('filterByName_surnameInItsOwnField_isFound', () => {
     // GIVEN: the account keeps the surname apart from the first names
     const split = new Map<string, StudentIdentity>([
-      ['a', { name: 'Ana María Pérez', firstNames: 'Ana María', lastNames: 'Pérez', email: null, legajo: null }],
+      [
+        'a',
+        {
+          name: 'Ana María Pérez',
+          firstNames: 'Ana María',
+          lastNames: 'Pérez',
+          email: null,
+          legajo: null,
+        },
+      ],
     ]);
 
     // WHEN
