@@ -852,3 +852,20 @@ describe('legacy course AI redirects', () => {
     }
   });
 });
+
+describe('course section shortcuts of the shell menu', () => {
+  it('sends /courses/<section> to that section of the last course, before the course routes take it as an id', () => {
+    const cohort = COURSES_ROUTES.findIndex(route => route.path === ':cohortId');
+
+    for (const path of ['progress', 'community', 'market', 'movements', 'grades', 'ai']) {
+      const index = COURSES_ROUTES.findIndex(route => route.path === path);
+      const route = COURSES_ROUTES[index];
+
+      expect(index).toBeGreaterThan(-1);
+      expect(index).toBeLessThan(cohort);
+      expect(route.pathMatch).toBe('full');
+      expect(route.canActivate?.length).toBe(1);
+      expect(route.children).toEqual([]);
+    }
+  });
+});
