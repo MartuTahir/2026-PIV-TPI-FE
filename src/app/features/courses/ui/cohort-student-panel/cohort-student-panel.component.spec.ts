@@ -158,7 +158,10 @@ describe('CohortStudentPanelComponent', () => {
     const showAgentButton = (): HTMLButtonElement =>
       slot().querySelector<HTMLButtonElement>('button')!;
 
-    afterEach(() => sessionStorage.clear());
+    afterEach(() => {
+      sessionStorage.clear();
+      vi.useRealTimers();
+    });
 
     it('reserves the place of the button while the bubble is shown, so nothing shifts later', () => {
       withAgent();
@@ -166,7 +169,8 @@ describe('CohortStudentPanelComponent', () => {
       expect(slot().inert).toBe(true);
     });
 
-    it('marks the button for a moment when the bubble gets stored, not when the page opens hidden', async () => {
+    it('marks the button for a moment when the bubble gets stored, not when the page opens hidden', () => {
+      vi.useFakeTimers();
       withAgent();
       expect(slot().classList).not.toContain('is-highlighted');
 
@@ -174,7 +178,7 @@ describe('CohortStudentPanelComponent', () => {
       fixture.detectChanges();
       expect(slot().classList).toContain('is-highlighted');
 
-      await new Promise(resolve => setTimeout(resolve, 1200));
+      vi.advanceTimersByTime(1100);
       fixture.detectChanges();
       expect(slot().classList).not.toContain('is-highlighted');
     });
@@ -188,6 +192,17 @@ describe('CohortStudentPanelComponent', () => {
       await fixture.whenStable();
 
       expect(document.activeElement).toBe(showAgentButton());
+    });
+
+    it('does not take the focus for a request made before this panel existed', async () => {
+      TestBed.inject(AgentChatBubbleService).requestRestoreFocus();
+      fixture.destroy();
+      fixture = TestBed.createComponent(CohortStudentPanelComponent);
+      fixture.componentRef.setInput('courseId', 'cohort-1');
+      withAgent();
+      await fixture.whenStable();
+
+      expect(document.activeElement).not.toBe(showAgentButton());
     });
 
     it('shows the button once the student hid the bubble, and brings it back', () => {

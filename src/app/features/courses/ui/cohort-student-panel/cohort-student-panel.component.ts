@@ -73,12 +73,16 @@ export class CohortStudentPanelComponent {
   private readonly restoreButton = viewChild<ElementRef<HTMLButtonElement>>('restore');
   private highlightTimer: ReturnType<typeof setTimeout> | undefined;
   private wasHidden = this.agentBubble.hidden();
+  /** The request count at construction: older requests belong to a panel that is already gone. */
+  private seenFocusRequests = this.agentBubble.restoreFocus();
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.highlightTimer));
     // The student hid the bubble from inside the chat: the focus comes to this button, not to <body>.
     effect(() => {
-      if (this.agentBubble.restoreFocus() === 0) return;
+      const requests = this.agentBubble.restoreFocus();
+      if (requests === this.seenFocusRequests) return;
+      this.seenFocusRequests = requests;
       untracked(() =>
         afterNextRender(() => this.restoreButton()?.nativeElement.focus(), {
           injector: this.injector,
