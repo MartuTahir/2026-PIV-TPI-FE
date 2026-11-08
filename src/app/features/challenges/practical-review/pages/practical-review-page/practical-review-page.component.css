@@ -79,6 +79,16 @@
   gap: var(--space-1) var(--space-3);
 }
 
+.attempt-navigation {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.attempt-previous-icon {
+  transform: rotate(180deg);
+}
+
 .head-meta {
   display: flex;
   flex-wrap: wrap;

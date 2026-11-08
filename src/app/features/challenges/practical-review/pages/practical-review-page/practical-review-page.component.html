@@ -27,34 +27,46 @@
         @if (late()) {
           <generic-badge tone="gold">{{ 'practicalReview.header.late' | t }}</generic-badge>
         }
-        @if (attemptNavigation().previous; as previous) {
-          <a
+        <!-- Same control as the student's review: previous arrow, the attempt number, next arrow. -->
+        <div class="attempt-navigation">
+          <button
             genericButton
             variant="quiet"
             size="sm"
-            [routerLink]="previous"
-            queryParamsHandling="preserve"
+            iconOnly
+            type="button"
+            [disabled]="!attemptNavigation().previous"
+            [attr.aria-label]="'practicalReview.previousAttempt' | t"
+            (click)="goToAttempt(attemptNavigation().previous)"
           >
-            {{ 'practicalReview.previousAttempt' | t }}
-          </a>
-        }
-        @if (attemptNavigation().next; as next) {
-          <a
+            <generic-icon class="attempt-previous-icon" name="chevron" [size]="16" label="" />
+          </button>
+          <span>
+            {{ 'practicalReview.header.attempt' | t: { number: attemptNavigation().number } }}
+          </span>
+          <button
             genericButton
             variant="quiet"
             size="sm"
-            [routerLink]="next"
-            queryParamsHandling="preserve"
+            iconOnly
+            type="button"
+            [disabled]="!attemptNavigation().next"
+            [attr.aria-label]="'practicalReview.nextAttempt' | t"
+            (click)="goToAttempt(attemptNavigation().next)"
           >
-            {{ 'practicalReview.nextAttempt' | t }}
-          </a>
-        }
+            <generic-icon name="chevron" [size]="16" label="" />
+          </button>
+        </div>
         <generic-button variant="quiet" size="sm" (click)="reloadResult()">
           {{ 'practicalReview.refresh' | t }}
         </generic-button>
       </div>
     </div>
   </header>
+
+  @if (isTeacher) {
+    <app-pending-correction-bar [attemptId]="attemptId()" />
+  }
 
   @if (current()) {
     <generic-tabs

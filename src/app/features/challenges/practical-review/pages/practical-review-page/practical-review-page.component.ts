@@ -44,6 +44,7 @@ import {
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { PendingCorrectionBarComponent } from '../../../../courses/ui/pending-correction-bar/pending-correction-bar.component';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
@@ -251,6 +252,7 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
   imports: [
     NgTemplateOutlet,
     AttemptLifeComponent,
+    PendingCorrectionBarComponent,
     GenericTabs,
     BackLinkComponent,
     RouterLink,
@@ -690,8 +692,14 @@ export class PracticalReviewPageComponent {
     return {
       previous: index > 0 ? link(attempts[index - 1]?.attemptId) : null,
       next: index >= 0 ? link(attempts[index + 1]?.attemptId) : null,
+      number: this.attemptNumber() ?? attempts[index]?.attemptNumber ?? '—',
     };
   });
+
+  /** Opens another attempt of the same challenge, keeping the query (where "back" returns to). */
+  goToAttempt(url: string | null): void {
+    if (url) void this.router.navigate([url], { queryParamsHandling: 'preserve' });
+  }
   readonly entry = computed(
     () => this.list()?.attempts.find(item => item.attemptId === this.attemptId()) ?? null,
   );

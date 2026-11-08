@@ -1,8 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
+
+import { of } from 'rxjs';
 
 import {
   GenericBadge,
+  GenericButton,
+  GenericCallout,
   GenericEmptyState,
   GenericSkeleton,
   GenericTable,
@@ -13,12 +18,20 @@ import {
   type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import { challengeSubmissions } from '../../data-access/cohort-grades.view';
+import { PendingCorrectionQueue } from '../../data-access/pending-correction-queue';
+import {
+  PendingCorrection,
+  PendingCorrectionsService,
+  PendingScope,
+  pendingReviewCommands,
+} from '../../data-access/pending-corrections.service';
 
 /** Rows the table shows per page: the list standard. */
 const TABLE_PAGE_SIZE = 10;
@@ -33,6 +46,8 @@ const TABLE_PAGE_SIZE = 10;
   imports: [
     ErrorStateComponent,
     GenericBadge,
+    GenericButton,
+    GenericCallout,
     GenericEmptyState,
     GenericSkeleton,
     GenericTable,
@@ -69,40 +84,93 @@ const TABLE_PAGE_SIZE = 10;
             />
           }
           @default {
-            <generic-table
-              [caption]="'courses.submissions.caption' | t"
-              [columns]="columns()"
-              [rows]="tableRows()"
-              rowKey="id"
-              [pageSize]="tablePageSize"
-              [paginationLabels]="paginationLabels()"
-              [rangeLabel]="rangeLabel"
-              [searchable]="true"
-              [searchPlaceholder]="'courses.submissions.search' | t"
-              [emptyMessage]="'courses.submissions.noMatch' | t"
-              [actions]="actions()"
-              [actionsHeader]="'courses.submissions.actions' | t"
-              actionsMode="buttons"
-              (actionClick)="open($event.row)"
-              (rowClick)="open($event)"
-            >
-              <!-- The cell template gets the whole row, not the value of the cell. -->
-              <ng-template genericTableCell="submitted" let-row>
-                <generic-badge tone="primary" size="sm">{{ row['submitted'] }}</generic-badge>
-              </ng-template>
-              <ng-template genericTableCell="passed" let-row>
-                <generic-badge tone="success" size="sm">{{ row['passed'] }}</generic-badge>
-              </ng-template>
-              <ng-template genericTableCell="pending" let-row>
-                <generic-badge
-                  [tone]="pendingTone(row)"
-                  [appearance]="row['pending'] ? 'soft' : 'outline'"
-                  size="sm"
+            <!-- The table keeps its own search; the button sits right of it, over the table toolbar. -->
+            <div class="table-area">
+              <generic-button
+                class="pending-toggle"
+                variant="secondary"
+                size="sm"
+                [attr.aria-pressed]="showPending()"
+                [disabled]="!showPending() && pendingTotal() === 0"
+                (click)="togglePending()"
+              >
+                {{
+                  showPending()
+                    ? ('courses.submissions.queue.showAll' | t)
+                    : ('courses.submissions.queue.show' | t: { count: pendingTotal() })
+                }}
+              </generic-button>
+              @if (showPending()) {
+                @if (pendingList.isLoading() && !pendingResult()) {
+                  <generic-skeleton variant="text" [lines]="tablePageSize" />
+                } @else if (pendingList.error() && !pendingResult()) {
+                  <app-error-state
+                    [title]="'courses.submissions.queue.error.title' | t"
+                    [description]="'courses.submissions.queue.error.description' | t"
+                    [retryLabel]="'common.actions.retry' | t"
+                    (retry)="pendingList.reload()"
+                  />
+                } @else {
+                  <generic-table
+                    [caption]="'courses.submissions.queue.caption' | t"
+                    [columns]="pendingColumns()"
+                    [rows]="pendingRows()"
+                    rowKey="id"
+                    [pageSize]="tablePageSize"
+                    [paginationLabels]="pendingPaginationLabels()"
+                    [rangeLabel]="pendingRangeLabel"
+                    [searchable]="true"
+                    [searchPlaceholder]="'courses.submissions.queue.search' | t"
+                    [emptyMessage]="'courses.submissions.queue.empty' | t"
+                    [actions]="pendingActions()"
+                    [actionsHeader]="'courses.submissions.actions' | t"
+                    actionsMode="buttons"
+                    (actionClick)="startQueue($event.row)"
+                    (rowClick)="startQueue($event)"
+                  />
+                  @if (pendingResult()?.failedChallenges) {
+                    <generic-callout tone="warning" role="status">
+                      {{ 'courses.submissions.queue.partial' | t }}
+                    </generic-callout>
+                  }
+                }
+              } @else {
+                <generic-table
+                  [caption]="'courses.submissions.caption' | t"
+                  [columns]="columns()"
+                  [rows]="tableRows()"
+                  rowKey="id"
+                  [pageSize]="tablePageSize"
+                  [paginationLabels]="paginationLabels()"
+                  [rangeLabel]="rangeLabel"
+                  [searchable]="true"
+                  [searchPlaceholder]="'courses.submissions.search' | t"
+                  [emptyMessage]="'courses.submissions.noMatch' | t"
+                  [actions]="actions()"
+                  [actionsHeader]="'courses.submissions.actions' | t"
+                  actionsMode="buttons"
+                  (actionClick)="open($event.row)"
+                  (rowClick)="open($event)"
                 >
-                  {{ row['pending'] }}
-                </generic-badge>
-              </ng-template>
-            </generic-table>
+                  <!-- The cell template gets the whole row, not the value of the cell. -->
+                  <ng-template genericTableCell="submitted" let-row>
+                    <generic-badge tone="primary" size="sm">{{ row['submitted'] }}</generic-badge>
+                  </ng-template>
+                  <ng-template genericTableCell="passed" let-row>
+                    <generic-badge tone="success" size="sm">{{ row['passed'] }}</generic-badge>
+                  </ng-template>
+                  <ng-template genericTableCell="pending" let-row>
+                    <generic-badge
+                      [tone]="pendingTone(row)"
+                      [appearance]="row['pending'] ? 'soft' : 'outline'"
+                      size="sm"
+                    >
+                      {{ row['pending'] }}
+                    </generic-badge>
+                  </ng-template>
+                </generic-table>
+              }
+            </div>
           }
         }
       </div>
@@ -115,6 +183,29 @@ const TABLE_PAGE_SIZE = 10;
     }
     .submissions {
       min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+    }
+    .table-area {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+    }
+    /* The kit table has no slot in its toolbar, so the button is laid over it: its search is at most
+       22.5rem wide (360px), and the button starts right after. When the room is short, it goes above. */
+    .pending-toggle {
+      position: absolute;
+      top: 0;
+      left: calc(22.5rem + var(--space-3));
+      z-index: 1;
+    }
+    @media (max-width: 42rem) {
+      .pending-toggle {
+        position: static;
+        align-self: flex-start;
+      }
     }
   `,
 })
@@ -199,6 +290,103 @@ export class CohortSubmissionsPageComponent {
       pending: challenge.pendingCorrection,
     }));
   });
+
+  // ---- Pending corrections: every delivered attempt that waits for a professor ----
+  private readonly pendingService = inject(PendingCorrectionsService);
+  private readonly queue = inject(PendingCorrectionQueue);
+  private readonly regional = inject(RegionalFormatService);
+
+  /** Whether the table lists the attempts waiting for a correction instead of the challenges. */
+  readonly showPending = signal(false);
+
+  readonly pendingTotal = computed(() =>
+    (this.challenges() ?? []).reduce((sum, challenge) => sum + challenge.pendingCorrection, 0),
+  );
+
+  /** Only the challenges that have something pending are read, and only the students of the course. */
+  private readonly pendingScope = computed<PendingScope | undefined>(() => {
+    const cohortId = this.cohortId();
+    const snapshot = this.gradebook.hasValue() ? this.gradebook.value() : undefined;
+    if (!cohortId || !snapshot) return undefined;
+    return {
+      cohortId,
+      challenges: (this.challenges() ?? [])
+        .filter(challenge => challenge.pendingCorrection > 0)
+        .map(challenge => ({
+          challengeId: challenge.challengeId,
+          title: challenge.title,
+          contentType: challenge.contentType,
+        })),
+      students: new Map(snapshot.students.map(student => [student.userId, student.fullName])),
+    };
+  });
+
+  readonly pendingList = rxResource({
+    params: () => ({ scope: this.showPending() ? this.pendingScope() : undefined }),
+    stream: ({ params }) => (params.scope ? this.pendingService.load(params.scope) : of(undefined)),
+  });
+
+  readonly pendingResult = computed(() =>
+    this.pendingList.hasValue() ? this.pendingList.value() : undefined,
+  );
+
+  readonly pendingColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const header = (key: string): string => this.i18n.t(`courses.submissions.queue.columns.${key}`);
+    return [
+      { key: 'student', header: header('student'), sortable: true },
+      { key: 'challenge', header: header('challenge'), sortable: true },
+      { key: 'type', header: header('type'), sortable: true, priority: 'secondary' },
+      { key: 'delivered', header: header('delivered'), sortable: true, align: 'right' },
+    ];
+  });
+
+  readonly pendingActions = computed<GenericTableAction[]>(() => {
+    this.i18n.lang();
+    return [{ id: 'correct', label: this.i18n.t('courses.submissions.queue.correct') }];
+  });
+
+  readonly pendingPaginationLabels = computed<GenericTablePaginationLabels>(() => ({
+    ...this.paginationLabels(),
+    noun: this.i18n.t('courses.submissions.queue.noun'),
+  }));
+
+  readonly pendingRangeLabel = (range: { from: number; to: number; total: number }): string =>
+    this.i18n.t('courses.submissions.queue.range', range);
+
+  readonly pendingRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return (this.pendingResult()?.items ?? []).map(item => {
+      const date = item.submittedAt ? new Date(item.submittedAt) : null;
+      return {
+        id: item.attemptId,
+        student: item.studentName,
+        challenge: item.challengeTitle,
+        type: this.i18n.t(`courses.submissions.types.${item.contentType ?? 'unknown'}`),
+        delivered: date && !Number.isNaN(date.getTime()) ? this.regional.dateTime(date) : '—',
+      };
+    });
+  });
+
+  togglePending(): void {
+    this.showPending.update(on => !on);
+  }
+
+  /**
+   * Opens the attempt to correct and keeps the whole list as the queue, so the review screen can
+   * move to the previous and next pending ones.
+   */
+  startQueue(row: GenericTableRow): void {
+    const scope = this.pendingScope();
+    const items: readonly PendingCorrection[] = this.pendingResult()?.items ?? [];
+    const chosen = items.find(item => item.attemptId === String(row['id']));
+    if (!scope || !chosen) return;
+    this.queue.start(scope, items);
+    void this.router.navigate(pendingReviewCommands(chosen), {
+      queryParams: { cohortId: scope.cohortId },
+      state: { studentName: chosen.studentName },
+    });
+  }
 
   /** Pending corrections call for attention; none at all stays quiet. */
   pendingTone(row: GenericTableRow): 'gold' | 'neutral' {

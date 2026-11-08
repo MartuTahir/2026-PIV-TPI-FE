@@ -35,6 +35,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { userErrorMessage } from '../../../../core/http';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -75,6 +76,9 @@ import { CohortGradesTableComponent } from '../../ui/cohort-grades-table/cohort-
 import { CohortGradesToolbarComponent } from '../../ui/cohort-grades-toolbar/cohort-grades-toolbar.component';
 
 const SEARCH_DEBOUNCE_MS = 300;
+
+/** How often the grades are read again in the background, so a correction made elsewhere shows up. */
+const GRADES_REFRESH_MS = 15_000;
 
 const COURSE_STATUSES: CourseGradeStatus[] = ['APPROVED', 'FAILED', 'IN_PROGRESS', 'NOT_STARTED'];
 const CELL_STATES: GradeCellState[] = [
@@ -454,6 +458,24 @@ export class CohortGradesPageComponent {
   );
 
   readonly breakdown = this.gradesService.breakdown(this.breakdownContext);
+
+  /**
+   * A correction is made on another screen (or another tab), so the grades read when this page
+   * opened go stale: the "pending" count stayed until a manual refresh. The page reads them again in
+   * the background, keeping what is on screen, and at once when the tab is shown again.
+   */
+  private readonly keepFresh = pollEvery(
+    () => {
+      // The service keeps the pages it read: without dropping them the reload would return the old one.
+      this.gradesService.clearGradebookCache();
+      this.gradebookPage.reload();
+      if (this.selectedStudentId()) this.breakdown.reload();
+    },
+    {
+      intervalMs: GRADES_REFRESH_MS,
+      isBusy: () => this.gradebookPage.isLoading() || this.breakdown.isLoading(),
+    },
+  );
 
   readonly breakdownState = computed<BreakdownLoadState>(() => {
     if (this.breakdown.hasValue()) {
