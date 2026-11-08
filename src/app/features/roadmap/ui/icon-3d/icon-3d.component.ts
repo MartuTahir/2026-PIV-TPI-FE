@@ -28,6 +28,8 @@ import {
   type RoadmapIconKey,
 } from './icon-3d-geometries';
 
+import { IconRenderCache } from './icon-render-cache';
+
 /**
  * Any 3D object the component can draw instead of a catalog icon: a builder with the key its
  * render is cached under, and whether it is built face-first and must be turned toward the camera.
@@ -47,7 +49,7 @@ export interface IconModel {
 }
 
 /** Cache of rendered 2D icon canvases to prevent WebGL context exhaustion across rapid toggles. */
-const ICON_CACHE = new Map<string, HTMLCanvasElement>();
+const ICON_CACHE = new IconRenderCache();
 
 /** Cool back light of the arcade stage: the rim of the icon against the dark card. */
 const RIM_LIGHT = 0x7dd3fc;

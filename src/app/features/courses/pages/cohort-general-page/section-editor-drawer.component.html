@@ -44,13 +44,19 @@
       [summary]="'sectionDrawer.visibility.summary' | t"
     >
       <div class="group-content">
-        <generic-select
-          [label]="'courses.restrictionEditor.group' | t"
-          [options]="groupSelectOptions()"
-          [value]="selectedGroupId()"
-          [disabled]="saving()"
-          (valueChange)="setSelectedGroupId($event)"
-        />
+        @if (roadmapGroupIds().length >= 2) {
+          <fieldset class="group-selection">
+            <legend>{{ 'sectionDrawer.visibility.groupsLegend' | t }}</legend>
+            @for (group of roadmapGroups(); track group.id) {
+              <generic-checkbox
+                [label]="group.name"
+                [checked]="selectedGroupIds().includes(group.id)"
+                [disabled]="saving()"
+                (checkedChange)="setSelectedGroup(group.id, $event)"
+              />
+            }
+          </fieldset>
+        }
         <div class="date-grid">
           <generic-input
             type="datetime-local"

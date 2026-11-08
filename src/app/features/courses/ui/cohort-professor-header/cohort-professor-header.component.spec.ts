@@ -37,6 +37,17 @@ describe('CohortProfessorHeaderComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  it('takes the compact form only when the tab on screen asks for it', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.classList.contains('compact')).toBe(false);
+
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+
+    expect(host.classList.contains('compact')).toBe(true);
+    expect(compiled().querySelector('.course-title')).not.toBeNull();
+  });
+
   it('renders the course title', () => {
     expect(compiled().querySelector('.course-title')?.textContent).toContain(
       'Algoritmos y Estructuras de Datos',
@@ -118,6 +129,13 @@ describe('CohortProfessorHeaderComponent', () => {
       bankButton()!.click();
 
       expect(opened).toBe(1);
+    });
+
+    it('hides the bank button while the bank is on screen: it would only open the same page', () => {
+      fixture.componentRef.setInput('questionBankOpen', true);
+      fixture.detectChanges();
+
+      expect(bankButton()).toBeNull();
     });
 
     it('puts the bank first and Adventure Mode right before the admin menu', () => {

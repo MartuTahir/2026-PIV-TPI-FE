@@ -5,6 +5,7 @@ import {
   criteriaTextLength,
   criterionKey,
   criterionProblem,
+  formatWeight,
   weightFitsHundredths,
   weightsAddUp,
 } from './open-answer-criteria.rules';
@@ -16,6 +17,14 @@ const weighted = (...weights: number[]): OpenAnswerGradingCriterion[] =>
   weights.map((weight, i) => ({ key: `c${i}`, name: 'n', description: 'd', weight }));
 
 describe('open answer criteria rules (D24)', () => {
+  describe('formatWeight', () => {
+    it('formats with the locale and at most two decimals', () => {
+      expect(formatWeight(33.333, 'en-US')).toBe('33.33');
+      expect(formatWeight(33.5, 'es-AR')).toBe('33,5');
+      expect(formatWeight(100, 'en-US')).toBe('100');
+    });
+  });
+
   describe('criterionKey', () => {
     it('lowercases, drops accents and turns everything else into _', () => {
       expect(criterionKey('Aplicación del Patrón (MVC)', [])).toBe('aplicacion_del_patron_mvc');

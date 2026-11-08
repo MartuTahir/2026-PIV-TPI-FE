@@ -58,7 +58,12 @@ describe('GoalFormComponent', () => {
       unitsSold: 0,
       icon: { shape: 1, variant: 'default' },
       active: true,
-      configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+      configuration: {
+        itemType: 'SHIELD',
+        charges: 1,
+        applicableChallenges: 'ALL',
+        usableInExams: true,
+      },
     },
     {
       id: 2,
@@ -105,10 +110,11 @@ describe('GoalFormComponent', () => {
   });
 
   it('filters reward items to only SHIELD and PER_EXAM boosts (CA2, D28)', () => {
-    expect(component.eligibleTemplates()).toHaveLength(2);
+    // A template reward is always saved as PER_EXAM, so a TTL boost template is offered too.
     expect(component.eligibleTemplates().map(t => t.templateId)).toEqual([
       'tpl-shield',
       'tpl-boost-exam',
+      'tpl-boost-ttl',
     ]);
 
     expect(component.eligibleOffers()).toHaveLength(1);
@@ -500,11 +506,17 @@ describe('GoalFormComponent', () => {
     expect(cancelled).toBe(true);
   });
 
-  it('displays FORFEIT warning callout when onFailure is FORFEIT', () => {
+  it('explains each failure policy in a small info button, the forfeit one with its warning', () => {
     component.onFailure.set('FORFEIT');
     fixture.detectChanges();
 
-    expect(textOf(fixture)).toContain('Atención: política sin reembolso');
+    const host = fixture.nativeElement as HTMLElement;
+    const tips = Array.from(host.querySelectorAll('.policy-tip-button')).map(
+      button => button.getAttribute('aria-label') ?? '',
+    );
+    expect(tips.length).toBe(2);
+    expect(tips[1]).toContain('perderán todas las monedas');
+    expect(textOf(fixture)).not.toContain('Atención: política sin reembolso');
   });
 
   it('displays student favor help text under restricted fields when hasContributions is true', () => {
@@ -985,6 +997,7 @@ describe('GoalFormComponent', () => {
           charges: 3,
           applicableChallenges: 'THEORETICAL_ONLY',
           consumptionRule: 'CONSUME_ON_PASS_ONLY',
+          usableInExams: false,
         },
       },
       contributionMode: 'FREE',
@@ -1027,6 +1040,7 @@ describe('GoalFormComponent', () => {
       expect(reward.configuration['charges']).toBe(4);
       expect(reward.configuration['applicableChallenges']).toBe('THEORETICAL_ONLY');
       expect(reward.configuration['consumptionRule']).toBe('CONSUME_ON_PASS_ONLY');
+      expect(reward.configuration['usableInExams']).toBe(false);
     });
   });
 
@@ -1153,7 +1167,12 @@ describe('GoalFormComponent', () => {
       unitsSold: 0,
       icon: { shape: 1, variant: 'default' },
       active: true,
-      configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+      configuration: {
+        itemType: 'SHIELD',
+        charges: 1,
+        applicableChallenges: 'ALL',
+        usableInExams: true,
+      },
       ...extra,
     });
 
@@ -1400,6 +1419,63 @@ describe('GoalFormComponent', () => {
       editGoal({ ...editableGoal, publishedAt: '2026-10-19T02:00:00' });
 
       expect(new Date(component.maxClosesAtValue()).getTime()).toBe(Date.UTC(2026, 11, 19, 2, 0));
+    });
+  });
+  describe('step navigation', () => {
+    it('exposes only the current pane and focuses the first invalid field before advancing', () => {
+      component.goToStep(1);
+      fixture.detectChanges();
+      expect(component.step()).toBe(0);
+      const root = fixture.nativeElement as HTMLElement;
+      const title = root.querySelector<HTMLInputElement>('.form-section:not([hidden]) input');
+      expect(title?.getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(title);
+      expect(root.querySelectorAll('.form-section:not([hidden])')).toHaveLength(1);
+    });
+
+    it('cannot skip an invalid reward step and keeps entered data when moving back', () => {
+      component.title.set('Team reward');
+      component.targetAmountStr.set('500');
+      component.goToStep(1);
+      fixture.detectChanges();
+      expect(component.step()).toBe(1);
+      component.goToStep(3);
+      fixture.detectChanges();
+      expect(component.step()).toBe(1);
+      component.selectedOfferIdStr.set('1');
+      component.goToStep(3);
+      fixture.detectChanges();
+      expect(component.step()).toBe(3);
+      expect(
+        (fixture.nativeElement as HTMLElement)
+          .querySelector('.review-actions')
+          ?.hasAttribute('hidden'),
+      ).toBe(false);
+      component.goToStep(0);
+      expect(component.title()).toBe('Team reward');
+      expect(component.selectedOfferIdStr()).toBe('1');
+    });
+
+    it('locks navigation while submitting and opens the step of a rejected server field', () => {
+      fixture.componentRef.setInput('submitting', true);
+      fixture.detectChanges();
+      component.goToStep(1);
+      expect(component.step()).toBe(0);
+      fixture.componentRef.setInput('submitting', false);
+      fixture.componentRef.setInput('serverFieldErrors', {
+        closes_at: 'Choose a later closing time',
+      });
+      fixture.detectChanges();
+      expect(component.step()).toBe(2);
+    });
+    it('opens the benefit step, where the reward is named, when the server rejects its name', () => {
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-shield');
+      fixture.componentRef.setInput('serverFieldErrors', {
+        'reward_item.custom_name': 'Choose a shorter name',
+      });
+      fixture.detectChanges();
+      expect(component.step()).toBe(1);
     });
   });
 });

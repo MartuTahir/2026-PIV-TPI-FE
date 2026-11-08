@@ -62,6 +62,8 @@ export const MANAGE_COURSE_ROUTES: Routes = [
   {
     path: 'movements',
     title: () => inject(I18nPort).t('marketplace.professor.nav.movements'),
+    // Reached from the shell sidebar: the course header shrinks and the market tabs stay out.
+    data: { compactCourseHeader: true },
     component: StaffMovementsShellComponent,
     children: [
       { path: '', pathMatch: 'full', component: StaffEconomyPageComponent },

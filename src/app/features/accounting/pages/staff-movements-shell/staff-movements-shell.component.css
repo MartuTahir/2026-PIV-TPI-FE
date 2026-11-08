@@ -8,3 +8,10 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
+
+/* The switcher of the person's courses sits where the market tabs used to be. */
+.head {
+  display: flex;
+  justify-content: flex-start;
+  min-width: 0;
+}

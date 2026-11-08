@@ -42,16 +42,6 @@
   --cf: var(--accent-danger-fill);
 }
 
-.coins {
-  --c: var(--accent-gold);
-  --cf: var(--accent-gold-fill);
-}
-
-.reserved {
-  --c: var(--accent-gold);
-  --cf: var(--accent-gold-fill);
-}
-
 .xp {
   --c: var(--accent-primary);
   --cf: var(--accent-primary-fill);
@@ -72,12 +62,6 @@
   border-radius: var(--radius-control);
 }
 
-/* Coins held by auction bids cannot be spent: their icon is gray, the amount stays gold. */
-.reserved .res-ico {
-  --c: var(--text-muted);
-  --cf: var(--text-muted);
-}
-
 .res-top {
   display: flex;
   flex-wrap: wrap;
@@ -91,8 +75,7 @@
  * The filter link sits on the right, centered in the cell and out of the flow, so the name and
  * the value stay as tall as the icon beside them.
  */
-.res-top generic-button,
-.res-top a {
+.res-top generic-button {
   position: absolute;
   top: 50%;
   right: var(--space-4);
@@ -192,8 +175,7 @@
     grid-column: 2;
   }
 
-  .res-top generic-button,
-  .res-top a {
+  .res-top generic-button {
     position: static;
     grid-row: 3;
     grid-column: 2;
@@ -208,8 +190,7 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
 
-  .res-top generic-button,
-  .res-top a {
+  .res-top generic-button {
     grid-row: 2;
     grid-column: 3;
   }

@@ -28,21 +28,28 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ChallengeDescriptionComponent } from '../../../challenges/ui/challenge-description/challenge-description.component';
 import {
+  AttemptKind,
   AttemptNodeType,
   OpenAttemptCommand,
   attemptKindOf,
+  nextAttemptRisksLife,
 } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
 import { LIVES_POLICIES, LivesPolicy } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { roadmapReturnTarget } from '../../../challenges/data-access/roadmap-return-context';
+import {
+  attemptsLeftOf,
+  attemptsUsedOf,
+  awaitingCorrectionOf,
+  budgetSpentOf,
+  correctionBlocksNewAttempt,
+  runningAttemptOf,
+} from '../../data-access/attempt-budget';
 import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
-
-/** Attempt statuses that are still running, so the student resumes instead of starting over. */
-const RUNNING_STATUSES = new Set(['PROVISIONING', 'STARTED', 'SUBMITTED', 'EVALUATING']);
 
 /** Read error statuses that a retry cannot fix: the challenge is not there for this student. */
 const UNAVAILABLE_STATUSES = new Set([403, 404]);
@@ -169,9 +176,16 @@ export class ChallengeIntroPageComponent {
   /** Whether the student's history was read: until then the attempts used are unknown, not zero. */
   readonly historyReady = computed(() => this.history.hasValue());
 
-  readonly attemptsUsed = computed(
-    () => this.ownChallenge()?.attemptsUsed ?? this.ownChallenge()?.attempts.length ?? 0,
-  );
+  readonly attemptsUsed = computed(() => attemptsUsedOf(this.ownChallenge()));
+
+  /** Whether the challenge is already approved: repeating it earns nothing and costs no life. */
+  readonly alreadyPassed = computed(() => {
+    const challenge = this.ownChallenge();
+    return challenge?.verdict === 'PASSED' || challenge?.status === 'COMPLETED';
+  });
+
+  /** Whether the last delivery still waits for a correction, so a new attempt cannot open. */
+  readonly awaitingCorrection = computed(() => awaitingCorrectionOf(this.ownChallenge()));
 
   /** Free attempts: the node override, or the challenge's own value when it sets none. */
   readonly effectiveRetries = computed<number | null>(() => {
@@ -179,33 +193,59 @@ export class ChallengeIntroPageComponent {
     return override ?? this.data()?.retries ?? null;
   });
 
+  /**
+   * Attempts still inside the Motor's `1 + retries` budget. It follows the Motor's
+   * `ProgressRules.attemptsLeft` instead of the reported `attempts_left`, which clamps at zero
+   * once issue #449 admits attempts past the budget: the warning cannot drift from the rule.
+   * Null when the series is unlimited or the history is still unknown.
+   * The node override wins over the challenge gradebook, which counts the challenge and not the
+   * node: with an override the per-node count is not available here, so a challenge shared by
+   * several nodes can warn early or late. It only feeds the warning; the gate and the Motor decide.
+   */
+  readonly attemptsLeft = computed<number | null>(() => {
+    if (!this.historyReady()) return null;
+    return attemptsLeftOf(this.effectiveRetries(), this.attemptsUsed());
+  });
+
   /** Whether an attempt of this challenge is still running, so the button resumes it. */
-  readonly running = computed(
-    () =>
-      this.ownChallenge()?.attempts.some(attempt => RUNNING_STATUSES.has(attempt.status)) ?? false,
-  );
+  readonly running = computed(() => runningAttemptOf(this.ownChallenge()));
+
+  /** Whether the hard `1 + retries` budget is spent for this node. */
+  private readonly budgetSpent = computed(() => {
+    // Without the history the screen cannot tell; the Motor still refuses an attempt too many.
+    if (!this.historyReady() || this.running()) return false;
+    return budgetSpentOf(this.effectiveRetries(), this.attemptsUsed());
+  });
 
   /**
-   * No attempt left. The Motor caps a series at `1 + retries` for both a normal challenge and an
-   * exam, so both stop offering the attempt once the budget is spent. A recovery or LLM node is
-   * not numbered and never exhausts.
+   * No attempt left. Only an exam exhausts: it never puts a life at stake, so it keeps the hard
+   * `1 + retries` limit. A normal challenge keeps opening and pays with a life until the gate
+   * reports no free lives; a recovery or LLM node is never numbered.
    */
-  readonly exhausted = computed(() => {
-    const kind = attemptKindOf(this.livesPolicyKind(), this.isExam());
-    if (kind !== 'NORMAL' && kind !== 'EXAM') return false;
-    const retries = this.effectiveRetries();
-    // Without the history the screen cannot tell; the Motor still refuses an attempt too many.
-    if (!this.historyReady() || this.running() || retries === null) return false;
-    // The node override is the truth for this node: the challenge gradebook counts the challenge,
-    // not the node, so its attemptsLeft can still be positive when this node is already spent.
-    if (countOrNull(this.nodeAllowedRetries()) !== null) {
-      return this.attemptsUsed() >= retries + 1;
-    }
-    const left = this.ownChallenge()?.attemptsLeft;
-    if (left !== null && left !== undefined) return left <= 0;
-    // Without attemptsLeft, the series keeps one attempt per retry plus the first one.
-    return this.attemptsUsed() >= retries + 1;
-  });
+  readonly exhausted = computed(() => this.effectiveAttemptKind() === 'EXAM' && this.budgetSpent());
+
+  /**
+   * Whether a pending correction blocks a new attempt. A resumable attempt wins: the student
+   * continues it instead of waiting for a correction that belongs to an older delivery.
+   */
+  readonly correctionBlocksStart = computed(() => correctionBlocksNewAttempt(this.ownChallenge()));
+
+  /**
+   * Whether the next attempt spends a life. A normal challenge with no free attempts left still
+   * opens: the Motor charges one life on the failure, and the gate refuses only at zero free lives.
+   */
+  readonly risksLife = computed(
+    () =>
+      this.historyReady() &&
+      !this.running() &&
+      !this.awaitingCorrection() &&
+      !this.alreadyPassed() &&
+      nextAttemptRisksLife(
+        this.attemptsLeft(),
+        this.livesPolicyKind(),
+        this.effectiveAttemptKind(),
+      ),
+  );
 
   /** Whether the node is an exam (boss): the attempt opens as an exam, without lives at stake. */
   readonly isExam = computed(() => this.nodeType() === 'boss');
@@ -216,6 +256,15 @@ export class ChallengeIntroPageComponent {
     return (LIVES_POLICIES as readonly string[]).includes(policy ?? '')
       ? (policy as LivesPolicy)
       : undefined;
+  });
+
+  /**
+   * Attempt kind the gate reports, or the node policy when it cannot be consulted. The gate is
+   * authoritative: the route copy can be stale after a professor edits the node.
+   */
+  private readonly effectiveAttemptKind = computed<AttemptKind>(() => {
+    const eligibility = this.gate.hasValue() ? this.gate.value() : null;
+    return eligibility?.attemptType ?? attemptKindOf(this.livesPolicyKind(), this.isExam());
   });
 
   /**
@@ -372,7 +421,16 @@ export class ChallengeIntroPageComponent {
     const challengeId = this.challengeId();
     const nodeId = this.nodeId();
     const nodeType = this.attemptNodeType();
-    if (!cohortId || !challengeId || !nodeId || !nodeType || this.exhausted()) return;
+    if (
+      !cohortId ||
+      !challengeId ||
+      !nodeId ||
+      !nodeType ||
+      this.exhausted() ||
+      this.correctionBlocksStart()
+    ) {
+      return;
+    }
     // The gate already refused this node: the Motor would refuse the attempt too, and the notice
     // on screen says why. Nothing to ask the shared service for.
     if (this.gateRefusal()) return;

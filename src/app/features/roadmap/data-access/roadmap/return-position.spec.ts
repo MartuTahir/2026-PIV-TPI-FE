@@ -120,4 +120,69 @@ describe('return-position', () => {
     expect(() => consumeReturnPosition('course-a', 'section-b', faultyStorage)).not.toThrow();
     expect(consumeReturnPosition('course-a', 'section-b', faultyStorage)).toBeNull();
   });
+
+  it('keeps return positions isolated by course and section', () => {
+    const storage = createMockStorage();
+    const pose = { x: 1, z: 2, rotY: 0 };
+    saveReturnPosition('course-a', 'section-a', pose, storage);
+    saveReturnPosition('course-a', 'section-b', { ...pose, x: 3 }, storage);
+    saveReturnPosition('course-b', 'section-a', { ...pose, x: 4 }, storage);
+
+    expect(consumeReturnPosition('course-a', 'section-a', storage)).toMatchObject(pose);
+    expect(consumeReturnPosition('course-a', 'section-a', storage)).toBeNull();
+    expect(consumeReturnPosition('course-a', 'section-b', storage)).toMatchObject({ x: 3 });
+    expect(consumeReturnPosition('course-b', 'section-a', storage)).toMatchObject({ x: 4 });
+  });
+
+  it('falls back to the initial position if a saved pose cannot be removed', () => {
+    const storage = createMockStorage();
+    saveReturnPosition('course-a', 'section-b', { x: 1, z: 2, rotY: 0 }, storage);
+    vi.mocked(storage.removeItem).mockImplementation(() => {
+      throw new DOMException('Storage access denied', 'SecurityError');
+    });
+
+    expect(consumeReturnPosition('course-a', 'section-b', storage)).toBeNull();
+  });
+
+  it('does not interrupt leaving the world when the sessionStorage getter is blocked', () => {
+    const getter = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+      throw new DOMException('Storage access denied', 'SecurityError');
+    });
+    try {
+      expect(() =>
+        saveReturnPosition('course-a', 'section-b', { x: 1, z: 2, rotY: 0 }),
+      ).not.toThrow();
+      expect(getter).toHaveBeenCalledTimes(1);
+    } finally {
+      getter.mockRestore();
+    }
+  });
+
+  it('returns no pose when the sessionStorage getter is blocked', () => {
+    const getter = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+      throw new DOMException('Storage access denied', 'SecurityError');
+    });
+    try {
+      expect(consumeReturnPosition('course-a', 'section-b')).toBeNull();
+      expect(getter).toHaveBeenCalledTimes(1);
+    } finally {
+      getter.mockRestore();
+    }
+  });
+
+  it('uses injected storage without touching the blocked browser getter', () => {
+    const storage = createMockStorage();
+    const pose = { x: 1, z: 2, rotY: 0, camYaw: 0.5 };
+    const getter = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+      throw new DOMException('Storage access denied', 'SecurityError');
+    });
+    try {
+      saveReturnPosition('course-a', 'section-b', pose, storage);
+      expect(consumeReturnPosition('course-a', 'section-b', storage)).toEqual(pose);
+      expect(consumeReturnPosition('course-a', 'section-b', storage)).toBeNull();
+      expect(getter).not.toHaveBeenCalled();
+    } finally {
+      getter.mockRestore();
+    }
+  });
 });

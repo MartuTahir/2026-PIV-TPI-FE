@@ -25,7 +25,7 @@
   </header>
 
   <p class="tpi-sr-only" role="status" aria-live="polite" aria-atomic="true">
-    {{ isDeletingAlert() ? ('common.actions.deleting' | t) : '' }}
+    {{ isDeletingAlert() || isDeletingManualAlert() ? ('common.actions.deleting' | t) : '' }}
   </p>
 
   @if (feedbackSuccess(); as success) {
@@ -58,7 +58,7 @@
       isDeletingAlert() ||
       isLoading() ||
       (activeTab() === 'alerts' && alertsResource.isLoading()) ||
-      (activeTab() === 'manual' && manualAlertsResource.isLoading())
+      (activeTab() === 'manual' && (isDeletingManualAlert() || manualAlertsResource.isLoading()))
     "
   >
     @if (isLoading()) {
@@ -100,7 +100,7 @@
       } @else if (manualAlertsResource.error()) {
         <generic-callout tone="danger" [title]="'admin.alerts.manual.list.loadErrorTitle' | t">
           <p>{{ 'admin.alerts.manual.list.loadErrorBody' | t }}</p>
-          <generic-button action variant="ghost" size="sm" (click)="manualAlertsResource.reload()">
+          <generic-button action variant="ghost" size="sm" (click)="retryManualAlerts()">
             {{ 'common.actions.retry' | t }}
           </generic-button>
         </generic-callout>
@@ -108,10 +108,13 @@
         <app-manual-alerts-list
           [alerts]="manualAlerts()"
           [total]="manualTotal()"
+          [loading]="manualAlertsResource.isLoading()"
           [(page)]="manualPage"
           [courseNames]="courses.names()"
           [authorNames]="manualAlertAuthors()"
           (create)="openManualAlert()"
+          (sortChange)="setManualSort($event)"
+          (delete)="requestDeleteManualAlert($event)"
         />
       }
     }
@@ -137,6 +140,18 @@
     [(open)]="isDeleteAlertOpen"
     (confirmed)="confirmDeleteAlert()"
     (cancelled)="cancelDeleteAlert()"
+  />
+
+  <!-- Deleting a manual alert takes it out of the list and the counter; the notices stay sent. -->
+  <generic-confirm-modal
+    destructive
+    [title]="'admin.alerts.manual.removeDialog.title' | t"
+    [message]="'admin.alerts.manual.removeDialog.message' | t"
+    [confirmLabel]="'admin.alerts.list.delete' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    [(open)]="isDeleteManualAlertOpen"
+    (confirmed)="confirmDeleteManualAlert()"
+    (cancelled)="cancelDeleteManualAlert()"
   />
 
   <!-- A manual alert (#11865): a notice the admin writes, with no threshold behind it. -->

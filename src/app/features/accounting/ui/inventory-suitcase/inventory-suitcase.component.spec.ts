@@ -1,12 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
-import { ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
+import { BAG_ROW_SECTIONS } from '../../data-access/accounting.models';
 import type { AccountingItem } from '../../data-access/accounting.models';
 import { EQUIPPABLE_EFFECTS, SLOTS_PER_ROW } from '../../data-access/equip-layout';
 import type { BagSlot } from '../../data-access/equip-layout';
 import { InventorySuitcaseComponent } from './inventory-suitcase.component';
 import type { SuitcaseRow } from './inventory-suitcase.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ItemViewer3dComponent } from '../item-viewer-3d/item-viewer-3d.component';
 
 const BOOK: AccountingItem = {
   id: 'i1',
@@ -20,7 +22,7 @@ const BOOK: AccountingItem = {
 const ROWS: SuitcaseRow[] = [
   {
     row: 'PRACTICAL',
-    section: ITEM_SCOPE_SECTIONS[0],
+    section: BAG_ROW_SECTIONS[0],
     filled: true,
     cells: [
       {
@@ -29,6 +31,7 @@ const ROWS: SuitcaseRow[] = [
         label: 'Libro',
         state: 'empty',
         chosen: false,
+        locked: false,
         picked: false,
       },
       {
@@ -37,6 +40,7 @@ const ROWS: SuitcaseRow[] = [
         label: 'Libre',
         state: 'ready',
         chosen: true,
+        locked: false,
         picked: false,
       },
     ],
@@ -71,6 +75,24 @@ describe('InventorySuitcaseComponent', () => {
     expect(host.querySelectorAll('.slot-meter i.on').length).toBe(1);
   });
 
+  it('has the backpack show how many items are equipped, not the course initials', () => {
+    const viewer = fixture.debugElement.query(By.directive(ItemViewer3dComponent))
+      .componentInstance as ItemViewer3dComponent;
+    // The picture shown while the 3D model loads, or with no WebGL, says the same.
+    const picture = (): string =>
+      host.querySelector('app-accounting-backpack .emblem')?.textContent?.trim() ?? '';
+    expect(viewer.plateText()).toBe('1');
+    expect(picture()).toBe('1');
+    // A screen reader hears the count too: the picture is named with it.
+    expect(viewer.label()).toBe('Maleta de Angular: 1 de 2 espacios usados');
+
+    fixture.componentRef.setInput('used', 3);
+    fixture.detectChanges();
+    expect(viewer.plateText()).toBe('3');
+    expect(picture()).toBe('3');
+    expect(picture()).not.toContain('AN');
+  });
+
   it('puts the title with the help of the items a challenge uses first, the meter with the equip help next and the slots in use last', () => {
     const labelOf = (row: Element): string | null | undefined =>
       row.querySelector('app-help-hint button[aria-haspopup]')?.getAttribute('aria-label');
@@ -91,9 +113,8 @@ describe('InventorySuitcaseComponent', () => {
       ?.click();
     fixture.detectChanges();
 
-    expect(document.body.textContent).toContain(
-      'La fila donde equipás un ítem decide en qué desafíos se usa',
-    );
+    expect(document.body.textContent).toContain('La fila decide en qué desafíos se usa el ítem');
+    expect(document.body.textContent).toContain('En un examen solo entran los ítems con E.');
     expect(document.body.textContent).toContain(
       'hasta el máximo que fije el profesor para el desafío.',
     );

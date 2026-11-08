@@ -27,9 +27,9 @@ export function saveReturnPosition(
   storage?: Storage,
 ): void {
   if (!courseId || !sectionId) return;
-  const store = storage ?? (typeof window !== 'undefined' ? window.sessionStorage : null);
-  if (!store) return;
   try {
+    const store = storage ?? (typeof window !== 'undefined' ? window.sessionStorage : null);
+    if (!store) return;
     store.setItem(returnPosKey(courseId, sectionId), JSON.stringify(pose));
   } catch {
     /* Storage unavailable (e.g. private mode, quota reached): ignore */
@@ -46,10 +46,11 @@ export function consumeReturnPosition(
   storage?: Storage,
 ): ReturnPosition | null {
   if (!courseId || !sectionId) return null;
-  const store = storage ?? (typeof window !== 'undefined' ? window.sessionStorage : null);
-  if (!store) return null;
+  let store: Storage | null | undefined;
   const key = returnPosKey(courseId, sectionId);
   try {
+    store = storage ?? (typeof window !== 'undefined' ? window.sessionStorage : null);
+    if (!store) return null;
     const raw = store.getItem(key);
     if (!raw) return null;
     store.removeItem(key);
@@ -81,7 +82,7 @@ export function consumeReturnPosition(
     return null;
   } catch {
     try {
-      store.removeItem(key);
+      store?.removeItem(key);
     } catch {
       /* ignore */
     }

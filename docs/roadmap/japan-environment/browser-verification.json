@@ -1,0 +1,43 @@
+{
+  "navigation": {
+    "simulatedSeconds": 1200,
+    "samples": 4800,
+    "minimumDistance": 3.5308846929777538,
+    "requiredDistance": 3.1,
+    "drawCalls": 11,
+    "triangles": 59064
+  },
+  "proximity": [
+    {
+      "nearMarket": null,
+      "visible": true
+    },
+    {
+      "nearMarket": "__market_japan-scenery-review",
+      "visible": true
+    },
+    {
+      "nearMarket": "__market_japan-scenery-review",
+      "visible": true
+    },
+    {
+      "nearMarket": "__market_japan-scenery-review",
+      "visible": true
+    },
+    {
+      "nearMarket": null,
+      "visible": true
+    }
+  ],
+  "interior": {
+    "entered": true,
+    "exited": true
+  },
+  "reducedMotion": true,
+  "fxToggle": true,
+  "mobile": {
+    "canvasWidth": 390,
+    "cameraAspect": 0.46208530805687204
+  },
+  "errors": []
+}

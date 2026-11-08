@@ -49,9 +49,10 @@ import {
   courseCreditStudentAlert,
   createCourseCreditContext,
   loadAllCourseCreditStudents,
-  refreshCourseCreditsAutomatically,
   sameCreditQuery,
+  COURSE_CREDITS_POLL_MS,
 } from '../../data-access/course-ai-credit-context';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { CourseAiCreditCursorStore } from '../../data-access/course-ai-credit-cursor.store';
 import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
@@ -365,7 +366,10 @@ export class CohortAiCreditsPageComponent {
         }
       }
     });
-    refreshCourseCreditsAutomatically(() => this.refreshSummary());
+    pollEvery(() => this.refreshSummary(), {
+      intervalMs: COURSE_CREDITS_POLL_MS,
+      isBusy: () => this.summary.isLoading(),
+    });
     // Angular 22 idles an undefined request without aborting its previous load.
     effect(() => {
       if (!this.context.query()) {

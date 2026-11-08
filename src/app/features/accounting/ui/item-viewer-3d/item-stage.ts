@@ -45,6 +45,49 @@ export const FLAP_NAME = 'stash-flap';
 /** Name of the point of a model where a stored item drops in, e.g. the top of the backpack. */
 export const MOUTH_NAME = 'stash-mouth';
 
+/**
+ * Draws a text on a plate in place, with no new model, so an animation running goes on. `null`
+ * draws the plate's own text again, the one its model started with.
+ */
+export type PlateWriter = (text: string | null) => void;
+
+/**
+ * Part of a model that shows a short text, e.g. the plate on the backpack pocket. The stage
+ * finds it by its class and writes on it with {@link TextPlate.writeText}.
+ */
+export class TextPlate extends THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
+  /** Draws a text on this plate; a copy shares it, as it shares the material it draws on. */
+  writeText: PlateWriter;
+
+  constructor(
+    geometry?: THREE.BufferGeometry,
+    material?: THREE.Material,
+    writeText: PlateWriter = () => undefined,
+  ) {
+    super(geometry, material);
+    this.writeText = writeText;
+  }
+
+  /** `clone()` builds with no writer and then copies: the writer is copied too. */
+  override copy(source: this, recursive?: boolean): this {
+    super.copy(source, recursive);
+    this.writeText = source.writeText;
+    return this;
+  }
+}
+
+/**
+ * The first text plate of a model, or `null` when it has none.
+ * @param object the model to look in
+ */
+export function findTextPlate(object: THREE.Object3D): TextPlate | null {
+  let plate: TextPlate | null = null;
+  object.traverse(child => {
+    if (!plate && child instanceof TextPlate) plate = child;
+  });
+  return plate;
+}
+
 /** Whether an item goes into the model or comes out of it. */
 export type StashDirection = 'in' | 'out';
 
@@ -98,6 +141,12 @@ export class ItemStage {
   private flap: THREE.Object3D | null = null;
   /** Where the stored item drops in, when the model has such a point. */
   private mouth: THREE.Object3D | null = null;
+  /** Plate of the model shown, when it has one. */
+  private plate: TextPlate | null = null;
+  /** A text came while an item was moving: it is written when the item is in, or out. */
+  private platePending = false;
+  /** Text for the plate, kept for the next model; `null` keeps the model's own. */
+  private plateText: string | null = null;
   /** Glowing gem that stands for the stored item while it drops in; the stage owns it. */
   private readonly drop: THREE.Mesh;
   /** When the running stash animation started, or `null` when none runs. */
@@ -178,6 +227,24 @@ export class ItemStage {
   }
 
   /**
+   * Writes a text on the plate of the model ({@link TextPlate}), now and on every model shown
+   * later. A model with no plate ignores it.
+   * @param text the text, or `null` to bring back the text the model started with
+   */
+  setPlateText(text: string | null): void {
+    if (text === this.plateText) return;
+    this.plateText = text;
+    if (!this.plate) return;
+    // The count changes when the item is in the backpack, or out of it, not while it moves.
+    if (this.stashStart !== null) {
+      this.platePending = true;
+      return;
+    }
+    this.plate.writeText(text);
+    this.draw();
+  }
+
+  /**
    * Plays the model taking an item in (`'in'`): its flap opens, a glowing gem drops in through
    * the mouth and the model squashes as it lands; or giving one back (`'out'`): the model
    * squeezes, the gem shoots up out of the mouth and vanishes. Does nothing without motion,
@@ -247,6 +314,9 @@ export class ItemStage {
     this.model = object;
     this.flap = object.getObjectByName(FLAP_NAME) ?? null;
     this.mouth = object.getObjectByName(MOUTH_NAME) ?? null;
+    this.plate = findTextPlate(object);
+    // A new model starts with its own text: only a text set before is written on it.
+    if (this.plateText !== null) this.plate?.writeText(this.plateText);
     fitModel(object);
     object.traverse(child => {
       if (child instanceof THREE.Mesh) {
@@ -269,6 +339,8 @@ export class ItemStage {
     this.model = null;
     this.flap = null;
     this.mouth = null;
+    this.plate = null;
+    this.platePending = false;
     this.stashStart = null;
     this.pivot.scale.set(1, 1, 1);
     this.controls?.removeEventListener('change', this.draw);
@@ -307,6 +379,8 @@ export class ItemStage {
       this.flap?.rotation.set(0, 0, 0);
       this.pivot.scale.set(1, 1, 1);
       this.drop.removeFromParent();
+      if (this.platePending) this.plate?.writeText(this.plateText);
+      this.platePending = false;
       return;
     }
     const pose = this.stashDirection === 'in' ? stashInPose(t) : stashOutPose(t);

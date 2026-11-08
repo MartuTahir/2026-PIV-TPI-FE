@@ -1,4 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -56,7 +57,10 @@ import { CoursesService } from '../../../../courses/data-access/courses.service'
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 
 import { reconcileBaseline } from '../../data-access/authoring-baseline-reconcile';
-import { isChallengeProvisioningError } from '../../data-access/challenge-authoring.models';
+import {
+  CHALLENGE_PROVISIONING_PROBLEM,
+  isChallengeProvisioningError,
+} from '../../data-access/challenge-authoring.models';
 import { isValidAuthoringPath } from '../../data-access/authoring-file-templates';
 import { TemplateFileKind, isTestKind } from '../../data-access/java-setup-templates';
 import {
@@ -333,6 +337,45 @@ const writeEditorHeight = (key: string, height: number): void => {
   ],
   template: `
     <section class="content">
+      <ng-template #repositoryNotice>
+        @if (provisioning.status() === 'FAILED') {
+          <generic-callout tone="danger" [title]="'challengeProvisioning.failedTitle' | t">
+            <p>
+              {{
+                (provisioning.retryable()
+                  ? 'contentPage.repositoryFailedBody'
+                  : 'contentPage.repositoryFailedFinal'
+                ) | t
+              }}
+            </p>
+            @if (provisioning.errorCode(); as code) {
+              <p>{{ 'challengeProvisioning.errorCode' | t: { code: code } }}</p>
+            }
+            @if (provisioning.retryFailed()) {
+              <p>{{ 'challengeProvisioning.retryFailed' | t }}</p>
+            }
+            @if (provisioning.retryable()) {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="provisioning.retrying()"
+                (click)="provisioning.retry()"
+              >
+                {{
+                  (provisioning.retrying()
+                    ? 'challengeProvisioning.retrying'
+                    : 'challengeProvisioning.retry'
+                  ) | t
+                }}
+              </generic-button>
+            }
+          </generic-callout>
+        } @else {
+          <generic-callout tone="info" [title]="'challengeProvisioning.creatingTitle' | t">
+            <p>{{ 'contentPage.repositoryCreatingBody' | t }}</p>
+          </generic-callout>
+        }
+      </ng-template>
       <!-- The SQL wizard uses the shell breadcrumb as its back navigation. -->
       @if (!sqlWizard()) {
         <a [routerLink]="backTarget()" [state]="backState()" class="content__back">
@@ -409,6 +452,20 @@ const writeEditorHeight = (key: string, height: number): void => {
                 <p>{{ 'technologySelector.h2RemovedWithJava' | t }}</p>
               </generic-callout>
             }
+            @if (selection.typeMoved(); as moved) {
+              <generic-callout tone="info" density="compact" [live]="true">
+                <p>
+                  {{
+                    'technologySelector.typeMoved'
+                      | t
+                        : {
+                            from: 'contentPage.type.' + moved.from | t,
+                            to: 'contentPage.type.' + moved.to | t,
+                          }
+                  }}
+                </p>
+              </generic-callout>
+            }
             @if (!selection.singleTechnology() && selection.stackOptions().length) {
               <app-web-stack-selector
                 [stacks]="selection.stackOptions()"
@@ -474,43 +531,7 @@ const writeEditorHeight = (key: string, height: number): void => {
         </generic-callout>
       } @else if (repositoryPending()) {
         <!-- The inline editor needs the repository files, so nothing is editable until it exists. -->
-        @if (provisioning.status() === 'FAILED') {
-          <generic-callout tone="danger" [title]="'challengeProvisioning.failedTitle' | t">
-            <p>
-              {{
-                (provisioning.retryable()
-                  ? 'contentPage.repositoryFailedBody'
-                  : 'contentPage.repositoryFailedFinal'
-                ) | t
-              }}
-            </p>
-            @if (provisioning.errorCode(); as code) {
-              <p>{{ 'challengeProvisioning.errorCode' | t: { code: code } }}</p>
-            }
-            @if (provisioning.retryFailed()) {
-              <p>{{ 'challengeProvisioning.retryFailed' | t }}</p>
-            }
-            @if (provisioning.retryable()) {
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="provisioning.retrying()"
-                (click)="provisioning.retry()"
-              >
-                {{
-                  (provisioning.retrying()
-                    ? 'challengeProvisioning.retrying'
-                    : 'challengeProvisioning.retry'
-                  ) | t
-                }}
-              </generic-button>
-            }
-          </generic-callout>
-        } @else {
-          <generic-callout tone="info" [title]="'challengeProvisioning.creatingTitle' | t">
-            <p>{{ 'contentPage.repositoryCreatingBody' | t }}</p>
-          </generic-callout>
-        }
+        <ng-container [ngTemplateOutlet]="repositoryNotice" />
       } @else if (loadFailed()) {
         <generic-callout tone="danger" [title]="'contentPage.loadFailedTitle' | t">
           <p>{{ 'contentPage.loadFailedBody' | t }}</p>
@@ -547,6 +568,11 @@ const writeEditorHeight = (key: string, height: number): void => {
               {{ 'contentPage.retry' | t }}
             </generic-button>
           </generic-callout>
+        }
+
+        @if (editorWait()) {
+          <!-- A save found the repository being created: the content stays, the editors wait. -->
+          <ng-container [ngTemplateOutlet]="repositoryNotice" />
         }
 
         <ng-template #statementPanel>
@@ -632,6 +658,7 @@ const writeEditorHeight = (key: string, height: number): void => {
               [saved]="contentSaved()"
               [dirty]="hasLocalChanges()"
               [saveLabel]="saveAndReturnLabelKey() | t"
+              [editorWait]="editorWait()"
               (sourceChange)="onInlineSource($event)"
               (keyChange)="onInlineKey($event)"
               (statementSave)="saveInlineStatement($event)"
@@ -722,22 +749,48 @@ const writeEditorHeight = (key: string, height: number): void => {
                       [attr.aria-labelledby]="fileTabsRef.tabId(file.path)"
                     >
                       <div class="editor-pane" #filePane>
-                        @defer {
-                          <app-monaco-editor
-                            class="files__editor"
-                            [value]="file.content"
-                            (valueChange)="onFileContent(file.path, $event)"
-                            [language]="languageForPath(file.path)"
-                            [theme]="monacoTheme()"
-                          />
-                        } @placeholder {
-                          <div class="files__editor-loading">
-                            <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
+                        @if (editorWait(); as wait) {
+                          <div
+                            class="files__editor-loading"
+                            data-testid="editor-repository-wait"
+                            [attr.aria-busy]="wait === 'loading' ? 'true' : null"
+                          >
+                            @if (wait === 'loading') {
+                              <generic-page-loading
+                                [title]="'practicalAuthoringV2.editorWait.loadingTitle' | t"
+                                [description]="'practicalAuthoringV2.editorWait.loadingBody' | t"
+                                [level]="3"
+                              />
+                            } @else {
+                              <p role="status">
+                                {{ 'practicalAuthoringV2.editorWait.unavailable' | t }}
+                              </p>
+                            }
                           </div>
-                        } @loading {
-                          <div class="files__editor-loading">
-                            <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
-                          </div>
+                        } @else {
+                          @defer {
+                            <app-monaco-editor
+                              class="files__editor"
+                              [value]="file.content"
+                              (valueChange)="onFileContent(file.path, $event)"
+                              [language]="languageForPath(file.path)"
+                              [theme]="monacoTheme()"
+                            />
+                          } @placeholder {
+                            <div class="files__editor-loading">
+                              <generic-spinner
+                                size="sm"
+                                [label]="'contentPage.loadingEditor' | t"
+                              />
+                            </div>
+                          } @loading {
+                            <div class="files__editor-loading">
+                              <generic-spinner
+                                size="sm"
+                                [label]="'contentPage.loadingEditor' | t"
+                              />
+                            </div>
+                          }
                         }
                       </div>
                       <div class="file__actions">
@@ -1566,9 +1619,27 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     const status = this.provisioning.status();
     return (
       this.alreadyPrepared() &&
+      !this.saveFoundProvisioning() &&
       ((status !== null && status !== 'READY') ||
         isChallengeProvisioningConflict(this.filesResource.error()))
     );
+  });
+
+  /**
+   * Whether a save was refused because the repository is being created again. The content
+   * already loaded stays on screen, but no code editor opens until the repository is ready.
+   */
+  readonly saveFoundProvisioning = signal(false);
+
+  /**
+   * Why the code editors hold a notice instead of Monaco after such a refused save, or null when
+   * they are shown: `loading` while the repository is created, `unavailable` when it failed.
+   */
+  readonly editorWait = computed<'loading' | 'unavailable' | null>(() => {
+    if (!this.saveFoundProvisioning()) return null;
+    const status = this.provisioning.status();
+    if (status === 'READY') return null;
+    return status === 'FAILED' ? 'unavailable' : 'loading';
   });
 
   /**
@@ -2043,6 +2114,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       this.addError.set(undefined);
       this.contentSaved.set(false);
       this.contentError.set(undefined);
+      this.saveFoundProvisioning.set(false);
       this.sqlRemoteIssues.set([]);
       this.savingContent.set(false);
       this.sqlTitleTyped.set(false);
@@ -2089,6 +2161,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
         const previous = this.previousProvisioningStatus;
         this.previousProvisioningStatus = status ?? undefined;
         if (status === 'READY' && previous !== undefined && previous !== 'READY') {
+          this.saveFoundProvisioning.set(false);
           this.service.reload();
         }
       });
@@ -2637,6 +2710,15 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       error: (error: unknown) => {
         if (submittedId !== this.challengeId()) return;
         this.savingContent.set(false);
+        if (isWellFormedIdentifier(submittedId) && this.isProvisioningRefusal(error)) {
+          // The repository is being created: not a failure. The page stays, the editors wait for
+          // it and the draft is kept in this browser until it can be saved.
+          this.saveFoundProvisioning.set(true);
+          // The first status read waits what the backend asked for, as in the template editor.
+          this.provisioning.markProvisioning(submittedId, this.retryAfterSecondsOf(error));
+          this.toast.info(this.i18n.t('challengeProvisioning.saveRefused'));
+          return;
+        }
         if (
           this.isSql() &&
           error instanceof ChallengeAuthoringWriteError &&
@@ -2654,6 +2736,38 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
         );
       },
     });
+  }
+
+  /**
+   * Whether a write was refused because the challenge repository is being created
+   * (`409 challenge-provisioning`).
+   * @param error the caught error
+   * @returns whether the refusal is the provisioning one
+   */
+  private isProvisioningRefusal(error: unknown): boolean {
+    return (
+      isChallengeProvisioningError(error) ||
+      (error instanceof ChallengeAuthoringWriteError &&
+        error.status === 409 &&
+        !!error.type?.endsWith(CHALLENGE_PROVISIONING_PROBLEM))
+    );
+  }
+
+  /**
+   * Seconds the backend asked to wait before reading the repository state again, from the
+   * `Retry-After` header of a refused write.
+   * @param error the caught error
+   * @returns the seconds to wait, or undefined when the header is missing or not a number
+   */
+  private retryAfterSecondsOf(error: unknown): number | undefined {
+    const header =
+      error instanceof ChallengeAuthoringWriteError
+        ? error.retryAfter
+        : error instanceof HttpErrorResponse
+          ? (error.headers?.get('Retry-After') ?? undefined)
+          : undefined;
+    const seconds = Number(header);
+    return header && Number.isFinite(seconds) ? seconds : undefined;
   }
 
   /**

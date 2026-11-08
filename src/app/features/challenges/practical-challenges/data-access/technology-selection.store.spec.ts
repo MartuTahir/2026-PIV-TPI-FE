@@ -323,6 +323,24 @@ describe('TechnologySelectionStore', () => {
       expect(store.challengeType()).toBe('ALGORITHMS');
     });
 
+    it('never moves the modality when a technology that does not take it is ticked', () => {
+      store.challengeType.set('ALGORITHMS');
+      store.toggle('sql', true);
+      expect(store.challengeType()).toBe('ALGORITHMS');
+      expect(store.typeMoved()).toBeNull();
+    });
+
+    it('reports nothing when the picked technology accepts the current modality', () => {
+      store.challengeType.set('ALGORITHMS');
+      store.toggle('java', true);
+      expect(store.typeMoved()).toBeNull();
+    });
+
+    it('reports nothing when no modality was chosen yet', () => {
+      store.toggle('sql', true);
+      expect(store.typeMoved()).toBeNull();
+    });
+
     it('does not send an SQL query together with another technology', async () => {
       store.challengeType.set('SQL_QUERY');
       store.toggle('sql', true);

@@ -30,6 +30,7 @@ const baseRow: QuizQuestionRow = {
         (remove)="removals = removals + 1"
       >
         <button type="button" class="drag-handle">⠿</button>
+        <span aiActions class="ai-actions-probe">Aprobar</span>
       </li>
     </ol>
   `,
@@ -148,5 +149,34 @@ describe('QuizQuestionRowComponent', () => {
 
     expect(host.edits).toBe(1);
     expect(host.removals).toBe(1);
+  });
+
+  it('keeps the actions of a question under AI review out of a quiz question', () => {
+    expect(element.querySelector('.ai-actions-probe')).toBeNull();
+  });
+
+  describe('a generated question under review', () => {
+    beforeEach(() => {
+      host.row.set({ ...baseRow, aiReview: 'PENDING', pointsHidden: true });
+      fixture.detectChanges();
+    });
+
+    it('looks like any question of the list, marked as waiting for review', () => {
+      expect(element.querySelector('.question-number')?.textContent).toContain('2');
+      expect(element.querySelector('.statement')?.textContent).toContain('búsqueda binaria');
+      expect(element.textContent).toContain('IA · sin revisar');
+    });
+
+    it('has no points nor edit and remove: its actions are the review ones the page gives it', () => {
+      expect(element.querySelector('.points')).toBeNull();
+      expect(element.querySelector('[aria-label="Editar la pregunta 2"]')).toBeNull();
+      expect(element.querySelector('.row-actions .ai-actions-probe')).not.toBeNull();
+    });
+
+    it('says when the professor approved it', () => {
+      host.row.set({ ...baseRow, aiReview: 'APPROVED', pointsHidden: true });
+      fixture.detectChanges();
+      expect(element.textContent).toContain('IA · aprobada');
+    });
   });
 });

@@ -222,7 +222,7 @@
 
 .question-list {
   display: grid;
-  gap: 0.4rem;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -277,6 +277,10 @@
   margin: 0 0 var(--space-3);
   font-size: var(--fs-micro);
   color: var(--tpi-text-secondary);
+}
+
+.editor-status:empty {
+  margin: 0;
 }
 
 .editor-slot {
