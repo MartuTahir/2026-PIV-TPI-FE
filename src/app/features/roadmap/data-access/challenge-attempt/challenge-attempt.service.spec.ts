@@ -1148,6 +1148,48 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('No disponible por ahora'));
   });
 
+  it('explains that no life is free when Accounting refuses the life at stake (#438)', () => {
+    openConfirmed(theoretical);
+    skipTheGate();
+    const errorsBeforeMotor = toastError.mock.calls.length;
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/accounting-reservation-rejected',
+        title: 'Conflict',
+        status: 409,
+        detail: 'Accounting rejected the reservation for this attempt.',
+        reason: 'INSUFFICIENT_LIVES',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('vidas'));
+    expect(toastError.mock.calls.length).toBe(errorsBeforeMotor);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(service.opening()).toBe(false);
+  });
+
+  it('keeps the generic message for any other Accounting refusal', () => {
+    openConfirmed(theoretical);
+    skipTheGate();
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/accounting-reservation-rejected',
+        title: 'Conflict',
+        status: 409,
+        reason: 'ACCOUNT_INACTIVE',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(toastInfo).not.toHaveBeenCalledWith(expect.stringContaining('vidas'));
+    expect(toastError).toHaveBeenCalledWith(
+      'Ocurrió un problema al preparar tu intento. Intentá de nuevo en unos instantes.',
+    );
+  });
+
   it('tells the student to configure the Git provider named by the business code', () => {
     openConfirmed(theoretical);
     skipTheGate();
@@ -1845,6 +1887,23 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
           reason: 'no_lives',
         },
         { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(handoff.progress()?.failure).toContain('vidas');
+    });
+
+    it('explains on the screen that no life is free when Accounting refuses it (#438)', async () => {
+      openConfirmed(command);
+      await Promise.resolve();
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectOne(intentos).flush(
+        {
+          type: 'https://tpi.utn.frc/errors/accounting-reservation-rejected',
+          title: 'Conflict',
+          status: 409,
+          reason: 'INSUFFICIENT_LIVES',
+        },
+        { status: 409, statusText: 'Conflict' },
       );
 
       expect(handoff.progress()?.failure).toContain('vidas');
