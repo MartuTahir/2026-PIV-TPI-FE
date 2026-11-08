@@ -14561,6 +14561,7 @@
           "hide": "Hide",
           "required": "Fill in this field.",
           "httpsOnly": "It must be an HTTPS URL.",
+          "secretTooLong": "The key accepts up to {{ max }} characters.",
           "testOk": "Connection OK · {{ ms }} ms",
           "vaultNoteTitle": "The key is stored in the vault",
           "vaultNoteBody": "The database only keeps the reference and the mask. If the provider rejects it, nothing is stored.",
@@ -28608,7 +28609,7 @@
   },
   "challengeProvisioning": {
     "creatingTitle": "Creating the GitHub repository…",
-    "creatingBody": "You can already edit the template. We keep your changes in this browser and you will be able to save them to the repository as soon as it is ready.",
+    "creatingBody": "The code editor opens as soon as it is ready. Any changes you already made are kept in this browser and you will be able to save them to the repository.",
     "ready": "The repository is ready. You can save now.",
     "failedTitle": "We could not create the repository",
     "failedBody": "Your changes are still kept in this browser. Retry the creation to be able to save.",
@@ -29066,6 +29067,11 @@
     "loadingTitle": "Loading challenge…",
     "untitledChallenge": "Untitled challenge",
     "tabFocusHint": "Tab moves the focus · Ctrl+M to indent again",
+    "editorWait": {
+      "loadingTitle": "Loading repository",
+      "loadingBody": "The editor opens once the challenge repository is ready. Meanwhile you can review the rest of the page.",
+      "unavailable": "The editor opens once the repository is available. Check the notice above to retry."
+    },
     "statementPreviewTab": "Preview",
     "statementPreviewEmpty": "Write the statement in Content to see the preview.",
     "saveConflict": "The template changed in the repository since you opened it. We merged your changes with the current version: review them and save again.",

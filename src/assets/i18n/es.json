@@ -14561,6 +14561,7 @@
           "hide": "Ocultar",
           "required": "Completá este campo.",
           "httpsOnly": "Tiene que ser una URL HTTPS.",
+          "secretTooLong": "La clave admite hasta {{ max }} caracteres.",
           "testOk": "Conexión OK · {{ ms }} ms",
           "vaultNoteTitle": "La clave se guarda en el vault",
           "vaultNoteBody": "En la base queda solo la referencia y la máscara. Si el proveedor la rechaza, no se guarda nada.",
@@ -28608,7 +28609,7 @@
   },
   "challengeProvisioning": {
     "creatingTitle": "Creando el repositorio en GitHub…",
-    "creatingBody": "Ya podés editar la plantilla. Guardamos tus cambios en este navegador y vas a poder guardarlos en el repositorio apenas termine.",
+    "creatingBody": "El editor de código se abre apenas termine. Los cambios que ya hiciste siguen guardados en este navegador y vas a poder guardarlos en el repositorio.",
     "ready": "El repositorio está listo. Ya podés guardar.",
     "failedTitle": "No pudimos crear el repositorio",
     "failedBody": "Tus cambios siguen guardados en este navegador. Reintentá la creación para poder guardar.",
@@ -29066,6 +29067,11 @@
     "loadingTitle": "Cargando desafío…",
     "untitledChallenge": "Desafío sin título",
     "tabFocusHint": "Tab mueve el foco · Ctrl+M para volver a indentar",
+    "editorWait": {
+      "loadingTitle": "Cargando repositorio",
+      "loadingBody": "El editor se abre cuando el repositorio del desafío esté listo. Mientras tanto podés revisar el resto de la página.",
+      "unavailable": "El editor se abre cuando el repositorio esté disponible. Revisá el aviso de arriba para reintentar."
+    },
     "statementPreviewTab": "Vista previa",
     "statementPreviewEmpty": "Escribí la consigna en Contenido para ver la vista previa.",
     "saveConflict": "La plantilla cambió en el repositorio desde que la abriste. Combinamos tus cambios con la versión actual: revisalos y guardá de nuevo.",
