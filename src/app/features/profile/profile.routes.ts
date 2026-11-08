@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 
-import { permissionGuard } from '../../core/guards/permission.guard';
+import { hiddenPermissionGuard, permissionGuard } from '../../core/guards/permission.guard';
 import { I18nPort } from '../../core/i18n';
 
 /**
@@ -34,7 +34,7 @@ export const PROFILE_ROUTES: Routes = [
         path: 'ai-keys',
         title: () => inject(I18nPort).t('profile.aiKeys.title'),
         // A role without personal keys (ADMIN, STUDENT) gets the 404, not a redirect.
-        canMatch: [permissionGuard('managePersonalAiKeys', null)],
+        canMatch: [hiddenPermissionGuard('managePersonalAiKeys')],
         loadComponent: () =>
           import('./pages/ai-keys-page/ai-keys-page.component').then(m => m.AiKeysPageComponent),
       },

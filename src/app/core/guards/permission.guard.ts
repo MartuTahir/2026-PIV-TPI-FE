@@ -14,14 +14,25 @@ import { TokenStoreService } from '../services/token-store.service';
  * CanActivateFn share GuardResult — so by default this does not fall through
  * to the wildcard 404.
  *
- * `redirectTo: null` hides the route instead: the guard answers `false`, the
- * router tries the next sibling and lands on the shell's wildcard 404, so the
- * person does not learn that the screen exists (QA F0, NAV-*.10/11).
+ * Use `hiddenPermissionGuard` to hide the route instead of redirecting.
  */
-export function permissionGuard(
-  capability: Capability,
-  redirectTo: string | null = '/dashboard',
-): CanMatchFn {
+export function permissionGuard(capability: Capability, redirectTo = '/dashboard'): CanMatchFn {
+  return guardWith(capability, redirectTo);
+}
+
+/**
+ * Same policy as `permissionGuard`, but a denial hides the route: the guard answers `false`, the
+ * router tries the next sibling and lands on the shell's wildcard 404, so the person does not
+ * learn that the screen exists (QA F0, NAV-*.10/11).
+ *
+ * The exception is a snapshot that failed to load: that is not "no permission" but "unknown", and
+ * a 404 would read as a broken app. Then the person is sent to the dashboard, where they can retry.
+ */
+export function hiddenPermissionGuard(capability: Capability): CanMatchFn {
+  return guardWith(capability, null);
+}
+
+function guardWith(capability: Capability, redirectTo: string | null): CanMatchFn {
   return () => {
     const permissions = inject(PermissionsService);
     const tokenStore = inject(TokenStoreService);
@@ -42,7 +53,9 @@ export function permissionGuard(
 
     const result = (): boolean | ReturnType<Router['createUrlTree']> => {
       if (permissions.can(capability)) return true;
-      if (redirectTo === null) return false;
+      // Hide the route, unless the snapshot failed: "unknown" must not read as "does not exist".
+      if (redirectTo === null && capabilities.state() !== 'error') return false;
+      const destination = redirectTo ?? '/dashboard';
       const navigation = router.currentNavigation();
       const attempted = navigation?.finalUrl ?? navigation?.initialUrl;
       const attemptedUrl = attempted ? router.serializeUrl(attempted) : '';
@@ -51,12 +64,12 @@ export function permissionGuard(
       const organizationSlug =
         attemptedSegments[0]?.path === 'o' ? attemptedSegments[1]?.path : undefined;
       const target =
-        redirectTo === '/dashboard' && organizationSlug
+        destination === '/dashboard' && organizationSlug
           ? ['/o', organizationSlug, 'dashboard']
-          : [redirectTo];
+          : [destination];
       return router.createUrlTree(target, {
         queryParams:
-          redirectTo === '/platform/access-denied' && attempted ? { returnUrl: attemptedUrl } : {},
+          destination === '/platform/access-denied' && attempted ? { returnUrl: attemptedUrl } : {},
       });
     };
     if (capabilities.state() !== 'loading') return result();

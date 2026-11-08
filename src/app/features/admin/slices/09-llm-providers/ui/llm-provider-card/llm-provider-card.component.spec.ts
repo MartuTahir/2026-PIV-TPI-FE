@@ -371,6 +371,21 @@ describe('LlmProviderCardComponent', () => {
       expect(picked).toEqual(['detail']);
     });
 
+    it('forgetsTheGestureOnceThePointerIsUp_soALaterClickWithoutPointerdownOpens', async () => {
+      // Review #2444: a gesture that ended off the name (menu, card body, drag) must not leave a
+      // stale selection behind for a later synthetic or assistive click to be compared against.
+      const host = render(GROQ_CARD);
+      const picked = actions();
+      pointerDown(host);
+      document.dispatchEvent(new Event('pointerup'));
+      await new Promise(resolve => setTimeout(resolve));
+      selectDestination(host);
+
+      mouseClick(openButton(host));
+
+      expect(picked).toEqual(['detail']);
+    });
+
     it('givesFocusBackToTheProviderNameWhenItsDetailCloses', async () => {
       const host = render(GROQ_CARD, { detailOpen: true });
       document.body.focus();

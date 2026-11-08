@@ -14429,6 +14429,7 @@
           "hide": "Hide",
           "required": "Fill in this field.",
           "httpsOnly": "It must be an HTTPS URL.",
+          "secretTooLong": "The key accepts up to {{ max }} characters.",
           "testOk": "Connection OK · {{ ms }} ms",
           "vaultNoteTitle": "The key is stored in the vault",
           "vaultNoteBody": "The database only keeps the reference and the mask. If the provider rejects it, nothing is stored.",

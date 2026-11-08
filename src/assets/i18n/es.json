@@ -14429,6 +14429,7 @@
           "hide": "Ocultar",
           "required": "Completá este campo.",
           "httpsOnly": "Tiene que ser una URL HTTPS.",
+          "secretTooLong": "La clave admite hasta {{ max }} caracteres.",
           "testOk": "Conexión OK · {{ ms }} ms",
           "vaultNoteTitle": "La clave se guarda en el vault",
           "vaultNoteBody": "En la base queda solo la referencia y la máscara. Si el proveedor la rechaza, no se guarda nada.",

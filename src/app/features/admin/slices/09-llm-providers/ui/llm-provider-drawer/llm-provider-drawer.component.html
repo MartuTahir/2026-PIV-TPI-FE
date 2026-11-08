@@ -110,7 +110,6 @@
             [hint]="fieldHint(field)"
             [required]="field.required"
             [placeholder]="keyPlaceholder()"
-            [maxlength]="secretMaxLength"
             [value]="value(field.key)"
             (valueChange)="setValue(field.key, $event)"
             [error]="fieldError(field.key)"

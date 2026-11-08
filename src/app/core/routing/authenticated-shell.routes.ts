@@ -5,7 +5,7 @@ import { Observable, defaultIfEmpty, map } from 'rxjs';
 
 import { authGuard } from '../auth/auth.guard';
 import { gatesGuard } from '../guards/gates.guard';
-import { permissionGuard } from '../guards/permission.guard';
+import { hiddenPermissionGuard, permissionGuard } from '../guards/permission.guard';
 import { I18nPort } from '../i18n';
 import { MainLayoutComponent } from '../layout/main-layout/main-layout.component';
 import { organizationSessionGuard } from '../organization/organization-context.guard';
@@ -51,7 +51,7 @@ export const backofficeEntryGuard: CanMatchFn = (route, segments, currentSnapsho
 
   const permissions = inject(PermissionsService);
   const settingsPath = isSystemSettings(segments);
-  const result = permissionGuard('openBackoffice', null)(route, segments, currentSnapshot);
+  const result = hiddenPermissionGuard('openBackoffice')(route, segments, currentSnapshot);
   const settingsOnly = (): boolean => permissions.can('openSystemSettings') && settingsPath;
 
   if (result === true) return true;
@@ -187,7 +187,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         },
         {
           path: 'admin/ia-governance',
-          canMatch: [permissionGuard('viewIaGovernanceAlerts')],
+          canMatch: [hiddenPermissionGuard('viewIaGovernanceAlerts')],
           loadChildren: () =>
             import('../../features/ia-governance/ia-governance.routes').then(
               m => m.IA_GOVERNANCE_ROUTES,

@@ -66,7 +66,7 @@ export type ProviderCardAction =
   templateUrl: './llm-provider-card.component.html',
   styleUrl: './llm-provider-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(pointerdown)': 'rememberSelection()' },
+  host: { '(pointerdown)': 'rememberSelection()', '(document:pointerup)': 'endGesture()' },
 })
 export class LlmProviderCardComponent {
   /** The selected text when the current pointer gesture began; null outside a gesture. */
@@ -229,6 +229,17 @@ export class LlmProviderCardComponent {
   /** Called on pointerdown anywhere in the card, so the click can tell what this gesture selected. */
   rememberSelection(): void {
     this.selectionAtPointerDown = this.document.getSelection()?.toString() ?? '';
+  }
+
+  /**
+   * The pointer went up somewhere: the gesture is over. The click that closes it fires right after
+   * the pointerup, in the same task, so forgetting on the next one keeps it for that click and
+   * drops it when the gesture ended off the name (menu, card body, a drag).
+   */
+  endGesture(): void {
+    if (this.selectionAtPointerDown !== null) {
+      setTimeout(() => (this.selectionAtPointerDown = null));
+    }
   }
 
   /**

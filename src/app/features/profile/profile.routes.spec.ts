@@ -43,7 +43,11 @@ function profileRoutes(): Routes {
   ];
 }
 
-function setup(role: Role, organizationId: string | null): Router {
+function setup(
+  role: Role,
+  organizationId: string | null,
+  snapshot: 'ready' | 'error' = 'error',
+): Router {
   TestBed.configureTestingModule({
     providers: [
       provideSpanishI18n(),
@@ -51,7 +55,7 @@ function setup(role: Role, organizationId: string | null): Router {
       {
         provide: UserCapabilitiesService,
         // The role fallback is what develop gave each role while the snapshot is unknown.
-        useValue: { state: signal('error'), has: (): boolean => false },
+        useValue: { state: signal(snapshot), has: (): boolean => false },
       },
     ],
   });
@@ -111,7 +115,7 @@ describe('PROFILE_ROUTES · personal Git credentials', () => {
 
 describe('PROFILE_ROUTES · personal AI keys', () => {
   it('shows the 404 to an ADMIN who opens /profile/ai-keys', async () => {
-    const router = setup('ADMIN', 'org-tup');
+    const router = setup('ADMIN', 'org-tup', 'ready');
     const harness = await RouterTestingHarness.create();
 
     await harness.navigateByUrl('/o/tup/profile/ai-keys');

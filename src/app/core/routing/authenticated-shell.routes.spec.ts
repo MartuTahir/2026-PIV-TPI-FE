@@ -10,7 +10,7 @@ import {
   backofficeEntryGuard,
   teacherPanelOutsideBackofficeGuard,
 } from './authenticated-shell.routes';
-import { permissionGuard } from '../guards/permission.guard';
+import { hiddenPermissionGuard, permissionGuard } from '../guards/permission.guard';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { TokenStoreService } from '../services/token-store.service';
 
@@ -28,6 +28,16 @@ function adminChildren(): Routes {
   ];
 }
 
+/** The AI-governance console sits before `admin`, like in the shell, and hides itself the same way. */
+function iaGovernanceRoute(): Route {
+  return {
+    path: 'admin/ia-governance',
+    canMatch: [hiddenPermissionGuard('viewIaGovernanceAlerts')],
+    component: BlankPage,
+    data: { where: 'ia-governance' },
+  };
+}
+
 function routes(): Routes {
   return [
     {
@@ -36,6 +46,7 @@ function routes(): Routes {
         {
           path: '',
           children: [
+            iaGovernanceRoute(),
             { path: 'admin', canMatch: [backofficeEntryGuard], children: adminChildren() },
             { path: 'dashboard', component: BlankPage },
           ],
@@ -45,6 +56,7 @@ function routes(): Routes {
     {
       path: '',
       children: [
+        iaGovernanceRoute(),
         { path: 'admin', canMatch: [backofficeEntryGuard], children: adminChildren() },
         { path: 'dashboard', component: BlankPage },
       ],
@@ -180,6 +192,34 @@ describe('backofficeEntryGuard', () => {
       '/o/slug-a/admin/llm/providers',
     );
     expect(openedIn()).toBe('not-found');
+  });
+
+  it('shows the 404 for the AI-governance console to a STUDENT, without the redirect', async () => {
+    const student: Account = { roles: ['STUDENT'], permissions: [] };
+
+    expect(await navigate('/o/slug-a/admin/ia-governance', student)).toBe(
+      '/o/slug-a/admin/ia-governance',
+    );
+    expect(openedIn()).toBe('not-found');
+  });
+
+  it('opens the AI-governance console to whoever holds its capability', async () => {
+    const reader: Account = {
+      roles: ['PROFESSOR'],
+      permissions: ['notifications.ia-governance.read'],
+    };
+
+    await navigate('/o/slug-a/admin/ia-governance', reader);
+
+    expect(openedIn()).toBe('ia-governance');
+  });
+
+  it('sends to the dashboard, not to the 404, when the snapshot failed and the role denies', async () => {
+    // A transient failure loading capabilities must not look like "this screen does not exist":
+    // the person lands somewhere they can retry from.
+    const student: Account = { roles: ['STUDENT'], permissions: [], snapshot: 'error' };
+
+    expect(await navigate('/o/slug-a/admin/users', student)).toBe('/o/slug-a/dashboard');
   });
 
   it('denies a platform session without organization context', async () => {
