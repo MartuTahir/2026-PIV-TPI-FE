@@ -45,8 +45,8 @@ describe('inventory filters', () => {
     expect(ALWAYS_LISTED_KINDS).toEqual(['SHIELD', 'BOOST_XP', 'BOOST_COINS', 'OTHER']);
   });
 
-  it('offers the scopes that cross challenge types first, then the ones tied to one type', () => {
-    expect(FILTER_SCOPES).toEqual(['ALL', 'NO_EXAMS', 'PRACTICAL_ONLY', 'THEORETICAL_ONLY']);
+  it('offers the scope that crosses challenge types first, then the ones tied to one type', () => {
+    expect(FILTER_SCOPES).toEqual(['ALL', 'PRACTICAL_ONLY', 'THEORETICAL_ONLY']);
   });
 
   it('keeps everything while no filter is on', () => {
@@ -103,18 +103,6 @@ describe('inventory filters', () => {
       'Racha',
     ]);
     expect(names(all)).toEqual(['Escudo', 'Racha', 'Boost de XP', 'Misterio']);
-  });
-
-  it('orders by challenge type: practical, theoretical, then exercises-only and general together', () => {
-    const exercisesOnly = entry('Ejercicio', { scope: 'NO_EXAMS' });
-
-    expect(names(sortInventory([...all, exercisesOnly], 'scope'))).toEqual([
-      'Escudo',
-      'Racha',
-      'Boost de XP',
-      'Ejercicio',
-      'Misterio',
-    ]);
   });
 
   describe('facet counts', () => {

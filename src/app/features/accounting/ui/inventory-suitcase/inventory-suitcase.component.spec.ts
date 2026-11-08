@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
+import { BAG_ROW_SECTIONS } from '../../data-access/accounting.models';
 import type { AccountingItem } from '../../data-access/accounting.models';
 import { EQUIPPABLE_EFFECTS, SLOTS_PER_ROW } from '../../data-access/equip-layout';
 import type { BagSlot } from '../../data-access/equip-layout';
@@ -22,7 +22,7 @@ const BOOK: AccountingItem = {
 const ROWS: SuitcaseRow[] = [
   {
     row: 'PRACTICAL',
-    section: ITEM_SCOPE_SECTIONS[0],
+    section: BAG_ROW_SECTIONS[0],
     filled: true,
     cells: [
       {
@@ -31,6 +31,7 @@ const ROWS: SuitcaseRow[] = [
         label: 'Libro',
         state: 'empty',
         chosen: false,
+        locked: false,
         picked: false,
       },
       {
@@ -39,6 +40,7 @@ const ROWS: SuitcaseRow[] = [
         label: 'Libre',
         state: 'ready',
         chosen: true,
+        locked: false,
         picked: false,
       },
     ],
@@ -111,9 +113,8 @@ describe('InventorySuitcaseComponent', () => {
       ?.click();
     fixture.detectChanges();
 
-    expect(document.body.textContent).toContain(
-      'La fila donde equipás un ítem decide en qué desafíos se usa',
-    );
+    expect(document.body.textContent).toContain('La fila decide en qué desafíos se usa el ítem');
+    expect(document.body.textContent).toContain('En un examen solo entran los ítems con E.');
     expect(document.body.textContent).toContain(
       'hasta el máximo que fije el profesor para el desafío.',
     );

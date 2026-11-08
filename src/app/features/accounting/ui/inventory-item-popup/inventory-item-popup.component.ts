@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  computed,
   inject,
   input,
   output,
@@ -12,11 +13,12 @@ import type { HorizontalConnectionPos } from '@angular/cdk/overlay';
 
 import { GenericBadge, GenericButton, GenericIcon, GenericItemIcon } from '@2026-p4-fe/ui';
 
-import type { AccountingItem, ItemScopeSection } from '../../data-access/accounting.models';
 import { TPipe } from '../../../../core/i18n';
 import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
 import { PlatformMascotComponent } from '../../../../core/ui/mascot/platform-mascot.component';
 import type { MascotMood } from '../../../../core/ui/mascot/mascot.component';
+import { goesIntoExams } from '../../data-access/accounting.models';
+import type { AccountingItem, ItemScopeSection } from '../../data-access/accounting.models';
 
 /** Uses left of a multi-use item, e.g. 3 of 3. */
 export interface ItemUses {
@@ -71,6 +73,9 @@ export class InventoryItemPopupComponent {
   readonly closed = output<void>();
 
   private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
+
+  /** Whether this item also enters exams; a missing field preserves the previous behaviour. */
+  protected readonly usableInExams = computed(() => goesIntoExams(this.item()));
 
   /** Moves the focus into the popup, so its title is read. */
   focus(): void {
