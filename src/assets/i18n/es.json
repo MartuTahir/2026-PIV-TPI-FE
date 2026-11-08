@@ -16998,12 +16998,14 @@
         "month": "Este mes",
         "week": "Esta semana",
         "course": "Toda la cursada",
-        "custom": "Personalizado"
+        "custom": "Personalizado",
+        "today": "Hoy",
+        "days7": "Últimos 7 días",
+        "days30": "Últimos 30 días"
       },
       "reload": "Actualizar",
       "filtersLabel": "Filtros de los movimientos",
       "searchPlaceholder": "Buscar alumno por nombre…",
-      "filterLabel": "Tipo",
       "filter": {
         "chest": "Cofres",
         "all": "Todos los tipos",
@@ -17039,9 +17041,9 @@
       "balanceNone": "Sin saldo de coins",
       "totals": {
         "movements": "Movimientos",
-        "earned": "Acreditados",
-        "spent": "Utilizados",
-        "net": "Neto",
+        "earned": "Acreditados (período)",
+        "spent": "Utilizados (período)",
+        "net": "Neto (período)",
         "failed": "No pudimos cargar los totales."
       },
       "col": {
@@ -17140,6 +17142,39 @@
           "title": "Ítems",
           "step1": "Son los ítems que tienen hoy los alumnos activos, según su estado.",
           "step2": "No dependen del período elegido: muestran cómo están ahora."
+        }
+      },
+      "filters": {
+        "button": "Filtros",
+        "activeCountOne": "1 activo",
+        "activeCountOther": "{{ count }} activos",
+        "group": {
+          "period": "Período",
+          "type": "Tipo de movimiento",
+          "direction": "Créditos y débitos",
+          "amount": "Importe"
+        },
+        "direction": {
+          "all": "Créditos y débitos",
+          "credit": "Solo créditos",
+          "debit": "Solo débitos"
+        },
+        "amountFrom": "Desde",
+        "amountTo": "Hasta",
+        "amountInvalid": "Ingresá un número entero mayor o igual a 0.",
+        "amountOrder": "El importe mínimo no puede superar al máximo."
+      },
+      "export": {
+        "button": "Exportar",
+        "filenamePrefix": "movimientos-economia",
+        "col": {
+          "date": "Fecha y hora",
+          "student": "Alumno",
+          "legajo": "Legajo",
+          "type": "Tipo",
+          "movement": "Movimiento",
+          "amount": "Monto de monedas",
+          "balance": "Saldo de monedas"
         }
       }
     }

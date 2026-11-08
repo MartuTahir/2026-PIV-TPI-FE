@@ -16998,12 +16998,14 @@
         "month": "This month",
         "week": "This week",
         "course": "Whole course",
-        "custom": "Custom"
+        "custom": "Custom",
+        "today": "Today",
+        "days7": "Last 7 days",
+        "days30": "Last 30 days"
       },
       "reload": "Refresh",
       "filtersLabel": "Movement filters",
       "searchPlaceholder": "Search student by name…",
-      "filterLabel": "Type",
       "filter": {
         "chest": "Chests",
         "all": "All types",
@@ -17039,9 +17041,9 @@
       "balanceNone": "No coins balance",
       "totals": {
         "movements": "Movements",
-        "earned": "Credited",
-        "spent": "Used",
-        "net": "Net",
+        "earned": "Credited (period)",
+        "spent": "Used (period)",
+        "net": "Net (period)",
         "failed": "We could not load the totals."
       },
       "col": {
@@ -17140,6 +17142,39 @@
           "title": "Items",
           "step1": "These are the items active students have today, by their state.",
           "step2": "They do not depend on the selected period: they show how things are now."
+        }
+      },
+      "filters": {
+        "button": "Filters",
+        "activeCountOne": "1 active",
+        "activeCountOther": "{{ count }} active",
+        "group": {
+          "period": "Period",
+          "type": "Movement type",
+          "direction": "Credits and debits",
+          "amount": "Amount"
+        },
+        "direction": {
+          "all": "Credits and debits",
+          "credit": "Credits only",
+          "debit": "Debits only"
+        },
+        "amountFrom": "From",
+        "amountTo": "To",
+        "amountInvalid": "Enter a whole number of 0 or more.",
+        "amountOrder": "The minimum amount cannot exceed the maximum."
+      },
+      "export": {
+        "button": "Export",
+        "filenamePrefix": "economy-movements",
+        "col": {
+          "date": "Date and time",
+          "student": "Student",
+          "legajo": "Student number",
+          "type": "Type",
+          "movement": "Movement",
+          "amount": "Coins amount",
+          "balance": "Coins balance"
         }
       }
     }
