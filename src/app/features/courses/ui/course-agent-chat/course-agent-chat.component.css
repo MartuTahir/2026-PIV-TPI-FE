@@ -176,27 +176,31 @@
   overflow-wrap: anywhere;
 }
 
-/* Pinned to the bottom right corner of the bubble, whatever the length of the message. */
+/* The hour: in the bottom right corner of a plain message, in a row of its own under the sources. */
 .agent-chat-time {
-  position: absolute;
-  inset-block-end: var(--space-1);
-  inset-inline-end: var(--space-3);
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
-/* Leaves room at the end of the last line, so the text never runs under the hour. */
-.agent-chat-text:has(.agent-chat-time)::after {
-  content: '';
-  display: inline-block;
-  inline-size: 3rem;
+.agent-chat-message:not(.has-sources) .agent-chat-time {
+  position: absolute;
+  inset-block-end: var(--space-1);
+  inset-inline-end: var(--space-3);
 }
 
-/* An answer with sources keeps its own row for the hour under them. */
-.agent-chat-message.has-sources {
-  padding-block-end: calc(var(--space-2) + 1rem);
+/* Leaves room at the end of the last line, so the text never runs under the hour. */
+.agent-chat-message.has-hour:not(.has-sources) .agent-chat-text::after {
+  content: '';
+  display: inline-block;
+  inline-size: 3.5em;
+}
+
+.agent-chat-message.has-sources .agent-chat-time {
+  display: block;
+  margin-block-start: var(--space-1);
+  text-align: end;
 }
 
 .agent-chat-status {

@@ -41,10 +41,13 @@
 
         <ol class="agent-chat-log" role="log" aria-live="polite" tabindex="-1">
           @for (message of shownMessages(); track message.id) {
+            @let hour = clock()(message.createdAt);
+            @let hasSources = message.kind === 'material' && message.citations.length > 0;
             <li
               class="agent-chat-message"
               [class.is-student]="message.role === 'student'"
-              [class.has-sources]="message.kind === 'material' && message.citations.length > 0"
+              [class.has-sources]="hasSources"
+              [class.has-hour]="hour"
             >
               <span class="visually-hidden">
                 {{
@@ -52,16 +55,19 @@
                     | t
                 }}:
               </span>
-              <p class="agent-chat-text">
-                {{ message.text }}
-                @if (clock()(message.createdAt); as time) {
-                  <time class="agent-chat-time" [attr.datetime]="message.createdAt">
-                    {{ time }}
-                  </time>
-                }
-              </p>
-              @if (message.kind === 'material' && message.citations.length > 0) {
+              <p class="agent-chat-text">{{ message.text }}</p>
+              @if (hasSources) {
                 <app-agent-sources [citations]="message.citations" [openOnHover]="false" />
+              }
+              @if (hour) {
+                <!-- Decoration for sighted readers: the log would read it after every message. -->
+                <time
+                  class="agent-chat-time"
+                  aria-hidden="true"
+                  [attr.datetime]="message.createdAt"
+                >
+                  {{ hour }}
+                </time>
               }
             </li>
           } @empty {
