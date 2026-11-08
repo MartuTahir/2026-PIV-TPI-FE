@@ -42,33 +42,18 @@ import {
   PANEL_GAP,
   PanelSide,
   clampBottom,
-  hideTargetCenter,
-  isOverHideTarget,
   loadBubbleBottom,
   loadBubbleEdge,
   panelSide as choosePanelSide,
-  passedDragThreshold,
   rootScale,
-  Point,
   saveBubbleBottom,
   saveBubbleEdge,
-  snapEdge,
 } from './agent-chat-bubble';
-import {
-  animateDrop,
-  TOOLTIP_RELEASE_MS,
-  animateHide,
-  beginDragMotion,
-  moveBubble,
-  resetMotion,
-} from './agent-chat-bubble-motion';
+import { BubbleDragController } from './agent-chat-bubble-drag';
 import { AgentChatBubbleService } from './agent-chat-bubble.service';
 import { AgentChatState, agentChatFailure } from './course-agent-chat.state';
 
 let nextId = 0;
-
-/** How long a drop waits for the click it may be followed by before giving up on it. */
-const SWALLOW_CLICK_MS = 250;
 
 /** How far one Alt + Up / Down key press moves the bubble, in px at the default font size. */
 const KEYBOARD_STEP = 48;
@@ -130,35 +115,21 @@ export class CourseAgentChatComponent {
   readonly bubbleEdge = signal<BubbleEdge>(loadBubbleEdge());
   /** Where the panel opens, so it never overlaps the bubble nor runs off the screen. */
   readonly panelSide = signal<PanelSide>('above');
-  /** The bubble is being dragged, and by how much from where it was picked up. */
-  readonly dragging = signal(false);
-  /**
-   * The launcher's tooltip stays off from the moment the bubble is picked up until the pointer has
-   * really left it: while a pointer is captured the browser still counts it over the bubble, so
-   * enabling the tooltip on drop would flash it where the bubble is no longer.
-   */
-  readonly suppressTooltip = signal(false);
-  /** The dragged bubble is over the hide target. */
-  readonly overHideTarget = signal(false);
-  /** The press in progress: where it started and the bubble's center and distance from the bottom. */
-  private press: {
-    pointerId: number;
-    bubble: HTMLElement;
-    from: Point;
-    center: Point;
-    bottom: number;
-  } | null = null;
-  /** How far the pointer is from where it was pressed. Plain field: it changes on every move. */
-  private offset: Point = { x: 0, y: 0 };
-  private tooltipTimer: ReturnType<typeof setTimeout> | undefined;
-  /** When the first, easing-in move of a drag is over and the bubble follows with no delay. */
-  private settledAt = 0;
-  /** A drag ends in a click event that must not open or close the panel. */
-  private swallowClick = false;
-  /** Stops the drop or hide animation in progress, so it never touches a stale element. */
-  private cancelMotion: (() => void) | undefined;
+  /** The pointer gesture on the bubble: drag, drop on an edge, hide target, tooltip and click guard. */
+  readonly drag = new BubbleDragController({
+    scale: (): number => this.scale(),
+    bubbleSize: (): number => this.bubbleSize(),
+    afterRender: (fn: () => void): void => this.afterRender(fn),
+    drop: (bottom: number, edge: BubbleEdge): void => this.placeBubble(bottom, edge),
+    dropped: (): void => {
+      if (!this.state.open()) return;
+      this.scrollToEnd();
+      this.focusComposerOrLog();
+    },
+    closePanel: (): void => this.state.open.set(false),
+    hide: (): void => this.bubble.hide(),
+  });
   private resizeFrame = 0;
-  private swallowTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** The course has an agent this student can use, whether or not they hid its bubble. */
   private readonly available = computed(
@@ -169,10 +140,8 @@ export class CourseAgentChatComponent {
 
   constructor() {
     this.destroyRef.onDestroy(() => {
-      clearTimeout(this.tooltipTimer);
-      clearTimeout(this.swallowTimer);
       cancelAnimationFrame(this.resizeFrame);
-      this.cancelMotion?.();
+      this.drag.destroy();
       this.bubble.available.set(false);
     });
     effect(() => this.bubble.available.set(this.available()));
@@ -205,12 +174,7 @@ export class CourseAgentChatComponent {
   );
 
   toggle(event?: MouseEvent): void {
-    // Only a pointer click (detail > 0) can be the one that follows a drop; a keyboard one never is.
-    if (this.swallowClick && (event?.detail ?? 0) > 0) {
-      this.swallowClick = false;
-      clearTimeout(this.swallowTimer);
-      return;
-    }
+    if (this.drag.consumeClick(event)) return;
     if (this.state.open()) this.close(event);
     else this.openPanel();
   }
@@ -243,88 +207,10 @@ export class CourseAgentChatComponent {
     });
   }
 
-  /** Starts tracking a press on the bubble; it becomes a drag once the pointer travels enough. */
+  /** The scale is measured again at every press, as the font size may have changed since. */
   onBubblePointerDown(event: PointerEvent): void {
-    // A second finger must not take over a press in progress.
-    if (event.button !== 0 || this.press) return;
-    this.cancelMotion?.();
-    this.cancelMotion = undefined;
     this.scale.set(rootScale());
-    const bubble = event.currentTarget as HTMLElement;
-    const rect = bubble.getBoundingClientRect();
-    this.press = {
-      pointerId: event.pointerId,
-      bubble,
-      from: { x: event.clientX, y: event.clientY },
-      center: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
-      bottom: window.innerHeight - rect.bottom,
-    };
-    bubble.setPointerCapture?.(event.pointerId);
-  }
-
-  onBubblePointerMove(event: PointerEvent): void {
-    const press = this.press;
-    if (press?.pointerId !== event.pointerId) return;
-    const at = { x: event.clientX, y: event.clientY };
-    if (!this.dragging()) {
-      if (!passedDragThreshold(press.from, at)) return;
-      this.dragging.set(true);
-      clearTimeout(this.tooltipTimer);
-      this.suppressTooltip.set(true);
-      this.settledAt = beginDragMotion(press.bubble);
-      // The panel is anchored to the bubble: it stays open but out of sight while it moves.
-    }
-    const offset = { x: at.x - press.from.x, y: at.y - press.from.y };
-    this.offset = offset;
-    moveBubble(press.bubble, offset, this.settledAt);
-    const center = { x: press.center.x + offset.x, y: press.center.y + offset.y };
-    this.overHideTarget.set(
-      isOverHideTarget(
-        center,
-        hideTargetCenter(window.innerWidth, window.innerHeight, this.scale()),
-        this.scale(),
-      ),
-    );
-  }
-
-  onBubblePointerUp(event: PointerEvent): void {
-    const press = this.press;
-    if (press?.pointerId !== event.pointerId) return;
-    // Read before the capture is released: losing it ends the press and clears the offset.
-    const offset = this.offset;
-    (event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
-    if (!this.dragging()) {
-      this.endPress();
-      return;
-    }
-    const dropped = { x: press.center.x + offset.x, y: press.center.y + offset.y };
-    // The click that follows a drag must not toggle the panel.
-    this.swallowClick = true;
-    // Gone with that click; the timer covers a browser that sends none (released off the bubble).
-    clearTimeout(this.swallowTimer);
-    this.swallowTimer = setTimeout(() => (this.swallowClick = false), SWALLOW_CLICK_MS);
-    press.bubble.blur();
-    const hide = this.overHideTarget();
-    if (hide) {
-      this.endPress();
-      this.state.open.set(false);
-      this.cancelMotion = animateHide(press.bubble, offset, () => this.bubble.hide());
-      return;
-    }
-    // Dropped anywhere: it settles on the nearest side edge at the height it was let go.
-    const bottom = clampBottom(press.bottom - offset.y, window.innerHeight, this.bubbleSize());
-    const edge = snapEdge(dropped.x, window.innerWidth);
-    // An open panel comes back where the bubble now is, on the side that has room.
-    this.placeBubble(bottom, edge);
-    this.endPress();
-    // It keeps its dragged look until the new place is rendered, then glides there.
-    this.afterRender(() => {
-      this.cancelMotion = animateDrop(press.bubble, dropped);
-      if (this.state.open()) {
-        this.scrollToEnd();
-        this.focusComposerOrLog();
-      }
-    });
+    this.drag.pointerDown(event);
   }
 
   /**
@@ -424,41 +310,6 @@ export class CourseAgentChatComponent {
       ? parseFloat(getComputedStyle(container).getPropertyValue('--agent-chat-floor'))
       : Number.NaN;
     return Number.isFinite(floor) ? floor : BUBBLE_MARGIN;
-  }
-
-  /**
-   * The pointer left the bubble. The tooltip may come back, but only after the kit's own tooltip
-   * has had time to close: it hangs on for 120 ms after a mouse leave, at the launcher's place.
-   */
-  onBubblePointerLeave(): void {
-    if (this.dragging()) return;
-    clearTimeout(this.tooltipTimer);
-    this.tooltipTimer = setTimeout(() => this.suppressTooltip.set(false), TOOLTIP_RELEASE_MS);
-  }
-
-  /** A fresh hover: the student really is over the bubble, so its tooltip may show. */
-  onBubblePointerEnter(): void {
-    if (this.dragging()) return;
-    clearTimeout(this.tooltipTimer);
-    this.suppressTooltip.set(false);
-  }
-
-  /** The browser took the pointer back (or it was lost): the press can never end by itself. */
-  onBubblePointerCancel(): void {
-    const bubble = this.press?.bubble;
-    this.endPress();
-    if (bubble) resetMotion(bubble);
-  }
-
-  /** Ends the press. A bubble left mid-air by a drop is handed to its own animation, not reset. */
-  private endPress(): void {
-    const press = this.press;
-    const wasDragging = this.dragging();
-    this.press = null;
-    this.offset = { x: 0, y: 0 };
-    this.dragging.set(false);
-    this.overHideTarget.set(false);
-    if (press && !wasDragging) resetMotion(press.bubble);
   }
 
   /** Enter sends; Shift+Enter (or an IME composition) keeps writing. */

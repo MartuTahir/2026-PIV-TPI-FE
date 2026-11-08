@@ -269,14 +269,14 @@ describe('CourseAgentChatComponent', () => {
       launcher().click();
       await render();
 
-      expect(fixture.componentInstance.dragging()).toBe(false);
+      expect(fixture.componentInstance.drag.dragging()).toBe(false);
       expect(host.querySelector('.agent-chat-panel')).not.toBeNull();
     });
 
     it('follows the pointer and shows the hide target while it is dragged', async () => {
       await drag({ x: 500, y: 300 });
 
-      expect(fixture.componentInstance.dragging()).toBe(true);
+      expect(fixture.componentInstance.drag.dragging()).toBe(true);
       expect(launcher().style.transform).toBe(dragTransform(0, -200));
       expect(host.querySelector('.agent-chat-hide-target')).not.toBeNull();
     });
@@ -320,24 +320,24 @@ describe('CourseAgentChatComponent', () => {
 
     it('keeps the launcher tooltip off after a drop until the kit tooltip has had time to close', async () => {
       await drag({ x: 400, y: 300 });
-      expect(fixture.componentInstance.suppressTooltip()).toBe(true);
+      expect(fixture.componentInstance.drag.suppressTooltip()).toBe(true);
 
       // A leave while the bubble is still held must not bring the tooltip back.
       launcher().dispatchEvent(new MouseEvent('pointerleave'));
       await wait(300);
-      expect(fixture.componentInstance.suppressTooltip()).toBe(true);
+      expect(fixture.componentInstance.drag.suppressTooltip()).toBe(true);
 
       pointer('pointerup', 400, 300);
       await render();
-      expect(fixture.componentInstance.suppressTooltip()).toBe(true);
+      expect(fixture.componentInstance.drag.suppressTooltip()).toBe(true);
 
       launcher().dispatchEvent(new MouseEvent('pointerleave'));
       // Right after the leave the kit tooltip is still closing (120 ms): it must stay off.
       await wait(100);
-      expect(fixture.componentInstance.suppressTooltip()).toBe(true);
+      expect(fixture.componentInstance.drag.suppressTooltip()).toBe(true);
 
       await wait(250);
-      expect(fixture.componentInstance.suppressTooltip()).toBe(false);
+      expect(fixture.componentInstance.drag.suppressTooltip()).toBe(false);
     });
 
     it('lets the tooltip show at once on a fresh hover', async () => {
@@ -347,7 +347,7 @@ describe('CourseAgentChatComponent', () => {
 
       launcher().dispatchEvent(new MouseEvent('pointerenter'));
 
-      expect(fixture.componentInstance.suppressTooltip()).toBe(false);
+      expect(fixture.componentInstance.drag.suppressTooltip()).toBe(false);
     });
 
     it('ignores a second finger while a press is in progress', async () => {
@@ -358,7 +358,7 @@ describe('CourseAgentChatComponent', () => {
       pointer('pointermove', 500, 300);
       await render();
 
-      expect(fixture.componentInstance.dragging()).toBe(true);
+      expect(fixture.componentInstance.drag.dragging()).toBe(true);
       expect(launcher().style.transform).toBe(dragTransform(0, -200));
     });
 
@@ -392,10 +392,10 @@ describe('CourseAgentChatComponent', () => {
       launcher().dispatchEvent(new Event('lostpointercapture'));
       pointer('pointermove', 500, 300);
       await render();
-      expect(fixture.componentInstance.dragging()).toBe(false);
+      expect(fixture.componentInstance.drag.dragging()).toBe(false);
 
       await drag({ x: 500, y: 300 });
-      expect(fixture.componentInstance.dragging()).toBe(true);
+      expect(fixture.componentInstance.drag.dragging()).toBe(true);
     });
 
     it('ignores the pointer while the dropped bubble glides to its place', async () => {

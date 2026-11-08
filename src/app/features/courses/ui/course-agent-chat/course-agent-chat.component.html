@@ -4,7 +4,7 @@
     [class.is-left-edge]="bubbleEdge() === 'left'"
     [class.is-below]="panelSide() === 'below'"
     [class.is-beside]="panelSide() === 'beside'"
-    [class.is-moving]="dragging()"
+    [class.is-moving]="drag.dragging()"
     [style.--agent-chat-bottom.px]="bubbleBottom()"
     [style.--agent-chat-bubble-size.px]="bubbleSize()"
     [style.--agent-chat-target-size.px]="targetSize()"
@@ -176,8 +176,12 @@
       </aside>
     }
 
-    @if (dragging()) {
-      <div class="agent-chat-hide-target" [class.is-over]="overHideTarget()" aria-hidden="true">
+    @if (drag.dragging()) {
+      <div
+        class="agent-chat-hide-target"
+        [class.is-over]="drag.overHideTarget()"
+        aria-hidden="true"
+      >
         <generic-icon name="close" />
       </div>
     }
@@ -185,33 +189,33 @@
     <generic-tooltip
       [text]="'agent.chat.widget.launcher' | t"
       [position]="bubbleEdge() === 'left' ? 'right' : 'left'"
-      [disabled]="suppressTooltip()"
+      [disabled]="drag.suppressTooltip()"
     >
       <button
         genericButton
         type="button"
         variant="primary"
         class="agent-chat-launcher"
-        [class.is-dragging]="dragging()"
+        [class.is-dragging]="drag.dragging()"
         [attr.aria-label]="
-          ((state.open() && !dragging() ? 'agent.chat.widget.close' : 'agent.chat.widget.open')
+          ((state.open() && !drag.dragging() ? 'agent.chat.widget.close' : 'agent.chat.widget.open')
             | t) +
           '. ' +
           ('agent.chat.widget.remaining' | t: { count: state.remaining() })
         "
-        [attr.aria-expanded]="state.open() && !dragging()"
-        [attr.aria-controls]="state.open() && !dragging() ? panelId : null"
+        [attr.aria-expanded]="state.open() && !drag.dragging()"
+        [attr.aria-controls]="state.open() && !drag.dragging() ? panelId : null"
         (click)="toggle($event)"
         (dragstart)="$event.preventDefault()"
         aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
         (keydown)="onBubbleKeydown($event)"
         (pointerdown)="onBubblePointerDown($event)"
-        (pointermove)="onBubblePointerMove($event)"
-        (pointerup)="onBubblePointerUp($event)"
-        (pointerenter)="onBubblePointerEnter()"
-        (pointerleave)="onBubblePointerLeave()"
-        (pointercancel)="onBubblePointerCancel()"
-        (lostpointercapture)="onBubblePointerCancel()"
+        (pointermove)="drag.pointerMove($event)"
+        (pointerup)="drag.pointerUp($event)"
+        (pointerenter)="drag.pointerEnter()"
+        (pointerleave)="drag.pointerLeave()"
+        (pointercancel)="drag.pointerCancel()"
+        (lostpointercapture)="drag.pointerCancel()"
       >
         <generic-icon name="bot" aria-hidden="true" />
       </button>
