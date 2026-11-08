@@ -22804,9 +22804,38 @@
       "description": "Cada desafío del curso con cuántos alumnos entregaron, aprobaron o esperan corrección. Los que tienen correcciones pendientes aparecen primero.",
       "caption": "Entregas por desafío",
       "search": "Buscar desafío",
+      "clearSearch": "Borrar la búsqueda",
       "noMatch": "Ningún desafío coincide con la búsqueda",
       "actions": "Acciones",
       "tracking": "Ver seguimiento",
+      "queue": {
+        "show": "Ver pendientes de corrección ({{ count }})",
+        "showAll": "Ver todos los desafíos",
+        "caption": "Intentos pendientes de corrección",
+        "search": "Buscar alumno o desafío",
+        "empty": "No hay intentos pendientes de corrección",
+        "correct": "Corregir",
+        "noun": "intentos",
+        "range": "Mostrando {{ from }}–{{ to }} de {{ total }} intentos",
+        "partial": "No se pudieron leer los intentos de algunos desafíos: la lista puede estar incompleta.",
+        "error": {
+          "title": "No se pudieron cargar los pendientes",
+          "description": "Probá de nuevo en unos instantes."
+        },
+        "columns": {
+          "student": "Alumno",
+          "challenge": "Desafío",
+          "type": "Tipo",
+          "delivered": "Entregado"
+        },
+        "nav": "Pendientes de corrección",
+        "position": "Pendiente {{ number }} de {{ total }}",
+        "corrected": "Corregido · quedan {{ count }} pendientes",
+        "none": "No quedan pendientes",
+        "previous": "Pendiente anterior",
+        "next": "Pendiente siguiente",
+        "leave": "Salir de los pendientes"
+      },
       "columns": {
         "challenge": "Desafío",
         "type": "Tipo",

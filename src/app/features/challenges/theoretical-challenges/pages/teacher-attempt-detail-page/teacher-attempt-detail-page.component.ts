@@ -45,6 +45,7 @@ import {
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { PendingCorrectionBarComponent } from '../../../../courses/ui/pending-correction-bar/pending-correction-bar.component';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
@@ -161,6 +162,7 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
   selector: 'app-teacher-attempt-detail-page',
   imports: [
     PageComponent,
+    PendingCorrectionBarComponent,
     RouterLink,
     GenericBadge,
     GenericButton,
@@ -184,6 +186,7 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
       [backLabel]="backLabel() | t"
     >
       <div class="teacher-page">
+        <app-pending-correction-bar [attemptId]="attemptId()" />
         <generic-page-loading
           [title]="'teacherAttempt.loading' | t"
           [level]="2"
