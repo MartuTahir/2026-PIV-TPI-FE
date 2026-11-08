@@ -67,12 +67,19 @@ export class AgentSourcesComponent {
    */
   private readonly expanded = signal<ReadonlySet<string>>(new Set());
 
+  /** A short fingerprint of a text (djb2): enough to tell excerpts apart without keeping them whole. */
+  private static hash(text: string): string {
+    let value = 5381;
+    for (let i = 0; i < text.length; i++) value = ((value << 5) + value + text.charCodeAt(i)) | 0;
+    return (value >>> 0).toString(36);
+  }
+
   private static sourceKey(citation: AgentCitation): string {
     return [
       citation.documentId ?? citation.documentName,
       citation.pageNumber,
       citation.chunkIndex,
-      citation.excerpt,
+      AgentSourcesComponent.hash(citation.excerpt ?? ''),
     ]
       .map(part => part ?? '')
       .join('|');
