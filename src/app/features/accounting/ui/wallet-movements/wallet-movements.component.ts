@@ -308,6 +308,15 @@ export class WalletMovementsComponent {
     return this.i18n.t('accounting.movements.balanceAfter', { balance: this.format(balance) });
   }
 
+  /**
+   * The same balance for the detail, where "Saldo total" is its own term; null when it moved no
+   * coins. A text, so a balance of 0 still shows.
+   */
+  protected balanceValue(movement: WalletMovement): string | null {
+    const balance = coinsBalanceOf(movement);
+    return balance === null ? null : this.format(balance);
+  }
+
   /** The items a joined transaction gave, which its detail names without asking Mercado. */
   protected itemLegs(movement: WalletMovement): (WalletMovement & { item: ItemLedgerEntry })[] {
     return (movement.legs ?? []).filter(

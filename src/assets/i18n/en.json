@@ -16864,7 +16864,8 @@
         "itemFailed": "We could not read the item",
         "movedItem": "Item",
         "usesLeft": "Uses left",
-        "note": "Reason"
+        "note": "Reason",
+        "balance": "Total balance"
       },
       "resource": "Resource",
       "resources": {
@@ -16891,7 +16892,6 @@
         "future": "The \"to\" date cannot be after today."
       },
       "inPeriod": "In this period:",
-      "coinsUnit": "coins",
       "directionLabel": "Operation type",
       "direction": {
         "all": "All",

@@ -227,13 +227,31 @@ describe('WalletMovementsComponent', () => {
       expect(balances()).toEqual([]);
     });
 
-    it('keeps the balance in the open detail', () => {
+    it('keeps the balance in the open detail as its own term, not as one more amount', () => {
       show([{ ...coin('a', 20, 'Quiz'), balanceAfter: 180 }]);
 
       host.querySelector<HTMLElement>('.more')?.click();
       fixture.detectChanges();
 
-      expect(host.querySelector('.detail .balance')?.textContent?.trim()).toBe('Saldo total 180');
+      const balance = host.querySelector('.detail dd.balance');
+      expect(balance?.textContent?.trim()).toBe('180');
+      expect(balance?.parentElement?.querySelector('dt')?.textContent?.trim()).toBe('Saldo total');
+    });
+
+    it('announces the coins figures with the rest of the period', () => {
+      show([{ ...coin('a', 20, 'Quiz'), balanceAfter: 180 }]);
+
+      const live = host.querySelector('.period[aria-live="polite"]');
+      expect(live?.querySelector('.stats')).not.toBeNull();
+      expect(live?.querySelector('.summary')).not.toBeNull();
+    });
+
+    it('puts the direction last among the filters, so the fields keep their row', () => {
+      show([{ ...coin('a', 20, 'Quiz'), balanceAfter: 180 }]);
+
+      expect(host.querySelector('.filters')?.lastElementChild?.tagName.toLowerCase()).toBe(
+        'generic-segmented',
+      );
     });
   });
 

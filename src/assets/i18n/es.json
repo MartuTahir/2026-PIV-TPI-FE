@@ -16864,7 +16864,8 @@
         "itemFailed": "No pudimos leer el ítem",
         "movedItem": "Ítem",
         "usesLeft": "Usos restantes",
-        "note": "Motivo"
+        "note": "Motivo",
+        "balance": "Saldo total"
       },
       "resource": "Recurso",
       "resources": {
@@ -16891,7 +16892,6 @@
         "future": "La fecha \"hasta\" no puede ser posterior a hoy."
       },
       "inPeriod": "En este período:",
-      "coinsUnit": "monedas",
       "directionLabel": "Tipo de operación",
       "direction": {
         "all": "Todos",

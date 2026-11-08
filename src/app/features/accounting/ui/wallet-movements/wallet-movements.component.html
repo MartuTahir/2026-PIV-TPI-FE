@@ -27,14 +27,6 @@
       [value]="resource()"
       (valueChange)="onResourceChange($event)"
     />
-    <generic-segmented
-      class="direction"
-      size="sm"
-      [label]="'accounting.movements.directionLabel' | t"
-      [options]="directionOptions()"
-      [value]="direction()"
-      (valueChange)="onDirectionChange($event)"
-    />
     <generic-select
       [label]="'accounting.movements.period' | t"
       [options]="periodOptions()"
@@ -55,6 +47,15 @@
         (valueChange)="rangeTo.set($event)"
       />
     }
+    <!-- Last, so the fields above keep their row and Tab follows what the eye reads. -->
+    <generic-segmented
+      class="direction"
+      size="sm"
+      [label]="'accounting.movements.directionLabel' | t"
+      [options]="directionOptions()"
+      [value]="direction()"
+      (valueChange)="onDirectionChange($event)"
+    />
   </div>
 
   @if (rangeProblem(); as problem) {
@@ -62,13 +63,15 @@
       {{ 'accounting.movements.range.' + problem | t }}
     </p>
   } @else if (!loading() && !error()) {
-    <div class="period">
+    <!-- Live as a whole: a new period announces the coins figures too, not only lives and XP. -->
+    <div class="period" aria-live="polite">
       <!-- Each stat reads its label, its value and when it counts: "Acreditados +20, en el período elegido". -->
       <ul class="stats">
         <li>
           <generic-stat
             layout="inline"
             appearance="plain"
+            itemKind="coin"
             tone="success"
             [label]="'accounting.movements.stats.credited' | t"
             [value]="'+' + format(totals().coinsGained)"
@@ -79,6 +82,7 @@
           <generic-stat
             layout="inline"
             appearance="plain"
+            itemKind="coin"
             [tone]="spentCoins() > 0 ? 'danger' : 'neutral'"
             [label]="'accounting.movements.stats.spent' | t"
             [value]="'−' + format(spentCoins())"
@@ -90,6 +94,7 @@
             <generic-stat
               layout="inline"
               appearance="plain"
+              itemKind="coin"
               [label]="'accounting.movements.stats.reserved' | t"
               [value]="format(reservedCoins() ?? 0)"
               [hint]="'accounting.movements.stats.nowHint' | t"
@@ -97,7 +102,7 @@
           </li>
         }
       </ul>
-      <p class="summary" aria-live="polite">
+      <p class="summary">
         <span>{{ 'accounting.movements.inPeriod' | t }}</span>
         <span class="tot">
           <generic-item-icon kind="heart" [size]="16" />
@@ -336,10 +341,14 @@
                           />
                         </dd>
                       }
-                      @if (balanceLabel(movement); as balance) {
-                        <dd class="balance">{{ balance }}</dd>
-                      }
                     </div>
+                    <!-- Its own pair: a screen reader must not read the balance as one more amount. -->
+                    @if (balanceValue(movement); as balance) {
+                      <div>
+                        <dt>{{ 'accounting.movements.detail.balance' | t }}</dt>
+                        <dd class="balance">{{ balance }}</dd>
+                      </div>
+                    }
                   </dl>
                 </div>
               }
