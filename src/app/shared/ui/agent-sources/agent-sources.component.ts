@@ -11,6 +11,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -77,16 +78,20 @@ export class AgentSourcesComponent {
       .join('|');
   }
 
-  protected isExpanded(citation: AgentCitation): boolean {
-    return this.expanded().has(AgentSourcesComponent.sourceKey(citation));
+  /** The key of each source, worked out once per list of citations and not on every render. */
+  protected readonly sourceKeys = computed(() =>
+    this.citations().map(citation => AgentSourcesComponent.sourceKey(citation)),
+  );
+
+  protected isExpanded(key: string): boolean {
+    return this.expanded().has(key);
   }
 
   protected excerptId(index: number): string {
     return `${this.contentId}-excerpt-${index}`;
   }
 
-  protected toggleSource(citation: AgentCitation): void {
-    const key = AgentSourcesComponent.sourceKey(citation);
+  protected toggleSource(key: string): void {
     this.expanded.update(current => {
       const next = new Set(current);
       if (!next.delete(key)) next.add(key);
@@ -97,6 +102,17 @@ export class AgentSourcesComponent {
   protected readonly contentId = `agent-sources-content-${++nextSourcesId}`;
 
   constructor() {
+    // Opened sources that are no longer in the list are forgotten.
+    effect(() => {
+      const present = new Set(this.sourceKeys());
+      untracked(() =>
+        this.expanded.update(current => {
+          const kept = [...current].filter(key => present.has(key));
+          return kept.length === current.size ? current : new Set(kept);
+        }),
+      );
+    });
+
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.closeTimer);
       clearTimeout(this.tooltipTimer);

@@ -63,6 +63,22 @@ describe('AgentSourcesComponent', () => {
     expect(toggles[1].getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('forgets an opened source that is no longer in the list', () => {
+    const host = render(sampleCitations);
+    host.querySelector<HTMLButtonElement>('.agent-sources-toggle')?.click();
+    fixture.detectChanges();
+    host.querySelectorAll<HTMLButtonElement>('.source-toggle')[0].click();
+    fixture.detectChanges();
+
+    fixture.componentRef.setInput('citations', [sampleCitations[1]]);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('citations', sampleCitations);
+    fixture.detectChanges();
+
+    // It came back: it was forgotten while away, so it starts folded.
+    expect(host.querySelectorAll('.source-toggle')[0].getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('draws nothing when the answer has no sources', () => {
     const host = render([]);
 

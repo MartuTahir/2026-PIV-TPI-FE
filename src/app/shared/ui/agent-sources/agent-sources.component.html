@@ -41,9 +41,9 @@
               <button
                 type="button"
                 class="source-toggle"
-                [attr.aria-expanded]="isExpanded(citation)"
-                [attr.aria-controls]="isExpanded(citation) ? excerptId($index) : null"
-                (click)="toggleSource(citation)"
+                [attr.aria-expanded]="isExpanded(sourceKeys()[$index])"
+                [attr.aria-controls]="isExpanded(sourceKeys()[$index]) ? excerptId($index) : null"
+                (click)="toggleSource(sourceKeys()[$index])"
               >
                 <span class="source-name">{{ citation.documentName }}</span>
                 @if (citation.pageNumber) {
@@ -53,13 +53,13 @@
                 }
                 <generic-icon
                   class="source-chevron"
-                  [class.is-open]="isExpanded(citation)"
+                  [class.is-open]="isExpanded(sourceKeys()[$index])"
                   name="chevron"
                   [size]="12"
                   aria-hidden="true"
                 />
               </button>
-              @if (isExpanded(citation)) {
+              @if (isExpanded(sourceKeys()[$index])) {
                 <blockquote class="source-excerpt" [id]="excerptId($index)">
                   {{ citation.excerpt }}
                 </blockquote>
