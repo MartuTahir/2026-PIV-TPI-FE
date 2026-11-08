@@ -174,7 +174,7 @@ describe('CohortStudentPanelComponent', () => {
       fixture.detectChanges();
       expect(slot().classList).toContain('is-highlighted');
 
-      await new Promise(resolve => setTimeout(resolve, 2600));
+      await new Promise(resolve => setTimeout(resolve, 1200));
       fixture.detectChanges();
       expect(slot().classList).not.toContain('is-highlighted');
     });

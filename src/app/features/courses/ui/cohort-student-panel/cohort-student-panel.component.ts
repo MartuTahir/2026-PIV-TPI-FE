@@ -60,8 +60,8 @@ export class CohortStudentPanelComponent {
   /** Only a course with an agent for this student has a bubble to bring back. */
   protected readonly agentAvailable = this.agentBubble.available;
 
-  /** How long the restore button stays marked after the bubble is stored. */
-  private static readonly HIGHLIGHT_MS = 2500;
+  /** How long the restore button stays marked: one flash of light, as long as its animation. */
+  private static readonly HIGHLIGHT_MS = 1100;
 
   /** The bubble has just been stored: the button that brings it back is marked for a moment. */
   protected readonly agentHighlighted = signal(false);
