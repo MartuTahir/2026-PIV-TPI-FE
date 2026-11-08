@@ -1,4 +1,26 @@
 {
+  "mascot": {
+    "settings": {
+      "title": "Mascota",
+      "kind": "Mascota",
+      "none": "Sin mascota",
+      "places": "Dónde se muestra",
+      "onSignIn": "Inicio de sesión y registro",
+      "forStudents": "Estudiantes",
+      "forStaff": "Otros roles",
+      "hint": "La mascota acompaña a las personas de tu organización. Elegí cuál y dónde aparece: en el inicio de sesión y el registro, para los estudiantes, o para el resto de los roles (profesores y administradores).",
+      "summary": {
+        "off": "Sin mascota",
+        "noPlaces": "sin lugares",
+        "onSignIn": "inicio de sesión",
+        "forStudents": "estudiantes",
+        "forStaff": "otros roles"
+      }
+    },
+    "kinds": {
+      "robot": "Robot"
+    }
+  },
   "roadmap": {
     "help": {
       "nodeName": {
@@ -15262,11 +15284,13 @@
         "reports": "Período de los reportes",
         "gitLink": "Vinculación de repositorios",
         "trustedDevices": "Dispositivos de confianza",
+        "mascot": "Mascota",
         "descriptions": {
           "organization": "Personalizá la identidad visual de tu institución y los dominios permitidos.",
           "organizationGit": "Conectá tu organización de GitHub para sincronizar repositorios.",
           "gitLink": "Definí si vincular un proveedor de repositorios es obligatorio durante el alta.",
           "trustedDevices": "Definí cuántos dispositivos de confianza puede tener cada usuario; con 0 se desactiva.",
+          "mascot": "Elegí la mascota de tu organización y dónde se muestra.",
           "region": "Configurá el idioma predeterminado y la zona horaria de la plataforma.",
           "formats": "Definí cómo se mostrarán las fechas, horas y números en los reportes, auditoría y paneles.",
           "reports": "Configurá el rango de días que se muestra por defecto en los reportes."
@@ -15386,6 +15410,7 @@
         "trustedDevices": "Dispositivos de confianza",
         "trustedDevicesValue": "Hasta {{ count }} por usuario",
         "trustedDevicesOff": "Desactivados",
+        "mascot": "Mascota",
         "globalGit": "Conexión con GitHub",
         "globalGitLinked": "Vinculado",
         "globalGitUnlinked": "Sin vincular",
@@ -15513,6 +15538,10 @@
         "loadError": "No se pudo cargar esta opción.",
         "saveError": "No se pudo guardar. Intentá de nuevo.",
         "conflict": "Otra persona cambió esta opción al mismo tiempo. Mostramos el valor actual."
+      },
+      "mascot": {
+        "loadError": "No se pudo cargar esta opción.",
+        "saveError": "No se pudo guardar. Intentá de nuevo."
       },
       "globalGit": {
         "title": "Vincular GitHub",

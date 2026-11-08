@@ -10,6 +10,8 @@ import { Observable, Subject, TimeoutError, of, throwError } from 'rxjs';
 import { MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
+import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
+import type { MascotKind } from '../../../../core/mascot/mascot.models';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { Role } from '../../../../core/models/auth.model';
 import {
@@ -1561,6 +1563,10 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
         provideMarketHeaderTesting(undefined, reloadAccount),
         provideSpanishI18n(),
         provideRouter([]),
+        {
+          provide: MascotVisibilityService,
+          useValue: { appMascot: signal<MascotKind>('ROBOT') },
+        },
         { provide: MarketplaceService, useClass: MarketplaceServiceStub },
         { provide: OrdersService, useValue: orders },
         { provide: CourseMarketContextService, useValue: courseMarketContextStub },

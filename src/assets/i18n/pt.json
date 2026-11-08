@@ -1,4 +1,26 @@
 {
+  "mascot": {
+    "settings": {
+      "title": "Mascote",
+      "kind": "Mascote",
+      "none": "Sem mascote",
+      "places": "Onde é exibido",
+      "onSignIn": "Login e cadastro",
+      "forStudents": "Alunos",
+      "forStaff": "Outros perfis",
+      "hint": "O mascote acompanha as pessoas da sua organização. Escolha qual e onde aparece: no login e no cadastro, para os alunos ou para os outros perfis (professores e administradores).",
+      "summary": {
+        "off": "Sem mascote",
+        "noPlaces": "sem lugares",
+        "onSignIn": "login",
+        "forStudents": "alunos",
+        "forStaff": "outros perfis"
+      }
+    },
+    "kinds": {
+      "robot": "Robô"
+    }
+  },
   "roadmap": {
     "help": {
       "nodeName": {
@@ -15262,11 +15284,13 @@
         "reports": "Período dos relatórios",
         "gitLink": "Vinculação de repositórios",
         "trustedDevices": "Dispositivos confiáveis",
+        "mascot": "Mascote",
         "descriptions": {
           "organization": "Personalize a identidade visual da sua instituição e os domínios permitidos.",
           "organizationGit": "Conecte sua organização do GitHub para sincronizar repositórios.",
           "gitLink": "Defina se vincular um provedor de repositórios é obrigatório durante o onboarding.",
           "trustedDevices": "Defina quantos dispositivos confiáveis cada usuário pode ter; com 0 a função é desativada.",
+          "mascot": "Escolha o mascote da sua organização e onde ele é exibido.",
           "region": "Configure o idioma padrão e o fuso horário da plataforma.",
           "formats": "Defina como as datas, horas e números serão exibidos nos relatórios, auditoria e painéis.",
           "reports": "Configure o intervalo de dias exibido por padrão nos relatórios."
@@ -15386,6 +15410,7 @@
         "trustedDevices": "Dispositivos confiáveis",
         "trustedDevicesValue": "Até {{ count }} por usuário",
         "trustedDevicesOff": "Desativado",
+        "mascot": "Mascote",
         "globalGit": "Conexão com o GitHub",
         "globalGitLinked": "Vinculada",
         "globalGitUnlinked": "Não vinculada",
@@ -15513,6 +15538,10 @@
         "loadError": "Esta opção não pôde ser carregada.",
         "saveError": "Não foi possível salvar. Tente novamente.",
         "conflict": "Outra pessoa alterou esta opção ao mesmo tempo. Mostramos o valor atual."
+      },
+      "mascot": {
+        "loadError": "Esta opção não pôde ser carregada.",
+        "saveError": "Não foi possível salvar. Tente novamente."
       },
       "globalGit": {
         "title": "Vincular GitHub",
