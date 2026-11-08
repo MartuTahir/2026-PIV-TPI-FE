@@ -385,6 +385,34 @@ describe('filterByName', () => {
     expect(ids(result)).toEqual(['b']);
   });
 
+  it('filterByName_legajoTyped_matchesTheStudentWithThatLegajo', () => {
+    // GIVEN: the student `b` has a legajo; the others have none
+    const withLegajo = new Map<string, StudentIdentity>([
+      ['a', { name: 'Ana María Pérez', email: null, legajo: null }],
+      ['b', { name: 'Rosa Rojo', email: null, legajo: '1234' }],
+      ['c', { name: 'Gabriela Pérez', email: null, legajo: null }],
+    ]);
+
+    // WHEN
+    const result = filterByName(students, withLegajo, '1234');
+
+    // THEN
+    expect(ids(result)).toEqual(['b']);
+  });
+
+  it('filterByName_legajoWithoutName_isFoundByLegajo', () => {
+    // GIVEN: the student `d` has a legajo but its name is not known yet
+    const legajoOnly = new Map<string, StudentIdentity>([
+      ['d', { name: '', email: null, legajo: '99001' }],
+    ]);
+
+    // WHEN
+    const result = filterByName(students, legajoOnly, '9900');
+
+    // THEN
+    expect(ids(result)).toEqual(['d']);
+  });
+
   it('filterByName_studentWithoutAName_isLeftOutOfAnySearch', () => {
     // GIVEN / WHEN: a search that is part of every name that exists
     const result = filterByName(students, identities, 'a');

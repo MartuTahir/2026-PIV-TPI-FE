@@ -15197,7 +15197,7 @@
         "noStudentsBody": "There are no students with recorded activity in this course yet.",
         "orderNote": "Sorted by urgency: highest risk first and, within each level, whoever has been inactive the longest.",
         "searchLabel": "Search student",
-        "searchPlaceholder": "First or last name",
+        "searchPlaceholder": "First name, last name or legajo",
         "filterRisk": "Risk",
         "filterTrend": "Trend",
         "searchTooShort": "Type at least 2 letters to search.",
