@@ -143,18 +143,15 @@ function toGateReason(raw: string | null | undefined): GateReason | null {
 }
 
 /**
- * The gate reason behind a Motor refusal to open the attempt, or null when the refusal is not
- * one. The Motor forwards the gate's on `403 student-not-eligible`. A node opened without free
- * lives (Roadmap #438) can still be refused by Accounting when the attempt stakes a life: the
- * Motor answers `409 accounting-reservation-rejected` with `INSUFFICIENT_LIVES`, the gate's
- * `no_lives`.
+ * Whether Accounting refused to reserve the life the attempt stakes. A node opens without free
+ * lives while its next attempt stakes none (Roadmap #438); when it does stake one, the Motor
+ * answers `409 accounting-reservation-rejected` with Accounting's `INSUFFICIENT_LIVES`.
  */
-function refusalGateReason(error: unknown): GateReason | null {
-  if (!(error instanceof ApiError)) return null;
-  if (error.slug === 'student-not-eligible') return toGateReason(error.problem.reason) ?? 'unknown';
-  const reservationRejected =
-    error.problem.type?.endsWith('/accounting-reservation-rejected') ?? false;
-  return reservationRejected && error.problem.reason === 'INSUFFICIENT_LIVES' ? 'no_lives' : null;
+function isInsufficientLives(error: ApiError): boolean {
+  return (
+    (error.problem.type?.endsWith('/accounting-reservation-rejected') ?? false) &&
+    error.problem.reason === 'INSUFFICIENT_LIVES'
+  );
 }
 
 /** Whether a second click names the very node whose attempt is still being created. */
@@ -172,6 +169,7 @@ function failureKey(
   error: ApiError,
 ):
   | 'exhausted'
+  | 'insufficientLives'
   | 'cooldown'
   | 'unavailable'
   | 'generic'
@@ -184,6 +182,7 @@ function failureKey(
   | 'preparing'
   | 'courseGitNotConfigured' {
   if (error.slug === 'attempts-exhausted') return 'exhausted';
+  if (isInsufficientLives(error)) return 'insufficientLives';
   if (error.slug === 'attempt-cooldown-active') return 'cooldown';
   if (error.problem.code === 'PRACTICAL_COURSE_GIT_NOT_CONFIGURED') return 'courseGitNotConfigured';
   // A challenge whose content the teacher has not confirmed yet: the Motor refuses the attempt
@@ -922,15 +921,13 @@ export class ChallengeAttemptService {
 
   /**
    * The Motor re-evaluates the gate and refuses with `403 student-not-eligible` plus the gate
-   * `reason` (e.g. `origin_unavailable`): that reason is shown like the pre-check's, and so is
-   * Accounting's refusal to reserve the life at stake ({@link refusalGateReason}). Any other
+   * `reason` (e.g. `origin_unavailable`): that reason is shown like the pre-check's. Any other
    * Motor error shows the message the silenced global toast would have; a network error, the
    * generic one.
    */
   private showOpenFailure(error: unknown, courseId?: string): void {
-    const reason = refusalGateReason(error);
-    if (reason) {
-      this.showBlocked(reason, courseId);
+    if (error instanceof ApiError && error.slug === 'student-not-eligible') {
+      this.showBlocked(toGateReason(error.problem.reason) ?? 'unknown', courseId);
       return;
     }
     if (error instanceof ApiError) {
@@ -942,8 +939,10 @@ export class ChallengeAttemptService {
 
   /** The same messages as {@link showOpenFailure}, as text for the preparing screen. */
   private describeOpenFailure(error: unknown, courseId?: string): string {
-    const reason = refusalGateReason(error);
-    if (reason) return this.gateRefusalText(reason, courseId);
+    if (error instanceof ApiError && error.slug === 'student-not-eligible') {
+      const reason = toGateReason(error.problem.reason) ?? 'unknown';
+      return this.gateRefusalText(reason, courseId);
+    }
     return error instanceof ApiError
       ? this.describeApiError(error)
       : this.i18n.t('attemptGate.openFailed');

@@ -1151,7 +1151,6 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
   it('explains that no life is free when Accounting refuses the life at stake (#438)', () => {
     openConfirmed(theoretical);
     skipTheGate();
-    const errorsBeforeMotor = toastError.mock.calls.length;
 
     httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
       {
@@ -1164,8 +1163,9 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       { status: 409, statusText: 'Conflict' },
     );
 
-    expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('vidas'));
-    expect(toastError.mock.calls.length).toBe(errorsBeforeMotor);
+    expect(toastError).toHaveBeenCalledWith(
+      'Este intento arriesga una vida y no te queda ninguna libre. Podrás volver a intentarlo cuando recuperes una o se libere alguna reservada.',
+    );
     expect(navigate).not.toHaveBeenCalled();
     expect(service.opening()).toBe(false);
   });
@@ -1184,7 +1184,6 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       { status: 409, statusText: 'Conflict' },
     );
 
-    expect(toastInfo).not.toHaveBeenCalledWith(expect.stringContaining('vidas'));
     expect(toastError).toHaveBeenCalledWith(
       'Ocurrió un problema al preparar tu intento. Intentá de nuevo en unos instantes.',
     );
@@ -1906,7 +1905,9 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         { status: 409, statusText: 'Conflict' },
       );
 
-      expect(handoff.progress()?.failure).toContain('vidas');
+      expect(handoff.progress()?.failure).toBe(
+        'Este intento arriesga una vida y no te queda ninguna libre. Podrás volver a intentarlo cuando recuperes una o se libere alguna reservada.',
+      );
     });
 
     it('keeps the request alive when the preparing screen is left and announces the attempt', async () => {
