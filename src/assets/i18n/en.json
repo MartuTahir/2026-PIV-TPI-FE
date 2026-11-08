@@ -22693,12 +22693,6 @@
         "reservedMany": "{{ count }} items in use in an attempt",
         "loading": "Loading your backpack...",
         "loadError": "We could not load your backpack.",
-        "mood": {
-          "noneEquipped": "You are not bringing items to this challenge. Equip them in the full backpack.",
-          "idleEmpty": "You do not have any items yet.",
-          "pendingOne": "You have {{ count }} item in your inventory. You can equip it in the full backpack.",
-          "pendingMany": "You have {{ count }} items in your inventory. You can equip them in the full backpack."
-        },
         "full": "Full backpack",
         "phrases": {
           "practical": {

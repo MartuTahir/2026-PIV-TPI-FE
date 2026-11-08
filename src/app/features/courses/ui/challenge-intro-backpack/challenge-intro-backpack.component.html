@@ -223,20 +223,6 @@
           <p class="error" role="alert">{{ key | t }}</p>
         }
 
-        @if (mood(); as currentMood) {
-          <p class="mood-note">
-            @if (currentMood === 'pending') {
-              {{
-                'courses.challengeIntro.backpack.mood.' +
-                  (pendingCount() === 1 ? 'pendingOne' : 'pendingMany')
-                  | t: { count: pendingCount() }
-              }}
-            } @else {
-              {{ 'courses.challengeIntro.backpack.mood.' + currentMood | t }}
-            }
-          </p>
-        }
-
         <footer class="bp-footer">
           <button
             #backButton

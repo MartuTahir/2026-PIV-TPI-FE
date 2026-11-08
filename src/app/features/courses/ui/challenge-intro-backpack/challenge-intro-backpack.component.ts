@@ -160,6 +160,15 @@ export class ChallengeIntroBackpackComponent {
   });
   readonly back = output<void>();
   readonly pendingCountChange = output<number>();
+  readonly equippedCountChange = output<number>();
+  private readonly publishEquippedCount = effect(() =>
+    this.equippedCountChange.emit(
+      Object.values(this.layout()).reduce(
+        (count, cells) => count + cells.filter(id => id !== null).length,
+        0,
+      ),
+    ),
+  );
   private readonly publishPendingCount = effect(() =>
     this.pendingCountChange.emit(this.pendingCount()),
   );
@@ -301,14 +310,6 @@ export class ChallengeIntroBackpackComponent {
       for (const id of unitIds(item)) if (!placed.has(id)) units.add(id);
     }
     return units.size;
-  });
-
-  protected readonly mood = computed(() => {
-    const pending = this.pendingCount();
-    const equipped = Object.values(this.layout()).some(cells => cells.some(Boolean));
-    if (!equipped && this.savedItems().length === 0)
-      return pending > 0 ? 'noneEquipped' : 'idleEmpty';
-    return pending > 0 ? 'pending' : null;
   });
 
   protected readonly reservedItems = computed(() => {

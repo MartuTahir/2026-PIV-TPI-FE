@@ -230,6 +230,7 @@ export class ChallengeIntroPageComponent {
   readonly courseAccounting = inject(CourseAccountingService).courseAccounting(this.cohortId);
   readonly backpackOpen = signal(false);
   readonly backpackPendingCount = signal(0);
+  readonly backpackEquippedCount = signal(0);
   private readonly backpackTrigger = viewChild<ElementRef<HTMLButtonElement>>('backpackTrigger');
   private previousBackpackOpen = false;
   private readonly focusBackpackTransition = effect(() => {

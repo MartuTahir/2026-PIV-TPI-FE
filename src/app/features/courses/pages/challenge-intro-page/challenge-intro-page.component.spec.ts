@@ -29,6 +29,7 @@ import {
   GradeAttemptStatus,
 } from '../../data-access/cohort-grades.models';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
+import { ChallengeIntroBackpackComponent } from '../../ui/challenge-intro-backpack/challenge-intro-backpack.component';
 import { ChallengeIntroPageComponent } from './challenge-intro-page.component';
 
 const INTRO: ChallengeIntro = {
@@ -250,6 +251,24 @@ describe('ChallengeIntroPageComponent', () => {
       expect(backpack.getAttribute('aria-expanded')).toBe('true');
       expect(backpackView.getAttribute('aria-hidden')).toBeNull();
       expect(roadmap.getAttribute('href')).toBe('/roadmap/play/course-1');
+    });
+
+    it('shows equipped items in the backpack badge independently of pending items', () => {
+      const backpack = fixture.debugElement.query(By.directive(ChallengeIntroBackpackComponent))
+        .componentInstance as ChallengeIntroBackpackComponent;
+      const trigger = root().querySelector<HTMLElement>('[data-testid="intro-backpack"]')!;
+
+      backpack.pendingCountChange.emit(4);
+      backpack.equippedCountChange.emit(0);
+      fixture.detectChanges();
+      expect(trigger.classList.contains('trigger-ready')).toBe(true);
+      expect(trigger.querySelector('.trigger-count')).toBeNull();
+
+      backpack.pendingCountChange.emit(0);
+      backpack.equippedCountChange.emit(2);
+      fixture.detectChanges();
+      expect(trigger.classList.contains('trigger-ready')).toBe(false);
+      expect(trigger.querySelector('.trigger-count')?.textContent?.trim()).toBe('2');
     });
 
     it('does not offer the badges here', () => {

@@ -59,6 +59,11 @@ describe('ChallengeIntroBackpackComponent', () => {
     const fixture = TestBed.createComponent(ChallengeIntroBackpackComponent);
     fixture.componentRef.setInput('courseId', 'course-1');
     fixture.componentRef.setInput('accounting', accounting);
+    const counts: number[] = [];
+    fixture.componentInstance.equippedCountChange.subscribe(count => counts.push(count));
+    fixture.detectChanges();
+    expect(counts).toEqual([1]);
+    fixture.componentRef.setInput('active', true);
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;

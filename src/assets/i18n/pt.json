@@ -22657,12 +22657,6 @@
         "reservedMany": "{{ count }} itens em uso em uma tentativa",
         "loading": "Carregando sua mochila...",
         "loadError": "Não foi possível carregar sua mochila.",
-        "mood": {
-          "noneEquipped": "Você não está levando itens para este desafio. Equipe-os na mochila completa.",
-          "idleEmpty": "Você ainda não tem itens.",
-          "pendingOne": "Você tem {{ count }} item no seu inventário. Pode equipá-lo na mochila completa.",
-          "pendingMany": "Você tem {{ count }} itens no seu inventário. Pode equipá-los na mochila completa."
-        },
         "full": "Mochila completa",
         "phrases": {
           "practical": {

@@ -22696,12 +22696,6 @@
         "reservedMany": "{{ count }} ítems en uso en un intento",
         "loading": "Cargando tu mochila...",
         "loadError": "No pudimos cargar tu mochila.",
-        "mood": {
-          "noneEquipped": "No llevás ítems a este desafío. Equipalos en la mochila completa.",
-          "idleEmpty": "Todavía no tenés ítems.",
-          "pendingOne": "En tu inventario tenés {{ count }} ítem. Podés equiparlo en la mochila completa.",
-          "pendingMany": "En tu inventario tenés {{ count }} ítems. Podés equiparlos en la mochila completa."
-        },
         "full": "Mochila completa",
         "phrases": {
           "practical": {

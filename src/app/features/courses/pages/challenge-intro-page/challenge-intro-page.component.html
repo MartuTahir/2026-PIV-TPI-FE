@@ -185,9 +185,9 @@
                           >
                             <generic-icon name="bag" [size]="16" />
                             {{ 'courses.studentCard.backpack' | t }}
-                            @if (backpackPendingCount() > 0 && !backpackOpen()) {
+                            @if (backpackEquippedCount() > 0 && !backpackOpen()) {
                               <span class="trigger-count" aria-hidden="true">
-                                {{ backpackPendingCount() }}
+                                {{ backpackEquippedCount() }}
                               </span>
                             }
                           </button>
@@ -227,6 +227,7 @@
                         [itemsAllowed]="itemsAllowed()"
                         [allowedEffects]="allowedItemEffects()"
                         (pendingCountChange)="backpackPendingCount.set($event)"
+                        (equippedCountChange)="backpackEquippedCount.set($event)"
                         (back)="backpackOpen.set(false)"
                       />
                     </section>
