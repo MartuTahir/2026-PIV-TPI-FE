@@ -15,14 +15,14 @@ describe('BackLinkComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('is a link of the app with the destination and the kit chevron', () => {
+  it('is a link of the app with the destination and the kit arrow', () => {
     const host = render({ to: '/attempts', label: 'Mis intentos' });
     const link = host.querySelector('a');
 
     expect(link?.getAttribute('href')).toBe('/attempts');
     expect(link?.textContent).toContain('Mis intentos');
     expect(link?.hasAttribute('aria-label')).toBe(false);
-    expect(host.querySelector('generic-icon[name="chevron"]')).not.toBeNull();
+    expect(host.querySelector('generic-icon[name="arrow-left"]')).not.toBeNull();
   });
 
   it('names the action for screen readers, keeping the visible text in the name', () => {

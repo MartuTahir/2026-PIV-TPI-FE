@@ -28,6 +28,7 @@ import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { courseAiUnsavedChangesGuard } from './data-access/course-ai-unsaved-changes.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
+import { studentAttendanceRedirectGuard } from './data-access/student-attendance-redirect.guard';
 import { courseTeacherPanelGuard } from './data-access/course-teacher-panel.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
@@ -137,7 +138,14 @@ describe('COURSES_ROUTES', () => {
       'parameters',
     ]) {
       const child = children.find(c => c.path === subroute);
-      if (subroute === 'attendance' || subroute === 'parameters') {
+      if (subroute === 'attendance') {
+        // A student goes to their own attendance first; then the professor and capability guards.
+        expect(child?.canActivate?.[0]).toBe(studentAttendanceRedirectGuard);
+        expect(child?.canActivate?.[1]).toBe(cohortProfessorGuard);
+        expect(child?.canActivate?.length).toBe(3);
+        continue;
+      }
+      if (subroute === 'parameters') {
         // The second guard is the cohortCapabilityGuard of the tab, built per route.
         expect(child?.canActivate?.[0]).toBe(cohortProfessorGuard);
         expect(child?.canActivate?.length).toBe(2);

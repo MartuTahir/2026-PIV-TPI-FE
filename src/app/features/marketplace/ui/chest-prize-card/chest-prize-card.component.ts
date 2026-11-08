@@ -1,9 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { GenericBadge, GenericItemIcon, ItemIconVariant, ItemKind } from '@2026-p4-fe/ui';
+
+import { GenericBadge, ItemKind } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { itemIconColorOf } from '../../data-access/item-icon';
 import { ChestStudentPrize, formatProbability } from '../../data-access/chest.models';
 import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
+import { ItemArtComponent } from '../item-art/item-art.component';
 import {
   chestRarityBadgeStyle,
   chestRarityClass,
@@ -16,14 +19,14 @@ import {
  */
 @Component({
   selector: 'app-chest-prize-card',
-  imports: [GenericBadge, GenericItemIcon, TPipe],
+  imports: [GenericBadge, ItemArtComponent, TPipe],
   template: `
     <div [class]="'prize-card ' + rarityClass()">
-      <generic-item-icon
+      <app-item-art
         [kind]="itemKind()"
         [size]="48"
         [tier]="prize().iconShape ?? 1"
-        [variant]="iconVariant()"
+        [color]="iconVariant()"
       />
 
       <div class="prize-text">
@@ -69,10 +72,8 @@ export class ChestPrizeCardComponent {
   protected readonly label = computed(() =>
     chestPrizeLabel(this.prize(), this.prize().name, this.i18n),
   );
-  protected readonly iconVariant = computed<ItemIconVariant>(() => {
-    const v = this.prize().iconVariant;
-    return (v as ItemIconVariant) || 'default';
-  });
+  protected readonly iconVariant = computed(() => itemIconColorOf(this.prize().iconVariant));
+
   protected readonly hasProbability = computed(
     () => this.prize().probability !== null && this.prize().probability !== undefined,
   );

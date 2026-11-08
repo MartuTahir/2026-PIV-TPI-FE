@@ -33,8 +33,6 @@ export const MARKET_FIELD_LENGTH = {
   /** `10.00` */
   multiplier: 5,
   auctionAmount: String(MAX_AUCTION_AMOUNT).length,
-  auctionDays: 2,
-  auctionHours: 2,
   finalPhase: String(MAX_BOOST_DURATION_MINUTES).length,
   /** Whole digits of the tpi-market `NUMERIC(19,2)` bid column. */
   bid: 17,

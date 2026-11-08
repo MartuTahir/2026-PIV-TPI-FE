@@ -15,7 +15,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericButton,
@@ -48,6 +48,7 @@ import {
   GoalSummary,
 } from '../../data-access/course-goals-manage.models';
 import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
+import { createMarketCelebration } from '../../data-access/market-celebration';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { GoalCardComponent } from '../../ui/goal-card/goal-card.component';
@@ -243,11 +244,14 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                   @for (goal of displayedGoals(); track goal.goalId) {
                     <li class="goal-item">
                       <app-goal-card
+                        [attr.data-celebrate]="celebration.active().has(goal.goalId) ? true : null"
                         [courseId]="courseId()"
                         [goal]="goal"
                         [readOnly]="readOnly()"
                         [now]="now()"
                         [busy]="actionInFlight() !== null"
+                        (viewDetail)="openGoal($event)"
+                        (edit)="openGoal($event, true)"
                         (publish)="openPublishModal($event)"
                         (cancelGoal)="openCancelModal($event)"
                         (discard)="openDiscardModal($event)"
@@ -338,6 +342,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseGoalsManagePageComponent {
+  readonly celebration = createMarketCelebration<number>();
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
   /** The control that opened the current dialog, to return focus to it if the action fails. */
@@ -345,6 +350,7 @@ export class CourseGoalsManagePageComponent {
   /** The responses of a mutation may arrive after the user left the page: no focus work then. */
   private destroyed = false;
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
   private readonly goalsService = inject(CourseGoalsManageService);
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
@@ -393,6 +399,11 @@ export class CourseGoalsManagePageComponent {
   readonly loadingPlaceholders = computed(() =>
     Array.from({ length: this.pageSize() }, (_, i) => i),
   );
+
+  protected openGoal(id: number, edit = false): void {
+    const segments = edit ? [id, 'edit'] : [id];
+    void this.router.navigate(this.link(this.courseId(), 'goals', ...segments));
+  }
 
   onViewModeChange(mode: ViewMode): void {
     if (mode === this.viewMode()) return;
@@ -603,6 +614,7 @@ export class CourseGoalsManagePageComponent {
     this.focusStableTarget();
     this.goalsService.publish(this.courseId(), goalId).subscribe({
       next: () => {
+        this.celebration.play(goalId);
         this.actionInFlight.set(null);
         this.toast.success(this.i18n.t('marketplace.goals.manage.toasts.published'));
         this.reloadGoals();
