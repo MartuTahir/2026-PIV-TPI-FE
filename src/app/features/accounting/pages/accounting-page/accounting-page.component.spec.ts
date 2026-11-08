@@ -250,7 +250,8 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
           {
             path: 'courses/:cohortId/inventory',
             resolve: {
-              embeddedCourseId: (route: ActivatedRouteSnapshot) => route.paramMap.get('cohortId'),
+              embeddedCourseId: (route: ActivatedRouteSnapshot): string | null =>
+                route.paramMap.get('cohortId'),
             },
             children: COURSE_INVENTORY_ROUTES,
           },
@@ -1063,7 +1064,7 @@ describe('AccountingPageComponent', () => {
     /** A selection of the backpack: each instance with its row. */
     const SAVED: BackendEquipSelectionItem[] = [
       { itemInstanceId: 'i-1', row: 'PRACTICAL' },
-      { itemInstanceId: 'i-2', row: 'EXERCISES_ONLY' },
+      { itemInstanceId: 'i-2', row: 'THEORETICAL' },
     ];
 
     it('saves the backpack and updates only the items, without reloading the course', async () => {

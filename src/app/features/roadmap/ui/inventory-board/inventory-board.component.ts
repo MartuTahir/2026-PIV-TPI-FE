@@ -31,7 +31,7 @@ import {
 const DESCRIBED_KINDS: readonly string[] = ['SHIELD', 'LIFE', 'BOOST_XP', 'BOOST_COINS'];
 
 /** Types of challenge the student can narrow the backpack to, in display order. */
-const TYPE_VALUES = ['PRACTICAL_ONLY', 'THEORETICAL_ONLY', 'NO_EXAMS'] as const;
+const TYPE_VALUES = ['PRACTICAL_ONLY', 'THEORETICAL_ONLY'] as const;
 
 /**
  * The backpack of the student: every item they can equip as a kit item tile, the same one the

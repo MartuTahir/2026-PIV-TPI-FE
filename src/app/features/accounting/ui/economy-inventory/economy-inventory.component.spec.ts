@@ -36,9 +36,10 @@ describe('EconomyInventoryComponent', () => {
   const popupText = (): string => (popup()?.textContent ?? '').replace(/\s+/g, ' ');
   /** What the screen shows, the popup included. */
   const text = (): string => `${(host.textContent ?? '').replace(/\s+/g, ' ')} ${popupText()}`;
+  /** Names of the tiles, without the exam line every item that goes into exams adds. */
   const titles = (selector: string): string[] =>
-    Array.from(host.querySelectorAll(`${selector} generic-item-tile button`)).map(
-      tile => tile.getAttribute('title') ?? '',
+    Array.from(host.querySelectorAll(`${selector} generic-item-tile button`)).map(tile =>
+      (tile.getAttribute('title') ?? '').replace(' · También sirve en exámenes', ''),
     );
   const rows = (): Element[] => Array.from(host.querySelectorAll('.compartment'));
   const poolTile = (name: string): HTMLButtonElement | null =>
@@ -214,20 +215,20 @@ describe('EconomyInventoryComponent', () => {
     expect(host.querySelector('.suitcase .meta')?.textContent?.trim()).toBe('1 ranura ocupada');
   });
 
-  it('has three rows of three slots: Prácticos, Teóricos and Solo ejercicios', () => {
+  it('has three rows of three slots: Prácticos, Teóricos and Todos los desafíos', () => {
     expect(rows().map(row => row.querySelector('generic-badge')?.textContent?.trim())).toEqual([
       'Prácticos',
       'Teóricos',
-      'Solo ejercicios',
+      'Todos los desafíos',
     ]);
     expect(rows().map(row => row.querySelectorAll('.drop').length)).toEqual([3, 3, 3]);
   });
 
   it('explains under each row badge where its items work', () => {
     expect(rows().map(row => row.querySelector('.comp-label small')?.textContent?.trim())).toEqual([
-      'Incluso en exámenes.',
-      'Incluso en exámenes.',
-      'Prácticos y teóricos, pero NO en exámenes.',
+      'Ítems para desafíos prácticos.',
+      'Ítems para desafíos teóricos.',
+      'Ítems para desafíos prácticos y teóricos.',
     ]);
   });
 
@@ -362,14 +363,15 @@ describe('EconomyInventoryComponent', () => {
 
   it('releases the chosen slot when pressed again, and double click then uses the first free slot', () => {
     show({ ...course, equippedItems: [], unlockedItems: [item('General')] });
-    click(freeSlots(2)[2]);
-    click(freeSlots(2)[2]);
+    click(freeSlots(1)[2]);
+    click(freeSlots(1)[2]);
 
     expect(host.querySelector('.drop.chosen')).toBeNull();
 
     doubleClick(poolTile('General'));
 
-    expect(titles('.compartment:nth-child(1)')).toEqual(['General']);
+    // A general item goes to Todos los desafíos first, where it enters every challenge.
+    expect(titles('.compartment:nth-child(3)')).toEqual(['General']);
   });
 
   it('takes an equipped item back to the list with a double click, but not while saving', () => {
@@ -466,15 +468,26 @@ describe('EconomyInventoryComponent', () => {
     expect(popupText()).toContain('3 de 3 usos disponibles');
   });
 
-  it('tells in the popup where the items of the picked scope work', () => {
+  it('tells in the popup where the items of the picked scope work, and whether they go into exams', () => {
     click(poolTile('Cofre sorpresa'));
 
-    expect(popup()?.querySelector('generic-badge')?.textContent?.trim()).toBe('Solo ejercicios');
-    expect(popupText()).toContain('Prácticos y teóricos, pero NO en exámenes.');
+    const badges = Array.from(popup()?.querySelectorAll('generic-badge') ?? []).map(badge =>
+      badge.textContent?.trim(),
+    );
+    expect(badges).toEqual(['Todos los desafíos']);
+    expect(popup()?.querySelector('.exam-mark')).toBeNull();
+    expect(popupText()).toContain('No se usa en exámenes: en un examen se queda en la mochila.');
 
     click(poolTile('Libro de Signals'));
 
-    expect(popupText()).toContain('Incluso en exámenes.');
+    expect(
+      Array.from(popup()?.querySelectorAll('generic-badge') ?? []).map(badge =>
+        badge.textContent?.trim(),
+      ),
+    ).toEqual(['Teóricos', 'Exámenes']);
+    expect(popup()?.querySelector('.exam-mark')?.textContent?.trim()).toBe('E');
+    expect(popupText()).toContain('Desafíos teóricos.');
+    expect(popupText()).toContain('La E indica que también sirve en exámenes.');
   });
 
   it('describes the picked item by its type when Accounting sends no description', () => {
@@ -679,14 +692,9 @@ describe('EconomyInventoryComponent', () => {
     expect(poolNames().length).toBe(5);
   });
 
-  it('filters by "Dónde sirve" with the four scopes, counting items and not their units', () => {
+  it('filters by "Dónde sirve" with the three scopes, counting items and not their units', () => {
     // Caja de herramientas has two units: Prácticos counts it once.
-    expect(options(0)).toEqual([
-      'Todos los desafíos (1)',
-      'Solo ejercicios (1)',
-      'Prácticos (2)',
-      'Teóricos (1)',
-    ]);
+    expect(options(0)).toEqual(['Todos los desafíos (2)', 'Prácticos (2)', 'Teóricos (1)']);
     expect(group(0)?.querySelector('legend')?.textContent?.trim()).toBe('Dónde sirve');
 
     check('Prácticos');
@@ -707,12 +715,6 @@ describe('EconomyInventoryComponent', () => {
     expect(labels).not.toContain('Todos los alcances');
     expect(labels).not.toContain('Todos los tipos');
     expect(labels).not.toContain('entran en la mochila');
-  });
-
-  it('keeps only the exercises-only items when "Solo ejercicios" is checked', () => {
-    check('Solo ejercicios');
-
-    expect(poolNames()).toEqual(['Cofre sorpresa']);
   });
 
   it('adds another scope to "Todos los desafíos" instead of locking the rest out', () => {
@@ -820,17 +822,6 @@ describe('EconomyInventoryComponent', () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(
       'No pudimos guardar tu equipamiento',
     );
-  });
-
-  it('never offers the third row to a general item', () => {
-    click(
-      host.querySelector<HTMLButtonElement>('.compartment:nth-child(1) generic-item-tile button'),
-    );
-    press('Quitar');
-    click(poolTile('Pergamino de pistas'));
-
-    expect(rows()[2].querySelector('generic-item-slot button.tpi-ready')).toBeNull();
-    expect(rows()[1].querySelector('generic-item-slot button.tpi-ready')).not.toBeNull();
   });
 
   it('sends the new row of a general item moved to Teóricos and draws it where Accounting says', () => {
