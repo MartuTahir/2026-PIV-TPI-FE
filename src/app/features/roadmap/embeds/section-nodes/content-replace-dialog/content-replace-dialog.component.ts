@@ -7,16 +7,20 @@ import {
   input,
   linkedSignal,
   output,
+  resource,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { firstValueFrom } from 'rxjs';
 import {
   GenericButton,
   GenericCallout,
+  GenericDrawer,
+  GenericIcon,
   GenericImportButton,
   GenericInput,
-  GenericModal,
   GenericProgress,
+  GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
@@ -32,8 +36,15 @@ import {
   validateContentFile,
   validateExternalUrl,
 } from '../../../../courses/data-access/course-content.models';
+import {
+  type ContentPreview,
+  contentPreviewKindOf,
+  previewOfBlob,
+  videoEmbedUrlOf,
+} from '../../../../courses/data-access/content-preview';
 import { CourseContentService } from '../../../../courses/data-access/course-content.service';
 import { resolveExternalContent } from '../../../../courses/data-access/youtube-url';
+import { ContentPreviewComponent } from '../../../../courses/ui/content-preview/content-preview.component';
 import { SectionResource } from '../section-resource';
 
 /** Steps of a file replacement, in the order the progress bar shows them. */
@@ -68,12 +79,15 @@ export function replaceActionOf(resource: SectionResource | undefined): 'file' |
   selector: 'app-content-replace-dialog',
   standalone: true,
   imports: [
+    ContentPreviewComponent,
     GenericButton,
     GenericCallout,
+    GenericDrawer,
+    GenericIcon,
     GenericImportButton,
     GenericInput,
-    GenericModal,
     GenericProgress,
+    GenericSpinner,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -102,6 +116,8 @@ export class ContentReplaceDialogComponent {
   protected readonly isVideo = computed(() => this.resource().kind === 'VIDEO');
 
   protected readonly file = signal<File | null>(null);
+  /** A file is being dragged over the drop area. */
+  protected readonly dragging = signal(false);
   /** The address being edited, starting at the current one. */
   protected readonly url = linkedSignal(() => this.resource().url ?? '');
   protected readonly urlError = signal('');
@@ -124,6 +140,42 @@ export class ContentReplaceDialogComponent {
     () => this.url().trim() !== (this.resource().url ?? '').trim(),
   );
 
+  /**
+   * What the viewer shows for a file: the version students see now until a new one is picked, then
+   * the picked file, read in the browser before anything is uploaded.
+   */
+  protected readonly filePreview = resource({
+    params: () =>
+      this.mode() === 'file' ? { id: this.resource().id, file: this.file() } : undefined,
+    loader: async ({ params }): Promise<ContentPreview> => {
+      const blob = params.file ?? (await this.readCurrentFile(params.id));
+      const kind = contentPreviewKindOf({
+        type: 'FILE',
+        contentType: blob.type,
+        fileName: params.file?.name ?? '',
+        externalUrl: null,
+      });
+      return this.keepObjectUrl(await previewOfBlob(kind, blob));
+    },
+  });
+
+  /**
+   * The player of the address being edited, as soon as it is a video YouTube or Vimeo can play. A
+   * link that points at a video gets it too: many were published as links before the type existed.
+   */
+  protected readonly videoPreview = computed((): ContentPreview | null => {
+    if (this.mode() !== 'link') return null;
+    const embedUrl = videoEmbedUrlOf(this.url().trim());
+    return embedUrl ? { kind: 'video', embedUrl } : null;
+  });
+
+  /** The local copy on screen (a PDF or an image), released when replaced or on close. */
+  private objectUrl: string | undefined;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.keepObjectUrl({ kind: 'none' }));
+  }
+
   selectFile(files: File[]): void {
     const [file] = files;
     if (!file) return;
@@ -135,6 +187,31 @@ export class ContentReplaceDialogComponent {
     }
     this.error.set('');
     this.file.set(file);
+  }
+
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!this.busy()) this.dragging.set(true);
+  }
+
+  onDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const area = event.currentTarget as HTMLElement | null;
+    const next = event.relatedTarget as Node | null;
+    // Moving over a child of the drop area is not leaving it.
+    if (area && next && area.contains(next)) return;
+    this.dragging.set(false);
+  }
+
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.dragging.set(false);
+    if (this.busy()) return;
+    const files = event.dataTransfer?.files;
+    if (files?.length) this.selectFile(Array.from(files));
   }
 
   replaceFile(): void {
@@ -208,6 +285,22 @@ export class ContentReplaceDialogComponent {
   onUrlChange(value: string): void {
     this.url.set(value);
     if (this.urlError()) this.urlError.set('');
+  }
+
+  /** Reads the version on the storage now, through a short-lived signed URL. */
+  private async readCurrentFile(id: string): Promise<Blob> {
+    const download = await firstValueFrom(this.contents.getDownloadUrl(id, true, { quiet: true }));
+    const response = await fetch(download.url, { method: 'GET', credentials: 'omit' });
+    if (!response.ok) throw new Error(`course content ${response.status}`);
+    return response.blob();
+  }
+
+  private keepObjectUrl(next: ContentPreview): ContentPreview {
+    const nextUrl =
+      next.kind === 'pdf' ? next.objectUrl : next.kind === 'image' ? next.url : undefined;
+    if (this.objectUrl && this.objectUrl !== nextUrl) URL.revokeObjectURL(this.objectUrl);
+    this.objectUrl = nextUrl;
+    return next;
   }
 
   /** Closes unless a replacement is running: leaving halfway would hide how it ended. */

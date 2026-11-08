@@ -3,11 +3,37 @@
   gap: var(--space-4);
 }
 
-.replace-picker {
+/* Same drop area as the material upload of the node editor. */
+.dropzone {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  gap: var(--space-3);
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 2px dashed var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  text-align: center;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.dropzone.is-dragging {
+  border-color: var(--tpi-primary);
+}
+
+.dropzone-icon {
+  color: var(--tpi-text-secondary);
+}
+
+.dropzone-prompt,
+.replace-hint,
+.replace-status {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
 .replace-file-name {
@@ -18,20 +44,34 @@
   font-size: var(--fs-small);
 }
 
-.replace-hint,
-.replace-status {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
 .replace-status:empty {
   display: none;
 }
 
-.modal-actions {
+.replace-preview {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--tpi-border);
+}
+
+.replace-preview-title {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--tpi-text);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.drawer-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dropzone {
+    transition: none;
+  }
 }

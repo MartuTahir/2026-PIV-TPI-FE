@@ -196,7 +196,8 @@ Las unidades (secciones) son de Cursos, y sus nodos se editan donde vive la secc
 
 El menú ⋮ de cada fila con material ofrece «Reemplazar archivo» (un archivo común) o «Editar enlace o
 video» (un link o un video externo). Los repositorios de GitHub se actualizan con su refresh, y las páginas
-HTML/Markdown se editan en el editor del nodo, así que no lo muestran (`replaceActionOf`).
+HTML/Markdown se editan en el editor del nodo, así que no lo muestran (`replaceActionOf`). Se abre en el mismo
+panel lateral (`GenericDrawer` `lg`) que el alta de material, con la misma zona para arrastrar y soltar.
 
 - **Mismo id**: `ContentReplaceDialogComponent` (`embeds/section-nodes/content-replace-dialog`) llama a
   `POST /api/course/course-contents/{id}/replace`. El material conserva su `course_content_id`, así que los

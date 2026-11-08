@@ -38,6 +38,7 @@ interface Setup {
   readonly contents: {
     readonly replaceFileWithProgress: Mock<() => Observable<ContentReplaceProgress>>;
     readonly replaceExternal: Mock<() => Observable<CourseContent>>;
+    readonly getDownloadUrl: Mock<() => Observable<never>>;
   };
   readonly toast: { readonly success: Mock };
   readonly progress: Subject<ContentReplaceProgress>;
@@ -50,6 +51,8 @@ function setup(resource: SectionResource): Setup {
   const contents = {
     replaceFileWithProgress: vi.fn((): Observable<ContentReplaceProgress> => progress),
     replaceExternal: vi.fn((): Observable<CourseContent> => of({ ...REPLACED, id: resource.id })),
+    // The current version is not read in these tests: the viewer then shows its notice.
+    getDownloadUrl: vi.fn((): Observable<never> => throwError(() => new Error('offline'))),
   };
   const toast = { success: vi.fn() };
   TestBed.configureTestingModule({
@@ -107,6 +110,62 @@ describe('ContentReplaceDialogComponent', () => {
 
     expect(toast.success).toHaveBeenCalledWith('Archivo actualizado', expect.any(String));
     expect(replaced).toHaveBeenCalledWith(REPLACED);
+  });
+
+  it('opens in the side panel and takes a file dropped on it', () => {
+    const { fixture, component, contents } = setup(FILE);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-drawer')).not.toBeNull();
+
+    const pdf = new File(['v2'], 'apunte-v2.pdf');
+    const drop = new Event('drop', { cancelable: true }) as DragEvent;
+    Object.defineProperty(drop, 'dataTransfer', { value: { files: [pdf] } });
+    component.onDrop(drop);
+    component.replaceFile();
+
+    expect(contents.replaceFileWithProgress).toHaveBeenCalledWith('k1', pdf);
+  });
+
+  it('previews the picked file before uploading it', async () => {
+    const { fixture, component, contents } = setup(FILE);
+    const host = fixture.nativeElement as HTMLElement;
+
+    component.selectFile([new File(['hola mundo'], 'apunte-v2.txt', { type: 'text/plain' })]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(host.querySelector('.replace-preview-title')!.textContent).toContain('apunte-v2.txt');
+    expect(host.querySelector('app-content-preview')).not.toBeNull();
+    expect(contents.replaceFileWithProgress).not.toHaveBeenCalled();
+  });
+
+  it('plays the new video as soon as the address is a video', () => {
+    const { fixture, component } = setup(VIDEO);
+    const host = fixture.nativeElement as HTMLElement;
+
+    component.onUrlChange('https://youtu.be/zyxwvutsrqp');
+    fixture.detectChanges();
+
+    const frame = host.querySelector<HTMLIFrameElement>('app-content-preview iframe')!;
+    expect(frame.src).toContain('youtube-nocookie.com/embed/zyxwvutsrqp');
+  });
+
+  it('plays the video a link points at, and shows nothing for a plain page', () => {
+    const { fixture, component } = setup({
+      ...VIDEO,
+      kind: 'LINK',
+      url: 'https://www.youtube.com/watch?v=hhWYnO-gccg',
+    });
+    const host = fixture.nativeElement as HTMLElement;
+    const frame = (): HTMLIFrameElement | null =>
+      host.querySelector<HTMLIFrameElement>('app-content-preview iframe');
+
+    expect(frame()!.src).toContain('youtube-nocookie.com/embed/hhWYnO-gccg');
+
+    component.onUrlChange('https://angular.dev/overview');
+    fixture.detectChanges();
+
+    expect(frame()).toBeNull();
   });
 
   it('rejects a file of a type the backend does not accept, before uploading', () => {

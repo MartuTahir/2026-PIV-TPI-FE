@@ -1,20 +1,38 @@
 @let current = resource();
-@if (mode() === 'file') {
-  <generic-modal
-    [open]="true"
-    [title]="'courses.contentReplace.fileTitle' | t: { name: current.title }"
-    [subtitle]="'courses.contentReplace.fileSubtitle' | t"
-    [closeLabel]="'courses.common.close' | t"
-    [dismissable]="!busy()"
-    (closed)="close()"
-  >
-    <div class="replace-body" [attr.aria-busy]="busy()">
-      @if (error()) {
-        <generic-callout tone="danger" [title]="'courses.contentReplace.errorTitle' | t">
-          {{ error() }}
-        </generic-callout>
-      }
-      <div class="replace-picker">
+<!-- The same side panel the course uses to load a material, so replacing feels like uploading. -->
+<generic-drawer
+  [open]="true"
+  size="lg"
+  [title]="
+    (mode() === 'file' ? 'courses.contentReplace.fileTitle' : 'courses.contentReplace.linkTitle')
+      | t: { name: current.title }
+  "
+  [subtitle]="
+    (mode() === 'file'
+      ? 'courses.contentReplace.fileSubtitle'
+      : 'courses.contentReplace.linkSubtitle'
+    ) | t
+  "
+  [closeLabel]="'courses.common.close' | t"
+  [dismissable]="!busy()"
+  (closed)="close()"
+>
+  <div class="replace-body" [attr.aria-busy]="busy()">
+    @if (error()) {
+      <generic-callout tone="danger" [title]="'courses.contentReplace.errorTitle' | t">
+        {{ error() }}
+      </generic-callout>
+    }
+    @if (mode() === 'file') {
+      <div
+        class="dropzone"
+        [class.is-dragging]="dragging()"
+        (dragover)="onDragOver($event)"
+        (dragleave)="onDragLeave($event)"
+        (drop)="onDrop($event)"
+      >
+        <generic-icon name="upload" [size]="28" class="dropzone-icon" />
+        <p class="dropzone-prompt">{{ 'courses.resourcesEditor.dropOrSelect' | t }}</p>
         <generic-import-button
           variant="secondary"
           [label]="'courses.contentReplace.selectFile' | t"
@@ -23,13 +41,13 @@
           [disabled]="busy()"
           (filesSelected)="selectFile($event)"
         />
+        <p class="replace-hint">{{ 'courses.contentReplace.fileHint' | t: { maxMb: maxMb } }}</p>
         @if (file(); as chosen) {
           <p class="replace-file-name">
             {{ 'courses.contentReplace.selectedFile' | t: { name: chosen.name } }}
           </p>
         }
       </div>
-      <p class="replace-hint">{{ 'courses.contentReplace.fileHint' | t: { maxMb: maxMb } }}</p>
       @if (stage()) {
         <generic-progress
           [value]="step()"
@@ -40,31 +58,31 @@
       }
       <!-- Each step is announced, so a screen reader knows the upload is still moving. -->
       <p class="replace-status" role="status" aria-live="polite">{{ stageLabel() }}</p>
-    </div>
-    <div class="modal-actions" footer>
-      <generic-button variant="ghost" [disabled]="busy()" (click)="close()">
-        {{ 'courses.common.cancel' | t }}
-      </generic-button>
-      <generic-button variant="primary" [disabled]="!file() || busy()" (click)="replaceFile()">
-        {{ (busy() ? 'courses.contentReplace.replacing' : 'courses.contentReplace.replace') | t }}
-      </generic-button>
-    </div>
-  </generic-modal>
-} @else {
-  <generic-modal
-    [open]="true"
-    [title]="'courses.contentReplace.linkTitle' | t: { name: current.title }"
-    [subtitle]="'courses.contentReplace.linkSubtitle' | t"
-    [closeLabel]="'courses.common.close' | t"
-    [dismissable]="!busy()"
-    (closed)="close()"
-  >
-    <div class="replace-body">
-      @if (error()) {
-        <generic-callout tone="danger" [title]="'courses.contentReplace.errorTitle' | t">
-          {{ error() }}
-        </generic-callout>
-      }
+
+      <!-- The version students see now, then the picked file, before anything is uploaded. -->
+      <section class="replace-preview" aria-labelledby="replace-preview-title">
+        <h3 id="replace-preview-title" class="replace-preview-title">
+          @if (file(); as chosen) {
+            {{ 'courses.contentReplace.previewNew' | t: { name: chosen.name } }}
+          } @else {
+            {{ 'courses.contentReplace.previewCurrent' | t }}
+          }
+        </h3>
+        @if (filePreview.isLoading()) {
+          <generic-spinner size="sm" [label]="'courses.contentReplace.previewLoading' | t" />
+        } @else if (filePreview.error()) {
+          <generic-callout tone="info" [title]="'courses.contentReplace.previewErrorTitle' | t">
+            {{ 'courses.contentReplace.previewError' | t }}
+          </generic-callout>
+        } @else if (filePreview.value(); as preview) {
+          <app-content-preview
+            [preview]="preview"
+            [title]="file()?.name ?? current.title"
+            [fileName]="file()?.name ?? current.title"
+          />
+        }
+      </section>
+    } @else {
       <generic-input
         type="url"
         autocomplete="url"
@@ -78,14 +96,33 @@
         [value]="url()"
         (valueChange)="onUrlChange($event)"
       />
-    </div>
-    <div class="modal-actions" footer>
-      <generic-button variant="ghost" [disabled]="busy()" (click)="close()">
-        {{ 'courses.common.cancel' | t }}
+      @if (videoPreview(); as preview) {
+        <section class="replace-preview" aria-labelledby="replace-preview-title">
+          <h3 id="replace-preview-title" class="replace-preview-title">
+            {{
+              (urlChanged()
+                ? 'courses.contentReplace.previewVideoNew'
+                : 'courses.contentReplace.previewVideoCurrent'
+              ) | t
+            }}
+          </h3>
+          <app-content-preview [preview]="preview" [title]="current.title" />
+        </section>
+      }
+    }
+  </div>
+  <div class="drawer-actions" footer>
+    <generic-button variant="ghost" [disabled]="busy()" (click)="close()">
+      {{ 'courses.common.cancel' | t }}
+    </generic-button>
+    @if (mode() === 'file') {
+      <generic-button variant="primary" [disabled]="!file() || busy()" (click)="replaceFile()">
+        {{ (busy() ? 'courses.contentReplace.replacing' : 'courses.contentReplace.replace') | t }}
       </generic-button>
+    } @else {
       <generic-button variant="primary" [disabled]="!urlChanged() || busy()" (click)="saveLink()">
         {{ (busy() ? 'courses.contentReplace.saving' : 'courses.contentReplace.save') | t }}
       </generic-button>
-    </div>
-  </generic-modal>
-}
+    }
+  </div>
+</generic-drawer>

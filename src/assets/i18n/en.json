@@ -22535,7 +22535,14 @@
       "fileDone": "File updated",
       "fileDoneDetail": "“{{ name }}” now shows the new version.",
       "linkDone": "Address updated",
-      "linkDoneDetail": "“{{ name }}” now points to the new address."
+      "linkDoneDetail": "“{{ name }}” now points to the new address.",
+      "previewCurrent": "Current version",
+      "previewNew": "New version: {{ name }}",
+      "previewLoading": "Loading the preview…",
+      "previewErrorTitle": "No preview",
+      "previewError": "The file could not be shown here. You can still replace it.",
+      "previewVideoCurrent": "Current video",
+      "previewVideoNew": "Preview of the new video"
     }
   },
   "attemptLaunch": {

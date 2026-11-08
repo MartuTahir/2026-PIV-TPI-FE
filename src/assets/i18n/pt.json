@@ -22535,7 +22535,14 @@
       "fileDone": "Arquivo atualizado",
       "fileDoneDetail": "“{{ name }}” já mostra a nova versão.",
       "linkDone": "Endereço atualizado",
-      "linkDoneDetail": "“{{ name }}” já aponta para o novo endereço."
+      "linkDoneDetail": "“{{ name }}” já aponta para o novo endereço.",
+      "previewCurrent": "Versão atual",
+      "previewNew": "Nova versão: {{ name }}",
+      "previewLoading": "Carregando a pré-visualização…",
+      "previewErrorTitle": "Sem pré-visualização",
+      "previewError": "Não foi possível mostrar o arquivo aqui. Você ainda pode substituí-lo.",
+      "previewVideoCurrent": "Vídeo atual",
+      "previewVideoNew": "Pré-visualização do novo vídeo"
     }
   },
   "attemptLaunch": {
