@@ -818,19 +818,46 @@ describe('HelpHintComponent', () => {
       it('stands between the button and the pop when the pop opens to the right', async () => {
         expect(await areaWith(rect(100, 24), rect(244, 360))).toEqual({
           left: 132,
-          top: 200,
+          top: 180,
           width: 112,
-          height: 180,
+          height: 220,
         });
       });
 
       it('stands between them too when the pop flips to the left of the button', async () => {
         expect(await areaWith(rect(700, 24), rect(220, 360))).toEqual({
           left: 580,
-          top: 200,
+          top: 180,
           width: 112,
-          height: 180,
+          height: 220,
         });
+      });
+
+      it('keeps its height with a tall pop, centred on it', async () => {
+        const tall = { ...rect(244, 360), top: 100, height: 400, bottom: 500 } as DOMRect;
+
+        const area = (await areaWith(rect(100, 24), tall)) as { top: number; height: number };
+
+        expect(area.height).toBe(220);
+        expect(area.top).toBe(190);
+      });
+
+      it('keeps the same height with a short pop, centred on it', async () => {
+        const short = { ...rect(244, 360), top: 100, height: 240, bottom: 340 } as DOMRect;
+
+        const area = (await areaWith(rect(100, 24), short)) as { top: number; height: number };
+
+        expect(area.height).toBe(220);
+        expect(area.top).toBe(110);
+      });
+
+      it('does not leave the screen when the pop is at the very top', async () => {
+        const atTop = { ...rect(244, 360), top: 0, height: 100, bottom: 100 } as DOMRect;
+
+        const area = (await areaWith(rect(100, 24), atTop)) as { top: number; height: number };
+
+        expect(area.top).toBe(0);
+        expect(area.height).toBe(220);
       });
 
       it('has no place when the pop opens above or below the button', async () => {

@@ -38,6 +38,12 @@ const MASCOT_COLUMN = 112;
 /** The pop sits this far from the button when there is a mascot, so the mascot fits between. */
 const MASCOT_GAP = MASCOT_COLUMN + 8;
 const DEFAULT_GAP = 8;
+/**
+ * Height in px of the place where the mascot stands. It is fixed: the mascot is scaled to this
+ * height, so it looks the same size whatever the height of the pop (more text, longer steps).
+ */
+const MASCOT_HEIGHT = 220;
+
 /** Below this screen width there is no room beside the pop: the help shows without mascot. */
 const MIN_WIDTH_FOR_MASCOT = 560;
 /** Width in px of the pop. */
@@ -501,9 +507,15 @@ export class HelpHintComponent {
     if (pop.left >= button.right) left = pop.left - MASCOT_COLUMN;
     else if (pop.right <= button.left) left = pop.right;
     else return null;
-    const screen = this.document.defaultView?.innerWidth ?? Number.POSITIVE_INFINITY;
+    const view = this.document.defaultView;
+    const screen = view?.innerWidth ?? Number.POSITIVE_INFINITY;
     if (left < 0 || left + MASCOT_COLUMN > screen) return null;
-    return { left, top: pop.top, width: MASCOT_COLUMN, height: pop.height };
+    // Fixed height, centred on the pop and kept inside the screen: the size of the mascot must not
+    // follow the size of the pop.
+    const screenHeight = view?.innerHeight ?? Number.POSITIVE_INFINITY;
+    const centred = pop.top + (pop.height - MASCOT_HEIGHT) / 2;
+    const top = Math.max(0, Math.min(centred, screenHeight - MASCOT_HEIGHT));
+    return { left, top, width: MASCOT_COLUMN, height: MASCOT_HEIGHT };
   }
 
   /** True when the click fell on the column where the mascot stands. */
