@@ -27,6 +27,7 @@ import {
   isNavItemActive,
   navigationFor,
   navigationForRole,
+  NavItem,
   platformNavigation,
   primaryRole,
 } from '../navigation/navigation';
@@ -97,7 +98,21 @@ export class BreadcrumbService {
       : role === 'ADMIN' || role === 'GESTOR'
         ? navigationFor(this.tokenStore.roles(), can)
         : navigationForRole(role, can);
-    const section = [...menu.primary, ...menu.secondary].find(item => isNavItemActive(item, url));
+    const items = [...menu.primary, ...menu.secondary];
+    const path = stripOrganizationRoutePrefix(url);
+    // A page of a course belongs to the courses in the trail, whatever menu item lights up for it
+    // (Mi progreso, Mercado, Calificaciones...): the course layout names the course and the section.
+    // Outside the courses, an item that stands for a course section is a shortcut: it lights up on
+    // the pages it also matches (/attempts, /marketplace), but it is not their section in the trail.
+    const ownsPath = (item: NavItem): boolean =>
+      path === item.path || path.startsWith(`${item.path}/`);
+    const section = /^\/courses\/[^/]+(?:\/|$)/.test(path)
+      ? (items.find(item => item.path === '/courses') ??
+        items.find(item => isNavItemActive(item, url)))
+      : items.find(
+          item =>
+            isNavItemActive(item, url) && (item.courseSection === undefined || ownsPath(item)),
+        );
     // The home page itself: the home crumb of the trail would only repeat it.
     if (
       section &&

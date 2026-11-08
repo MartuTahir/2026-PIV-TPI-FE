@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 
-import { AiQuizError, AiQuizProgress, AiQuizResult } from './ai-quiz.rules';
+import { AiQuizDraft, AiQuizError, AiQuizProgress, AiQuizResult } from './ai-quiz.rules';
 import { AiQuizService } from './ai-quiz.service';
 import { GenerationRequestPayload } from './question-generator.models';
 
@@ -88,14 +88,16 @@ const wireItem = (position: number): Record<string, unknown> => ({
 });
 
 /**
- * Building a quiz with AI, the whole flow against `HttpTestingController`: the services, the
- * snake_case converter and the llm-service and bank contracts are the real ones, so the spec fails
- * if a path, a verb or a wire name changes.
+ * Building a quiz with AI against `HttpTestingController`: the services, the snake_case converter
+ * and the llm-service and bank contracts are the real ones, so the spec fails if a path, a verb or a
+ * wire name changes. Nothing is approved without the professor: generating stops at the draft, and
+ * only what the professor approved reaches the bank.
  */
 describe('AiQuizService', () => {
   let http: HttpTestingController;
   let service: AiQuizService;
   let progress: AiQuizProgress[];
+  let generated: AiQuizDraft | undefined;
   let result: AiQuizResult | undefined;
   let failure: unknown;
 
@@ -114,6 +116,7 @@ describe('AiQuizService', () => {
     http = TestBed.inject(HttpTestingController);
     service = TestBed.inject(AiQuizService);
     progress = [];
+    generated = undefined;
     result = undefined;
     failure = undefined;
   });
@@ -125,15 +128,6 @@ describe('AiQuizService', () => {
       vi.useRealTimers();
     }
   });
-
-  const start = (): void => {
-    service
-      .run(COHORT, PAYLOAD, KEY, step => progress.push(step))
-      .subscribe({
-        next: value => (result = value),
-        error: (error: unknown) => (failure = error),
-      });
-  };
 
   const request = (method: string, url: string): TestRequest =>
     http.expectOne(
@@ -148,182 +142,184 @@ describe('AiQuizService', () => {
     ).toHaveLength(0);
   };
 
-  /** Asks and answers `READY` at once, up to the draft read. */
-  const upToDraft = (draftBody: Record<string, unknown>): void => {
-    start();
-    const created = request('POST', REQUEST_URL);
-    expect(created.request.headers.get('Idempotency-Key')).toBe(KEY);
-    created.flush(wireRequest('READY'), { status: 202, statusText: 'Accepted' });
-    request('GET', DRAFT_URL).flush(draftBody);
-  };
+  describe('generate', () => {
+    const start = (): void => {
+      service
+        .generate(COHORT, PAYLOAD, KEY, step => progress.push(step))
+        .subscribe({
+          next: value => (generated = value),
+          error: (error: unknown) => (failure = error),
+        });
+    };
 
-  it('asks, reviews the draft one question at a time, approves the set and imports into the bank (CA1, CA2)', () => {
-    upToDraft(wireDraft([wireQuestion(1), wireQuestion(2), wireQuestion(3)]));
+    it('asks and hands back the draft as it is, without reviewing any question (CA1)', () => {
+      start();
+      const created = request('POST', REQUEST_URL);
+      expect(created.request.headers.get('Idempotency-Key')).toBe(KEY);
+      created.flush(wireRequest('READY'), { status: 202, statusText: 'Accepted' });
+      request('GET', DRAFT_URL).flush(wireDraft([wireQuestion(1), wireQuestion(2)]));
 
-    for (const position of [1, 2, 3]) {
-      const review = request('PUT', `${DRAFT_URL}/questions/q-${position}/review`);
-      expect(review.request.body).toEqual({ review_status: 'APPROVED' });
-      review.flush(wireQuestion(position, 'APPROVED'));
-    }
-    const approval = request('POST', `${DRAFT_URL}/approval`);
-    approval.flush(
-      wireDraft(
-        [1, 2, 3].map(position => wireQuestion(position, 'APPROVED')),
-        'APPROVED',
-      ),
-    );
-    for (const position of [1, 2, 3]) {
+      expect(failure).toBeUndefined();
+      expect(generated?.requestId).toBe(REQUEST);
+      expect(generated?.draft.questions.map(question => question.reviewStatus)).toEqual([
+        'PENDING',
+        'PENDING',
+      ]);
+      none('PUT', DRAFT_URL);
+      none('POST', `${DRAFT_URL}/approval`);
+      none('POST', ITEMS_URL);
+      expect(progress.map(step => step.stage)).toEqual(['requesting']);
+    });
+
+    it('checks the request every 3 s until it is ready', async () => {
+      start();
+      request('POST', REQUEST_URL).flush(wireRequest('PENDING'), {
+        status: 202,
+        statusText: 'Accepted',
+      });
+      expect(progress.at(-1)?.stage).toBe('generating');
+      none('GET', `${REQUEST_URL}/${REQUEST}`);
+
+      await vi.advanceTimersByTimeAsync(3000);
+      request('GET', `${REQUEST_URL}/${REQUEST}`).flush(wireRequest('GENERATING'));
+      await vi.advanceTimersByTimeAsync(3000);
+      request('GET', `${REQUEST_URL}/${REQUEST}`).flush(wireRequest('READY'));
+      request('GET', DRAFT_URL).flush(wireDraft([wireQuestion(1)]));
+
+      expect(generated?.draft.questions).toHaveLength(1);
+    });
+
+    it('stops with the failure code when the generator fails (CA4)', () => {
+      start();
+      request('POST', REQUEST_URL).flush(
+        wireRequest('FAILED', { failure_code: 'INSUFFICIENT_MATERIAL' }),
+        { status: 202, statusText: 'Accepted' },
+      );
+      expect(failure).toBeInstanceOf(AiQuizError);
+      expect(failure).toMatchObject({ kind: 'generation', failureCode: 'INSUFFICIENT_MATERIAL' });
+      none('GET', DRAFT_URL);
+    });
+
+    it('says there is nothing to review when no question could be generated (CA4)', () => {
+      start();
+      request('POST', REQUEST_URL).flush(wireRequest('READY'), {
+        status: 202,
+        statusText: 'Accepted',
+      });
+      request('GET', DRAFT_URL).flush(
+        wireDraft([wireQuestion(1, 'PENDING', { generation_failed: true })]),
+      );
+      expect(failure).toMatchObject({ kind: 'nothing', requestId: REQUEST });
+    });
+
+    it('stops following when the professor unsubscribes', async () => {
+      const subscription = service
+        .generate(COHORT, PAYLOAD, KEY, step => progress.push(step))
+        .subscribe();
+      request('POST', REQUEST_URL).flush(wireRequest('PENDING'), {
+        status: 202,
+        statusText: 'Accepted',
+      });
+      subscription.unsubscribe();
+      await vi.advanceTimersByTimeAsync(10_000);
+      none('GET', `${REQUEST_URL}/${REQUEST}`);
+    });
+  });
+
+  describe('addApproved', () => {
+    const start = (draftBody: Record<string, unknown>): void => {
+      service
+        .addApproved(COHORT, REQUEST, step => progress.push(step))
+        .subscribe({
+          next: value => (result = value),
+          error: (error: unknown) => (failure = error),
+        });
+      request('GET', DRAFT_URL).flush(draftBody);
+    };
+
+    it('leaves out what the professor did not approve, approves the set and imports only the approved (CA2)', () => {
+      start(
+        wireDraft([wireQuestion(1, 'APPROVED'), wireQuestion(2), wireQuestion(3, 'DISCARDED')]),
+      );
+
+      // A pending question was not chosen: llm-service does not approve a set with pending ones.
+      const discard = request('PUT', `${DRAFT_URL}/questions/q-2/review`);
+      expect(discard.request.body).toEqual({ review_status: 'DISCARDED' });
+      discard.flush(wireQuestion(2, 'DISCARDED'));
+      request('POST', `${DRAFT_URL}/approval`).flush(
+        wireDraft(
+          [wireQuestion(1, 'APPROVED'), wireQuestion(2, 'DISCARDED'), wireQuestion(3, 'DISCARDED')],
+          'APPROVED',
+        ),
+      );
       const imported = request('POST', ITEMS_URL);
       expect(imported.request.urlWithParams).toContain(`cohortId=${COHORT}`);
       expect(imported.request.body).toMatchObject({
-        statement: `¿Cuál es la pregunta número ${position}?`,
-        type: 'MULTIPLE_CHOICE',
-        criterion: { correct_index: 1 },
-        origin: { generation_request_id: REQUEST, position, course_cohort_id: COHORT },
+        statement: '¿Cuál es la pregunta número 1?',
+        origin: { generation_request_id: REQUEST, position: 1, course_cohort_id: COHORT },
       });
-      imported.flush(wireItem(position), { status: 201, statusText: 'Created' });
-    }
+      imported.flush(wireItem(1), { status: 201, statusText: 'Created' });
 
-    expect(failure).toBeUndefined();
-    expect(result?.requestId).toBe(REQUEST);
-    expect(result?.items.map(item => item.itemVersionId)).toEqual([201, 202, 203]);
-    expect(result?.imports.map(line => line.outcome)).toEqual(['created', 'created', 'created']);
-    expect(result?.skipped).toBe(0);
-    expect(progress.map(step => step.stage)).toEqual(
-      expect.arrayContaining(['requesting', 'reviewing', 'importing']),
-    );
-    expect(progress.at(-1)).toEqual({ stage: 'importing', done: 3, total: 3 });
-  });
-
-  it('checks the request every 3 s until it is ready', async () => {
-    start();
-    request('POST', REQUEST_URL).flush(wireRequest('PENDING'), {
-      status: 202,
-      statusText: 'Accepted',
+      expect(failure).toBeUndefined();
+      expect(result?.items.map(item => item.itemVersionId)).toEqual([201]);
+      expect(result?.imports.map(line => line.outcome)).toEqual(['created']);
+      expect(result?.skipped).toBe(2);
+      expect(progress.at(-1)).toEqual({ stage: 'importing', done: 1, total: 1 });
     });
-    expect(progress.at(-1)?.stage).toBe('generating');
-    none('GET', `${REQUEST_URL}/${REQUEST}`);
 
-    await vi.advanceTimersByTimeAsync(3000);
-    request('GET', `${REQUEST_URL}/${REQUEST}`).flush(wireRequest('GENERATING'));
-    await vi.advanceTimersByTimeAsync(3000);
-    request('GET', `${REQUEST_URL}/${REQUEST}`).flush(wireRequest('READY'));
-
-    request('GET', DRAFT_URL).flush(wireDraft([]));
-    expect((failure as AiQuizError).kind).toBe('nothing');
-  });
-
-  it('stops with the failure code when the generator fails (CA4: nothing is imported)', () => {
-    start();
-    request('POST', REQUEST_URL).flush(
-      wireRequest('FAILED', { failure_code: 'INSUFFICIENT_MATERIAL' }),
-      { status: 202, statusText: 'Accepted' },
-    );
-    expect(failure).toBeInstanceOf(AiQuizError);
-    expect(failure).toMatchObject({ kind: 'generation', failureCode: 'INSUFFICIENT_MATERIAL' });
-    none('GET', DRAFT_URL);
-    none('POST', ITEMS_URL);
-  });
-
-  it('discards what could not be generated and what is suspect, and approves the rest', () => {
-    upToDraft(
-      wireDraft([
-        wireQuestion(1),
-        wireQuestion(2, 'PENDING', { generation_failed: true }),
-        wireQuestion(3, 'PENDING', {
-          source: {
-            document_id: 'd',
-            document_name: 'doc',
-            page_number: 1,
-            text: 't',
-            instruction_suspect: true,
-          },
-        }),
-      ]),
-    );
-    const approve = request('PUT', `${DRAFT_URL}/questions/q-1/review`);
-    expect(approve.request.body).toEqual({ review_status: 'APPROVED' });
-    approve.flush(wireQuestion(1, 'APPROVED'));
-    for (const position of [2, 3]) {
-      const discard = request('PUT', `${DRAFT_URL}/questions/q-${position}/review`);
-      expect(discard.request.body).toEqual({ review_status: 'DISCARDED' });
-      discard.flush(wireQuestion(position, 'DISCARDED'));
-    }
-    request('POST', `${DRAFT_URL}/approval`).flush(
-      wireDraft(
-        [wireQuestion(1, 'APPROVED'), wireQuestion(2, 'DISCARDED'), wireQuestion(3, 'DISCARDED')],
-        'APPROVED',
-      ),
-    );
-    request('POST', ITEMS_URL).flush(wireItem(1), { status: 201, statusText: 'Created' });
-
-    expect(result?.items).toHaveLength(1);
-    expect(result?.skipped).toBe(2);
-  });
-
-  it('stops without importing when no question can be approved on its own (CA4)', () => {
-    upToDraft(wireDraft([wireQuestion(1, 'PENDING', { generation_failed: true })]));
-    expect(failure).toMatchObject({ kind: 'nothing', requestId: REQUEST });
-    none('PUT', DRAFT_URL);
-    none('POST', ITEMS_URL);
-  });
-
-  it('imports a draft that an earlier run already approved, without reviewing it again (CA5)', () => {
-    upToDraft(wireDraft([wireQuestion(1, 'APPROVED'), wireQuestion(2, 'APPROVED')], 'APPROVED'));
-    none('PUT', DRAFT_URL);
-    none('POST', `${DRAFT_URL}/approval`);
-    for (const position of [1, 2]) {
-      // The bank answers 200 for a question that was already imported: nothing is duplicated.
-      request('POST', ITEMS_URL).flush(wireItem(position), { status: 200, statusText: 'OK' });
-    }
-    expect(result?.imports.map(line => line.outcome)).toEqual(['existing', 'existing']);
-    expect(result?.items).toHaveLength(2);
-  });
-
-  it('keeps the questions that got in and says which one the bank rejected (CA6)', () => {
-    upToDraft(wireDraft([wireQuestion(1, 'APPROVED'), wireQuestion(2, 'APPROVED')], 'APPROVED'));
-    request('POST', ITEMS_URL).flush(wireItem(1), { status: 201, statusText: 'Created' });
-    request('POST', ITEMS_URL).flush(
-      { message: 'statement: item.statement.required' },
-      { status: 400, statusText: 'Bad Request' },
-    );
-    expect(failure).toBeUndefined();
-    expect(result?.items.map(item => item.itemVersionId)).toEqual([201]);
-    expect(result?.imports.map(line => line.outcome)).toEqual(['created', 'failed']);
-  });
-
-  it('puts a question the bank returns twice in the quiz once (CA6)', () => {
-    upToDraft(wireDraft([wireQuestion(1, 'APPROVED'), wireQuestion(2, 'APPROVED')], 'APPROVED'));
-    request('POST', ITEMS_URL).flush(wireItem(1), { status: 200, statusText: 'OK' });
-    request('POST', ITEMS_URL).flush(wireItem(1), { status: 200, statusText: 'OK' });
-    expect(result?.items).toHaveLength(1);
-  });
-
-  it('fails when none of the questions could be imported (CA6)', () => {
-    upToDraft(wireDraft([wireQuestion(1, 'APPROVED')], 'APPROVED'));
-    request('POST', ITEMS_URL).flush({}, { status: 503, statusText: 'Service Unavailable' });
-    expect(failure).toMatchObject({ kind: 'importAll', requestId: REQUEST });
-  });
-
-  it('names the approval as the step that failed when llm-service refuses the set (CA4)', () => {
-    upToDraft(wireDraft([wireQuestion(1)]));
-    request('PUT', `${DRAFT_URL}/questions/q-1/review`).flush(wireQuestion(1, 'APPROVED'));
-    request('POST', `${DRAFT_URL}/approval`).flush(
-      { error: 'draft_has_retired_sources' },
-      { status: 409, statusText: 'Conflict' },
-    );
-    expect(failure).toMatchObject({ kind: 'approval', requestId: REQUEST });
-    none('POST', ITEMS_URL);
-  });
-
-  it('stops following and calling when the professor unsubscribes', async () => {
-    const subscription = service.run(COHORT, PAYLOAD, KEY, step => progress.push(step)).subscribe();
-    request('POST', REQUEST_URL).flush(wireRequest('PENDING'), {
-      status: 202,
-      statusText: 'Accepted',
+    it('imports nothing and calls nothing when the professor approved no question', () => {
+      start(wireDraft([wireQuestion(1), wireQuestion(2, 'DISCARDED')]));
+      expect(failure).toMatchObject({ kind: 'nothing', requestId: REQUEST });
+      none('PUT', DRAFT_URL);
+      none('POST', `${DRAFT_URL}/approval`);
+      none('POST', ITEMS_URL);
     });
-    subscription.unsubscribe();
-    await vi.advanceTimersByTimeAsync(10_000);
-    none('GET', `${REQUEST_URL}/${REQUEST}`);
+
+    it('imports a draft that was already approved, without approving it again (CA5)', () => {
+      start(wireDraft([wireQuestion(1, 'APPROVED'), wireQuestion(2, 'APPROVED')], 'APPROVED'));
+      none('PUT', DRAFT_URL);
+      none('POST', `${DRAFT_URL}/approval`);
+      for (const position of [1, 2]) {
+        // The bank answers 200 for a question that was already imported: nothing is duplicated.
+        request('POST', ITEMS_URL).flush(wireItem(position), { status: 200, statusText: 'OK' });
+      }
+      expect(result?.imports.map(line => line.outcome)).toEqual(['existing', 'existing']);
+      expect(result?.items).toHaveLength(2);
+    });
+
+    it('keeps the questions that got in and says which one the bank rejected (CA6)', () => {
+      start(wireDraft([wireQuestion(1, 'APPROVED'), wireQuestion(2, 'APPROVED')], 'APPROVED'));
+      request('POST', ITEMS_URL).flush(wireItem(1), { status: 201, statusText: 'Created' });
+      request('POST', ITEMS_URL).flush(
+        { message: 'statement: item.statement.required' },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      expect(failure).toBeUndefined();
+      expect(result?.items.map(item => item.itemVersionId)).toEqual([201]);
+      expect(result?.imports.map(line => line.outcome)).toEqual(['created', 'failed']);
+    });
+
+    it('puts a question the bank returns twice in the quiz once (CA6)', () => {
+      start(wireDraft([wireQuestion(1, 'APPROVED'), wireQuestion(2, 'APPROVED')], 'APPROVED'));
+      request('POST', ITEMS_URL).flush(wireItem(1), { status: 200, statusText: 'OK' });
+      request('POST', ITEMS_URL).flush(wireItem(1), { status: 200, statusText: 'OK' });
+      expect(result?.items).toHaveLength(1);
+    });
+
+    it('fails when none of the questions could be imported (CA6)', () => {
+      start(wireDraft([wireQuestion(1, 'APPROVED')], 'APPROVED'));
+      request('POST', ITEMS_URL).flush({}, { status: 503, statusText: 'Service Unavailable' });
+      expect(failure).toMatchObject({ kind: 'importAll', requestId: REQUEST });
+    });
+
+    it('names the approval as the step that failed when llm-service refuses the set (CA4)', () => {
+      start(wireDraft([wireQuestion(1, 'APPROVED')]));
+      request('POST', `${DRAFT_URL}/approval`).flush(
+        { error: 'draft_has_retired_sources' },
+        { status: 409, statusText: 'Conflict' },
+      );
+      expect(failure).toMatchObject({ kind: 'approval', requestId: REQUEST });
+      none('POST', ITEMS_URL);
+    });
   });
 });

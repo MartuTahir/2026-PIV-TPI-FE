@@ -332,8 +332,8 @@ describe('AccountingPageComponent', () => {
         .items()
         .map(crumb => crumb.label)
         .join(' / ');
-    const link = (host: HTMLElement, label: string): HTMLAnchorElement | undefined =>
-      Array.from(host.querySelectorAll<HTMLAnchorElement>('app-economy-nav a')).find(a =>
+    const sectionLink = (host: HTMLElement, label: string): HTMLAnchorElement | undefined =>
+      Array.from(host.querySelectorAll<HTMLAnchorElement>('generic-nav-tabs a')).find(a =>
         a.textContent?.includes(label),
       );
     const settle = async (harness: RouterTestingHarness): Promise<void> => {
@@ -344,7 +344,7 @@ describe('AccountingPageComponent', () => {
     it('binds the course of the URL when embedded in a course', async () => {
       const { asked, host } = await open(`/courses/${second.courseId}/inventory`);
 
-      expect(host.querySelector('app-economy-nav')).not.toBeNull();
+      expect(host.querySelector('generic-nav-tabs')).not.toBeNull();
       expect(asked.coins?.()).toBeDefined();
     });
 
@@ -352,7 +352,7 @@ describe('AccountingPageComponent', () => {
       const { host } = await open('/courses/gone/inventory');
 
       expect(host.querySelector('generic-empty-state')).not.toBeNull();
-      expect(host.querySelector('app-economy-nav')).toBeNull();
+      expect(host.querySelector('generic-nav-tabs')).toBeNull();
     });
 
     it('opens the course named by the URL', async () => {
@@ -592,13 +592,52 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('.notice')).toBeNull();
     });
 
-    it('keeps the course in the Recursos and Equipamiento tabs of the nav', async () => {
+    it('keeps the course in the links next to the title', async () => {
       const { host } = await open(`/accounting?course=${second.courseId}`);
 
-      expect(link(host, 'Recursos')?.getAttribute('href')).toContain(`course=${second.courseId}`);
-      expect(link(host, 'Equipamiento')?.getAttribute('href')).toContain(
-        `course=${second.courseId}`,
+      expect(sectionLink(host, 'Equipamiento')?.getAttribute('href')).toBe(
+        `/accounting/inventory?course=${second.courseId}`,
       );
+      expect(sectionLink(host, 'Recursos')?.getAttribute('href')).toBe(
+        `/accounting?course=${second.courseId}`,
+      );
+    });
+
+    it('links inside the course when the page is embedded in one', async () => {
+      const { host } = await open(`/courses/${second.courseId}/inventory`);
+
+      expect(sectionLink(host, 'Equipamiento')?.getAttribute('href')).toBe(
+        `/courses/${second.courseId}/inventory/equipment`,
+      );
+      expect(sectionLink(host, 'Recursos')?.getAttribute('href')).toBe(
+        `/courses/${second.courseId}/inventory`,
+      );
+    });
+
+    it('marks the section it shows, with real links that navigate', async () => {
+      const { harness, host } = await open(`/accounting/inventory?course=${second.courseId}`);
+      expect(sectionLink(host, 'Equipamiento')?.getAttribute('aria-current')).toBe('page');
+      expect(sectionLink(host, 'Recursos')?.getAttribute('aria-current')).toBeNull();
+
+      sectionLink(host, 'Recursos')?.click();
+      await settle(harness);
+
+      const url = TestBed.inject(Router).url;
+      expect(url).toContain(`course=${second.courseId}`);
+      expect(url).not.toContain('inventory');
+      expect(sectionLink(host, 'Recursos')?.getAttribute('aria-current')).toBe('page');
+    });
+
+    it('goes back to the resources from the full list of movements', async () => {
+      const { harness, host } = await open(`/accounting/movements?course=${second.courseId}`);
+      expect(sectionLink(host, 'Recursos')?.getAttribute('aria-current')).toBe('page');
+
+      sectionLink(host, 'Recursos')?.click();
+      await settle(harness);
+
+      const url = TestBed.inject(Router).url;
+      expect(url).not.toContain('movements');
+      expect(host.querySelector('app-student-wallet-hero')).not.toBeNull();
     });
   });
 
@@ -721,16 +760,15 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('app-economy-inventory')).toBeNull();
     });
 
-    it('keeps coins, reserved coins, lives and XP on top, then auctions with equipment and the movements', async () => {
+    it('keeps the coins card and the lives and XP on top, then auctions with equipment and the movements', async () => {
       const { host } = await open('/accounting');
       const stats = Array.from(host.querySelectorAll('app-economy-stats'));
       const grid = host.querySelector('.wallet')!;
 
-      // One row of stats, the four cells together: the XP is not a card below any more.
+      // The coins and the reserved ones have their own card; the strip keeps lives and XP.
+      expect(host.querySelector('app-student-wallet-hero')).not.toBeNull();
       expect(stats.length).toBe(1);
       expect(Array.from(stats[0].querySelectorAll('.res')).map(cell => cell.classList[1])).toEqual([
-        'coins',
-        'reserved',
         'lives',
         'xp',
       ]);
@@ -740,6 +778,72 @@ describe('AccountingPageComponent', () => {
         'app-wallet-inventory-panel',
         'generic-section-card',
       ]);
+    });
+
+    describe('the coins card of the wallet', () => {
+      const title = (host: HTMLElement): string =>
+        (host.querySelector('generic-title')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+      it('keeps the title of the wallet and leaves out the subtitle that repeats it', async () => {
+        const { host } = await open('/accounting');
+
+        expect(title(host)).toBe('Recursos');
+        expect(host.querySelector('generic-subtitle')).toBeNull();
+      });
+
+      it('keeps the title of the equipment', async () => {
+        const { host } = await open('/accounting/inventory');
+
+        expect(title(host)).toBe('Equipamiento');
+      });
+
+      it('gives the card the course, the coins and the reserved ones', async () => {
+        const { host } = await open('/accounting');
+        const hero = host.querySelector('app-student-wallet-hero')!;
+        const [course] = COURSES_FIXTURE;
+
+        expect(hero.textContent).toContain(course.courseName);
+        expect(hero.textContent).toContain('450');
+        expect(hero.querySelector('.reserved-num')?.textContent).toContain('120');
+        expect(host.querySelector('app-economy-stats')?.textContent).not.toContain(
+          'Monedas disponibles',
+        );
+      });
+
+      it('links the card to the movements filtered by coins, keeping the course', async () => {
+        const { harness, host } = await open(`/accounting?course=${COURSES_FIXTURE[0].courseId}`);
+
+        const link = host.querySelector<HTMLAnchorElement>('app-student-wallet-hero a.see');
+        expect(link?.getAttribute('href')).toContain('/accounting/movements');
+        expect(link?.getAttribute('href')).toContain('resource=coins');
+        expect(link?.getAttribute('href')).toContain(`course=${COURSES_FIXTURE[0].courseId}`);
+
+        link?.click();
+        await harness.fixture.whenStable();
+
+        expect(TestBed.inject(Router).url).toContain('resource=coins');
+      });
+
+      it('links the reserved coins of the card to the auctions of the course', async () => {
+        const { host } = await open('/accounting');
+        const [course] = COURSES_FIXTURE;
+
+        const link = host.querySelector<HTMLAnchorElement>('app-student-wallet-hero .reserved a');
+
+        expect(link?.getAttribute('href')).toBe(`/courses/${course.courseId}/market/auctions`);
+      });
+
+      it('does not draw the card in the full list of movements', async () => {
+        const { host } = await open('/accounting/movements');
+
+        expect(host.querySelector('app-student-wallet-hero')).toBeNull();
+      });
+
+      it('does not draw the card in the equipment', async () => {
+        const { host } = await open('/accounting/inventory');
+
+        expect(host.querySelector('app-student-wallet-hero')).toBeNull();
+      });
     });
 
     it('shows the full list of movements at /accounting/movements', async () => {
@@ -1253,7 +1357,7 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('generic-page-loading')?.textContent).toContain(
         'Cargando tus cursos...',
       );
-      expect(host.querySelector('app-economy-nav')).toBeNull();
+      expect(host.querySelector('generic-nav-tabs')).toBeNull();
     });
 
     it('offers a retry when the courses fail to load, without sample courses', async () => {

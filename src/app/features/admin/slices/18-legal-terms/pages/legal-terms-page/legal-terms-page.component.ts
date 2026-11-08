@@ -33,6 +33,7 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
+  GenericSubtitle,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -287,6 +288,7 @@ function semVerOf(code: string | null | undefined): SemVer {
     TermsAuditComponent,
     GenericTextarea,
     TPipe,
+    GenericSubtitle,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './legal-terms-page.component.html',

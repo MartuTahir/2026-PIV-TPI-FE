@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  coinsBalanceAfter,
   economyWindow,
   joinStaffTransactions,
   matchingStudentIds,
@@ -214,6 +215,38 @@ describe('periodDays', () => {
   it('leaves the whole course open', () => {
     expect(periodDays('course', now)).toEqual({ from: '', to: '' });
   });
+
+  describe('today and the last days', () => {
+    // A Friday afternoon in Argentina.
+    const friday = new Date('2026-11-06T15:00:00-03:00');
+
+    it('takes today alone', () => {
+      expect(periodDays('today', friday)).toEqual({ from: '2026-11-06', to: '2026-11-06' });
+    });
+
+    it('counts today as one of the last 7 and the last 30 days', () => {
+      expect(periodDays('days7', friday)).toEqual({ from: '2026-10-31', to: '2026-11-06' });
+      expect(periodDays('days30', friday)).toEqual({ from: '2026-10-08', to: '2026-11-06' });
+    });
+
+    it('goes back across the end of a month and of a year', () => {
+      expect(periodDays('days7', new Date('2026-03-02T12:00:00-03:00'))).toEqual({
+        from: '2026-02-24',
+        to: '2026-03-02',
+      });
+      expect(periodDays('days30', new Date('2027-01-10T12:00:00-03:00'))).toEqual({
+        from: '2026-12-12',
+        to: '2027-01-10',
+      });
+    });
+
+    it('keeps the day of Argentina at 23:30, when UTC is already on the next one', () => {
+      const lateNight = new Date('2026-11-06T23:30:00-03:00');
+      expect(lateNight.toISOString().slice(0, 10)).toBe('2026-11-07');
+      expect(periodDays('today', lateNight)).toEqual({ from: '2026-11-06', to: '2026-11-06' });
+      expect(periodDays('days7', lateNight)).toEqual({ from: '2026-10-31', to: '2026-11-06' });
+    });
+  });
 });
 
 describe('salesWindow', () => {
@@ -376,5 +409,65 @@ describe('joinStaffTransactions', () => {
         'coins-c4',
       ]);
     });
+  });
+});
+
+describe('coinsBalanceAfter', () => {
+  const [coins] = toStaffMovements([coinsRow({ balanceAfter: 1180 })]);
+  const [lives] = toStaffMovements([
+    {
+      resource: 'LIVES',
+      studentId: 's1',
+      coins: null,
+      item: null,
+      requestedByRole: null,
+      lives: {
+        id: 'l1',
+        quantity: 1,
+        livesAfter: 3,
+        movementType: 'LIFE_PURCHASE_CREDIT',
+        sourceReferenceId: 'o-3',
+        description: null,
+        createdDatetime: '2026-10-08T21:47:00Z',
+        reversionOfId: null,
+        reversedByEntryId: null,
+      },
+    },
+  ]);
+  const [item] = toStaffMovements([
+    {
+      resource: 'ITEMS',
+      studentId: 's1',
+      coins: null,
+      lives: null,
+      requestedByRole: null,
+      item: {
+        id: 'i1',
+        itemInstanceId: 'x-1',
+        itemName: 'Escudo',
+        itemType: 'SHIELD',
+        movementType: 'ACQUIRED',
+        remainingUsesAfter: 1,
+        maxCharges: 1,
+        challengeId: null,
+        orderId: 'order-1',
+        createdDatetime: '2026-10-08T21:47:00Z',
+      },
+    },
+  ]);
+
+  it('takes the balance of a coins movement', () => {
+    expect(coinsBalanceAfter(coins)).toBe(1180);
+  });
+
+  it('takes the balance of the coins part of a transaction, heading it or not', () => {
+    expect(coinsBalanceAfter({ ...coins, legs: [item] })).toBe(1180);
+    expect(coinsBalanceAfter({ ...item, legs: [coins] })).toBe(1180);
+  });
+
+  it('has no coins balance without a coins part', () => {
+    expect(coinsBalanceAfter(lives)).toBeNull();
+    expect(coinsBalanceAfter(item)).toBeNull();
+    expect(coinsBalanceAfter({ ...item, legs: [lives] })).toBeNull();
   });
 });

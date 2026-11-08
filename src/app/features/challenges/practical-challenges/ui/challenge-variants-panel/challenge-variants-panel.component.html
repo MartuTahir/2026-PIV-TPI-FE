@@ -137,6 +137,19 @@
                 {{ 'challengeVariants.retry' | t }}
               </generic-button>
             }
+            @if (row['removable']) {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                type="button"
+                destructive
+                [disabled]="removingId() !== null"
+                [ariaLabel]="textOf(row['removeLabel'])"
+                (click)="requestRemove(row['id'])"
+              >
+                {{ 'challengeVariants.remove' | t }}
+              </generic-button>
+            }
           </div>
         </ng-template>
       </generic-table>

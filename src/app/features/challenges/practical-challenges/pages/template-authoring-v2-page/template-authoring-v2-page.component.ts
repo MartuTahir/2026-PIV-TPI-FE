@@ -923,7 +923,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                     >
                       <i class="codicon codicon-package" aria-hidden="true"></i>
                     </button>
-                    <!-- The sample is a Java/Maven project: it is offered only for Java. -->
+                    <!-- The sample is a Java/Maven project: it is offered only for Java; otherwise a note says why. -->
                     @if (sampleAvailable()) {
                       <button
                         genericIconButton
@@ -951,6 +951,11 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                     </button>
                   </div>
                 </div>
+                @if (sampleUnavailableReasonKey(); as reasonKey) {
+                  <p class="group-note" data-testid="sample-unavailable-reason">
+                    {{ reasonKey | t }}
+                  </p>
+                }
                 @if (draftFiles().length === 0) {
                   <p class="group-note" role="status">{{ 'practicalAuthoringV2.noFiles' | t }}</p>
                 }
@@ -1306,10 +1311,12 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
               [addBlock]="variantsAddBlock()"
               [creating]="variants.creating()"
               [retryingId]="variants.retryingId()"
+              [removingId]="variants.removingId()"
               [actionError]="variants.actionError()"
               [focusRowId]="variants.focusRowId()"
               (addRequested)="variants.createVariant($event)"
               (retryRequested)="variants.retryVariant($event)"
+              (removeRequested)="variants.removeVariant($event)"
               (reloadRequested)="variants.reload()"
             />
           </section>
@@ -2338,6 +2345,18 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.seededSource() === 'SNAPSHOT' ||
       this.verifyingBaseline()
     );
+  });
+  /**
+   * Why the sample cannot be loaded right now, as the i18n key of a short note; `null` when it can. The
+   * conditions mirror `sampleAvailable` (language, composed project) and `sampleTemplatePending`.
+   */
+  readonly sampleUnavailableReasonKey = computed<string | null>(() => {
+    if (this.language().code !== 'JAVA')
+      return 'practicalAuthoringV2.loadSample.unavailableNotJava';
+    if (!this.sampleAvailable()) return 'practicalAuthoringV2.loadSample.unavailableComposed';
+    return this.sampleTemplatePending()
+      ? 'practicalAuthoringV2.loadSample.unavailablePending'
+      : null;
   });
   /**
    * Which sample the loaded challenge gets: the persisted type decides, never a title or a file name. A bug-fixing or

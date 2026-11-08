@@ -18,7 +18,10 @@ import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/u
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { withoutOrganizationPrefix } from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { navigationForRole, primaryRole } from '../../../../core/layout/navigation/navigation';
 import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -116,6 +119,8 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           [isGestor]="canAssignProfessors()"
           [isArchived]="isArchived()"
           [hasGitOrganization]="hasGitOrganization()"
+          [questionBankOpen]="questionBankOpen()"
+          [compact]="compactHeader()"
           (assignProfessors)="openAssignModal()"
           (openSettings)="goToCourseSection(currentCohort.id, 'settings')"
           (openGroups)="goToCourseSection(currentCohort.id, 'groups')"
@@ -254,8 +259,10 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
       margin-bottom: 1.5rem;
     }
 
-    /* Focused mode hides the tabs, so the gap that separates the content from them goes too. */
-    :host:has([data-focus-task]) .cohort-main-body {
+    /* Focused mode, or a task page that hides the header and the tabs (a new node), has no tabs
+       above the content, so the gap that separates the content from them goes too. */
+    :host:has([data-focus-task]) .cohort-main-body,
+    :host:has([data-hide-course-header][data-hide-course-nav]) .cohort-main-body {
       padding-block-start: 0;
     }
 
@@ -308,6 +315,7 @@ export class CohortLayoutPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
+  private readonly tokenStore = inject(TokenStoreService);
   private readonly capabilities = inject(UserCapabilitiesService);
 
   /** Cohort ID input bound from route parameter `:cohortId` or `:courseId`. */
@@ -319,8 +327,8 @@ export class CohortLayoutPageComponent {
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
   readonly canViewDashboard = this.facade.canViewDashboard;
-  /** The teacher panel tab: the panel code; the route also asks the teaching membership. */
-  readonly canViewTeacherPanel = computed(() => this.permissions.can('viewTeacherPanel'));
+  /** The teacher panel tab: course staff holding the panel code; the route asks the membership. */
+  readonly canViewTeacherPanel = computed(() => this.permissions.can('viewCourseTeacherPanel'));
   readonly isStudent = this.facade.isStudent;
   /**
    * The read-only notice follows the role, not `canWrite()`: that one is also false while the
@@ -336,6 +344,19 @@ export class CohortLayoutPageComponent {
       map(event => event.urlAfterRedirects),
     ),
     { initialValue: this.router.url },
+  );
+  /** The tab on screen asked for the small course header (route data `compactCourseHeader`). */
+  readonly compactHeader = computed(() => {
+    this.url();
+    let route = this.router.routerState.snapshot.root;
+    while (route.firstChild) route = route.firstChild;
+    return route.data['compactCourseHeader'] === true;
+  });
+  /** Whether the course's question bank list is on screen (not the editor of one of its questions). */
+  readonly questionBankOpen = computed(() =>
+    /^\/courses\/[^/]+\/question-bank\/?$/.test(
+      withoutOrganizationPrefix(this.url().split(/[?#]/, 1)[0]),
+    ),
   );
   /** The student's agent chat, only on the course material pages. */
   readonly showAgentChat = computed(() => this.isStudent() && agentChatVisibleAt(this.url()));
@@ -367,6 +388,15 @@ export class CohortLayoutPageComponent {
     if (!this.permissions.can('readCourseContent')) hidden.push('general');
     if (!this.permissions.can('readCourseAttendance')) hidden.push('attendance');
     if (!this.permissions.can('configureCohortParameters')) hidden.push('parameters');
+    // The sections the shell sidebar already offers for the role (it links straight to this
+    // course): the nav keeps only the tabs the sidebar has not.
+    const can = (capability: Parameters<PermissionsService['can']>[0]): boolean =>
+      this.permissions.can(capability);
+    const sidebar = navigationForRole(primaryRole(this.tokenStore.roles()), can);
+    for (const item of [...sidebar.primary, ...sidebar.secondary]) {
+      // A section inside a tab (the market's movements) names no tab of its own.
+      if (item.courseSection && !item.courseSection.includes('/')) hidden.push(item.courseSection);
+    }
     return hidden;
   });
 

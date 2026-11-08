@@ -76,6 +76,11 @@ export interface RetestCandidatesResponse {
   readonly candidates: readonly RetestCandidate[];
 }
 
+/** Answer of the list of batches: their headers, newest first, without attempts. */
+export interface RetestBatchesResponse {
+  readonly batches: readonly RetestBatch[];
+}
+
 /** Body that asks for a batch. Without `attemptIds` the batch takes every eligible outdated attempt. */
 export interface CreateRetestRequest {
   readonly attemptIds?: readonly string[];
@@ -120,6 +125,8 @@ export interface RetestItem {
   readonly adjustmentId: string | null;
   readonly aiState: RetestAiState | null;
   readonly aiCalls: number | null;
+  /** Why it failed or was left out, when the backend has a bounded explanation. */
+  readonly failureDetail: string | null;
 }
 
 /** A batch, with its summary and attempts once it was asked for. */
@@ -175,6 +182,17 @@ export const isSelectable = (candidate: RetestCandidate): boolean => candidate.e
  */
 export const isOutdated = (candidate: RetestCandidate, includeRubric: boolean): boolean =>
   candidate.eligible && (candidate.outdated || (includeRubric && candidate.rubricOutdated));
+
+/**
+ * Tells whether a failed item can be sent back to the queue: only a transient failure changes with a retry.
+ * @param item the item of a batch
+ * @returns true when the backend accepts a retry
+ */
+export const canRetry = (item: RetestItem): boolean =>
+  item.status === 'FAILED' &&
+  (item.reasonCode === 'DISPATCH_FAILED' ||
+    item.reasonCode === 'RUN_FAILED' ||
+    item.reasonCode === 'AI_UNAVAILABLE');
 
 /**
  * Tells whether the batch is waiting for the professor to authorize the spend of the AI evaluator.

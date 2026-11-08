@@ -119,14 +119,6 @@ export function partsFromMinutes(minutes: number): { days: number; hours: number
   return { days: Math.floor(minutes / 1440), hours: Math.floor((minutes % 1440) / 60) };
 }
 
-/** Joins typed days and hours into minutes; `null` when both are empty or either is not a whole number. */
-export function minutesFromParts(days: string, hours: string): number | null {
-  const parts = [days.trim(), hours.trim()];
-  if (parts.every(part => part === '')) return null;
-  if (parts.some(part => part !== '' && !/^\d+$/.test(part))) return null;
-  return Number(parts[0] || 0) * 1440 + Number(parts[1] || 0) * 60;
-}
-
 /**
  * One line with the mechanics of a lot, e.g. "Cargas: 2 · Solo teóricos" or
  * "x1,5 · Por tiempo: 120 min". Empty when the lot carries no configuration.
@@ -242,6 +234,7 @@ export interface AuctionCardView {
   readonly incrementText: string;
   /** Close of an open auction, for the countdown. */
   readonly endsAt: string | null;
+  readonly durationMinutes?: number | null;
   /** Opening, closing or cancellation line for the auctions that are not running. */
   readonly timeText: string;
   readonly canOpenNow: boolean;
@@ -330,6 +323,7 @@ export function toAuctionCardView(
         ? t('increment', { amount: number.format(auction.minIncrement) })
         : '',
     endsAt: open ? auctionInstant(auction.endsAt) : null,
+    durationMinutes: auction.durationMinutes,
     timeText,
     canOpenNow: AUCTION_OPEN_NOW_AVAILABLE && auction.status === 'DRAFT',
     canSchedule: auction.status === 'DRAFT',
