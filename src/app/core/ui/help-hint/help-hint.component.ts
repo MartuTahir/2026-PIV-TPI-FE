@@ -163,6 +163,10 @@ export class HelpHintComponent {
   /** True while this hint put its mascot on stage and has not taken it down yet. */
   private mascotShown = false;
   private currentPet: HelpMascot | null = null;
+  /** The pet this hint already asked the stage to load, so it asks once per pet. */
+  private warmedPet: string | null = null;
+  /** Cancels the early load that waits for the browser to be idle, if one is waiting. */
+  private cancelIdleWarmUp: (() => void) | null = null;
   /** The pop is fading out: it closes when that finishes. */
   private closing = false;
   /** Counts the closings: a fade-out that ends late must not close a help opened again meanwhile. */
@@ -315,7 +319,51 @@ export class HelpHintComponent {
       });
     });
 
-    inject(DestroyRef).onDestroy(() => this.takeMascotDown());
+    // The 3D library and the model are heavy: they load while the browser is idle, as soon as the
+    // "i" is drawn with a pet and room for it, so the first time the help opens there is no wait.
+    effect(() => {
+      if (this.pet() === null || !this.wide()) return;
+      untracked(() => this.warmUpWhenIdle());
+    });
+
+    inject(DestroyRef).onDestroy(() => {
+      this.cancelIdleWarmUp?.();
+      this.takeMascotDown();
+    });
+  }
+
+  /**
+   * Loads the mascot now, without showing it. Called when the pointer or the focus reaches the
+   * "i" (the help is about to open) and when the browser is idle. Does nothing without a pet or
+   * without room for it, and asks the stage only once per pet.
+   */
+  protected warmUp(): void {
+    const pet = this.pet();
+    if (pet === null || !this.wide()) return;
+    const key = `${pet.kind}:${pet.variant ?? 'A'}`;
+    if (this.warmedPet === key) return;
+    this.warmedPet = key;
+    void this.stage.preload(pet.kind, pet.variant);
+  }
+
+  /** Waits for the browser to be idle (or a short delay where it cannot tell) and then warms up. */
+  private warmUpWhenIdle(): void {
+    this.cancelIdleWarmUp?.();
+    const view = this.document.defaultView;
+    if (!view) return;
+    let finished = false;
+    const run = (): void => {
+      finished = true;
+      this.cancelIdleWarmUp = null;
+      this.warmUp();
+    };
+    if (typeof view.requestIdleCallback === 'function') {
+      const id = view.requestIdleCallback(run, { timeout: 3000 });
+      if (!finished) this.cancelIdleWarmUp = (): void => view.cancelIdleCallback(id);
+    } else {
+      const id = view.setTimeout(run, 1500);
+      if (!finished) this.cancelIdleWarmUp = (): void => view.clearTimeout(id);
+    }
   }
 
   /** Reads where the button is now and keeps the side the pop should grow towards. */

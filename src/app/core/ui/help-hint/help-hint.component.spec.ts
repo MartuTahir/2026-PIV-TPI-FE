@@ -67,6 +67,7 @@ describe('HelpHintComponent', () => {
     cheer: vi.fn<HelpMascotStage['cheer']>(),
     speak: vi.fn<HelpMascotStage['speak']>(),
     poke: vi.fn<HelpMascotStage['poke']>(),
+    preload: vi.fn<HelpMascotStage['preload']>(() => Promise.resolve()),
     /** True while a mascot is on stage; a real stage stays inactive when it could not draw one. */
     active: true,
   };
@@ -801,6 +802,84 @@ describe('HelpHintComponent', () => {
 
       expect(seconds).toBeGreaterThanOrEqual(0.8);
       expect(seconds).toBeLessThanOrEqual(2.4);
+    });
+
+    describe('early load', () => {
+      const glyph = (): HTMLElement =>
+        (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.glyph')!;
+
+      afterEach(() => {
+        Reflect.deleteProperty(window, 'requestIdleCallback');
+        Reflect.deleteProperty(window, 'cancelIdleCallback');
+      });
+
+      it('loads the mascot when the pointer reaches the "i"', () => {
+        create({ mascot: { kind: 'fox' } });
+
+        glyph().dispatchEvent(new Event('pointerenter'));
+
+        expect(stage.preload).toHaveBeenCalledTimes(1);
+        expect(stage.preload).toHaveBeenCalledWith('fox', undefined);
+      });
+
+      it('loads the mascot when the "i" gets the focus', () => {
+        create({ mascot: { kind: 'chicken', variant: 'B' } });
+
+        glyph().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+        expect(stage.preload).toHaveBeenCalledWith('chicken', 'B');
+      });
+
+      it('asks the stage once, however many times the pointer or the focus come', () => {
+        create({ mascot: { kind: 'fox' } });
+
+        glyph().dispatchEvent(new Event('pointerenter'));
+        glyph().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        glyph().dispatchEvent(new Event('pointerenter'));
+
+        expect(stage.preload).toHaveBeenCalledTimes(1);
+      });
+
+      it('loads it by itself when the browser is idle, before anyone touches the "i"', () => {
+        Object.defineProperty(window, 'requestIdleCallback', {
+          configurable: true,
+          value: (callback: () => void): number => {
+            callback();
+            return 1;
+          },
+        });
+        Object.defineProperty(window, 'cancelIdleCallback', {
+          configurable: true,
+          value: (): void => undefined,
+        });
+
+        create({ mascot: { kind: 'fox' } });
+
+        expect(stage.preload).toHaveBeenCalledWith('fox', undefined);
+      });
+
+      it('loads nothing when there is no pet', () => {
+        create({ mascot: null });
+
+        glyph().dispatchEvent(new Event('pointerenter'));
+        glyph().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+        expect(stage.preload).not.toHaveBeenCalled();
+      });
+
+      it('loads nothing when there is no room beside the pop for the mascot', () => {
+        const original = window.innerWidth;
+        Object.defineProperty(window, 'innerWidth', { value: 400, configurable: true });
+        try {
+          create({ mascot: { kind: 'fox' } });
+
+          glyph().dispatchEvent(new Event('pointerenter'));
+
+          expect(stage.preload).not.toHaveBeenCalled();
+        } finally {
+          Object.defineProperty(window, 'innerWidth', { value: original, configurable: true });
+        }
+      });
     });
 
     describe('where it stands', () => {

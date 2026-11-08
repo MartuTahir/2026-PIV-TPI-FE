@@ -114,6 +114,18 @@ export class HelpMascotStage {
     this.startLoop();
   }
 
+  /**
+   * Gets a mascot ready without showing it: the 3D library, the renderer and the model of the pet
+   * are loaded now, so the first `show` does not wait for them. The canvas stays hidden. Never
+   * throws: when anything fails there is just no early start, and `show` loads what is missing.
+   */
+  async preload(kind: string, variant?: PetVariant | null): Promise<void> {
+    const spec = petSpec(kind, variant);
+    if (!spec) return;
+    const renderer = await this.ensureRenderer();
+    await renderer?.preload(spec);
+  }
+
   /** Flies the mascot back to the info button and clears the stage when it arrives. */
   async hide(): Promise<void> {
     if (!this.motion || !this.request) return;
