@@ -70,6 +70,8 @@ export class FakeTechnologySelectionStore {
   /** The halves the pick already fills; a spec drives it to check the control is drawn disabled. */
   readonly functionBlocks = signal<readonly ExecutionFunction[]>([]);
   readonly stackOptions = signal<readonly WebStackOption[]>([]);
+  /** The stacks a screen draws: the fake offers every stack it was given. */
+  readonly offeredStacks = computed<readonly WebStackOption[]>(() => this.stackOptions());
   readonly chosenStackId = signal<string | null>(null);
   readonly stackBlocks = signal<Readonly<Record<string, StackBlockCode | null>>>({});
   readonly technologyBlocks = signal<Readonly<Record<string, TechnologyBlockCode | null>>>({});

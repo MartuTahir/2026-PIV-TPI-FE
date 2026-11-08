@@ -113,9 +113,9 @@
             <p>{{ 'technologySelector.dropped' | t: { names: selection.droppedNames() } }}</p>
           </generic-callout>
         }
-        @if (!selection.singleTechnology() && selection.stackOptions().length) {
+        @if (!selection.singleTechnology() && selection.offeredStacks().length) {
           <app-web-stack-selector
-            [stacks]="selection.stackOptions()"
+            [stacks]="selection.offeredStacks()"
             [value]="selection.chosenStackId()"
             [reasons]="selection.stackBlocks()"
             [disabled]="disabled() || readOnly()"

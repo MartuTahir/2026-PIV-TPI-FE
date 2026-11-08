@@ -777,6 +777,112 @@ describe('TechnologySelectionStore', () => {
       await settle();
     }
 
+    describe('which stacks a screen draws', () => {
+      const BOTH = {
+        max_components: 3,
+        capabilities: [],
+        web_stacks: [
+          {
+            stack_id: 'spring-boot',
+            technology_id: 'java',
+            framework: 'spring-boot',
+            persistence: 'none',
+            mode: 'server',
+            available: true,
+          },
+          {
+            stack_id: 'aspnet-core',
+            technology_id: 'csharp',
+            framework: 'aspnet-core',
+            persistence: 'none',
+            mode: 'server',
+            available: true,
+          },
+          {
+            stack_id: 'aspnet-core-efcore-sqlite',
+            technology_id: 'csharp',
+            framework: 'aspnet-core',
+            persistence: 'sqlite',
+            mode: 'server',
+            available: false,
+            unavailable_reason: 'The base image is not published',
+          },
+        ],
+      };
+      const ids = (): string[] => store.offeredStacks().map(stack => stack.id);
+
+      beforeEach(() => {
+        fakeLanguageCatalog().options.set([
+          option('java', {
+            language: 'JAVA',
+            combinations: [pair('ALGORITHMS', true), pair('BUG_FIXING', true)],
+          }),
+          option('csharp', {
+            language: 'CSHARP',
+            combinations: [pair('ALGORITHMS', true), pair('BUG_HUNTING', true)],
+          }),
+        ]);
+      });
+
+      it('offers the stacks of every technology while nothing is ticked, so the stack can lead', async () => {
+        store.challengeType.set('ALGORITHMS');
+        await readStacks(BOTH);
+
+        expect(ids()).toEqual(['spring-boot', 'aspnet-core', 'aspnet-core-efcore-sqlite']);
+      });
+
+      it('leaves out the stacks of another technology once Java is ticked, ASP.NET included', async () => {
+        store.challengeType.set('ALGORITHMS');
+        await readStacks(BOTH);
+
+        store.toggle('java', true);
+
+        expect(ids()).toEqual(['spring-boot']);
+        expect(store.stackOptions().map(stack => stack.id)).toContain('aspnet-core');
+        http.match(URL);
+      });
+
+      it('leaves out the stacks of a technology the chosen modality does not offer', async () => {
+        store.challengeType.set('BUG_FIXING');
+        await readStacks(BOTH);
+
+        expect(ids()).toEqual(['spring-boot']);
+
+        store.challengeType.set('BUG_HUNTING');
+        expect(ids()).toEqual(['aspnet-core', 'aspnet-core-efcore-sqlite']);
+        http.match(URL);
+      });
+
+      it('keeps the stack that is chosen, so it can be changed', async () => {
+        store.challengeType.set('ALGORITHMS');
+        await readStacks(BOTH);
+
+        store.chooseStack('spring-boot');
+
+        expect(store.chosenStackId()).toBe('spring-boot');
+        expect(ids()).toContain('spring-boot');
+        http.match(URL);
+      });
+
+      it('keeps an unavailable stack of an offered technology, with its reason, instead of hiding it', async () => {
+        store.challengeType.set('BUG_HUNTING');
+        await readStacks(BOTH);
+
+        const unavailable = store
+          .offeredStacks()
+          .find(stack => stack.id === 'aspnet-core-efcore-sqlite');
+
+        expect(unavailable?.available).toBe(false);
+        expect(unavailable?.reasonCode).toBe('The base image is not published');
+      });
+
+      it('offers none when the platform published none, as before', async () => {
+        await readStacks({ max_components: 3, capabilities: [], web_stacks: [] });
+
+        expect(ids()).toEqual([]);
+      });
+    });
+
     it('reads nothing about stacks until a screen offers them', async () => {
       await settle();
 

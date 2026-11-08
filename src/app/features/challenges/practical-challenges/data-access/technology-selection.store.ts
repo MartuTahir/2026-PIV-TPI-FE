@@ -209,6 +209,23 @@ export class TechnologySelectionStore {
   });
 
   /**
+   * The web stacks a screen draws: those of a technology the chosen modality offers, minus the ones whose
+   * technology is not ticked once something is (an ASP.NET stack next to Java). The stack already chosen stays so
+   * it can be changed. A stack the platform marks unavailable stays too, with its reason, as long as its technology
+   * is offered. Reading what the platform published at all, with or without a pick, is {@link stackOptions}.
+   */
+  readonly offeredStacks = computed<readonly WebStackOption[]>(() => {
+    const offered = new Set(this.offeredOptions().map(option => option.id));
+    const blocks = this.stackBlocks();
+    const chosen = this.chosenStackId();
+    return this.stackOptions().filter(
+      stack =>
+        stack.id === chosen ||
+        (offered.has(stack.technologyId) && blocks[stack.id] !== 'TECHNOLOGY_REQUIRED'),
+    );
+  });
+
+  /**
    * Why each technology cannot be added to the current selection, or null when it can. The pick
    * made first wins: a row that contradicts it stays, disabled, with its reason.
    *

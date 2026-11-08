@@ -616,9 +616,9 @@
                       <!-- The web stack of the backend, when the platform offers any: what runs it
                            and where it persists, or nothing specific. -->
                       @if (offersStacks()) {
-                        @if (form.selection.stackOptions().length) {
+                        @if (form.selection.offeredStacks().length) {
                           <app-web-stack-selector
-                            [stacks]="form.selection.stackOptions()"
+                            [stacks]="form.selection.offeredStacks()"
                             [value]="form.selection.chosenStackId()"
                             [reasons]="form.selection.stackBlocks()"
                             [disabled]="saving() || challengeLocked()"
