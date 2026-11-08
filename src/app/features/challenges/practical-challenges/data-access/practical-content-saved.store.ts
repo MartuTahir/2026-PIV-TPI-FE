@@ -37,15 +37,3 @@ export const isPracticalContentSaved = (challengeId: string): boolean => {
     return false;
   }
 };
-
-/**
- * Forgets the saved-content marker of a challenge in this tab.
- * @param challengeId challenge identifier
- */
-export const clearPracticalContentSaved = (challengeId: string): void => {
-  try {
-    sessionStorage.removeItem(practicalContentSavedKey(challengeId));
-  } catch {
-    // Nothing to remove when the storage is unavailable.
-  }
-};

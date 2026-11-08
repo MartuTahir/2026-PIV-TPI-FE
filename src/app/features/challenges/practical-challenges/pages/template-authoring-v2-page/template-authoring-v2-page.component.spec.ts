@@ -111,9 +111,9 @@ import { CohortMembershipService } from '../../../../courses/data-access/cohort-
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import {
-  clearPracticalContentSaved,
   isPracticalContentSaved,
   markPracticalContentSaved,
+  practicalContentSavedKey,
 } from '../../data-access/practical-content-saved.store';
 import { ChallengeVariantsService } from '../../data-access/challenge-variants.service';
 import { ChallengeVariantRow } from '../../data-access/challenge-variants.models';
@@ -527,7 +527,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
   beforeEach(() => {
     params.next(convertToParamMap({}));
-    clearPracticalContentSaved('challenge-1');
+    sessionStorage.removeItem(practicalContentSavedKey('challenge-1'));
     toast.info.mockClear();
     api.challenge = resource();
     api.templateFiles = resource();
