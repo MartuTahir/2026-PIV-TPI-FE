@@ -239,3 +239,20 @@ for Vitest ids with a captured sample.
 - **Still to verify in J2:** whether `VitestJunitReportMapper` marks the visible suite of a `.ts` file as visible. It tells
   suites apart with the JavaScript layout name endings (`.test.js`); the parse here worked because the test passes the
   instructor suites explicitly, but the visibility of a `.ts` case was not asserted.
+
+## 12. J2 (bug fixing) result - 2026-11-08
+
+- `DraftLayout.forLanguage(language)` gives the layout of JAVA, TYPESCRIPT and JAVASCRIPT, and nothing for C# or SQL.
+- `BugFixPreviewService` resolves the language first, then validates files and the draft with its layout. The Java-only
+  gate is gone; a language without a layout still answers `PRACTICAL_BUG_FIX_PREVIEW_LANGUAGE_UNSUPPORTED`.
+- `BugFixPreviewSnapshotStore`, `LocalBugFixBaselineRunner` and `LocalBugFixPreviewRunner` read the layout of the run
+  language. The Sandbox runners already sent the toolchain profile of the language (`node22-vitest` for TypeScript).
+- `ChallengeLanguagePolicy`: BUG_FIXING is creatable in JAVA and TYPESCRIPT. JAVASCRIPT stays off until
+  `app.challenge.bug-fixing.javascript.enabled=true`, even with its toolchain on.
+- Catalog: TypeScript publishes BUG_FIXING with `frontend_kind none` and no persistence; JavaScript does not.
+- REFACTORING for TypeScript is still refused: it needs the analyzer (J3).
+- Findings: `VitestJunitReportMapper` only affects the local Node runner, and `LocalRunnerRouter` has no TypeScript
+  runner, so TypeScript bug fixing needs the Sandbox (kafka mode). Real suites are file paths, which `isPrivateCase`
+  already handles. `TemplateInstructorTestFilesProvider` keeps `tests/...` paths as they are, so TypeScript hidden tests
+  reach the Sandbox unchanged; its Java literals only touch the local path, which TypeScript never uses.
+- Tests: preview service (3 new), policy (4 new), catalog (1 new); 14+22+... related classes green; Checkstyle 0, PMD clean.
