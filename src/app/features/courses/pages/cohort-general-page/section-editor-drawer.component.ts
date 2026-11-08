@@ -53,7 +53,6 @@ import {
   type RuleGroup,
   type RuleNode,
   type Section,
-  withSubsections,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import type { Biome } from '../../../roadmap/data-access/roadmap/biomes';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
@@ -82,7 +81,8 @@ import {
   type PrerequisiteOptions,
   type PrerequisiteSection,
 } from '../../../roadmap/domain/prerequisite-options';
-import { unitRuleCandidates } from '../../../roadmap/domain/unlock-rules';
+import { prerequisitePolicy } from '../../../roadmap/domain/prerequisite-policy';
+import { roadmapErrorMessage } from '../../../roadmap/data-access/roadmap/roadmap-error-message';
 import { PrerequisitePickerComponent } from '../../../roadmap/ui/prerequisite-picker/prerequisite-picker.component';
 import {
   RequirementsRulePanelComponent,
@@ -212,32 +212,35 @@ export class SectionEditorDrawerComponent implements OnInit {
   readonly ruleOptions = computed<PrerequisiteOptions>(() => {
     const unit = this.unit();
     if (!unit) return { sections: [], elements: [] };
-    const candidates = unitRuleCandidates(this.store.sections(), unit.id);
-    // If the unit is the first one there is nothing before it; still let the teacher pick
-    // another unit and let the backend reject a rule that would close a cycle.
-    const offered = candidates.length
-      ? candidates
-      : this.store
-          .sections()
-          .filter(section => section.id !== unit.id)
-          .map(section => ({
-            id: section.id,
-            name: section.name,
-            blocked: false,
-            misplaced: false,
-          }));
-    const all = withSubsections(this.store.sections());
-    const byId = new Map(all.map(section => [section.id, section]));
+    const policy = prerequisitePolicy(this.store.sections(), []);
+    const saved = new Set(this.ruleLeafIds());
+    const verdictFor = (kind: 'section' | 'node', id: string) =>
+      policy({ kind: 'section', id: unit.id }, { kind, id });
+    const reasonFor = (kind: 'section' | 'node', id: string): string => {
+      const verdict = verdictFor(kind, id);
+      const reason = verdict.reasons[0];
+      if (!reason) return '';
+      if (reason === 'containment')
+        return this.i18n.t(
+          kind === 'node'
+            ? 'sectionDrawer.rules.blocked.nodeContainment'
+            : 'sectionDrawer.rules.blocked.sectionContainment',
+        );
+      if (reason === 'self') return this.i18n.t('sectionDrawer.rules.blocked.self');
+      if (reason === 'cycle') return this.i18n.t('sectionDrawer.rules.blocked.cycle');
+      return this.i18n.t('sectionDrawer.rules.blocked.other', {
+        reason: this.i18n.t(`prerequisitePolicy.reason.${reason}`),
+      });
+    };
     const elements: PrerequisiteOption[] = [];
-    const blocked = new Map(offered.map(candidate => [candidate.id, candidate.blocked]));
-
-    const build = (section: Section, path: string, isTopLevel: boolean): PrerequisiteSection => {
+    const build = (section: Section, path: string, _isTopLevel: boolean): PrerequisiteSection => {
       const element: PrerequisiteOption = {
         id: section.id,
         kind: 'section',
         name: section.name,
         path,
-        blocked: isTopLevel ? (blocked.get(section.id) ?? false) : false,
+        blocked: !verdictFor('section', section.id).allowed && !saved.has(section.id),
+        reason: reasonFor('section', section.id),
       };
       elements.push(element);
       const nodes: PrerequisiteOption[] = section.activities
@@ -249,7 +252,8 @@ export class SectionEditorDrawerComponent implements OnInit {
           kind: 'node',
           name: activity.name,
           path: '',
-          blocked: false,
+          blocked: !verdictFor('node', activity.id).allowed && !saved.has(activity.id),
+          reason: reasonFor('node', activity.id),
         }));
       elements.push(...nodes);
       const childSections = [...(section.subsections ?? [])]
@@ -258,10 +262,7 @@ export class SectionEditorDrawerComponent implements OnInit {
       return { element, nodes, sections: childSections };
     };
 
-    const tree = offered.flatMap(candidate => {
-      const section = byId.get(candidate.id);
-      return section ? [build(section, '', true)] : [];
-    });
+    const tree = this.store.sections().map(section => build(section, '', true));
     return { sections: tree, elements };
   });
 
@@ -296,7 +297,10 @@ export class SectionEditorDrawerComponent implements OnInit {
       this.currentRuleDraft(),
       id => this.ruleNames().get(id) ?? id,
       n => this.i18n.t('requirementsPicker.groupLabel', { n }),
-      () => 'unit',
+      id =>
+        this.ruleOptions().elements.find(element => element.id === id)?.kind === 'node'
+          ? 'node'
+          : 'unit',
     );
   });
   readonly ruleSummary = computed(() => {
@@ -629,7 +633,11 @@ export class SectionEditorDrawerComponent implements OnInit {
           // A step after the settings may have bumped the revision: re-read it so a retry does
           // not hit a false conflict.
           this.settingsResource.reload();
-          this.saveError.set(this.errorText(error));
+          this.saveError.set(
+            this.ruleDirty()
+              ? roadmapErrorMessage(error, this.i18n.t('roadmapStore.unitRulesFailed'), this.i18n)
+              : this.errorText(error),
+          );
         },
       });
   }
@@ -667,6 +675,7 @@ export class SectionEditorDrawerComponent implements OnInit {
           subscriber.complete();
         },
         error => subscriber.error(error),
+        { inlineError: true },
       );
     });
   }

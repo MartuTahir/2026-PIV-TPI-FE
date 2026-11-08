@@ -8,6 +8,7 @@ import { SectionsService } from '../../data-access/sections.service';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import {
   DEFAULT_SECTION_SETTINGS,
   DEFAULT_SECTION_SETTINGS_RESPONSE,
@@ -102,6 +103,7 @@ describe('SectionEditorDrawerComponent', () => {
     unitOfCourseSection: vi.fn().mockReturnValue(undefined),
     sections: vi.fn().mockReturnValue([]),
     updateSection: vi.fn(),
+    saveUnitRules: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -167,7 +169,77 @@ describe('SectionEditorDrawerComponent', () => {
       expect.objectContaining({ rule: { op: 'AND', minXp: 200, operands: [] } }),
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(undefined);
+  });
+
+  it('renders the XP field before the prerequisite picker', () => {
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue({ id: 'unit-1', name: 'Unit' });
+    roadmapStoreStub.sections.mockReturnValue([{ id: 'unit-1', name: 'Unit', activities: [] }]);
+    fixture = TestBed.createComponent(SectionEditorDrawerComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('section', mockSection);
+    fixture.detectChanges();
+    const panel = fixture.nativeElement as HTMLElement;
+    const input = panel.querySelector('.xp-field');
+    const picker = panel.querySelector('app-prerequisite-picker');
+    if (!input || !picker) throw new Error('Expected XP input and prerequisite picker');
+    expect(input.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(undefined);
+  });
+
+  it('blocks own-section nodes and cyclic section nodes with a specific reason', () => {
+    const owner = { id: 'unit-1', name: 'Unit', activities: [] as Activity[] };
+    const later = { id: 'unit-2', name: 'Later', activities: [] as Activity[] };
+    const depends = {
+      id: 'unit-3',
+      name: 'Depends',
+      activities: [] as Activity[],
+      prerequisiteSectionIds: ['unit-1'],
+    };
+    const ownNode = {
+      id: 'own-node',
+      name: 'Own node',
+      type: 'theory' as const,
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+    };
+    const laterNode = {
+      id: 'later-node',
+      name: 'Later node',
+      type: 'theory' as const,
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+    };
+    const dependsNode = {
+      id: 'depends-node',
+      name: 'Depends node',
+      type: 'theory' as const,
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+    };
+    owner.activities.push(ownNode);
+    later.activities.push(laterNode);
+    depends.activities.push(dependsNode);
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(owner);
+    roadmapStoreStub.sections.mockReturnValue([owner, later, depends]);
+    fixture = TestBed.createComponent(SectionEditorDrawerComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('section', mockSection);
+    fixture.detectChanges();
+    const options = component.ruleOptions().elements;
+    const ownOption = options.find(option => option.id === 'own-node');
+    const laterOption = options.find(option => option.id === 'later-node');
+    const dependsOption = options.find(option => option.id === 'depends-node');
+    expect(ownOption?.blocked).toBe(true);
+    expect(ownOption?.reason).toContain('misma sección');
+    expect(laterOption?.blocked).toBe(false);
+    expect(dependsOption?.blocked).toBe(true);
+    expect(dependsOption?.reason).toContain('ciclo');
     roadmapStoreStub.unitOfCourseSection.mockReturnValue(undefined);
   });
 
