@@ -54,10 +54,13 @@ export const cohortMembershipGuard: CanActivateFn = route => {
     return router.parseUrl(ACCESS_DENIED_PATH);
   }
 
+  const isSurveyRoute = route.routeConfig?.path === `:${COHORT_ID_PARAM}/survey`;
+
   // A transient failure already shown by the cohort layout needs an explicit retry, not another
-  // guard request each time a protected tab is entered.
+  // guard request each time a protected tab is entered. The survey sits outside that layout, so
+  // send it to the general tab where the failure can be shown.
   if (cohortFacade.hasMembershipErrorFor(cohortId)) {
-    return true;
+    return isSurveyRoute ? router.parseUrl(`/courses/${cohortId}/general`) : true;
   }
 
   const childPath = route.firstChild?.routeConfig?.path ?? '';
@@ -85,7 +88,7 @@ export const cohortMembershipGuard: CanActivateFn = route => {
       // can explain the failure and offer a manual retry instead of claiming access is denied.
       logger.error('Failed to resolve cohort membership', error);
       cohortFacade.setMembershipFailure(cohortId);
-      if (route.routeConfig?.path === `${COHORT_ID_PARAM}/survey`) {
+      if (isSurveyRoute) {
         return of(router.parseUrl(`/courses/${cohortId}/general`));
       }
       return of(true);

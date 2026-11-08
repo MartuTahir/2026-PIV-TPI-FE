@@ -2636,6 +2636,9 @@ export class EntityEditorDialogComponent implements OnInit {
     this.kind() === 'section' ? NAME_MAX_LENGTH : undefined,
   );
 
+  /** Shows the description count for nodes and keeps the backend limit visible while editing. */
+  readonly descriptionMaxLength = NODE_DESCRIPTION_MAX_LENGTH;
+
   /** Keeps legacy node descriptions above the limit from being saved without correction. */
   readonly descriptionError = computed(() => {
     if (this.kind() !== 'node' || this.description().length <= NODE_DESCRIPTION_MAX_LENGTH)
