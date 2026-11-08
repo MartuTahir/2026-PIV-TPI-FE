@@ -298,7 +298,11 @@ export class PlatformAiRequest {
     return pending;
   }
 
-  private submitPreflight(input: RequestInput, body: RubricAssistInput, key: string) {
+  private submitPreflight(
+    input: RequestInput,
+    body: RubricAssistInput,
+    key: string,
+  ): Observable<never> {
     return this.api.requestPreflight(input.courseId, body, key).pipe(
       tap(job => this.remember(input, 'preflight', job.id, undefined, key)),
       switchMap(job => this.followPreflight(input, body, job.id)),
@@ -306,7 +310,11 @@ export class PlatformAiRequest {
     );
   }
 
-  private followPreflight(input: RequestInput, body: RubricAssistInput, id: string) {
+  private followPreflight(
+    input: RequestInput,
+    body: RubricAssistInput,
+    id: string,
+  ): Observable<never> {
     return pollJob(() => this.api.preflight(input.courseId, id)).pipe(
       switchMap(job => {
         if (!isFinishedJob(job.status)) return EMPTY;
@@ -318,7 +326,11 @@ export class PlatformAiRequest {
     );
   }
 
-  private propose(input: RequestInput, body: RubricAssistInput, preflightId: string) {
+  private propose(
+    input: RequestInput,
+    body: RubricAssistInput,
+    preflightId: string,
+  ): Observable<never> {
     this.phase.set('proposing');
     const key = crypto.randomUUID();
     this.remember(input, 'proposal', undefined, preflightId, key);
@@ -330,7 +342,7 @@ export class PlatformAiRequest {
     body: RubricAssistInput,
     preflightId: string,
     key: string,
-  ) {
+  ): Observable<never> {
     return this.api
       .requestProposal(input.courseId, { ...body, preflight_id: preflightId }, key)
       .pipe(
@@ -340,7 +352,7 @@ export class PlatformAiRequest {
       );
   }
 
-  private followProposal(courseId: string, id: string) {
+  private followProposal(courseId: string, id: string): Observable<never> {
     return pollJob(() => this.api.proposal(courseId, id)).pipe(
       switchMap(job => {
         if (!isFinishedJob(job.status)) return EMPTY;
@@ -355,7 +367,7 @@ export class PlatformAiRequest {
     );
   }
 
-  private insufficient(courseId: string, job: RubricAssistJob<PreflightResult>) {
+  private insufficient(courseId: string, job: RubricAssistJob<PreflightResult>): Observable<never> {
     clearPendingJob(courseId, this.storage);
     this.missing.set(
       (job.result?.missing ?? []).map(item => ({ key: item.dimension_key, reason: item.reason })),
@@ -372,7 +384,7 @@ export class PlatformAiRequest {
     );
   }
 
-  private jobFailed(courseId: string, job: RubricAssistJob<unknown>) {
+  private jobFailed(courseId: string, job: RubricAssistJob<unknown>): Observable<never> {
     clearPendingJob(courseId, this.storage);
     this.failure.set(job.failure_code ?? 'UNKNOWN');
     this.phase.set('failed');
@@ -384,7 +396,7 @@ export class PlatformAiRequest {
    * lost connection or a job still active leave it there, because the record is the only way back
    * to it (the server cannot list the active request yet, pending P4).
    */
-  private failFollowing(failure: unknown) {
+  private failFollowing(failure: unknown): Observable<never> {
     const keep =
       isTransientFailure(failure) || authoringErrorCode(failure) === 'AUTHORING_JOB_ACTIVE';
     if (!keep && this.input) clearPendingJob(this.input.courseId, this.storage);
@@ -397,7 +409,7 @@ export class PlatformAiRequest {
   }
 
   /** A request that created nothing failed: any job on record is another one, and stays. */
-  private fail(failure: unknown) {
+  private fail(failure: unknown): Observable<never> {
     const code = authoringErrorCode(failure);
     if (code === 'EVALUATION_AUTHORING_BLOCKED') {
       this.blockedUntil.set(blockedUntilOf(failure, Date.now()));

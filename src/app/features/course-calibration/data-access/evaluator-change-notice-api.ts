@@ -8,7 +8,10 @@ import { coursePath, QUIET_WIRE } from './course-calibration-api';
 /** What the teacher answers: keep the current evaluator or switch to the one offered. */
 export type EvaluatorNoticeDecision = 'KEEP' | 'SWITCH';
 
-/** `GET .../evaluator-change-notice` (200): the admin changed the evaluator the course could use. */
+/**
+ * `GET .../evaluator-change-notice` (200): the admin changed the evaluator the course could use.
+ * Field names are the server's wire names (snake_case), kept as the backend contract defines them.
+ */
 export interface EvaluatorChangeNotice {
   kept_deployment_id: string;
   kept_model: string;

@@ -69,7 +69,7 @@ export function platformCalibrationModels(): CalibrationModelChoice {
     ),
     loading: computed(() => candidates.isLoading() || target.isLoading()),
     failed: computed(() => !!candidates.error() || !!target.error()),
-    reload: () => {
+    reload: (): void => {
       candidates.reload();
       target.reload();
     },
@@ -227,7 +227,7 @@ function platformCalibration(): CalibrationScope {
     launchLink: signal([INSTITUTIONAL_CALIBRATION_PATH, 'launch']).asReadonly(),
     createLink: signal([INSTITUTIONAL_CALIBRATION_PATH, 'create']).asReadonly(),
     newCasesLink: signal([INSTITUTIONAL_CALIBRATION_PATH, 'new-cases']).asReadonly(),
-    reloadState: () => {
+    reloadState: (): void => {
       profile.reload();
       evaluator.reload();
     },
