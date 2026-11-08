@@ -1,4 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -2722,7 +2723,8 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
           // The repository is being created: not a failure. The page stays, the editors wait for
           // it and the draft is kept in this browser until it can be saved.
           this.saveFoundProvisioning.set(true);
-          this.provisioning.markProvisioning(submittedId);
+          // The first status read waits what the backend asked for, as in the template editor.
+          this.provisioning.markProvisioning(submittedId, this.retryAfterSecondsOf(error));
           this.toast.info(this.i18n.t('challengeProvisioning.saveRefused'));
           return;
         }
@@ -2758,6 +2760,23 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
         error.status === 409 &&
         !!error.type?.endsWith(CHALLENGE_PROVISIONING_PROBLEM))
     );
+  }
+
+  /**
+   * Seconds the backend asked to wait before reading the repository state again, from the
+   * `Retry-After` header of a refused write.
+   * @param error the caught error
+   * @returns the seconds to wait, or undefined when the header is missing or not a number
+   */
+  private retryAfterSecondsOf(error: unknown): number | undefined {
+    const header =
+      error instanceof ChallengeAuthoringWriteError
+        ? error.retryAfter
+        : error instanceof HttpErrorResponse
+          ? (error.headers?.get('Retry-After') ?? undefined)
+          : undefined;
+    const seconds = Number(header);
+    return header && Number.isFinite(seconds) ? seconds : undefined;
   }
 
   /**

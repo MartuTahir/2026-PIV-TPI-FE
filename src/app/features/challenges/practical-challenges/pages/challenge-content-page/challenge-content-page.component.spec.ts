@@ -2364,6 +2364,46 @@ describe('ChallengeContentPageComponent', () => {
       }
     });
 
+    it('waits the Retry-After of the refused save before reading the repository state', () => {
+      vi.useFakeTimers();
+      try {
+        serviceStub.provisioningStatus.mockReturnValue(
+          of({ status: 'READY', retryable: true, errorCode: null, baselineMatches: null }),
+        );
+        serviceStub.syncTemplate.mockReturnValue(
+          throwError(
+            () =>
+              new ChallengeAuthoringWriteError(409, 'provisioning', {
+                type: 'https://tpi.utn.frc/errors/challenge-provisioning',
+                title: undefined,
+                detail: undefined,
+                retryAfter: '3',
+              }),
+          ),
+        );
+        seedBugHunting([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+        const workbench = fixture.debugElement.query(
+          element => element.name === 'app-inline-authoring-workbench',
+        );
+        workbench.triggerEventHandler('keyChange', {
+          type: ChallengeType.BugHunting,
+          scoringMode: 'ALL_OR_NOTHING',
+          answerMode: 'OPTIONS',
+          bugs: [{ id: 'bug-1', lines: { from: 1, to: 1 } }],
+          blanks: [],
+        });
+        workbench.triggerEventHandler('save', undefined);
+        fixture.detectChanges();
+
+        vi.advanceTimersByTime(2999);
+        expect(serviceStub.provisioningStatus).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1);
+        expect(serviceStub.provisioningStatus).toHaveBeenCalledWith('challenge-1');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('names on its save where the professor goes once the challenge is saved', () => {
       useContext();
       seedBugHunting([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
