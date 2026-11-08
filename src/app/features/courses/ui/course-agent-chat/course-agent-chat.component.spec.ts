@@ -523,6 +523,27 @@ describe('CourseAgentChatComponent', () => {
       expect(host.querySelector('.agent-chat')).toBeNull();
     });
 
+    it('puts a saved height back on screen when the window is smaller than when it was saved', async () => {
+      localStorage.setItem('agent-chat-bubble-bottom', '5000');
+      fixture = TestBed.createComponent(CourseAgentChatComponent);
+      fixture.componentRef.setInput('cohortId', 'c1');
+      await render();
+
+      // The window is 768 px high: the bubble keeps its whole body under the top edge.
+      expect(fixture.componentInstance.bubbleBottom()).toBe(768 - 56 - 8);
+    });
+
+    it('asks for the focus to go to the way back when it is hidden from the chat header', async () => {
+      await open();
+      const requests = (): number => TestBed.inject(AgentChatBubbleService).restoreFocus();
+      expect(requests()).toBe(0);
+
+      host.querySelector<HTMLButtonElement>('.agent-chat-hide')?.click();
+      await render();
+
+      expect(requests()).toBe(1);
+    });
+
     it('does not say the panel is expanded while it is out of sight during a drag', async () => {
       await open();
       expect(launcher().getAttribute('aria-expanded')).toBe('true');

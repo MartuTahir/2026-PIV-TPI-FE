@@ -179,6 +179,17 @@ describe('CohortStudentPanelComponent', () => {
       expect(slot().classList).not.toContain('is-highlighted');
     });
 
+    it('takes the focus when the bubble is hidden from inside the chat', async () => {
+      withAgent();
+      const bubble = TestBed.inject(AgentChatBubbleService);
+      bubble.hide();
+      bubble.requestRestoreFocus();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(showAgentButton());
+    });
+
     it('shows the button once the student hid the bubble, and brings it back', () => {
       withAgent();
       const bubble = TestBed.inject(AgentChatBubbleService);

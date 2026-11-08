@@ -2,12 +2,16 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -65,11 +69,22 @@ export class CohortStudentPanelComponent {
 
   /** The bubble has just been stored: the button that brings it back is marked for a moment. */
   protected readonly agentHighlighted = signal(false);
+  private readonly injector = inject(Injector);
+  private readonly restoreButton = viewChild<ElementRef<HTMLButtonElement>>('restore');
   private highlightTimer: ReturnType<typeof setTimeout> | undefined;
   private wasHidden = this.agentBubble.hidden();
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.highlightTimer));
+    // The student hid the bubble from inside the chat: the focus comes to this button, not to <body>.
+    effect(() => {
+      if (this.agentBubble.restoreFocus() === 0) return;
+      untracked(() =>
+        afterNextRender(() => this.restoreButton()?.nativeElement.focus(), {
+          injector: this.injector,
+        }),
+      );
+    });
     effect(() => {
       const hidden = this.agentHidden();
       untracked(() => {

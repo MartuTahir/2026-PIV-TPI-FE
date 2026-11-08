@@ -15,6 +15,16 @@ export class AgentChatBubbleService {
    */
   readonly available = signal(false);
 
+  /**
+   * Counts the requests to move the focus to the way back (the restore button of the course page)
+   * after the bubble was hidden from inside the chat. The page owns the button, so it does the focusing.
+   */
+  readonly restoreFocus = signal(0);
+
+  requestRestoreFocus(): void {
+    this.restoreFocus.update(count => count + 1);
+  }
+
   hide(): void {
     this.hidden.set(true);
     saveBubbleHidden();

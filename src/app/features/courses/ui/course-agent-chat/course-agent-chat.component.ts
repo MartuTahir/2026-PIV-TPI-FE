@@ -125,7 +125,7 @@ export class CourseAgentChatComponent {
   private inFlight: Subscription | undefined;
 
   /** Distance of the bubble from the bottom edge once the student moved it; `null` = default. */
-  readonly bubbleBottom = signal<number | null>(loadBubbleBottom());
+  readonly bubbleBottom = signal<number | null>(this.storedBottom());
   /** The side of the screen the bubble sits on; everything else mirrors it. */
   readonly bubbleEdge = signal<BubbleEdge>(loadBubbleEdge());
   /** Where the panel opens, so it never overlaps the bubble nor runs off the screen. */
@@ -155,6 +155,8 @@ export class CourseAgentChatComponent {
   private settledAt = 0;
   /** A drag ends in a click event that must not open or close the panel. */
   private swallowClick = false;
+  /** Stops the drop or hide animation in progress, so it never touches a stale element. */
+  private cancelMotion: (() => void) | undefined;
   private resizeFrame = 0;
   private swallowTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -170,6 +172,7 @@ export class CourseAgentChatComponent {
       clearTimeout(this.tooltipTimer);
       clearTimeout(this.swallowTimer);
       cancelAnimationFrame(this.resizeFrame);
+      this.cancelMotion?.();
       this.bubble.available.set(false);
     });
     effect(() => this.bubble.available.set(this.available()));
@@ -244,6 +247,8 @@ export class CourseAgentChatComponent {
   onBubblePointerDown(event: PointerEvent): void {
     // A second finger must not take over a press in progress.
     if (event.button !== 0 || this.press) return;
+    this.cancelMotion?.();
+    this.cancelMotion = undefined;
     this.scale.set(rootScale());
     const bubble = event.currentTarget as HTMLElement;
     const rect = bubble.getBoundingClientRect();
@@ -303,7 +308,7 @@ export class CourseAgentChatComponent {
     if (hide) {
       this.endPress();
       this.state.open.set(false);
-      animateHide(press.bubble, offset, () => this.bubble.hide());
+      this.cancelMotion = animateHide(press.bubble, offset, () => this.bubble.hide());
       return;
     }
     // Dropped anywhere: it settles on the nearest side edge at the height it was let go.
@@ -314,7 +319,7 @@ export class CourseAgentChatComponent {
     this.endPress();
     // It keeps its dragged look until the new place is rendered, then glides there.
     this.afterRender(() => {
-      animateDrop(press.bubble, dropped);
+      this.cancelMotion = animateDrop(press.bubble, dropped);
       if (this.state.open()) {
         this.scrollToEnd();
         this.focusComposerOrLog();
@@ -357,10 +362,8 @@ export class CourseAgentChatComponent {
   hideBubble(): void {
     this.state.open.set(false);
     this.bubble.hide();
-    // The launcher is gone: the focus goes to the way back that the course page offers.
-    afterNextRender(() => document.querySelector<HTMLElement>('.hud-agent-slot button')?.focus(), {
-      injector: this.injector,
-    });
+    // The launcher is gone: the way back that the course page offers takes the focus.
+    this.bubble.requestRestoreFocus();
   }
 
   /** Puts the bubble at a height and an edge, remembers it and gives an open panel its side. */
@@ -370,6 +373,14 @@ export class CourseAgentChatComponent {
     saveBubbleBottom(bottom);
     saveBubbleEdge(edge);
     if (this.state.open()) this.updatePanelSide(bottom);
+  }
+
+  /** The saved height, kept on screen at the size of this window; `null` when never moved. */
+  private storedBottom(): number | null {
+    const stored = loadBubbleBottom();
+    return stored === null
+      ? null
+      : clampBottom(stored, window.innerHeight, BUBBLE_SIZE * this.scale());
   }
 
   /**
@@ -382,6 +393,11 @@ export class CourseAgentChatComponent {
     this.resizeFrame = requestAnimationFrame(() => {
       this.resizeFrame = 0;
       this.scale.set(rootScale());
+      // A smaller window can leave the bubble below its floor: bring it back on screen.
+      const bottom = this.bubbleBottom();
+      if (bottom !== null) {
+        this.bubbleBottom.set(clampBottom(bottom, window.innerHeight, this.bubbleSize()));
+      }
       if (this.state.open()) this.updatePanelSide();
     });
   }
