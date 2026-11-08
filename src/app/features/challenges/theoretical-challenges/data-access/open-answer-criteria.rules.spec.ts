@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   codePointLength,
+  criteriaProblems,
   criteriaTextLength,
   criterionKey,
   criterionProblem,
@@ -108,6 +109,31 @@ describe('open answer criteria rules (D24)', () => {
       expect(criterionProblem({ ...criterion, weight: 100.001 }, 'weight')).toBe(
         'criteria_weight_invalid',
       );
+    });
+  });
+
+  describe('criteriaProblems', () => {
+    it('has none without criteria', () => {
+      expect(criteriaProblems([], '')).toEqual([]);
+    });
+
+    it('has none for weights that add up to 100', () => {
+      expect(criteriaProblems(weighted(33.3, 33.3, 33.4), '')).toEqual([]);
+    });
+
+    it('names a weight out of range and the sum that follows from it', () => {
+      expect(criteriaProblems(weighted(100100), '')).toEqual([
+        'criteria_weight_invalid',
+        'criteria_weights_sum',
+      ]);
+    });
+
+    it('names a sum that is not 100', () => {
+      expect(criteriaProblems(weighted(50, 40), '')).toEqual(['criteria_weights_sum']);
+    });
+
+    it('names a text over the limit', () => {
+      expect(criteriaProblems(weighted(100), 'x'.repeat(4001))).toEqual(['criteria_text_too_long']);
     });
   });
 });

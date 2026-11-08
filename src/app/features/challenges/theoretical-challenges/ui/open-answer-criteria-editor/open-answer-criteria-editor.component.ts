@@ -109,7 +109,11 @@ export class OpenAnswerCriteriaEditorComponent {
   private readonly sumHundredths = computed(() => weightsSumHundredths(this.criteria()));
 
   /** Whether the weights add up to exactly 100, compared in hundredths. */
-  protected readonly sumIsValid = computed(() => this.sumHundredths() === FULL_WEIGHT_HUNDREDTHS);
+  protected readonly sumIsValid = computed(
+    () =>
+      this.sumHundredths() === FULL_WEIGHT_HUNDREDTHS &&
+      this.criteria().every(each => criterionProblem(each, 'weight') === null),
+  );
 
   /** The weights go past 100, so the sum says how much is over instead of how much is missing. */
   protected readonly sumIsOver = computed(() => this.sumHundredths() > FULL_WEIGHT_HUNDREDTHS);
