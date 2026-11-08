@@ -214,7 +214,7 @@ export class SectionEditorDrawerComponent implements OnInit {
   readonly ruleOptions = computed<PrerequisiteOptions>(() => {
     const unit = this.unit();
     if (!unit) return { sections: [], elements: [] };
-    const policy = prerequisitePolicy(this.store.sections(), []);
+    const policy = prerequisitePolicy(this.store.sections(), this.store.connections());
     // Saved leaves, read from the unit and not from the draft: the draft depends on these options.
     const saved = new Set(unit.rule ? ruleLeaves(unit.rule) : (unit.prerequisiteSectionIds ?? []));
     const verdictFor = (kind: 'section' | 'node', id: string) =>

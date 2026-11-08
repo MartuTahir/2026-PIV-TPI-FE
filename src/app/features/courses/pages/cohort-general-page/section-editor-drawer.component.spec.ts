@@ -102,6 +102,7 @@ describe('SectionEditorDrawerComponent', () => {
     courseMap: signal(null),
     unitOfCourseSection: vi.fn().mockReturnValue(undefined),
     sections: vi.fn().mockReturnValue([]),
+    connections: vi.fn().mockReturnValue([]),
     updateSection: vi.fn(),
     saveUnitRules: vi.fn(),
   };
@@ -241,6 +242,33 @@ describe('SectionEditorDrawerComponent', () => {
     expect(laterOption?.blocked).toBe(false);
     expect(dependsOption?.blocked).toBe(true);
     expect(dependsOption?.reason).toContain('ciclo');
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(undefined);
+  });
+
+  it('blocks a node that depends on this section through a legacy connection', () => {
+    const node = (id: string): Activity => ({
+      id,
+      name: id,
+      type: 'theory' as const,
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+    });
+    const owner = { id: 'unit-1', name: 'Unit', activities: [node('own-node')] };
+    const later = { id: 'unit-2', name: 'Later', activities: [node('legacy-node')] };
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(owner);
+    roadmapStoreStub.sections.mockReturnValue([owner, later]);
+    roadmapStoreStub.connections.mockReturnValue([
+      { id: 'c-1', nodeOriginId: 'own-node', nodeDestinationId: 'legacy-node' },
+    ]);
+    fixture = TestBed.createComponent(SectionEditorDrawerComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('section', mockSection);
+    fixture.detectChanges();
+    const legacy = component.ruleOptions().elements.find(option => option.id === 'legacy-node');
+    expect(legacy?.blocked).toBe(true);
+    expect(legacy?.reason).toContain('ciclo');
+    roadmapStoreStub.connections.mockReturnValue([]);
     roadmapStoreStub.unitOfCourseSection.mockReturnValue(undefined);
   });
 
