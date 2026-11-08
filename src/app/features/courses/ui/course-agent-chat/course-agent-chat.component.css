@@ -155,6 +155,7 @@
 }
 
 .agent-chat-message {
+  display: flow-root;
   align-self: flex-start;
   max-inline-size: 90%;
   padding: var(--space-2) var(--space-3);
@@ -175,12 +176,15 @@
   overflow-wrap: anywhere;
 }
 
+/* Like a messaging app: small, muted, at the bottom right of the bubble, beside the last line if it fits. */
 .agent-chat-time {
-  display: block;
-  margin-block-start: var(--space-1);
+  float: inline-end;
+  margin-inline-start: var(--space-3);
+  margin-block-start: var(--space-2);
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
-  text-align: end;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .agent-chat-status {

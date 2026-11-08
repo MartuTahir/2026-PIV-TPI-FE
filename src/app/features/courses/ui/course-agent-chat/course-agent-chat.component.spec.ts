@@ -229,7 +229,10 @@ describe('CourseAgentChatComponent', () => {
     await render();
     await open();
 
-    expect(host.querySelector('.agent-chat-text')?.textContent?.trim()).toBe('Una pila es LIFO.');
+    // The first node is the text; the hour is an element after it.
+    expect(host.querySelector('.agent-chat-text')?.firstChild?.textContent?.trim()).toBe(
+      'Una pila es LIFO.',
+    );
   });
 
   it('shows the sources only on material answers', async () => {
