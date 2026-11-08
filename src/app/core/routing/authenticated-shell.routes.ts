@@ -114,12 +114,22 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         },
         {
           path: 'profile',
+          data: { preload: true },
           loadChildren: () =>
             import('../../features/profile/profile.routes').then(m => m.PROFILE_ROUTES),
         },
         {
+          // "Términos y condiciones" of the sidebar footer: a placeholder page until legal lands.
+          path: 'terms',
+          title: () => inject(I18nPort).t('navbar.sidebar.terms'),
+          data: { preload: true },
+          loadComponent: () =>
+            import('../ui/terms-page/terms-page.component').then(m => m.TermsPageComponent),
+        },
+        {
           path: 'courses',
           title: sectionTitle('courses'),
+          data: { preload: true },
           loadChildren: () =>
             import('../../features/courses/courses.routes').then(m => m.COURSES_ROUTES),
         },
@@ -142,6 +152,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         {
           path: 'accounting',
           title: sectionTitle('wallet'),
+          data: { preload: true },
           canMatch: [permissionGuard('viewOwnWallet')],
           loadChildren: () =>
             import('../../features/accounting/accounting.routes').then(m => m.ACCOUNTING_ROUTES),
@@ -149,6 +160,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         {
           path: 'marketplace',
           title: sectionTitle('marketplace'),
+          data: { preload: true },
           loadChildren: () =>
             import('../../features/marketplace/marketplace.routes').then(m => m.MARKETPLACE_ROUTES),
         },
@@ -160,6 +172,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         {
           path: 'ranking',
           title: sectionTitle('ranking'),
+          data: { preload: true },
           loadChildren: () =>
             import('../../features/ranking/ranking.routes').then(m => m.RANKING_ROUTES),
         },
@@ -214,6 +227,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         {
           path: 'dashboard',
           title: sectionTitle('dashboard'),
+          data: { preload: true },
           loadChildren: () =>
             import('../../features/dashboard/dashboard.routes').then(m => m.DASHBOARD_ROUTES),
         },

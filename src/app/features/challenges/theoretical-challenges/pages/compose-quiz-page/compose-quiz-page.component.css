@@ -279,6 +279,10 @@
   color: var(--tpi-text-secondary);
 }
 
+.editor-status:empty {
+  margin: 0;
+}
+
 .editor-slot {
   flex: 1;
   min-height: 0;

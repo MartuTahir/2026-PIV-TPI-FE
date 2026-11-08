@@ -52,6 +52,7 @@ describe('platform feature routes', () => {
     expect(shell?.canMatch).toBeDefined();
     expect(pages.map(route => route.path)).toEqual([
       'profile',
+      'terms',
       'organizations/new',
       'organizations/:organizationId',
       'accounts/:accountId/access',

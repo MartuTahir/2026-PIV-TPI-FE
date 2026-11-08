@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { CanMatchFn, Router } from '@angular/router';
 import { defaultIfEmpty, map } from 'rxjs';
 
+import { attemptedNavigationUrl } from '../auth/auth-navigation.util';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { Capability, PermissionsService } from '../services/permissions.service';
 import { TokenStoreService } from '../services/token-store.service';
@@ -55,12 +56,16 @@ function guardWith(capability: Capability, redirectTo: string | null): CanMatchF
     if (!tokenStore.isAuthenticated()) return true;
 
     const result = (): boolean | ReturnType<Router['createUrlTree']> => {
+      // The session can end WHILE the snapshot is being fetched: a 401 on GET /me/capabilities
+      // makes the interceptor clear it. That is not a missing capability, and denying it here
+      // would race the interceptor's login redirect with a /dashboard one. The parent authGuard
+      // is the one that answers a lost session, with the requested URL as its returnUrl.
+      if (!tokenStore.isAuthenticated()) return true;
       if (permissions.can(capability)) return true;
       // Hide the route, unless the snapshot failed: "unknown" must not read as "does not exist".
       if (redirectTo === null && capabilities.state() !== 'error') return false;
       const destination = redirectTo ?? DEFAULT_REDIRECT;
-      const navigation = router.currentNavigation();
-      const attempted = navigation?.finalUrl ?? navigation?.initialUrl;
+      const attempted = attemptedNavigationUrl(router);
       const attemptedUrl = attempted ? router.serializeUrl(attempted) : '';
       const attemptedSegments =
         router.parseUrl(attemptedUrl).root.children['primary']?.segments ?? [];

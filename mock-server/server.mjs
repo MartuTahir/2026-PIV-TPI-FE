@@ -54,6 +54,7 @@ import { registerTrustedDevicesMock } from './trusted-devices-api.mjs';
 import { registerCommunityMock } from './community-api.mjs';
 import { registerMarketAuctionsMock } from './market-auctions-api.mjs';
 import { registerTheoryAttemptResultMock } from './theory-attempt-result-api.mjs';
+import { registerProfessorDemoMock } from './professor-demo-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
@@ -157,6 +158,8 @@ const SQL_ATTEMPTS_MOCK = process.argv.includes('--sql-attempts');
 // Opt-in: `--calibration` (npm run mock:calibration): a demo cohort and an organization on every
 // user, so Curso → IA → Calibración opens with no other backend.
 const CALIBRATION_MOCK = process.argv.includes('--calibration');
+// `--professor`: demo courses, students and teacher panel for the professor screens.
+const PROFESSOR_MOCK = process.argv.includes('--professor');
 if (SQL_ATTEMPTS_MOCK) {
   // The student of the mock signs in by themselves, so a screen opens from its URL with no login.
   app.use('/api', (req, res, next) => {
@@ -1024,6 +1027,9 @@ app.patch('/api/users/whitelist/requests/:id', (req, res) => {
 });
 
 await loadDb();
+
+// Before every other cohort route: Express keeps the first match (see professor-demo-api.mjs).
+if (PROFESSOR_MOCK) registerProfessorDemoMock(app, { requireSession, db });
 
 // --- Cohort membership of an organization session (development fixtures) ---------
 // Registered before the community mock, whose `/membership` answers STUDENT for everyone. Only an

@@ -35,6 +35,7 @@ import { WorkspaceFileDto } from '../../data-access/practical-challenges.models'
 import { PracticalAuthoringService } from '../../data-access/practical-authoring.service';
 import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
+import { ExecutionTargetStore } from '../../auto-grading/data-access/execution-target/execution-target.store';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { ChallengeVariantsService } from '../../data-access/challenge-variants.service';
@@ -261,6 +262,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
         providers: [
           ChallengeProvisioningPoller,
           { provide: PracticalAuthoringPoller, useValue: copilotPoller },
+          ExecutionTargetStore,
         ],
       },
     });

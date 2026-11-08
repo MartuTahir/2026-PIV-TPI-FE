@@ -116,6 +116,7 @@ import { challengeVariantsStub } from '../../data-access/challenge-variants.test
 import { MonacoDiffEditorComponent } from '../../ui/monaco/monaco-diff-editor.component';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
+import { ExecutionTargetStore } from '../../auto-grading/data-access/execution-target/execution-target.store';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
 import { TestCardsSectionComponent } from '../../auto-grading/pages/test-cards-section/test-cards-section.component';
 import {
@@ -666,6 +667,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         providers: [
           ChallengeProvisioningPoller,
           { provide: PracticalAuthoringPoller, useValue: copilotPoller },
+          ExecutionTargetStore,
         ],
       },
     });
@@ -5240,6 +5242,51 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(page.activeTab()).toBe('content');
   });
 
+  it('requests the execution targets once the repository is known, without the grading file', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }], {
+      repositoryUrl: 'https://github.com/utn/suma',
+    });
+    TestBed.tick();
+
+    const http = TestBed.inject(HttpTestingController);
+    const request = http.expectOne(req => req.url.endsWith('/grading/targets/assignment'));
+    expect(request.request.params.get('tests_repo')).toBe('utn/suma');
+    expect(fixture.componentInstance.gradingFile()).toBeFalsy();
+  });
+
+  it('does not request the execution targets again when the challenge reloads the same repository', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    // Like render(), but the challenge value is a signal so a reload can be simulated.
+    const loaded = signal({ ...challenge, repositoryUrl: 'https://github.com/utn/suma' });
+    api.challenge.hasValue = (): boolean => true;
+    api.challenge.value = (): unknown => loaded();
+    api.templateFiles.hasValue = (): boolean => true;
+    api.templateFiles.value = (): unknown => [{ path: 'Main.java', content: 'class Main {}' }];
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    TestBed.tick();
+    const http = TestBed.inject(HttpTestingController);
+    http
+      .expectOne(req => req.url.endsWith('/grading/targets/assignment'))
+      .flush({
+        testsRepo: 'utn/suma',
+        testsPath: 'tests',
+        assignedTargetId: null,
+        effectiveTargetId: 1,
+        locked: false,
+        lockReason: null,
+        availableTargets: [],
+      });
+
+    // A reload of the challenge resource answers a new object with the same repository.
+    loaded.set({ ...challenge, repositoryUrl: 'https://github.com/utn/suma' });
+    TestBed.tick();
+
+    http.expectNone(req => req.url.endsWith('/grading/targets/assignment'));
+    expect(fixture.debugElement.injector.get(ExecutionTargetStore).status()).toBe('loaded');
+  });
+
   it('mounts the execution tab, keeps save actions visible, and hides content panel', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([
@@ -5538,7 +5585,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       page.createEntry();
       expect(
         page.draftFiles().find(file => file.path === 'tests/hidden/addition.test.js')?.content,
-      ).toContain("'../../src/index.js'");
+      ).toContain("'../src/index.js'");
     } finally {
       challenge.language = 'JAVA';
     }
@@ -6082,6 +6129,60 @@ describe('TemplateAuthoringV2PageComponent', () => {
       } finally {
         challenge.language = 'JAVA';
       }
+    });
+
+    describe('reason note when the sample cannot be loaded', () => {
+      const reasonNote = (): string | null =>
+        (fixture.nativeElement as HTMLElement)
+          .querySelector('[data-testid="sample-unavailable-reason"]')
+          ?.textContent?.replace(/\s+/g, ' ')
+          .trim() ?? null;
+
+      it('is absent while the sample can be loaded', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+        expect(fixture.componentInstance.sampleUnavailableReasonKey()).toBeNull();
+        expect(reasonNote()).toBeNull();
+      });
+
+      it('says the sample only exists for Java when the language is another one', () => {
+        challenge.language = 'JAVASCRIPT';
+        try {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render([{ path: 'src/index.js', content: 'export const answer = 42;' }]);
+
+          expect(sampleButton()).toBeNull();
+          expect(reasonNote()).toBe(
+            'El desafío de ejemplo solo existe para Java: este desafío usa otro lenguaje.',
+          );
+        } finally {
+          challenge.language = 'JAVA';
+        }
+      });
+
+      it('says why over a composed project', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'components/api/pom.xml', content: '<project/>' }]);
+
+        expect(sampleButton()).toBeNull();
+        expect(fixture.componentInstance.sampleUnavailableReasonKey()).toBe(
+          'practicalAuthoringV2.loadSample.unavailableComposed',
+        );
+        expect(reasonNote()).toContain('proyecto compuesto');
+      });
+
+      it('asks to wait while the repository template is being prepared', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+        const component = fixture.componentInstance;
+        component.provisioning.markProvisioning('challenge-1');
+        fixture.detectChanges();
+
+        expect(sampleButton()?.disabled).toBe(true);
+        expect(reasonNote()).toContain('Esperá a que termine de prepararse la plantilla');
+        component.provisioning.stop();
+      });
     });
 
     it('is rendered whenever the editor has files and still asks before overwriting them', () => {
@@ -6859,6 +6960,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           providers: [
             ChallengeProvisioningPoller,
             { provide: PracticalAuthoringPoller, useValue: copilotPoller },
+            ExecutionTargetStore,
           ],
         },
       });

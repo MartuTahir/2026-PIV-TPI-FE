@@ -33,6 +33,22 @@
   gap: var(--space-3);
 }
 
+.group-selection {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+}
+
+.group-selection legend {
+  padding: 0 var(--space-1);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--tpi-text);
+}
+
 .date-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));

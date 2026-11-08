@@ -1,7 +1,4 @@
 {
-  "src/app/core/layout/sidebar/sidebar.component.css": {
-    "color": 3
-  },
   "src/app/core/layout/topbar/topbar.component.css": {
     "color": 1
   },

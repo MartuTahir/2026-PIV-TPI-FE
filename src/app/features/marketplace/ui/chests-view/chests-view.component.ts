@@ -7,14 +7,7 @@ import {
   linkedSignal,
   output,
 } from '@angular/core';
-import {
-  GenericBadge,
-  GenericButton,
-  GenericIcon,
-  GenericItemIcon,
-  GenericPagination,
-  isItemIconVariant,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericIcon, GenericPagination } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -25,6 +18,7 @@ import {
   compareRarity,
   isCoinsPrize,
 } from '../../data-access/chest.models';
+import { itemIconColorOf } from '../../data-access/item-icon';
 import { chestIconOf } from '../../data-access/chest-icon';
 import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
 import { ChestCardComponent } from '../chest-card/chest-card.component';
@@ -40,6 +34,8 @@ import { ChestRouletteComponent, ChestSpinRound } from '../chest-roulette/chest-
 /** Prizes listed per page next to the roulette, so the panel never needs the page to scroll. */
 export const CHESTS_VIEW_PRIZES_PER_PAGE = 6;
 
+import { ItemArtComponent } from '../item-art/item-art.component';
+
 /**
  * Student chest market: a picker of the published chests and, once one is chosen, its opening
  * view (chest, roulette, status and buttons beside the prizes it can drop, best rarity first).
@@ -50,13 +46,13 @@ export const CHESTS_VIEW_PRIZES_PER_PAGE = 6;
 @Component({
   selector: 'app-chests-view',
   imports: [
+    ItemArtComponent,
     ChestCardComponent,
     ChestPrizeCardComponent,
     ChestRouletteComponent,
     GenericBadge,
     GenericButton,
     GenericIcon,
-    GenericItemIcon,
     GenericPagination,
     TPipe,
   ],
@@ -85,11 +81,7 @@ export const CHESTS_VIEW_PRIZES_PER_PAGE = 6;
             </generic-badge>
 
             <div [class]="'chest-stage ' + bestRarityClass()">
-              <generic-item-icon
-                [kind]="chestIcon().kind"
-                [variant]="chestIcon().variant"
-                [size]="104"
-              />
+              <app-item-art [kind]="chestIcon().kind" [color]="chestIcon().variant" [size]="104" />
             </div>
 
             <h3 class="open-title">{{ chest.name }}</h3>
@@ -108,10 +100,10 @@ export const CHESTS_VIEW_PRIZES_PER_PAGE = 6;
               <div class="action-status status-box" role="status">
                 @if (won(); as prize) {
                   <div [class]="'won-banner ' + prize.rarityClass">
-                    <generic-item-icon
+                    <app-item-art
                       [kind]="prize.kind"
                       [tier]="prize.tier"
-                      [variant]="prize.variant"
+                      [color]="prize.variant"
                       [size]="32"
                     />
                     <span class="won-texts">
@@ -344,7 +336,7 @@ export class ChestsViewComponent {
     return {
       kind: chestPrizeKind(prize),
       tier: prize.iconShape ?? 1,
-      variant: isItemIconVariant(variant) ? variant : 'default',
+      variant: itemIconColorOf(variant),
       label: chestPrizeLabel(prize, prize.rewardName ?? '', this.i18n),
       rarityClass: chestRarityClass(prize.rarity),
       coins: isCoinsPrize(prize),
