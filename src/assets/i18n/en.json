@@ -16755,8 +16755,8 @@
         "credited": "Credited",
         "spent": "Spent",
         "reserved": "Reserved",
-        "periodHint": "In the selected period",
-        "nowHint": "Today"
+        "periodHint": "in the selected period",
+        "nowHint": "today"
       },
       "balanceAfter": "Total balance {{ balance }}",
       "truncated": "We only show the {{ count }} most recent movements of each kind, so the totals and the list may be incomplete. Pick a shorter period to see the detail.",

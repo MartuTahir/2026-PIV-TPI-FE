@@ -16755,8 +16755,8 @@
         "credited": "Acreditados",
         "spent": "Gastados",
         "reserved": "Reservados",
-        "periodHint": "En el período elegido",
-        "nowHint": "Hoy"
+        "periodHint": "en el período elegido",
+        "nowHint": "hoy"
       },
       "balanceAfter": "Saldo total {{ balance }}",
       "truncated": "Mostramos solo los {{ count }} movimientos más recientes de cada tipo, así que los totales y la lista pueden estar incompletos. Elegí un período más corto para ver el detalle.",

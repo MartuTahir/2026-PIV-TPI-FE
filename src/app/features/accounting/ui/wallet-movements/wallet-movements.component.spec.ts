@@ -248,9 +248,9 @@ describe('WalletMovementsComponent', () => {
       fixture.componentRef.setInput('reservedCoins', 120);
       fixture.detectChanges();
 
-      expect(stat('Acreditados')).toBe('Acreditados +20 En el período elegido');
-      expect(stat('Gastados')).toBe('Gastados −500 En el período elegido');
-      expect(stat('Reservados')).toBe('Reservados 120 Hoy');
+      expect(stat('Acreditados')).toBe('Acreditados +20 en el período elegido');
+      expect(stat('Gastados')).toBe('Gastados −500 en el período elegido');
+      expect(stat('Reservados')).toBe('Reservados 120 hoy');
     });
 
     it('shows 0 reserved coins, and no figure when the course does not say', () => {
@@ -259,7 +259,7 @@ describe('WalletMovementsComponent', () => {
 
       fixture.componentRef.setInput('reservedCoins', 0);
       fixture.detectChanges();
-      expect(stat('Reservados')).toBe('Reservados 0 Hoy');
+      expect(stat('Reservados')).toBe('Reservados 0 hoy');
     });
 
     it('shows zeros for an empty period', () => {
