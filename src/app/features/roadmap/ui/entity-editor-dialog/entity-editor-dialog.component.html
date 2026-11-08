@@ -982,10 +982,17 @@
             </generic-tooltip>
           </div>
           <div class="group-stack">
+            <!-- Always available: no window is saved, and the dates are kept but disabled. -->
+            <generic-switch
+              [label]="'entityEditor.alwaysAvailable' | t"
+              [checked]="alwaysAvailable()"
+              (checkedChange)="setAlwaysAvailable($event)"
+            />
             <div class="window-grid">
               <generic-date-time-field
                 [label]="'entityEditor.availableFrom' | t"
                 [dateLabel]="'entityEditor.date' | t"
+                [disabled]="alwaysAvailable()"
                 [min]="earliestAvailableFrom()"
                 [max]="availableUntilField()"
                 [(value)]="availableFromField"
@@ -993,6 +1000,7 @@
               <generic-date-time-field
                 [label]="'entityEditor.availableUntil' | t"
                 [dateLabel]="'entityEditor.date' | t"
+                [disabled]="alwaysAvailable()"
                 [min]="availableFromField()"
                 [error]="windowError()"
                 [(value)]="availableUntilField"
@@ -1489,8 +1497,8 @@
       </generic-button>
     } @else {
       <!-- Only after a first attempt: it covers the fields of the tabs the teacher is not on. -->
-      @if (submitted() && blockingError()) {
-        <p class="blocking-error" role="status">{{ blockingError() }}</p>
+      @if (submitted() && footerError()) {
+        <p class="blocking-error" role="status">{{ footerError() }}</p>
       }
       <!-- On a page the notice lives in the bar below the blocks, so it never moves them. -->
       @if (hostedOnPage() && resourcePublishedNotice()) {
@@ -1516,6 +1524,12 @@
           {{ 'entityEditor.wizard.next' | t }}
         </generic-button>
       } @else {
+        <!-- The last step keeps the way back too: only next becomes save. -->
+        @if (showTabs() && !isFirstStep()) {
+          <generic-button variant="ghost" size="sm" (click)="previousStep()">
+            {{ 'entityEditor.wizard.previous' | t }}
+          </generic-button>
+        }
         <generic-button size="sm" [disabled]="saveBlocked()" (click)="save()">
           {{ (saving() ? 'courses.htmlPage.saving' : 'entityEditor.save') | t }}
         </generic-button>

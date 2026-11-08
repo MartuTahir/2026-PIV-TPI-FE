@@ -57,6 +57,7 @@ const item = (overrides: Partial<RetestItem> = {}): RetestItem => ({
   adjustmentId: null,
   aiState: null,
   aiCalls: null,
+  failureDetail: null,
   ...overrides,
 });
 

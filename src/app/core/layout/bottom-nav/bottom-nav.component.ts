@@ -101,7 +101,7 @@ const MAX_TABS = 5;
       display: flex;
       align-items: stretch;
       justify-content: space-around;
-      height: 60px;
+      height: var(--shell-bottom-nav-height);
       padding-bottom: env(safe-area-inset-bottom, 0);
       background: var(--bg-surface);
       border-top: var(--border-width) solid var(--border-subtle);

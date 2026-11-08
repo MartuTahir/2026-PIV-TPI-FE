@@ -447,6 +447,8 @@ export function isCohortStudent(
   ) {
     return false;
   }
+  // `professorRole` is the caller's own teaching assignment, never the cohort's: a student account
+  // that also teaches the course (an assistant) keeps the staff view while the membership loads.
   if (cohort?.professorRole) {
     return false;
   }

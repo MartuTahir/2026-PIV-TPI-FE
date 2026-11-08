@@ -55,4 +55,20 @@ describe('presentedCategory', () => {
       ),
     ).toBe('ALERTS');
   });
+
+  it('shows manual coin grants as market/economy notices', () => {
+    expect(presentedCategory(notice({ notificationType: 'MANUAL_GRANT_CREDIT' }))).toBe('MARKET');
+    expect(presentedCategory(notice({ notificationType: 'MANUAL_GRANT_DEBIT' }))).toBe('MARKET');
+  });
+
+  it('shows wellbeing state changes under bienestar', () => {
+    expect(presentedCategory(notice({ notificationType: 'WELLBEING_STATE_CHANGED' }))).toBe(
+      'BIENESTAR',
+    );
+    expect(
+      presentedCategory(
+        notice({ category: 'BIENESTAR', notificationType: 'WELLBEING_STATE_CHANGED' }),
+      ),
+    ).toBe('BIENESTAR');
+  });
 });

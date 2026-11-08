@@ -29,7 +29,8 @@ import { SearchableSelectComponent } from '../../../../shared/ui/searchable-sele
 
 /**
  * Gradebook toolbar, laid out like the participants one: search, a "Filtros" popover (group and challenge),
- * the link to the submissions page, export button and the cards/list toggle on the first row.
+ * the button that clears them, the link to the submissions page, export button and the cards/list toggle on
+ * the first row.
  */
 @Component({
   selector: 'app-cohort-grades-toolbar',
@@ -60,61 +61,60 @@ import { SearchableSelectComponent } from '../../../../shared/ui/searchable-sele
           [clearLabel]="'courses.grades.toolbar.clearSearch' | t"
         />
 
-        @if (groupOptions().length > 1 || challengeOptions().length > 1) {
-          <generic-popover
-            [(open)]="filtersOpen"
-            [triggerLabel]="filtersButtonLabel()"
-            [panelLabel]="'courses.grades.toolbar.filtersTitle' | t"
-            placement="bottom"
-            alignment="start"
-            [width]="340"
-          >
-            <span popoverTrigger class="filters-trigger">
-              <generic-icon name="sliders" [size]="14" label="" />
-              {{ 'courses.grades.toolbar.filtersButton' | t }}
-              @if (activeFiltersCount() > 0) {
-                <generic-badge tone="primary" size="sm">{{ activeFiltersCount() }}</generic-badge>
-              }
-            </span>
-
-            <div
-              class="filters-panel filters"
-              role="group"
-              [attr.aria-label]="'courses.grades.toolbar.filters' | t"
+        <div class="filters-group">
+          @if (groupOptions().length > 1 || challengeOptions().length > 1) {
+            <generic-popover
+              [(open)]="filtersOpen"
+              [triggerLabel]="filtersButtonLabel()"
+              [panelLabel]="'courses.grades.toolbar.filtersTitle' | t"
+              placement="bottom"
+              alignment="start"
+              [width]="340"
             >
-              @if (groupOptions().length > 1) {
-                <generic-select
-                  [(value)]="groupId"
-                  [label]="'courses.grades.toolbar.group' | t"
-                  [options]="groupOptions()"
-                />
-              }
-              @if (challengeOptions().length > 1) {
-                <app-searchable-select
-                  class="challenge-searchable"
-                  [label]="'courses.grades.toolbar.challenge' | t"
-                  [placeholder]="'courses.grades.toolbar.allChallenges' | t"
-                  [options]="challengeOptions()"
-                  [value]="challengeId()"
-                  (valueChange)="onSelectChallengeFilter($event)"
-                />
-              }
-              <div class="filters-actions">
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="activeFiltersCount() === 0"
-                  (click)="clearFilters()"
-                >
-                  {{ 'courses.grades.states.clearFilters' | t }}
-                </generic-button>
-                <generic-button variant="secondary" size="sm" (click)="filtersOpen.set(false)">
-                  {{ 'courses.grades.toolbar.filtersDone' | t }}
-                </generic-button>
+              <span popoverTrigger class="filters-trigger">
+                <generic-icon name="sliders" [size]="14" label="" />
+                {{ 'courses.grades.toolbar.filtersButton' | t }}
+                @if (activeFiltersCount() > 0) {
+                  <generic-badge tone="primary" size="sm">{{ activeFiltersCount() }}</generic-badge>
+                }
+              </span>
+
+              <div
+                class="filters-panel filters"
+                role="group"
+                [attr.aria-label]="'courses.grades.toolbar.filters' | t"
+              >
+                @if (groupOptions().length > 1) {
+                  <generic-select
+                    [(value)]="groupId"
+                    [label]="'courses.grades.toolbar.group' | t"
+                    [options]="groupOptions()"
+                  />
+                }
+                @if (challengeOptions().length > 1) {
+                  <app-searchable-select
+                    class="challenge-searchable"
+                    [label]="'courses.grades.toolbar.challenge' | t"
+                    [placeholder]="'courses.grades.toolbar.allChallenges' | t"
+                    [options]="challengeOptions()"
+                    [value]="challengeId()"
+                    (valueChange)="onSelectChallengeFilter($event)"
+                  />
+                }
+                <div class="filters-actions">
+                  <generic-button variant="secondary" size="sm" (click)="filtersOpen.set(false)">
+                    {{ 'common.actions.close' | t }}
+                  </generic-button>
+                </div>
               </div>
-            </div>
-          </generic-popover>
-        }
+            </generic-popover>
+          }
+          @if (anyFiltersCount() > 0) {
+            <generic-button variant="ghost" size="sm" (click)="clearAll()">
+              {{ 'common.actions.clearFilters' | t }} ({{ anyFiltersCount() }})
+            </generic-button>
+          }
+        </div>
 
         <div class="actions">
           @if (recalculationLink(); as link) {
@@ -138,12 +138,15 @@ import { SearchableSelectComponent } from '../../../../shared/ui/searchable-sele
           <generic-button
             variant="ghost"
             size="sm"
-            [disabled]="!canExport()"
-            (click)="exportRequested.emit()"
+            [disabled]="!canExport() || exporting()"
+            (click)="onExportClick()"
           >
             <span class="button-content">
               <generic-icon name="folder" [size]="14" label="" />
-              {{ 'courses.grades.export.button' | t }}
+              {{
+                (exporting() ? 'courses.grades.export.exporting' : 'courses.grades.export.button')
+                  | t
+              }}
             </span>
           </generic-button>
           <generic-view-toggle
@@ -174,6 +177,8 @@ export class CohortGradesToolbarComponent {
   readonly submissionsLink = input<string | null>(null);
   /** False when the filters leave no student, so there is nothing to export. */
   readonly canExport = input(true);
+  /** True while walking roster pages and generating the CSV. */
+  readonly exporting = input(false);
 
   readonly search = model('');
   /** Selected group id, `''` for every group. */
@@ -190,12 +195,18 @@ export class CohortGradesToolbarComponent {
   /** Whether the filters panel popover is open. */
   readonly filtersOpen = signal(false);
 
+  /** Filters of the popover that differ from their default; the search has its own field. */
   readonly activeFiltersCount = computed(() => {
     let count = 0;
     if (this.groupId()) count++;
     if (this.challengeId()) count++;
     return count;
   });
+
+  /** Everything that narrows the gradebook, the search included: what "clear filters" counts. */
+  readonly anyFiltersCount = computed(
+    () => this.activeFiltersCount() + (this.search().trim() ? 1 : 0),
+  );
 
   readonly filtersButtonLabel = computed(() => {
     this.i18n.lang();
@@ -205,6 +216,12 @@ export class CohortGradesToolbarComponent {
       : this.i18n.t('courses.grades.toolbar.filtersButton');
   });
 
+  onExportClick(): void {
+    if (!this.exporting() && this.canExport()) {
+      this.exportRequested.emit();
+    }
+  }
+
   onSelectChallengeFilter(value: string): void {
     // The page owns the filter and writes it back, so the change only has to reach it.
     this.challengeChange.emit(value);
@@ -213,5 +230,11 @@ export class CohortGradesToolbarComponent {
   clearFilters(): void {
     this.groupId.set('');
     this.challengeChange.emit('');
+  }
+
+  /** The button beside the funnel: the search and every filter back to their default. */
+  clearAll(): void {
+    this.search.set('');
+    this.clearFilters();
   }
 }

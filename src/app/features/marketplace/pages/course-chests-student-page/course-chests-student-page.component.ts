@@ -14,6 +14,7 @@ import {
   GenericSkeleton,
   ItemIconVariant,
   ItemKind,
+  isItemIconVariant,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -493,7 +494,8 @@ export class CourseChestsStudentPageComponent {
     return chestPrizeLabel(prize, prize.rewardName ?? '', this.i18n);
   }
 
+  /** The kit's icon (and the wallet flight) knows only its palettes: a free tint flies as default. */
   protected prizeIconVariant(v?: string | null): ItemIconVariant {
-    return (v as ItemIconVariant) || 'default';
+    return isItemIconVariant(v) ? v : 'default';
   }
 }

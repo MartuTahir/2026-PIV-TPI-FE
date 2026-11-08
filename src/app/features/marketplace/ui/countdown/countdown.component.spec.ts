@@ -69,4 +69,13 @@ describe('CountdownComponent', () => {
     expect(host.querySelector('[role="timer"]')?.textContent?.trim()).toBe('00:00:00');
     expect(host.hasAttribute('data-critical')).toBe(true);
   });
+
+  it('reads an end without an offset as UTC', () => {
+    // 22:27Z is 19:27 in Argentina; the end is 02:42:26Z, so 4 h 15 min 26 s are left.
+    fixture.componentRef.setInput('end', '2026-11-07T02:42:26.764754');
+    fixture.componentRef.setInput('now', Date.parse('2026-11-06T22:27:00Z'));
+    fixture.detectChanges();
+    const timer = (fixture.nativeElement as HTMLElement).querySelector('[role="timer"]');
+    expect(timer?.textContent?.trim()).toBe('04:15:26');
+  });
 });

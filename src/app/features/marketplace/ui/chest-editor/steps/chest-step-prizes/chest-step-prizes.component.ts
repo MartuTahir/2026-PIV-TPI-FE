@@ -55,6 +55,7 @@ import { suggestRarity } from '../../../../data-access/chest.models';
 import { DIGIT_CHAR, MARKET_FIELD_LENGTH } from '../../../../data-access/market-input-limits';
 import { CatalogOfferView } from '../../../catalog-offer/catalog-offer-view';
 import { chestRarityLabelKey } from '../../../chest-rarity';
+import { ItemArtComponent } from '../../../item-art/item-art.component';
 import { ManageMarketFrameComponent } from '../../../manage-market-frame/manage-market-frame.component';
 import { CHEST_EDITOR_HELP_TOPICS } from '../../chest-editor-help';
 import { foldText } from '../../../../../../core/utils/fold-text';
@@ -114,6 +115,7 @@ let nextKeysHintId = 0;
     ManageMarketFrameComponent,
     RouterLink,
     TPipe,
+    ItemArtComponent,
     ViewToggleKeysDirective,
   ],
   templateUrl: './chest-step-prizes.component.html',
