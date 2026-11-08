@@ -12,6 +12,7 @@ import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortCapabilityGuard } from './data-access/cohort-capability.guard';
 import { cohortDashboardGuard } from './data-access/cohort-dashboard-access.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
+import { roadmapCreationGuard } from './data-access/roadmap-creation.guard';
 import { studentAttendanceRedirectGuard } from './data-access/student-attendance-redirect.guard';
 import { courseTeacherPanelGuard } from './data-access/course-teacher-panel.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
@@ -213,10 +214,22 @@ export const COURSES_ROUTES: Routes = [
       },
       // «Añadir a la sección → Desafío»: the challenge and its node set once, the content last.
       {
+        path: 'general/sections/:sectionId/challenge/:nodeId/edit',
+        title: titleOf('challengeNodeCreate.title'),
+        canMatch: [permissionGuard('editRoadmap')],
+        canActivate: [roadmapCreationGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/challenge-node-create-page/challenge-node-create-page.component').then(
+            m => m.ChallengeNodeCreatePageComponent,
+          ),
+      },
+      {
         path: 'general/sections/:sectionId/challenge/new',
         title: titleOf('challengeNodeCreate.title'),
-        canMatch: [permissionGuard('authorChallenges')],
-        canActivate: [cohortProfessorGuard],
+        canMatch: [permissionGuard('editRoadmap')],
+        canActivate: [roadmapCreationGuard],
         canDeactivate: [unsavedChangesGuard],
         providers: provideRoadmapEditor(),
         loadComponent: () =>
@@ -226,10 +239,22 @@ export const COURSES_ROUTES: Routes = [
       },
       // The same page for a unit that exists only in its roadmap.
       {
+        path: 'general/challenge/:nodeId/edit',
+        title: titleOf('challengeNodeCreate.title'),
+        canMatch: [permissionGuard('editRoadmap')],
+        canActivate: [roadmapCreationGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/challenge-node-create-page/challenge-node-create-page.component').then(
+            m => m.ChallengeNodeCreatePageComponent,
+          ),
+      },
+      {
         path: 'general/challenge/new',
         title: titleOf('challengeNodeCreate.title'),
-        canMatch: [permissionGuard('authorChallenges')],
-        canActivate: [cohortProfessorGuard],
+        canMatch: [permissionGuard('editRoadmap')],
+        canActivate: [roadmapCreationGuard],
         canDeactivate: [unsavedChangesGuard],
         providers: provideRoadmapEditor(),
         loadComponent: () =>
@@ -240,8 +265,21 @@ export const COURSES_ROUTES: Routes = [
       // «Añadir a la sección → Subsección»: the form of the side sheet as a page, like the challenge.
       {
         path: 'general/sections/:sectionId/subsection/new',
+        canMatch: [permissionGuard('editRoadmap')],
         title: titleOf('courses.sectionForm.titles.newSubsection'),
-        canActivate: [cohortProfessorGuard],
+        canActivate: [roadmapCreationGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('./pages/subsection-create-page/subsection-create-page.component').then(
+            m => m.SubsectionCreatePageComponent,
+          ),
+      },
+      {
+        path: 'general/subsection/new',
+        canMatch: [permissionGuard('editRoadmap')],
+        title: titleOf('courses.sectionForm.titles.newSubsection'),
+        canActivate: [roadmapCreationGuard],
         canDeactivate: [unsavedChangesGuard],
         providers: provideRoadmapEditor(),
         loadComponent: () =>
@@ -251,9 +289,22 @@ export const COURSES_ROUTES: Routes = [
       },
       // «Añadir contenido → Actividad o recurso»: the node editor as a page, like the challenge.
       {
-        path: 'general/sections/:sectionId/content/new',
+        path: 'general/sections/:sectionId/content/:nodeId/edit',
+        canMatch: [permissionGuard('editRoadmap')],
         title: titleOf('roadmapNodes.newContentHeading'),
-        canActivate: [cohortProfessorGuard],
+        canActivate: [roadmapCreationGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/content-node-create-page/content-node-create-page.component').then(
+            m => m.ContentNodeCreatePageComponent,
+          ),
+      },
+      {
+        path: 'general/sections/:sectionId/content/new',
+        canMatch: [permissionGuard('editRoadmap')],
+        title: titleOf('roadmapNodes.newContentHeading'),
+        canActivate: [roadmapCreationGuard],
         canDeactivate: [unsavedChangesGuard],
         providers: provideRoadmapEditor(),
         loadComponent: () =>
@@ -263,9 +314,22 @@ export const COURSES_ROUTES: Routes = [
       },
       // The same page for a unit that exists only in its roadmap.
       {
-        path: 'general/content/new',
+        path: 'general/content/:nodeId/edit',
+        canMatch: [permissionGuard('editRoadmap')],
         title: titleOf('roadmapNodes.newContentHeading'),
-        canActivate: [cohortProfessorGuard],
+        canActivate: [roadmapCreationGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/content-node-create-page/content-node-create-page.component').then(
+            m => m.ContentNodeCreatePageComponent,
+          ),
+      },
+      {
+        path: 'general/content/new',
+        canMatch: [permissionGuard('editRoadmap')],
+        title: titleOf('roadmapNodes.newContentHeading'),
+        canActivate: [roadmapCreationGuard],
         canDeactivate: [unsavedChangesGuard],
         providers: provideRoadmapEditor(),
         loadComponent: () =>

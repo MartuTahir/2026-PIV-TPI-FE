@@ -26,6 +26,7 @@ import {
   GroupOption,
   GroupSelection,
   ItemEffect,
+  ITEM_EFFECTS,
   MaterialChoices,
   MaterialSection,
   NewActivity,
@@ -1353,7 +1354,7 @@ export class RoadmapStore {
           }
           // An empty list is sent too: it means "no item", while leaving the field out means no
           // override, which the Motor reads as every item allowed.
-          if (dto.allowedItemEffects !== undefined) {
+          if (dto.allowedItemEffects !== undefined && dto.allowedItemEffects !== null) {
             rules.push(
               this.port.updateItemEffects(courseCohortId, created.id, dto.allowedItemEffects).pipe(
                 catchError((err: unknown) => {
@@ -1415,6 +1416,75 @@ export class RoadmapStore {
           onError(err);
         },
       });
+  }
+
+  /** Saves the node and its independently persisted settings in order. */
+  saveNodeEdit(
+    sectionId: string,
+    current: Activity,
+    dto: NewActivity,
+    changes: {
+      available?: boolean;
+      usesAi?: boolean | null;
+      allowedItemEffects?: ItemEffect[] | null;
+      ruleIds?: string[];
+      ruleMode?: PrerequisiteMode;
+      rule?: RuleGroup;
+    },
+    onOk: () => void,
+    onError: (error: unknown) => void,
+    options: {
+      inlineError?: boolean;
+      onInlineError?: (error: unknown) => void;
+      onTurnOffError?: (error: unknown) => void;
+    } = {},
+  ): void {
+    const id = current.id;
+    const saveAi = (): void => {
+      const next = changes.usesAi === undefined ? (current.usesAi ?? null) : changes.usesAi;
+      if (next === (current.usesAi ?? null)) onOk();
+      else this.updateAiUsage(id, next, onOk, onError);
+    };
+    const saveEffects = (): void => {
+      const effects = changes.allowedItemEffects;
+      const previous = current.allowedItemEffects ?? ITEM_EFFECTS;
+      if (
+        effects === undefined ||
+        (effects === null && current.allowedItemEffects == null) ||
+        (effects !== null &&
+          effects.length === previous.length &&
+          effects.every(effect => previous.includes(effect)))
+      )
+        saveAi();
+      else this.updateItemEffects(id, effects, saveAi, onError);
+    };
+    const saveRules = (): void => {
+      if (dto.livesPolicy === 'RECOVERY' || changes.ruleIds === undefined) return saveEffects();
+      this.saveRules(
+        id,
+        {
+          mode: changes.ruleMode ?? 'AND',
+          prerequisiteIds: [...changes.ruleIds],
+          ...(changes.rule ? { rule: changes.rule } : {}),
+        },
+        saveEffects,
+        options.onInlineError ?? onError,
+        { inlineError: options.inlineError },
+      );
+    };
+    const saveAvailability = (): void => {
+      if (changes.available === undefined || changes.available === (current.available ?? true))
+        saveRules();
+      else if (!changes.available)
+        this.turnOff(id, saveRules, options.onTurnOffError ?? onError, {
+          silent: options.inlineError,
+          inlineError: options.inlineError,
+        });
+      else this.updateAvailability(id, true, saveRules, onError);
+    };
+    this.editActivity(sectionId, id, dto, saveAvailability, options.onInlineError ?? onError, {
+      inlineError: options.inlineError,
+    });
   }
 
   /**
@@ -2244,7 +2314,7 @@ export class RoadmapStore {
   /** Effects of the items the node allows; empty means none. */
   updateItemEffects(
     nodeId: string,
-    effects: readonly ItemEffect[],
+    effects: readonly ItemEffect[] | null,
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
   ): void {

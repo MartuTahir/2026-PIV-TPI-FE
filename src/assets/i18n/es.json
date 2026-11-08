@@ -37486,6 +37486,7 @@
   },
   "challengeNodeCreate": {
     "title": "Nuevo desafío",
+    "editTitle": "Editar desafío",
     "backToCourse": "Contenido del curso",
     "loading": "Cargando la sección…",
     "readOnlyTitle": "Solo lectura",
@@ -37502,6 +37503,7 @@
     "source": {
       "label": "Origen del desafío",
       "new": "Nuevo",
+      "linked": "Vinculado",
       "existing": "Existente",
       "lockedHint": "Este desafío ya quedó guardado para el nodo. Para agregar otro, volvé al contenido del curso y empezá uno nuevo."
     },
@@ -37514,7 +37516,11 @@
       "noResults": "No hay desafíos con ese nombre.",
       "loadError": "No pudimos traer tus desafíos. Probá de nuevo.",
       "required": "Elegí el desafío que vas a agregar.",
-      "pickHint": "Buscalo por su nombre: se suma a la sección con el ícono que elegiste."
+      "pickHint": "Buscalo por su nombre: se suma a la sección con el ícono que elegiste.",
+      "filterLabel": "Filtrar por tipo",
+      "filters": {
+        "all": "Todos"
+      }
     },
     "icon": {
       "title": "Ícono en el mapa",
@@ -37656,6 +37662,7 @@
     "items": {
       "on": "Activos",
       "off": "Inactivos",
+      "nodeHint": "Esta selección se aplica solo a este nodo; no cambia la configuración del desafío.",
       "offHint": "En este desafío los alumnos no pueden usar ítems de la tienda.",
       "effectsRequired": "Elegí al menos un ítem, o desactivá el uso de ítems."
     },
@@ -37718,7 +37725,30 @@
         }
       }
     },
-    "lockedHint": "El desafío ya se creó en borrador para generar su contenido: sus datos y reglas se cambian desde su edición."
+    "lockedHint": "El desafío ya se creó en borrador para generar su contenido: sus datos y reglas se cambian desde su edición.",
+    "scope": {
+      "label": "Alcance de las reglas",
+      "node": "Solo este nodo",
+      "challenge": "General del desafío",
+      "nodeNotice": "Estás editando solo este nodo: el desafío no cambia. Las reglas deshabilitadas solo se cambian en la configuración general.",
+      "challengeNotice": "Estás editando el desafío para todos los cursos donde se usa.",
+      "nodeTitle": "Reglas de este nodo",
+      "challengeTitle": "Reglas generales del desafío",
+      "inherited": "Este nodo hereda los valores del desafío.",
+      "own": "Este nodo tiene valores propios.",
+      "inherit": "Usar el del desafío",
+      "generalNotice": "Estos cambios modifican el desafío en todos los cursos donde se usa.",
+      "approval": "Nota para aprobar",
+      "rounding": "Redondeo",
+      "grading": "Modo de corrección",
+      "timeout": "Al agotarse el tiempo",
+      "maxItems": "Máximo de ítems por intento",
+      "coins": "Monedas",
+      "retries": "Intentos que no consumen vidas",
+      "timeLimit": "Tiempo por intento",
+      "ai": "Uso de IA",
+      "inheritAll": "Usar los valores del desafío"
+    }
   },
   "gitLocalClone": {
     "title": "Clonar en mi PC",
