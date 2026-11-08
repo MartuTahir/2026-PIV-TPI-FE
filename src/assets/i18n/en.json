@@ -1,4 +1,26 @@
 {
+  "mascot": {
+    "settings": {
+      "title": "Mascot",
+      "kind": "Mascot",
+      "none": "No mascot",
+      "places": "Where it is shown",
+      "onSignIn": "Sign-in and registration",
+      "forStudents": "Students",
+      "forStaff": "Other roles",
+      "hint": "The mascot accompanies the people of your organization. Choose which one and where it appears: on sign-in and registration, for students, or for the other roles (professors and administrators).",
+      "summary": {
+        "off": "No mascot",
+        "noPlaces": "nowhere",
+        "onSignIn": "sign-in",
+        "forStudents": "students",
+        "forStaff": "other roles"
+      }
+    },
+    "kinds": {
+      "robot": "Robot"
+    }
+  },
   "roadmap": {
     "help": {
       "nodeName": {
@@ -15262,11 +15284,13 @@
         "reports": "Report period",
         "gitLink": "Repository linking",
         "trustedDevices": "Trusted devices",
+        "mascot": "Mascot",
         "descriptions": {
           "organization": "Customize your institution's visual identity and the allowed domains.",
           "organizationGit": "Connect your GitHub organization to sync repositories.",
           "gitLink": "Define whether linking a repository provider is required during onboarding.",
           "trustedDevices": "Define how many trusted devices each user can have; 0 turns it off.",
+          "mascot": "Choose your organization's mascot and where it is shown.",
           "region": "Set the platform's default language and time zone.",
           "formats": "Define how dates, times and numbers are shown in reports, audit and dashboards.",
           "reports": "Set the range of days shown by default in reports."
@@ -15386,6 +15410,7 @@
         "trustedDevices": "Trusted devices",
         "trustedDevicesValue": "Up to {{ count }} per user",
         "trustedDevicesOff": "Turned off",
+        "mascot": "Mascot",
         "globalGit": "GitHub connection",
         "globalGitLinked": "Linked",
         "globalGitUnlinked": "Not linked",
@@ -15513,6 +15538,10 @@
         "loadError": "This option could not be loaded.",
         "saveError": "It could not be saved. Try again.",
         "conflict": "Someone else changed this option at the same time. Showing the current value."
+      },
+      "mascot": {
+        "loadError": "This option could not be loaded.",
+        "saveError": "It could not be saved. Try again."
       },
       "globalGit": {
         "title": "Connect GitHub",
@@ -18413,6 +18442,7 @@
         "originRequired": "You need to pick a source course to clone.",
         "subjectRequired": "You need to pick a subject.",
         "subjectUnavailable": "The chosen subject is not available. Pick another one.",
+        "invalidGitHubOrganization": "Enter a valid organization name using letters, numbers, and hyphens; it can't start or end with a hyphen.",
         "startBeforeToday": "The start date can't be earlier than today.",
         "startRequired": "The start date is required.",
         "endBeforeStart": "The end date must be after the start date.",
@@ -18436,6 +18466,10 @@
     "layout": {
       "loading": "Loading course data...",
       "errorTitle": "Couldn't load the course",
+      "membershipErrorTitle": "We couldn't check your course access",
+      "membershipError": "We couldn't verify access to this course. Check your connection or try again shortly; you don't need to sign in again.",
+      "retryMembership": "Retry access check",
+      "retryingMembership": "Retrying...",
       "backToCourses": "Back to My Courses",
       "archivedTitle": "Archived course",
       "archivedBody": "This course is archived: you can view its information, but it can no longer be changed.",
@@ -18900,6 +18934,8 @@
       "gitLinked": "Linked",
       "gitNotLinked": "You haven't linked a GitHub organization yet. Use the button to choose one and install the course app.",
       "gitLink": "Link organization",
+      "gitChangeOrganization": "Change organization",
+      "gitChangeOrganizationHint": "GitHub will open so you can choose the organization where the course app should be installed.",
       "gitLinking": "Redirecting to GitHub…",
       "gitLinkHint": "You'll go to GitHub to choose and install the course app, then come back to this screen.",
       "gitUnsaved": "Save or discard your changes before linking the organization.",
@@ -18972,6 +19008,7 @@
       "newTitle": "New link",
       "name": "Name *",
       "namePlaceholder": "E.g. Discord server / Drive folder",
+      "characterCount": "{{ used }} of {{ max }} characters",
       "description": "Description (optional)",
       "descriptionPlaceholder": "E.g. Official channel for questions and announcements",
       "url": "Link / URL *",
@@ -18988,6 +19025,7 @@
       "deleteConfirmBody": "«{{ name }}» is removed from the course links.",
       "deleteConfirmAction": "Delete",
       "nameRequired": "Enter a name for the link.",
+      "nameTooLong": "The name cannot exceed {{ max }} characters.",
       "urlRequired": "Enter a URL.",
       "descriptionTooLong": "Description cannot exceed {{ max }} characters."
     },
@@ -24577,15 +24615,15 @@
   "studentNodeStatus": {
     "viewed": "Viewed",
     "redo": "Redo",
-    "redoWithGradeAndRetries": "Redo · {{ score }}/100 · {{ count }} attempts that do not consume lives",
-    "redoWithGradeAndOneRetry": "Redo · {{ score }}/100 · 1 attempt that does not consume a life",
-    "redoWithGrade": "Redo · {{ score }}/100",
+    "redoWithGradeAndRetries": "Redo · {{ score }}/{{ max }} · {{ count }} attempts that do not consume lives",
+    "redoWithGradeAndOneRetry": "Redo · {{ score }}/{{ max }} · 1 attempt that does not consume a life",
+    "redoWithGrade": "Redo · {{ score }}/{{ max }}",
     "redoWithRetries": "Redo · {{ count }} attempts that do not consume lives",
     "redoWithOneRetry": "Redo · 1 attempt that does not consume a life",
     "redoRiskLife": "Redo · next attempt risks a life",
-    "redoRiskLifeWithGrade": "Redo · {{ score }}/100 · next attempt risks a life",
+    "redoRiskLifeWithGrade": "Redo · {{ score }}/{{ max }} · next attempt risks a life",
     "passed": "Passed",
-    "passedWithGrade": "Passed · {{ score }}/100",
+    "passedWithGrade": "Passed · {{ score }}/{{ max }}",
     "toGrade": "To be graded",
     "pendingReading": "Pending reading",
     "read": "Read"
@@ -25206,6 +25244,8 @@
     "description": "Description",
     "descriptionOptional": "Description (optional)",
     "descriptionPlaceholder": "Description or goals...",
+    "descriptionCount": "{used} of {max} characters",
+    "descriptionTooLong": "The description exceeds the {{ max }} character limit.",
     "color": "Color",
     "biome": "Biome (3D World)",
     "biomes": {

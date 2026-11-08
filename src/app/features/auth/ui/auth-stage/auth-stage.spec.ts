@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SystemSettingsService } from '../../../../core/config/system-settings';
 import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import type { MascotKind } from '../../../../core/mascot/mascot.models';
+import { OrganizationBrandAccentClaims } from '../../../../core/organization/organization-brand-accent';
 import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import { PublicOrganization } from '../../../../core/organization/organization.models';
 import { AuthStage } from './auth-stage';
@@ -56,7 +58,8 @@ describe('AuthStage', () => {
     fixture.detectChanges();
   }
 
-  async function create(): Promise<void> {
+  /** `signInMascot` is what the public context of the organization says; null is no organization. */
+  async function create(signInMascot: MascotKind | null = 'ROBOT'): Promise<void> {
     TestBed.configureTestingModule({
       imports: [AuthStage],
       providers: [
@@ -64,7 +67,10 @@ describe('AuthStage', () => {
         provideSpanishI18n(),
         {
           provide: OrganizationContextService,
-          useValue: { organization: (): null => null },
+          useValue: {
+            organization: (): Partial<PublicOrganization> | null =>
+              signInMascot ? { slug: 'tup', name: 'TUP', signInMascot } : null,
+          },
         },
       ],
     });
@@ -89,6 +95,49 @@ describe('AuthStage', () => {
 
     expect(host.querySelector('section.card #email')).not.toBeNull();
     expect(host.querySelector('app-mascot')).not.toBeNull();
+  });
+
+  it('asks for the organization colour while it is on screen and stops when it goes away', async () => {
+    await create();
+    const claims = TestBed.inject(OrganizationBrandAccentClaims);
+    expect(claims.active()).toBe(true);
+
+    fixture.destroy();
+
+    expect(claims.active()).toBe(false);
+  });
+
+  it('reserves room above the card only while there is a mascot to peek over it', async () => {
+    await create('ROBOT');
+
+    expect(host.querySelector('.rig')?.classList).toContain('has-mascot');
+    expect(host.querySelector('app-platform-mascot')).not.toBeNull();
+  });
+
+  it('draws no mascot and keeps the card at the top when the organization has none', async () => {
+    await create('NONE');
+
+    expect(host.querySelector('app-mascot')).toBeNull();
+    expect(host.querySelector('app-platform-mascot')).toBeNull();
+    expect(host.querySelector('.rig')?.classList).not.toContain('has-mascot');
+    expect(host.querySelector('section.card #email')).not.toBeNull();
+  });
+
+  it('draws no mascot on the platform sign-in, where there is no organization', async () => {
+    await create(null);
+
+    expect(host.querySelector('app-mascot')).toBeNull();
+    expect(host.querySelector('.rig')?.classList).not.toContain('has-mascot');
+  });
+
+  it('still spins the card between steps when there is no mascot', async () => {
+    vi.useFakeTimers();
+    await create('NONE');
+
+    controller.turn(() => undefined);
+    fixture.detectChanges();
+
+    expect(host.querySelector('.rig')?.classList).toContain('spin');
   });
 
   it('offers the language switch next to the theme and appearance ones', async () => {

@@ -1,4 +1,26 @@
 {
+  "mascot": {
+    "settings": {
+      "title": "Mascota",
+      "kind": "Mascota",
+      "none": "Sin mascota",
+      "places": "Dónde se muestra",
+      "onSignIn": "Inicio de sesión y registro",
+      "forStudents": "Estudiantes",
+      "forStaff": "Otros roles",
+      "hint": "La mascota acompaña a las personas de tu organización. Elegí cuál y dónde aparece: en el inicio de sesión y el registro, para los estudiantes, o para el resto de los roles (profesores y administradores).",
+      "summary": {
+        "off": "Sin mascota",
+        "noPlaces": "sin lugares",
+        "onSignIn": "inicio de sesión",
+        "forStudents": "estudiantes",
+        "forStaff": "otros roles"
+      }
+    },
+    "kinds": {
+      "robot": "Robot"
+    }
+  },
   "roadmap": {
     "help": {
       "nodeName": {
@@ -15262,11 +15284,13 @@
         "reports": "Período de los reportes",
         "gitLink": "Vinculación de repositorios",
         "trustedDevices": "Dispositivos de confianza",
+        "mascot": "Mascota",
         "descriptions": {
           "organization": "Personalizá la identidad visual de tu institución y los dominios permitidos.",
           "organizationGit": "Conectá tu organización de GitHub para sincronizar repositorios.",
           "gitLink": "Definí si vincular un proveedor de repositorios es obligatorio durante el alta.",
           "trustedDevices": "Definí cuántos dispositivos de confianza puede tener cada usuario; con 0 se desactiva.",
+          "mascot": "Elegí la mascota de tu organización y dónde se muestra.",
           "region": "Configurá el idioma predeterminado y la zona horaria de la plataforma.",
           "formats": "Definí cómo se mostrarán las fechas, horas y números en los reportes, auditoría y paneles.",
           "reports": "Configurá el rango de días que se muestra por defecto en los reportes."
@@ -15386,6 +15410,7 @@
         "trustedDevices": "Dispositivos de confianza",
         "trustedDevicesValue": "Hasta {{ count }} por usuario",
         "trustedDevicesOff": "Desactivados",
+        "mascot": "Mascota",
         "globalGit": "Conexión con GitHub",
         "globalGitLinked": "Vinculado",
         "globalGitUnlinked": "Sin vincular",
@@ -15513,6 +15538,10 @@
         "loadError": "No se pudo cargar esta opción.",
         "saveError": "No se pudo guardar. Intentá de nuevo.",
         "conflict": "Otra persona cambió esta opción al mismo tiempo. Mostramos el valor actual."
+      },
+      "mascot": {
+        "loadError": "No se pudo cargar esta opción.",
+        "saveError": "No se pudo guardar. Intentá de nuevo."
       },
       "globalGit": {
         "title": "Vincular GitHub",
@@ -18413,6 +18442,7 @@
         "originRequired": "Tenés que seleccionar un curso de origen para clonar.",
         "subjectRequired": "Tenés que seleccionar una materia.",
         "subjectUnavailable": "La materia elegida no está disponible. Elegí otra.",
+        "invalidGitHubOrganization": "Usá un nombre de organización válido: letras, números y guiones; no puede empezar ni terminar con guion.",
         "startBeforeToday": "La fecha de inicio no puede ser anterior a hoy.",
         "startRequired": "La fecha de inicio es obligatoria.",
         "endBeforeStart": "La fecha de fin debe ser posterior a la fecha de inicio.",
@@ -18436,6 +18466,10 @@
     "layout": {
       "loading": "Cargando datos del curso...",
       "errorTitle": "Error al cargar el curso",
+      "membershipErrorTitle": "No pudimos comprobar tu acceso",
+      "membershipError": "No pudimos verificar el acceso al curso. Revisá tu conexión o reintentá en unos instantes; no hace falta volver a iniciar sesión.",
+      "retryMembership": "Reintentar consulta",
+      "retryingMembership": "Reintentando...",
       "backToCourses": "Volver a Mis Cursos",
       "archivedTitle": "Curso archivado",
       "archivedBody": "Este curso está archivado: podés consultar su información, pero ya no se puede modificar.",
@@ -18900,6 +18934,8 @@
       "gitLinked": "Vinculada",
       "gitNotLinked": "Todavía no vinculaste una organización de GitHub. Usá el botón para elegirla e instalar la app del curso.",
       "gitLink": "Vincular organización",
+      "gitChangeOrganization": "Cambiar organización",
+      "gitChangeOrganizationHint": "Se abrirá GitHub para que elijas la organización donde querés instalar la app del curso.",
       "gitLinking": "Redirigiendo a GitHub…",
       "gitLinkHint": "Vas a GitHub para elegir e instalar la app del curso y volvés a esta pantalla al terminar.",
       "gitUnsaved": "Guardá o descartá los cambios antes de vincular la organización.",
@@ -18972,6 +19008,7 @@
       "newTitle": "Nuevo enlace",
       "name": "Nombre *",
       "namePlaceholder": "Ej. Servidor de Discord / Carpeta de Drive",
+      "characterCount": "{{ used }} de {{ max }} caracteres",
       "description": "Descripción (opcional)",
       "descriptionPlaceholder": "Ej. Canal oficial de consultas y avisos",
       "url": "Enlace / URL *",
@@ -18988,6 +19025,7 @@
       "deleteConfirmBody": "Se borra «{{ name }}» de los links del curso.",
       "deleteConfirmAction": "Eliminar",
       "nameRequired": "Ingresá un nombre para el enlace.",
+      "nameTooLong": "El nombre no puede superar los {{ max }} caracteres.",
       "urlRequired": "Ingresá una dirección URL.",
       "descriptionTooLong": "La descripción no puede superar los {{ max }} caracteres."
     },
@@ -24577,15 +24615,15 @@
   "studentNodeStatus": {
     "viewed": "Visto",
     "redo": "Rehacer",
-    "redoWithGradeAndRetries": "Rehacer · {{ score }}/100 · {{ count }} intentos que no consumen vidas",
-    "redoWithGradeAndOneRetry": "Rehacer · {{ score }}/100 · 1 intento que no consume vidas",
-    "redoWithGrade": "Rehacer · {{ score }}/100",
+    "redoWithGradeAndRetries": "Rehacer · {{ score }}/{{ max }} · {{ count }} intentos que no consumen vidas",
+    "redoWithGradeAndOneRetry": "Rehacer · {{ score }}/{{ max }} · 1 intento que no consume vidas",
+    "redoWithGrade": "Rehacer · {{ score }}/{{ max }}",
     "redoWithRetries": "Rehacer · {{ count }} intentos que no consumen vidas",
     "redoWithOneRetry": "Rehacer · 1 intento que no consume vidas",
     "redoRiskLife": "Rehacer · el próximo intento arriesga una vida",
-    "redoRiskLifeWithGrade": "Rehacer · {{ score }}/100 · el próximo intento arriesga una vida",
+    "redoRiskLifeWithGrade": "Rehacer · {{ score }}/{{ max }} · el próximo intento arriesga una vida",
     "passed": "Aprobado",
-    "passedWithGrade": "Aprobado · {{ score }}/100",
+    "passedWithGrade": "Aprobado · {{ score }}/{{ max }}",
     "toGrade": "Para corregir",
     "pendingReading": "Pendiente de lectura",
     "read": "Leído"
@@ -25206,6 +25244,8 @@
     "description": "Descripción",
     "descriptionOptional": "Descripción (opcional)",
     "descriptionPlaceholder": "Descripción u objetivos...",
+    "descriptionCount": "{used} de {max} caracteres",
+    "descriptionTooLong": "La descripción supera el máximo de {{ max }} caracteres.",
     "color": "Color",
     "biome": "Bioma (Mundo 3D)",
     "biomes": {

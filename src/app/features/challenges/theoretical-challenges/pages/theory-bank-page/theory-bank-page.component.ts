@@ -120,6 +120,9 @@ export const CAPACITY_DELAY_MS = 200;
 /** How long a question just created or saved stays marked in the list if nothing is touched. */
 export const HIGHLIGHT_MS = 6000;
 
+/** Page sizes offered in the table view; cards keep their viewport-based capacity. */
+export const LIST_PAGE_SIZE_OPTIONS = [8, 10, 20] as const;
+
 /** UI preference: the view of the bank the professor chose last (`list-views` skill). */
 export const VIEW_KEY = 'tpi.view.challenges.questionBank';
 
@@ -459,14 +462,15 @@ export const parseSortOption = (value: string): BankSort | undefined => {
                 (action)="onRowAction($event)"
               />
             }
-            @if (totalItems() > pageSize()) {
+            @if (totalItems() > pageSize() || viewMode() === 'list') {
               <div class="pagination">
                 <generic-pagination
                   [page]="currentPage()"
                   (pageChange)="goToPage($event)"
                   [total]="totalItems()"
                   [pageSize]="pageSize()"
-                  [pageSizeOptions]="[]"
+                  [pageSizeOptions]="viewMode() === 'list' ? listPageSizeOptions() : []"
+                  (pageSizeChange)="onListPageSizeChange($event)"
                   [noun]="'theoryBankUi.questionsNoun' | t"
                   [showingLabel]="'common.pagination.showing' | t"
                   [ofLabel]="'common.pagination.of' | t"
@@ -721,6 +725,17 @@ export class TheoryBankPageComponent implements OnInit {
   /** One-based page of the URL. */
   readonly page = input<string | undefined>();
 
+  /** Professor-selected table page size; cards use the measured viewport capacity instead. */
+  readonly listPageSize = signal(BANK_LIST_PAGE_SIZE);
+  /** Once the professor picks a table size, viewport changes no longer override that choice. */
+  readonly listPageSizeSelected = signal(false);
+  /** Keep the auto-fit size available until the professor chooses a stable table size. */
+  readonly listPageSizeOptions = computed(() =>
+    [...new Set([...LIST_PAGE_SIZE_OPTIONS, this.listPageSize()])].sort(
+      (left, right) => left - right,
+    ),
+  );
+
   /** The question the professor just created or saved, marked in the list. */
   readonly highlightedId = signal<number | null>(null);
 
@@ -732,7 +747,14 @@ export class TheoryBankPageComponent implements OnInit {
    * @param mode the chosen view
    */
   setViewMode(mode: ViewMode): void {
+    if (mode === this.viewMode()) return;
     this.viewMode.set(mode);
+    if (mode === 'list') {
+      clearTimeout(this.capacityTimer);
+      if (this.listPageSizeSelected()) {
+        this.service.setPageSize(this.listPageSize());
+      }
+    }
     try {
       localStorage.setItem(VIEW_KEY, mode);
     } catch {
@@ -938,6 +960,12 @@ export class TheoryBankPageComponent implements OnInit {
   onCapacity(capacity: GenericPageCapacity): void {
     this.cardColumns.set(capacity.columns);
     clearTimeout(this.capacityTimer);
+    if (this.viewMode() === 'list' && this.listPageSizeSelected()) {
+      return;
+    }
+    if (this.viewMode() === 'list') {
+      this.listPageSize.set(capacity.pageSize);
+    }
     if (this.service.pageSizeMeasured()) {
       // While the window is being resized, ask for the new size once it settles.
       this.capacityTimer = setTimeout(
@@ -950,6 +978,17 @@ export class TheoryBankPageComponent implements OnInit {
   }
 
   private capacityTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Changes the table page size and returns to its first page. */
+  onListPageSizeChange(size: number): void {
+    if (!this.listPageSizeOptions().includes(size)) return;
+    clearTimeout(this.capacityTimer);
+    this.listPageSize.set(size);
+    this.listPageSizeSelected.set(true);
+    this.service.setPageSize(size);
+    this.service.goToPage(0);
+    this.results()?.nativeElement.focus();
+  }
 
   /** Questions of the current page. */
   readonly pageItems = computed(() => this.lastPage()?.content ?? []);
