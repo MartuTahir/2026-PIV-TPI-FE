@@ -90,6 +90,8 @@ export const API = {
   // `git_link_required` of the signed-in organization (Users). The organization comes from the
   // session; there is no platform-wide switch any more.
   myOrganizationGitLinkSettings: `${API_BASE}/api/users/me/organization/settings/git-link`,
+  // Mascot of the signed-in organization (Users): which one and where it shows.
+  myOrganizationMascotSettings: `${API_BASE}/api/users/me/organization/settings/mascot`,
   myOrganizationTrustedDevicesSettings: `${API_BASE}/api/users/me/organization/settings/trusted-devices`,
   // Public cohort invitation flow. The invitation token travels in the URL
   // fragment (`/invitation#token=...`), never as a query parameter.

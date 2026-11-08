@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   computed,
+  inject,
   input,
   output,
   viewChild,
@@ -13,7 +14,8 @@ import type { HorizontalConnectionPos } from '@angular/cdk/overlay';
 import { GenericBadge, GenericButton, GenericIcon, GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import { MascotComponent } from '../../../../core/ui/mascot/mascot.component';
+import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
+import { PlatformMascotComponent } from '../../../../core/ui/mascot/platform-mascot.component';
 import type { MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { goesIntoExams } from '../../data-access/accounting.models';
 import type { AccountingItem, ItemScopeSection } from '../../data-access/accounting.models';
@@ -38,7 +40,7 @@ export interface ItemUses {
     GenericButton,
     GenericIcon,
     GenericItemIcon,
-    MascotComponent,
+    PlatformMascotComponent,
   ],
   templateUrl: './inventory-item-popup.component.html',
   styleUrl: './inventory-item-popup.component.css',
@@ -60,6 +62,7 @@ export class InventoryItemPopupComponent {
   readonly noSlotReason = input<string | null>(null);
   readonly saving = input(false);
   readonly mood = input<MascotMood>('happy');
+  protected readonly mascotKind = inject(MascotVisibilityService).appMascot;
   /** The popup opened above the tile, so its arrow points down. */
   readonly above = input(false);
   /** How the popup lines up with the tile: centred, or with its start or end edge. */

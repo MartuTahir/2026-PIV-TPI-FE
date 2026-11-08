@@ -7,15 +7,36 @@ import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { Capability, PermissionsService } from '../services/permissions.service';
 import { TokenStoreService } from '../services/token-store.service';
 
+/** Where a denial goes unless the route says otherwise (and where a hidden route goes if the snapshot failed). */
+const DEFAULT_REDIRECT = '/dashboard';
+
 /**
  * Route-level half of the same policy the templates read. Declared as
  * CanMatchFn on purpose: the router then rejects the route before resolving
  * its loadComponent, so a lazy chunk the person may not open is never
  * downloaded. Returning a UrlTree still redirects — CanMatchFn and
- * CanActivateFn share GuardResult — so this does not fall through to the
- * wildcard 404.
+ * CanActivateFn share GuardResult — so by default this does not fall through
+ * to the wildcard 404.
+ *
+ * Use `hiddenPermissionGuard` to hide the route instead of redirecting.
  */
-export function permissionGuard(capability: Capability, redirectTo = '/dashboard'): CanMatchFn {
+export function permissionGuard(capability: Capability, redirectTo = DEFAULT_REDIRECT): CanMatchFn {
+  return guardWith(capability, redirectTo);
+}
+
+/**
+ * Same policy as `permissionGuard`, but a denial hides the route: the guard answers `false`, the
+ * router tries the next sibling and lands on the shell's wildcard 404, so the person does not
+ * learn that the screen exists (QA F0, NAV-*.10/11).
+ *
+ * The exception is a snapshot that failed to load: that is not "no permission" but "unknown", and
+ * a 404 would read as a broken app. Then the person is sent to the dashboard, where they can retry.
+ */
+export function hiddenPermissionGuard(capability: Capability): CanMatchFn {
+  return guardWith(capability, null);
+}
+
+function guardWith(capability: Capability, redirectTo: string | null): CanMatchFn {
   return () => {
     const permissions = inject(PermissionsService);
     const tokenStore = inject(TokenStoreService);
@@ -34,13 +55,16 @@ export function permissionGuard(capability: Capability, redirectTo = '/dashboard
      */
     if (!tokenStore.isAuthenticated()) return true;
 
-    const result = (): true | ReturnType<Router['createUrlTree']> => {
+    const result = (): boolean | ReturnType<Router['createUrlTree']> => {
       // The session can end WHILE the snapshot is being fetched: a 401 on GET /me/capabilities
       // makes the interceptor clear it. That is not a missing capability, and denying it here
       // would race the interceptor's login redirect with a /dashboard one. The parent authGuard
       // is the one that answers a lost session, with the requested URL as its returnUrl.
       if (!tokenStore.isAuthenticated()) return true;
       if (permissions.can(capability)) return true;
+      // Hide the route, unless the snapshot failed: "unknown" must not read as "does not exist".
+      if (redirectTo === null && capabilities.state() !== 'error') return false;
+      const destination = redirectTo ?? DEFAULT_REDIRECT;
       const attempted = attemptedNavigationUrl(router);
       const attemptedUrl = attempted ? router.serializeUrl(attempted) : '';
       const attemptedSegments =
@@ -48,12 +72,12 @@ export function permissionGuard(capability: Capability, redirectTo = '/dashboard
       const organizationSlug =
         attemptedSegments[0]?.path === 'o' ? attemptedSegments[1]?.path : undefined;
       const target =
-        redirectTo === '/dashboard' && organizationSlug
+        destination === DEFAULT_REDIRECT && organizationSlug
           ? ['/o', organizationSlug, 'dashboard']
-          : [redirectTo];
+          : [destination];
       return router.createUrlTree(target, {
         queryParams:
-          redirectTo === '/platform/access-denied' && attempted ? { returnUrl: attemptedUrl } : {},
+          destination === '/platform/access-denied' && attempted ? { returnUrl: attemptedUrl } : {},
       });
     };
     if (capabilities.state() !== 'loading') return result();

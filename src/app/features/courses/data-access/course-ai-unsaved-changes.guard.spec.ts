@@ -63,7 +63,12 @@ describe('courseAiUnsavedChangesGuard', () => {
         ]),
         {
           provide: CohortContextFacade,
-          useValue: { cohort, canWrite: signal(true), isLoading: signal(false) },
+          useValue: {
+            cohort,
+            canWrite: signal(true),
+            hasWriteRole: signal(true),
+            isLoading: signal(false),
+          },
         },
         { provide: CohortFacade, useValue: { reload: vi.fn() } },
         {

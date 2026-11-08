@@ -364,11 +364,25 @@ describe('TheoryBankPageComponent', () => {
     expect(goToPage).toHaveBeenCalledWith(1);
   });
 
-  it('hides the pagination when every question fits in one page', () => {
+  it('hides the pagination in cards when every question fits in one page', () => {
     value.set(bankPage([question(2), question(1)]));
-    render();
+    const page = render();
+    page.setViewMode('cards');
+    fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-pagination')).toBeNull();
+  });
+
+  it('keeps pagination and the 8, 10 and 20 page sizes in list view for one page', () => {
+    value.set(bankPage([question(2), question(1)]));
+    const page = render();
+    page.setViewMode('list');
+    fixture.detectChanges();
+
+    const pagination = fixture.debugElement.query(By.css('generic-pagination'))
+      .componentInstance as { pageSizeOptions: () => number[] };
+    expect(pagination).toBeDefined();
+    expect(pagination.pageSizeOptions()).toEqual([8, 10, 20]);
   });
 
   it('moves to the last page when the current one is past the end', () => {

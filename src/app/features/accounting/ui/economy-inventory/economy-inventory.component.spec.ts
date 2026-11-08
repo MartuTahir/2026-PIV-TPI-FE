@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -16,12 +17,15 @@ import type { AccountingItem, CourseAccounting } from '../../data-access/account
 import { unitIds, type BagRow } from '../../data-access/equip-layout';
 import { EconomyInventoryComponent } from './economy-inventory.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
+import type { MascotKind } from '../../../../core/mascot/mascot.models';
 
 describe('EconomyInventoryComponent', () => {
   let fixture: ComponentFixture<EconomyInventoryComponent>;
   let host: HTMLElement;
   let selection: ReturnType<typeof vi.fn<(items: BackendEquipSelectionItem[]) => void>>;
   const [course] = COURSES_FIXTURE;
+  const appMascot = signal<MascotKind>('ROBOT');
 
   const show = (value: CourseAccounting): void => {
     fixture.componentRef.setInput('course', value);
@@ -124,9 +128,14 @@ describe('EconomyInventoryComponent', () => {
   beforeEach(async () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideSpanishI18n()],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        { provide: MascotVisibilityService, useValue: { appMascot } },
+      ],
       imports: [EconomyInventoryComponent],
     }).compileComponents();
+    appMascot.set('ROBOT');
     fixture = TestBed.createComponent(EconomyInventoryComponent);
     host = fixture.nativeElement as HTMLElement;
     selection = vi.fn<(items: BackendEquipSelectionItem[]) => void>();
@@ -149,7 +158,7 @@ describe('EconomyInventoryComponent', () => {
 
   it('has the mascot peek up in the item popup, happy with the pick and startled by an error', () => {
     const mood = (): string | null =>
-      popup()?.querySelector('.peek > app-mascot [data-mood]')?.getAttribute('data-mood') ?? null;
+      popup()?.querySelector('.peek app-mascot [data-mood]')?.getAttribute('data-mood') ?? null;
     expect(host.querySelector('app-mascot')).toBeNull();
 
     click(poolTile('Libro de Signals'));
@@ -158,6 +167,16 @@ describe('EconomyInventoryComponent', () => {
     fixture.componentRef.setInput('saveError', 'accounting.inventory.saveFailed');
     fixture.detectChanges();
     expect(mood()).toBe('oops');
+  });
+
+  it('leaves no empty strip at the bottom of the item popup when the organization has no mascot', () => {
+    appMascot.set('NONE');
+
+    click(poolTile('Libro de Signals'));
+
+    expect(popup()).not.toBeNull();
+    expect(popup()?.querySelector('.peek')).toBeNull();
+    expect(popup()?.querySelector('app-platform-mascot')).toBeNull();
   });
 
   it('keeps the real course suitcase with the available catalog below it in menu mode', () => {
