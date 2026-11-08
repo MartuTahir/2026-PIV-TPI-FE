@@ -180,6 +180,7 @@ describe('SectionEditorDrawerComponent', () => {
     fixture = TestBed.createComponent(SectionEditorDrawerComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('section', mockSection);
+    component.activeTab.set('rules');
     fixture.detectChanges();
     const panel = fixture.nativeElement as HTMLElement;
     const input = panel.querySelector('.xp-field');
@@ -245,6 +246,9 @@ describe('SectionEditorDrawerComponent', () => {
 
   it('blocks save when minimum XP is invalid', () => {
     roadmapStoreStub.unitOfCourseSection.mockReturnValue({ id: 'unit-1', name: 'Unit' });
+    fixture = TestBed.createComponent(SectionEditorDrawerComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('section', mockSection);
     const saveSettings = vi.fn();
     Object.defineProperty(component, 'settingsEditor', {
       value: () => ({ collect: saveSettings }),
@@ -252,7 +256,7 @@ describe('SectionEditorDrawerComponent', () => {
     component.setRuleMinXp('-1');
     component.save();
     expect(saveSettings).not.toHaveBeenCalled();
-    expect(component.saveError()).toContain('XP');
+    expect(component.saveError()).toContain('número entero');
     roadmapStoreStub.unitOfCourseSection.mockReturnValue(undefined);
   });
 

@@ -74,7 +74,7 @@ import {
   type RequirementGroupDraft,
   type RequirementRef,
 } from '../../../roadmap/domain/requirement-picker';
-import { isRuleGroup, needsRuleTree } from '../../../roadmap/domain/rule-tree';
+import { isRuleGroup, needsRuleTree, ruleLeaves } from '../../../roadmap/domain/rule-tree';
 import {
   optionIdsOf,
   type PrerequisiteOption,
@@ -213,7 +213,8 @@ export class SectionEditorDrawerComponent implements OnInit {
     const unit = this.unit();
     if (!unit) return { sections: [], elements: [] };
     const policy = prerequisitePolicy(this.store.sections(), []);
-    const saved = new Set(this.ruleLeafIds());
+    // Saved leaves, read from the unit and not from the draft: the draft depends on these options.
+    const saved = new Set(unit.rule ? ruleLeaves(unit.rule) : (unit.prerequisiteSectionIds ?? []));
     const verdictFor = (kind: 'section' | 'node', id: string) =>
       policy({ kind: 'section', id: unit.id }, { kind, id });
     const reasonFor = (kind: 'section' | 'node', id: string): string => {
@@ -233,7 +234,7 @@ export class SectionEditorDrawerComponent implements OnInit {
       });
     };
     const elements: PrerequisiteOption[] = [];
-    const build = (section: Section, path: string, _isTopLevel: boolean): PrerequisiteSection => {
+    const build = (section: Section, path: string): PrerequisiteSection => {
       const element: PrerequisiteOption = {
         id: section.id,
         kind: 'section',
@@ -258,11 +259,11 @@ export class SectionEditorDrawerComponent implements OnInit {
       elements.push(...nodes);
       const childSections = [...(section.subsections ?? [])]
         .sort((a, b) => a.order - b.order)
-        .map(child => build(child, section.name, false));
+        .map(child => build(child, section.name));
       return { element, nodes, sections: childSections };
     };
 
-    const tree = this.store.sections().map(section => build(section, '', true));
+    const tree = this.store.sections().map(section => build(section, ''));
     return { sections: tree, elements };
   });
 
