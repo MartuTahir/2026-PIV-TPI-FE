@@ -36,6 +36,12 @@ try {
           world.cemeteryScenery.group.getObjectByName('cemetery-fireflies').geometry.attributes
             .position.array,
         ),
+        spirits: Array.from(
+          world.cemeteryScenery.group.getObjectByName('cemetery-spirits').instanceMatrix.array,
+        ),
+        fogTime:
+          world.cemeteryScenery.group.getObjectByName('cemetery-ground-fog').material.uniforms.uTime
+            .value,
       };
     });
   await page.waitForTimeout(500);
@@ -50,7 +56,17 @@ try {
   const still = await snapshot();
   await page.waitForTimeout(200);
   assert.deepEqual((await snapshot()).particles, still.particles);
+  assert.deepEqual((await snapshot()).spirits, still.spirits);
+  assert.equal((await snapshot()).fogTime, still.fogTime);
   await page.screenshot({ path: resolve(output, 'desktop-fx-on.png') });
+  await page.evaluate(() => {
+    const world = window.cemeteryPreview.world;
+    world.camController.dist = 22;
+    world.camController.height = 9;
+    world.camController.snapTo(world.charController.char);
+  });
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: resolve(output, 'desktop-player-view.png') });
   await page.evaluate(() => window.cemeteryPreview.world.setEffectsEnabled(false));
   const off = await snapshot();
   assert.equal(off.environment, true);
@@ -93,7 +109,7 @@ try {
       ),
     );
     const kinds = Object.fromEntries(
-      ['district', 'graveyard', 'cypress', 'lantern'].map(kind => [
+      ['district', 'graveyard', 'cypress', 'lantern', 'haunted-tree', 'ruin'].map(kind => [
         kind,
         scenery.placements.filter(p => p.kind === kind).length,
       ]),
@@ -103,14 +119,17 @@ try {
       clearance,
       meshes: meshes.length,
       triangles: meshes.reduce(
-        (n, m) => n + (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3,
+        (n, m) =>
+          n +
+          ((m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3) *
+            (m.isInstancedMesh ? m.count : 1),
         0,
       ),
       canvas: world.renderer.domElement.clientWidth,
       aspect: world.camController.camera.aspect,
     };
   });
-  assert.ok(metrics.meshes <= 8);
+  assert.ok(metrics.meshes <= 12);
   assert.ok(metrics.triangles < 150000);
   assert.ok(metrics.clearance > 2.5);
   assert.equal(metrics.canvas, 390);

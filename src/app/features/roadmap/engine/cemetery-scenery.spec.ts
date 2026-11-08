@@ -9,7 +9,7 @@ describe('Cemetery landscape', () => {
     const scenery = buildCemeteryScenery(land, 2);
     expect(scenery.placements.length).toBeGreaterThan(100);
     expect(new Set(scenery.placements.map(p => p.kind))).toEqual(
-      new Set(['district', 'graveyard', 'cypress', 'lantern']),
+      new Set(['district', 'graveyard', 'cypress', 'lantern', 'haunted-tree', 'ruin']),
     );
     for (const p of scenery.placements) {
       for (const tile of land) {
@@ -21,6 +21,11 @@ describe('Cemetery landscape', () => {
       500,
     );
     expect(scenery.group.children.length).toBeLessThanOrEqual(9);
+    const terrain = ground.geometry.getAttribute('position');
+    const heights = Array.from({ length: terrain.count }, (_, i) => terrain.getZ(i));
+    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.1);
+    expect(scenery.group.getObjectByName('cemetery-spirits')).toBeDefined();
+    expect(scenery.group.getObjectByName('cemetery-ground-fog')).toBeDefined();
     scenery.dispose();
   });
 
