@@ -38,6 +38,7 @@ import {
 } from '../entity-editor-dialog/entity-editor-dialog.component';
 import { ruleLeavesTyped } from '../../domain/rule-tree';
 import { prerequisiteOptionsForNewNode } from '../../domain/prerequisite-options';
+import { NODE_NAME_MAX_LENGTH } from '../../domain/node-limits';
 import type { NodeWizardDraft } from '../../data-access/node-draft/node-draft.storage';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -611,7 +612,9 @@ export class NodeCreationWizardComponent implements OnInit {
         return;
       }
       const selectedTitle = this.selectedChallengeTitle();
-      const normalizedTitle = selectedTitle ? selectedTitle.trim().slice(0, NAME_MAX) : '';
+      const normalizedTitle = selectedTitle
+        ? selectedTitle.trim().slice(0, NODE_NAME_MAX_LENGTH)
+        : '';
 
       if (id !== this.lastHandledChallengeId) {
         this.lastHandledChallengeId = id;
@@ -1287,8 +1290,11 @@ export class NodeCreationWizardComponent implements OnInit {
     const length = this.name().trim().length;
     if (length === 0) return '';
     this.i18n.lang();
-    if (length < NODE_NAME_MIN || length > NAME_MAX)
-      return this.i18n.t('nodeWizard.nameRange', { min: NODE_NAME_MIN, max: NAME_MAX });
+    if (length < NODE_NAME_MIN || length > NODE_NAME_MAX_LENGTH)
+      return this.i18n.t('nodeWizard.nameRange', {
+        min: NODE_NAME_MIN,
+        max: NODE_NAME_MAX_LENGTH,
+      });
     return '';
   });
 
@@ -1458,7 +1464,7 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly canLeaveDetail = computed(
     () =>
       this.name().trim().length >= NODE_NAME_MIN &&
-      this.name().trim().length <= NAME_MAX &&
+      this.name().trim().length <= NODE_NAME_MAX_LENGTH &&
       !this.windowError() &&
       !this.retriesError() &&
       !this.timeLimitError() &&

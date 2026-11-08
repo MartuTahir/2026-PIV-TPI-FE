@@ -144,7 +144,7 @@ import {
   type RequirementRef,
 } from '../../domain/requirement-picker';
 import { isRuleGroup, needsRuleTree, ruleLeavesTyped } from '../../domain/rule-tree';
-import { NODE_DESCRIPTION_MAX_LENGTH } from '../../domain/node-limits';
+import { NODE_DESCRIPTION_MAX_LENGTH, NODE_NAME_MAX_LENGTH } from '../../domain/node-limits';
 import {
   NO_PREREQUISITE_OPTIONS,
   optionIdsOf,
@@ -1695,7 +1695,9 @@ export class EntityEditorDialogComponent implements OnInit {
         return;
       }
       const selectedTitle = this.selectedChallengeTitle();
-      const normalizedTitle = selectedTitle ? selectedTitle.trim().slice(0, NAME_MAX_LENGTH) : '';
+      const normalizedTitle = selectedTitle
+        ? selectedTitle.trim().slice(0, NODE_NAME_MAX_LENGTH)
+        : '';
 
       if (id !== this.lastHandledChallengeId) {
         this.lastHandledChallengeId = id;
@@ -1744,7 +1746,7 @@ export class EntityEditorDialogComponent implements OnInit {
           if (this.difficulty() !== normalized) this.difficulty.set(normalized);
         }
         if (initialChallengeTitle && this.isNew() && !this.userEditedTitle) {
-          this.title.set(initialChallengeTitle.slice(0, NAME_MAX_LENGTH));
+          this.title.set(initialChallengeTitle.slice(0, NODE_NAME_MAX_LENGTH));
         }
         // A course that turns the AI off turns it off on the node too: it can never be saved on.
         const allowed = aiEnabled && initialUsesAi === true;
@@ -2419,7 +2421,7 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** A typed node title wins; otherwise the chosen file gives the reading a useful default name. */
   private adoptTitleFromFile(file: File): void {
-    if (!this.title().trim()) this.title.set(file.name.slice(0, NAME_MAX_LENGTH));
+    if (!this.title().trim()) this.title.set(file.name.slice(0, NODE_NAME_MAX_LENGTH));
   }
 
   /** A source card is a launcher, not a persistent selection: clear it when its flow ends. */
@@ -2517,7 +2519,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.contentId.set(contentId);
     if (this.title().trim()) return;
     const material = this.materials().materials.find(m => m.contentId === contentId);
-    if (material) this.title.set(material.title.slice(0, NAME_MAX_LENGTH));
+    if (material) this.title.set(material.title.slice(0, NODE_NAME_MAX_LENGTH));
   }
 
   /** Theoretical/practical challenges need a challengeId; the backend validates it (Motor). */
@@ -2568,7 +2570,7 @@ export class EntityEditorDialogComponent implements OnInit {
       if (this.difficultyOrigin() === 'inherit') {
         this.difficulty.set(toNodeDifficulty(match.difficulty));
       }
-      const slicedTitle = match.title ? match.title.trim().slice(0, NAME_MAX_LENGTH) : '';
+      const slicedTitle = match.title ? match.title.trim().slice(0, NODE_NAME_MAX_LENGTH) : '';
       if (slicedTitle) this.title.set(slicedTitle);
       this.lastHandledChallengeId = challenge.challengeId;
       this.userEditedTitle = false;
@@ -2630,16 +2632,11 @@ export class EntityEditorDialogComponent implements OnInit {
   });
 
   /**
-   * Native `maxlength` of the kit input for unit and node names, so the field never takes more
-   * than the backend accepts; other kinds keep no limit.
+   * The kit input caps unit names at the backend limit. Node names stay editable past the limit so
+   * the inline validation can explain why saving is blocked.
    */
   readonly nameMaxLength = computed(() =>
-    this.kind() === 'section' || this.kind() === 'node' ? NAME_MAX_LENGTH : undefined,
-  );
-
-  /** Reading and challenge node descriptions share the roadmap's 2000-character limit. */
-  readonly descriptionMaxLength = computed(() =>
-    this.kind() === 'node' ? NODE_DESCRIPTION_MAX_LENGTH : undefined,
+    this.kind() === 'section' ? NAME_MAX_LENGTH : undefined,
   );
 
   /** Keeps legacy node descriptions above the limit from being saved without correction. */
@@ -2651,19 +2648,18 @@ export class EntityEditorDialogComponent implements OnInit {
   });
 
   /**
-   * The backend accepts unit names of 3 to 80 characters and node names of 2 to 80
-   * (`GraphValidation`); the field says so before saving instead of letting the request fail with
-   * a 400. The kit input has no `minlength` (ui-kit#161), so the minimum is checked here and shown
-   * through its `error` (the maximum is already enforced by its `maxlength`). Empty is not
-   * flagged: saving is just not offered yet.
+   * Unit names allow 3 to 80 characters and node names 2 to 80. The field shows an inline error
+   * before saving instead of letting the request fail. The kit input has no `minlength` (ui-kit#161),
+   * so both bounds are checked here. Empty is not flagged: saving is just not offered yet.
    */
   readonly titleError = computed(() => {
     const kind = this.kind();
     const length = this.title().trim().length;
     if ((kind !== 'section' && kind !== 'node') || length === 0) return '';
     const min = kind === 'node' ? NODE_NAME_MIN_LENGTH : NAME_MIN_LENGTH;
-    return length < min || length > NAME_MAX_LENGTH
-      ? this.i18n.t('entityEditor.titleLength', { min, max: NAME_MAX_LENGTH })
+    const max = kind === 'node' ? NODE_NAME_MAX_LENGTH : NAME_MAX_LENGTH;
+    return length < min || length > max
+      ? this.i18n.t('entityEditor.titleLength', { min, max })
       : '';
   });
 
