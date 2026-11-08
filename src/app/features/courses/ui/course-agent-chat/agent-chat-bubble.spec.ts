@@ -174,6 +174,25 @@ describe('stored placement', () => {
     expect(() => saveBubbleHidden(broken)).not.toThrow();
     expect(() => clearBubbleHidden(broken)).not.toThrow();
   });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('survives the browser refusing to hand over the storage at all', () => {
+    // Blocked cookies make the `localStorage` / `sessionStorage` getters themselves throw.
+    const blocked = (): never => {
+      throw new DOMException('denied', 'SecurityError');
+    };
+    vi.spyOn(window, 'localStorage', 'get').mockImplementation(blocked);
+    vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(blocked);
+
+    expect(loadBubbleBottom()).toBeNull();
+    expect(loadBubbleEdge()).toBe('right');
+    expect(() => saveBubbleEdge('left')).not.toThrow();
+    expect(() => saveBubbleBottom(100)).not.toThrow();
+    expect(isBubbleHidden()).toBe(false);
+    expect(() => saveBubbleHidden()).not.toThrow();
+    expect(() => clearBubbleHidden()).not.toThrow();
+  });
 });
 
 describe('geometry that follows the root font size', () => {

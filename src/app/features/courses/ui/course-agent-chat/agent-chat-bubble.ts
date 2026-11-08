@@ -84,29 +84,26 @@ export function rootScale(): number {
 }
 
 /** Saved edge of the bubble; the right one until the student moves it. */
-export function loadBubbleEdge(storage: Pick<Storage, 'getItem'> = localStorage): BubbleEdge {
+export function loadBubbleEdge(storage?: Pick<Storage, 'getItem'>): BubbleEdge {
   try {
-    return storage.getItem(EDGE_KEY) === 'left' ? 'left' : 'right';
+    return (storage ?? localStorage).getItem(EDGE_KEY) === 'left' ? 'left' : 'right';
   } catch {
     return 'right';
   }
 }
 
-export function saveBubbleEdge(
-  edge: BubbleEdge,
-  storage: Pick<Storage, 'setItem'> = localStorage,
-): void {
+export function saveBubbleEdge(edge: BubbleEdge, storage?: Pick<Storage, 'setItem'>): void {
   try {
-    storage.setItem(EDGE_KEY, edge);
+    (storage ?? localStorage).setItem(EDGE_KEY, edge);
   } catch {
     // Storage can be blocked (private window): the edge then lasts until reload.
   }
 }
 
 /** Saved distance from the bottom edge, or `null` when the student never moved the bubble. */
-export function loadBubbleBottom(storage: Pick<Storage, 'getItem'> = localStorage): number | null {
+export function loadBubbleBottom(storage?: Pick<Storage, 'getItem'>): number | null {
   try {
-    const raw = storage.getItem(POSITION_KEY);
+    const raw = (storage ?? localStorage).getItem(POSITION_KEY);
     const value = raw === null ? Number.NaN : Number(raw);
     return Number.isFinite(value) ? value : null;
   } catch {
@@ -114,38 +111,35 @@ export function loadBubbleBottom(storage: Pick<Storage, 'getItem'> = localStorag
   }
 }
 
-export function saveBubbleBottom(
-  bottom: number,
-  storage: Pick<Storage, 'setItem'> = localStorage,
-): void {
+export function saveBubbleBottom(bottom: number, storage?: Pick<Storage, 'setItem'>): void {
   try {
-    storage.setItem(POSITION_KEY, String(Math.round(bottom)));
+    (storage ?? localStorage).setItem(POSITION_KEY, String(Math.round(bottom)));
   } catch {
     // Storage can be blocked (private window): the position then lasts until reload.
   }
 }
 
 /** Whether the student hid the bubble during this browser session. */
-export function isBubbleHidden(storage: Pick<Storage, 'getItem'> = sessionStorage): boolean {
+export function isBubbleHidden(storage?: Pick<Storage, 'getItem'>): boolean {
   try {
-    return storage.getItem(HIDDEN_KEY) === '1';
+    return (storage ?? sessionStorage).getItem(HIDDEN_KEY) === '1';
   } catch {
     return false;
   }
 }
 
-export function saveBubbleHidden(storage: Pick<Storage, 'setItem'> = sessionStorage): void {
+export function saveBubbleHidden(storage?: Pick<Storage, 'setItem'>): void {
   try {
-    storage.setItem(HIDDEN_KEY, '1');
+    (storage ?? sessionStorage).setItem(HIDDEN_KEY, '1');
   } catch {
     // Hidden only until the page is reloaded.
   }
 }
 
 /** Brings the bubble back for the session. */
-export function clearBubbleHidden(storage: Pick<Storage, 'removeItem'> = sessionStorage): void {
+export function clearBubbleHidden(storage?: Pick<Storage, 'removeItem'>): void {
   try {
-    storage.removeItem(HIDDEN_KEY);
+    (storage ?? sessionStorage).removeItem(HIDDEN_KEY);
   } catch {
     // Nothing to undo if storage is blocked: it was never saved.
   }
