@@ -2109,11 +2109,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.fail(this.i18n.t('challengeNodeCreate.errors.draftFailed'));
       return;
     }
+    const resumeUrl = this.markCurrentEntryForResume();
     const context: ChallengeAuthoringContext = {
       origin: 'course',
       courseCohortId: this.cohortId(),
       ...(this.sectionId() ? { sectionId: this.sectionId() } : {}),
-      returnUrl: this.resumeUrl(),
+      returnUrl: resumeUrl,
       returnTo: 'content',
       nodeUnitId: this.unit()?.id,
       ...this.usesAiToSend(),
@@ -2142,6 +2143,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const tree = this.router.parseUrl(this.router.url);
     tree.queryParams = { ...tree.queryParams, resume: RESUME_CONTENT };
     return this.router.serializeUrl(tree);
+  }
+
+  /**
+   * Leaves this page's current history entry asking it to reopen «Contenido», so the browser back
+   * from the editor lands on the draft and its saved-content marker instead of the URL that opened
+   * the editor.
+   * @returns the URL the editor also uses as its return destination
+   */
+  private markCurrentEntryForResume(): string {
+    const resumeUrl = this.resumeUrl();
+    this.location.replaceState(resumeUrl, '', this.location.getState());
+    return resumeUrl;
   }
 
   /** Session key of this page's draft: one per course and unit. */

@@ -946,6 +946,34 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"title":"Parcial"');
   });
 
+  it('leaves the first-trip browser back on «Contenido» generated without creating another challenge', async () => {
+    reachPracticalContent();
+    createChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL' }));
+    TestBed.inject(Location).replaceState('/', '', {});
+
+    page.generatePractical();
+    await settle();
+
+    const resumedFrom = new URLSearchParams(
+      TestBed.inject(Location).path(true).split('?')[1] ?? '',
+    );
+    const resume = resumedFrom.get('resume') ?? '';
+    expect(resume).toBe('content');
+    markPracticalContentSaved(CREATED.id);
+
+    // The browser back opens this same history entry: no navigation state, only the tab marker.
+    fixture.componentRef.setInput('resume', resume);
+    page.ngOnInit();
+
+    expect(page.step()).toBe('content');
+    expect(page.practicalGeneration()).toBe('ready');
+    expect(page.contentState()).toBe('generated');
+    expect(page.contentStepValid()).toBe(true);
+    expect(createChallenge).toHaveBeenCalledTimes(1);
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"contentSaved":true');
+  });
+
   it('opens «Contenido» from its draft when the editor hands the challenge back generated', () => {
     sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
     fixture.componentRef.setInput('resume', 'content');
