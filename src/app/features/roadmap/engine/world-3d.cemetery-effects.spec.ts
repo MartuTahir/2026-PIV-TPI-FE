@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { AssetCacheService } from './asset-cache.service';
 import { AvatarModularService } from './avatar-modular.service';
 import { World3dService } from './world-3d.service';
+import { CEMETERY_ATMOSPHERE } from './cemetery-scenery';
 
 interface CemeteryFx {
   mist: { s: THREE.Sprite; bx: number; bz: number; seed: number }[];
@@ -70,5 +71,32 @@ describe('World3dService cemetery effects', () => {
       world.setEffectsEnabled(false);
       world.setEffectsEnabled(true);
     }).not.toThrow();
+  });
+
+  it('replaces the room and block skyline only while cemetery FX is on', () => {
+    const state = world as unknown as {
+      biome: string;
+      scene: THREE.Scene;
+      environmentGroup: THREE.Group;
+      cemeteryScenery: { group: THREE.Group };
+      cemeteryTabletopRidge: THREE.Object3D[];
+      hasActiveImmersiveSky(): boolean;
+    };
+    state.biome = 'cemetery';
+    state.scene = new THREE.Scene();
+    state.environmentGroup = new THREE.Group();
+    state.cemeteryScenery = { group: new THREE.Group() };
+    state.cemeteryTabletopRidge = [new THREE.Group()];
+    world.setEffectsEnabled(true);
+    expect(state.environmentGroup.visible).toBe(false);
+    expect(state.cemeteryScenery.group.visible).toBe(true);
+    expect(state.cemeteryTabletopRidge[0].visible).toBe(false);
+    expect((state.scene.background as THREE.Color).getHex()).toBe(CEMETERY_ATMOSPHERE.sky);
+    expect(state.hasActiveImmersiveSky()).toBe(true);
+    world.setEffectsEnabled(false);
+    expect(state.environmentGroup.visible).toBe(true);
+    expect(state.cemeteryScenery.group.visible).toBe(false);
+    expect(state.cemeteryTabletopRidge[0].visible).toBe(true);
+    expect(state.hasActiveImmersiveSky()).toBe(false);
   });
 });

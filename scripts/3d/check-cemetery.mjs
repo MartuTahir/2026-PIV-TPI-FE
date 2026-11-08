@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import { chromium } from '@playwright/test';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { createCemeteryPreviewServer } from './preview-cemetery.mjs';
+
+const output = resolve('test-results/cemetery');
+const server = await createCemeteryPreviewServer(0, 'node_modules/.cache/cemetery-browser-check');
+let browser;
+try {
+  browser = await chromium.launch({ channel: 'chrome', headless: true });
+  const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  page.on('response', response => {
+    if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
+  });
+  await page.goto(server.resolvedUrls.local[0] + 'cemetery', {
+    waitUntil: 'domcontentloaded',
+    timeout: 120000,
+  });
+  await page.waitForFunction(() => window.cemeteryPreview?.ready, {}, { timeout: 120000 });
+  await mkdir(output, { recursive: true });
+  const snapshot = () =>
+    page.evaluate(() => {
+      const world = window.cemeteryPreview.world;
+      return {
+        environment: world.environmentGroup.visible,
+        scenery: world.cemeteryScenery.group.visible,
+        ridge: world.cemeteryTabletopRidge.some(object => object.visible),
+        sky: world.scene.background.isColor && world.scene.background.getHex(),
+        particles: Array.from(
+          world.cemeteryScenery.group.getObjectByName('cemetery-fireflies').geometry.attributes
+            .position.array,
+        ),
+      };
+    });
+  await page.waitForTimeout(500);
+  const on = await snapshot();
+  assert.equal(on.environment, false);
+  assert.equal(on.ridge, false);
+  assert.equal(on.scenery, true);
+  assert.equal(on.sky, 0x192d3c);
+  await page.evaluate(() => {
+    window.cemeteryPreview.world.reducedMotion = true;
+  });
+  const still = await snapshot();
+  await page.waitForTimeout(200);
+  assert.deepEqual((await snapshot()).particles, still.particles);
+  await page.screenshot({ path: resolve(output, 'desktop-fx-on.png') });
+  await page.evaluate(() => window.cemeteryPreview.world.setEffectsEnabled(false));
+  const off = await snapshot();
+  assert.equal(off.environment, true);
+  assert.equal(off.scenery, false);
+  assert.equal(off.ridge, true);
+  await page.screenshot({ path: resolve(output, 'desktop-fx-off.png') });
+  await page.evaluate(() => {
+    window.cemeteryPreview.world.setEffectsEnabled(true);
+    window.cemeteryPreview.world.applyTheme('arcade');
+  });
+  assert.equal(
+    (await snapshot()).environment,
+    false,
+    'Changing room theme must not uncover the table',
+  );
+  assert.equal((await snapshot()).sky, on.sky);
+  await page.evaluate(() => window.cemeteryPreview.world.applyTheme('tabletop'));
+  await page.waitForTimeout(250);
+  assert.equal(
+    (await snapshot()).sky,
+    on.sky,
+    'Delayed room texture must not replace the cemetery sky',
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: resolve(output, 'mobile-fx-on.png') });
+  const metrics = await page.evaluate(() => {
+    const { world, layout } = window.cemeteryPreview;
+    const scenery = world.cemeteryScenery;
+    const meshes = [];
+    scenery.group.traverse(object => {
+      if (object.isMesh) meshes.push(object);
+    });
+    const tileCenters = [...layout.tiles, ...layout.roads, ...layout.islets].map(tile =>
+      world.ax(tile.q, tile.r),
+    );
+    const clearance = Math.min(
+      ...scenery.placements.flatMap(p =>
+        tileCenters.map(([x, z]) => Math.hypot(x - p.x, z - p.z) - p.radius),
+      ),
+    );
+    const kinds = Object.fromEntries(
+      ['district', 'graveyard', 'cypress', 'lantern'].map(kind => [
+        kind,
+        scenery.placements.filter(p => p.kind === kind).length,
+      ]),
+    );
+    return {
+      kinds,
+      clearance,
+      meshes: meshes.length,
+      triangles: meshes.reduce(
+        (n, m) => n + (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3,
+        0,
+      ),
+      canvas: world.renderer.domElement.clientWidth,
+      aspect: world.camController.camera.aspect,
+    };
+  });
+  assert.ok(metrics.meshes <= 8);
+  assert.ok(metrics.triangles < 150000);
+  assert.ok(metrics.clearance > 2.5);
+  assert.equal(metrics.canvas, 390);
+  assert.ok(Math.abs(metrics.aspect - 390 / 844) < 0.001);
+  assert.deepEqual(errors, []);
+  await page.evaluate(() => window.cemeteryPreview.world.destroy());
+  const report = { metrics, fxToggle: true, roomThemeSwitch: true, reducedMotion: true, errors };
+  await writeFile(resolve(output, 'verification.json'), JSON.stringify(report, null, 2) + '\n');
+  process.stdout.write(JSON.stringify(report, null, 2) + '\n');
+} finally {
+  await browser?.close();
+  await server.close();
+}
