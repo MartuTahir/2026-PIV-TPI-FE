@@ -7,17 +7,17 @@ What is read from code is marked **[code]**. What is inferred and still needs a 
 
 ## 1. Where things stand today
 
-| Piece | TypeScript | JavaScript |
-| --- | --- | --- |
-| Catalog entry | available, 5 pairs (algorithms, code completion, bug hunting, peer review, sokoban); no BUG_FIXING, no REFACTORING [code, local catalog] | `available: false`, "runtime resolver is unavailable" [code] |
-| Toolchain | enabled, base template `base-template-typescript` pinned, profile `node22-vitest` [code] | `app.toolchain.javascript.enabled=false`, no base template repository or sha [code] |
-| Bug fixing gate | refused: `ChallengeLanguagePolicy` allows BUG_FIXING only for Java [code] | same |
-| Refactoring gate | refused: allowed only if a refactoring analyzer supports the language [code] | analyzer exists (`JavaScriptStaticAnalyzer`), so the gate would pass, but the toolchain is off [code] |
-| Refactoring analyzer | none registered for TypeScript (`RefactoringStaticAnalysis` holds the Java and JavaScript analyzers) [code]; whether the JS one can read `.ts` is unknown [spike] | yes (naming, class size, complexity) [code] |
-| Editor preview (bug fixing) | refused: `BugFixPreviewService` accepts Java only (`PRACTICAL_BUG_FIX_PREVIEW_LANGUAGE_UNSUPPORTED`) [code] | same |
-| Draft layout rules | Java only: `.java` suffix, `src/test/java`, `tests/src/test/java`, hidden path `src/test/java/ar/edu/utn/hidden/` hard-coded in `DraftSnapshot`, `DraftPathClassifier`, `PreviewFileValidation`, `ChallengeTemplateContent`, `WorkspaceService`, `GitHubProviderAdapter` [code] | same |
-| Template shape | `src/index.ts`, `visible/index.test.ts`, `tests/hidden/*.test.ts`, `tests/reference/`, `tests/grading.yml` with `profile: node22-vitest`, suites select by file and by `describe > it` name [code, `docs/integration/typescript-template`] | none |
-| Front | the selector already follows the catalog (`offeredOptions` and the pair rules), so it shows a language for a modality as soon as the backend publishes the pair; samples exist only for Java and Spring Boot [code] | same |
+| Piece                       | TypeScript                                                                                                                                                                                                                                                                      | JavaScript                                                                                            |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Catalog entry               | available, 5 pairs (algorithms, code completion, bug hunting, peer review, sokoban); no BUG_FIXING, no REFACTORING [code, local catalog]                                                                                                                                        | `available: false`, "runtime resolver is unavailable" [code]                                          |
+| Toolchain                   | enabled, base template `base-template-typescript` pinned, profile `node22-vitest` [code]                                                                                                                                                                                        | `app.toolchain.javascript.enabled=false`, no base template repository or sha [code]                   |
+| Bug fixing gate             | refused: `ChallengeLanguagePolicy` allows BUG_FIXING only for Java [code]                                                                                                                                                                                                       | same                                                                                                  |
+| Refactoring gate            | refused: allowed only if a refactoring analyzer supports the language [code]                                                                                                                                                                                                    | analyzer exists (`JavaScriptStaticAnalyzer`), so the gate would pass, but the toolchain is off [code] |
+| Refactoring analyzer        | none registered for TypeScript (`RefactoringStaticAnalysis` holds the Java and JavaScript analyzers) [code]; whether the JS one can read `.ts` is unknown [spike]                                                                                                               | yes (naming, class size, complexity) [code]                                                           |
+| Editor preview (bug fixing) | refused: `BugFixPreviewService` accepts Java only (`PRACTICAL_BUG_FIX_PREVIEW_LANGUAGE_UNSUPPORTED`) [code]                                                                                                                                                                     | same                                                                                                  |
+| Draft layout rules          | Java only: `.java` suffix, `src/test/java`, `tests/src/test/java`, hidden path `src/test/java/ar/edu/utn/hidden/` hard-coded in `DraftSnapshot`, `DraftPathClassifier`, `PreviewFileValidation`, `ChallengeTemplateContent`, `WorkspaceService`, `GitHubProviderAdapter` [code] | same                                                                                                  |
+| Template shape              | `src/index.ts`, `visible/index.test.ts`, `tests/hidden/*.test.ts`, `tests/reference/`, `tests/grading.yml` with `profile: node22-vitest`, suites select by file and by `describe > it` name [code, `docs/integration/typescript-template`]                                      | none                                                                                                  |
+| Front                       | the selector already follows the catalog (`offeredOptions` and the pair rules), so it shows a language for a modality as soon as the backend publishes the pair; samples exist only for Java and Spring Boot [code]                                                             | same                                                                                                  |
 
 Consequence: the front selector needs no change to show the new pairs. The real work is in the backend (a language-neutral
 layout and the gates) and in new sample fixtures in the front.
@@ -38,6 +38,7 @@ the policy lists it) but off until its base template and runner exist. Confirm t
 Each increment is small, has a done-condition, and keeps the Java behavior unchanged (the existing tests are the guard).
 
 ### J0 - Spikes, no product code
+
 - **J0.1** Can the Sandbox profile `node22-vitest` run a bug fixing flow today? Read `docs/app_doc/typescript-activation.md`
   and ask the Sandbox owners whether the profile is deployed with a digest and whether `component_stacks` apply to it.
   Done when: a yes or no with the evidence. If no, everything after J2 can be built and tested with fakes but not proven.
@@ -49,6 +50,7 @@ Each increment is small, has a done-condition, and keeps the Java behavior uncha
   `tests/grading.yml`. Done when: written down and agreed (question 2).
 
 ### J1 - Backend: a language-neutral test layout
+
 - Introduce one small abstraction (per language: source suffixes, visible test roots, private test root, hidden-test
   predicate) and move the Java literals behind it. The Java instance holds exactly today's strings.
 - Touch points: `DraftSnapshot`, `DraftPathClassifier`, `PreviewFileValidation`, `LocalBugFixPreviewRunner` (suffix), and
@@ -58,6 +60,7 @@ Each increment is small, has a done-condition, and keeps the Java behavior uncha
 - Risk: the `misplacedTests` hardening of this branch must hold for the new roots (add the `..` cases for them).
 
 ### J2 - Backend: gates and previews
+
 - `ChallengeLanguagePolicy`: BUG_FIXING allowed for TypeScript (and JavaScript when its toolchain is on); REFACTORING allowed
   for a language with an analyzer.
 - `BugFixPreviewService`: replace the Java-only check with "the language has a layout and a Sandbox profile".
@@ -67,6 +70,7 @@ Each increment is small, has a done-condition, and keeps the Java behavior uncha
 - Done when: unit and wire tests for baseline, preview and policy pass for TypeScript, plus the Java suites.
 
 ### J3 - Backend: TypeScript refactoring analysis
+
 - Depends on J0.2. Register the analyzer for TypeScript, with metrics and the policy defaults (naming, size,
   complexity). Keep the UPPER_CASE constant finding in mind: it hit Java refactorings (see the coverage round); check that
   the TypeScript naming rule does not penalize `SCREAMING_CASE` constants, or document it.
@@ -74,6 +78,7 @@ Each increment is small, has a done-condition, and keeps the Java behavior uncha
   threshold is reachable, like `RefactoringAnalyzerComposedLayoutTest` does for Java.
 
 ### J4 - Frontend: samples
+
 - New fixtures for TypeScript bug fixing and refactoring (a small, real exercise each, with visible and private tests, the
   `grading.yml` for `node22-vitest`, and a README), next to the Java ones, and the same "Cargar desafío de ejemplo" action
   and untouched-template warning, keyed by language and type instead of only by Spring stack.
@@ -81,11 +86,13 @@ Each increment is small, has a done-condition, and keeps the Java behavior uncha
 - Done when: fixture specs and page specs pass; the ownership map keeps what must stay (`package.json`, `tsconfig.json`).
 
 ### J5 - Proof on real bytes
+
 - Like the H2 proof: apply the fixtures to a copy of the real TypeScript base template and run `npm ci` and `vitest`.
   Bug fixing: some visible pass, the private suite fails, the one-line fix makes it pass. Refactoring: the regression tests
   pass before and after. Done when: numbers recorded in this document.
 
 ### J6 - Docs and review
+
 - Update `docs/app_doc/bug-fixing.md` (the "Java-only rule" paragraphs), `composition-v2.md` if layouts are mentioned,
   `CHANGELOG.md`, and this plan with the results. Run the BE related set, `mvn verify` pieces that pass, FE related specs,
   lint, i18n.
