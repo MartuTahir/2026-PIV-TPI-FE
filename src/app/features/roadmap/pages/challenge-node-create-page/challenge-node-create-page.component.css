@@ -5,6 +5,12 @@
  * this page's grid. Everything else here is scoped to the page's own element.
  */
 app-challenge-node-create-page {
+  /* The blocks sit close under the title bar, as on the content node page. */
+  --page-gap: var(--space-2);
+
+  /* The title and the steps scroll away with the page: the window is the step's. */
+  --page-head-position: relative;
+
   display: block;
 }
 
@@ -146,6 +152,27 @@ app-challenge-node-create-page .cn-wizard {
   min-width: 0;
 }
 
+/*
+ * On a laptop screen the step is drawn smaller, as if the browser zoomed out, so the questions and
+ * cards keep room to work: 90% on a short or narrow desktop window, 85% on a really short one. The
+ * title and the steps above keep their size. Never on a phone, where touch targets come first.
+ * --cn-zoom repeats the factor for the rules that must reach the window edge exactly; the fit height
+ * (window-fit.ts) reads the zoom itself.
+ */
+@media (width > 820px) and ((height < 760px) or (width < 1440px)) {
+  app-challenge-node-create-page .cn-wizard {
+    --cn-zoom: 0.9;
+
+    zoom: var(--cn-zoom);
+  }
+}
+
+@media (width > 820px) and (height < 680px) {
+  app-challenge-node-create-page .cn-wizard {
+    --cn-zoom: 0.85;
+  }
+}
+
 app-challenge-node-create-page .cn-step {
   display: flex;
   flex: 1;
@@ -178,6 +205,33 @@ app-challenge-node-create-page .cn-step {
   app-challenge-node-create-page .cn-wizard.is-fit .cn-review-body {
     overflow-y: auto;
   }
+}
+
+/*
+ * The title is the challenge's name, typed in the first step: it takes the room the steps leave and
+ * ends in an ellipsis, so typing it never moves the steps, which keep their place at the right.
+ */
+app-challenge-node-create-page .head > .title-row {
+  flex-wrap: nowrap;
+}
+
+app-challenge-node-create-page .title-row > .titles {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+app-challenge-node-create-page .title-row generic-title {
+  min-width: 0;
+}
+
+app-challenge-node-create-page .title-row generic-title .tpi-t-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+app-challenge-node-create-page .title-row > .actions {
+  flex: none;
 }
 
 /* Steps beside the title: a numbered button per step, its name as caption, a line between them
@@ -616,6 +670,29 @@ app-challenge-node-create-page .cn-quiz {
   min-height: 0;
 }
 
+/*
+ * The quiz's own list does not scroll inside a box here: the page does, so the questions get the
+ * whole window. Its score bar stays at the window's foot, right over the wizard bar.
+ */
+app-challenge-node-create-page .cn-quiz .quiz-list-frame {
+  flex: none;
+  overflow-y: visible;
+}
+
+@media (width > 820px) {
+  app-challenge-node-create-page .cn-quiz app-quiz-score-footer {
+    position: sticky;
+
+    /* The wizard bar's height: a control and its padding, plus its top border. The kit only sets
+       --control-height inside its components, so its 38px stands in here. */
+    bottom: calc(var(--control-height, 38px) + 2 * var(--space-3) + var(--border-width, 1px));
+    z-index: 1;
+
+    /* Fills the bar's rounded corners, so the questions pass under it unseen. */
+    background: var(--tpi-bg);
+  }
+}
+
 app-challenge-node-create-page .cn-quiz.is-hidden {
   display: none;
 }
@@ -919,6 +996,21 @@ app-challenge-node-create-page .cn-actions .cn-back {
   margin-inline-end: auto;
 }
 
+/* With the quiz on screen the score bar touches the wizard bar, stuck or not: it never moves
+   when the page reaches its top or its end. */
+app-challenge-node-create-page .cn-wizard:has(.cn-quiz:not(.is-hidden)) > .cn-actions {
+  margin-top: calc(-1 * var(--space-4));
+}
+
+/* The bar is the end of the page: the shell's bottom padding is not added under it, so it closes
+   the window with its own padding only. The phone keeps it, for the bottom navigation. */
+@media (width > 820px) {
+  app-challenge-node-create-page .cn-wizard {
+    /* The margin is drawn at the step's zoom: dividing by it cancels the whole padding. */
+    margin-bottom: calc(-1 * var(--shell-pad-bottom) / var(--cn-zoom, 1));
+  }
+}
+
 /* At the shell's mobile breakpoint the app's bottom navigation covers the window's bottom edge:
    the bar sits right above it (the shell keeps 1.5rem of its bottom padding as air). */
 @media (width <= 820px) {
@@ -935,7 +1027,11 @@ app-challenge-node-create-page .cn-actions .cn-back {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* On a phone the steps keep their numbers; only the current one says its name. */
+  /* On a phone the steps keep their numbers, under the title; only the current one says its name. */
+  app-challenge-node-create-page .head > .title-row {
+    flex-wrap: wrap;
+  }
+
   app-challenge-node-create-page .cn-step-item:not(.is-active) .cn-step-label {
     display: none;
   }
@@ -959,21 +1055,6 @@ app-challenge-node-create-page .cn-actions .cn-back {
     .grid2
     > .practical-only {
     grid-column: 1 / -1;
-  }
-}
-
-/* Steps centered in the header: the title stays at the left, the strip sits in the middle. */
-@media (width >= 64rem) {
-  app-challenge-node-create-page .title-row {
-    position: relative;
-  }
-
-  app-challenge-node-create-page .title-row > .actions {
-    position: absolute;
-    inset-block-start: 50%;
-    inset-inline-start: 50%;
-    transform: translate(-50%, -50%);
-    justify-content: center;
   }
 }
 

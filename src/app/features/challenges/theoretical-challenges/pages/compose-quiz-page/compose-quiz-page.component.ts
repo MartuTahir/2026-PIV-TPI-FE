@@ -74,7 +74,6 @@ import {
   GenericStepper,
   GenericTitle,
   GenericTextarea,
-  GenericSwitch,
   GenericTooltip,
   GenericViewToggle,
 } from '@2026-p4-fe/ui';
@@ -374,7 +373,6 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericSpinner,
     GenericStepper,
     GenericTitle,
-    GenericSwitch,
     GenericTextarea,
     GenericTooltip,
     GenericViewToggle,
