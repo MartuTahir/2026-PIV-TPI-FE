@@ -16870,7 +16870,8 @@
         "itemFailed": "We could not read the item",
         "movedItem": "Item",
         "usesLeft": "Uses left",
-        "note": "Reason"
+        "note": "Reason",
+        "balance": "Total balance"
       },
       "resource": "Resource",
       "resources": {
@@ -16897,7 +16898,20 @@
         "future": "The \"to\" date cannot be after today."
       },
       "inPeriod": "In this period:",
-      "coinsUnit": "coins",
+      "directionLabel": "Operation type",
+      "direction": {
+        "all": "All",
+        "credit": "Credits",
+        "debit": "Uses"
+      },
+      "stats": {
+        "credited": "Credited",
+        "spent": "Spent",
+        "reserved": "Reserved",
+        "periodHint": "in the selected period",
+        "nowHint": "today"
+      },
+      "balanceAfter": "Total balance {{ balance }}",
       "truncated": "We only show the {{ count }} most recent movements of each kind, so the totals and the list may be incomplete. Pick a shorter period to see the detail.",
       "loading": "Loading movements...",
       "loadErrorTitle": "We could not load your movements",
