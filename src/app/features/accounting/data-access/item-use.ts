@@ -1,3 +1,4 @@
+import { goesIntoExams } from './accounting.models';
 import type { AccountingItem } from './accounting.models';
 import { layoutSelection } from './equip-layout';
 import type { BagLayout, BagRow } from './equip-layout';
@@ -22,6 +23,8 @@ interface EquippedUnit {
   effect: string;
   /** Row the unit sits in: it decides which challenges take it. */
   row: BagRow;
+  /** Whether the unit also goes into exams (`usable_in_exams`). */
+  usableInExams: boolean;
   /** Purchase time in ms; `Infinity` when this screen was not told it. */
   bought: number;
   /**
@@ -32,17 +35,23 @@ interface EquippedUnit {
 }
 
 /**
- * Whether a unit in `row` takes part in a challenge, as Accounting `ChallengeItemSelector`
- * decides since tpi-accounting#395: the row, not the scope of the item, says where it goes.
+ * Whether a unit in `row` takes part in a challenge, as Accounting `ChallengeItemSelector` decides
+ * with the rows proposed in tpi-accounting#470: Prácticos and Teóricos enter the challenges of
+ * their kind, and Todos los desafíos both kinds. An exam takes a unit only when it goes into exams
+ * (the "E" of its icon), whatever row it is in.
  */
-function appliesTo(row: BagRow, { content, exam }: ChallengeContext): boolean {
+function appliesTo(
+  { row, usableInExams }: Pick<EquippedUnit, 'row' | 'usableInExams'>,
+  { content, exam }: ChallengeContext,
+): boolean {
+  if (exam && !usableInExams) return false;
   switch (row) {
     case 'PRACTICAL':
       return content === 'PRACTICAL';
     case 'THEORETICAL':
       return content === 'THEORETICAL';
-    case 'EXERCISES_ONLY':
-      return !exam;
+    case 'ALL_CHALLENGES':
+      return true;
     default:
       // The row comes from the wire: one this screen does not know takes part in nothing.
       return false;
@@ -68,6 +77,8 @@ export interface OwnedUnit {
   itemEffect?: string | null;
   /** Row of the backpack the unit is equipped in (`equipped_row`); null when it is not. */
   equippedRow?: BagRow | null;
+  /** Whether the unit also goes into exams (`usable_in_exams`); missing means it does. */
+  usableInExams?: boolean;
   createdDatetime?: string;
   remainingUses?: number;
 }
@@ -126,14 +137,15 @@ function equippedFor<T extends OwnedUnit>(
     unit =>
       unit.status === 'EQUIPPED' &&
       unit.equippedRow != null &&
-      appliesTo(unit.equippedRow, { content, exam }),
+      appliesTo({ row: unit.equippedRow, usableInExams: goesIntoExams(unit) }, { content, exam }),
   );
 }
 
 /**
  * Equipped units a challenge would reserve when the student enters it, as Accounting
- * `ChallengeItemSelector` picks them: the ones whose backpack row applies and whose effect the
- * rules allow, oldest first, one per effect (units with no effect are all taken), then the cap.
+ * `ChallengeItemSelector` picks them: the ones whose backpack row applies (see `appliesTo`) and
+ * whose effect the rules allow, oldest first, one per effect (units with no effect are all taken),
+ * then the cap.
  * @param units every instance of the student in the course
  * @param content what the challenge is about
  * @param exam whether the attempt is an exam; unknown here, so by default it is not
@@ -236,13 +248,14 @@ export function spareUnits(
       id,
       effect: item.effect,
       row,
+      usableInExams: goesIntoExams(item),
       bought: boughtAt(item, id),
       usesLeft: item.remainingUses ?? 0,
     });
   }
   const used = new Set<string>();
   for (const context of CONTEXTS) {
-    const competing = units.filter(u => appliesTo(u.row, context));
+    const competing = units.filter(u => appliesTo(u, context));
     const undated = new Set(competing.filter(u => u.bought === Infinity).map(u => u.effect));
     const taken = new Set<string>();
     for (const unit of competing.sort(pickedFirst)) {

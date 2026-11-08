@@ -10,7 +10,8 @@ import {
 
 import { GenericItemIcon, GenericItemTile } from '@2026-p4-fe/ui';
 
-import { AccountingItem } from '../../data-access/accounting.models';
+import { goesIntoExams } from '../../data-access/accounting.models';
+import type { AccountingItem } from '../../data-access/accounting.models';
 import { tileScope } from '../../data-access/item-art';
 import { I18nPort } from '../../../../core/i18n';
 
@@ -94,11 +95,26 @@ export class AccountingItemSlotComponent {
       : null;
   });
 
-  /** Name, description, for multi-use items the charges left, and whether it is in use. */
+  /** The item also goes into exams (Accounting `usable_in_exams`); missing means it does. */
+  protected readonly usableInExams = computed(() => goesIntoExams(this.item()));
+
+  /** Letter drawn on the icon of an item that goes into exams. */
+  protected readonly examMark = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('accounting.slot.examMark');
+  });
+
+  /**
+   * Name, description, whether it goes into exams, for multi-use items the charges left, and
+   * whether it is in use.
+   */
   readonly label = computed(() => {
     const current = this.item();
     this.i18n.lang();
     const parts = [current.description ? `${current.name}: ${current.description}` : current.name];
+    if (this.usableInExams()) {
+      parts.push(this.i18n.t('accounting.slot.usableInExams'));
+    }
     const left = this.charges();
     if (left) {
       parts.push(this.i18n.t('accounting.slot.uses', { charges: left }));

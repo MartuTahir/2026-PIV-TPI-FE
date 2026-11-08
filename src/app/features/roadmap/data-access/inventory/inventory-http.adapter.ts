@@ -79,6 +79,7 @@ function mapToInventoryView(body: unknown, courseId: string): InventoryView {
     itemType: item.itemType,
     itemEffect: item.itemEffect,
     applicableChallengeScope: item.applicableChallengeScope,
+    ...(typeof item.usableInExams === 'boolean' ? { usableInExams: item.usableInExams } : {}),
     status: item.status,
     maxCharges: item.maxCharges,
     remainingUses: item.remainingUses,

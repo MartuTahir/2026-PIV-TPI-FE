@@ -33,6 +33,7 @@ function fresh(
     itemType: 'SHIELD',
     itemEffect: 'ABSORB_FAILURE',
     applicableChallengeScope: 'ALL',
+    usableInExams: true,
     status,
     maxCharges: 1,
     remainingUses: 1,
@@ -98,10 +99,10 @@ describe('inventory equipment', () => {
       const stacks = equippableStacks([
         unit('a'),
         unit('b', { catalogItemId: 'b', applicableChallengeScope: 'SOMETHING_NEW' }),
-        unit('c', { catalogItemId: 'c', applicableChallengeScope: 'NO_EXAMS' }),
+        unit('c', { catalogItemId: 'c', applicableChallengeScope: 'PRACTICAL_ONLY' }),
       ]);
 
-      expect(stacks.map(stack => stack.scope)).toEqual(['ALL', 'NO_EXAMS']);
+      expect(stacks.map(stack => stack.scope)).toEqual(['ALL', 'PRACTICAL_ONLY']);
     });
   });
 
@@ -146,7 +147,7 @@ describe('inventory equipment', () => {
     it('asks for what the student added even when Accounting does not list it as equipped', () => {
       const result = onTopOfEquipped([fresh('b', 'AVAILABLE')], ids(), ids('b'));
 
-      expect(result.items).toEqual([{ itemInstanceId: 'b', row: 'PRACTICAL' }]);
+      expect(result.items).toEqual([{ itemInstanceId: 'b', row: 'ALL_CHALLENGES' }]);
     });
 
     it('does not send an added unit Accounting no longer lists as pickable, and counts it', () => {
@@ -177,8 +178,11 @@ describe('inventory equipment', () => {
       const theoretical = Array.from({ length: 3 }, (_, i) =>
         fresh(`t${i}`, 'EQUIPPED', { equippedRow: 'THEORETICAL' }),
       );
+      const everywhere = Array.from({ length: 3 }, (_, i) =>
+        fresh(`a${i}`, 'EQUIPPED', { equippedRow: 'ALL_CHALLENGES' }),
+      );
       const result = onTopOfEquipped(
-        [...practical, ...theoretical, fresh('b', 'AVAILABLE')],
+        [...practical, ...theoretical, ...everywhere, fresh('b', 'AVAILABLE')],
         ids(),
         ids('b'),
       );
@@ -187,13 +191,15 @@ describe('inventory equipment', () => {
       expect(result.fits).toBe(false);
     });
 
-    it('puts an added general unit in Teóricos when Prácticos is full, never in the third row', () => {
-      const practical = Array.from({ length: 3 }, (_, i) => fresh(`p${i}`, 'EQUIPPED'));
-      const result = onTopOfEquipped([...practical, fresh('b', 'AVAILABLE')], ids(), ids('b'));
+    it('puts an added general unit in Prácticos once Todos los desafíos is full', () => {
+      const everywhere = Array.from({ length: 3 }, (_, i) =>
+        fresh(`a${i}`, 'EQUIPPED', { equippedRow: 'ALL_CHALLENGES' }),
+      );
+      const result = onTopOfEquipped([...everywhere, fresh('b', 'AVAILABLE')], ids(), ids('b'));
 
       expect(result.items.find(item => item.itemInstanceId === 'b')).toEqual({
         itemInstanceId: 'b',
-        row: 'THEORETICAL',
+        row: 'PRACTICAL',
       });
     });
 
@@ -206,7 +212,7 @@ describe('inventory equipment', () => {
 
       expect(result.items).toEqual([
         { itemInstanceId: 't', row: 'THEORETICAL' },
-        { itemInstanceId: 'b', row: 'PRACTICAL' },
+        { itemInstanceId: 'b', row: 'ALL_CHALLENGES' },
       ]);
     });
 
@@ -235,9 +241,11 @@ describe('inventory equipment', () => {
       const result = onTopOfEquipped(
         [
           fresh('r', 'RESERVED', { equippedRow: 'THEORETICAL' }),
+          // The old NO_EXAMS scope and its row: Accounting no longer stores them, the wire may.
           fresh('n', 'RESERVED', {
-            applicableChallengeScope: 'NO_EXAMS',
-            equippedRow: 'EXERCISES_ONLY',
+            applicableChallengeScope:
+              'NO_EXAMS' as BackendEquipSummaryItem['applicableChallengeScope'],
+            equippedRow: 'EXERCISES_ONLY' as BackendEquipSummaryItem['equippedRow'],
           }),
           fresh('b', 'AVAILABLE'),
         ],
@@ -257,17 +265,17 @@ describe('inventory equipment', () => {
     });
 
     it('counts a unit in use against its row when it places the new ones', () => {
-      const practical = [
-        fresh('p0', 'EQUIPPED'),
-        fresh('p1', 'EQUIPPED'),
-        fresh('r', 'RESERVED', { equippedRow: 'PRACTICAL' }),
+      const general = [
+        fresh('a0', 'EQUIPPED', { equippedRow: 'ALL_CHALLENGES' }),
+        fresh('a1', 'EQUIPPED', { equippedRow: 'ALL_CHALLENGES' }),
+        fresh('r', 'RESERVED', { equippedRow: 'ALL_CHALLENGES' }),
       ];
-      const result = onTopOfEquipped([...practical, fresh('b', 'AVAILABLE')], ids(), ids('b'));
+      const result = onTopOfEquipped([...general, fresh('b', 'AVAILABLE')], ids(), ids('b'));
 
-      // Prácticos holds the unit in use: the general one goes to Teóricos.
+      // Todos los desafíos holds the unit in use: the general one goes to the next row, Prácticos.
       expect(result.items.find(item => item.itemInstanceId === 'b')).toEqual({
         itemInstanceId: 'b',
-        row: 'THEORETICAL',
+        row: 'PRACTICAL',
       });
     });
 
