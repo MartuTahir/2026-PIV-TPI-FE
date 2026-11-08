@@ -55,15 +55,29 @@ describe('offer effect texts', () => {
 
     it('explains every kind of applicable challenges', () => {
       const textFor = (
-        applicableChallenges: 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY' | 'NO_EXAMS',
+        applicableChallenges: 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY' | 'ALL',
       ): string[] => values(offer({ configuration: { applicableChallenges } }));
 
       expect(textFor('THEORETICAL_ONLY')).toEqual(['Sirve solo en cuestionarios teóricos']);
       expect(textFor('PRACTICAL_ONLY')).toEqual([
         'Sirve solo en ejercicios prácticos de programación',
       ]);
-      expect(textFor('NO_EXAMS')).toEqual([
-        'Sirve en ejercicios teóricos y prácticos, pero no en exámenes',
+    });
+
+    it('explains whether the shield can be used in exams', () => {
+      expect(
+        values(
+          offer({
+            configuration: {
+              charges: 2,
+              applicableChallenges: 'ALL',
+              usableInExams: false,
+            },
+          }),
+        ),
+      ).toEqual(['2 protecciones', 'Sirve para todos los desafíos', 'No se permite en exámenes']);
+      expect(values(offer({ configuration: { usableInExams: true } }))).toEqual([
+        'También se permite en exámenes',
       ]);
     });
   });

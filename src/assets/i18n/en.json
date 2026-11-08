@@ -6507,8 +6507,7 @@
       "applicability": {
         "ALL": "Works in every challenge",
         "THEORETICAL_ONLY": "Works only in theoretical quizzes",
-        "PRACTICAL_ONLY": "Works only in practical programming exercises",
-        "NO_EXAMS": "Works in theoretical and practical exercises, but not in exams"
+        "PRACTICAL_ONLY": "Works only in practical programming exercises"
       },
       "consumption": {
         "ALWAYS_CONSUME": "Used up on every attempt, whether you pass or not",
@@ -6522,6 +6521,8 @@
       "protectionOne": "{{ n }} protection",
       "protectionMany": "{{ n }} protections",
       "whereItWorks": "Where it works",
+      "examEligibility": "Exam eligibility",
+      "usableInExams": { "yes": "Also allowed in exams", "no": "Not allowed in exams" },
       "effect": "Effect",
       "targetXp": "the XP",
       "targetCoins": "the coins",
@@ -6614,8 +6615,7 @@
       "applicable": {
         "ALL": "All challenges",
         "THEORETICAL_ONLY": "Theoretical only",
-        "PRACTICAL_ONLY": "Practical only",
-        "NO_EXAMS": "No exams"
+        "PRACTICAL_ONLY": "Practical only"
       },
       "boostMode": {
         "TTL": "By time (duration)",
@@ -6679,6 +6679,8 @@
       "lockedBody": "The mechanics were set when publishing and cannot be changed, to keep purchases consistent.",
       "chargesTerm": "Failures it absorbs",
       "whereTerm": "Where it applies",
+      "usableInExamsTerm": "Can it be used in exams?",
+      "usableInExamsHint": "When enabled, this item can also be used in graded challenges.",
       "xpMultiplierTerm": "XP multiplier",
       "coinsMultiplierTerm": "Coin multiplier",
       "modeTerm": "Mode and duration",
@@ -8167,8 +8169,7 @@
           "applies": {
             "ALL": "All challenges",
             "THEORETICAL_ONLY": "Theory only",
-            "PRACTICAL_ONLY": "Practice only",
-            "NO_EXAMS": "No exams"
+            "PRACTICAL_ONLY": "Practice only"
           },
           "unnamed": "Unnamed lot"
         },

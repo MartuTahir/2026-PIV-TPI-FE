@@ -110,6 +110,7 @@ export interface ChestPrizeResponse {
   readonly description?: string | null;
   readonly charges?: number | null;
   readonly applicableChallenges?: ApplicableChallenges | null;
+  readonly usableInExams?: boolean | null;
   readonly multiplier?: number | null;
   readonly boostMode?: BoostMode | null;
   readonly durationMinutes?: number | null;
@@ -243,6 +244,7 @@ export interface OrderChestReward {
   readonly itemValue: number;
   readonly charges?: number | null;
   readonly applicableChallenges?: ApplicableChallenges | null;
+  readonly usableInExams?: boolean | null;
   readonly multiplier?: number | null;
   readonly boostMode?: BoostMode | null;
   readonly durationMinutes?: number | null;
