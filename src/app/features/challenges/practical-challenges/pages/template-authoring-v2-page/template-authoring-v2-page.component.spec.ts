@@ -116,6 +116,7 @@ import { challengeVariantsStub } from '../../data-access/challenge-variants.test
 import { MonacoDiffEditorComponent } from '../../ui/monaco/monaco-diff-editor.component';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
+import { ExecutionTargetStore } from '../../auto-grading/data-access/execution-target/execution-target.store';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
 import { TestCardsSectionComponent } from '../../auto-grading/pages/test-cards-section/test-cards-section.component';
 import {
@@ -666,6 +667,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         providers: [
           ChallengeProvisioningPoller,
           { provide: PracticalAuthoringPoller, useValue: copilotPoller },
+          ExecutionTargetStore,
         ],
       },
     });
@@ -5240,6 +5242,51 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(page.activeTab()).toBe('content');
   });
 
+  it('requests the execution targets once the repository is known, without the grading file', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }], {
+      repositoryUrl: 'https://github.com/utn/suma',
+    });
+    TestBed.tick();
+
+    const http = TestBed.inject(HttpTestingController);
+    const request = http.expectOne(req => req.url.endsWith('/grading/targets/assignment'));
+    expect(request.request.params.get('tests_repo')).toBe('utn/suma');
+    expect(fixture.componentInstance.gradingFile()).toBeFalsy();
+  });
+
+  it('does not request the execution targets again when the challenge reloads the same repository', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    // Like render(), but the challenge value is a signal so a reload can be simulated.
+    const loaded = signal({ ...challenge, repositoryUrl: 'https://github.com/utn/suma' });
+    api.challenge.hasValue = (): boolean => true;
+    api.challenge.value = (): unknown => loaded();
+    api.templateFiles.hasValue = (): boolean => true;
+    api.templateFiles.value = (): unknown => [{ path: 'Main.java', content: 'class Main {}' }];
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    TestBed.tick();
+    const http = TestBed.inject(HttpTestingController);
+    http
+      .expectOne(req => req.url.endsWith('/grading/targets/assignment'))
+      .flush({
+        testsRepo: 'utn/suma',
+        testsPath: 'tests',
+        assignedTargetId: null,
+        effectiveTargetId: 1,
+        locked: false,
+        lockReason: null,
+        availableTargets: [],
+      });
+
+    // A reload of the challenge resource answers a new object with the same repository.
+    loaded.set({ ...challenge, repositoryUrl: 'https://github.com/utn/suma' });
+    TestBed.tick();
+
+    http.expectNone(req => req.url.endsWith('/grading/targets/assignment'));
+    expect(fixture.debugElement.injector.get(ExecutionTargetStore).status()).toBe('loaded');
+  });
+
   it('mounts the execution tab, keeps save actions visible, and hides content panel', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([
@@ -6913,6 +6960,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           providers: [
             ChallengeProvisioningPoller,
             { provide: PracticalAuthoringPoller, useValue: copilotPoller },
+            ExecutionTargetStore,
           ],
         },
       });
