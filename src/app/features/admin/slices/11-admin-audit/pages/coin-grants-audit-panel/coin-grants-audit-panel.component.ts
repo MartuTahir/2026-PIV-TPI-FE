@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ResourceRef,
   computed,
   effect,
@@ -10,7 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { switchMap, timer } from 'rxjs';
 
@@ -36,9 +37,11 @@ import {
   DEFAULT_SYSTEM_SETTINGS,
   SystemSettingsService,
 } from '../../../../../../core/config/system-settings';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { valueOr } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import { MultiSelectDropdownComponent } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
@@ -46,6 +49,11 @@ import { CoinGrantFlow } from '../../../../../accounting/data-access/coin-grant-
 import type { CoinAdjustmentMode } from '../../../../../accounting/data-access/coin-adjustment';
 import { StaffEconomyService } from '../../../../../accounting/data-access/staff-economy.service';
 import { CoinAdjustmentPanelComponent } from '../../../../../accounting/ui/coin-adjustment-panel/coin-adjustment-panel.component';
+import { CoinGrantConfirmComponent } from '../../../../../accounting/ui/coin-grant-confirm/coin-grant-confirm.component';
+import {
+  AdminCourseCatalogService,
+  type CourseCatalogEntry,
+} from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
@@ -53,8 +61,12 @@ import { createLinkedDateRange, todayIsoDate } from '../../../../utils/date-rang
 import { AUDIT_PAGE_SIZE_OPTIONS } from '../../data-access/admin-audit.models';
 import {
   COIN_GRANTS_AUDIT_PAGE_SIZE,
+  toCoinGrantVoidFailure,
   toZonedInstant,
+  voidFailureNeedsReload,
   type CoinGrantEntriesPage,
+  type CoinGrantEntryDto,
+  type CoinGrantVoidFailure,
   type CoinGrantsAuditQuery,
 } from '../../data-access/coin-grants-audit.models';
 import { CoinGrantsAuditService } from '../../data-access/coin-grants-audit.service';
@@ -81,10 +93,28 @@ const PEOPLE_SEARCH_DEBOUNCE_MS = 300;
 const PEOPLE_SEARCH_MIN_CHARS = 2;
 
 /**
+ * A course that takes an adjustment: active in Cursos and running today. One not started yet, or
+ * already over, has no movements to correct. Days are compared as `yyyy-MM-dd`.
+ */
+export function isAdjustableCourse(course: CourseCatalogEntry, today: string): boolean {
+  if (course.status !== 'ACTIVE') return false;
+  const start = course.startDate.slice(0, 10);
+  const end = course.endDate.slice(0, 10);
+  return start !== '' && start <= today && (end === '' || end >= today);
+}
+
+/** A failed void, with the entry it belongs to. */
+interface VoidFailureOf {
+  entryId: string;
+  kind: CoinGrantVoidFailure;
+}
+
+/**
  * "Ajustes de monedas" tab of the audit screen: every manual coin adjustment a professor or an
  * admin made in the organization, one row per student, filtered by course, responsible, student and
- * period on the server. Each row opens its detail; the ADMIN can also adjust coins like a
- * professor, picking the course first (an adjustment belongs to one course).
+ * period on the server. Each row opens its detail, where the ADMIN can void it; the ADMIN can also
+ * adjust coins like a professor, picking the course first (an adjustment belongs to one course).
+ * Both actions show only when the policy of the organization allows them.
  */
 @Component({
   selector: 'app-coin-grants-audit-panel',
@@ -92,6 +122,7 @@ const PEOPLE_SEARCH_MIN_CHARS = 2;
   imports: [
     AnnouncePaginationDirective,
     CoinAdjustmentPanelComponent,
+    CoinGrantConfirmComponent,
     CoinGrantsAuditDrawerComponent,
     CoinGrantsAuditTableComponent,
     CoursePickerComponent,
@@ -121,9 +152,13 @@ export class CoinGrantsAuditPanelComponent {
   private readonly economy = inject(StaffEconomyService);
   private readonly i18n = inject(I18nPort);
   private readonly tokenStore = inject(TokenStoreService);
+  private readonly toast = inject(ToastService);
+  private readonly format = inject(RegionalFormatService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly systemSettings = inject(SystemSettingsService, { optional: true });
   protected readonly userLookup = inject(UserLookupService);
   protected readonly courseLookup = inject(CourseLookupService);
+  private readonly catalog = inject(AdminCourseCatalogService);
   protected readonly flow = inject(CoinGrantFlow);
 
   /** Whether the tab is the one on screen; the page keeps it mounted while another one shows. */
@@ -239,7 +274,7 @@ export class CoinGrantsAuditPanelComponent {
   readonly entries = computed(() => this.loadedPage()?.content ?? []);
   readonly total = computed(() => this.loadedPage()?.totalElements ?? 0);
 
-  /** What went wrong, read by status: Accounting does not publish the list yet (404). */
+  /** What went wrong, read by status: a 404 is Accounting with manual grants turned off. */
   readonly failure = computed<{ messageKey: string; retryable: boolean } | null>(() => {
     const error: unknown = this.entriesResource.error();
     if (!error) return null;
@@ -275,17 +310,79 @@ export class CoinGrantsAuditPanelComponent {
   // --- Detail ---
 
   readonly openRowId = signal<string | null>(null);
-  readonly openEntry = computed(
-    () => this.entries().find(entry => entry.ledgerEntryId === this.openRowId()) ?? null,
-  );
+  /** Entries voided here, as Accounting answered them, until the list read again shows them. */
+  private readonly voidedHere = linkedSignal<number, ReadonlyMap<string, CoinGrantEntryDto>>({
+    source: this.scope,
+    computation: () => new Map(),
+  });
+  readonly openEntry = computed(() => {
+    const id = this.openRowId();
+    if (id === null) return null;
+    return (
+      this.voidedHere().get(id) ?? this.entries().find(entry => entry.ledgerEntryId === id) ?? null
+    );
+  });
+  /** What was written when the entry open was voided, read from the history of the student. */
+  readonly openVoidReason = this.service.voidReasonResource(() => this.openEntry());
   readonly openCourseName = computed(() => {
     const entry = this.openEntry();
     return entry ? (this.courseLookup.names().get(entry.courseId) ?? null) : null;
   });
 
+  // --- Policy of the organization ---
+
+  /**
+   * What the ADMIN may do by hand, read before any course is picked. A 403 (not allowed) or a 404
+   * (manual grants turned off) hides "Ajuste de crédito" and "Anular".
+   */
+  readonly organizationPolicy = this.service.organizationPolicyResource();
+  readonly canAdjust = computed(() => this.organizationPolicy.hasValue());
+  readonly canVoid = computed(() => valueOr(this.organizationPolicy, undefined)?.canVoid === true);
+
+  // --- Void ---
+
+  /** The entry waiting for the confirmation of its void, with the reason written. */
+  readonly pendingVoid = signal<{ entry: CoinGrantEntryDto; reason: string } | null>(null);
+  readonly voidingId = signal<string | null>(null);
+  readonly voidFailure = linkedSignal<string | null, VoidFailureOf | null>({
+    source: this.openRowId,
+    computation: () => null,
+  });
+  /** Failure of the entry open, if the last void of that one failed. */
+  readonly openVoidFailure = computed(() => {
+    const failure = this.voidFailure();
+    if (!failure) return null;
+    return failure.entryId === this.openRowId() ? failure.kind : null;
+  });
+  /** The void id of the last attempt: a retry of the same void sends it again. */
+  private voidAttempt: { id: string; fingerprint: string } | null = null;
+
+  readonly voidConfirmMessage = computed(() => {
+    const pending = this.pendingVoid();
+    if (!pending) return '';
+    this.i18n.lang();
+    const { entry } = pending;
+    const amount = this.format.number(Math.abs(entry.amount), '1.0-2');
+    return this.i18n.t(
+      `${KEYS}.void.confirm.message.${entry.operation === 'DEBIT' ? 'debit' : 'credit'}`,
+      {
+        amount,
+        student: this.names().get(entry.studentId) ?? this.i18n.t(`${KEYS}.people.unnamed`),
+      },
+    );
+  });
+
   // --- Adjustment ---
 
   readonly adjustOpen = signal(false);
+  /** Courses the adjustment may pick: active and running today, never a draft or an archived one. */
+  readonly adjustableCourseIds = computed(() => {
+    const today = todayIsoDate();
+    return this.catalog
+      .entries()
+      .filter(course => isAdjustableCourse(course, today))
+      .map(course => course.id);
+  });
   readonly adjustMode = signal<CoinAdjustmentMode>('credit');
   /** Course of the adjustment: required, an adjustment belongs to one course. */
   readonly adjustCourseId = signal('');
@@ -296,7 +393,19 @@ export class CoinGrantsAuditPanelComponent {
   readonly adjustPolicy = this.economy.coinGrantPolicyResource(this.adjustCourse);
   readonly adjustPolicyValue = computed(() => valueOr(this.adjustPolicy, undefined));
   readonly adjustRoster = this.economy.rosterResource(this.adjustCourse);
-  readonly adjustStudents = computed(() => valueOr(this.adjustRoster, undefined) ?? []);
+  readonly adjustAccounts = this.economy.activeAccountsResource(this.adjustCourse);
+  /** The students the panel offers: participants of the course with an active account in it. */
+  readonly adjustStudents = computed(() => {
+    const active = valueOr(this.adjustAccounts, undefined);
+    const roster = valueOr(this.adjustRoster, undefined) ?? [];
+    return active ? roster.filter(student => active.has(student.userId)) : [];
+  });
+  readonly adjustListLoading = computed(
+    () => this.adjustRoster.isLoading() || this.adjustAccounts.isLoading(),
+  );
+  readonly adjustListFailed = computed(
+    () => !!this.adjustRoster.error() || !!this.adjustAccounts.error(),
+  );
 
   /** Why the course picked cannot be adjusted: Accounting said no (403) or is off (404). */
   readonly adjustPolicyProblemKey = computed(() => {
@@ -374,13 +483,64 @@ export class CoinGrantsAuditPanelComponent {
     this.openRowId.set(null);
   }
 
+  // --- Void actions ---
+
+  askVoid(reason: string): void {
+    const entry = this.openEntry();
+    if (!entry || entry.voided || this.voidingId() !== null) return;
+    this.pendingVoid.set({ entry, reason });
+  }
+
+  cancelVoid(): void {
+    this.pendingVoid.set(null);
+  }
+
+  /** Sends the void confirmed. The same entry and reason, retried, keep their void id. */
+  confirmVoid(): void {
+    const pending = this.pendingVoid();
+    this.pendingVoid.set(null);
+    if (!pending || this.voidingId() !== null) return;
+    const { entry, reason } = pending;
+    const fingerprint = `${entry.ledgerEntryId}\n${reason}`;
+    if (this.voidAttempt?.fingerprint !== fingerprint) {
+      this.voidAttempt = { id: crypto.randomUUID(), fingerprint };
+    }
+    this.voidingId.set(entry.ledgerEntryId);
+    this.voidFailure.set(null);
+    this.service
+      .voidEntry(entry, { voidId: this.voidAttempt.id, ...(reason ? { reason } : {}) })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: voided => {
+          this.voidingId.set(null);
+          this.voidAttempt = null;
+          this.voidedHere.update(map => new Map(map).set(voided.ledgerEntryId, voided));
+          this.toast.success(
+            this.i18n.t(`${KEYS}.void.success`, {
+              student: this.names().get(voided.studentId) ?? this.i18n.t(`${KEYS}.people.unnamed`),
+            }),
+          );
+          this.entriesResource.reload();
+        },
+        error: (error: unknown) => {
+          this.voidingId.set(null);
+          const kind = toCoinGrantVoidFailure(error);
+          // A reused id with other data is a bug of ours: the next attempt gets a new one.
+          if (kind === 'idConflict') this.voidAttempt = null;
+          this.voidFailure.set({ entryId: entry.ledgerEntryId, kind });
+          if (voidFailureNeedsReload(kind)) this.entriesResource.reload();
+        },
+      });
+  }
+
   // --- Adjustment actions ---
 
   openAdjust(): void {
     this.flow.reset();
     this.adjustMode.set('credit');
-    // The course of the filter, when there is one, is the likely one.
-    this.adjustCourseId.set(this.courseId());
+    // The course of the filter, when there is one and takes adjustments, is the likely one.
+    const filtered = this.courseId();
+    this.adjustCourseId.set(this.adjustableCourseIds().includes(filtered) ? filtered : '');
     this.adjustOpen.set(true);
   }
 
@@ -395,6 +555,12 @@ export class CoinGrantsAuditPanelComponent {
     if (this.flow.busy()) return;
     this.flow.reset();
     this.adjustCourseId.set(id);
+  }
+
+  /** Reads again whatever half of the list failed. */
+  reloadAdjustList(): void {
+    if (this.adjustRoster.error()) this.adjustRoster.reload();
+    if (this.adjustAccounts.error()) this.adjustAccounts.reload();
   }
 
   confirmAdjust(): void {

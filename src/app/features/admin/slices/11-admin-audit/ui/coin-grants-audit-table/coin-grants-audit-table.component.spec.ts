@@ -20,6 +20,7 @@ const entry = (overrides: Partial<CoinGrantEntryDto> = {}): CoinGrantEntryDto =>
   voided: false,
   voidedDatetime: null,
   voidedBy: null,
+  voidEntryId: null,
   ...overrides,
 });
 

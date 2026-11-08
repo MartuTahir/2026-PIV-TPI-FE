@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+} from '@angular/core';
 
 import {
   GenericBadge,
@@ -7,6 +15,7 @@ import {
   GenericCard,
   GenericDataList,
   GenericDrawer,
+  GenericTextarea,
   GenericTitle,
   type GenericDataItem,
 } from '@2026-p4-fe/ui';
@@ -14,7 +23,11 @@ import {
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import type { CoinGrantEntryDto } from '../../data-access/coin-grants-audit.models';
+import {
+  MAX_COIN_GRANT_VOID_REASON,
+  type CoinGrantEntryDto,
+  type CoinGrantVoidFailure,
+} from '../../data-access/coin-grants-audit.models';
 
 /** i18n prefix of the texts of the tab. */
 const KEYS = 'admin.backoffice.audit.coinGrants';
@@ -25,8 +38,8 @@ const ROLES: ReadonlySet<string> = new Set(['PROFESSOR', 'ADMIN']);
 /**
  * Side drawer with the detail of one manual adjustment: why it was made (the concept, or the text
  * written with "Otro motivo"), who made it and for whom, and whether it is still in force. "Anular"
- * would write a compensating entry and mark this one voided, never delete it; Accounting has no way
- * to do it yet (see the backend issue), so the button shows turned off and says so.
+ * asks the host to void it: Accounting writes a compensating entry and marks this one voided, never
+ * deletes it. It shows only to whom the policy of the organization lets void.
  */
 @Component({
   selector: 'app-coin-grants-audit-drawer',
@@ -38,6 +51,7 @@ const ROLES: ReadonlySet<string> = new Set(['PROFESSOR', 'ADMIN']);
     GenericCard,
     GenericDataList,
     GenericDrawer,
+    GenericTextarea,
     GenericTitle,
     OverlayFocusDirective,
     TPipe,
@@ -92,14 +106,52 @@ const ROLES: ReadonlySet<string> = new Set(['PROFESSOR', 'ADMIN']);
           </div>
           @if (current.voided) {
             <p class="note">{{ voidedNote() }}</p>
-          } @else {
-            <generic-callout tone="info" density="compact">
-              <p>{{ 'admin.backoffice.audit.coinGrants.detail.voidUnavailable' | t }}</p>
-            </generic-callout>
+            <!-- What was written when it was voided: it is what the student reads too. -->
+            <div class="void-reason">
+              <span class="void-reason-label">
+                {{ 'admin.backoffice.audit.coinGrants.detail.voidReasonTitle' | t }}
+              </span>
+              @if (recordedVoidReasonLoading()) {
+                <p class="note" role="status">
+                  {{ 'admin.backoffice.audit.coinGrants.detail.voidReasonLoading' | t }}
+                </p>
+              } @else if (recordedVoidReasonFailed()) {
+                <p class="note">
+                  {{ 'admin.backoffice.audit.coinGrants.detail.voidReasonUnavailable' | t }}
+                </p>
+              } @else {
+                <p class="summary">
+                  {{
+                    recordedVoidReason() ||
+                      ('admin.backoffice.audit.coinGrants.detail.voidReasonNone' | t)
+                  }}
+                </p>
+              }
+            </div>
+          } @else if (canVoid()) {
+            <p class="note">{{ 'admin.backoffice.audit.coinGrants.detail.voidHint' | t }}</p>
+            <generic-textarea
+              [label]="'admin.backoffice.audit.coinGrants.detail.voidReason' | t"
+              [hint]="'admin.backoffice.audit.coinGrants.detail.voidReasonHint' | t"
+              [rows]="2"
+              [maxLength]="maxVoidReason"
+              [showCount]="true"
+              [disabled]="voiding()"
+              [(value)]="voidReason"
+            />
+            @if (voidFailure(); as failure) {
+              <generic-callout tone="danger" density="compact">
+                <p>{{ 'admin.backoffice.audit.coinGrants.void.errors.' + failure | t }}</p>
+              </generic-callout>
+            }
             <div class="actions">
-              <!-- Turned off until Accounting can void an adjustment (backend issue). -->
-              <generic-button variant="danger" [disabled]="true">
-                {{ 'admin.backoffice.audit.coinGrants.detail.void' | t }}
+              <generic-button variant="danger" [disabled]="voiding()" (click)="requestVoid()">
+                {{
+                  (voiding()
+                    ? 'admin.backoffice.audit.coinGrants.detail.voiding'
+                    : 'admin.backoffice.audit.coinGrants.detail.void'
+                  ) | t
+                }}
               </generic-button>
             </div>
           }
@@ -120,8 +172,31 @@ export class CoinGrantsAuditDrawerComponent {
   readonly names = input<ReadonlyMap<string, string>>(new Map());
   /** Name of the course of the entry, when it is known. */
   readonly courseName = input<string | null>(null);
+  /** What was written when the entry was voided; null while unknown or when nothing was found. */
+  readonly recordedVoidReason = input<string | null>(null);
+  readonly recordedVoidReasonLoading = input(false);
+  readonly recordedVoidReasonFailed = input(false);
+  /** Whether the person may void (the policy of the organization); without it the action hides. */
+  readonly canVoid = input(false);
+  /** A void of this entry is in flight. */
+  readonly voiding = input(false);
+  /** Why the last void of this entry failed; null when nothing failed. */
+  readonly voidFailure = input<CoinGrantVoidFailure | null>(null);
 
   readonly closed = output<void>();
+  /** "Anular" was pressed: the host confirms and sends it, with the optional reason. */
+  readonly voidRequested = output<{ reason: string }>();
+
+  protected readonly maxVoidReason = MAX_COIN_GRANT_VOID_REASON;
+  /** Reason of the void; another entry starts empty. */
+  protected readonly voidReason = linkedSignal({
+    source: () => this.entry()?.ledgerEntryId,
+    computation: () => '',
+  });
+
+  protected requestVoid(): void {
+    if (!this.voiding()) this.voidRequested.emit({ reason: this.voidReason().trim() });
+  }
 
   protected readonly title = computed(() => {
     const entry = this.entry();

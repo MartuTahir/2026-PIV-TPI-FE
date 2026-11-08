@@ -1,10 +1,13 @@
 <div class="coin-grants-panel">
   <div class="head-row">
     <p class="intro">{{ 'admin.backoffice.audit.coinGrants.intro' | t }}</p>
-    <generic-button variant="secondary" (click)="openAdjust()">
-      <generic-icon name="coin" [size]="16" aria-hidden="true" />
-      {{ 'accounting.coinAdjustment.open' | t }}
-    </generic-button>
+    <!-- Only when the policy of the organization lets this person adjust (403/404 hide it). -->
+    @if (canAdjust()) {
+      <generic-button variant="secondary" (click)="openAdjust()">
+        <generic-icon name="coin" [size]="16" aria-hidden="true" />
+        {{ 'accounting.coinAdjustment.open' | t }}
+      </generic-button>
+    }
   </div>
 
   <div
@@ -158,7 +161,25 @@
     [entry]="openEntry()"
     [names]="names()"
     [courseName]="openCourseName()"
+    [recordedVoidReason]="openVoidReason.hasValue() ? openVoidReason.value() : null"
+    [recordedVoidReasonLoading]="openVoidReason.isLoading()"
+    [recordedVoidReasonFailed]="!!openVoidReason.error()"
+    [canVoid]="canVoid()"
+    [voiding]="voidingId() !== null && voidingId() === openRowId()"
+    [voidFailure]="openVoidFailure()"
+    (voidRequested)="askVoid($event.reason)"
     (closed)="closeDetail()"
+  />
+
+  <generic-confirm-modal
+    destructive
+    [open]="!!pendingVoid()"
+    [title]="'admin.backoffice.audit.coinGrants.void.confirm.title' | t"
+    [message]="voidConfirmMessage()"
+    [confirmLabel]="'admin.backoffice.audit.coinGrants.detail.void' | t"
+    [cancelLabel]="'admin.backoffice.audit.coinGrants.void.confirm.back' | t"
+    (confirmed)="confirmVoid()"
+    (cancelled)="cancelVoid()"
   />
 
   <!-- The adjustment of a professor, for any course of the organization: the course goes first,
@@ -177,6 +198,7 @@
       <div class="adjust">
         <app-course-picker
           [label]="'admin.backoffice.audit.coinGrants.adjust.course' | t"
+          [restrictTo]="adjustableCourseIds()"
           [required]="true"
           [hint]="'admin.backoffice.audit.coinGrants.adjust.courseHint' | t"
           [disabled]="flow.busy()"
@@ -198,15 +220,16 @@
             <app-coin-adjustment-panel
               [policy]="policy"
               [students]="adjustStudents()"
-              [rosterLoading]="adjustRoster.isLoading()"
-              [rosterFailed]="!!adjustRoster.error()"
+              [rosterLoading]="adjustListLoading()"
+              [rosterFailed]="adjustListFailed()"
               [busy]="flow.busy()"
               [failure]="flow.failure()"
               [skipped]="flow.skipped()"
+              [resultMode]="flow.resultMode()"
               [(mode)]="adjustMode"
               (submitted)="flow.ask($event)"
               (cancelled)="closeAdjust()"
-              (retryRoster)="adjustRoster.reload()"
+              (retryRoster)="reloadAdjustList()"
             />
           }
         } @else {
@@ -219,13 +242,11 @@
     }
   </generic-drawer>
 
-  <generic-confirm-modal
+  <!-- The same question the professor gets before an adjustment. -->
+  <app-coin-grant-confirm
     [open]="!!flow.pending()"
-    [title]="'accounting.coinAdjustment.confirm.title.' + flow.confirmMode() | t"
+    [mode]="flow.confirmMode()"
     [message]="flow.confirmMessage()"
-    [confirmLabel]="'accounting.coinAdjustment.submit.' + flow.confirmMode() | t"
-    [cancelLabel]="'accounting.coinAdjustment.confirm.back' | t"
-    [destructive]="flow.confirmMode() === 'debit'"
     (confirmed)="confirmAdjust()"
     (cancelled)="flow.cancel()"
   />

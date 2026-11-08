@@ -21,3 +21,20 @@
   display: flex;
   justify-content: flex-end;
 }
+
+/* The reason of a void, under its date: a label and the text as it was written. */
+.void-reason {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.void-reason-label {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.void-reason .summary {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

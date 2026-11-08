@@ -20,6 +20,7 @@ const entry = (overrides: Partial<CoinGrantEntryDto> = {}): CoinGrantEntryDto =>
   voided: false,
   voidedDatetime: null,
   voidedBy: null,
+  voidEntryId: null,
   ...overrides,
 });
 
@@ -34,7 +35,7 @@ describe('CoinGrantsAuditDrawerComponent', () => {
   const api = (): DrawerApi => fixture.componentInstance as unknown as DrawerApi;
   const body = (): string => document.body.textContent ?? '';
 
-  async function render(value: CoinGrantEntryDto): Promise<void> {
+  async function render(value: CoinGrantEntryDto, canVoid = true): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [CoinGrantsAuditDrawerComponent],
       providers: [provideFakeI18n()],
@@ -50,6 +51,7 @@ describe('CoinGrantsAuditDrawerComponent', () => {
       ]),
     );
     fixture.componentRef.setInput('courseName', 'Programación IV');
+    fixture.componentRef.setInput('canVoid', canVoid);
     await fixture.whenStable();
   }
 
@@ -76,19 +78,66 @@ describe('CoinGrantsAuditDrawerComponent', () => {
     expect(values).toContain('+50');
   });
 
-  it('offers "Anular" turned off, and says why', async () => {
+  const voidButton = (): HTMLButtonElement | null =>
+    [...document.body.querySelectorAll('generic-button')]
+      .find(
+        element => element.textContent?.trim() === 'admin.backoffice.audit.coinGrants.detail.void',
+      )
+      ?.querySelector('button') ?? null;
+
+  it('offers "Anular" and hands the written reason, trimmed, to the host', async () => {
     await render(entry());
-    const button = [...document.body.querySelectorAll('generic-button')].find(element =>
-      element.textContent?.includes('admin.backoffice.audit.coinGrants.detail.void'),
-    );
-    expect(button?.querySelector('button')?.disabled).toBe(true);
-    expect(body()).toContain('admin.backoffice.audit.coinGrants.detail.voidUnavailable');
+    const asked: { reason: string }[] = [];
+    fixture.componentInstance.voidRequested.subscribe(value => asked.push(value));
+    const textarea = document.body.querySelector<HTMLTextAreaElement>('generic-textarea textarea')!;
+    textarea.value = '  Error de carga ';
+    textarea.dispatchEvent(new Event('input'));
+    voidButton()?.click();
+    expect(asked).toEqual([{ reason: 'Error de carga' }]);
+    expect(body()).toContain('admin.backoffice.audit.coinGrants.detail.voidHint');
+  });
+
+  it('turns "Anular" off while it is sent, and tells why the last one failed', async () => {
+    await render(entry());
+    fixture.componentRef.setInput('voiding', true);
+    fixture.componentRef.setInput('voidFailure', 'insufficientBalance');
+    await fixture.whenStable();
+    expect(body()).toContain('admin.backoffice.audit.coinGrants.detail.voiding');
+    expect(body()).toContain('admin.backoffice.audit.coinGrants.void.errors.insufficientBalance');
+  });
+
+  it('hides "Anular" when the policy does not let void', async () => {
+    await render(entry(), false);
+    expect(voidButton()).toBeNull();
+    expect(body()).not.toContain('admin.backoffice.audit.coinGrants.detail.voidHint');
   });
 
   it('marks a voided entry and says when and who, without the button', async () => {
     await render(entry({ voided: true, voidedDatetime: '2026-11-08T10:00:00Z', voidedBy: 'a1' }));
     expect(body()).toContain('admin.backoffice.audit.coinGrants.status.voided');
     expect(body()).toContain('admin.backoffice.audit.coinGrants.detail.voidedOn');
-    expect(body()).not.toContain('admin.backoffice.audit.coinGrants.detail.voidUnavailable');
+    expect(voidButton()).toBeNull();
+  });
+
+  it('shows under the date what was written when it was voided', async () => {
+    await render(entry({ voided: true, voidedDatetime: '2026-11-08T10:00:00Z', voidedBy: 'a1' }));
+    expect(body()).toContain('admin.backoffice.audit.coinGrants.detail.voidReasonTitle');
+    fixture.componentRef.setInput('recordedVoidReasonLoading', true);
+    await fixture.whenStable();
+    expect(body()).toContain('admin.backoffice.audit.coinGrants.detail.voidReasonLoading');
+
+    fixture.componentRef.setInput('recordedVoidReasonLoading', false);
+    fixture.componentRef.setInput('recordedVoidReason', 'Se cargó dos veces');
+    await fixture.whenStable();
+    expect(body()).toContain('Se cargó dos veces');
+
+    fixture.componentRef.setInput('recordedVoidReasonFailed', true);
+    await fixture.whenStable();
+    expect(body()).toContain('admin.backoffice.audit.coinGrants.detail.voidReasonUnavailable');
+  });
+
+  it('shows no void reason for an entry in force', async () => {
+    await render(entry());
+    expect(body()).not.toContain('admin.backoffice.audit.coinGrants.detail.voidReasonTitle');
   });
 });
