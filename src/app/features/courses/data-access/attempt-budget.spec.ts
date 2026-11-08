@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { GradeAttemptStatus } from './cohort-grades.models';
+import type { AttemptCategory, GradeAttemptStatus } from './cohort-grades.models';
 import {
   attemptsLeftOf,
   attemptsUsedOf,
@@ -19,11 +19,12 @@ const cell = (changes: Partial<AttemptBudgetInput> = {}): AttemptBudgetInput => 
   ...changes,
 });
 
-/** One attempt of the series, numbered by default because NORMAL attempts are the numbered ones. */
+/** One attempt of the series, NORMAL and numbered unless the test says otherwise. */
 const attempt = (
   status: GradeAttemptStatus,
+  category: AttemptCategory = 'NORMAL',
   attemptNumber: number | null = 1,
-): AttemptBudgetInput['attempts'][number] => ({ status, attemptNumber });
+): AttemptBudgetInput['attempts'][number] => ({ status, category, attemptNumber });
 
 describe('attemptsUsedOf', () => {
   it('reads the explicit count the Motor reports', () => {
@@ -34,16 +35,16 @@ describe('attemptsUsedOf', () => {
     expect(attemptsUsedOf(cell({ attemptsUsed: 0, attempts: [attempt('FAILED')] }))).toBe(0);
   });
 
-  it('counts only numbered attempts when the explicit count is missing', () => {
+  it('leaves recovery and LLM attempts out when the explicit count is missing', () => {
     expect(
       attemptsUsedOf(
         cell({
           attemptsUsed: null,
           attempts: [
-            attempt('FAILED', 1),
-            attempt('FAILED', null),
-            attempt('COMPLETED', null),
-            attempt('STARTED', 2),
+            attempt('FAILED', 'NORMAL', 1),
+            attempt('COMPLETED', 'RECOVERY', null),
+            attempt('COMPLETED', 'LLM', null),
+            attempt('STARTED', 'NORMAL', 2),
           ],
         }),
       ),
@@ -146,21 +147,17 @@ describe('correctionBlocksNewAttempt', () => {
     expect(
       correctionBlocksNewAttempt(
         cell({ pendingCorrection: false, attempts: [attempt('SUBMITTED')] }),
-        false,
       ),
     ).toBe(true);
   });
 
   it('lets the student resume when an attempt is running alongside a pending one', () => {
     expect(
-      correctionBlocksNewAttempt(
-        cell({ pendingCorrection: true, attempts: [attempt('STARTED')] }),
-        true,
-      ),
+      correctionBlocksNewAttempt(cell({ pendingCorrection: true, attempts: [attempt('STARTED')] })),
     ).toBe(false);
   });
 
   it('does not block without a correction', () => {
-    expect(correctionBlocksNewAttempt(cell({ attempts: [attempt('FAILED')] }), false)).toBe(false);
+    expect(correctionBlocksNewAttempt(cell({ attempts: [attempt('FAILED')] }))).toBe(false);
   });
 });

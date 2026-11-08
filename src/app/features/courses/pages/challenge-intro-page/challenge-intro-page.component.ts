@@ -39,7 +39,6 @@ import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-en
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
 import { LIVES_POLICIES, LivesPolicy } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { roadmapReturnTarget } from '../../../challenges/data-access/roadmap-return-context';
-import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import {
   attemptsLeftOf,
   attemptsUsedOf,
@@ -48,6 +47,7 @@ import {
   correctionBlocksNewAttempt,
   runningAttemptOf,
 } from '../../data-access/attempt-budget';
+import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 
@@ -228,9 +228,7 @@ export class ChallengeIntroPageComponent {
    * Whether a pending correction blocks a new attempt. A resumable attempt wins: the student
    * continues it instead of waiting for a correction that belongs to an older delivery.
    */
-  readonly correctionBlocksStart = computed(() =>
-    correctionBlocksNewAttempt(this.ownChallenge(), this.running()),
-  );
+  readonly correctionBlocksStart = computed(() => correctionBlocksNewAttempt(this.ownChallenge()));
 
   /**
    * Whether the next attempt spends a life. A normal challenge with no free attempts left still

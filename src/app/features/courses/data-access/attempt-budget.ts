@@ -1,16 +1,16 @@
-import type { GradeAttemptStatus } from './cohort-grades.models';
+import type { AttemptCategory, GradeAttemptStatus } from './cohort-grades.models';
 
 /**
  * Attempt statuses that can still be resumed, so the student continues the attempt instead of
  * starting a new one. `SUBMITTED` and `EVALUATING` are not resumable: they wait for a correction.
  */
-export const RUNNING_ATTEMPT_STATUSES: ReadonlySet<GradeAttemptStatus> = new Set([
+const RUNNING_ATTEMPT_STATUSES: ReadonlySet<GradeAttemptStatus> = new Set([
   'PROVISIONING',
   'STARTED',
 ]);
 
 /** Attempt statuses waiting for a correction: a new attempt must not be offered. */
-export const AWAITING_CORRECTION_STATUSES: ReadonlySet<GradeAttemptStatus> = new Set([
+const AWAITING_CORRECTION_STATUSES: ReadonlySet<GradeAttemptStatus> = new Set([
   'SUBMITTED',
   'EVALUATING',
   'PENDING_MANUAL',
@@ -19,6 +19,8 @@ export const AWAITING_CORRECTION_STATUSES: ReadonlySet<GradeAttemptStatus> = new
 /** The part of an attempt the budget rules read. */
 export interface AttemptHistoryEntry {
   readonly status: GradeAttemptStatus;
+  /** Origin of the attempt: only NORMAL attempts spend the retry budget. */
+  readonly category: AttemptCategory | null;
   /** Position in the NORMAL series; null for RECOVERY and LLM attempts, which are never numbered. */
   readonly attemptNumber: number | null;
 }
@@ -35,15 +37,18 @@ export interface AttemptBudgetInput {
 
 /**
  * Normal attempts the challenge series already spent. The explicit count from the Motor wins; a
- * legacy payload without it falls back to the numbered attempts, so RECOVERY and LLM attempts do
- * not inflate the budget.
+ * legacy payload without it falls back to the attempt list, where RECOVERY and LLM attempts are
+ * left out by their category (the same rule the gradebook uses to identify extras).
  * @param challenge gradebook cell, or null when the student never attempted the challenge
  * @returns normal attempts consumed
  */
 export function attemptsUsedOf(challenge: AttemptBudgetInput | null): number {
   if (!challenge) return 0;
   if (challenge.attemptsUsed != null) return challenge.attemptsUsed;
-  return challenge.attempts.filter(attempt => attempt.attemptNumber !== null).length;
+  const extraAttempts = challenge.attempts.filter(
+    attempt => attempt.category === 'RECOVERY' || attempt.category === 'LLM',
+  ).length;
+  return challenge.attempts.length - extraAttempts;
 }
 
 /**
@@ -98,12 +103,8 @@ export function runningAttemptOf(challenge: AttemptBudgetInput | null): boolean 
  * Whether the pending correction blocks opening a new attempt. A resumable attempt wins: the
  * student continues it instead of waiting for a correction that belongs to an older delivery.
  * @param challenge gradebook cell, or null when the student never attempted the challenge
- * @param running whether an attempt is resumable
  * @returns true when the next attempt must wait
  */
-export function correctionBlocksNewAttempt(
-  challenge: AttemptBudgetInput | null,
-  running: boolean,
-): boolean {
-  return awaitingCorrectionOf(challenge) && !running;
+export function correctionBlocksNewAttempt(challenge: AttemptBudgetInput | null): boolean {
+  return awaitingCorrectionOf(challenge) && !runningAttemptOf(challenge);
 }
