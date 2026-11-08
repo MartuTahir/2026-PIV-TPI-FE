@@ -25,6 +25,16 @@ export class AgentChatBubbleService {
     this.restoreFocus.update(count => count + 1);
   }
 
+  /**
+   * The same the other way: counts the requests to put the focus on the bubble once it is back.
+   * The restore button goes away when it is used, so the focus would be lost without it.
+   */
+  readonly launcherFocus = signal(0);
+
+  requestLauncherFocus(): void {
+    this.launcherFocus.update(count => count + 1);
+  }
+
   hide(): void {
     this.hidden.set(true);
     saveBubbleHidden();

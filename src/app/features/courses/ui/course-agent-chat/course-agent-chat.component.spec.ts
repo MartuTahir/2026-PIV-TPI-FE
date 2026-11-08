@@ -245,6 +245,30 @@ describe('CourseAgentChatComponent', () => {
     });
   });
 
+  it('puts the focus on the bubble when it is brought back by keyboard', async () => {
+    const bubble = TestBed.inject(AgentChatBubbleService);
+    bubble.hide();
+    await render();
+    expect(host.querySelector('.agent-chat-launcher')).toBeNull();
+
+    bubble.show();
+    bubble.requestLauncherFocus();
+    await render();
+
+    expect(document.activeElement).toBe(host.querySelector('.agent-chat-launcher'));
+  });
+
+  it('ignores focus requests made before the widget existed', async () => {
+    TestBed.inject(AgentChatBubbleService).requestLauncherFocus();
+    fixture.destroy();
+    fixture = TestBed.createComponent(CourseAgentChatComponent);
+    fixture.componentRef.setInput('cohortId', 'c1');
+    host = fixture.nativeElement as HTMLElement;
+    await render();
+
+    expect(document.activeElement).not.toBe(host.querySelector('.agent-chat-launcher'));
+  });
+
   it('shows agent answers without their inline source references', async () => {
     service.value.set({
       available: true,

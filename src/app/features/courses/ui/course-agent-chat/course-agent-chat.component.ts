@@ -133,6 +133,8 @@ export class CourseAgentChatComponent {
     hide: (): void => this.bubble.hide(),
   });
   private resizeFrame = 0;
+  /** The focus requests at construction: older ones were made before this widget existed. */
+  private seenLauncherFocus = this.bubble.launcherFocus();
 
   /** The course has an agent this student can use, whether or not they hid its bubble. */
   private readonly available = computed(
@@ -148,6 +150,15 @@ export class CourseAgentChatComponent {
       this.bubble.available.set(false);
     });
     effect(() => this.bubble.available.set(this.available()));
+    // The student brought the bubble back by keyboard: the focus goes to it, not to <body>.
+    effect(() => {
+      const requests = this.bubble.launcherFocus();
+      if (requests === this.seenLauncherFocus) return;
+      this.seenLauncherFocus = requests;
+      untracked(() =>
+        this.afterRender(() => this.query<HTMLElement>('.agent-chat-launcher')?.focus()),
+      );
+    });
     effect(() => {
       this.cohortId();
       untracked(() => {
