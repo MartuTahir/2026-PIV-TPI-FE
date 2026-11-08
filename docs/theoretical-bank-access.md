@@ -28,27 +28,41 @@ the route's retained membership guards, the header capability binding and button
 
 ## Validation status
 
-The focused test run could not reach test execution. Angular compilation reported missing UI kit
-exports such as `GenericReorderList` and unsupported `GenericIconName` values such as `trending-up`
-in files outside this change. The installed UI kit was 0.13.0; the repository requires 0.16.0.
-Synchronizing dependencies failed with registry authentication errors (`401`, then `403` for an
-existing GitHub session without package-read scope). No dependency manifest or lockfile was changed.
+On 2026-11-08, the complete official `npm run verify:push` passed and GitHub confirmed
+`local-verify: success` on commit `09149ba6`. It includes ESLint, Stylelint, Prettier,
+overlay focus coverage, back links, tokens, UI kit usage, i18n, error-toast checks and commit validation.
 
-The added tests remain unverified, and `npm run verify` has not passed. Further dependency installation
-and authorization attempts were stopped at the user's request. `git diff --check` passed, and the
-mechanical UI source audit returned no findings for the changed header and layout. Browser integration,
-CI and runtime accessibility checks have not been performed for this change.
+The full ESLint run exceeded Node's heap with both 3 GB and 4 GB limits. To fit this machine,
+the same ESLint configuration and type-aware rules were run in 37 sequential batches of at most
+150 files, with a 3 GB heap limit per process. An audit confirmed all 5,546 TypeScript and HTML
+files were checked exactly once: zero errors and 493 nonblocking warnings. The official command
+then reused those genuine cached results and completed its remaining checks. No rules, source
+configuration or cache results were manually altered.
+
+The focused Angular/Vitest run passed all 379 tests across the permission service, course routes,
+course layout, professor header and teaching-membership guard specs. It used one worker,
+`--no-webstorage` and a 1.5 GB heap limit. Compiler warnings remain in unchanged files;
+the entire frontend test suite was not run.
+
+Earlier UI kit export and icon compilation failures came from local 0.13.0 dependencies while
+the lockfile required 0.16.0. Package access was restored with the package-read scope and
+`npm ci` successfully installed the exact lockfile dependencies, including UI kit 0.16.0.
+The manifest and lockfile were not changed. Earlier 401/403 and heap failures are retained as
+failed attempts, not passing validation runs.
+
+`git diff --check` passed, and the mechanical UI source audit returned no findings for the changed
+header and layout. Browser integration, CI and runtime accessibility checks have not been performed.
 
 ## Dependencies and PR handoff
 
-| Dependency                                        | Owner                                           | Condition                                                                                                                                                                                          |
-| ------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Effective `theoretical-challenge.item.read` grant | Users / Identity                                | A ready snapshot must include it for the manager. This applies independently of the theoretical backend's authorization mode.                                                                      |
-| API authorization                                 | Companion theoretical backend PR for issue #204 | The backend must allow course managers and assigned professors while enforcing membership and operation-specific write checks. Its separate final validation passed 5,138 tests.                   |
-| Current teaching membership                       | Courses                                         | The existing membership guards remain required; no Courses API or data-model changes are included.                                                                                                 |
-| Required private UI package                       | Local environment / registry access             | Restore the lockfile's 0.16.0 package and valid package-read access before rerunning frontend validation. The observed compile errors are in unchanged files and do not establish a UI kit defect. |
+| Dependency                                        | Owner                                           | Condition                                                                                                                                                                        |
+| ------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Effective `theoretical-challenge.item.read` grant | Users / Identity                                | A ready snapshot must include it for the manager. This applies independently of the theoretical backend's authorization mode.                                                    |
+| API authorization                                 | Companion theoretical backend PR for issue #204 | The backend must allow course managers and assigned professors while enforcing membership and operation-specific write checks. Its separate final validation passed 5,149 tests. |
+| Current teaching membership                       | Courses                                         | The existing membership guards remain required; no Courses API or data-model changes are included.                                                                               |
+| Required private UI package                       | Local environment / registry access             | Resolved locally: lockfile dependencies and UI kit 0.16.0 installed with valid package-read access. No package manifest or lockfile change.                                      |
 
-The frontend PR must keep its tests, `npm run verify`, CI and browser checks marked as pending.
+The focused tests and local verification passed. CI and browser checks remain pending.
 The passing backend suite is evidence for the backend PR only and does not validate this frontend change.
 No real cross-service end-to-end run has been performed. Keep the dependency/configuration work assigned
 to its owners instead of widening access, changing another group's code or marking blocked checks as passed.
