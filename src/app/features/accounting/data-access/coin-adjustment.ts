@@ -168,6 +168,47 @@ export function skipReasonKey(reason: string): string {
   return `accounting.coinAdjustment.skipped.reason.${SKIP_REASONS.has(reason) ? reason : 'unknown'}`;
 }
 
+/** Most accounts one read of `.../accounts/balances` takes, and most `student_id` it accepts. */
+export const COURSE_BALANCES_PAGE_SIZE = 100;
+
+/** One account of `GET .../accounts/balances` (read in camelCase). */
+export interface CourseBalance {
+  studentId: string;
+  totalBalance: number;
+  availableBalance: number;
+  reservedBalance: number;
+}
+
+/** Accounts of the students of a draft, as Accounting has them now. */
+export interface DraftAccounts {
+  /** Active account of each student that has one, with its coins. */
+  active: ReadonlyMap<string, CourseBalance>;
+  /** Students whose account in the course is inactive. */
+  inactive: ReadonlySet<string>;
+}
+
+/**
+ * Why each student of a draft could not receive it, when Accounting refused it whole because none
+ * could (`NO_ELIGIBLE_STUDENTS`, which names nobody). The same rules Accounting applies to leave a
+ * student out: no account, an inactive one, or, in a debit, fewer coins available than the amount.
+ */
+export function explainNoEligible(
+  draft: CoinAdjustmentDraft,
+  accounts: DraftAccounts,
+): { studentId: string; reason: string }[] {
+  return draft.recipients.studentIds.map(studentId => {
+    const account = accounts.active.get(studentId);
+    if (account) {
+      const short = draft.mode === 'debit' && account.availableBalance < draft.amount;
+      return { studentId, reason: short ? 'INSUFFICIENT_AVAILABLE_BALANCE' : 'unknown' };
+    }
+    return {
+      studentId,
+      reason: accounts.inactive.has(studentId) ? 'ACCOUNT_INACTIVE' : 'ACCOUNT_NOT_FOUND',
+    };
+  });
+}
+
 /**
  * Same request: retrying it must reuse its grant id, so Accounting never applies it twice. Any
  * change of students, amount, operation, concept or reason is another request.
@@ -246,6 +287,11 @@ function contractOf(error: unknown): { code: string | null; fields: readonly unk
     };
   }
   return { code: null, fields: [] };
+}
+
+/** The `code` of an Accounting failure, whichever shape it arrived in; null without one. */
+export function accountingErrorCode(error: unknown): string | null {
+  return contractOf(error).code;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

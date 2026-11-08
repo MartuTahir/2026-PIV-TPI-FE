@@ -6,12 +6,14 @@ import { I18nPort } from '../../../core/i18n';
 import { ToastService } from '../../../core/services/toast.service';
 import {
   draftFingerprint,
+  explainNoEligible,
   keepsGrantId,
   needsFreshPolicy,
   skipReasonKey,
   toCoinGrantFailure,
   toCoinGrantRequest,
   type CoinAdjustmentDraft,
+  type CoinAdjustmentMode,
   type CoinGrantFailure,
   type CoinGrantResponse,
 } from './coin-adjustment';
@@ -51,11 +53,15 @@ export class CoinGrantFlow {
   private readonly destroyRef = inject(DestroyRef);
 
   private grant: { id: string; fingerprint: string } | null = null;
+  /** Counts the sends: a late detail of an earlier one is dropped. */
+  private sends = 0;
 
   readonly pending = signal<CoinAdjustmentDraft | null>(null);
   readonly busy = signal(false);
   readonly failure = signal<CoinGrantFailure | null>(null);
   readonly skipped = signal<readonly GrantSkippedStudent[]>([]);
+  /** Tab of the draft the failure and the skipped belong to: the other tab does not show them. */
+  readonly resultMode = signal<CoinAdjustmentMode | null>(null);
 
   readonly confirmMode = computed(() => this.pending()?.mode ?? 'credit');
 
@@ -78,6 +84,7 @@ export class CoinGrantFlow {
     this.pending.set(null);
     this.failure.set(null);
     this.skipped.set([]);
+    this.resultMode.set(null);
   }
 
   ask(draft: CoinAdjustmentDraft): void {
@@ -98,15 +105,22 @@ export class CoinGrantFlow {
     if (this.grant?.fingerprint !== fingerprint) {
       this.grant = { id: crypto.randomUUID(), fingerprint };
     }
+    const send = ++this.sends;
     this.busy.set(true);
     this.failure.set(null);
     this.skipped.set([]);
+    this.resultMode.set(draft.mode);
     this.economy
       .grantCoins(courseId, toCoinGrantRequest(this.grant.id, draft))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: response => this.granted(response, hooks),
-        error: (error: unknown) => this.failed(toCoinGrantFailure(error), hooks),
+        error: (error: unknown) => {
+          const failure = toCoinGrantFailure(error);
+          // Nobody could get it: the panel waits for the list of who and why, told all at once.
+          if (failure.kind === 'noEligible') this.explain(send, courseId, draft, hooks);
+          else this.failed(failure, hooks);
+        },
       });
   }
 
@@ -127,16 +141,57 @@ export class CoinGrantFlow {
       return;
     }
     // Some students were left out: not an error, the rest got it. The panel says who and why.
-    this.skipped.set(
-      response.skipped.map(skipped => ({
-        id: skipped.studentId,
-        name:
-          hooks.studentName(skipped.studentId) ??
-          this.i18n.t('accounting.staffEconomy.unknownStudent'),
-        reasonKey: skipReasonKey(skipped.reason),
-      })),
-    );
+    this.skipped.set(this.named(response.skipped, hooks));
     if (!response.appliedCount) this.failure.set({ kind: 'noEligible' });
+  }
+
+  /**
+   * Nobody could receive it, and that 422 names nobody: the accounts of the students say who and
+   * why, with the rules Accounting applies. The panel stays busy until the list is ready, so it
+   * shows it whole; without the accounts every student reads "could not be applied".
+   */
+  private explain(
+    send: number,
+    courseId: string,
+    draft: CoinAdjustmentDraft,
+    hooks: CoinGrantFlowHooks,
+  ): void {
+    // error-toast-exempt: the refusal is already told; the accounts only add who and why.
+    this.economy
+      .draftAccounts(courseId, draft.recipients.studentIds)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: accounts => this.refusedWhole(send, explainNoEligible(draft, accounts), hooks),
+        error: () =>
+          this.refusedWhole(
+            send,
+            draft.recipients.studentIds.map(studentId => ({ studentId, reason: 'unknown' })),
+            hooks,
+          ),
+      });
+  }
+
+  private refusedWhole(
+    send: number,
+    skipped: readonly { studentId: string; reason: string }[],
+    hooks: CoinGrantFlowHooks,
+  ): void {
+    if (send !== this.sends) return;
+    this.failed({ kind: 'noEligible' }, hooks);
+    this.skipped.set(this.named(skipped, hooks));
+  }
+
+  private named(
+    skipped: readonly { studentId: string; reason: string }[],
+    hooks: CoinGrantFlowHooks,
+  ): GrantSkippedStudent[] {
+    return skipped.map(student => ({
+      id: student.studentId,
+      name:
+        hooks.studentName(student.studentId) ??
+        this.i18n.t('accounting.staffEconomy.unknownStudent'),
+      reasonKey: skipReasonKey(student.reason),
+    }));
   }
 
   private failed(failure: CoinGrantFailure, hooks: CoinGrantFlowHooks): void {

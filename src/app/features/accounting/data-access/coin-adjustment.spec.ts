@@ -10,10 +10,12 @@ import {
   needsFreshPolicy,
   parseCoinAmount,
   recipientsProblem,
+  explainNoEligible,
   skipReasonKey,
   toCoinGrantFailure,
   toCoinGrantRequest,
   type CoinAdjustmentDraft,
+  type CoinGrantOperation,
   type CoinGrantConcept,
   type CoinGrantFailureKind,
   type CoinGrantPolicy,
@@ -231,5 +233,41 @@ describe('skipReasonKey', () => {
       'accounting.coinAdjustment.skipped.reason.INSUFFICIENT_AVAILABLE_BALANCE',
     );
     expect(skipReasonKey('SOMETHING_NEW')).toBe('accounting.coinAdjustment.skipped.reason.unknown');
+  });
+});
+
+describe('explainNoEligible', () => {
+  const concept = {
+    code: 'OTHER',
+    label: 'Otro motivo',
+    operations: ['CREDIT', 'DEBIT'] as CoinGrantOperation[],
+    requiresReason: true,
+  };
+  const accounts = {
+    active: new Map([
+      ['rich', { studentId: 'rich', totalBalance: 50, availableBalance: 50, reservedBalance: 0 }],
+      ['poor', { studentId: 'poor', totalBalance: 10, availableBalance: 4, reservedBalance: 6 }],
+    ]),
+    inactive: new Set(['gone']),
+  };
+  const draftOf = (mode: 'credit' | 'debit'): CoinAdjustmentDraft => ({
+    mode,
+    amount: 5,
+    concept,
+    reason: 'x',
+    recipients: { target: 'SELECTED' as const, studentIds: ['rich', 'poor', 'gone', 'none'] },
+  });
+
+  it('applies the rules Accounting leaves a student out by', () => {
+    expect(explainNoEligible(draftOf('debit'), accounts).map(item => item.reason)).toEqual([
+      'unknown',
+      'INSUFFICIENT_AVAILABLE_BALANCE',
+      'ACCOUNT_INACTIVE',
+      'ACCOUNT_NOT_FOUND',
+    ]);
+  });
+
+  it('never blames the balance of a credit', () => {
+    expect(explainNoEligible(draftOf('credit'), accounts)[1].reason).toBe('unknown');
   });
 });

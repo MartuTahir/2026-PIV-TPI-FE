@@ -114,4 +114,52 @@ describe('CoinGrantFlow', () => {
     expect(flow.failure()).toBeNull();
     expect(grantIdOf(send(draft()))).not.toBe(id);
   });
+
+  it('says who could not get it and why when Accounting refuses it whole, for a debit too', () => {
+    send({ ...draft(), mode: 'debit' }).flush(
+      { status: 422, code: 'ACCOUNTING_COIN_GRANT_NO_ELIGIBLE_STUDENTS' },
+      { status: 422, statusText: 'Unprocessable' },
+    );
+    // Busy, with nothing to say yet, until it knows who and why.
+    expect(flow.busy()).toBe(true);
+    expect(flow.failure()).toBeNull();
+    expect(flow.resultMode()).toBe('debit');
+
+    const balances = (status: string): TestRequest =>
+      http.expectOne(
+        request =>
+          request.url.endsWith('/courses/c1/accounts/balances') &&
+          request.params.get('status') === status,
+      );
+    const active = balances('ACTIVE');
+    expect(active.request.params.getAll('student_id')).toEqual(['s1', 's2']);
+    active.flush({
+      content: [{ studentId: 's1', totalBalance: 5, availableBalance: 3, reservedBalance: 2 }],
+    });
+    balances('INACTIVE').flush({ content: [{ studentId: 's2' }] });
+
+    expect(flow.busy()).toBe(false);
+    expect(flow.failure()).toEqual({ kind: 'noEligible' });
+    expect(flow.skipped().map(student => [student.id, student.reasonKey])).toEqual([
+      ['s1', 'accounting.coinAdjustment.skipped.reason.INSUFFICIENT_AVAILABLE_BALANCE'],
+      ['s2', 'accounting.coinAdjustment.skipped.reason.ACCOUNT_INACTIVE'],
+    ]);
+  });
+
+  it('lists every student as "could not be applied" when the accounts cannot be read', () => {
+    send(draft()).flush(
+      { status: 422, code: 'ACCOUNTING_COIN_GRANT_NO_ELIGIBLE_STUDENTS' },
+      { status: 422, statusText: 'Unprocessable' },
+    );
+    // One read failing is enough: the other is dropped with it.
+    http
+      .match(r => r.url.endsWith('/accounts/balances'))[0]
+      .flush(null, { status: 503, statusText: 'Unavailable' });
+    expect(flow.busy()).toBe(false);
+    expect(flow.failure()).toEqual({ kind: 'noEligible' });
+    expect(flow.skipped().map(student => student.reasonKey)).toEqual([
+      'accounting.coinAdjustment.skipped.reason.unknown',
+      'accounting.coinAdjustment.skipped.reason.unknown',
+    ]);
+  });
 });
