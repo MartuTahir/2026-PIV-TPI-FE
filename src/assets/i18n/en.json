@@ -1543,6 +1543,7 @@
         "passedOver": "You scored more than {{ value }} points and met every condition.",
         "failed": "You did not pass the challenge.",
         "failedUnder": "Your result did not reach {{ value }} points.",
+        "failedAtThreshold": "Your result reached {{ value }} points, but passing requires exceeding them.",
         "failedMinimum": "Your result is over {{ value }} points, but {{ names }} stayed below its minimum.",
         "failedMinimumOnly": "{{ names }} stayed below its minimum.",
         "pending": "The correction has not finished yet."
@@ -32493,7 +32494,7 @@
       "challengeSelectPlaceholder": "Choose the corresponding challenge",
       "tagsLabel": "Tags",
       "tagsPlaceholder": "java, spring, algorithms",
-      "tagsHint": "Between 1 and 5, separated by commas.",
+      "tagsHint": "Optional. Up to 5, separated by commas.",
       "submitQuestion": "Publish question",
       "submitResolution": "Publish resolution",
       "retryAttachments": "Retry attachments",
@@ -32525,8 +32526,8 @@
       "titleHint": "Between 10 and 255 characters. Describe what you need to solve.",
       "bodyLabel": "Question (required)",
       "bodyHint": "Use Markdown to explain the problem, what you tried and the expected result. Up to 30,000 characters.",
-      "tagsLabel": "Tags (required)",
-      "tagsHint": "Between 1 and 5, separated by commas.",
+      "tagsLabel": "Tags (optional)",
+      "tagsHint": "Optional. Up to 5, separated by commas.",
       "selectedTags": "Question tags",
       "write": "Write",
       "preview": "Preview",
@@ -32552,7 +32553,7 @@
         "summary": "Review the marked fields before publishing.",
         "title": "Enter a title between 10 and 255 characters, without null characters.",
         "body": "Enter a question up to 30,000 characters, without null characters.",
-        "tags": "Enter between 1 and 5 tags. Each must contain between 1 and 50 valid characters.",
+        "tags": "You can enter up to 5 tags. Each must contain between 1 and 50 valid characters.",
         "serverField": "The server did not accept this field. Review it and publish again."
       },
       "errors": {
