@@ -18,18 +18,8 @@ import {
   ViewContainerRef,
 } from '@angular/core';
 import { DomPortalOutlet, TemplatePortal } from '@angular/cdk/portal';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
-import {
-  catchError,
-  filter,
-  finalize,
-  map,
-  of,
-  Subject,
-  switchMap,
-  take,
-  type Observable,
-} from 'rxjs';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { catchError, filter, map, of, Subject, switchMap, take, type Observable } from 'rxjs';
 import { Router } from '@angular/router';
 
 import {
@@ -54,12 +44,6 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { withFragment } from '../../../../core/utils/with-fragment';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
-import { contentErrorMessage } from '../../../courses/data-access/course-content-error';
-import type {
-  CourseContent,
-  SectionContentPublishRequest,
-} from '../../../courses/data-access/course-content.models';
-import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import {
   CatalogManageService,
   mapOffer,
@@ -74,13 +58,8 @@ import type { MotorChallengeDefaults } from '../../data-access/challenge-pool/ch
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import { CourseParametersStore } from '../../data-access/course-parameters/course-parameters.store';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
+import { type NodeDraft, NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import {
-  type NodeDraft,
-  type NodeWizardDraft,
-  NodeDraftStorage,
-} from '../../data-access/node-draft/node-draft.storage';
-import {
-  ITEM_EFFECTS,
   type Activity,
   type AiRole,
   type Difficulty,
@@ -125,34 +104,28 @@ import {
 } from '../../domain/unlock-rules';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
+import { newNodeFromEditor } from '../../ui/entity-editor-dialog/editor-mappers';
 import {
-  editedNodeFromEditor,
-  newNodeFromEditor,
-} from '../../ui/entity-editor-dialog/editor-mappers';
-import {
-  EntityEditorDialogComponent,
   type EditChallengeRequest,
   type EditorResult,
   type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import { PrerequisiteJumpService } from '../../ui/prerequisite-chips/prerequisite-jump.service';
-import { TurnOffConfirmComponent } from '../../ui/turn-off-confirm/turn-off-confirm.component';
 import { NODE_TYPE_LIST_ICON, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
   type PrerequisiteChip,
   PrerequisiteChipsComponent,
 } from '../../ui/prerequisite-chips/prerequisite-chips.component';
 import {
-  NodeCreationWizardComponent,
-  type NodeWizardResult,
-  type SectionWizardResult,
-} from '../../ui/node-creation-wizard/node-creation-wizard.component';
-import {
   describeRule,
   type RulesChoice,
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
 import type { SectionResource } from './section-resource';
+import {
+  ContentReplaceDialogComponent,
+  replaceActionOf,
+} from './content-replace-dialog/content-replace-dialog.component';
 import { DragAutoScrollService } from './drag-auto-scroll.service';
 
 interface Editing extends Pick<
@@ -276,9 +249,7 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
   selector: 'app-roadmap-section-nodes',
   standalone: true,
   imports: [
-    EntityEditorDialogComponent,
-    NodeCreationWizardComponent,
-    TurnOffConfirmComponent,
+    ContentReplaceDialogComponent,
     OverlayFocusDirective,
     PrerequisiteChipsComponent,
     RulesWizardComponent,
@@ -450,12 +421,6 @@ export class RoadmapSectionNodesComponent {
   readonly editing = signal<Editing | null>(null);
   /** The node editor's save is in flight: a second «Guardar» must not create the node twice. */
   readonly nodeSaving = signal(false);
-  readonly pendingTurnOff = signal<{
-    nodeId: string;
-    name: string;
-    requirerNames: string[];
-    result: EditorResult;
-  } | null>(null);
   /**
    * What the rule of the node being edited can require: every mandatory node of the course, plus
    * every unit and subsection. Recomputed only when the roadmap or the open node changes.
@@ -474,19 +439,11 @@ export class RoadmapSectionNodesComponent {
         )
       : NO_PREREQUISITE_OPTIONS;
   });
-  readonly wizardSectionId = signal<string | null>(null);
   /** A node is being created from the assistant: a second click must not create it again. */
-  readonly wizardSaving = signal(false);
-  readonly wizardDraft = signal<NodeWizardDraft | null>(null);
   /**
    * «Subir archivo» of the assistant: the file is published in the Courses section with the same
    * service the node editor's upload uses, and the assistant links the published content.
    */
-  readonly contentUploading = signal(false);
-  readonly contentUploadError = signal<string | null>(null);
-  readonly uploadedContent = signal<CourseContent | null>(null);
-  private readonly courseContent = inject(CourseContentService);
-  private readonly destroyRef = inject(DestroyRef);
   /** What the open dialog shows of its node, to notice a change made from another screen. */
   private editingNodeSnapshot: string | null = null;
   /** A reload asked by the tab becoming visible is waiting for the roadmap to land. */
@@ -514,14 +471,13 @@ export class RoadmapSectionNodesComponent {
   /** Row (a node or a material without node) whose removal is waiting for the confirmation. */
   readonly pendingRemoval = signal<NodeRow | null>(null);
 
+  /** Material getting a new version (a file, a link or a video), or null while none is. */
+  readonly replacingResource = signal<SectionResource | null>(null);
+
   /** Whether the node dialog, the assistant, the rules or a removal confirmation are open. */
   readonly dialogOpen = computed(
     () =>
-      !!this.editing() ||
-      !!this.wizardSectionId() ||
-      !!this.rulesNodeId() ||
-      !!this.pendingRemoval() ||
-      this.unitRulesOpen(),
+      !!this.editing() || !!this.rulesNodeId() || !!this.pendingRemoval() || this.unitRulesOpen(),
   );
 
   private readonly dialogs = viewChild.required<TemplateRef<unknown>>('dialogs');
@@ -538,7 +494,8 @@ export class RoadmapSectionNodesComponent {
 
   constructor() {
     effect(() => {
-      const open = this.dialogOpen();
+      // Replacing a material draws its dialog in the same layer, but offers no challenges.
+      const open = this.dialogOpen() || !!this.replacingResource();
       untracked(() => this.attachDialogs(open));
     });
     // The pool is only read when a dialog that offers challenges opens: mounting the unit must not
@@ -853,16 +810,28 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * «Editar nodo» and «Eliminar» of each row's ⋮ menu. Editing needs the unit in the roadmap, like
-   * removing a node; a material not linked yet can always be removed.
+   * «Editar nodo», «Reemplazar archivo» or «Editar enlace o video», and «Eliminar» of each row's ⋮
+   * menu. Editing needs the unit in the roadmap, like removing a node; a material not linked yet can
+   * always be replaced or removed. Replacing keeps the material's id, so its node stays linked.
    */
   readonly rowMenus = computed(() => {
     this.i18n.lang();
     const inRoadmap = !!this.unit();
     const menus = new Map<string, GenericMenuItem[]>();
     for (const row of this.rows()) {
+      const replace = replaceActionOf(row.resource);
       menus.set(this.rowKey(row), [
         { id: 'edit', label: this.i18n.t('roadmapNodes.editNode'), disabled: !inRoadmap },
+        ...(replace
+          ? [
+              {
+                id: 'replace',
+                label: this.i18n.t(
+                  replace === 'file' ? 'roadmapNodes.replaceFile' : 'roadmapNodes.editLink',
+                ),
+              },
+            ]
+          : []),
         {
           id: 'delete',
           label: this.i18n.t('common.actions.delete'),
@@ -876,7 +845,14 @@ export class RoadmapSectionNodesComponent {
 
   onRowMenuPick(item: GenericMenuItem, row: NodeRow): void {
     if (item.id === 'edit') this.edit(row);
+    else if (item.id === 'replace' && row.resource) this.replacingResource.set(row.resource);
     else if (item.id === 'delete') this.removeRow(row);
+  }
+
+  /** A new version is available: the page reads its materials again to show it. */
+  onResourceReplaced(): void {
+    this.replacingResource.set(null);
+    this.resourceUploaded.emit();
   }
 
   /**
@@ -1494,22 +1470,21 @@ export class RoadmapSectionNodesComponent {
     const unit = this.unit();
     if (!unit) return;
     if (row.kind === 'node') {
-      this.editNode(unit.id, row.node);
+      this.editNode(unit.id, row.node, row.resource);
       return;
     }
-    this.resetRetries();
-    const resource = row.resource;
-    this.editing.set({
-      isNew: true,
-      sectionId: unit.id,
-      heading: 'courseBuilder.newNodeHeading',
-      title: resource.title,
-      description: '',
-      biome: 'meadow',
-      nodeType: 'theory',
-      url: resource.url ?? '',
-      isMandatory: true,
-      contentId: resource.id,
+    this.openResourcePage(unit.id, row.resource);
+  }
+
+  private openResourcePage(
+    unitId: string,
+    resource: SectionResource,
+    format?: 'html' | 'markdown',
+  ): void {
+    this.openCreationPage('content', unitId, {
+      resourceId: resource.id,
+      resourceTitle: resource.title,
+      resourceUrl: resource.url ?? '',
       resourceType:
         resource.kind === 'VIDEO'
           ? 'VIDEO_EXTERNAL'
@@ -1518,18 +1493,20 @@ export class RoadmapSectionNodesComponent {
             : resource.repository
               ? 'GITHUB_REPO'
               : 'FILE',
-      resourceUrl: resource.url,
       resourceFormat: resource.richContentFormat,
-      repositoryContentId: resource.repository ? resource.id : undefined,
+      openRichFormat: format,
+      repositoryId: resource.repository ? resource.id : undefined,
     });
   }
 
-  /** Opens a saved HTML or Markdown resource straight in the inline source workspace. */
   editRichContent(row: NodeRow, format: 'html' | 'markdown'): void {
-    this.edit(row);
-    this.editing.update(editing =>
-      editing ? { ...editing, richContentFormat: format, resourceFormat: format } : null,
-    );
+    const unit = this.unit();
+    if (!unit) return;
+    if (row.kind === 'node') {
+      this.editNode(unit.id, row.node, row.resource, format);
+      return;
+    }
+    this.openResourcePage(unit.id, row.resource, format);
   }
 
   /** Rules of the node of the row; a resource without node becomes its reading node first. */
@@ -1596,7 +1573,11 @@ export class RoadmapSectionNodesComponent {
    * Leaves for the creation page of a node (challenge or content): the same page shell for both,
    * with the unit and the way back in the query. It comes back here with the node created.
    */
-  private openCreationPage(kind: 'challenge' | 'content', unitId: string): void {
+  private openCreationPage(
+    kind: 'challenge' | 'content',
+    unitId: string,
+    extra: Record<string, string | undefined> = {},
+  ): void {
     const cohortId = this.store.courseCohortId();
     if (!cohortId) {
       this.feedback.error(this.i18n.t('roadmapNodes.courseNotLoaded'));
@@ -1614,7 +1595,10 @@ export class RoadmapSectionNodesComponent {
       ],
       {
         queryParams: {
+          ...extra,
           nodeUnitId: unitId,
+          roadmapId: this.store.roadmapId(),
+          group: this.store.selectedGroupId(),
           // Back to the section the teacher was in, not to the top of the course.
           returnUrl: withFragment(this.router.url, `section-${courseSectionId || unitId}`),
         },
@@ -1687,33 +1671,6 @@ export class RoadmapSectionNodesComponent {
         ruleMode: r.ruleMode,
       },
     };
-  }
-
-  /** Leaves the assistant for Motor without converting its draft into a saved node. */
-  onWizardCreateChallenge(wizard: NodeWizardDraft): void {
-    const anchor = this.wizardSectionId();
-    if (!anchor || this.wizardSaving()) return;
-    this.openChallengeAuthoring({
-      unitId: anchor,
-      courseSectionId: this.courseSectionId(),
-      intent: 'challenge',
-      knownIds: [],
-      savedAt: Date.now(),
-      wizard,
-      form: {
-        heading: 'roadmapNodes.newChallengeHeading',
-        title: wizard.name,
-        description: wizard.description,
-        url: '',
-        isMandatory: wizard.isMandatory,
-        nodeType: wizard.nodeType,
-        challengeId: wizard.challengeId,
-        difficulty: wizard.difficulty,
-        livesPolicy: wizard.livesPolicy,
-        usesAi: wizard.usesAi,
-        available: wizard.available,
-      },
-    });
   }
 
   private openChallengeAuthoring(
@@ -1889,115 +1846,84 @@ export class RoadmapSectionNodesComponent {
    * again so the resource uploaded meanwhile shows up and gets linked.
    */
   private resumeDraft(unitId: string): void {
-    // A refresh may recreate a section while the returned editor is still open.
-    // Do not consume the only copy, or reset an already mounted form on a store update.
-    if (this.editing() || this.wizardSectionId()) return;
-    const waiting = this.drafts.peek(unitId);
-    const draft = waiting?.intent === 'challenge' ? waiting : this.drafts.take(unitId);
-    if (!draft) return;
-    if (draft.wizard) {
-      this.wizardDraft.set(draft.wizard);
-      this.wizardSectionId.set(unitId);
+    const draft = this.drafts.peek(unitId);
+    if (!draft || draft.wizard) return;
+    const state = this.location.getState() as Record<string, unknown> | null;
+    const created = state?.[CREATED_CHALLENGE_STATE_KEY] as CreatedChallengeForNode | undefined;
+    if (draft.intent === 'challenge' && created?.nodeUnitId === unitId && !created.nodeId) return;
+    const kind = draft.intent === 'challenge' ? 'challenge' : 'content';
+    if (draft.nodeId) {
+      const node = this.nodeInRoadmap(draft.nodeId);
+      this.drafts.clear();
+      if (node) this.editNode(unitId, node);
       return;
     }
-    if (draft.intent === 'resource') this.store.loadMaterials();
-    this.resetRetries();
-    this.editing.set({
-      isNew: !draft.nodeId,
-      nodeId: draft.nodeId,
-      sectionId: unitId,
-      heading: draft.form.heading,
-      title: draft.form.title,
-      description: draft.form.description,
-      biome: 'meadow',
-      nodeType: draft.form.nodeType,
-      url: draft.form.url,
-      isMandatory: draft.form.isMandatory,
-      challengeId: draft.form.challengeId,
-      challengeTitle: draft.form.challengeTitle,
-      difficulty: draft.form.difficulty,
-      livesPolicy: draft.form.livesPolicy,
-      available: draft.form.available,
-      iconKey: draft.form.iconKey,
-      usesAi: draft.form.usesAi,
-      availableFrom: draft.form.availableFrom,
-      availableUntil: draft.form.availableUntil,
-      alwaysAvailable: draft.form.alwaysAvailable,
-      allowedRetries: draft.form.allowedRetries ?? undefined,
-      timeLimitMinutes: draft.form.timeLimitMinutes ?? undefined,
-      allowedItemEffects: draft.form.allowedItemEffects,
-      ruleIds: draft.form.ruleIds,
-      ruleMode: draft.form.ruleMode,
-      pendingLink: draft.intent === 'resource' ? { knownIds: draft.knownIds } : undefined,
-    });
+    this.openCreationPage(kind, unitId, { resumeNodeDraft: '1' });
   }
 
   newNode(
     sectionId: string,
     nodeType: NodeType = 'theory',
-    heading = 'courseBuilder.newNodeHeading',
+    _heading = 'courseBuilder.newNodeHeading',
   ): void {
-    this.resetRetries();
-    this.editing.set({
-      isNew: true,
+    this.openCreationPage(
+      nodeType === 'theory' || nodeType === 'milestone' ? 'content' : 'challenge',
       sectionId,
-      heading,
-      title: '',
-      description: '',
-      biome: 'meadow',
-      nodeType,
-      url: '',
-    });
+      {
+        type:
+          nodeType === 'practical-challenge'
+            ? 'PRACTICAL'
+            : nodeType === 'theoretical-challenge'
+              ? 'THEORETICAL'
+              : undefined,
+      },
+    );
   }
 
-  editNode(sectionId: string, node: Activity): void {
-    // A start/end boundary has no editable type and the backend refuses its edit (HU-64).
+  editNode(
+    sectionId: string,
+    node: Activity,
+    resource?: SectionResource,
+    format?: 'html' | 'markdown',
+  ): void {
     if (!isEditableActivity(node)) return;
-    const linkedResource = this.resources().find(resource => resource.id === node.contentId);
-    this.editing.set({
-      isNew: false,
-      sectionId,
-      nodeId: node.id,
-      heading: 'courseBuilder.editNodeHeading',
-      title: node.name,
-      description: node.description ?? '',
-      biome: 'meadow',
-      nodeType: node.type,
-      url: node.resourceUrl ?? linkedResource?.url ?? '',
-      challengeId: node.challengeId,
-      isMandatory: node.isMandatory,
-      livesPolicy: node.livesPolicy,
-      available: node.available,
-      challengeUnavailable: node.challengeUnavailable,
-      iconKey: node.iconKey,
-      contentId: node.contentId,
-      resourceType: linkedResource
-        ? linkedResource.kind === 'VIDEO'
-          ? 'VIDEO_EXTERNAL'
-          : linkedResource.kind === 'LINK'
-            ? 'LINK'
-            : linkedResource.repository
-              ? 'GITHUB_REPO'
-              : 'FILE'
-        : undefined,
-      resourceUrl: linkedResource?.url,
-      resourceFormat: linkedResource?.richContentFormat,
-      repositoryContentId: this.resources().find(resource => resource.id === node.contentId)
-        ?.repository
-        ? node.contentId
-        : undefined,
-      difficulty: node.difficulty,
-      availableFrom: node.availableFrom,
-      availableUntil: node.availableUntil,
-      allowedRetries: node.allowedRetries,
-      timeLimitMinutes: node.timeLimitMinutes ?? undefined,
-      allowedItemEffects: node.allowedItemEffects,
-      usesAi: node.usesAi ?? null,
-      aiRoles: node.aiRoles,
-    });
-    // Remember what the dialog shows, so a reload can tell a change made from another screen.
-    this.editingNodeSnapshot = nodeFingerprint(node);
-    this.loadRetriesFromMotor(node.challengeId);
+    const cohortId = this.store.courseCohortId();
+    if (!cohortId) return;
+    const courseSectionId = this.roadmapOnly() ? '' : this.courseSectionId();
+    const kind = node.type === 'theory' || node.type === 'milestone' ? 'content' : 'challenge';
+    void this.router.navigate(
+      [
+        '/courses',
+        cohortId,
+        'general',
+        ...(courseSectionId ? ['sections', courseSectionId] : []),
+        kind,
+        node.id,
+        'edit',
+      ],
+      {
+        queryParams: {
+          nodeUnitId: sectionId,
+          resourceId: resource?.id,
+          resourceUrl: resource?.url ?? undefined,
+          resourceType: resource
+            ? resource.kind === 'VIDEO'
+              ? 'VIDEO_EXTERNAL'
+              : resource.kind === 'LINK'
+                ? 'LINK'
+                : resource.repository
+                  ? 'GITHUB_REPO'
+                  : 'FILE'
+            : undefined,
+          resourceFormat: resource?.richContentFormat,
+          openRichFormat: format,
+          repositoryId: resource?.repository ? resource.id : undefined,
+          roadmapId: this.store.roadmapId(),
+          group: this.store.selectedGroupId(),
+          returnUrl: withFragment(this.router.url, `section-${courseSectionId || sectionId}`),
+        },
+      },
+    );
   }
 
   /**
@@ -2158,20 +2084,8 @@ export class RoadmapSectionNodesComponent {
               : {}),
           });
         }
-        const wizard = this.wizardDraft();
-        if (wizard && this.wizardSectionId() === unitId) {
-          const wizardEdited = waiting ? edited : wizard.challengeId === challenge.id;
-          this.wizardDraft.set({
-            ...wizard,
-            nodeType: type,
-            challengeId: challenge.id,
-            challengeTitle: challenge.title ?? '',
-            name: wizardEdited ? wizard.name : challenge.title.trim().slice(0, 80),
-            difficulty: challenge.difficulty ?? wizard.difficulty,
-            available: challenge.status === 'PUBLISHED' ? wizard.available : false,
-            challengeCreatedNotice: true,
-          });
-          this.challengePoolStore.reload();
+        if (waiting?.intent === 'challenge' && !waiting.wizard) {
+          this.openCreationPage('challenge', unitId, { resumeNodeDraft: '1' });
           return;
         }
         if (!this.editing()) this.newNode(unitId, type, 'roadmapNodes.newChallengeHeading');
@@ -2200,7 +2114,6 @@ export class RoadmapSectionNodesComponent {
 
   /** Closes the editor discarding the Motor retries preview. */
   cancelEditing(): void {
-    this.pendingTurnOff.set(null);
     const unitId = this.editing()?.sectionId;
     if (!this.challengeAuthoring() && unitId && this.drafts.peek(unitId)?.intent === 'challenge') {
       this.drafts.clear();
@@ -2209,81 +2122,6 @@ export class RoadmapSectionNodesComponent {
     this.editingNodeSnapshot = null;
     this.pendingNodeCheck.set(false);
     this.resetRetries();
-  }
-
-  /** Opens the node assistant with the unit preselected. */
-  openWizard(sectionId: string): void {
-    this.wizardDraft.set(null);
-    this.wizardSectionId.set(sectionId);
-  }
-
-  /** Closes the assistant without saving. */
-  closeWizard(): void {
-    const unitId = this.wizardSectionId();
-    if (!this.challengeAuthoring() && unitId && this.drafts.peek(unitId)?.intent === 'challenge') {
-      this.drafts.clear();
-    }
-    this.wizardDraft.set(null);
-    this.wizardSectionId.set(null);
-    this.wizardSaving.set(false);
-    this.contentUploadError.set(null);
-    this.uploadedContent.set(null);
-  }
-
-  /**
-   * Publishes the file the assistant asked to upload; once published, the assistant selects it as
-   * the node's material. A failure stays in the assistant, which keeps what was chosen.
-   */
-  onWizardContentUpload(request: SectionContentPublishRequest): void {
-    if (this.contentUploading()) return;
-    const courseCohortId = this.store.courseCohortId();
-    if (!courseCohortId) {
-      this.contentUploadError.set(this.i18n.t('courses.sectionSettings.errors.contentGeneric'));
-      return;
-    }
-    this.contentUploading.set(true);
-    this.contentUploadError.set(null);
-    this.courseContent
-      .publish(courseCohortId, request.draft, request.courseSectionId)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.contentUploading.set(false)),
-      )
-      .subscribe({
-        next: content => {
-          this.uploadedContent.set(content);
-          this.store.loadMaterials();
-        },
-        error: (error: unknown) =>
-          this.contentUploadError.set(contentErrorMessage(error, this.i18n)),
-      });
-  }
-
-  /** Saves the assistant node once, at the chosen position; a second click is ignored. */
-  onWizardSave(result: NodeWizardResult): void {
-    if (this.wizardSaving()) return;
-    this.wizardSaving.set(true);
-    this.store.addActivityAt(
-      result.sectionId,
-      result.node,
-      result.position,
-      () => this.closeWizard(),
-      () => this.wizardSaving.set(false),
-      result.rule,
-    );
-  }
-
-  /** Saves the unit (section) the assistant asked for, then its prerequisites; closes on success. */
-  onWizardSectionSave(result: SectionWizardResult): void {
-    this.store.addSection(result.section, result.position, created => {
-      if (result.ruleIds.length === 0) {
-        this.closeWizard();
-        return;
-      }
-      this.store.updateSectionRules(created.id, result.ruleMode, result.ruleIds, () =>
-        this.closeWizard(),
-      );
-    });
   }
 
   /** Opens the rules assistant with the node preselected. */
@@ -2346,9 +2184,9 @@ export class RoadmapSectionNodesComponent {
   }
 
   /** Saves the dialog; it only closes once the store confirms, so an error keeps what was typed. */
-  onSave(r: EditorResult, turnOffConfirmed = false): void {
+  onSave(r: EditorResult): void {
     const e = this.editing();
-    if (!e || this.nodeSaving() || this.pendingTurnOff()) return;
+    if (!e || this.nodeSaving()) return;
     const close = (): void => {
       this.nodeSaving.set(false);
       this.cancelEditing();
@@ -2372,93 +2210,7 @@ export class RoadmapSectionNodesComponent {
           r.rule ?? flatRule(r.ruleMode ?? 'AND', r.ruleIds),
         );
       }
-    } else if (e.nodeId) {
-      const nodeId: string = e.nodeId;
-      const current = this.store.sectionById(e.sectionId)?.activities.find(a => a.id === nodeId);
-      // A boundary has no editable type and the backend refuses its edit (HU-64).
-      if (!current || !isEditableActivity(current)) return;
-      // Availability travels on its own endpoint (T-41.3, PATCH /nodes/{id}/availability),
-      // chained after the edit: if the edit fails, availability stays untouched.
-      const availabilityChanged =
-        r.available !== undefined && r.available !== (current.available ?? true);
-      if (availabilityChanged && r.available === false && !turnOffConfirmed) {
-        const requirers = this.store.requirersOf(nodeId);
-        if (requirers.length > 0) {
-          this.pendingTurnOff.set({
-            nodeId,
-            name: current.name,
-            requirerNames: requirers.map(requirer => requirer.name),
-            result: r,
-          });
-          return;
-        }
-      }
-      this.nodeSaving.set(true);
-      const dto = editedNodeFromEditor(r, current);
-      // The rule (edited in the same dialog) travels on its own endpoint; the AI flag last.
-      const saveAi = (): void => {
-        // `null` is a value of its own here: the node gives the decision back to the challenge.
-        const usesAi = r.usesAi === undefined ? (current.usesAi ?? null) : r.usesAi;
-        if (usesAi === (current.usesAi ?? null)) {
-          close();
-          return;
-        }
-        this.store.updateAiUsage(nodeId, usesAi, close, failed);
-      };
-      const saveRules = (): void => {
-        // A recovery node keeps no rules: the store removes its prerequisites (and every reference
-        // to it) after the edit, so the rule the dialog still holds must not be written back.
-        if (dto.livesPolicy === 'RECOVERY' || r.ruleIds === undefined) {
-          saveEffects();
-          return;
-        }
-        // The same write the rules editor and the map use: the tree when the rule has groups, the
-        // flat rule otherwise, so a group built in this dialog reaches the backend as a group.
-        this.store.saveRules(
-          nodeId,
-          {
-            mode: r.ruleMode ?? 'AND',
-            prerequisiteIds: [...r.ruleIds],
-            ...(r.rule ? { rule: r.rule } : {}),
-          },
-          saveEffects,
-          failed,
-        );
-      };
-      const saveEffects = (): void => {
-        const effects = r.allowedItemEffects;
-        // No override allows every item, so only a different list is saved, an empty one included.
-        const currentEffects = current.allowedItemEffects ?? ITEM_EFFECTS;
-        if (
-          effects === undefined ||
-          (effects.length === currentEffects.length &&
-            effects.every(effect => currentEffects.includes(effect)))
-        ) {
-          saveAi();
-          return;
-        }
-        this.store.updateItemEffects(nodeId, effects, saveAi, failed);
-      };
-      const saveAvailability = (): void => {
-        if (availabilityChanged && r.available !== undefined) {
-          if (r.available === false) this.store.turnOff(nodeId, saveRules, failed);
-          else this.store.updateAvailability(nodeId, true, saveRules, failed);
-        } else {
-          saveRules();
-        }
-      };
-      this.store.editActivity(e.sectionId, nodeId, dto, saveAvailability, failed);
     }
-  }
-
-  cancelTurnOff(): void {
-    this.pendingTurnOff.set(null);
-  }
-
-  confirmTurnOff(): void {
-    const pending = this.pendingTurnOff();
-    this.pendingTurnOff.set(null);
-    if (pending && this.editing()?.nodeId === pending.nodeId) this.onSave(pending.result, true);
   }
 }
 

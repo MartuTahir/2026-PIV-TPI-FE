@@ -35,6 +35,15 @@ export const PLATFORM_ROUTES: Routes = [
             loadChildren: () => import('../profile/profile.routes').then(m => m.PROFILE_ROUTES),
           },
           {
+            // The sidebar footer links here for a platform account: same page as `/terms`.
+            path: 'terms',
+            title: () => inject(I18nPort).t('navbar.sidebar.terms'),
+            loadComponent: () =>
+              import('../../core/ui/terms-page/terms-page.component').then(
+                m => m.TermsPageComponent,
+              ),
+          },
+          {
             path: 'organizations/new',
             title: () => inject(I18nPort).t('organization.platform.createTitle'),
             canMatch: [permissionGuard('createPlatformOrganization', '/platform/access-denied')],

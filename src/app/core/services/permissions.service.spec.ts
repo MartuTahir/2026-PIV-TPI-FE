@@ -228,6 +228,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCourseRubrics',
     'readCourseGoldenSets',
     'manageOrganizationGitLinkSettings',
+    'manageOrganizationMascotSettings',
     'manageOrganizationTrustedDevices',
   ],
 };
@@ -341,6 +342,32 @@ describe('PermissionsService · organization trusted-devices setting', () => {
     expect(
       permissionsFor('ADMIN', 'ready', ['users.organization.write'], null).can(
         'manageOrganizationTrustedDevices',
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('PermissionsService · organization mascot setting', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('follows users.organization.write inside an organization', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['users.organization.write']).can(
+        'manageOrganizationMascotSettings',
+      ),
+    ).toBe(true);
+  });
+
+  it('stays closed inside an organization without the code', () => {
+    expect(permissionsFor('ADMIN', 'ready', []).can('manageOrganizationMascotSettings')).toBe(
+      false,
+    );
+  });
+
+  it('stays closed for a platform account, even with the code', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['users.organization.write'], null).can(
+        'manageOrganizationMascotSettings',
       ),
     ).toBe(false);
   });

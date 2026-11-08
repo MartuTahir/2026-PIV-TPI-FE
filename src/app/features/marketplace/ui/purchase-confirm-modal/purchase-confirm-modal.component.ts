@@ -12,7 +12,9 @@ import { GenericBadge, GenericCard, GenericItemIcon, GenericModal } from '@2026-
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
-import { MascotComponent, MascotMood } from '../../../../core/ui/mascot/mascot.component';
+import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
+import { MascotMood } from '../../../../core/ui/mascot/mascot.component';
+import { PlatformMascotComponent } from '../../../../core/ui/mascot/platform-mascot.component';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { StorefrontOffer } from '../../data-access/offer-detail.models';
 import {
@@ -44,7 +46,7 @@ import { ItemArtComponent } from '../item-art/item-art.component';
     GenericCard,
     GenericItemIcon,
     GenericModal,
-    MascotComponent,
+    PlatformMascotComponent,
     TPipe,
     ItemArtComponent,
   ],
@@ -74,7 +76,9 @@ import { ItemArtComponent } from '../item-art/item-art.component';
         <div class="detail">
           <!-- The mascot is positioned relative to the dialog panel so it peeks over the modal's top edge. -->
           <div class="rig">
-            <app-mascot [mood]="mood()" />
+            @if (mascotKind() !== 'NONE') {
+              <app-platform-mascot [kind]="mascotKind()" [mood]="mood()" />
+            }
             <generic-card padding="md">
               @if (success(); as done) {
                 <div class="result" role="status" aria-live="polite" aria-atomic="true">
@@ -166,6 +170,7 @@ import { ItemArtComponent } from '../item-art/item-art.component';
 export class PurchaseConfirmModalComponent {
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
+  protected readonly mascotKind = inject(MascotVisibilityService).appMascot;
 
   /** A bounded, repeatable shower that finishes before the success check closes the modal. */
   protected readonly coins = Array.from({ length: 28 }, (_, index) => ({

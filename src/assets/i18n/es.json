@@ -1,4 +1,26 @@
 {
+  "mascot": {
+    "settings": {
+      "title": "Mascota",
+      "kind": "Mascota",
+      "none": "Sin mascota",
+      "places": "Dónde se muestra",
+      "onSignIn": "Inicio de sesión y registro",
+      "forStudents": "Estudiantes",
+      "forStaff": "Otros roles",
+      "hint": "La mascota acompaña a las personas de tu organización. Elegí cuál y dónde aparece: en el inicio de sesión y el registro, para los estudiantes, o para el resto de los roles (profesores y administradores).",
+      "summary": {
+        "off": "Sin mascota",
+        "noPlaces": "sin lugares",
+        "onSignIn": "inicio de sesión",
+        "forStudents": "estudiantes",
+        "forStaff": "otros roles"
+      }
+    },
+    "kinds": {
+      "robot": "Robot"
+    }
+  },
   "roadmap": {
     "help": {
       "nodeName": {
@@ -4341,8 +4363,20 @@
       "surveys": "Encuestas",
       "admin": "Administración",
       "profile": "Perfil",
-      "economy": "Inventario",
-      "wallet": "Inventario"
+      "economy": "Economía",
+      "wallet": "Inventario",
+      "resources": "Recursos",
+      "progress": "Mi progreso",
+      "community": "Comunidad",
+      "grades": "Calificaciones",
+      "ai": "IA",
+      "movements": "Movimientos"
+    },
+    "sidebar": {
+      "collapse": "Contraer el menú",
+      "expand": "Expandir el menú",
+      "terms": "Términos y condiciones",
+      "termsPlaceholder": "Aquí irían los términos y condiciones."
     },
     "mainNav": "Navegación principal",
     "more": "Más",
@@ -12853,7 +12887,8 @@
             "amountAmbiguous": "Usá 2 o 4 decimales: con 3 se confunden con miles.",
             "maxLength": "Usá un motivo de hasta 500 caracteres."
           },
-          "distributableHint": "Lo que los profesores pueden repartir ahora entre estudiantes."
+          "distributableHint": "Lo que los profesores pueden repartir ahora entre estudiantes.",
+          "revision": "Versión {{ version }} · actualizada: {{ date }}"
         }
       }
     },
@@ -15249,11 +15284,13 @@
         "reports": "Período de los reportes",
         "gitLink": "Vinculación de repositorios",
         "trustedDevices": "Dispositivos de confianza",
+        "mascot": "Mascota",
         "descriptions": {
           "organization": "Personalizá la identidad visual de tu institución y los dominios permitidos.",
           "organizationGit": "Conectá tu organización de GitHub para sincronizar repositorios.",
           "gitLink": "Definí si vincular un proveedor de repositorios es obligatorio durante el alta.",
           "trustedDevices": "Definí cuántos dispositivos de confianza puede tener cada usuario; con 0 se desactiva.",
+          "mascot": "Elegí la mascota de tu organización y dónde se muestra.",
           "region": "Configurá el idioma predeterminado y la zona horaria de la plataforma.",
           "formats": "Definí cómo se mostrarán las fechas, horas y números en los reportes, auditoría y paneles.",
           "reports": "Configurá el rango de días que se muestra por defecto en los reportes."
@@ -15373,6 +15410,7 @@
         "trustedDevices": "Dispositivos de confianza",
         "trustedDevicesValue": "Hasta {{ count }} por usuario",
         "trustedDevicesOff": "Desactivados",
+        "mascot": "Mascota",
         "globalGit": "Conexión con GitHub",
         "globalGitLinked": "Vinculado",
         "globalGitUnlinked": "Sin vincular",
@@ -15500,6 +15538,10 @@
         "loadError": "No se pudo cargar esta opción.",
         "saveError": "No se pudo guardar. Intentá de nuevo.",
         "conflict": "Otra persona cambió esta opción al mismo tiempo. Mostramos el valor actual."
+      },
+      "mascot": {
+        "loadError": "No se pudo cargar esta opción.",
+        "saveError": "No se pudo guardar. Intentá de nuevo."
       },
       "globalGit": {
         "title": "Vincular GitHub",
@@ -16998,12 +17040,14 @@
         "month": "Este mes",
         "week": "Esta semana",
         "course": "Toda la cursada",
-        "custom": "Personalizado"
+        "custom": "Personalizado",
+        "today": "Hoy",
+        "days7": "Últimos 7 días",
+        "days30": "Últimos 30 días"
       },
       "reload": "Actualizar",
       "filtersLabel": "Filtros de los movimientos",
       "searchPlaceholder": "Buscar alumno por nombre…",
-      "filterLabel": "Tipo",
       "filter": {
         "chest": "Cofres",
         "all": "Todos los tipos",
@@ -17039,9 +17083,9 @@
       "balanceNone": "Sin saldo de coins",
       "totals": {
         "movements": "Movimientos",
-        "earned": "Acreditados",
-        "spent": "Utilizados",
-        "net": "Neto",
+        "earned": "Acreditados (período)",
+        "spent": "Utilizados (período)",
+        "net": "Neto (período)",
         "failed": "No pudimos cargar los totales."
       },
       "col": {
@@ -17140,6 +17184,39 @@
           "title": "Ítems",
           "step1": "Son los ítems que tienen hoy los alumnos activos, según su estado.",
           "step2": "No dependen del período elegido: muestran cómo están ahora."
+        }
+      },
+      "filters": {
+        "button": "Filtros",
+        "activeCountOne": "1 activo",
+        "activeCountOther": "{{ count }} activos",
+        "group": {
+          "period": "Período",
+          "type": "Tipo de movimiento",
+          "direction": "Créditos y débitos",
+          "amount": "Importe"
+        },
+        "direction": {
+          "all": "Créditos y débitos",
+          "credit": "Solo créditos",
+          "debit": "Solo débitos"
+        },
+        "amountFrom": "Desde",
+        "amountTo": "Hasta",
+        "amountInvalid": "Ingresá un número entero mayor o igual a 0.",
+        "amountOrder": "El importe mínimo no puede superar al máximo."
+      },
+      "export": {
+        "button": "Exportar",
+        "filenamePrefix": "movimientos-economia",
+        "col": {
+          "date": "Fecha y hora",
+          "student": "Alumno",
+          "legajo": "Legajo",
+          "type": "Tipo",
+          "movement": "Movimiento",
+          "amount": "Monto de monedas",
+          "balance": "Saldo de monedas"
         }
       }
     }
@@ -18365,6 +18442,7 @@
         "originRequired": "Tenés que seleccionar un curso de origen para clonar.",
         "subjectRequired": "Tenés que seleccionar una materia.",
         "subjectUnavailable": "La materia elegida no está disponible. Elegí otra.",
+        "invalidGitHubOrganization": "Usá un nombre de organización válido: letras, números y guiones; no puede empezar ni terminar con guion.",
         "startBeforeToday": "La fecha de inicio no puede ser anterior a hoy.",
         "startRequired": "La fecha de inicio es obligatoria.",
         "endBeforeStart": "La fecha de fin debe ser posterior a la fecha de inicio.",
@@ -18388,6 +18466,10 @@
     "layout": {
       "loading": "Cargando datos del curso...",
       "errorTitle": "Error al cargar el curso",
+      "membershipErrorTitle": "No pudimos comprobar tu acceso",
+      "membershipError": "No pudimos verificar el acceso al curso. Revisá tu conexión o reintentá en unos instantes; no hace falta volver a iniciar sesión.",
+      "retryMembership": "Reintentar consulta",
+      "retryingMembership": "Reintentando...",
       "backToCourses": "Volver a Mis Cursos",
       "archivedTitle": "Curso archivado",
       "archivedBody": "Este curso está archivado: podés consultar su información, pero ya no se puede modificar.",
@@ -18854,6 +18936,8 @@
       "gitLinked": "Vinculada",
       "gitNotLinked": "Todavía no vinculaste una organización de GitHub. Usá el botón para elegirla e instalar la app del curso.",
       "gitLink": "Vincular organización",
+      "gitChangeOrganization": "Cambiar organización",
+      "gitChangeOrganizationHint": "Se abrirá GitHub para que elijas la organización donde querés instalar la app del curso.",
       "gitLinking": "Redirigiendo a GitHub…",
       "gitLinkHint": "Vas a GitHub para elegir e instalar la app del curso y volvés a esta pantalla al terminar.",
       "gitUnsaved": "Guardá o descartá los cambios antes de vincular la organización.",
@@ -18926,6 +19010,7 @@
       "newTitle": "Nuevo enlace",
       "name": "Nombre *",
       "namePlaceholder": "Ej. Servidor de Discord / Carpeta de Drive",
+      "characterCount": "{{ used }} de {{ max }} caracteres",
       "description": "Descripción (opcional)",
       "descriptionPlaceholder": "Ej. Canal oficial de consultas y avisos",
       "url": "Enlace / URL *",
@@ -18942,6 +19027,7 @@
       "deleteConfirmBody": "Se borra «{{ name }}» de los links del curso.",
       "deleteConfirmAction": "Eliminar",
       "nameRequired": "Ingresá un nombre para el enlace.",
+      "nameTooLong": "El nombre no puede superar los {{ max }} caracteres.",
       "urlRequired": "Ingresá una dirección URL.",
       "descriptionTooLong": "La descripción no puede superar los {{ max }} caracteres."
     },
@@ -19040,6 +19126,8 @@
     "sectionCard": {
       "expandSubsection": "Desplegar {{ title }}",
       "collapseSubsection": "Plegar {{ title }}",
+      "showMore": "Mostrar más descripción",
+      "showLess": "Mostrar menos descripción",
       "outOfIndex": "Fuera del índice",
       "noDescription": "Sin descripción.",
       "restrictionsAria": "Restricciones de {{ title }}",
@@ -22686,6 +22774,39 @@
         "dailyNext": "Próximo aumento a los {{ count }} días",
         "challengesNext": "Próximo aumento a los {{ count }} desafíos"
       }
+    },
+    "contentReplace": {
+      "fileTitle": "Reemplazar «{{ name }}»",
+      "fileSubtitle": "Subí la nueva versión. Hasta que termine, los alumnos siguen viendo la anterior, y el nodo del roadmap no cambia.",
+      "selectFile": "Elegir archivo",
+      "selectedFile": "Archivo elegido: {{ name }}",
+      "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown o imágenes (PNG, JPG, WEBP), hasta {{ maxMb }} MB.",
+      "linkTitle": "Editar «{{ name }}»",
+      "linkSubtitle": "Cambiá la dirección. Se actualiza al instante y el nodo del roadmap sigue usando este recurso.",
+      "urlLabel": "Dirección del enlace",
+      "videoLabel": "Dirección del video",
+      "progressAria": "Avance del reemplazo",
+      "stagePreparing": "Preparando la subida (paso 1 de 3)…",
+      "stageUploading": "Subiendo el archivo (paso 2 de 3)…",
+      "stageConfirming": "Verificando el archivo (paso 3 de 3)…",
+      "replace": "Reemplazar",
+      "replacing": "Reemplazando…",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "errorTitle": "No se pudo reemplazar",
+      "fileError": "No se pudo reemplazar el archivo. La versión anterior sigue disponible; probá de nuevo.",
+      "linkError": "No se pudo guardar la dirección. Revisala y probá de nuevo.",
+      "fileDone": "Archivo actualizado",
+      "fileDoneDetail": "«{{ name }}» ya muestra la nueva versión.",
+      "linkDone": "Dirección actualizada",
+      "linkDoneDetail": "«{{ name }}» ya apunta a la nueva dirección.",
+      "previewCurrent": "Versión actual",
+      "previewNew": "Nueva versión: {{ name }}",
+      "previewLoading": "Cargando la vista previa…",
+      "previewErrorTitle": "Sin vista previa",
+      "previewError": "No se pudo mostrar el archivo acá. Igual podés reemplazarlo.",
+      "previewVideoCurrent": "Video actual",
+      "previewVideoNew": "Vista previa del nuevo video"
     }
   },
   "attemptLaunch": {
@@ -24495,15 +24616,15 @@
   "studentNodeStatus": {
     "viewed": "Visto",
     "redo": "Rehacer",
-    "redoWithGradeAndRetries": "Rehacer · {{ score }}/100 · {{ count }} intentos que no consumen vidas",
-    "redoWithGradeAndOneRetry": "Rehacer · {{ score }}/100 · 1 intento que no consume vidas",
-    "redoWithGrade": "Rehacer · {{ score }}/100",
+    "redoWithGradeAndRetries": "Rehacer · {{ score }}/{{ max }} · {{ count }} intentos que no consumen vidas",
+    "redoWithGradeAndOneRetry": "Rehacer · {{ score }}/{{ max }} · 1 intento que no consume vidas",
+    "redoWithGrade": "Rehacer · {{ score }}/{{ max }}",
     "redoWithRetries": "Rehacer · {{ count }} intentos que no consumen vidas",
     "redoWithOneRetry": "Rehacer · 1 intento que no consume vidas",
     "redoRiskLife": "Rehacer · el próximo intento arriesga una vida",
-    "redoRiskLifeWithGrade": "Rehacer · {{ score }}/100 · el próximo intento arriesga una vida",
+    "redoRiskLifeWithGrade": "Rehacer · {{ score }}/{{ max }} · el próximo intento arriesga una vida",
     "passed": "Aprobado",
-    "passedWithGrade": "Aprobado · {{ score }}/100",
+    "passedWithGrade": "Aprobado · {{ score }}/{{ max }}",
     "toGrade": "Para corregir",
     "pendingReading": "Pendiente de lectura",
     "read": "Leído"
@@ -25124,6 +25245,8 @@
     "description": "Descripción",
     "descriptionOptional": "Descripción (opcional)",
     "descriptionPlaceholder": "Descripción u objetivos...",
+    "descriptionCount": "{used} de {max} caracteres",
+    "descriptionTooLong": "La descripción supera el máximo de {{ max }} caracteres.",
     "color": "Color",
     "biome": "Bioma (Mundo 3D)",
     "biomes": {
@@ -25728,7 +25851,9 @@
     "editHtml": "Editar código",
     "editHtmlAria": "Editar el código HTML de «{{ name }}»",
     "linkedChallengeReady": "«{{ name }}» está listo en la sección.",
-    "linkedChallengeDraft": "«{{ name }}» quedó en borrador: su nodo queda no disponible hasta que lo publiques."
+    "linkedChallengeDraft": "«{{ name }}» quedó en borrador: su nodo queda no disponible hasta que lo publiques.",
+    "replaceFile": "Reemplazar archivo",
+    "editLink": "Editar enlace o video"
   },
   "islandCard": {
     "review": "Repasar isla",
@@ -28784,6 +28909,9 @@
       "bugFixingReadme": "# Envíos: costo de despacho\n\nProyecto de ejemplo en Java 21, Maven y JUnit 5 para un desafío de **corrección de errores**.\n\n## Qué hace\n\n`ShippingCalculator.shippingCostCents` calcula lo que paga el cliente por el envío. Los importes van en centavos (enteros), así que no hay redondeos.\n\n## Reglas\n\n- El envío estándar cuesta 799 centavos (7,99).\n- Si el total del carrito es de 5000 centavos (50,00) **o más**, el envío estándar es gratis.\n- El servicio express suma siempre 1500 centavos (15,00), también cuando el envío estándar es gratis.\n- Un total negativo no es válido: se rechaza con `IllegalArgumentException`.\n\n## Qué se pide\n\nEl proyecto compila y los tests visibles pasan, pero hay un error que esos tests no detectan. Encontralo y corregilo sin romper el resto del comportamiento. Los tests de la corrección, que no ves, comprueban las reglas de arriba.\n\n## Cómo validar\n\n```\nmvn test\n```\n\nUn fallo de compilación, o un `mvn` que no arranca, es un problema distinto del error que tenés que corregir: revisá tu código antes de seguir.",
       "refactoringReadme": "# Entradas: tabla de precios\n\nProyecto de ejemplo en Java 21, Maven y JUnit 5 para un desafío de **refactorización**.\n\n## Qué hace\n\n`TicketPricer.priceCents` calcula el precio de una entrada en centavos (enteros) según la edad, si la persona es estudiante, si es fin de semana y si es socia.\n\n## Reglas (el comportamiento actual es correcto)\n\n| Categoría | Quién | Precio base | Recargo de fin de semana |\n| --- | --- | --- | --- |\n| Niñez | menos de 12 años | 600 | 100 |\n| Mayores | 65 años o más | 800 | 100 |\n| Estudiante | de 12 a 64 años, estudiante | 900 | 200 |\n| General | el resto | 1200 | 200 |\n\n- La edad decide antes que el indicador de estudiante.\n- Ser socia o socio descuenta 100 centavos a cualquier entrada.\n- Una edad negativa se rechaza con `IllegalArgumentException`.\n\n## Qué se pide\n\nRefactorizá `TicketPricer` para que el código sea más simple y menos repetitivo **sin cambiar ningún precio**. Los tests que no ves comprueban que el comportamiento se mantiene y la política del desafío mide cuánto mejoró el código.\n\n## Cómo validar\n\n```\nmvn test\n```\n\nUn fallo de compilación, o un `mvn` que no arranca, no es parte del ejercicio: revisá tu código antes de seguir.",
       "error": "No se pudo cargar el desafío de ejemplo. El borrador no cambió.",
+      "unavailableNotJava": "El desafío de ejemplo solo existe para Java: este desafío usa otro lenguaje.",
+      "unavailableComposed": "El desafío de ejemplo no se ofrece sobre un proyecto compuesto (carpeta components/), porque lo dejaría con dos árboles incompatibles.",
+      "unavailablePending": "Esperá a que termine de prepararse la plantilla del repositorio: después vas a poder cargar el ejemplo.",
       "tooltipBugFixing": "Reemplaza los archivos por un ejemplo de corrección de errores: su código inicial tiene un error que un test privado detecta a propósito",
       "tooltipRefactoring": "Reemplaza los archivos por un ejemplo de refactorización: su código inicial funciona y la política de tests/refactoring.yml mide cuánto mejora",
       "confirmMessageBugFixing": "Se reemplazará el borrador actual por un ejemplo de corrección de errores, cuyo código inicial falla un test privado a propósito. No se guarda nada hasta que presiones Guardar.",
@@ -29311,6 +29439,7 @@
     },
     "marker": {
       "keyboardHint": "Usá las flechas para moverte entre las líneas. Para marcar un bloque, apretá Espacio en su primera línea y después en la última. Para marcar una sola línea, apretá Espacio dos veces sobre ella. Esc cancela el bloque que empezaste.",
+      "mouseHint": "Para marcar un bloque, hacé clic en su primera línea y después en la última. Para marcar una sola línea, hacé clic dos veces sobre ella.",
       "marked": "Marcaste la línea {{ line }}.",
       "unmarked": "Quitaste la marca de la línea {{ line }}.",
       "markedSpan": "Marcaste las líneas {{ from }} a {{ to }}.",
@@ -33835,6 +33964,9 @@
       "confirmAllocation": "Se fijará en {{ credits }} créditos el total asignado de {{ count }} alumno(s). Reemplaza su asignación anterior.",
       "confirmTopUp": "Se sumarán {{ credits }} créditos a la asignación vigente del alumno.",
       "success": "Operación confirmada. Se están actualizando los saldos de créditos.",
+      "successTitle": "Créditos cargados",
+      "successOne": "{{ name }} recibió +{{ credits }} créditos. Ahora tiene {{ total }} asignados.",
+      "successMany": "Cada uno de los {{ count }} alumnos recibió +{{ credits }} créditos ({{ total }} en total).",
       "saving": "Aplicando créditos…",
       "invalidCredits": "Ingresá un entero positivo múltiplo de 10, de hasta 13 dígitos y sin separadores.",
       "reasonRequired": "En una recarga, escribí un comentario.",
@@ -33890,6 +34022,7 @@
       "PENDING_COURSE_POOL": "Mientras el curso no tenga presupuesto, la asistencia con IA no va a responder tus consultas. Avisale a tu equipo docente. Podés seguir resolviendo y entregar normalmente."
     },
     "updated": "Actualizado: {{ date }}",
+    "settling": "Tenés usos de la asistencia con IA que todavía se están confirmando: tu saldo puede cambiar.",
     "history": {
       "title": "Tus movimientos",
       "reserved": "Tenés {{ amount }} créditos reservados mientras se responden tus solicitudes de IA. No son un consumo: al terminar cada solicitud se descuenta solo lo usado.",
@@ -35549,9 +35682,9 @@
     "visibility": {
       "title": "Visibilidad",
       "summary": "Filtrar por grupo o comisión y por fecha.",
-      "anyGroup": "Cualquier grupo",
-      "hint": "Si elegís un grupo, la sección solo se muestra a sus integrantes. Las fechas limitan cuándo está disponible; podés dejar una o las dos vacías.",
-      "loadError": "No se pudieron leer las restricciones actuales. Se guardarán los demás cambios sin tocarlas."
+      "hint": "Si no marcás ninguno, la ven todos los grupos del roadmap. Las fechas aplican a los grupos marcados.",
+      "loadError": "No se pudieron leer las restricciones actuales. Se guardarán los demás cambios sin tocarlas.",
+      "groupsLegend": "Grupos que ven la sección"
     },
     "rules": {
       "title": "Reglas de la unidad",
@@ -37416,6 +37549,7 @@
   },
   "challengeNodeCreate": {
     "title": "Nuevo desafío",
+    "editTitle": "Editar desafío",
     "backToCourse": "Contenido del curso",
     "loading": "Cargando la sección…",
     "readOnlyTitle": "Solo lectura",
@@ -37432,6 +37566,7 @@
     "source": {
       "label": "Origen del desafío",
       "new": "Nuevo",
+      "linked": "Vinculado",
       "existing": "Existente",
       "lockedHint": "Este desafío ya quedó guardado para el nodo. Para agregar otro, volvé al contenido del curso y empezá uno nuevo."
     },
@@ -37444,7 +37579,11 @@
       "noResults": "No hay desafíos con ese nombre.",
       "loadError": "No pudimos traer tus desafíos. Probá de nuevo.",
       "required": "Elegí el desafío que vas a agregar.",
-      "pickHint": "Buscalo por su nombre: se suma a la sección con el ícono que elegiste."
+      "pickHint": "Buscalo por su nombre: se suma a la sección con el ícono que elegiste.",
+      "filterLabel": "Filtrar por tipo",
+      "filters": {
+        "all": "Todos"
+      }
     },
     "icon": {
       "title": "Ícono en el mapa",
@@ -37586,6 +37725,7 @@
     "items": {
       "on": "Activos",
       "off": "Inactivos",
+      "nodeHint": "Esta selección se aplica solo a este nodo; no cambia la configuración del desafío.",
       "offHint": "En este desafío los alumnos no pueden usar ítems de la tienda.",
       "effectsRequired": "Elegí al menos un ítem, o desactivá el uso de ítems."
     },
@@ -37648,7 +37788,30 @@
         }
       }
     },
-    "lockedHint": "El desafío ya se creó en borrador para generar su contenido: sus datos y reglas se cambian desde su edición."
+    "lockedHint": "El desafío ya se creó en borrador para generar su contenido: sus datos y reglas se cambian desde su edición.",
+    "scope": {
+      "label": "Alcance de las reglas",
+      "node": "Solo este nodo",
+      "challenge": "General del desafío",
+      "nodeNotice": "Estás editando solo este nodo: el desafío no cambia. Las reglas deshabilitadas solo se cambian en la configuración general.",
+      "challengeNotice": "Estás editando el desafío para todos los cursos donde se usa.",
+      "nodeTitle": "Reglas de este nodo",
+      "challengeTitle": "Reglas generales del desafío",
+      "inherited": "Este nodo hereda los valores del desafío.",
+      "own": "Este nodo tiene valores propios.",
+      "inherit": "Usar el del desafío",
+      "generalNotice": "Estos cambios modifican el desafío en todos los cursos donde se usa.",
+      "approval": "Nota para aprobar",
+      "rounding": "Redondeo",
+      "grading": "Modo de corrección",
+      "timeout": "Al agotarse el tiempo",
+      "maxItems": "Máximo de ítems por intento",
+      "coins": "Monedas",
+      "retries": "Intentos que no consumen vidas",
+      "timeLimit": "Tiempo por intento",
+      "ai": "Uso de IA",
+      "inheritAll": "Usar los valores del desafío"
+    }
   },
   "gitLocalClone": {
     "title": "Clonar en mi PC",

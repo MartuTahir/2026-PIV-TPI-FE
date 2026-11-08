@@ -33,6 +33,7 @@ import {
 } from '../../../../../../core/i18n/i18n-testing';
 import { OrganizationContextService } from '../../../../../../core/organization/organization-context.service';
 import { OrganizationScopedStorageService } from '../../../../../../core/organization/organization-scoped-storage.service';
+import type { MascotSettings } from '../../../../../../core/mascot/mascot.models';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
@@ -49,6 +50,7 @@ import {
   GitLinkSettings,
   GitLinkSettingsService,
 } from '../../data-access/git-link-settings.service';
+import { MascotSettingsService } from '../../data-access/mascot-settings.service';
 import {
   OrganizationGitIntegration,
   OrganizationGitIntegrationService,
@@ -95,6 +97,12 @@ describe('SystemSettingsPageComponent', () => {
   let gitLinkStored: ReturnType<typeof signal<GitLinkSettings | undefined>>;
   let gitLinkReload: ReturnType<typeof vi.fn>;
   let gitLinkUpdate: ReturnType<typeof vi.fn>;
+  let mascotEnabled: ReturnType<typeof signal<boolean>>;
+  let mascotStored: ReturnType<typeof signal<MascotSettings | undefined>>;
+  let mascotReload: ReturnType<typeof vi.fn>;
+  let mascotUpdate: ReturnType<typeof vi.fn>;
+  let patchClaims: ReturnType<typeof vi.fn>;
+  let refreshContext: ReturnType<typeof vi.fn>;
 
   /** The stored maximum of trusted devices (PAR-27); `undefined` stands for a failed load. */
   let trustedStored: ReturnType<typeof signal<TrustedDevicesSetting | undefined>>;
@@ -148,6 +156,17 @@ describe('SystemSettingsPageComponent', () => {
         updatedByName: 'Grace Hopper',
       }),
     );
+    mascotEnabled = signal(false);
+    mascotStored = signal<MascotSettings | undefined>({
+      mascot: 'NONE',
+      onSignIn: false,
+      forStudents: false,
+      forStaff: false,
+    });
+    mascotReload = vi.fn();
+    mascotUpdate = vi.fn((settings: MascotSettings) => of(settings));
+    patchClaims = vi.fn();
+    refreshContext = vi.fn();
     trustedStored = signal<TrustedDevicesSetting | undefined>({ devices: 5 });
     trustedReload = vi.fn();
     trustedUpdate = vi.fn((devices: number) => of({ devices }));
@@ -197,6 +216,7 @@ describe('SystemSettingsPageComponent', () => {
           useValue: {
             can: (capability: string): boolean => {
               if (capability === 'manageOrganizationGitLinkSettings') return gitLinkEnabled();
+              if (capability === 'manageOrganizationMascotSettings') return mascotEnabled();
               if (capability === 'manageOrganizationTrustedDevices') return trustedDevicesEnabled();
               if (capability === 'manageParameters') return canManageParameters();
               if (capability === 'manageSystemSettings') return canManageSystemSettings();
@@ -224,6 +244,7 @@ describe('SystemSettingsPageComponent', () => {
           useValue: {
             slug: (): string | null => organizationSlug(),
             organization: (): null => null,
+            refresh: refreshContext,
           },
         },
         {
@@ -232,7 +253,10 @@ describe('SystemSettingsPageComponent', () => {
         },
         {
           provide: TokenStoreService,
-          useValue: { organizationId: (): string | null => sessionOrganizationId() },
+          useValue: {
+            organizationId: (): string | null => sessionOrganizationId(),
+            patchClaims,
+          },
         },
         {
           provide: ActivatedRoute,
@@ -256,6 +280,26 @@ describe('SystemSettingsPageComponent', () => {
               reload: gitLinkReload,
             }),
             update: gitLinkUpdate,
+          },
+        },
+        {
+          provide: MascotSettingsService,
+          useValue: {
+            // Like a real httpResource: value() throws once the load failed.
+            settingsResource: (enabled: () => boolean): unknown => ({
+              value: (): MascotSettings => {
+                const stored = mascotStored();
+                if (!enabled() || stored === undefined) {
+                  throw new Error('Resource is in an error state');
+                }
+                return stored;
+              },
+              hasValue: (): boolean => enabled() && mascotStored() !== undefined,
+              isLoading: (): boolean => false,
+              set: (value: MascotSettings): void => mascotStored.set(value),
+              reload: mascotReload,
+            }),
+            update: mascotUpdate,
           },
         },
         {
@@ -1305,6 +1349,183 @@ describe('SystemSettingsPageComponent', () => {
       expect(element.querySelector('select')).toBeNull();
       http.expectNone('/api/users/admin/settings/git-link');
       http.expectNone('/api/backoffice/git-integrations/global-repository');
+    });
+  });
+
+  describe('Users organization mascot', () => {
+    const show = (): void => {
+      mascotEnabled.set(true);
+      fixture.detectChanges();
+    };
+    const group = (): HTMLElement =>
+      element.querySelector<HTMLElement>('fieldset[data-settings-group="mascot"]')!;
+    const mascotSelect = (): HTMLSelectElement => group().querySelector('select')!;
+    const places = (): HTMLInputElement[] =>
+      Array.from(group().querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+    const preview = (): string =>
+      (element.querySelector('.summary .preview')?.textContent ?? '').replace(/\s+/g, ' ');
+    const closedSummary = (): string | undefined => {
+      const toggle = group().querySelector<HTMLButtonElement>('h2 button[aria-expanded]')!;
+      return element
+        .querySelector(`[id="${toggle.getAttribute('aria-describedby')}"]`)
+        ?.textContent?.trim();
+    };
+
+    it('is not offered without the organization capability', () => {
+      fixture.detectChanges();
+
+      expect(element.querySelector('fieldset[data-settings-group="mascot"]')).toBeNull();
+      expect(mascotUpdate).not.toHaveBeenCalled();
+    });
+
+    it('starts on "no mascot" with the three places off, and says so under its closed title', () => {
+      show();
+
+      expect(group().textContent).toContain('Mascota');
+      expect(mascotSelect().value).toBe('NONE');
+      expect(places()).toHaveLength(3);
+      expect(places().every(box => !box.checked && box.disabled)).toBe(true);
+      expect(closedSummary()).toBe('Sin mascota');
+      expect(preview()).toMatch(/Mascota\s*Sin mascota/);
+    });
+
+    it('checks the three places when a mascot is picked and waits for the save button', async () => {
+      show();
+
+      choose(mascotSelect(), 'ROBOT');
+
+      expect(places().every(box => box.checked && !box.disabled)).toBe(true);
+      expect(element.textContent).toContain('Sin guardar: Mascota.');
+      expect(closedSummary()).toBe('Robot · inicio de sesión, estudiantes, otros roles');
+      expect(mascotUpdate).not.toHaveBeenCalled();
+
+      await submit();
+
+      expect(mascotUpdate).toHaveBeenCalledWith({
+        mascot: 'ROBOT',
+        onSignIn: true,
+        forStudents: true,
+        forStaff: true,
+      });
+      expect(toast.success).toHaveBeenCalled();
+      expect(button('Guardar cambios').disabled).toBe(true);
+    });
+
+    it('updates the mascot the admin sees without waiting for a reload', async () => {
+      show();
+      choose(mascotSelect(), 'ROBOT');
+
+      await submit();
+
+      expect(patchClaims).toHaveBeenCalledWith({ mascot: 'ROBOT' });
+    });
+
+    it('reads the public context of the organization again so the sign-in screen is not stale', async () => {
+      show();
+      choose(mascotSelect(), 'ROBOT');
+
+      await submit();
+
+      expect(refreshContext).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives the admin no mascot when the other roles place was unchecked', async () => {
+      show();
+      choose(mascotSelect(), 'ROBOT');
+      places()[2].click();
+      fixture.detectChanges();
+
+      await submit();
+
+      expect(patchClaims).toHaveBeenCalledWith({ mascot: 'NONE' });
+    });
+
+    it('leaves the session mascot alone when the save is rejected', async () => {
+      mascotUpdate.mockReturnValue(throwError(() => new Error('boom')));
+      show();
+      choose(mascotSelect(), 'ROBOT');
+
+      await submit();
+
+      expect(patchClaims).not.toHaveBeenCalled();
+      expect(refreshContext).not.toHaveBeenCalled();
+    });
+
+    it('saves only the places that stay checked', async () => {
+      show();
+      choose(mascotSelect(), 'ROBOT');
+
+      places()[2].click();
+      fixture.detectChanges();
+      await submit();
+
+      expect(mascotUpdate).toHaveBeenCalledWith({
+        mascot: 'ROBOT',
+        onSignIn: true,
+        forStudents: true,
+        forStaff: false,
+      });
+    });
+
+    it('saves it together with the other changed settings', async () => {
+      const update = vi.spyOn(settings, 'update');
+      show();
+      choose(mascotSelect(), 'ROBOT');
+      // The mascot select now comes before the region and format ones.
+      choose(selects()[5], 'en-US');
+
+      expect(element.textContent).toContain('Sin guardar: Formato de números y Mascota.');
+
+      await submit();
+
+      expect(update.mock.calls).toEqual([['SYS-04', 'en-US']]);
+      expect(mascotUpdate).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes back to the stored value when the changes are discarded', () => {
+      show();
+      choose(mascotSelect(), 'ROBOT');
+
+      discardChanges();
+
+      expect(mascotSelect().value).toBe('NONE');
+      expect(button('Guardar cambios').disabled).toBe(true);
+    });
+
+    it('holds a navigation back while the mascot is unsaved', () => {
+      show();
+      choose(mascotSelect(), 'ROBOT');
+
+      expect(fixture.componentInstance.canLeave('/admin/parameters')).toBe(false);
+    });
+
+    it('keeps the choice and tells the failure next to the fields when the save is rejected', async () => {
+      mascotUpdate.mockReturnValue(throwError(() => new Error('boom')));
+      show();
+      choose(mascotSelect(), 'ROBOT');
+
+      await submit();
+
+      expect(group().textContent).toContain('No se pudo guardar');
+      expect(mascotSelect().value).toBe('ROBOT');
+      expect(toast.error).toHaveBeenCalled();
+    });
+
+    it('offers a retry when the stored value cannot be read', () => {
+      mascotStored.set(undefined);
+      show();
+
+      expect(group().textContent).toContain('No se pudo cargar esta opción');
+      group().querySelector<HTMLButtonElement>('generic-callout generic-button button')!.click();
+      expect(mascotReload).toHaveBeenCalled();
+    });
+
+    it('stops offering the group when the capability is lost', () => {
+      show();
+      mascotEnabled.set(false);
+      fixture.detectChanges();
+
+      expect(element.querySelector('fieldset[data-settings-group="mascot"]')).toBeNull();
     });
   });
 
