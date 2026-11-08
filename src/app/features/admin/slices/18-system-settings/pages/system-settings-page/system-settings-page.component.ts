@@ -1203,7 +1203,12 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       requests.push(
         this.mascotService.update(mascot).pipe(
           // The answer carries the value stored, so it replaces the stored value as is.
-          tap(saved => this.mascotSettings.set(saved)),
+          tap(saved => {
+            this.mascotSettings.set(saved);
+            // The admin saving it is never a student: the "other roles" place is theirs. Without
+            // this they would see the old mascot everywhere until they reload.
+            this.tokenStore.patchClaims({ mascot: saved.forStaff ? saved.mascot : 'NONE' });
+          }),
           map((): SaveResult => ({ change: null, target: 'mascot', error: null })),
           catchError((error: unknown) => of<SaveResult>({ change: null, target: 'mascot', error })),
         ),

@@ -12,10 +12,10 @@ import {
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 /**
- * Mascot selector and the three places where it shows. The same fields appear when a superadmin
- * creates an organization, in its detail, and in the organization admin's settings. The selector
- * starts on "no mascot" with every place unchecked; picking a mascot checks every place, and
- * going back to "no mascot" unchecks them.
+ * Mascot selector and the three places where it shows. Only the organization admin edits them,
+ * in `/admin/settings`; the superadmin does not manage mascots and a new organization starts
+ * without one. The selector starts on "no mascot" with every place unchecked; picking a mascot
+ * checks every place, and going back to "no mascot" unchecks them.
  */
 @Component({
   selector: 'app-mascot-settings-fields',

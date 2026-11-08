@@ -5,7 +5,6 @@ import { Observable, of } from 'rxjs';
 
 import { AccentService } from '@2026-p4-fe/ui';
 
-import { VisionService } from '../a11y/vision.service';
 import { HttpGenericService } from '../http';
 import { API } from '../config/api.config';
 import { SKIP_ERROR_TOAST } from '../interceptors/auth-context.tokens';
@@ -27,7 +26,6 @@ export class OrganizationContextService {
   private readonly accent = inject(AccentService);
   /** The screens on display that ask for the organization colour whatever the person chose. */
   private readonly brandClaims = inject(OrganizationBrandAccentClaims);
-  private readonly vision = inject(VisionService);
   private readonly currentOrganization = signal<PublicOrganization | null>(null);
   private readonly revisionState = signal(0);
   private readonly requestedSlug = signal<string | null>(null);
@@ -68,12 +66,8 @@ export class OrganizationContextService {
     // see `syncBrandAccent`.
     effect(() => {
       const organization = this.currentOrganization();
-      const asked = this.brandClaims.active();
-      untracked(() => {
-        // Those screens go above any colour setting, the colour-blind palette included.
-        this.vision.setBrandOverride(asked && !!organization?.primaryColor);
-        if (organization?.primaryColor) this.syncBrandAccent(organization);
-      });
+      this.brandClaims.active();
+      if (organization?.primaryColor) untracked(() => this.syncBrandAccent(organization));
     });
   }
 
@@ -124,7 +118,6 @@ export class OrganizationContextService {
     this.requestedSlug.set(null);
     this.revisionState.update(revision => revision + 1);
     this.accent.discardPreview();
-    this.vision.setBrandOverride(false);
   }
 
   private applyOrganization(organization: PublicOrganization): void {

@@ -101,6 +101,7 @@ describe('SystemSettingsPageComponent', () => {
   let mascotStored: ReturnType<typeof signal<MascotSettings | undefined>>;
   let mascotReload: ReturnType<typeof vi.fn>;
   let mascotUpdate: ReturnType<typeof vi.fn>;
+  let patchClaims: ReturnType<typeof vi.fn>;
 
   /** The stored maximum of trusted devices (PAR-27); `undefined` stands for a failed load. */
   let trustedStored: ReturnType<typeof signal<TrustedDevicesSetting | undefined>>;
@@ -163,6 +164,7 @@ describe('SystemSettingsPageComponent', () => {
     });
     mascotReload = vi.fn();
     mascotUpdate = vi.fn((settings: MascotSettings) => of(settings));
+    patchClaims = vi.fn();
     trustedStored = signal<TrustedDevicesSetting | undefined>({ devices: 5 });
     trustedReload = vi.fn();
     trustedUpdate = vi.fn((devices: number) => of({ devices }));
@@ -248,7 +250,10 @@ describe('SystemSettingsPageComponent', () => {
         },
         {
           provide: TokenStoreService,
-          useValue: { organizationId: (): string | null => sessionOrganizationId() },
+          useValue: {
+            organizationId: (): string | null => sessionOrganizationId(),
+            patchClaims,
+          },
         },
         {
           provide: ActivatedRoute,
@@ -1401,6 +1406,36 @@ describe('SystemSettingsPageComponent', () => {
       });
       expect(toast.success).toHaveBeenCalled();
       expect(button('Guardar cambios').disabled).toBe(true);
+    });
+
+    it('updates the mascot the admin sees without waiting for a reload', async () => {
+      show();
+      choose(mascotSelect(), 'ROBOT');
+
+      await submit();
+
+      expect(patchClaims).toHaveBeenCalledWith({ mascot: 'ROBOT' });
+    });
+
+    it('gives the admin no mascot when the other roles place was unchecked', async () => {
+      show();
+      choose(mascotSelect(), 'ROBOT');
+      places()[2].click();
+      fixture.detectChanges();
+
+      await submit();
+
+      expect(patchClaims).toHaveBeenCalledWith({ mascot: 'NONE' });
+    });
+
+    it('leaves the session mascot alone when the save is rejected', async () => {
+      mascotUpdate.mockReturnValue(throwError(() => new Error('boom')));
+      show();
+      choose(mascotSelect(), 'ROBOT');
+
+      await submit();
+
+      expect(patchClaims).not.toHaveBeenCalled();
     });
 
     it('saves only the places that stay checked', async () => {
