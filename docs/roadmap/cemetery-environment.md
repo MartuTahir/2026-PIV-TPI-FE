@@ -16,4 +16,12 @@ The desktop/mobile previews exercise the rendering service, not an authenticated
 
 ## Integration base
 
-Fetched `origin/develop` at `9af34a502c` and merged its 27 new commits without conflicts in `81dd77657f`. No migrations or organization/permission behavior are introduced by this change. The TPI readiness script could not run because the installed `python.exe` is an inaccessible Windows Store alias; ancestry, merge preview and changed-file inspection were performed directly with Git instead. The Skill Hub connector is unavailable in this session.
+Fetched `origin/develop` at `9af34a502c` and merged its 27 new commits without conflicts in `81dd77657f`. No migrations or organization/permission behavior are introduced by this change. TPI readiness on clean `cb5681059f96` (working-tree contents, Git-tracked file enumeration) reports **0 errors and 1 warning**: the Marketplace header contains `/o/tup` in a pre-existing explanatory comment. Inspection of `origin/develop` confirms this is a documentation example, not a hard-coded navigation target; the scanner flags the comment. That file is unchanged by this feature. The bundled Python runtime was used with UTF-8 mode; tracked-file enumeration avoids scanning dependency/cache directories on Windows. The Skill Hub connector is unavailable in this session.
+
+## Recorded validation
+
+- 53 targeted Angular tests passed across the cemetery rendering/effects and world generator.
+- `npm run verify` passed, with existing repository lint warnings and no errors.
+- Chrome desktop (1600 × 900) and mobile viewport (390 × 844): no resource, shader or page errors; FX toggle, theme switch, delayed background protection and reduced motion passed.
+- Four-node preview scenery: 18 districts, 14 graveyards, 339 trees and 11 additional route lanterns, rendered by six meshes (39,648 triangles). This measures the added scenery only, not whole-scene FPS.
+- Browser screenshots and detailed reports: `test-results/cemetery/desktop-fx-on.png`, `desktop-fx-off.png`, `mobile-fx-on.png`, `verification.json`, `verify.log` and `integration-readiness.log`.
