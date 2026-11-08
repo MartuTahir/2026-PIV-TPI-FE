@@ -24,6 +24,7 @@ import { TokenStoreService } from '../../../../../core/services/token-store.serv
 import {
   ALERT_THRESHOLDS_ENDPOINT,
   ALERTS_ENDPOINT,
+  AlertPageQuery,
   AlertThresholdRequest,
   MANUAL_ALERTS_ENDPOINT,
   ManualAlertRequest,
@@ -96,6 +97,15 @@ describe('AlertsService', () => {
     expect(call.options?.context?.get(SKIP_ADMIN_ERROR_NOTIFICATION)).toBe(true);
   });
 
+  it('deletes only the selected manual alert and leaves error feedback to the page', () => {
+    service.deleteManualAlert('manual/one').subscribe();
+    const call = httpStub.capturedCalls[0];
+    expect(call.method).toBe('DELETE');
+    expect(call.endpoint).toBe(`${MANUAL_ALERTS_ENDPOINT}/manual%2Fone`);
+    expect(call.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(call.options?.context?.get(SKIP_ADMIN_ERROR_NOTIFICATION)).toBe(true);
+  });
+
   describe('thresholdsResource', () => {
     it('configures resource URL without courseId filter', () => {
       service.thresholdsResource();
@@ -155,6 +165,57 @@ describe('AlertsService', () => {
       expect(url()).toContain('page=3');
     });
 
+    it('alertsPage_sortSet_sendsTheWireValueAsTheSortParam', () => {
+      // GIVEN
+      const query = signal<AlertPageQuery>({ page: 0, size: 6 });
+      service.alertsPage(query, signal(true));
+      const url = httpStub.capturedResourceFns.at(-1)!;
+
+      // WHEN / THEN: no sort, no param
+      expect(url()).toBe(ALERTS_ENDPOINT + '/page?page=0&size=6');
+      query.set({ page: 0, size: 6, sort: 'triggered_at,desc' });
+      const sent = new URLSearchParams((url() as string).split('?')[1]);
+      expect(sent.get('sort')).toBe('triggered_at,desc');
+    });
+
+    it('alertsPage_indicatorSet_sendsTheExactIndicatorParamOnlyThen', () => {
+      // GIVEN
+      const query = signal<AlertPageQuery>({ page: 0, size: 6 });
+      service.alertsPage(query, signal(true));
+      const url = httpStub.capturedResourceFns.at(-1)!;
+
+      // WHEN / THEN: no indicator, no param (and the search candidates are another param)
+      expect(new URLSearchParams((url() as string).split('?')[1]).has('indicator')).toBe(false);
+      query.set({ page: 0, size: 6, indicator: 'FAILURE_RATE' });
+      const sent = new URLSearchParams((url() as string).split('?')[1]);
+      expect(sent.get('indicator')).toBe('FAILURE_RATE');
+      expect(sent.has('indicators')).toBe(false);
+    });
+
+    it('manualAlertsPage_indicatorNeverSent_becauseTheManualPageHasNoSuchFilter', () => {
+      // GIVEN
+      const query = signal<AlertPageQuery>({ page: 0, size: 10 });
+
+      // WHEN
+      service.manualAlertsPage(query, signal(true));
+      const request = httpStub.capturedResourceFns.at(-1)?.() as HttpResourceRequest;
+
+      // THEN
+      expect(new URLSearchParams(request.url.split('?')[1]).has('indicator')).toBe(false);
+    });
+
+    it('manualAlertsPage_sortSet_sendsTheWireValueAsTheSortParam', () => {
+      // GIVEN
+      const query = signal<AlertPageQuery>({ page: 1, size: 10, sort: 'notices_count,asc' });
+
+      // WHEN
+      service.manualAlertsPage(query, signal(true));
+      const request = httpStub.capturedResourceFns.at(-1)?.() as HttpResourceRequest;
+
+      // THEN
+      expect(new URLSearchParams(request.url.split('?')[1]).get('sort')).toBe('notices_count,asc');
+    });
+
     it('requests a manual window and aggregate counters, never entire histories', () => {
       service.manualAlertsPage(signal({ page: 4, size: 10 }), signal(true));
       const manual = httpStub.capturedResourceFns.at(-1)?.() as HttpResourceRequest;
@@ -165,6 +226,17 @@ describe('AlertsService', () => {
       const summary = httpStub.capturedResourceFns.at(-1)?.() as HttpResourceRequest;
       expect(summary.url).toBe(ALERTS_ENDPOINT + '/summary');
       expect(summary.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('asks the backend to sort the whole manual history by the picked column', () => {
+      service.manualAlertsPage(
+        signal({ page: 0, size: 10, sort: 'notices_count,desc' }),
+        signal(true),
+      );
+      const manual = httpStub.capturedResourceFns.at(-1)?.() as HttpResourceRequest;
+      expect(manual.url).toBe(
+        MANUAL_ALERTS_ENDPOINT + '/page?page=0&size=10&sort=notices_count%2Cdesc',
+      );
     });
   });
 

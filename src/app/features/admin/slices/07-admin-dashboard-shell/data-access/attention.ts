@@ -2,14 +2,15 @@ import { I18nParams } from '../../../../../core/i18n/i18n.models';
 
 import { teamName } from '../../../data-access/team-names';
 import { Alert } from '../../14-alerts/data-access/alerts.models';
-import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
+import { sourceNeedsAttention } from '../../06-ingestion-monitor/data-access/ingestion-guidance';
+import { IngestionSourceOverview } from '../../06-ingestion-monitor/data-access/ingestion-monitor.model';
 
 /** Most items the overview lists; the rest is one click away in the alerts screen. */
 export const MAX_ATTENTION_ITEMS = 5;
 
 const KEYS = 'admin.backoffice.home.attention';
 
-export type AttentionKind = 'alert' | 'risk' | 'stale';
+export type AttentionKind = 'alert' | 'risk' | 'source';
 
 /** Something the admin should look at, already written in the user's language. */
 export interface AttentionItem {
@@ -31,7 +32,8 @@ export const ALERTS_TAB_QUERY: Readonly<Record<string, string>> = { tab: 'alerts
 
 export interface AttentionInput {
   alerts: readonly Alert[];
-  sources: readonly SourceIngestionStats[];
+  /** Sources of the ingestion overview, the same the data monitor shows. */
+  sources: readonly IngestionSourceOverview[];
   /** Students at high risk in the course the overview is showing. */
   highRiskStudents: number;
   /** Course the risk figure belongs to, or null for the whole platform. */
@@ -81,23 +83,7 @@ function ago(minutes: number, t: Translate): string {
 }
 
 /** Position of a kind among the ones with the same severity: alerts, then risk, then sources. */
-const KIND_ORDER: Record<AttentionKind, number> = { alert: 0, risk: 1, stale: 2 };
-
-/**
- * Whether a source from the freshness endpoint has real ingestion data (events or failures) rather
- * than being an uninitialized or idle catalog entry that has never published any events.
- *
- * @param source per-source ingestion counters and freshness.
- * @returns true when the source has reported activity or failures.
- */
-export function hasSourceActivity(source: SourceIngestionStats): boolean {
-  return (
-    source.minutesSinceLastEvent !== null ||
-    source.lastEventAt !== null ||
-    source.eventsProcessed > 0 ||
-    source.deadLettered > 0
-  );
-}
+const KIND_ORDER: Record<AttentionKind, number> = { alert: 0, risk: 1, source: 2 };
 
 interface Ranked {
   item: AttentionItem;
@@ -106,8 +92,8 @@ interface Ranked {
 }
 
 /**
- * Builds the list of things that need the admin's attention: open alerts, sources that stopped
- * sending events and the students at high risk. Danger comes before warning, and inside each kind
+ * Builds the list of things that need the admin's attention: open alerts, the sources the data
+ * monitor flags (failing or disconnected) and the students at high risk. Danger comes before warning, and inside each kind
  * the oldest comes first.
  *
  * @param input what the overview knows about the platform.
@@ -173,30 +159,35 @@ export function buildAttentionItems(
     });
   }
 
-  for (const source of input.sources.filter(
-    candidate => candidate.stale && hasSourceActivity(candidate),
-  )) {
-    const silent = source.minutesSinceLastEvent;
+  for (const source of input.sources.filter(sourceNeedsAttention)) {
+    const failing = source.status === 'FAILING';
+    const name = teamName(source.sourceTeam, key => t(key));
+    const silent =
+      source.lastEventAt === null
+        ? null
+        : Math.max(0, (now - Date.parse(source.lastEventAt)) / 60_000);
+    const lastEvent =
+      silent === null || Number.isNaN(silent)
+        ? t(`${KEYS}.source.never`)
+        : t(`${KEYS}.source.lastEvent`, { when: ago(silent, t) });
     ranked.push({
       age: silent ?? Number.MAX_SAFE_INTEGER,
       item: {
-        id: `stale-${source.sourceTeam}`,
-        kind: 'stale',
-        severity: 'warning',
-        title: t(`${KEYS}.stale.title`, { source: teamName(source.sourceTeam, key => t(key)) }),
-        detail:
-          silent === null
-            ? t(`${KEYS}.stale.detailNever`, { threshold: source.thresholdMinutes })
-            : t(`${KEYS}.stale.detail`, {
-                when: ago(silent, t),
-                threshold: source.thresholdMinutes,
-              }),
-        action: t(`${KEYS}.stale.action`),
+        id: `source-${source.sourceTeam}`,
+        kind: 'source',
+        // The same weight the monitor gives each state: failing is danger, disconnected a warning.
+        severity: failing ? 'danger' : 'warning',
+        title: t(`${KEYS}.source.${failing ? 'failingTitle' : 'disconnectedTitle'}`, {
+          source: name,
+        }),
+        detail: failing
+          ? t(`${KEYS}.source.failingDetail`, { count: source.openFailures, lastEvent })
+          : lastEvent,
+        action: t(`${KEYS}.source.action`),
         route: scope('/admin/ingestion'),
-        queryParams:
-          source.deadLettered > 0
-            ? { view: 'errors', source: source.sourceTeam }
-            : { source: source.sourceTeam },
+        queryParams: failing
+          ? { view: 'errors', source: source.sourceTeam }
+          : { source: source.sourceTeam },
       },
     });
   }

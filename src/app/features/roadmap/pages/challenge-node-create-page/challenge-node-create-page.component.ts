@@ -186,9 +186,11 @@ type ContentTiming = 'now' | 'later';
 
 /**
  * Where the content stands, for the review: a quiz written and valid, started but with something to
- * fix, or left empty; a practical challenge generated in its editor or not yet; or left for later.
+ * fix, or left empty; a practical challenge generated and saved in its editor, generated but never
+ * saved there, or not generated yet; or left for later.
  */
-type ContentState = 'configured' | 'invalid' | 'empty' | 'generated' | 'notGenerated' | 'later';
+type ContentState =
+  'configured' | 'invalid' | 'empty' | 'generated' | 'unsaved' | 'notGenerated' | 'later';
 
 /**
  * The practical challenge of «Contenido»: not generated yet, its repository being checked after
@@ -314,7 +316,10 @@ interface Progress {
   readonly challenge: Challenge | null;
   readonly practicalReady: boolean;
   readonly nodeId: string | null;
-  /** The quiz written in the «Contenido» step is saved for the challenge. */
+  /**
+   * The content of the «Contenido» step is saved for the challenge: the quiz, or the practical
+   * editor handing the challenge back with its content saved.
+   */
   readonly contentSaved: boolean;
   /** The challenge created here is already published: a retry never publishes it twice. */
   readonly published: boolean;
@@ -548,12 +553,23 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.i18n.lang();
     const length = this.nodeName().length;
     if (this.source() !== 'new' || length === 0) return '';
-    return length < NODE_NAME_MIN_LENGTH || length > NODE_NAME_MAX_LENGTH
-      ? this.i18n.t('entityEditor.titleLength', {
-          min: NODE_NAME_MIN_LENGTH,
-          max: NODE_NAME_MAX_LENGTH,
-        })
-      : '';
+    if (length < NODE_NAME_MIN_LENGTH || length > NODE_NAME_MAX_LENGTH) {
+      return this.i18n.t('entityEditor.titleLength', {
+        min: NODE_NAME_MIN_LENGTH,
+        max: NODE_NAME_MAX_LENGTH,
+      });
+    }
+    return this.nodeNameTaken() ? this.i18n.t('challengeNodeCreate.errors.nodeNameTaken') : '';
+  });
+  /**
+   * Another active node of the unit already has this name. The roadmap refuses it (case-insensitive,
+   * per unit) only after the challenge exists, so it is checked before anything is created. Once
+   * something is saved the name is the page's own and no longer a conflict.
+   */
+  private readonly nodeNameTaken = computed(() => {
+    if (this.identityLocked()) return false;
+    const name = this.nodeName().toLowerCase();
+    return (this.unit()?.activities ?? []).some(node => node.name.trim().toLowerCase() === name);
   });
   /** The challenge being written, as plain text: "Crear con IA" of the quiz starts from it. */
   readonly quizChallenge = computed((): AiQuizContext => ({
@@ -855,7 +871,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly contentState = computed<ContentState>(() => {
     if (this.contentTiming() === 'later') return 'later';
     if (!this.composesQuiz()) {
-      return this.practicalGeneration() === 'ready' ? 'generated' : 'notGenerated';
+      if (this.practicalGeneration() !== 'ready') return 'notGenerated';
+      // A repository that is ready only holds the starting template: the content exists once the
+      // editor saved it, which writes the statement and commits the files.
+      return this.progress().contentSaved ? 'generated' : 'unsaved';
     }
     const composer = this.composer();
     if (!composer || composer.selected().length === 0) return 'empty';
@@ -868,12 +887,16 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /**
    * A quiz started has to add up before going on; an empty one waits for later unless the challenge
    * is going to be published, which requires its content. A practical challenge written now has to
-   * be generated first: otherwise «Más tarde» leaves it for later.
+   * be generated and saved in its editor first: otherwise «Más tarde» leaves it for later.
    */
   readonly contentStepValid = computed(() => {
     if (this.source() === 'existing') return true;
     if (this.mustPublish()) return this.contentReady();
-    return this.contentState() !== 'invalid' && this.contentState() !== 'notGenerated';
+    return (
+      this.contentState() !== 'invalid' &&
+      this.contentState() !== 'notGenerated' &&
+      this.contentState() !== 'unsaved'
+    );
   });
   /** What the review says about the content, with the figures of a configured quiz. */
   readonly reviewContent = computed(() => {
@@ -1153,7 +1176,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** Why «Contenido» cannot go on yet, once the teacher tried: generate it or leave it for later. */
   readonly contentError = computed(() => {
     this.i18n.lang();
-    return this.triedStep() === 'content' && this.contentState() === 'notGenerated'
+    if (this.triedStep() !== 'content') return '';
+    if (this.contentState() === 'unsaved') {
+      return this.i18n.t('challengeNodeCreate.content.practical.notSaved');
+    }
+    return this.contentState() === 'notGenerated'
       ? this.i18n.t('challengeNodeCreate.content.practical.required')
       : '';
   });
@@ -1491,7 +1518,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (!draft) return;
     this.restoreDraft(draft);
     const challenge = this.progress().challenge;
-    if (challenge) this.finishOnReturn.set(this.takeSavedHandBack(challenge.id));
+    if (challenge) {
+      const saved = this.takeSavedHandBack(challenge.id);
+      if (saved) {
+        // Kept in the draft: a reload of «Contenido» must not lose that the editor saved it.
+        this.progress.update(progress => ({ ...progress, contentSaved: true }));
+        this.writeDraft();
+      }
+      this.finishOnReturn.set(saved);
+    }
     this.checkPracticalGeneration();
   }
 
@@ -1868,6 +1903,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       .subscribe({
         next: challenge => {
           this.progress.update(progress => ({ ...progress, challenge }));
+          // A reload before the node exists must not lose the id of this draft challenge.
+          this.writeDraft();
           this.preparePractical();
         },
         error: (err: unknown) => {

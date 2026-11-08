@@ -58,6 +58,7 @@ import {
 } from '../../data-access/auction-manage-view';
 import { clampToLastPage, debouncedTerm, lastLoaded } from '../../data-access/catalog-paging';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { createMarketCelebration } from '../../data-access/market-celebration';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import { AuctionCardComponent } from '../../ui/auction-card/auction-card.component';
 import { AuctionRowComponent } from '../../ui/auction-row/auction-row.component';
@@ -257,6 +258,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
                 @for (auction of pageItems(); track auction.id) {
                   <li>
                     <app-auction-card
+                      [attr.data-celebrate]="celebration.active().has(auction.id) ? true : null"
                       [auction]="auction"
                       [detailLink]="detailLink(auction.id)"
                       [readOnly]="readOnly()"
@@ -390,6 +392,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuctionsManagePageComponent {
+  readonly celebration = createMarketCelebration<string>();
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
   private readonly service = inject(AuctionManageService);
@@ -742,7 +745,9 @@ export class AuctionsManagePageComponent {
     if (!auction || this.readOnly() || this.busyId() !== null) return;
     this.busyId.set(auction.id);
     command(this.courseId(), auction).subscribe({
-      next: () => {
+      next: updated => {
+        if (updated.status === 'OPEN' || updated.status === 'SCHEDULED')
+          this.celebration.play(auction.id);
         this.busyId.set(null);
         this.target.set(null);
         done();
