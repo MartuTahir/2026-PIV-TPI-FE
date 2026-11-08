@@ -16998,12 +16998,14 @@
         "month": "Este mês",
         "week": "Esta semana",
         "course": "Todo o curso",
-        "custom": "Personalizado"
+        "custom": "Personalizado",
+        "today": "Hoje",
+        "days7": "Últimos 7 dias",
+        "days30": "Últimos 30 dias"
       },
       "reload": "Atualizar",
       "filtersLabel": "Filtros dos movimentos",
       "searchPlaceholder": "Buscar aluno por nome…",
-      "filterLabel": "Tipo",
       "filter": {
         "chest": "Baús",
         "all": "Todos os tipos",
@@ -17039,9 +17041,9 @@
       "balanceNone": "Sem saldo de coins",
       "totals": {
         "movements": "Movimentos",
-        "earned": "Creditados",
-        "spent": "Utilizados",
-        "net": "Líquido",
+        "earned": "Creditados (período)",
+        "spent": "Utilizados (período)",
+        "net": "Líquido (período)",
         "failed": "Não conseguimos carregar os totais."
       },
       "col": {
@@ -17140,6 +17142,39 @@
           "title": "Itens",
           "step1": "São os itens que os alunos ativos têm hoje, de acordo com o seu estado.",
           "step2": "Não dependem do período escolhido: mostram como estão agora."
+        }
+      },
+      "filters": {
+        "button": "Filtros",
+        "activeCountOne": "1 ativo",
+        "activeCountOther": "{{ count }} ativos",
+        "group": {
+          "period": "Período",
+          "type": "Tipo de movimento",
+          "direction": "Créditos e débitos",
+          "amount": "Valor"
+        },
+        "direction": {
+          "all": "Créditos e débitos",
+          "credit": "Só créditos",
+          "debit": "Só débitos"
+        },
+        "amountFrom": "De",
+        "amountTo": "Até",
+        "amountInvalid": "Digite um número inteiro maior ou igual a 0.",
+        "amountOrder": "O valor mínimo não pode ser maior que o máximo."
+      },
+      "export": {
+        "button": "Exportar",
+        "filenamePrefix": "movimentacoes-economia",
+        "col": {
+          "date": "Data e hora",
+          "student": "Aluno",
+          "legajo": "Matrícula",
+          "type": "Tipo",
+          "movement": "Movimento",
+          "amount": "Valor em moedas",
+          "balance": "Saldo de moedas"
         }
       }
     }
@@ -28966,6 +29001,9 @@
       "bugFixingReadme": "# Envios: custo de entrega\n\nProjeto de exemplo em Java 21, Maven e JUnit 5 para um desafio de **correção de erros**.\n\n## O que faz\n\n`ShippingCalculator.shippingCostCents` calcula o que o cliente paga pelo envio. Os valores estão em centavos (inteiros), então não há arredondamentos.\n\n## Regras\n\n- O envio padrão custa 799 centavos (7,99).\n- Se o total do carrinho for de 5000 centavos (50,00) **ou mais**, o envio padrão é grátis.\n- O serviço expresso soma sempre 1500 centavos (15,00), também quando o envio padrão é grátis.\n- Um total negativo não é válido: é rejeitado com `IllegalArgumentException`.\n\n## O que se pede\n\nO projeto compila e os testes visíveis passam, mas há um erro que esses testes não detectam. Encontre-o e corrija-o sem quebrar o resto do comportamento. Os testes da correção, que você não vê, verificam as regras acima.\n\n## Como validar\n\n```\nmvn test\n```\n\nUma falha de compilação, ou um `mvn` que não inicia, é um problema diferente do erro que você precisa corrigir: revise seu código antes de continuar.",
       "refactoringReadme": "# Ingressos: tabela de preços\n\nProjeto de exemplo em Java 21, Maven e JUnit 5 para um desafio de **refatoração**.\n\n## O que faz\n\n`TicketPricer.priceCents` calcula o preço de um ingresso em centavos (inteiros) conforme a idade, se a pessoa é estudante, se é fim de semana e se é sócia.\n\n## Regras (o comportamento atual está correto)\n\n| Categoria | Quem | Preço base | Acréscimo de fim de semana |\n| --- | --- | --- | --- |\n| Criança | menos de 12 anos | 600 | 100 |\n| Idoso | 65 anos ou mais | 800 | 100 |\n| Estudante | de 12 a 64 anos, estudante | 900 | 200 |\n| Geral | os demais | 1200 | 200 |\n\n- A idade decide antes do indicador de estudante.\n- Ser sócia ou sócio desconta 100 centavos de qualquer ingresso.\n- Uma idade negativa é rejeitada com `IllegalArgumentException`.\n\n## O que se pede\n\nRefatore `TicketPricer` para que o código fique mais simples e menos repetitivo **sem mudar nenhum preço**. Os testes que você não vê verificam que o comportamento é mantido e a política do desafio mede quanto o código melhorou.\n\n## Como validar\n\n```\nmvn test\n```\n\nUma falha de compilação, ou um `mvn` que não inicia, não faz parte do exercício: revise seu código antes de continuar.",
       "error": "Não foi possível carregar o exemplo de desafio. O rascunho não foi alterado.",
+      "unavailableNotJava": "O exemplo de desafio só existe para Java: este desafio usa outra linguagem.",
+      "unavailableComposed": "O exemplo de desafio não é oferecido sobre um projeto composto (pasta components/), porque o deixaria com duas árvores incompatíveis.",
+      "unavailablePending": "Espere o modelo do repositório terminar de ser preparado: depois você poderá carregar o exemplo.",
       "tooltipBugFixing": "Substitui os arquivos por um exemplo de correção de erros: seu código inicial tem um erro que um teste privado detecta de propósito",
       "tooltipRefactoring": "Substitui os arquivos por um exemplo de refatoração: seu código inicial funciona e a política de tests/refactoring.yml mede quanto ele melhora",
       "confirmMessageBugFixing": "O rascunho atual será substituído por um exemplo de correção de erros, cujo código inicial falha um teste privado de propósito. Nada é salvo até que você pressione Salvar.",
@@ -29481,6 +29519,7 @@
     },
     "marker": {
       "keyboardHint": "Use as setas para mover-se entre as linhas. Para marcar um bloco, pressione Espaço na primeira linha e depois na última. Para marcar uma única linha, pressione Espaço duas vezes nela. Esc cancela o bloco que você começou.",
+      "mouseHint": "Para marcar um bloco, clique na primeira linha e depois na última. Para marcar uma única linha, clique duas vezes nela.",
       "marked": "Você marcou a linha {{ line }}.",
       "unmarked": "Você desmarcou a linha {{ line }}.",
       "markedSpan": "Você marcou as linhas {{ from }} a {{ to }}.",
