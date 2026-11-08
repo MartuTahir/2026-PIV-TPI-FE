@@ -1,51 +1,55 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { buildJapanScenery } from './japan-scenery';
-import * as routes from './japan-water-route';
-import * as geometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { genSectionWorld } from '../domain/world-gen/world-gen';
 
-vi.mock('three/examples/jsm/utils/BufferGeometryUtils.js', { spy: true });
-
 describe('Japanese landscape geometry', () => {
-  it('releases meshes completed before a later batch fails', () => {
-    const geometry = new THREE.BufferGeometry();
-    const release = vi.spyOn(geometry, 'dispose');
-    const merge = vi
-      .spyOn(geometryUtils, 'mergeGeometries')
-      .mockReturnValueOnce(geometry)
-      .mockReturnValueOnce(null as unknown as THREE.BufferGeometry);
+  it('releases completed meshes when incompatible geometry makes a later merge fail', () => {
+    const originalClone = THREE.BufferGeometry.prototype.clone;
+    const originalAdd = THREE.Group.prototype.add;
+    const completed: THREE.BufferGeometry[] = [];
+    const released = vi.fn();
+    let corruptNext = false;
+    const add = vi.spyOn(THREE.Group.prototype, 'add').mockImplementation(function (
+      this: THREE.Group,
+      ...objects: THREE.Object3D[]
+    ) {
+      for (const object of objects) {
+        if (object instanceof THREE.Mesh && object.name === 'sailing-boat-0') {
+          const geometry = object.geometry as THREE.BufferGeometry;
+          completed.push(geometry);
+          geometry.addEventListener('dispose', released);
+          corruptNext = true;
+        }
+      }
+      return originalAdd.apply(this, objects);
+    });
+    const clone = vi.spyOn(THREE.BufferGeometry.prototype, 'clone').mockImplementation(function (
+      this: THREE.BufferGeometry,
+    ) {
+      const geometry = originalClone.call(this);
+      if (corruptNext) {
+        corruptNext = false;
+        geometry.setAttribute(
+          'incompatible',
+          new THREE.BufferAttribute(
+            new Float32Array((geometry.getAttribute('position') as THREE.BufferAttribute).count),
+            1,
+          ),
+        );
+      }
+      return geometry;
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
-      expect(() => buildJapanScenery(0, 0, 20)).toThrow(/merge/i);
-      expect(release).toHaveBeenCalledTimes(1);
+      expect(() => buildJapanScenery(0, 0, 20)).toThrow('Could not merge Japan scenery geometry');
+      expect(completed).toHaveLength(1);
+      expect(released).toHaveBeenCalledTimes(1);
+      expect(error).toHaveBeenCalled();
     } finally {
-      merge.mockRestore();
-    }
-  });
-  it('omits boats on a zero-length route without poisoning water animation', () => {
-    const route = vi.spyOn(routes, 'buildJapanWaterRoute').mockReturnValue([
-      { x: 1, z: 1 },
-      { x: 1, z: 1 },
-    ]);
-    try {
-      const scenery = buildJapanScenery(0, 0, 20);
-      scenery.update(5);
-      expect(scenery.group.getObjectByName('sailing-boat-0')).toBeUndefined();
-      const foam = scenery.group.getObjectByName('shoreline-foam') as THREE.InstancedMesh;
-      expect(Array.from(foam.instanceMatrix.array).every(Number.isFinite)).toBe(true);
-      scenery.dispose();
-    } finally {
-      route.mockRestore();
-    }
-  });
-  it('rejects failed geometry merging instead of creating an invalid mesh', () => {
-    const merge = vi
-      .spyOn(geometryUtils, 'mergeGeometries')
-      .mockReturnValue(null as unknown as THREE.BufferGeometry);
-    try {
-      expect(() => buildJapanScenery(0, 0, 20)).toThrow(/merge/i);
-    } finally {
-      merge.mockRestore();
+      add.mockRestore();
+      clone.mockRestore();
+      error.mockRestore();
     }
   });
   it('freezes both ships and water when hidden, and releases instance buffers only once', () => {

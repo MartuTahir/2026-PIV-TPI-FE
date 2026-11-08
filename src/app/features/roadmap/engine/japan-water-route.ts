@@ -12,6 +12,27 @@ export interface JapanLandObstacle extends WaterPoint {
 /** 1.5-unit circumscribed hull (including roll), plus 0.4 units of shore clearance. */
 export const JAPAN_BOAT_CLEARANCE = 1.9;
 
+/** Removes stationary segments and computes a finite arc-length table for constant-speed sailing. */
+export function japanSailingCircuit(points: readonly WaterPoint[]): {
+  route: WaterPoint[];
+  lengths: number[];
+  length: number;
+} {
+  const empty = { route: [], lengths: [0], length: 0 };
+  if (points.some(point => !Number.isFinite(point.x) || !Number.isFinite(point.z))) return empty;
+  const route = points.filter((point, index) => {
+    const next = points[(index + 1) % points.length];
+    return point.x !== next.x || point.z !== next.z;
+  });
+  const lengths = [0];
+  for (let i = 0; i < route.length; i++) {
+    const next = route[(i + 1) % route.length];
+    lengths.push(lengths[i] + Math.hypot(next.x - route[i].x, next.z - route[i].z));
+  }
+  const length = lengths[lengths.length - 1];
+  return Number.isFinite(length) && length > 0 ? { route, lengths, length } : empty;
+}
+
 /** Checks the entire swept segment, not just its endpoints. */
 export function isWaterSegmentClear(
   from: WaterPoint,

@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { oceanWaveHeight, OCEAN_Y } from './ocean-3d';
-import { buildJapanWaterRoute, type JapanLandObstacle } from './japan-water-route';
+import {
+  buildJapanWaterRoute,
+  japanSailingCircuit,
+  type JapanLandObstacle,
+} from './japan-water-route';
 
 /** Environment art only: never contributes colliders or changes walkable hexes. */
 export interface JapanScenery {
@@ -491,19 +495,12 @@ function buildScenery(
     waterAnchors.push({ x: Math.cos(angle) * radius, z: Math.sin(angle) * radius });
   }
   // Small sailing boats establish scale between the board and the far coast.
-  const route = buildJapanWaterRoute(islandRadius + 7, distance - 12, obstacles).filter(
-    (point, index, points) => {
-      const next = points[(index + 1) % points.length];
-      return Math.hypot(next.x - point.x, next.z - point.z) > 0;
-    },
-  );
-  // Arc lengths keep speed independent of the number and spacing of navigation waypoints.
-  const lengths = [0];
-  for (let i = 0; i < route.length; i++) {
-    const next = route[(i + 1) % route.length];
-    lengths.push(lengths[i] + Math.hypot(next.x - route[i].x, next.z - route[i].z));
-  }
-  const routeLength = lengths[lengths.length - 1];
+  // Arc lengths keep speed independent of waypoint spacing; stationary segments are discarded.
+  const {
+    route,
+    lengths,
+    length: routeLength,
+  } = japanSailingCircuit(buildJapanWaterRoute(islandRadius + 7, distance - 12, obstacles));
   const navigable = Number.isFinite(routeLength) && routeLength > 0;
   for (let i = 0; i < (navigable ? 2 : 0); i++) {
     const boat = batch();

@@ -1,11 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildJapanWaterRoute,
+  japanSailingCircuit,
   isWaterSegmentClear,
   JAPAN_BOAT_CLEARANCE,
 } from './japan-water-route';
 
 describe('Japan water navigation', () => {
+  it('rejects zero-length and non-finite circuits and removes duplicate navigation segments', () => {
+    expect(
+      japanSailingCircuit([
+        { x: 1, z: 1 },
+        { x: 1, z: 1 },
+      ]),
+    ).toEqual({ route: [], lengths: [0], length: 0 });
+    expect(
+      japanSailingCircuit([
+        { x: NaN, z: 1 },
+        { x: 3, z: 1 },
+      ]).route,
+    ).toEqual([]);
+    const circuit = japanSailingCircuit([
+      { x: 0, z: 0 },
+      { x: 0, z: 0 },
+      { x: 3, z: 0 },
+    ]);
+    expect(circuit.route).toHaveLength(2);
+    expect(circuit.lengths).toEqual([0, 3, 6]);
+    expect(circuit.length).toBe(6);
+  });
   it('detours around isolated land and keeps the entire closed route clear for the hull', () => {
     const obstacles = [
       { x: 0, z: 0, radius: 24 },
