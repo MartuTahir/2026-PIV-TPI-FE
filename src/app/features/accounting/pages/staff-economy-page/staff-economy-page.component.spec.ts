@@ -19,6 +19,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
 import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import { argentinaDay } from '../../data-access/staff-economy';
+import { StaffEconomyTotalsComponent } from '../../ui/staff-economy-totals/staff-economy-totals.component';
 import { StaffEconomyPageComponent } from './staff-economy-page.component';
 
 /** Every figure is unique, so finding it on screen proves which answer it came from. */
@@ -112,10 +113,11 @@ describe('StaffEconomyPageComponent', () => {
   const periodSelect = (): DebugElement => parts('generic-select')[0];
   const pickPeriod = (value: string): void =>
     periodSelect().triggerEventHandler('valueChange', value);
+  const directionSelect = (): DebugElement => parts('generic-select')[1];
+  const pickDirection = (value: string): void =>
+    directionSelect().triggerEventHandler('valueChange', value);
   const pickTypes = (values: string[]): void =>
     parts('app-multi-select-dropdown')[0].triggerEventHandler('selectionChange', values);
-  const pickDirections = (values: string[]): void =>
-    parts('app-multi-select-dropdown')[1].triggerEventHandler('selectionChange', values);
   /** "Desde" and "Hasta" of the days, then of the amount. */
   const fields = (): GenericInput[] =>
     parts('generic-input').map(input => input.componentInstance as GenericInput);
@@ -507,24 +509,24 @@ describe('StaffEconomyPageComponent', () => {
           .map(option => option.value),
       ).not.toContain('all');
       expect(
-        multiSelect(1)
+        (directionSelect().componentInstance as GenericSelect)
           .options()
           .map(option => option.value),
-      ).toEqual(['credit', 'debit']);
+      ).toEqual(['all', 'credit', 'debit']);
       expect(fields().length).toBe(4);
     });
 
-    it('keeps only the debits without reading the movements again, and both is every one', async () => {
+    it('keeps only the debits without reading the movements again, and "all" is every one', async () => {
       expect(rows()).toBe(2);
-      pickDirections(['debit']);
+      pickDirection('debit');
       await settle();
       expect(rows()).toBe(1);
       expect(movementReads().length).toBe(0);
 
-      pickDirections(['debit', 'credit']);
+      pickDirection('all');
       await settle();
       expect(rows()).toBe(2);
-      expect(multiSelect(1).selected()).toEqual(['credit', 'debit']);
+      expect((directionSelect().componentInstance as GenericSelect).value()).toBe('all');
     });
 
     it('asks the server for one type, and for every one when several are checked', async () => {
@@ -576,7 +578,7 @@ describe('StaffEconomyPageComponent', () => {
       expect(badge()).toBe('');
       pickPeriod('days7');
       pickTypes(['coins']);
-      pickDirections(['credit']);
+      pickDirection('credit');
       typeAmount('min', '1');
       await answer(twoMovements);
       expect(badge()).toBe('4');
@@ -589,6 +591,46 @@ describe('StaffEconomyPageComponent', () => {
       expect(clearAll()).toBeNull();
       expect(badge()).toBe('');
       expect(rows()).toBe(2);
+    });
+
+    it('counts min and max amount range together as one filter in activeCount', async () => {
+      expect(badge()).toBe('');
+      typeAmount('min', '10');
+      await settle();
+      expect(badge()).toBe('1');
+      typeAmount('max', '50');
+      await settle();
+      expect(badge()).toBe('1');
+    });
+
+    it('sets aria-label on the popover trigger announcing active filters', async () => {
+      const popover = fixture.debugElement.query(By.directive(GenericPopover))
+        .componentInstance as GenericPopover;
+      expect(popover.triggerLabel()).toBe('accounting.staffEconomy.filters.button');
+
+      pickDirection('credit');
+      await settle();
+      expect(popover.triggerLabel()).toBe(
+        'accounting.staffEconomy.filters.button, 1 accounting.staffEconomy.filters.activeCount',
+      );
+    });
+
+    it('recalculates earned and spent totals when list filters are active', async () => {
+      const totals = fixture.debugElement.query(By.directive(StaffEconomyTotalsComponent))
+        .componentInstance as StaffEconomyTotalsComponent;
+
+      expect(totals.earned()).toBe(SUMMARY.coins.earned);
+      expect(totals.spent()).toBe(SUMMARY.coins.spent);
+
+      pickDirection('credit');
+      await settle();
+      expect(totals.earned()).toBe(40);
+      expect(totals.spent()).toBe(0);
+
+      pickDirection('debit');
+      await settle();
+      expect(totals.earned()).toBe(0);
+      expect(totals.spent()).toBe(151);
     });
   });
 
@@ -628,7 +670,7 @@ describe('StaffEconomyPageComponent', () => {
           : backend(url),
       );
       await openFilters();
-      pickDirections(['debit']);
+      pickDirection('debit');
       await settle();
       expect(host().querySelectorAll('button.more').length).toBe(10);
 
@@ -659,7 +701,9 @@ describe('StaffEconomyPageComponent', () => {
         'accounting.staffEconomy.export.col.amount',
         'accounting.staffEconomy.export.col.balance',
       ]);
-      expect(filename).toBe(`coins-movimientos-${argentinaDay(new Date())}`);
+      expect(filename).toBe(
+        `accounting.staffEconomy.export.filenamePrefix-${argentinaDay(new Date())}`,
+      );
       // Exporting reads nothing new.
       expect(http.match(request => request.url.endsWith('/economy/movements')).length).toBe(0);
     });

@@ -17006,7 +17006,6 @@
       "reload": "Actualizar",
       "filtersLabel": "Filtros de los movimientos",
       "searchPlaceholder": "Buscar alumno por nombre…",
-      "filterLabel": "Tipo",
       "filter": {
         "chest": "Cofres",
         "all": "Todos los tipos",
@@ -17147,6 +17146,7 @@
       },
       "filters": {
         "button": "Filtros",
+        "activeCount": "activos",
         "group": {
           "period": "Período",
           "type": "Tipo de movimiento",
@@ -17165,14 +17165,15 @@
       },
       "export": {
         "button": "Exportar",
+        "filenamePrefix": "movimientos-economia",
         "col": {
           "date": "Fecha y hora",
           "student": "Alumno",
           "legajo": "Legajo",
           "type": "Tipo",
           "movement": "Movimiento",
-          "amount": "Monto de coins",
-          "balance": "Saldo de coins"
+          "amount": "Monto de monedas",
+          "balance": "Saldo de monedas"
         }
       }
     }

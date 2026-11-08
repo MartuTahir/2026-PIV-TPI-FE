@@ -57,6 +57,26 @@ export function coinsAmountOf(item: FilteredMovement): number | null {
 }
 
 /**
+ * Sums the coins credited and used across filtered movements:
+ * a credit (amount > 0) adds to earned; a debit (amount < 0) adds to spent.
+ */
+export function coinsTotalsOf(items: readonly FilteredMovement[]): {
+  earned: number;
+  spent: number;
+} {
+  let earned = 0;
+  let spent = 0;
+  for (const item of items) {
+    const amount = coinsAmountOf(item);
+    if (amount !== null) {
+      if (amount > 0) earned += amount;
+      else if (amount < 0) spent += Math.abs(amount);
+    }
+  }
+  return { earned, spent };
+}
+
+/**
  * Keeps the transactions of one direction and inside the range: a credit adds coins (> 0), a debit
  * takes them (< 0), and the range compares the absolute amount. A reversal reads by its own sign.
  * A transaction with no coins part (only items or lives) is kept only when no direction and no
@@ -78,20 +98,19 @@ export function applyDirectionAndAmount(
   });
 }
 
-/** A number of coins as typed: digits, with an optional decimal part after a point or a comma. */
-const AMOUNT_TEXT = /^\d+(?:[.,]\d+)?$/;
+/** A number of coins as typed: digits of a whole amount. */
+const AMOUNT_TEXT = /^\d+$/;
 
 /**
- * Parses what the person typed: empty → null (that side is open); not a number of 0 or more →
- * undefined (invalid). Both the point and the comma are taken as the decimal mark, since in
- * Argentina "12,5" is how a decimal is written; thousands separators are not accepted.
+ * Parses what the person typed: empty → null (that side is open); not a whole number of 0 or more →
+ * undefined (invalid). Coins are whole integer amounts; decimals and thousands separators are rejected.
  */
 export function parseAmountBound(text: string): number | null | undefined {
   const clean = text.trim();
   if (!clean) return null;
   if (!AMOUNT_TEXT.test(clean)) return undefined;
-  const value = Number(clean.replace(',', '.'));
-  return Number.isFinite(value) ? value : undefined;
+  const value = Number(clean);
+  return Number.isSafeInteger(value) ? value : undefined;
 }
 
 /** Null when ok; 'invalid' when a bound is not a number of 0 or more; 'order' when min > max. */

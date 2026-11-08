@@ -48,10 +48,10 @@
             placement="bottom"
             alignment="start"
             [width]="360"
-            [triggerLabel]="'accounting.staffEconomy.filters.button' | t"
+            [triggerLabel]="filtersTriggerLabel()"
             [panelLabel]="'accounting.staffEconomy.filters.button' | t"
           >
-            <span popoverTrigger class="filters-trigger">
+            <span popoverTrigger class="filters-trigger" aria-hidden="true">
               <generic-icon name="filter" [size]="16" />
               {{ 'accounting.staffEconomy.filters.button' | t }}
               @if (activeCount() > 0) {
@@ -87,24 +87,23 @@
                 [selected]="selectedTypes()"
                 (selectionChange)="pickTypes($event)"
               />
-              <app-multi-select-dropdown
+              <generic-select
                 [label]="'accounting.staffEconomy.filters.group.direction' | t"
-                [emptyLabel]="'accounting.staffEconomy.filters.direction.all' | t"
                 [options]="directionOptions()"
-                [selected]="selectedDirections()"
-                (selectionChange)="pickDirections($event)"
+                [value]="direction()"
+                (valueChange)="pickDirection($event)"
               />
               <fieldset class="pair amount">
                 <legend>{{ 'accounting.staffEconomy.filters.group.amount' | t }}</legend>
                 <generic-input
-                  inputmode="decimal"
+                  inputmode="numeric"
                   [label]="'accounting.staffEconomy.filters.amountFrom' | t"
                   [error]="minAmountError()"
                   [value]="minAmount()"
                   (valueChange)="minAmount.set($event)"
                 />
                 <generic-input
-                  inputmode="decimal"
+                  inputmode="numeric"
                   [label]="'accounting.staffEconomy.filters.amountTo' | t"
                   [error]="maxAmountError()"
                   [value]="maxAmount()"

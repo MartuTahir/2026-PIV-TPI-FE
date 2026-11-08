@@ -13,6 +13,7 @@ import {
   amountRangeProblem,
   applyDirectionAndAmount,
   coinsAmountOf,
+  coinsTotalsOf,
   parseAmountBound,
 } from './staff-filters';
 
@@ -164,20 +165,39 @@ describe('applyDirectionAndAmount', () => {
   });
 });
 
+describe('coinsTotalsOf', () => {
+  it('sums credits as earned and debits as spent, ignoring transactions without coins', () => {
+    const list = listed([
+      coinsRow({ id: 'c1', amount: 150 }),
+      coinsRow({
+        id: 'c2',
+        amount: -50,
+        movementType: 'DIRECT_PURCHASE_DEBIT',
+        sourceReferenceId: 'o-1',
+      }),
+      itemRow('i1', 'o-1'),
+      coinsRow({ id: 'c3', amount: 200, sourceReferenceId: 'attempt-2' }),
+    ]);
+    expect(coinsTotalsOf(list)).toEqual({ earned: 350, spent: 50 });
+  });
+
+  it('is zero for an empty list or movements without coins', () => {
+    expect(coinsTotalsOf([])).toEqual({ earned: 0, spent: 0 });
+    expect(coinsTotalsOf(listed([itemRow('i1', 'o-1'), lifeRow]))).toEqual({ earned: 0, spent: 0 });
+  });
+});
+
 describe('parseAmountBound', () => {
   it('reads an empty field as an open side', () => {
     expect(parseAmountBound('')).toBeNull();
     expect(parseAmountBound('   ')).toBeNull();
   });
 
-  it('takes whole numbers and decimals with a point or a comma', () => {
+  it('takes whole numbers and rejects decimals, text and negatives', () => {
     expect(parseAmountBound('0')).toBe(0);
     expect(parseAmountBound(' 120 ')).toBe(120);
-    expect(parseAmountBound('12.5')).toBe(12.5);
-    expect(parseAmountBound('12,5')).toBe(12.5);
-  });
-
-  it('rejects negatives, text and thousands separators', () => {
+    expect(parseAmountBound('12.5')).toBeUndefined();
+    expect(parseAmountBound('12,5')).toBeUndefined();
     expect(parseAmountBound('-3')).toBeUndefined();
     expect(parseAmountBound('abc')).toBeUndefined();
     expect(parseAmountBound('1.000,5')).toBeUndefined();

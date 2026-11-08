@@ -17006,7 +17006,6 @@
       "reload": "Atualizar",
       "filtersLabel": "Filtros dos movimentos",
       "searchPlaceholder": "Buscar aluno por nome…",
-      "filterLabel": "Tipo",
       "filter": {
         "chest": "Baús",
         "all": "Todos os tipos",
@@ -17147,6 +17146,7 @@
       },
       "filters": {
         "button": "Filtros",
+        "activeCount": "ativos",
         "group": {
           "period": "Período",
           "type": "Tipo de movimento",
@@ -17165,6 +17165,7 @@
       },
       "export": {
         "button": "Exportar",
+        "filenamePrefix": "movimentacoes-economia",
         "col": {
           "date": "Data e hora",
           "student": "Aluno",

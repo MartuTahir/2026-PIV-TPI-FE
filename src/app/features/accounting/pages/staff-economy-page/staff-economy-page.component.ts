@@ -81,9 +81,10 @@ import {
   amountRangeProblem,
   applyDirectionAndAmount,
   coinsAmountOf,
+  coinsTotalsOf,
   parseAmountBound,
   applyTypes,
-  directionOf,
+  MOVEMENT_DIRECTIONS,
   type MovementDirection,
 } from '../../data-access/staff-filters';
 import { isOrderRef } from '../../data-access/movement-transactions';
@@ -102,9 +103,6 @@ import {
 } from '../../ui/staff-movements-table/staff-movements-table.component';
 
 type MovementsPage = BackendHistoryPage<BackendStaffMovement>;
-
-/** The two boxes of "Créditos y débitos": both, or neither, is every transaction. */
-const CHECKED_DIRECTIONS: readonly MovementDirection[] = ['credit', 'debit'];
 
 /** One line of the exported file: what a row of the table shows, as plain values. */
 interface StaffExportRow extends Record<string, unknown> {
@@ -212,9 +210,8 @@ export class StaffEconomyPageComponent {
   private readonly needsSales = computed(() =>
     this.types().some(type => type === 'purchase' || type === 'chest'),
   );
-  /** Credits, debits, both or neither, as checked: worked out on what was read, never asked. */
-  protected readonly directionPicks = signal<readonly MovementDirection[]>([]);
-  private readonly direction = computed(() => directionOf(this.directionPicks()));
+  /** Credits, debits, or all: worked out on what was read, never asked. */
+  protected readonly direction = signal<MovementDirection>('all');
   /** Amount bounds as typed; applied on what was read, like the direction. */
   protected readonly minAmount = signal('');
   protected readonly maxAmount = signal('');
@@ -280,17 +277,18 @@ export class StaffEconomyPageComponent {
     }));
   });
 
-  protected readonly directionOptions = computed<MultiSelectOption[]>(() => {
-    this.i18n.lang();
-    return CHECKED_DIRECTIONS.map(value => ({
-      value,
-      label: this.i18n.t(`accounting.staffEconomy.filters.direction.${value}`),
-    }));
-  });
+  protected readonly directionOptions = computed<{ value: MovementDirection; label: string }[]>(
+    () => {
+      this.i18n.lang();
+      return MOVEMENT_DIRECTIONS.map(value => ({
+        value,
+        label: this.i18n.t(`accounting.staffEconomy.filters.direction.${value}`),
+      }));
+    },
+  );
 
-  // The multi-selects take a mutable list.
+  // The multi-select takes a mutable list.
   protected readonly selectedTypes = computed(() => [...this.types()]);
-  protected readonly selectedDirections = computed(() => [...this.directionPicks()]);
 
   /** Filters in use, for the count on "Filtros": the search has its own clear button. */
   protected readonly activeCount = computed(() => {
@@ -300,9 +298,16 @@ export class StaffEconomyPageComponent {
       (period === 'course' || (period === 'custom' && !this.customDays()) ? 0 : 1) +
       (this.types().length ? 1 : 0) +
       (this.direction() === 'all' ? 0 : 1) +
-      (min !== null ? 1 : 0) +
-      (max !== null ? 1 : 0)
+      (min !== null || max !== null ? 1 : 0)
     );
+  });
+
+  /** Accessible label for the popover trigger button, announcing active filter count. */
+  protected readonly filtersTriggerLabel = computed(() => {
+    const base = this.i18n.t('accounting.staffEconomy.filters.button');
+    const count = this.activeCount();
+    if (count === 0) return base;
+    return `${base}, ${count} ${this.i18n.t('accounting.staffEconomy.filters.activeCount')}`;
   });
 
   // --- Roster ---
@@ -397,6 +402,17 @@ export class StaffEconomyPageComponent {
       this.amountRange(),
     ),
   );
+
+  protected readonly hasListFilters = computed(
+    () =>
+      this.types().length > 0 ||
+      this.direction() !== 'all' ||
+      this.amountRange().min !== null ||
+      this.amountRange().max !== null ||
+      this.applied().search.trim() !== '',
+  );
+
+  private readonly filteredTotals = computed(() => coinsTotalsOf(this.filtered()));
 
   protected readonly total = computed(() => this.filtered().length);
 
@@ -627,9 +643,18 @@ export class StaffEconomyPageComponent {
     return courseId && window ? { courseId, window } : undefined;
   });
   protected readonly summaryValue = computed(() => valueOr(this.summary, undefined));
-  /** Coins of the period from the summary, never added up from the rows: those may be cut. */
-  protected readonly totalsEarned = computed(() => this.summaryValue()?.coins.earned ?? null);
-  protected readonly totalsSpent = computed(() => this.summaryValue()?.coins.spent ?? null);
+  /**
+   * Coins of the period from the summary when no list filters are active; when filtered by type,
+   * direction, amount, or student search, recalculated from the filtered transactions.
+   */
+  protected readonly totalsEarned = computed(() => {
+    if (this.hasListFilters()) return this.filteredTotals().earned;
+    return this.summaryValue()?.coins.earned ?? null;
+  });
+  protected readonly totalsSpent = computed(() => {
+    if (this.hasListFilters()) return this.filteredTotals().spent;
+    return this.summaryValue()?.coins.spent ?? null;
+  });
 
   protected readonly catalog = this.catalogService.catalogResource(this.course);
   protected readonly catalogFailed = computed(
@@ -699,8 +724,8 @@ export class StaffEconomyPageComponent {
     this.types.set(MOVEMENT_FILTER_NAMES.filter(name => name !== 'all' && values.includes(name)));
   }
 
-  protected pickDirections(values: readonly string[]): void {
-    this.directionPicks.set(CHECKED_DIRECTIONS.filter(value => values.includes(value)));
+  protected pickDirection(value: string): void {
+    this.direction.set(value === 'credit' || value === 'debit' ? value : 'all');
   }
 
   /** A link of a card narrows the table and takes the reader to it. */
@@ -713,7 +738,7 @@ export class StaffEconomyPageComponent {
   protected clearFilters(): void {
     this.types.set([]);
     this.search.set('');
-    this.directionPicks.set([]);
+    this.direction.set('all');
     this.minAmount.set('');
     this.maxAmount.set('');
     this.pickPeriod('course');
@@ -775,7 +800,8 @@ export class StaffEconomyPageComponent {
       key,
       header: this.i18n.t(`accounting.staffEconomy.export.col.${key}`),
     }));
-    this.exporter.exportToCsv(data, `coins-movimientos-${argentinaDay(new Date())}`, columns);
+    const filePrefix = this.i18n.t('accounting.staffEconomy.export.filenamePrefix');
+    this.exporter.exportToCsv(data, `${filePrefix}-${argentinaDay(new Date())}`, columns);
   }
 
   protected reload(): void {

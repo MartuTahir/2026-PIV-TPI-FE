@@ -17006,7 +17006,6 @@
       "reload": "Refresh",
       "filtersLabel": "Movement filters",
       "searchPlaceholder": "Search student by name…",
-      "filterLabel": "Type",
       "filter": {
         "chest": "Chests",
         "all": "All types",
@@ -17147,6 +17146,7 @@
       },
       "filters": {
         "button": "Filters",
+        "activeCount": "active",
         "group": {
           "period": "Period",
           "type": "Movement type",
@@ -17165,6 +17165,7 @@
       },
       "export": {
         "button": "Export",
+        "filenamePrefix": "economy-movements",
         "col": {
           "date": "Date and time",
           "student": "Student",

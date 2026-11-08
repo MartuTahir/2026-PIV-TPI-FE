@@ -93,7 +93,7 @@ app-staff-economy-summary {
   }
 }
 
-/* What the filters button shows: the kit popover draws the button around it. */
+/* What the filters button shows: the kit popover draws the button around it (ui-kit#238). */
 .filters-trigger {
   display: inline-flex;
   align-items: center;
