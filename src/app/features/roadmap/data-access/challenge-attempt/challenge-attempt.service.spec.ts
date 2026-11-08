@@ -45,6 +45,8 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
   /** What the balances of the student say; `undefined` while they have not loaded. */
   let balances:
     { courses: { courseId: string; lives: number; reservedLives?: number }[] } | undefined;
+  /** Whether the balances resource ended in error. */
+  let balancesFailed: boolean;
 
   const command: OpenAttemptCommand = {
     courseId: 'c-1',
@@ -66,6 +68,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     entryItems = vi.fn().mockReturnValue(of({ items: [], blocked: [] }));
     hasOpenAttempt = vi.fn().mockReturnValue(of(false));
     balances = undefined;
+    balancesFailed = false;
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
@@ -78,7 +81,19 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
           useValue: { currentUser: currentUserSignal, clearLocalSession },
         },
         { provide: ToastService, useValue: { info: toastInfo, error: toastError } },
-        { provide: AccountingService, useValue: { userAccounting: { value: () => balances } } },
+        {
+          provide: AccountingService,
+          useValue: {
+            userAccounting: {
+              hasValue: (): boolean => !balancesFailed && balances !== undefined,
+              // Like a resource in error, `value()` throws when the balances failed.
+              value: (): typeof balances => {
+                if (balancesFailed) throw new Error('balances failed');
+                return balances;
+              },
+            },
+          },
+        },
         { provide: Router, useValue: { navigate, events: navigationEvents } },
         { provide: Location, useValue: { back: locationBack } },
         {
@@ -753,6 +768,14 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('No tenés vidas disponibles'));
     });
 
+    it('keeps the plain sentence when the balances ended in error, instead of failing', () => {
+      balancesFailed = true;
+
+      blockByLives();
+
+      expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('No tenés vidas disponibles'));
+    });
+
     it('keeps the plain sentence when the course has no balance', () => {
       balances = { courses: [{ courseId: 'other', lives: 2, reservedLives: 2 }] };
 
@@ -1164,14 +1187,14 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     );
 
     expect(toastError).toHaveBeenCalledWith(
-      'Este intento arriesga una vida y no te queda ninguna libre. Podrás volver a intentarlo cuando recuperes una.',
+      'Este intento arriesga una vida y no te queda ninguna libre. Vas a poder intentarlo de nuevo cuando tengas una vida libre.',
     );
     expect(navigate).not.toHaveBeenCalled();
     expect(service.opening()).toBe(false);
   });
 
-  it('names the reserved lives only when the student has one held (#438)', () => {
-    balances = { courses: [{ courseId: 'c-1', lives: 1, reservedLives: 1 }] };
+  it('shows the insufficient-lives text even when the balances failed to load (#438)', () => {
+    balancesFailed = true;
     openConfirmed(theoretical);
     skipTheGate();
 
@@ -1186,7 +1209,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     );
 
     expect(toastError).toHaveBeenCalledWith(
-      'Este intento arriesga una vida y no te queda ninguna libre. Podrás volver a intentarlo cuando recuperes una o se libere alguna reservada.',
+      'Este intento arriesga una vida y no te queda ninguna libre. Vas a poder intentarlo de nuevo cuando tengas una vida libre.',
     );
   });
 
@@ -1926,7 +1949,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       );
 
       expect(handoff.progress()?.failure).toBe(
-        'Este intento arriesga una vida y no te queda ninguna libre. Podrás volver a intentarlo cuando recuperes una.',
+        'Este intento arriesga una vida y no te queda ninguna libre. Vas a poder intentarlo de nuevo cuando tengas una vida libre.',
       );
     });
 

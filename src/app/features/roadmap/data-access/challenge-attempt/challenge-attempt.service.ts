@@ -917,12 +917,14 @@ export class ChallengeAttemptService {
     return this.i18n.t(`attemptGate.${reason ?? 'unknown'}`);
   }
 
-  /** The student's lives in the course, as the accounting screen last read them. */
+  /**
+   * The student's lives in the course, as the accounting screen last read them. A resource in
+   * error throws on `value()`, so it is read only once it has one: no balance, no special text.
+   */
   private courseLives(courseId: string): CourseBalance | undefined {
-    return this.injector
-      .get(AccountingService)
-      .userAccounting.value()
-      ?.courses.find(course => course.courseId === courseId);
+    const accounting = this.injector.get(AccountingService).userAccounting;
+    if (!accounting.hasValue()) return undefined;
+    return accounting.value()?.courses.find(course => course.courseId === courseId);
   }
 
   /**
@@ -937,7 +939,7 @@ export class ChallengeAttemptService {
       return;
     }
     if (error instanceof ApiError) {
-      this.toast.error(this.describeApiError(error, courseId));
+      this.toast.error(this.describeApiError(error));
       return;
     }
     this.toast.error(this.i18n.t('attemptGate.openFailed'));
@@ -950,30 +952,21 @@ export class ChallengeAttemptService {
       return this.gateRefusalText(reason, courseId);
     }
     return error instanceof ApiError
-      ? this.describeApiError(error, courseId)
+      ? this.describeApiError(error)
       : this.i18n.t('attemptGate.openFailed');
   }
 
   /**
    * Maps the Motor refusal to a message of ours by its type and status, never by passing the
    * server text through: the attempts are used up, a cooldown is running, or the service is down.
-   * Without free lives, a reserved one is named only when the student does have one held.
    */
-  private describeApiError(error: ApiError, courseId?: string): string {
+  private describeApiError(error: ApiError): string {
     if (error.problem.code === STUDENT_GIT_NOT_CONFIGURED) {
       return this.i18n.t('attemptPreparing.failures.gitNotConfigured', {
         provider: gitProviderLabel(error.problem.params?.['provider']),
       });
     }
-    const key = failureKey(error);
-    if (
-      key === 'insufficientLives' &&
-      courseId &&
-      (this.courseLives(courseId)?.reservedLives ?? 0) > 0
-    ) {
-      return this.i18n.t('attemptPreparing.failures.insufficientLivesReserved');
-    }
-    return this.i18n.t(`attemptPreparing.failures.${key}`);
+    return this.i18n.t(`attemptPreparing.failures.${failureKey(error)}`);
   }
 
   /**
