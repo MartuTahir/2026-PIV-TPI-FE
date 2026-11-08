@@ -138,6 +138,38 @@ describe('agent chat bubble motion', () => {
     expect(done).toHaveBeenCalledTimes(1);
   });
 
+  it('never removes the bubble once the hide animation is cancelled, and gives it back', () => {
+    reduceMotion(false);
+    vi.useFakeTimers();
+    const bubble = bubbleAt({ x: 0, y: 0 });
+    const done = vi.fn();
+
+    const cancel = animateHide(bubble, { x: 5, y: 6 }, done);
+    cancel();
+    vi.advanceTimersByTime(500);
+
+    expect(done).not.toHaveBeenCalled();
+    expect(bubble.style.opacity).toBe('');
+    expect(bubble.style.pointerEvents).toBe('');
+  });
+
+  it('stops the drop glide when it is cancelled, so the reset never comes late', () => {
+    reduceMotion(false);
+    vi.useFakeTimers();
+    const bubble = bubbleAt({ x: 100, y: 100 });
+    bubble.style.transform = dragTransform(40, 40);
+
+    const cancel = animateDrop(bubble, { x: 400, y: 300 });
+    expect(bubble.style.pointerEvents).toBe('none');
+    cancel();
+    expect(bubble.style.pointerEvents).toBe('');
+
+    // A new press has already started: the old timer must not clear its transform.
+    bubble.style.transform = dragTransform(1, 1);
+    vi.advanceTimersByTime(500);
+    expect(bubble.style.transform).toBe(dragTransform(1, 1));
+  });
+
   it('removes the bubble at once when the student reduces motion', () => {
     reduceMotion(true);
     const done = vi.fn();
