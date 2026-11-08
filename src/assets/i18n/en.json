@@ -36898,12 +36898,12 @@
       "promptStale": "You changed weights, and the request saved with the rubric may name the old ones. You can regenerate it with the new weights. If not, the previous one is kept and the calibration starts anyway.",
       "promptRegenerated": "The request with the new weights will be saved.",
       "keepPreviousPrompt": "Keep the previous request",
-      "publishNote": "Publishing creates a new version of the Golden Set with these changes and their reasons, and calibrates again with it, with the same rubric and the same model. The current version and the previous runs do not change.",
+      "publishNote": "Publishing creates a new version of the test-case set with these changes and their reasons, and calibrates again with it, with the same rubric and the same model. The current version and the previous runs do not change.",
       "publish": "Publish and recalibrate",
       "publishing": "Publishing…",
-      "published": "Version {{ version }} of the Golden Set was published. You can calibrate with it now.",
-      "relaunched": "Version {{ version }} of the Golden Set was published and the new calibration started.",
-      "relaunchFailed": "Version {{ version }} of the Golden Set was published, but the calibration could not start. Launch it from here."
+      "published": "Version {{ version }} of the test-case set was published. You can calibrate with it now.",
+      "relaunched": "Version {{ version }} of the test-case set was published and the new calibration started.",
+      "relaunchFailed": "Version {{ version }} of the test-case set was published, but the calibration could not start. Launch it from here."
     },
     "external": {
       "title": "Use an external AI",

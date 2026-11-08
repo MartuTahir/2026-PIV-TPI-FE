@@ -36898,12 +36898,12 @@
       "promptStale": "Cambiaste pesos, y el pedido que se guarda con la rúbrica puede nombrar los de antes. Podés regenerarlo con los pesos nuevos. Si no, se mantiene el que estaba y la calibración arranca igual.",
       "promptRegenerated": "Se va a guardar el pedido con los pesos nuevos.",
       "keepPreviousPrompt": "Mantener el pedido anterior",
-      "publishNote": "Al publicar se crea una versión nueva del Golden Set con estos cambios y sus motivos, y se calibra de nuevo con ella, con la misma rúbrica y el mismo modelo. La versión actual y las corridas anteriores no cambian.",
+      "publishNote": "Al publicar se crea una versión nueva del set de casos con estos cambios y sus motivos, y se calibra de nuevo con ella, con la misma rúbrica y el mismo modelo. La versión actual y las corridas anteriores no cambian.",
       "publish": "Publicar y recalibrar",
       "publishing": "Publicando…",
-      "published": "Se publicó la versión {{ version }} del Golden Set. Ya podés calibrar con ella.",
-      "relaunched": "Se publicó la versión {{ version }} del Golden Set y empezó la calibración nueva.",
-      "relaunchFailed": "Se publicó la versión {{ version }} del Golden Set, pero no se pudo iniciar la calibración. Lanzala desde acá."
+      "published": "Se publicó la versión {{ version }} del set de casos. Ya podés calibrar con ella.",
+      "relaunched": "Se publicó la versión {{ version }} del set de casos y empezó la calibración nueva.",
+      "relaunchFailed": "Se publicó la versión {{ version }} del set de casos, pero no se pudo iniciar la calibración. Lanzala desde acá."
     },
     "external": {
       "title": "Usá una IA externa",

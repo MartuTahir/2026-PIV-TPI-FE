@@ -36884,12 +36884,12 @@
       "promptStale": "Você mudou pesos, e o pedido salvo com a rubrica pode citar os anteriores. Você pode regenerá-lo com os pesos novos. Se não, o anterior é mantido e a calibração começa assim mesmo.",
       "promptRegenerated": "O pedido com os pesos novos vai ser salvo.",
       "keepPreviousPrompt": "Manter o pedido anterior",
-      "publishNote": "Ao publicar, é criada uma versão nova do Golden Set com estas mudanças e seus motivos, e ela é calibrada de novo, com a mesma rubrica e o mesmo modelo. A versão atual e as execuções anteriores não mudam.",
+      "publishNote": "Ao publicar, é criada uma versão nova do conjunto de casos com estas mudanças e seus motivos, e ela é calibrada de novo, com a mesma rubrica e o mesmo modelo. A versão atual e as execuções anteriores não mudam.",
       "publish": "Publicar e recalibrar",
       "publishing": "Publicando…",
-      "published": "A versão {{ version }} do Golden Set foi publicada. Você já pode calibrar com ela.",
-      "relaunched": "A versão {{ version }} do Golden Set foi publicada e a nova calibração começou.",
-      "relaunchFailed": "A versão {{ version }} do Golden Set foi publicada, mas não foi possível iniciar a calibração. Inicie-a daqui."
+      "published": "A versão {{ version }} do conjunto de casos foi publicada. Você já pode calibrar com ela.",
+      "relaunched": "A versão {{ version }} do conjunto de casos foi publicada e a nova calibração começou.",
+      "relaunchFailed": "A versão {{ version }} do conjunto de casos foi publicada, mas não foi possível iniciar a calibração. Inicie-a daqui."
     },
     "external": {
       "title": "Use uma IA externa",
