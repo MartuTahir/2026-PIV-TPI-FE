@@ -282,6 +282,8 @@ describe('PlayComponent', () => {
       reservedLife?: { count: number; title: string };
       /** Lives the student owns, for the tests that depend on the gate's lives rule. */
       lives?: number;
+      /** Simulates progress that has not arrived yet: the free lives are still unknown. */
+      livesUnknown?: boolean;
     } = {},
   ): Promise<{
     fixture: ComponentFixture<HexWorldPageComponent>;
@@ -359,6 +361,13 @@ describe('PlayComponent', () => {
       TestBed.inject(RoadmapDataPort)
         .registerProgress('student-1', COURSE_SEED_ID, 0, undefined, options.lives)
         .subscribe();
+    }
+
+    if (options.livesUnknown) {
+      // No progress yet: the screen must not decide anything that depends on the free lives.
+      vi.spyOn(TestBed.inject(RoadmapDataPort), 'getProgress').mockReturnValue(
+        of(undefined) as never,
+      );
     }
 
     const fixture = TestBed.createComponent(HexWorldPageComponent);
@@ -491,6 +500,61 @@ describe('PlayComponent', () => {
     expect(panel?.textContent).toContain('Recuperar vida');
     expect(panel?.textContent).not.toContain('Ver intentos');
     expect(panel?.textContent).not.toContain('Repetir');
+  });
+
+  it('waits for the free lives before offering the recovery of a passed tower', async () => {
+    const { fixture } = await mountStudentWorld(() => Promise.resolve(), 'student', {
+      livesUnknown: true,
+    });
+    const comp = fixture.componentInstance;
+    const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+    vi.spyOn(comp, 'towerDisplayState').mockReturnValue('passed');
+    vi.spyOn(comp, 'activityOf').mockReturnValue({
+      id: 'u1-a3',
+      name: 'Recuperación de vida',
+      type: 'practical-challenge',
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+      challengeId: 'chal-recovery',
+      livesPolicy: 'RECOVERY',
+    } as never);
+    comp.nearTower.set(tower);
+    fixture.detectChanges();
+
+    const panel = html(fixture).querySelector('aside.hud-panel-center');
+    expect(panel?.textContent).toContain('Cargando tus vidas');
+    expect(panel?.textContent).not.toContain('Recuperar vida');
+    expect(panel?.textContent).not.toContain('Solo sin vidas');
+  });
+
+  it('keeps the recovery of a failed tower disabled until the free lives are known', async () => {
+    const { fixture } = await mountStudentWorld(() => Promise.resolve(), 'student', {
+      livesUnknown: true,
+    });
+    const comp = fixture.componentInstance;
+    const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+    vi.spyOn(comp, 'towerDisplayState').mockReturnValue('failed');
+    vi.spyOn(comp, 'activityOf').mockReturnValue({
+      id: 'u1-a3',
+      name: 'Recuperación de vida',
+      type: 'practical-challenge',
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+      challengeId: 'chal-recovery',
+      livesPolicy: 'RECOVERY',
+    } as never);
+    comp.nearTower.set(tower);
+    fixture.detectChanges();
+
+    const panel = html(fixture).querySelector('aside.hud-panel-center');
+    expect(panel?.textContent).toContain('Cargando tus vidas');
+    expect(panel?.textContent).not.toContain('Solo sin vidas');
+    const recover = [...(panel?.querySelectorAll('generic-button') ?? [])].find(button =>
+      button.textContent?.includes('Recuperar vida'),
+    );
+    expect(recover?.querySelector('button')?.disabled).toBe(true);
   });
 
   it('explains a recovery tower before entry and disables it while the student still has lives', async () => {
