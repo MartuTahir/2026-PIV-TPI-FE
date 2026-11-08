@@ -696,10 +696,6 @@ export class PracticalReviewPageComponent {
     };
   });
 
-  /** Opens another attempt of the same challenge, keeping the query (where "back" returns to). */
-  goToAttempt(url: string | null): void {
-    if (url) void this.router.navigate([url], { queryParamsHandling: 'preserve' });
-  }
   readonly entry = computed(
     () => this.list()?.attempts.find(item => item.attemptId === this.attemptId()) ?? null,
   );

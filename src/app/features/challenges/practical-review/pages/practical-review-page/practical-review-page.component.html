@@ -29,33 +29,38 @@
         }
         <!-- Same control as the student's review: previous arrow, the attempt number, next arrow. -->
         <div class="attempt-navigation">
-          <button
+          <!-- Links while there is a neighbour (new tab, copy link); without one they stay focusable but inert. -->
+          <a
             genericButton
             variant="quiet"
             size="sm"
             iconOnly
-            type="button"
-            [disabled]="!attemptNavigation().previous"
+            role="link"
+            tabindex="0"
+            [routerLink]="attemptNavigation().previous"
+            queryParamsHandling="preserve"
+            [attr.aria-disabled]="attemptNavigation().previous ? null : 'true'"
             [attr.aria-label]="'practicalReview.previousAttempt' | t"
-            (click)="goToAttempt(attemptNavigation().previous)"
           >
             <generic-icon class="attempt-previous-icon" name="chevron" [size]="16" label="" />
-          </button>
+          </a>
           <span>
             {{ 'practicalReview.header.attempt' | t: { number: attemptNavigation().number } }}
           </span>
-          <button
+          <a
             genericButton
             variant="quiet"
             size="sm"
             iconOnly
-            type="button"
-            [disabled]="!attemptNavigation().next"
+            role="link"
+            tabindex="0"
+            [routerLink]="attemptNavigation().next"
+            queryParamsHandling="preserve"
+            [attr.aria-disabled]="attemptNavigation().next ? null : 'true'"
             [attr.aria-label]="'practicalReview.nextAttempt' | t"
-            (click)="goToAttempt(attemptNavigation().next)"
           >
             <generic-icon name="chevron" [size]="16" label="" />
-          </button>
+          </a>
         </div>
         <generic-button variant="quiet" size="sm" (click)="reloadResult()">
           {{ 'practicalReview.refresh' | t }}

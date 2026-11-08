@@ -970,6 +970,39 @@ describe('CohortGradesPageComponent', () => {
       expect(host.querySelector('.results')?.getAttribute('aria-busy')).toBe('true');
     });
 
+    it('does not raise the error callout when a read it made by itself fails, and recovers on the next', async () => {
+      const host = await render();
+      loadPage = () => throwError(() => new Error('Network blip'));
+
+      await tick();
+
+      expect(host.querySelector('generic-callout')).toBeNull();
+      expect(text(host)).toContain('Pérez, Ana');
+
+      loadPage = () => of(makePage());
+      await tick();
+
+      expect(host.querySelector('generic-callout')).toBeNull();
+      expect(text(host)).toContain('Pérez, Ana');
+    });
+
+    it('still raises the error callout when a read the professor asked for fails after a silent failure', async () => {
+      const host = await render();
+      loadPage = () => throwError(() => new Error('Network blip'));
+      await tick();
+      expect(host.querySelector('generic-callout')).toBeNull();
+
+      const asked = new Subject<GradebookPage>();
+      loadPage = () => asked;
+      fixture.componentInstance.page.set(1);
+      await flush();
+      asked.error(new Error('Network blip'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(host.querySelector('generic-callout')).not.toBeNull();
+    });
+
     it('reads the open student breakdown again too', async () => {
       await render();
       fixture.componentInstance.selectedStudentId.set('u1');

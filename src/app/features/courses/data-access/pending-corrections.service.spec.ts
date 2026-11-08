@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../core/http';
@@ -93,6 +93,48 @@ describe('PendingCorrectionsService', () => {
 
     expect(result?.items.map(item => item.attemptId)).toEqual(['a1']);
     expect(result?.failedChallenges).toBe(1);
+  });
+
+  it('reads only a few challenges at once and keeps going as each one answers', () => {
+    const open: { url: string; reply: Subject<unknown[]>; done: boolean }[] = [];
+    get.mockImplementation((url: string) => {
+      const reply = new Subject<unknown[]>();
+      open.push({ url, reply, done: false });
+      return reply;
+    });
+    const many: PendingScope = {
+      ...scope,
+      challenges: Array.from({ length: 10 }, (_, i) => ({
+        challengeId: `c-${i}`,
+        title: `Challenge ${i}`,
+        contentType: 'PRACTICAL',
+      })),
+    };
+
+    let result: { items: PendingCorrection[]; failedChallenges: number } | undefined;
+    service()
+      .load(many)
+      .subscribe(value => (result = value));
+
+    const inFlight = (): number => open.filter(call => !call.done).length;
+    const answerOne = (): void => {
+      const call = open.find(item => !item.done);
+      call?.reply.next([
+        { attemptId: `a-${call.url}`, studentId: 's1', status: 'SUBMITTED', submittedAt: null },
+      ]);
+      call?.reply.complete();
+      if (call) call.done = true;
+    };
+
+    expect(inFlight()).toBe(4);
+    answerOne();
+    expect(open.length).toBe(5);
+    expect(inFlight()).toBe(4);
+    while (open.some(call => !call.done)) answerOne();
+
+    expect(open.length).toBe(10);
+    expect(result?.items.length).toBe(10);
+    expect(result?.failedChallenges).toBe(0);
   });
 
   it('sends theory to the teacher attempt page and practice to the review', () => {

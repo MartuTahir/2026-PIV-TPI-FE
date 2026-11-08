@@ -299,16 +299,34 @@ export class CohortGradesPageComponent {
    */
   private readonly backgroundRead = signal(false);
 
-  /** Clears the mark once the background read is over. */
+  /** The last read failed and nobody asked for it: the table stays as it was, no error callout. */
+  private readonly silentFailure = signal(false);
+
+  /**
+   * Follows each read: a read the teacher asks for clears a previous silent failure, and once a
+   * background read ends the mark is cleared, remembering whether it failed.
+   */
   private readonly endBackgroundRead = effect(() => {
-    if (!this.gradebookPage.isLoading()) untracked(() => this.backgroundRead.set(false));
+    const loading = this.gradebookPage.isLoading();
+    const failed = this.gradebookPage.status() === 'error';
+    untracked(() => {
+      if (loading) {
+        if (!this.backgroundRead()) this.silentFailure.set(false);
+        return;
+      }
+      this.silentFailure.set(failed && this.backgroundRead());
+      this.backgroundRead.set(false);
+    });
   });
 
   readonly isRefreshing = computed(
     () => this.gradebookPage.isLoading() && Boolean(this.lastResponse()) && !this.backgroundRead(),
   );
   readonly isPageError = computed(
-    () => this.gradebookPage.status() === 'error' && Boolean(this.lastResponse()),
+    () =>
+      this.gradebookPage.status() === 'error' &&
+      Boolean(this.lastResponse()) &&
+      !this.silentFailure(),
   );
 
   readonly view = computed<GradebookView>(() => {

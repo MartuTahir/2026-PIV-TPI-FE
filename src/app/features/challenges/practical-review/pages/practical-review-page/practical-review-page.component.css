@@ -89,6 +89,12 @@
   transform: rotate(180deg);
 }
 
+/* At the ends the arrows stay focusable (a disabled control would drop the keyboard focus) but look inert. */
+.attempt-navigation a[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .head-meta {
   display: flex;
   flex-wrap: wrap;

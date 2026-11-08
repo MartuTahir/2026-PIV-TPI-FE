@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
 import { BehaviorSubject, Observable, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -4040,21 +4040,24 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
     };
 
-    const arrows = (): HTMLButtonElement[] =>
+    const arrows = (): HTMLAnchorElement[] =>
       Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-          '.attempt-navigation button',
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>(
+          '.attempt-navigation a',
         ),
       );
+    /** Whether each arrow is dimmed for the screen reader (no neighbour in that direction). */
+    const dimmed = (): boolean[] => arrows().map(arrow => arrow.ariaDisabled === 'true');
 
     it('shows the arrow, the number of the attempt and the arrow, like the student view', async () => {
       await openWithHistory();
 
       const group = (fixture.nativeElement as HTMLElement).querySelector('.attempt-navigation');
-      expect(group?.querySelectorAll('button').length).toBe(2);
+      expect(group?.querySelectorAll('a').length).toBe(2);
       expect(group?.querySelector('span')).not.toBeNull();
       expect(fixture.componentInstance.attemptNavigation().number).toBe(2);
-      expect(arrows().map(arrow => arrow.disabled)).toEqual([false, false]);
+      expect(dimmed()).toEqual([false, false]);
+      expect(arrows().map(arrow => arrow.getAttribute('href') !== null)).toEqual([true, true]);
     });
 
     it('disables the previous arrow on the first attempt', async () => {
@@ -4066,7 +4069,8 @@ describe('PracticalReviewPageComponent', () => {
         1,
       );
 
-      expect(arrows().map(arrow => arrow.disabled)).toEqual([true, false]);
+      expect(dimmed()).toEqual([true, false]);
+      expect(arrows()[0].getAttribute('href')).toBeNull();
     });
 
     it('disables the next arrow on the last attempt', async () => {
@@ -4075,27 +4079,22 @@ describe('PracticalReviewPageComponent', () => {
         motor({ attempt_id: 'a1', attempt_number: 2 }),
       ]);
 
-      expect(arrows().map(arrow => arrow.disabled)).toEqual([false, true]);
+      expect(dimmed()).toEqual([false, true]);
+      expect(arrows()[1].getAttribute('href')).toBeNull();
     });
 
     it('disables both arrows when the challenge has a single attempt', async () => {
       await openWithHistory([motor({ attempt_id: 'a1', attempt_number: 1 })], 1);
 
-      expect(arrows().map(arrow => arrow.disabled)).toEqual([true, true]);
+      expect(dimmed()).toEqual([true, true]);
       expect(fixture.componentInstance.attemptNavigation().number).toBe(1);
     });
 
-    it('opens the other attempt keeping the query, and does nothing without one', async () => {
-      await openWithHistory();
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    it('keeps the arrows in the tab order at the ends, so the keyboard focus is not lost', async () => {
+      await openWithHistory([motor({ attempt_id: 'a1', attempt_number: 1 })], 1);
 
-      fixture.componentInstance.goToAttempt('/challenges/practical/attempts/a2/review');
-      fixture.componentInstance.goToAttempt(null);
-
-      expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts/a2/review'], {
-        queryParamsHandling: 'preserve',
-      });
+      expect(arrows().map(arrow => arrow.tabIndex)).toEqual([0, 0]);
+      expect(arrows().map(arrow => arrow.getAttribute('role'))).toEqual(['link', 'link']);
     });
   });
 

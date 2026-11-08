@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 
-import { Observable, catchError, forkJoin, map, of } from 'rxjs';
+import { Observable, catchError, from, map, mergeMap, of, toArray } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
@@ -11,6 +11,9 @@ import {
 
 /** Attempt statuses that wait for a professor: delivered and not yet graded. */
 const AWAITING_CORRECTION = new Set(['SUBMITTED', 'EVALUATING', 'PENDING_MANUAL']);
+
+/** Requests in flight at once: a course with many pending challenges must not open them all together. */
+const MAX_CONCURRENT_READS = 4;
 
 /** A challenge of the course whose attempts may be waiting. */
 export interface PendingChallengeRef {
@@ -56,8 +59,9 @@ export function pendingReviewCommands(item: PendingCorrection): string[] {
 /**
  * Every attempt of the course that waits for a correction, across challenges. The grades matrix only
  * counts them per student and challenge, so the attempts themselves are read from the same Motor list
- * the submission tracking uses, one request per challenge of the scope. The caller narrows the scope
- * to the challenges that have something pending; this service reads every challenge it is given.
+ * the submission tracking uses, one request per challenge of the scope, a few at a time. The caller
+ * narrows the scope to the challenges that have something pending; this service reads every challenge
+ * it is given.
  */
 @Injectable({ providedIn: 'root' })
 export class PendingCorrectionsService {
@@ -67,19 +71,22 @@ export class PendingCorrectionsService {
     if (!scope.challenges.length) {
       return of({ items: [], failedChallenges: 0 });
     }
-    return forkJoin(
-      scope.challenges.map(challenge =>
-        this.http
-          .get<CourseAttemptItem[]>(courseAttemptsEndpoint(scope.cohortId, challenge.challengeId), {
-            context: skipErrorToast(),
-          })
-          .pipe(
-            map(attempts => ({ ok: true, items: this.pendingOf(scope, challenge, attempts) })),
-            // The page tells the user the list is incomplete; no global toast repeats it.
-            catchError(() => of({ ok: false, items: [] as PendingCorrection[] })),
-          ),
+    return from(scope.challenges).pipe(
+      mergeMap(
+        challenge =>
+          this.http
+            .get<CourseAttemptItem[]>(
+              courseAttemptsEndpoint(scope.cohortId, challenge.challengeId),
+              { context: skipErrorToast() },
+            )
+            .pipe(
+              map(attempts => ({ ok: true, items: this.pendingOf(scope, challenge, attempts) })),
+              // The page tells the user the list is incomplete; no global toast repeats it.
+              catchError(() => of({ ok: false, items: [] as PendingCorrection[] })),
+            ),
+        MAX_CONCURRENT_READS,
       ),
-    ).pipe(
+      toArray(),
       map(results => ({
         items: results
           .flatMap(result => result.items)
