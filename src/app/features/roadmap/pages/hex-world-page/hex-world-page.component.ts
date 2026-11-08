@@ -339,8 +339,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly cancelFeedbackRead = new Subject<void>();
   private feedbackGeneration = 0;
   private readonly accounting = inject(AccountingApiService);
-  /** True while the gate and the Motor open an attempt: the tower button waits and says so. */
-  readonly opening = this.challengeAttempts.opening;
+  /**
+   * Shown from the click on: while the gate and the items are read, before any question, and
+   * while the attempt is created, so the student is not left without an answer for seconds.
+   */
+  readonly opening = computed(
+    () => this.challengeAttempts.opening() || this.challengeAttempts.checkingEntry(),
+  );
   /** The challenge being opened would reserve equipped items: the student is asked first. */
   readonly entryConfirmation = this.challengeAttempts.entryConfirmation;
   readonly entryItems = this.challengeAttempts.entryConfirmationItems;

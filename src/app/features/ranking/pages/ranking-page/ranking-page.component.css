@@ -126,10 +126,22 @@
 }
 
 /* A student only picks the view: no box around a lone toggle, it sits at the right. */
+.ranking-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
 .ranking-toolbar.bare {
   padding: 0;
   border: none;
   background: none;
+}
+
+.ranking-toolbar.bare:not(:has(generic-select, generic-button)) {
+  display: none;
 }
 
 .ranking-toolbar {

@@ -73,8 +73,10 @@ import {
 import { OrderStatusComponent } from '../../ui/order-status/order-status.component';
 import { PurchaseIntentRegistry } from '../../data-access/purchase-intent';
 import { OrdersService } from '../../data-access/orders.service';
+import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import { toOrderStatusEvent } from '../../data-access/student-orders.models';
 import { toShopOffer } from '../../ui/catalog-offer/shop-offer-view';
+import { ShopCardComponent } from '../../ui/shop-card/shop-card.component';
 import { ShopOfferCardComponent } from '../../ui/shop-offer-card/shop-offer-card.component';
 import { CourseEnrollmentNoticeComponent } from '../../ui/course-enrollment-notice';
 import { PurchaseConfirmModalComponent } from '../../ui/purchase-confirm-modal/purchase-confirm-modal.component';
@@ -266,6 +268,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
     GenericDropdown,
     GenericSkeleton,
     GenericViewToggle,
+    ShopCardComponent,
     ShopOfferCardComponent,
     CourseEnrollmentNoticeComponent,
     PurchaseConfirmModalComponent,
@@ -400,9 +403,11 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
         } @else {
           <div class="store-body widget-body">
             <section class="results">
-              <header class="showcase-heading">
-                <h2>{{ 'marketplace.catalog.shopTitle' | t }}</h2>
-              </header>
+              @if (showHeading()) {
+                <header class="showcase-heading">
+                  <h2>{{ 'marketplace.catalog.shopTitle' | t }}</h2>
+                </header>
+              }
               <ng-container [ngTemplateOutlet]="offerResults" />
             </section>
           </div>
@@ -450,8 +455,10 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
               }
             } @else if (catalogEmpty()) {
               <generic-empty-state
-                [title]="'marketplace.catalog.emptyTitle' | t: { name: displayName() }"
-                [description]="'marketplace.catalog.emptyDescription' | t"
+                [title]="
+                  emptyTitle() ?? ('marketplace.catalog.emptyTitle' | t: { name: displayName() })
+                "
+                [description]="emptyDescription() ?? ('marketplace.catalog.emptyDescription' | t)"
               >
                 <generic-item-icon icon kind="chest" [size]="56" />
               </generic-empty-state>
@@ -467,24 +474,39 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
                 <div
                   class="offers"
                   role="list"
+                  [class.shop-cards]="usesShopCards()"
                   [attr.data-view]="showcase() ? 'cards' : view()"
                   [style.--cols]="layout().cols"
                   [style.--rows]="layout().rows"
                   [style.--row-height.px]="view() === 'cards' ? cardHeight : rowHeight"
                 >
                   @for (shopOffer of pageOffers(); track shopOffer.view.id) {
-                    <app-shop-offer-card
-                      role="listitem"
-                      [offer]="shopOffer.view"
-                      [view]="showcase() ? 'cards' : view()"
-                      [soldOut]="shopOffer.soldOut"
-                      [unavailable]="shopOffer.unavailable"
-                      [lack]="shopOffer.lack"
-                      [courseClosed]="courseClosed()"
-                      [maxLivesReached]="isMaxLivesOffer(shopOffer.offer)"
-                      [livesRoom]="livesRoomOf(shopOffer.offer)"
-                      (buy)="openPurchaseDialog(shopOffer.offer)"
-                    />
+                    @if (usesShopCards()) {
+                      <app-shop-card
+                        role="listitem"
+                        [shop]="shopOffer"
+                        [courseClosed]="courseClosed()"
+                        [maxLivesReached]="isMaxLivesOffer(shopOffer.offer)"
+                        [livesRoom]="livesRoomOf(shopOffer.offer)"
+                        [detailLink]="
+                          marketLink(shopOffer.offer.courseId, 'offers', '' + shopOffer.offer.id)
+                        "
+                        (buy)="openPurchaseDialog(shopOffer.offer)"
+                      />
+                    } @else {
+                      <app-shop-offer-card
+                        role="listitem"
+                        [offer]="shopOffer.view"
+                        [view]="showcase() ? 'cards' : view()"
+                        [soldOut]="shopOffer.soldOut"
+                        [unavailable]="shopOffer.unavailable"
+                        [lack]="shopOffer.lack"
+                        [courseClosed]="courseClosed()"
+                        [maxLivesReached]="isMaxLivesOffer(shopOffer.offer)"
+                        [livesRoom]="livesRoomOf(shopOffer.offer)"
+                        (buy)="openPurchaseDialog(shopOffer.offer)"
+                      />
+                    }
                   }
                 </div>
 
@@ -566,9 +588,17 @@ export class CatalogPageComponent {
   private activeRequest: symbol | null = null;
 
   readonly courseId = input<string>();
+  readonly marketLink = injectStudentMarketLink();
 
   /** Compact storefront widget; shares the complete purchase flow with the catalog. */
   readonly showcase = input(false);
+  /** Maximum number of recommended offers shown when the catalog is embedded in the market hub. */
+  readonly showcaseLimit = input<number | null>(null);
+  /** Keeps the parent showcase heading as the only heading above recommended offers. */
+  readonly showHeading = input(true);
+  /** Custom empty copy for a recommendation slot that uses the catalog purchase flow. */
+  readonly emptyTitle = input<string | null>(null);
+  readonly emptyDescription = input<string | null>(null);
   /** The course shell already supplies its heading and navigation. */
   readonly embedded = input(false);
   /** Lets the showcase refresh its independent account and inventory queries. */
@@ -633,12 +663,20 @@ export class CatalogPageComponent {
       return this.view() === 'list' ? STORE_LIST_LAYOUT : STORE_CARDS_LAYOUT;
     }
     const { width, height, rem } = this.area();
-    if (width <= 0 || height <= 0) return FIRST_PAGE_LAYOUT;
     // Phones scroll, so the showcase keeps its six offers there.
-    if (this.narrow()) return FIRST_PAGE_LAYOUT;
-    return showcaseLayout(width, height, rem);
+    const fit =
+      width <= 0 || height <= 0 || this.narrow()
+        ? FIRST_PAGE_LAYOUT
+        : showcaseLayout(width, height, rem);
+    // A capped showcase reserves only the rows its offers fill, not an empty one below them.
+    const limit = this.showcaseLimit();
+    return limit === null
+      ? fit
+      : { cols: fit.cols, rows: Math.max(1, Math.ceil(limit / fit.cols)) };
   });
-  protected readonly pageSize = computed(() => this.layout().cols * this.layout().rows);
+  protected readonly pageSize = computed(
+    () => this.showcaseLimit() ?? this.layout().cols * this.layout().rows,
+  );
 
   readonly affordableOnly = perCourseState(this.courseId, false);
   readonly sort = perCourseState(this.courseId, 'featured');
@@ -675,6 +713,8 @@ export class CatalogPageComponent {
   readonly typeFilter = perCourseState<string>(this.courseId, ALL_TYPES);
   readonly searchQuery = perCourseState(this.courseId, '');
   readonly view = signal<ViewMode>('cards');
+  /** Cards view and the showcase widget draw `app-shop-card`; only the list view keeps `app-shop-offer-card`. */
+  protected readonly usesShopCards = computed(() => this.showcase() || this.view() === 'cards');
 
   /** The search term the server was asked for: the typed one, once the person stops typing. */
   private readonly appliedSearch = debouncedTerm(() => this.searchQuery());

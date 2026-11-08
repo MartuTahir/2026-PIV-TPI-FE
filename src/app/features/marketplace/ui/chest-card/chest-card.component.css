@@ -4,6 +4,10 @@
   height: 100%;
 }
 
+:host(.can-pick) {
+  cursor: pointer;
+}
+
 .chest-card {
   display: grid;
   height: 100%;

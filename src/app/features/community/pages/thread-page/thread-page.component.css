@@ -392,12 +392,6 @@
   margin-block-start: var(--space-3);
 }
 
-.agent-hint {
-  margin: 0;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
 .visually-hidden {
   position: absolute;
   width: 1px;

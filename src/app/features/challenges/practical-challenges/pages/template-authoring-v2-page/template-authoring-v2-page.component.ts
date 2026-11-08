@@ -1306,10 +1306,12 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
               [addBlock]="variantsAddBlock()"
               [creating]="variants.creating()"
               [retryingId]="variants.retryingId()"
+              [removingId]="variants.removingId()"
               [actionError]="variants.actionError()"
               [focusRowId]="variants.focusRowId()"
               (addRequested)="variants.createVariant($event)"
               (retryRequested)="variants.retryVariant($event)"
+              (removeRequested)="variants.removeVariant($event)"
               (reloadRequested)="variants.reload()"
             />
           </section>

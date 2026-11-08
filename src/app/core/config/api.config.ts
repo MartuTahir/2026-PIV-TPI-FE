@@ -236,6 +236,9 @@ export const API = {
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/open`,
   marketAuctionBids: (courseId: string, auctionId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/bids`,
+  // Bid ranking of one auction as a student may see it (own row only when blind).
+  marketAuctionRanking: (courseId: string, auctionId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/ranking`,
   marketAuctionOwnBid: (courseId: string, auctionId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/bids/mine`,
   // Market chests (tpi-market, US-12002 / US-12003 / US-12004). Professor management on `/chests`,

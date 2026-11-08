@@ -83,6 +83,9 @@ import {
     '(window:beforeunload)': 'onBeforeUnload($event)',
     'data-hide-course-header': '',
     'data-hide-course-nav': '',
+    // Like the challenge node page: the steps fit the window, so the course layout adds no
+    // full-window height below them (that empty space made every step scroll).
+    'data-fit-viewport': '',
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

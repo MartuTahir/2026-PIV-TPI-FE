@@ -104,6 +104,9 @@
             @if (outcomeSelected()) {
               <p class="hint">{{ 'admin.reportBuilder.form.outcomeMetricsHint' | t }}</p>
             }
+            @if (assignmentSelected()) {
+              <p class="hint">{{ 'admin.reportBuilder.form.assignmentMetricsHint' | t }}</p>
+            }
 
             @if (unavailableMetricChoices().length > 0) {
               <div

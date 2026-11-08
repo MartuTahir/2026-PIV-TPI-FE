@@ -73,7 +73,7 @@ export const REPORT_CONFIG_ERROR_KEYS: Record<ReportConfigError, string> = {
  * minimum and maximum lengths configured through SYS-05. The engine answers
  * 422 when the configured period bounds are exceeded.
  * RISK_DISTRIBUTION only makes sense split by risk level, so it requires that
- * dimension. The cohort metrics (survey, promotion and dropout) can only be grouped by course
+ * dimension. The cohort metrics (survey, promotion, dropout and late submissions) can only be grouped by course
  * and never filtered by risk level, which also rules out combining them with
  * RISK_DISTRIBUTION; the rest of the metric x dimension matrix is not checked here.
  *

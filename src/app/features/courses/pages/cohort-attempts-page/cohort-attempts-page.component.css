@@ -20,6 +20,13 @@ generic-search-field {
   --text-primary: var(--text-muted);
 }
 
+/* The funnel and its "clear filters" button travel together when the toolbar wraps. */
+.filter-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .filter-trigger {
   display: inline-flex;
   align-items: center;
@@ -67,7 +74,7 @@ generic-search-field {
 
 .filters-actions {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--space-2);
 }
 

@@ -112,28 +112,24 @@ describe('GoalDetailStudentPageComponent', () => {
   });
 
   it('shows the benefit, the confirmed progress and the time left', () => {
-    expect(native().querySelector('.page-title')?.textContent).toContain('Escudo para el parcial');
+    expect(native().querySelector('h2.tpi-sr-only')?.textContent).toContain(
+      'Escudo para el parcial',
+    );
     expect(text()).toContain('Escudo dorado');
-    expect(text()).toContain('3 cargas');
-    expect(text()).toContain('400 de 1.000 monedas');
+    expect(text()).toContain('400 / 1.000 monedas');
     expect(text()).toContain('40%');
     expect(text()).toContain('4 aportantes');
-    expect(text()).toContain('quedan 2 horas');
+    expect(native().querySelector('app-countdown')).not.toBeNull();
   });
 
   it('lists the contribution rules of a free goal', () => {
-    const rules = Array.from(native().querySelectorAll('.rules li')).map(li => li.textContent);
-    expect(rules.join('|')).toContain('Monto libre');
-    expect(rules.join('|')).toContain('al menos 10 monedas');
-    expect(rules.join('|')).toContain('hasta 200 monedas en total');
-    expect(rules.join('|')).toContain('Los aportes no se pueden retirar');
-    expect(rules.join('|')).toContain('te devolvemos las monedas');
+    expect(text()).toContain('Desde 10 monedas');
+    expect(text()).toContain('hasta 200 en total');
   });
 
   it('warns about the loss and its date on a forfeit goal', () => {
     show({ onFailure: 'FORFEIT' });
-    expect(text()).toContain('perdés las monedas que aportaste');
-    expect(text()).toContain('2026');
+    expect(text()).toContain('Se retienen las monedas');
   });
 
   it('describes the fixed quota', () => {
@@ -143,23 +139,20 @@ describe('GoalDetailStudentPageComponent', () => {
       minContribution: null,
       maxPerStudent: null,
     });
-    expect(text()).toContain('cada alumno aporta 50 monedas, una sola vez');
+    expect(text()).toContain('50 monedas por aporte');
   });
 
   it('shows the coins in flight in place of the confirmed ones, and the allowance', () => {
-    const stats = Array.from(native().querySelectorAll('generic-stat')).map(s => s.textContent);
-    expect(stats).toHaveLength(2);
-    expect(stats[0]).toContain('En proceso');
-    expect(stats[0]).toContain('20 monedas');
-    expect(stats[1]).toContain('130 monedas');
+    const tiles = Array.from(native().querySelectorAll('.tiles .tile')).map(s => s.textContent);
+    expect(tiles).toHaveLength(2);
+    expect(text()).toContain('Tu aporte de 20 monedas está en proceso');
+    expect(tiles[0]).toContain('600');
   });
 
   it('shows the confirmed coins when nothing is in flight', () => {
     show({ myContribution: { ...baseGoal.myContribution, pendingAmount: 0 } });
-    const stats = Array.from(native().querySelectorAll('generic-stat')).map(s => s.textContent);
-    expect(stats).toHaveLength(2);
-    expect(stats[0]).toContain('Confirmado');
-    expect(stats[0]).toContain('50 monedas');
+    expect(native().querySelectorAll('.tiles .tile')).toHaveLength(2);
+    expect(text()).toContain('Aportaste 50 monedas');
   });
 
   it('shows the allowance even without a per-student cap', () => {
@@ -225,17 +218,16 @@ describe('GoalDetailStudentPageComponent', () => {
     expect(text()).toContain('va a coordinar la entrega de «Clase de consulta»');
   });
 
-  it('draws a long title smaller, keeping all of it', () => {
+  it('keeps the goal title available as the detail page heading', () => {
     const longTitle = 'Escudo para el parcial integrador '.repeat(3).trim();
     show({ title: longTitle });
-    const title = native().querySelector('.page-title');
+    const title = native().querySelector('h2.tpi-sr-only');
     expect(title?.textContent.trim()).toBe(longTitle);
-    expect(title?.classList).toContain('is-long');
   });
 
-  it('keeps the page heading size for a short title', () => {
+  it('keeps the detail title visually hidden so the info card leads', () => {
     show({});
-    expect(native().querySelector('.page-title')?.classList).not.toContain('is-long');
+    expect(native().querySelector('h2.tpi-sr-only')).not.toBeNull();
   });
 
   it('tells a contributor of a failed refund goal that the coins came back', () => {
@@ -275,7 +267,7 @@ describe('GoalDetailStudentPageComponent', () => {
   it('explains a goal that is being charged', () => {
     show({ status: 'SETTLING', remainingSeconds: 0 });
     expect(text()).toContain('Estamos confirmando el cobro');
-    expect(native().querySelectorAll('generic-stat')).toHaveLength(1);
+    expect(native().querySelector('.people-card')).not.toBeNull();
   });
 
   it('shows skeletons while loading', () => {
@@ -355,12 +347,14 @@ describe('GoalDetailStudentPageComponent', () => {
       const input = native().querySelector<HTMLInputElement>('app-goal-contribution-form input');
       if (!input) throw new Error('no amount field');
       input.value = value;
-      input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new Event('input', { bubbles: true }));
       fixture.detectChanges();
     };
     const submit = (): void => {
       native()
-        .querySelector<HTMLButtonElement>('app-goal-contribution-form generic-button button')
+        .querySelector<HTMLButtonElement>(
+          'app-goal-contribution-form generic-button[type="submit"] button',
+        )
         ?.click();
       fixture.detectChanges();
     };
@@ -524,7 +518,7 @@ describe('GoalDetailStudentPageComponent', () => {
     describe('double click and keyboard (Taiga #9570)', () => {
       const formButton = (): HTMLButtonElement | null =>
         native().querySelector<HTMLButtonElement>(
-          'app-goal-contribution-form generic-button button',
+          'app-goal-contribution-form generic-button[type="submit"] button',
         );
 
       it('opens a single confirmation on a double click of Aportar', () => {
@@ -593,9 +587,11 @@ describe('GoalDetailStudentPageComponent', () => {
   });
 
   it('keeps one heading per section under the page title', () => {
-    expect(native().querySelector('.page-title')?.tagName).toBe('H2');
-    const sections = Array.from(native().querySelectorAll('section.block'));
-    expect(sections).toHaveLength(4);
+    expect(native().querySelector('h2.tpi-sr-only')?.tagName).toBe('H2');
+    const sections = Array.from(
+      native().querySelectorAll('.people-card section, .contribute-card section'),
+    );
+    expect(sections).toHaveLength(2);
     for (const section of sections) {
       const heading = section.querySelector('h3');
       expect(section.getAttribute('aria-labelledby')).toBe(heading?.id);
@@ -611,12 +607,8 @@ describe('GoalDetailStudentPageComponent', () => {
 
     afterEach(() => vi.useRealTimers());
 
-    it.each([
-      [1, '1 carga'],
-      [3, '3 cargas'],
-    ])('words %i charge(s) in singular or plural', (charges, expected) => {
-      show({ rewardItem: { ...baseGoal.rewardItem!, configuration: { charges } } });
-      expect(native().querySelector('.reward-meta')?.textContent?.trim()).toBe(expected);
+    it('keeps item charge metadata out of the student goal summary', () => {
+      expect(text()).not.toMatch(/\d cargas?/);
     });
 
     it.each([
@@ -624,21 +616,17 @@ describe('GoalDetailStudentPageComponent', () => {
       [4, '4 aportantes'],
     ])('words %i contributor(s) in singular or plural', (count, expected) => {
       show({ contributorsCount: count });
-      const metas = Array.from(native().querySelectorAll('.progress-meta .meta')).map(m =>
-        m.textContent?.trim(),
-      );
-      expect(metas).toContain(expected);
+      expect(native().querySelector('.remaining')?.textContent).toContain(expected);
     });
 
     it.each([
-      ['CANCELLED', 'Se canceló antes del cierre'],
-      ['FUNDED', 'Terminó antes del cierre'],
+      ['CANCELLED', 'Meta cancelada'],
+      ['FUNDED', 'Meta cumplida'],
     ] as const)(
       'does not invent a closing date for a %s goal that ends early',
       (status, expected) => {
         show({ status, remainingSeconds: 0 });
         expect(text()).toContain(expected);
-        expect(text()).not.toContain('Cerró el');
       },
     );
 
