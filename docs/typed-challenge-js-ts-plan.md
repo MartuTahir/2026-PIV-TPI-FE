@@ -256,3 +256,19 @@ for Vitest ids with a captured sample.
   already handles. `TemplateInstructorTestFilesProvider` keeps `tests/...` paths as they are, so TypeScript hidden tests
   reach the Sandbox unchanged; its Java literals only touch the local path, which TypeScript never uses.
 - Tests: preview service (3 new), policy (4 new), catalog (1 new); 14+22+... related classes green; Checkstyle 0, PMD clean.
+
+## 13. Merge of develop and J3 (refactoring analysis) - 2026-11-08
+
+- Both branches merged with `develop` (BE #521 included). BE conflict: CHANGELOG only, both sections kept. FE conflict:
+  the modality-first selector of this branch wins over the "ticking moves the type" behavior of develop. The `typeMoved`
+  signal and its notices stay, but the type never moves, so two develop tests were replaced by one that asserts it stays.
+  Product note: if develop's behavior is wanted back, this is the place to decide it.
+- develop already brought the TypeScript grammar and `JsProject.of(files, Dialect)`. J3 reused them:
+  `JavaScriptStaticAnalyzer` takes a dialect (`JavaScriptStaticAnalyzer.typeScript()`), registered for refactoring in
+  `EngineConfiguration`. No second analyzer was written.
+- Two defects found by the TypeScript tests, fixed at the source and shared with JavaScript:
+  1. `export const MAX_ITEMS` was not read as a module-level constant, so exported UPPER_CASE constants were penalized.
+  2. A project with no file of the dialect scored 100 (no parse failure). It now reports a parse failure.
+- REFACTORING is creatable in TypeScript only when its analyzer is wired, and the catalog publishes it with
+  `frontend_kind none`. JavaScript stays off.
+- Tests: 8 analyzer, 4 refactoring metrics, 1 catalog, 1 policy (new); 574 related tests green, Checkstyle 0, PMD clean.
