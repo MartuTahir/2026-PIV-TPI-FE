@@ -276,11 +276,16 @@ export class HttpRankingAdapter extends RankingDataPort {
    * reads): photo, and the file number and names when Courses did not bring them. A profile that
    * fails is skipped, so one missing user never hides the table.
    */
-  private profiles(ids: string[], cohortId: string): Observable<ReadonlyMap<string, PublicProfile>> {
+  private profiles(
+    ids: string[],
+    cohortId: string,
+  ): Observable<ReadonlyMap<string, PublicProfile>> {
     if (ids.length === 0) return of(new Map<string, PublicProfile>());
     return forkJoin(
       ids.map(id =>
-        this.http.get<PublicProfile>(this.profileUrl(id, cohortId), quiet()).pipe(catchError(() => of(null))),
+        this.http
+          .get<PublicProfile>(this.profileUrl(id, cohortId), quiet())
+          .pipe(catchError(() => of(null))),
       ),
     ).pipe(
       map(list => {
@@ -337,7 +342,9 @@ export class HttpRankingAdapter extends RankingDataPort {
    * students of a cohort they teach. Every other staff role keeps the general profile.
    */
   private profileUrl(id: string, cohortId: string): string {
-    return this.auth.currentUser()?.role?.toUpperCase() === 'PROFESSOR' ? API.profileInCohort(id, cohortId) : API.profile(id);
+    return this.auth.currentUser()?.role?.toUpperCase() === 'PROFESSOR'
+      ? API.profileInCohort(id, cohortId)
+      : API.profile(id);
   }
 
   /** The own row shows the session's name and the "My character" avatar. */
