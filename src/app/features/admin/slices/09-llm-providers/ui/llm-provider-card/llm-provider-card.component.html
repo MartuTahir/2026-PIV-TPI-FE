@@ -22,7 +22,7 @@
           class="open"
           aria-haspopup="dialog"
           [attr.aria-expanded]="detailOpen()"
-          (click)="openDetail()"
+          (click)="openDetail($event)"
         >
           {{ provider.displayName }}
         </button>

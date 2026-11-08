@@ -8,7 +8,12 @@
     (valueChange)="onProfileChange($event)"
   />
 
-  @if (targetOptions().length > 0) {
+  @if (targetsLoading()) {
+    <div class="execution-limits-form-field" data-testid="target-loading">
+      <span class="execution-limits-form-label">{{ 'autoGrading.target.label' | t }}</span>
+      <generic-spinner size="sm" [label]="'autoGrading.target.loading' | t" />
+    </div>
+  } @else if (targetOptions().length > 0) {
     <div class="execution-limits-form-field">
       <span class="execution-limits-form-label">{{ 'autoGrading.target.label' | t }}</span>
       <generic-segmented

@@ -1,5 +1,6 @@
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 
+import { csharpTestClasses } from './csharp-test-classes';
 import { TestClass } from './test-tree.models';
 import { VITEST_TEST_FILE_PATTERN, vitestTestNames } from './vitest-names';
 
@@ -15,6 +16,12 @@ export const TEST_SOURCE_ROOTS: readonly string[] = ['tests/src/test/java/'];
  * component of a suite from the folder its classes live in, so the form only names them.
  */
 export const COMPONENT_TESTS_ROOT = 'tests/components/';
+
+/**
+ * Hidden tests of a challenge without a composition (Vitest or C#). The Sandbox strips the leading
+ * `tests/` when it repacks the archive, so a Vitest file is named by its path below `tests/`.
+ */
+export const HIDDEN_TESTS_ROOT = 'tests/hidden/';
 
 /** Java test sources inside a component folder, relative to it. */
 const COMPONENT_JAVA_ROOT = 'src/test/java/';
@@ -70,6 +77,17 @@ export function testTreeFromFiles(files: readonly WorkspaceFileDto[]): TestClass
         add({ name, methods: testMethods(file.content) }, name);
       });
   });
+
+  files
+    .filter(file => file.path.startsWith(HIDDEN_TESTS_ROOT))
+    .forEach(file => {
+      if (VITEST_TEST_FILE_PATTERN.test(file.path)) {
+        const name = file.path.slice('tests/'.length);
+        add({ name, methods: vitestTestNames(file.content) }, name);
+      } else if (file.path.endsWith('.cs')) {
+        csharpTestClasses(file.content).forEach(testClass => add(testClass, testClass.name));
+      }
+    });
 
   componentFiles(files).forEach(({ component, relative, file }) => {
     if (relative.startsWith(COMPONENT_JAVA_ROOT) && relative.endsWith('.java')) {

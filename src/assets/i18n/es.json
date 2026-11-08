@@ -628,6 +628,7 @@
       "attempt-ownership-forbidden": "Ese intento no te pertenece.",
       "attempts-exhausted": "No te quedan intentos disponibles para este desafío.",
       "attempt-cooldown-active": "Todavía no podés abrir otro intento. Esperá unos minutos.",
+      "accounting-reservation-rejected": "No pudimos reservar lo que necesita este intento. Revisá tus vidas e ítems e intentá de nuevo.",
       "attempt-type-not-allowed": "Este desafío no admite ese tipo de intento.",
       "active-attempt-exists": "Ya tenés un intento pendiente de corrección en este desafío.",
       "service-unavailable": "El servicio no está disponible en este momento. Probá de nuevo en unos minutos.",
@@ -14561,6 +14562,7 @@
           "hide": "Ocultar",
           "required": "Completá este campo.",
           "httpsOnly": "Tiene que ser una URL HTTPS.",
+          "secretTooLong": "La clave admite hasta {{ max }} caracteres.",
           "testOk": "Conexión OK · {{ ms }} ms",
           "vaultNoteTitle": "La clave se guarda en el vault",
           "vaultNoteBody": "En la base queda solo la referencia y la máscara. Si el proveedor la rechaza, no se guarda nada.",
@@ -16862,7 +16864,8 @@
         "itemLoading": "Cargando el ítem adquirido",
         "itemFailed": "No pudimos leer el ítem",
         "movedItem": "Ítem",
-        "usesLeft": "Usos restantes"
+        "usesLeft": "Usos restantes",
+        "note": "Motivo"
       },
       "resource": "Recurso",
       "resources": {
@@ -16938,7 +16941,9 @@
           "COLLECTIVE_PURCHASE_DEBIT": "Aporte a una meta colectiva",
           "COLLECTIVE_FORFEIT_DEBIT": "Monedas perdidas en una meta colectiva",
           "COINS_REVERSAL": "Reversión de un movimiento",
-          "CHEST_REWARD_CREDIT": "Recompensa de un cofre"
+          "CHEST_REWARD_CREDIT": "Recompensa de un cofre",
+          "MANUAL_GRANT_CREDIT": "Acreditación manual",
+          "MANUAL_GRANT_DEBIT": "Descuento manual"
         },
         "lives": {
           "INITIAL_CREDIT": "Vidas iniciales",
@@ -17058,7 +17063,8 @@
         "goal": "Meta colectiva",
         "lives": "Vidas",
         "items": "Ítems",
-        "reversal": "Reversiones"
+        "reversal": "Reversiones",
+        "manual": "Ajustes manuales"
       },
       "rosterFailed": "No pudimos cargar el padrón: los nombres de los alumnos y la búsqueda no están disponibles.",
       "searchCut": "Hay más de 100 alumnos que coinciden: afiná la búsqueda para verlos a todos.",
@@ -17107,7 +17113,8 @@
         "reversal": "Reversión",
         "life": "Vida",
         "item": "Ítem",
-        "coins": "Monedas"
+        "coins": "Monedas",
+        "manual": "Ajuste manual"
       },
       "itemTitle": {
         "ACQUIRED": "{{ item }} recibido",
@@ -17133,7 +17140,8 @@
         },
         "balanceAfter": "Saldo después",
         "livesAfter": "Vidas después",
-        "active": "Vigente"
+        "active": "Vigente",
+        "madeBy": "Hecho por"
       },
       "linked": {
         "reversed": "Este movimiento se revirtió.",
@@ -17218,6 +17226,105 @@
           "amount": "Monto de monedas",
           "balance": "Saldo de monedas"
         }
+      }
+    },
+    "coinAdjustment": {
+      "open": "Ajuste de crédito",
+      "title": "Ajuste de crédito",
+      "subtitle": "Acreditá o descontá monedas a mano a alumnos del curso",
+      "tabs": {
+        "credit": "Acreditar",
+        "debit": "Desacreditar"
+      },
+      "students": {
+        "legend": "Alumnos",
+        "search": "Buscar por nombre o legajo",
+        "selectAll": "Seleccionar todos",
+        "visibleCount": "{{ selected }}/{{ total }}",
+        "number": "Legajo {{ number }}",
+        "loading": "Cargando los alumnos del curso…",
+        "loadFailed": "No pudimos cargar los alumnos del curso.",
+        "empty": "El curso todavía no tiene alumnos.",
+        "noMatch": "Ningún alumno coincide con la búsqueda.",
+        "required": "Revisá los alumnos elegidos: tienen que ser alumnos del curso.",
+        "singleNotAllowed": "Elegir un solo alumno no está habilitado: elegí al menos dos.",
+        "selectedNotAllowed": "Elegir varios alumnos no está habilitado: elegí uno solo.",
+        "tooMany": "Podés elegir hasta {{ max }} alumnos por movimiento."
+      },
+      "reason": {
+        "label": "Motivo",
+        "placeholder": "Seleccionar motivo",
+        "empty": "No hay motivos disponibles para esta operación.",
+        "conceptInvalid": "Ese motivo ya no está disponible para esta operación: elegí otro.",
+        "description": "Descripción",
+        "descriptionHint": "El alumno la ve en su historial: no incluyas datos personales.",
+        "descriptionRequired": "Escribí una descripción de hasta 100 caracteres."
+      },
+      "amount": {
+        "label": "Monto por alumno",
+        "hint": "Máximo por alumno: {{ max }}. Hasta 2 decimales, con coma o punto.",
+        "errors": {
+          "required": "Escribí el monto.",
+          "format": "Escribí solo números, con coma o punto para los decimales.",
+          "decimals": "Usá hasta 2 decimales.",
+          "positive": "El monto tiene que ser mayor que 0.",
+          "tooLarge": "El monto no puede superar {{ max }} por alumno.",
+          "server": "Revisá el monto: tiene que ser mayor que 0, con hasta 2 decimales y dentro del máximo."
+        }
+      },
+      "missing": {
+        "concept": "Elegí un motivo para continuar.",
+        "description": "Escribí la descripción del motivo para continuar.",
+        "amount": "Escribí un monto válido para continuar.",
+        "students": "Elegí al menos un alumno para continuar."
+      },
+      "summary": {
+        "selected": "{{ count }} alumnos seleccionados",
+        "total": "Total {{ total }}"
+      },
+      "submit": {
+        "credit": "Acreditar",
+        "debit": "Desacreditar",
+        "busy": "Enviando…"
+      },
+      "confirm": {
+        "title": {
+          "credit": "¿Acreditar las monedas?",
+          "debit": "¿Descontar las monedas?"
+        },
+        "message": {
+          "credit": "Vas a acreditar {{ amount }} monedas a {{ count }} alumnos (total {{ total }}). Motivo: \"{{ reason }}\". Esta acción no se puede deshacer desde acá.",
+          "debit": "Vas a descontar {{ amount }} monedas a {{ count }} alumnos (total {{ total }}). Motivo: \"{{ reason }}\". Esta acción no se puede deshacer desde acá."
+        },
+        "back": "Volver"
+      },
+      "success": {
+        "credit": "Se acreditaron {{ amount }} monedas a {{ count }} alumnos.",
+        "debit": "Se descontaron {{ amount }} monedas a {{ count }} alumnos."
+      },
+      "skipped": {
+        "title": "{{ count }} alumnos no recibieron el movimiento",
+        "reason": {
+          "ACCOUNT_INACTIVE": "Ya no está activo en el curso",
+          "ACCOUNT_NOT_FOUND": "No tiene cuenta en este curso",
+          "INSUFFICIENT_AVAILABLE_BALANCE": "No tiene monedas disponibles suficientes",
+          "unknown": "No se le pudo aplicar"
+        }
+      },
+      "errors": {
+        "validation": "Revisá los datos marcados y volvé a intentar.",
+        "archived": "El curso está archivado: no se pueden mover monedas.",
+        "noEligible": "Ninguno de los alumnos elegidos puede recibir este movimiento.",
+        "amountLimit": "El monto supera el máximo permitido por alumno.",
+        "overflow": "El monto es demasiado grande: el saldo de algún alumno superaría el máximo permitido. No se aplicó a nadie; corregí el monto.",
+        "debitDisabled": "Descontar monedas no está habilitado.",
+        "targetNotAllowed": "Esa forma de elegir alumnos no está habilitada.",
+        "tooManyStudents": "Elegiste más alumnos de los permitidos.",
+        "idConflict": "Los datos cambiaron desde la confirmación. Revisalos y confirmá de nuevo.",
+        "forbidden": "No tenés permiso para mover monedas en este curso.",
+        "session": "Tu sesión venció. Volvé a iniciar sesión e intentá de nuevo.",
+        "disabled": "El ajuste manual de monedas todavía no está habilitado en este curso.",
+        "retry": "No pudimos completar la operación. Probá de nuevo."
       }
     }
   },
@@ -18507,6 +18614,8 @@
       "inventoryTitle": "Abrir tu mochila con los ítems comprados en el curso",
       "myBadges": "Mis insignias",
       "myBadgesTooltip": "Ver las insignias que desbloqueaste en este curso",
+      "showAgent": "Agente",
+      "showAgentTooltip": "Volver a mostrar la burbuja del agente del curso",
       "invitationAria": "Código de invitación del curso",
       "codeAria": "Código {{ code }}",
       "copyAria": "Copiar código de invitación {{ code }}",
@@ -26540,6 +26649,7 @@
       "validation": "No pudimos preparar el intento con estos datos. Volvé al nodo del curso e intentá abrirlo desde ahí.",
       "missing": "Este desafío ya no está disponible. Volvé al curso y actualizá el roadmap.",
       "exhausted": "No te quedan intentos disponibles para este desafío.",
+      "insufficientLives": "Este intento arriesga una vida y no te queda ninguna libre. Vas a poder intentarlo de nuevo cuando tengas una vida libre.",
       "contentPending": "El docente todavía no terminó de validar este desafío. Volvé a intentarlo más tarde.",
       "cooldown": "Todavía no podés abrir otro intento. Esperá unos minutos y volvé a probar.",
       "unavailable": "El servicio de desafíos no responde en este momento. Probá de nuevo en unos segundos.",
@@ -28507,7 +28617,7 @@
   },
   "challengeProvisioning": {
     "creatingTitle": "Creando el repositorio en GitHub…",
-    "creatingBody": "Ya podés editar la plantilla. Guardamos tus cambios en este navegador y vas a poder guardarlos en el repositorio apenas termine.",
+    "creatingBody": "El editor de código se abre apenas termine. Los cambios que ya hiciste siguen guardados en este navegador y vas a poder guardarlos en el repositorio.",
     "ready": "El repositorio está listo. Ya podés guardar.",
     "failedTitle": "No pudimos crear el repositorio",
     "failedBody": "Tus cambios siguen guardados en este navegador. Reintentá la creación para poder guardar.",
@@ -28965,6 +29075,11 @@
     "loadingTitle": "Cargando desafío…",
     "untitledChallenge": "Desafío sin título",
     "tabFocusHint": "Tab mueve el foco · Ctrl+M para volver a indentar",
+    "editorWait": {
+      "loadingTitle": "Cargando repositorio",
+      "loadingBody": "El editor se abre cuando el repositorio del desafío esté listo. Mientras tanto podés revisar el resto de la página.",
+      "unavailable": "El editor se abre cuando el repositorio esté disponible. Revisá el aviso de arriba para reintentar."
+    },
     "statementPreviewTab": "Vista previa",
     "statementPreviewEmpty": "Escribí la consigna en Contenido para ver la vista previa.",
     "saveConflict": "La plantilla cambió en el repositorio desde que la abriste. Combinamos tus cambios con la versión actual: revisalos y guardá de nuevo.",
@@ -30783,6 +30898,7 @@
       "locked": "Ya hay entregas de alumnos: el destino no se puede cambiar.",
       "lockedLabel": "Destino bloqueado",
       "errorTitle": "No se pudo asignar el destino",
+      "loading": "Cargando destinos de ejecución...",
       "saveFailed": "No se pudo guardar el destino. Probá de nuevo.",
       "unavailable": "El destino elegido ya no está disponible. Elegí otro y probá de nuevo."
     },
@@ -31089,8 +31205,10 @@
         "usage": "Uso diario",
         "open": "Preguntale al agente",
         "close": "Cerrar el chat del agente",
+        "legend": "Usa el material del curso",
+        "hideAria": "Ocultar la burbuja del agente",
         "title": "Agente",
-        "placeholder": "Tu pregunta",
+        "placeholder": "Escribí un mensaje",
         "send": "Enviar",
         "thinking": "Pensando…",
         "retry": "Reintentar",
