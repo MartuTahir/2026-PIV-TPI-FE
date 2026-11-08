@@ -1149,7 +1149,7 @@ describe('CohortGeneralPageComponent', () => {
       expect(syncSpy).toHaveBeenCalledWith({ quiet: true });
     });
 
-    it('only reads the sections again after saving when the sync is fine', () => {
+    it('reads the sections and syncs them again after saving when the sync is fine', () => {
       const roadmapStore = TestBed.inject(RoadmapStore);
       vi.spyOn(roadmapStore, 'sectionSync').mockReturnValue({ status: 'idle' });
       const syncSpy = vi.spyOn(roadmapStore, 'syncSections').mockImplementation(() => undefined);
@@ -1158,7 +1158,7 @@ describe('CohortGeneralPageComponent', () => {
       fixture.componentInstance.onSectionSettingsSaved();
 
       expect(reload).toHaveBeenCalled();
-      expect(syncSpy).not.toHaveBeenCalled();
+      expect(syncSpy).toHaveBeenCalledWith({ quiet: true, onOk: undefined });
     });
 
     it('lets the course status offer «Renombrar» on the primary roadmap', () => {

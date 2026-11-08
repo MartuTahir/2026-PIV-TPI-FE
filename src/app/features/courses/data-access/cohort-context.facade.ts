@@ -42,6 +42,21 @@ export class CohortContextFacade {
   /** Resolved membership permissions for the authenticated professor. */
   readonly membership = signal<CohortMembershipResponse | null>(null);
 
+  /** Cohort the current membership error belongs to, so it cannot leak across navigation. */
+  private readonly membershipErrorCohortId = signal<string | null>(null);
+
+  /** Recoverable membership error, translated with the currently active language. */
+  readonly membershipError = computed(() => {
+    if (!this.membershipErrorCohortId()) {
+      return null;
+    }
+    this.i18n.lang();
+    return this.i18n.t('courses.layout.membershipError');
+  });
+
+  /** Whether a user-requested membership retry is in flight. */
+  readonly isRetryingMembership = signal(false);
+
   /** Loading indicator for cohort data retrieval. */
   readonly isLoading = signal<boolean>(false);
 
@@ -171,6 +186,9 @@ export class CohortContextFacade {
     // finalize runs now, before the new request state is set.
     this.cancelLoad();
     this.requestedCohortId = cohortId;
+    if (this.membershipErrorCohortId() !== null && this.membershipErrorCohortId() !== cohortId) {
+      this.clearMembershipError();
+    }
     if (this.cohort()?.id !== cohortId) {
       this.cohort.set(null);
       this.saveCodeError.set('');
@@ -205,6 +223,40 @@ export class CohortContextFacade {
   /** Sets the resolved membership response in the context. */
   setMembership(membership: CohortMembershipResponse): void {
     this.membership.set(membership);
+    this.clearMembershipError();
+  }
+
+  /** Records a membership read failure without treating it as a permission refusal. */
+  setMembershipFailure(cohortId: string): void {
+    this.requestedCohortId = cohortId;
+    this.membership.set(null);
+    this.membershipErrorCohortId.set(cohortId);
+    this.isRetryingMembership.set(false);
+  }
+
+  /** Whether a transient membership failure is already visible for this route. */
+  hasMembershipErrorFor(cohortId: string): boolean {
+    return this.membershipErrorCohortId() === cohortId;
+  }
+
+  /** Starts a manual retry only for the cohort whose failure is currently shown. */
+  beginMembershipRetry(cohortId: string): boolean {
+    if (!this.hasMembershipErrorFor(cohortId) || this.isRetryingMembership()) {
+      return false;
+    }
+    this.isRetryingMembership.set(true);
+    return true;
+  }
+
+  /** Clears the in-flight state when a retry completes or its view is destroyed. */
+  finishMembershipRetry(): void {
+    this.isRetryingMembership.set(false);
+  }
+
+  /** Clears the transient membership failure after recovery or a confirmed refusal. */
+  clearMembershipError(): void {
+    this.membershipErrorCohortId.set(null);
+    this.isRetryingMembership.set(false);
   }
 
   /** Sets the cohort directly (e.g. from tests or preloaded state). */
@@ -212,6 +264,9 @@ export class CohortContextFacade {
     this.cohort.set(cohort);
     this.requestedCohortId = cohort?.id ?? null;
     this.error.set(null);
+    if (cohort?.id !== this.membershipErrorCohortId()) {
+      this.clearMembershipError();
+    }
   }
 
   /**
@@ -306,6 +361,7 @@ export class CohortContextFacade {
     this.requestedCohortId = null;
     this.cohort.set(null);
     this.membership.set(null);
+    this.clearMembershipError();
     this.error.set(null);
     this.isLoading.set(false);
     this.isSavingCode.set(false);

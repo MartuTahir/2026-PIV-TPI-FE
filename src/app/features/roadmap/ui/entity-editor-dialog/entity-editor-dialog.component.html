@@ -380,6 +380,10 @@
             "
             [placeholder]="'entityEditor.descriptionPlaceholder' | t"
             [rows]="3"
+            [showCount]="kind() === 'node'"
+            [maxLength]="kind() === 'node' ? descriptionMaxLength : undefined"
+            [countLabel]="'entityEditor.descriptionCount' | t"
+            [error]="descriptionError()"
             [(value)]="description"
           />
 
