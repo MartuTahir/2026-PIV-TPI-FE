@@ -482,6 +482,16 @@ const PROFESSOR_PERMISSIONS = [
   'accounting.cohort-economy.read',
 ];
 
+/** What the course calibration asks of a professor (`--calibration` profile only). */
+const CALIBRATION_PERMISSIONS = [
+  'llm.calibrations.read',
+  'llm.rubric.read',
+  'llm.rubric.write',
+  'llm.golden-set.read',
+  'llm.golden-set.write',
+  'llm.calibration.write',
+];
+
 /**
  * Permission codes of a STUDENT, only the ones the theoretical attempt routes ask for
  * (`answerTheoreticalAttempts` and `reviewOwnTheoreticalAttempts` in permissions.service.ts). Without
@@ -517,10 +527,12 @@ if (process.env.CREATE_CHALLENGE_PREVIEW !== '1') {
       version: 1,
       permissions:
         user.role === 'PROFESSOR'
-          ? PROFESSOR_PERMISSIONS
-          : user.role === 'STUDENT'
-            ? STUDENT_PERMISSIONS
-            : [],
+          ? [...PROFESSOR_PERMISSIONS, ...(CALIBRATION_MOCK ? CALIBRATION_PERMISSIONS : [])]
+          : user.role === 'ADMIN' && CALIBRATION_MOCK
+            ? CALIBRATION_PERMISSIONS.filter(code => code.endsWith('.read'))
+            : user.role === 'STUDENT'
+              ? STUDENT_PERMISSIONS
+              : [],
     });
   });
 }
