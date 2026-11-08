@@ -4,7 +4,8 @@
 }
 
 /* The card shell fills its host, so the cards of a grid row share one height. */
-app-market-item-card {
+app-market-item-card,
+app-shop-card {
   height: 100%;
 }
 
@@ -53,6 +54,8 @@ app-market-item-card {
   filter: grayscale(1);
   opacity: 0.5;
 }
+
+/* ---- List row --------------------------------------------------------------------------------- */
 
 .row {
   --offer: var(--accent-primary-fill);

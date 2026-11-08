@@ -12,6 +12,4 @@ export const environment = {
   customNotificationSoundsEnabled: true,
   // Local preview ONLY (`npm run dev:grading-plan`): environment.ts with the grading plan on.
   gradingPlanEnabled: true,
-  // Same as environment.ts: off until the Motor removes its hard retry cap (issue #449).
-  lifePaidAttemptsEnabled: false,
 };

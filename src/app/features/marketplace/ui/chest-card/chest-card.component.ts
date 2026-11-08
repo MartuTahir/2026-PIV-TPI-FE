@@ -11,6 +11,8 @@ import {
   chestRarityTone,
 } from '../chest-rarity/chest-rarity';
 
+import { ItemArtComponent } from '../item-art/item-art.component';
+
 /**
  * Presentational card showing a published chest in the student chest selector grid:
  * includes rarity glow derived from its best prize, name, price, remaining purchases, and selection button.
@@ -19,7 +21,7 @@ import {
  */
 @Component({
   selector: 'app-chest-card',
-  imports: [GenericBadge, GenericButton, GenericCard, GenericItemIcon, TPipe],
+  imports: [ItemArtComponent, GenericBadge, GenericButton, GenericCard, GenericItemIcon, TPipe],
   host: { '(click)': 'onCard()', '[class.can-pick]': '!isBlocked()' },
   template: `
     <generic-card padding="md" [class]="'chest-card ' + rarityClass()">
@@ -28,12 +30,7 @@ import {
           {{ 'marketplace.chests.rarity.' + bestRarity() | t }}
         </generic-badge>
 
-        <generic-item-icon
-          class="chest-art"
-          [kind]="icon().kind"
-          [variant]="icon().variant"
-          [size]="96"
-        />
+        <app-item-art class="chest-art" [kind]="icon().kind" [color]="icon().variant" [size]="96" />
 
         <span class="chest-name" [title]="chest().name">{{ chest().name }}</span>
 
