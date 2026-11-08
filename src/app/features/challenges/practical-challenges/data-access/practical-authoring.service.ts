@@ -41,6 +41,7 @@ export const PRACTICAL_AUTHORING_LAYOUT_RULES = [
   '- All new private or hidden test sources belong under the repository root tests/ tree (the tests wrapper).',
   '- For a Java challenge, private or hidden tests go at tests/src/test/java/ar/edu/utn/hidden/<Name>Test.java; never at src/test/java/ar/edu/utn/hidden/.',
   '- For a Java challenge, public or visible tests go at src/test/java/ar/edu/utn/visible/<Name>Test.java; never at src/test/java/ar/edu/utn/public/.',
+  '- For a TypeScript challenge, private or hidden tests go at tests/hidden/<name>.test.ts and public or visible tests at visible/<name>.test.ts.',
   '- Never create a private or hidden test under src/test/ or test/, and never duplicate a tests/ file in the student source tree.',
   '- The grading configuration always goes at tests/grading.yml; never create a root grading.yml or grading.yaml.',
   '- Treat every path already present in the snapshot as existing: use MODIFY (or DELETE) for it, never CREATE. Use CREATE only for a path that does not exist yet, and do not duplicate or rename an existing file.',

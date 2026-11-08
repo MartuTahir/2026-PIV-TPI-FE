@@ -39,7 +39,9 @@ export function bugFixTestMarks(
   baseline: BugFixBaseline | null,
   labels: BugFixTestMarkLabels,
 ): BugFixTestMark[] {
-  if (!path || !path.endsWith('.java') || !baseline) return [];
+  if (!path || !baseline) return [];
+  if (TYPESCRIPT_PATH.test(path)) return vitestTestMarks(path, content, baseline, labels);
+  if (!path.endsWith('.java')) return [];
   const code = withoutLiterals(content.split(/\r?\n/));
   const outcomes = [
     ...baseline.failingTests.map(id => ({ id, tone: 'danger' as const, label: labels.failing })),
@@ -59,6 +61,85 @@ export function bugFixTestMarks(
     }
   }
   return [...marks.values()].sort((first, second) => first.from - second.from);
+}
+
+/** Source files of TypeScript, whose tests are read as Vitest cases. */
+const TYPESCRIPT_PATH = /\.(?:ts|mts|cts)$/i;
+
+/** A Vitest case of the run, as `suite#describe > it#index`: the suite is the path of the test file. */
+interface VitestCase {
+  readonly suite: string;
+  readonly title: string;
+}
+
+/**
+ * Reads `hidden/boundary.test.ts#describe > it#3`: the suite, and the title of the `it` that closes the name.
+ * @param id case id of the run
+ * @returns the suite and the title, or null when the id names no case
+ */
+function parseVitestCase(id: string): VitestCase | null {
+  const separator = id.indexOf('#');
+  if (separator <= 0) return null;
+  const name = id.slice(separator + 1).replace(/#\d+$/, '');
+  const title = name.split(' > ').pop()?.trim() ?? '';
+  return title ? { suite: id.slice(0, separator).replaceAll('\\', '/'), title } : null;
+}
+
+/**
+ * The Vitest version of {@link bugFixTestMarks}: a case belongs to the file when its suite ends the file path, and
+ * the mark spans its `it('title', ...)` call up to the brace that closes it.
+ */
+function vitestTestMarks(
+  path: string,
+  content: string,
+  baseline: BugFixBaseline,
+  labels: BugFixTestMarkLabels,
+): BugFixTestMark[] {
+  const normalized = `/${path.replaceAll('\\', '/')}`;
+  const lines = content.split(/\r?\n/);
+  const code = withoutLiterals(lines);
+  const outcomes = [
+    ...baseline.failingTests.map(id => ({ id, tone: 'danger' as const, label: labels.failing })),
+    ...baseline.passingTests.map(id => ({ id, tone: 'success' as const, label: labels.passing })),
+  ];
+  const marks = new Map<string, BugFixTestMark>();
+  for (const outcome of outcomes) {
+    const test = parseVitestCase(outcome.id);
+    if (!test || !normalized.endsWith(`/${test.suite}`)) continue;
+    const span = vitestCaseSpan(lines, code, test.title);
+    if (!span) continue;
+    const key = `${span.from}:${span.to}`;
+    if (!marks.has(key) || outcome.tone === 'danger') {
+      marks.set(key, { ...span, label: outcome.label, tone: outcome.tone });
+    }
+  }
+  return [...marks.values()].sort((first, second) => first.from - second.from);
+}
+
+/** Lines of the `it` or `test` call with a title, up to the brace that closes its body. */
+function vitestCaseSpan(
+  lines: readonly string[],
+  code: readonly string[],
+  title: string,
+): { from: number; to: number } | null {
+  const call = new RegExp(`\\b(?:it|test)\\(\\s*(['"\`])${escapeRegExp(title)}\\1`);
+  const start = lines.findIndex(line => call.test(line));
+  if (start < 0) return null;
+  let depth = 0;
+  let opened = false;
+  for (let index = start; index < code.length; index += 1) {
+    for (const character of code[index]) {
+      if (character === '{') {
+        depth += 1;
+        opened = true;
+      } else if (character === '}') {
+        depth -= 1;
+      }
+    }
+    if (opened && depth <= 0) return { from: start + 1, to: index + 1 };
+    if (!opened && /\)\s*;?\s*$/.test(code[index])) return { from: start + 1, to: index + 1 };
+  }
+  return { from: start + 1, to: start + 1 };
 }
 
 /**
