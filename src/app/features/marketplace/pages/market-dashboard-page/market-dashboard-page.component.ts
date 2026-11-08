@@ -40,6 +40,7 @@ import { itemIconOf } from '../../data-access/item-icon';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { MarketFeaturedItem } from '../../ui/market-section-card/market-section-card.component';
+import { ItemArtComponent } from '../../ui/item-art/item-art.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
@@ -52,6 +53,7 @@ const CLOCK_TICK_MS = 5000;
   selector: 'app-market-dashboard-page',
   host: { 'data-market-viewport': '' },
   imports: [
+    ItemArtComponent,
     NgTemplateOutlet,
     TPipe,
     GenericButton,
@@ -131,10 +133,10 @@ const CLOCK_TICK_MS = 5000;
               </div>
               <div class="hero-media" aria-hidden="true">
                 @if (slide.item; as item) {
-                  <generic-item-icon
+                  <app-item-art
                     [kind]="item.icon.kind"
                     [tier]="item.icon.tier"
-                    [variant]="item.icon.variant"
+                    [color]="item.icon.variant"
                     [size]="168"
                   />
                 } @else {

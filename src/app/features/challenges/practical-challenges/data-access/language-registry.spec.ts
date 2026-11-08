@@ -40,7 +40,13 @@ describe('language registry', () => {
     ).toBe('vitest run');
     expect(javascript.setupPath('test-public', 'sum')).toBe('visible/sum.test.js');
     expect(javascript.setupPath('test-private', 'sum.spec.js')).toBe('tests/hidden/sum.spec.js');
-    expect(javascript.setupContent('test-private')).toContain("'../../src/index.js'");
+    expect(javascript.setupContent('test-private')).toContain("'../src/index.js'");
+    expect(
+      buildAuthoringTemplate('private-test', 'tests/hidden/index.spec.js', javascript),
+    ).toContain("'../src/index.js'");
+    expect(
+      javascript.scaffolding.find(file => file.path === 'tests/hidden/index.spec.js')?.content,
+    ).toContain("'../src/index.js'");
     expect(authoringTemplatePaths(javascript)['public-test']).toBe('visible/index.test.js');
     expect(authoringTemplatePaths(javascript)['private-test']).toBe('tests/hidden/index.spec.js');
     for (const extension of ['js', 'mjs', 'cjs'])

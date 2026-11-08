@@ -451,6 +451,20 @@ const writeEditorHeight = (key: string, height: number): void => {
                 <p>{{ 'technologySelector.h2RemovedWithJava' | t }}</p>
               </generic-callout>
             }
+            @if (selection.typeMoved(); as moved) {
+              <generic-callout tone="info" density="compact" [live]="true">
+                <p>
+                  {{
+                    'technologySelector.typeMoved'
+                      | t
+                        : {
+                            from: 'contentPage.type.' + moved.from | t,
+                            to: 'contentPage.type.' + moved.to | t,
+                          }
+                  }}
+                </p>
+              </generic-callout>
+            }
             @if (!selection.singleTechnology() && selection.stackOptions().length) {
               <app-web-stack-selector
                 [stacks]="selection.stackOptions()"

@@ -1,4 +1,4 @@
-import { Router } from '@angular/router';
+import { Router, UrlTree } from '@angular/router';
 
 import {
   organizationSegmentFromPath,
@@ -16,6 +16,16 @@ const ROOT_PLATFORM_PATHS: ReadonlySet<string> = new Set([
   '/accept-terms',
 ]);
 
+/**
+ * The URL a navigation that is still in flight is heading to, or `null` when none is. While it runs
+ * `router.url` is still the previous page (or '/' at boot), so a redirect that must keep the
+ * requested destination reads it here instead.
+ */
+export function attemptedNavigationUrl(router: Pick<Router, 'currentNavigation'>): UrlTree | null {
+  const navigation = router.currentNavigation();
+  return navigation?.finalUrl ?? navigation?.initialUrl ?? null;
+}
+
 /** Returns the active auth namespace, including the browser path before router startup. */
 export function isPlatformNamespace(router: Pick<Router, 'url'> | null): boolean {
   const url = currentUrl(router);
@@ -27,6 +37,21 @@ export function isPlatformNamespace(router: Pick<Router, 'url'> | null): boolean
   const query = url.split('?', 2)[1]?.split('#', 1)[0] ?? '';
   const returnUrl = new URLSearchParams(query).get('returnUrl');
   return !organizationSlugFromUrl(returnUrl ?? '');
+}
+
+/** The cookie-backed session a tab belongs to: the platform or one organization. */
+export type SessionNamespace = 'platform' | 'organization';
+
+/**
+ * The session namespace named by the real browser URL. The app boot runs before the router
+ * resolves, so `router.url` is still `/`; this reads `location` instead. `/platform` and the root
+ * auth screens belong to the platform (the root guard normalizes them there), the bare root
+ * redirects to the platform login, and every organization path is scoped under `/o/:slug`.
+ */
+export function sessionNamespaceFromLocation(): SessionNamespace {
+  if (typeof location === 'undefined') return 'organization';
+  if (location.pathname === '/') return 'platform';
+  return isPlatformNamespace(null) ? 'platform' : 'organization';
 }
 
 /** Builds an auth URL inside the active organization or platform route tree. */

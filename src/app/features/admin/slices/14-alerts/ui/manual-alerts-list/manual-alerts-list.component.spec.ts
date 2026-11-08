@@ -1,9 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { GenericTable } from '@2026-p4-fe/ui';
-
 import { expect, vi } from 'vitest';
+
+import { GenericTable } from '@2026-p4-fe/ui';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -65,9 +65,22 @@ describe('ManualAlertsListComponent', () => {
     // WHEN
     fixture.detectChanges();
 
-    // THEN a loading status, never "there are no manual alerts" while the list is on its way
-    expect(root().querySelector('[role="status"]')).not.toBeNull();
+    // THEN a loading status, never "no manual alerts were sent" while the list is on its way
+    expect(root().querySelector('[role="status"]')?.textContent).toContain('Cargando');
     expect(root().textContent).not.toContain('Todavía no se enviaron alertas manuales');
+  });
+
+  it('loadingWithRowsHeld_keepsTheTable', () => {
+    // GIVEN the container holds the last page while a sorted one loads
+    fixture.componentRef.setInput('alerts', [alert(1)]);
+    fixture.componentRef.setInput('loading', true);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN the table stays, so its sorted header is not lost
+    expect(root().querySelector('generic-table')).not.toBeNull();
+    expect(root().querySelector('generic-skeleton')).toBeNull();
   });
 
   it('rows_nameTheCourseTheAuthorAndTheReachNeverByIds', () => {
@@ -181,6 +194,74 @@ describe('ManualAlertsListComponent', () => {
 
     // THEN
     expect(root().textContent).toContain('Alertas manuales enviadas');
+  });
+
+  it('rows_holdWhatTheBackendSortsByAndShowTheWords', () => {
+    // GIVEN
+    fixture.componentRef.setInput('alerts', [alert(1, { noticesCount: 12 })]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN the sortable cells keep the raw count and instant; the table shows the words
+    const [row] = component.rows();
+    expect(row['notices']).toBe(12);
+    expect(row['sentAt']).toBe('2026-10-21T18:00:00Z');
+    expect(root().textContent).toContain('12 avisos');
+    expect(root().textContent).not.toContain('2026-10-21T18:00:00Z');
+  });
+
+  it('columns_onlyTheOnesTheBackendSortsByHaveAnArrow', () => {
+    // GIVEN / WHEN
+    const sortable = component
+      .columns()
+      .filter(column => column.sortable)
+      .map(column => column.key);
+
+    // THEN the course, the recipients and the author are names only this screen knows
+    expect(sortable).toEqual(['title', 'notices', 'sentAt']);
+  });
+
+  it('sortChange_asksTheBackendForTheWholeHistoryInThatOrder', () => {
+    // GIVEN
+    fixture.componentRef.setInput('alerts', [alert(1)]);
+    fixture.detectChanges();
+    const sorts: string[] = [];
+    component.sortChange.subscribe(sort => sorts.push(sort));
+
+    // WHEN
+    fixture.debugElement
+      .query(By.directive(GenericTable))
+      .triggerEventHandler('sortChange', { key: 'notices', direction: 'desc' });
+    fixture.debugElement
+      .query(By.directive(GenericTable))
+      .triggerEventHandler('sortChange', { key: 'sentAt', direction: 'asc' });
+    fixture.debugElement
+      .query(By.directive(GenericTable))
+      .triggerEventHandler('sortChange', { key: 'title', direction: 'asc' });
+    fixture.debugElement
+      .query(By.directive(GenericTable))
+      .triggerEventHandler('sortChange', { key: 'course', direction: 'asc' });
+
+    // THEN
+    expect(sorts).toEqual(['notices_count,desc', 'created_at,asc', 'title,asc']);
+  });
+
+  it('rowMenu_offersDeleteNamedByTheAlertAndEmitsIt', () => {
+    // GIVEN
+    const removed: ManualAlert[] = [];
+    component.delete.subscribe(picked => removed.push(picked));
+    fixture.componentRef.setInput('alerts', [alert(1), alert(2)]);
+    fixture.detectChanges();
+
+    // WHEN
+    component.onRowAction(component.rows()[1]);
+    component.onRowAction({ id: 'gone' });
+
+    // THEN only the alert of the row is asked for, and the row menu says what it deletes
+    expect(removed.map(picked => picked.id)).toEqual(['ma-2']);
+    expect(component.rowActions()).toEqual([{ id: 'delete', label: 'Eliminar', danger: true }]);
+    expect(root().querySelector('[aria-label="Acciones: Aviso 2"]')).not.toBeNull();
   });
 
   it('renders the server window without slicing it again', () => {

@@ -27,7 +27,6 @@ import {
   GenericConfirmModal,
   GenericDateTimeField,
   GenericDisclosure,
-  GenericDrawer,
   GenericIcon,
   type GenericIconName,
   GenericInput,
@@ -144,6 +143,7 @@ import {
   type RequirementRef,
 } from '../../domain/requirement-picker';
 import { isRuleGroup, needsRuleTree, ruleLeavesTyped } from '../../domain/rule-tree';
+import { NODE_DESCRIPTION_MAX_LENGTH, NODE_NAME_MAX_LENGTH } from '../../domain/node-limits';
 import {
   NO_PREREQUISITE_OPTIONS,
   optionIdsOf,
@@ -310,7 +310,7 @@ export interface EditorResult {
    */
   difficulty?: Difficulty | null;
   /** Effects of the items the node allows; absent means no override, [] means none. */
-  allowedItemEffects?: ItemEffect[];
+  allowedItemEffects?: ItemEffect[] | null;
   /**
    * Availability window of the node, as ISO-8601 instants. Absent means no bound: the node is
    * always open on that side.
@@ -412,7 +412,6 @@ const CHALLENGE_CHANGE_LABELS: Readonly<Record<string, string>> = {
     GenericCheckbox,
     GenericConfirmModal,
     GenericDateTimeField,
-    GenericDrawer,
     GenericDisclosure,
     GenericBreadcrumb,
     GenericIcon,
@@ -451,7 +450,6 @@ const CHALLENGE_CHANGE_LABELS: Readonly<Record<string, string>> = {
 })
 export class EntityEditorDialogComponent implements OnInit {
   protected readonly help = ROADMAP_HELP_TOPICS;
-  readonly presentation = input<'drawer' | 'inline'>('drawer');
   readonly saving = input(false);
   readonly kind = input<EditorKind>('section');
   readonly heading = input('');
@@ -1694,7 +1692,9 @@ export class EntityEditorDialogComponent implements OnInit {
         return;
       }
       const selectedTitle = this.selectedChallengeTitle();
-      const normalizedTitle = selectedTitle ? selectedTitle.trim().slice(0, NAME_MAX_LENGTH) : '';
+      const normalizedTitle = selectedTitle
+        ? selectedTitle.trim().slice(0, NODE_NAME_MAX_LENGTH)
+        : '';
 
       if (id !== this.lastHandledChallengeId) {
         this.lastHandledChallengeId = id;
@@ -1743,7 +1743,7 @@ export class EntityEditorDialogComponent implements OnInit {
           if (this.difficulty() !== normalized) this.difficulty.set(normalized);
         }
         if (initialChallengeTitle && this.isNew() && !this.userEditedTitle) {
-          this.title.set(initialChallengeTitle.slice(0, NAME_MAX_LENGTH));
+          this.title.set(initialChallengeTitle.slice(0, NODE_NAME_MAX_LENGTH));
         }
         // A course that turns the AI off turns it off on the node too: it can never be saved on.
         const allowed = aiEnabled && initialUsesAi === true;
@@ -1874,6 +1874,15 @@ export class EntityEditorDialogComponent implements OnInit {
     if (!format) return;
     this.editingResource.set(resource);
     this.openHtmlEditor(format, 'edit');
+  }
+
+  /** Whether a resource is a link or an external video, and which, when the dialog knows it. */
+  private externalTypeOf(resource: PublishedResource): ExternalResourceType | null {
+    if (resource.externalType) return resource.externalType;
+    if (resource.contentType === 'LINK' || resource.contentType === 'VIDEO_EXTERNAL') {
+      return resource.contentType;
+    }
+    return resource.id === this.contentId() ? this.externalTypeOfInitialResource() : null;
   }
 
   private externalTypeOfInitialResource(): ExternalResourceType | null {
@@ -2058,11 +2067,12 @@ export class EntityEditorDialogComponent implements OnInit {
     const publication =
       this.richContentFormat() === 'markdown'
         ? targetContentId
-          ? contentService!.replaceFile(cohortId, sectionId, targetContentId, {
-              type: 'FILE',
+          ? // A new version of the same content: the id, and every node that reads it, stay.
+            contentService!.replaceFile(
+              targetContentId,
+              new File([source], `${title}.md`, { type: 'text/markdown' }),
               title,
-              file: new File([source], `${title}.md`, { type: 'text/markdown' }),
-            })
+            )
           : contentService!.publish(
               cohortId,
               {
@@ -2201,15 +2211,22 @@ export class EntityEditorDialogComponent implements OnInit {
         const cohortId = this.courseCohortId();
         const sectionId = normalizeCourseSectionId(this.courseSectionId());
         const service = this.courseContentService;
-        if (!cohortId || !service || this.uploadingResource()) return;
+        // Same type: a new version under the same id. A link that became a video (or the other
+        // way round) is another content, published in its place, which needs the cohort.
+        const inPlace = this.externalTypeOf(editingResource) === resolution.type;
+        if ((!inPlace && !cohortId) || !service || this.uploadingResource()) return;
         this.uploadingResource.set(true);
         this.externalError.set('');
-        service
-          .replaceExternal(cohortId, sectionId, editingResource.id, {
-            type: resolution.type,
-            title: this.title().trim() || editingResource.title,
-            url: resolution.url,
-          })
+        const title = this.title().trim() || editingResource.title;
+        const replacement =
+          !inPlace && cohortId
+            ? service.republishAs(cohortId, sectionId, editingResource.id, {
+                type: resolution.type,
+                title,
+                url: resolution.url,
+              })
+            : service.replaceExternal(editingResource.id, resolution.url, title);
+        replacement
           .pipe(
             takeUntilDestroyed(this.destroyRef),
             finalize(() => this.uploadingResource.set(false)),
@@ -2261,35 +2278,40 @@ export class EntityEditorDialogComponent implements OnInit {
 
     this.uploadingResource.set(true);
     this.externalError.set('');
-    service
-      .publish(cohortId, { type: resolution.type, title, url: resolution.url }, sectionId)
-      .pipe(finalize(() => this.uploadingResource.set(false)))
-      .subscribe({
-        next: content => {
-          const replaced = this.replacingResource();
-          this.contentId.set(content.id);
-          // The published Courses resource is the node's single source of truth. Keeping the raw
-          // URL here as well would make the roadmap save two representations of the same resource.
-          this.url.set('');
-          this.recordPublishedResource(content, replaced?.id);
-          if (replaced && replaced.id !== content.id) {
-            service.deleteContent(replaced.id).subscribe({
-              next: () => {
-                this.publishedResources.update(list =>
-                  list.filter(item => item.id !== replaced.id),
-                );
-                this.resourceUploaded.emit(content.title);
-              },
-              error: () => undefined,
-            });
-          }
-          this.replacingResource.set(null);
-          this.externalModalOpen.set(false);
-          this.autoSwitched = false;
-          this.clearMaterialSourceSelection();
-        },
-        error: () => this.externalError.set(this.i18n.t('entityEditor.uploadError')),
-      });
+    const replacing = this.replacingResource();
+    // Replacing with the same type keeps the content id; otherwise a new one is published.
+    const publication =
+      replacing && this.externalTypeOf(replacing) === resolution.type
+        ? service.replaceExternal(replacing.id, resolution.url, title || undefined)
+        : service.publish(
+            cohortId,
+            { type: resolution.type, title, url: resolution.url },
+            sectionId,
+          );
+    publication.pipe(finalize(() => this.uploadingResource.set(false))).subscribe({
+      next: content => {
+        const replaced = this.replacingResource();
+        this.contentId.set(content.id);
+        // The published Courses resource is the node's single source of truth. Keeping the raw
+        // URL here as well would make the roadmap save two representations of the same resource.
+        this.url.set('');
+        this.recordPublishedResource(content, replaced?.id);
+        if (replaced && replaced.id !== content.id) {
+          service.deleteContent(replaced.id).subscribe({
+            next: () => {
+              this.publishedResources.update(list => list.filter(item => item.id !== replaced.id));
+              this.resourceUploaded.emit(content.title);
+            },
+            error: () => undefined,
+          });
+        }
+        this.replacingResource.set(null);
+        this.externalModalOpen.set(false);
+        this.autoSwitched = false;
+        this.clearMaterialSourceSelection();
+      },
+      error: () => this.externalError.set(this.i18n.t('entityEditor.uploadError')),
+    });
   }
 
   /** Keeps the notice, the modal title and the visible source card in sync with the address. */
@@ -2361,39 +2383,42 @@ export class EntityEditorDialogComponent implements OnInit {
 
     this.uploadingResource.set(true);
     this.uploadError.set('');
-    service
-      .publish(cohortId, { type: 'FILE', title: this.title().trim() || file.name, file }, sectionId)
-      .pipe(finalize(() => this.uploadingResource.set(false)))
-      .subscribe({
-        next: content => {
-          const replaced = this.replacingResource();
-          this.contentId.set(content.id);
-          this.recordPublishedResource(content, replaced?.id);
-          // Replacing: the node already points at the new file, so the old one is dropped quietly.
-          if (replaced && replaced.id !== content.id) {
-            service.deleteContent(replaced.id).subscribe({
-              next: () => {
-                this.publishedResources.update(list =>
-                  list.filter(item => item.id !== replaced.id),
-                );
-                this.resourceUploaded.emit(content.title);
-              },
-              error: () => undefined,
-            });
-          }
-          this.replacingResource.set(null);
-          // The success callback runs before `finalize` clears the busy flag, so close directly.
-          this.uploadModalOpen.set(false);
-          this.selectedUploadFiles.set([]);
-          this.clearMaterialSourceSelection();
-        },
-        error: () => this.uploadError.set(this.i18n.t('entityEditor.uploadError')),
-      });
+    const replacing = this.replacingResource();
+    const title = this.title().trim() || file.name;
+    // A file over a file is a new version under the same id; the previous one stays readable
+    // until the new one is confirmed. Anything else is published as a new content.
+    const publication =
+      replacing && this.canReplaceResource(replacing)
+        ? service.replaceFile(replacing.id, file, title)
+        : service.publish(cohortId, { type: 'FILE', title, file }, sectionId);
+    publication.pipe(finalize(() => this.uploadingResource.set(false))).subscribe({
+      next: content => {
+        const replaced = this.replacingResource();
+        this.contentId.set(content.id);
+        this.recordPublishedResource(content, replaced?.id);
+        // Replacing: the node already points at the new file, so the old one is dropped quietly.
+        if (replaced && replaced.id !== content.id) {
+          service.deleteContent(replaced.id).subscribe({
+            next: () => {
+              this.publishedResources.update(list => list.filter(item => item.id !== replaced.id));
+              this.resourceUploaded.emit(content.title);
+            },
+            error: () => undefined,
+          });
+        }
+        this.replacingResource.set(null);
+        // The success callback runs before `finalize` clears the busy flag, so close directly.
+        this.uploadModalOpen.set(false);
+        this.selectedUploadFiles.set([]);
+        this.clearMaterialSourceSelection();
+      },
+      error: () => this.uploadError.set(this.i18n.t('entityEditor.uploadError')),
+    });
   }
 
   /** A typed node title wins; otherwise the chosen file gives the reading a useful default name. */
   private adoptTitleFromFile(file: File): void {
-    if (!this.title().trim()) this.title.set(file.name.slice(0, NAME_MAX_LENGTH));
+    if (!this.title().trim()) this.title.set(file.name.slice(0, NODE_NAME_MAX_LENGTH));
   }
 
   /** A source card is a launcher, not a persistent selection: clear it when its flow ends. */
@@ -2491,7 +2516,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.contentId.set(contentId);
     if (this.title().trim()) return;
     const material = this.materials().materials.find(m => m.contentId === contentId);
-    if (material) this.title.set(material.title.slice(0, NAME_MAX_LENGTH));
+    if (material) this.title.set(material.title.slice(0, NODE_NAME_MAX_LENGTH));
   }
 
   /** Theoretical/practical challenges need a challengeId; the backend validates it (Motor). */
@@ -2542,7 +2567,7 @@ export class EntityEditorDialogComponent implements OnInit {
       if (this.difficultyOrigin() === 'inherit') {
         this.difficulty.set(toNodeDifficulty(match.difficulty));
       }
-      const slicedTitle = match.title ? match.title.trim().slice(0, NAME_MAX_LENGTH) : '';
+      const slicedTitle = match.title ? match.title.trim().slice(0, NODE_NAME_MAX_LENGTH) : '';
       if (slicedTitle) this.title.set(slicedTitle);
       this.lastHandledChallengeId = challenge.challengeId;
       this.userEditedTitle = false;
@@ -2565,6 +2590,7 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly canSave = computed(() => {
     if (this.challengeAuthoring() || this.uploadingResource()) return false;
     if (!this.title().trim() || this.titleError()) return false;
+    if (this.descriptionError()) return false;
     if (this.windowError() || this.retriesError() || this.timeLimitError()) return false;
     if (this.kind() !== 'node') return true;
     if (this.supportsChallengeConfig()) return !!this.challengeId();
@@ -2603,27 +2629,37 @@ export class EntityEditorDialogComponent implements OnInit {
   });
 
   /**
-   * Native `maxlength` of the kit input for unit and node names, so the field never takes more
-   * than the backend accepts; other kinds keep no limit.
+   * The kit input caps unit names at the backend limit. Node names stay editable past the limit so
+   * the inline validation can explain why saving is blocked.
    */
   readonly nameMaxLength = computed(() =>
-    this.kind() === 'section' || this.kind() === 'node' ? NAME_MAX_LENGTH : undefined,
+    this.kind() === 'section' ? NAME_MAX_LENGTH : undefined,
   );
 
+  /** Shows the description count for nodes and keeps the backend limit visible while editing. */
+  readonly descriptionMaxLength = NODE_DESCRIPTION_MAX_LENGTH;
+
+  /** Keeps legacy node descriptions above the limit from being saved without correction. */
+  readonly descriptionError = computed(() => {
+    if (this.kind() !== 'node' || this.description().length <= NODE_DESCRIPTION_MAX_LENGTH)
+      return '';
+    this.i18n.lang();
+    return this.i18n.t('entityEditor.descriptionTooLong', { max: NODE_DESCRIPTION_MAX_LENGTH });
+  });
+
   /**
-   * The backend accepts unit names of 3 to 80 characters and node names of 2 to 80
-   * (`GraphValidation`); the field says so before saving instead of letting the request fail with
-   * a 400. The kit input has no `minlength` (ui-kit#161), so the minimum is checked here and shown
-   * through its `error` (the maximum is already enforced by its `maxlength`). Empty is not
-   * flagged: saving is just not offered yet.
+   * Unit names allow 3 to 80 characters and node names 2 to 80. The field shows an inline error
+   * before saving instead of letting the request fail. The kit input has no `minlength` (ui-kit#161),
+   * so both bounds are checked here. Empty is not flagged: saving is just not offered yet.
    */
   readonly titleError = computed(() => {
     const kind = this.kind();
     const length = this.title().trim().length;
     if ((kind !== 'section' && kind !== 'node') || length === 0) return '';
     const min = kind === 'node' ? NODE_NAME_MIN_LENGTH : NAME_MIN_LENGTH;
-    return length < min || length > NAME_MAX_LENGTH
-      ? this.i18n.t('entityEditor.titleLength', { min, max: NAME_MAX_LENGTH })
+    const max = kind === 'node' ? NODE_NAME_MAX_LENGTH : NAME_MAX_LENGTH;
+    return length < min || length > max
+      ? this.i18n.t('entityEditor.titleLength', { min, max })
       : '';
   });
 
@@ -2689,6 +2725,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.i18n.lang();
     if (!this.title().trim()) return this.i18n.t('entityEditor.titleRequired');
     if (this.titleError()) return this.titleError();
+    if (this.descriptionError()) return this.descriptionError();
     if (this.kind() !== 'node') return '';
     if (this.materialError()) return this.materialError();
     if (this.windowError()) return this.windowError();
@@ -4181,6 +4218,15 @@ export class EntityEditorDialogComponent implements OnInit {
       // A reading without material only says so once its field was left: leaving is trying.
       this.materialTouched.set(true);
       this.materialAttempt.set('save');
+      if (this.hostedOnPage() && !this.isNew()) {
+        this.activeTab.set(
+          !this.title().trim() ||
+            this.titleError() ||
+            (this.nodeType() === 'theory' && !this.hasMaterial())
+            ? 'identity'
+            : 'availability',
+        );
+      }
       return;
     }
     this.saveResult.emit(this.snapshot());

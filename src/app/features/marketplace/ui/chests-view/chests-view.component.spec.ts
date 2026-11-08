@@ -73,6 +73,15 @@ describe('ChestsViewComponent', () => {
     }).compileComponents(),
   );
 
+  it('keeps the same free-tinted artwork in the won banner', () => {
+    render({
+      selected: CHEST,
+      canOpen: true,
+      wonPrize: { ...WON, iconShape: 2, iconVariant: '#e03131' },
+    });
+    expect(root.querySelector('.won-banner rect[fill="#e03131"]')).not.toBeNull();
+  });
+
   describe('picker', () => {
     it('shows a card per chest and no open view', () => {
       render();
