@@ -32,6 +32,7 @@ describe('EvaluatorChangeNoticeHostComponent', () => {
   let canWrite: ReturnType<typeof signal<boolean>>;
   let decide: ReturnType<typeof vi.fn<(id: string, d: string) => Observable<unknown>>>;
   let readCourse: () => string | undefined;
+  let reloadNotice: ReturnType<typeof vi.fn>;
   let navigate: ReturnType<typeof vi.spyOn>;
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ');
@@ -43,6 +44,7 @@ describe('EvaluatorChangeNoticeHostComponent', () => {
     value = signal<EvaluatorChangeNotice | null | undefined>(NOTICE);
     canWrite = signal(writable);
     decide = vi.fn<(id: string, d: string) => Observable<unknown>>(() => of(NOTICE));
+    reloadNotice = vi.fn();
     TestBed.configureTestingModule({
       imports: [EvaluatorChangeNoticeHostComponent],
       providers: [
@@ -54,7 +56,12 @@ describe('EvaluatorChangeNoticeHostComponent', () => {
           useValue: {
             noticeResource: (courseId: () => string | undefined): object => {
               readCourse = courseId;
-              return { value, isLoading: signal(false), error: signal(undefined), reload: vi.fn() };
+              return {
+                value,
+                isLoading: signal(false),
+                error: signal(undefined),
+                reload: reloadNotice,
+              };
             },
             decide,
           },
@@ -137,6 +144,18 @@ describe('EvaluatorChangeNoticeHostComponent', () => {
       .componentInstance as GenericCallout;
     expect(callout.tone()).toBe('warning');
     expect(text()).toContain('ya no se puede usar para calibrar');
+  });
+
+  it('409 CONFLICT: reads the notice again and keeps it up until the read says otherwise', () => {
+    render();
+    refuse(409, { code: 'CONFLICT' });
+    press('keep');
+    expect(reloadNotice).toHaveBeenCalledTimes(1);
+    expect(notice()).toBeDefined();
+    expect(host().querySelector('generic-callout[tone="warning"]')).toBeNull();
+    value.set({ ...NOTICE, offered_model: 'gpt-5' });
+    fixture.detectChanges();
+    expect(text()).toContain('gpt-5');
   });
 
   it('404: the notice was already answered, so it is hidden without an error', () => {

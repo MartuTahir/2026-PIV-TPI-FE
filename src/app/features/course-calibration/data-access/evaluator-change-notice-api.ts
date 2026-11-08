@@ -23,8 +23,11 @@ export interface EvaluatorChangeNotice {
 /** Code of the 409 when the model the admin offered can no longer be calibrated. */
 export const CANDIDATE_NOT_ACTIVATABLE_CODE = 'LLM_CANDIDATE_NOT_ACTIVATABLE';
 
-/** How the screen tells a refused decision: `gone` (404) is told by hiding the notice. */
-export type NoticeFailure = 'gone' | 'notActivatable' | 'forbidden' | 'failed';
+/**
+ * How the screen tells a refused decision: `gone` (404) is told by hiding the notice, and `changed`
+ * (409 `CONFLICT`) by reading it again: it was answered elsewhere, or the admin changed the offer.
+ */
+export type NoticeFailure = 'gone' | 'changed' | 'notActivatable' | 'forbidden' | 'failed';
 
 /**
  * The notice that the admin changed the evaluator model, and the teacher's answer. Quiet: the
@@ -65,8 +68,8 @@ export function noticeFailureOf(failure: unknown): NoticeFailure {
   if (answer?.status === 404) return 'gone';
   if (answer?.status === 403) return 'forbidden';
   if (answer?.status === 409) {
-    // Another tab or teacher already answered it: the server closed the notice (a retry is a 404).
-    return answer.body?.['code'] === CANDIDATE_NOT_ACTIVATABLE_CODE ? 'notActivatable' : 'gone';
+    // Answered elsewhere (a retry is a 404) or the admin refreshed the offer: read it again.
+    return answer.body?.['code'] === CANDIDATE_NOT_ACTIVATABLE_CODE ? 'notActivatable' : 'changed';
   }
   return 'failed';
 }

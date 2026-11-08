@@ -91,6 +91,10 @@ export class EvaluatorChangeNoticeHostComponent {
       case 'gone':
         this.closed.set(true);
         return;
+      case 'changed':
+        // Answered elsewhere or the offer changed: the read tells which (204, or the new offer).
+        this.read.reload();
+        return;
       case 'notActivatable':
         this.closed.set(true);
         this.closedReason.set('calibrationFlow.notice.errors.notActivatable');
