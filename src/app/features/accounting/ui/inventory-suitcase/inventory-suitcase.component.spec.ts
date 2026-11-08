@@ -31,6 +31,7 @@ const ROWS: SuitcaseRow[] = [
         label: 'Libro',
         state: 'empty',
         chosen: false,
+        locked: false,
         picked: false,
       },
       {
@@ -39,6 +40,7 @@ const ROWS: SuitcaseRow[] = [
         label: 'Libre',
         state: 'ready',
         chosen: true,
+        locked: false,
         picked: false,
       },
     ],

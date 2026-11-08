@@ -41,6 +41,8 @@ export interface SuitcaseCell {
   chosen: boolean;
   /** The unit in the slot is the picked one. */
   picked: boolean;
+  /** The unit is in use in a challenge: it holds the slot and cannot be moved. */
+  locked: boolean;
 }
 
 /** A row of the backpack: one kind of challenge and its slots. */

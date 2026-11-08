@@ -140,6 +140,10 @@ export function auctionLotSummary(
         i18n.t(`marketplace.professor.auctions.lot.applies.${config.applicableChallenges}`),
       );
     }
+    // A missing flag is never shown as "allowed": tpi-market treats it as not usable.
+    if (config.usableInExams != null) {
+      parts.push(i18n.t(`marketplace.effect.usableInExams.${config.usableInExams ? 'yes' : 'no'}`));
+    }
     return parts.join(' · ');
   }
   if (config.multiplier != null) {

@@ -49,8 +49,20 @@ describe('auction-form', () => {
       lot: {
         templateId: 'shield',
         name: 'Escudo del final',
-        configuration: { charges: 2, applicableChallenges: 'THEORETICAL_ONLY' },
+        configuration: {
+          charges: 2,
+          applicableChallenges: 'THEORETICAL_ONLY',
+          usableInExams: true,
+        },
       },
+    });
+  });
+
+  it('sends the chosen exam eligibility for a shield auction', () => {
+    expect(toLaunchRequest({ ...shield, usableInExams: false }).lot.configuration).toEqual({
+      charges: 2,
+      applicableChallenges: 'THEORETICAL_ONLY',
+      usableInExams: false,
     });
   });
 
@@ -146,7 +158,7 @@ describe('auction-form', () => {
         templateId: 'shield',
         itemType: 'SHIELD',
         name: 'Escudo',
-        configuration: { charges: 3, applicableChallenges: 'ALL' },
+        configuration: { charges: 3, applicableChallenges: 'ALL', usableInExams: false },
       },
       durationMinutes: 1500,
       finalPhaseMinutes: 30,
@@ -159,6 +171,7 @@ describe('auction-form', () => {
         name: 'Escudo',
         charges: '3',
         applies: 'ALL',
+        usableInExams: false,
         // The close is the scheduled opening plus the stored duration.
         closes: localDateTimeValue(
           new Date(new Date(toLocalDateTimeInput('2026-10-28T09:00:00')).getTime() + 1500 * 60000),
@@ -185,7 +198,11 @@ describe('auction-form', () => {
         templateId: 'shield',
         name: 'Escudo del final',
         description: null,
-        configuration: { charges: 2, applicableChallenges: 'THEORETICAL_ONLY' },
+        configuration: {
+          charges: 2,
+          applicableChallenges: 'THEORETICAL_ONLY',
+          usableInExams: true,
+        },
       },
     });
     expect(

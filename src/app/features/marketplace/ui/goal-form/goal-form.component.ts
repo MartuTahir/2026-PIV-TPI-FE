@@ -1549,6 +1549,8 @@ export class GoalFormComponent {
             ? Number(this.rewardAttemptsStr()) || undefined
             : undefined,
         boostMode: existingCfg?.boostMode ?? 'PER_EXAM',
+        usableInExams:
+          existingCfg?.usableInExams ?? tpl?.defaultConfiguration.usableInExams ?? true,
         consumptionRule: this.rewardConsumption() as ConsumptionRule,
         applicableChallenges: this.rewardApplies() as ApplicableChallenges,
         durationMinutes: existingCfg?.durationMinutes,
