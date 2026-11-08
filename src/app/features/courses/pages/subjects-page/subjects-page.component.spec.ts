@@ -397,7 +397,7 @@ describe('SubjectsPageComponent', () => {
       expect(component.feedback()).toEqual({
         tone: 'success',
         title: 'Materia creada',
-        message: 'La materia «Análisis Matemático» ya se puede usar para crear cursos.',
+        message: 'La materia Análisis Matemático ya se puede usar para crear cursos.',
       });
     });
 

@@ -24,6 +24,10 @@
   gap: var(--space-3);
 }
 
+.back-to-news {
+  margin-inline-start: auto;
+}
+
 .active-tag-name {
   color: var(--text-primary);
 }

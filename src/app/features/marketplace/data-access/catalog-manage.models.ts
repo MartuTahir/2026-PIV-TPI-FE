@@ -1,6 +1,4 @@
-import type { ItemIconVariant } from '@2026-p4-fe/ui';
-
-import type { ItemIcon } from './item-icon';
+import type { ItemIcon, ItemIconColor } from './item-icon';
 
 /**
  * Closed set of catalog item types a course offer can represent.
@@ -9,7 +7,7 @@ import type { ItemIcon } from './item-icon';
 export type ItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE';
 
 /** Exam scope a Shield offer's charges apply to. */
-export type ApplicableChallenges = 'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY' | 'NO_EXAMS';
+export type ApplicableChallenges = 'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY';
 
 /** Whether a Boost offer's multiplier is time-bound or attempt-bound. */
 export type BoostMode = 'TTL' | 'PER_EXAM';
@@ -23,6 +21,8 @@ export interface ShieldConfiguration {
   /** Number of protections granted by one unit of this offer. */
   charges: number;
   applicableChallenges: ApplicableChallenges;
+  /** Required by tpi-market for shields: a missing flag is read there as not usable. */
+  usableInExams: boolean;
 }
 
 /** Configuration shape shared by BOOST_XP and BOOST_COINS offers. */
@@ -69,8 +69,8 @@ export interface CatalogOfferPublishRequest {
   configuration: CatalogOfferConfiguration;
   /** Icon shape the professor picked (the kit `tier`); omitted means 1. */
   iconShape?: number;
-  /** Icon colour the professor picked; omitted means `default`. */
-  iconVariant?: ItemIconVariant;
+  /** Icon colour the professor picked: a kit palette or a free `#rrggbb`; omitted means `default`. */
+  iconVariant?: ItemIconColor;
 }
 
 /**
@@ -91,8 +91,8 @@ export interface CatalogOfferUpdateRequest {
   restartPublication?: boolean;
   /** Icon shape; omitted keeps the stored one. Editable even after sales. */
   iconShape?: number;
-  /** Icon colour; omitted keeps the stored one. */
-  iconVariant?: ItemIconVariant;
+  /** Icon colour (kit palette or free `#rrggbb`); omitted keeps the stored one. */
+  iconVariant?: ItemIconColor;
 }
 
 /**
@@ -140,6 +140,7 @@ export interface CourseCatalogManageOffer {
 export interface BaseTemplateDefaultConfiguration {
   charges?: number | null;
   applicableChallenges?: ApplicableChallenges | null;
+  usableInExams?: boolean | null;
   multiplier?: number | null;
   boostMode?: BoostMode | null;
   durationMinutes?: number | null;

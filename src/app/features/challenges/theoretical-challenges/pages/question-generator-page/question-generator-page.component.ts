@@ -32,7 +32,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { MascotComponent, MascotMood } from '../../../../../core/ui/mascot/mascot.component';
+import { MascotVisibilityService } from '../../../../../core/mascot/mascot-visibility.service';
+import { MascotMood } from '../../../../../core/ui/mascot/mascot.component';
+import { PlatformMascotComponent } from '../../../../../core/ui/mascot/platform-mascot.component';
 import { TheoryTranslate } from '../../data-access/theory-translate';
 
 import {
@@ -154,7 +156,7 @@ export const followedStatusMessage = (
     GenericTabs,
     GenericViewToggle,
     GenericTitle,
-    MascotComponent,
+    PlatformMascotComponent,
     RouterLink,
   ],
   template: `
@@ -183,7 +185,15 @@ export const followedStatusMessage = (
           [title]="'theoretical.generator.cohortsError' | t"
           [description]="'theoretical.generator.connectionHint' | t"
         >
-          <app-mascot inline icon class="state-mascot" mood="oops" />
+          @if (mascotKind() !== 'NONE') {
+            <app-platform-mascot
+              inline
+              icon
+              class="state-mascot"
+              [kind]="mascotKind()"
+              mood="oops"
+            />
+          }
           <generic-button action variant="secondary" (click)="cohorts.reload()">
             {{ 'theoretical.generator.retry' | t }}
           </generic-button>
@@ -202,7 +212,15 @@ export const followedStatusMessage = (
             ) | t
           "
         >
-          <app-mascot inline icon class="state-mascot" mood="idle" />
+          @if (mascotKind() !== 'NONE') {
+            <app-platform-mascot
+              inline
+              icon
+              class="state-mascot"
+              [kind]="mascotKind()"
+              mood="idle"
+            />
+          }
           <a action genericButton variant="secondary" [routerLink]="coursesLink">
             {{ 'theoretical.generator.goToCourses' | t }}
           </a>
@@ -334,7 +352,15 @@ export const followedStatusMessage = (
                 [title]="'theoretical.generator.materialError' | t"
                 [description]="materialErrorMessage()"
               >
-                <app-mascot inline icon class="state-mascot" mood="oops" />
+                @if (mascotKind() !== 'NONE') {
+                  <app-platform-mascot
+                    inline
+                    icon
+                    class="state-mascot"
+                    [kind]="mascotKind()"
+                    mood="oops"
+                  />
+                }
                 <generic-button action variant="secondary" (click)="material.reload()">
                   {{ 'theoretical.generator.retry' | t }}
                 </generic-button>
@@ -344,7 +370,15 @@ export const followedStatusMessage = (
                 [title]="'theoretical.generator.materialEmpty' | t"
                 [description]="'theoretical.generator.materialHint' | t"
               >
-                <app-mascot inline icon class="state-mascot" mood="idle" />
+                @if (mascotKind() !== 'NONE') {
+                  <app-platform-mascot
+                    inline
+                    icon
+                    class="state-mascot"
+                    [kind]="mascotKind()"
+                    mood="idle"
+                  />
+                }
               </generic-empty-state>
             } @else {
               @if (adjustmentNotice(); as notice) {
@@ -412,7 +446,15 @@ export const followedStatusMessage = (
                 [title]="'theoretical.generator.historyError' | t"
                 [description]="'theoretical.generator.historyRetry' | t"
               >
-                <app-mascot inline icon class="state-mascot" mood="oops" />
+                @if (mascotKind() !== 'NONE') {
+                  <app-platform-mascot
+                    inline
+                    icon
+                    class="state-mascot"
+                    [kind]="mascotKind()"
+                    mood="oops"
+                  />
+                }
                 <generic-button action variant="secondary" (click)="requests.reload()">
                   {{ 'theoretical.generator.retry' | t }}
                 </generic-button>
@@ -422,7 +464,15 @@ export const followedStatusMessage = (
                 [title]="'theoretical.generator.historyEmpty' | t"
                 [description]="'theoretical.generator.historyHint' | t"
               >
-                <app-mascot inline icon class="state-mascot" mood="idle" />
+                @if (mascotKind() !== 'NONE') {
+                  <app-platform-mascot
+                    inline
+                    icon
+                    class="state-mascot"
+                    [kind]="mascotKind()"
+                    mood="idle"
+                  />
+                }
               </generic-empty-state>
             } @else {
               <div class="view-bar">
@@ -455,6 +505,7 @@ export const followedStatusMessage = (
 })
 export class QuestionGeneratorPageComponent {
   private readonly i18n = inject(I18nPort);
+  protected readonly mascotKind = inject(MascotVisibilityService).appMascot;
   private readonly t: TheoryTranslate = (key, params) => {
     this.i18n.lang();
     return this.i18n.t(key, params);

@@ -205,5 +205,18 @@ export function rubricNameProblem(
   const value = name.trim();
   if (!value) return 'empty';
   if (value.length > AUTHORING_LIMITS.rubricNameMax) return 'tooLong';
-  return taken.some(item => normalize(item) === normalize(value)) ? 'taken' : null;
+  return isNameTaken(value, taken) ? 'taken' : null;
+}
+
+/**
+ * The one comparison for "this name is already used" (same as the server): it ignores case,
+ * accents and repeated spaces. Every place where a rubric or golden set name is typed uses it.
+ *
+ * @param name the name typed by the teacher
+ * @param taken the names that already exist (the one being renamed excluded)
+ * @returns whether another item already has that name
+ */
+export function isNameTaken(name: string, taken: readonly string[]): boolean {
+  const key = normalize(name);
+  return taken.some(item => normalize(item) === key);
 }

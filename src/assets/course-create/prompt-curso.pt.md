@@ -14,7 +14,7 @@ Você vai criar um arquivo JSON que descreve um curso completo para a plataforma
 2. **Datas**: `AAAA-MM-DD` (por exemplo `2027-03-01`). Devem existir no calendário. A `dataFim` é posterior à `dataInicio`. O `inicioInscricao` não é posterior ao `fimInscricao`.
 3. **Horas**: `HH:mm` no relógio de 24 horas (por exemplo `19:00`). A `horaFim` é posterior à `horaInicio`.
 4. **Referências** (`ref`): curtas e únicas em todo o documento, somente letras, números, hífen e sublinhado, até 32 caracteres. Use `u1` para unidades, `u1s1` para seções, `m1` para materiais, `c1` para questionários, `qz1` para perguntas de questionário, `d1` para desafios e `tq1` para perguntas de desafio teórico.
-5. **Materiais** (`tipo`): somente `ENLACE`, `VIDEO` ou `REPOSITORIO_GITHUB`. As URLs começam com `https://`. Um `REPOSITORIO_GITHUB` aponta para `github.com`.
+5. **Materiais** (`tipo`): somente `ENLACE`, `VIDEO` ou `REPOSITORIO_GITHUB`. As URLs começam com `https://`. Um `REPOSITORIO_GITHUB` aponta para um repositório **público** do `github.com` (`https://github.com/dono/repo`); os privados não podem ser importados, o docente os adiciona depois pela página do curso.
 6. **Arquivos**: os arquivos que o docente enviará depois vão em `arquivosPendentes` da seção. Nunca como material com URL.
 7. **Desafios teóricos** (`tipo`: `TEORICO`): pelo menos uma pergunta. Cada pergunta indica seu `tipo`:
    - `MULTIPLA_ESCOLHA`: pelo menos duas `opcoes`, e pelo menos uma com `"correta": true`.

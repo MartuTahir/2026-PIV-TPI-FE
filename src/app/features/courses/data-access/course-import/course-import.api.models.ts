@@ -112,11 +112,16 @@ export interface CourseImportResponse {
   readonly payloadHash?: string;
 }
 
-/** One problem a validation found. `code` is the stable `COURSE_IMPORT_*` code. */
+/**
+ * One problem a validation found. `code` is the stable `COURSE_IMPORT_*` code. `params` carries the
+ * values the text of the code interpolates (`min`, `max`...); the global case converter has already
+ * camel-cased its keys, and the values are scalars.
+ */
 export interface CourseImportViolation {
   readonly code: string;
   readonly path: string;
   readonly message?: string;
+  readonly params?: Readonly<Record<string, string | number>>;
 }
 
 /** Answer of `POST /course/course-imports?dryRun=true`: nothing is created. */

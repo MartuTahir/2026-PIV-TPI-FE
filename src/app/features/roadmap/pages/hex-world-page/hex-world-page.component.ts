@@ -25,7 +25,16 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { type Observable, Subscription, catchError, firstValueFrom, of, throwError } from 'rxjs';
+import {
+  type Observable,
+  Subject,
+  Subscription,
+  catchError,
+  firstValueFrom,
+  of,
+  takeUntil,
+  throwError,
+} from 'rxjs';
 import type { Section as WorldSection } from '../../domain/world-gen/world-types';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { VisitService } from '../../data-access/roadmap/visit.service';
@@ -124,6 +133,11 @@ import {
   type NodeCountedAttempt,
 } from '../../../challenges/data-access/node-feedback.service';
 import { AttemptItemRecapComponent } from '../../../challenges/ui/attempt-item-recap/attempt-item-recap.component';
+import { RegionalFormatService } from '../../../../core/format';
+import {
+  AttemptLifeOutcomeService,
+  LIST_LIFE_OUTCOME_OPTIONS,
+} from '../../../challenges/data-access/attempt-life-outcome.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
@@ -150,6 +164,10 @@ import {
   ProfessorCharacterService,
   type ProfessorCharacter,
 } from '../../data-access/professor-character/professor-character.service';
+import {
+  customProfessorLines,
+  defaultProfessorGreeting,
+} from '../../domain/npc/professor-greeting';
 import type { AvatarModularConfig } from '../../../harbor/data-access/avatar-config';
 import { HexNpcPromptComponent } from '../../ui/hex-npc-prompt/hex-npc-prompt.component';
 import {
@@ -185,6 +203,10 @@ import {
   type OutOfLivesNotice,
 } from '../../data-access/lives/lives-notice.service';
 import {
+  availabilityNoticeOf,
+  availabilityWindowStateOf,
+  effectiveAvailabilityWindowOf,
+  type AvailabilityNotice,
   isUnitLocked,
   loadUnitContent,
   unitNodeEntriesOf,
@@ -299,6 +321,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     recoveryNodeOf(this.store.sections(), this.activeUnitId()),
   );
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
   private readonly logger = inject(LoggerService);
   private store = inject(RoadmapStore);
   protected readonly progressFailed = this.store.progressFailed;
@@ -322,9 +345,17 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Modality of an exam node, which the roadmap types as `boss` and a student may only read here. */
   private readonly challengeIntro = inject(ChallengeIntroService);
   private readonly nodeFeedback = inject(NodeFeedbackService);
+  private readonly lifeOutcomeService = inject(AttemptLifeOutcomeService);
+  private readonly cancelFeedbackRead = new Subject<void>();
+  private feedbackGeneration = 0;
   private readonly accounting = inject(AccountingApiService);
-  /** True while the gate and the Motor open an attempt: the tower button waits and says so. */
-  readonly opening = this.challengeAttempts.opening;
+  /**
+   * Shown from the click on: while the gate and the items are read, before any question, and
+   * while the attempt is created, so the student is not left without an answer for seconds.
+   */
+  readonly opening = computed(
+    () => this.challengeAttempts.opening() || this.challengeAttempts.checkingEntry(),
+  );
   /** The challenge being opened would reserve equipped items: the student is asked first. */
   readonly entryConfirmation = this.challengeAttempts.entryConfirmation;
   readonly entryItems = this.challengeAttempts.entryConfirmationItems;
@@ -548,8 +579,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.i18n.lang();
       const { npc, step } = talk;
       if (npc.role === 'professor') {
-        const text = npc.currentLine ?? this.i18n.t('courses.harbor.hud.defaultGreeting');
         const profName = npc.professor?.professorName ?? npc.character.displayName;
+        const text = npc.currentLine ?? defaultProfessorGreeting(this.i18n, profName);
         const displayName = profName
           ? this.i18n.t('courses.harbor.hud.professorPrefix', { name: profName })
           : this.i18n.t(npc.character.name);
@@ -976,11 +1007,50 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         type: activity.type,
         status: 'enabled' as const,
         isMandatory: activity.isMandatory,
+        livesPolicy: activity.livesPolicy,
         title: activity.name,
+        ...effectiveAvailabilityWindowOf(section, activity),
       }));
     }
     return unitNodeEntriesOf(section, this.store.progress(), this.unitNodes());
   });
+  /** Availability notice shown on the 3D content card and its detail eye. */
+  protected readonly contentAvailabilityNotice = computed((): AvailabilityNotice | undefined => {
+    const nodeId = this.detailNodeId();
+    const entry = this.unitEntries().find(candidate => candidate.id === nodeId);
+    if (!entry) return undefined;
+    this.i18n.lang();
+    return availabilityNoticeOf(entry, {
+      translate: (key, params) => this.i18n.t(key, params),
+      dateTime: value => this.regional.dateTime(value),
+      date: value => this.regional.date(value),
+    });
+  });
+  /** Exact reason and instant for a date-locked content node; other locks keep the generic copy. */
+  protected readonly contentAvailabilityCopy = computed(
+    (): { title: string; body: string } | undefined => {
+      const nodeId = this.detailNodeId();
+      const entry = this.unitEntries().find(candidate => candidate.id === nodeId);
+      if (!entry) return undefined;
+      this.i18n.lang();
+      const state = availabilityWindowStateOf(entry);
+      if (state === 'scheduled' && entry.availableFrom) {
+        const dateTime = this.regional.dateTime(entry.availableFrom);
+        return {
+          title: this.i18n.t('unitNodeList.availability.scheduledTitle'),
+          body: this.i18n.t('unitNodeList.availability.scheduledBody', { dateTime }),
+        };
+      }
+      if (state === 'expired' && entry.availableUntil) {
+        const dateTime = this.regional.dateTime(entry.availableUntil);
+        return {
+          title: this.i18n.t('unitNodeList.availability.expiredTitle'),
+          body: this.i18n.t('unitNodeList.availability.expiredBody', { dateTime }),
+        };
+      }
+      return undefined;
+    },
+  );
   /** Node prerequisites supplied to the list for older Gate responses without a `missing` tree. */
   protected readonly prerequisiteIdsByNode = computed(() => {
     const connections = this.worldConnections();
@@ -1189,6 +1259,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly feedback = signal<{
     tower: ModulePlaced;
     status: 'loading' | 'ready' | 'error';
+    recapAttemptId?: string;
     step: 'items' | 'summary';
     counted?: NodeCountedAttempt;
     summary?: AttemptFeedbackSummary;
@@ -1232,9 +1303,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
               quiet: true,
             }),
           )
-            .then(attempt =>
-              this.countedAttempts.update(current => new Map(current).set(entry.id, attempt)),
-            )
+            .then(async attempt => {
+              const safe = await this.countedForDisplay(attempt);
+              if (!this.worldPageDestroyed)
+                this.countedAttempts.update(current => new Map(current).set(entry.id, safe));
+            })
             .catch(() => this.countedAttemptReads.delete(entry.id));
         }
       }
@@ -2570,28 +2643,53 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const activity = this.activityOf(tower.moduleId);
     if (activity?.type !== 'practical-challenge' || !activity.challengeId) return;
     this.audio.playClick();
-    this.feedback.set({ tower, status: 'loading', step: 'summary' });
+    this.cancelFeedbackRead.next();
+    const generation = ++this.feedbackGeneration;
+    this.feedback.set({ tower, status: 'loading', step: 'summary', recapAttemptId });
     try {
       const counted = await firstValueFrom(
-        this.nodeFeedback.countedAttempt(this.aid(), tower.moduleId, activity.challengeId, {
-          quiet: true,
-        }),
+        this.nodeFeedback
+          .countedAttempt(this.aid(), tower.moduleId, activity.challengeId, {
+            quiet: true,
+          })
+          .pipe(takeUntil(this.cancelFeedbackRead)),
       );
+      if (generation !== this.feedbackGeneration) return;
       if (counted.state !== 'COUNTED' || !counted.countedAttemptId) {
         this.feedback.set({ tower, status: 'ready', step: 'summary', counted });
         return;
       }
+      const attempts = [
+        ...new Set([counted.countedAttemptId, recapAttemptId].filter((id): id is string => !!id)),
+      ];
+      for (const attemptId of attempts) {
+        const outcome = await firstValueFrom(
+          this.lifeOutcomeService.resolve(attemptId).pipe(takeUntil(this.cancelFeedbackRead)),
+        );
+        if (generation !== this.feedbackGeneration) return;
+        if (outcome.kind !== 'confirmed') {
+          this.feedback.set({ tower, status: 'error', step: 'summary', recapAttemptId });
+          return;
+        }
+      }
       this.countedAttempts.update(current => new Map(current).set(tower.moduleId, counted));
       // Right after the attempt, its items may still be settling: the recap waits for them.
       const recapSummary = recapAttemptId
-        ? await firstValueFrom(this.nodeFeedback.settledSummary(recapAttemptId))
+        ? await firstValueFrom(
+            this.nodeFeedback
+              .settledSummary(recapAttemptId)
+              .pipe(takeUntil(this.cancelFeedbackRead)),
+          )
         : undefined;
       const summary =
         recapSummary && recapAttemptId === counted.countedAttemptId
           ? recapSummary
           : await firstValueFrom(
-              this.nodeFeedback.summary(counted.countedAttemptId, { quiet: true }),
+              this.nodeFeedback
+                .summary(counted.countedAttemptId, { quiet: true })
+                .pipe(takeUntil(this.cancelFeedbackRead)),
             );
+      if (generation !== this.feedbackGeneration) return;
       this.feedback.set({
         tower,
         status: 'ready',
@@ -2604,7 +2702,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.feedback.update(current => (current ? { ...current, step: 'items' } : current));
       }
     } catch {
-      this.feedback.set({ tower, status: 'error', step: 'summary' });
+      if (generation === this.feedbackGeneration) {
+        this.feedback.set({ tower, status: 'error', step: 'summary', recapAttemptId });
+      }
     }
   }
 
@@ -2616,8 +2716,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    */
   async recapReturn(tower: ModulePlaced, attemptId: string | undefined): Promise<void> {
     if (!attemptId) return;
-    const delivered = await firstValueFrom(this.nodeFeedback.attemptDelivered(attemptId));
-    if (delivered) await this.viewFeedback(tower, attemptId);
+    const generation = this.feedbackGeneration;
+    const delivered = await firstValueFrom(
+      this.nodeFeedback.attemptDelivered(attemptId).pipe(takeUntil(this.cancelFeedbackRead)),
+      { defaultValue: false },
+    );
+    if (delivered && generation === this.feedbackGeneration)
+      await this.viewFeedback(tower, attemptId);
   }
 
   continueFeedback(): void {
@@ -2625,6 +2730,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   closeFeedback(): void {
+    this.feedbackGeneration++;
+    this.cancelFeedbackRead.next();
     this.feedback.set(null);
   }
 
@@ -2718,10 +2825,22 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         quiet: true,
       }),
     )
-      .then(attempt =>
-        this.countedAttempts.update(current => new Map(current).set(tower.moduleId, attempt)),
-      )
+      .then(async attempt => {
+        const safe = await this.countedForDisplay(attempt);
+        if (!this.worldPageDestroyed)
+          this.countedAttempts.update(current => new Map(current).set(tower.moduleId, safe));
+      })
       .catch(() => this.countedAttemptReads.delete(tower.moduleId));
+  }
+
+  private async countedForDisplay(attempt: NodeCountedAttempt): Promise<NodeCountedAttempt> {
+    if (attempt.state !== 'COUNTED') return attempt;
+    const hidden = { ...attempt, state: 'PENDING_CORRECTION', countedScore: null, verdict: null };
+    if (!attempt.countedAttemptId) return hidden;
+    const outcome = await firstValueFrom(
+      this.lifeOutcomeService.resolve(attempt.countedAttemptId, LIST_LIFE_OUTCOME_OPTIONS),
+    );
+    return outcome.kind === 'confirmed' ? attempt : hidden;
   }
 
   private isPendingCountedAttempt(attempt: NodeCountedAttempt): boolean {
@@ -2758,8 +2877,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
               }),
             );
             if (attempt.state === 'IN_PROGRESS' || attempt.state === 'PENDING_CORRECTION') return;
-            this.countedAttempts.update(current => new Map(current).set(nodeId, attempt));
-            if (this.isPendingCountedAttempt(attempt)) return;
+            const safe = await this.countedForDisplay(attempt);
+            if (this.worldPageDestroyed) return;
+            this.countedAttempts.update(current => new Map(current).set(nodeId, safe));
+            if (this.isPendingCountedAttempt(safe)) return;
             didSettle = true;
           } catch {
             // A background read is intentionally silent; retain the cached state and retry later.
@@ -2804,14 +2925,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const npc = this.world3d.startDialogue();
     if (!npc) return;
     if (npc.role === 'professor') {
-      const prof = npc.professor;
-      const rawDialogues = prof?.dialogues?.filter(d => Boolean(d.trim())) ?? [];
-      const defaultDialogue = prof?.professorName
-        ? this.i18n.t('courses.harbor.hud.defaultGreetingWithName', { name: prof.professorName })
-        : this.i18n.t('courses.harbor.hud.defaultGreeting');
-      const dialogues = rawDialogues.length > 0 ? rawDialogues : [defaultDialogue];
-      const currentLine = dialogues[Math.floor(Math.random() * dialogues.length)];
-      npc.currentLine = currentLine;
+      // Only the lines the professor wrote are kept as text: the default greeting (also when it
+      // was stored translated by an older version) is left undefined so `dialogue()` translates it
+      // into the active language, and follows a language change while the box is open.
+      const custom = customProfessorLines(npc.professor?.dialogues, npc.professor?.professorName);
+      npc.currentLine =
+        custom.length > 0 ? custom[Math.floor(Math.random() * custom.length)] : undefined;
     }
     this.audio.playClick();
     this.handedAnnex.set(null);
@@ -2951,11 +3070,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.audio.playClick();
     this.shopOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.inShop.set(true);
+    void this.world3d.setInStore(true);
   }
 
   /** T-40.7: closes the 3D shop interior and hands control back to the world. */
   closeShop(): void {
     this.inShop.set(false);
+    void this.world3d.setInStore(false);
     const opener = this.shopOpener;
     this.shopOpener = null;
     if (opener && document.body.contains(opener)) opener.focus();
@@ -3098,6 +3219,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.closeFeedback();
+    this.cancelFeedbackRead.complete();
     this.stageMusic.stop();
     this.worldPageDestroyed = true;
     clearTimeout(this.chestRefreshTimer);

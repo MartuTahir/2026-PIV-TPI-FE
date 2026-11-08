@@ -90,6 +90,8 @@ export const API = {
   // `git_link_required` of the signed-in organization (Users). The organization comes from the
   // session; there is no platform-wide switch any more.
   myOrganizationGitLinkSettings: `${API_BASE}/api/users/me/organization/settings/git-link`,
+  // Mascot of the signed-in organization (Users): which one and where it shows.
+  myOrganizationMascotSettings: `${API_BASE}/api/users/me/organization/settings/mascot`,
   myOrganizationTrustedDevicesSettings: `${API_BASE}/api/users/me/organization/settings/trusted-devices`,
   // Public cohort invitation flow. The invitation token travels in the URL
   // fragment (`/invitation#token=...`), never as a query parameter.
@@ -218,9 +220,9 @@ export const API = {
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions`,
   marketAuctionDrafts: (courseId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/drafts`,
-  // TODO(backend): GET /auctions/history (ended and cancelled auctions) is not in tpi-market yet.
-  marketAuctionHistory: (courseId: string) =>
-    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/history`,
+  // Every auction of the course for staff, filtered, ordered and paged by the server.
+  marketAuctionManage: (courseId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/manage`,
   marketAuction: (courseId: string, auctionId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}`,
   marketAuctionDetail: (courseId: string, auctionId: string) =>
@@ -236,6 +238,9 @@ export const API = {
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/open`,
   marketAuctionBids: (courseId: string, auctionId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/bids`,
+  // Bid ranking of one auction as a student may see it (own row only when blind).
+  marketAuctionRanking: (courseId: string, auctionId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/ranking`,
   marketAuctionOwnBid: (courseId: string, auctionId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/bids/mine`,
   // Market chests (tpi-market, US-12002 / US-12003 / US-12004). Professor management on `/chests`,

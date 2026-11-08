@@ -744,6 +744,25 @@ describe('SectionResourcesContainerComponent', () => {
       }
     });
 
+    it('writes the window of the unit with the same notice as the node lists', () => {
+      const store = TestBed.inject(RoadmapStore);
+      const node = challenge({});
+      const closesIn10Hours = new Date(Date.now() + 10 * 60 * 60 * 1000).toISOString();
+      const unit: Section = {
+        id: 'unit-1',
+        name: 'Unidad 1',
+        xpThreshold: 0,
+        order: 1,
+        activities: [node],
+        availableUntil: closesIn10Hours,
+      };
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue(unit);
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.challengeDetails(node)).toContain('Últimas horas');
+    });
+
     it('leaves out the difficulty and the XP of the challenge', () => {
       const details = fixture.componentInstance.challengeDetails(
         challenge({ difficulty: 'MEDIUM' }),
@@ -940,6 +959,18 @@ describe('SectionResourcesContainerComponent', () => {
     store.ensureOpen('cohort-1');
 
     expect(open).not.toHaveBeenCalled();
+  });
+
+  it('opens the cohort roadmap for the pages embedding this container', () => {
+    const store = TestBed.inject(RoadmapStore);
+    const ensureOpen = vi.spyOn(store, 'ensureOpen');
+
+    const local = TestBed.createComponent(SectionResourcesContainerComponent);
+    local.componentRef.setInput('courseCohortId', 'cohort-2');
+    local.componentRef.setInput('courseSectionId', 'section-2');
+    local.detectChanges();
+
+    expect(ensureOpen).toHaveBeenCalledWith('cohort-2');
   });
 
   describe('HTML pages of the section', () => {
@@ -1274,7 +1305,7 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
     http.expectNone(intentos);
   });
 
-  it('re-enters the pending attempt of the same node and keeps the others disabled', () => {
+  it('re-enters the pending attempt of the same node and keeps the others disabled', async () => {
     expect(buttons()).toHaveLength(2);
     // The introduction started the attempt of node a, as its Start button does.
     TestBed.inject(ChallengeAttemptService).open({
@@ -1285,9 +1316,14 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
       sectionId: 'unit-1',
       livesPolicy: undefined,
     });
+    // The gate read next to the items, before the question, lets the student in.
+    http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
     // The student confirms the entry question the introduction asked.
     TestBed.inject(ChallengeAttemptService).confirmEntry();
+    await Promise.resolve();
     expect(navigate).toHaveBeenCalledTimes(1);
+    // The preparing screen is reached once that navigation settles, before the student can leave.
+    await new Promise<void>(resolve => setTimeout(resolve));
     http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
     expect(http.match(intentos)).toHaveLength(1);
 
@@ -1305,7 +1341,10 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
 
     // reattach() ran: back to the preparing screen, with no second Motor POST or gate request.
     expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate.mock.calls[0][0]).toEqual(['/challenges/practical/launch', 'challenge-a']);
+    expect(navigate.mock.calls[0][0]).toEqual(['/challenges/practical/attempts', 'pending']);
+    expect(navigate.mock.calls[0][1]?.queryParams).toEqual(
+      expect.objectContaining({ desafioId: 'challenge-a' }),
+    );
     http.expectNone(intentos);
     http.expectNone(req => req.url.endsWith('/eligibility'));
   });
@@ -1321,7 +1360,9 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
     });
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('vidas disponibles');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Se habilita cuando te quedes sin vidas',
+    );
   });
 });
 

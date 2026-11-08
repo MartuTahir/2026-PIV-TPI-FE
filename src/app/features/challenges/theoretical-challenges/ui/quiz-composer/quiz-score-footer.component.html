@@ -24,24 +24,27 @@
         {{ 'myQuiz.composer.exit' | t }}
       </generic-button>
     }
-    <generic-segmented
-      class="navigation-field"
-      size="sm"
-      [label]="'myQuiz.mode.navigation' | t"
-      [options]="navigationOptions()"
-      [value]="navigation()"
-      [title]="navigationHint()"
-      (valueChange)="navigationChange.emit($event)"
-    />
+    <div class="footer-control-with-help">
+      <generic-segmented
+        class="navigation-field"
+        size="sm"
+        [label]="'myQuiz.mode.navigation' | t"
+        [options]="navigationOptions()"
+        [value]="navigation()"
+        (valueChange)="navigationChange.emit($event)"
+      />
+      <app-help-hint [topic]="helpTopics.quizNavigationMode" />
+    </div>
     @if (!drawMode()) {
       <!-- HU100: the switch announces its own state; its hint is its description, read by screen readers. -->
-      <div class="random-order-field" [title]="randomOrderHint()">
+      <div class="random-order-field">
         <generic-switch
           #randomOrderSwitch
           [label]="'myQuiz.mode.randomOrder' | t"
           [checked]="randomOrder()"
           (checkedChange)="randomOrderChange.emit($event)"
         />
+        <app-help-hint [topic]="helpTopics.quizRandomOrder" />
         <span id="random-order-hint" class="tpi-sr-only">{{ randomOrderHint() }}</span>
       </div>
     }
@@ -62,19 +65,7 @@
         <generic-button variant="ghost" size="sm" [disabled]="!canSplit()" (click)="split.emit()">
           {{ 'myQuiz.composer.splitEvenly' | t }}
         </generic-button>
-        <generic-tooltip [text]="'myQuiz.composer.splitEvenlyTitle' | t" position="top">
-          <button
-            genericButton
-            variant="quiet"
-            size="sm"
-            iconOnly
-            type="button"
-            class="help-dot"
-            [attr.aria-label]="'myQuiz.composer.splitEvenlyHelp' | t"
-          >
-            ?
-          </button>
-        </generic-tooltip>
+        <app-help-hint [topic]="helpTopics.quizSplitPoints" />
       </span>
     }
     @if (!reviewHidden()) {

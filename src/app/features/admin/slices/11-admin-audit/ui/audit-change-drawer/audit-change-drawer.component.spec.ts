@@ -1,5 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GenericDataList, GenericDrawer } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AuditEntry } from '../../data-access/admin-audit.models';
@@ -24,6 +27,7 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     fixture.componentRef.setInput('actor', actor);
     fixture.componentRef.setInput('heading', entry?.summaryLabel ?? '');
     fixture.componentRef.setInput('subtitle', 'Cambio de parámetro · 20/10/2026 14:30');
+    fixture.componentRef.setInput('when', '20/10/2026 14:30');
     fixture.detectChanges();
     return document.body;
   };
@@ -56,6 +60,37 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     expect(page.textContent).toContain('Intentos por desafío');
     expect(page.textContent).toContain('Motivo');
     expect(page.textContent).toContain('Ajuste de la cátedra');
+  });
+
+  it('plainValues_useTheCompactKitDrawerAndAdaptiveMetadata', () => {
+    render(CHANGE);
+    const drawer = fixture.debugElement.query(By.directive(GenericDrawer))
+      .componentInstance as GenericDrawer;
+    const context = fixture.debugElement.query(By.directive(GenericDataList))
+      .componentInstance as GenericDataList;
+    expect(drawer.size()).toBe('md');
+    expect(context.columns()).toBe(3);
+    expect(context.items().at(-1)?.wide).toBe(true);
+    expect(document.body.querySelector('.comparison .title-row')).not.toBeNull();
+  });
+
+  it('objectComparison_getsRoomForFourColumnsButCreationStaysCompact', () => {
+    const drawer = (): GenericDrawer =>
+      fixture.debugElement.query(By.directive(GenericDrawer)).componentInstance as GenericDrawer;
+    render({ ...CHANGE, oldValue: { value: 3 }, newValue: { value: 5 } });
+    expect(drawer().size()).toBe('lg');
+    render({ ...CHANGE, oldValue: null, newValue: { value: 5 } });
+    expect(drawer().size()).toBe('md');
+  });
+
+  it('eventContext_separatesTheSummaryFromTheEventAndComparisonSections', () => {
+    const page = render(CHANGE, 'Ana Pérez');
+    expect(page.querySelector('.event-summary generic-card')).not.toBeNull();
+    expect(page.querySelector('.event-context')?.textContent).toContain('Información del evento');
+    expect(context(page)).toContain('Tipo de evento');
+    expect(context(page)).toContain('Fecha y hora');
+    expect(context(page)).toContain('20/10/2026 14:30');
+    expect(page.querySelector('.title-row')?.textContent).toContain('Qué cambió');
   });
 
   /** Text of the drawer's summary sentence. */
@@ -150,7 +185,7 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     // AND the heading it explains is a level 3, under the drawer title
     const heading = page.querySelector('.title-row generic-title [role="heading"]');
     expect(heading?.getAttribute('aria-level')).toBe('3');
-    expect(heading?.textContent?.trim()).toBe('Antes y después');
+    expect(heading?.textContent?.trim()).toBe('Qué cambió');
   });
 
   it('creationEntry_explainsBeforeAndAfterToo', () => {

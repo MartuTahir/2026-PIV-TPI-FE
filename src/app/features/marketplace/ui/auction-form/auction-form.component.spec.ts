@@ -52,7 +52,6 @@ describe('AuctionFormComponent', () => {
     form.patch({
       templateId: 'shield',
       itemType: 'SHIELD',
-      days: '1',
       finalPhase: '30',
       launch: 'SCHEDULED',
       start: '',
@@ -83,7 +82,7 @@ describe('AuctionFormComponent', () => {
     expect(steps.join(' | ')).toContain('Tipo de ítem');
     expect(steps.join(' | ')).toContain('Apertura');
     expect(text()).toContain('Elegí qué vas a subastar');
-    expect(text()).toContain('Las vidas no se subastan');
+    expect(elementOf(fixture).querySelector('app-help-hint')).not.toBeNull();
   });
 
   it('cancels from the first step and asks for a template before moving on', () => {
@@ -108,6 +107,38 @@ describe('AuctionFormComponent', () => {
     fixture.detectChanges();
     expect(text()).not.toContain('Fase final ciega (minutos)');
     expect(text()).not.toContain('Incremento mínimo por puja');
+  });
+
+  it('lets the professor set and submit shield exam eligibility', () => {
+    const form = fixture.componentInstance;
+    form.patch({ templateId: 'shield', itemType: 'SHIELD', usableInExams: false });
+    next();
+    fixture.detectChanges();
+
+    expect(text()).toContain('¿Se puede usar en exámenes?');
+    const toggle = elementOf(fixture).querySelector<HTMLInputElement>(
+      'generic-switch input[type="checkbox"]',
+    );
+    expect(toggle).not.toBeNull();
+    expect(toggle?.checked).toBe(false);
+    expect(form.value().usableInExams).toBe(false);
+
+    toggle?.click();
+    fixture.detectChanges();
+    expect(form.value().usableInExams).toBe(true);
+  });
+
+  it('starts a shield from the exam eligibility its template defaults to', () => {
+    fixture.componentRef.setInput('templates', [{ ...TEMPLATES[0], defaultUsableInExams: false }]);
+    fixture.detectChanges();
+
+    elementOf(fixture)
+      .querySelector<HTMLInputElement>('generic-option-cards input[type="radio"]')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.value().templateId).toBe('shield');
+    expect(fixture.componentInstance.value().usableInExams).toBe(false);
   });
 
   it('says in words what the asterisk of the required fields means', () => {
@@ -186,5 +217,18 @@ describe('AuctionFormComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(focusedStep()).toBe('Elegí qué vas a subastar');
+  });
+  it('names each group that has a help button by its title alone, not by the button', () => {
+    const groups = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('fieldset'),
+    ).filter(group => group.querySelector('legend app-help-hint'));
+    expect(groups.length).toBeGreaterThan(0);
+    for (const group of groups) {
+      const id = group.getAttribute('aria-labelledby');
+      const title = id ? group.ownerDocument.getElementById(id) : null;
+      expect(title?.textContent?.trim()).toBeTruthy();
+      expect(title?.textContent).not.toContain('Ayuda');
+      expect(group.querySelector('legend')?.contains(title)).toBe(true);
+    }
   });
 });

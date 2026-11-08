@@ -1,192 +1,292 @@
 :host {
-  display: block;
-  height: 100%;
-  min-width: 0;
-}
+  /* The card paints its own border from the stage colour; the content keeps the neutral one. */
+  --goal-border-base: var(--border-subtle);
+  --sem: var(--good);
 
-.goal-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  height: 100%;
-}
-
-.card-body {
-  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  min-width: 0;
   height: 100%;
-  min-width: 0;
-  padding: var(--space-4);
 }
 
-.card-heading {
-  display: grid;
-  gap: var(--space-2);
-  min-width: 0;
+:host:has(.is-row) {
+  display: block;
+  height: auto;
 }
 
-.status {
-  justify-self: start;
+/* Urgency by the share of the goal time already gone: it tints the card, the strip and the bar. */
+:host([data-stage='yellow']) {
+  --sem: var(--stage-yellow);
 }
 
-.goal-title {
-  min-width: 0;
-  min-block-size: 2lh;
+:host([data-stage='red']) {
+  --sem: var(--urgent);
+}
+
+:host([data-stage='bordo']) {
+  --sem: color-mix(in srgb, var(--urgent) 58%, black);
+}
+
+:host([data-stage='closed']) {
+  --sem: var(--text-muted);
+}
+
+generic-card.goal-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  height: 100%;
+
+  --border-subtle: color-mix(in srgb, var(--sem) 70%, var(--goal-border-base));
+}
+
+generic-card.goal-card.is-row {
+  flex: none;
+  height: auto;
+}
+
+/* A goal that is no longer open goes grey; the text keeps its full contrast, only the art fades. */
+:host([data-stage='closed']) generic-card.goal-card {
+  filter: grayscale(1);
+}
+
+:host(:hover:not(:has(.is-row))) generic-card.goal-card {
+  --shadow-card: 0 10px 24px -12px color-mix(in srgb, var(--sem) 70%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :host {
+    transition: transform var(--duration-base, 0.15s) var(--ease-out, ease);
+  }
+
+  :host(:hover:not(:has(.is-row))) {
+    transform: translateY(-3px);
+  }
+}
+
+.goal {
+  --border-subtle: var(--goal-border-base);
+
+  cursor: pointer;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  height: 100%;
+  background: color-mix(in srgb, var(--sem) 7%, transparent);
+}
+
+p,
+dl,
+h3 {
   margin: 0;
-  font-family: var(--font-retro);
-  font-size: var(--fs-h3);
-  font-weight: 400;
-  line-height: 1.45;
-  color: var(--tpi-text);
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
+  padding: 0;
 }
 
-:host-context([data-appearance='sober']) .goal-title {
-  font-weight: 600;
+/* Art band: the trophy over a tint of the stage colour. */
+.art {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 5.5rem;
+  border-bottom: var(--border-width) solid var(--border-subtle);
+  background: color-mix(in srgb, var(--sem) 16%, var(--bg-surface-alt));
+}
+
+.shared {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+}
+
+:host([data-stage='closed']) .art generic-item-icon {
+  opacity: 0.6;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  box-sizing: border-box;
 }
 
 .badges {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  color: var(--tpi-text-secondary);
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.people {
+  color: var(--text-secondary);
   font-size: var(--fs-small);
 }
 
-.reward-preview {
-  display: grid;
-  grid-template-columns: 3rem minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  background: color-mix(in srgb, var(--tpi-text) 4%, var(--tpi-surface));
-  border-radius: var(--radius-control);
-}
-
-.reward-art {
-  display: grid;
-  place-items: center;
-  image-rendering: pixelated;
-}
-
-.reward-copy {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.reward-label {
-  margin: 0 0 var(--space-1);
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
-.reward-name {
-  margin: 0;
-  color: var(--tpi-text);
-  font-size: var(--fs-body);
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.reward-description {
+.name {
   display: -webkit-box;
   overflow: hidden;
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: var(--fs-title-3);
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  line-clamp: 2;
-  margin: var(--space-1) 0 0;
-  color: var(--tpi-text-secondary);
+}
+
+.reward {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.meta {
+  color: var(--text-secondary);
   font-size: var(--fs-small);
 }
 
-/* The grid supplies equal row heights; spare space stays above the aligned progress and action. */
-.progress-block {
-  display: flex;
-  flex-direction: column;
+.progress {
+  display: grid;
   gap: var(--space-1);
-  margin-top: auto;
 }
 
-.progress-labels {
+.progress-head {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
   align-items: baseline;
-  gap: var(--space-1) var(--space-2);
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-  font-variant-numeric: tabular-nums;
-}
-
-.coins-progress,
-.meta,
-.my-contribution {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
+  justify-content: space-between;
+  gap: var(--space-2);
 }
 
 .percent {
-  flex-shrink: 0;
-  margin-inline-start: auto;
+  color: var(--text-primary);
+  font-size: var(--fs-body);
+}
+
+.amounts {
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+}
+
+.remaining {
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+}
+
+.mine {
   color: var(--accent-gold);
+  font-size: var(--fs-small);
   font-weight: 600;
 }
 
-.remaining-coins {
+.footer {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
-  margin: var(--space-1) 0 0;
-  color: var(--tpi-text-secondary);
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: auto;
+}
+
+.closes {
+  color: var(--text-secondary);
   font-size: var(--fs-small);
 }
 
-.meta-row {
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--tpi-border);
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
+/* List view: one compact row, the trophy on the left over the full height of the row. */
+.goal.is-row {
+  display: grid;
+  grid-template-rows: auto auto auto;
+  grid-template-columns: 6rem minmax(0, 1fr) minmax(10rem, 16rem) minmax(15rem, 21rem) auto;
+  align-content: center;
+  column-gap: var(--space-4);
+  height: auto;
 }
 
-.meta generic-icon,
-.coins-progress generic-item-icon,
-.my-contribution generic-item-icon {
-  flex-shrink: 0;
+.is-row .art {
+  grid-row: 1 / -1;
+  grid-column: 1;
+  align-self: stretch;
+  height: auto;
+  min-height: 5.5rem;
+  border-right: var(--border-width) solid var(--border-subtle);
+  border-bottom: 0;
 }
 
-.my-contribution {
-  margin: 0;
-  color: var(--tpi-text);
-  font-size: var(--fs-small);
-  font-weight: 600;
+.is-row .body {
+  display: contents;
 }
 
-.card-actions {
-  display: flex;
+.is-row .badges,
+.is-row .name,
+.is-row .meta {
+  grid-column: 2;
 }
 
-.detail-link {
-  flex: 1;
-  justify-content: center;
-  min-width: 0;
-  min-height: 2.75rem;
+.is-row .badges {
+  justify-content: flex-start;
+  padding-top: var(--space-3);
 }
 
-@media (width <= 360px) {
-  .card-body {
-    padding: var(--space-3);
+.is-row .name {
+  margin-top: var(--space-1);
+  -webkit-line-clamp: 1;
+}
+
+.is-row .meta {
+  padding-bottom: var(--space-3);
+}
+
+.is-row .progress {
+  grid-row: 1 / -1;
+  grid-column: 3;
+  align-self: center;
+}
+
+.is-row .time {
+  grid-row: 1 / -1;
+  grid-column: 4;
+  align-self: center;
+  margin-block: var(--space-3);
+}
+
+.is-row .mine {
+  display: none;
+}
+
+.is-row .footer {
+  grid-row: 1 / -1;
+  grid-column: 5;
+  align-self: center;
+  margin-top: 0;
+  padding-right: var(--space-4);
+}
+
+@media (width <= 900px) {
+  .goal.is-row {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
   }
 
-  .reward-preview {
-    gap: var(--space-2);
-    padding: var(--space-2);
+  .is-row .progress,
+  .is-row .time,
+  .is-row .footer {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    margin-inline: var(--space-4);
+    padding-inline: 0;
+  }
+
+  .is-row .footer {
+    padding-bottom: var(--space-3);
+  }
+
+  .is-row .art {
+    grid-row: 1 / span 3;
   }
 }

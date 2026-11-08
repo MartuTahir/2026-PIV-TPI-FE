@@ -8,6 +8,7 @@ import { CohortContextFacade } from './cohort-context.facade';
 import {
   ACCESS_DENIED_PATH,
   COHORT_ID_PARAM,
+  isMembershipAccessDenied,
   membershipFailureRedirect,
 } from './cohort-membership.guard';
 import { CohortMembershipService } from './cohort-membership.service';
@@ -35,6 +36,10 @@ export const cohortDashboardGuard: CanActivateFn = (
 
   const withoutAccess = (): UrlTree => router.parseUrl(`/courses/${cohortId}/general`);
 
+  if (cohortFacade.hasMembershipErrorFor(cohortId)) {
+    return withoutAccess();
+  }
+
   const cachedMembership = cohortFacade.membership();
   if (cachedMembership?.courseCohortId === cohortId) {
     return canViewCohortDashboard(cachedMembership, authRole) ? true : withoutAccess();
@@ -42,6 +47,11 @@ export const cohortDashboardGuard: CanActivateFn = (
 
   return membershipService.getMembership(cohortId).pipe(
     map(membership => (canViewCohortDashboard(membership, authRole) ? true : withoutAccess())),
-    catchError((error: unknown) => of(membershipFailureRedirect(router, cohortId, error))),
+    catchError((error: unknown) => {
+      if (!isMembershipAccessDenied(error)) {
+        cohortFacade.setMembershipFailure(cohortId);
+      }
+      return of(membershipFailureRedirect(router, cohortId, error));
+    }),
   );
 };

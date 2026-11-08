@@ -61,7 +61,11 @@
             <span class="dot" [class.dot-bad]="problemCount(item) > 0" aria-hidden="true"></span>
             <span class="name">
               {{ 'calibrationFlow.cases.caseNumber' | t: { n: $index + 1 } }} ·
-              {{ 'calibrationFlow.levels.levelName.' + hintZone[item.hint] | t }}
+              {{
+                item.hint
+                  ? ('calibrationFlow.levels.levelName.' + hintZone[item.hint] | t)
+                  : ('calibrationFlow.cases.levelNone' | t)
+              }}
             </span>
             @if (problemCount(item) > 0) {
               <span class="missing">
@@ -91,6 +95,15 @@
         }}
       </span>
     </div>
+    <generic-select
+      class="case-level"
+      [label]="'calibrationFlow.cases.levelLabel' | t"
+      [placeholder]="'calibrationFlow.cases.levelPlaceholder' | t"
+      [options]="levelOptions()"
+      [value]="current().hint ?? ''"
+      [error]="current().hint ? '' : ('calibrationFlow.cases.levelMissing' | t)"
+      (valueChange)="setLevel($event)"
+    />
     <ol class="messages">
       @for (message of current().messages; track $index) {
         <li class="message" [attr.data-role]="message.role">
@@ -123,6 +136,7 @@
             "
             [placeholder]="'calibrationFlow.cases.messagePlaceholder' | t"
             [maxLength]="limits.messageMax"
+            [showCount]="true"
             class="message-field"
             [rows]="2"
             resize="none"

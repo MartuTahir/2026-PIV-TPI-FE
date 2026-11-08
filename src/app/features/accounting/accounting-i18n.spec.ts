@@ -12,6 +12,7 @@ import type { BackendItemStatus } from './data-access/accounting-http/backend-ac
 import {
   COIN_KIND_KEYS,
   LIFE_KIND_KEYS,
+  MOVEMENT_DIRECTIONS,
   UNKNOWN_KIND_KEYS,
 } from './data-access/accounting-movements';
 import type { CustomRangeProblem } from './data-access/accounting-movements';
@@ -62,6 +63,7 @@ const keysBuiltInCode = (): string[] => [
   ...Object.values(ITEM_MOVEMENT_MEANINGS).map(meaning => meaning.kindKey),
   UNKNOWN_ITEM_MOVEMENT_KEY,
   ...RANGE_PROBLEMS.map(problem => `accounting.movements.range.${problem}`),
+  ...MOVEMENT_DIRECTIONS.map(direction => `accounting.movements.direction.${direction}`),
   'accounting.errors.busy.wait',
   'accounting.errors.general.title',
   ...ITEM_REJECTION_CODES.map(code => `accounting.inventory.rejected.${code}`),
@@ -92,14 +94,14 @@ describe('accounting translations', () => {
     });
     await i18n.setLang('en');
     const fixture = TestBed.createComponent(EconomyStatsComponent);
-    fixture.componentRef.setInput('course', { ...COURSES_FIXTURE[0], coins: 1234 });
+    fixture.componentRef.setInput('course', { ...COURSES_FIXTURE[0], totalXp: 12345 });
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Lives');
     expect(text).toContain('See movements');
     // The number format no longer follows the language: SYS-04 decides it (es-AR by default).
-    expect(text).toContain('1.234');
+    expect(text).toContain('12.345');
     expect(text).not.toContain('Vidas');
   });
 });

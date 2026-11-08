@@ -21,8 +21,8 @@ export const CEMETERY_SCENE: SceneArt = {
   },
   // The 96 px frames at the scale of the 224 px background.
   spriteSize: 42.9,
-  // A pet pixel is 3 background pixels of the 224 px cemetery: 24 × 3 × 100 / 224.
-  petSize: 32.1,
+  // A smaller pet fits the scale of the cemetery props and its characters.
+  petSize: 24,
   floor: 17.9,
   door: null,
   sign: {
@@ -45,8 +45,8 @@ export const CEMETERY_SCENE: SceneArt = {
   props: {
     // One background pixel of the 224 px cemetery: 100 / 224. The platform tiles are 32 px crops of the pack's tileset, at its own scale.
     pixel: 0.446,
-    chestClosed: `${ART}/cemetery/props/chest-closed.png`,
-    chestOpen: `${ART}/cemetery/props/chest-open.png`,
+    chestClosed: `${ART}/cemetery/props/tombstone-pending.svg`,
+    chestOpen: `${ART}/cemetery/props/tombstone-lit.svg`,
     plank: `${ART}/cemetery/props/plank.png`,
     bottle: `${ART}/cemetery/props/bottle.png`,
     anchor: `${ART}/cemetery/props/anchor.png`,
@@ -59,11 +59,11 @@ export const CEMETERY_SCENE: SceneArt = {
     // A level is one 32 px tile: 32 × 100 / 224.
     levelStep: 14.3,
     platformTop: `${ART}/cemetery/props/platform-top.png`,
-    platformFill: `${ART}/cemetery/props/platform-fill.png`,
+    platformFill: `${ART}/cemetery/props/platform-soil.svg`,
     platformTopLeft: `${ART}/cemetery/props/platform-top-left.png`,
     platformTopRight: `${ART}/cemetery/props/platform-top-right.png`,
-    platformLeft: `${ART}/cemetery/props/platform-left.png`,
-    platformRight: `${ART}/cemetery/props/platform-right.png`,
+    platformLeft: `${ART}/cemetery/props/platform-soil.svg`,
+    platformRight: `${ART}/cemetery/props/platform-soil.svg`,
     ladder: `${ART}/cemetery/props/ladder.png`,
     ladderWidth: 14,
     // The fog of the crypt's pit: an animated bank over a dark violet gradient, the graveyard's sky above it.

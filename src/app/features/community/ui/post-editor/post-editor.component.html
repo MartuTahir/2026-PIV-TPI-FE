@@ -178,21 +178,6 @@
             [required]="true"
             [disabled]="isBodyDisabled()"
           />
-          @if (!isResolution() && !isEditMode() && agentAvailable()) {
-            <div class="agent-mention">
-              <p class="agent-mention-hint">{{ 'community.agentNote.mentionHint' | t }}</p>
-              <button
-                genericButton
-                variant="ghost"
-                size="sm"
-                type="button"
-                [disabled]="isFormDisabled()"
-                (click)="insertAgentMention()"
-              >
-                {{ 'community.agentNote.mention' | t }}
-              </button>
-            </div>
-          }
         } @else {
           <div class="markdown-preview">
             @if (content().trim(); as text) {

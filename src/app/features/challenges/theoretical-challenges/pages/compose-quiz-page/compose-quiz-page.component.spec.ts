@@ -23,6 +23,7 @@ import { AuthService } from '../../../../../core/auth/auth.service';
 import { unsavedChangesGuard } from '../../../../../core/guards/unsaved-changes.guard';
 import { providePermissionsFromAuthRole } from '../../testing-permissions';
 import { ApiError } from '../../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../../core/services/toast.service';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import {
@@ -48,9 +49,10 @@ import {
   NOT_AUTHORED_TYPES,
   QUIZ_QUESTION_TYPES,
 } from '../../ui/quiz-composer/quiz-composer.models';
+import { AiQuizDialogComponent } from '../../ui/ai-quiz-dialog/ai-quiz-dialog.component';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 import { provideOpenAnswerRubricStub } from '../../ui/open-answer-criterion/open-answer-criterion.testing';
-import { AiQuizResult } from '../../data-access/ai-quiz.rules';
+import { AiQuizDraft, AiQuizResult } from '../../data-access/ai-quiz.rules';
 import { BANK_SEARCH_DEBOUNCE_MS, ComposeQuizPageComponent } from './compose-quiz-page.component';
 import {
   BreadcrumbService,
@@ -155,6 +157,8 @@ describe('ComposeQuizPageComponent', () => {
   let fetchAll: ReturnType<typeof vi.fn>;
   /** HU123: whether the course the composer writes for has AI; off unless a test says otherwise. */
   let courseAiEnabled: boolean;
+  /** The challenges of the professor, which the composer looks its own up in. */
+  let authoredCatalog: Record<string, unknown>[];
 
   beforeEach(async () => {
     conflictsResource = vi.fn(() => ({ value: () => [], hasValue: () => true, reload: vi.fn() }));
@@ -173,6 +177,7 @@ describe('ComposeQuizPageComponent', () => {
     previewEditsImpact = vi.fn().mockReturnValue(of(noStudents));
     fetchAll = vi.fn().mockReturnValue(of([firstQuestion, secondQuestion]));
     courseAiEnabled = false;
+    authoredCatalog = [];
     await TestBed.configureTestingModule({
       imports: [ComposeQuizPageComponent],
       providers: [
@@ -234,7 +239,10 @@ describe('ComposeQuizPageComponent', () => {
               hasValue: () => true,
               reload: vi.fn(),
             }),
-            getCatalogResource: () => ({ value: () => ({ content: [] }), hasValue: () => true }),
+            getCatalogResource: () => ({
+              value: () => ({ content: authoredCatalog }),
+              hasValue: () => true,
+            }),
             updateChallengeStatus: vi.fn(() => of({})),
           },
         },
@@ -959,10 +967,10 @@ describe('ComposeQuizPageComponent', () => {
       page.removeSelection('bank-50');
       expect(points()).toEqual(['35', '32,50', '32,50']);
 
-      // Giving the fixed score back splits the whole again: 3 x 33,33 is 99,99, which is accepted.
+      // Giving the fixed score back splits the whole again: 3 x 33,33 is 99,99, accepted and shown as 100.
       page.toggleLock('bank-10');
       expect(points()).toEqual(['33,33', '33,33', '33,33']);
-      expect(page.totalLabel()).toBe('99,99');
+      expect(page.totalLabel()).toBe('100,00');
       expect(page.canSave()).toBe(true);
 
       // "Repartir equitativamente" frees every row and splits them again, without forcing the 100.
@@ -989,7 +997,7 @@ describe('ComposeQuizPageComponent', () => {
       page.setSelectionPoints('bank-40', '33,32');
       expect(page.canSave()).toBe(false);
       page.setSelectionPoints('bank-40', '33,33');
-      expect(page.totalLabel()).toBe('99,99');
+      expect(page.totalLabel()).toBe('100,00');
       expect(page.sumWithinTolerance()).toBe(true);
       expect(page.canSave()).toBe(true);
     });
@@ -1040,7 +1048,7 @@ describe('ComposeQuizPageComponent', () => {
       page.setSelectionPoints('bank-20', '50,00');
       fixture.detectChanges();
 
-      expect(page.totalLabel()).toBe('100,01');
+      expect(page.totalLabel()).toBe('100,00');
       expect(page.problem()).toBeNull();
       expect(page.canSave()).toBe(true);
     });
@@ -1072,6 +1080,182 @@ describe('ComposeQuizPageComponent', () => {
   });
 
   describe('editor drawer', () => {
+    describe('"Agregar y crear otra"', () => {
+      /** Writes an open answer and leaves it ready to be added, without adding it. */
+      async function writeOpenAnswer(statement: string): Promise<void> {
+        page.openNewQuestion();
+        page.chooseNewType('OPEN_ANSWER');
+        await answerCourse();
+        const form = editorForm();
+        form.statement.set(statement);
+        form.openInstructions.set('Justificá tu respuesta.');
+        fixture.detectChanges();
+      }
+      const button = (label: string): HTMLButtonElement | undefined =>
+        Array.from(
+          element.querySelectorAll<HTMLButtonElement>('app-question-workspace button'),
+        ).find(each => each.textContent?.trim() === label);
+      const status = (): string =>
+        element.querySelector('app-question-workspace .editor-status')?.textContent?.trim() ?? '';
+      const pressCtrlEnter = (target: Element): void => {
+        target.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }),
+        );
+        fixture.detectChanges();
+      };
+
+      it('keeps one live region while the editor is open, empty until a question is added', async () => {
+        await start();
+        page.bankOpen.set(false);
+        await writeOpenAnswer('HTTP no guarda estado.');
+
+        const region = element.querySelector('app-question-workspace .editor-status');
+        expect(region?.getAttribute('role')).toBe('status');
+        expect(status()).toBe('');
+
+        button('Agregar y crear otra')!.click();
+        fixture.detectChanges();
+        await answerCourse();
+
+        expect(element.querySelector('app-question-workspace .editor-status')).toBe(region);
+        expect(status()).toBe('Pregunta agregada · 1 en el cuestionario');
+      });
+
+      it('empties the message once the professor edits the next question', async () => {
+        await start();
+        page.bankOpen.set(false);
+        await writeOpenAnswer('HTTP no guarda estado.');
+        button('Agregar y crear otra')!.click();
+        fixture.detectChanges();
+        await answerCourse();
+        expect(status()).toBe('Pregunta agregada · 1 en el cuestionario');
+
+        editorForm().statement.set('Otra pregunta');
+        fixture.detectChanges();
+
+        expect(status()).toBe('');
+      });
+
+      it('ignores Ctrl+Enter pressed outside the form card', async () => {
+        await start();
+        page.bankOpen.set(false);
+        await writeOpenAnswer('HTTP no guarda estado.');
+        const confirm = vi.spyOn(page, 'confirmEditor');
+
+        pressCtrlEnter(button('Cancelar')!);
+        pressCtrlEnter(element.querySelector('app-question-workspace .types-toggle')!);
+
+        expect(confirm).not.toHaveBeenCalled();
+        expect(page.selected()).toEqual([]);
+      });
+
+      it('ignores Ctrl+Enter while the editor course is still loading', async () => {
+        await start();
+        page.bankOpen.set(false);
+        page.openNewQuestion();
+        page.chooseNewType('OPEN_ANSWER');
+        fixture.detectChanges();
+        const confirm = vi.spyOn(page, 'confirmEditor');
+
+        pressCtrlEnter(element.querySelector('app-question-workspace .editor-body')!);
+
+        expect(page.editorCourseLoading()).toBe(true);
+        expect(confirm).not.toHaveBeenCalled();
+      });
+
+      it('adds the question and keeps the editor open, blank, with the same type', async () => {
+        await start();
+        page.bankOpen.set(false);
+        await writeOpenAnswer('HTTP no guarda estado.');
+
+        button('Agregar y crear otra')!.click();
+        fixture.detectChanges();
+
+        expect(page.selected().map(selection => selection.kind)).toEqual(['draft']);
+        expect(page.editor()?.key).toBeNull();
+        expect(page.editor()?.type).toBe('OPEN_ANSWER');
+        expect(editorForm().statement()).toBe('');
+        expect(status()).toBe('Pregunta agregada · 1 en el cuestionario');
+      });
+
+      it('does the same with Ctrl+Enter', async () => {
+        await start();
+        page.bankOpen.set(false);
+        await writeOpenAnswer('HTTP no guarda estado.');
+
+        pressCtrlEnter(element.querySelector('app-question-workspace .editor-card textarea')!);
+
+        expect(page.selected()).toHaveLength(1);
+        expect(page.editor()?.type).toBe('OPEN_ANSWER');
+      });
+
+      it('puts the focus on the first field of the blank form, ready to type the next one', async () => {
+        await start();
+        page.bankOpen.set(false);
+        await writeOpenAnswer('HTTP no guarda estado.');
+
+        button('Agregar y crear otra')!.click();
+        fixture.detectChanges();
+        // HU123: the reopened editor reads its course again; unanswered, the page never settles.
+        await answerCourse();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const focused = document.activeElement;
+        expect(focused?.matches('textarea, input')).toBe(true);
+        expect(element.querySelector('app-question-workspace')?.contains(focused)).toBe(true);
+      });
+
+      it('ignores Ctrl+Enter held down, and Ctrl+Enter inside a menu or a dialog of the editor', async () => {
+        await start();
+        page.bankOpen.set(false);
+        await writeOpenAnswer('HTTP no guarda estado.');
+        const workspace = element.querySelector('app-question-workspace')!;
+        const press = (target: Element, init: KeyboardEventInit = {}): void => {
+          target.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, ...init }),
+          );
+          fixture.detectChanges();
+        };
+
+        press(workspace, { repeat: true });
+        const listbox = document.createElement('div');
+        listbox.setAttribute('role', 'listbox');
+        workspace.querySelector('.editor-body')!.appendChild(listbox);
+        press(listbox);
+
+        expect(page.selected()).toEqual([]);
+      });
+
+      it('keeps the editor and adds nothing while the question is incomplete', async () => {
+        await start();
+        page.bankOpen.set(false);
+        await writeOpenAnswer('');
+
+        page.confirmEditor(true);
+        fixture.detectChanges();
+
+        expect(page.selected()).toEqual([]);
+        expect(page.editorProblems().length).toBeGreaterThan(0);
+      });
+
+      it('is offered only for a new question, not when editing one already in the quiz', async () => {
+        await start();
+        page.bankOpen.set(false);
+        await writeOpenAnswer('HTTP no guarda estado.');
+        expect(button('Agregar y crear otra')).toBeDefined();
+        expect(button('Agregar y crear otra')?.getAttribute('aria-keyshortcuts')).toBe(
+          'Control+Enter Meta+Enter',
+        );
+
+        page.confirmEditor();
+        page.editQuestion(page.selected()[0].key);
+        fixture.detectChanges();
+
+        expect(button('Agregar y crear otra')).toBeUndefined();
+      });
+    });
+
     it('creates a new question in the drawer and keeps it in the quiz until saving', async () => {
       await start();
 
@@ -1200,8 +1384,8 @@ describe('ComposeQuizPageComponent', () => {
       page.chooseNewType('SHORT_ANSWER');
       fixture.detectChanges();
 
-      const chosen = element.querySelector('app-question-type-picker [aria-pressed="true"]');
-      expect(chosen?.textContent).toContain('Respuesta corta');
+      const chosen = element.querySelector('app-question-type-picker [aria-checked="true"]');
+      expect(chosen?.getAttribute('aria-label')).toBe('Respuesta corta');
       expect(editorForm().type()).toBe('SHORT_ANSWER');
     });
 
@@ -1252,14 +1436,14 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.editor()?.visited).toEqual([]);
     });
 
-    it('offers the AI correction of a new open question in a course with AI, on by default (HU123)', async () => {
+    it('offers the AI correction of a new open question in a course with AI, off by default (HU123)', async () => {
       courseAiEnabled = true;
       await start();
 
       await createOpenAnswer('HTTP no guarda estado.');
 
       const [draft] = page.selected();
-      expect(draft.kind === 'draft' && draft.request?.aiCorrection).toBe(true);
+      expect(draft.kind === 'draft' && draft.request?.aiCorrection).toBe(false);
     });
 
     it('reads the course once per opening, in one silent request (HU123)', async () => {
@@ -1295,7 +1479,7 @@ describe('ComposeQuizPageComponent', () => {
       page.confirmEditor();
 
       const [draft] = page.selected();
-      expect(draft.kind === 'draft' && draft.request?.aiCorrection).toBe(true);
+      expect(draft.kind === 'draft' && draft.request?.aiCorrection).toBe(false);
     });
 
     it('offers no AI correction in a course without AI and sends nothing about it (HU123)', async () => {
@@ -1351,7 +1535,7 @@ describe('ComposeQuizPageComponent', () => {
       ]);
       expect(form.penalty()).toBe(false);
       // The checkbox keeps a short label; its example lives in the help beside it.
-      expect(element.textContent).toContain('Restar si elige una incorrecta');
+      expect(element.textContent).toContain('Descontar puntos si responde mal');
 
       form.setMcKind('MULTIPLE');
       fixture.detectChanges();
@@ -1379,7 +1563,7 @@ describe('ComposeQuizPageComponent', () => {
       form.setMcKind('MULTIPLE');
       fixture.detectChanges();
 
-      expect(element.textContent).toContain('Restar si marca una incorrecta');
+      expect(element.textContent).toContain('Descontar puntos si responde mal');
       form.penalty.set(true);
 
       expect((form.buildRequest().criterion as { scoring?: unknown }).scoring).toEqual({
@@ -1402,7 +1586,7 @@ describe('ComposeQuizPageComponent', () => {
       const form = editorForm();
 
       expect(form.penalty()).toBe(true);
-      expect(element.textContent).toContain('Restar si elige una incorrecta');
+      expect(element.textContent).toContain('Descontar puntos si responde mal');
       form.penalty.set(false);
       expect(form.buildRequest().criterion).toEqual({ correctIndex: 0 });
     });
@@ -2511,7 +2695,9 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(page.randomOrder()).toBe(true);
       const field = element.querySelector('app-quiz-score-footer .random-order-field');
-      expect(field?.getAttribute('title')).toContain('Cada intento ve su propio orden');
+      expect(field?.querySelector('#random-order-hint')?.textContent).toContain(
+        'Cada intento ve su propio orden',
+      );
       expect(field?.querySelector('generic-badge')).toBeNull();
     });
   });
@@ -3330,6 +3516,104 @@ describe('ComposeQuizPageComponent', () => {
         .flush({ items: [] });
     });
 
+    const openAiDialog = (): AiQuizDialogComponent => {
+      aiButton()?.querySelector('button')?.click();
+      fixture.detectChanges();
+      return fixture.debugElement.query(By.directive(AiQuizDialogComponent))
+        .componentInstance as AiQuizDialogComponent;
+    };
+
+    it('starts the request from the challenge being composed, as plain text', async () => {
+      authoredCatalog = [
+        {
+          id: challengeId,
+          title: '<p>Normalización</p>',
+          description: '<p>Formas normales de <strong>1FN a 3FN</strong>.</p>',
+          difficulty: 'ADVANCED',
+        },
+      ];
+      await start();
+
+      expect(openAiDialog().context()).toEqual({
+        title: 'Normalización',
+        description: 'Formas normales de 1FN a 3FN.',
+        difficulty: 'ADVANCED',
+      });
+      TestBed.tick();
+      http
+        .expectOne(
+          candidate =>
+            candidate.url === `/api/llm/v1/courses/${courseCohortId}/generation-material/documents`,
+        )
+        .flush({ items: [] });
+    });
+
+    it('takes what the page that holds it is writing, ahead of everything else', async () => {
+      fixture.componentRef.setInput('hostChallenge', {
+        title: 'Transacciones',
+        description: 'ACID',
+        difficulty: 'BASIC',
+      });
+      await start();
+
+      expect(openAiDialog().context()).toEqual({
+        title: 'Transacciones',
+        description: 'ACID',
+        difficulty: 'BASIC',
+      });
+      TestBed.tick();
+      http
+        .expectOne(
+          candidate =>
+            candidate.url === `/api/llm/v1/courses/${courseCohortId}/generation-material/documents`,
+        )
+        .flush({ items: [] });
+    });
+
+    it('takes the challenge the previous screen handed over, as plain text', async () => {
+      const getState = vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue({
+        challenge: {
+          id: challengeId,
+          title: '<p>Joins</p>',
+          description: '<p>INNER y <em>OUTER</em> JOIN.</p>',
+          type: 'THEORETICAL',
+          difficulty: 'BASIC',
+          retries: 3,
+          approvalThreshold: 70,
+          currentVersion: 1,
+        },
+      });
+      try {
+        await start();
+
+        expect(page.aiQuizContext()).toEqual({
+          title: 'Joins',
+          description: 'INNER y OUTER JOIN.',
+          difficulty: 'BASIC',
+        });
+      } finally {
+        getState.mockRestore();
+      }
+    });
+
+    it('falls back to the title of the link when no challenge is known yet', async () => {
+      route.snapshot = {
+        queryParamMap: convertToParamMap({ courseCohortId, title: 'Árboles B' }),
+      };
+      // The page reads its query params when it is created: it is created again with the title.
+      fixture.destroy();
+      fixture = TestBed.createComponent(ComposeQuizPageComponent);
+      page = fixture.componentInstance;
+      element = fixture.nativeElement as HTMLElement;
+      await start();
+
+      expect(page.aiQuizContext()).toEqual({
+        title: 'Árboles B',
+        description: '',
+        difficulty: undefined,
+      });
+    });
+
     it('does not offer it without a course: the questions would have nowhere to land', async () => {
       route.snapshot = { queryParamMap: convertToParamMap({}) };
       // The page reads its query params when it is created: it is created again without the course.
@@ -3342,26 +3626,94 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.aiQuizCohortId()).toBeUndefined();
     });
 
-    it('brings the AI questions in, splits the points evenly and opens the review (CA2, CA7)', async () => {
+    const aiDraft = (status: 'PENDING' | 'DISCARDED' = 'PENDING'): AiQuizDraft => ({
+      requestId: 'req-1',
+      draft: {
+        generationRequestId: 'req-1',
+        version: 1,
+        status: 'IN_REVIEW',
+        counts: { pending: 2, approved: 0, discarded: 0 },
+        questions: [1, 2].map(position => ({
+          id: `q-${position}`,
+          position,
+          type: 'MULTIPLE_CHOICE' as const,
+          difficulty: 'MEDIUM' as const,
+          statement: `¿Pregunta generada ${position}?`,
+          options: ['Uno', 'Dos'],
+          correctOptionIndex: 0,
+          reviewStatus: status,
+          edited: false,
+          regenerationsUsed: 0,
+          regenerationsLeft: 3,
+          generationFailed: false,
+          failureReasons: [],
+        })),
+      },
+    });
+
+    it('shows the generated questions to review in the quiz, without adding any yet', async () => {
       await start();
-      page.onAiQuizCompleted(aiResult());
+      page.onAiDraftGenerated(aiDraft());
       fixture.detectChanges();
 
-      expect(page.step()).toBe('review');
+      expect(element.querySelector('app-ai-draft-review')).not.toBeNull();
+      expect(element.textContent).toContain('2 por revisar · 0 aprobadas');
+      expect(page.selected()).toEqual([]);
+      // One review at a time: a second request would hide the first one.
+      expect(aiButton()?.querySelector('button')?.disabled).toBe(true);
+    });
+
+    it('lists the generated questions inside the scrolling quiz list, numbered after its questions', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.onAiDraftGenerated(aiDraft());
+      fixture.detectChanges();
+
+      // One list with one scroll: the review is not a box above it that the frame cuts off.
+      const frame = element.querySelector('.quiz-list-frame');
+      expect(frame?.querySelector('app-ai-draft-review')).not.toBeNull();
+      const numbers = [...(frame?.querySelectorAll('li[app-quiz-question-row]') ?? [])].map(row =>
+        row.querySelector('.question-number')?.textContent?.trim(),
+      );
+      expect(numbers).toEqual(['1', '2', '3']);
+    });
+
+    it('shows the generated questions even before the quiz has any question', async () => {
+      await start();
+      page.onAiDraftGenerated(aiDraft());
+      fixture.detectChanges();
+
+      expect(element.querySelector('.quiz-list-frame generic-empty-state')).toBeNull();
+      expect(element.querySelector('.quiz-list-frame app-ai-draft-review')).not.toBeNull();
+    });
+
+    it('adds only what the review approved, splits the points evenly and keeps composing (CA2, CA7)', async () => {
+      await start();
+      const success = vi.spyOn(TestBed.inject(ToastService), 'success');
+      page.onAiDraftGenerated(aiDraft());
+      page.onAiDraftAdded(aiResult());
+      fixture.detectChanges();
+
+      expect(page.step()).toBe('compose');
+      expect(element.querySelector('app-ai-draft-review')).toBeNull();
       expect(page.selected().map(selection => selection.kind)).toEqual(['bank', 'bank', 'bank']);
       // Each question gets the same share rounded to the cent, as the composer does: 3 x 33,33 is
       // 99,99, a sum the backend accepts within its tolerance.
       expect(points()).toEqual(['33,33', '33,33', '33,33']);
-      expect(page.totalLabel()).toBe('99,99');
-      expect(element.querySelector('.review-facts')?.textContent).toContain('99,99 / 100,00');
-      expect(element.textContent).toContain('Se agregaron 3 preguntas generadas con IA');
+      expect(page.totalLabel()).toBe('100,00');
+      // Told by a toast that goes away on its own, not by a notice that stays over the quiz.
+      expect(success).toHaveBeenCalledWith(
+        expect.stringContaining('Se agregaron 3 preguntas generadas con IA'),
+      );
+      expect(element.textContent).not.toContain('Preguntas de IA agregadas');
       // Nothing is saved until the professor says so (CA3).
       expect(compose).not.toHaveBeenCalled();
     });
 
-    it('says how many questions did not get in, when some were left out or rejected (CA6)', async () => {
+    it('says how many approved questions the bank rejected, not the ones left out (CA6)', async () => {
       await start();
-      page.onAiQuizCompleted(
+      const warning = vi.spyOn(TestBed.inject(ToastService), 'warning');
+      page.onAiDraftAdded(
         aiResult({
           items: aiItems.slice(0, 2),
           imports: [
@@ -3369,14 +3721,73 @@ describe('ComposeQuizPageComponent', () => {
             { position: 2, outcome: 'existing' },
             { position: 3, outcome: 'failed', reason: 'rechazada' },
           ],
-          skipped: 1,
+          skipped: 4,
         }),
       );
       fixture.detectChanges();
       expect(points()).toEqual(['50,00', '50,00']);
-      expect(element.textContent).toContain(
-        'Se agregaron 2 preguntas generadas con IA. 2 no entraron',
+      expect(warning).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Se agregaron 2 preguntas generadas con IA. 1 no se pudo guardar en el banco',
+        ),
       );
+    });
+
+    it('closes the review without adding anything', async () => {
+      await start();
+      page.onAiDraftGenerated(aiDraft());
+      page.onAiDraftDismissed();
+      fixture.detectChanges();
+
+      expect(element.querySelector('app-ai-draft-review')).toBeNull();
+      expect(page.selected()).toEqual([]);
+    });
+
+    describe('saving with AI questions still to review', () => {
+      it('asks first, and saves without them when the professor goes on', async () => {
+        await start();
+        vi.spyOn(router, 'navigate').mockResolvedValue(true);
+        page.addItem(firstQuestion);
+        page.onAiDraftGenerated(aiDraft());
+
+        page.save();
+        fixture.detectChanges();
+
+        expect(compose).not.toHaveBeenCalled();
+        expect(element.textContent).toContain('Quedan 2 preguntas de IA por revisar');
+
+        page.saveWithoutAiQuestions();
+
+        expect(compose).toHaveBeenCalledTimes(1);
+        expect(page.aiDraft()).toBeNull();
+      });
+
+      it('goes back to the review when the professor wants to look at them', async () => {
+        await start();
+        page.addItem(firstQuestion);
+        page.onAiDraftGenerated(aiDraft());
+        page.goToStep(1);
+
+        page.save();
+        page.reviewAiQuestions();
+        fixture.detectChanges();
+
+        expect(compose).not.toHaveBeenCalled();
+        expect(page.step()).toBe('compose');
+        expect(page.aiDraft()).not.toBeNull();
+        expect(element.textContent).not.toContain('Quedan 2 preguntas de IA por revisar');
+      });
+
+      it('does not ask when every generated question was discarded', async () => {
+        await start();
+        vi.spyOn(router, 'navigate').mockResolvedValue(true);
+        page.addItem(firstQuestion);
+        page.onAiDraftGenerated(aiDraft('DISCARDED'));
+
+        page.save();
+
+        expect(compose).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('goes to the review of the draft when the flow leaves it to be reviewed by hand', async () => {

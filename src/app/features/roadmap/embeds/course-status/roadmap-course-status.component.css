@@ -13,6 +13,33 @@
   margin-top: var(--space-3);
 }
 
+.short-titles-label {
+  margin: var(--space-2) 0 0;
+  font-weight: 600;
+}
+
+.short-titles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.short-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.short-title-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .retired-list {
   margin: var(--space-2) 0 0;
   padding-left: calc(var(--space-4) + var(--space-1));

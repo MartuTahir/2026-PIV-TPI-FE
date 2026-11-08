@@ -119,6 +119,12 @@ export class OrganizationDomainsPageComponent {
       : '',
   );
 
+  constructor() {
+    // The settings are read once, early; a failed first read would otherwise stay on screen until
+    // "Reintentar". Opening the tab reads them again, so it shows fresh data.
+    this.organizationDomains.reload();
+  }
+
   protected retry(): void {
     this.organizationDomains.reload();
   }

@@ -12,6 +12,7 @@ import {
   auctionIsOver,
 } from '../../data-access/auction-manage-view';
 import { AuctionActionsComponent } from '../auction-actions/auction-actions.component';
+import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
 
 /**
  * One auction in the list view of the professor auctions page, drawn like the offer and goal
@@ -33,15 +34,18 @@ import { AuctionActionsComponent } from '../auction-actions/auction-actions.comp
     GenericItemIcon,
     RouterLink,
     TPipe,
+    ItemIcon3dComponent,
   ],
   template: `
     <article class="row tpi-card tpi-studs" [class.is-inactive]="over()">
       <div class="art">
-        <generic-item-icon
+        <!-- The lot turns on the arcade stage, as on the auction cards; still once it is over. -->
+        <app-item-icon-3d
           [kind]="auction().itemKind"
           [tier]="auction().itemIcon.shape"
           [variant]="auction().itemIcon.variant"
           [size]="36"
+          [animated]="!over()"
         />
       </div>
 

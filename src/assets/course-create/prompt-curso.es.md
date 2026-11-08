@@ -14,7 +14,7 @@ Vas a crear un archivo JSON que describe un curso completo para la plataforma TP
 2. **Fechas**: `AAAA-MM-DD` (por ejemplo `2027-03-01`). Deben existir en el calendario. La `fechaFin` es posterior a la `fechaInicio`. La `inicioInscripcion` no es posterior a la `cierreInscripcion`.
 3. **Horas**: `HH:mm` en 24 horas (por ejemplo `19:00`). La `horaFin` es posterior a la `horaInicio`.
 4. **Referencias** (`ref`): cortas y únicas en todo el documento, solo letras, números, guion y guion bajo, hasta 32 caracteres. Usa `u1` para unidades, `u1s1` para secciones, `m1` para materiales, `c1` para cuestionarios, `qz1` para preguntas de cuestionario, `d1` para desafíos y `tq1` para preguntas de desafío teórico.
-5. **Materiales** (`tipo`): solo `ENLACE`, `VIDEO` o `REPOSITORIO_GITHUB`. Las URL empiezan con `https://`. Un `REPOSITORIO_GITHUB` apunta a `github.com`.
+5. **Materiales** (`tipo`): solo `ENLACE`, `VIDEO` o `REPOSITORIO_GITHUB`. Las URL empiezan con `https://`. Un `REPOSITORIO_GITHUB` apunta a un repositorio **público** de `github.com` (`https://github.com/dueño/repo`); los privados no se pueden importar, el docente los agrega después desde la página del curso.
 6. **Archivos**: los archivos que el docente subirá después van en `archivosPendientes` de la sección. Nunca como material con URL.
 7. **Desafíos teóricos** (`tipo`: `TEORICO`): al menos una pregunta. Cada pregunta indica su `tipo`:
    - `OPCION_MULTIPLE`: al menos dos `opciones`, y al menos una con `"correcta": true`.

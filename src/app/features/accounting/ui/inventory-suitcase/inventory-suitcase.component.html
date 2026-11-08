@@ -2,12 +2,13 @@
   <header class="pack-head">
     <app-item-viewer-3d
       class="pack-art"
-      [label]="label()"
+      [label]="'accounting.inventory.backpackPicture' | t: { backpack: label(), used: usedLabel() }"
       [modelUrl]="backpack().modelUrl ?? null"
       [model]="model()"
       [stashMove]="stashMove()"
+      [plateText]="plateText()"
     >
-      <app-accounting-backpack [backpack]="backpack()" [label]="label()" />
+      <app-accounting-backpack [backpack]="backpack()" [emblem]="plateText()" [label]="label()" />
     </app-item-viewer-3d>
     <div class="pack-meta">
       <div class="title-row">
@@ -50,24 +51,36 @@
               @if (cell.item && cell.id) {
                 <!-- ui-kit#249: generic-item-slot "filled" always draws a remove button;
                      this slot uses its kit classes without it, removal is "Quitar" or a drag. -->
-                <div class="tpi-slot tpi-filled" role="group" [attr.aria-label]="cell.label">
+                <div
+                  class="tpi-slot tpi-filled"
+                  [class.locked]="cell.locked"
+                  role="group"
+                  [attr.aria-label]="cell.label"
+                >
                   <div
                     class="drag"
                     [appPickTile]="'slot:' + cell.id"
                     cdkDrag
                     [cdkDragData]="{ from: 'slot', instanceId: cell.id, scope: cell.item.scope }"
                     [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
-                    [cdkDragDisabled]="saving()"
+                    [cdkDragDisabled]="saving() || cell.locked"
                     (cdkDragStarted)="dragStarted.emit(cell.item.scope)"
                     (cdkDragEnded)="dragEnded.emit()"
                   >
                     <app-accounting-item-slot
                       [item]="cell.item"
                       [selected]="cell.picked"
+                      [inUse]="cell.locked"
                       (picked)="picked.emit(cell.id)"
                       (dblclick)="removed.emit(cell.id)"
                     />
                   </div>
+                  @if (cell.locked) {
+                    <!-- Visible mark; the tile's own name already says it for screen readers. -->
+                    <generic-badge class="in-use" tone="gold" size="sm" aria-hidden="true">
+                      {{ 'accounting.inventory.inUseBadge' | t }}
+                    </generic-badge>
+                  }
                 </div>
               } @else {
                 <generic-item-slot

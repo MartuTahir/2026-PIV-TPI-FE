@@ -44,6 +44,12 @@
   overflow-wrap: anywhere;
 }
 
+.test-card-component {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  overflow-wrap: anywhere;
+}
+
 /* The number is a square of the same size as the toggle (32px), so the two read as a pair. */
 .card-num {
   display: inline-flex;

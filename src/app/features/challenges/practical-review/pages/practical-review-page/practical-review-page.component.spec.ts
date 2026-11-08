@@ -22,7 +22,10 @@ import { EvidencePanelPageComponent } from '../../../practical-challenges/eviden
 import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
 import { GradingFeedbackComponent } from '../../ui/grading-feedback/grading-feedback.component';
 import { GradeAdjustActionComponent } from '../../ui/grade-adjust-action/grade-adjust-action.component';
-import { CODE_TOKENIZER } from '../../ui/submission-code-viewer/submission-code-viewer.component';
+import {
+  CODE_TOKENIZER,
+  SubmissionCodeViewerComponent,
+} from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import {
   BreadcrumbService,
   ParentCrumb,
@@ -149,8 +152,9 @@ const review = (
   };
 };
 
-/** The student's lives ledger, where the deduction of a final failed attempt lands. */
-const LIVES = '/accounts/me/lives-movements';
+/** Motor's authoritative life outcome for a graded attempt. */
+const LIFE_OUTCOME = (id: string): string => `/api/engine-challenge/attempts/${id}/life-outcome`;
+const LIFE_OUTCOME_SUFFIX = '/life-outcome';
 
 describe('PracticalReviewPageComponent', () => {
   let http: HttpTestingController;
@@ -162,15 +166,58 @@ describe('PracticalReviewPageComponent', () => {
   let challengeFailure: { status: number; statusText: string } | undefined;
   let deferChallenge = false;
 
+  /** What Motor answers for `/attempts/{id}/life-outcome`; tests may defer or override it. */
+  let lifeOutcomeBody: Record<string, unknown> | null = null;
+  let lifeOutcomeFailure: { status: number; statusText: string } | undefined;
+  let deferLifeOutcome = false;
+
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
   /** Lets effects and resources run; never waits for a pending HTTP request. */
+  const settle = async (): Promise<void> => {
+    if (vi.isFakeTimers()) {
+      await Promise.resolve();
+      return;
+    }
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+  };
+
   const tick = async (): Promise<void> => {
     for (let round = 0; round < 3; round++) {
       fixture.detectChanges();
-      await new Promise<void>(resolve => setTimeout(resolve, 0));
+      await settle();
     }
     fixture.detectChanges();
+    if (!deferLifeOutcome) {
+      const pendingLife = http.match(
+        req =>
+          req.url.startsWith('/api/engine-challenge/attempts/') &&
+          req.url.endsWith(LIFE_OUTCOME_SUFFIX),
+      );
+      if (pendingLife.length > 0) {
+        pendingLife.forEach(request => {
+          const match = /\/attempts\/([^/]+)\/life-outcome$/.exec(request.request.url);
+          const id = match?.[1] ?? 'a1';
+          const revision = fixture?.componentInstance?.expectedResultRevision() ?? 1;
+          request.flush(
+            lifeOutcomeBody ?? {
+              attempt_id: id,
+              status: 'CONFIRMED_NO_LOSS',
+              life_delta: 0,
+              reason: 'NO_HOLD',
+              result_revision: revision,
+              confirmed_at: '2026-10-09T12:00:00Z',
+            },
+            lifeOutcomeFailure,
+          );
+        });
+        for (let round = 0; round < 3; round++) {
+          fixture.detectChanges();
+          await settle();
+        }
+        fixture.detectChanges();
+      }
+    }
     if (!deferChallenge) {
       http
         .match('/api/practical-challenge/challenges/c1')
@@ -251,7 +298,7 @@ describe('PracticalReviewPageComponent', () => {
       .match(
         req =>
           req.url.includes('/courses/') &&
-          !req.url.endsWith(LIVES) &&
+          !req.url.endsWith(LIFE_OUTCOME_SUFFIX) &&
           !req.url.endsWith('/accounts/me/items') &&
           !req.url.endsWith('/accounts/me/items-movements'),
       )
@@ -278,10 +325,20 @@ describe('PracticalReviewPageComponent', () => {
 
   afterEach(() => {
     vi.useRealTimers();
-    // The life the attempt cost is read from Accounting; only its own test answers it.
     http
-      .match(req => req.url.endsWith(LIVES))
-      .forEach(req => req.cancelled || req.flush({ content: [] }));
+      .match(req => req.url.endsWith(LIFE_OUTCOME_SUFFIX))
+      .forEach(
+        req =>
+          req.cancelled ||
+          req.flush({
+            attempt_id: 'a1',
+            status: 'CONFIRMED_NO_LOSS',
+            life_delta: 0,
+            reason: null,
+            result_revision: 1,
+            confirmed_at: '2026-10-09T12:00:00Z',
+          }),
+      );
     try {
       http.verify({ ignoreCancelled: true });
     } finally {
@@ -289,6 +346,9 @@ describe('PracticalReviewPageComponent', () => {
       challengeBody = { id: 'c1', language: 'JAVA' };
       challengeFailure = undefined;
       deferChallenge = false;
+      lifeOutcomeBody = null;
+      lifeOutcomeFailure = undefined;
+      deferLifeOutcome = false;
     }
   });
 
@@ -1133,26 +1193,24 @@ describe('PracticalReviewPageComponent', () => {
     http.match(() => true).forEach(req => req.flush({}));
   });
 
-  it('tells the student the life the graded attempt cost, read from Accounting', async () => {
-    // A disapproval is the only result that can cost a life.
+  it('tells the student the life the graded attempt cost when Motor confirms CONFIRMED_LOSS', async () => {
+    lifeOutcomeBody = {
+      attempt_id: 'a1',
+      status: 'CONFIRMED_LOSS',
+      life_delta: -1,
+      reason: 'ATTEMPT_FAILED',
+      result_revision: 1,
+      confirmed_at: '2026-10-09T12:00:00Z',
+    };
     await openReady([], review({ verdict: 'FAILED', score: 3 }));
-    const lives = http.match(req => req.url.endsWith(LIVES));
-    expect(lives.length).toBeGreaterThan(0);
-    lives.forEach(req =>
-      req.flush({
-        content: [{ movementType: 'CHALLENGE_DEDUCT', sourceReferenceId: 'a1', quantity: -1 }],
-      }),
-    );
-    await tick();
 
     expect(text()).toContain('attemptRewards.lifeLost');
     http.match(() => true).forEach(req => req.flush({}));
   });
 
-  it('tells at once that an approved attempt cost no life, without asking Accounting', async () => {
+  it('tells that the attempt cost no life only when Motor confirms CONFIRMED_NO_LOSS', async () => {
     await openReady();
 
-    expect(http.match(req => req.url.endsWith(LIVES))).toHaveLength(0);
     expect(text()).toContain('attemptRewards.lifeKept');
     http.match(() => true).forEach(req => req.flush({}));
   });
@@ -1277,6 +1335,53 @@ describe('PracticalReviewPageComponent', () => {
     expect(fixture.componentInstance.breakdown()).not.toBeNull();
     expect(fixture.componentInstance.showTechnical()).toBe(true);
     expect(text()).toContain('Texto legado.');
+  });
+
+  it('never tells a run that only lacks hidden tests that it failed to compile', async () => {
+    const noHiddenTests = {
+      ...correction(),
+      status: 'NO_COMPILE',
+      technical_quality: null,
+      feedback_items: [],
+      dimensions: [
+        {
+          dimension: 'CORRECTNESS',
+          state: 'COMPLETED',
+          sub_score: 0,
+          weight: 100,
+          contribution: 0,
+          evidence: {
+            components: [
+              {
+                component_id: 'api',
+                status: 'COMPLETED',
+                compilation_status: 'NO_HIDDEN_TESTS',
+                compilation_reason: 'no_hidden_tests',
+                earned: 0,
+                max: 0,
+              },
+              {
+                component_id: 'web',
+                status: 'COMPLETED',
+                compilation_status: 'NO_HIDDEN_TESTS',
+                compilation_reason: 'no_hidden_tests',
+                earned: 0,
+                max: 0,
+              },
+            ],
+          },
+        },
+      ],
+    };
+    await openReady([], review({}, { correction: noHiddenTests }));
+    await answerDelivery();
+
+    expect(fixture.componentInstance.technical()).toBe('notScored');
+    expect(text()).toContain('practicalReview.technical.notScored');
+    expect(text()).toContain('practicalReview.resultBreakdown.components.state.doesNotScore');
+    expect(text()).not.toContain('practicalReview.technical.noCompile');
+    expect(text()).not.toContain('practicalReview.metrics.quality.noCompile');
+    expect(text()).not.toContain('practicalReview.resultBreakdown.components.state.failedCompile');
   });
 
   for (const namedCriteria of [false, true]) {
@@ -1520,6 +1625,30 @@ describe('PracticalReviewPageComponent', () => {
       expect(fixture.componentInstance.reviewList()?.published).toHaveLength(1);
     });
 
+    it('shows the student a round published with only a summary', async () => {
+      await openReady();
+      http
+        .expectOne(PRACTICAL('a1', 'submission'))
+        .flush({ attempt_id: 'a1', files_available: true });
+      await tick();
+      fixture.componentInstance.codeOpen.set(true);
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      http.expectOne(STUDENT_REVIEWS).flush({
+        published: [
+          {
+            summary: 'Buen trabajo, revisá los nombres.',
+            published_at: '2026-10-20T12:00:00Z',
+            comments: [],
+          },
+        ],
+      });
+      await tick();
+
+      const summary = (fixture.nativeElement as HTMLElement).querySelector('.round-summary');
+      expect(summary?.textContent).toContain('Buen trabajo, revisá los nombres.');
+    });
+
     it('keeps the code readable when the student cannot read the comments', async () => {
       await openReady();
       http
@@ -1650,6 +1779,26 @@ describe('PracticalReviewPageComponent', () => {
 
       expect(fixture.componentInstance.latestRegrade()?.status).toBe('PENDING');
       expect(fixture.componentInstance.reviewBusy()).toBe(false);
+    });
+
+    it('keeps re-grading the round with suggestions after a newer round without any', async () => {
+      const gradeOnly = { ...round(null), review_id: 'r2', comments: [] };
+      await openTeacherCode(
+        [gradeOnly, round('return total;')],
+        [regradeBody('COMPLETED', { quality: 80 })],
+      );
+
+      expect(fixture.componentInstance.regradeRound()?.reviewId).toBe('r1');
+      expect(fixture.componentInstance.regradeOffered()).toBe(true);
+      expect(fixture.componentInstance.latestRegrade()?.status).toBe('COMPLETED');
+
+      fixture.componentInstance.requestRegrade();
+      const post = http.expectOne(REGRADES);
+      expect(post.request.body).toEqual({ code_review_id: 'r1' });
+      post.flush(regradeBody('PENDING'), { status: 202, statusText: 'Accepted' });
+      await tick();
+      http.expectOne(REGRADES).flush({ regrades: [regradeBody('PENDING')] });
+      await tick();
     });
 
     it('shows only the re-correction of the last published round', async () => {
@@ -1838,6 +1987,39 @@ describe('PracticalReviewPageComponent', () => {
       expect(reread.request.method).toBe('GET');
       reread.flush(gradesBody());
       await tick();
+    });
+
+    it('does not publish while the draft is still being read', async () => {
+      await openTeacher();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      fixture.componentInstance.codeOpen.set(true);
+      await tick();
+      const reviews = http.expectOne(REVIEWS);
+      http.expectOne(REGRADES).flush({ regrades: [] });
+      http.expectOne(GRADES).flush(gradesBody());
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      await tick();
+      const viewer = (): SubmissionCodeViewerComponent =>
+        fixture.debugElement.query(By.directive(SubmissionCodeViewerComponent))
+          .componentInstance as SubmissionCodeViewerComponent;
+
+      expect(fixture.componentInstance.reviewReady()).toBe(false);
+      expect(viewer().canPublish()).toBe(false);
+      viewer().openPublish();
+      expect(viewer().publishOpen()).toBe(false);
+      fixture.componentInstance.publishReview({ summary: null, adjustment: null });
+      http.expectNone(PUBLISH);
+
+      reviews.flush({
+        published: [],
+        draft: { ...round(null), state: 'DRAFT', published_at: null },
+      });
+      await tick();
+      expect(fixture.componentInstance.reviewReady()).toBe(true);
+      expect(viewer().draftCount()).toBe(1);
+      expect(viewer().canPublish()).toBe(true);
     });
 
     it('confirms a grade for the newest published round without publishing', async () => {
@@ -2657,8 +2839,8 @@ describe('PracticalReviewPageComponent', () => {
     http
       .expectOne(PRACTICAL('a1', 'review-mark'))
       .flush(null, { status: 204, statusText: 'No Content' });
-    // Only the life the attempt cost is asked again: Accounting may have settled it meanwhile.
-    http.expectNone(req => !req.url.endsWith(LIVES));
+    // Only the life outcome of the attempt is asked again on navigation.
+    http.expectNone(req => !req.url.endsWith(LIFE_OUTCOME_SUFFIX));
   });
 
   it('shows selected grade and verdict without duplicate counted grades or nested disclosures', async () => {
@@ -3628,6 +3810,208 @@ describe('PracticalReviewPageComponent', () => {
       const crumbs = boundParentFactory?.();
       expect(crumbs).toEqual([{ label: 'Mis cursos', path: '/courses' }]);
       expect(JSON.stringify(crumbs)).not.toContain('/challenges');
+    });
+  });
+
+  describe('life-outcome feedback gating', () => {
+    it('keeps grade, corrections, and summary hidden while PENDING and reveals them together on CONFIRMED_NO_LOSS', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+      deferLifeOutcome = true;
+      await open();
+      http.expectOne(REVIEW('a1')).flush(review({ score: 85, verdict: 'PASSED' }));
+      await answerList([listRow('a1', 1, 85)]);
+
+      const pendingReq = http.expectOne(LIFE_OUTCOME('a1'));
+      expect(fixture.componentInstance.view()).toBe('lifePending');
+      expect(text()).toContain('practicalReview.states.lifePending.title');
+      expect(text()).not.toContain('attemptResult.verdict.passed');
+      expect(text()).not.toContain('85');
+      expect(text()).not.toContain('practicalReview.resultBreakdown.found');
+      http.expectNone(PRACTICAL('a1', 'submission'));
+
+      pendingReq.flush({
+        attempt_id: 'a1',
+        status: 'PENDING',
+        life_delta: null,
+        reason: 'HOLD_IN_FLIGHT',
+        result_revision: 1,
+        confirmed_at: null,
+      });
+      await tick();
+
+      expect(fixture.componentInstance.view()).toBe('lifePending');
+      expect(text()).not.toContain('attemptResult.verdict.passed');
+      expect(text()).not.toContain('85');
+
+      vi.advanceTimersByTime(600);
+      await tick();
+
+      http.expectOne(LIFE_OUTCOME('a1')).flush({
+        attempt_id: 'a1',
+        status: 'CONFIRMED_NO_LOSS',
+        life_delta: 0,
+        reason: 'PASSED',
+        result_revision: 1,
+        confirmed_at: '2026-10-09T12:00:01Z',
+      });
+      await tick();
+
+      expect(fixture.componentInstance.view()).toBe('ready');
+      expect(text()).toContain('attemptResult.verdict.passed');
+      expect(text()).toContain('85');
+      expect(text()).toContain('attemptRewards.lifeKept');
+      http.match(() => true).forEach(req => req.flush({}));
+    });
+
+    it('keeps feedback hidden while PENDING and reveals grade, corrections, and life lost together on CONFIRMED_LOSS', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+      deferLifeOutcome = true;
+      await open();
+      http.expectOne(REVIEW('a1')).flush(review({ score: 40, verdict: 'FAILED' }));
+      await answerList([listRow('a1', 1, 40)]);
+
+      http.expectOne(LIFE_OUTCOME('a1')).flush({
+        attempt_id: 'a1',
+        status: 'PENDING',
+        life_delta: null,
+        reason: 'HOLD_IN_FLIGHT',
+        result_revision: 1,
+        confirmed_at: null,
+      });
+      await tick();
+
+      expect(fixture.componentInstance.view()).toBe('lifePending');
+      expect(text()).not.toContain('attemptResult.verdict.failed');
+      expect(text()).not.toContain('40');
+
+      vi.advanceTimersByTime(600);
+      await tick();
+
+      http.expectOne(LIFE_OUTCOME('a1')).flush({
+        attempt_id: 'a1',
+        status: 'CONFIRMED_LOSS',
+        life_delta: -1,
+        reason: 'ATTEMPT_FAILED',
+        result_revision: 1,
+        confirmed_at: '2026-10-09T12:00:02Z',
+      });
+      await tick();
+
+      expect(fixture.componentInstance.view()).toBe('ready');
+      expect(text()).toContain('attemptResult.verdict.failed');
+      expect(text()).toContain('40');
+      expect(text()).toContain('attemptRewards.lifeLost');
+      http.match(() => true).forEach(req => req.flush({}));
+    });
+
+    it('renders FAILED without hold or rewards_suppressed when explicitly confirmed with zero life_delta', async () => {
+      lifeOutcomeBody = {
+        attempt_id: 'a1',
+        status: 'CONFIRMED_NO_LOSS',
+        life_delta: 0,
+        reason: 'REWARDS_SUPPRESSED',
+        result_revision: 1,
+        confirmed_at: '2026-10-09T12:00:00Z',
+      };
+      await openReady([listRow('a1', 1, 30)], review({ verdict: 'FAILED', score: 30 }));
+
+      expect(fixture.componentInstance.view()).toBe('ready');
+      expect(text()).toContain('attemptResult.verdict.failed');
+      expect(text()).toContain('attemptRewards.lifeKept');
+      http.match(() => true).forEach(req => req.flush({}));
+    });
+
+    it('does not expose partial feedback on HTTP error or unknown historical attempt (404) and recovers on retry', async () => {
+      lifeOutcomeFailure = { status: 404, statusText: 'Not Found' };
+      await open();
+      http.expectOne(REVIEW('a1')).flush(review({ score: 90, verdict: 'PASSED' }));
+      await answerList([listRow('a1', 1, 90)]);
+      await tick();
+
+      expect(fixture.componentInstance.view()).toBe('lifeUnconfirmed');
+      expect(text()).toContain('practicalReview.states.lifeUnconfirmed.title');
+      expect(text()).not.toContain('attemptResult.verdict.passed');
+      expect(text()).not.toContain('90');
+      expect(fixture.componentInstance.canRetryLife()).toBe(true);
+
+      lifeOutcomeFailure = undefined;
+      lifeOutcomeBody = {
+        attempt_id: 'a1',
+        status: 'CONFIRMED_NO_LOSS',
+        life_delta: 0,
+        reason: 'NO_HOLD',
+        result_revision: 1,
+        confirmed_at: '2026-10-09T12:00:05Z',
+      };
+      fixture.componentInstance.retryLifeOutcome();
+      await tick();
+
+      expect(fixture.componentInstance.view()).toBe('ready');
+      expect(text()).toContain('attemptResult.verdict.passed');
+      expect(text()).toContain('90');
+      expect(text()).toContain('attemptRewards.lifeKept');
+      http.match(() => true).forEach(req => req.flush({}));
+    });
+
+    it('rejects contradictory life_delta or unknown status without exposing feedback', async () => {
+      lifeOutcomeBody = {
+        attempt_id: 'a1',
+        status: 'CONFIRMED_NO_LOSS',
+        life_delta: -1,
+        reason: 'CONTRADICTORY',
+        result_revision: 1,
+        confirmed_at: '2026-10-09T12:00:00Z',
+      };
+      await open();
+      http.expectOne(REVIEW('a1')).flush(review({ score: 75, verdict: 'PASSED' }));
+      await answerList([listRow('a1', 1, 75)]);
+      await tick();
+
+      expect(fixture.componentInstance.view()).toBe('lifeUnconfirmed');
+      expect(text()).not.toContain('attemptResult.verdict.passed');
+      expect(text()).not.toContain('75');
+      expect(fixture.componentInstance.canRetryLife()).toBe(false);
+    });
+
+    it('withholds feedback when life-outcome result_revision does not match a rectified result until the new revision confirms', async () => {
+      deferLifeOutcome = true;
+      await open();
+      http
+        .expectOne(REVIEW('a1'))
+        .flush(review({ score: 80, verdict: 'PASSED', rectification: { result_revision: 2 } }));
+      await answerList([listRow('a1', 1, 80)]);
+
+      // First response carries stale revision 1
+      http.expectOne(LIFE_OUTCOME('a1')).flush({
+        attempt_id: 'a1',
+        status: 'CONFIRMED_LOSS',
+        life_delta: -1,
+        reason: 'ATTEMPT_FAILED',
+        result_revision: 1,
+        confirmed_at: '2026-10-09T12:00:00Z',
+      });
+      await tick();
+
+      expect(fixture.componentInstance.view()).toBe('lifePending');
+      expect(text()).not.toContain('80');
+
+      // Retry manually with the updated revision 2
+      deferLifeOutcome = false;
+      lifeOutcomeBody = {
+        attempt_id: 'a1',
+        status: 'CONFIRMED_NO_LOSS',
+        life_delta: 0,
+        reason: 'REVERSED',
+        result_revision: 2,
+        confirmed_at: '2026-10-09T12:01:00Z',
+      };
+      fixture.componentInstance.retryLifeOutcome();
+      await tick();
+
+      expect(fixture.componentInstance.view()).toBe('ready');
+      expect(text()).toContain('80');
+      expect(text()).toContain('attemptRewards.lifeKept');
+      http.match(() => true).forEach(req => req.flush({}));
     });
   });
 });

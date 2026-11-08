@@ -93,6 +93,23 @@ describe('refactoringBaselineNotice', () => {
       key: 'baseline-1:INVALID',
       kind: 'warning',
       titleKey: 'practicalAuthoringV2.refactoringBaseline.title.INVALID',
+      detailKey: 'practicalAuthoringV2.refactoringBaseline.body.INVALID',
+    });
+  });
+
+  it('uses the localized message of the stable terminal category', () => {
+    expect(
+      refactoringBaselineNotice(baseline('INVALID', { reasonCategory: 'OMITTED_TESTS' }), false),
+    ).toMatchObject({
+      detailKey: 'practicalAuthoringV2.refactoringBaseline.reason.OMITTED_TESTS',
+    });
+    expect(
+      refactoringBaselineNotice(
+        baseline('FAILED', { reasonCategory: 'COMPILATION_FAILED' }),
+        false,
+      ),
+    ).toMatchObject({
+      detailKey: 'practicalAuthoringV2.refactoringBaseline.reason.COMPILATION_FAILED',
     });
   });
 
@@ -133,14 +150,27 @@ describe('refactoringBaselineNotice', () => {
 });
 
 describe('refactoring baseline helpers', () => {
-  it('compares the saved run with the current refs only when they are known', () => {
+  it('does not accept a run without identity hash when a commit is unknown', () => {
     const run = baseline('READY');
-    expect(refactoringBaselineMatchesCommits(run, null, null)).toBe(true);
+    expect(refactoringBaselineMatchesCommits(run, null, null)).toBe(false);
+    expect(refactoringBaselineMatchesCommits(run, run.templateCommitSha, null)).toBe(false);
+    expect(refactoringBaselineMatchesCommits(run, null, run.testsCommitSha)).toBe(false);
+  });
+
+  it('keeps the legacy commit fallback when both commits are known', () => {
+    const run = baseline('READY');
     expect(refactoringBaselineMatchesCommits(run, run.templateCommitSha, run.testsCommitSha)).toBe(
       true,
     );
-    expect(refactoringBaselineMatchesCommits(run, 'other', null)).toBe(false);
-    expect(refactoringBaselineMatchesCommits(run, null, 'other')).toBe(false);
+    expect(refactoringBaselineMatchesCommits(run, 'other', run.testsCommitSha)).toBe(false);
+    expect(refactoringBaselineMatchesCommits(run, run.templateCommitSha, 'other')).toBe(false);
+  });
+
+  it('uses the identity hash even when the commit headers are missing', () => {
+    const run = baseline('READY', { sourceHash: 'source-hash' });
+    expect(refactoringBaselineMatchesCommits(run, null, null, 'source-hash')).toBe(true);
+    expect(refactoringBaselineMatchesCommits(run, null, null, 'other-hash')).toBe(false);
+    expect(refactoringBaselineMatchesCommits(run, null, 'other-tests', 'source-hash')).toBe(false);
   });
 
   it('maps run refusals by their stable code instead of a generic message', () => {

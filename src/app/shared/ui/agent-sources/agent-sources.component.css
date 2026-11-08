@@ -10,6 +10,12 @@
   margin-top: var(--space-1);
 }
 
+/* Open, the toggle goes under the last source: opening pushes the view down to it and the
+   student collapses from there. Only the visual order changes; the toggle stays one element. */
+.agent-sources.is-collapsible.is-open {
+  flex-direction: column-reverse;
+}
+
 .agent-sources-trigger {
   display: flex;
   align-items: center;
@@ -55,7 +61,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .agent-sources-chevron {
+  .agent-sources-chevron,
+  .source-chevron {
     transition: none;
   }
 }
@@ -63,6 +70,11 @@
 .agent-sources-content {
   margin-top: var(--space-2);
   min-width: 0;
+}
+
+.is-collapsible .agent-sources-content {
+  margin-top: 0;
+  margin-bottom: var(--space-2);
 }
 
 .sources {
@@ -88,6 +100,45 @@
   gap: var(--space-2);
   margin-bottom: var(--space-1);
   min-width: 0;
+}
+
+/* The whole row is the toggle: name, page and a bare chevron (no square button around it). The kit
+   button is a fixed-height pill; here it is a text row that grows with its content. */
+.source-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+}
+
+.source-toggle:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.source-chevron {
+  display: inline-flex;
+  align-self: center;
+  margin-inline-start: auto;
+  color: var(--tpi-text-secondary);
+  transform: rotate(90deg);
+  transition: transform 0.2s ease;
+}
+
+.source-chevron.is-open {
+  transform: rotate(270deg);
 }
 
 .source-name {
@@ -120,4 +171,8 @@
   word-break: normal;
   hyphens: none;
   min-width: 0;
+}
+
+.is-collapsible .source-excerpt {
+  margin: var(--space-1) 0 0;
 }

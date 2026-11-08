@@ -32,6 +32,14 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.retries()).toBe('5');
   });
 
+  it('disables fields outside the editable set and leaves the default unrestricted', () => {
+    expect(component.fieldDisabled('retries')).toBe(false);
+    fixture.componentRef.setInput('editableFields', new Set(['retries', 'timeLimit', 'ai']));
+    fixture.detectChanges();
+    expect(component.fieldDisabled('retries')).toBe(false);
+    expect(component.generalFieldDisabled()).toBe(true);
+  });
+
   describe('choices instead of steppers (course challenge page)', () => {
     function labels(): string[] {
       return Array.from(
@@ -204,6 +212,26 @@ describe('ChallengeRulesCardComponent', () => {
       expect(lockNote()).toBeUndefined();
       expect(root().querySelector('app-field-help#gradingHelp button')).not.toBeNull();
     });
+  });
+
+  it('says how the approval threshold approves, strict by default and inclusive when the setting is on', () => {
+    const root = fixture.nativeElement as HTMLElement;
+
+    // Strict is the engine default (threshold_inclusive=false): a60 exact does not approve.
+    expect(component.thresholdHint()).toContain('Aprueba con más de 60');
+    expect(root.querySelector(`#${component.thresholdHintId}`)?.textContent?.trim()).toBe(
+      component.thresholdHint(),
+    );
+    expect(
+      root
+        .querySelector(`[aria-describedby~="${component.thresholdHintId}"]`)
+        ?.tagName.toLowerCase(),
+    ).toBe('input');
+
+    fixture.componentRef.setInput('settings', settings({ thresholdInclusive: true }));
+    fixture.detectChanges();
+
+    expect(component.thresholdHint()).toContain('Aprueba con 60 o más');
   });
 
   it('locks theoretical grading at automatic', () => {

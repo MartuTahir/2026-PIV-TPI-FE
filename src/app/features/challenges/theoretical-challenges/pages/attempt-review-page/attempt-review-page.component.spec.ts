@@ -1,8 +1,10 @@
+import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
+import { AttemptLifeOutcomeState } from '../../../data-access/attempt-life-outcome.models';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { Subject, of, throwError } from 'rxjs';
+import { Observable, ReplaySubject, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { GenericTextarea } from '@2026-p4-fe/ui';
@@ -107,9 +109,27 @@ describe('AttemptReviewPageComponent', () => {
       of({ id: 'cohort-1', courseBaseName: 'Programación IV' }),
     );
     appeals.list.mockReturnValue(of([]));
-    service.load.mockReturnValue(of({ view, result: result() }));
+    service.load.mockImplementation((id: string) =>
+      of({ view, result: result({ attemptId: id }) }),
+    );
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: AttemptLifeOutcomeService,
+          useValue: {
+            resolve: (attemptId: string): Observable<AttemptLifeOutcomeState> =>
+              of({
+                kind: 'confirmed',
+                attemptId,
+                status: 'CONFIRMED_NO_LOSS',
+                outcome: 'no-loss',
+                lifeDelta: 0,
+                reason: null,
+                resultRevision: 1,
+                confirmedAt: null,
+              }),
+          },
+        },
         { provide: AttemptReviewService, useValue: service },
         { provide: StudentAppealService, useValue: appeals },
         { provide: CoursesService, useValue: courses },
@@ -117,6 +137,40 @@ describe('AttemptReviewPageComponent', () => {
         provideRouter([]),
       ],
     });
+  });
+
+  it('withholds grade and corrections until the life outcome is confirmed, then reveals both', async () => {
+    const reply = new ReplaySubject<AttemptLifeOutcomeState>();
+    vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve').mockReturnValue(reply);
+    render();
+    expect(text()).not.toContain('Tu nota: 50,00 / 100');
+    expect((fixture.nativeElement as HTMLElement).querySelector('li.question')).toBeNull();
+    reply.next({
+      kind: 'confirmed',
+      attemptId: ATTEMPT,
+      status: 'CONFIRMED_LOSS',
+      outcome: 'loss',
+      lifeDelta: -1,
+      reason: null,
+      resultRevision: 1,
+      confirmedAt: null,
+    });
+    await Promise.resolve();
+    TestBed.tick();
+    fixture.detectChanges();
+    expect(text()).toContain('Tu nota: 50,00 / 100');
+    expect((fixture.nativeElement as HTMLElement).querySelector('li.question')).not.toBeNull();
+  });
+
+  it('keeps feedback hidden after an error and lets the student retry', () => {
+    const resolve = vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve');
+    resolve.mockReturnValueOnce(of({ kind: 'error', statusCode: 503, retryable: true }));
+    render();
+    expect((fixture.nativeElement as HTMLElement).querySelector('li.question')).toBeNull();
+    fixture.componentInstance.retryLifeOutcome();
+    TestBed.tick();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('li.question')).not.toBeNull();
   });
 
   describe('embedded in the result tabs of the attempt', () => {
@@ -459,7 +513,9 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
     fixture.detectChanges();
   };
   const render = (feedback: unknown = { questions: [] }, result: AttemptResult = graded): void => {
-    service.load.mockReturnValue(of({ view, result, feedback }));
+    service.load.mockImplementation((id: string) =>
+      of({ view, result: { ...result, attemptId: id }, feedback }),
+    );
     fixture = TestBed.createComponent(AttemptReviewPageComponent);
     fixture.componentRef.setInput('attemptId', ATTEMPT);
     fixture.detectChanges();
@@ -493,6 +549,22 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
     appeals.list.mockReturnValue(of([]));
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: AttemptLifeOutcomeService,
+          useValue: {
+            resolve: (attemptId: string): Observable<AttemptLifeOutcomeState> =>
+              of({
+                kind: 'confirmed',
+                attemptId,
+                status: 'CONFIRMED_NO_LOSS',
+                outcome: 'no-loss',
+                lifeDelta: 0,
+                reason: null,
+                resultRevision: 1,
+                confirmedAt: null,
+              }),
+          },
+        },
         { provide: AttemptReviewService, useValue: service },
         { provide: StudentAppealService, useValue: appeals },
         provideSpanishI18n(),

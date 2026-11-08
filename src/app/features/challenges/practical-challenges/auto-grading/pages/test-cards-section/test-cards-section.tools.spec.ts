@@ -189,6 +189,45 @@ describe('TestCardsSectionComponent list tools', () => {
     expect(store.cards().every(card => card.collapsed)).toBe(true);
   });
 
+  describe('asking before a test is removed', () => {
+    it('asks first, keeps the test if the teacher cancels, and removes it once confirmed', () => {
+      seed(3);
+      store.loadCards(
+        store.cards().map(({ uid: _uid, ...draft }) => draft),
+        [],
+      );
+      fixture.detectChanges();
+      const second = store.cards()[1];
+
+      component.askRemove(second.uid);
+      fixture.detectChanges();
+
+      expect(component.removalUid()).toBe(second.uid);
+      expect(names()).toEqual(['Suma', 'Resta', 'Cola']);
+
+      component.cancelRemove();
+      expect(component.removalUid()).toBeNull();
+      expect(names()).toEqual(['Suma', 'Resta', 'Cola']);
+
+      component.askRemove(second.uid);
+      component.confirmRemove();
+      fixture.detectChanges();
+
+      expect(component.removalUid()).toBeNull();
+      expect(names()).toEqual(['Suma', 'Cola']);
+      expect(text()).toContain('Prueba «Resta» eliminada.');
+    });
+
+    it('asks nothing for a test that is no longer there', () => {
+      seed(1);
+      fixture.detectChanges();
+
+      component.askRemove('inexistente');
+
+      expect(component.removalUid()).toBeNull();
+    });
+  });
+
   describe('undo', () => {
     it('removing a test offers to undo it: the test returns in its place and its id is free again', () => {
       seed(3);

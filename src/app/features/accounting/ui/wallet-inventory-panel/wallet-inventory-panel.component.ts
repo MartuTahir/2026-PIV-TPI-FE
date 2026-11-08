@@ -9,7 +9,14 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { countUnits } from '../../data-access/accounting-stock';
-import { BAG_ROWS, buildLayout, scopeOfRow, unitIds } from '../../data-access/equip-layout';
+import {
+  BAG_ROWS,
+  backpackItems,
+  buildLayout,
+  layoutIds,
+  scopeOfRow,
+  unitIds,
+} from '../../data-access/equip-layout';
 import { tileScope } from '../../data-access/item-art';
 import { sectionOfScope } from '../../data-access/accounting.models';
 import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
@@ -52,7 +59,7 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
           <p class="subhead">
             <span>{{ 'accounting.panel.equipped' | t }}</span>
             <span class="muted">
-              {{ 'accounting.panel.items' | t: { count: equippedCount() } }}
+              {{ 'accounting.panel.items' | t: { count: placedCount() } }}
             </span>
           </p>
           <div class="compartments">
@@ -76,6 +83,7 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
                     @if (cell.item; as item) {
                       <div
                         class="tpi-slot tpi-filled glow"
+                        [class.in-use]="cell.inUse"
                         role="img"
                         [attr.data-glow]="cell.glow"
                         [attr.aria-label]="cell.label"
@@ -86,6 +94,17 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
                           [variant]="item.art.variant ?? 'default'"
                           [size]="36"
                         />
+                        @if (cell.inUse) {
+                          <!-- The same mark as the inventory; the slot name already says it. -->
+                          <generic-badge
+                            class="in-use-mark"
+                            tone="gold"
+                            size="sm"
+                            aria-hidden="true"
+                          >
+                            {{ 'accounting.inventory.inUseBadge' | t }}
+                          </generic-badge>
+                        }
                       </div>
                     } @else {
                       <div class="tpi-slot" role="img" [attr.aria-label]="row.freeLabel"></div>
@@ -135,11 +154,14 @@ export class WalletInventoryPanelComponent {
    * Accounting keeps for each unit), so a free slot shows as free and every equipped unit as its item, glowing in
    * the colour of its scope, as the inventory marks them.
    */
+  private readonly layout = computed(() => buildLayout(backpackItems(this.course())));
+
   protected readonly bagRows = computed(() => {
-    const { equippedItems } = this.course();
-    const layout = buildLayout(equippedItems);
+    const placed = backpackItems(this.course());
+    const layout = this.layout();
+    const inUse = new Set(this.course().reservedItems.flatMap(unitIds));
     const byUnit = new Map<string, AccountingItem>();
-    for (const item of equippedItems) {
+    for (const item of placed) {
       for (const id of unitIds(item)) byUnit.set(id, item);
     }
     this.i18n.lang();
@@ -153,11 +175,15 @@ export class WalletInventoryPanelComponent {
         }),
         cells: layout[row].map(id => {
           const item = id === null ? null : (byUnit.get(id) ?? null);
-          return { item, label: item?.name ?? '', glow: item ? tileScope(item.scope) : null };
+          const used = id !== null && inUse.has(id);
+          let label = item?.name ?? '';
+          if (item && used) label = `${item.name} · ${this.i18n.t('accounting.slot.inUse')}`;
+          return { item, label, inUse: used, glow: item ? tileScope(item.scope) : null };
         }),
       };
     });
   });
-  protected readonly equippedCount = computed(() => countUnits(this.course().equippedItems));
+  /** Units drawn in the backpack, equipped or in use, so the count matches what the student sees. */
+  protected readonly placedCount = computed(() => layoutIds(this.layout()).length);
   protected readonly reservedCount = computed(() => countUnits(this.course().reservedItems));
 }

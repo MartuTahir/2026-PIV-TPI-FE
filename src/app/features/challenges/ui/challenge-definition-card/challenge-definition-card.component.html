@@ -75,6 +75,7 @@
             [value]="practicalType()"
             (valueChange)="practicalType.set($event)"
             [options]="practicalTypeOptions()"
+            [hint]="modalityHint()"
             [disabled]="disabled() || readOnly()"
             [required]="true"
           />
@@ -137,6 +138,20 @@
         @if (selection.h2RemovedWithJava()) {
           <generic-callout tone="info" density="compact" [live]="true">
             <p>{{ 'technologySelector.h2RemovedWithJava' | t }}</p>
+          </generic-callout>
+        }
+        @if (selection.typeMoved(); as moved) {
+          <generic-callout tone="info" density="compact" [live]="true">
+            <p>
+              {{
+                'technologySelector.typeMoved'
+                  | t
+                    : {
+                        from: 'contentPage.type.' + moved.from | t,
+                        to: 'contentPage.type.' + moved.to | t,
+                      }
+              }}
+            </p>
           </generic-callout>
         }
         <ng-content select="[technology-confirmation]" />

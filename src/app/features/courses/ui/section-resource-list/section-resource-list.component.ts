@@ -37,9 +37,11 @@ export type DependencyRole = 'focus' | 'prerequisite' | 'dimmed' | null;
 export interface ResourceNodeInfo {
   /** Name of the reading node: the teacher's title, which may differ from the file's. */
   readonly name: string;
+  readonly description?: string;
   readonly state: 'resolved' | 'available' | 'blocked' | 'loading';
   readonly chips: readonly PrerequisiteChip[];
   readonly modeKey: string | null;
+  readonly availability?: { readonly label: string; readonly tone: 'neutral' | 'gold' | 'danger' };
 }
 
 /**
@@ -141,6 +143,19 @@ export interface ResourceEntry {
                   }
                 </span>
                 <span class="resource-details">{{ detailsOf(row) }}</span>
+                @if (info?.availability; as availability) {
+                  <span
+                    class="resource-availability"
+                    [class.resource-availability-warning]="availability.tone === 'gold'"
+                    [class.resource-availability-danger]="availability.tone === 'danger'"
+                  >
+                    <generic-icon name="clock" [size]="14" aria-hidden="true" />
+                    {{ availability.label }}
+                  </span>
+                }
+                @if (info?.description; as description) {
+                  <p class="resource-description">{{ description }}</p>
+                }
                 @if (info && info.chips.length) {
                   <app-prerequisite-chips
                     [prerequisites]="info.chips"
@@ -338,6 +353,28 @@ export interface ResourceEntry {
     .resource-details {
       color: var(--tpi-text-secondary);
       font-size: 0.75rem;
+    }
+    .resource-availability {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+      font-weight: 600;
+    }
+    /* Semantic gold: --tpi-warning is dark slate in the light theme and would read as plain text. */
+    .resource-availability-warning {
+      color: var(--accent-gold-semantic);
+    }
+    .resource-availability-danger {
+      color: var(--tpi-danger);
+    }
+    .resource-description {
+      margin: 0;
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+      line-height: 1.5;
+      overflow-wrap: anywhere;
     }
     .sr-only {
       position: absolute;

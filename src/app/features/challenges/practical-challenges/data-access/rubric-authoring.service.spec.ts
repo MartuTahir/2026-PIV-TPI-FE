@@ -129,6 +129,9 @@ describe('RubricAuthoringService', () => {
       '/practical-challenge/challenges/challenge-1/evaluation-rubric/document',
     );
     expect(rubricValidateEndpoint()).toBe('/practical-challenge/evaluation-rubric/validate');
+    expect(rubricValidateEndpoint('challenge-1')).toBe(
+      '/practical-challenge/evaluation-rubric/validate?challenge_id=challenge-1',
+    );
     expect(criteriaCatalogEndpoint()).toBe('/practical-challenge/criteria-catalog');
     expect(criteriaPresetsEndpoint()).toBe('/practical-challenge/criteria-presets');
   });
@@ -210,6 +213,18 @@ describe('RubricAuthoringService', () => {
       expect(lastPost?.path).toBe('/practical-challenge/evaluation-rubric/validate');
       expect(lastPost?.body).toEqual(document);
       expect(lastPost?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('sends the selected challenge to the dry run so it uses the challenge catalog', async () => {
+      const service = TestBed.inject(RubricAuthoringService);
+      service.select('challenge-1');
+
+      await firstValueFrom(service.validate(document));
+
+      expect(lastPost?.path).toBe(
+        '/practical-challenge/evaluation-rubric/validate?challenge_id=challenge-1',
+      );
+      expect(lastPost?.body).toEqual(document);
     });
 
     it('carries the problems of a 422 with the path of each field', async () => {

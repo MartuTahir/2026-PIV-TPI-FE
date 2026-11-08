@@ -33,11 +33,8 @@ export type AuctionStatus =
 /** `mode`: everyone sees the best bid (with a final blind phase), or nobody does until the end. */
 export type AuctionMode = 'VISIBLE' | 'BLIND';
 
-/** `GET /drafts?sort=`: next to open or close first (default), last edited, oldest first. */
+/** `GET /auctions/manage?sort=`: next to open or close first (default), last edited, newest first. */
 export type AuctionDraftSort = 'schedule' | 'updated_desc' | 'created_desc';
-
-/** `GET /drafts?status=`: only drafts or only scheduled auctions; absent lists both. */
-export type AuctionDraftStatus = 'DRAFT' | 'SCHEDULED';
 
 /** Swagger `Configuration`: the mechanics of the lot, by item type. */
 export interface AuctionLotConfiguration {
@@ -45,6 +42,7 @@ export interface AuctionLotConfiguration {
   readonly multiplier?: number | null;
   readonly attempts?: number | null;
   readonly applicableChallenges?: ApplicableChallenges | null;
+  readonly usableInExams?: boolean | null;
   readonly boostMode?: BoostMode | null;
   readonly durationMinutes?: number | null;
   readonly consumptionRule?: ConsumptionRule | null;
@@ -94,9 +92,9 @@ export interface AuctionDetail extends AuctionListItem {
   readonly result?: Readonly<Record<string, unknown>> | null;
 }
 
-/** Swagger `PageResponseDto` of auctions (`GET /drafts`). */
-export interface AuctionPage {
-  readonly content: readonly AuctionResponse[];
+/** Swagger `PageResponseDto` of `GET /auctions/manage`: an open auction carries its best bid. */
+export interface AuctionListPage {
+  readonly content: readonly AuctionListItem[];
   readonly page: PageMetadata;
 }
 
@@ -125,6 +123,7 @@ export interface AuctionBidHistoryPage {
 export interface AuctionShieldConfiguration {
   readonly charges?: number;
   readonly applicableChallenges?: ApplicableChallenges;
+  readonly usableInExams?: boolean;
 }
 
 /** Swagger `AuctionLaunchBoostTtlConfiguration`. */

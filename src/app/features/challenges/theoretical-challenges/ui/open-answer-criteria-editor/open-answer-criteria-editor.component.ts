@@ -19,14 +19,17 @@ import {
   GenericInput,
   GenericStatusLabel,
   GenericTextarea,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import {
   criteriaTextLength,
   CriterionField,
   criterionKey,
   criterionProblem,
+  formatWeight,
   FULL_WEIGHT_HUNDREDTHS,
   weightsSumHundredths,
 } from '../../data-access/open-answer-criteria.rules';
@@ -65,6 +68,8 @@ let nextEditorId = 0;
     GenericInput,
     GenericStatusLabel,
     GenericTextarea,
+    GenericTooltip,
+    HelpHintComponent,
     TPipe,
   ],
   templateUrl: './open-answer-criteria-editor.component.html',
@@ -97,6 +102,7 @@ export class OpenAnswerCriteriaEditorComponent {
   protected readonly maxCriteria = MAX_CRITERIA;
   protected readonly maxText = MAX_GRADING_INSTRUCTIONS_LENGTH;
   protected readonly sumId = `criteria-sum-${nextEditorId++}`;
+  protected readonly titleId = `${this.sumId}-title`;
 
   protected readonly full = computed(() => this.criteria().length >= MAX_CRITERIA);
 
@@ -105,16 +111,23 @@ export class OpenAnswerCriteriaEditorComponent {
   /** Whether the weights add up to exactly 100, compared in hundredths. */
   protected readonly sumIsValid = computed(() => this.sumHundredths() === FULL_WEIGHT_HUNDREDTHS);
 
+  /** The weights go past 100, so the sum says how much is over instead of how much is missing. */
+  protected readonly sumIsOver = computed(() => this.sumHundredths() > FULL_WEIGHT_HUNDREDTHS);
+
   /** The sum on screen, with the separators of the active language. */
-  protected readonly sumText = computed(() =>
-    new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 }).format(
-      this.sumHundredths() / 100,
-    ),
+  protected readonly sumText = computed(() => this.format(this.sumHundredths()));
+
+  /** How far the sum is from 100, in the same format. */
+  protected readonly gapText = computed(() =>
+    this.format(Math.abs(this.sumHundredths() - FULL_WEIGHT_HUNDREDTHS)),
   );
 
   protected readonly textLength = computed(() =>
     criteriaTextLength(this.criteria(), this.generalInstructions()),
   );
+
+  /** The text total only matters near the limit: from 80% of it, and over it. */
+  protected readonly showTotal = computed(() => this.textLength() >= this.maxText * 0.8);
 
   /**
    * Keys this editor made for rows the back has not saved yet: only those follow their name.
@@ -154,6 +167,10 @@ export class OpenAnswerCriteriaEditorComponent {
     return problem ? this.i18n.t(`${ERRORS_KEY}.${problem}`) : '';
   }
 
+  private format(hundredths: number): string {
+    return formatWeight(hundredths / 100, this.i18n.locale());
+  }
+
   /** The weight as the box shows it: empty when it is not a number. */
   protected weightText(weight: number): string {
     return Number.isFinite(weight) ? String(weight) : '';
@@ -168,6 +185,18 @@ export class OpenAnswerCriteriaEditorComponent {
     const remaining = Math.max(0, FULL_WEIGHT_HUNDREDTHS - weightsSumHundredths(rows)) / 100;
     this.write([...rows, { key: '', name: '', description: '', weight: remaining }]);
     this.focusAfterRender('.criterion-row:last-child input');
+  }
+
+  /** Gives every row a whole share of 100; the first rows take the remainder, one point each. */
+  splitEvenly(): void {
+    const rows = this.criteria();
+    if (rows.length === 0) {
+      return;
+    }
+    const whole = FULL_WEIGHT_HUNDREDTHS / 100;
+    const share = Math.floor(whole / rows.length);
+    const remainder = whole - share * rows.length;
+    this.write(rows.map((row, i) => ({ ...row, weight: share + (i < remainder ? 1 : 0) })));
   }
 
   /**

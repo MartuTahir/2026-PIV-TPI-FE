@@ -34,6 +34,7 @@ A multitenant, gamified learning platform for universities and educational insti
 
 - Tone: professional, with personality.
 - Tenant branding (logo, primary color) belongs to each organization; the platform must stay legible regardless of the colors a tenant picks.
+- Product name: the sign-in screen is headed by the fantasy name **Aulaquest** (`auth.login.title`, in every dictionary), with no subtitle. It does not say "TPI 2026" or tell the person to use their institutional email; the email field's own label and placeholder already do.
 
 ## Evidence on Hand
 

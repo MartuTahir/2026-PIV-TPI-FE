@@ -11,7 +11,15 @@
 
 .toolbar-search {
   flex: 1 1 16rem;
-  max-width: 28rem;
+}
+
+/* The order, the clear button and "Nuevo usuario" on a row of their own, below search and chips. */
+.toolbar-actions {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
 }
 
 .toolbar-sort {
@@ -51,15 +59,12 @@
 
 /*
  * The row whose role is open in the drawer is marked by the table itself (`selectedRowKey`).
- * The card always holds a full page (header + 10 rows of a mini profile), so the pagination below
- * never moves up on a short last page or a narrow filter.
+ * The card takes the height of its rows, so the pagination, always visible, sits right below them
+ * on a short last page or a narrow filter instead of floating under an empty block.
  */
 .table-card {
-  --row-height: 3.5rem;
-
   flex: 1 1 0;
   min-width: 0;
-  min-height: calc(11 * var(--row-height) + 0.5rem);
 }
 
 /* First load: one text line per row of a full page, shaped like the table. */

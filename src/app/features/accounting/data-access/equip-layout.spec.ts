@@ -1,12 +1,14 @@
 import type { AccountingItem, ItemScope } from './accounting.models';
 import {
   BAG_ROWS,
+  backpackItems,
   buildLayout,
   canEquipIn,
   firstFreeSlot,
   fitsBackpack,
   freeSlotFrom,
   isEquippable,
+  isOverflowing,
   layoutIds,
   layoutSelection,
   placeUnit,
@@ -132,6 +134,68 @@ describe('equip layout', () => {
   });
 
   describe('buildLayout', () => {
+    it('keeps a unit in use in its slot and sends it back in the selection', () => {
+      const layout = buildLayout(
+        backpackItems({
+          equippedItems: [item('g', 'ALL', ['g1'], ['PRACTICAL'])],
+          reservedItems: [item('r', 'ALL', ['r1'], ['PRACTICAL'])],
+        }),
+      );
+
+      expect(layout.PRACTICAL).toEqual(['g1', 'r1', null]);
+      expect(layoutSelection(layout)).toEqual([
+        { itemInstanceId: 'g1', row: 'PRACTICAL' },
+        { itemInstanceId: 'r1', row: 'PRACTICAL' },
+      ]);
+    });
+
+    it('keeps every unit in the slot it had when a challenge starts or ends', () => {
+      const before = buildLayout([
+        item('p', 'PRACTICAL_ONLY', ['a', 'b', 'c'], rowsFor(3, 'PRACTICAL')),
+      ]);
+
+      // "b" goes into a challenge: Accounting now lists it apart, after the equipped ones.
+      const during = buildLayout(
+        backpackItems({
+          equippedItems: [item('p', 'PRACTICAL_ONLY', ['a', 'c'], rowsFor(2, 'PRACTICAL'))],
+          reservedItems: [item('p', 'PRACTICAL_ONLY', ['b'], ['PRACTICAL'])],
+        }),
+        before,
+      );
+      const after = buildLayout(
+        [item('p', 'PRACTICAL_ONLY', ['a', 'c', 'b'], rowsFor(3, 'PRACTICAL'))],
+        during,
+      );
+
+      expect(during.PRACTICAL).toEqual(['a', 'b', 'c']);
+      expect(after.PRACTICAL).toEqual(['a', 'b', 'c']);
+    });
+
+    it('never pushes an equipped unit out for one in use: the extra one goes past the last slot', () => {
+      const before = buildLayout([
+        item('p', 'PRACTICAL_ONLY', ['a', 'b', 'c'], rowsFor(3, 'PRACTICAL')),
+      ]);
+      const layout = buildLayout(
+        backpackItems({
+          equippedItems: [item('p', 'PRACTICAL_ONLY', ['a', 'b', 'c'], rowsFor(3, 'PRACTICAL'))],
+          reservedItems: [item('d', 'PRACTICAL_ONLY', ['d1'], ['PRACTICAL'])],
+        }),
+        before,
+      );
+
+      expect(layout.PRACTICAL).toEqual(['a', 'b', 'c', 'd1']);
+      expect(isOverflowing(layout)).toBe(true);
+    });
+
+    it('says when a row holds more units than its slots, and keeps them all', () => {
+      const ids = ['a', 'b', 'c', 'd'];
+      const layout = buildLayout([item('p', 'PRACTICAL_ONLY', ids, rowsFor(4, 'PRACTICAL'))]);
+
+      expect(isOverflowing(layout)).toBe(true);
+      expect(layoutIds(layout)).toEqual(ids);
+      expect(isOverflowing(buildLayout([]))).toBe(false);
+    });
+
     it('puts every equipped unit in the row Accounting keeps for it', () => {
       const general = item('g', 'ALL', ['g1', 'g2'], ['THEORETICAL', 'PRACTICAL']);
       const layout = buildLayout([general, item('n', 'NO_EXAMS', ['n1'], ['EXERCISES_ONLY'])]);

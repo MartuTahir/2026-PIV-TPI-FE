@@ -3,10 +3,12 @@ import { CdkDragHandle } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  afterNextRender,
   computed,
   effect,
-  ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   output,
@@ -18,10 +20,10 @@ import {
 import {
   GenericBadge,
   GenericDisclosure,
-  GenericStatusLabel,
   GenericDropdown,
   GenericIcon,
   GenericMenuItem,
+  GenericStatusLabel,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -128,23 +130,18 @@ export class GeneralSectionCardComponent {
 
   /** Roadmap editor of the section; missing while the section stays collapsed. */
   private readonly resources = viewChild(SectionResourcesContainerComponent);
+  private readonly injector = inject(Injector);
   /** Native disclosure element of the section. */
   private readonly disclosureRef = viewChild<ElementRef<HTMLDetailsElement>>('disclosure');
   /** Kit disclosure of the student view: it keeps its own open state. */
   private readonly studentDisclosure = viewChild(GenericDisclosure);
-
   constructor() {
     effect(() => {
       const state = this.bulkExpanded();
       if (state === null || state === undefined) return;
-      if (!this.section().settings.presentation.collapsible && state === false) return;
       untracked(() => {
         this.userOverrides.update(map => ({ ...map, [this.section().id]: state }));
         this.sectionExpanded.set(state);
-        const el = this.disclosureRef()?.nativeElement;
-        if (el && el.open !== state) {
-          el.open = state;
-        }
       });
     });
   }
@@ -189,13 +186,6 @@ export class GeneralSectionCardComponent {
       }
       return source.defaultExpanded;
     },
-  });
-
-  private readonly applyBulkExpansion = effect(() => {
-    const expanded = this.bulkExpanded();
-    if (expanded === null) return;
-    this.userOverrides.update(map => ({ ...map, [this.section().id]: expanded }));
-    this.sectionExpanded.set(expanded);
   });
 
   isLocked(section: SectionResponse): boolean {
@@ -350,45 +340,23 @@ export class GeneralSectionCardComponent {
   }
 
   onSummaryClick(event: MouseEvent): void {
-    if (!this.section().settings.presentation.collapsible) {
-      event.preventDefault();
-      event.stopPropagation();
-      return;
-    }
-    // Only the handle starts a drag, so a press that did not move is a plain toggle, however long.
     const moved = this.wasDragged;
     const dragging = this.isDragging();
 
     this.pointerDownTime = 0;
     this.wasDragged = false;
-
     if (moved || dragging) {
       event.preventDefault();
       event.stopPropagation();
     }
   }
 
-  setStudentExpanded(open: boolean): void {
-    if (!this.section().settings.presentation.collapsible) {
-      this.studentDisclosure()?.open.set(true);
-      return;
-    }
-    this.userOverrides.update(map => ({ ...map, [this.section().id]: open }));
-    this.sectionExpanded.set(open);
-  }
-
-  setSectionExpanded(event: Event): void {
-    if (!this.section().settings.presentation.collapsible) {
-      const target = event.currentTarget as HTMLDetailsElement;
-      if (!target.open) {
-        target.open = true;
-      }
-      this.sectionExpanded.set(true);
-      return;
-    }
-    const open = (event.currentTarget as HTMLDetailsElement).open;
-    this.userOverrides.update(map => ({ ...map, [this.section().id]: open }));
-    this.sectionExpanded.set(open);
+  setSectionExpanded(value: boolean | Event): void {
+    const open =
+      typeof value === 'boolean' ? value : (value.currentTarget as HTMLDetailsElement).open;
+    const next = this.section().settings.presentation.collapsible ? open : true;
+    this.userOverrides.update(map => ({ ...map, [this.section().id]: next }));
+    this.sectionExpanded.set(next);
   }
 
   private readonly i18n = inject(I18nPort);
@@ -445,10 +413,29 @@ export class GeneralSectionCardComponent {
 
   /**
    * An entry of the section menu. Every entry is the page's business; the card only keeps the
-   * resource shortcuts that need the roadmap editor of the section.
+   * resource shortcuts that need the roadmap editor of the section, and the unit rules, which the
+   * roadmap of the section opens (the page has no case for them).
    */
   onSectionAction(section: SectionResponse, item: GenericMenuItem): void {
+    if (item.id === 'unit-rules') {
+      this.openUnitRules();
+      return;
+    }
     this.action.emit({ section, item });
+  }
+
+  /**
+   * The rules open from the resources container, which only exists while the section is open and
+   * drawn: a collapsed card opens first and asks once the container is there.
+   */
+  private openUnitRules(): void {
+    const ask = (): void => this.resources()?.openUnitRules();
+    if (this.resources()) {
+      ask();
+      return;
+    }
+    this.sectionExpanded.set(true);
+    afterNextRender(ask, { injector: this.injector });
   }
 
   sectionActionItems(section: SectionResponse): GenericMenuItem[] {

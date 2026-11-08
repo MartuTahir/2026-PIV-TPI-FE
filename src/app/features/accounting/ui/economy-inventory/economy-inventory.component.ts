@@ -46,11 +46,13 @@ import type { BackendEquipSelectionItem } from '../../data-access/accounting-htt
 import {
   BAG_ROWS,
   SLOTS_PER_ROW,
+  backpackItems,
   buildLayout,
   canEquipIn,
   firstFreeSlot,
   freeSlotFrom,
   layoutIds,
+  isOverflowing,
   layoutSelection,
   placeUnit,
   removeUnit,
@@ -205,14 +207,25 @@ export class EconomyInventoryComponent {
   /** A computed so the resets below only follow the id, not every refresh of the course. */
   private readonly courseId = computed(() => this.course().courseId);
 
+  /** What takes a slot; it stays the same while no group of items changes. */
+  private readonly placedItems = computed(() => backpackItems(this.course()), {
+    equal: (a, b) => a.length === b.length && a.every((item, index) => item === b[index]),
+  });
+
   /**
-   * The backpack: what Accounting reports as EQUIPPED, each unit in the row Accounting keeps for
-   * it, changed by the student until it saves.
+   * The backpack: what Accounting reports as EQUIPPED or in use, each unit in the row Accounting
+   * keeps for it, changed by the student until it saves.
    */
   protected readonly layout = linkedSignal<readonly AccountingItem[], BagLayout>({
-    source: () => this.course().equippedItems,
-    computation: equipped => buildLayout(equipped),
+    source: this.placedItems,
+    // Each unit keeps the slot it had; instance ids of another course never match, so it starts clean.
+    computation: (placed, previous) => buildLayout(placed, previous?.value),
   });
+
+  /** Units in use in a challenge: they hold their slot and the student cannot move them. */
+  private readonly reservedUnits = computed(
+    () => new Set(this.course().reservedItems.flatMap(unitIds)),
+  );
 
   /** What the student picked; it resets when the student moves to another course. */
   protected readonly picked = linkedSignal<string, Picked | null>({
@@ -366,6 +379,9 @@ export class EconomyInventoryComponent {
     for (const entry of this.stock().values()) {
       for (const id of entry.units) byUnit.set(id, entry.item);
     }
+    for (const item of this.course().reservedItems) {
+      for (const id of unitIds(item)) byUnit.set(id, item);
+    }
     return byUnit;
   });
 
@@ -394,6 +410,7 @@ export class EconomyInventoryComponent {
           id,
           item,
           label: this.slotLabel(row, item, index),
+          locked: id !== null && this.reservedUnits().has(id),
           state: this.slotState(row, index),
           chosen: this.isTarget(row, index),
           picked: id !== null && this.isPicked({ from: 'slot', instanceId: id }),
@@ -407,7 +424,8 @@ export class EconomyInventoryComponent {
     const notice = this.notice();
     if (notice) return notice;
     const target = this.targetInfo();
-    return target ? this.i18n.t('accounting.inventory.targetHint', { scope: target.scope }) : null;
+    if (target) return this.i18n.t('accounting.inventory.targetHint', { scope: target.scope });
+    return isOverflowing(this.layout()) ? this.i18n.t('accounting.inventory.overflow') : null;
   });
 
   /** Items with units outside the backpack, the ones the list can show. */
@@ -646,11 +664,17 @@ export class EconomyInventoryComponent {
 
   /** Tapping an item picks it and opens its popup; tapping it again lets it go. */
   protected pickFromPool(item: AccountingItem): void {
+    this.notice.set(null);
     const again = this.isPicked({ from: 'pool', itemId: item.id });
     this.picked.set(again ? null : { from: 'pool', itemId: item.id });
   }
 
   protected pickFromSlot(instanceId: string): void {
+    if (this.reservedUnits().has(instanceId)) {
+      this.explainInUse();
+      return;
+    }
+    this.notice.set(null);
     const again = this.isPicked({ from: 'slot', instanceId });
     this.picked.set(again ? null : { from: 'slot', instanceId });
   }
@@ -678,7 +702,16 @@ export class EconomyInventoryComponent {
 
   /** Double click on an equipped unit: it leaves its slot and goes back to the list. */
   protected quickRemove(instanceId: string): void {
-    if (!this.saving()) this.remove(instanceId);
+    if (this.reservedUnits().has(instanceId)) {
+      this.explainInUse();
+    } else if (!this.saving()) {
+      this.remove(instanceId);
+    }
+  }
+
+  /** A unit in use cannot be moved: the status line says why instead of doing nothing. */
+  private explainInUse(): void {
+    this.notice.set(this.i18n.t('accounting.inventory.inUseNotice'));
   }
 
   /** "Quitar" of the picked unit: the popup closes and focus goes to the list the unit is back in. */
@@ -689,9 +722,12 @@ export class EconomyInventoryComponent {
     this.results()?.nativeElement.focus();
   }
 
-  /** "Quitar": the unit leaves its slot and goes back to the stock. */
+  /**
+   * "Quitar": the unit leaves its slot and goes back to the stock. A unit in use never leaves,
+   * whoever calls: the callers check it too, but a new path must not be able to take it out.
+   */
   protected remove(instanceId: string): void {
-    if (!slotOf(this.layout(), instanceId)) return;
+    if (this.reservedUnits().has(instanceId) || !slotOf(this.layout(), instanceId)) return;
     if (this.isPicked({ from: 'slot', instanceId })) this.picked.set(null);
     this.stashMove.set({ direction: 'out' });
     this.commit(removeUnit(this.layout(), instanceId));
@@ -786,10 +822,13 @@ export class EconomyInventoryComponent {
     return sectionOfScope(item.scope);
   }
 
+  /** Name of a slot. A unit in use says so in its own tile, so the slot never repeats it. */
   protected slotLabel(row: BagRow, item: AccountingItem | null, index = -1): string {
     this.i18n.lang();
     const scope = this.i18n.t(sectionOfScope(scopeOfRow(row)).labelKey);
-    if (item) return this.i18n.t('accounting.inventory.slotWith', { item: item.name, scope });
+    if (item) {
+      return this.i18n.t('accounting.inventory.slotWith', { item: item.name, scope });
+    }
     return this.i18n.t(
       this.isTarget(row, index)
         ? 'accounting.inventory.chosenSlot'
@@ -848,12 +887,13 @@ export class EconomyInventoryComponent {
     if (target?.row === slot.row && target.index === slot.index) {
       this.target.set(freeSlotFrom(next, slot));
     }
-    this.notice.set(null);
     this.stashMove.set({ direction: 'in' });
     this.commit(next);
   }
 
+  /** Every change of the backpack goes through here, so an old notice never stays behind. */
   private commit(next: BagLayout): void {
+    this.notice.set(null);
     this.layout.set(next);
     this.selectionChange.emit(layoutSelection(next));
   }

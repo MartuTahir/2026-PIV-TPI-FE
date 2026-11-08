@@ -399,6 +399,13 @@
                   <div class="actions">
                     <!-- ui-review: the activation panel is its own region; Start lives in another one -->
                     <generic-button
+                      variant="ghost"
+                      [disabled]="state.phase === 'confirming'"
+                      (click)="cancelActivation()"
+                    >
+                      {{ 'courses.calibration.cancel' | t }}
+                    </generic-button>
+                    <generic-button
                       variant="primary"
                       [disabled]="state.phase === 'confirming'"
                       (click)="confirmActivation()"
@@ -410,21 +417,14 @@
                         ) | t
                       }}
                     </generic-button>
-                    <generic-button
-                      variant="ghost"
-                      [disabled]="state.phase === 'confirming'"
-                      (click)="cancelActivation()"
-                    >
-                      {{ 'courses.calibration.cancel' | t }}
-                    </generic-button>
                   </div>
                 } @else {
                   <div class="actions">
-                    <generic-button variant="secondary" (click)="startActivation(group)">
-                      {{ 'courses.calibration.activation.retryPreview' | t }}
-                    </generic-button>
                     <generic-button variant="ghost" (click)="cancelActivation()">
                       {{ 'courses.calibration.cancel' | t }}
+                    </generic-button>
+                    <generic-button variant="secondary" (click)="startActivation(group)">
+                      {{ 'courses.calibration.activation.retryPreview' | t }}
                     </generic-button>
                   </div>
                 }

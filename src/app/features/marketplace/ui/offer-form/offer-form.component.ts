@@ -21,6 +21,8 @@ import {
   GenericButton,
   GenericCard,
   GenericCallout,
+  GenericCheckbox,
+  GenericDateTimeField,
   GenericIcon,
   GenericInput,
   GenericRadioGroup,
@@ -31,12 +33,12 @@ import {
   GenericStepper,
   GenericSwitch,
   GenericTextarea,
-  ItemIconVariant,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   BaseTemplate,
   BoostConfiguration,
@@ -48,7 +50,11 @@ import {
   ShieldConfiguration,
   TemplateParameter,
 } from '../../data-access/catalog-manage.models';
-import { MAX_ICON_SHAPE, pickableIconVariants } from '../../data-access/item-icon';
+import {
+  MAX_ICON_SHAPE,
+  pickableIconVariants,
+  type ItemIconColor,
+} from '../../data-access/item-icon';
 import {
   DECIMAL_CHAR,
   DIGIT_CHAR,
@@ -75,12 +81,14 @@ import {
   isPublicationExpired,
   publicationState,
 } from '../../data-access/offer-publication';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import {
   CatalogOfferView,
   TYPE_KINDS,
   TYPE_TONES,
   toCatalogOfferView,
 } from '../catalog-offer/catalog-offer-view';
+import { FieldTipComponent } from '../field-tip/field-tip.component';
 import { ItemIconPickerComponent } from '../item-icon-picker/item-icon-picker.component';
 import { OfferPreviewComponent } from '../offer-preview/offer-preview.component';
 import {
@@ -88,7 +96,7 @@ import {
   TemplatePickerComponent,
 } from '../template-picker/template-picker.component';
 
-const APPLICABLE_CHALLENGES_VALUES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY', 'NO_EXAMS'];
+const APPLICABLE_CHALLENGES_VALUES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY'];
 const BOOST_MODE_VALUES = ['TTL', 'PER_EXAM'];
 const CONSUMPTION_RULE_VALUES = ['ALWAYS_CONSUME', 'CONSUME_ON_PASS_ONLY'];
 
@@ -117,6 +125,20 @@ function withOneDecimal(value: string): string {
   return match ? `${match[1]}.0` : value;
 }
 
+/**
+ * A date as the picker's value: `yyyy-MM-ddTHH:mm` in local time, like `datetime-local`.
+ * @param date the instant to write
+ * @returns the local date and time down to the minute
+ */
+function toLocalInput(date: Date): string {
+  const two = (n: number): string => String(n).padStart(2, '0');
+  const day = `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+  return `${day}T${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
+/** Expiry an offer gets when the professor turns its own expiry on. */
+const WEEK_MINUTES = 7 * 1440;
+
 /** Mirrors tpi-market: an offer name holds 1 to 50 characters, counted as entered. */
 const MAX_NAME_LENGTH = 50;
 
@@ -139,6 +161,7 @@ const STEP_FIELDS: Record<StepId, readonly string[]> = {
   mechanics: [
     'charges',
     'applicableChallenges',
+    'usableInExams',
     'multiplier',
     'boostMode',
     'durationMinutes',
@@ -171,6 +194,8 @@ function cardOf(
   };
 }
 
+let nextLegendGroup = 0;
+
 /**
  * Four-step wizard (type, information, price and stock, mechanics) with a live
  * student-side card preview, to create and edit course catalog offers.
@@ -185,6 +210,7 @@ function cardOf(
   selector: 'app-offer-form',
   standalone: true,
   imports: [
+    HelpHintComponent,
     TPipe,
     CodeFieldDirective,
     GenericRadioGroup,
@@ -196,7 +222,10 @@ function cardOf(
     GenericCard,
     GenericStepper,
     GenericCallout,
+    GenericCheckbox,
+    GenericDateTimeField,
     GenericIcon,
+    FieldTipComponent,
     ItemIconPickerComponent,
     OfferPreviewComponent,
     TemplatePickerComponent,
@@ -212,9 +241,11 @@ function cardOf(
 
         @switch (activeStepId()) {
           @case ('template') {
-            <fieldset class="offer-pane">
-              <legend class="pane-title">{{ 'marketplace.offerForm.pickTitle' | t }}</legend>
-              <p class="pane-sub">{{ 'marketplace.offerForm.pickSub' | t }}</p>
+            <fieldset class="offer-pane" [attr.aria-labelledby]="legendId('1')">
+              <legend class="pane-title">
+                <span [id]="legendId('1')">{{ 'marketplace.offerForm.pickTitle' | t }}</span>
+                <app-help-hint [topic]="helpTopics.offerPick" />
+              </legend>
               <app-template-picker
                 [cards]="cards()"
                 [selectedId]="templateId()"
@@ -225,21 +256,22 @@ function cardOf(
           }
 
           @case ('general') {
-            <fieldset class="offer-pane has-aside">
+            <fieldset class="offer-pane has-aside" [attr.aria-labelledby]="legendId('2')">
               <legend class="pane-title beside-aside">
-                {{ 'marketplace.offerForm.generalTitle' | t }}
+                <span [id]="legendId('2')">{{ 'marketplace.offerForm.generalTitle' | t }}</span>
+                <app-help-hint [topic]="helpTopics.offerGeneral" />
               </legend>
               <app-item-icon-picker
                 class="pane-aside"
                 [kind]="itemKind()"
                 [maxShape]="maxIconShape()"
                 [variants]="iconVariants()"
+                [allowTint]="true"
                 [shape]="iconShape()"
                 [variant]="iconVariant()"
                 (shapeSelect)="iconShape.set($event)"
                 (variantSelect)="iconVariant.set($event)"
               />
-              <p class="pane-sub beside-aside">{{ 'marketplace.offerForm.generalSub' | t }}</p>
               <!-- Always rendered so the notice is announced when it fills in. -->
               <p class="sr-only" role="status" aria-live="polite">{{ nameLimitNotice() }}</p>
               <div class="tpi-form-grid">
@@ -271,9 +303,11 @@ function cardOf(
           }
 
           @case ('pricing') {
-            <fieldset class="offer-pane pricing-pane">
-              <legend class="pane-title">{{ 'marketplace.offerForm.pricingTitle' | t }}</legend>
-              <p class="pane-sub">{{ 'marketplace.offerForm.pricingSub' | t }}</p>
+            <fieldset class="offer-pane pricing-pane" [attr.aria-labelledby]="legendId('3')">
+              <legend class="pane-title">
+                <span [id]="legendId('3')">{{ 'marketplace.offerForm.pricingTitle' | t }}</span>
+                <app-help-hint [topic]="helpTopics.offerPricing" />
+              </legend>
               <div class="tpi-form-grid pricing-grid">
                 <div class="price-field">
                   <generic-input
@@ -283,6 +317,7 @@ function cardOf(
                     inputmode="numeric"
                     [required]="true"
                     [value]="coinPrice()"
+                    [placeholder]="pricePlaceholder()"
                     [hint]="coinPriceError() ? '' : ('marketplace.offerForm.priceHelp' | t)"
                     (keydown)="onCoinPriceKeydown($event)"
                     (paste)="onCoinPricePaste($event)"
@@ -309,31 +344,36 @@ function cardOf(
                   (paste)="onStockPaste($event)"
                   [error]="stockError()"
                 />
-                <fieldset class="duration-fields tpi-full">
+                <fieldset class="duration-fields tpi-full" [attr.aria-labelledby]="legendId('4')">
                   <legend class="duration-heading">
-                    <span>{{ 'marketplace.offerForm.duration.title' | t }}</span>
+                    <span [id]="legendId('4')">
+                      {{ 'marketplace.offerForm.duration.title' | t }}
+                    </span>
+                    <app-help-hint [topic]="helpTopics.offerDuration" />
                   </legend>
-                  <p class="duration-hint">{{ 'marketplace.offerForm.duration.hint' | t }}</p>
                   <div class="duration-row">
-                    <div class="duration-grid">
-                      @for (unit of durationUnits; track unit) {
-                        <generic-input
-                          #durationInput
-                          [attr.data-duration]="unit"
-                          [label]="'marketplace.offerForm.duration.' + unit | t"
-                          type="text"
-                          inputmode="numeric"
-                          [value]="durationField(unit)()"
+                    <div class="duration-pick">
+                      <!-- Off: on sale until the cohort ends. On: a week from now, then movable. -->
+                      <generic-checkbox
+                        [label]="'marketplace.offerForm.duration.enable' | t"
+                        [description]="'marketplace.offerForm.duration.enableHint' | t"
+                        [checked]="publicationDuration() > 0"
+                        [disabled]="durationDisabled()"
+                        (checkedChange)="toggleExpiry($event)"
+                      />
+                      @if (publicationDuration() > 0) {
+                        <generic-date-time-field
+                          [label]="'marketplace.offerForm.duration.until' | t"
+                          [hint]="'marketplace.offerForm.duration.untilHint' | t"
+                          [min]="untilMin()"
+                          [max]="untilMax()"
                           [disabled]="durationDisabled()"
-                          [error]="durationFieldError(unit)"
-                          (keydown)="onDurationKeydown(unit, $event)"
-                          (beforeinput)="onDurationBeforeInput(unit, $event)"
-                          (paste)="onDurationPaste(unit, $event)"
-                          (input)="onDurationInput(unit, $event, durationInput)"
+                          [value]="publicationUntil()"
+                          (valueChange)="onUntilChange($event)"
                         />
                       }
                     </div>
-                    <!-- What the typed time means, first, and the cohort limit it has to fit in. -->
+                    <!-- What the picked time means, first, and the cohort limit it has to fit in. -->
                     <div class="duration-context">
                       @if (durationPreview(); as preview) {
                         <p class="duration-preview">
@@ -347,10 +387,6 @@ function cardOf(
                       </p>
                     </div>
                   </div>
-                  <!-- TODO(ui-kit#153): link each input to shared rejection feedback when external describedby is supported. -->
-                  <p data-duration-notice class="duration-help" role="status" aria-live="polite">
-                    {{ durationNotice() }}
-                  </p>
                   @if (showRestartQuestion()) {
                     <!-- TODO(ui-kit#152): use an inline orientation when GenericRadioGroup supports it. -->
                     <generic-card class="restart-card" padding="sm">
@@ -456,6 +492,17 @@ function cardOf(
                         <dt>{{ 'marketplace.offerForm.whereTerm' | t }}</dt>
                         <dd>{{ applicableChallengesDisplay() }}</dd>
                       </div>
+                      <div>
+                        <dt>{{ 'marketplace.offerForm.usableInExamsTerm' | t }}</dt>
+                        <dd>
+                          {{
+                            (usableInExams()
+                              ? 'marketplace.effect.usableInExams.yes'
+                              : 'marketplace.effect.usableInExams.no'
+                            ) | t
+                          }}
+                        </dd>
+                      </div>
                     }
                     @case ('BOOST_XP') {
                       <div>
@@ -502,18 +549,32 @@ function cardOf(
                         (valueChange)="onIntFieldChange('charges', charges, $event)"
                         [error]="visibleError('charges', chargesRawError())"
                       />
-                      <generic-select
-                        [label]="'marketplace.offerForm.whereTerm' | t"
-                        [placeholder]="'marketplace.offerForm.wherePlaceholder' | t"
-                        [required]="true"
-                        [options]="applicableChallengesOptions()"
-                        [value]="applicableChallenges()"
-                        (valueChange)="
-                          onFieldChange('applicableChallenges', applicableChallenges, $event)
-                        "
-                        [error]="
-                          visibleError('applicableChallenges', applicableChallengesRawError())
-                        "
+                      <div class="tip-field">
+                        <app-field-tip
+                          [label]="'marketplace.offerForm.whereTerm' | t"
+                          [tip]="'marketplace.offerForm.tips.where' | t"
+                          [required]="true"
+                        />
+                        <generic-select
+                          [label]="'marketplace.offerForm.whereTerm' | t"
+                          [labelHidden]="true"
+                          [placeholder]="'marketplace.offerForm.wherePlaceholder' | t"
+                          [required]="true"
+                          [options]="applicableChallengesOptions()"
+                          [value]="applicableChallenges()"
+                          (valueChange)="
+                            onFieldChange('applicableChallenges', applicableChallenges, $event)
+                          "
+                          [error]="
+                            visibleError('applicableChallenges', applicableChallengesRawError())
+                          "
+                        />
+                      </div>
+                      <generic-switch
+                        [label]="'marketplace.offerForm.usableInExamsTerm' | t"
+                        [hint]="'marketplace.offerForm.usableInExamsHint' | t"
+                        [checked]="usableInExams()"
+                        (checkedChange)="usableInExams.set($event)"
                       />
                     }
                     @case ('LIFE') {
@@ -555,15 +616,23 @@ function cardOf(
                         (focusout)="onDecimalFieldBlur(multiplier)"
                         [error]="visibleError('multiplier', multiplierRawError())"
                       />
-                      <generic-select
-                        [label]="'marketplace.offerForm.boostModeLabel' | t"
-                        [placeholder]="'marketplace.offerForm.boostModePlaceholder' | t"
-                        [required]="true"
-                        [options]="boostModeOptions()"
-                        [value]="boostMode()"
-                        (valueChange)="onBoostModeChange($event)"
-                        [error]="visibleError('boostMode', boostModeRawError())"
-                      />
+                      <div class="tip-field">
+                        <app-field-tip
+                          [label]="'marketplace.offerForm.boostModeLabel' | t"
+                          [tip]="'marketplace.offerForm.tips.boostMode' | t"
+                          [required]="true"
+                        />
+                        <generic-select
+                          [label]="'marketplace.offerForm.boostModeLabel' | t"
+                          [labelHidden]="true"
+                          [placeholder]="'marketplace.offerForm.boostModePlaceholder' | t"
+                          [required]="true"
+                          [options]="boostModeOptions()"
+                          [value]="boostMode()"
+                          (valueChange)="onBoostModeChange($event)"
+                          [error]="visibleError('boostMode', boostModeRawError())"
+                        />
+                      </div>
                       @if (boostMode() === 'TTL') {
                         <generic-input
                           [label]="'marketplace.offerForm.durationLabel' | t"
@@ -595,15 +664,25 @@ function cardOf(
                           (valueChange)="onIntFieldChange('attempts', attempts, $event)"
                           [error]="visibleError('attempts', attemptsRawError())"
                         />
-                        <generic-select
-                          [label]="'marketplace.offerForm.ruleLabel' | t"
-                          [placeholder]="'marketplace.offerForm.rulePlaceholder' | t"
-                          [required]="true"
-                          [options]="consumptionRuleOptions()"
-                          [value]="consumptionRule()"
-                          (valueChange)="onFieldChange('consumptionRule', consumptionRule, $event)"
-                          [error]="visibleError('consumptionRule', consumptionRuleRawError())"
-                        />
+                        <div class="tip-field">
+                          <app-field-tip
+                            [label]="'marketplace.offerForm.ruleLabel' | t"
+                            [tip]="'marketplace.offerForm.tips.rule' | t"
+                            [required]="true"
+                          />
+                          <generic-select
+                            [label]="'marketplace.offerForm.ruleLabel' | t"
+                            [labelHidden]="true"
+                            [placeholder]="'marketplace.offerForm.rulePlaceholder' | t"
+                            [required]="true"
+                            [options]="consumptionRuleOptions()"
+                            [value]="consumptionRule()"
+                            (valueChange)="
+                              onFieldChange('consumptionRule', consumptionRule, $event)
+                            "
+                            [error]="visibleError('consumptionRule', consumptionRuleRawError())"
+                          />
+                        </div>
                       }
                     }
                   }
@@ -625,12 +704,7 @@ function cardOf(
           @if (footerError(); as message) {
             <span class="footer-err" role="alert">{{ message }}</span>
           }
-          <generic-button
-            class="next"
-            type="submit"
-            [variant]="isLastStep() ? 'success' : 'primary'"
-            [disabled]="saving()"
-          >
+          <generic-button class="next" type="submit" variant="primary" [disabled]="saving()">
             {{ nextLabel() }}
             @if (!isLastStep()) {
               <!-- ui-kit#103: no arrow-right icon -->
@@ -645,6 +719,8 @@ function cardOf(
 
       <app-offer-preview
         [offer]="previewView()"
+        [namePending]="previewNamePending()"
+        [showStock]="previewShowsStock()"
         [paused]="!active()"
         [description]="customDescription().trim()"
       >
@@ -674,6 +750,14 @@ function cardOf(
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferFormComponent {
+  private readonly legendPrefix = 'offer-form-legend-' + nextLegendGroup++;
+
+  /** Id of the title of a group that has a help button: the group is named by it, not by the whole legend. */
+  protected legendId(key: string): string {
+    return this.legendPrefix + '-' + key;
+  }
+
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
 
@@ -713,6 +797,11 @@ export class OfferFormComponent {
 
   readonly activeStepId = signal<StepId>('template');
   readonly activeStepIndex = computed(() => STEP_IDS.indexOf(this.activeStepId()));
+  /** Furthest step the professor has been on; going back keeps what the preview already revealed. */
+  private readonly furthestStepIndex = linkedSignal<number, number>({
+    source: this.activeStepIndex,
+    computation: (index, previous) => Math.max(index, previous?.value ?? 0),
+  });
   readonly isLastStep = computed(() => this.activeStepIndex() === STEP_IDS.length - 1);
 
   /** Done steps can be revisited; the ones still ahead are locked until "Siguiente" validates. */
@@ -836,7 +925,7 @@ export class OfferFormComponent {
     computation: () => 1,
   });
   /** Picked icon colour; back to `default` whenever the item type changes. */
-  readonly iconVariant = linkedSignal<ItemType, ItemIconVariant>({
+  readonly iconVariant = linkedSignal<ItemType, ItemIconColor>({
     source: this.itemType,
     computation: () => 'default',
   });
@@ -862,15 +951,17 @@ export class OfferFormComponent {
     const cause = this.coinPriceRejectionCause();
     return cause ? this.i18n.t(`marketplace.offerForm.error.${cause}`) : '';
   });
-  readonly coinPriceError = computed(() =>
-    [
+  readonly coinPriceError = computed(() => {
+    this.i18n.lang();
+    const fieldError =
       this.visibleError('coinPrice', this.coinPriceRawError()) ||
-        (this.coinPrice() ? this.coinPriceRawError() : ''),
-      this.coinPriceRejection(),
-    ]
-      .filter(Boolean)
-      .join(' '),
-  );
+      (this.coinPrice() ? this.coinPriceRawError() : '');
+    const rejection = this.coinPriceRejection();
+    // One message for a refused price: what the insertion did wrong and the range the field takes.
+    const guidance =
+      fieldError || (rejection ? this.i18n.t('marketplace.offerForm.error.priceRange') : '');
+    return [guidance, rejection].filter(Boolean).join(' ');
+  });
   readonly coinPriceFeedback = computed(() => {
     this.i18n.lang();
     if (this.coinPriceRejectionCause()) return '';
@@ -887,7 +978,8 @@ export class OfferFormComponent {
   readonly publicationMinutes = signal('');
   readonly durationUnits = ['days', 'hours', 'minutes'] as const;
   readonly now = signal(new Date());
-  readonly durationNotice = signal('');
+  /** Fixed reference for the date picker; the live validation clock must not move a selection. */
+  private readonly publicationReference = signal(new Date());
   readonly durationSubmitError = signal(false);
   readonly remainingMinutes = computed(() =>
     remainingPublicationMinutes(this.cohortEndDate(), this.now()),
@@ -901,6 +993,19 @@ export class OfferFormComponent {
       Number(this.publicationHours()) * 60 +
       Number(this.publicationMinutes()),
   );
+  /** The expiry the duration fields add up to, for the picker; '' while there is no own duration. */
+  readonly publicationUntil = computed(() => {
+    const total = this.publicationDuration();
+    return total
+      ? toLocalInput(new Date(this.publicationReference().getTime() + total * 60000))
+      : '';
+  });
+  readonly untilMin = computed(() => toLocalInput(new Date(this.now().getTime() + 60000)));
+  /** Last minute the offer can be on sale: the cohort's cutoff is exclusive. */
+  readonly untilMax = computed(() => {
+    const cutoff = cohortPublicationCutoff(this.cohortEndDate());
+    return cutoff ? toLocalInput(new Date(cutoff.getTime() - 60000)) : '';
+  });
   readonly durationChanged = computed(
     () =>
       this.isEdit() &&
@@ -1007,6 +1112,7 @@ export class OfferFormComponent {
 
   readonly charges = signal('');
   readonly applicableChallenges = signal('');
+  readonly usableInExams = signal(true);
   readonly multiplier = signal('');
   readonly boostMode = signal('');
   readonly durationMinutes = signal('');
@@ -1021,31 +1127,48 @@ export class OfferFormComponent {
     () => this.itemType() === 'BOOST_XP' || this.itemType() === 'BOOST_COINS',
   );
 
+  /** Price of the chosen template, shown as the price field's example; `null` without a template. */
+  readonly suggestedPrice = computed(() => {
+    const template = this.templates().find(t => t.templateId === this.templateId());
+    return template ? template.defaultCoinPrice : null;
+  });
+
+  /** The price field's example ("Ej. 400"), empty until a template is chosen. */
+  readonly pricePlaceholder = computed(() => {
+    this.i18n.lang();
+    const n = this.suggestedPrice();
+    return n === null ? '' : this.i18n.t('marketplace.offerForm.pricePlaceholder', { n });
+  });
+
   readonly parsedCoinPrice = computed(() => {
     return this.legacyCoinPriceIntact() || isOfferPriceText(this.coinPrice())
       ? Number(this.coinPrice())
       : null;
   });
 
+  /**
+   * The effect line of the preview. A value the line is built on that is still empty leaves the
+   * line out ('' ) instead of an invented one; a boost mode without its number just drops the mode.
+   */
   readonly previewEffectSummary = computed(() => {
     this.i18n.lang();
     switch (this.itemType()) {
       case 'SHIELD': {
-        const c = this.charges().trim() || '1';
-        return this.i18n.t('marketplace.offerForm.summaryShield', { n: c });
+        const c = this.charges().trim();
+        return c ? this.i18n.t('marketplace.offerForm.summaryShield', { n: c }) : '';
       }
       case 'BOOST_XP':
       case 'BOOST_COINS': {
-        const m = withOneDecimal(this.multiplier().trim() || '1');
+        const raw = this.multiplier().trim();
+        if (!raw) return '';
+        const m = withOneDecimal(raw);
         let mode = '';
-        if (this.boostMode() === 'TTL') {
-          mode = this.i18n.t('marketplace.offerForm.summaryMinutes', {
-            n: this.durationMinutes().trim() || '?',
-          });
-        } else if (this.boostMode() === 'PER_EXAM') {
-          mode = this.i18n.t('marketplace.offerForm.summaryAttempts', {
-            n: this.attempts().trim() || '?',
-          });
+        const minutes = this.durationMinutes().trim();
+        const attempts = this.attempts().trim();
+        if (this.boostMode() === 'TTL' && minutes) {
+          mode = this.i18n.t('marketplace.offerForm.summaryMinutes', { n: minutes });
+        } else if (this.boostMode() === 'PER_EXAM' && attempts) {
+          mode = this.i18n.t('marketplace.offerForm.summaryAttempts', { n: attempts });
         }
         const target = this.i18n.t(
           this.itemType() === 'BOOST_XP'
@@ -1055,12 +1178,33 @@ export class OfferFormComponent {
         return this.i18n.t('marketplace.offerForm.summaryBoost', { target, factor: m, mode });
       }
       case 'LIFE': {
-        const l = this.livesGranted().trim() || '1';
-        return this.i18n.t('marketplace.offerForm.summaryLife', { n: l });
+        const l = this.livesGranted().trim();
+        return l ? this.i18n.t('marketplace.offerForm.summaryLife', { n: l }) : '';
       }
       default:
         return '';
     }
+  });
+
+  /** Preview: the name shows once the professor wrote one, also when an edit clears it. */
+  readonly previewNamePending = computed(() => !this.customName().trim());
+
+  /** Preview: the price and the stock show once pricing was reached or their field was touched. */
+  private readonly pricingRevealed = computed(
+    () => this.isEdit() || this.furthestStepIndex() >= STEP_IDS.indexOf('pricing'),
+  );
+  readonly previewShowsPrice = computed(
+    () => this.pricingRevealed() || this.touchedFields().has('coinPrice'),
+  );
+  readonly previewShowsStock = computed(
+    () => this.pricingRevealed() || this.touchedFields().has('totalStock'),
+  );
+
+  /** Preview: the effect shows once mechanics was reached or one of its fields was touched. */
+  readonly previewShowsEffect = computed(() => {
+    if (this.isEdit() || this.furthestStepIndex() >= STEP_IDS.indexOf('mechanics')) return true;
+    const touched = this.touchedFields();
+    return STEP_FIELDS.mechanics.some(field => touched.has(field));
   });
 
   /** Whether there is something to preview: a type is picked, or the offer already has one. */
@@ -1093,15 +1237,15 @@ export class OfferFormComponent {
         courseId: offer?.courseId ?? '',
         templateId: this.templateId(),
         itemType: this.itemType(),
-        customName: this.customName().trim() || this.i18n.t('marketplace.offerForm.unnamed'),
-        coinPrice: this.parsedCoinPrice(),
+        customName: this.customName().trim(),
+        coinPrice: this.previewShowsPrice() ? this.parsedCoinPrice() : null,
         totalStock,
         unitsSold,
         availableStock: totalStock === undefined ? undefined : Math.max(0, totalStock - unitsSold),
         active: true,
         configuration: this.buildConfiguration(),
         icon: { shape: this.iconShape(), variant: this.iconVariant() },
-        effectSummary: this.previewEffectSummary(),
+        effectSummary: this.previewShowsEffect() ? this.previewEffectSummary() : '',
       },
       'ACTIVE',
     );
@@ -1109,8 +1253,7 @@ export class OfferFormComponent {
       return view;
     }
     const stock = { text: this.i18n.t('marketplace.offerForm.previewStockInvalid'), urgent: true };
-    // Swapped by identity: toCatalogOfferView reuses its `stock` object as the stock fact.
-    return { ...view, stock, facts: view.facts.map(fact => (fact === view.stock ? stock : fact)) };
+    return { ...view, stock };
   });
 
   readonly applicableChallengesDisplay = computed(() => {
@@ -1528,18 +1671,6 @@ export class OfferFormComponent {
         : this.publicationMinutes;
   }
 
-  durationFieldError(unit: 'days' | 'hours' | 'minutes'): string {
-    const firstInvalid = this.durationUnits.find(candidate =>
-      this.durationError(candidate, this.durationField(candidate)()),
-    );
-    return firstInvalid === unit
-      ? this.visibleError(
-          'publicationDurationMinutes',
-          this.durationError(unit, this.durationField(unit)()),
-        )
-      : '';
-  }
-
   private durationError(unit: 'days' | 'hours' | 'minutes', value: string): string {
     const max = unit === 'hours' ? 23 : unit === 'minutes' ? 59 : Number.MAX_SAFE_INTEGER;
     if (!/^[0-9]*$/.test(value) || !Number.isSafeInteger(Number(value))) {
@@ -1568,73 +1699,52 @@ export class OfferFormComponent {
       : '';
   }
 
-  private durationRejection(unit: 'days' | 'hours' | 'minutes', reason: string): string {
-    return this.i18n.t('marketplace.offerForm.duration.rejectedValue', {
-      field: this.i18n.t(`marketplace.offerForm.duration.${unit}`),
-      reason: reason || this.i18n.t('marketplace.offerForm.duration.unavailable'),
-      previous:
-        this.durationField(unit)() || this.i18n.t('marketplace.offerForm.duration.emptyValue'),
-    });
+  /**
+   * The picker chose an expiry: the duration fields become the minutes from now to it, rounded up
+   * so the picker shows the same minute back, and never past the cohort's limit. The picker is
+   * `''` while only the date or only the time is set, which says nothing, so it is ignored.
+   */
+  onUntilChange(value: string): void {
+    const now = new Date();
+    this.now.set(now);
+    const target = value ? new Date(value).getTime() : NaN;
+    if (this.durationDisabled() || Number.isNaN(target)) return;
+    this.setPublicationMinutes(
+      Math.min(Math.ceil((target - now.getTime()) / 60000), this.remainingMinutes()),
+      now,
+    );
   }
 
-  onDurationKeydown(unit: 'days' | 'hours' | 'minutes', event: KeyboardEvent): void {
-    if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return;
-    this.rejectDurationInsertion(unit, event, event.key);
-  }
-
-  onDurationPaste(unit: 'days' | 'hours' | 'minutes', event: ClipboardEvent): void {
-    this.rejectDurationInsertion(unit, event, event.clipboardData?.getData('text') ?? '');
-  }
-
-  onDurationBeforeInput(unit: 'days' | 'hours' | 'minutes', event: Event): void {
-    if (
-      event instanceof InputEvent &&
-      event.inputType.startsWith('insert') &&
-      event.data !== null
-    ) {
-      this.rejectDurationInsertion(unit, event, event.data);
+  /** The checkbox gives the offer its own expiry, a week from now (or the cohort's limit), or drops it. */
+  toggleExpiry(on: boolean): void {
+    if (!on) {
+      this.clearUntil();
+      return;
     }
+    const now = new Date();
+    this.now.set(now);
+    if (this.durationDisabled()) return;
+    this.setPublicationMinutes(Math.min(WEEK_MINUTES, this.remainingMinutes()), now);
   }
 
-  private rejectDurationInsertion(
-    unit: 'days' | 'hours' | 'minutes',
-    event: Event,
-    inserted: string,
-  ): void {
-    const target = event.target;
-    const value = target instanceof HTMLInputElement ? target.value : this.durationField(unit)();
-    const start =
-      target instanceof HTMLInputElement ? (target.selectionStart ?? value.length) : value.length;
-    const end = target instanceof HTMLInputElement ? (target.selectionEnd ?? start) : start;
+  /** Sets the own duration, read from `now`: the picker shows the expiry from that moment. */
+  private setPublicationMinutes(minutes: number, now: Date): void {
+    if (minutes < 1) return;
+    this.publicationReference.set(now);
+    const part = (n: number): string => (n ? String(n) : '');
+    this.publicationDays.set(part(Math.floor(minutes / 1440)));
+    this.publicationHours.set(part(Math.floor((minutes % 1440) / 60)));
+    this.publicationMinutes.set(part(minutes % 60));
+    this.durationSubmitError.set(false);
+  }
+
+  /** Back to no own expiry: the offer is available until the cohort ends. */
+  clearUntil(): void {
     this.now.set(new Date());
-    const error = this.durationError(unit, value.slice(0, start) + inserted + value.slice(end));
-    if (this.durationDisabled() || error) {
-      event.preventDefault();
-      this.durationNotice.set(this.durationRejection(unit, error));
-    }
-  }
-
-  onDurationInput(unit: 'days' | 'hours' | 'minutes', event: Event, input: GenericInput): void {
-    if (!(event.target instanceof HTMLInputElement)) return;
-    const value = event.target.value;
-    this.now.set(new Date());
-    const error = this.durationError(unit, value);
-    const previous = this.durationField(unit)();
-    // Deletion remains available to correct a duration after the cohort limit shrinks.
-    const deleting =
-      event instanceof InputEvent &&
-      event.inputType.startsWith('delete') &&
-      /^[0-9]*$/.test(value) &&
-      value.length < previous.length;
-    if (!this.durationDisabled() && (!error || deleting)) {
-      this.durationField(unit).set(value);
-      this.durationNotice.set('');
-      this.durationSubmitError.set(false);
-    } else {
-      this.durationNotice.set(this.durationRejection(unit, error));
-    }
-    input.value.set(this.durationField(unit)());
-    event.target.value = this.durationField(unit)();
+    this.publicationDays.set('');
+    this.publicationHours.set('');
+    this.publicationMinutes.set('');
+    this.durationSubmitError.set(false);
   }
 
   private formatDurationDate(date: Date): string {
@@ -1786,7 +1896,8 @@ export class OfferFormComponent {
     if (!template) return;
 
     this.itemType.set(template.itemType);
-    this.coinPrice.set(String(template.defaultCoinPrice));
+    // The price is not filled in for the professor: the card preview stays blank until they type
+    // it, and the template's price only shows as the field's example (`suggestedPrice`).
     this.applyDefaultConfiguration(template);
   }
 
@@ -1805,6 +1916,7 @@ export class OfferFormComponent {
       case 'SHIELD':
         this.charges.set(toFieldValue(config.charges));
         this.applicableChallenges.set(toFieldValue(config.applicableChallenges));
+        this.usableInExams.set(config.usableInExams ?? true);
         break;
       case 'LIFE':
         this.livesGranted.set(toFieldValue(config.livesGranted));
@@ -1902,6 +2014,12 @@ export class OfferFormComponent {
     }
     this.durationSubmitError.set(false);
     const step = this.activeStepId();
+    // A refused keystroke left the field with a value the professor did not type: moving on
+    // would carry that silent replacement into the offer, so say what was rejected first.
+    if (step === 'pricing' && this.coinPriceRejectionCause()) {
+      this.reveal(step);
+      return;
+    }
     if (this.invalidFields(step).length) {
       this.reveal(step);
       return;
@@ -1940,6 +2058,7 @@ export class OfferFormComponent {
     this.totalStock.set(offer.totalStock !== undefined ? String(offer.totalStock) : '');
     this.active.set(offer.active);
     const duration = offer.publicationDurationMinutes;
+    this.publicationReference.set(new Date());
     this.publicationDays.set(duration == null ? '' : String(Math.floor(duration / 1440)));
     this.publicationHours.set(duration == null ? '' : String(Math.floor((duration % 1440) / 60)));
     this.publicationMinutes.set(duration == null ? '' : String(duration % 60));
@@ -1948,6 +2067,7 @@ export class OfferFormComponent {
     if (config.itemType === 'SHIELD') {
       this.charges.set(String(config.charges));
       this.applicableChallenges.set(config.applicableChallenges);
+      this.usableInExams.set(config.usableInExams ?? true);
     } else if (config.itemType === 'LIFE') {
       this.livesGranted.set(String(config.livesGranted));
     } else {
@@ -1970,6 +2090,7 @@ export class OfferFormComponent {
           charges: Number(this.charges()),
           applicableChallenges:
             this.applicableChallenges() as ShieldConfiguration['applicableChallenges'],
+          usableInExams: this.usableInExams(),
         };
       case 'LIFE':
         return { itemType, livesGranted: Number(this.livesGranted()) };

@@ -69,7 +69,18 @@
           <generic-empty-state
             [title]="'notifications.empty.filteredTitle' | t"
             [description]="'notifications.empty.filteredDescription' | t"
-          />
+          >
+            <button
+              action
+              genericButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              (click)="clearFilters()"
+            >
+              {{ 'notifications.empty.clearFilters' | t }}
+            </button>
+          </generic-empty-state>
         } @else {
           <generic-empty-state
             [title]="'notifications.empty.title' | t"

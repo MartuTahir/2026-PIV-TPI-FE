@@ -13,6 +13,7 @@ import { buildDesertScenery, DESERT_DAY, type DesertScenery } from './desert-sce
 import { buildLavaScenery, LAVA_ATMOSPHERE, type LavaScenery } from './lava-scenery';
 import { buildSnowScenery, SNOW_NIGHT, type SnowScenery } from './snow-scenery';
 import { RAIL_TIME_CAR_ASSET } from './rail-time-car';
+import { buildJapanScenery, JAPAN_ATMOSPHERE, type JapanScenery } from './japan-scenery';
 import {
   DESERT_DUEL_CLASSES,
   DESERT_DUEL_CLIPS,
@@ -607,8 +608,8 @@ const SNOW_HEIGHT = 14;
 const EMBER_COUNT = 300;
 const EMBER_HEIGHT = 12;
 /** Cherry-blossom petals drifting around the Japan plum trees. */
-const PETAL_COUNT = 320;
-const PETAL_HEIGHT = 6;
+const PETAL_COUNT = 96;
+const PETAL_HEIGHT = 3.5;
 
 export interface WorldCallbacks {
   onNearRewardChest?: (near: boolean) => void;
@@ -905,7 +906,10 @@ export class World3dService {
   private meadowSceneryGroup: THREE.Group | null = null;
   private meadowCloudsGroup: THREE.Group | null = null;
   private meadowGeneration = 0;
+  private japanSceneryFailed = false;
   private japanCityGroup: THREE.Group | null = null;
+  private japanScenery: JapanScenery | null = null;
+  private japanTabletopRidge: THREE.Object3D[] = [];
   private japanApartmentGroup: THREE.Group | null = null;
   /** Japan sky clouds (soft sprites over the island) and their group, for teardown. */
   private japanCloudGroup: THREE.Group | null = null;
@@ -2435,6 +2439,10 @@ export class World3dService {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.camController = new CameraController(w / h);
+    if (this.biome === 'japan') {
+      this.camController.dist = 18;
+      this.camController.height = 6;
+    }
     this.camController.bindInput(canvas, (nw, nh) => {
       this.renderer?.setSize(nw, nh);
     });
@@ -2471,6 +2479,13 @@ export class World3dService {
     this.sx = size.x;
     this.sz = size.z * 0.75;
     this.tileTop = box.max.y;
+
+    // Maritime colors need the layout center before the initial theme builds the ocean.
+    const islandPoints = this.layout.tiles.map(tile => this.ax(tile.q, tile.r));
+    this.islandCenterX =
+      islandPoints.reduce((sum, point) => sum + point[0], 0) / (islandPoints.length || 1);
+    this.islandCenterZ =
+      islandPoints.reduce((sum, point) => sum + point[1], 0) / (islandPoints.length || 1);
 
     // Apply the initial theme (table, lighting and accessories)
     this.applyTheme(initialTheme);
@@ -2632,6 +2647,10 @@ export class World3dService {
         }
       }
       this.scene.add(m);
+      if (this.biome === 'japan') {
+        this.japanTabletopRidge.push(m);
+        m.visible = !this.effectsOn;
+      }
       if (snow) snowStructures.push(m);
       tick();
     }
@@ -3091,7 +3110,7 @@ export class World3dService {
       this.applySpaceEffectsState(this.effectsOn);
     }
 
-    // Japan: distant city skylines framing the horizon
+    // Japan: layered coastal landscape and water-only sailing routes.
     if (this.biome === 'japan') {
       const pts = layout.tiles.map(t => this.ax(t.q, t.r));
       const cx = pts.reduce((n, [x]) => n + x, 0) / pts.length;
@@ -3099,7 +3118,17 @@ export class World3dService {
       const radius = Math.max(...pts.map(([x, z]) => Math.hypot(x - cx, z - cz)));
       this.islandCenterX = cx;
       this.islandCenterZ = cz;
-      await this.addDistantCities(cx, cz, radius);
+      await this.addDistantCities(
+        cx,
+        cz,
+        radius,
+        pts.map(([x, z], i) => ({ x, z, q: layout.tiles[i].q, r: layout.tiles[i].r })),
+        // Detached decorative islets are land too; omitting them lets ships cross their hexes.
+        [...layout.tiles, ...layout.roads, ...layout.islets].map(tile => {
+          const [x, z] = this.ax(tile.q, tile.r);
+          return { x, z, radius: this.sx * 0.8 };
+        }),
+      );
       this.applyJapanEffectsState(this.effectsOn);
     }
 
@@ -3241,7 +3270,27 @@ export class World3dService {
   /** Shared builder for ocean water and clouds in Japan and Pirate archipelagos. */
   private setupMaritimeEnvironment(islandRadius: number): void {
     if (this.biome !== 'japan' && this.biome !== 'pirate') return;
-    const ocean = buildOcean();
+    const ocean = this.biome === 'japan' ? buildOcean(420, JAPAN_ATMOSPHERE.sea) : buildOcean();
+    if (this.biome === 'japan') {
+      const geometry = ocean.mesh.geometry;
+      const positions = geometry.getAttribute('position');
+      const colors = geometry.getAttribute('color');
+      const near = new THREE.Color(JAPAN_ATMOSPHERE.sea.shore);
+      const far = new THREE.Color(JAPAN_ATMOSPHERE.sea.deep);
+      const color = new THREE.Color();
+      for (let i = 0; i < positions.count; i++) {
+        const distance = Math.hypot(
+          positions.getX(i) - this.islandCenterX,
+          positions.getZ(i) - this.islandCenterZ,
+        );
+        color.copy(near).lerp(far, THREE.MathUtils.smoothstep(distance, 8, 150));
+        colors.setXYZ(i, color.r, color.g, color.b);
+      }
+      colors.needsUpdate = true;
+      const material = ocean.mesh.material as THREE.MeshStandardMaterial;
+      material.roughness = 0.36;
+      material.metalness = 0.12;
+    }
     this.ocean = ocean;
     this.scene.add(ocean.mesh);
     if (this.biome === 'japan') {
@@ -4070,7 +4119,7 @@ export class World3dService {
           role: 'professor',
           moduleId: prof.professorId,
           character: {
-            name: 'professor',
+            name: 'npc.name.professor',
             displayName: prof.professorName,
             kind: 'adventurer',
             file: '',
@@ -4351,6 +4400,8 @@ export class World3dService {
       }
       if (this.biome === 'lava' && this.effectsOn) this.lavaScenery?.update(dt, this.reducedMotion);
       if (this.biome === 'snow' && this.effectsOn) this.snowScenery?.update(dt, this.reducedMotion);
+      if (this.biome === 'japan' && this.effectsOn)
+        this.japanScenery?.update(dt, this.reducedMotion);
       // Storm sky: the clouds drift (still with the effects off or reduced motion)
       if (this.stormSkyTime && this.effectsOn && !this.reducedMotion) this.stormSkyTime.value = t;
 
@@ -4614,12 +4665,7 @@ export class World3dService {
         this.lastNearRewardChest = nearRewardChest;
         this.ngZone.run(() => this.callbacks?.onNearRewardChest?.(nearRewardChest));
       }
-      const marketId = bestMarket?.moduleId ?? null;
-      if (marketId !== this.lastNearMarketId) {
-        this.lastNearMarketId = marketId;
-        void this.setInStore(bestMarket !== null);
-        this.ngZone.run(() => this.callbacks?.onNearMarket(bestMarket));
-      }
+      this.updateMarketProximity(bestMarket);
 
       // Proximity to a zone's portal (HU-58); its core swirls meanwhile, unless the student asked
       // for reduced motion
@@ -4838,9 +4884,9 @@ export class World3dService {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
       map: this.textures.petalTexture(),
-      size: 0.26,
+      size: 0.16,
       transparent: true,
-      opacity: 0.95,
+      opacity: 0.75,
       depthWrite: false,
       sizeAttenuation: true,
     });
@@ -5620,8 +5666,11 @@ export class World3dService {
    * world must not leak into the next one, and a build still in flight finds `inStore` off.
    */
   private resetJapanState(): void {
-    this.disposeGroup(this.japanCityGroup);
+    this.japanSceneryFailed = false;
+    this.japanScenery?.dispose();
+    this.japanScenery = null;
     this.japanCityGroup = null;
+    this.japanTabletopRidge = [];
     this.disposeGroup(this.japanApartmentGroup);
     this.japanApartmentGroup = null;
     this.apartmentBuildPromise = null;
@@ -5642,84 +5691,42 @@ export class World3dService {
     g.position.y += fit.lift * g.scale.x;
   }
 
-  /**
-   * Distant city skyline for Japan biome: repeats city_distant.glb in an outer ring
-   * (radius 60-80) forming an urban skyline silhouette in the far distance.
-   */
-  private async addDistantCities(cx: number, cz: number, islandR: number): Promise<void> {
-    this.disposeGroup(this.japanCityGroup);
+  /** Builds the asset-independent Japanese coast, gardens and Fuji outside the board. */
+  private addDistantCities(
+    cx: number,
+    cz: number,
+    islandR: number,
+    tiles: readonly { x: number; z: number; q?: number; r?: number }[] = [],
+    land: readonly { x: number; z: number; radius: number }[] = [],
+  ): Promise<void> {
+    this.japanScenery?.dispose();
+    this.japanScenery = null;
     this.japanCityGroup = null;
-
-    // The skyline is scenery: a model that fails to load or parse must not take the world down
+    if (this.isDestroyed || this.biome !== 'japan') return Promise.resolve();
     try {
-      await this.buildDistantCities(cx, cz, islandR);
-    } catch (err) {
-      if (isAssetLoadCancelled(err)) return;
-      this.logger.error('Failed to build the Japan distant cities', err);
+      const scenery = buildJapanScenery(cx, cz, islandR, tiles, this.sx, land);
+      this.japanScenery = scenery;
+      this.japanCityGroup = scenery.group;
+      this.scene.add(scenery.group);
+      this.japanSceneryFailed = false;
+    } catch (error) {
+      this.japanSceneryFailed = true;
+      this.logger.error('Failed to build Japan scenery; keeping the tabletop environment', error);
     }
+    this.applyJapanVisibility();
+    return Promise.resolve();
   }
 
-  private async buildDistantCities(cx: number, cz: number, islandR: number): Promise<void> {
-    const cityBase = await this.assets.load(JAPAN_KIT.cityDistant);
-    if (this.isDestroyed || this.biome !== 'japan') return;
-
-    const group = new THREE.Group();
-    // One tinted copy per source material, shared by all the clusters
-    const tinted = new Map<THREE.Material, THREE.Material>();
-    const tintOf = (src: THREE.Material): THREE.Material => {
-      let mat = tinted.get(src);
-      if (!mat) {
-        mat = src.clone();
-        // Soft aerial perspective tinting matching Japan sky
-        (mat as THREE.MeshStandardMaterial).color?.lerp(new THREE.Color(0xd8b4fe), 0.25);
-        mat.userData['ownedByWorld'] = true;
-        tinted.set(src, mat);
-      }
-      return mat;
-    };
-
-    // A few dense metropolises far out: each is a tight pack of several city tiles so the horizon
-    // reads as big cities instead of scattered blocks.
-    const cityCount = 6;
-    const baseRadius = Math.max(58, islandR + 34);
-
-    for (let c = 0; c < cityCount; c++) {
-      const angle = (c / cityCount) * Math.PI * 2 + 0.3;
-      const dist = baseRadius + (c % 2 === 0 ? 0 : 14) + Math.sin(c * 2.3) * 6;
-      const centerX = cx + Math.cos(angle) * dist;
-      const centerZ = cz + Math.sin(angle) * dist;
-
-      const blocks = 5 + (c % 4);
-      for (let b = 0; b < blocks; b++) {
-        const cluster = cityBase.clone();
-        const off = b === 0 ? 0 : 7 + (b % 3) * 5;
-        const ba = angle + Math.PI / 2 + b * 1.7;
-        cluster.position.set(centerX + Math.cos(ba) * off, -0.6, centerZ + Math.sin(ba) * off);
-        cluster.scale.setScalar(0.7 + ((b + c) % 3) * 0.25);
-        cluster.rotation.y = angle + Math.PI + b * 0.6;
-
-        cluster.traverse(o => {
-          const m = o as THREE.Mesh;
-          if (!m.isMesh) return;
-          m.material = Array.isArray(m.material) ? m.material.map(tintOf) : tintOf(m.material);
-        });
-
-        group.add(cluster);
-      }
-    }
-
-    if (this.isDestroyed || this.biome !== 'japan') {
-      this.disposeGroup(group);
-      return;
-    }
-
-    this.japanCityGroup = group;
-    this.scene.add(group);
-    this.applyJapanVisibility();
+  /** Proximity only offers entry; walking by the market never enters an interior. */
+  private updateMarketProximity(market: ModulePlaced | null): void {
+    const marketId = market?.moduleId ?? null;
+    if (marketId === this.lastNearMarketId) return;
+    this.lastNearMarketId = marketId;
+    this.ngZone.run(() => this.callbacks?.onNearMarket(market));
   }
 
   /**
-   * Japan apartment store interior: activated only when entering the store / market.
+   * Japan apartment store interior: activated only when explicitly entering the store / market.
    * Places apartment.glb as a subtle surrounding architectural backdrop.
    */
   public async setInStore(inStore: boolean): Promise<void> {
@@ -5965,17 +5972,38 @@ export class World3dService {
    */
   private applyJapanEffectsState(on: boolean): void {
     if (this.biome !== 'japan') return;
+    // Preserve the playable tabletop even when FX is toggled after a scenery failure.
+    on = on && !this.japanSceneryFailed;
     const style = BIOME_STYLE.japan;
     if (this.environmentGroup) this.environmentGroup.visible = !on;
     if (this.ocean) this.ocean.mesh.visible = on;
     if (this.japanCloudGroup) this.japanCloudGroup.visible = on;
     if (this.japanCityGroup) this.japanCityGroup.visible = on && !this.inStore;
     if (this.japanApartmentGroup) this.japanApartmentGroup.visible = on && this.inStore;
-    if (this.petals) this.petals.visible = on;
+    if (this.petals) this.petals.visible = on && !this.inStore;
+    for (const ridge of this.japanTabletopRidge) ridge.visible = !on;
 
     if (on) {
-      this.scene.background = new THREE.Color(style.sky);
-      this.scene.fog = new THREE.Fog(style.sky, 50, 140);
+      if (this.renderer) {
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.15;
+      }
+      if (this.hemiLight) {
+        this.hemiLight.color.setHex(0xe6f3ff);
+        this.hemiLight.intensity = 1.65;
+      }
+      if (this.dirLight) {
+        this.dirLight.color.setHex(0xffe4bc);
+        this.dirLight.intensity = 2.5;
+      }
+      if (this.accentLight1) this.accentLight1.visible = false;
+      if (this.accentLight2) this.accentLight2.visible = false;
+      this.scene.background = new THREE.Color(JAPAN_ATMOSPHERE.sky);
+      this.scene.fog = new THREE.Fog(
+        JAPAN_ATMOSPHERE.sky,
+        JAPAN_ATMOSPHERE.fogNear,
+        JAPAN_ATMOSPHERE.fogFar,
+      );
       this.hemiLight?.groundColor.setHex(style.hemiGround);
     } else {
       if (this.accentLight2) {

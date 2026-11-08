@@ -102,21 +102,30 @@ export function refactoringPreviewStatus(
 }
 
 /**
- * Whether the saved run was computed for the commits the editor is showing. A missing commit on
- * either side (headers not read, legacy response) is not treated as a mismatch.
+ * Whether the saved run is verifiably current for the editor. An identity hash decides when both
+ * sides have one. Without it, the known commits must both be present and match; a run with no
+ * identity hash and an unknown commit is not current instead of silently accepted.
  * @param baseline the saved run
  * @param mainCommitSha the current main commit, when known
  * @param testsCommitSha the current tests commit, when known
+ * @param savedSourceHash the editor template identity hash, when known
  * @returns whether the run still describes the current template
  */
 export function refactoringBaselineMatchesCommits(
-  baseline: Pick<RefactoringBaseline, 'templateCommitSha' | 'testsCommitSha'>,
+  baseline: Pick<RefactoringBaseline, 'templateCommitSha' | 'testsCommitSha' | 'sourceHash'>,
   mainCommitSha: string | null,
   testsCommitSha: string | null,
+  savedSourceHash: string | null = null,
 ): boolean {
-  if (mainCommitSha && baseline.templateCommitSha !== mainCommitSha) return false;
-  if (testsCommitSha && baseline.testsCommitSha !== testsCommitSha) return false;
-  return true;
+  if (baseline.sourceHash) {
+    return (
+      !!savedSourceHash &&
+      baseline.sourceHash === savedSourceHash &&
+      (!testsCommitSha || baseline.testsCommitSha === testsCommitSha)
+    );
+  }
+  if (!mainCommitSha || !testsCommitSha) return false;
+  return baseline.templateCommitSha === mainCommitSha && baseline.testsCommitSha === testsCommitSha;
 }
 
 /** Normalizes the stable code of a Practical write failure. */
@@ -494,10 +503,17 @@ export function refactoringBaselineNotice(
         failing: baseline.failingTests.length,
       });
     case 'INVALID':
-      return notice(key, 'warning', 'INVALID', {});
+      return notice(key, 'warning', 'INVALID', {}, baselineReasonDetailKey(baseline));
     default:
-      return notice(key, 'error', 'FAILED', {});
+      return notice(key, 'error', 'FAILED', {}, baselineReasonDetailKey(baseline));
   }
+}
+
+/** Localized detail for the stable terminal category, or undefined for the legacy fallback. */
+function baselineReasonDetailKey(baseline: RefactoringBaseline): string | undefined {
+  const category = baseline.reasonCategory;
+  if (!category) return undefined;
+  return `${KEY}.reason.${category}`;
 }
 
 /** Uses app translations for preview outcomes instead of displaying backend-owned reason text. */
@@ -539,12 +555,13 @@ function notice(
   kind: RefactoringBaselineNotice['kind'],
   outcome: string,
   params: Record<string, string | number>,
+  detailKey?: string,
 ): RefactoringBaselineNotice {
   return {
     key,
     kind,
     titleKey: `${KEY}.title.${outcome}`,
-    detailKey: `${KEY}.body.${outcome}`,
+    detailKey: detailKey ?? `${KEY}.body.${outcome}`,
     params,
   };
 }

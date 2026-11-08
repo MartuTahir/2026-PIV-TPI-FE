@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericBadge, GenericIcon, ViewMode } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericIcon, ViewMode } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
@@ -44,7 +44,7 @@ export const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 @Component({
   selector: 'app-cohort-card',
   standalone: true,
-  imports: [GenericBadge, GenericIcon, TPipe, VisionColorPipe],
+  imports: [GenericBadge, GenericButton, GenericIcon, TPipe, VisionColorPipe],
   templateUrl: './cohort-card.component.html',
   styleUrl: './cohort-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,6 +57,8 @@ export class CohortCardComponent {
   readonly view = input<CohortCardView>('cards');
   /** Whether the card opens Adventure Mode (true) or the course detail (false). */
   readonly opensAdventure = input(false);
+  /** Whether the person may create courses, so the card offers to clone this one. */
+  readonly canClone = input(false);
 
   readonly viewCohort = output<CourseCohortItem>();
   readonly manageCohort = output<CourseCohortItem>();

@@ -97,7 +97,10 @@ export type BackendCoinMovementType =
   | 'CHALLENGE_ADJUSTMENT_CREDIT'
   | 'CHALLENGE_ADJUSTMENT_DEBIT'
   | 'CHEST_REWARD_CREDIT'
-  | 'COINS_REVERSAL';
+  | 'COINS_REVERSAL'
+  /** A professor of the cohort or an admin credited or debited coins by hand. */
+  | 'MANUAL_GRANT_CREDIT'
+  | 'MANUAL_GRANT_DEBIT';
 
 /** One immutable coins ledger entry (`LedgerEntryView`). */
 export interface BackendCoinsMovement {
@@ -167,8 +170,7 @@ export interface BackendItemMovement {
   itemName: string;
   itemType: string;
   movementType: BackendItemMovementType;
-  /** Whether this transition spent a charge; absent on older servers. */
-  chargeSpent?: boolean;
+  chargeSpent?: boolean | null;
   remainingUsesAfter: number;
   maxCharges: number;
   /** Attempt that caused it; null in `ACQUIRED` and `REVOKED`. */
@@ -206,7 +208,11 @@ export interface BackendEquipSelectionRequest {
 
 /** Why one selected instance could not be equipped (`ItemRejectionReason`). */
 export type BackendItemRejectionReason =
-  'ITEM_NOT_AVAILABLE' | 'ITEM_NOT_OWNED_BY_STUDENT' | 'PURCHASE_NOT_CONFIRMED' | 'ROW_NOT_ALLOWED';
+  | 'ITEM_NOT_AVAILABLE'
+  | 'ITEM_NOT_OWNED_BY_STUDENT'
+  | 'PURCHASE_NOT_CONFIRMED'
+  | 'ROW_NOT_ALLOWED'
+  | 'DUPLICATE_EFFECT_IN_ROW';
 
 /** One selected instance that could not be equipped (`RejectedItemView`). */
 export interface BackendRejectedItem {
