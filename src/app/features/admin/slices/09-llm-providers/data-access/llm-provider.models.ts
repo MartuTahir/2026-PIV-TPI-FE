@@ -19,6 +19,9 @@ export const GLOBAL_SCOPE: LlmScope = { kind: 'global' };
 /** The calling teacher's own keys ("Mis claves"). */
 export const MINE_SCOPE: LlmScope = { kind: 'mine' };
 
+/** Longest secret a key field accepts: room for a service-account JSON, not for an endless paste. */
+export const SECRET_MAX_LENGTH = 4096;
+
 /** A field an installed protocol asks for when adding a provider (`GET /llm/admin/providers`). */
 export interface CredentialField {
   readonly key: string;

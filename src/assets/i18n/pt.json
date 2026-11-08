@@ -14561,6 +14561,7 @@
           "hide": "Ocultar",
           "required": "Preencha este campo.",
           "httpsOnly": "Precisa ser uma URL HTTPS.",
+          "secretTooLong": "A chave aceita até {{ max }} caracteres.",
           "testOk": "Conexão OK · {{ ms }} ms",
           "vaultNoteTitle": "A chave é salva no vault",
           "vaultNoteBody": "Na base ficam apenas a referência e a máscara. Se o provedor a rejeitar, nada é salvo.",
