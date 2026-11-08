@@ -63,6 +63,20 @@ describe('AgentSourcesComponent', () => {
     expect(toggles[1].getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('opens only one of two identical citations', () => {
+    const same: AgentCitation = { documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'Una pila.' };
+    const host = render([same, { ...same }]);
+    host.querySelector<HTMLButtonElement>('.agent-sources-toggle')?.click();
+    fixture.detectChanges();
+
+    host.querySelectorAll<HTMLButtonElement>('.source-toggle')[1].click();
+    fixture.detectChanges();
+
+    const toggles = host.querySelectorAll<HTMLButtonElement>('.source-toggle');
+    expect(toggles[0].getAttribute('aria-expanded')).toBe('false');
+    expect(toggles[1].getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('forgets an opened source that is no longer in the list', () => {
     const host = render(sampleCitations);
     host.querySelector<HTMLButtonElement>('.agent-sources-toggle')?.click();

@@ -79,9 +79,16 @@ export class AgentSourcesComponent {
   }
 
   /** The key of each source, worked out once per list of citations and not on every render. */
-  protected readonly sourceKeys = computed(() =>
-    this.citations().map(citation => AgentSourcesComponent.sourceKey(citation)),
-  );
+  protected readonly sourceKeys = computed(() => {
+    const seen = new Map<string, number>();
+    return this.citations().map(citation => {
+      const key = AgentSourcesComponent.sourceKey(citation);
+      const occurrence = seen.get(key) ?? 0;
+      seen.set(key, occurrence + 1);
+      // Two identical citations are still two sources: the n-th copy gets its own key.
+      return occurrence === 0 ? key : `${key}#${occurrence}`;
+    });
+  });
 
   protected isExpanded(key: string): boolean {
     return this.expanded().has(key);
