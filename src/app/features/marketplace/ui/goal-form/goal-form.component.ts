@@ -1128,7 +1128,8 @@ export class GoalFormComponent {
         boostMode: existingCfg?.boostMode ?? 'PER_EXAM',
         consumptionRule: existingCfg?.consumptionRule ?? 'ALWAYS_CONSUME',
         applicableChallenges: existingCfg?.applicableChallenges ?? 'ALL',
-        usableInExams: tpl?.defaultConfiguration.usableInExams ?? true,
+        usableInExams:
+          existingCfg?.usableInExams ?? tpl?.defaultConfiguration.usableInExams ?? true,
         durationMinutes: existingCfg?.durationMinutes,
         livesGranted: existingCfg?.livesGranted,
       },

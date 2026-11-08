@@ -33,7 +33,7 @@ const AUCTION: AuctionListItem = {
     templateId: 'shield',
     itemType: 'SHIELD',
     name: 'Escudo del final',
-    configuration: { charges: 2, applicableChallenges: 'THEORETICAL_ONLY' },
+    configuration: { charges: 2, applicableChallenges: 'THEORETICAL_ONLY', usableInExams: true },
   },
   baseAmount: 120,
   minIncrement: 10,
@@ -104,7 +104,7 @@ describe('AuctionRowComponent', () => {
       '/marketplace/manage/C1/auctions/a1',
     );
     expect(squash(root.querySelector('.lot-meta')?.textContent)).toBe(
-      'Escudo · Cargas: 2 · Solo teóricos',
+      'Escudo · Cargas: 2 · Solo teóricos · También se permite en exámenes',
     );
     expect(root.querySelector('.art generic-item-icon')).not.toBeNull();
   });

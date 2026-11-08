@@ -39,6 +39,7 @@ export interface AuctionFormValue {
   readonly description: string;
   readonly charges: string;
   readonly applies: ApplicableChallenges;
+  readonly usableInExams: boolean;
   readonly multiplier: string;
   readonly boostMode: BoostMode;
   readonly boostDuration: string;
@@ -66,6 +67,7 @@ export function emptyAuctionForm(): AuctionFormValue {
     description: '',
     charges: '1',
     applies: 'ALL',
+    usableInExams: true,
     multiplier: '1,5',
     boostMode: 'TTL',
     boostDuration: '120',
@@ -177,7 +179,11 @@ function lotOf(value: AuctionFormValue): AuctionLaunchLot {
   const description = value.description.trim();
   const configuration =
     value.itemType === 'SHIELD'
-      ? { charges: numberOf(value.charges) ?? 1, applicableChallenges: value.applies }
+      ? {
+          charges: numberOf(value.charges) ?? 1,
+          applicableChallenges: value.applies,
+          usableInExams: value.usableInExams,
+        }
       : value.boostMode === 'TTL'
         ? {
             multiplier: numberOf(value.multiplier) ?? undefined,
@@ -270,6 +276,7 @@ export function formFromAuction(auction: AuctionResponse): AuctionFormValue {
     description: auction.lot?.description ?? '',
     charges: text(config?.charges, empty.charges),
     applies: config?.applicableChallenges ?? empty.applies,
+    usableInExams: config?.usableInExams ?? empty.usableInExams,
     multiplier: text(config?.multiplier, empty.multiplier),
     boostMode: config?.boostMode ?? empty.boostMode,
     boostDuration: text(config?.durationMinutes, empty.boostDuration),

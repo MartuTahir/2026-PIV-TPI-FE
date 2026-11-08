@@ -22,7 +22,12 @@ const OFFER: CourseCatalogManageOffer = {
   active: true,
   publicationDurationMinutes: 90,
   publicationRemainingMinutes: 45,
-  configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+  configuration: {
+    itemType: 'SHIELD',
+    charges: 2,
+    applicableChallenges: 'ALL',
+    usableInExams: true,
+  },
 };
 
 describe('offer publication duration', () => {

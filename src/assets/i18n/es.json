@@ -6453,8 +6453,7 @@
       "applicability": {
         "ALL": "Sirve para todos los desafíos",
         "THEORETICAL_ONLY": "Sirve solo en cuestionarios teóricos",
-        "PRACTICAL_ONLY": "Sirve solo en ejercicios prácticos de programación",
-        "NO_EXAMS": "Sirve en ejercicios teóricos y prácticos, pero no en exámenes"
+        "PRACTICAL_ONLY": "Sirve solo en ejercicios prácticos de programación"
       },
       "consumption": {
         "ALWAYS_CONSUME": "Se gasta en cada intento, apruebes o no",
@@ -6565,8 +6564,7 @@
       "applicable": {
         "ALL": "Todos los desafíos",
         "THEORETICAL_ONLY": "Solo teóricos",
-        "PRACTICAL_ONLY": "Solo prácticos",
-        "NO_EXAMS": "Sin exámenes"
+        "PRACTICAL_ONLY": "Solo prácticos"
       },
       "boostMode": {
         "TTL": "Por tiempo (duración)",
@@ -6631,7 +6629,7 @@
       "chargesTerm": "Fallos que absorbe",
       "whereTerm": "Dónde aplica",
       "usableInExamsTerm": "¿Se puede usar en exámenes?",
-      "usableInExamsHint": "Sí permite usarlo también en desafíos con nota.",
+      "usableInExamsHint": "Si lo activás, también se puede usar en desafíos con nota.",
       "xpMultiplierTerm": "Multiplicador de XP",
       "coinsMultiplierTerm": "Multiplicador de monedas",
       "modeTerm": "Modo y duración",
@@ -8065,8 +8063,7 @@
           "applies": {
             "ALL": "Todos los desafíos",
             "THEORETICAL_ONLY": "Solo teóricos",
-            "PRACTICAL_ONLY": "Solo prácticos",
-            "NO_EXAMS": "Sin exámenes"
+            "PRACTICAL_ONLY": "Solo prácticos"
           },
           "unnamed": "Lote sin nombre"
         },

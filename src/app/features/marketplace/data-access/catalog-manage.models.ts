@@ -23,7 +23,8 @@ export interface ShieldConfiguration {
   /** Number of protections granted by one unit of this offer. */
   charges: number;
   applicableChallenges: ApplicableChallenges;
-  usableInExams?: boolean;
+  /** Required by tpi-market for shields: a missing flag is read there as not usable. */
+  usableInExams: boolean;
 }
 
 /** Configuration shape shared by BOOST_XP and BOOST_COINS offers. */

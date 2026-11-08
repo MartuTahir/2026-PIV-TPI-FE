@@ -63,6 +63,23 @@ describe('offer effect texts', () => {
         'Sirve solo en ejercicios prácticos de programación',
       ]);
     });
+
+    it('explains whether the shield can be used in exams', () => {
+      expect(
+        values(
+          offer({
+            configuration: {
+              charges: 2,
+              applicableChallenges: 'ALL',
+              usableInExams: false,
+            },
+          }),
+        ),
+      ).toEqual(['2 protecciones', 'Sirve para todos los desafíos', 'No se permite en exámenes']);
+      expect(values(offer({ configuration: { usableInExams: true } }))).toEqual([
+        'También se permite en exámenes',
+      ]);
+    });
   });
 
   describe('BOOST_XP and BOOST_COINS', () => {

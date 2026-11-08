@@ -123,6 +123,7 @@ export interface AuctionBidHistoryPage {
 export interface AuctionShieldConfiguration {
   readonly charges?: number;
   readonly applicableChallenges?: ApplicableChallenges;
+  readonly usableInExams?: boolean;
 }
 
 /** Swagger `AuctionLaunchBoostTtlConfiguration`. */

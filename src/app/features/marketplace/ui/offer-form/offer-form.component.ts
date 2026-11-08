@@ -468,6 +468,17 @@ let nextLegendGroup = 0;
                         <dt>{{ 'marketplace.offerForm.whereTerm' | t }}</dt>
                         <dd>{{ applicableChallengesDisplay() }}</dd>
                       </div>
+                      <div>
+                        <dt>{{ 'marketplace.offerForm.usableInExamsTerm' | t }}</dt>
+                        <dd>
+                          {{
+                            (usableInExams()
+                              ? 'marketplace.effect.usableInExams.yes'
+                              : 'marketplace.effect.usableInExams.no'
+                            ) | t
+                          }}
+                        </dd>
+                      </div>
                     }
                     @case ('BOOST_XP') {
                       <div>
@@ -2015,6 +2026,7 @@ export class OfferFormComponent {
     if (config.itemType === 'SHIELD') {
       this.charges.set(String(config.charges));
       this.applicableChallenges.set(config.applicableChallenges);
+      this.usableInExams.set(config.usableInExams ?? true);
     } else if (config.itemType === 'LIFE') {
       this.livesGranted.set(String(config.livesGranted));
     } else {

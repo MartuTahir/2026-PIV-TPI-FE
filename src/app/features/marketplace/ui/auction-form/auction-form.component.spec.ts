@@ -110,6 +110,38 @@ describe('AuctionFormComponent', () => {
     expect(text()).not.toContain('Incremento mínimo por puja');
   });
 
+  it('lets the professor set and submit shield exam eligibility', () => {
+    const form = fixture.componentInstance;
+    form.patch({ templateId: 'shield', itemType: 'SHIELD', usableInExams: false });
+    next();
+    fixture.detectChanges();
+
+    expect(text()).toContain('¿Se puede usar en exámenes?');
+    const toggle = elementOf(fixture).querySelector<HTMLInputElement>(
+      'generic-switch input[type="checkbox"]',
+    );
+    expect(toggle).not.toBeNull();
+    expect(toggle?.checked).toBe(false);
+    expect(form.value().usableInExams).toBe(false);
+
+    toggle?.click();
+    fixture.detectChanges();
+    expect(form.value().usableInExams).toBe(true);
+  });
+
+  it('starts a shield from the exam eligibility its template defaults to', () => {
+    fixture.componentRef.setInput('templates', [{ ...TEMPLATES[0], defaultUsableInExams: false }]);
+    fixture.detectChanges();
+
+    elementOf(fixture)
+      .querySelector<HTMLInputElement>('generic-option-cards input[type="radio"]')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.value().templateId).toBe('shield');
+    expect(fixture.componentInstance.value().usableInExams).toBe(false);
+  });
+
   it('says in words what the asterisk of the required fields means', () => {
     const note = 'Los campos con * son obligatorios.';
     expect(text()).not.toContain(note);

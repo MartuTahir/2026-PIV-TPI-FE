@@ -6453,8 +6453,7 @@
       "applicability": {
         "ALL": "Works in every challenge",
         "THEORETICAL_ONLY": "Works only in theoretical quizzes",
-        "PRACTICAL_ONLY": "Works only in practical programming exercises",
-        "NO_EXAMS": "Works in theoretical and practical exercises, but not in exams"
+        "PRACTICAL_ONLY": "Works only in practical programming exercises"
       },
       "consumption": {
         "ALWAYS_CONSUME": "Used up on every attempt, whether you pass or not",
@@ -6562,8 +6561,7 @@
       "applicable": {
         "ALL": "All challenges",
         "THEORETICAL_ONLY": "Theoretical only",
-        "PRACTICAL_ONLY": "Practical only",
-        "NO_EXAMS": "No exams"
+        "PRACTICAL_ONLY": "Practical only"
       },
       "boostMode": {
         "TTL": "By time (duration)",
@@ -6628,7 +6626,7 @@
       "chargesTerm": "Failures it absorbs",
       "whereTerm": "Where it applies",
       "usableInExamsTerm": "Can it be used in exams?",
-      "usableInExamsHint": "Yes also allows it in graded challenges.",
+      "usableInExamsHint": "When enabled, this item can also be used in graded challenges.",
       "xpMultiplierTerm": "XP multiplier",
       "coinsMultiplierTerm": "Coin multiplier",
       "modeTerm": "Mode and duration",
@@ -8062,8 +8060,7 @@
           "applies": {
             "ALL": "All challenges",
             "THEORETICAL_ONLY": "Theory only",
-            "PRACTICAL_ONLY": "Practice only",
-            "NO_EXAMS": "No exams"
+            "PRACTICAL_ONLY": "Practice only"
           },
           "unnamed": "Unnamed lot"
         },
