@@ -989,6 +989,20 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.contentState()).toBe('generated');
     expect(page.contentStepValid()).toBe(true);
     expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"contentSaved":true');
+    // A browser back only unlocks the step: the wizard never submits by itself.
+    expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('does not use the saved marker of another challenge', () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    markPracticalContentSaved('another-challenge');
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+
+    expect(page.contentState()).toBe('unsaved');
+    expect(page.contentStepValid()).toBe(false);
+    expect(sessionStorage.getItem(DRAFT_KEY)).not.toContain('"contentSaved":true');
   });
 
   it('keeps that the editor saved the content, so a reload of «Contenido» still lets it go on', () => {
