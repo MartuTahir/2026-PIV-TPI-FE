@@ -21,6 +21,7 @@ import { Observable, concatMap, finalize, from, last, map, of } from 'rxjs';
 import {
   GenericButton,
   GenericCallout,
+  GenericCheckbox,
   GenericDisclosure,
   GenericDrawer,
   GenericInput,
@@ -102,6 +103,7 @@ type SectionTab = 'identity' | 'rules';
   imports: [
     GenericButton,
     GenericCallout,
+    GenericCheckbox,
     GenericDisclosure,
     GenericDrawer,
     GenericInput,
@@ -129,6 +131,7 @@ export class SectionEditorDrawerComponent implements OnInit {
   readonly section = input.required<SectionResponse>();
   /** Every subsection inside the section, at any depth, as the page listed them. */
   readonly subsections = input<readonly SectionResponse[]>([]);
+  readonly roadmapGroupIds = input<readonly string[]>([]);
   readonly closed = output<void>();
   readonly saved = output<void>();
 
@@ -187,7 +190,7 @@ export class SectionEditorDrawerComponent implements OnInit {
 
   // --- Visibility (group / date) -------------------------------------------------------------
 
-  readonly selectedGroupId = signal('');
+  readonly selectedGroupIds = signal<readonly string[]>([]);
   readonly visibleFrom = signal('');
   readonly visibleUntil = signal('');
   private readonly otherConditions = signal<RestrictionCondition[]>([]);
@@ -317,14 +320,18 @@ export class SectionEditorDrawerComponent implements OnInit {
         next: configuration => {
           this.restrictionsLoaded = true;
           const conditions = configuration.conditions ?? [];
-          const group = conditions.find(condition => condition.type === 'GROUP');
           const date = conditions.find(condition => condition.type === 'DATE');
+          // Every persisted group is kept here, even one outside the roadmap (not shown as a
+          // checkbox), so saving never drops it, whenever the roadmap groups arrive.
+          const groupIds = conditions.flatMap(condition =>
+            condition.type === 'GROUP' && condition.cohortGroupId ? [condition.cohortGroupId] : [],
+          );
           this.otherConditions.set(
-            conditions.filter(condition => condition !== group && condition !== date),
+            conditions.filter(condition => condition !== date && condition.type !== 'GROUP'),
           );
           this.operator.set(configuration.operator);
           this.onUnmet.set(configuration.onUnmet);
-          this.selectedGroupId.set(group?.cohortGroupId ?? '');
+          this.selectedGroupIds.set([...new Set(groupIds)]);
           this.visibleFrom.set(this.toLocalValue(date?.from));
           this.visibleUntil.set(this.toLocalValue(date?.until));
         },
@@ -332,8 +339,14 @@ export class SectionEditorDrawerComponent implements OnInit {
       });
   }
 
-  setSelectedGroupId(value: string): void {
-    this.selectedGroupId.set(value);
+  setSelectedGroup(groupId: string, checked: boolean): void {
+    this.selectedGroupIds.update(selected =>
+      checked
+        ? selected.includes(groupId)
+          ? selected
+          : [...selected, groupId]
+        : selected.filter(id => id !== groupId),
+    );
     this.visibilityDirty.set(true);
     this.visibilityError.set('');
   }
@@ -495,15 +508,11 @@ export class SectionEditorDrawerComponent implements OnInit {
     return this.ruleRows().length >= 2 ? this.ruleMode() : 'AND';
   }
 
-  readonly groupSelectOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    // `value()` throws while the resource is in error.
+  readonly roadmapGroups = computed<CohortGroup[]>(() => {
     const resource = this.groupResource();
     const groups = resource?.hasValue() ? (resource.value() ?? []) : [];
-    return [
-      { value: '', label: this.i18n.t('sectionDrawer.visibility.anyGroup') },
-      ...groups.map(group => ({ value: group.id, label: group.name })),
-    ];
+    const groupIds = new Set(this.roadmapGroupIds());
+    return groups.filter(group => groupIds.has(group.id));
   });
 
   // --- Presentation of the subsections ------------------------------------------------------
@@ -649,10 +658,17 @@ export class SectionEditorDrawerComponent implements OnInit {
   private saveVisibility(): Observable<void> {
     if (!this.restrictionsLoaded || !this.visibilityDirty()) return of(void 0);
     const conditions = [...this.otherConditions()];
-    const group = this.selectedGroupId();
+    const selected = this.selectedGroupIds();
+    const roadmapGroupIds = this.roadmapGroupIds();
+    // GROUP conditions are OR-ed, so keeping only outside groups would hide the section from
+    // the whole roadmap. "None checked" means every roadmap group, so they are listed too.
+    const groups =
+      selected.length > 0 && !selected.some(id => roadmapGroupIds.includes(id))
+        ? [...selected, ...roadmapGroupIds]
+        : selected;
     const from = this.visibleFrom();
     const until = this.visibleUntil();
-    if (group) conditions.push({ type: 'GROUP', cohortGroupId: group });
+    for (const cohortGroupId of groups) conditions.push({ type: 'GROUP', cohortGroupId });
     if (from || until) {
       conditions.push({
         type: 'DATE',

@@ -231,6 +231,7 @@
       [defaultExamTimeLimitMinutes]="courseParameters.examTimeLimitMinutes()"
       [initialAvailableFrom]="e.availableFrom"
       [initialAvailableUntil]="e.availableUntil"
+      [initialAlwaysAvailable]="e.alwaysAvailable ?? false"
       [initialAllowedRetries]="e.allowedRetries"
       [initialTimeLimitMinutes]="e.timeLimitMinutes"
       [initialItemEffects]="e.allowedItemEffects"
@@ -388,5 +389,13 @@
         (cancelled)="cancelRemoval()"
       />
     }
+  }
+
+  @if (replacingResource(); as resource) {
+    <app-content-replace-dialog
+      [resource]="resource"
+      (replaced)="onResourceReplaced()"
+      (closed)="replacingResource.set(null)"
+    />
   }
 </ng-template>

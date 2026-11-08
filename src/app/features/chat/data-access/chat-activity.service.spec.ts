@@ -19,6 +19,7 @@ import {
   type ChatActivity,
 } from './chat-activity.service';
 import { ChatPanelDataService } from './chat-panel-data.service';
+import { ChatRecencyService } from './chat-recency.service';
 import { ChatStompService } from './chat-stomp.service';
 
 describe('ChatActivityService', () => {
@@ -88,6 +89,14 @@ describe('ChatActivityService', () => {
 
     vi.advanceTimersByTime(CHAT_ACTIVITY_DEBOUNCE_MS);
     expect(refreshUnread).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves the room of each new message to the top of the list', () => {
+    service.start();
+
+    activity.next(event('c2'));
+
+    expect(TestBed.inject(ChatRecencyService).latest().get('c2')).toBe('2026-10-20T12:00:00Z');
   });
 
   it('turns a burst of messages into a single refresh', () => {

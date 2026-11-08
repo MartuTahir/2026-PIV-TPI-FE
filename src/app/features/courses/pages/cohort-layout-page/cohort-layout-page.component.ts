@@ -9,20 +9,22 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
-import { Router, RouterOutlet } from '@angular/router';
-import { catchError, finalize, forkJoin, map, of, throwError } from 'rxjs';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { catchError, filter, finalize, forkJoin, map, of, throwError } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { withoutOrganizationPrefix } from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { agentChatVisibleAt } from '../../data-access/agent-chat.models';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { isCohortGitConfigured } from '../../data-access/cohort-git.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
@@ -34,6 +36,7 @@ import {
   ProfessorCandidate,
   toCourseCohortProfessorsPaginatedResponse,
 } from '../../data-access/professor-assignment.models';
+import { CourseAgentChatComponent } from '../../ui/course-agent-chat/course-agent-chat.component';
 import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
 import { EditedChallengeNoticeComponent } from '../../ui/edited-challenge-notice/edited-challenge-notice.component';
@@ -82,6 +85,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
     GenericCallout,
     GenericPageLoading,
     ErrorStateComponent,
+    CourseAgentChatComponent,
     TPipe,
   ],
   template: `
@@ -113,6 +117,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           [isGestor]="canAssignProfessors()"
           [isArchived]="isArchived()"
           [hasGitOrganization]="hasGitOrganization()"
+          [questionBankOpen]="questionBankOpen()"
           (assignProfessors)="openAssignModal()"
           (openSettings)="goToCourseSection(currentCohort.id, 'settings')"
           (openGroups)="goToCourseSection(currentCohort.id, 'groups')"
@@ -132,7 +137,12 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           [canViewTeacherPanel]="canViewTeacherPanel()"
         />
 
-        <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
+        <main
+          class="cohort-main-body"
+          id="cohort-main-content"
+          tabindex="-1"
+          [class.has-agent-chat]="showAgentChat()"
+        >
           <div class="cohort-inner-content">
             @if (isArchived()) {
               <generic-callout
@@ -155,6 +165,10 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
             <router-outlet />
           </div>
         </main>
+
+        @if (showAgentChat()) {
+          <app-course-agent-chat [cohortId]="currentCohort.id" />
+        }
 
         @if (isAssignModalOpen()) {
           <app-professor-assignment-modal
@@ -231,14 +245,21 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
       padding-block-start: 1.25rem;
     }
 
+    /* Room for the floating agent chat launcher, so it never covers the end of the material. */
+    .cohort-main-body.has-agent-chat {
+      padding-block-end: 4.5rem;
+    }
+
     /* Room between the notice and the title/controls of the tab below it. */
     .cohort-banner {
       display: block;
       margin-bottom: 1.5rem;
     }
 
-    /* Focused mode hides the tabs, so the gap that separates the content from them goes too. */
-    :host:has([data-focus-task]) .cohort-main-body {
+    /* Focused mode, or a task page that hides the header and the tabs (a new node), has no tabs
+       above the content, so the gap that separates the content from them goes too. */
+    :host:has([data-focus-task]) .cohort-main-body,
+    :host:has([data-hide-course-header][data-hide-course-nav]) .cohort-main-body {
       padding-block-start: 0;
     }
 
@@ -302,8 +323,8 @@ export class CohortLayoutPageComponent {
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
   readonly canViewDashboard = this.facade.canViewDashboard;
-  /** The teacher panel tab: the panel code; the route also asks the teaching membership. */
-  readonly canViewTeacherPanel = computed(() => this.permissions.can('viewTeacherPanel'));
+  /** The teacher panel tab: course staff holding the panel code; the route asks the membership. */
+  readonly canViewTeacherPanel = computed(() => this.permissions.can('viewCourseTeacherPanel'));
   readonly isStudent = this.facade.isStudent;
   /**
    * The read-only notice follows the role, not `canWrite()`: that one is also false while the
@@ -311,6 +332,23 @@ export class CohortLayoutPageComponent {
    */
   readonly lacksWriteRole = computed(() => !this.facade.hasWriteRole());
   readonly isArchived = this.facade.isArchived;
+
+  /** Current router URL, kept in step with every finished navigation. */
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(event => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+  /** Whether the course's question bank list is on screen (not the editor of one of its questions). */
+  readonly questionBankOpen = computed(() =>
+    /^\/courses\/[^/]+\/question-bank\/?$/.test(
+      withoutOrganizationPrefix(this.url().split(/[?#]/, 1)[0]),
+    ),
+  );
+  /** The student's agent chat, only on the course material pages. */
+  readonly showAgentChat = computed(() => this.isStudent() && agentChatVisibleAt(this.url()));
 
   /**
    * Whether the course works with GitHub. Without an organization no practical challenge can

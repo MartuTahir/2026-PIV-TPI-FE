@@ -24,12 +24,6 @@
   min-width: 0;
 }
 
-.page-description {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-ui);
-}
-
 .page-controls {
   display: flex;
   flex-wrap: wrap;

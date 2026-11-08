@@ -428,6 +428,7 @@ const STUDENT_REVALIDATION_MS = 45_000;
       <app-section-editor-drawer
         [section]="section"
         [subsections]="descendantsOf(section.id)"
+        [roadmapGroupIds]="selectedRoadmapGroupIds()"
         (saved)="onSectionSettingsSaved()"
         (closed)="drawerSection.set(null)"
       />
@@ -691,6 +692,19 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     );
   });
 
+  readonly selectedRoadmapGroupIds = computed<readonly string[]>(() => {
+    const roadmap = this.visibleRoadmaps().find(
+      item => item.roadmapId === this.selectedRoadmapId(),
+    );
+    if (!roadmap) return [];
+    if (roadmap.visibleToAll !== false) {
+      return (this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(
+        group => group.id,
+      );
+    }
+    return roadmap.groupIds ?? [];
+  });
+
   readonly roadmapOptions = computed<GenericSelectOption[]>(() => {
     const primaryLabel = this.i18n.t('courseEditor.roadmapSelect.primary');
     return this.visibleRoadmaps().map(r => ({
@@ -770,7 +784,7 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   /** A node is being created from the assistant: a second click must not create it again. */
   readonly assistantSaving = signal(false);
   readonly cohort = this.facade.cohort;
-  /** Whether the session may edit this course. */
+  /** Whether the session may edit this course; never a student (see `hasCohortWriteRole`). */
   readonly canWrite = this.facade.canWrite;
   readonly isStudent = this.facade.isStudent;
   /** The first section a student can open and has not finished. */
@@ -1681,6 +1695,7 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
         available: result.available ?? true,
         availableFrom: result.availableFrom,
         availableUntil: result.availableUntil,
+        alwaysAvailable: result.alwaysAvailable,
         allowedRetries: result.allowedRetries ?? null,
         timeLimitMinutes: result.timeLimitMinutes ?? null,
         allowedItemEffects: result.allowedItemEffects,

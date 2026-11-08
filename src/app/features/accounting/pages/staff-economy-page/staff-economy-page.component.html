@@ -7,14 +7,7 @@
         <h2>{{ 'accounting.staffEconomy.title' | t }}</h2>
         <p class="sub">{{ 'accounting.staffEconomy.subtitle' | t }}</p>
       </div>
-      <div class="period">
-        <span class="period-label" aria-hidden="true">{{ 'accounting.movements.period' | t }}</span>
-        <generic-select
-          [ariaLabel]="'accounting.movements.period' | t"
-          [options]="periodOptions()"
-          [value]="period()"
-          (valueChange)="pickPeriod($event)"
-        />
+      <div class="head-actions">
         <generic-button
           variant="ghost"
           iconOnly
@@ -26,41 +19,119 @@
       </div>
     </div>
 
+    <app-staff-economy-totals
+      [movements]="totalsMovements()"
+      [earned]="totalsEarned()"
+      [spent]="totalsSpent()"
+      [failed]="!!summary.error()"
+      (retry)="summary.reload()"
+    />
+
     <div class="grid">
       <div #main class="main">
-        <div
-          class="filter-bar"
-          role="search"
-          [attr.aria-label]="'accounting.staffEconomy.filtersLabel' | t"
+        <app-list-filter-bar
+          [label]="'accounting.staffEconomy.filtersLabel' | t"
+          [activeCount]="activeCount()"
+          (cleared)="clearFilters()"
         >
           <generic-search-field
-            class="search"
+            search
             [placeholder]="'accounting.staffEconomy.searchPlaceholder' | t"
             [label]="'accounting.staffEconomy.searchPlaceholder' | t"
             [clearLabel]="'accounting.movements.clearSearch' | t"
             [value]="search()"
             (valueChange)="search.set($event)"
           />
-          <generic-select
-            [ariaLabel]="'accounting.staffEconomy.filterLabel' | t"
-            [options]="filterOptions()"
-            [value]="filter()"
-            (valueChange)="pickFilter($event)"
-          />
-          <generic-input
-            type="date"
-            [ariaLabel]="'accounting.movements.rangeFrom' | t"
-            [value]="fromDay()"
-            (valueChange)="pickDay('from', $event)"
-          />
-          <generic-input
-            type="date"
-            [ariaLabel]="'accounting.movements.rangeTo' | t"
-            [error]="rangeError()"
-            [value]="toDay()"
-            (valueChange)="pickDay('to', $event)"
-          />
-        </div>
+          <!-- Every filter of the list in one panel: the choices are selects, the ranges fields. -->
+          <generic-popover
+            filters
+            placement="bottom"
+            alignment="start"
+            [width]="360"
+            [triggerLabel]="filtersTriggerLabel()"
+            [panelLabel]="'accounting.staffEconomy.filters.button' | t"
+          >
+            <span popoverTrigger class="filters-trigger" aria-hidden="true">
+              <generic-icon name="filter" [size]="16" />
+              {{ 'accounting.staffEconomy.filters.button' | t }}
+              @if (activeCount() > 0) {
+                <generic-badge size="sm">{{ activeCount() }}</generic-badge>
+              }
+            </span>
+            <div class="filters-panel">
+              <generic-select
+                [label]="'accounting.staffEconomy.filters.group.period' | t"
+                [options]="periodOptions()"
+                [value]="period()"
+                (valueChange)="pickPeriod($event)"
+              />
+              <div class="pair">
+                <generic-input
+                  type="date"
+                  [label]="'accounting.movements.rangeFrom' | t"
+                  [value]="fromDay()"
+                  (valueChange)="pickDay('from', $event)"
+                />
+                <generic-input
+                  type="date"
+                  [label]="'accounting.movements.rangeTo' | t"
+                  [error]="rangeError()"
+                  [value]="toDay()"
+                  (valueChange)="pickDay('to', $event)"
+                />
+              </div>
+              <app-multi-select-dropdown
+                [label]="'accounting.staffEconomy.filters.group.type' | t"
+                [emptyLabel]="'accounting.staffEconomy.filter.all' | t"
+                [options]="typeOptions()"
+                [selected]="selectedTypes()"
+                (selectionChange)="pickTypes($event)"
+              />
+              <generic-select
+                [label]="'accounting.staffEconomy.filters.group.direction' | t"
+                [options]="directionOptions()"
+                [value]="direction()"
+                (valueChange)="pickDirection($event)"
+              />
+              <fieldset class="pair amount">
+                <legend>{{ 'accounting.staffEconomy.filters.group.amount' | t }}</legend>
+                <generic-input
+                  inputmode="numeric"
+                  [label]="'accounting.staffEconomy.filters.amountFrom' | t"
+                  [error]="minAmountError()"
+                  [value]="minAmount()"
+                  (valueChange)="minAmount.set($event)"
+                />
+                <generic-input
+                  inputmode="numeric"
+                  [label]="'accounting.staffEconomy.filters.amountTo' | t"
+                  [error]="maxAmountError()"
+                  [value]="maxAmount()"
+                  (valueChange)="maxAmount.set($event)"
+                />
+              </fieldset>
+              <div class="panel-foot">
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="activeCount() === 0"
+                  (click)="clearFilters()"
+                >
+                  {{ 'accounting.movements.clearFilters' | t }}
+                </generic-button>
+              </div>
+            </div>
+          </generic-popover>
+          <generic-button
+            end
+            variant="secondary"
+            size="md"
+            [disabled]="!canExport()"
+            (click)="exportCsv()"
+          >
+            {{ 'accounting.staffEconomy.export.button' | t }}
+          </generic-button>
+        </app-list-filter-bar>
 
         @if (roster.error()) {
           <generic-callout
@@ -117,7 +188,7 @@
             }
           </p>
           @if (rangeError()) {
-            <!-- The field of the bar already says what to fix. -->
+            <!-- The "to" field of the panel, or the notice above when it is closed, says what to fix. -->
           } @else if (searchUnavailable()) {
             <!-- The notice of the roster above says why the search cannot run. -->
           } @else if (movements.error()) {

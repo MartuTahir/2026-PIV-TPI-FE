@@ -23,17 +23,29 @@
           />
           <span class="visually-hidden">{{ row.statusLabel }}</span>
         </generic-tooltip>
-        <span class="compact-node-name">{{ row.title }}</span>
+        <span class="compact-node-copy">
+          <span class="compact-node-name">{{ row.title }}</span>
+          @if (row.availability; as availability) {
+            <!-- Written, not an icon with a tooltip: the student sees it without hovering. -->
+            <span
+              class="availability-chip"
+              [class.availability-chip-gold]="availability.tone === 'gold'"
+              [class.availability-chip-danger]="availability.tone === 'danger'"
+            >
+              <generic-icon [name]="availability.icon" [size]="12" aria-hidden="true" />
+              <span aria-hidden="true">{{ availability.shortLabel }}</span>
+              <span class="visually-hidden">{{ availability.label }}</span>
+            </span>
+          }
+        </span>
         @if (row.isExam) {
           <span class="exam-cloud" role="img" [attr.aria-label]="'roadmapLabels.nodeType.boss' | t">
             <app-exam-cloud aria-hidden="true" />
           </span>
         }
         @if (row.next) {
-          <generic-tooltip [text]="'unitNodeList.next' | t">
-            <generic-icon name="star" [size]="12" />
-            <span class="visually-hidden">{{ 'unitNodeList.next' | t }}</span>
-          </generic-tooltip>
+          <!-- No star: the next step is still announced to assistive technology. -->
+          <span class="visually-hidden">{{ 'unitNodeList.next' | t }}</span>
         }
         @if (row.locate ?? row.action; as action) {
           <generic-tooltip [text]="'nodeMenu.go' | t">
@@ -173,6 +185,20 @@
               }
               @if (row.meta) {
                 <p class="node-meta">{{ row.meta }}</p>
+              }
+              @if (row.availability; as availability) {
+                <generic-tooltip [text]="availability.label">
+                  <span
+                    class="node-availability"
+                    [class.node-availability-warning]="availability.tone === 'gold'"
+                    [class.node-availability-danger]="availability.tone === 'danger'"
+                    role="img"
+                    [attr.aria-label]="availability.label"
+                  >
+                    <generic-icon [name]="availability.icon" [size]="14" aria-hidden="true" />
+                    <span class="visually-hidden">{{ availability.label }}</span>
+                  </span>
+                </generic-tooltip>
               }
               @if (row.locked) {
                 @if (row.reason) {

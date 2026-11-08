@@ -14,7 +14,11 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
-import { AuctionFormValue, emptyAuctionForm } from '../../data-access/auction-form';
+import {
+  AuctionFormValue,
+  emptyAuctionForm,
+  localDateTimeValue,
+} from '../../data-access/auction-form';
 import { toMarketDateTime } from '../../data-access/goal-closes-at';
 import { AuctionFormComponent } from '../../ui/auction-form/auction-form.component';
 import { MANAGE_COURSE_ROUTES } from '../../marketplace.routes';
@@ -46,8 +50,8 @@ const FORM: AuctionFormValue = {
   templateId: 'shield',
   itemType: 'SHIELD',
   charges: '2',
-  days: '1',
-  hours: '0',
+  // A day after now; the duration is measured again when the form is sent.
+  closes: localDateTimeValue(new Date(Date.now() + 1440 * 60000)),
   finalPhase: '30',
 };
 
@@ -171,7 +175,8 @@ describe('AuctionFormPageComponent', () => {
     expect(request.request.method).toBe('POST');
     const body = request.request.body as { lot: { template_id: string }; duration_minutes: number };
     expect(body.lot.template_id).toBe('shield');
-    expect(body.duration_minutes).toBe(1440);
+    // The close keeps whole minutes, so the seconds of "now" can move it by one.
+    expect(Math.abs(body.duration_minutes - 1440)).toBeLessThanOrEqual(1);
     request.flush({ id: 'a1', status: 'DRAFT', mode: 'VISIBLE', version: 0 });
 
     expect(success).toHaveBeenCalledWith('Borrador de subasta guardado.');

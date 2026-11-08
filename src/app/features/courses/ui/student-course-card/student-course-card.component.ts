@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
 import { GenericBadge, GenericButtonStyle, GenericIcon, ViewMode } from '@2026-p4-fe/ui';
@@ -26,6 +27,7 @@ export type StudentCourseCardView = ViewMode | 'summary';
   selector: 'app-student-course-card',
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     GenericBadge,
     GenericButtonStyle,
     GenericIcon,

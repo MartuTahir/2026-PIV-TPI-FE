@@ -92,14 +92,14 @@ describe('accounting translations', () => {
     });
     await i18n.setLang('en');
     const fixture = TestBed.createComponent(EconomyStatsComponent);
-    fixture.componentRef.setInput('course', { ...COURSES_FIXTURE[0], coins: 1234 });
+    fixture.componentRef.setInput('course', { ...COURSES_FIXTURE[0], totalXp: 12345 });
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Lives');
     expect(text).toContain('See movements');
     // The number format no longer follows the language: SYS-04 decides it (es-AR by default).
-    expect(text).toContain('1.234');
+    expect(text).toContain('12.345');
     expect(text).not.toContain('Vidas');
   });
 });

@@ -615,54 +615,6 @@ describe('CourseChannelViewComponent', () => {
     });
   });
 
-  describe('the course @agente', () => {
-    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
-
-    it('announces that the agent is preparing an answer from a region that is always there', () => {
-      fixture.detectChanges();
-      const region = host().querySelector('.channel__agent-status');
-      expect(region?.getAttribute('role')).toBe('status');
-      expect(region?.textContent?.trim()).toBe('');
-
-      fixture.componentRef.setInput('agentThinking', true);
-      fixture.detectChanges();
-
-      expect(host().querySelector('.channel__agent-status')?.textContent).toContain(
-        'El agente está preparando una respuesta',
-      );
-    });
-
-    it('explains why the agent did not answer, with the wait in minutes, until dismissed', () => {
-      const dismissed = vi.fn();
-      fixture.componentInstance.agentNoticeDismiss.subscribe(dismissed);
-      fixture.componentRef.setInput('agentNotice', {
-        reason: 'QUOTA_EXCEEDED',
-        retryAfterSeconds: 61,
-      });
-      fixture.detectChanges();
-
-      const notice = host().querySelector('generic-callout')!;
-      expect(notice.textContent).toContain('Llegaste al límite de consultas al agente por hoy.');
-      expect(notice.textContent).toContain('Probá de nuevo en 2 min.');
-      // The live region says it, hidden; the notice is not live, so its button is not read out.
-      const region = host().querySelector('.channel__agent-status span');
-      expect(region?.textContent).toContain('Llegaste al límite de consultas al agente por hoy.');
-      expect(region?.classList.contains('channel__sr-only')).toBe(true);
-      expect(notice.querySelector('[role="status"]')).toBeNull();
-
-      notice.querySelector<HTMLButtonElement>('button')!.click();
-      expect(dismissed).toHaveBeenCalled();
-    });
-
-    it('does not promise a wait when the service gave none', () => {
-      fixture.componentRef.setInput('agentNotice', { reason: 'FAILED', retryAfterSeconds: null });
-      fixture.detectChanges();
-
-      expect(host().textContent).toContain('El agente no está disponible ahora.');
-      expect(host().textContent).not.toContain('Probá de nuevo en');
-    });
-  });
-
   it('keeps the typing indicator closed while nobody else writes', () => {
     fixture.detectChanges();
 

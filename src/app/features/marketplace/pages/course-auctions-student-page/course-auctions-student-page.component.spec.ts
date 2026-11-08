@@ -491,3 +491,27 @@ describe('CourseAuctionsStudentPageComponent', () => {
     }
   });
 });
+
+describe('isAuctionClosed with an end sent without offset', () => {
+  const auction = (endsAt: string): StudentAuctionItem => ({
+    id: 'a',
+    status: 'OPEN',
+    mode: 'VISIBLE',
+    endsAt,
+  });
+  const now = Date.parse('2026-11-07T04:00:00Z');
+
+  it('reads the end as UTC: closed once it passed in UTC, though not yet in Argentina', () => {
+    // 02:42Z is 23:42 in Argentina the day before, 04:00Z is 01:00 there.
+    expect(isAuctionClosed(auction('2026-11-07T02:42:26'), now)).toBe(true);
+  });
+
+  it('stays open before the UTC end', () => {
+    expect(isAuctionClosed(auction('2026-11-07T05:00:00'), now)).toBe(false);
+  });
+
+  it('answers the same with an explicit offset', () => {
+    expect(isAuctionClosed(auction('2026-11-07T02:42:26Z'), now)).toBe(true);
+    expect(isAuctionClosed(auction('2026-11-07T05:00:00Z'), now)).toBe(false);
+  });
+});

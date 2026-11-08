@@ -431,7 +431,7 @@ h3 {
 
 .fresh-row {
   display: grid;
-  grid-template-columns: 4.25rem minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: var(--space-1) var(--space-2);
   align-items: center;
   font-size: var(--fs-small);
@@ -454,25 +454,18 @@ h3 {
   color: var(--tpi-text-secondary);
 }
 
-/* In a narrow card the source and its reading share the first line and the bar takes the whole
-   second one, instead of squeezing the three into one line. */
+/* In a narrow card the source and its state share the first line and the last event goes under
+   them, instead of squeezing the three into one line. */
 @container (width < 22rem) {
   .fresh-row {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .fresh-row > generic-progress {
+  .fresh-row > .reading {
     grid-row: 2;
     grid-column: 1 / -1;
+    justify-content: flex-start;
   }
-}
-
-.late {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-weight: 600;
-  color: var(--tpi-warning);
 }
 
 .quick-links {
