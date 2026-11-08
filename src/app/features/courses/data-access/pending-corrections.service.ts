@@ -56,7 +56,8 @@ export function pendingReviewCommands(item: PendingCorrection): string[] {
 /**
  * Every attempt of the course that waits for a correction, across challenges. The grades matrix only
  * counts them per student and challenge, so the attempts themselves are read from the same Motor list
- * the submission tracking uses, one request per challenge that has something pending.
+ * the submission tracking uses, one request per challenge of the scope. The caller narrows the scope
+ * to the challenges that have something pending; this service reads every challenge it is given.
  */
 @Injectable({ providedIn: 'root' })
 export class PendingCorrectionsService {

@@ -40,13 +40,13 @@ import {
             size="sm"
             iconOnly
             type="button"
-            [disabled]="!previous()"
+            [attr.aria-disabled]="previous() ? null : 'true'"
             [attr.aria-label]="'courses.submissions.queue.previous' | t"
             (click)="open(previous())"
           >
             <generic-icon class="previous-icon" name="chevron" [size]="16" label="" />
           </button>
-          <span class="position" role="status">
+          <span class="position" role="status" aria-atomic="true">
             @if (total() === 0) {
               {{ 'courses.submissions.queue.none' | t }}
             } @else if (isPending()) {
@@ -61,7 +61,7 @@ import {
             size="sm"
             iconOnly
             type="button"
-            [disabled]="!next()"
+            [attr.aria-disabled]="next() ? null : 'true'"
             [attr.aria-label]="'courses.submissions.queue.next' | t"
             (click)="open(next())"
           >

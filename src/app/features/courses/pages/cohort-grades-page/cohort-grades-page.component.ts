@@ -293,8 +293,19 @@ export class CohortGradesPageComponent {
     });
   });
 
+  /**
+   * A read the page makes by itself every few seconds (see `keepFresh`). It must not mark the results
+   * busy: a screen reader would announce it each time, and nobody asked for it.
+   */
+  private readonly backgroundRead = signal(false);
+
+  /** Clears the mark once the background read is over. */
+  private readonly endBackgroundRead = effect(() => {
+    if (!this.gradebookPage.isLoading()) untracked(() => this.backgroundRead.set(false));
+  });
+
   readonly isRefreshing = computed(
-    () => this.gradebookPage.isLoading() && Boolean(this.lastResponse()),
+    () => this.gradebookPage.isLoading() && Boolean(this.lastResponse()) && !this.backgroundRead(),
   );
   readonly isPageError = computed(
     () => this.gradebookPage.status() === 'error' && Boolean(this.lastResponse()),
@@ -466,6 +477,7 @@ export class CohortGradesPageComponent {
    */
   private readonly keepFresh = pollEvery(
     () => {
+      this.backgroundRead.set(true);
       // The service keeps the pages it read: without dropping them the reload would return the old one.
       this.gradesService.clearGradebookCache();
       this.gradebookPage.reload();

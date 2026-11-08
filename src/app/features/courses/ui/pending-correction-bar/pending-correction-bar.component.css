@@ -28,3 +28,9 @@
   font-variant-numeric: tabular-nums;
   color: var(--tpi-text);
 }
+
+/* The arrows stay focusable at the ends of the list (a disabled button would drop the keyboard focus). */
+button[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

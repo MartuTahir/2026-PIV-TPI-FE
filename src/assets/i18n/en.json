@@ -22519,6 +22519,7 @@
       "description": "Every challenge of the course with how many students submitted, passed or are waiting for grading. Those with pending grading come first.",
       "caption": "Submissions by challenge",
       "search": "Search challenge",
+      "clearSearch": "Clear search",
       "noMatch": "No challenge matches the search",
       "actions": "Actions",
       "tracking": "View tracking",

@@ -9,6 +9,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericSearchField,
   GenericSkeleton,
   GenericTable,
   GenericTableCell,
@@ -20,6 +21,7 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { foldText } from '../../../../core/utils/fold-text';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -49,6 +51,7 @@ const TABLE_PAGE_SIZE = 10;
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericSearchField,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
@@ -84,22 +87,30 @@ const TABLE_PAGE_SIZE = 10;
             />
           }
           @default {
-            <!-- The table keeps its own search; the button sits right of it, over the table toolbar. -->
+            <!-- The kit search field in the table's own size and place, with the pending button beside it. -->
             <div class="table-area">
-              <generic-button
-                class="pending-toggle"
-                variant="secondary"
-                size="sm"
-                [attr.aria-pressed]="showPending()"
-                [disabled]="!showPending() && pendingTotal() === 0"
-                (click)="togglePending()"
-              >
-                {{
-                  showPending()
-                    ? ('courses.submissions.queue.showAll' | t)
-                    : ('courses.submissions.queue.show' | t: { count: pendingTotal() })
-                }}
-              </generic-button>
+              <div class="toolbar-row">
+                <generic-search-field
+                  class="search"
+                  size="sm"
+                  [(value)]="search"
+                  [placeholder]="searchLabel()"
+                  [label]="searchLabel()"
+                  [clearLabel]="'courses.submissions.clearSearch' | t"
+                />
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  [disabled]="!showPending() && pendingTotal() === 0"
+                  (click)="togglePending()"
+                >
+                  {{
+                    showPending()
+                      ? ('courses.submissions.queue.showAll' | t)
+                      : ('courses.submissions.queue.show' | t: { count: pendingTotal() })
+                  }}
+                </generic-button>
+              </div>
               @if (showPending()) {
                 @if (pendingList.isLoading() && !pendingResult()) {
                   <generic-skeleton variant="text" [lines]="tablePageSize" />
@@ -120,8 +131,6 @@ const TABLE_PAGE_SIZE = 10;
                     [pageSize]="tablePageSize"
                     [paginationLabels]="pendingPaginationLabels()"
                     [rangeLabel]="pendingRangeLabel"
-                    [searchable]="true"
-                    [searchPlaceholder]="'courses.submissions.queue.search' | t"
                     [emptyMessage]="'courses.submissions.queue.empty' | t"
                     [actions]="pendingActions()"
                     [actionsHeader]="'courses.submissions.actions' | t"
@@ -144,8 +153,6 @@ const TABLE_PAGE_SIZE = 10;
                   [pageSize]="tablePageSize"
                   [paginationLabels]="paginationLabels()"
                   [rangeLabel]="rangeLabel"
-                  [searchable]="true"
-                  [searchPlaceholder]="'courses.submissions.search' | t"
                   [emptyMessage]="'courses.submissions.noMatch' | t"
                   [actions]="actions()"
                   [actionsHeader]="'courses.submissions.actions' | t"
@@ -189,24 +196,20 @@ const TABLE_PAGE_SIZE = 10;
       gap: var(--space-3);
     }
     .table-area {
-      position: relative;
       display: flex;
       flex-direction: column;
       gap: var(--space-3);
     }
-    /* The kit table has no slot in its toolbar, so the button is laid over it: its search is at most
-       22.5rem wide (360px), and the button starts right after. When the room is short, it goes above. */
-    .pending-toggle {
-      position: absolute;
-      top: 0;
-      left: calc(22.5rem + var(--space-3));
-      z-index: 1;
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-3);
     }
-    @media (max-width: 42rem) {
-      .pending-toggle {
-        position: static;
-        align-self: flex-start;
-      }
+    /* Same width as the search bar of the kit table: it grows from 240px up to 360px. */
+    .search {
+      flex: 1 1 15rem;
+      max-width: 22.5rem;
     }
   `,
 })
@@ -280,16 +283,32 @@ export class CohortSubmissionsPageComponent {
     return [{ id: 'tracking', label: this.i18n.t('courses.submissions.tracking') }];
   });
 
+  /** Text of the search field: it narrows the challenges, or the pending attempts, whichever is shown. */
+  readonly search = signal('');
+
+  private readonly searchTerm = computed(() => foldText(this.search()));
+
+  /** Name of the search field, also its placeholder: what it looks for depends on the list shown. */
+  readonly searchLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.showPending() ? 'courses.submissions.queue.search' : 'courses.submissions.search',
+    );
+  });
+
   readonly tableRows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
-    return (this.challenges() ?? []).map(challenge => ({
-      id: challenge.challengeId,
-      challenge: challenge.title,
-      type: this.i18n.t(`courses.submissions.types.${challenge.contentType ?? 'unknown'}`),
-      submitted: challenge.submitted,
-      passed: challenge.passed,
-      pending: challenge.pendingCorrection,
-    }));
+    const term = this.searchTerm();
+    return (this.challenges() ?? [])
+      .filter(challenge => !term || foldText(challenge.title).includes(term))
+      .map(challenge => ({
+        id: challenge.challengeId,
+        challenge: challenge.title,
+        type: this.i18n.t(`courses.submissions.types.${challenge.contentType ?? 'unknown'}`),
+        submitted: challenge.submitted,
+        passed: challenge.passed,
+        pending: challenge.pendingCorrection,
+      }));
   });
 
   // ---- Pending corrections: every delivered attempt that waits for a professor ----
@@ -357,7 +376,14 @@ export class CohortSubmissionsPageComponent {
 
   readonly pendingRows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
-    return (this.pendingResult()?.items ?? []).map(item => {
+    const term = this.searchTerm();
+    const items = (this.pendingResult()?.items ?? []).filter(
+      item =>
+        !term ||
+        foldText(item.studentName).includes(term) ||
+        foldText(item.challengeTitle).includes(term),
+    );
+    return items.map(item => {
       const date = item.submittedAt ? new Date(item.submittedAt) : null;
       return {
         id: item.attemptId,
@@ -370,6 +396,7 @@ export class CohortSubmissionsPageComponent {
   });
 
   togglePending(): void {
+    this.search.set('');
     this.showPending.update(on => !on);
   }
 

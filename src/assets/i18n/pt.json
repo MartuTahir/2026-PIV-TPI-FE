@@ -22584,6 +22584,7 @@
       "description": "Cada desafio do curso com quantos alunos entregaram, foram aprovados ou aguardam correção. Os que têm correções pendentes aparecem primeiro.",
       "caption": "Entregas por desafio",
       "search": "Buscar desafio",
+      "clearSearch": "Limpar a busca",
       "noMatch": "Nenhum desafio corresponde à busca",
       "actions": "Ações",
       "tracking": "Ver acompanhamento",

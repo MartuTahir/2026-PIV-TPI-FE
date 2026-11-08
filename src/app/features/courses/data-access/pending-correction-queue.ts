@@ -19,7 +19,10 @@ export class PendingCorrectionQueue {
   private readonly scope = signal<PendingScope | null>(null);
   /** What is still pending; shrinks when a refresh finds an attempt already corrected. */
   private readonly pending = signal<readonly PendingCorrection[]>([]);
-  /** Every attempt the walk started with, so a corrected one still shows the bar. */
+  /**
+   * Every attempt of the walk, so a corrected one still shows the bar. A pending attempt that shows up
+   * while walking (a student delivers meanwhile) joins it, instead of opening without the bar.
+   */
   private readonly members = signal<ReadonlySet<string>>(new Set());
   private refreshing: Subscription | null = null;
 
@@ -53,7 +56,11 @@ export class PendingCorrectionQueue {
     this.refreshing = this.service.load(scope).subscribe({
       next: result => {
         // A partial read must not make attempts vanish just because their challenge failed.
-        if (result.failedChallenges === 0) this.pending.set(result.items);
+        if (result.failedChallenges > 0) return;
+        this.pending.set(result.items);
+        this.members.update(
+          current => new Set([...current, ...result.items.map(item => item.attemptId)]),
+        );
       },
       error: () => undefined, // error-toast-exempt: the bar keeps its last known list
     });
