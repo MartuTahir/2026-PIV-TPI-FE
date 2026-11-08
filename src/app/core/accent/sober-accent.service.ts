@@ -41,7 +41,7 @@ export class SoberAccentService {
     if (saved && moderateAccent(saved) !== saved) accent.set(moderateAccent(saved));
 
     /** The accent to paint, or `null` when there is none or color blind mode keeps its palette. */
-    const custom = computed(() => (vision.mode() === 'colorblind' ? null : accent.active()));
+    const custom = computed(() => (vision.safePalette() ? null : accent.active()));
     effect(() => {
       if (typeof document === 'undefined') return;
       const hex = custom();

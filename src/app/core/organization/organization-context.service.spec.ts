@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AccentService } from '@2026-p4-fe/ui';
 
+import { VisionService } from '../a11y/vision.service';
 import { API } from '../config/api.config';
 import { OrganizationBrandAccentClaims } from './organization-brand-accent';
 import { OrganizationContextService } from './organization-context.service';
@@ -26,6 +27,8 @@ describe('OrganizationContextService', () => {
   afterEach(() => {
     http.verify();
     localStorage.removeItem('generic-ui-accent');
+    localStorage.removeItem('tpi-vision');
+    document.documentElement.removeAttribute('data-vision');
     document.documentElement.removeAttribute('style');
     TestBed.resetTestingModule();
   });
@@ -107,6 +110,43 @@ describe('OrganizationContextService', () => {
 
       expect(accent.accent()).toBe('#16a34a');
       expect(accent.active()).toBe('#0b7285');
+    });
+
+    it('lifts the colour-blind palette while a screen asks for the organization colour', async () => {
+      const vision = TestBed.inject(VisionService);
+      vision.set('colorblind');
+      const release = TestBed.inject(OrganizationBrandAccentClaims).claim();
+      await loadTup();
+      TestBed.flushEffects();
+
+      expect(vision.safePalette()).toBe(false);
+      expect(vision.mode()).toBe('colorblind');
+      expect(TestBed.inject(AccentService).active()).toBe('#0b7285');
+
+      release();
+      TestBed.flushEffects();
+
+      expect(vision.safePalette()).toBe(true);
+    });
+
+    it('leaves the colour-blind palette alone when the organization has no colour', async () => {
+      const vision = TestBed.inject(VisionService);
+      vision.set('colorblind');
+      TestBed.inject(OrganizationBrandAccentClaims).claim();
+      context.load('tup').subscribe();
+      TestBed.flushEffects();
+      http.expectOne(API.publicOrganization('tup')).flush({
+        slug: 'tup',
+        name: 'TUP',
+        logoUrl: null,
+        primaryColor: null,
+        accessMethods: ['PASSWORD'],
+        selfRegistration: true,
+      });
+      TestBed.flushEffects();
+      await vi.waitFor(() => expect(context.slug()).toBe('tup'));
+
+      expect(vision.safePalette()).toBe(true);
     });
 
     it('keeps the personal accent over the organization colour when no screen asks for it', async () => {
