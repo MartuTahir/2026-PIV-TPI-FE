@@ -655,7 +655,7 @@ export function registerRubricAuthoringMock(
         })),
       };
       state.goldenSets.push(goldenSet);
-      const run = startCalibration(state, pack.id, goldenSet.id);
+      const run = startCalibration(state, pack.id, goldenSet.id, req.body?.deployment_id ?? null);
       const body = {
         rubric_version_id: pack.id,
         golden_set_version_id: goldenSet.id,
@@ -710,7 +710,7 @@ export function registerRubricAuthoringMock(
         })),
       };
       state.goldenSets.push(goldenSet);
-      const run = startCalibration(state, pack.id, goldenSet.id);
+      const run = startCalibration(state, pack.id, goldenSet.id, req.body?.deployment_id ?? null);
       const body = {
         golden_set_version_id: goldenSet.id,
         calibration_run_id: run.id,

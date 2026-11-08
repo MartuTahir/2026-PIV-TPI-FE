@@ -438,7 +438,10 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
   app.get(
     '/api/llm/courses/:courseId/rubrics/:versionId',
     route((req, res, state) => {
-      const rubric = state.rubrics.find(item => item.id === req.params.versionId);
+      // The rubrics made by the authoring flow are kept as packs: they are rubrics of the course too.
+      const rubric =
+        state.rubrics.find(item => item.id === req.params.versionId) ??
+        (state.packs ?? []).find(item => item.id === req.params.versionId && !item.retired);
       return rubric
         ? send(res, 200, rubricBody(rubric))
         : problem(res, 404, 'not_found', 'La rúbrica no existe en el curso.');
