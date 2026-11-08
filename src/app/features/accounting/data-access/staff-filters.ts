@@ -1,6 +1,5 @@
 import {
   applyFilter,
-  staffMovementParts,
   type FilteredMovement,
   type MovementFilter,
   type StaffMovement,
@@ -27,14 +26,6 @@ export function applyTypes(
   return transactions.flatMap(movement => shown.get(movement.id) ?? []);
 }
 
-/** Credits, debits, both or neither picked, as one direction: both or neither is every one. */
-export function directionOf(picks: readonly string[]): MovementDirection {
-  const credit = picks.includes('credit');
-  const debit = picks.includes('debit');
-  if (credit === debit) return 'all';
-  return credit ? 'credit' : 'debit';
-}
-
 /** Which side of the coins ledger a transaction is on; labels are `…staffEconomy.filters.direction.*`. */
 export type MovementDirection = 'all' | 'credit' | 'debit';
 export const MOVEMENT_DIRECTIONS: readonly MovementDirection[] = ['all', 'credit', 'debit'];
@@ -49,31 +40,11 @@ export interface AmountRange {
 export const OPEN_AMOUNT_RANGE: AmountRange = { min: null, max: null };
 
 /**
- * Signed coins amount of a transaction: its coins part, heading it or not (a purchase is the coins
- * debit plus the item it gave). Null when it moved no coins, or when the amount is unknown.
+ * Signed coins amount of a transaction: what its amount column shows.
+ * Null when it moved no coins (e.g. an items-only view), or when the amount is unknown.
  */
 export function coinsAmountOf(item: FilteredMovement): number | null {
-  return staffMovementParts(item.movement).find(part => part.resource === 'coins')?.amount ?? null;
-}
-
-/**
- * Sums the coins credited and used across filtered movements:
- * a credit (amount > 0) adds to earned; a debit (amount < 0) adds to spent.
- */
-export function coinsTotalsOf(items: readonly FilteredMovement[]): {
-  earned: number;
-  spent: number;
-} {
-  let earned = 0;
-  let spent = 0;
-  for (const item of items) {
-    const amount = coinsAmountOf(item);
-    if (amount !== null) {
-      if (amount > 0) earned += amount;
-      else if (amount < 0) spent += Math.abs(amount);
-    }
-  }
-  return { earned, spent };
+  return item.amounts.find(part => part.resource === 'coins')?.amount ?? null;
 }
 
 /**

@@ -611,11 +611,17 @@ describe('StaffEconomyPageComponent', () => {
       pickDirection('credit');
       await settle();
       expect(popover.triggerLabel()).toBe(
-        'accounting.staffEconomy.filters.button, 1 accounting.staffEconomy.filters.activeCount',
+        'accounting.staffEconomy.filters.button, accounting.staffEconomy.filters.activeCountOne',
+      );
+
+      pickTypes(['coins']);
+      await settle();
+      expect(popover.triggerLabel()).toBe(
+        'accounting.staffEconomy.filters.button, accounting.staffEconomy.filters.activeCountOther',
       );
     });
 
-    it('recalculates earned and spent totals when list filters are active', async () => {
+    it('preserves period totals from summary when list filters are active', async () => {
       const totals = fixture.debugElement.query(By.directive(StaffEconomyTotalsComponent))
         .componentInstance as StaffEconomyTotalsComponent;
 
@@ -624,13 +630,8 @@ describe('StaffEconomyPageComponent', () => {
 
       pickDirection('credit');
       await settle();
-      expect(totals.earned()).toBe(40);
-      expect(totals.spent()).toBe(0);
-
-      pickDirection('debit');
-      await settle();
-      expect(totals.earned()).toBe(0);
-      expect(totals.spent()).toBe(151);
+      expect(totals.earned()).toBe(SUMMARY.coins.earned);
+      expect(totals.spent()).toBe(SUMMARY.coins.spent);
     });
   });
 

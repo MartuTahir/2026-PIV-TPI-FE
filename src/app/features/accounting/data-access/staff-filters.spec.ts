@@ -13,7 +13,6 @@ import {
   amountRangeProblem,
   applyDirectionAndAmount,
   coinsAmountOf,
-  coinsTotalsOf,
   parseAmountBound,
 } from './staff-filters';
 
@@ -163,27 +162,33 @@ describe('applyDirectionAndAmount', () => {
       expect(ids(shown)).not.toContain('lives-l1');
     }
   });
-});
 
-describe('coinsTotalsOf', () => {
-  it('sums credits as earned and debits as spent, ignoring transactions without coins', () => {
-    const list = listed([
-      coinsRow({ id: 'c1', amount: 150 }),
-      coinsRow({
-        id: 'c2',
-        amount: -50,
-        movementType: 'DIRECT_PURCHASE_DEBIT',
-        sourceReferenceId: 'o-1',
-      }),
-      itemRow('i1', 'o-1'),
-      coinsRow({ id: 'c3', amount: 200, sourceReferenceId: 'attempt-2' }),
-    ]);
-    expect(coinsTotalsOf(list)).toEqual({ earned: 350, spent: 50 });
-  });
+  it('leaves out item-only rows when filtering by direction or amount', () => {
+    // When "items" filter is applied, transactions that moved items show only the item in amounts
+    const itemOnly = applyFilter(
+      joinStaffTransactions(
+        toStaffMovements([
+          coinsRow({
+            movementType: 'DIRECT_PURCHASE_DEBIT',
+            amount: -50,
+            sourceReferenceId: 'o-1',
+          }),
+          itemRow('i1', 'o-1'),
+        ]),
+      ),
+      'items',
+      new Set(),
+    );
+    expect(itemOnly.length).toBe(1);
+    expect(coinsAmountOf(itemOnly[0])).toBeNull();
 
-  it('is zero for an empty list or movements without coins', () => {
-    expect(coinsTotalsOf([])).toEqual({ earned: 0, spent: 0 });
-    expect(coinsTotalsOf(listed([itemRow('i1', 'o-1'), lifeRow]))).toEqual({ earned: 0, spent: 0 });
+    // With no direction or amount filters, the row is preserved
+    expect(applyDirectionAndAmount(itemOnly, 'all', OPEN_AMOUNT_RANGE)).toEqual(itemOnly);
+
+    // With direction or amount filters, it is excluded
+    expect(applyDirectionAndAmount(itemOnly, 'debit', OPEN_AMOUNT_RANGE)).toEqual([]);
+    expect(applyDirectionAndAmount(itemOnly, 'credit', OPEN_AMOUNT_RANGE)).toEqual([]);
+    expect(applyDirectionAndAmount(itemOnly, 'all', { min: 10, max: null })).toEqual([]);
   });
 });
 

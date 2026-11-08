@@ -17041,9 +17041,9 @@
       "balanceNone": "Sin saldo de coins",
       "totals": {
         "movements": "Movimientos",
-        "earned": "Acreditados",
-        "spent": "Utilizados",
-        "net": "Neto",
+        "earned": "Acreditados (período)",
+        "spent": "Utilizados (período)",
+        "net": "Neto (período)",
         "failed": "No pudimos cargar los totales."
       },
       "col": {
@@ -17146,7 +17146,8 @@
       },
       "filters": {
         "button": "Filtros",
-        "activeCount": "activos",
+        "activeCountOne": "1 activo",
+        "activeCountOther": "{{ count }} activos",
         "group": {
           "period": "Período",
           "type": "Tipo de movimiento",
@@ -17160,7 +17161,7 @@
         },
         "amountFrom": "Desde",
         "amountTo": "Hasta",
-        "amountInvalid": "Ingresá un número mayor o igual a 0.",
+        "amountInvalid": "Ingresá un número entero mayor o igual a 0.",
         "amountOrder": "El importe mínimo no puede superar al máximo."
       },
       "export": {

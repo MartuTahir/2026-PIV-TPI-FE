@@ -81,7 +81,6 @@ import {
   amountRangeProblem,
   applyDirectionAndAmount,
   coinsAmountOf,
-  coinsTotalsOf,
   parseAmountBound,
   applyTypes,
   MOVEMENT_DIRECTIONS,
@@ -307,7 +306,11 @@ export class StaffEconomyPageComponent {
     const base = this.i18n.t('accounting.staffEconomy.filters.button');
     const count = this.activeCount();
     if (count === 0) return base;
-    return `${base}, ${count} ${this.i18n.t('accounting.staffEconomy.filters.activeCount')}`;
+    const countText =
+      count === 1
+        ? this.i18n.t('accounting.staffEconomy.filters.activeCountOne')
+        : this.i18n.t('accounting.staffEconomy.filters.activeCountOther', { count });
+    return `${base}, ${countText}`;
   });
 
   // --- Roster ---
@@ -402,17 +405,6 @@ export class StaffEconomyPageComponent {
       this.amountRange(),
     ),
   );
-
-  protected readonly hasListFilters = computed(
-    () =>
-      this.types().length > 0 ||
-      this.direction() !== 'all' ||
-      this.amountRange().min !== null ||
-      this.amountRange().max !== null ||
-      this.applied().search.trim() !== '',
-  );
-
-  private readonly filteredTotals = computed(() => coinsTotalsOf(this.filtered()));
 
   protected readonly total = computed(() => this.filtered().length);
 
@@ -643,18 +635,9 @@ export class StaffEconomyPageComponent {
     return courseId && window ? { courseId, window } : undefined;
   });
   protected readonly summaryValue = computed(() => valueOr(this.summary, undefined));
-  /**
-   * Coins of the period from the summary when no list filters are active; when filtered by type,
-   * direction, amount, or student search, recalculated from the filtered transactions.
-   */
-  protected readonly totalsEarned = computed(() => {
-    if (this.hasListFilters()) return this.filteredTotals().earned;
-    return this.summaryValue()?.coins.earned ?? null;
-  });
-  protected readonly totalsSpent = computed(() => {
-    if (this.hasListFilters()) return this.filteredTotals().spent;
-    return this.summaryValue()?.coins.spent ?? null;
-  });
+  /** Coins of the period from the summary, never added up from the rows: those may be cut. */
+  protected readonly totalsEarned = computed(() => this.summaryValue()?.coins.earned ?? null);
+  protected readonly totalsSpent = computed(() => this.summaryValue()?.coins.spent ?? null);
 
   protected readonly catalog = this.catalogService.catalogResource(this.course);
   protected readonly catalogFailed = computed(

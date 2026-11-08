@@ -17041,9 +17041,9 @@
       "balanceNone": "No coins balance",
       "totals": {
         "movements": "Movements",
-        "earned": "Credited",
-        "spent": "Used",
-        "net": "Net",
+        "earned": "Credited (period)",
+        "spent": "Used (period)",
+        "net": "Net (period)",
         "failed": "We could not load the totals."
       },
       "col": {
@@ -17146,7 +17146,8 @@
       },
       "filters": {
         "button": "Filters",
-        "activeCount": "active",
+        "activeCountOne": "1 active",
+        "activeCountOther": "{{ count }} active",
         "group": {
           "period": "Period",
           "type": "Movement type",
@@ -17160,7 +17161,7 @@
         },
         "amountFrom": "From",
         "amountTo": "To",
-        "amountInvalid": "Enter a number of 0 or more.",
+        "amountInvalid": "Enter a whole number of 0 or more.",
         "amountOrder": "The minimum amount cannot exceed the maximum."
       },
       "export": {
